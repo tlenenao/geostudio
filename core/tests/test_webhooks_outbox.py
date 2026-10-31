@@ -134,6 +134,9 @@ def test_delivery_is_signed_with_the_vault_secret(db):
     assert headers["X-GeoStudio-Signature"] == (
         "sha256=" + hmac.new(b"topsecret", body, hashlib.sha256).hexdigest()
     )
+    ts = headers["X-GeoStudio-Timestamp"]  # v2 horodatée (V11), v1 ci-dessus inchangée
+    v2 = hmac.new(b"topsecret", f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
+    assert headers["X-GeoStudio-Signature-V2"] == f"v2={v2}"
     assert json.loads(body)["itemId"] == "i1"
 
 

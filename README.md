@@ -185,7 +185,7 @@ n'y a pas d'équipe ni de support commercial derrière ce dépôt aujourd'hui.
 
 | Document | Rôle |
 |---|---|
-| [`docs/guides/`](docs/guides/) | Guides : démarrage, import et carte, apps no-code, pipelines, administration et rôles, MCP, déploiement |
+| [`docs/guides/`](docs/guides/) | Guides : démarrage, import et carte, apps no-code, pipelines, administration et rôles, MCP, déploiement, [signature des webhooks](docs/guides/webhooks-signature.md) |
 | [`docs/revue/bilan-fonctionnalites.md`](docs/revue/bilan-fonctionnalites.md) | Bilan généré des fonctionnalités et de leur santé |
 | [`docs/supply-chain.md`](docs/supply-chain.md) | Signatures, SBOM, licences : garanties et vérification |
 | [`docs/vision/2026-07-04-feuille-de-route-geostudio.md`](docs/vision/2026-07-04-feuille-de-route-geostudio.md) | La feuille de route et les arbitrages produit |
