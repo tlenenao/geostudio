@@ -135,6 +135,10 @@ sections below.
 
 ### Changed
 
+- **MCP `create_bookmark` cross-filter shape (breaking)**: `crossFilter` is now nested
+  `datasetId → originSourceId → entry` (one entry per emitting widget) instead of the flat
+  `datasetId → entry`. An MCP client still sending the flat shape gets a validation error; stored
+  bookmarks in the old shape stay readable (tolerant read).
 - **OGC API Tiles URL order (SP-L6, breaking)**: the advertised tile template changed from
   `{z}/{x}/{y}` to the standard `{tileMatrix}/{tileRow}/{tileCol}`. Clients following the
   advertised template are unaffected; a client that hard-coded the old order silently gets
