@@ -240,6 +240,10 @@ def test_send_webhook_signs_the_exact_body_with_the_channel_secret(monkeypatch):
     kwargs = mock_session.post.call_args.kwargs
     expected = hmac.new(b"s3cr3t", kwargs["data"], hashlib.sha256).hexdigest()
     assert kwargs["headers"]["X-GeoStudio-Signature"] == f"sha256={expected}"
+    # v2 horodatée (V11), en parallèle de la v1 inchangée
+    ts = kwargs["headers"]["X-GeoStudio-Timestamp"]
+    v2 = hmac.new(b"s3cr3t", f"{ts}.".encode() + kwargs["data"], hashlib.sha256).hexdigest()
+    assert kwargs["headers"]["X-GeoStudio-Signature-V2"] == f"v2={v2}"
 
 
 def test_send_webhook_fails_when_the_signing_secret_is_unusable(monkeypatch):
