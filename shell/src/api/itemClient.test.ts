@@ -1970,7 +1970,7 @@ test("saveAppConfig sends the loaded version as If-Match and returns the new one
   expect(ifMatch).toBe('"3"');
   // client historique (aucune version connue) : pas d'en-tête
   await client.saveAppConfig("5", { ...loaded, baseVersion: undefined });
-  expect(ifMatch).toBeNull();
+  expect(ifMatch).toBe("*"); // REV-383 : écrasement explicite
 });
 
 test("getAppConfig/saveAppConfig round-trip interactions", async () => {
@@ -4780,7 +4780,7 @@ test("REV-271 : getMapConfig expose la version lue ; saveMapConfig l'envoie en I
   expect("baseVersion" in body.map).toBe(false);
   // client sans version connue : pas d'en-tête (dernier écrivain gagne)
   await client.saveMapConfig("77", { ...loaded, baseVersion: undefined });
-  expect(ifMatch).toBeNull();
+  expect(ifMatch).toBe("*"); // REV-383 : écrasement explicite
   server.use(
     http.put("https://core.test/v1/configs/by-item/77", () =>
       HttpResponse.json(
@@ -4871,7 +4871,7 @@ test("REV-271 : getPipelineConfig expose la version, savePipelineConfig l'envoie
   await client.previewPipeline("p-71", "n1", loaded);
   expect(previewBody).toEqual({ pipeline: graph });
   await client.savePipelineConfig("p-71", { ...loaded, baseVersion: undefined });
-  expect(ifMatch).toBeNull();
+  expect(ifMatch).toBe("*"); // REV-383 : écrasement explicite
 });
 
 test("REV-271 : getReportScheduleConfig expose la version, saveReportScheduleConfig l'envoie en If-Match sans la persister", async () => {
@@ -4905,7 +4905,7 @@ test("REV-271 : getReportScheduleConfig expose la version, saveReportScheduleCon
   expect(ifMatch).toBe('"2"');
   expect(body).toEqual({ version: 1, kind: "report", report });
   await client.saveReportScheduleConfig("r-71", { ...loaded, baseVersion: undefined });
-  expect(ifMatch).toBeNull();
+  expect(ifMatch).toBe("*"); // REV-383 : écrasement explicite
 });
 
 test("REV-271 : getAlertRuleConfig expose la version, saveAlertRuleConfig l'envoie en If-Match sans la persister", async () => {
@@ -4943,7 +4943,7 @@ test("REV-271 : getAlertRuleConfig expose la version, saveAlertRuleConfig l'envo
   expect(body).toEqual({ version: 1, kind: "alert", alert });
 });
 
-test("REV-317 : updateItem envoie baseUpdatedAt en If-Match (hors corps) ; sans lui, aucun en-tête ; 412 -> ApiError", async () => {
+test("REV-317 : updateItem envoie baseUpdatedAt en If-Match (hors corps) ; sans lui, `*` (REV-383) ; 412 -> ApiError", async () => {
   let ifMatch: string | null = "unset";
   let body: any;
   server.use(
@@ -4960,7 +4960,7 @@ test("REV-317 : updateItem envoie baseUpdatedAt en If-Match (hors corps) ; sans 
   expect(ifMatch).toBe('"2026-01-01T00:00:00"');
   expect(body).toEqual({ title: "T" });
   await client.updateItem("i-1", { title: "T" });
-  expect(ifMatch).toBeNull();
+  expect(ifMatch).toBe("*"); // REV-383 : écrasement explicite
   await expect(client.updateItem("i-1", { baseUpdatedAt: "old" })).rejects.toMatchObject({
     status: 412,
   });

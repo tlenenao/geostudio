@@ -628,3 +628,15 @@ def test_put_sharing_by_group_viewer_returns_403(client):
     finally:
         client.app.dependency_overrides[get_current_user] = lambda: client.user
     assert response.status_code == 403
+
+
+@pytest.mark.strict_if_match
+def test_patch_item_without_if_match_is_428(client):
+    # REV-383 : If-Match obligatoire ; `*` = ecrasement explicite.
+    item_id = _seed_item(client)
+    r = client.patch(f"/v1/items/{item_id}", json={"title": "A"})
+    assert r.status_code == 428
+    assert r.headers["content-type"].startswith("application/problem+json")
+    assert client.get(f"/v1/items/{item_id}").json()["title"] != "A"
+    ok = client.patch(f"/v1/items/{item_id}", json={"title": "A"}, headers={"If-Match": "*"})
+    assert ok.status_code == 200

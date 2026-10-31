@@ -174,13 +174,12 @@ def register(server: FastMCP, session_factory) -> None:
         ctx: Context,
         itemId: str,
         config: BuilderConfig,
-        expectedVersion: int | None = None,
+        expectedVersion: int,
     ) -> ConfigRead:
         """Save (and version) the app/dashboard config for an item — mirrors
-        PUT /configs/by-item/{id}. Pass `expectedVersion` (the `version` read
-        with get_app_config) to refuse the write when someone else saved in
-        between (same guard as the REST If-Match header); omit it to
-        overwrite unconditionally."""
+        PUT /configs/by-item/{id}. `expectedVersion` is REQUIRED (the `version`
+        read with get_app_config): the write is refused when someone else saved
+        in between (same guard as the REST If-Match header, REV-383)."""
         if is_read_only_mode():
             raise ValueError("Mode démo : lecture seule, écritures désactivées.")
         access_token = get_access_token()

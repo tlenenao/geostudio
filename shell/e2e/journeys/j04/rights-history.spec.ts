@@ -80,7 +80,7 @@ test.describe("j04 droits, historique, concurrence", () => {
   });
 
   // À basculer en test() après rejeu sous --verify (j04-008, parcours réécrit avec If-Match).
-  // j04-008 : l'écriture concurrente est opt-in (REV-271) : sans `If-Match` la dernière gagne ;
+  // j04-008 : If-Match est obligatoire (REV-383, 428 sans lui) ;
   // avec `If-Match: <version lue>`, la seconde sauvegarde fondée sur une version périmée est refusée (412).
   fixme(
     "j04-008 : deux sessions d'édition concurrentes — la seconde sauvegarde (If-Match périmé) est refusée sans écrasement",

@@ -181,7 +181,7 @@ def test_save_app_config_updates_and_bumps_version(app_client):
         result = call_tool(
             app_client,
             "save_app_config",
-            {"itemId": item_id, "config": _config_body(widget="table")},
+            {"itemId": item_id, "config": _config_body(widget="table"), "expectedVersion": 1},
         )
 
     assert result["version"] == 2
@@ -195,7 +195,7 @@ def test_save_app_config_rejects_unknown_widget_type(app_client):
         error_text = call_tool_expecting_error(
             app_client,
             "save_app_config",
-            {"itemId": item_id, "config": _config_body(widget="hologram")},
+            {"itemId": item_id, "config": _config_body(widget="hologram"), "expectedVersion": 1},
         )
 
     assert "hologram" in error_text
@@ -225,11 +225,11 @@ def test_save_app_config_expected_version_guards_stale_writes(app_client):
         assert "stale version" in error_text
         assert "version 2" in error_text
 
-        # sans expectedVersion : comportement historique (dernier écrivain gagne)
+        # REV-383 : expectedVersion est obligatoire (refus de schéma sans lui)
         last = call_tool(
             app_client,
             "save_app_config",
-            {"itemId": item_id, "config": _config_body(widget="list")},
+            {"itemId": item_id, "config": _config_body(widget="list"), "expectedVersion": 2},
         )
         assert last["version"] == 3
 
@@ -288,7 +288,7 @@ def test_save_app_config_by_group_viewer_errors(app_client):
         error_text = call_tool_expecting_error(
             app_client,
             "save_app_config",
-            {"itemId": item_id, "config": _config_body(widget="table")},
+            {"itemId": item_id, "config": _config_body(widget="table"), "expectedVersion": 1},
         )
 
     assert "not allowed" in error_text.lower()
@@ -298,7 +298,11 @@ def test_save_app_config_writes_audit_log_with_agent_actor(app_client):
     item_id, _ = _seed_config(app_client, owner_id=app_client.mock_user.id)
 
     with app_client:
-        call_tool(app_client, "save_app_config", {"itemId": item_id, "config": _config_body()})
+        call_tool(
+            app_client,
+            "save_app_config",
+            {"itemId": item_id, "config": _config_body(), "expectedVersion": 1},
+        )
 
     with app_client.session_factory() as session:
         from sqlalchemy import select
@@ -308,3 +312,12 @@ def test_save_app_config_writes_audit_log_with_agent_actor(app_client):
         rows = session.scalars(select(AuditLog).where(AuditLog.action == "config.update")).all()
         assert len(rows) == 1
         assert rows[0].actor_kind == "agent"
+
+
+def test_save_app_config_requires_expected_version(app_client):
+    item_id, _ = _seed_config(app_client, owner_id=app_client.mock_user.id)
+    with app_client:
+        error_text = call_tool_expecting_error(
+            app_client, "save_app_config", {"itemId": item_id, "config": _config_body()}
+        )
+    assert "expectedVersion" in error_text

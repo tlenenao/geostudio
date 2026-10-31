@@ -42,11 +42,11 @@
 | `run_alert_rule` | écriture | Defer an immediate evaluation of an AlertRule — mirrors, for a single rule, what sweep_alert_rules_task does for all due rules. Same route as REST since revue finale Vague C… |
 | `run_analytics_query` | lecture | Run a structured aggregate query against a dataset (source collection or arcgis) — mirrors POST /collections/{id}/aggregate and POST /datasets/{id}/arcgis/aggregate, same query… |
 | `run_pipeline` | écriture | Defer a run of a Pipeline — mirrors POST /pipelines/{id}/run. Only registered when CORE_ETL_ENABLED is on. SP-15a. `params` : valeurs des paramètres de run déclarés par le… |
-| `save_app_config` | écriture | Save (and version) the app/dashboard config for an item — mirrors PUT /configs/by-item/{id}. Pass `expectedVersion` (the `version` read with get_app_config) to refuse the write… |
+| `save_app_config` | écriture | Save (and version) the app/dashboard config for an item — mirrors PUT /configs/by-item/{id}. `expectedVersion` is REQUIRED (the `version` read with get_app_config): the write… |
 | `search_catalog` | lecture | Search the catalog (hybrid trigram + vector ranking on q) — items only, not collections. Same permissions/parameters as list_items; registered as its own tool for agent… |
 | `search_collections` | lecture | Search collections (hybrid trigram + vector ranking on q, same mechanism as search_catalog for items) — collections were never searchable from an agent before this tool… |
 | `service_area` | lecture | Isochrones for 1-10 origins at once (features carry origin_index and contour_minutes). Read-only. ARC-34. |
 | `set_sharing` | écriture | Set an item's sharing settings — mirrors PUT /items/{id}/sharing. |
 | `travel_matrix` | lecture | Distance (km) and duration (s) between each source and each target (at most 50 each, 1000 cells). Returns {"matrix": [[{"distance_km","duration_s"}]]}. Read-only. ARC-34. |
-| `update_item` | écriture | Update an item's catalog metadata — mirrors PATCH /items/{id} (same privilege guards: write access, kind privilege, and catalog.manage for `contentStatus`/`categories`). Pass… |
+| `update_item` | écriture | Update an item's catalog metadata — mirrors PATCH /items/{id} (same privilege guards: write access, kind privilege, and catalog.manage for `contentStatus`/`categories`).… |
 | `whoami` | lecture | Return the identity of the currently authenticated MCP caller — proves the OAuth handshake resolves to the same User the shell's REST API would resolve for the same Keycloak… |
