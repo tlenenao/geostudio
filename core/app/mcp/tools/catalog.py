@@ -145,6 +145,7 @@ def register(server: FastMCP, session_factory) -> None:
     async def update_item(
         ctx: Context,
         itemId: str,
+        expectedUpdatedAt: str,
         title: str | None = None,
         abstract: str | None = None,
         keywords: list[str] | None = None,
@@ -152,14 +153,13 @@ def register(server: FastMCP, session_factory) -> None:
         language: str | None = None,
         contentStatus: ContentStatus | None = None,
         categories: list[str] | None = None,
-        expectedUpdatedAt: str | None = None,
     ) -> ItemRead:
         """Update an item's catalog metadata — mirrors PATCH /items/{id}
         (same privilege guards: write access, kind privilege, and
-        catalog.manage for `contentStatus`/`categories`). Pass
-        `expectedUpdatedAt` (the item's `updatedAt` as last read) to refuse
-        the write if the item changed in between (same guard as the REST
-        If-Match header); omit it to overwrite. Publication and sharing stay
+        catalog.manage for `contentStatus`/`categories`). `expectedUpdatedAt`
+        is REQUIRED (the item's `updatedAt` as last read): the write is refused
+        if the item changed in between (same guard as the REST If-Match
+        header, REV-383). Publication and sharing stay
         on `set_sharing`."""
         if is_read_only_mode():
             raise ValueError("Mode démo : lecture seule, écritures désactivées.")

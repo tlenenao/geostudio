@@ -165,6 +165,7 @@ def test_reader_without_any_privilege_is_denied_on_save_app_config(app_client): 
             {
                 "itemId": item_id,
                 "config": {"kind": "app", "layout": {"type": "grid", "items": []}},
+                "expectedVersion": 1,
             },
         )
     assert "apps.manage" in error_text
@@ -252,6 +253,7 @@ def test_save_app_config_refuses_a_submitted_kind_that_diverges_from_the_item(ap
             "save_app_config",
             {
                 "itemId": item_id,
+                "expectedVersion": 1,
                 "config": {
                     "kind": "bookmark",
                     "bookmark": {"appId": bookmark_target_id, "pageId": "p1"},

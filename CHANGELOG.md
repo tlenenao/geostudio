@@ -20,6 +20,11 @@ sections below.
   third-party clients must solve the challenge. `CORE_PUBLIC_SUBMIT_POW_DISABLED=1` turns it
   off (tests/demos only, never production); the shipped value is `0` in the compose,
   `.env.example` and the Helm chart.
+- **`If-Match` is now mandatory on config and item writes** (REV-383): `PUT /v1/configs/{id}`,
+  `PUT /v1/configs/by-item/{id}` and `PATCH /v1/items/{id}` answer `428 Precondition Required`
+  (RFC 7807) without the header, `412` when stale; `If-Match: *` overwrites explicitly. MCP:
+  `save_app_config.expectedVersion` and `update_item.expectedUpdatedAt` are now required (`*`
+  accepted for the latter). Rollback, sharing and OGC feature writes are unchanged.
 - **Secrets to re-create**: blob secrets (Azure `accountName` format, GCS `token_uri`, mandatory
   `bucketUrl`) and SMTP secrets with `useTls=false` (non-`localhost` host); no automatic
   migration.

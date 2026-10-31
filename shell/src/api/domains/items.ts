@@ -187,7 +187,7 @@ export function createItemsMethods(base: ItemClientBase): ItemsMethods {
         `/items/${pk}`,
         body,
         undefined,
-        baseUpdatedAt ? { "If-Match": `"${baseUpdatedAt}"` } : undefined,
+        { "If-Match": baseUpdatedAt ? `"${baseUpdatedAt}"` : "*" }, // REV-383 : obligatoire
       );
     },
 

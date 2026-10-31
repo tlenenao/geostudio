@@ -90,9 +90,17 @@ def get_sharing_service(session: Session, *, item_id: str, user: User) -> Sharin
     )
 
 
+IF_MATCH_REQUIRED_DETAIL = (
+    "If-Match header required: send the version you last read (or * to overwrite explicitly)"
+)
+
+
 def parse_if_match(value: str | None) -> str | None:
-    """`If-Match: "<updatedAt>"` (ou `W/"…"`) ; absent ou `*` = pas de garde."""
-    if value is None or value.strip() == "*":
+    """`If-Match: "<updatedAt>"` (ou `W/"…"`). REV-383 : obligatoire (428 sinon,
+    REST comme MCP `expectedUpdatedAt`) ; `*` = écrasement explicite."""
+    if value is None:
+        raise HTTPException(status_code=428, detail=IF_MATCH_REQUIRED_DETAIL)
+    if value.strip() == "*":
         return None
     return value.strip().removeprefix("W/").strip('"')
 

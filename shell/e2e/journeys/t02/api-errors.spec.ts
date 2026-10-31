@@ -227,7 +227,7 @@ test.describe("t02 API : écritures concurrentes", () => {
     expect(dupes, `versions: ${versions.join(",")} (200: ${okCount})`).toBe(0);
   });
 
-  // Contrat REV-271 : sans If-Match la dernière écriture gagne (opt-in) ; avec If-Match périmé, 412.
+  // Contrat REV-271/REV-383 : If-Match obligatoire (428 sans lui) ; avec If-Match périmé, 412.
   test("t02-003 : une écriture fondée sur une version périmée (If-Match) est refusée (412)", async () => {
     const creator = await apiFor("creator");
     const { itemId } = await newApp(creator, "lost");

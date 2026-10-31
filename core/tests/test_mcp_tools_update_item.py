@@ -18,6 +18,7 @@ def test_update_item_sets_metadata_status_and_categories(app_client):
             "update_item",
             {
                 "itemId": item_id,
+                "expectedUpdatedAt": "*",
                 "title": "Nouveau titre",
                 "keywords": ["a", "b"],
                 "contentStatus": "authoritative",
@@ -33,7 +34,9 @@ def test_update_item_sets_metadata_status_and_categories(app_client):
 def test_update_item_refuses_a_stale_expected_updated_at(app_client):
     item_id = _seed_item(app_client, owner_id=app_client.mock_user.id)
     with app_client:
-        first = call_tool(app_client, "update_item", {"itemId": item_id, "title": "v1"})
+        first = call_tool(
+            app_client, "update_item", {"itemId": item_id, "title": "v1", "expectedUpdatedAt": "*"}
+        )
         error = call_tool_expecting_error(
             app_client,
             "update_item",
@@ -52,6 +55,16 @@ def test_update_item_refuses_a_stale_expected_updated_at(app_client):
 def test_update_item_on_an_unknown_item_errors(app_client):
     with app_client:
         error = call_tool_expecting_error(
-            app_client, "update_item", {"itemId": "nope", "title": "x"}
+            app_client, "update_item", {"itemId": "nope", "title": "x", "expectedUpdatedAt": "*"}
         )
     assert "not found" in error.lower()
+
+
+def test_update_item_requires_expected_updated_at(app_client):
+    # REV-383 : equivalent MCP de If-Match, obligatoire.
+    item_id = _seed_item(app_client, owner_id=app_client.mock_user.id)
+    with app_client:
+        error = call_tool_expecting_error(
+            app_client, "update_item", {"itemId": item_id, "title": "x"}
+        )
+    assert "expectedUpdatedAt" in error
