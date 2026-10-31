@@ -358,6 +358,8 @@ def test_save_app_config_tool_rejects_pipeline_update_when_etl_disabled_like_res
 
     with app_client:
         error_text = call_tool_expecting_error(
-            app_client, "save_app_config", {"itemId": item_id, "config": pipeline_body}
+            app_client,
+            "save_app_config",
+            {"itemId": item_id, "config": pipeline_body, "expectedVersion": 1},
         )
     assert "ETL capability disabled" in error_text

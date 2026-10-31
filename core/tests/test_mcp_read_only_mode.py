@@ -175,6 +175,7 @@ def test_save_app_config_refuses_in_read_only_mode(app_client, monkeypatch):
             {
                 "itemId": "does-not-exist",
                 "config": {"kind": "app", "layout": {"type": "grid", "items": []}},
+                "expectedVersion": 1,
             },
         )
     assert READ_ONLY_MESSAGE in error_text
