@@ -145,7 +145,7 @@ def test_save_app_config_rejects_extension_prop_outside_scope(app_client):
         error_text = call_tool_expecting_error(
             app_client,
             "save_app_config",
-            {"itemId": created["pk"], "config": _config_body("incidents")},
+            {"itemId": created["pk"], "config": _config_body("incidents"), "expectedVersion": 1},
         )
 
     assert "acme.gauge" in error_text
