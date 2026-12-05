@@ -59,6 +59,16 @@ describe("desktop-etl golden path", () => {
 
   // Le champ de paramètre est un <input> dans un <label> dont le texte débute
   // par le nom du paramètre (le doublon aria-label a été retiré, REV-226).
+  // Élément `tag` dont le texte vaut l'un des libellés (fr, en), quelle que soit
+  // la langue retenue par le shell. `contains` pour les statuts rendus dans une
+  // phrase, égalité stricte pour les boutons.
+  const label = (tag, texts, partial = false) =>
+    $(
+      `//${tag}[${texts
+        .map((txt) => (partial ? `contains(normalize-space(.), "${txt}")` : `normalize-space(.)="${txt}"`))
+        .join(" or ")}]`,
+    );
+
   const paramInput = (name) =>
     $(`//label[starts-with(normalize-space(.), "${name}")]//input`);
 
@@ -120,11 +130,12 @@ describe("desktop-etl golden path", () => {
     // features) mais le budget global doit couvrir ce pire cas de démarrage.
     this.timeout(180_000);
 
-    // 0. Langue : le shell suit `navigator.language` (L11, AUD-115) et le
-    // WebView2 des runners CI est en anglais, alors que les sélecteurs de ce
-    // test sont les libellés français. On épingle la préférence puis on recharge.
-    await browser.execute(() => localStorage.setItem("gs.locale", "fr"));
-    await browser.refresh();
+    // 0. Langue : le shell suit `navigator.language` (L11, AUD-115), anglais sur
+    // les runners CI. Les trois libellés traduits ci-dessous acceptent fr ET en
+    // (helper `label`) : plus de rechargement pour épingler la langue. Le
+    // `browser.refresh()` d'avant fermait la fenêtre WebView2 sur l'image
+    // windows-2022 de fin novembre 2026 (« no such window: target window
+    // already closed »).
 
     // 1. Signal de disponibilité : la palette n'apparaît qu'une fois la
     // connexion au sidecar établie et le catalogue d'op chargé -- doit
@@ -175,11 +186,11 @@ describe("desktop-etl golden path", () => {
     // 6. Enregistrement -- fait passer la page de /pipelines/new à
     // /pipelines/{pk}/edit (MemoryRouter), ce qui révèle le panneau
     // d'exécution (PipelineRunPanel n'est monté que si pk !== null).
-    const saveButton = await $("button=Enregistrer");
+    const saveButton = await label("button", ["Enregistrer", "Save"]);
     await saveButton.waitForEnabled({ timeout: 10_000 });
     await saveButton.click();
 
-    const runButton = await $("button=Exécuter");
+    const runButton = await label("button", ["Exécuter", "Run"]);
     await runButton.waitForExist({ timeout: 20_000 });
 
     // 7. Exécution.
@@ -196,7 +207,7 @@ describe("desktop-etl golden path", () => {
     // test échouait après 30s sur cette seule ligne, sans jamais atteindre
     // l'assertion de fichier plus bas. Préfixer par la balise réelle force
     // la vraie recherche de texte au lieu de la stratégie "link text".
-    const successStatus = await $("span*=Terminé");
+    const successStatus = await label("span", ["Terminé", "Completed"], true);
     await successStatus.waitForExist({ timeout: 30_000 });
 
     // 9. Preuve réelle : le fichier .gpkg a bien été écrit sur disque par le
