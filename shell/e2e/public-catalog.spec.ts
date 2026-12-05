@@ -37,8 +37,11 @@ test("catalogue public : liste, filtre par type, ouverture d'un site par son slu
   await expect(page.getByRole("heading", { name: "Carte ouverte" })).toBeVisible();
 
   await page.getByLabel("Type").selectOption("map");
+  // La liste se vide pendant le chargement, avant même l'envoi de la requête filtrée :
+  // on attend la requête elle-même puis le résultat filtré, jamais un état transitoire.
+  await expect.poll(() => seen).toContain("map");
+  await expect(page.getByRole("heading", { name: "Carte ouverte" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Portail ouvert" })).toHaveCount(0);
-  expect(seen).toContain("map");
 
   await page.getByLabel("Type").selectOption("site");
   await page.getByRole("button", { name: /Ouvrir/ }).click();

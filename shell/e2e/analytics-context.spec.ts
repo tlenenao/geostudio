@@ -2478,6 +2478,10 @@ test("a map with numeric color and size encodings shows a legend with both domai
 test("a click on a styled map feature still cross-filters a sibling table by pk (SP-14h)", async ({
   page,
 }) => {
+  // La boucle de clic ci-dessous a sa propre échéance de 30 s, APRÈS une préparation
+  // longue (app, deux sources, carte WebGL) : avec le budget par défaut (30 s pour
+  // tout le test), le budget global expirait pendant la boucle sous charge CI.
+  test.setTimeout(90_000);
   await mockCore(page);
   await page.route("**/collections/zones/schema", async (route) => {
     await route.fulfill({

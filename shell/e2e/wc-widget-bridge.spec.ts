@@ -57,8 +57,7 @@ test("un widget Web Component se pose dans le builder, suit le thème, émet un 
   await page.goto("/apps/9");
   const runtimeCounter = page.locator("gs-counter");
   await expect(runtimeCounter.getByText("0", { exact: true })).toBeVisible();
-  const color = await runtimeCounter.locator("span").evaluate((el) => getComputedStyle(el).color);
-  expect(color).toBe("rgb(255, 0, 0)");
+  await expect(runtimeCounter.locator("span")).toHaveCSS("color", "rgb(255, 0, 0)");
 
   await runtimeCounter.getByRole("button", { name: "+1" }).click();
   await runtimeCounter.getByRole("button", { name: "+1" }).click();

@@ -23,6 +23,5 @@ test("setting a theme color in the editor applies it in the runtime", async ({ p
   await page.goto("/apps/9");
   const button = page.getByRole("button", { name: "Bouton" });
   await expect(button).toBeVisible();
-  const bg = await button.evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(bg).toBe("rgb(255, 0, 0)");
+  await expect(button).toHaveCSS("background-color", "rgb(255, 0, 0)");
 });

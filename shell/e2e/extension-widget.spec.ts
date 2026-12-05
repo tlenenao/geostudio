@@ -62,8 +62,7 @@ test("un widget d'extension chargé dynamiquement par URL se pose dans le builde
   await page.goto("/apps/9");
   const runtimeGauge = page.locator("gauge-extension-widget");
   await expect(runtimeGauge.getByText("0", { exact: true })).toBeVisible();
-  const color = await runtimeGauge.locator("span").evaluate((el) => getComputedStyle(el).color);
-  expect(color).toBe("rgb(255, 0, 0)");
+  await expect(runtimeGauge.locator("span")).toHaveCSS("color", "rgb(255, 0, 0)");
 
   await runtimeGauge.getByRole("button", { name: "+1" }).click();
   await runtimeGauge.getByRole("button", { name: "+1" }).click();
