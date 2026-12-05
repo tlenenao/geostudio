@@ -25,6 +25,15 @@ sections below.
   (RFC 7807) without the header, `412` when stale; `If-Match: *` overwrites explicitly. MCP:
   `save_app_config.expectedVersion` and `update_item.expectedUpdatedAt` are now required (`*`
   accepted for the latter). Rollback, sharing and OGC feature writes are unchanged.
+- **Third-party images upgraded** (V7, [review](docs/revue/2026-12-05-v7-relecture-images.md)):
+  Keycloak 24.0.5 → 26.8.2, Martin 0.18 → 1.16.1, otel-lgtm 0.11.4 → 0.42.0 (Grafana 13),
+  pgbouncer 1.22 → 1.26.1, Node 22 → 26 (shell/appexport images), Go 1.24 → 1.26 (MinIO build).
+  **Keycloak migrates its schema in place on first start and cannot be downgraded: back up the
+  database first.** Its health endpoint moved to the management port (`9000`); a customised
+  compose or probe still pointing at `8080/health/ready` stays unhealthy forever. The admin
+  bootstrap variables are now `KC_BOOTSTRAP_ADMIN_USERNAME`/`_PASSWORD`. Martin's `--base-path`
+  flag is gone (now `base_path` in `martin-config.yaml`); a custom `otelcol-config.yaml` must use
+  the renamed `otlp_http`/`otlp_grpc` exporters.
 - **Secrets to re-create**: blob secrets (Azure `accountName` format, GCS `token_uri`, mandatory
   `bucketUrl`) and SMTP secrets with `useTls=false` (non-`localhost` host); no automatic
   migration.

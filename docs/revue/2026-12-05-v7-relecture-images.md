@@ -1,0 +1,101 @@
+# V7 — relecture avant montée de version des images tierces (2026-12-05)
+
+Voie V7 du plan `docs/superpowers/plans/2026-10-31-cloture-dettes-backlog.md`. Règle du plan : un
+rapport de relecture **avant** tout changement, puis un rejeu sur stack réelle pour chaque image.
+Toutes les affirmations ci-dessous ont été vérifiées contre l'image réelle (piège n°3), jamais
+contre la documentation amont.
+
+## Cibles retenues (et écarts au plan)
+
+| Image | Avant | Plan | Retenu | Pourquoi l'écart |
+|---|---|---|---|---|
+| Keycloak | 24.0.5 | 26 | **26.8.2** | dernier patch 26.x publié sur quay.io |
+| Martin | v0.18.0 | 1.16 | **1.16.1** | dernier patch ; tags 1.x sans préfixe `v` |
+| Node (shell, appexport ×2) | 22-slim | 25 | **26-slim** (26.14.0) | Node 25 est en fin de vie depuis juin 2026 ; 26 est le LTS actif (« Lithium ») |
+| grafana/otel-lgtm | 0.11.4 | 0.37 | **0.42.0** | dernier publié (compose + chart Helm) |
+| edoburu/pgbouncer | 1.22.1-p0 | 1.26 | **v1.26.1-p0** | tags désormais préfixés `v` |
+| golang (build MinIO) | 1.24-bookworm | 1.25 | **1.26-bookworm** | Go ne supporte que les deux dernières versions (1.27, 1.26) ; 1.25 est hors support |
+
+Node et golang sont épinglés par digest d'index multi-arch (`docker buildx imagetools inspect`).
+
+## Ruptures trouvées et correctifs
+
+### Keycloak 24 → 26
+
+1. **Santé déplacée sur l'interface de management (port 9000)** depuis Keycloak 25. Sur 26.8.2,
+   `GET :8080/health/ready` répond **404**, `:9000/health/ready` 200. Les deux sondes du compose
+   (dev et prod) seraient restées rouges en permanence, ce qui bloque tout `depends_on:
+   service_healthy`. En prod, le port 9000 hérite de `KC_HTTP_RELATIVE_PATH` :
+   `:9000/auth/health/ready` (vérifié). Les deux sondes passent sur 9000.
+2. **`kcadm.sh config credentials` ne lit plus le mot de passe sur stdin sans console** :
+   « Console is not active, but password is required ». L'exemple heredoc de `--help` ne marche
+   plus non plus. `scripts/install.sh` (étape admin) aurait échoué au bout de 30 essais. Correctif :
+   un `sh -c` du conteneur lit la ligne sur stdin et l'exporte en `KC_CLI_PASSWORD` (variable lue
+   par kcadm). Le mot de passe n'apparaît toujours ni en argument ni dans `ps` (P08.04, test
+   `test_install_never_passes_the_keycloak_admin_password_as_an_argument` inchangé et vert).
+3. `KEYCLOAK_ADMIN`/`KEYCLOAK_ADMIN_PASSWORD` sont dépréciés (KC-SERVICES0110), mais restent
+   fonctionnels. Le compose passe à `KC_BOOTSTRAP_ADMIN_USERNAME`/`_PASSWORD`. Les variables du
+   service `backup` du même nom sont propres à `backup.sh` : inchangées.
+
+Vérifié sans changement :
+- import du realm v24 (`keycloakVersion: 24.0.5`) dans une base vide ;
+- **migration d'une base créée par 24.0.5** (« migrated realm master/geostudio to 26.8.2 »),
+  à sens unique, donc sauvegarde avant montée ;
+- le jeton d'accès porte toujours `sub` (la migration à l'import ajoute le scope `basic`), ainsi
+  que `preferred_username`, `email`, `given_name`, `family_name` et `aud=geostudio-core`. Ce sont
+  les seuls claims que lit `core/app/auth/dependency.py` ;
+- hostname v2 en prod (`KC_HOSTNAME` nu, `/auth`, `xforwarded`) : issuer
+  `https://<hôte>/auth/realms/geostudio`, identique à 24 ;
+- `kcadm` get/update clients, `update -f -` sur `post.logout.redirect.uris`, create/get users ;
+- export partiel du realm par l'API admin (`backup.sh`).
+
+### Martin 0.18 → 1.16
+
+- **Le flag `--base-path` n'existe plus.** `--route-prefix` n'est pas équivalent : il déplace
+  aussi les routes servies, ce qui casserait le `stripprefix` Traefik et la sonde. La clé
+  `base_path: /admin/martin` de `martin-config.yaml` reproduit exactement l'ancien comportement
+  (TileJSON `…/admin/martin/t/{z}/{x}/{y}`, routes à la racine, vérifié).
+- Sonde `wget --spider /health` : `wget` est toujours présent, la sonde passe.
+- Métriques `/_/metrics` : mêmes noms (`martin_http_requests_total`,
+  `martin_http_requests_duration_seconds_bucket`) et même label
+  `endpoint="/{source_ids}/{z}/{x}/{y}"`, donc le dashboard et l'alerte SLO restent valides.
+
+### grafana/otel-lgtm 0.11 → 0.42 (Grafana 13.3.2, collecteur 0.166)
+
+- **Exportateurs du collecteur renommés** dans la config amont : `otlphttp/*` devient
+  `otlp_http/*`, `otlp/profiles` devient `otlp_grpc/profiles`. `deploy/observability/otelcol-config.yaml`
+  (qui remplace entièrement la config amont) est réaligné.
+- Vérifié sans changement : chemins de montage `/otel-lgtm/...` et de provisioning Grafana, `curl`
+  (sonde), les 4 dashboards GeoStudio + 9 règles + point de contact provisionnés, sous-chemin
+  (`/login` 301, `/admin/grafana/login` 200), anonyme Viewer (création de source de données 403,
+  P17.01).
+
+### pgbouncer 1.22 → 1.26
+
+Aucune rupture : mêmes variables d'environnement, `psql` présent, sonde `select 1` verte en
+`scram-sha-256`, uid 70.
+
+### Node 22 → 26
+
+**Rupture npm 11 (trouvée au rejeu, pas à la relecture)** : `npm ci` sous npm 11.21 refusait le
+lockfile (« Missing: minimatch@3.1.5 »). Le régénérer sous npm 11 ne suffisait pas : la dérogation
+scopée `"eslint-plugin-jsx-a11y": {"eslint": "$eslint", "minimatch": "^3.1.2"}` (posée en V8 pour
+faire accepter eslint 10 au pair `^3…^9` du plugin) est propagée par npm 11 au sous-arbre d'eslint,
+qui recevait alors `minimatch` 3 au lieu de sa 10 déclarée. Résultat : eslint plante dans
+`@eslint/config-array` (`pathMatches`), vérifié en conteneur. Correctif : `"eslint": "$eslint"`
+remonte à la racine des `overrides`, et le scope du plugin ne garde que `minimatch`. Le lockfile ne
+perd que `graphql` (pair optionnel de msw, inutilisé). `npm ci` et `eslint` sont verts sous npm 9
+(poste local), npm 10 (Node 22, CI) et npm 11 (Node 26, images).
+
+uid/gid 1001 libres (`getent`). La CI
+(`setup-node`) reste en Node 22 : la voie V7 ne porte que les images (hors périmètre, à aligner
+séparément si voulu).
+
+### golang 1.24 → 1.26 (build MinIO)
+
+Module Go pur : la toolchain plus récente compile `RELEASE.2025-10-15T17-29-55Z`. Vérifié par la
+reconstruction de l'image pendant le rejeu.
+
+## Rejeu sur stack réelle
+
+Voir la section « Résultats » ajoutée en fin de voie.
