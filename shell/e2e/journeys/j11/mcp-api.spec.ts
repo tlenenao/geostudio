@@ -137,7 +137,7 @@ test.describe("j11 MCP : permissions de l'utilisateur et parité REST", () => {
         ["get_item", { itemId: seed.appPk }],
         ["get_app_config", { itemId: seed.appPk }],
         ["get_sharing", { itemId: seed.appPk }],
-        ["save_app_config", { itemId: seed.appPk, config: cfg }],
+        ["save_app_config", { itemId: seed.appPk, config: cfg, expectedVersion: 1 }],
         ["set_sharing", { itemId: seed.appPk, sharing: { public: true, groups: [] } }],
       ] as const) {
         const r = await mcp.call(tool, args as any);
