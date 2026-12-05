@@ -8232,3 +8232,12 @@ Trois commits, un par point. Base de test : Docker indisponible (démon en erreu
 - **`create_bookmark`** : la rupture du `crossFilter` imbriqué est consignée dans `CHANGELOG.md` (Changed, section non publiée).
 - **Signature v2** : `app/webhook_signing.py` (`sign_v1`, `sign_v2`, `signature_headers`) factorise les deux émetteurs réels, `webhooks/delivery.py` (outbox : sert aussi le déclencheur S3, qui n'est qu'une source d'événements) et `alerts/notify.py` (alertes et rapports planifiés via `send_webhook`). v1 inchangée (`sha256=` du corps) ; v2 = `X-GeoStudio-Timestamp` (secondes Unix, recalculé à chaque tentative) + `X-GeoStudio-Signature-V2: v2=<HMAC(timestamp.corps)>`. Guide récepteur : fenêtre recommandée 5 minutes, comparaison en temps constant, déduplication par `X-GeoStudio-Delivery`.
 - **Piège de base** : le worktree de l'agent partait de `main` (44 commits derrière `dev`) ; rebasé sur `dev` avant la fin. `npm ci` à refaire après un changement de base (un `node_modules` périmé a produit une fausse erreur `onUnhandledFrame` de msw et 4 faux échecs vitest).
+
+## V7 — montée de version des images tierces (2026-12-05)
+
+Relecture puis rejeu : `docs/revue/2026-12-05-v7-relecture-images.md`. Ruptures trouvées contre les
+images réelles : santé Keycloak sur :9000, `kcadm` sans stdin, `--base-path` Martin retiré,
+exportateurs `otlp_http`/`otlp_grpc`, dérogation npm 11 (`091c8ffd`). Rejeu : 15 services `healthy`,
+`e2e-oidc/` vert (3 passés / 2 skippés), Grafana provisionné, MinIO compilé en go1.26.11. Le `.env`
+de dev ne permet pas `e2e-oidc/` sans `VITE_AUTH_MODE=oidc` + `CORE_LLM_PROVIDER=fake`. Non rejoués :
+images appexport, arm64, E2E mock complète. CI `setup-node` reste en Node 22 (hors périmètre).
