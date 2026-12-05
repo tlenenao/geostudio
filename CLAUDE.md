@@ -706,7 +706,7 @@ débloqué par SP-44 (cf. `### Livré` ci-dessus, `REV-095` clos).
 - **V11-1 `If-Match` obligatoire (REV-383)** — `PUT /configs{,/by-item}` et `PATCH /items` : 428 RFC 7807 sans l'en-tête, 412 si périmé, `*` = écrasement explicite ; MCP `save_app_config.expectedVersion`/`update_item.expectedUpdatedAt` exigés ; le shell envoie `*` sans version connue. Aucune migration. Détail dans l'archive.
 - **V11-2 rupture `create_bookmark`** — `crossFilter` imbriqué (datasetId → originSourceId → entrée) accepté et documenté au `CHANGELOG` (section non publiée), rien d'autre.
 - **V11-3 signature v2 des webhooks sortants** — `X-GeoStudio-Timestamp` + `X-GeoStudio-Signature-V2` (HMAC de `timestamp.corps`) en parallèle de la v1 inchangée, sur outbox/alertes/rapports (`app/webhook_signing.py`) ; guide récepteur `docs/guides/webhooks-signature.md` (fenêtre 5 min).
-- **V7 images tierces** — Keycloak 26.8.2 (santé sur :9000, `KC_CLI_PASSWORD`, `KC_BOOTSTRAP_ADMIN_*`), Martin 1.16.1 (`base_path` en config), otel-lgtm 0.42.0 (exportateurs renommés), pgbouncer v1.26.1-p0, Node 26, golang 1.26 ; rejeu stack réelle vert (`docs/revue/2026-12-05-v7-relecture-images.md`).
+- **V7 images tierces** — Keycloak 26.8.2 (santé sur :9000, `KC_CLI_PASSWORD`, `KC_BOOTSTRAP_ADMIN_*`), Martin 1.16.1 (`base_path` en config), otel-lgtm 0.42.0 (exportateurs renommés), pgbouncer v1.26.1-p0, Node 26, golang 1.26 ; rejeu stack réelle vert, défaut de redirection d'export corrigé, alertes Dependabot soldées (`docs/revue/2026-12-05-v7-relecture-images.md`).
 
 ### Conventions tranchées (2026-09-01)
 

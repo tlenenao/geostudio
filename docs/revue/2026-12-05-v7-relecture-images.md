@@ -135,5 +135,22 @@ Second passage (profils du `.env` : `export`, `appexport`, `observability`) :
 - Portes shell : lint, format, build, taille de bundle, vitest + couverture vertes. CI alignée sur
   Node 26 (`8bb308b6`).
 
-Non rejoués : arm64 (porte native `test-gate-arm64` de la release), suite E2E mock complète et suite
-cœur complète en local (jouées par la CI de la PR `dev` → `main`).
+Troisième passage, préparation de la mise en prod :
+
+- **Alertes Dependabot** (38 ouvertes sur `main`) : toutes celles encore présentes sur `dev` sont
+  corrigées (`1e91e3aa`, `70793dc1`). OpenTelemetry est monté au correctif minimal (1.45.3) : la
+  1.46 déprécie `opentelemetry._logs`, importé par l'instrumentation botocore 0.67b1. `pip-audit
+  --strict` est propre et la garde de licences passe (221 paquets).
+- **Test oublié par V11-1** (`32562836`) : `test_mcp_configs_bbox.py` et le parcours
+  `j11/mcp-api.spec.ts` appelaient encore `save_app_config` sans `expectedVersion`. La CI de la PR
+  aurait été rouge.
+- **Suite cœur complète** en 4 shards sur des bases configurées comme en CI (`wal_level=logical`,
+  wal2json) : 6 506 passés, 0 échec. Les 24 skips sont 3 connecteurs à tester manuellement et
+  21 tests Helm, rejoués ensuite avec `helm` 3.19 en conteneur (29 passés).
+- **Shell** : vitest, build, taille de bundle, lint ; `npm ci` + eslint sous npm 10 (Node 22) et
+  npm 11 (Node 26).
+- **Stack reconstruite** sur ces dépendances : 15+ services `healthy`, `e2e-oidc/` 3 passés,
+  `stack-smoke.sh` OK, rapports planifiés `done` sous OIDC.
+
+Non rejoués : arm64 (porte native `test-gate-arm64` de la release), suite E2E mock complète (jouée par
+la CI de la PR `dev` → `main`), compilation Tauri de `desktop-etl` (job `desktop-etl-webdriver`).

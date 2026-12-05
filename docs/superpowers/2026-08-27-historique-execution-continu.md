@@ -8241,3 +8241,11 @@ exportateurs `otlp_http`/`otlp_grpc`, dérogation npm 11 (`091c8ffd`). Rejeu : 1
 `e2e-oidc/` vert (3 passés / 2 skippés), Grafana provisionné, MinIO compilé en go1.26.11. Le `.env`
 de dev ne permet pas `e2e-oidc/` sans `VITE_AUTH_MODE=oidc` + `CORE_LLM_PROVIDER=fake`. Non rejoués :
 images appexport, arm64, E2E mock complète. CI `setup-node` reste en Node 22 (hors périmètre).
+
+Suite V7, préparation de la mise en prod (même jour). Défaut produit trouvé au rejeu : la redirection
+j04-015 (`pageId` inconnu) perdait `?exportRender=1`, donc un rapport planifié sur un signet à page
+périmée expirait à 120 s à chaque cron (`2d8ca977`). Test oublié par V11-1 (`32562836`). Alertes
+Dependabot soldées sur `dev` (OTel tenu à 1.45.3 : la 1.46 casse la collecte via l'instrumentation
+botocore 0.67b1). CI alignée Node 26. Suite cœur 6 506 passés, Helm 29, smoke et `e2e-oidc/` verts
+sur images reconstruites. Piège de session : `docker compose --profile X` remplace `COMPOSE_PROFILES`
+du `.env` (export-worker jamais démarré au premier rejeu).
