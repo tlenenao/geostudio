@@ -143,8 +143,12 @@ def test_validate_rejects_an_unsupported_version_and_a_missing_bounding_volume()
 
 
 def test_validate_rejects_a_deeply_nested_tileset_json():
+    # Rejeté proprement (jamais un RecursionError non géré), mais le motif dépend
+    # de la machine : depuis Python 3.14 la limite de récursion suit la pile C
+    # réelle. Pile courte -> « pas un JSON valide » ; pile large (runner CI) ->
+    # le JSON est lu puis refusé par le schéma 3D Tiles.
     deep = b"[" * 100_000 + b"]" * 100_000
-    with pytest.raises(Tileset3DValidationError, match="JSON"):
+    with pytest.raises(Tileset3DValidationError, match="JSON valide|schéma 3D Tiles"):
         _validate({"tileset.json": deep})
 
 
