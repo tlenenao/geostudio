@@ -162,6 +162,29 @@ test("redirige un pageId inconnu vers la racine de l'app (j04-015)", async () =>
   await waitFor(() => expect(screen.getByTestId("loc")).toHaveTextContent(/^\/apps\/9$/));
 });
 
+// Rapport planifié sur un signet dont la page n'existe plus : la redirection
+// j04-015 perdait ?exportRender=1, le worker d'export attendait 120 s un signal
+// qui ne venait jamais et chaque déclenchement du cron échouait en timeout.
+test("garde les paramètres d'URL (exportRender, ctx) en redirigeant un pageId inconnu", async () => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = {
+    getItem: vi.fn().mockResolvedValue(okItem),
+    getAppConfig: vi.fn().mockResolvedValue(config),
+  } as unknown as ItemClient;
+  render(
+    <QueryClientProvider client={qc}>
+      <ItemClientProvider client={client}>
+        <MemoryRouter initialEntries={["/apps/9/inconnue?exportRender=1&ctx=abc"]}>
+          <AppRuntimePage pk="9" pageId="inconnue" />
+          <LocationDisplay />
+        </MemoryRouter>
+      </ItemClientProvider>
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(screen.getByTestId("loc")).toHaveTextContent(/^\/apps\/9$/));
+  expect(screen.getByTestId("search")).toHaveTextContent("?exportRender=1&ctx=abc");
+});
+
 test("shows an access-denied message and never fetches the config when getItem fails", async () => {
   const getAppConfig = vi.fn().mockResolvedValue(config);
   renderRuntime({ getItem: vi.fn().mockRejectedValue(new Error("403")), getAppConfig });

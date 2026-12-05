@@ -180,8 +180,15 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
   }
   // j04-015 : un pageId inconnu (URL périmée) ne doit pas afficher en silence
   // la première page sous une URL trompeuse — on revient à la racine de l'app.
+  // Les paramètres sont gardés : sans ?exportRender=1, le rendu d'export d'un
+  // signet à page périmée n'aboutissait jamais (timeout du worker à 120 s).
   if (pageId && !getPages(query.data).some((p) => p.id === pageId)) {
-    return <Navigate replace to={`/apps/${encodeURIComponent(pk)}`} />;
+    return (
+      <Navigate
+        replace
+        to={{ pathname: `/apps/${encodeURIComponent(pk)}`, search: searchParams.toString() }}
+      />
+    );
   }
   // Fix round (finding I1): the export bar/button must show whenever
   // exportEnabled is true, regardless of interactions === "auto" — that flag
