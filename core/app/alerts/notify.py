@@ -11,8 +11,6 @@ its `X-GeoStudio-Signature` header, re-sent as-is on 307/308 — to another
 target. The upfront `assert_egress_allowed()` check gives a fast, clear
 failure before doing anything else."""
 
-import hashlib
-import hmac
 import json
 import smtplib
 from email.message import EmailMessage
@@ -28,6 +26,7 @@ from app.secrets import repository as secrets_repo
 from app.secrets.schemas import SMTP_LOCAL_HOSTS, smtp_tls_violation
 from app.secrets.smtp_send import send_smtp_message
 from app.users.models import User
+from app.webhook_signing import signature_headers
 
 
 class NotifyError(Exception):
@@ -71,12 +70,11 @@ def send_webhook(
         if secret is None or secret.kind != "bearer_token":
             raise NotifyError(f"signing secret '{channel.signingSecretName}' not usable")
         body = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode()
-        digest = hmac.new(secret.token.encode(), body, hashlib.sha256).hexdigest()
         request_kwargs = {
             "data": body,
             "headers": {
                 "Content-Type": "application/json",
-                "X-GeoStudio-Signature": f"sha256={digest}",
+                **signature_headers(body, secret.token),  # v1 inchangée + v2 horodatée
             },
         }
 

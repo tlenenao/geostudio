@@ -63,8 +63,8 @@ test("un widget hébergé sur une origine distincte (CORS) se charge, respecte l
   await page.goto("/apps/9");
   const runtimeWidget = page.locator("external-example-widget");
   await expect(runtimeWidget.getByText("0", { exact: true })).toBeVisible();
-  const color = await runtimeWidget.locator("span").evaluate((el) => getComputedStyle(el).color);
-  expect(color).toBe("rgb(0, 0, 255)");
+  // Le thème peut s'appliquer une frame après le premier rendu : assertion réessayée.
+  await expect(runtimeWidget.locator("span")).toHaveCSS("color", "rgb(0, 0, 255)");
 
   await runtimeWidget.getByRole("button", { name: "+1" }).click();
   await runtimeWidget.getByRole("button", { name: "+1" }).click();

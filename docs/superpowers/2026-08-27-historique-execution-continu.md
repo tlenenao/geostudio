@@ -8171,3 +8171,98 @@ Spec/plan : `docs/superpowers/specs|plans/2026-10-18-l8-collecte-terrain-offline
 ## Reliquats AUD, vague 3 (couloir C, 4e mission), 2026-10-19
 
 9 commits, aucune migration, specs courtes dans `docs/superpowers/specs/2026-10-19-couloir-c4-reliquats-specs-courtes.md`. Fermés/avancés : AUD-014 (lecteurs ; reste le téléchargement S3 en mémoire), 051 (relu, confirmé), 099 (backfill CDC par segments de 50 000, 4 créneaux d'agrégat par processus, attente 10 s puis 429 `Retry-After: 5`), 115 (fuseau utilisateur : défaut du `timeZone` d'agrégat, heure des e-mails, XLSX ; DCAT `@en` dépend de D8, RTL à décider), 126/127 (cliquet `shell/src/test/rawControlGuard.test.ts` + baseline JSON ; restent 16 fichiers à `className` dynamique et ~240 `<input>`), 059 (comparaison). Ouverts : 029 (SP à part), 129 rapport par fid, cross-filter multi-entrées (modèle `Record<dataset, Record<origine, entrée>>` spécifié), cache de tuiles et `collection_indexes`. Conflits de fusion avec L8 : `form.tsx` (`mediaAttrs` + `localizeField` gardés) et `test_xlsform_parser.py` (tests des deux côtés gardés). Les 5 tests CDC échouent sans `wal2json`/`wal_level=logical` : limite d'environnement.
+
+
+## V1 Relations (REV-371 à 375, 2026-10-31)
+
+Relecture du code (piège n°12) : `relations/service.py` (`check_write`, `check_rows`, `before_update`, `parent_key_blocker`, total `_matching` sous RLS, 422 sur `FilterError`), `collections/routes.py` (409 suppression avec relation, 409 PATCH `sensitiveFields`), `public_submit`, `ingestion/importer.py`, `pipelines/collection_writer.py` portaient déjà les gardes ; 25 tests relations verts sur base `gis_v1` dédiée. Falsification : retrait de `check_write` (soumission) et de la garde de suppression -> `test_aud165_approved_*` et `test_aud167_*` rouges. Jumelles listées : POST/PUT/restore REST (même `_replace`), soumission, import, writer, `replace`/`delete` de pipeline (`restricting_relation`), MCP (aucun écrivain direct). REV-403 reste ouverte pour ses autres jumelles (terrain3d, `/vsi*`, chaînes brutes, `.defer()` nus). Aucun code modifié.
+## Voie V2 base et migrations (REV-376…383), 2026-10-31
+
+Relecture du code d'abord (piège n°12) : REV-377 à 382 étaient déjà livrés (`env.py` timeouts, 0071
+concurrente, backfills 0005/0007, FK `NOT VALID`, `migration_guard.py`, `init.sql` hors prod) ;
+vérifiés, backlog réaligné. REV-376 : `list_changes_since` rejoue 30 s avant `since` (le client
+dédoublonne par `id`) ; test PostGIS réel. REV-383 : `If-Match` reste optionnel, 428 exigerait de
+migrer d'abord shell/MCP/clients. Aucune migration créée.
+## Voie V6 CI (REV-400/REV-321), 2026-10-31
+
+Constat (piège n°12) : `concurrency` PR et `timeout-minutes` déjà livrés ; `gh run list` : 51 échecs / 100 runs, dont 36 `pull_request` en échec. Cause du doublon : `push: [main, dev]` + `pull_request` sur la PR dev -> main. Correctif : `push: [main]` + `workflow_dispatch` (compromis : un push sur `dev` sans PR ouverte n'a plus de CI automatique). Échecs lus : `a11y-audit` (`Compte`, axe label-content-name-mismatch, SHA plus récent que la base de la voie, hors périmètre `shell/src`), `pip-audit` (core), `a11y-transverse` menu Actions (clic extérieur Radix perdu avant armement de l'écouteur, 3 retries rouges en CI, 15/15 verts en local) : clic rejoué par `expect().toPass`. Pas de falsification possible (non reproduit hors CI). Restent des `waitForTimeout` dans `collect-offline`, `touch-map`, `map-editor-leak`, `app-builder-delete-widget` (preuves d'absence) et dans les journeys (hors CI).
+## Voie V4 Desktop (REV-386 à 390), 2026-10-31
+
+Relecture du code : tout était déjà livré par `5afeefb4` (AUD-158 à 161 : jeton obligatoire, `Host`/`Origin`
+contrôlés, allowlist d'op au PUT/run/preview, `/vsi*` et `://` refusés, aperçu sans répertoire de writer,
+`read_*`/`glob` interdits, CSP Tauri non compilée ici faute de cargo) et le job WebDriver est vert sur
+dev/main. Aucun changement de code ; seuls les états du backlog sont soldés.
+## Voie V3 « Images et supply chain » (plan 2026-10-31-cloture-dettes-backlog), 2026-10-31
+
+Relecture avant tout : REV-384 (liste blanche de scripts dans `core/Dockerfile` et `export-worker`, test existant), REV-385 (cpus/pids_limit déjà dans le compose, seule la règle de test manquait, ajoutée), REV-394 (versions figées + HEALTHCHECK) et REV-395 (`MINIO_COMMIT` vérifié) étaient déjà faites. REV-393 : minio et titiler non-root déjà livrés ; postgis laissé root (entrypoint officiel qui drop vers `postgres` après chown du volume ; un `USER` statique exige un rejeu sur volume existant, stack non lancée ici). REV-392 : Dockerfile tous épinglés par digest ; images tierces du compose par tag exact, digest = décision liste B (non résolvable sans registre). Aucune migration.
+## V10 reliquats pré-release, 2026-10-31
+
+Relecture seule de REV-275/276/277/278/280/282/283 : chaque lettre codable est déjà dans le code (preuves dans les lignes `Relecture V10` du backlog) ; les specs `j06b-001/014/015/016`, `j06-012`, `j07-016`, `j02-005`, `j09b-009/011`, `j03-002`, `j08-009/012`, `j05-009` sont déjà des `test()`. Restent `bug()` : `t03-006` (build requis) et `t03-009` (décision produit). Reliquat unique : rejeux sur stack réelle. Aucun code, aucune migration.
+## Voie V9 « Reliquats AUD (A) », 2026-10-31
+
+Relecture du code avant d'écrire : 052 (popup CEL `popupContext` + DOMPurify), 056 (`tile_proxy.py`),
+récents ⌘K (119), `PUT /v1/admin/usage/limits` et le paramètre `invalidGeometry` étaient déjà livrés
+(piège n°12). Livré : AUD-059 cross-filter multi-entrées (`crossFilter: Record<dataset,
+Record<originSourceId, entrée>>`, `derivePatch` combine les widgets émetteurs, `normalizeCrossFilter`
+lit l'ancienne forme dans l'URL/les signets, `BookmarkPayload` imbriqué + `before`-validator côté cœur,
+OpenAPI/types régénérés, aucune migration ; l'entrée MCP `create_bookmark` exige la forme imbriquée).
+Non fait : 126/127 (~240 contrôles bruts), `jobs/common.py` (cadré : 18 importeurs, > 1 j), rapport par
+fid d'`invalidGeometry`, cache des tuiles MVT, généralisation de `HelpHint`.
+## Voie V5 « Core divers » (plan 2026-10-31-cloture-dettes-backlog), 2026-10-31
+
+5 commits, aucune migration, OpenAPI inchangée. Relecture d avant : REV-401 déjà corrigée sur 6 de ses 8 points, REV-403 `.defer()` nus déjà en `defer_resilient`, `/vsi*` déjà gardé (`readers2`, `runtime`), `reader.wfs` sans GDAL. Corrigé : compteurs horaires de soumission publique en Postgres (`pg_long_hit` ; piège trouvé en écrivant : la purge à fenêtre de 60 s du limiteur aurait effacé les compteurs horaires, d où le suffixe de groupe `:long` exclu de la purge, falsifié), cadence BAN partagée par seconde, `jsonb ||` pour les résultats de géocodage, `geocoding.routes -> roles` ajouté aux exemptions de couches, GetMap/WMTS anonymes en `public, max-age=60`, `hits` WFS en count capé, `public_error` sur tileset3d/terrain3d/ingestion/purge, libellé seul dans l audit `report.notify`, clé d upload d ingestion validée + 409 si rejouée (jumelle terrain3d), 404 sur contenu déprécié pour `/public/items/{id}` et `/public/sites/{slug}`. Laissé ouvert : `GET /v1/instance` public (décision produit), signature webhook sans horodatage (contrat sortant), `AppErrorBoundary` en français, budget lineage, focus `widget.js`, `.expect()` sidecar et `writer.file` CSV (voie V4), jumelles relations (voie V1). Pas de rejeu stack réelle (limiteur partagé jamais joué derrière PgBouncer).
+## V8 majeures du shell (plan 2026-10-31-cloture-dettes-backlog), 2026-10-31
+
+Un commit par majeure, chacune validée (tsc, lint, format, vitest 3434, build + taille). Charge initiale inchangée à 634,3 Ko (seuil 640 Ko, non relevé) avant et après.
+
+- **deck.gl 9.4** : le conflit d'install venait des pairs non déclarés (`@luma.gl/*` ~9.4, `@deck.gl/extensions`/`mesh-layers`, `@loaders.gl/core ~4.5`) et du lockfile qui figeait 9.3 ; déclarés en directs, entrées deck/luma/loaders/math/probe retirées du lockfile puis résolues. L'import dynamique prévu est sans objet : deck.gl n'était déjà pas dans la charge initiale (la hausse à 675 Ko de la PR fermée venait du pair `@loaders.gl/core` dupliqué).
+- **vitest 5** : vide les mocks avant chaque test, `EChart.test.tsx` capture l'appel `echarts.use` fait à l'import (falsifié).
+- **jsdom 30** : exige node ^22.22.2 (CI = dernière 22.x).
+- **msw 3** : `onUnhandledRequest` devient `onUnhandledFrame` ; handler `/health` par défaut ; `CatalogPage.test` garde toutes les URL (requêtes tardives entre tests).
+- **eslint 10 / @eslint/js 10 / react-hooks 7** : `eslint-plugin-jsx-a11y` n'a pas eslint 10 en pair, override npm `$eslint`. react-hooks 7 `recommended` ajoute 51 erreurs du compilateur React (set-state-in-effect 38, refs 11, purity, immutability) : seules `rules-of-hooks` et `exhaustive-deps` restent actives, reste à planifier. 3 corrections eslint 10.
+- **TypeScript 7 : REVERT.** tsc 7.0.2 passe après retrait de `baseUrl` dans `tsconfig.json`, mais `typescript-eslint` 8.67 lève « does not support TS 7.0 » (support attendu en TS >=7.1) et `openapi-typescript` déclare `typescript ^5`. À reprendre quand typescript-eslint supporte TS 7.
+- **react-router 7** : déjà en `^7.18` sur dev, rien à faire.
+- **lucide-static 1.61.0** : générateur relancé (140 icônes), version de licence mise à jour dans le test et les commentaires.
+
+## V11 décisions de Tanguy (If-Match obligatoire, rupture create_bookmark, signature v2), 2026-10-31
+
+Trois commits, un par point. Base de test : Docker indisponible (démon en erreur), donc uniquement la suite SQLite ; les tests `postgis` skippent.
+
+- **REV-383, `If-Match` obligatoire** : routes d'écriture concernées (inventaire par `grep` des appelants de `repo.update_config`/`update_item_service`) = `PUT /v1/configs/{id}`, `PUT /v1/configs/by-item/{id}`, `PATCH /v1/items/{id}` ; jumelles MCP : `save_app_config` (`expectedVersion` entier requis) et `update_item` (`expectedUpdatedAt` requis, placé avant les paramètres optionnels). Sans en-tête : 428 (`HTTPException`, rendu `application/problem+json` par le handler commun) ; `*` = écrasement explicite (`None` côté dépôt). Volontairement hors périmètre : `rollback` (geste explicite, REV-271), `/sharing`, écritures OGC Features (ETag propre, ARC-04), écritures internes du moteur de pipeline (`runtime.py` réécrit `dataset` sans utilisateur) et du moissonnage. Le copilote n'a pas d'outil d'écriture sur ces routes (allowlist = `create_item`/`create_form_app`). Shell : `ifMatchHeader(undefined)` renvoie `{"If-Match": "*"}` et `updateItem` envoie `*` sans `baseUpdatedAt` (première sauvegarde, titre d'un dataset fraîchement créé) ; tous les éditeurs qui connaissent leur version l'envoyaient déjà. Tests : le `conftest` injecte `If-Match: *` sur ces trois routes (fixture autouse, marqueur `strict_if_match` pour les tests de 428/412) plutôt que de réécrire ~140 appels ; `docs/guides/mcp-outils.md` régénéré. E2E stack réelle (`t02-003`, `j04-008`) : seuls les commentaires changent, non rejoués.
+- **`create_bookmark`** : la rupture du `crossFilter` imbriqué est consignée dans `CHANGELOG.md` (Changed, section non publiée).
+- **Signature v2** : `app/webhook_signing.py` (`sign_v1`, `sign_v2`, `signature_headers`) factorise les deux émetteurs réels, `webhooks/delivery.py` (outbox : sert aussi le déclencheur S3, qui n'est qu'une source d'événements) et `alerts/notify.py` (alertes et rapports planifiés via `send_webhook`). v1 inchangée (`sha256=` du corps) ; v2 = `X-GeoStudio-Timestamp` (secondes Unix, recalculé à chaque tentative) + `X-GeoStudio-Signature-V2: v2=<HMAC(timestamp.corps)>`. Guide récepteur : fenêtre recommandée 5 minutes, comparaison en temps constant, déduplication par `X-GeoStudio-Delivery`.
+- **Piège de base** : le worktree de l'agent partait de `main` (44 commits derrière `dev`) ; rebasé sur `dev` avant la fin. `npm ci` à refaire après un changement de base (un `node_modules` périmé a produit une fausse erreur `onUnhandledFrame` de msw et 4 faux échecs vitest).
+
+## V7 — montée de version des images tierces (2026-12-05)
+
+Relecture puis rejeu : `docs/revue/2026-12-05-v7-relecture-images.md`. Ruptures trouvées contre les
+images réelles : santé Keycloak sur :9000, `kcadm` sans stdin, `--base-path` Martin retiré,
+exportateurs `otlp_http`/`otlp_grpc`, dérogation npm 11 (`091c8ffd`). Rejeu : 15 services `healthy`,
+`e2e-oidc/` vert (3 passés / 2 skippés), Grafana provisionné, MinIO compilé en go1.26.11. Le `.env`
+de dev ne permet pas `e2e-oidc/` sans `VITE_AUTH_MODE=oidc` + `CORE_LLM_PROVIDER=fake`. Non rejoués :
+images appexport, arm64, E2E mock complète. CI `setup-node` reste en Node 22 (hors périmètre).
+
+Suite V7, préparation de la mise en prod (même jour). Défaut produit trouvé au rejeu : la redirection
+j04-015 (`pageId` inconnu) perdait `?exportRender=1`, donc un rapport planifié sur un signet à page
+périmée expirait à 120 s à chaque cron (`2d8ca977`). Test oublié par V11-1 (`32562836`). Alertes
+Dependabot soldées sur `dev` (OTel tenu à 1.45.3 : la 1.46 casse la collecte via l'instrumentation
+botocore 0.67b1). CI alignée Node 26. Suite cœur 6 506 passés, Helm 29, smoke et `e2e-oidc/` verts
+sur images reconstruites. Piège de session : `docker compose --profile X` remplace `COMPOSE_PROFILES`
+du `.env` (export-worker jamais démarré au premier rejeu).
+
+Suite V7, points ouverts soldés (2026-12-05) :
+- **e2e-windows rouge depuis fin novembre** : cause = Rust 1.100.1 (25 novembre). Compilée avec
+  cette version, l'app Tauri ferme sa fenêtre WebView2 dès le démarrage sous Windows. Bissection en
+  CI réelle sur branches jetables : ancien code vert du 31 octobre rouge sur le runner du jour ;
+  tauri-driver 2.1.0 + Rust 1.100.1 rouge ; tauri-driver 2.2.0 + Rust 1.99.1 vert. Rust épinglé
+  dans `desktop-etl/src-tauri/rust-toolchain.toml` + workflow. Premier diagnostic faux (le
+  `browser.refresh()` accusé à tort, `f4bba442`), corrigé par `2caf5728`. Leçon : un outil non
+  épinglé (Rust `stable`, `cargo install` sans version) change sous un workflow sans aucun commit.
+- **E2E instables** : 5 specs à lecture unique de style calculé (`evaluate(getComputedStyle)`) ou
+  d'un état transitoire, passées en assertions réessayées ; budget 30 s d'`analytics-context` égal à
+  l'échéance de sa propre boucle, porté à 90 s.
+- **glob** (GHSA-qxr8-q827-836c) : `@wdio` 10.2.0 + override `glob ^14.0.6` (mocha 12.0.3 dépend
+  encore de glob 13, API utilisée identique).
+- **arm64** : porte `test-gate-arm64` de release.yml rejouée avant la release, sur branche jetable :
+  migrations up/down, 6 531 passés, TiTiler et MinIO (go 1.26) construits et démarrés en arm64.
+- **commitlint** : 2 en-têtes V5 > 100 car. réécrits (force-push dev, sauvegarde locale).

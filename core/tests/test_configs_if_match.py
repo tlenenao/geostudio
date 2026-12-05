@@ -26,6 +26,9 @@ def client(monkeypatch, tmp_path):
     return c
 
 
+pytestmark = pytest.mark.strict_if_match
+
+
 @pytest.mark.parametrize("route", ["by-item", "by-id"])
 def test_stale_if_match_is_refused_with_412(client, route):
     created = client.post("/v1/configs", json={"title": "Carte", "config": _MAP}).json()
@@ -42,10 +45,14 @@ def test_stale_if_match_is_refused_with_412(client, route):
     # rien n'a été écrit par le refus :
     assert client.get(url).json()["version"] == 2
 
-    # sans en-tête (clients historiques) ou avec la version courante : accepté
-    assert client.put(url, json=_MAP).status_code == 200
+    # REV-383 : sans en-tête = 428 (RFC 7807), `*` = écrasement explicite, version courante OK
+    missing = client.put(url, json=_MAP)
+    assert missing.status_code == 428
+    assert missing.headers["content-type"].startswith("application/problem+json")
+    assert client.get(url).json()["version"] == 2
+    assert client.put(url, json=_MAP, headers={"If-Match": "*"}).status_code == 200
+    assert client.put(url, json=_MAP, headers={"If-Match": "4"}).status_code == 412
     assert client.put(url, json=_MAP, headers={"If-Match": "3"}).status_code == 200
-    assert client.put(url, json=_MAP, headers={"If-Match": "3"}).status_code == 412
 
 
 def test_invalid_if_match_is_a_400(client):

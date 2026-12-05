@@ -180,8 +180,8 @@ dependencies = [
                       # SQLAlchemy "databricks://" (entry point, aucun import
                       # explicite). Apache-2.0 (METADATA vérifié) ; tire
                       # databricks-sql-connector (Apache-2.0), thrift (Apache-2.0),
-                      # lz4 (BSD, wheel aarch64 présente), pybreaker (BSD) et épingle
-                      # oauthlib<4 (3.3.1, BSD-3).
+                      # lz4 (BSD, wheel aarch64 présente), pybreaker (BSD) et
+                      # oauthlib (BSD-3, >=4.0.1 depuis la 4.10).
     "pika>=1.4.4",  # voie E FME : writer/reader RabbitMQ (AMQP) — BSD-3-Clause.
 ]
 
@@ -248,6 +248,7 @@ markers = [
     "redshift_manual: nécessite un cluster Redshift réel (CORE_TEST_REDSHIFT_DSN) ; skippé sinon — manuel uniquement, jamais câblé en CI (REV-110)",
     "snowflake: nécessite un compte Snowflake réel (CORE_TEST_SNOWFLAKE_DSN) ; skippé sinon — JAMAIS câblé en CI (service cloud propriétaire, pas de sidecar auto-hébergeable équivalent) ; manuel uniquement",
     "playwright: nécessite le binaire Chromium (playwright install --with-deps chromium) ; skippé sinon",
+    "strict_if_match: désactive l'injection implicite de `If-Match: *` du conftest (REV-383)",
     "docker: nécessite un démon Docker réel (build local de l'image, jamais un pull) ; skippé sinon",
 ]
 
@@ -514,6 +515,8 @@ ignore_imports = [
     "app.apikeys.routes -> app.auth.dependency",
     "app.apikeys.routes -> app.roles.guards",  # REV-366 : routes admin sous admin.users.manage
     "app.apikeys.routes -> app.roles.privileges",
+    "app.geocoding.routes -> app.roles.guards",  # REV-398 : batch/jobs sous data.manage
+    "app.geocoding.routes -> app.roles.privileges",
     # ARC-24 (ADR 0022) : la synchro des groupes par claims s'exécute au login,
     # donc depuis app.auth.dependency (une seule arête, vers claim_sync).
     "app.auth.dependency -> app.sharing.claim_sync",

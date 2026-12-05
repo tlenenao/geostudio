@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### Upgrade notes for 0.2.0 (breaking changes since 0.1.0, consolidated)
 
 Read before upgrading from 0.1.0 ([upgrade runbook](docs/runbooks/2026-10-17-montee-de-version.md):
@@ -20,6 +22,20 @@ sections below.
   third-party clients must solve the challenge. `CORE_PUBLIC_SUBMIT_POW_DISABLED=1` turns it
   off (tests/demos only, never production); the shipped value is `0` in the compose,
   `.env.example` and the Helm chart.
+- **`If-Match` is now mandatory on config and item writes** (REV-383): `PUT /v1/configs/{id}`,
+  `PUT /v1/configs/by-item/{id}` and `PATCH /v1/items/{id}` answer `428 Precondition Required`
+  (RFC 7807) without the header, `412` when stale; `If-Match: *` overwrites explicitly. MCP:
+  `save_app_config.expectedVersion` and `update_item.expectedUpdatedAt` are now required (`*`
+  accepted for the latter). Rollback, sharing and OGC feature writes are unchanged.
+- **Third-party images upgraded** (V7, [review](docs/revue/2026-12-05-v7-relecture-images.md)):
+  Keycloak 24.0.5 → 26.8.2, Martin 0.18 → 1.16.1, otel-lgtm 0.11.4 → 0.42.0 (Grafana 13),
+  pgbouncer 1.22 → 1.26.1, Node 22 → 26 (shell/appexport images), Go 1.24 → 1.26 (MinIO build).
+  **Keycloak migrates its schema in place on first start and cannot be downgraded: back up the
+  database first.** Its health endpoint moved to the management port (`9000`); a customised
+  compose or probe still pointing at `8080/health/ready` stays unhealthy forever. The admin
+  bootstrap variables are now `KC_BOOTSTRAP_ADMIN_USERNAME`/`_PASSWORD`. Martin's `--base-path`
+  flag is gone (now `base_path` in `martin-config.yaml`); a custom `otelcol-config.yaml` must use
+  the renamed `otlp_http`/`otlp_grpc` exporters.
 - **Secrets to re-create**: blob secrets (Azure `accountName` format, GCS `token_uri`, mandatory
   `bucketUrl`) and SMTP secrets with `useTls=false` (non-`localhost` host); no automatic
   migration.
@@ -130,6 +146,10 @@ sections below.
 
 ### Changed
 
+- **MCP `create_bookmark` cross-filter shape (breaking)**: `crossFilter` is now nested
+  `datasetId → originSourceId → entry` (one entry per emitting widget) instead of the flat
+  `datasetId → entry`. An MCP client still sending the flat shape gets a validation error; stored
+  bookmarks in the old shape stay readable (tolerant read).
 - **OGC API Tiles URL order (SP-L6, breaking)**: the advertised tile template changed from
   `{z}/{x}/{y}` to the standard `{tileMatrix}/{tileRow}/{tileCol}`. Clients following the
   advertised template are unaffected; a client that hard-coded the old order silently gets
@@ -646,5 +666,6 @@ history this summarizes.
   check enforced on the equivalent REST routes — found and fixed during
   SP-8c's branch-final review.
 
-[Unreleased]: https://github.com/tlenenao/geostudio/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/tlenenao/geostudio/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/tlenenao/geostudio/releases/tag/v0.2.0
 [0.1.0]: https://github.com/tlenenao/geostudio/releases/tag/v0.1.0

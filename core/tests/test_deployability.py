@@ -866,6 +866,25 @@ def test_cdc_worker_is_bounded_by_default_and_titiler_concurrency_is_pinned():
         assert var in documented_env_vars(include_commented=False), var
 
 
+PIDS_DEFAULTS = {"postgis": "1024", "core": "1024", "worker": "1024", "export-worker": "2048",
+                 "cdc-worker": "512", "keycloak": "1024", "minio": "1024", "titiler": "512"}
+
+
+@pytest.mark.parametrize("service", sorted(MEM_LIMITS))
+def test_long_running_services_have_resolved_cpu_and_pids_limits(service):
+    """REV-385 (AUD-184) : mémoire seule ne borne ni un fork bomb ni la saturation CPU.
+    `cpus` et `pids_limit` à valeur RÉSOLUE sans `.env` + noms documentés (piège n°2)."""
+    svc = services(BASE)[service]
+    prefix = MEM_LIMITS[service][0].removesuffix("_MEM_LIMIT")
+    assert svc.get("cpus") is not None, f"service `{service}` sans cpus"
+    assert float(_resolve_effective_value(str(svc["cpus"]), f"{prefix}_CPUS")) > 0
+    assert svc.get("pids_limit") is not None, f"service `{service}` sans pids_limit"
+    pids = _resolve_effective_value(str(svc["pids_limit"]), f"{prefix}_PIDS_LIMIT")
+    assert pids == PIDS_DEFAULTS[service]
+    for var in (f"{prefix}_CPUS", f"{prefix}_PIDS_LIMIT"):
+        assert var in documented_env_vars(include_commented=True), var
+
+
 OTEL_ENTRYPOINTS = ("app.main", "app.jobs", "app.cdc")
 
 
@@ -1206,13 +1225,13 @@ def test_images_are_pinned():
 @pytest.mark.parametrize(
     "image",
     [
-        "edoburu/pgbouncer:1.22.1-p0",
-        "ghcr.io/maplibre/martin:v0.18.0",
+        "edoburu/pgbouncer:v1.26.1-p0",
+        "ghcr.io/maplibre/martin:1.16.1",
         "ghcr.io/developmentseed/titiler:0.18.4",
-        "grafana/otel-lgtm:0.11.4",
+        "grafana/otel-lgtm:0.42.0",
         "prometheuscommunity/postgres-exporter:v0.20.1",
         "traefik:v3.0.4",
-        "quay.io/keycloak/keycloak:24.0.5",
+        "quay.io/keycloak/keycloak:26.8.2",
         "tailscale/tailscale:v1.102.3",
     ],
 )
@@ -1362,7 +1381,7 @@ def _router_middlewares(labels: dict[str, str], router: str) -> list[str]:
 @pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
 def test_grafana_router_has_no_stripprefix_middleware(compose):
     """Exception délibérée à la recette martin/titiler (design admin-tools
-    §3, vérifié contre `grafana/otel-lgtm:0.11.4` réel) : Grafana sert déjà
+    §3, vérifié contre `grafana/otel-lgtm:0.42.0` réel) : Grafana sert déjà
     ses assets avec le préfixe `/admin/grafana` conservé
     (GF_SERVER_SERVE_FROM_SUB_PATH=true) — un stripprefix Traefik devant lui
     casserait le routage. Aucun middleware `stripprefix` (quel que soit le

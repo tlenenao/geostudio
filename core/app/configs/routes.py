@@ -32,6 +32,7 @@ from app.configs.widget_registry import validate_widget_types, with_warnings
 from app.db import get_session
 from app.items import repository as items_repo
 from app.items.models import Item
+from app.items.service import IF_MATCH_REQUIRED_DETAIL
 from app.roles.guards import require_privilege
 from app.roles.kind_registry import privilege_for_kind
 from app.sharing.authorization import can
@@ -58,9 +59,11 @@ class RollbackRequest(BaseModel):
 
 
 def _parse_if_match(value: str | None) -> int | None:
-    """`If-Match: "3"` (ou `W/"3"`, ou `3`) = version lue par le client ;
-    absent ou `*` = pas de garde (clients historiques)."""
-    if value is None or value.strip() == "*":
+    """`If-Match: "3"` (ou `W/"3"`, ou `3`) = version lue par le client.
+    REV-383 : l'en-tête est OBLIGATOIRE (428 sinon) ; `*` = écrasement explicite."""
+    if value is None:
+        raise HTTPException(status_code=428, detail=IF_MATCH_REQUIRED_DETAIL)
+    if value.strip() == "*":
         return None
     try:
         return int(value.strip().removeprefix("W/").strip('"'))

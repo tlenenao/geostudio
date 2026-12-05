@@ -4,10 +4,12 @@
 et la clé de test fixe du coffre de secrets (SP-15e, ci-dessous)."""
 
 import os
+import re
 import zlib
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 
 from app.db import make_session_factory
@@ -39,6 +41,29 @@ os.environ.setdefault("CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED", "true")
 # L8 : preuve de travail de la soumission publique éteinte par défaut dans la suite (le flag est
 # réservé aux tests) ; tests/test_pow.py et test_collect_kit.py la rallument explicitement.
 os.environ.setdefault("CORE_PUBLIC_SUBMIT_POW_DISABLED", "1")
+
+
+_WRITE_GUARDED = re.compile(r"^(/v1)?/(configs/(?!.*/rollback)[^/]+(/[^/]+)?|items/[^/]+)$")
+
+
+@pytest.fixture(autouse=True)
+def _implicit_if_match(request, monkeypatch):
+    """REV-383 : `If-Match` est obligatoire (428) sur PUT /configs et PATCH /items. La plupart des
+    tests n'exercent pas la concurrence : on leur injecte `If-Match: *` (écrasement explicite).
+    `@pytest.mark.strict_if_match` désactive l'injection (tests de 428/412)."""
+    if request.node.get_closest_marker("strict_if_match"):
+        return
+    original = TestClient.request
+
+    def patched(self, method, url, **kwargs):
+        if method.upper() in {"PUT", "PATCH"} and _WRITE_GUARDED.match(str(url).split("?")[0]):
+            headers = dict(kwargs.get("headers") or {})
+            if not any(k.lower() == "if-match" for k in headers):
+                headers["If-Match"] = "*"
+            kwargs["headers"] = headers
+        return original(self, method, url, **kwargs)
+
+    monkeypatch.setattr(TestClient, "request", patched)
 
 
 def shard_of(nodeid: str, total: int) -> int:

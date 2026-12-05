@@ -6,8 +6,6 @@ exponentiels ; événement abandonné après 24 h ou sur refus de son contenu ; 
 désactivée (événements gardés) seulement après une panne d'au moins 24 h + notification de
 son créateur. Appelée par le balayage périodique (`app.webhooks.jobs`)."""
 
-import hashlib
-import hmac
 import json
 import logging
 import time
@@ -24,6 +22,7 @@ from app.notifications import repository as notifications_repo
 from app.outbox.models import OutboundWebhook, OutboxEvent
 from app.secrets import repository as secrets_repo
 from app.users.models import User
+from app.webhook_signing import sign_v1, signature_headers
 
 logger = logging.getLogger(__name__)
 
@@ -53,8 +52,7 @@ def _now() -> datetime:
     return datetime.now(UTC).replace(tzinfo=None)
 
 
-def sign(body: bytes, key: str) -> str:
-    return "sha256=" + hmac.new(key.encode(), body, hashlib.sha256).hexdigest()
+sign = sign_v1  # nom historique conservé
 
 
 def _http_post(url: str, body: bytes, headers: dict) -> None:
@@ -100,7 +98,7 @@ def deliver_one(
                 "Content-Type": "application/json",
                 "X-GeoStudio-Event": event.event_type,
                 "X-GeoStudio-Delivery": event.id,
-                "X-GeoStudio-Signature": sign(body, secret.token),
+                **signature_headers(body, secret.token),  # v1 inchangée + v2 horodatée
             },
         )
     except Exception as exc:  # noqa: BLE001 — DeliveryError ou imprévu (déchiffrement…) : l'échec reste sur CETTE destination

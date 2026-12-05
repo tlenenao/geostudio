@@ -7,16 +7,18 @@
     "test": "wdio run wdio.conf.js"
   },
   "dependencies": {
-    "@wdio/cli": "^9.19.0"
+    "@wdio/cli": "^10.2.0"
   },
   "devDependencies": {
-    "@wdio/local-runner": "^9.19.0",
-    "@wdio/mocha-framework": "^9.19.0",
-    "@wdio/spec-reporter": "^9.19.0"
+    "@wdio/local-runner": "^10.2.0",
+    "@wdio/mocha-framework": "^10.2.0",
+    "@wdio/spec-reporter": "^10.2.0"
   },
   "overrides": {
     "basic-ftp": "^6.2.1",
     "serialize-javascript": "^7.0.5",
-    "@puppeteer/browsers": "^3.2.3"
+    "@puppeteer/browsers": "^3.2.3",
+    "minimatch": "^11.0.8",
+    "glob": "^14.0.6"
   }
 }
