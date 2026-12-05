@@ -119,4 +119,21 @@ Pour rejouer `e2e-oidc/` en local, le `.env` de dev ne suffit pas : il faut `VIT
 (shell) et `CORE_LLM_PROVIDER=fake` (core), câblés seulement dans le job CI. Sans eux, la page reste
 sur « session expirée » et le test copilote ne trouve pas le champ : ce ne sont pas des régressions V7.
 
-Non rejoués : images appexport (Node 26, profil `appexport`), arm64, suite E2E mock complète.
+Second passage (profils du `.env` : `export`, `appexport`, `observability`) :
+
+- `scripts/ci/stack-smoke.sh` (cœur en `mock`) : **OK**, avec nginx `.mjs`, import GeoJSON
+  presign→worker, lien de partage public, run de pipeline sur le lac, export d'app statique par le
+  runtime appexport en Node 26.
+- Export PNG + PDF d'une carte par `export-worker` (Playwright) : `done`, fichiers valides
+  (`\x89PNG`, `%PDF-1.4`).
+- **Défaut produit trouvé et corrigé** (`2d8ca977`) : un rapport planifié sur un signet dont la page
+  n'existe plus. La redirection j04-015 (`pageId` inconnu vers la racine de l'app) perdait
+  `?exportRender=1`, donc le shell ne levait jamais `data-export-ready`, le worker expirait à
+  120 s (« worker crashed or hung ») et chaque déclenchement du cron recommençait. Sur la base
+  locale, 2 rapports toutes les 5 min saturaient la file `export`. Après correctif : rendu prêt en
+  moins de 5 s, file vidée (22 PDF `done`).
+- Portes shell : lint, format, build, taille de bundle, vitest + couverture vertes. CI alignée sur
+  Node 26 (`8bb308b6`).
+
+Non rejoués : arm64 (porte native `test-gate-arm64` de la release), suite E2E mock complète et suite
+cœur complète en local (jouées par la CI de la PR `dev` → `main`).
