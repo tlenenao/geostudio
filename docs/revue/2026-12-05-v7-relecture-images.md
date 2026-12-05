@@ -152,5 +152,5 @@ Troisième passage, préparation de la mise en prod :
 - **Stack reconstruite** sur ces dépendances : 15+ services `healthy`, `e2e-oidc/` 3 passés,
   `stack-smoke.sh` OK, rapports planifiés `done` sous OIDC.
 
-Non rejoués : arm64 (porte native `test-gate-arm64` de la release), suite E2E mock complète (jouée par
-la CI de la PR `dev` → `main`), compilation Tauri de `desktop-etl` (job `desktop-etl-webdriver`).
+Points soldés ensuite : `e2e-windows` (Rust 1.100.1 casse la fenêtre WebView2 de l'app, Rust épinglé
+à 1.99.1, voir l'historique), E2E instables, alerte `glob`, porte arm64 rejouée avant release.

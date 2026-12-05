@@ -8249,3 +8249,20 @@ Dependabot soldées sur `dev` (OTel tenu à 1.45.3 : la 1.46 casse la collecte v
 botocore 0.67b1). CI alignée Node 26. Suite cœur 6 506 passés, Helm 29, smoke et `e2e-oidc/` verts
 sur images reconstruites. Piège de session : `docker compose --profile X` remplace `COMPOSE_PROFILES`
 du `.env` (export-worker jamais démarré au premier rejeu).
+
+Suite V7, points ouverts soldés (2026-12-05) :
+- **e2e-windows rouge depuis fin novembre** : cause = Rust 1.100.1 (25 novembre). Compilée avec
+  cette version, l'app Tauri ferme sa fenêtre WebView2 dès le démarrage sous Windows. Bissection en
+  CI réelle sur branches jetables : ancien code vert du 31 octobre rouge sur le runner du jour ;
+  tauri-driver 2.1.0 + Rust 1.100.1 rouge ; tauri-driver 2.2.0 + Rust 1.99.1 vert. Rust épinglé
+  dans `desktop-etl/src-tauri/rust-toolchain.toml` + workflow. Premier diagnostic faux (le
+  `browser.refresh()` accusé à tort, `f4bba442`), corrigé par `2caf5728`. Leçon : un outil non
+  épinglé (Rust `stable`, `cargo install` sans version) change sous un workflow sans aucun commit.
+- **E2E instables** : 5 specs à lecture unique de style calculé (`evaluate(getComputedStyle)`) ou
+  d'un état transitoire, passées en assertions réessayées ; budget 30 s d'`analytics-context` égal à
+  l'échéance de sa propre boucle, porté à 90 s.
+- **glob** (GHSA-qxr8-q827-836c) : `@wdio` 10.2.0 + override `glob ^14.0.6` (mocha 12.0.3 dépend
+  encore de glob 13, API utilisée identique).
+- **arm64** : porte `test-gate-arm64` de release.yml rejouée avant la release, sur branche jetable :
+  migrations up/down, 6 531 passés, TiTiler et MinIO (go 1.26) construits et démarrés en arm64.
+- **commitlint** : 2 en-têtes V5 > 100 car. réécrits (force-push dev, sauvegarde locale).
