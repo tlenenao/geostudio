@@ -45,6 +45,12 @@ if [ "$1" = "compose" ]; then
       service="$1"
       shift
       if [ "$service" = "keycloak" ]; then
+        # Authentification kcadm via `sh -c` (Keycloak 26 : mot de passe lu
+        # sur stdin par le shell du conteneur, passé par KC_CLI_PASSWORD).
+        if [ "$1" = "sh" ]; then
+          [ "${FAKE_KC_AUTH_FAILS:-0}" = "1" ] && exit 1
+          exit 0
+        fi
         sub="$2"
         case "$sub" in
           config)

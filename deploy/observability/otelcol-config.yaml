@@ -42,19 +42,19 @@ processors:
   batch:
 
 exporters:
-  otlphttp/metrics:
+  otlp_http/metrics:
     endpoint: http://127.0.0.1:9090/api/v1/otlp
     tls:
       insecure: true
-  otlphttp/traces:
+  otlp_http/traces:
     endpoint: http://127.0.0.1:4418
     tls:
       insecure: true
-  otlphttp/logs:
+  otlp_http/logs:
     endpoint: http://127.0.0.1:3100/otlp
     tls:
       insecure: true
-  otlp/profiles:
+  otlp_grpc/profiles:
     endpoint: http://127.0.0.1:4040
     tls:
       insecure: true
@@ -71,17 +71,17 @@ service:
     traces:
       receivers: [otlp]
       processors: [batch]
-      exporters: [otlphttp/traces]
+      exporters: [otlp_http/traces]
     metrics:
       # prometheus/geostudio ajouté par SP-10b, à côté de otlp et
       # prometheus/collector déjà présents par défaut.
       receivers: [otlp, prometheus/collector, prometheus/geostudio]
       processors: [batch]
-      exporters: [otlphttp/metrics]
+      exporters: [otlp_http/metrics]
     logs:
       receivers: [otlp]
       processors: [batch]
-      exporters: [otlphttp/logs]
+      exporters: [otlp_http/logs]
     profiles:
       receivers: [otlp]
-      exporters: [otlp/profiles]
+      exporters: [otlp_grpc/profiles]

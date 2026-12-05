@@ -52,7 +52,7 @@ services:
         -c max_slot_wal_keep_size=${PG_MAX_SLOT_WAL_KEEP_SIZE:-10GB}
 
   pgbouncer:
-    image: edoburu/pgbouncer:1.22.1-p0
+    image: edoburu/pgbouncer:v1.26.1-p0
     environment:
       DB_HOST: postgis
       DB_NAME: gis
@@ -68,7 +68,7 @@ services:
         condition: service_healthy
     networks: [gis-net]
     # Sonde vérifiée à l'exécution (SP-21) : psql existe dans cette image
-    # (`edoburu/pgbouncer:1.22.1-p0`). `-d pgbouncer` (console d'admin de
+    # (`edoburu/pgbouncer:v1.26.1-p0`). `-d pgbouncer` (console d'admin de
     # pgbouncer) échoue par conception ici — `admin_users` par défaut de
     # l'image est `postgres`, absent de `userlist.txt` (seul `gis` y est) ;
     # confirmé : "FATAL: not allowed". La base réelle `gis`, elle, se proxy
@@ -126,17 +126,18 @@ services:
   # ─── Serveurs de tuiles ────────────────────────────────
 
   martin:
-    image: ghcr.io/maplibre/martin:v0.18.0
+    image: ghcr.io/maplibre/martin:1.16.1
     environment:
       DATABASE_URL: postgresql://gis:${PG_PASSWORD}@pgbouncer:6432/gis
     volumes:
       - ./martin-config.yaml:/config.yaml
-    # --base-path (confirmé contre l'image réelle, v0.18.0 : "Set TileJSON
-    # URL path prefix") : Martin réécrit les URLs de tuiles de son propre
-    # TileJSON avec ce préfixe — cohérent avec le stripprefix Traefik du
-    # label admin-auth ci-dessous (Traefik retire /admin/martin avant de
-    # transmettre ; Martin le réintroduit lui-même dans ses réponses).
-    command: --config /config.yaml --base-path /admin/martin
+    # Préfixe /admin/martin des URLs TileJSON : clé `base_path` de
+    # martin-config.yaml. Le flag CLI `--base-path` (v0.18) n'existe plus en
+    # 1.x (vérifié contre `martin:1.16.1 --help`, V7) ; `--route-prefix`, son
+    # voisin, déplacerait AUSSI les routes servies (casserait le stripprefix
+    # Traefik ci-dessous et la sonde /health). `base_path` reproduit
+    # exactement l'ancien comportement (TileJSON réécrit, routes à la racine).
+    command: --config /config.yaml
     ports:
       # Port hôte 3010 (pas 3000) : 3000 est le port par défaut de la plupart
       # des serveurs de dev JS (Next.js, CRA, Vite avec ce choix...) et entre
@@ -155,8 +156,8 @@ services:
     depends_on:
       pgbouncer:
         condition: service_started
-    # Sonde vérifiée à l'exécution (SP-21) : image `martin:v0.18.0` sans
-    # curl (base Debian minimale + busybox) mais avec `wget` (busybox) et
+    # Sonde vérifiée à l'exécution (SP-21, revérifiée sur 1.16.1 en V7) :
+    # image sans curl mais avec `wget` (/usr/bin/wget) et
     # `/health` répond "OK" (confirmé en conteneur réel, martin branché sur
     # un vrai Postgres/PostGIS derrière pgbouncer). `localhost` échoue
     # ("Connection refused") : `/etc/hosts` résout `localhost` en `::1`
@@ -951,7 +952,7 @@ services:
   # défaut du collecteur embarqué (pas de fusion partielle) et lui ajoute
   # le scraping Prometheus de martin/postgres-exporter (cf. Task 2).
   otel-lgtm:
-    image: grafana/otel-lgtm:0.11.4
+    image: grafana/otel-lgtm:0.42.0
     profiles: ["observability"]
     restart: unless-stopped
     healthcheck:
@@ -973,7 +974,7 @@ services:
       # livré nulle part si jamais une règle non liée au test se
       # déclenchait avant configuration réelle par l'opérateur.
       GRAFANA_ALERT_WEBHOOK_URL: ${GRAFANA_ALERT_WEBHOOK_URL:-http://127.0.0.1:1/grafana-alert-webhook-not-configured}
-      # Rejoué en conteneur réel (grafana/otel-lgtm:0.11.4) pendant l'écriture
+      # Rejoué en conteneur réel (grafana/otel-lgtm:0.42.0) pendant l'écriture
       # de ce plan : avec SERVE_FROM_SUB_PATH=true, Grafana attend le
       # préfixe CONSERVÉ par le proxy (contrairement à Martin/Titiler
       # ci-dessus) — /login sans préfixe répond 301, /admin/grafana/login
@@ -1056,14 +1057,16 @@ services:
   # ─── Auth ──────────────────────────────────────────────
 
   keycloak:
-    image: quay.io/keycloak/keycloak:24.0.5
+    image: quay.io/keycloak/keycloak:26.8.2
     mem_limit: ${KEYCLOAK_MEM_LIMIT:-1536m}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
     cpus: ${KEYCLOAK_CPUS:-1}
     pids_limit: ${KEYCLOAK_PIDS_LIMIT:-1024}
     environment:
-      KEYCLOAK_ADMIN: admin
-      KEYCLOAK_ADMIN_PASSWORD: ${KC_PASSWORD}
+      # KEYCLOAK_ADMIN(_PASSWORD) est déprécié depuis Keycloak 26
+      # (KC-SERVICES0110) : variables d'amorçage du compte admin master.
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_PASSWORD}
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgis:5432/gis
       KC_DB_USERNAME: gis
@@ -1080,7 +1083,9 @@ services:
       postgis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8080 && echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q 'UP' <&3"]
+      # Keycloak >= 25 sert /health sur l'interface de management (9000),
+      # plus sur 8080 (404, vérifié contre 26.8.2 en V7).
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q 'UP' <&3"]
       interval: 10s
       timeout: 5s
       retries: 10
