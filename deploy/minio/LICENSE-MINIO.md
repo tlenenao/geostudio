@@ -52,7 +52,7 @@ sous-processus comme `mc` dans `deploy/backup/`.
 
 ## Image de base
 
-- **`golang:1.24-bookworm`** (étage de build, jeté — ne survit pas dans
+- **`golang:1.26-bookworm`** (étage de build, jeté — ne survit pas dans
   l'image publiée) — Go lui-même est `BSD-3-Clause`.
 - **`debian:bookworm-slim`** (étage final) — licences hétérogènes par
   paquet Debian, non auditées exhaustivement au-delà des deux paquets

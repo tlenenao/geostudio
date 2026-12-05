@@ -441,12 +441,15 @@ prompt_admin() {
   echo "Attente de Keycloak et authentification à l'API Admin..."
   local authenticated=false
   for _ in $(seq 1 30); do
-    # Mot de passe sur stdin (kcadm le lit quand --password est omis, vérifié
-    # contre keycloak 24.0.5) : jamais en argument de `docker compose exec`,
+    # Mot de passe sur stdin, jamais en argument de `docker compose exec`,
     # donc absent de `ps` et de l'historique d'audit Docker (P08.04).
-    if printf '%s\n' "$kc_password" | $COMPOSE exec -T keycloak "$kc" config credentials \
-        --server http://localhost:8080/auth --realm master \
-        --user admin --client admin-cli >/dev/null 2>&1; then
+    # Keycloak 26 : kcadm ne lit plus stdin sans console (« Console is not
+    # active, but password is required », vérifié contre 26.8.2 en V7) ; un
+    # `sh` du conteneur lit la ligne et la passe par KC_CLI_PASSWORD.
+    # shellcheck disable=SC2016 # variables développées dans le conteneur
+    if printf '%s\n' "$kc_password" | $COMPOSE exec -T keycloak sh -c \
+        'IFS= read -r KC_CLI_PASSWORD; export KC_CLI_PASSWORD; exec "$0" config credentials --server http://localhost:8080/auth --realm master --user admin --client admin-cli' \
+        "$kc" >/dev/null 2>&1; then
       authenticated=true
       break
     fi
@@ -482,7 +485,7 @@ prompt_admin() {
   # AUD-132 : le realm livré porte deux comptes de démo au mot de passe public
   # (alice/bob, Demo1234!) ; le flux mot de passe sur un client public permet
   # de s'en servir sans navigateur. Désactivés à chaque lancement (idempotent ;
-  # requête -q username/exact vérifiée en lecture sur Keycloak 24.0.5).
+  # requête -q username/exact vérifiée en lecture sur Keycloak 24.0.5 puis 26.8.2).
   local demo_user demo_id
   for demo_user in alice bob; do
     demo_id="$($COMPOSE exec -T keycloak "$kc" get users -r geostudio -q "username=${demo_user}" -q "exact=true" 2>/dev/null \
@@ -495,7 +498,7 @@ prompt_admin() {
   # post.logout.redirect.uris est un attribut imbriqué dont le nom contient
   # des points — `-s attributes.post\.logout\.redirect\.uris=...` et la
   # variante avec guillemets échouent SILENCIEUSEMENT (code 0, rien
-  # modifié, vérifié empiriquement contre un vrai Keycloak 24.0.5). Seul un
+  # modifié, vérifié empiriquement contre un vrai Keycloak 24.0.5 puis 26.8.2). Seul un
   # corps JSON via `-f -` fonctionne ; kcadm fait un merge partiel côté
   # serveur, donc un corps ne contenant que `attributes` ne touche à rien
   # d'autre sur le client (vérifié : redirectUris/clientId/enabled

@@ -1225,13 +1225,13 @@ def test_images_are_pinned():
 @pytest.mark.parametrize(
     "image",
     [
-        "edoburu/pgbouncer:1.22.1-p0",
-        "ghcr.io/maplibre/martin:v0.18.0",
+        "edoburu/pgbouncer:v1.26.1-p0",
+        "ghcr.io/maplibre/martin:1.16.1",
         "ghcr.io/developmentseed/titiler:0.18.4",
-        "grafana/otel-lgtm:0.11.4",
+        "grafana/otel-lgtm:0.42.0",
         "prometheuscommunity/postgres-exporter:v0.20.1",
         "traefik:v3.0.4",
-        "quay.io/keycloak/keycloak:24.0.5",
+        "quay.io/keycloak/keycloak:26.8.2",
         "tailscale/tailscale:v1.102.3",
     ],
 )
@@ -1381,7 +1381,7 @@ def _router_middlewares(labels: dict[str, str], router: str) -> list[str]:
 @pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
 def test_grafana_router_has_no_stripprefix_middleware(compose):
     """Exception délibérée à la recette martin/titiler (design admin-tools
-    §3, vérifié contre `grafana/otel-lgtm:0.11.4` réel) : Grafana sert déjà
+    §3, vérifié contre `grafana/otel-lgtm:0.42.0` réel) : Grafana sert déjà
     ses assets avec le préfixe `/admin/grafana` conservé
     (GF_SERVER_SERVE_FROM_SUB_PATH=true) — un stripprefix Traefik devant lui
     casserait le routage. Aucun middleware `stripprefix` (quel que soit le
