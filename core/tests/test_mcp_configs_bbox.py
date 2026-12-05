@@ -233,7 +233,7 @@ def test_save_app_config_via_mcp_recomputes_item_bbox_without_http_route(app_cli
         result = call_tool(
             app_client,
             "save_app_config",
-            {"itemId": item_id, "config": _map_config("t_mcp_bbox_b")},
+            {"itemId": item_id, "config": _map_config("t_mcp_bbox_b"), "expectedVersion": 1},
         )
     assert result["config"]["map"]["layers"][0]["collectionId"] == "t_mcp_bbox_b"
 
