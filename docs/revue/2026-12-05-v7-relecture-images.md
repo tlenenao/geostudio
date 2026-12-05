@@ -98,4 +98,25 @@ reconstruction de l'image pendant le rejeu.
 
 ## Rejeu sur stack réelle
 
-Voir la section « Résultats » ajoutée en fin de voie.
+### Résultats (2026-12-05, commit `d642aac6`)
+
+`docker compose --profile observability up -d --build` sur un poste WSL2 (amd64) : les 15 services
+`healthy` sur les nouvelles images (keycloak 26.8.2, martin 1.16.1, otel-lgtm 0.42.0, pgbouncer
+v1.26.1-p0, shell et MinIO reconstruits).
+
+| Image | Preuve |
+|---|---|
+| Keycloak 26.8.2 | sondes 9000 vertes ; `e2e-oidc/` : 3 passés / 2 skippés (connexion, déconnexion, copilote 25 tours sans 422 sous jeton OIDC réel) ; `kcadm` avec `KC_CLI_PASSWORD` lu sur stdin : `get clients` OK |
+| Martin 1.16.1 | `/health` OK ; TileJSON `…/admin/martin/{source}/{z}/{x}/{y}` (`base_path`) ; `martin_http_requests_total` exposée |
+| otel-lgtm 0.42.0 | aucune erreur de config du collecteur au démarrage ; Grafana 13.3.2 : 4 dashboards GeoStudio + 9 règles provisionnés, création de source anonyme 403 ; derrière Traefik HTTPS, 403 sans cookie `gs_admin_session` (passerelle SP-32, attendu) |
+| pgbouncer v1.26.1-p0 | `core` (via `pgbouncer:6432`) `/health` : `database: ok` |
+| Node 26 (shell) | build `npm ci` + `vite build` dans l'image, shell `healthy` ; runtime nginx (Node au build seulement) |
+| golang 1.26 (MinIO) | `minio --version` : `RELEASE.2025-10-15T17-29-55Z`, `go1.26.11` |
+
+Portes cœur : `test_deployability.py` + `test_install_script.py` : 237 passés.
+
+Pour rejouer `e2e-oidc/` en local, le `.env` de dev ne suffit pas : il faut `VITE_AUTH_MODE=oidc`
+(shell) et `CORE_LLM_PROVIDER=fake` (core), câblés seulement dans le job CI. Sans eux, la page reste
+sur « session expirée » et le test copilote ne trouve pas le champ : ce ne sont pas des régressions V7.
+
+Non rejoués : images appexport (Node 26, profil `appexport`), arm64, suite E2E mock complète.
