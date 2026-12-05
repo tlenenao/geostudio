@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### Upgrade notes for 0.2.0 (breaking changes since 0.1.0, consolidated)
 
 Read before upgrading from 0.1.0 ([upgrade runbook](docs/runbooks/2026-10-17-montee-de-version.md):
@@ -664,5 +666,6 @@ history this summarizes.
   check enforced on the equivalent REST routes — found and fixed during
   SP-8c's branch-final review.
 
-[Unreleased]: https://github.com/tlenenao/geostudio/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/tlenenao/geostudio/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/tlenenao/geostudio/releases/tag/v0.2.0
 [0.1.0]: https://github.com/tlenenao/geostudio/releases/tag/v0.1.0
