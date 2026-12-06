@@ -595,7 +595,9 @@ def test_every_compose_substitution_is_documented():
 # secret partagé aurait été redondante. Le mécanisme reste déclaré, pas
 # retiré : point d'extension pour une future dérive de même classe (nom
 # documenté, jamais consommé).
-DOCUMENTED_BUT_UNWIRED_EXEMPTIONS: set[str] = set()
+# GEOSTUDIO_SIZE (OPS-12) : lue par scripts/install.sh, qui écrit les plafonds du préréglage ;
+# aucun service compose ne la consomme.
+DOCUMENTED_BUT_UNWIRED_EXEMPTIONS: set[str] = {"GEOSTUDIO_SIZE"}
 
 
 def test_every_documented_env_var_is_wired_or_declared_inert():
@@ -745,19 +747,19 @@ def test_worker_has_a_resolved_memory_limit():
     est documenté pour l'opérateur."""
     raw = services(BASE)["worker"].get("mem_limit")
     assert raw is not None, "service `worker` sans mem_limit"
-    assert _resolve_effective_value(str(raw), "WORKER_MEM_LIMIT") == "1536m"
+    assert _resolve_effective_value(str(raw), "WORKER_MEM_LIMIT") == "1024m"
     assert "WORKER_MEM_LIMIT" in documented_env_vars(include_commented=False)
 
 
 # AUD-031/184 puis OPS-12 : bornes par défaut taillées pour la VM de référence (8 Go / 40 Go).
 MEM_LIMITS = {
-    "postgis": ("PG_MEM_LIMIT", "1536m"),
+    "postgis": ("PG_MEM_LIMIT", "1280m"),
     "core": ("CORE_MEM_LIMIT", "1024m"),
-    "worker": ("WORKER_MEM_LIMIT", "1536m"),
+    "worker": ("WORKER_MEM_LIMIT", "1024m"),
     "export-worker": ("EXPORT_WORKER_MEM_LIMIT", "1g"),
-    "cdc-worker": ("CDC_WORKER_MEM_LIMIT", "1g"),
-    "keycloak": ("KEYCLOAK_MEM_LIMIT", "1280m"),
-    "minio": ("MINIO_MEM_LIMIT", "512m"),
+    "cdc-worker": ("CDC_WORKER_MEM_LIMIT", "640m"),
+    "keycloak": ("KEYCLOAK_MEM_LIMIT", "1024m"),
+    "minio": ("MINIO_MEM_LIMIT", "384m"),
     "titiler": ("TITILER_MEM_LIMIT", "1g"),
 }
 
@@ -787,7 +789,7 @@ def test_postgis_memory_settings_are_tunable_and_fit_its_limit():
     ):
         assert f"-c {flag}=${{{var}:-" in cmd, flag
         assert var in documented_env_vars(include_commented=False), var
-    assert "${PG_SHARED_BUFFERS:-512MB}" in cmd
+    assert "${PG_SHARED_BUFFERS:-384MB}" in cmd
     # Revue finale SP-L3 (I3) : 64MB × 4 parallèles sous une borne de 2g.
     assert "${PG_WORK_MEM:-16MB}" in cmd
     assert "${PG_MAX_PARALLEL_WORKERS_PER_GATHER:-2}" in cmd
@@ -803,21 +805,50 @@ def test_postgis_bounds_the_wal_a_replication_slot_can_retain():
     assert "PG_MAX_SLOT_WAL_KEEP_SIZE" in documented_env_vars(include_commented=False)
 
 
-# 8 Go − ~1,1 Go pour l'OS, Docker et les petits services non bornés (shell, traefik, pgbouncer).
-VM_REFERENCE_BUDGET_MIB = 6912
+# Source unique des préréglages (OPS-12/X1-bis) : lue aussi par scripts/install.sh.
+SIZING_PRESETS = REPO / "deploy/sizing/presets.env"
+# Place réservée à `etl-worker` (couloir ETL, pas encore créé) dans chaque préréglage ; à retirer
+# d'ici quand le service existe (il sera alors compté par la boucle, via ETL_WORKER_MEM_LIMIT).
+ETL_RESERVED_MIB = {"mini": 1536, "standard": 2560}
 
 
-def test_default_memory_limits_fit_the_reference_vm():
-    """OPS-12 : la somme des plafonds des services lancés SANS profil tient dans la VM de
-    référence (deploy/proxmox/terraform : 8 Go). .env.example est copié tel quel par
-    bootstrap-env.sh : ses valeurs SONT les valeurs effectives, elles doivent égaler les défauts."""
+def _preset(name: str) -> dict[str, str]:
+    out = {}
+    for line in SIZING_PRESETS.read_text().splitlines():
+        if line.startswith(f"{name}."):
+            key, value = line[len(name) + 1 :].split("=", 1)
+            out[key] = value
+    return out
+
+
+def test_mini_preset_is_what_compose_and_env_example_ship():
+    """Le préréglage par défaut (mini) = défauts du compose = valeurs de .env.example (copié par
+    bootstrap-env.sh) : trois lieux, une seule table."""
     env = dict(re.findall(r"^([A-Z0-9_]+)=(.*)$", ENV_EXAMPLE.read_text(), re.MULTILINE))
-    total = 0
+    assert env["GEOSTUDIO_SIZE"] == "mini"
+    for key, value in _preset("mini").items():
+        if key != "BUDGET_MIB" and not key.endswith("_CPUS"):  # CPUS : lignes commentées
+            assert env.get(key) == value, f".env.example {key}={env.get(key)} ≠ mini {value}"
+    for name, svc in services(BASE).items():
+        cpus = str(svc.get("cpus", ""))
+        var = re.search(r"\$\{(\w+_CPUS):-", cpus)
+        if var and var.group(1) in _preset("mini"):
+            assert _resolve_effective_value(cpus, var.group(1)) == _preset("mini")[var.group(1)]
+    for name, (var, default) in MEM_LIMITS.items():
+        if name in DEFAULT_SERVICES:
+            assert _preset("mini")[var] == default, var
+
+
+@pytest.mark.parametrize("size", ["mini", "standard"])
+def test_default_memory_limits_fit_the_reference_vm(size):
+    """OPS-12 : la somme des plafonds du préréglage pour les services lancés SANS profil, plus la
+    place réservée à etl-worker, tient dans la VM du préréglage (mini : 8 Go ; standard : 16 Go)."""
+    preset = _preset(size)
+    total = ETL_RESERVED_MIB[size] * 2**20
     for name in sorted(DEFAULT_SERVICES & set(MEM_LIMITS)):
-        var, default = MEM_LIMITS[name]
-        assert env.get(var) == default, f".env.example {var}={env.get(var)} ≠ défaut {default}"
-        total += _bytes(_resolve_effective_value(str(services(BASE)[name]["mem_limit"]), var))
-    assert total <= VM_REFERENCE_BUDGET_MIB * 2**20, f"{total / 2**20:.0f} Mio > budget"
+        total += _bytes(preset[MEM_LIMITS[name][0]])
+    budget = int(preset["BUDGET_MIB"])
+    assert total <= budget * 2**20, f"{size}: {total / 2**20:.0f} Mio > budget {budget}"
 
 
 def test_cdc_wal_alert_fires_before_the_slot_is_invalidated():
@@ -858,11 +889,11 @@ def test_duckdb_memory_limit_is_well_below_the_container_limit(service):
 
 
 def test_cdc_worker_is_bounded_by_default_and_titiler_concurrency_is_pinned():
-    """Revue finale SP-L3 (C1/I1) puis AUD-184. cdc-worker : plafond par défaut 1g
+    """Revue finale SP-L3 (C1/I1) puis AUD-184. cdc-worker : plafond par défaut 640m
     (wal2json v2 : une ligne par message, backfill en flux). titiler : gunicorn = 1 worker par cœur de l'hôte sans WEB_CONCURRENCY."""
     assert _resolve_effective_value(
         str(services(BASE)["cdc-worker"]["mem_limit"]), "CDC_WORKER_MEM_LIMIT"
-    ) == "1g"
+    ) == "640m"
     env = services(BASE)["titiler"]["environment"]
     assert _resolve_effective_value(str(env["WEB_CONCURRENCY"]), "TITILER_WEB_CONCURRENCY") == "2"
     assert "GDAL_CACHEMAX" in env

@@ -165,6 +165,8 @@ def install_workdir(tmp_path):
     (work / "scripts").mkdir(parents=True)
     shutil.copy(INSTALL_SH, work / "scripts/install.sh")
     shutil.copy(ENV_EXAMPLE, work / ".env")
+    (work / "deploy/sizing").mkdir(parents=True)
+    shutil.copy(REPO / "deploy/sizing/presets.env", work / "deploy/sizing/presets.env")
     return work
 
 
@@ -676,3 +678,60 @@ def test_install_keeps_an_external_routing_url(install_workdir, fake_bin_path):
     assert "CORE_ROUTING_URL=http://routing.example:8002" in (
         (install_workdir / ".env").read_text().splitlines()
     )
+
+
+def _env_of(work):
+    return dict(
+        line.split("=", 1)
+        for line in (work / ".env").read_text().splitlines()
+        if "=" in line and not line.startswith("#")
+    )
+
+
+def _preset(name):
+    out = {}
+    for line in (REPO / "deploy/sizing/presets.env").read_text().splitlines():
+        if line.startswith(f"{name}.") and not line.startswith(f"{name}.BUDGET_MIB="):
+            key, value = line[len(name) + 1 :].split("=", 1)
+            out[key] = value
+    return out
+
+
+def test_install_writes_the_standard_preset_values(install_workdir, fake_bin_path):
+    """OPS-12 : GEOSTUDIO_SIZE=standard écrit TOUTES les valeurs du préréglage dans .env."""
+    result, _ = _run_install(
+        install_workdir, fake_bin_path, extra_env={"GEOSTUDIO_SIZE": "standard"}
+    )
+    assert result.returncode == 0, result.stderr
+    env = _env_of(install_workdir)
+    expected = _preset("standard")
+    assert expected["PG_MEM_LIMIT"] != _preset("mini")["PG_MEM_LIMIT"]
+    assert {k: env.get(k) for k in expected} == expected
+    assert env["GEOSTUDIO_SIZE"] == "standard"
+
+
+def test_install_rewrites_the_caps_when_the_preset_changes_and_keeps_manual_tuning_otherwise(
+    install_workdir, fake_bin_path
+):
+    _run_install(install_workdir, fake_bin_path, extra_env={"GEOSTUDIO_SIZE": "standard"})
+    # Même préréglage : un réglage manuel survit.
+    env_file = install_workdir / ".env"
+    env_file.write_text(env_file.read_text().replace("PG_MEM_LIMIT=3g", "PG_MEM_LIMIT=5g"))
+    _run_install(install_workdir, fake_bin_path, extra_env={"GEOSTUDIO_SIZE": "standard"})
+    assert _env_of(install_workdir)["PG_MEM_LIMIT"] == "5g"
+    # Bascule : toutes les valeurs de `mini` reviennent.
+    result, _ = _run_install(install_workdir, fake_bin_path, extra_env={"GEOSTUDIO_SIZE": "mini"})
+    assert result.returncode == 0, result.stderr
+    env = _env_of(install_workdir)
+    expected = _preset("mini")
+    assert {k: env.get(k) for k in expected} == expected
+    assert env["GEOSTUDIO_SIZE"] == "mini"
+    # INSTALL_YES sans GEOSTUDIO_SIZE : le préréglage courant est gardé.
+    _run_install(install_workdir, fake_bin_path)
+    assert _env_of(install_workdir)["GEOSTUDIO_SIZE"] == "mini"
+
+
+def test_install_rejects_an_unknown_preset(install_workdir, fake_bin_path):
+    result, _ = _run_install(install_workdir, fake_bin_path, extra_env={"GEOSTUDIO_SIZE": "xxl"})
+    assert result.returncode == 1
+    assert "GEOSTUDIO_SIZE" in result.stderr

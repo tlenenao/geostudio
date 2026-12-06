@@ -227,6 +227,46 @@ ensure_image_version() {
 
 ensure_image_version
 
+apply_sizing_preset() {
+  # OPS-12 (X1-bis) : préréglage de dimensionnement. Source unique des valeurs :
+  # deploy/sizing/presets.env (`<préréglage>.<VARIABLE>=<valeur>`). Choix : GEOSTUDIO_SIZE
+  # (non interactif), sinon question (INSTALL_YES=1 : on garde celui de .env, `mini` à défaut).
+  # Les plafonds ne sont réécrits QUE si le préréglage change (un réglage manuel survit aux
+  # relances du même préréglage ; un `.env` sans GEOSTUDIO_SIZE compte comme un changement).
+  local file=deploy/sizing/presets.env
+  local current wanted names
+  current="$(grep '^GEOSTUDIO_SIZE=' .env | tail -1 | cut -d= -f2- || true)"
+  names="$(sed -n 's/^\([a-z]*\)\.BUDGET_MIB=.*/\1/p' "$file" | paste -sd'|' -)"
+  wanted="${GEOSTUDIO_SIZE:-}"
+  if [ -z "$wanted" ]; then
+    wanted="${current:-mini}"
+    if [ "${INSTALL_YES:-0}" != "1" ]; then
+      echo ""
+      read -r -p "Dimensionnement (${names//|/ / }; mini = VM 8 Go, standard = VM 16 Go) [${wanted}] : " reply
+      wanted="${reply:-$wanted}"
+    fi
+  fi
+  if ! grep -q "^${wanted}\.BUDGET_MIB=" "$file"; then
+    echo "✗ GEOSTUDIO_SIZE='${wanted}' inconnu (attendu : ${names//|/, })." >&2
+    exit 1
+  fi
+  if [ "$wanted" != "$current" ]; then
+    local line
+    while IFS= read -r line; do
+      case "$line" in "${wanted}."*=*) ;; *) continue ;; esac
+      line="${line#"${wanted}".}"
+      case "${line%%=*}" in *_MIB) continue ;; esac
+      set_env_var "${line%%=*}" "${line#*=}"
+    done <"$file"
+    set_env_var GEOSTUDIO_SIZE "$wanted"
+    echo "✓ Dimensionnement : préréglage ${wanted} appliqué à .env (docker compose up -d pour en tenir compte)."
+  else
+    echo "✓ Dimensionnement : préréglage ${wanted} (inchangé)."
+  fi
+}
+
+apply_sizing_preset
+
 configure_otel_export() {
   # docker-compose.yml exporte inconditionnellement core/worker/cdc-worker
   # vers otel-lgtm:4318 — sans le profil `observability` démarré, cet hôte

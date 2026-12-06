@@ -167,7 +167,7 @@ core:
 
 worker:
   replicas: 1
-  concurrency: 4                    # CORE_WORKER_CONCURRENCY du compose
+  concurrency: 4                    # = préréglage compose « standard » (mini : 2)
   terminationGracePeriodSeconds: 300  # CORE_WORKER_STOP_GRACE du compose (AUD-027)
   gracefulTimeoutSeconds: 270       # CORE_WORKER_GRACEFUL : --shutdown-graceful-timeout
   queues: [ingestion, search, cdc, etl, tileset3d, terrain3d, raster, appexport, harvest, dataexport]

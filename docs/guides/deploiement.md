@@ -43,18 +43,24 @@ Vérifier l'authenticité des images avant de démarrer :
 
 ## Dimensionnement
 
-Les plafonds par défaut (`*_MEM_LIMIT` de `.env`) visent la VM de référence **8 Go / 40 Go**
-(4 vCPU) en mode « mini » (sans profil) : postgis 1,5 Go, core 1 Go, worker 1,5 Go,
-cdc-worker 1 Go, Keycloak 1,25 Go, MinIO 0,5 Go (6,75 Go bornés). Chaque profil ajouté
-coûte de la mémoire : `raster` +1 Go, `export` +1 Go, `observability` ~1,5 Go, `routing`
-selon l'extrait OSM. Au-delà de 8 Go, relever d'abord `PG_MEM_LIMIT` avec
-`PG_SHARED_BUFFERS` (~25 %) et `PG_EFFECTIVE_CACHE_SIZE`, puis `WORKER_MEM_LIMIT`.
+Deux préréglages, choisis par `GEOSTUDIO_SIZE` (table unique : [`deploy/sizing/presets.env`](../../deploy/sizing/presets.env)) :
 
-| Taille | RAM / disque | Réglages |
-|---|---|---|
-| S (défaut) | 8 Go / 40 Go | valeurs de `.env.example`, au plus un profil lourd |
-| M | 16 Go / 100 Go | `PG_MEM_LIMIT=4g`, `PG_SHARED_BUFFERS=1GB`, `PG_EFFECTIVE_CACHE_SIZE=3GB`, `WORKER_MEM_LIMIT=3g`, `PG_MAX_SLOT_WAL_KEEP_SIZE=10GB` |
-| L | 32 Go / 250 Go | `PG_MEM_LIMIT=8g`, `PG_SHARED_BUFFERS=2GB`, `PG_EFFECTIVE_CACHE_SIZE=6GB`, `WORKER_MEM_LIMIT=6g`, `CORE_MEM_LIMIT=2g`, `PG_MAX_SLOT_WAL_KEEP_SIZE=20GB` |
+| Préréglage | VM | postgis | core | worker (concurrence) | cdc-worker | Keycloak | MinIO | Réservé à `etl-worker` |
+|---|---|---|---|---|---|---|---|---|
+| `mini` (défaut) | 8 Go / 40 Go / 4 vCPU | 1280 Mo | 1 Go | 1 Go (2) | 640 Mo | 1 Go | 384 Mo | 1,5 Go |
+| `standard` | 16 Go / 100 Go / 8 vCPU | 3 Go | 1,5 Go | 2 Go (4) | 2 Go | 1,5 Go | 512 Mo | 2,5 Go |
+
+Les plafonds couvrent les services lancés sans profil ; chaque profil ajouté coûte de la mémoire
+en plus (`raster` +1 Go, `export` +1 Go, `observability` ~1,5 Go, `routing` selon l'extrait OSM) :
+en `mini`, au plus un profil lourd. Le préréglage fixe aussi `PG_SHARED_BUFFERS`,
+`PG_EFFECTIVE_CACHE_SIZE`, `PG_MAX_SLOT_WAL_KEEP_SIZE`, `CORE_WORKER_CONCURRENCY` et les `*_CPUS`.
+
+**Changer de préréglage** : passer `GEOSTUDIO_SIZE` à `standard` (ou `mini`) dans `.env`, relancer
+`scripts/install.sh` (il réécrit tous les plafonds du préréglage ; en non interactif :
+`GEOSTUDIO_SIZE=standard scripts/install.sh`), puis `docker compose up -d`. Relancer l'installeur
+avec le même préréglage ne touche pas aux plafonds : un réglage manuel (`PG_MEM_LIMIT=…`) survit,
+mais est écrasé au changement de préréglage. Au-delà de 16 Go, relever d'abord `PG_MEM_LIMIT` avec
+`PG_SHARED_BUFFERS` (~25 %) et `PG_EFFECTIVE_CACHE_SIZE`, puis `WORKER_MEM_LIMIT`.
 
 ## Après l'installation
 
