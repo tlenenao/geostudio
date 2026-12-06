@@ -103,8 +103,8 @@ tar -xzf restored.tar.gz
 ## 2. Démarrer uniquement la base de données
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d postgis pgbouncer minio
-docker compose -f docker-compose.yml -f docker-compose.prod.yml ps postgis minio
+docker compose up -d postgis pgbouncer minio
+docker compose ps postgis minio
 # attendre "healthy" avant de continuer
 ```
 
@@ -118,7 +118,7 @@ scriptées ensemble par `deploy/backup/restore.sh`, embarqué dans l'image
 ce que les commandes recopiées à la main ci-dessous ne garantissent pas :
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm \
+docker compose run --rm \
   -v "$(pwd)/<horodatage>:/backup/restore:ro" \
   --entrypoint /usr/local/bin/restore.sh backup <horodatage>
 ```
@@ -129,7 +129,7 @@ de version d'image), les commandes détaillées ci-dessous restent le chemin
 de dépannage documenté, étape par étape :
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm \
+docker compose run --rm \
   -v "$(pwd)/<horodatage>:/backup/restore:ro" --no-deps --entrypoint sh backup \
   -c "PGPASSWORD=\$PG_PASSWORD pg_restore -h postgis -U gis -d gis --clean --if-exists --no-owner /backup/restore/postgres.dump"
 ```
@@ -167,11 +167,11 @@ script est disponible dans l'image `backup` en service.
 l'image en service) :
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm --no-deps --entrypoint sh backup -c "
+docker compose run --rm --no-deps --entrypoint sh backup -c "
   mc alias set local http://minio:9000 \$MINIO_USER \$MINIO_PASSWORD
   mc mb --ignore-existing local/\$S3_THUMBNAILS_BUCKET local/\$S3_UPLOADS_BUCKET local/\$S3_CDC_BUCKET local/\$S3_TILESET3D_BUCKET local/\$S3_TERRAIN3D_BUCKET local/\$S3_MAPICONS_BUCKET local/\$S3_ATTACHMENTS_BUCKET
 "
-docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm \
+docker compose run --rm \
   -v "$(pwd)/<horodatage>/minio:/backup/restore-minio:ro" --no-deps --entrypoint sh backup -c "
   mc alias set local http://minio:9000 \$MINIO_USER \$MINIO_PASSWORD
   for b in /backup/restore-minio/*/; do
@@ -225,7 +225,7 @@ relisible via `mc ls` après coup).
 ## 5. Démarrer le reste de la stack
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+docker compose up -d
 ```
 
 Keycloak redémarre avec `--import-realm` : le realm `geostudio` existe déjà

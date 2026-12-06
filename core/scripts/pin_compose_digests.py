@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """Génère, au release, l'override compose qui épingle les images GeoStudio par digest
-(ADR 0014) : `docker compose -f docker-compose.yml -f docker-compose.prod.yml
--f docker-compose.digests.yml up`. Les digests viennent des fichiers
+(ADR 0014) : `COMPOSE_FILE="$(grep ^COMPOSE_FILE= .env | cut -d= -f2-):docker-compose.digests.yml"
+docker compose up` (l'overlay digests s'ajoute à COMPOSE_FILE de .env : un `-f` ferait ignorer
+l'overlay d'entrée réseau). Les digests viennent des fichiers
 `<image>.digest` écrits par `_build-and-push.yml` — jamais écrits à la main.
 Depuis OPS-04 les images vivent dans la base ET la prod : les deux sont lues.
 

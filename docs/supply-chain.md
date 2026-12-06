@@ -34,8 +34,9 @@ cosign verify \
   ghcr.io/tlenenao/geostudio-core:vX.Y.Z
 ```
 
-Pour épingler par digest : `docker compose -f docker-compose.yml -f docker-compose.prod.yml
--f docker-compose.digests.yml up -d` avec le fichier joint à la release. Le SBOM d'une
+Pour épingler par digest : `COMPOSE_FILE="$(grep ^COMPOSE_FILE= .env | cut -d= -f2-):docker-compose.digests.yml"
+docker compose up -d` avec le fichier joint à la release (jamais `-f` : il ferait ignorer
+l'overlay d'entrée réseau de `COMPOSE_FILE`). Le SBOM d'une
 image se vérifie avec `gh attestation verify oci://ghcr.io/tlenenao/geostudio-core:vX.Y.Z
 --repo tlenenao/geostudio`.
 

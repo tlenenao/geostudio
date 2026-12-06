@@ -81,7 +81,7 @@ l'instance pour lire le détail.
 
 Une fois la stack en ligne :
 1. `curl -I https://<nom *.ts.net>/` → répond en HTTPS.
-2. `ssh -i ~/.ssh/geostudio_oci ubuntu@<instance_public_ip> 'cd geostudio && docker compose -f docker-compose.yml -f docker-compose.prod.yml restart'` → tous les services remontent.
+2. `ssh -i ~/.ssh/geostudio_oci ubuntu@<instance_public_ip> 'cd geostudio && docker compose restart'` → tous les services remontent.
 3. Connexion réelle sur l'URL publique avec le compte admin, écriture d'une donnée, relecture.
 4. Vérifier que seuls les services du compose par défaut (et des profils activés dans `geostudio_profiles`) apparaissent dans `docker compose ps` sur cette instance.
 5. `tofu destroy` puis `tofu apply` + re-run Ansible → cycle rejouable de bout en bout sans intervention manuelle au-delà de ce README.

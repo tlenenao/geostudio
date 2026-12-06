@@ -938,3 +938,92 @@ def test_install_accepts_an_explicit_no_alert_waiver(install_workdir, fake_bin_p
     )
     assert result.returncode == 0, result.stderr
     assert "ne préviendra personne" in result.stderr
+
+
+def test_install_rerun_keeps_ingress_profiles_and_proxy_settings(install_workdir, fake_bin_path):
+    """I1 (revue T5) : un 2e passage minimal reprend l'état persisté au lieu de le réécrire."""
+    first, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={
+            "INSTALL_INGRESS": "proxy",
+            "INSTALL_HTTP_BIND": "0.0.0.0:8081",
+            "INSTALL_TRUSTED_PROXY_IPS": "10.1.2.3/32",
+            "INSTALL_PROFILES": "observability,raster",
+            "FAKE_COMPOSE_PROFILES": "observability\nraster",
+        },
+        unset_env=["TS_AUTHKEY"],
+    )
+    assert first.returncode == 0, first.stderr
+    second, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"FAKE_COMPOSE_PROFILES": "observability\nraster"},
+        unset_env=["TS_AUTHKEY", "INSTALL_INGRESS", "INSTALL_PROFILES"],
+    )
+    assert second.returncode == 0, second.stderr
+    env = _env(install_workdir)
+    assert "COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:deploy/ingress/proxy.yml" in env
+    assert "COMPOSE_PROFILES=observability,raster" in env
+    assert "GEOSTUDIO_HTTP_BIND=0.0.0.0:8081" in env
+    assert "TRUSTED_PROXY_IPS=10.1.2.3/32" in env
+
+
+def test_install_rerun_keeps_the_acme_email(install_workdir, fake_bin_path):
+    acme = {"INSTALL_INGRESS": "acme", "INSTALL_ACME_EMAIL": "ops@test.example"}
+    first, _ = _run_install(
+        install_workdir, fake_bin_path, extra_env=acme, unset_env=["TS_AUTHKEY"]
+    )
+    assert first.returncode == 0, first.stderr
+    second, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        unset_env=["TS_AUTHKEY", "INSTALL_ACME_EMAIL"],
+        extra_env={"INSTALL_INGRESS": "acme"},
+    )
+    assert second.returncode == 0, second.stderr
+    assert "ACME_EMAIL=ops@test.example" in _env(install_workdir)
+
+
+def test_install_non_interactive_without_ingress_fails_instead_of_blocking(
+    install_workdir, fake_bin_path
+):
+    result, _ = _run_install(install_workdir, fake_bin_path, unset_env=["INSTALL_INGRESS"])
+    assert result.returncode == 1
+    assert "INSTALL_INGRESS requis" in result.stderr
+
+
+@pytest.mark.parametrize("trusted", ["*", "0.0.0.0/0", "::/0", "10.0.0.1/32,0.0.0.0/0"])
+def test_install_refuses_a_wide_open_trusted_proxy_list(install_workdir, fake_bin_path, trusted):
+    result, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"INSTALL_INGRESS": "proxy", "INSTALL_TRUSTED_PROXY_IPS": trusted},
+        unset_env=["TS_AUTHKEY"],
+    )
+    assert result.returncode == 1
+    assert "ne peut pas faire confiance à tout le monde" in result.stderr
+
+
+def test_ingress_overlays_declare_no_profiles():
+    """I3 (revue T5) : prompt_profiles ne lit que base+prod, un profil d overlay serait caché."""
+    overlays = sorted((REPO / "deploy/ingress").glob("*.yml"))
+    assert overlays
+    for overlay in overlays:
+        assert not re.search(r"^\s*profiles\s*:", overlay.read_text(), re.M), overlay.name
+
+
+@pytest.mark.parametrize(
+    "doc",
+    [
+        "docs/runbooks/2026-07-24-restauration-sauvegardes.md",
+        "docs/runbooks/2026-10-12-haute-disponibilite-bornee.md",
+        "docs/supply-chain.md",
+        "deploy/proxmox/README.md",
+        "deploy/oci/README.md",
+        "deploy/backup/restore.sh",
+    ],
+)
+def test_ops_docs_do_not_bypass_compose_file(doc):
+    """I2 (revue T5) : `-f` fait ignorer COMPOSE_FILE, donc l'overlay d'entrée réseau."""
+    assert "-f docker-compose.prod.yml" not in (REPO / doc).read_text()

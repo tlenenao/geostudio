@@ -112,15 +112,25 @@ ensure_jq() {
 ensure_jq
 
 choose_ingress() {
-  local mode="${INSTALL_INGRESS:-}"
+  local mode="${INSTALL_INGRESS:-}" persisted=""
+  # Relance : l'entrée déjà persistée (COMPOSE_FILE → deploy/ingress/<mode>.yml) est le défaut.
+  case ":$(env_value COMPOSE_FILE):" in
+    *:deploy/ingress/acme.yml:*) persisted=acme ;;
+    *:deploy/ingress/proxy.yml:*) persisted=proxy ;;
+    *:deploy/ingress/tailscale.yml:*) persisted=tailscale ;;
+  esac
+  if [ -z "$mode" ] && [ "${INSTALL_YES:-0}" = "1" ]; then
+    mode="$persisted"
+    [ -n "$mode" ] || { echo "✗ INSTALL_INGRESS requis en mode non interactif (acme, proxy ou tailscale)." >&2; exit 1; }
+  fi
   if [ -z "$mode" ]; then
     echo ""
     echo "── Entrée réseau (D5) ──"
     echo "  acme      : DNS public + certificat Let's Encrypt (ports 80/443 ouverts sur cet hôte)"
     echo "  proxy     : derrière un reverse-proxy existant qui termine TLS"
     echo "  tailscale : tunnel Tailscale Funnel (aucun port ouvert, compte Tailscale requis)"
-    read -r -p "Mode [acme] : " mode
-    mode="${mode:-acme}"
+    read -r -p "Mode [${persisted:-acme}] : " mode
+    mode="${mode:-${persisted:-acme}}"
   fi
   case "$mode" in
     acme|proxy|tailscale) ;;
@@ -153,6 +163,9 @@ prompt_profiles() {
   local label
   local compose_err
   compose_err="$(mktemp)"
+  # base + prod seulement, volontairement : les overlays d'entrée ont des `:?` (TS_AUTHKEY,
+  # ACME_EMAIL…) que `config` refuserait avant que ces valeurs soient demandées. Conséquence :
+  # un overlay deploy/ingress/*.yml ne doit jamais déclarer de `profiles:` (gardé par test).
   if ! available="$(docker compose -f docker-compose.yml -f docker-compose.prod.yml config --profiles 2>"$compose_err")"; then
     echo "✗ Impossible de lire la configuration Docker Compose :" >&2
     cat "$compose_err" >&2
@@ -163,6 +176,12 @@ prompt_profiles() {
 
   echo ""
   echo "── Profils disponibles ──"
+  # Relance : les profils déjà persistés sont repris (non interactif) ou proposés par défaut.
+  local persisted_profiles
+  persisted_profiles="$(env_value COMPOSE_PROFILES)"
+  if [ -z "${INSTALL_PROFILES+x}" ] && [ -n "$persisted_profiles" ] && [ "${INSTALL_YES:-0}" = "1" ]; then
+    INSTALL_PROFILES="$persisted_profiles"
+  fi
   if [ -n "${INSTALL_PROFILES+x}" ]; then
     echo "INSTALL_PROFILES=\"${INSTALL_PROFILES}\" — sélection non-interactive."
     while IFS= read -r profile; do
@@ -179,7 +198,10 @@ prompt_profiles() {
     while IFS= read -r profile; do
       [ -z "$profile" ] && continue
       label="$(profile_label "$profile")"
-      if confirm "Activer : ${label} ?"; then
+      if [[ ",${persisted_profiles}," == *",${profile},"* ]]; then
+        read -r -p "Activer : ${label} ? [Y/n] " reply
+        case "$reply" in [nN]*) ;; *) SELECTED_PROFILES+=("$profile") ;; esac
+      elif confirm "Activer : ${label} ?"; then
         SELECTED_PROFILES+=("$profile")
       fi
     done <<< "$available"
@@ -402,7 +424,7 @@ configure_s3_public_host
 configure_ingress() {
   case "$INGRESS" in
     acme)
-      local email="${INSTALL_ACME_EMAIL:-}"
+      local email="${INSTALL_ACME_EMAIL:-$(env_value ACME_EMAIL)}"
       [ -n "$email" ] || read -r -p "Email du compte Let's Encrypt (avis d'expiration) : " email
       case "$email" in
         ""|*@votre-domaine.fr)  # vide ou valeur d'exemple de .env.example
@@ -415,11 +437,14 @@ configure_ingress() {
       fi
       ;;
     proxy)
-      local bind="${INSTALL_HTTP_BIND:-127.0.0.1:8080}" trusted="${INSTALL_TRUSTED_PROXY_IPS:-}"
+      local bind="${INSTALL_HTTP_BIND:-$(env_value GEOSTUDIO_HTTP_BIND)}" trusted="${INSTALL_TRUSTED_PROXY_IPS:-$(env_value TRUSTED_PROXY_IPS)}"
+      bind="${bind:-127.0.0.1:8080}"
       local loopback_default="127.0.0.1/32,172.16.0.0/12"  # un proxy local arrive via la passerelle du pont Docker
       case "$bind" in
         127.*|localhost:*|\[::1\]:*) ;;
         *)
+          # Le défaut loopback n'est jamais une IP de proxy distant valide (même repris du .env).
+          [ "$trusted" != "$loopback_default" ] || trusted=""
           if [ -z "$trusted" ]; then
             [ "${INSTALL_YES:-0}" = "1" ] || read -r -p "IP/CIDR exact du proxy amont (écoute ${bind}) : " trusted
             [ -n "$trusted" ] || { echo "✗ INSTALL_TRUSTED_PROXY_IPS requis quand l'écoute (${bind}) sort de la boucle locale." >&2; exit 1; }
@@ -432,6 +457,11 @@ configure_ingress() {
           trusted="${trusted:-$loopback_default}"
         fi
       fi
+      case ",${trusted// /}," in
+        *,\*,*|*,0.0.0.0/0,*|*,::/0,*)
+          echo "✗ TRUSTED_PROXY_IPS ne peut pas faire confiance à tout le monde ('${trusted}') : IP/CIDR exact du proxy." >&2
+          exit 1 ;;
+      esac
       set_env_var GEOSTUDIO_HTTP_BIND "$bind"
       set_env_var TRUSTED_PROXY_IPS "$trusted"
       echo "  Si le proxy est hors des réseaux privés, l'ajouter aussi à CORE_TRUSTED_PROXIES (.env)."

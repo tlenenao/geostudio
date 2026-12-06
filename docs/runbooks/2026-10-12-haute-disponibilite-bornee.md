@@ -29,7 +29,7 @@ Helm : **ARC-32** (hors périmètre).
 Production (l'overlay prod fait déjà `ports: !reset []` sur `core`, vérifié par `docker compose config`) :
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --scale core=2
+docker compose up -d --scale core=2
 ```
 
 En dev, `core` publie `8200:8200` : deux réplicas ne peuvent pas partager ce port, il faut l'enlever

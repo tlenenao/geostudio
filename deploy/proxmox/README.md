@@ -104,7 +104,7 @@ temporaire de l'admin) : en cas d'échec, Ansible ne montre pas le détail — r
 
 Une fois la stack en ligne :
 1. `curl -I https://<GEOSTUDIO_PUBLIC_HOST>/` → répond en HTTPS.
-2. `ssh geostudio@<vm_ip> 'cd geostudio && docker compose -f docker-compose.yml -f docker-compose.prod.yml restart'` → tous les services remontent (`worker` ne boucle pas — bloqueur corrigé en SP-Deploy-a).
+2. `ssh geostudio@<vm_ip> 'cd geostudio && docker compose restart'` → tous les services remontent (`worker` ne boucle pas — bloqueur corrigé en SP-Deploy-a).
 3. Connexion réelle sur l'URL publique avec le compte admin, écriture d'une donnée, relecture.
 4. `tofu destroy` puis `tofu apply` + re-run Ansible → cycle rejouable de bout en bout sans intervention manuelle au-delà de ce README.
 

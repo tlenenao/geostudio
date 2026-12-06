@@ -1,5 +1,5 @@
 # Surcouche prod (SP-Deploy) — appliquée par-dessus docker-compose.yml :
-#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#   docker compose up -d   (COMPOSE_FILE de .env, écrit par scripts/install.sh : base + prod + entrée réseau)
 # Différences avec le compose de base : Traefik sans ACME ni port publié (l'entrée réseau
 # vient d'une surcouche deploy/ingress/{acme,proxy,tailscale}.yml, D5), nom d'hôte
 # public unique `GEOSTUDIO_PUBLIC_HOST`. Les images ghcr.io/tlenenao/geostudio-* sont
