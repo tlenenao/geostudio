@@ -35,6 +35,17 @@ if [ -z "${BACKUP_AGE_RECIPIENT:-}" ]; then
   exit 1
 fi
 
+# SEC-01 (D4) : clé de test générée le 2026-07-24 pour un exercice de restauration, dont la
+# clé PRIVÉE reste lisible dans l'historique public (commits 0b4733a1, b4402f6c). Toute
+# archive chiffrée pour elle est lisible par n'importe qui : refus explicite.
+REVOKED_AGE_RECIPIENTS=(age17n65zwd5drve2uahu22lcsd9s83x820mrhmdzyd9mku7rtm0wptsvgndy6)
+for revoked in "${REVOKED_AGE_RECIPIENTS[@]}"; do
+  if [[ "$BACKUP_AGE_RECIPIENT" == *"$revoked"* ]]; then
+    echo "[backup] ERREUR: BACKUP_AGE_RECIPIENT est une clé révoquée (SEC-01 : clé privée publique) — générez une nouvelle paire avec age-keygen" >&2
+    exit 1
+  fi
+done
+
 # Hôtes réglables (Helm, base externe) ; défauts = services du compose.
 PG_HOST="${PG_HOST:-postgis}"
 PG_PORT="${PG_PORT:-5432}"

@@ -37,6 +37,22 @@ active maintainer. A best-effort acknowledgment and, if the report is
 confirmed, a fix and coordinated disclosure timeline, is the realistic
 expectation. There is no bug bounty program.
 
+## Exposed test `age` key (SEC-01)
+
+A throwaway `age` key pair was generated on 2026-07-24 for a one-off backup/restore exercise.
+Its **private** key was committed by mistake (commits `0b4733a1` and `b4402f6c`) and remains
+readable in the public git history: the 2026-09-06 history purge did not cover the second
+commit. By decision (2026-12-06), the history is **not** rewritten again (forks, tags and signed
+release digests would all change); the key is **revoked** instead:
+
+- `deploy/backup/backup.sh` refuses to encrypt for its recipient
+  `age17n65zwd5drve2uahu22lcsd9s83x820mrhmdzyd9mku7rtm0wptsvgndy6`;
+- no shipped configuration uses it (`core/tests/test_deployability.py` enforces this);
+- the restore drill generates a fresh throwaway key on every run and never stores it.
+
+If you ever set `BACKUP_AGE_RECIPIENT` to that value, generate a new pair with `age-keygen`,
+update `.env`, and delete every archive encrypted for the old key: anyone can decrypt them.
+
 ## Known limitations
 
 Accepted and documented trade-offs, not vulnerabilities to report:

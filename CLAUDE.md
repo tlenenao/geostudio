@@ -808,9 +808,9 @@ change le comportement d'une session sur la stack/l'environnement de dev :
   jeton », réinitialisé à chaque rafraîchissement OIDC.
 - Ne pas réintroduire `dependency-type` sur l'entrée Dependabot `uv`
   (silencieusement ignoré par GitHub).
-- Clé privée `age` de test dans l'historique public (commit `0b4733a`,
-  redactée, absente de `HEAD`) — à confirmer jetable ou rotationner.
-  `secret_scanning`/`dependabot_security_updates` désactivés sur ce dépôt.
+- Clé privée `age` de test **toujours lisible** dans l'historique public (`0b4733a1`,
+  `b4402f6c`) : révoquée par SEC-01 (refus dans `backup.sh`, D4 sans réécriture),
+  cf. `SECURITY.md`. `secret_scanning` est **activé** sur ce dépôt.
 - Couverture shell : mesurer après nettoyage de `dist/`/`dist-export/`
   (comptés comme source non couverte sinon).
 - Régénération OpenAPI/TS : commande nue échoue, incantation réelle dans

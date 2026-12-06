@@ -1122,6 +1122,25 @@ def test_restore_recreates_every_bucket_backup_mirrors():
     )
 
 
+# SEC-01 (D4) : clé publique de la clé de test dont la clé PRIVÉE reste lisible dans
+# l'historique public (commits 0b4733a1, b4402f6c). Révoquée, jamais réécrite.
+REVOKED_AGE_RECIPIENT = "age17n65zwd5drve2uahu22lcsd9s83x820mrhmdzyd9mku7rtm0wptsvgndy6"
+
+
+def test_revoked_age_recipient_is_configured_nowhere():
+    """Aucune configuration livrée (env, compose, deploy/) ne doit chiffrer pour la clé
+    révoquée ; seul backup.sh la nomme, pour la refuser."""
+    surfaces = [ENV_EXAMPLE, *REPO.glob("docker-compose*.yml"), *(REPO / "deploy").rglob("*")]
+    offenders = sorted(
+        str(p.relative_to(REPO))
+        for p in surfaces
+        if p.is_file()
+        and p != BACKUP_SH
+        and REVOKED_AGE_RECIPIENT in p.read_text(errors="ignore")
+    )
+    assert offenders == [], offenders
+
+
 # Mots-clés de tags mouvants : comme `latest`, ils avancent à chaque nouvelle
 # publication sans jamais changer de nom — même classe de danger.
 FLOATING_WORD_TAGS = {
