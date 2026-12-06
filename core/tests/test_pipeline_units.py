@@ -9,8 +9,10 @@ import pytest
 import shapely
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
+from pydantic import ValidationError
 from pyproj import Geod
 
+from app.pipelines.analysis import SimplifyArgs
 from app.pipelines.compiler import compile_transform_sql
 from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.units import conservative_native_length, meters_per_unit, require_srid
@@ -98,6 +100,35 @@ def test_round_coordinates_in_meters_never_moves_a_point_further_than_the_grid()
         a, b = shapely.from_wkt(src), shapely.from_wkt(wkt)
         _, _, d = GEOD.inv(a.x, a.y, b.x, b.y)
         assert d <= 1.0, (i, d)
+
+
+@pytest.mark.parametrize(
+    ("op", "params"),
+    [("transform.simplify", {"tolerance": 5}), ("transform.roundCoordinates", {"gridSize": 1})],
+)
+def test_meters_keeps_null_and_empty_geometries(op, params):
+    out = _run(op, params, [None, "GEOMETRYCOLLECTION EMPTY", "POINT(10 60)"])
+    assert out[0][-1] is None
+    assert out[1][-1] == "GEOMETRYCOLLECTION EMPTY"
+    assert out[2][-1] is not None
+
+
+def test_simplify_meters_in_projected_crs():
+    line = "LINESTRING(700000 6600000, 700500 6600020, 701000 6600000)"
+    assert _vertices(_run("transform.simplify", {"tolerance": 10}, [line], srid=2154)[0][-1]) == 3
+    assert _vertices(_run("transform.simplify", {"tolerance": 40}, [line], srid=2154)[0][-1]) == 2
+
+
+def test_simplify_without_topology_preservation_in_meters():
+    line = _bent_line(20.0)
+    p = {"tolerance": 40, "preserveTopology": False}
+    assert _vertices(_run("transform.simplify", p, [line])[0][-1]) == 2
+
+
+def test_simplify_args_unit_is_validated():
+    assert SimplifyArgs.model_validate({"tolerance": 5}).unit == "meters"
+    with pytest.raises(ValidationError):
+        SimplifyArgs.model_validate({"tolerance": 5, "unit": "feet"})
 
 
 # Sur le 60e parallèle, 900 m vers l'est ≈ 0,0162° ; 1 100 m vers le nord ≈ 0,0099° :

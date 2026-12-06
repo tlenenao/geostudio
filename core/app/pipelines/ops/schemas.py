@@ -445,10 +445,12 @@ class TransformCreateGeometryParams(BaseModel):
 
 class TransformRoundCoordinatesParams(BaseModel):
     """Réduit la précision des coordonnées de la géométrie à une taille de
-    grille donnée (ex. gridSize=0.0001 ≈ 11 m en EPSG:4326).
+    grille donnée (ex. gridSize=1 = grille de 1 m au sol ; `unit: "native"`
+    pour l'ancien sens, gridSize=0.0001 ≈ 11 m en EPSG:4326).
 
     PAS un nombre de décimales : une taille de grille (en mètres au sol par
-    défaut, unit='native' = unité du CRS)."""
+    défaut, unit='native' = unité du CRS). La grille est conservatrice : aux
+    hautes latitudes elle est plus fine que demandée en est-ouest (≈ 2× à 60°N)."""
 
     gridSize: float = Field(..., gt=0)
     unit: DistanceUnit = Field(
@@ -702,7 +704,9 @@ class TransformConvexHullParams(BaseModel):
 
 class TransformSimplifyParams(BaseModel):
     """Réduit le nombre de sommets de la géométrie selon une tolérance spatiale.
-    preserveTopology=True (défaut) évite l'auto-intersection de polygones simplifiés."""
+    preserveTopology=True (défaut) évite l'auto-intersection de polygones simplifiés.
+    En mètres, le repère aeqd local a une erreur d'échelle ~0,4 % pour les très grandes
+    géométries (> 1000 km)."""
 
     tolerance: float = Field(ge=0, allow_inf_nan=False)
     unit: DistanceUnit = Field(
