@@ -726,12 +726,16 @@ class TransformBoundingGeometryParams(BaseModel):
 
 class TransformSnapToLayerParams(BaseModel):
     """Ajuste (« snap ») la géométrie sur l'union des géométries de l'entrée secondaire
-    dans une tolérance donnée. L'entrée secondaire est réduite à une seule géométrie
-    (`ST_Union_Agg`) : le nombre de lignes de sortie égale celui de l'entrée. Une entrée
-    secondaire vide laisse les géométries inchangées."""
+    dans une tolérance donnée (mètres au sol par défaut). L'entrée secondaire est réduite à
+    une seule géométrie (`ST_Union_Agg`) : le nombre de lignes de sortie égale celui de
+    l'entrée. Une entrée secondaire vide laisse les géométries inchangées."""
 
     withCollectionId: str | None = Field(None, json_schema_extra={"format": "collection-id"})
     tolerance: float = Field(gt=0, allow_inf_nan=False)
+    unit: DistanceUnit = Field(
+        "meters",
+        description="meters = mètres au sol (défaut) ; native = unité du CRS d'entrée.",
+    )
 
 
 class TransformResolveOverlapsParams(BaseModel):
@@ -752,9 +756,13 @@ class TransformTriangulateParams(BaseModel):
 
 class TransformDensifyParams(BaseModel):
     """Ajoute des sommets le long de chaque segment de la géométrie pour qu'aucun ne dépasse
-    la longueur donnée. Calculé en process via Shapely."""
+    la longueur donnée (mètres au sol par défaut). Calculé en process via Shapely."""
 
     maxSegmentLength: float
+    unit: DistanceUnit = Field(
+        "meters",
+        description="meters = mètres au sol (défaut) ; native = unité du CRS d'entrée.",
+    )
 
 
 class TransformMinimumBoundingCircleParams(BaseModel):

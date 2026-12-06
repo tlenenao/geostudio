@@ -15,6 +15,7 @@ from pyproj import Geod
 from app.pipelines.analysis import SimplifyArgs
 from app.pipelines.compiler import compile_transform_sql
 from app.pipelines.errors import PipelineRuntimeError
+from app.pipelines.ops.contracts import OPERATIONS
 from app.pipelines.units import conservative_native_length, meters_per_unit, require_srid
 
 ORACLE_FEATURES = (
@@ -221,3 +222,109 @@ def test_dwithin_meters_agrees_with_geod(lat, lon, az, radius, ratio):
         join=[("o", _pt(other))],
     )
     assert bool(out) == (dist <= radius)
+
+
+def _snap(tol, pts, ref, **extra):
+    return _run("transform.snapToLayer", {"tolerance": tol, **extra}, pts, join=[("r", _pt(ref))])
+
+
+def test_snap_tolerance_is_in_ground_meters():
+    target = GEOD.fwd(10.0, 60.0, 90.0, 30.0)[:2]
+    s = shapely.from_wkt(_snap(50.0, [_pt(P0)], target)[0][-1])
+    k = shapely.from_wkt(_snap(20.0, [_pt(P0)], target)[0][-1])
+    assert GEOD.inv(s.x, s.y, *target)[2] < 1e-3
+    assert GEOD.inv(k.x, k.y, *P0)[2] < 1e-3
+    # natif : 50 degrés accrochent tout
+    n = shapely.from_wkt(_snap(50.0, [_pt(P0)], target, unit="native")[0][-1])
+    assert GEOD.inv(n.x, n.y, *target)[2] < 1e-3
+
+
+def test_snap_meters_keeps_null_empty_and_empty_reference():
+    out = _run(
+        "transform.snapToLayer",
+        {"tolerance": 50.0},
+        [_pt(P0), "POINT EMPTY"],
+        join=[("r", _pt(P0))],
+    )
+    assert [r[-1] for r in out][1] == "POINT EMPTY"
+    c = duck()
+    try:
+        c.execute("CREATE TABLE src (id INTEGER, geometry GEOMETRY)")
+        c.execute("INSERT INTO src VALUES (1, NULL)")
+        c.execute("INSERT INTO src VALUES (2, ST_GeomFromText('POINT(10 60)'))")
+        c.execute("CREATE TABLE ref (name VARCHAR, geometry GEOMETRY)")
+        sql = compile_transform_sql(
+            "transform.snapToLayer",
+            {"tolerance": 50.0},
+            input_view="src",
+            join_view="ref",
+            input_srid=4326,
+            input_columns=["id", "geometry"],
+            join_columns=["name", "geometry"],
+        )
+        rows = c.execute(f"SELECT id, ST_AsText(geometry) FROM ({sql}) ORDER BY id").fetchall()
+    finally:
+        c.close()
+    assert rows[0] == (1, None)
+    p = shapely.from_wkt(rows[1][1])  # référence vide : inchangé (à l'aller-retour près)
+    assert GEOD.inv(p.x, p.y, *P0)[2] < 1e-6
+
+
+def _densify(end, unit=None):
+    params = {"maxSegmentLength": 100.0, **({"unit": unit} if unit else {})}
+    c = duck()
+    try:
+        c.execute(
+            f"CREATE TABLE src AS SELECT 1 AS id, "
+            f"ST_GeomFromText('LINESTRING(10 60, {end[0]!r} {end[1]!r})') AS geometry"
+        )
+        OPERATIONS["transform.densify"].execute(
+            c, input_view="src", view_name="out", params=params, input_srid=4326
+        )
+        return shapely.from_wkt(c.execute("SELECT ST_AsText(geometry) FROM out").fetchone()[0])
+    finally:
+        c.close()
+
+
+def test_densify_max_segment_length_is_in_ground_meters():
+    end = GEOD.fwd(10.0, 60.0, 45.0, 1000.0)[:2]
+    coords = list(_densify(end).coords)
+    assert len(coords) >= 11
+    for (x0, y0), (x1, y1) in zip(coords, coords[1:], strict=False):
+        assert GEOD.inv(x0, y0, x1, y1)[2] <= 100.0 * 1.001
+    assert len(_densify(end, "native").coords) == 2  # 100 degrés : rien à ajouter
+    assert OPERATIONS["transform.densify"].needs_runtime_context
+
+
+def test_densify_meters_keeps_null_and_empty_geometries():
+    c = duck()
+    try:
+        c.execute("CREATE TABLE src (id INTEGER, geometry GEOMETRY)")
+        c.execute("INSERT INTO src VALUES (1, NULL)")
+        c.execute("INSERT INTO src VALUES (2, ST_GeomFromText('LINESTRING EMPTY'))")
+        OPERATIONS["transform.densify"].execute(
+            c,
+            input_view="src",
+            view_name="out",
+            params={"maxSegmentLength": 100.0},
+            input_srid=4326,
+        )
+        rows = c.execute("SELECT id, ST_AsText(geometry) FROM out ORDER BY id").fetchall()
+    finally:
+        c.close()
+    assert rows == [(1, None), (2, "LINESTRING EMPTY")]
+
+
+@settings(derandomize=True, max_examples=40, deadline=None)
+@given(
+    lat=st.sampled_from([-85.0, -60.0, 0.0, 45.0, 85.0]),
+    az=st.floats(0, 360),
+    dist=st.floats(5, 200),
+    tol=st.floats(5, 200),
+)
+def test_snap_agrees_with_geod(lat, az, dist, tol):
+    assume(abs(dist - tol) / tol > 0.02)  # loin de la frontière numérique
+    target = GEOD.fwd(10.0, lat, az, dist)[:2]
+    out = shapely.from_wkt(_snap(tol, [_pt((10.0, lat))], target)[0][-1])
+    snapped = GEOD.inv(out.x, out.y, *target)[2] < 1e-2
+    assert snapped == (dist < tol)

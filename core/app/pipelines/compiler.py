@@ -926,12 +926,22 @@ def _compile_snap_to_layer(
     assert join_view is not None, "transform.snapToLayer requires join_view"
     # AUD-006 : la référence est réduite à UNE géométrie (union) pour conserver la
     # cardinalité de l'entrée ; référence vide -> NULL -> on garde la géométrie d'origine.
-    return (
-        f"WITH ref AS (SELECT ST_Union_Agg(geometry) AS g FROM {_qi(join_view)}) "
-        f"SELECT t.* EXCLUDE (geometry), "
-        f"COALESCE(ST_Snap(t.geometry, ref.g, {p.tolerance}), t.geometry) AS geometry "
-        f"FROM {_qi(input_view)} t CROSS JOIN ref"
+    ref = f"WITH ref AS (SELECT ST_Union_Agg(geometry) AS g FROM {_qi(join_view)}) "
+    if p.unit == "native":
+        return (
+            f"{ref}SELECT t.* EXCLUDE (geometry), "
+            f"COALESCE(ST_Snap(t.geometry, ref.g, {p.tolerance}), t.geometry) AS geometry "
+            f"FROM {_qi(input_view)} t CROSS JOIN ref"
+        )
+    srid = require_srid(input_srid, "transform.snapToLayer")
+    # ponytail: la référence entière est reprojetée dans le repère de CHAQUE ligne ;
+    # découper la référence par emprise si elle compte des centaines de milliers de sommets.
+    joined = f"(SELECT t.*, ref.g AS __gs_ref FROM {_qi(input_view)} t CROSS JOIN ref)"
+    metric = (
+        f"COALESCE(ST_Snap(__gs_m, ST_Transform(__gs_ref, 'EPSG:{srid}', __gs_aeqd, true), "
+        f"{p.tolerance}), __gs_m)"
     )
+    return ref + metric_geometry_select(joined, srid, metric, drop=("__gs_ref",))
 
 
 def _compile_resolve_overlaps(

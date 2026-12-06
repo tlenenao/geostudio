@@ -1145,7 +1145,7 @@ def test_compile_snap_to_layer(conn_spatial):
     conn_spatial.execute("INSERT INTO ref VALUES (1, ST_GeomFromText('POINT (3.0005 45.0005)'))")
     sql = compile_transform_sql(
         "transform.snapToLayer",
-        {"tolerance": 0.01},
+        {"tolerance": 0.01, "unit": "native"},
         input_view="base",
         join_view="ref",
     )
@@ -1163,7 +1163,10 @@ def test_compile_snap_to_layer_preserves_input_cardinality(conn_spatial):
         "(2, ST_GeomFromText('POINT (9 9)'))"
     )
     sql = compile_transform_sql(
-        "transform.snapToLayer", {"tolerance": 0.01}, input_view="base", join_view="ref2"
+        "transform.snapToLayer",
+        {"tolerance": 0.01, "unit": "native"},
+        input_view="base",
+        join_view="ref2",
     )
     conn_spatial.execute(f"CREATE TEMP VIEW out AS {sql}")
     assert conn_spatial.execute("SELECT count(*) FROM out").fetchone() == (2,)
@@ -1173,7 +1176,10 @@ def test_compile_snap_to_layer_preserves_input_cardinality(conn_spatial):
 def test_compile_snap_to_layer_empty_reference_keeps_geometry(conn_spatial):
     conn_spatial.execute("CREATE TABLE ref_empty (id INTEGER, geometry GEOMETRY)")
     sql = compile_transform_sql(
-        "transform.snapToLayer", {"tolerance": 0.01}, input_view="base", join_view="ref_empty"
+        "transform.snapToLayer",
+        {"tolerance": 0.01, "unit": "native"},
+        input_view="base",
+        join_view="ref_empty",
     )
     conn_spatial.execute(f"CREATE TEMP VIEW out AS {sql}")
     assert conn_spatial.execute("SELECT count(*) FROM out").fetchone() == (2,)

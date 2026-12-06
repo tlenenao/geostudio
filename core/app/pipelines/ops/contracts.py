@@ -114,6 +114,7 @@ from app.pipelines.ops.schemas import (
     WriterExportParams,
     WriterFileParams,
 )
+from app.pipelines.units import metric_execute
 
 # Registre « socle » (ops livrées avant la fermeture FME 2026-10-15) : figé, les nouvelles
 # ops vivent dans un module de voie (cf. LANE_MODULES ci-dessous), jamais ici.
@@ -566,7 +567,8 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
         params_schema=TransformDensifyParams,
         engine="shapely",
         engine_license="BSD-3-Clause (Shapely)",
-        execute=_execute._execute_densify,
+        execute=metric_execute("transform.densify", _execute._execute_densify),
+        needs_runtime_context=True,
     ),
     "transform.minimumBoundingCircle": OperationContract(
         op="transform.minimumBoundingCircle",
