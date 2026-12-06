@@ -1,0 +1,183 @@
+# SPDX-License-Identifier: Apache-2.0
+"""DATA-01 : unités de distance explicites des op de pipeline.
+
+`meters` = mètres AU SOL (défaut de toute distance exposée depuis v0.3, décision D14) ;
+`native` = unité du CRS d'entrée (degrés en EPSG:4326 — comportement antérieur à 0200).
+
+Trois stratégies, choisies par op selon ce que la distance contrôle :
+- repère azimutal équidistant (aeqd) LOCAL PAR LIGNE (`with_aeqd`,
+  `metric_geometry_select`) : exact au centre, pour les op ligne à ligne ;
+- repère aeqd UNIQUE PAR OP (`run_in_local_metric_frame`, `metric_execute`) : pour les
+  op qui raisonnent sur l'ensemble (couverture, fusion) ou en Python (densify, chop) ;
+- conversion CONSERVATRICE en unités natives (`conservative_native_length`) : pour une
+  grille, où la contrainte est « au moins aussi fin que demandé ».
+
+Centre aeqd arrondi au degré (même compromis que transform.buffer, AUD-005) : erreur
+d'échelle < 3e-5 à moins de ~80 km du centre."""
+
+from collections.abc import Callable
+from functools import lru_cache
+from typing import Any, Literal
+
+from pyproj import CRS
+
+from app.pipelines.errors import PipelineRuntimeError
+from app.sql_ident import quote_ident_duckdb as _qi
+
+DistanceUnit = Literal["meters", "native"]
+
+# Longueur d'un degré sur l'ellipsoïde WGS84 : latitude de 110 574 m (équateur) à
+# 111 694 m (pôle) ; longitude a·cos(φ)/√(1−e²sin²φ) ≥ 111 319·cos(φ) m.
+M_PER_DEG_LAT_MIN = 110_574.0
+M_PER_DEG_MAX = 111_694.0
+M_PER_DEG_LON_EQUATOR = 111_319.0
+
+_AEQD = (
+    "printf('+proj=aeqd +lat_0=%d +lon_0=%d +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs', "
+    "round(ST_Y({c}))::INT, round(ST_X({c}))::INT)"
+)
+
+
+def require_srid(srid: int | None, op: str) -> int:
+    if not srid:
+        raise PipelineRuntimeError(
+            f"{op} : unit='meters' exige un SRID d'entrée connu — déclarer le SRID "
+            "(transform.setSrid) ou passer unit='native'"
+        )
+    return int(srid)
+
+
+@lru_cache(maxsize=256)
+def meters_per_unit(srid: int) -> float | None:
+    """Mètres par unité d'un CRS projeté ; None pour un CRS géographique (pas de facteur
+    constant)."""
+    crs = CRS.from_epsg(srid)
+    if crs.is_geographic:
+        return None
+    return float(crs.axis_info[0].unit_conversion_factor)
+
+
+def conservative_native_length(meters: float, srid: int) -> float:
+    """Longueur native qui ne représente jamais PLUS que `meters` au sol."""
+    mpu = meters_per_unit(srid)
+    return meters / M_PER_DEG_MAX if mpu is None else meters / mpu
+
+
+def with_aeqd(from_sql: str, srid: int) -> str:
+    """Sous-requête : chaque ligne de `from_sql` + `__gs_g4` (géométrie en EPSG:4326) +
+    `__gs_aeqd` (chaîne PROJ du repère aeqd local, centré sur son centroïde)."""
+    src = f"'EPSG:{int(srid)}'"
+    return (
+        f"(SELECT *, {_AEQD.format(c='ST_Centroid(__gs_g4)')} AS __gs_aeqd FROM "
+        f"(SELECT *, ST_Transform(geometry, {src}, 'EPSG:4326', true) AS __gs_g4 "
+        f"FROM {from_sql}))"
+    )
+
+
+def metric_geometry_select(
+    from_sql: str, srid: int, metric_expr: str, *, drop: tuple[str, ...] = ()
+) -> str:
+    """SELECT de `from_sql` où `geometry` est remplacée par `metric_expr`, évaluée dans le
+    repère aeqd local de la ligne (géométrie métrique : `__gs_m`), puis ramenée au CRS
+    source."""
+    src = f"'EPSG:{int(srid)}'"
+    dropped = ", ".join(("geometry", "__gs_g4", "__gs_aeqd", "__gs_m", *drop))
+    return (
+        f"SELECT * EXCLUDE ({dropped}), "
+        f"CASE WHEN geometry IS NULL OR ST_IsEmpty(geometry) THEN geometry "
+        f"ELSE ST_Transform({metric_expr}, __gs_aeqd, {src}, true) END AS geometry FROM "
+        f"(SELECT *, ST_Transform(__gs_g4, 'EPSG:4326', __gs_aeqd, true) AS __gs_m "
+        f"FROM {with_aeqd(from_sql, srid)})"
+    )
+
+
+def degree_window_sql(g4: str, meters: float) -> str:
+    """Enveloppe EPSG:4326 contenant tout point à moins de `meters` de `g4` (préfiltre
+    conservateur d'un prédicat en mètres)."""
+    # ponytail: antiméridien non géré (fenêtre non repliée) ; replier si des données
+    # traversent ±180°.
+    dlat = meters / M_PER_DEG_LAT_MIN
+    lat = f"least(89.9, greatest(abs(ST_YMin({g4})), abs(ST_YMax({g4}))) + {dlat})"
+    dlon = f"({meters} / ({M_PER_DEG_LON_EQUATOR} * cos(radians({lat}))))"
+    return (
+        f"ST_MakeEnvelope(ST_XMin({g4}) - {dlon}, ST_YMin({g4}) - {dlat}, "
+        f"ST_XMax({g4}) + {dlon}, ST_YMax({g4}) + {dlat})"
+    )
+
+
+def meters_distance_sql(a_g4: str, b_g4: str, aeqd: str) -> str:
+    return (
+        f"ST_Distance(ST_Transform({a_g4}, 'EPSG:4326', {aeqd}, true), "
+        f"ST_Transform({b_g4}, 'EPSG:4326', {aeqd}, true))"
+    )
+
+
+def run_in_local_metric_frame(
+    conn: Any,
+    *,
+    input_view: str,
+    view_name: str,
+    srid: int,
+    run: Callable[[str, str], None],
+) -> None:
+    """Projette `input_view` dans UN repère aeqd centré sur son emprise, exécute
+    `run(vue_métrique_entrée, vue_métrique_sortie)`, puis ramène la sortie au CRS source
+    dans `view_name`."""
+    # ponytail: un seul centre pour toute l'entrée — erreur d'échelle ~(r/R)²/6, 0,1 % à
+    # 500 km du centre ; découper par tuiles si des couvertures continentales l'exigent.
+    src = f"'EPSG:{int(srid)}'"
+    row = conn.execute(
+        "SELECT ST_XMin(e), ST_YMin(e), ST_XMax(e), ST_YMax(e) FROM (SELECT "
+        f"ST_Extent_Agg(ST_Transform(geometry, {src}, 'EPSG:4326', true)) AS e "
+        f"FROM {_qi(input_view)})"
+    ).fetchone()
+    lon0, lat0 = (
+        (0.0, 0.0)
+        if row is None or row[0] is None
+        else (
+            (row[0] + row[2]) / 2,
+            (row[1] + row[3]) / 2,
+        )
+    )
+    aeqd = (
+        f"'+proj=aeqd +lat_0={lat0:.6f} +lon_0={lon0:.6f} +x_0=0 +y_0=0 "
+        "+datum=WGS84 +units=m +no_defs'"
+    )
+    m_in, m_out = f"{view_name}__m_in", f"{view_name}__m_out"
+    conn.execute(
+        f"CREATE TEMP TABLE {_qi(m_in)} AS SELECT * EXCLUDE (geometry), "
+        f"ST_Transform(geometry, {src}, {aeqd}, true) AS geometry FROM {_qi(input_view)}"
+    )
+    run(m_in, m_out)
+    conn.execute(
+        f"CREATE TEMP TABLE {_qi(view_name)} AS SELECT * EXCLUDE (geometry), "
+        f"ST_Transform(geometry, {aeqd}, {src}, true) AS geometry FROM {_qi(m_out)}"
+    )
+
+
+def metric_execute(op: str, native: Callable[..., None]) -> Callable[..., None]:
+    """Enveloppe une op `execute` écrite en unités natives : `unit='meters'` (défaut)
+    l'exécute dans un repère aeqd unique (`run_in_local_metric_frame`), `native` telle
+    quelle. Le contrat doit porter `needs_runtime_context=True` (réception d'`input_srid`)."""
+
+    def execute(
+        conn: Any,
+        *,
+        input_view: str,
+        view_name: str,
+        params: dict[str, Any],
+        input_srid: int | None = None,
+        **_: Any,
+    ) -> None:
+        if params.get("unit", "meters") == "native":
+            native(conn, input_view=input_view, view_name=view_name, params=params)
+            return
+        run_in_local_metric_frame(
+            conn,
+            input_view=input_view,
+            view_name=view_name,
+            srid=require_srid(input_srid, op),
+            run=lambda i, o: native(conn, input_view=i, view_name=o, params=params),
+        )
+
+    return execute

@@ -799,7 +799,9 @@ def test_compile_create_geometry_works_without_a_geometry_column(conn_spatial):
 
 
 def test_compile_round_coordinates(conn_spatial):
-    sql = compile_transform_sql("transform.roundCoordinates", {"gridSize": 0.01}, input_view="base")
+    sql = compile_transform_sql(
+        "transform.roundCoordinates", {"gridSize": 0.01, "unit": "native"}, input_view="base"
+    )
     conn_spatial.execute(f"CREATE TEMP VIEW out AS {sql}")
     rows = conn_spatial.execute("SELECT ST_AsText(geometry) FROM out ORDER BY id").fetchall()
     assert rows == [("POINT (3 45)",), ("POINT (3 45)",)]
@@ -1103,14 +1105,18 @@ def test_compile_simplify_reduces_vertex_count(conn_spatial):
     conn_spatial.execute(
         "INSERT INTO line VALUES (1, ST_GeomFromText('LINESTRING (0 0, 1 0.01, 2 0, 3 0.01, 4 0)'))"
     )
-    sql = compile_transform_sql("transform.simplify", {"tolerance": 0.1}, input_view="line")
+    sql = compile_transform_sql(
+        "transform.simplify", {"tolerance": 0.1, "unit": "native"}, input_view="line"
+    )
     conn_spatial.execute(f"CREATE TEMP VIEW out AS {sql}")
     row = conn_spatial.execute("SELECT ST_NPoints(geometry) FROM out").fetchone()
     assert row[0] < 5
 
 
 def test_compile_simplify_preserve_topology_true_by_default(conn_spatial):
-    sql = compile_transform_sql("transform.simplify", {"tolerance": 0.1}, input_view="base")
+    sql = compile_transform_sql(
+        "transform.simplify", {"tolerance": 0.1, "unit": "native"}, input_view="base"
+    )
     assert "ST_SimplifyPreserveTopology" in sql
 
 

@@ -56,6 +56,7 @@ from app.pipelines.ops.schemas import (
     TransformValidateAttributesParams,
 )
 from app.pipelines.ordering import numbered
+from app.pipelines.units import conservative_native_length, metric_geometry_select, require_srid
 from app.sql_ident import quote_ident_duckdb as _qi
 
 _RID = '"__gs_rid"'
@@ -443,8 +444,14 @@ def _compile_round_coordinates(
     input_srid: int | None = None,
 ) -> str:
     p = TransformRoundCoordinatesParams.model_validate(params)
+    grid = p.gridSize
+    if p.unit == "meters":
+        # Grille : « au moins aussi fin que demandé » — conversion conservatrice.
+        grid = conservative_native_length(
+            p.gridSize, require_srid(input_srid, "transform.roundCoordinates")
+        )
     return (
-        f"SELECT * EXCLUDE (geometry), ST_ReducePrecision(geometry, {p.gridSize}) AS geometry "
+        f"SELECT * EXCLUDE (geometry), ST_ReducePrecision(geometry, {grid!r}) AS geometry "
         f"FROM {_qi(input_view)}"
     )
 
@@ -674,10 +681,13 @@ def _compile_simplify(
 ) -> str:
     p = TransformSimplifyParams.model_validate(params)
     fn = "ST_SimplifyPreserveTopology" if p.preserveTopology else "ST_Simplify"
-    return (
-        f"SELECT * EXCLUDE (geometry), {fn}(geometry, {p.tolerance}) AS geometry "
-        f"FROM {_qi(input_view)}"
-    )
+    if p.unit == "native":
+        return (
+            f"SELECT * EXCLUDE (geometry), {fn}(geometry, {p.tolerance}) AS geometry "
+            f"FROM {_qi(input_view)}"
+        )
+    srid = require_srid(input_srid, "transform.simplify")
+    return metric_geometry_select(_qi(input_view), srid, f"{fn}(__gs_m, {p.tolerance})")
 
 
 def _compile_bounding_geometry(

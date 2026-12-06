@@ -107,8 +107,10 @@ class DissolveArgs(BaseModel):
 
 
 class SimplifyArgs(BaseModel):
-    tolerance: float = Field(
-        ..., gt=0, description="Tolérance de simplification, en unités du CRS."
+    tolerance: float = Field(..., gt=0, description="Tolérance de simplification (voir unit).")
+    unit: Literal["meters", "native"] = Field(
+        "meters",
+        description="meters = en mètres réels ; native = unité du CRS.",
     )
     preserveTopology: bool = Field(True, description="Évite les auto-intersections.")
 

@@ -22,6 +22,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, BeforeValidator, Field, field_validator, model_validator
 
 from app.pipelines.ops.operation_contract import OutputColumn
+from app.pipelines.units import DistanceUnit
 
 
 class IncrementalSpec(BaseModel):
@@ -446,10 +447,14 @@ class TransformRoundCoordinatesParams(BaseModel):
     """Réduit la précision des coordonnées de la géométrie à une taille de
     grille donnée (ex. gridSize=0.0001 ≈ 11 m en EPSG:4326).
 
-    PAS un nombre de décimales : une taille de grille (mêmes unités que le
-    système de coordonnées courant)."""
+    PAS un nombre de décimales : une taille de grille (en mètres au sol par
+    défaut, unit='native' = unité du CRS)."""
 
     gridSize: float = Field(..., gt=0)
+    unit: DistanceUnit = Field(
+        "meters",
+        description="meters = mètres au sol (défaut) ; native = unité du CRS d'entrée.",
+    )
 
 
 class TransformConcatCoordinatesParams(BaseModel):
@@ -700,6 +705,10 @@ class TransformSimplifyParams(BaseModel):
     preserveTopology=True (défaut) évite l'auto-intersection de polygones simplifiés."""
 
     tolerance: float = Field(ge=0, allow_inf_nan=False)
+    unit: DistanceUnit = Field(
+        "meters",
+        description="meters = mètres au sol (défaut) ; native = unité du CRS d'entrée.",
+    )
     preserveTopology: bool = True
 
 
