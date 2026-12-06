@@ -43,7 +43,8 @@ def environ_reads(tree: ast.AST) -> int:
     """Nombre de lectures de configuration dans l'environnement : `getenv(...)`,
     `environ.get/items/keys/values(...)`, `environ[...]`, `"X" in environ`, `for … in environ`,
     sous tous les alias (`import os as o`, `from os import getenv, environ as e`). Les écritures
-    (`environ.setdefault`, `environ[k] = v`) et les copies de sous-processus ne comptent pas."""
+    (`environ.setdefault`, `environ[k] = v`) et les copies de sous-processus ne comptent pas.
+    Cliquet contre l'oubli, pas une barrière : `__import__("os")` le contourne."""
     os_names, from_os = set(), {}
     for n in ast.walk(tree):
         if isinstance(n, ast.Import):

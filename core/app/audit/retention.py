@@ -20,10 +20,7 @@ MAX_ROWS_PER_PASS = 5000
 
 
 def retention_days() -> int:
-    try:
-        return max(get_settings().core_audit_retention_days, 0)
-    except ValueError:
-        return 0
+    return max(get_settings().core_audit_retention_days, 0)
 
 
 def row_to_dict(row: AuditLog) -> dict:
