@@ -91,6 +91,32 @@ def test_no_uncatalogued_http_exception_is_raised():
     assert not offenders, f"HTTPException sans code catalogué (utiliser ApiError) : {offenders}"
 
 
+def test_no_uncatalogued_http_exception_subclass():
+    """Une sous-classe de HTTPException sort sans code (repli sur le statut) : elle doit hériter
+    d'ApiError. QuotaExceededError est nommée : son handler dédié pose le code."""
+    offenders = [
+        f"{rel}:{node.lineno} {node.name}"
+        for rel, tree in _modules()
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ClassDef)
+        and node.name != "QuotaExceededError"
+        and any(
+            (isinstance(b, ast.Name) and b.id == "HTTPException")
+            or (isinstance(b, ast.Attribute) and b.attr == "HTTPException")
+            for b in node.bases
+        )
+    ]
+    assert not offenders, f"sous-classe de HTTPException sans code catalogué : {offenders}"
+
+
+def test_geo_limit_errors_carry_their_catalogued_code():
+    from app.sharing.geo_limits import GeoLimitRefused, GeoLimitStraddling
+
+    assert GeoLimitRefused().code is ErrorCode.GEO_LIMIT_UNSUPPORTED
+    assert GeoLimitStraddling().code is ErrorCode.GEO_LIMIT_STRADDLING
+    assert GeoLimitRefused().status_code == GeoLimitStraddling().status_code == 403
+
+
 def test_every_referenced_error_code_exists():
     known = set(ErrorCode.__members__)
     missing = sorted(

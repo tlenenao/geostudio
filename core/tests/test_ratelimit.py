@@ -44,6 +44,7 @@ def test_sql_route_rate_limited_after_budget_exhausted(monkeypatch):
         client.post("/v1/analytics/sql", json={"sql": "select 1"}, headers=headers)
     response = client.post("/v1/analytics/sql", json={"sql": "select 1"}, headers=headers)
     assert response.status_code == 429
+    assert response.json()["code"] == "rate_limited"
     assert "retry-after" in {k.lower() for k in response.headers.keys()}
     assert response.headers["content-type"] == "application/problem+json"
 

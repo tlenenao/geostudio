@@ -189,6 +189,8 @@ class ErrorCode(StrEnum):
         "geo_limits_require_a_geometry_column_on_postgis"
     )
     GEO_LIMIT_NOT_FOUND = "geo_limit_not_found"
+    GEO_LIMIT_STRADDLING = "geo_limit_straddling"
+    GEO_LIMIT_UNSUPPORTED = "geo_limit_unsupported"
     GROUP_NOT_FOUND = "group_not_found"
     GROUP_OR_USER_NOT_FOUND = "group_or_user_not_found"
     G_OCODAGE_D_SACTIV_SUR_CETTE_INSTANCE = "g_ocodage_d_sactiv_sur_cette_instance"

@@ -339,4 +339,5 @@ def test_aggregation_timeout_is_a_503(monkeypatch):
     client, _ = _dense_recording(monkeypatch, fail_agg=True)
     r = client.get("/v1/collections/demo_incidents/tiles/0/0/0.mvt")
     assert r.status_code == 503
+    assert r.json()["code"] == "tile_aggregation_timed_out"
     assert "Retry-After" in r.headers

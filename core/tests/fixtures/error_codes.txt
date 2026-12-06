@@ -98,6 +98,8 @@ g_om_tries_h_t_rog_nes_en_sortie_filtrer_par_type_avant_d_crire
 garde_d_egress_llm_cible_bloqu_e
 gateway_timeout
 geo_limit_not_found
+geo_limit_straddling
+geo_limit_unsupported
 geo_limits_require_a_geometry_column_on_postgis
 gone
 group_not_found
