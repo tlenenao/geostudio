@@ -14,7 +14,7 @@ groups:
             relativeTimeRange: {from: 300, to: 0}
             model:
               editorMode: code
-              expr: histogram_quantile(0.95, sum(rate(http_server_duration_milliseconds_bucket{http_target=~"/v1/collections/.*/items.*"}[5m])) by (le)) or vector(0)
+              expr: histogram_quantile(0.95, sum(rate(http_server_duration_milliseconds_bucket{http_target=~"/v1/collections/.*/items.*"}[5m])) by (le))
               instant: true
               refId: A
           - refId: B
@@ -41,8 +41,8 @@ groups:
             relativeTimeRange: {from: 300, to: 0}
             model:
               editorMode: code
-              # `or vector(0)` : aucun trafic = 0, pas NoData ; l'absence de série reste une panne.
-              expr: histogram_quantile(0.95, sum(rate(http_server_duration_milliseconds_bucket{http_target=~"/v1/collections/.*/tiles/.*"}[5m])) by (le)) or vector(0)
+              # Sans `or vector(0)` : trafic nul = NaN (série présente, Normal) ; série absente = NoData = alerte.
+              expr: histogram_quantile(0.95, sum(rate(http_server_duration_milliseconds_bucket{http_target=~"/v1/collections/.*/tiles/.*"}[5m])) by (le))
               instant: true
               refId: A
           - refId: B

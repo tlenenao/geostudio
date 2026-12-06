@@ -74,8 +74,10 @@ ansible-playbook -i inventory.ini --ask-vault-pass ../../ansible/playbook.yml
 À la fin, le résumé imprimé par `scripts/install.sh` (URL publique, compte
 admin) s'affiche dans la sortie Ansible (tâche « Afficher le résumé »).
 Les deux tâches d'installation sont en `no_log` (leur sortie porte le mot de passe
-temporaire de l'admin) : en cas d'échec, relancez `./scripts/install.sh` en SSH sur
-l'instance pour lire le détail.
+temporaire de l'admin et, au premier passage, la **clé privée age** de la sauvegarde) : le
+résumé est réaffiché à la fin, et en cas d'échec un `rescue` affiche la sortie complète avant
+d'arrêter le play. Dans les deux cas cette clé figure donc dans la sortie Ansible (terminal,
+AWX, journaux de CI) : la copier dans votre coffre, puis purger ou restreindre ces journaux.
 
 ## 3. Vérifications réelles (critères §6 de la spec)
 

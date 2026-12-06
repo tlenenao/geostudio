@@ -1088,3 +1088,35 @@ def test_install_rerun_keeps_compose_files_it_does_not_manage(install_workdir, f
         ":deploy/pitr/docker-compose.pitr.yml"
     ]
     assert "-f deploy/pitr/docker-compose.pitr.yml" in log
+
+
+def test_install_keeps_a_distinct_grafana_webhook(install_workdir, fake_bin_path):
+    """Revue T9 : un webhook Grafana réglé à la main (≠ celui de la sauvegarde) n'est pas écrasé."""
+    env = install_workdir / ".env"
+    env.write_text(
+        re.sub(
+            r"^GRAFANA_ALERT_WEBHOOK_URL=.*$",
+            "GRAFANA_ALERT_WEBHOOK_URL=https://grafana-only.test.example/hook",
+            env.read_text(),
+            flags=re.M,
+        )
+    )
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    lines = _env(install_workdir)
+    assert "GRAFANA_ALERT_WEBHOOK_URL=https://grafana-only.test.example/hook" in lines
+    assert "BACKUP_ALERT_WEBHOOK_URL=https://hooks.test.example/alert" in lines
+
+
+def test_install_rerun_with_a_new_webhook_moves_grafana_along(install_workdir, fake_bin_path):
+    """Le webhook commun (Grafana = sauvegarde) suit un changement de webhook à la relance."""
+    assert _run_install(install_workdir, fake_bin_path)[0].returncode == 0
+    result, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"INSTALL_ALERT_WEBHOOK_URL": "https://hooks.test.example/new"},
+    )
+    assert result.returncode == 0, result.stderr
+    lines = _env(install_workdir)
+    assert "GRAFANA_ALERT_WEBHOOK_URL=https://hooks.test.example/new" in lines
+    assert "BACKUP_ALERT_WEBHOOK_URL=https://hooks.test.example/new" in lines

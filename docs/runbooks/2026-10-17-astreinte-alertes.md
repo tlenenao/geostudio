@@ -15,11 +15,15 @@ Régler
 une URL de webhook (Slack, Mattermost, Teams, ntfy, un relais e-mail…) puis
 `docker compose --profile observability up -d otel-lgtm`. Vérifier la chaîne de bout en bout en injectant une alerte :
 `docker compose exec otel-lgtm curl -fsS -u "admin:$GRAFANA_ADMIN_PASSWORD" -H 'Content-Type: application/json' -X POST http://localhost:3000/admin/grafana/api/alertmanager/grafana/api/v2/alerts -d '[{"labels":{"alertname":"test-manuel","slo":"test"}}]'`
-(c'est ce que fait le job d'installation à froid).
+(le job d'installation à froid `scripts/ci/cold-install.sh` fera la même injection ; il n'est
+pas encore livré — Task 16 du plan `2026-12-06-v04-c-installation-exploitation.md`).
 
-Toutes les règles ci-dessous sont en `noDataState: Alerting` y compris les latences,
-qui valent 0 sans trafic (`or vector(0)`) : une métrique qui disparaît (service arrêté, export OTLP
-coupé) sonne comme une panne, ce qu'elle est.
+Toutes les règles ci-dessous sont en `noDataState: Alerting` y compris les latences. Sans
+trafic, une latence vaut NaN (seuil non franchi, Normal) ; une métrique qui disparaît (service
+arrêté, export OTLP coupé) sonne comme une panne, ce qu'elle est. Limite : une route jamais
+appelée depuis le dernier démarrage de `core` n'a pas encore de série (le compteur naît au
+premier appel) — sur une instance neuve, `slo-core-tiles-latency-p95` est en NoData, donc en
+alerte, jusqu'au premier affichage d'une carte servie en tuiles.
 
 **Attendu en développement** : sans `OTEL_EXPORTER_OTLP_ENDPOINT` dans `.env`
 (le défaut du compose de base), `core` et les workers n'exportent aucune

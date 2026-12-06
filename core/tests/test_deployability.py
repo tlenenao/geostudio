@@ -2270,11 +2270,10 @@ def test_proxmox_playbook_provisions_and_deploys_geostudio():
     doc = yaml.safe_load(PROXMOX_PLAYBOOK.read_text())
     play = doc[0]
     assert play["hosts"] == "geostudio"
-    task_names = [t["name"] for t in play["tasks"]]
+    tasks = [s for t in play["tasks"] for s in t.get("block", [t])]
+    task_names = [t["name"] for t in tasks if "name" in t]
     install_tasks = [
-        t
-        for t in play["tasks"]
-        if t.get("ansible.builtin.command", {}).get("cmd") == "./scripts/install.sh"
+        t for t in tasks if t.get("ansible.builtin.command", {}).get("cmd") == "./scripts/install.sh"
     ]
     assert len(install_tasks) == 2, (
         f"le playbook doit lancer scripts/install.sh en deux passes (avant/"
@@ -2284,6 +2283,21 @@ def test_proxmox_playbook_provisions_and_deploys_geostudio():
         t.get("ansible.builtin.git", {}).get("repo") == "{{ geostudio_repo_url }}"
         for t in play["tasks"]
     )
+
+
+def test_playbook_shows_the_installer_output_when_a_pass_fails():
+    """Revue T9 : les passes sont en `no_log` ; sans `rescue`, un échec après la génération de la
+    clé age la cache (perdue : une relance dit « déjà configurée »)."""
+    play = yaml.safe_load(PROXMOX_PLAYBOOK.read_text())[0]
+    block = next(t for t in play["tasks"] if "block" in t)
+    assert [t.get("register") for t in block["block"] if t.get("register")] == [
+        "install_pass1",
+        "install_pass2",
+    ]
+    shown = str(block["rescue"][0]["ansible.builtin.debug"]["msg"])
+    for var in ("install_pass1.stdout_lines", "install_pass2.stdout_lines"):
+        assert var in shown, var
+    assert "ansible.builtin.fail" in block["rescue"][-1]
 
 
 def test_backup_dockerfile_creates_and_chowns_backup_dir_before_switching_user():
@@ -2384,23 +2398,31 @@ def test_http_label_filters_match_real_routes():
         assert any(re.fullmatch(rx, p) for p in paths), f"{rx} ne matche aucune route de l'OpenAPI"
 
 
-# OPS-11 : plus aucune règle en `noDataState: OK`. Les latences tolèrent l'absence de trafic par
-# `or vector(0)` dans leur expression (série toujours présente) ; une série qui disparaît
-# (core arrêté, export OTLP coupé) est donc toujours une panne.
+# OPS-11 : plus aucune règle en `noDataState: OK`. Une latence sans trafic vaut NaN (le compteur
+# existe, ses taux sont nuls : série présente, seuil faux, Normal) ; une série qui disparaît
+# (core arrêté, export OTLP coupé) est NoData, donc une alerte.
 NO_DATA_OK_RULES: dict[str, str] = {}
 
 
-def test_latency_slos_tolerate_idle_traffic_without_hiding_outages():
-    for uid in ("slo-api-features-latency-p95", "slo-core-tiles-latency-p95"):
-        rule = _alert_rules()[uid]
-        expr = next(d for d in rule["data"] if d["refId"] == "A")["model"]["expr"]
-        assert expr.rstrip().endswith("or vector(0)"), uid
-        assert rule["noDataState"] == "Alerting", uid
+def test_latency_slos_never_mask_a_missing_series():
+    """Revue T9 : `histogram_quantile(...) or vector(0)` répond 0 quand la série disparaît, jamais
+    NoData : la règle restait Normal pendant une panne. Aucun quantile ne se replie sur un vecteur
+    constant (pas d'évaluateur PromQL local : test structurel)."""
+    latency = {
+        uid: next(d for d in rule["data"] if d["refId"] == "A")["model"]["expr"]
+        for uid, rule in _alert_rules().items()
+        if "histogram_quantile" in str(rule["data"])
+    }
+    assert {"slo-api-features-latency-p95", "slo-core-tiles-latency-p95"} <= set(latency)
+    for uid, expr in latency.items():
+        assert "or vector(" not in expr, uid
+        assert _alert_rules()[uid]["noDataState"] == "Alerting", uid
 
 
 def test_no_always_firing_test_rule_ships_in_production_rules():
     """§ 5 : la preuve du pipeline d'alerte est une alerte INJECTÉE pendant le job
-    d'installation à froid (scripts/ci/cold-install.sh), plus une règle `1 == 1` en pause."""
+    d'installation à froid (scripts/ci/cold-install.sh, Task 16 du plan v0.4-C, à venir), plus une
+    règle `1 == 1` en pause."""
     doc = yaml.safe_load(SLO_RULES.read_text())
     assert [g["name"] for g in doc["groups"]] == ["SLO"]
     assert not any(r["labels"].get("severity") == "test" for r in _alert_rules().values())

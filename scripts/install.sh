@@ -629,10 +629,17 @@ prompt_alert_webhook() {
     https://*|http://*) ;;
     *) echo "✗ Webhook d'alerte invalide (http(s):// attendu) : ${url}" >&2; exit 1 ;;
   esac
+  # Un webhook Grafana distinct (réglé à la main, ≠ ancien webhook de sauvegarde) est conservé.
+  local grafana
+  grafana="$(env_value GRAFANA_ALERT_WEBHOOK_URL)"
   set_env_var INSTALL_ALERT_WEBHOOK_WAIVED 0
+  if [ -z "$grafana" ] || [ "$grafana" = "$(env_value BACKUP_ALERT_WEBHOOK_URL)" ]; then
+    set_env_var GRAFANA_ALERT_WEBHOOK_URL "$url"
+    echo "✓ Webhook d'alerte configuré (sauvegarde + Grafana)."
+  else
+    echo "✓ Webhook d'alerte configuré (sauvegarde) ; webhook Grafana distinct conservé."
+  fi
   set_env_var BACKUP_ALERT_WEBHOOK_URL "$url"
-  set_env_var GRAFANA_ALERT_WEBHOOK_URL "$url"
-  echo "✓ Webhook d'alerte configuré (sauvegarde + Grafana)."
 }
 
 ensure_backup_key() {
