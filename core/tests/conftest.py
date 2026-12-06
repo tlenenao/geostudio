@@ -10,10 +10,18 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from hypothesis import settings as _hyp_settings
 from sqlalchemy import create_engine, text
 
 from app.db import make_session_factory
 from app.tile_proxy import clear_cache as _clear_tile_proxy_cache
+
+# v0.3-A : profil unique des oracles — reproductible (derandomize), aucune base
+# d'exemples écrite sur disque, pas de deadline (DuckDB/PROJ ont un démarrage à froid).
+_hyp_settings.register_profile(
+    "geostudio", max_examples=60, deadline=None, derandomize=True, database=None, print_blob=True
+)
+_hyp_settings.load_profile("geostudio")
 
 
 @pytest.fixture(autouse=True)
