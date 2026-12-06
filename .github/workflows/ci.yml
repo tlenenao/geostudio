@@ -386,6 +386,7 @@ jobs:
           VITE_AUTH_MODE=oidc
           CORE_LLM_PROVIDER=fake
           S3_PUBLIC_ENDPOINT_URL=http://localhost:9000
+          CORE_DEFAULT_ROLE=creator
           EOF
           docker compose build core shell
           docker compose up -d postgis keycloak core shell

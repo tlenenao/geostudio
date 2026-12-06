@@ -14,7 +14,7 @@
 # CORE_ADMIN_SUBS / CORE_ANALYST_SUBS (lus dans personas.env) ne s'appliquent qu'à
 # la CRÉATION de la ligne `users` (core/app/auth/dependency.py, bootstrap_admin /
 # bootstrap_analyst) : le reset --auth oidc doit donc précéder la première
-# connexion. Un nouvel utilisateur OIDC reçoit par défaut le rôle `creator`.
+# connexion. Un nouvel utilisateur OIDC reçoit par défaut le rôle `CORE_DEFAULT_ROLE` (`reader`).
 # Course connue du cœur : la première connexion peut produire un 500 sur une
 # requête (get_or_create_user, UniqueViolation, core/app/users/repository.py:58) ;
 # se reconnecter / réessayer avant de lancer --set-roles.

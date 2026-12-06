@@ -12,6 +12,10 @@ tenant. Quatre rôles prédéfinis, immuables :
 | Analyste | lit + SQL Lab et requêtes analytiques |
 | Lecteur | consulte ce qui lui est partagé |
 
+Un compte créé à sa première connexion reçoit le rôle **Lecteur** (variable
+`CORE_DEFAULT_ROLE` : `reader` par défaut, `analyst` ou `creator` ; jamais
+`admin`) ; les sub de `CORE_ADMIN_SUBS`/`CORE_ANALYST_SUBS` font exception.
+
 Des rôles sur mesure se composent à partir du catalogue de privilèges.
 *Administration → Utilisateurs* (`/admin/users`) : changer le rôle d'un compte,
 rechercher, paginer.

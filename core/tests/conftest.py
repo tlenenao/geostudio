@@ -39,6 +39,10 @@ os.environ.setdefault("CORE_ENV", "development")
 # Les tests rapides utilisent SQLite en mémoire EXPLICITEMENT (setdefault : un test qui
 # pose sa propre URL, ou la retire pour tester la garde, reste maître de sa valeur).
 os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
+# SEC-06 : en production, un nouveau compte est Lecteur. La suite historique a été écrite
+# quand tout nouveau compte était Créateur (fixtures qui créent des items avec un compte
+# neuf) : elle garde ce comportement explicitement ; test_default_role.py couvre le défaut.
+os.environ.setdefault("CORE_DEFAULT_ROLE", "creator")
 # Lot 9 : la suite exerce les op expérimentales ; les tests du flag éteint le
 # monkeypatchent explicitement (tests/test_pipeline_experimental_ops.py).
 os.environ.setdefault("CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED", "true")

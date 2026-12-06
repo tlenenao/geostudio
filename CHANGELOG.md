@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Breaking changes
 
+- **New accounts are Reader by default** (SEC-06, D3). Accounts created at first OIDC login
+  (outside `CORE_ADMIN_SUBS`/`CORE_ANALYST_SUBS`) now get the Reader role instead of Creator.
+  Set `CORE_DEFAULT_ROLE=creator` (or `analyst`) to keep the previous behaviour; `admin` is
+  refused at startup. Existing accounts keep their role.
 - **Rate limiter keyed on the verified subject** (SEC-07): the budget is counted per authenticated user (REST and `/mcp`), invalid or unknown tokens fall back to the per-IP bucket, and `gsk_` API keys share their creator's interactive budget.
 - **MCP write tools require the `mcp:write` OAuth scope** (GEO-05). External MCP clients must
   request it (Keycloak consent screen); without it only read tools answer

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import hashlib
+import os
 import uuid
 
 from fastapi import HTTPException
@@ -20,6 +21,20 @@ def erased_sub(oidc_sub: str) -> str:
     du compte au prochain jeton valide (le sub Keycloak est un UUID aléatoire :
     pas de remontée possible, pas de colonne ni de migration dédiée)."""
     return "erased:" + hashlib.sha256(oidc_sub.encode()).hexdigest()
+
+
+DEFAULT_ROLE_CHOICES = ("reader", "analyst", "creator")
+
+
+def default_role_slug() -> str:
+    """SEC-06/D3 : rôle prédéfini d'un compte créé à sa première connexion, hors bootstraps
+    CORE_ADMIN_SUBS/CORE_ANALYST_SUBS. Lecteur par défaut ; jamais admin (un IdP fédéré
+    donnerait l'administration à tout agent)."""
+    slug = os.environ.get("CORE_DEFAULT_ROLE", "").strip() or "reader"
+    if slug not in DEFAULT_ROLE_CHOICES:
+        choices = ", ".join(DEFAULT_ROLE_CHOICES)
+        raise RuntimeError(f"CORE_DEFAULT_ROLE={slug!r} invalide : attendu l'un de {choices}")
+    return slug
 
 
 def get_or_create_user(
@@ -55,7 +70,7 @@ def get_or_create_user(
         elif bootstrap_analyst:
             initial_role = roles["analyst"]
         else:
-            initial_role = roles["creator"]
+            initial_role = roles[default_role_slug()]
         check_quota_or_raise(session, tenant_id=tenant_id, kind="users")  # AUD-098
         new_user = User(
             id=uuid.uuid4().hex,

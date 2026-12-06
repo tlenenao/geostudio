@@ -103,6 +103,7 @@ from app.styles import routes as styles_routes
 from app.terrain3d import routes as terrain3d_routes
 from app.tileset3d import routes as tileset3d_routes
 from app.usage import routes as usage_routes
+from app.users.repository import default_role_slug
 from app.webhooks import routes as webhooks_routes
 from app.xlsform import routes as xlsform_routes
 
@@ -249,6 +250,7 @@ def create_app() -> FastAPI:
     require_public_s3_endpoint()  # REV-315 : liens présignés injoignables sinon
     reject_admin_tools_without_secret()  # échec rapide si gate admin sans secret
     validate_quota_settings()  # AUD-132 : « 10GB » = 500 à l'usage sinon
+    default_role_slug()  # SEC-06 : échec rapide si CORE_DEFAULT_ROLE invalide
     database_url = os.environ.get("DATABASE_URL", "")
     if not database_url:
         # CORE-04 : échec rapide, comme la clé maîtresse ou le mode mock. L'ancien repli

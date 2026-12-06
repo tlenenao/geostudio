@@ -257,6 +257,7 @@ services:
       CORE_LLM_EGRESS_ALLOWLIST: ${CORE_LLM_EGRESS_ALLOWLIST:-}
       CORE_READ_ONLY_MODE: ${CORE_READ_ONLY_MODE:-false}
       CORE_ADMIN_SUBS: ${CORE_ADMIN_SUBS:-}
+      CORE_DEFAULT_ROLE: ${CORE_DEFAULT_ROLE:-reader}
       # Rôle analyste (SP-11c) : sans cette ligne, `CORE_ANALYST_SUBS` dans
       # le .env de l'opérateur n'atteignait jamais le process.
       CORE_ANALYST_SUBS: ${CORE_ANALYST_SUBS:-}
