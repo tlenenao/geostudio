@@ -6,15 +6,16 @@ import anyio
 import jwt
 from mcp.server.auth.provider import AccessToken, TokenVerifier
 
+from app.jwks import make_jwks_client
+from app.ratelimit.limiter import remember_verified_caller
+
 
 @lru_cache(maxsize=1)
 def _jwks_client() -> jwt.PyJWKClient:
-    # Deliberately duplicated from app.auth.dependency._jwks_client rather
-    # than imported — the two auth surfaces (shell REST API vs. MCP) must be
-    # free to evolve independently (see plan Architecture).
+    # Même client borné que app.auth.dependency (app.jwks, SEC-07) ; URL et cache locaux.
     issuer = os.environ["CORE_OIDC_ISSUER"]
     jwks_url = os.environ.get("CORE_OIDC_JWKS_URL", f"{issuer}/protocol/openid-connect/certs")
-    return jwt.PyJWKClient(jwks_url, lifespan=600)
+    return make_jwks_client(jwks_url)
 
 
 class KeycloakTokenVerifier(TokenVerifier):
@@ -40,6 +41,9 @@ class KeycloakTokenVerifier(TokenVerifier):
         except jwt.PyJWTError:
             return None
 
+        # /mcp ne passe pas par get_current_user : sans cela, tout le loopback du copilote
+        # (et les agents MCP derrière un NAT) partagerait un seul seau d'IP (SEC-07).
+        remember_verified_caller(f"Bearer {token}", f"mcp:{claims['sub']}")
         return AccessToken(
             token=token,
             client_id=claims.get("azp", "unknown"),
@@ -60,7 +64,8 @@ class MockTokenVerifier(TokenVerifier):
         return AccessToken(
             token=token,
             client_id="mock-client",
-            scopes=[],
+            # même portée que le copilote réel (GEO-05) : le dev et l'E2E mock écrivent
+            scopes=["mcp:write"],
             expires_at=None,
             resource=os.environ.get("CORE_MCP_AUDIENCE", "geostudio-mcp"),
             subject="mock-sub",

@@ -17,7 +17,7 @@ test.describe("j09 pages d'exploitation", () => {
     await spaGoto(page, "/admin/infrastructure");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByText("Non activé sur cette instance")).toBeVisible();
-    for (const tool of ["Martin", "Titiler", "Grafana"]) {
+    for (const tool of ["Titiler", "Grafana"]) {
       await expect(page.getByRole("button", { name: tool, exact: true })).toHaveCount(0);
     }
     await expect(page.getByRole("link", { name: /MinIO/i })).toBeVisible();

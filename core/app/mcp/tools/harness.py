@@ -26,7 +26,7 @@ from app.audit.context import args_sha256, audit_extra
 from app.audit.writer import write_audit
 from app.db import request_scoped_session
 from app.mcp.tools.identity import McpToolError, resolve_actor
-from app.mcp.tools.write_tools import tool_annotations
+from app.mcp.tools.write_tools import WRITE_TOOL_NAMES, tool_annotations
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +62,21 @@ def _turn_id() -> str | None:
 
 def _targets(kwargs: dict[str, Any]) -> dict[str, str]:
     return {k: v[:64] for k, v in kwargs.items() if k.lower().endswith("id") and isinstance(v, str)}
+
+
+WRITE_SCOPE = "mcp:write"
+
+
+def _require_write_scope(name: str) -> None:
+    """GEO-05 : un outil d'écriture exige le scope OAuth `mcp:write`, consenti par
+    l'utilisateur à l'enregistrement du client (écran Keycloak). Le copilote le demande
+    d'office (shell, useMcpToken.ts) ; un agent externe qui ne le demande pas ne fait
+    que lire. Vérifié à l'appel : WRITE_TOOL_NAMES est rempli à l'enregistrement."""
+    if name not in WRITE_TOOL_NAMES:
+        return
+    token = get_access_token()
+    if token is None or WRITE_SCOPE not in (token.scopes or []):
+        raise McpToolError(403, f"scope OAuth « {WRITE_SCOPE} » requis pour l'outil {name}")
 
 
 def _audit(
@@ -109,6 +124,11 @@ class _InstrumentedServer:
                 origin = _origin()
 
                 def in_thread():
+                    try:
+                        _require_write_scope(fn.__name__)
+                    except McpToolError:
+                        _audit(self._session_factory, fn.__name__, kw, "denied", turn_id)
+                        raise
                     # AUD-103 : toute ligne d'audit écrite par l'outil (item.create,
                     # config.update…) porte l'origine et le tour copilote.
                     audit_extra.set({"origin": origin, **({"turnId": turn_id} if turn_id else {})})

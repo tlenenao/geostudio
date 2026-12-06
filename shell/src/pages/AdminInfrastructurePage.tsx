@@ -15,7 +15,6 @@ import { PageTitle } from "../ui/kit/PageTitle";
 import "../i18n/domains/admin";
 
 const PROTECTED_TOOLS: { tool: AdminToolName; label: string }[] = [
-  { tool: "martin", label: "Martin" },
   { tool: "titiler", label: "Titiler" },
   { tool: "grafana", label: "Grafana" },
 ];

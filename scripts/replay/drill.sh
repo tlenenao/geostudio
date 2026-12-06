@@ -51,6 +51,7 @@ S3_PUBLIC_ENDPOINT_URL=http://localhost:$MINIO_PORT
 VITE_AUTH_MODE=oidc
 VITE_CORE_URL=$CORE_URL
 CORE_LLM_PROVIDER=fake
+CORE_DEFAULT_ROLE=creator
 DRILL_KC_PORT=$KC_PORT
 DRILL_SHELL_PORT=$SHELL_PORT
 DRILL_CORE_PORT=$CORE_PORT
@@ -93,9 +94,12 @@ oidc() { ( cd shell && RESTORE_PHASE="$1" OIDC_SHELL_URL="$SHELL_URL" OIDC_CORE_
   RESTORE_ID_FILE="$OUT/restore-item-id" npx playwright test -c playwright.oidc.config.ts e2e-oidc/restore-reconnect.spec.ts ); }
 fail() { echo "[drill] ÉCHEC : $*" >&2; FAILS+=("$*"); }
 
-# Buckets sauvegardés = ceux de la boucle de backup.sh (source unique, pas de copie).
-mapfile -t BUCKETS < <(sed -n '/^for bucket in/,/; do/p' deploy/backup/backup.sh | grep -o 'geostudio-[a-z0-9]*')
-[ "${#BUCKETS[@]}" -eq 8 ] || { echo "backup.sh : ${#BUCKETS[@]} buckets lus (8 attendus)" >&2; exit 1; }
+# Buckets sauvegardés = deploy/backup/buckets.sh, la liste que lisent backup.sh et restore.sh
+# (OPS-03 : plus de compteur codé en dur, qui a laissé ce drill rouge 5 semaines).
+# shellcheck source=deploy/backup/buckets.sh
+. deploy/backup/buckets.sh
+read -r -a BUCKETS <<< "$BACKUP_BUCKETS"
+[ "${#BUCKETS[@]}" -gt 0 ] || { echo "deploy/backup/buckets.sh : aucun bucket" >&2; exit 1; }
 REGENERABLE=(geostudio-exports geostudio-appexports)   # exclus du backup par décision (BACKUP_EXCLUDED_BUCKETS)
 
 T_START=$SECONDS

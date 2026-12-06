@@ -8266,3 +8266,37 @@ Suite V7, points ouverts soldés (2026-12-05) :
 - **arm64** : porte `test-gate-arm64` de release.yml rejouée avant la release, sur branche jetable :
   migrations up/down, 6 531 passés, TiTiler et MinIO (go 1.26) construits et démarrés en arm64.
 - **commitlint** : 2 en-têtes V5 > 100 car. réécrits (force-push dev, sauvegarde locale).
+
+## Couloir URG — v0.2.1 « Urgences » (feuille de route v1.0, 2026-12-06)
+
+Plan `docs/superpowers/plans/2026-12-06-v021-urgences.md`, branche `v1/urg` (worktree), 19 tâches en
+subagent-driven-development, revue par tâche puis revue finale de couloir (opus). **Décision de Tanguy
+pendant le couloir** : pas de release intermédiaire, exécution continue jusqu'à 1.0 (seul tag
+intermédiaire v0.6.0 = 1.0-rc) ; plans v0.5 (F, G), v0.6 (H, I, J, K, L) et v1.0 (REL) ajoutés.
+
+- **Arbitrage humain T08** : borne d'inactivité de transaction à 300 s (60 s cassait géocodage par lot
+  et DDL de collection), DDL d'enregistrement de collection sans borne d'instruction (`SET LOCAL`).
+- **Défauts trouvés en revue par tâche** : T09 Critical (`export_openapi.py` plantait sans
+  `DATABASE_URL`, cassait `api-types-drift`), T11 Important (loopback MCP du copilote sur un seul seau
+  d'IP). Deux rapports de ledger commités par erreur puis retirés.
+- **Erreur du contrôleur** : la consigne d'envoi de T15 (« aucune adresse personnelle ») a fait retirer
+  l'adresse de signalement publique prévue par le plan ; signalement privé GitHub désactivé = plus aucun
+  canal ; rétablie (34af9ef0).
+- **Régressions de T14 passées en revue par tâche** : `test_deployability` cherchait `GEOSTUDIO_VERSION`
+  dans `release.yml` (porte déléguée à `check_versions.py`) ; `test_dev_cors` attendait la version `dev`.
+  Trouvées par la tâche 16 et par le pytest complet. Jumelle restante : `observability._build_resource`
+  garde le repli `"dev"` (suivi mineur).
+- **Revue finale** : 0 Critical, 2 Important corrigés — conteneur Martin orphelin sur une instance
+  existante (`--remove-orphans` dans le runbook et `install.sh`), rejeux OIDC hors CI (`run.sh`,
+  `restore-oidc.sh`) créant alice en Lecteur (403) ; doublon CORE-14 dans la section `[0.2.0]` publiée.
+- **Portes** : pytest complet 6550 passés / 35 skippés / 2 échecs (régression T14 corrigée ;
+  `test_upsert_100k_rows_under_60s` à 61 s sous charge, 35 s seul), vitest couverture verte, E2E complet
+  340 passés / 4 skippés / 0 échec, régénération OpenAPI/TS vide, bilan `--check` médiane 98,7.
+- **Actions propriétaire** (plan maître § 8) : activer le signalement privé GitHub, alerte CodeQL n°28
+  et alerte secret Tailscale factice, `BACKUP_AGE_RECIPIENT` par hôte et archives du 2026-07-24,
+  drill de restauration à lancer à la main, rotation du mot de passe signalé à la tâche 3, rejeu du
+  consentement DCR.
+- **Suivis mineurs** : tags pré-release refusés par la porte stricte ; `core/uv.lock` non vérifié ;
+  repli silencieux 0.0.0 de `_core_version()` ; test de buckets devenu tautologique ; expiration de
+  `security.txt` (2027-12-01) sans rappel ; `type: ignore[attr-defined]` sur `rowcount` (9 sites, cast
+  `CursorResult` à généraliser) ; REV-404/405/406 au backlog.

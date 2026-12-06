@@ -90,7 +90,7 @@ test.describe("t01b administration : conformité, infrastructure, usage", () => 
   }) => {
     const { ctx, page } = await session(browser, "admin");
     await go(page, "/admin/infrastructure", 2500);
-    for (const name of ["Martin", "Titiler", "Grafana"])
+    for (const name of ["Titiler", "Grafana"])
       await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
     await expect(page.getByText(/Stockage : /)).toBeVisible();
     expect(await seriousViolations(page)).toEqual([]);

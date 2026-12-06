@@ -74,6 +74,7 @@ ENV_EXAMPLE = REPO / ".env.example"
 BOOTSTRAP_ENV_SH = REPO / "scripts/bootstrap-env.sh"
 BACKUP_SH = REPO / "deploy/backup/backup.sh"
 RESTORE_SH = REPO / "deploy/backup/restore.sh"
+BUCKETS_SH = REPO / "deploy/backup/buckets.sh"
 INSTALL_SH = REPO / "scripts/install.sh"
 CORE_APP = REPO / "core/app"
 BOOTSTRAP_ENV_SH = REPO / "scripts/bootstrap-env.sh"
@@ -441,7 +442,6 @@ ENV_WIRING_EXEMPTIONS = {
     # AUD-115/099 : réglages optionnels à défaut sûr (langue fr, plafond SQL 60 s) ;
     # non câblés par défaut, un opérateur les ajoute à `core` s'il veut les changer.
     "CORE_DEFAULT_LOCALE",
-    "CORE_DB_STATEMENT_TIMEOUT_MS",
 }
 
 
@@ -1097,7 +1097,7 @@ def test_backup_covers_every_bucket_the_core_uses():
     erreur au moment de la restauration. Le cas réel est `tileset3d` : un
     tileset uploadé est un objet S3 jamais extrait, sans autre copie."""
     used = {v for v in core_env_vars() if v.startswith("S3_") and v.endswith("_BUCKET")}
-    mirrored = set(re.findall(r"\$\{(S3_[A-Z0-9_]*_BUCKET)", BACKUP_SH.read_text()))
+    mirrored = set(re.findall(r"\$\{(S3_[A-Z0-9_]*_BUCKET)", BUCKETS_SH.read_text()))
     missing = used - mirrored - BACKUP_EXCLUDED_BUCKETS
     assert not missing, (
         f"buckets utilisés par le cœur et jamais sauvegardés : {sorted(missing)}. "
@@ -1113,13 +1113,49 @@ def test_restore_recreates_every_bucket_backup_mirrors():
     §1.2b — trouvé réellement dérivé au moment de l'écriture de cette
     spec, entre backup.sh et le runbook manuel : 5 buckets recréés contre 7
     réellement sauvegardés)."""
-    backed_up = set(re.findall(r"\$\{(S3_[A-Z0-9_]*_BUCKET)", BACKUP_SH.read_text()))
-    restored = set(re.findall(r"\$\{(S3_[A-Z0-9_]*_BUCKET)", RESTORE_SH.read_text()))
+    backed_up = set(re.findall(r"\$\{(S3_[A-Z0-9_]*_BUCKET)", BUCKETS_SH.read_text()))
+    restored = set(re.findall(r"\$\{(S3_[A-Z0-9_]*_BUCKET)", BUCKETS_SH.read_text()))
     missing = backed_up - restored
     assert not missing, (
         f"buckets sauvegardés par backup.sh et jamais recréés par restore.sh : "
         f"{sorted(missing)}."
     )
+
+
+def test_backup_restore_and_drill_read_the_single_bucket_list():
+    """OPS-03 : trois copies de la liste ont déjà divergé (drill rouge 5 semaines)."""
+    for script in (BACKUP_SH, RESTORE_SH):
+        text = script.read_text()
+        assert '. "$(dirname "$0")/buckets.sh"' in text, script.name
+        assert "for bucket in $BACKUP_BUCKETS" in text, script.name
+        assert 'for bucket in "${S3_' not in text, script.name
+    drill = (REPO / "scripts/replay/drill.sh").read_text()
+    assert ". deploy/backup/buckets.sh" in drill
+    assert "attendus" not in drill
+
+
+def test_backup_image_ships_the_bucket_list():
+    dockerfile = (REPO / "deploy/backup/Dockerfile").read_text()
+    assert "COPY buckets.sh /usr/local/bin/buckets.sh" in dockerfile
+
+
+# SEC-01 (D4) : clé publique de la clé de test dont la clé PRIVÉE reste lisible dans
+# l'historique public (commits 0b4733a1, b4402f6c). Révoquée, jamais réécrite.
+REVOKED_AGE_RECIPIENT = "age17n65zwd5drve2uahu22lcsd9s83x820mrhmdzyd9mku7rtm0wptsvgndy6"
+
+
+def test_revoked_age_recipient_is_configured_nowhere():
+    """Aucune configuration livrée (env, compose, deploy/) ne doit chiffrer pour la clé
+    révoquée ; seul backup.sh la nomme, pour la refuser."""
+    surfaces = [ENV_EXAMPLE, *REPO.glob("docker-compose*.yml"), *(REPO / "deploy").rglob("*")]
+    offenders = sorted(
+        str(p.relative_to(REPO))
+        for p in surfaces
+        if p.is_file()
+        and p != BACKUP_SH
+        and REVOKED_AGE_RECIPIENT in p.read_text(errors="ignore")
+    )
+    assert offenders == [], offenders
 
 
 # Mots-clés de tags mouvants : comme `latest`, ils avancent à chaque nouvelle
@@ -1361,7 +1397,7 @@ def test_dockerfile_creates_and_chowns_scratch_before_switching_user(dockerfile,
 # routeurs restent bien gardés, ni que l'overlay prod ne diverge pas du
 # fichier de base sur ces noms.
 
-ADMIN_TOOL_ROUTERS = ("martin", "titiler", "grafana")
+ADMIN_TOOL_ROUTERS = ("titiler", "grafana")
 
 
 def _traefik_labels(service: dict) -> dict[str, str]:
@@ -1388,7 +1424,7 @@ def test_grafana_router_has_no_stripprefix_middleware(compose):
     service qui le DÉFINIT — Traefik fusionne les labels `@docker`
     globalement à travers tous les conteneurs, cf. docstring de
     `test_admin_auth_forwardauth_middleware_defined_exactly_once` — donc un
-    `strip-admin-grafana` déclaré sur `martin` mais référencé par le
+    `strip-admin-grafana` déclaré sur `core` mais référencé par le
     routeur `grafana` échapperait à un scan limité à `otel-lgtm`) ne doit
     être référencé par le routeur grafana."""
     all_labels = {
@@ -1414,7 +1450,7 @@ def test_grafana_router_has_no_stripprefix_middleware(compose):
 @pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
 @pytest.mark.parametrize("tool", ADMIN_TOOL_ROUTERS)
 def test_admin_tool_router_is_gated_by_admin_auth(compose, tool):
-    """Les trois outils (martin, titiler, grafana) doivent tous passer par
+    """Les deux outils (titiler, grafana) doivent tous passer par
     le même gate — un routeur qui perdrait `admin-auth@docker` de sa liste
     de middlewares deviendrait accessible sans authentification admin,
     silencieusement (Traefik ne refuse pas de démarrer pour ça)."""
@@ -1430,7 +1466,7 @@ def test_admin_tool_router_is_gated_by_admin_auth(compose, tool):
 @pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
 def test_admin_auth_forwardauth_middleware_defined_exactly_once(compose):
     """Le middleware `admin-auth` (forwardauth) n'est déclaré que sur le
-    service `martin` — titiler/grafana le RÉFÉRENCENT
+    service `core` (toujours présent, et cible elle-même du forwardAuth) — titiler/grafana le RÉFÉRENCENT
     (`admin-auth@docker` dans leurs `middlewares`) sans le redéfinir.
     Compose fusionne les labels Traefik globalement à travers tous les
     services d'un même provider (`@docker`) : une redéfinition sur un
@@ -1444,12 +1480,12 @@ def test_admin_auth_forwardauth_middleware_defined_exactly_once(compose):
         labels = _traefik_labels(service)
         if "traefik.http.middlewares.admin-auth.forwardauth.address" in labels:
             defining_services[name] = labels["traefik.http.middlewares.admin-auth.forwardauth.address"]
-    assert list(defining_services) == ["martin"], (
+    assert list(defining_services) == ["core"], (
         f"le middleware admin-auth.forwardauth.address doit être défini "
-        f"exactement une fois, sur le service martin — trouvé sur : "
+        f"exactement une fois, sur le service core — trouvé sur : "
         f"{sorted(defining_services)} ({compose.name})"
     )
-    address = defining_services["martin"]
+    address = defining_services["core"]
     assert address.endswith("/admin-tools/verify"), (
         f"admin-auth.forwardauth.address ({compose.name}) doit cibler "
         f"/admin-tools/verify, a trouvé : {address!r}"
@@ -1820,11 +1856,19 @@ def test_prod_traefik_command_also_enables_file_provider():
     )
 
 
+@pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
+def test_martin_is_gone(compose):
+    """GEO-23 : Martin se connectait en propriétaire (RLS et masquage contournés) et
+    auto-publiait toutes les tables, pour aucun usage produit depuis SP-24."""
+    assert "martin" not in services(compose)
+    assert not (REPO / "martin-config.yaml").exists()
+
+
 def test_dev_tooling_host_ports_bind_loopback_only():
-    """REV-274d : Grafana (Viewer anonyme), OTLP, Martin et TiTiler ne
+    """REV-274d : Grafana (Viewer anonyme), OTLP et TiTiler ne
     doivent pas être joignables depuis le réseau sur un poste de dev."""
     svc = services(BASE)
-    for name in ("martin", "titiler", "otel-lgtm"):
+    for name in ("titiler", "otel-lgtm"):
         for port in svc[name].get("ports", []):
             assert str(port).startswith("127.0.0.1:"), f"{name}: port {port!r} exposé sur 0.0.0.0"
 
@@ -1881,7 +1925,6 @@ CSP_DYNAMIC_ROUTERS = (
     (BASE, "shell"),
     (BASE, "seo-static"),
     (BASE, "seo-bots"),
-    (BASE, "martin"),
     (BASE, "titiler"),
     # grafana volontairement absent : ses scripts en ligne seraient bloqués
     # (P17.05, test_grafana_router_is_not_under_dynamic_csp).
@@ -1889,7 +1932,6 @@ CSP_DYNAMIC_ROUTERS = (
     (PROD, "shell"),
     (PROD, "seo-static"),
     (PROD, "seo-bots"),
-    (PROD, "martin"),
     (PROD, "titiler"),
     (PROD, "keycloak"),
 )
@@ -2212,7 +2254,7 @@ def test_slo_rules_cover_the_four_documented_slos_and_are_active():
     rules_by_uid = {r["uid"]: r for r in slo_group["rules"]}
     expected = {
         "slo-api-features-latency-p95": 200,
-        "slo-martin-tiles-latency-p95": 0.05,
+        "slo-core-tiles-latency-p95": 300,
         "slo-jobs-backlog": 50,
         "slo-api-5xx-rate": 0.01,
     }
@@ -2268,7 +2310,7 @@ def test_http_label_filters_match_real_routes():
 # séries disparaissent (core/worker/cdc-worker arrêtés, export OTLP cassé).
 NO_DATA_OK_RULES = {
     "slo-api-features-latency-p95": "aucun trafic Features = rien à mesurer",
-    "slo-martin-tiles-latency-p95": "aucun trafic de tuiles = rien à mesurer",
+    "slo-core-tiles-latency-p95": "aucun trafic de tuiles = rien à mesurer",
     "test-alert-always-firing": "règle de démonstration, en pause",
 }
 
@@ -2578,7 +2620,9 @@ def test_release_tag_images_and_deployed_revision_move_together():
     for job in ("test-gate", "test-gate-arm64"):
         assert doc["jobs"][job]["needs"] == "verify-tag", job
     steps = " ".join(s.get("run", "") for s in doc["jobs"]["verify-tag"]["steps"])
-    assert "GEOSTUDIO_VERSION" in steps and "merge-base --is-ancestor" in steps
+    # la porte délègue à check_versions.py, qui lit GEOSTUDIO_VERSION de .env.example (CORE-15)
+    assert "scripts/check_versions.py" in steps and "merge-base --is-ancestor" in steps
+    assert "GEOSTUDIO_VERSION" in (REPO / "scripts/check_versions.py").read_text()
     assert "ci.yml" in steps
 
 
@@ -2752,12 +2796,11 @@ def test_env_example_dev_env_and_localhost_s3_are_labelled_dev_only():
         assert "DEV UNIQUEMENT" in window, key
 
 
-def test_core_start_period_covers_migrations_and_martin_restarts():
+def test_core_start_period_covers_migrations():
     """REV-320 : le cœur applique Alembic avant de servir (90 s observé sur base
-    vide) ; Martin, dans le fichier de base seul, doit aussi redémarrer."""
+    vide)."""
     start = services(BASE)["core"]["healthcheck"]["start_period"]
     assert int(str(start).rstrip("s")) >= 180, start
-    assert services(BASE)["martin"].get("restart") == "unless-stopped"
 
 
 def test_playbook_forwards_the_public_s3_host_to_the_installer():
@@ -2942,3 +2985,20 @@ def test_production_images_do_not_embed_the_whole_scripts_directory(dockerfile):
     for name in re.findall(r"scripts/(\S+\.py)", copied[0]):
         assert not name.startswith(("spike_", "measure_", "audit_")), name
         assert (REPO / "core/scripts" / name).is_file(), name
+
+
+REALM_JSON = REPO / "deploy/keycloak/geostudio-realm.json"
+
+
+def test_realm_declares_mcp_write_as_an_optional_consented_scope():
+    """GEO-05 : écrire via /mcp exige `mcp:write`, consenti explicitement par un agent
+    externe ; jamais un scope par défaut (sinon tout client l'aurait sans le demander)."""
+    realm = json.loads(REALM_JSON.read_text())
+    scope = next(s for s in realm["clientScopes"] if s["name"] == "mcp:write")
+    assert scope["protocol"] == "openid-connect"
+    assert scope["attributes"]["include.in.token.scope"] == "true"
+    assert scope["attributes"]["display.on.consent.screen"] == "true"
+    assert "mcp:write" in realm["defaultOptionalClientScopes"]
+    assert "mcp:write" not in realm["defaultDefaultClientScopes"]
+    shell = next(c for c in realm["clients"] if c["clientId"] == "geostudio-shell")
+    assert "mcp:write" in shell["optionalClientScopes"]

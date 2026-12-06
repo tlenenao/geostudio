@@ -123,63 +123,6 @@ services:
       timeout: 10s
       retries: 3
 
-  # ─── Serveurs de tuiles ────────────────────────────────
-
-  martin:
-    image: ghcr.io/maplibre/martin:1.16.1
-    environment:
-      DATABASE_URL: postgresql://gis:${PG_PASSWORD}@pgbouncer:6432/gis
-    volumes:
-      - ./martin-config.yaml:/config.yaml
-    # Préfixe /admin/martin des URLs TileJSON : clé `base_path` de
-    # martin-config.yaml. Le flag CLI `--base-path` (v0.18) n'existe plus en
-    # 1.x (vérifié contre `martin:1.16.1 --help`, V7) ; `--route-prefix`, son
-    # voisin, déplacerait AUSSI les routes servies (casserait le stripprefix
-    # Traefik ci-dessous et la sonde /health). `base_path` reproduit
-    # exactement l'ancien comportement (TileJSON réécrit, routes à la racine).
-    command: --config /config.yaml
-    ports:
-      # Port hôte 3010 (pas 3000) : 3000 est le port par défaut de la plupart
-      # des serveurs de dev JS (Next.js, CRA, Vite avec ce choix...) et entre
-      # régulièrement en conflit avec un process déjà présent sur la machine
-      # de l'opérateur — dernier exemple daté : un `node.exe` Windows côté
-      # hôte WSL2, invisible de `ss` côté Linux, qui faisait échouer le
-      # port-forwarding de Docker Desktop (`/forwards/expose ... status: 500`)
-      # sans qu'aucun conteneur ne soit fautif. Le port interne du conteneur
-      # reste 3000 (healthcheck, `martin-config.yaml` inchangés) — seul le
-      # mapping hôte bouge. Accès purement développeur (curl manuel) : depuis
-      # SP-24 le shell ne parle plus à Martin (route publique retirée, tuiles
-      # servies par le cœur via ST_AsMVT), et docker-compose.prod.yml remet
-      # déjà `ports: !reset []` sur ce service.
-      - "127.0.0.1:3010:3000"
-    networks: [gis-net]
-    depends_on:
-      pgbouncer:
-        condition: service_started
-    # Sonde vérifiée à l'exécution (SP-21, revérifiée sur 1.16.1 en V7) :
-    # image sans curl mais avec `wget` (/usr/bin/wget) et
-    # `/health` répond "OK" (confirmé en conteneur réel, martin branché sur
-    # un vrai Postgres/PostGIS derrière pgbouncer). `localhost` échoue
-    # ("Connection refused") : `/etc/hosts` résout `localhost` en `::1`
-    # avant `127.0.0.1`, et martin n'écoute qu'en IPv4 — `127.0.0.1`
-    # explicite contourne le problème.
-    healthcheck:
-      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:3000/health"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-    restart: unless-stopped  # REV-320 : Martin tombait sans reprise (prod le portait déjà)
-    labels:
-      - traefik.enable=true
-      - traefik.http.routers.martin.rule=Host(`${DOMAIN}`) && PathPrefix(`/admin/martin`)
-      - traefik.http.routers.martin.entrypoints=websecure
-      - traefik.http.routers.martin.tls.certresolver=letsencrypt
-      - traefik.http.routers.martin.priority=15
-      - traefik.http.routers.martin.middlewares=admin-auth@docker,security-headers@docker,rate-limit@docker,strip-admin-martin@docker,csp-dynamic@file
-      - traefik.http.middlewares.strip-admin-martin.stripprefix.prefixes=/admin/martin
-      - traefik.http.middlewares.admin-auth.forwardauth.address=http://core:8200/v1/admin-tools/verify
-      - traefik.http.services.martin.loadbalancer.server.port=3000
-
   titiler:
     build: ./deploy/titiler
     mem_limit: ${TITILER_MEM_LIMIT:-1g}
@@ -210,8 +153,7 @@ services:
       # Confirmé dans le code de l'image (titiler.application.main :
       # FastAPI(root_path=api_settings.root_path), pydantic-settings
       # env_prefix="TITILER_API_") : Titiler réécrit les URLs de tuiles de
-      # ses réponses avec ce préfixe — même rôle que --base-path pour
-      # Martin ci-dessus, cohérent avec le stripprefix Traefik du label
+      # ses réponses avec ce préfixe — cohérent avec le stripprefix Traefik du label
       # admin-auth plus bas (Traefik retire /admin/titiler avant de
       # transmettre).
       TITILER_API_ROOT_PATH: /admin/titiler
@@ -315,6 +257,7 @@ services:
       CORE_LLM_EGRESS_ALLOWLIST: ${CORE_LLM_EGRESS_ALLOWLIST:-}
       CORE_READ_ONLY_MODE: ${CORE_READ_ONLY_MODE:-false}
       CORE_ADMIN_SUBS: ${CORE_ADMIN_SUBS:-}
+      CORE_DEFAULT_ROLE: ${CORE_DEFAULT_ROLE:-reader}
       # Rôle analyste (SP-11c) : sans cette ligne, `CORE_ANALYST_SUBS` dans
       # le .env de l'opérateur n'atteignait jamais le process.
       CORE_ANALYST_SUBS: ${CORE_ANALYST_SUBS:-}
@@ -383,6 +326,9 @@ services:
       CORE_DUCKDB_MAX_TEMP_SIZE: ${CORE_DUCKDB_MAX_TEMP_SIZE:-5GB}
       CORE_DUCKDB_THREADS: ${CORE_DUCKDB_THREADS:-4}
       CORE_DUCKDB_STATEMENT_TIMEOUT_S: ${CORE_DUCKDB_STATEMENT_TIMEOUT_S:-30}
+      CORE_DB_API_STATEMENT_TIMEOUT_MS: ${CORE_DB_API_STATEMENT_TIMEOUT_MS:-60000}
+      CORE_DB_API_IDLE_TX_TIMEOUT_MS: ${CORE_DB_API_IDLE_TX_TIMEOUT_MS:-300000}
+      CORE_DB_STATEMENT_TIMEOUT_MS: ${CORE_DB_STATEMENT_TIMEOUT_MS:-60000}
       CORE_HARVEST_EGRESS_ALLOWLIST: ${CORE_HARVEST_EGRESS_ALLOWLIST:-}
       # Plafond de taille de réponse du moissonnage (GAP-59, SP-50) — défaut
       # Python 10 Mio si absent/vide, cf. app/harvest/egress.py.
@@ -425,7 +371,7 @@ services:
       CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED: ${CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED:-false}
       S3_RASTER_BUCKET: geostudio-raster
       CORE_ADMIN_TOOLS_ENABLED: ${CORE_ADMIN_TOOLS_ENABLED:-false}
-      # Secret HMAC du gate /admin/* (Martin/Titiler/Grafana) — signe le
+      # Secret HMAC du gate /admin/* (Titiler/Grafana) — signe le
       # jeton de lancement (60s) et le cookie de session (30 min) qu'il
       # bootstrap. Même convention que CORE_EXPORT_TOKEN_SECRET.
       CORE_ADMIN_TOOLS_TOKEN_SECRET: ${CORE_ADMIN_TOOLS_TOKEN_SECRET:-}
@@ -533,6 +479,9 @@ services:
       - traefik.http.middlewares.security-headers.headers.referrerPolicy=strict-origin-when-cross-origin
       - traefik.http.middlewares.rate-limit.ratelimit.average=100
       - traefik.http.middlewares.rate-limit.ratelimit.burst=200
+      # Gate /admin/* (SP-32) : forwardAuth défini ICI, une seule fois pour tout le provider
+      # @docker (titiler et grafana le référencent) ; core est toujours présent (GEO-23).
+      - traefik.http.middlewares.admin-auth.forwardauth.address=http://core:8200/v1/admin-tools/verify
       # SP-55 GAP-07 : sitemap.xml/robots.txt/aperçu social rendus par le
       # cœur (app/public/routes.py), routés au-dessus du catch-all shell
       # (priorité 1) mais distincts des routeurs admin (priorité 15) —
@@ -617,6 +566,7 @@ services:
       S3_CDC_BUCKET: geostudio-cdc
       S3_COMPLIANCE_BUCKET: geostudio-compliance
       CORE_CDC_COMPACTION_RECENT_DAYS: ${CORE_CDC_COMPACTION_RECENT_DAYS:-7}
+      CORE_JOBS_RETENTION_DAYS: ${CORE_JOBS_RETENTION_DAYS:-30}
       # Balayage mensuel de toutes les partitions CDC (REV-280e), éteint par défaut.
       CORE_CDC_COMPACTION_MONTHLY: ${CORE_CDC_COMPACTION_MONTHLY:-false}
       # Snapshot horaire d'état courant du lac (REV-280a), actif par défaut (AUD-013) :
@@ -946,11 +896,11 @@ services:
   # ─── Observabilité (SP-10b, profil optionnel) ──────────
 
   # Grafana (:3001 côté hôte — 3000 est le port interne par défaut de
-  # l'image Grafana elle-même, laissé inchangé ; évité côté hôte comme pour
-  # martin ci-dessus, cf. son commentaire) + Prometheus/Loki/Tempo
+  # l'image Grafana elle-même, laissé inchangé ; évité côté hôte)
+  # + Prometheus/Loki/Tempo
   # embarqués. `otelcol-config.yaml` remplace entièrement la config par
   # défaut du collecteur embarqué (pas de fusion partielle) et lui ajoute
-  # le scraping Prometheus de martin/postgres-exporter (cf. Task 2).
+  # le scraping Prometheus de postgres-exporter (cf. Task 2).
   otel-lgtm:
     image: grafana/otel-lgtm:0.42.0
     profiles: ["observability"]
@@ -976,7 +926,7 @@ services:
       GRAFANA_ALERT_WEBHOOK_URL: ${GRAFANA_ALERT_WEBHOOK_URL:-http://127.0.0.1:1/grafana-alert-webhook-not-configured}
       # Rejoué en conteneur réel (grafana/otel-lgtm:0.42.0) pendant l'écriture
       # de ce plan : avec SERVE_FROM_SUB_PATH=true, Grafana attend le
-      # préfixe CONSERVÉ par le proxy (contrairement à Martin/Titiler
+      # préfixe CONSERVÉ par le proxy (contrairement à Titiler
       # ci-dessus) — /login sans préfixe répond 301, /admin/grafana/login
       # répond 200. Ne PAS ajouter de stripprefix pour ce service.
       GF_SERVER_ROOT_URL: https://${DOMAIN}/admin/grafana/
@@ -1121,9 +1071,8 @@ services:
     depends_on:
       core:
         condition: service_healthy
-    # `wget` de busybox — l'image est nginx:1.27-alpine, sans curl. Même
-    # piège que `martin` ci-dessus (résolu une tâche plus tôt, cf. son
-    # commentaire) : `localhost` résout en `::1` sous busybox/musl sans
+    # `wget` de busybox — l'image est nginx:1.27-alpine, sans curl. Piège
+    # connu : `localhost` résout en `::1` sous busybox/musl sans
     # repli IPv4, alors que nginx n'écoute que sur `0.0.0.0:8300` — sonde
     # `unhealthy` en permanence. Vérifié à l'exécution (revue finale SP-21)
     # contre l'image `geostudio-shell:latest` réelle : `wget … localhost`

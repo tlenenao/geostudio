@@ -86,7 +86,6 @@ coffre de secrets du cœur) — sans elle, le cœur refuse de démarrer.
 |---|---|
 | Shell (front) | http://localhost:8300 |
 | Cœur (API) | http://localhost:8200 |
-| Martin (tuiles MVT, accès dev uniquement) | http://localhost:3010 |
 | Keycloak | http://localhost:8180 |
 | MinIO console | http://localhost:9001 |
 
@@ -112,7 +111,7 @@ Premiers pas guidés : [`docs/guides/demarrage.md`](docs/guides/demarrage.md).
 
 Images publiées (pas de build sur l'hôte), `GEOSTUDIO_VERSION` toujours explicite :
 installeur guidé `scripts/install.sh` (Compose, sauvegardes chiffrées planifiées,
-tunnel Tailscale Funnel en option), Proxmox, Oracle Cloud arm64, chart Helm — tout est
+tunnel Tailscale Funnel **requis par l'installeur actuel** : clé `TS_AUTHKEY` ; les modes DNS + ACME et reverse-proxy existant arrivent en v0.4), Proxmox, Oracle Cloud arm64, chart Helm — tout est
 dans [`docs/guides/deploiement.md`](docs/guides/deploiement.md). Les signatures
 d'images se vérifient avec cosign ([chaîne d'approvisionnement](docs/supply-chain.md)).
 Côté développement, voir [`CONTRIBUTING.md`](CONTRIBUTING.md). Pour une instance Keycloak déjà déployée, voir
@@ -150,8 +149,8 @@ logique Postgres alimente un lakehouse GeoParquet pour l'analytique.
         └──────────┘   └────────────┘  └─────────────┘
 ```
 
-Martin (tuiles vectorielles) et TiTiler (raster/COG) sont utilisés en
-interne par le cœur, derrière Traefik. Des services supplémentaires
+Le cœur sert lui-même les tuiles vectorielles ; TiTiler (raster/COG) est utilisé en
+interne, derrière Traefik. Des services supplémentaires
 n'existent que derrière un profil compose optionnel : `export` (rendu
 Playwright des exports/rapports), `appexport` (construction du bundle
 Autoporté), `observability` (Grafana/Prometheus/Loki/Tempo).

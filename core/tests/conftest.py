@@ -35,6 +35,14 @@ os.environ.setdefault("CORE_SECRETS_MASTER_KEY", "AAECAwQFBgcICQoLDA0ODxAREhMUFR
 # qui monkeypatch.setenv("CORE_ENV", ...) explicitement reste maître de sa
 # propre valeur (ex. test_mock_mode_guard.py ci-dessus).
 os.environ.setdefault("CORE_ENV", "development")
+# CORE-04 : create_app() et le worker refusent désormais de démarrer sans DATABASE_URL.
+# Les tests rapides utilisent SQLite en mémoire EXPLICITEMENT (setdefault : un test qui
+# pose sa propre URL, ou la retire pour tester la garde, reste maître de sa valeur).
+os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
+# SEC-06 : en production, un nouveau compte est Lecteur. La suite historique a été écrite
+# quand tout nouveau compte était Créateur (fixtures qui créent des items avec un compte
+# neuf) : elle garde ce comportement explicitement ; test_default_role.py couvre le défaut.
+os.environ.setdefault("CORE_DEFAULT_ROLE", "creator")
 # Lot 9 : la suite exerce les op expérimentales ; les tests du flag éteint le
 # monkeypatchent explicitement (tests/test_pipeline_experimental_ops.py).
 os.environ.setdefault("CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED", "true")
@@ -218,3 +226,13 @@ def dcat_shacl_shapes():
 # piège n°8) ; la garde de downgrade destructif (app/migration_guard.py) est donc levée par défaut
 # ici. test_migrations_populated.py la rétablit explicitement (monkeypatch.delenv) pour la tester.
 os.environ.setdefault("GEOSTUDIO_ALLOW_DESTRUCTIVE_DOWNGRADE", "1")
+
+
+@pytest.fixture(autouse=True)
+def _clear_verified_callers():
+    """Le registre des appelants vérifiés (limiteur, SEC-07) est global au process."""
+    from app.ratelimit import limiter
+
+    limiter._verified.clear()
+    yield
+    limiter._verified.clear()

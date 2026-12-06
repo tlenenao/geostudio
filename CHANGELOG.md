@@ -7,6 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking changes
+
+- **New accounts are Reader by default** (SEC-06, D3). Accounts created at first OIDC login
+  (outside `CORE_ADMIN_SUBS`/`CORE_ANALYST_SUBS`) now get the Reader role instead of Creator.
+  Set `CORE_DEFAULT_ROLE=creator` (or `analyst`) to keep the previous behaviour; `admin` is
+  refused at startup. Existing accounts keep their role.
+- **Rate limiter keyed on the verified subject** (SEC-07): the budget is counted per authenticated user (REST and `/mcp`), invalid or unknown tokens fall back to the per-IP bucket, and `gsk_` API keys share their creator's interactive budget.
+- **MCP write tools require the `mcp:write` OAuth scope** (GEO-05). External MCP clients must
+  request it (Keycloak consent screen); without it only read tools answer
+  (`[403] scope OAuth « mcp:write » requis`). The built-in copilot requests it. `install.sh`
+  creates the scope on existing instances; run it again after upgrading.
+
+### Upgrade notes
+
+- Martin is no longer part of the stack: upgrade with `docker compose up -d --remove-orphans`
+  (the runbook and `scripts/install.sh` do it), otherwise the old `martin` container keeps running
+  as table owner, outside row-level security.
+
+### Security
+
+- Revoked the test `age` key whose private part is readable in the public git history
+  (`backup.sh` refuses its recipient; see `SECURITY.md`). gitleaks now scans the full history.
+- Removed Martin (connected as table owner: bypassed row-level security and field masking).
+- Rate limiting is keyed on the verified user, never on the raw `Authorization` header;
+  JWKS refetches are bounded (cooldown, backoff, short timeout).
+- Trivy blocks a release on fixable critical vulnerabilities; `/.well-known/security.txt` added.
+- MCP write tools require the `mcp:write` OAuth scope (realm, installer and copilot updated).
+- New accounts get the Reader role by default (`CORE_DEFAULT_ROLE`, default `reader`).
+
+### Fixed
+
+- Finished procrastinate jobs are purged daily (`CORE_JOBS_RETENTION_DAYS`, default 30).
+- API transactions are bounded (`CORE_DB_API_STATEMENT_TIMEOUT_MS` default 60 s,
+  `CORE_DB_API_IDLE_TX_TIMEOUT_MS` default 300 s); the core refuses to start without
+  `DATABASE_URL`.
+- `/internal/kit-gallery` is no longer part of the production build.
+- One version everywhere, checked by CI and by the release gate.
+- The restore drill, backup and restore share one bucket list; a failed drill opens (or comments on)
+  a `restore-drill` issue.
+
 ## [0.2.0] - 2026-12-05
 
 ### Upgrade notes for 0.2.0 (breaking changes since 0.1.0, consolidated)

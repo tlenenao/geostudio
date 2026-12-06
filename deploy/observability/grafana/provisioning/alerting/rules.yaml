@@ -32,8 +32,8 @@ groups:
         annotations: {summary: "Latence P95 des routes OGC API Features au-dessus de 200ms depuis 5 minutes", runbook_url: "https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-17-astreinte-alertes.md#slo-api-features-latency-p95"}
         isPaused: false
 
-      - uid: slo-martin-tiles-latency-p95
-        title: "SLO: latence tuiles Martin P95 < 50ms"
+      - uid: slo-core-tiles-latency-p95
+        title: "SLO: latence tuiles du cœur P95 < 300ms"
         condition: B
         data:
           - refId: A
@@ -41,7 +41,7 @@ groups:
             relativeTimeRange: {from: 300, to: 0}
             model:
               editorMode: code
-              expr: histogram_quantile(0.95, sum(rate(martin_http_requests_duration_seconds_bucket{endpoint="/{source_ids}/{z}/{x}/{y}"}[5m])) by (le))
+              expr: histogram_quantile(0.95, sum(rate(http_server_duration_milliseconds_bucket{http_target=~"/v1/collections/.*/tiles/.*"}[5m])) by (le))
               instant: true
               refId: A
           - refId: B
@@ -50,13 +50,13 @@ groups:
               type: threshold
               expression: A
               conditions:
-                - evaluator: {type: gt, params: [0.05]}
+                - evaluator: {type: gt, params: [300]}
               refId: B
         for: 5m
         noDataState: OK
         execErrState: Error
-        labels: {severity: warning, slo: martin-tiles-latency}
-        annotations: {summary: "Latence P95 des tuiles Martin au-dessus de 50ms depuis 5 minutes", runbook_url: "https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-17-astreinte-alertes.md#slo-martin-tiles-latency-p95"}
+        labels: {severity: warning, slo: core-tiles-latency}
+        annotations: {summary: "Latence P95 des tuiles vectorielles du cœur au-dessus de 300ms depuis 5 minutes", runbook_url: "https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-17-astreinte-alertes.md#slo-core-tiles-latency-p95"}
         isPaused: false
 
       - uid: slo-jobs-backlog

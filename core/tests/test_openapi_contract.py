@@ -25,3 +25,14 @@ def test_openapi_contract():
         if isinstance(op, dict) and not op.get("tags")
     ]
     assert untagged == []
+
+
+def test_runtime_version_falls_back_to_pyproject_never_dev(monkeypatch):
+    """SHELL-19 : la barre d'état affiche /v1/me.version ; sans GEOSTUDIO_VERSION elle
+    affichait « vdev »."""
+    from app.main import _core_version, create_app
+
+    monkeypatch.delenv("GEOSTUDIO_VERSION", raising=False)
+    assert create_app().version == _core_version() != "dev"
+    monkeypatch.setenv("GEOSTUDIO_VERSION", "v9.8.7")
+    assert create_app().version == "9.8.7"

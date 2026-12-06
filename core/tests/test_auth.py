@@ -95,6 +95,30 @@ def test_oidc_mode_validates_and_provisions_user(monkeypatch, session):
     assert user.email == "alice@example.com"
 
 
+def test_a_validated_token_is_rate_limited_on_its_subject(monkeypatch, session):
+    from app.ratelimit.limiter import caller_key
+
+    monkeypatch.setenv("CORE_AUTH_MODE", "oidc")
+    monkeypatch.setenv("CORE_OIDC_ISSUER", "https://keycloak.example/realms/geostudio")
+    monkeypatch.setenv("CORE_OIDC_AUDIENCE", "geostudio-core")
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    token = jwt.encode(
+        {
+            "sub": "sub-rl",
+            "aud": "geostudio-core",
+            "iss": "https://keycloak.example/realms/geostudio",
+        },
+        private_key,
+        algorithm="RS256",
+    )
+    monkeypatch.setattr(
+        dependency, "_jwks_client", lambda: _FakeJWKSClient(private_key.public_key())
+    )
+    assert caller_key(f"Bearer {token}", "9.9.9.9") == "anon:9.9.9.9"
+    user = dependency.get_current_user(authorization=f"Bearer {token}", session=session)
+    assert caller_key(f"Bearer {token}", "9.9.9.9") == f"user:{user.id}"
+
+
 def test_oidc_mode_rejects_wrong_audience(monkeypatch, session):
     monkeypatch.setenv("CORE_AUTH_MODE", "oidc")
     monkeypatch.setenv("CORE_OIDC_ISSUER", "https://keycloak.example/realms/geostudio")

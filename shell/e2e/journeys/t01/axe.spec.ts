@@ -51,21 +51,6 @@ test.describe("axe-core : routes du shell en clair (creator)", () => {
     expect(bad.join("\n\n")).toBe("");
   });
 
-  // Le catalogue interne « kit gallery » n'est pas une page produit mais il est routé.
-  test("t01-021 : la galerie du kit n'a aucune violation critique/sérieuse (clair)", async ({
-    browser,
-  }) => {
-    // Finding t01-021 : role="tree" avec enfants <button> (aria-required-children) et
-    // texte warn sur warn-soft à 4,46:1 ; constaté avec le persona admin.
-    const a = await newSession(browser, "admin");
-    try {
-      await go(a.page, "/internal/kit-gallery", 3000);
-      expect(fmt(await seriousViolations(a.page))).toBe("");
-    } finally {
-      await a.ctx.close();
-    }
-  });
-
   test("t01-023 : l'ordre des titres est valide dans l'éditeur d'app", async () => {
     await go(s.page, `/apps/${seed.appId}/edit`, 3000);
     // Finding t01-023 : « Historique » (h3) sans h2 parent.

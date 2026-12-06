@@ -507,6 +507,31 @@ prompt_admin() {
     | $COMPOSE exec -T keycloak "$kc" update "clients/${shell_client_id}" -r geostudio -f - \
     >/dev/null
 
+  # GEO-05 : scope `mcp:write` (écriture via /mcp). Le realm n'est importé qu'au premier
+  # démarrage : une instance existante ne l'a pas, et le copilote perdrait l'écriture.
+  # Créé s'il manque, puis rattaché au client du shell et aux scopes optionnels par
+  # défaut (clients MCP enregistrés dynamiquement : écran de consentement).
+  # Vérifié sur Keycloak 26.8.2 : `create client-scopes -i` imprime l'id seul ; le
+  # rattachement répond « Duplicate resource error [conflict] » (code 1) s'il existe
+  # déjà : seul ce conflit est toléré (relance de l'installeur).
+  local mcp_write_id attach_out
+  mcp_write_id="$($COMPOSE exec -T keycloak "$kc" get client-scopes -r geostudio --fields id,name 2>/dev/null \
+    | jq -r '.[] | select(.name == "mcp:write") | .id')"
+  if [ -z "$mcp_write_id" ]; then
+    mcp_write_id="$(printf '%s' '{"name":"mcp:write","protocol":"openid-connect","attributes":{"include.in.token.scope":"true","display.on.consent.screen":"true","consent.screen.text":"Écrire dans GeoStudio en votre nom (créer, modifier, partager, supprimer)"}}' \
+      | $COMPOSE exec -T keycloak "$kc" create client-scopes -r geostudio -f - -i)"
+  fi
+  for attach in "clients/${shell_client_id}/optional-client-scopes/${mcp_write_id}" \
+                "default-optional-client-scopes/${mcp_write_id}"; do
+    attach_out="$($COMPOSE exec -T keycloak "$kc" update "$attach" -r geostudio 2>&1)" || {
+      case "$attach_out" in
+        *"Duplicate resource"*) ;;
+        *) echo "$attach_out" >&2; exit 1 ;;
+      esac
+    }
+  done
+  echo "✓ Scope OAuth « mcp:write » présent et rattaché."
+
   local admin_temp_password
   admin_temp_password="$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 24)"
 
@@ -548,7 +573,7 @@ launch_stack() {
   for p in "${SELECTED_PROFILES[@]+"${SELECTED_PROFILES[@]}"}"; do
     profile_args+=(--profile "$p")
   done
-  $COMPOSE ${profile_args[@]+"${profile_args[@]}"} up -d
+  $COMPOSE ${profile_args[@]+"${profile_args[@]}"} up -d --remove-orphans
 
   echo "Attente de la disponibilité du cœur..."
   # Ni curl ni wget ne sont présents dans l'image core (python:3.12-slim +

@@ -12,7 +12,9 @@ class Base(DeclarativeBase):
     pass
 
 
-def make_engine(url: str) -> Engine:
+def make_engine(
+    url: str, *, statement_timeout_ms: int = 0, idle_in_transaction_timeout_ms: int = 0
+) -> Engine:
     if "memory" in url and url.startswith("sqlite"):
         # StaticPool ensures all threads share the single in-memory connection,
         # which is required when TestClient runs the ASGI handler in a worker thread.
@@ -118,6 +120,24 @@ def make_engine(url: str) -> Engine:
             with dbapi_connection.cursor() as cur:
                 cur.execute("SET TIME ZONE 'UTC'")
             dbapi_connection.commit()
+
+        # CORE-14 : bornes posées par SET LOCAL au début de CHAQUE transaction de ce moteur.
+        # PgBouncer (mode transaction) partage les backends entre cœur, worker et CDC sous le
+        # même rôle : un SET de session ou un ALTER ROLE fuirait vers des jobs longs légitimes.
+        bounds: list[str] = []
+        if statement_timeout_ms > 0:
+            bounds.append(f"SET LOCAL statement_timeout = {int(statement_timeout_ms)}")
+        if idle_in_transaction_timeout_ms > 0:
+            bounds.append(
+                "SET LOCAL idle_in_transaction_session_timeout = "
+                f"{int(idle_in_transaction_timeout_ms)}"
+            )
+        if bounds:
+
+            @event.listens_for(engine, "begin")
+            def _bound_transaction(conn):
+                for statement in bounds:
+                    conn.exec_driver_sql(statement)
 
     return engine
 

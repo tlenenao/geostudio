@@ -22,6 +22,7 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
+      issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/docker-mirror
@@ -51,3 +52,9 @@ jobs:
       - name: Journaux des services en cas d'échec
         if: failure()
         run: docker ps -a && for c in $(docker ps -aq --filter label=com.docker.compose.project=arc1-drill); do docker logs --tail=80 "$c" 2>&1 | sed "s/^/[$c] /"; done
+      - name: Signaler l'échec (issue restore-drill)
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: scripts/ci/notify-drill-failure.sh

@@ -110,3 +110,33 @@ regexes = [
   '''gsk_0123456789ab_SECRET''',
   '''ha-limiter-probe''',
 ]
+
+[[allowlists]]
+description = "SEC-01 (D4, 2026-12-06) : clé privée age de TEST générée le 2026-07-24 pour un exercice de restauration, commitée dans un rapport d'exécution (0b4733a1) puis dans le texte d'un plan (merge b4402f6c). Historique non réécrit par décision D4 : la clé est RÉVOQUÉE (deploy/backup/backup.sh refuse son destinataire, SECURITY.md). Borné à la règle age et à ces deux seuls commits : une nouvelle clé age, dans tout autre commit, reste bloquante."
+targetRules = ["age-secret-key"]
+commits = [
+  "0b4733a11b8a616ed964d6ed042f0a8d7827b364",
+  "b4402f6c4c335481de13dcc622727bc0420d26db",
+]
+
+[[allowlists]]
+description = "SEC-11 (triage de l'historique complet, 2026-12-06) : faux positifs `generic-api-key` dans les rapports d'exécution .superpowers/sdd/task-2-report.md (clé PUBLIQUE age `age1…`, non secrète) et task-3-report.md (mots de passe générés par install.sh dans un clone jetable, jamais déployés). Borné à la règle et aux six commits qui les portent."
+targetRules = ["generic-api-key"]
+commits = [
+  "afce89e7d0f164df5c86f49b21e844ad77e2ef2e",
+  "1b6f2ec20f79584805f17e4f0e2b735b62868cec",
+  "0b4733a11b8a616ed964d6ed042f0a8d7827b364",
+  "36a90e0ea8394da7db8b18e2de86c452caf4a8b9",
+  "df7ad4048339d68811facb772f7317730d1d2d83",
+  "1d6973a3e471a9ca6a25ddc31c6263f1e1f3e519",
+]
+
+[[allowlists]]
+description = "SEC-11 (triage, 2026-12-06) : faux positif `jwt` — jeton de fixture E2E (payload {\"share_link_id\":\"x\"}, signature \"signature-bidon\") dans shell/e2e/journeys/j01/anonymous.spec.ts, commit e22a8ba7c23ec10f619717145036960f97b31fa1. Borné à la règle et à ce commit."
+targetRules = ["jwt"]
+commits = ["e22a8ba7c23ec10f619717145036960f97b31fa1"]
+
+[[allowlists]]
+description = "SEC-11 (triage, 2026-12-06) : faux positif `curl-auth-user` — `curl -u admin:admin` vers un Grafana local de démonstration dans .superpowers/sdd/task-8-brief.md, commit 81102459a27421e375090856e7f30c61a3836d96. Borné à la règle et à ce commit."
+targetRules = ["curl-auth-user"]
+commits = ["81102459a27421e375090856e7f30c61a3836d96"]

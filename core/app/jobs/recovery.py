@@ -8,8 +8,11 @@ existants (runs, imports, exports…). Toutes les files sont couvertes (`export`
 même si la tâche elle-même tourne sur `etl`."""
 
 import logging
+import os
 
 from procrastinate.jobs import Status
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from app.jobs import app
 
@@ -49,3 +52,57 @@ async def recover_stalled_jobs(
 @app.task(queue="etl", queueing_lock="recover_stalled_jobs_task")
 async def recover_stalled_jobs_task(timestamp: int) -> None:
     await recover_stalled_jobs(app.job_manager)
+
+
+# CORE-01 : rétention de la file. Requête maison plutôt que builtin_tasks.remove_old_jobs
+# (procrastinate 3.9) : la sienne n'a pas de LIMIT (3 M lignes en une transaction au premier
+# passage). Les événements suivent en CASCADE ; procrastinate_periodic_defers.job_id passe à
+# NULL par le trigger BEFORE DELETE de procrastinate (vérifié en 3.9.0, la FK ne bloque pas).
+# Le dernier job de chaque file est gardé : les jauges OTel listent les files présentes
+# dans la table (observability._JOBS_GAUGES_SQL).
+_PURGE_FINISHED_JOBS_SQL = text(
+    "DELETE FROM procrastinate_jobs WHERE id IN ("
+    " SELECT j.id FROM procrastinate_jobs j"
+    " WHERE j.status IN ('succeeded', 'failed', 'cancelled', 'aborted')"
+    " AND NOT EXISTS (SELECT 1 FROM procrastinate_events e"
+    "   WHERE e.job_id = j.id AND e.at >= now() - make_interval(days => :days))"
+    " AND j.id NOT IN (SELECT DISTINCT ON (queue_name) id FROM procrastinate_jobs"
+    "   ORDER BY queue_name, id DESC)"
+    " ORDER BY j.id LIMIT :batch)"
+)
+
+
+def jobs_retention_days() -> int:
+    """`CORE_JOBS_RETENTION_DAYS` (défaut 30) ; 0 désactive la purge."""
+    return int(os.environ.get("CORE_JOBS_RETENTION_DAYS", "30"))
+
+
+def purge_finished_jobs(
+    session: Session, *, days: int, batch: int = 10_000, max_batches: int = 100
+) -> int:
+    """Supprime par lots committés les jobs terminés dont le dernier événement a plus de
+    `days` jours. Renvoie le nombre de jobs supprimés.
+    ponytail: 1 M lignes au plus par passe quotidienne ; un arriéré plus gros se résorbe
+    en quelques jours (augmenter max_batches si besoin)."""
+    if days <= 0:
+        return 0
+    total = 0
+    for _ in range(max_batches):
+        result = session.execute(_PURGE_FINISHED_JOBS_SQL, {"days": days, "batch": batch})
+        deleted = result.rowcount  # type: ignore[attr-defined]
+        session.commit()
+        total += deleted
+        if deleted < batch:
+            break
+    return total
+
+
+@app.periodic(cron="7 4 * * *")
+@app.task(queue="etl", queueing_lock="purge_finished_jobs_task")
+def purge_finished_jobs_task(timestamp: int) -> None:
+    from app.jobs.engine import session_factory
+
+    with session_factory()() as session:
+        purged = purge_finished_jobs(session, days=jobs_retention_days())
+    if purged:
+        logger.info("%d job(s) procrastinate terminé(s) purgé(s)", purged)

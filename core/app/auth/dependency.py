@@ -12,6 +12,8 @@ from app import observability
 from app.apikeys import service as api_key_service
 from app.auth.export_tokens import ExportTokenError, decode_export_token, is_export_token
 from app.db import get_session
+from app.jwks import make_jwks_client
+from app.ratelimit.limiter import remember_verified_caller
 from app.sharing.claim_sync import apply_from_token_claims
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.models import User
@@ -196,7 +198,7 @@ def analyst_subs() -> set[str]:
 def _jwks_client() -> jwt.PyJWKClient:
     issuer = os.environ["CORE_OIDC_ISSUER"]
     jwks_url = os.environ.get("CORE_OIDC_JWKS_URL", f"{issuer}/protocol/openid-connect/certs")
-    return jwt.PyJWKClient(jwks_url, lifespan=600)
+    return make_jwks_client(jwks_url)
 
 
 _READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -237,6 +239,10 @@ def get_current_user(
     # Appel direct sans requête (tests) = lecture ; FastAPI injecte toujours la requête.
     user = _resolve_current_user(authorization, session, is_read=_is_read(request))
     observability.tag_current_span_with_user(user)  # AUD-040
+    # SEC-07 : le limiteur comptera désormais ce jeton sur son utilisateur. Pas en mode
+    # mock (tout jeton y vaut mockuser : un seul budget pour tous les tests).
+    if not _mock_mode():
+        remember_verified_caller(authorization, user.id)
     return user
 
 

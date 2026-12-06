@@ -9654,7 +9654,7 @@
   "info": {
     "description": "API du c\u0153ur GeoStudio (Apache-2.0).\n\n## Authentification\nJeton `Authorization: Bearer <jeton>` : un jeton OIDC \u00e9mis par Keycloak, ou une cl\u00e9\nd'API de service `gsk_\u2026` (ADR 0016). Les routes de lecture publiques (catalogue public,\nOGC API, STAC, DCAT, Records) acceptent aussi un appel anonyme ; elles ne servent alors\nque le contenu public.\n\n## Conventions\n- Toutes les routes m\u00e9tier sont sous `/v1` ; `/health` et `/mcp` sont hors version.\n- Pagination : `limit`/`offset` (ou `page`/`pageSize` sur le catalogue), liens `next`/`prev`.\n- Erreurs au format RFC 7807 (`application/problem+json`).\n- Concurrence optimiste : `If-Match` sur les \u00e9critures de configuration et d'entit\u00e9s.\n\n## Standards ouverts\nOGC API Features (Parts 1-4) sous `/v1/collections`, OGC API Records sous `/v1/records`,\nSTAC sous `/v1/stac`, DCAT-AP sous `/v1/dcat`, WFS/WMS/WMTS et OGC API Tiles sous `/v1/ows`\nquand l'instance les active.\n",
     "title": "GeoStudio Builder Service",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "openapi": "3.1.0",
   "paths": {

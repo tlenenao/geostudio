@@ -18,7 +18,7 @@ Une lettre de REV se ferme dans l'un de ces trois cas, et seulement ceux-là : (
 ## 3. Séquence
 
 1. `run.sh preflight` : docker, `.env`, charge machine, SHA.
-2. `run.sh up` : flags d'audit, `docker compose up -d --build`, personas, snapshot (premier démarrage : le healthcheck du cœur peut dépasser 90 s après migrations ; Martin se relance avec `docker compose up -d martin`).
+2. `run.sh up` : flags d'audit, `docker compose up -d --build`, personas, snapshot (premier démarrage : le healthcheck du cœur peut dépasser 90 s après migrations ).
 3. `run.sh journeys --lane all --verify` : voies parallèle puis série, JSON dans `.audit-results/<ts>/`.
 4. `run.sh e2e-mock` : `npm run e2e` complet.
 5. `run.sh oidc` : `shell/e2e-oidc/` (le copilote exige `CORE_LLM_PROVIDER=fake`).
@@ -38,7 +38,7 @@ Une lettre de REV se ferme dans l'un de ces trois cas, et seulement ceux-là : (
 | REV-272 | (c) | `shell/e2e/journeys/j01/embed-share-link.spec.ts` vert sur stack OIDC | `run.sh journeys --only j01` |
 | REV-272 | (a) | Pas de rejeu : tombstone = ADR statu quo, conditionnel DPO | — |
 | REV-273 | (a) | `j06/secrets-api.spec.ts` « j06-004 » vert en `--verify` (garde d'egress à l'exécution, preuve `j06b-010`) | `journeys --only j06` |
-| REV-274 | (a) | Spec `j09c/admin-tools-traefik.spec.ts` (lancement, cookie, Martin, révocation) avec `CORE_ADMIN_TOOLS_ENABLED=true` derrière Traefik | `run.sh admin-tools` |
+| REV-274 | (a) | Spec `j09c/admin-tools-traefik.spec.ts` (lancement, cookie, TiTiler, révocation) avec `CORE_ADMIN_TOOLS_ENABLED=true` derrière Traefik | `run.sh admin-tools` |
 | REV-274 | (b) | Images `deploy/titiler` et `otel-lgtm` reconstruites ; Grafana Viewer anonyme et titiler répondent | `run.sh rebuild-images` |
 | REV-275 | (a) | `j06b` complet vert ; run de 50 000 lignes réel (`t03b/pipeline-volume.spec.ts`) | `journeys --only "j06 j06b t03b"` |
 | REV-275 | (b) | `j06b-001/014/015/016` et `j06-012` basculés | règle de bascule (§6) |

@@ -750,7 +750,8 @@
         "phone",
         "offline_access",
         "microprofile-jwt",
-        "geostudio-mcp-audience"
+        "geostudio-mcp-audience",
+        "mcp:write"
       ]
     },
     {
@@ -905,6 +906,17 @@
           }
         }
       ]
+    },
+    {
+      "id": "6f0d3c2a-9b1e-4d7a-8c55-3e2f1a9b7c04",
+      "name": "mcp:write",
+      "description": "Autorise un agent MCP à écrire (créer, modifier, partager, supprimer) au nom de l'utilisateur",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Écrire dans GeoStudio en votre nom (créer, modifier, partager, supprimer)"
+      }
     },
     {
       "id": "13381cc6-7d40-49e1-891d-160341d54958",
@@ -1432,7 +1444,8 @@
     "offline_access",
     "address",
     "phone",
-    "microprofile-jwt"
+    "microprofile-jwt",
+    "mcp:write"
   ],
   "browserSecurityHeaders": {
     "contentSecurityPolicyReportOnly": "",

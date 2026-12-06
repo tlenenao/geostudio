@@ -103,6 +103,7 @@ from app.styles import routes as styles_routes
 from app.terrain3d import routes as terrain3d_routes
 from app.tileset3d import routes as tileset3d_routes
 from app.usage import routes as usage_routes
+from app.users.repository import default_role_slug
 from app.webhooks import routes as webhooks_routes
 from app.xlsform import routes as xlsform_routes
 
@@ -249,8 +250,22 @@ def create_app() -> FastAPI:
     require_public_s3_endpoint()  # REV-315 : liens présignés injoignables sinon
     reject_admin_tools_without_secret()  # échec rapide si gate admin sans secret
     validate_quota_settings()  # AUD-132 : « 10GB » = 500 à l'usage sinon
-    database_url = os.environ.get("DATABASE_URL", "sqlite+pysqlite:///:memory:")
-    engine = make_engine(database_url)
+    default_role_slug()  # SEC-06 : échec rapide si CORE_DEFAULT_ROLE invalide
+    database_url = os.environ.get("DATABASE_URL", "")
+    if not database_url:
+        # CORE-04 : échec rapide, comme la clé maîtresse ou le mode mock. L'ancien repli
+        # SQLite :memory: démarrait une API vide, perdue au redémarrage, sans aucun signal.
+        raise RuntimeError(
+            "DATABASE_URL est requise (postgresql+psycopg://…) : refus de démarrer sans base"
+        )
+    # CORE-14 : transactions de l'API bornées (le worker garde ses jobs longs).
+    engine = make_engine(
+        database_url,
+        statement_timeout_ms=int(os.environ.get("CORE_DB_API_STATEMENT_TIMEOUT_MS", "60000")),
+        idle_in_transaction_timeout_ms=int(
+            os.environ.get("CORE_DB_API_IDLE_TX_TIMEOUT_MS", "300000")
+        ),
+    )
     observability.instrument_engine(engine)
     observability.register_jobs_backlog_gauge(engine)
     init_db(engine)
@@ -271,8 +286,8 @@ def create_app() -> FastAPI:
             async with mcp_server.session_manager.run():
                 yield
 
-    # AUD-132 : version réelle (tag déployé) dans /v1/me et le pied de page.
-    version = os.environ.get("GEOSTUDIO_VERSION", "").removeprefix("v") or "dev"
+    # AUD-132/SHELL-19 : tag déployé, sinon pyproject.toml (source unique, jamais « dev »).
+    version = os.environ.get("GEOSTUDIO_VERSION", "").removeprefix("v") or _core_version()
     app = FastAPI(
         title="GeoStudio Builder Service",
         version=version,
@@ -288,7 +303,7 @@ def create_app() -> FastAPI:
             return app.openapi_schema
         schema = get_openapi(
             title=app.title,
-            version=version if version != "dev" else _core_version(),
+            version=version,
             description=app.description,
             routes=app.routes,
             openapi_version=app.openapi_version,

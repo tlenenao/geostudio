@@ -38,7 +38,7 @@ test("Grafana derrière la passerelle : santé, dashboards GeoStudio provisionn�
   expect((await h.json()).database).toBe("ok");
   const s = await ctx.get("/admin/grafana/api/search?type=dash-db");
   const titles = ((await s.json()) as any[]).map((d) => d.title);
-  for (const t of ["Cœur", "Jobs", "Martin (tuiles)", "Postgres"]) {
+  for (const t of ["Cœur", "Jobs", "Postgres"]) {
     expect(titles.some((x) => x.includes(t))).toBe(true);
   }
   for (const uid of ["prometheus", "loki"]) {
@@ -48,7 +48,7 @@ test("Grafana derrière la passerelle : santé, dashboards GeoStudio provisionn�
   const jobs = await (
     await ctx.get("/admin/grafana/api/datasources/proxy/uid/prometheus/api/v1/label/job/values")
   ).json();
-  expect(jobs.data).toEqual(expect.arrayContaining(["martin", "postgres"]));
+  expect(jobs.data).toEqual(expect.arrayContaining(["postgres"]));
   await ctx.dispose();
   await anon.dispose();
 });

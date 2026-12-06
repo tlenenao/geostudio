@@ -181,7 +181,7 @@ gap22-securite-colonne-design.md`) — voir l'entrée `GAP-22` de la table
 | GAP-74 | SP-58 (`purge_tenant`, vérifié dans `compliance/jobs.py`) |
 | GAP-75 | SP-59 (`scripts/rotate_secrets_master_key.py`, vérifié présent) |
 | GAP-76 | SP-49 (même correctif que GAP-56) |
-| GAP-77 | SP-45 — revérifié ce jour contre `origin/main`/`origin/dev`/tag `v0.1.0` d'origin (voir encadré ci-dessus, fausse alerte locale écartée) |
+| GAP-77 | SP-45 (purge incomplète : merge b4402f6c) puis SEC-01 2026-12-06 (révocation, D4) |
 | GAP-78 | SP-45 (`secret_scanning`/`dependabot_security_updates` enabled) |
 | GAP-79 | SP-45 (`restart:` sur `traefik`, vérifié absent d'aucune contre-mention dans `docker-compose.yml`) |
 | GAP-80 | Plan `docs/superpowers/plans/2026-09-24-vague-a-bloquants-decouvrabilite.md` (commit `de52497f`, filet anti-régression `4f411029`) — `CatalogPage.tsx` porte désormais un lien réel vers `/bookmarks` (D01, pas de REV propre — couvert directement par ce GAP) |

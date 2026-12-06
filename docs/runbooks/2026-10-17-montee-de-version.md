@@ -44,7 +44,7 @@ COMPOSE="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
 ```bash
 sed -i 's/^GEOSTUDIO_VERSION=.*/GEOSTUDIO_VERSION=vX.Y.Z/' .env
 $COMPOSE pull
-$COMPOSE up -d
+$COMPOSE up -d --remove-orphans   # retire les services sortis de la stack (Martin, v0.2.1)
 ```
 
 Relancer ensuite `./scripts/install.sh` (idempotent) si la version cible
