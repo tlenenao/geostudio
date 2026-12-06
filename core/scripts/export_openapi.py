@@ -19,13 +19,18 @@ def main(output_path: str) -> None:
         os.environ[k] = placeholders[k]
     try:
         from app.main import create_app
+        from app.settings import reset_settings
 
+        reset_settings()  # cache possiblement rempli sans les placeholders
         app = create_app()
         with open(output_path, "w") as f:
             json.dump(app.openapi(), f, indent=2, sort_keys=True)
     finally:
         for k in added:
             del os.environ[k]
+        from app.settings import reset_settings
+
+        reset_settings()
 
 
 if __name__ == "__main__":
