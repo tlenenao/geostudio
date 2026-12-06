@@ -55,7 +55,7 @@ from app.pipelines.ops.schemas import (
     TransformTranslateGeometryParams,
     TransformValidateAttributesParams,
 )
-from app.pipelines.ordering import OrderArg, numbered
+from app.pipelines.ordering import STABLE_SRC, OrderArg, numbered, stable_order
 from app.pipelines.units import (
     conservative_native_length,
     metric_geometry_select,
@@ -793,9 +793,14 @@ def _compile_sort(
     input_view: str,
     join_view: str | None = None,
     input_srid: int | None = None,
+    input_order: OrderArg = None,
+    join_order: OrderArg = None,
 ) -> str:
-    order = ", ".join(sort_keys(params, input_view=input_view))
-    return f"SELECT * FROM {_qi(input_view)} ORDER BY {order}"
+    keys = sort_keys(params, input_view=input_view, alias=STABLE_SRC)
+    return (
+        f"SELECT {STABLE_SRC}.* FROM {_qi(input_view)} {STABLE_SRC} "
+        f"ORDER BY {', '.join(keys)}, {stable_order(input_order)}"
+    )
 
 
 def _compile_detect_changes(

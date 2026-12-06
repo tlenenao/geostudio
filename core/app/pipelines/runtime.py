@@ -867,7 +867,11 @@ class _Orders:
     `preserves_order` transmet l'ordre amont si les colonnes qu'il lit existent encore ;
     sinon, clé stable de la vue quand elle est matérialisée et que `verify` est vrai (un
     `count(DISTINCT)` sur une table, jamais une chaîne de VIEW rejouée), ou None (ligne
-    entière : même ordre que la clé quand elle existe, d'où un aperçu sans vérification)."""
+    entière : même ordre que la clé quand elle existe, d'où un aperçu sans vérification).
+    Op qui réécrit la géométrie sous un ordre qui la lit (Hilbert) : ordre figé (`frozen`) —
+    compilée sur la vue triée de son entrée, matérialisée (aperçu compris), ordre = `rowid`.
+    Une op `execute` produisant une VIEW (testFilter) n'a pas de clé en run (`of_view` exige
+    une table) : son consommateur trie sur la ligne entière — correct, plus cher."""
 
     def __init__(self, conn, nodes, edges, view_by_node: dict[str, str], *, verify: bool):
         self.conn = conn
@@ -878,17 +882,62 @@ class _Orders:
         self._by_node: dict[str, Order | None] = {}
         self._by_view: dict[str, Order | None] = {}
 
+    def _is_table(self, view: str) -> bool:
+        return bool(
+            self.conn.execute(
+                "SELECT count(*) FROM duckdb_tables() WHERE table_name = ?", [view]
+            ).fetchone()[0]
+        )
+
     def _columns(self, view: str) -> set[str]:
-        return {d[0] for d in self.conn.execute(f"DESCRIBE {_qi(view)}").fetchall()}
+        cols = {d[0] for d in self.conn.execute(f"DESCRIBE {_qi(view)}").fetchall()}
+        return cols | {"rowid"} if self._is_table(view) else cols
+
+    def _pred(self, node_id: str) -> str | None:
+        node = self.nodes[node_id]
+        return compiler.predecessor_id(node_id, self.edges) if node.kind == "transform" else None
+
+    def _reads_geometry(self, node_id: str) -> bool:
+        """L'ordre déclaré de `node_id` lit-il la géométrie (sort bySpatialHilbert amont non
+        figé) ? Structurel : aucune requête."""
+        from app.pipelines.ops.contracts import OPERATIONS
+
+        node, pred = self.nodes[node_id], self._pred(node_id)
+        if pred is None:
+            return False
+        if node.op == "transform.sort":
+            return "geometry" in compiler.sort_columns(node.params) or self._reads_geometry(pred)
+        contract = OPERATIONS.get(node.op)
+        preserves = contract is not None and contract.preserves_order
+        return preserves and not self.frozen(node_id) and self._reads_geometry(pred)
+
+    def frozen(self, node_id: str) -> bool:
+        """I-A : op `compile` qui réécrit la géométrie sous un ordre qui la lit — compilée sur
+        la vue triée de son entrée et matérialisée ; son ordre est son ordre d'insertion."""
+        from app.pipelines.ops.contracts import GEOMETRY_REWRITING_OPS, OPERATIONS
+
+        node, pred = self.nodes[node_id], self._pred(node_id)
+        contract = OPERATIONS.get(node.op)
+        return (
+            pred is not None
+            and contract is not None
+            and contract.execute is None
+            and node.op in GEOMETRY_REWRITING_OPS
+            and self._reads_geometry(pred)
+        )
+
+    def needs_table(self, node_id: str) -> bool:
+        """Sortie à matérialiser même en aperçu : son ordre déclaré lit `rowid`."""
+        if self.frozen(node_id):
+            return True
+        node, pred = self.nodes[node_id], self._pred(node_id)
+        return node.op == "transform.sort" and pred is not None and self.needs_table(pred)
 
     def of_view(self, view: str) -> Order | None:
         """Clé stable d'une vue sans nœud amont connu (vue `__join` d'un withCollectionId)."""
         if view not in self._by_view:
             order = None
-            is_table = self.conn.execute(
-                "SELECT count(*) FROM duckdb_tables() WHERE table_name = ?", [view]
-            ).fetchone()[0]
-            if self.verify and is_table and (key := stable_key(self.conn, _qi(view))):
+            if self.verify and self._is_table(view) and (key := stable_key(self.conn, _qi(view))):
                 order = Order(tie=f"{STABLE_SRC}.{key}")
             self._by_view[view] = order
         return self._by_view[view]
@@ -913,6 +962,8 @@ class _Orders:
                 tie=base.tie,
                 cols=base.cols | compiler.sort_columns(node.params),
             )
+        elif self.frozen(node_id):
+            order = Order(tie=f"{STABLE_SRC}.rowid", cols=frozenset({"rowid"}))
         elif pred is not None and contract is not None and contract.preserves_order:
             base = self.of(pred)
             if base is not None and base.cols <= self._columns(view):
@@ -1054,6 +1105,8 @@ def _execute_transform_chain(
                     **extra,
                 )
             else:
+                if orders.frozen(node.id):  # I-A : ordre figé sur la géométrie d'origine
+                    input_view = orders.sorted_view(pred_id, f"node_{node.id}__in")
                 if contract.pre_check is not None:
                     contract.pre_check(conn, input_view=input_view, params=node.params)
                 input_columns = None
@@ -1092,7 +1145,7 @@ def _execute_transform_chain(
                 # AUD-078 : en run, matérialiser — une VIEW est ré-évaluée par chaque nœud
                 # aval (coût quadratique en profondeur) et par le comptage. En aperçu, la
                 # VIEW reste (LIMIT en bout de chaîne) et le comptage est sauté.
-                kind = "VIEW" if preview else "TABLE"
+                kind = "VIEW" if preview and not orders.needs_table(node.id) else "TABLE"
                 conn.execute(f"CREATE TEMP {kind} {_qi(view_name)} AS {sql}")
             stat = NodeStat(node.id, node.op, None if preview else _view_row_count(conn, view_name))
         except duckdb.Error as exc:

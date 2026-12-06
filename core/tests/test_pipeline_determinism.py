@@ -341,3 +341,77 @@ def test_every_file_or_message_writer_reads_a_sorted_view():
     unordered = {op for op, c in OPERATIONS.items() if c.kind == "writer" and not c.needs_order}
     assert unordered == {"writer.collection", "writer.dataset", "writer.export"}
     assert OPERATIONS["transform.vectorOnRaster"].needs_order
+
+
+# ------------------------------------- I-A (revue T7/T8 fix2) : Hilbert à travers la géométrie
+
+
+def _scatter_reader(conn, *, view_name, **_):
+    conn.execute(
+        f"CREATE TEMP TABLE {view_name} AS SELECT id, id % 5 AS pop, "
+        "ST_Point((id * 37) % 101 * 0.1 + 2, (id * 53) % 97 * 0.1 + 45) AS geometry "
+        "FROM range(400) r(id) ORDER BY random()"
+    )
+    return 4326
+
+
+_HILBERT = {"id": "s", "kind": "transform", "op": "transform.sort",
+            "params": {"bySpatialHilbert": True}}  # fmt: skip
+_REPROJECT = {"id": "g", "kind": "transform", "op": "transform.reproject",
+              "params": {"targetCrs": "EPSG:3857"}}  # fmt: skip
+_BUFFER = {"id": "g", "kind": "transform", "op": "transform.buffer",
+           "params": {"distance": 50_000, "unit": "meters"}}  # fmt: skip
+_SORT_POP = {"id": "s2", "kind": "transform", "op": "transform.sort",
+             "params": {"by": [{"column": "pop", "direction": "asc"}]}}  # fmt: skip
+
+
+def _hilbert_chain(*middle, tail=(_WRITER,)):
+    from app.configs.schemas import PipelinePayload
+
+    nodes = [{"id": "r", "kind": "reader", "op": "reader.connector.rest",
+              "params": {"baseUrl": "https://x.test"}}, _HILBERT, *middle, *tail]  # fmt: skip
+    pairs = enumerate(zip(nodes, nodes[1:], strict=False))
+    edges = [{"id": f"e{i}", "from": a["id"], "to": b["id"]} for i, (a, b) in pairs]
+    return PipelinePayload.model_validate({"nodes": nodes, "edges": edges})
+
+
+def _run_ids(monkeypatch, tmp_path, payload):
+    from app.pipelines import runtime
+    from app.pipelines.registries import READERS, WRITERS
+
+    monkeypatch.setitem(READERS, "reader.connector.rest", _scatter_reader)
+    seen: list = []
+    monkeypatch.setitem(WRITERS, "writer.topojson", _recording_writer(seen))
+    runtime.run_pipeline(None, payload=payload, base_uri=str(tmp_path), **_RUN)
+    return [i for i, _ in seen]
+
+
+@pytest.mark.parametrize(
+    "middle",
+    [(_REPROJECT,), (_BUFFER,), (_REPROJECT, _FILTER)],
+    ids=["reproject", "buffer", "reproject+filter"],
+)
+def test_hilbert_order_survives_a_geometry_rewriting_op(monkeypatch, tmp_path, middle):
+    """L'ordre est celui demandé au tri (géométrie d'origine), pas un Hilbert recalculé sur
+    la géométrie réécrite (points en mètres hors de l'emprise en degrés)."""
+    direct = _run_ids(monkeypatch, tmp_path, _hilbert_chain())
+    assert _run_ids(monkeypatch, tmp_path, _hilbert_chain(*middle)) == direct
+
+
+def test_sort_after_a_frozen_hilbert_order_breaks_ties_by_it(monkeypatch, tmp_path):
+    direct = _run_ids(monkeypatch, tmp_path, _hilbert_chain())
+    rank = {i: n for n, i in enumerate(direct)}
+    got = _run_ids(monkeypatch, tmp_path, _hilbert_chain(_REPROJECT, _SORT_POP))
+    assert got == sorted(direct, key=lambda i: (i % 5, rank[i]))
+
+
+def test_hilbert_order_through_a_geometry_op_is_the_same_in_preview(monkeypatch, tmp_path):
+    from app.pipelines import runtime
+
+    direct = _run_ids(monkeypatch, tmp_path, _hilbert_chain())
+    for middle in [(_REPROJECT,), (_REPROJECT, _SORT_POP)]:
+        payload = _hilbert_chain(*middle, tail=(_SAMPLER, _WRITER))
+        rows = runtime.preview_pipeline(session=None, payload=payload, up_to="p",
+                                        base_uri=str(tmp_path), **_RUN)  # fmt: skip
+        want = direct[:3] if len(middle) == 1 else [i for i in direct if i % 5 == 0][:3]
+        assert sorted(r["id"] for r in rows) == sorted(want)

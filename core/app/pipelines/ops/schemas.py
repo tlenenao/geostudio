@@ -619,7 +619,9 @@ class TransformSortParams(BaseModel):
     """Trie les lignes par une liste de colonnes et/ou par proximité spatiale (courbe de
     Hilbert sur la géométrie). L'ordre est transmis en aval par les filtres, calculs
     d'attributs et transformations géométriques 1→1, jusqu'aux writers et à l'échantillonnage
-    (premières lignes, une sur N) ; les ex-aequo sont départagés de façon stable (DATA-02)."""
+    (premières lignes, une sur N) ; les ex-aequo sont départagés de façon stable (DATA-02).
+    L'ordre de Hilbert reste celui de la géométrie au moment du tri, même après une
+    transformation qui la réécrit (reprojection, tampon…)."""
 
     by: list[SortKey] = Field(default_factory=list)
     bySpatialHilbert: bool = False

@@ -504,6 +504,7 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
         engine="duckdb",
         engine_license="MIT (DuckDB)",
         compile=_compiler._compile_sort,
+        needs_order=True,  # ex-aequo des clés départagés par l'ordre amont (sortie stable)
     ),
     "transform.detectChanges": OperationContract(
         op="transform.detectChanges",
@@ -805,6 +806,25 @@ ORDER_PRESERVING_OPS: frozenset[str] = frozenset(
         "transform.removeSrid",
     }
 )
+# Sous-ensemble qui réécrit la géométrie : un ordre amont qui LIT la géométrie (sort
+# bySpatialHilbert) n'y est pas recalculé (il le serait sur la nouvelle géométrie) mais figé —
+# le runtime compile l'op sur la vue triée de son entrée et matérialise sa sortie, dont l'ordre
+# d'insertion (rowid) porte alors l'ordre demandé au tri (revue T7/T8, I-A).
+GEOMETRY_REWRITING_OPS: frozenset[str] = frozenset(
+    {
+        "transform.buffer",
+        "transform.simplify",
+        "transform.reproject",
+        "transform.centroid",
+        "transform.convexHull",
+        "transform.roundCoordinates",
+        "transform.rotateGeometry",
+        "transform.scaleGeometry",
+        "transform.translateGeometry",
+        "transform.swapCoordinates",
+    }
+)
+assert GEOMETRY_REWRITING_OPS <= ORDER_PRESERVING_OPS
 # DATA-02 : op `execute` et writers dont le résultat dépend de l'ordre de lecture (octets du
 # fichier, ordre des messages, dernière valeur gagnante, dernière géométrie gravée). Les op
 # `compile` le déclarent elles-mêmes (`needs_order=True` dans leur contrat).

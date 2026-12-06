@@ -22,7 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   now draws a different sample for a given seed (seeded hash of the row instead of reservoir
   sampling; reproducible for a given DuckDB version, a DuckDB upgrade may change it).
   `first` and `everyNth` follow the upstream `transform.sort` order (carried through filters,
-  attribute calculations and 1:1 geometry transforms), otherwise the stable key (first
+  attribute calculations and 1:1 geometry transforms; a Hilbert order stays the one computed
+  on the geometry at sort time), otherwise the stable key (first
   column when unique, else the whole row) instead of the physical read order. File and
   message writers (`writer.file`, `writer.topojson`, `writer.ftp`, messaging and Postgres
   update/delete writers) and `transform.vectorOnRaster` use the same order.
