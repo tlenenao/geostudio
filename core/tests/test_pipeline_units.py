@@ -468,3 +468,27 @@ def test_metric_frame_keeps_row_order_on_many_rows():
     assert [shapely.from_wkt(w).coords[0][0] for w in out] == [
         shapely.from_wkt(w).coords[0][0] for w in wkts
     ]
+
+
+def test_snap_is_exact_when_snapped_and_untouched_when_not():
+    ref = (2.3523, 48.8567)
+    near = GEOD.fwd(*ref, 90.0, 20.0)[:2]  # à 20 m de la référence
+    far = GEOD.fwd(*ref, 90.0, 500.0)[:2]
+    rows = _snap(50.0, [_pt(near), _pt(far)], ref)
+    assert rows[0][-1] == "POINT (2.3523 48.8567)"  # sommet accroché == référence, exactement
+    c = duck()
+    try:
+        c.execute("CREATE TABLE a AS SELECT ST_GeomFromText(?) AS geometry", [_pt(far)])
+        want = c.execute("SELECT ST_AsText(geometry) FROM a").fetchone()[0]
+    finally:
+        c.close()
+    assert rows[1][-1] == want
+
+
+def test_snap_meters_clips_reference_but_still_snaps_to_a_far_segment_vertex():
+    # grande référence : seule la part proche compte, l'accrochage à un segment reste correct
+    line = "LINESTRING(10 60.0001, 10.001 60.0001, 20 61)"
+    p = GEOD.fwd(10.0005, 60.0001, 0.0, 10.0)[:2]
+    rows = _run("transform.snapToLayer", {"tolerance": 50.0}, [_pt(p)], join=[("r", line)])
+    out = shapely.from_wkt(rows[0][-1])
+    assert abs(out.y - 60.0001) < 1e-9

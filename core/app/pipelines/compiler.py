@@ -56,7 +56,13 @@ from app.pipelines.ops.schemas import (
     TransformValidateAttributesParams,
 )
 from app.pipelines.ordering import OrderArg, numbered
-from app.pipelines.units import conservative_native_length, metric_geometry_select, require_srid
+from app.pipelines.units import (
+    conservative_native_length,
+    degree_window_sql,
+    metric_geometry_select,
+    require_srid,
+    with_aeqd,
+)
 from app.sql_ident import quote_ident_duckdb as _qi
 
 _RID = '"__gs_rid"'
@@ -934,14 +940,32 @@ def _compile_snap_to_layer(
             f"FROM {_qi(input_view)} t CROSS JOIN ref"
         )
     srid = require_srid(input_srid, "transform.snapToLayer")
-    # ponytail: la référence entière est reprojetée dans le repère de CHAQUE ligne ;
-    # découper la référence par emprise si elle compte des centaines de milliers de sommets.
+    # La référence est d'abord rognée à la fenêtre (degrés, conservatrice) de la ligne : seule
+    # la part voisine est reprojetée (M1 revue T11). Ligne non accrochée : géométrie d'origine
+    # intacte ; accrochée : le sommet repart sur la référence par un second ST_Snap natif de
+    # 1e-9° (l'aller-retour aeqd le laisse à ~1e-14° de la cible, jamais exactement dessus).
+    src = f"'EPSG:{srid}'"
+    window = f"ST_Transform({degree_window_sql('__gs_g4', p.tolerance)}, 'EPSG:4326', {src}, true)"
+    skip = "geometry IS NULL OR ST_IsEmpty(geometry) OR __gs_ref IS NULL"
     joined = f"(SELECT t.*, ref.g AS __gs_ref FROM {_qi(input_view)} t CROSS JOIN ref)"
-    metric = (
-        f"COALESCE(ST_Snap(__gs_m, ST_Transform(__gs_ref, 'EPSG:{srid}', __gs_aeqd, true), "
-        f"{p.tolerance}), __gs_m)"
+    clipped = (
+        f"(SELECT *, CASE WHEN {skip} THEN NULL "
+        f"ELSE ST_Intersection(__gs_ref, {window}) END AS __gs_rc FROM {with_aeqd(joined, srid)})"
     )
-    return ref + metric_geometry_select(joined, srid, metric, drop=("__gs_ref",))
+    snapped = (
+        f"(SELECT *, CASE WHEN __gs_rc IS NULL OR ST_IsEmpty(__gs_rc) THEN NULL ELSE "
+        f"ST_Snap(ST_Transform(__gs_g4, 'EPSG:4326', __gs_aeqd, true), "
+        f"ST_Transform(__gs_rc, {src}, __gs_aeqd, true), {p.tolerance}) END AS __gs_s "
+        f"FROM {clipped})"
+    )
+    return (
+        f"{ref}SELECT * EXCLUDE (geometry, __gs_ref, __gs_g4, __gs_aeqd, __gs_rc, __gs_s, "
+        f"__gs_ms), CASE WHEN __gs_s IS NULL OR ST_AsWKB(__gs_s) = __gs_ms THEN geometry "
+        f"ELSE ST_Snap(ST_Transform(__gs_s, __gs_aeqd, {src}, true), __gs_rc, 1e-9) "
+        f"END AS geometry "
+        f"FROM (SELECT *, ST_AsWKB(ST_Transform(__gs_g4, 'EPSG:4326', __gs_aeqd, true)) "
+        f"AS __gs_ms FROM {snapped})"
+    )
 
 
 def _compile_resolve_overlaps(

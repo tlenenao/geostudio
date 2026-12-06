@@ -756,7 +756,9 @@ class TransformTriangulateParams(BaseModel):
 
 class TransformDensifyParams(BaseModel):
     """Ajoute des sommets le long de chaque segment de la géométrie pour qu'aucun ne dépasse
-    la longueur donnée (mètres au sol par défaut). Calculé en process via Shapely."""
+    la longueur donnée (mètres au sol par défaut). Calculé en process via Shapely. Une géométrie
+    déjà assez fine est rendue à l'identique ; sur une géométrie densifiée, les sommets
+    d'origine peuvent bouger d'environ 1e-14° (aller-retour de projection)."""
 
     maxSegmentLength: float
     unit: DistanceUnit = Field(
