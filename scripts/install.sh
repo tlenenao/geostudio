@@ -237,8 +237,8 @@ refuse_example_secrets() {
   local var value
   for var in PG_PASSWORD MINIO_PASSWORD KC_PASSWORD; do
     value="$(env_value "$var")"
-    case "$value" in
-      ""|*ChangezMoi*)
+    case "${value,,}" in
+      ""|*changezmoi*)
         echo "✗ ${var} vaut une valeur d'exemple ou vide dans .env." >&2
         echo "  Remplacez-la par un secret fort (openssl rand -base64 32) ; si la stack a déjà" >&2
         echo "  tourné avec elle, changez-la aussi dans le service concerné avant de relancer." >&2

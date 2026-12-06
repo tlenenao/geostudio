@@ -268,6 +268,17 @@ def test_otel_lgtm_data_volume_and_version_wiring():
     assert _rendered_env(render("image.tag=v7.7.7"), "worker")[0]["GEOSTUDIO_VERSION"] == "v7.7.7"
 
 
+def test_otel_lgtm_grafana_is_not_default_admin_nor_anonymous():
+    """Revue T6 : sans env, Grafana restait admin/admin avec accès anonyme Admin."""
+    c = _deployment(render("observability.enabled=true"), "otel-lgtm")["spec"]["template"]["spec"][
+        "containers"
+    ][0]
+    env = {e["name"]: e for e in c["env"]}
+    ref = env["GF_SECURITY_ADMIN_PASSWORD"]["valueFrom"]["secretKeyRef"]
+    assert ref == {"name": "gs-secrets", "key": "GRAFANA_ADMIN_PASSWORD"}
+    assert env["GF_AUTH_ANONYMOUS_ENABLED"]["value"] == "false"
+
+
 def test_cors_allows_the_shell_host_when_core_has_its_own_api_host():
     """AUD-132 : l'Ingress sert le shell (host) et le cœur (apiHost) sur deux
     origines ; sans CORS, le navigateur bloque tout appel au cœur."""

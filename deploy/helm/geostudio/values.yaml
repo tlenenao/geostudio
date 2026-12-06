@@ -13,6 +13,7 @@ secrets:
   # Secret existant, clés = noms des variables d'environnement. Obligatoires : DATABASE_URL (via
   # pgbouncer ou direct), CORE_SECRETS_MASTER_KEY, S3_ACCESS_KEY, S3_SECRET_KEY, et CDC_DATABASE_URL
   # (connexion DIRECTE au primaire, pas de pgbouncer : réplication logique) si cdcWorker.enabled.
+  # Obligatoire si observability.enabled : GRAFANA_ADMIN_PASSWORD (Grafana, accès anonyme désactivé).
   # Optionnelles : CORE_EXPORT_TOKEN_SECRET (obligatoire si export.enabled), CORE_SHARE_LINK_TOKEN_SECRET,
   # CORE_ADMIN_TOOLS_TOKEN_SECRET, CORE_LLM_API_KEY, CORE_EMBEDDING_API_KEY, CORE_MIGRATION_DATABASE_URL
   # (connexion DIRECTE au primaire pour le verrou des migrations : requis si DATABASE_URL passe par pgbouncer).

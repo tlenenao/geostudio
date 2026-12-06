@@ -1027,3 +1027,18 @@ def test_ingress_overlays_declare_no_profiles():
 def test_ops_docs_do_not_bypass_compose_file(doc):
     """I2 (revue T5) : `-f` fait ignorer COMPOSE_FILE, donc l'overlay d'entrée réseau."""
     assert "-f docker-compose.prod.yml" not in (REPO / doc).read_text()
+
+
+def test_install_refuses_an_example_secret_whatever_its_case(install_workdir, fake_bin_path):
+    env_path = install_workdir / ".env"
+    env_path.write_text(
+        re.sub(
+            r"^MINIO_PASSWORD=.*$",
+            "MINIO_PASSWORD=changezmoi-plus-tard",
+            env_path.read_text(),
+            flags=re.M,
+        )
+    )
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 1
+    assert "MINIO_PASSWORD vaut une valeur d'exemple" in result.stderr
