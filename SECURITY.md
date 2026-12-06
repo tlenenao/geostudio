@@ -19,8 +19,8 @@ services referenced by the stack (Keycloak, MinIO, Traefik, PostGIS, etc.)
 
 **Do not open a public GitHub issue for a security vulnerability.**
 
-Report it privately through GitHub's private vulnerability reporting
-(**Security -> Report a vulnerability**, or
+Report it privately, by email to **lenenaon.tanguy@gmail.com**, or through GitHub's private
+vulnerability reporting once enabled (**Security -> Report a vulnerability**, or
 <https://github.com/tlenenao/geostudio/security/advisories/new>). A machine-readable contact is
 published by every instance at `/.well-known/security.txt` (RFC 9116).
 

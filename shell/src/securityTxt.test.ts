@@ -15,8 +15,8 @@ test("security.txt porte les champs obligatoires de la RFC 9116", () => {
   );
 });
 
-test("security.txt ne contient aucune adresse e-mail", () => {
-  expect(body).not.toMatch(/mailto:|@/);
+test("security.txt garde un contact e-mail tant que le signalement GitHub peut être désactivé", () => {
+  expect(body).toMatch(/^Contact: mailto:\S+@\S+$/m);
 });
 
 test("security.txt n'expire pas dans les 60 prochains jours (à renouveler)", () => {
