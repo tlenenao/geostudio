@@ -91,23 +91,33 @@ def metric_geometry_select(
     )
 
 
-def degree_window_sql(g4: str, meters: float) -> str:
-    """Fenêtre EPSG:4326 contenant tout point à moins de `meters` de `g4` (préfiltre
-    conservateur d'un prédicat en mètres, gardé dans un seul ST_Intersects pour que DuckDB
-    garde sa jointure spatiale). Fenêtre qui atteint un pôle (latitude ≥ 89,9° ou
-    demi-largeur ≥ 180°) : toutes les longitudes. Fenêtre qui dépasse ±180° : enveloppe
-    + copie décalée de ∓360° (MULTIPOLYGON ; boîte large pour ces seules lignes)."""
+def with_degree_window(from_sql: str, meters: float) -> str:
+    """Sous-requête : chaque ligne de `from_sql` (qui porte `__gs_g4`, cf. `with_aeqd`) +
+    `__gs_win` = fenêtre EPSG:4326 contenant tout point à moins de `meters` de `__gs_g4`
+    (préfiltre conservateur d'un prédicat en mètres, gardé dans un seul ST_Intersects pour
+    que DuckDB garde sa jointure spatiale). Fenêtre qui atteint un pôle (latitude ≥ 89,9°
+    ou demi-largeur ≥ 180°) : toutes les longitudes. Fenêtre qui dépasse ±180° : enveloppe
+    + copie décalée de ∓360° (MULTIPOLYGON ; boîte large pour ces seules lignes).
+    Calculs intermédiaires en colonnes (une seule évaluation, SQL lisible), retirées."""
     dlat = meters / M_PER_DEG_LAT_MIN
-    reach = f"(greatest(abs(ST_YMin({g4})), abs(ST_YMax({g4}))) + {dlat})"
-    dlon = f"({meters} / ({M_PER_DEG_LON_EQUATOR} * cos(radians(least(89.9, {reach})))))"
+    g4 = "__gs_g4"
+    reach = f"greatest(abs(ST_YMin({g4})), abs(ST_YMax({g4}))) + {dlat}"
+    dlon = f"{meters} / ({M_PER_DEG_LON_EQUATOR} * cos(radians(least(89.9, __gs_reach))))"
     y0, y1 = f"ST_YMin({g4}) - {dlat}", f"ST_YMax({g4}) + {dlat}"
-    x0, x1 = f"ST_XMin({g4}) - {dlon}", f"ST_XMax({g4}) + {dlon}"
-    env = f"ST_MakeEnvelope({x0}, {y0}, {x1}, {y1})"
+    env = f"ST_MakeEnvelope(ST_XMin({g4}) - __gs_dlon, {y0}, ST_XMax({g4}) + __gs_dlon, {y1})"
+    win = (
+        "CASE WHEN __gs_reach >= 89.9 OR __gs_dlon >= 180 "
+        f"THEN ST_MakeEnvelope(-180, {y0}, 180, {y1}) "
+        "WHEN ST_XMin(__gs_env) < -180 "
+        "THEN ST_Collect([__gs_env, ST_Translate(__gs_env, 360, 0)]) "
+        "WHEN ST_XMax(__gs_env) > 180 "
+        "THEN ST_Collect([__gs_env, ST_Translate(__gs_env, -360, 0)]) "
+        "ELSE __gs_env END"
+    )
     return (
-        f"(CASE WHEN {reach} >= 89.9 OR {dlon} >= 180 THEN ST_MakeEnvelope(-180, {y0}, 180, {y1}) "
-        f"WHEN {x0} < -180 THEN ST_Collect([{env}, ST_Translate({env}, 360, 0)]) "
-        f"WHEN {x1} > 180 THEN ST_Collect([{env}, ST_Translate({env}, -360, 0)]) "
-        f"ELSE {env} END)"
+        f"(SELECT * EXCLUDE (__gs_reach, __gs_dlon, __gs_env), {win} AS __gs_win FROM "
+        f"(SELECT *, {env} AS __gs_env FROM (SELECT *, {dlon} AS __gs_dlon FROM "
+        f"(SELECT *, {reach} AS __gs_reach FROM {from_sql}))))"
     )
 
 

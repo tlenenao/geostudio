@@ -58,10 +58,10 @@ from app.pipelines.ops.schemas import (
 from app.pipelines.ordering import OrderArg, numbered
 from app.pipelines.units import (
     conservative_native_length,
-    degree_window_sql,
     metric_geometry_select,
     require_srid,
     with_aeqd,
+    with_degree_window,
 )
 from app.sql_ident import quote_ident_duckdb as _qi
 
@@ -945,12 +945,13 @@ def _compile_snap_to_layer(
     # intacte ; accrochée : le sommet repart sur la référence par un second ST_Snap natif de
     # 1e-9° (l'aller-retour aeqd le laisse à ~1e-14° de la cible, jamais exactement dessus).
     src = f"'EPSG:{srid}'"
-    window = f"ST_Transform({degree_window_sql('__gs_g4', p.tolerance)}, 'EPSG:4326', {src}, true)"
+    window = f"ST_Transform(__gs_win, 'EPSG:4326', {src}, true)"
     skip = "geometry IS NULL OR ST_IsEmpty(geometry) OR __gs_ref IS NULL"
     joined = f"(SELECT t.*, ref.g AS __gs_ref FROM {_qi(input_view)} t CROSS JOIN ref)"
     clipped = (
         f"(SELECT *, CASE WHEN {skip} THEN NULL "
-        f"ELSE ST_Intersection(__gs_ref, {window}) END AS __gs_rc FROM {with_aeqd(joined, srid)})"
+        f"ELSE ST_Intersection(__gs_ref, {window}) END AS __gs_rc "
+        f"FROM {with_degree_window(with_aeqd(joined, srid), p.tolerance)})"
     )
     snapped = (
         f"(SELECT *, CASE WHEN __gs_rc IS NULL OR ST_IsEmpty(__gs_rc) THEN NULL ELSE "
@@ -959,8 +960,8 @@ def _compile_snap_to_layer(
         f"FROM {clipped})"
     )
     return (
-        f"{ref}SELECT * EXCLUDE (geometry, __gs_ref, __gs_g4, __gs_aeqd, __gs_rc, __gs_s, "
-        f"__gs_ms), CASE WHEN __gs_s IS NULL OR ST_AsWKB(__gs_s) = __gs_ms THEN geometry "
+        f"{ref}SELECT * EXCLUDE (geometry, __gs_ref, __gs_g4, __gs_aeqd, __gs_win, __gs_rc, "
+        f"__gs_s, __gs_ms), CASE WHEN __gs_s IS NULL OR ST_AsWKB(__gs_s) = __gs_ms THEN geometry "
         f"ELSE ST_Snap(ST_Transform(__gs_s, __gs_aeqd, {src}, true), __gs_rc, 1e-9) "
         f"END AS geometry "
         f"FROM (SELECT *, ST_AsWKB(ST_Transform(__gs_g4, 'EPSG:4326', __gs_aeqd, true)) "

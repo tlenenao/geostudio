@@ -14,10 +14,10 @@ from app.pipelines.expr_validation import validate_bounded_expr
 from app.pipelines.ordering import STABLE_SRC, OrderArg, numbered, stable_order
 from app.pipelines.units import (
     DistanceUnit,
-    degree_window_sql,
     meters_distance_sql,
     require_srid,
     with_aeqd,
+    with_degree_window,
 )
 from app.sql_ident import quote_ident_duckdb as _qi
 
@@ -133,29 +133,31 @@ def compile_neighbor_finder(
     if p.unit == "native":
         dist = "ST_Distance(a.geometry, c.geometry)"
         near = (
-            f"AND ST_DWithin(a.geometry, c.geometry, {float(p.maxDistance)})"
+            f"ST_DWithin(a.geometry, c.geometry, {float(p.maxDistance)})"
             if p.maxDistance is not None
-            else ""
+            else "true"
         )
         drop = '"__i"'
     else:
         src = with_aeqd(src, require_srid(input_srid, "transform.neighborFinder"))
         dist = meters_distance_sql("a.__gs_g4", "c.__gs_g4", "a.__gs_aeqd")
-        near = (
-            f"AND ST_Intersects({degree_window_sql('a.__gs_g4', float(p.maxDistance))}, "
-            f"c.__gs_g4) AND {dist} <= {float(p.maxDistance)}"
-            if p.maxDistance is not None
-            else ""
-        )
+        near = "true"
         drop = '"__i", __gs_g4, __gs_aeqd'
-    # ponytail: produit croisé O(n²) borné par la fenêtre quand maxDistance est posé ; sans
+        if p.maxDistance is not None:
+            src = with_degree_window(src, float(p.maxDistance))
+            near = f"ST_Intersects(a.__gs_win, c.__gs_g4) AND {dist} <= {float(p.maxDistance)}"
+            drop += ", __gs_win"
+    # ponytail: jointure spatiale indexée quand maxDistance est posé ; sans
     # maxDistance (≤ 5 000 lignes, pre_check), n² paires à 2 ST_Transform chacune en mètres
     # (aucun préfiltre en degrés n'est correct pour un plus-proche-voisin). Index spatial
     # (R-tree) si des entrées de plusieurs dizaines de milliers de lignes l'exigent.
     return (
         f"WITH b AS {src}, "
         f'pairs AS (SELECT a."__i" AS s, c."__i" AS n, {dist} AS d '
-        f'FROM b a JOIN b c ON a."__i" <> c."__i" {near}), '
+        # Exclusion de soi écrite `a - c <> 0` : DuckDB 1.5.5 prend un `a <> c` comme
+        # condition de jointure (NESTED_LOOP_JOIN, prédicat spatial relégué en filtre) ; sous
+        # cette forme la jointure reste un SPATIAL_JOIN indexé (revue T10).
+        f'FROM b a JOIN b c ON {near} WHERE a."__i" - c."__i" <> 0), '
         f"ranked AS (SELECT s, n, d, row_number() OVER (PARTITION BY s ORDER BY d, n) AS r "
         f"FROM pairs) "
         f'SELECT b.* EXCLUDE ({drop}), b."__i" AS source_index, ranked.n AS neighbor_index, '

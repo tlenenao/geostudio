@@ -168,6 +168,71 @@ def test_spatial_join_dwithin_is_in_ground_meters():
     assert [r[1] for r in out] == ["east"]  # colonnes : id, join_name, wkt
 
 
+P_FAR = GEOD.fwd(10.0, 60.0, 180.0, 50_000.0)[:2]
+
+
+@pytest.mark.parametrize("match", ["all", "first"])
+def test_spatial_join_dwithin_meters_left_keeps_unmatched_rows_once(match):
+    """LEFT en mètres (jointure interne indexée puis rattachement par identifiant) : ligne
+    sans correspondance gardée une fois, `first` = première dans l'ordre stable de la
+    seconde entrée."""
+    p_east2 = GEOD.fwd(10.0, 60.0, 90.0, 950.0)[:2]
+    out = _run(
+        "transform.spatialJoin",
+        {"predicate": "dwithin", "distance": 1000.0, "match": match, "how": "left"},
+        [_pt(P0), _pt(P_FAR)],
+        join=[("east2", _pt(p_east2)), ("north", _pt(P_NORTH)), ("east", _pt(P_EAST))],
+    )
+    got = sorted((r[0], r[1] or "") for r in out)
+    want = [(0, "east"), (0, "east2"), (1, "")] if match == "all" else [(0, "east"), (1, "")]
+    assert got == want
+
+
+def _plan(op: str, params: dict) -> str:
+    c = duck()
+    try:
+        for t in ("src", "ref"):
+            c.execute(
+                f"CREATE TABLE {t} AS SELECT range AS id, range::VARCHAR AS name, "
+                "ST_Point(2 + random() * 5, 45 + random() * 5) AS geometry FROM range(2000)"
+            )
+        sql = compile_transform_sql(
+            op,
+            params,
+            input_view="src",
+            join_view="ref",
+            input_srid=4326,
+            input_columns=["id", "name", "geometry"],
+            join_columns=["id", "name", "geometry"],
+        )
+        return c.execute(f"EXPLAIN {sql}").fetchall()[0][1]
+    finally:
+        c.close()
+
+
+@pytest.mark.parametrize("how", ["inner", "left"])
+@pytest.mark.parametrize("match", ["all", "first", "largestOverlap"])
+@pytest.mark.parametrize("unit", ["meters", "native"])
+def test_spatial_join_dwithin_stays_an_indexed_spatial_join(how, match, unit):
+    """Revue T10 : un LEFT JOIN à prédicat composé (fenêtre ET distance) était planifié en
+    BLOCKWISE_NL_JOIN (n² : 15 s à 5 000 × 5 000)."""
+    d = 1000.0 if unit == "meters" else 0.01
+    plan = _plan(
+        "transform.spatialJoin",
+        {"predicate": "dwithin", "distance": d, "how": how, "match": match, "unit": unit},
+    )
+    assert "SPATIAL_JOIN" in plan
+    assert "NL_JOIN" not in plan and "NESTED_LOOP_JOIN" not in plan
+
+
+@pytest.mark.parametrize("unit", ["meters", "native"])
+def test_neighbor_finder_with_max_distance_stays_an_indexed_spatial_join(unit):
+    d = 1000.0 if unit == "meters" else 0.01
+    plan = _plan("transform.neighborFinder", {"count": 2, "maxDistance": d, "unit": unit})
+    assert "SPATIAL_JOIN" in plan
+    assert "NESTED_LOOP_JOIN" not in plan
+
+
 # Revue T10 : pôle (P0 à -89,99°, voisin à 300 m) et antiméridien (voisin à 900 m de l'autre
 # côté de ±180°), rayon au-delà de la distance — le préfiltre en degrés ne doit rien perdre.
 EDGE_CASES = [

@@ -19,10 +19,10 @@ from app.pipelines.ops.operation_contract import OperationContract, OutputColumn
 from app.pipelines.ordering import OrderArg, numbered
 from app.pipelines.units import (
     DistanceUnit,
-    degree_window_sql,
     meters_distance_sql,
     require_srid,
     with_aeqd,
+    with_degree_window,
 )
 from app.sql_ident import quote_ident_duckdb as _qi
 
@@ -173,21 +173,21 @@ def compile_spatial_join(
     }[p.predicate]
     t_src, o_src = _qi(input_view), _qi(join_view)
     t_drop = "geometry"
-    if p.predicate == "dwithin" and p.unit == "meters":
+    meters = p.predicate == "dwithin" and p.unit == "meters"
+    if meters:
         # DATA-01 : distance au sol, mesurée dans le repère aeqd de la ligne de gauche ;
         # préfiltre conservateur en degrés pour garder la jointure indexable.
         srid = require_srid(input_srid, "transform.spatialJoin")
-        t_src = with_aeqd(t_src, srid)
+        t_src = with_degree_window(with_aeqd(t_src, srid), p.distance or 0.0)
         o_src = (
             f"(SELECT *, ST_Transform(geometry, 'EPSG:{srid}', 'EPSG:4326', true) AS __gs_g4 "
             f"FROM {o_src})"
         )
-        t_drop = "geometry, __gs_g4, __gs_aeqd"
+        t_drop = "geometry, __gs_g4, __gs_aeqd, __gs_win"
         pred = (
-            f"ST_Intersects({degree_window_sql('t.__gs_g4', p.distance)}, o.__gs_g4) AND "
+            f"ST_Intersects(t.__gs_win, o.__gs_g4) AND "
             f"{meters_distance_sql('t.__gs_g4', 'o.__gs_g4', 't.__gs_aeqd')} <= {p.distance}"
         )
-    join_kw = "LEFT JOIN" if p.how == "left" else "JOIN"
     right_sel = "".join(f", o.{_qi(c)} AS {_qi(n)}" for c, n in zip(right, out, strict=True))
     geom = (
         "t.geometry"
@@ -203,23 +203,38 @@ def compile_spatial_join(
         if p.match == "largestOverlap"
         else "NULL::DOUBLE"
     )
-    if p.match == "all":  # aucun départage : pas de rang, pas de tri
-        return (
-            f"SELECT t.* EXCLUDE ({t_drop}), {geom} AS geometry{right_sel} "
-            f"FROM {t_src} t {join_kw} {o_src} o ON {pred}"
-        )
+    ranked = p.match != "all"
     # DATA-02 : rangs stables des deux côtés — `first` = la première correspondance dans
     # l'ordre stable de la seconde entrée, `largestOverlap` départagé par ce même rang.
+    # `all` : aucun départage, pas de rang ni de tri (sauf l'identifiant du LEFT ci-dessous).
+    t_rel = numbered(t_src, _RID, input_order) if ranked else t_src
+    o_rel = numbered(o_src, oid, join_order) if ranked else o_src
+    if meters and p.how == "left":
+        # DuckDB 1.5.5 ne planifie un LEFT JOIN à prédicat composé (fenêtre ET distance) qu'en
+        # BLOCKWISE_NL_JOIN (n², revue T10). Correspondances par jointure INTERNE (indexée,
+        # SPATIAL_JOIN), rattachées ensuite à la gauche par identifiant de ligne. La gauche est
+        # matérialisée : son identifiant est le même des deux côtés.
+        if not ranked:  # identifiant de ligne seulement (rang stable : même valeur partout)
+            t_rel = numbered(t_src, _RID, input_order)
+            t_drop += f", {_RID}"
+        frm = (
+            f"__gs_t t LEFT JOIN (SELECT t.{_RID} AS __gs_mrid, o.* FROM __gs_t t "
+            f"JOIN {o_rel} o ON {pred}) o ON o.__gs_mrid = t.{_RID}"
+        )
+        with_ = f"WITH __gs_t AS MATERIALIZED {t_rel} "
+    else:
+        frm = f"{t_rel} t {'LEFT JOIN' if p.how == 'left' else 'JOIN'} {o_rel} o ON {pred}"
+        with_ = ""
+    if not ranked:
+        return f"{with_}SELECT t.* EXCLUDE ({t_drop}), {geom} AS geometry{right_sel} FROM {frm}"
     base = (
         f"SELECT t.* EXCLUDE ({t_drop}), {geom} AS geometry{right_sel}, t.{_RID} AS {_RID}, "
-        f"o.{oid} AS {oid}, {overlap} AS __gs_overlap "
-        f"FROM {numbered(t_src, _RID, input_order)} t "
-        f"{join_kw} {numbered(o_src, oid, join_order)} o ON {pred}"
+        f"o.{oid} AS {oid}, {overlap} AS __gs_overlap FROM {frm}"
     )
     drop = f"{_RID}, {oid}, __gs_overlap"
     order = f"__gs_overlap DESC NULLS LAST, {oid}" if p.match == "largestOverlap" else oid
     return (
-        f"SELECT * EXCLUDE ({drop}) FROM ({base}) "
+        f"{with_}SELECT * EXCLUDE ({drop}) FROM ({base}) "
         f"QUALIFY row_number() OVER (PARTITION BY {_RID} ORDER BY {order}) = 1"
     )
 
