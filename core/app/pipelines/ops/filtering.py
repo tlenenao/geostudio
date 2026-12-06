@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.expr_validation import validate_bounded_expr
-from app.pipelines.ordering import STABLE_SRC, numbered, stable_order
+from app.pipelines.ordering import STABLE_SRC, OrderArg, numbered, stable_order
 from app.pipelines.units import (
     DistanceUnit,
     degree_window_sql,
@@ -77,25 +77,28 @@ def compile_sampler(
     input_view: str,
     join_view: str | None = None,
     input_srid: int | None = None,
-    input_key: str | None = None,
-    join_key: str | None = None,
+    input_order: OrderArg = None,
+    join_order: OrderArg = None,
 ) -> str:
     p = TransformSamplerParams.model_validate(params)
     src = _qi(input_view)
     # DATA-02 : ORDER BY ... LIMIT = top-N (tas de n lignes), jamais un tri complet.
-    # `random` : hash graine de la clé stable, indépendant de l'ordre d'entrée et du
-    # nombre de threads ; la clé stable départage les collisions. Reproductible pour une
-    # version de DuckDB donnée (`hash` n'est pas garanti stable entre versions).
-    order = stable_order(input_key)
+    # `first`/`everyNth` : ordre hérité de l'amont (transform.sort), sinon clé stable.
+    # `random` : hash graine de la ligne entière — indépendant de l'ordre d'entrée, du nombre
+    # de threads et de la présence d'une clé (aperçu = run) ; l'ordre stable départage les
+    # collisions. Reproductible pour une version de DuckDB donnée (`hash` n'est pas garanti
+    # stable entre versions).
     if p.mode == "first":
+        order = stable_order(input_order)
         return f"SELECT {STABLE_SRC}.* FROM {src} {STABLE_SRC} ORDER BY {order} LIMIT {p.value}"
     if p.mode == "random":
+        order = stable_order(input_order)
         return (
             f"SELECT {STABLE_SRC}.* FROM {src} {STABLE_SRC} "
-            f"ORDER BY hash({order}, {p.seed}), {order} LIMIT {p.value}"
+            f"ORDER BY hash({STABLE_SRC}, {p.seed}), {order} LIMIT {p.value}"
         )
     return (
-        f'SELECT * EXCLUDE ("__i") FROM {numbered(src, _I, input_key)} '
+        f'SELECT * EXCLUDE ("__i") FROM {numbered(src, _I, input_order)} '
         f'WHERE ("__i" - 1) % {p.value} = 0'
     )
 
@@ -122,11 +125,11 @@ def compile_neighbor_finder(
     input_view: str,
     join_view: str | None = None,
     input_srid: int | None = None,
-    input_key: str | None = None,
-    join_key: str | None = None,
+    input_order: OrderArg = None,
+    join_order: OrderArg = None,
 ) -> str:
     p = TransformNeighborFinderParams.model_validate(params)
-    src = numbered(_qi(input_view), _I, input_key)
+    src = numbered(_qi(input_view), _I, input_order)
     if p.unit == "native":
         dist = "ST_Distance(a.geometry, c.geometry)"
         near = (

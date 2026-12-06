@@ -16,7 +16,7 @@ from app.pipelines.compiler import _output_srid_reconcile_join
 from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.ops.attrs import _columns, _create_view, _no_clash, _udf
 from app.pipelines.ops.operation_contract import OperationContract, OutputColumn
-from app.pipelines.ordering import numbered
+from app.pipelines.ordering import OrderArg, numbered
 from app.pipelines.units import (
     DistanceUnit,
     degree_window_sql,
@@ -156,8 +156,8 @@ def compile_spatial_join(
     input_srid: int | None = None,
     input_columns: list[str] | None = None,
     join_columns: list[str] | None = None,
-    input_key: str | None = None,
-    join_key: str | None = None,
+    input_order: OrderArg = None,
+    join_order: OrderArg = None,
 ) -> str:
     p = TransformSpatialJoinParams.model_validate(params)
     assert join_view is not None, "transform.spatialJoin requires join_view"
@@ -213,8 +213,8 @@ def compile_spatial_join(
     base = (
         f"SELECT t.* EXCLUDE ({t_drop}), {geom} AS geometry{right_sel}, t.{_RID} AS {_RID}, "
         f"o.{oid} AS {oid}, {overlap} AS __gs_overlap "
-        f"FROM {numbered(t_src, _RID, input_key)} t "
-        f"{join_kw} {numbered(o_src, oid, join_key)} o ON {pred}"
+        f"FROM {numbered(t_src, _RID, input_order)} t "
+        f"{join_kw} {numbered(o_src, oid, join_order)} o ON {pred}"
     )
     drop = f"{_RID}, {oid}, __gs_overlap"
     order = f"__gs_overlap DESC NULLS LAST, {oid}" if p.match == "largestOverlap" else oid
@@ -254,7 +254,7 @@ CONTRACTS.extend(
             accepts_secondary_input=True,
             needs_columns=True,
             compile=compile_spatial_join,
-            needs_stable_key=True,
+            needs_order=True,
             output_srid=_output_srid_reconcile_join,
         ),
     ]

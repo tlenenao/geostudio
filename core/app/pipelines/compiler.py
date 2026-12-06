@@ -55,7 +55,7 @@ from app.pipelines.ops.schemas import (
     TransformTranslateGeometryParams,
     TransformValidateAttributesParams,
 )
-from app.pipelines.ordering import numbered
+from app.pipelines.ordering import OrderArg, numbered
 from app.pipelines.units import conservative_native_length, metric_geometry_select, require_srid
 from app.sql_ident import quote_ident_duckdb as _qi
 
@@ -295,8 +295,8 @@ def _compile_count_within(
     input_srid: int | None = None,
     input_columns: list[str] | None = None,
     join_columns: list[str] | None = None,
-    input_key: str | None = None,
-    join_key: str | None = None,
+    input_order: OrderArg = None,
+    join_order: OrderArg = None,
 ) -> str:
     p = TransformCountWithinParams.model_validate(params)
     assert join_view is not None, "transform.countWithin requires join_view"
@@ -312,7 +312,7 @@ def _compile_count_within(
     # Regroupement par identifiant de ligne, jamais GROUP BY ALL : deux lignes d'entrée
     # identiques restent deux lignes (AUD-077, patron de transform.spatialRelator).
     return (
-        f"WITH __gs_b AS {numbered(_qi(input_view), _RID, input_key)}, "
+        f"WITH __gs_b AS {numbered(_qi(input_view), _RID, input_order)}, "
         f"__gs_c AS (SELECT t.{_RID} AS rid, COUNT(o.geometry) AS n FROM __gs_b t "
         f"LEFT JOIN {_qi(join_view)} o ON {predicate_expr} GROUP BY t.{_RID}) "
         f"SELECT b.* EXCLUDE ({_RID}), c.n AS {_qi(p.countColumn)} "
@@ -753,14 +753,10 @@ def _compile_validate_attributes(
     return f"SELECT *, {', '.join(extra_cols)} FROM {_qi(input_view)}"
 
 
-def _compile_sort(
-    params: dict,
-    *,
-    input_view: str,
-    join_view: str | None = None,
-    input_srid: int | None = None,
-) -> str:
+def sort_keys(params: dict, *, input_view: str, alias: str = "") -> list[str]:
+    """Clés ORDER BY de transform.sort ; `alias` qualifie les colonnes (ordre hérité, DATA-02)."""
     p = TransformSortParams.model_validate(params)
+    q = f"{alias}." if alias else ""
     order_parts = []
     if p.bySpatialHilbert:
         # ST_Hilbert(geom GEOMETRY, bounds BOX_2D) -> UINTEGER (signature
@@ -773,11 +769,27 @@ def _compile_sort(
         # brief, qui supposait ST_Extent_Agg directement utilisable comme
         # bounds).
         order_parts.append(
-            f"ST_Hilbert(geometry, (SELECT ST_Extent(ST_Extent_Agg(geometry)) "
+            f"ST_Hilbert({q}geometry, (SELECT ST_Extent(ST_Extent_Agg(geometry)) "
             f"FROM {_qi(input_view)}))"
         )
-    order_parts += [f"{_qi(k.column)} {k.direction.upper()}" for k in p.by]
-    return f"SELECT * FROM {_qi(input_view)} ORDER BY {', '.join(order_parts)}"
+    order_parts += [f"{q}{_qi(k.column)} {k.direction.upper()}" for k in p.by]
+    return order_parts
+
+
+def sort_columns(params: dict) -> set[str]:
+    p = TransformSortParams.model_validate(params)
+    return {k.column for k in p.by} | ({"geometry"} if p.bySpatialHilbert else set())
+
+
+def _compile_sort(
+    params: dict,
+    *,
+    input_view: str,
+    join_view: str | None = None,
+    input_srid: int | None = None,
+) -> str:
+    order = ", ".join(sort_keys(params, input_view=input_view))
+    return f"SELECT * FROM {_qi(input_view)} ORDER BY {order}"
 
 
 def _compile_detect_changes(
@@ -857,8 +869,8 @@ def _compile_merge_children(
     input_srid: int | None = None,
     input_columns: list[str] | None = None,
     join_columns: list[str] | None = None,
-    input_key: str | None = None,
-    join_key: str | None = None,
+    input_order: OrderArg = None,
+    join_order: OrderArg = None,
 ) -> str:
     p = TransformMergeChildrenParams.model_validate(params)
     assert join_view is not None, "transform.mergeChildren requires join_view"
@@ -877,7 +889,7 @@ def _compile_merge_children(
     )
     # Regroupement par identifiant de ligne (AUD-077) : deux parents identiques restent deux.
     return (
-        f"WITH __gs_b AS {numbered(_qi(input_view), _RID, input_key)}, "
+        f"WITH __gs_b AS {numbered(_qi(input_view), _RID, input_order)}, "
         f"__gs_c AS (SELECT t.{_RID} AS rid, {children_expr} AS kids FROM __gs_b t "
         f"LEFT JOIN {_qi(join_view)} o ON t.{_qi(p.parentOn)} = o.{_qi(p.childOn)} "
         f"GROUP BY t.{_RID}) "
@@ -950,8 +962,8 @@ def compile_transform_sql(
     input_srid: int | None = None,
     input_columns: list[str] | None = None,
     join_columns: list[str] | None = None,
-    input_key: str | None = None,
-    join_key: str | None = None,
+    input_order: OrderArg = None,
+    join_order: OrderArg = None,
 ) -> str:
     from app.pipelines.ops.contracts import OPERATIONS
 
@@ -962,9 +974,9 @@ def compile_transform_sql(
     if contract.needs_columns:
         kwargs["input_columns"] = input_columns
         kwargs["join_columns"] = join_columns
-    if contract.needs_stable_key:
-        kwargs["input_key"] = input_key
-        kwargs["join_key"] = join_key
+    if contract.needs_order:
+        kwargs["input_order"] = input_order
+        kwargs["join_order"] = join_order
     return contract.compile(params, **kwargs)
 
 

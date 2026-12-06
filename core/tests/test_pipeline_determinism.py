@@ -73,8 +73,8 @@ def _digest(op: str, params: dict, binary: bool, seed: int, keyed: bool) -> str:
             input_srid=4326,
             input_columns=["id", "cat", "geometry"],
             join_columns=["zid", "name", "geometry"] if binary else None,
-            input_key=stable_key(c, inp) if keyed else None,
-            join_key=stable_key(c, "ref") if keyed and binary else None,
+            input_order=stable_key(c, inp) if keyed else None,
+            join_order=stable_key(c, "ref") if keyed and binary else None,
         )
         rows = c.execute(
             f"SELECT * EXCLUDE (geometry), ST_AsText(geometry) AS wkt FROM ({sql})"
@@ -104,6 +104,8 @@ def test_stable_key_is_the_first_column_only_when_unique_and_non_null():
     assert stable_key(c, "n") is None  # NULL
     c.execute("CREATE TABLE f AS SELECT i::DOUBLE AS v FROM range(9) r(i)")
     assert stable_key(c, "f") is None  # type non exact
+    c.execute("CREATE TABLE l AS SELECT [i] AS a FROM range(9) r(i)")
+    assert stable_key(c, "l") is None  # liste : refusée même unique (m1)
 
 
 def test_service_results_are_attached_to_their_own_row():
@@ -139,11 +141,26 @@ def test_service_results_are_attached_to_their_own_row():
 _ORDER_FREE = {"count", "sum", "min", "max", "avg", "bool_and", "bool_or", "any_value"}
 
 
+def _window_function(text: str, end: int) -> str:
+    """Nom de la fonction fenêtrée qui précède `text[end]` (le mot OVER) : identifiant devant
+    la parenthèse ouvrante de ses arguments ; une clause `FILTER (...)` est sautée."""
+    j, depth = len(text[:end].rstrip()) - 1, 0
+    while j >= 0:
+        depth += {")": 1, "(": -1}.get(text[j], 0)
+        if depth == 0 and text[j] == "(":
+            break
+        j -= 1
+    fn = re.search(r"(\w+)\s*$", text[:j])
+    if fn and fn.group(1).lower() == "filter":
+        return _window_function(text, fn.start())
+    return fn.group(1).lower() if fn else ""
+
+
 def _unordered_windows(text: str) -> list[int]:
-    """Positions des `OVER (...)` SQL sans ORDER BY dont la fonction dépend de l'ordre
-    (row_number, lag, first_value, ...). Texte complet du fichier, casse ignorée, parenthèses
-    équilibrées (donc multi-lignes et fragments d'f-string coupés). `.over(` (SQLAlchemy,
-    arguments Python) ignoré."""
+    """Positions des `OVER (...)` SQL sans ORDER BY dont le résultat dépend de l'ordre :
+    fonction sensible à l'ordre (row_number, lag, first_value, ...) ou cadre ROWS/RANGE/GROUPS
+    (même pour sum/count). Texte complet du fichier, casse ignorée, parenthèses équilibrées
+    (donc multi-lignes et fragments d'f-string coupés). `.over(` (SQLAlchemy) ignoré."""
     found = []
     for m in re.finditer(r"\bover[\s\"'f]*\(", text, re.I):
         if text[: m.start()].rstrip().endswith("."):
@@ -152,17 +169,11 @@ def _unordered_windows(text: str) -> list[int]:
         while i < len(text) and depth:
             depth += {"(": 1, ")": -1}.get(text[i], 0)
             i += 1
-        if re.search(r"order\s+by", text[m.end() : i], re.I):
+        window = text[m.end() : i]
+        if re.search(r"order\s+by", window, re.I):
             continue
-        # fonction fenêtrée : identifiant devant la parenthèse ouvrante de ses arguments
-        j, depth = len(text[: m.start()].rstrip()) - 1, 0
-        while j >= 0:
-            depth += {")": 1, "(": -1}.get(text[j], 0)
-            if depth == 0 and text[j] == "(":
-                break
-            j -= 1
-        fn = re.search(r"(\w+)\s*$", text[:j])
-        if not (fn and fn.group(1).lower() in _ORDER_FREE):
+        framed = re.search(r"\b(rows|range|groups)\b", window, re.I)
+        if framed or _window_function(text, m.start()) not in _ORDER_FREE:
             found.append(m.start())
     return found
 
@@ -181,6 +192,11 @@ def _unordered_windows(text: str) -> list[int]:
         ("count(*) OVER (PARTITION BY k)", False),
         ("sum(x) over ()", False),
         ("func.row_number().over(partition_by=a, order_by=b)", False),
+        ("sum(x) OVER (PARTITION BY k ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)", True),
+        ("count(*) over (range between unbounded preceding and current row)", True),
+        ("count(*) FILTER (WHERE x > 0) OVER (PARTITION BY k)", False),
+        ("row_number() FILTER (WHERE x > 0) OVER (PARTITION BY k)", True),
+        ("sum(x) OVER (PARTITION BY range_col)", False),
     ],
 )
 def test_unordered_window_lint(snippet, flagged):
@@ -195,3 +211,133 @@ def test_no_unordered_row_number_left_in_core_app():
         for pos in _unordered_windows(p.read_text(encoding="utf-8"))
     ]
     assert offenders == []
+
+
+# ------------------------------------------------- C1 (re-revue T7/T8) : ordre déclaré hérité
+
+_RUN = {"tenant_id": "t", "user": None, "endpoint_url": "http://localhost:9000",
+        "access_key": "x", "secret_key": "y"}  # fmt: skip
+_FILTER = {"id": "f", "kind": "transform", "op": "transform.filter", "params": {"expr": "pop >= 0"}}
+_DERIVE = {"id": "d", "kind": "transform", "op": "transform.derive",
+           "params": {"column": "pop2", "expr": "pop * 2"}}  # fmt: skip
+
+
+def _shuffled_reader(conn, *, view_name, **_):
+    # id unique en tête (clé stable) ; pop = permutation de 0..100 ; k = 7 classes ex-aequo.
+    conn.execute(
+        f"CREATE TEMP TABLE {view_name} AS SELECT id, (id * 37) % 101 AS pop, id % 7 AS k, "
+        "ST_Point(id, 0) AS geometry FROM range(101) r(id) ORDER BY random()"
+    )
+    return 4326
+
+
+def _chain(*middle, sort_by=("pop", "desc"), tail=()):
+    from app.configs.schemas import PipelinePayload
+
+    nodes = [
+        {"id": "r", "kind": "reader", "op": "reader.connector.rest",
+         "params": {"baseUrl": "https://x.test"}},
+        {"id": "s", "kind": "transform", "op": "transform.sort",
+         "params": {"by": [{"column": sort_by[0], "direction": sort_by[1]}]}},
+        *middle, *tail,
+    ]  # fmt: skip
+    pairs = enumerate(zip(nodes, nodes[1:], strict=False))
+    edges = [{"id": f"e{i}", "from": a["id"], "to": b["id"]} for i, (a, b) in pairs]
+    return PipelinePayload.model_validate({"nodes": nodes, "edges": edges})
+
+
+def _recording_writer(seen):
+    from app.pipelines import runtime
+
+    def rec(session, conn, *, node, view_by_node, **_):
+        seen[:] = conn.execute(f'SELECT id, pop FROM "{view_by_node[node.id]}"').fetchall()
+        return runtime.NodeStat(node.id, node.op, len(seen))
+
+    return rec
+
+
+_SAMPLER = {"id": "p", "kind": "transform", "op": "transform.sampler",
+            "params": {"mode": "first", "value": 3}}  # fmt: skip
+_WRITER = {"id": "w", "kind": "writer", "op": "writer.topojson", "params": {"path": "/x.json"}}
+
+
+@pytest.mark.parametrize("middle", [(), (_FILTER,), (_FILTER, _DERIVE)], ids=["0", "f", "fd"])
+def test_sort_then_first_returns_the_top_n_in_run_and_preview(monkeypatch, tmp_path, middle):
+    from app.pipelines import runtime
+    from app.pipelines.registries import READERS, WRITERS
+
+    monkeypatch.setitem(READERS, "reader.connector.rest", _shuffled_reader)
+    seen: list = []
+    monkeypatch.setitem(WRITERS, "writer.topojson", _recording_writer(seen))
+    runtime.run_pipeline(None, payload=_chain(*middle, tail=(_SAMPLER, _WRITER)),
+                         base_uri=str(tmp_path), **_RUN)  # fmt: skip
+    assert [pop for _, pop in seen] == [100, 99, 98]
+    rows = runtime.preview_pipeline(session=None, payload=_chain(*middle, tail=(_SAMPLER, _WRITER)),
+                                    up_to="p", base_uri=str(tmp_path), **_RUN)  # fmt: skip
+    assert sorted(r["pop"] for r in rows) == [98, 99, 100]
+
+
+def test_writer_receives_the_sort_order_with_stable_tie_break(monkeypatch, tmp_path):
+    """sort k ASC (ex-aequo) → writer : ordre (k, id), identique run après run."""
+    from app.pipelines import runtime
+    from app.pipelines.registries import READERS, WRITERS
+
+    monkeypatch.setitem(READERS, "reader.connector.rest", _shuffled_reader)
+    seen: list = []
+    monkeypatch.setitem(WRITERS, "writer.topojson", _recording_writer(seen))
+    runtime.run_pipeline(None, payload=_chain(_FILTER, sort_by=("k", "asc"), tail=(_WRITER,)),
+                         base_uri=str(tmp_path), **_RUN)  # fmt: skip
+    assert [i for i, _ in seen] == sorted(range(101), key=lambda i: (i % 7, i))
+
+
+def test_non_preserving_op_resets_the_inherited_order(monkeypatch, tmp_path):
+    """sort pop DESC → select (ne transmet pas) → first 3 : clé stable (3 plus petits id)."""
+    from app.pipelines import runtime
+    from app.pipelines.registries import READERS, WRITERS
+
+    monkeypatch.setitem(READERS, "reader.connector.rest", _shuffled_reader)
+    seen: list = []
+    monkeypatch.setitem(WRITERS, "writer.topojson", _recording_writer(seen))
+    sel = {"id": "x", "kind": "transform", "op": "transform.select",
+           "params": {"columns": {"id": None, "pop": None, "geometry": None}}}  # fmt: skip
+    runtime.run_pipeline(None, payload=_chain(sel, tail=(_SAMPLER, _WRITER)),
+                         base_uri=str(tmp_path), **_RUN)  # fmt: skip
+    assert [i for i, _ in seen] == [0, 1, 2]
+
+
+def test_orders_compute_no_stable_key_when_nothing_reads_it(monkeypatch, tmp_path):
+    """I1 : spatialJoin `all` / aperçu : aucun count(DISTINCT)."""
+    from app.pipelines import ordering, runtime
+    from app.pipelines.registries import READERS
+
+    calls: list = []
+    monkeypatch.setattr(runtime, "stable_key", lambda *a: calls.append(a) or None)
+    monkeypatch.setitem(READERS, "reader.connector.rest", _shuffled_reader)
+    runtime.preview_pipeline(session=None, payload=_chain(_FILTER, tail=(_SAMPLER, _WRITER)),
+                             up_to="p", base_uri=str(tmp_path), **_RUN)  # fmt: skip
+    assert calls == []  # aperçu : ligne entière (même ordre que la clé), pas de vérification
+    assert ordering.stable_key is not runtime.stable_key
+
+
+def test_lazy_orders_are_resolved_only_when_the_compilation_reads_them():
+    """I1 : spatialJoin `all` ne lit aucun ordre ; countWithin ne lit pas celui de la jointure."""
+
+    def boom():
+        raise AssertionError("ordre résolu inutilement")
+
+    common = {"input_view": "a", "join_view": "b", "input_srid": 4326,
+              "input_columns": ["id", "geometry"], "join_columns": ["z", "geometry"]}  # fmt: skip
+    compile_transform_sql("transform.spatialJoin", {"predicate": "intersects", "match": "all"},
+                          input_order=boom, join_order=boom, **common)  # fmt: skip
+    compile_transform_sql("transform.countWithin", {"predicate": "intersects"},
+                          input_order=lambda: None, join_order=boom, **common)  # fmt: skip
+
+
+def test_every_file_or_message_writer_reads_a_sorted_view():
+    """I2 (jumelles) : tout writer hors base/export déclare needs_order — le runtime lui
+    donne une vue triée (ordre hérité, sinon clé stable)."""
+    from app.pipelines.ops.contracts import OPERATIONS
+
+    unordered = {op for op, c in OPERATIONS.items() if c.kind == "writer" and not c.needs_order}
+    assert unordered == {"writer.collection", "writer.dataset", "writer.export"}
+    assert OPERATIONS["transform.vectorOnRaster"].needs_order

@@ -617,8 +617,9 @@ class SortKey(BaseModel):
 
 class TransformSortParams(BaseModel):
     """Trie les lignes par une liste de colonnes et/ou par proximité spatiale (courbe de
-    Hilbert sur la géométrie). Ordre garanti uniquement pour un nœud writer directement
-    connecté en aval — au-delà, best-effort (décision assumée, design §3.3)."""
+    Hilbert sur la géométrie). L'ordre est transmis en aval par les filtres, calculs
+    d'attributs et transformations géométriques 1→1, jusqu'aux writers et à l'échantillonnage
+    (premières lignes, une sur N) ; les ex-aequo sont départagés de façon stable (DATA-02)."""
 
     by: list[SortKey] = Field(default_factory=list)
     bySpatialHilbert: bool = False

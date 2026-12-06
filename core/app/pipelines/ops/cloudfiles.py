@@ -894,10 +894,10 @@ def write_ftp(
     if any(d[1].id == "geometry" for d in desc):
         raise PipelineRuntimeError(f"{op}: geometry columns are not supported")
     limit = _max_rows()
-    # DATA-02 : lignes écrites/envoyées dans un ordre stable (ORDER BY ALL, top-N borné par
-    # le plafond) — sinon octets du fichier, ordre des messages ou dernière mise à jour
-    # gagnante sur clé dupliquée dépendraient de l'ordre physique.
-    frame = conn.execute(f"SELECT * FROM {_qi(view)} ORDER BY ALL LIMIT {limit + 1}").df()
+    # DATA-02 : `view` est déjà triée par le runtime (ordre hérité d'un transform.sort, sinon
+    # clé stable : contrat needs_order) — sinon octets du fichier, ordre des messages ou
+    # dernière mise à jour gagnante dépendraient de l'ordre physique. LIMIT conserve l'ordre.
+    frame = conn.execute(f"SELECT * FROM {_qi(view)} LIMIT {limit + 1}").df()
     if len(frame) > limit:
         raise PipelineRuntimeError(f"{op}: plafond de {limit} lignes dépassé")
     data = _serialize(frame, p.format)

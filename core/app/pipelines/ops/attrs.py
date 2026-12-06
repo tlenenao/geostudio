@@ -27,7 +27,7 @@ from app.pipelines.compiler import _output_srid_reconcile_join
 from app.pipelines.errors import PipelineRuntimeError, PipelineTerminatedError
 from app.pipelines.expr_validation import validate_bounded_expr
 from app.pipelines.ops.operation_contract import OperationContract, OutputColumn
-from app.pipelines.ordering import numbered
+from app.pipelines.ordering import OrderArg, numbered
 from app.sql_ident import quote_ident_duckdb as _qi
 
 CONTRACTS: list[OperationContract] = []
@@ -199,8 +199,8 @@ def compile_matcher(
     input_srid: int | None = None,
     input_columns: list[str] | None = None,
     join_columns: list[str] | None = None,
-    input_key: str | None = None,
-    join_key: str | None = None,
+    input_order: OrderArg = None,
+    join_order: OrderArg = None,
 ) -> str:
     p = TransformMatcherParams.model_validate(params)
     have = input_columns or []
@@ -215,7 +215,7 @@ def compile_matcher(
         f"count(*) OVER (PARTITION BY {k}) AS {_qi(p.matchCountColumn)}, "
         f"dense_rank() OVER (ORDER BY {k}) AS {_qi(p.groupIdColumn)}, "
         f"(row_number() OVER (PARTITION BY {k} ORDER BY {_RID}) > 1) AS {_qi(p.isDuplicateColumn)} "
-        f"FROM {numbered(_qi(input_view), _RID, input_key)}"
+        f"FROM {numbered(_qi(input_view), _RID, input_order)}"
     )
 
 
@@ -381,8 +381,8 @@ def compile_spatial_relator(
     input_srid: int | None = None,
     input_columns: list[str] | None = None,
     join_columns: list[str] | None = None,
-    input_key: str | None = None,
-    join_key: str | None = None,
+    input_order: OrderArg = None,
+    join_order: OrderArg = None,
 ) -> str:
     p = TransformSpatialRelatorParams.model_validate(params)
     assert join_view is not None, "transform.spatialRelator requires join_view"
@@ -390,7 +390,7 @@ def compile_spatial_relator(
     cnt = _qi(p.countColumn)
     # Compte par identifiant de ligne : deux lignes d'entrée identiques restent deux lignes.
     inner = (
-        f"WITH b AS {numbered(_qi(input_view), _RID, input_key)}, "
+        f"WITH b AS {numbered(_qi(input_view), _RID, input_order)}, "
         f"c AS (SELECT t.{_RID} AS rid, COUNT(o.geometry) AS n FROM b t "
         f"LEFT JOIN {_qi(join_view)} o "
         f"ON ST_{p.predicate.capitalize()}(t.geometry, o.geometry) GROUP BY t.{_RID}) "
@@ -765,7 +765,7 @@ CONTRACTS.extend(
             "matcher",
             TransformMatcherParams,
             needs_columns=True,
-            needs_stable_key=True,
+            needs_order=True,
             compile=compile_matcher,
         ),
         _c("geometryFilter", TransformGeometryFilterParams, compile=compile_geometry_filter),
@@ -788,7 +788,7 @@ CONTRACTS.extend(
             accepts_secondary_input=True,
             needs_columns=True,
             compile=compile_spatial_relator,
-            needs_stable_key=True,
+            needs_order=True,
             output_srid=_output_srid_reconcile_join,
         ),
         _c(

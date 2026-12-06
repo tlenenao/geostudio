@@ -48,8 +48,6 @@ from app.pipelines.ordering import (
     STABLE_ROW_NUMBER,
     STABLE_SRC,
     numbered,
-    stable_key,
-    stable_order,
 )
 from app.raster import publish as _publish
 from app.raster.service import open_asset
@@ -1388,12 +1386,13 @@ def execute_vector_on_raster(
     if p.valueColumn and p.valueColumn not in cols:
         raise PipelineRuntimeError(f"{op}: input has no '{p.valueColumn}' column")
     val = f"TRY_CAST({_qi(p.valueColumn)} AS DOUBLE)" if p.valueColumn else "NULL"
-    # DATA-02 : ordre stable — en rasterisation la dernière géométrie gravée l'emporte.
-    order = stable_order(stable_key(conn, _qi(input_view)))
+    # DATA-02 : en rasterisation la dernière géométrie gravée l'emporte — `input_view` est
+    # déjà triée par le runtime (ordre hérité, sinon clé stable : contrat needs_order) ;
+    # filtre et LIMIT conservent cet ordre.
     rows = conn.execute(
-        f"SELECT ST_AsGeoJSON(geometry), {val} FROM {_qi(input_view)} {STABLE_SRC} "
+        f"SELECT ST_AsGeoJSON(geometry), {val} FROM {_qi(input_view)} "
         f"WHERE geometry IS NOT NULL AND NOT ST_IsEmpty(geometry) "
-        f"ORDER BY {order} LIMIT {MAX_GEOMS + 1}"
+        f"LIMIT {MAX_GEOMS + 1}"
     ).fetchall()
     if len(rows) > MAX_GEOMS:
         raise PipelineRuntimeError(f"{op}: more than {MAX_GEOMS} geometries")

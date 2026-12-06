@@ -201,7 +201,7 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
         engine_license="MIT (DuckDB)",
         compile=_compiler._compile_count_within,
         needs_columns=True,
-        needs_stable_key=True,
+        needs_order=True,
         output_srid=_compiler._output_srid_reconcile_join,
     ),
     "transform.h3Aggregate": OperationContract(
@@ -523,7 +523,7 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
         engine="duckdb",
         engine_license="MIT (DuckDB)",
         compile=_compiler._compile_merge_children,
-        needs_stable_key=True,
+        needs_order=True,
     ),
     "transform.mapSchema": OperationContract(
         op="transform.mapSchema",
@@ -656,7 +656,7 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
         engine="duckdb",
         engine_license="MIT (DuckDB)",
         compile=_filtering.compile_sampler,
-        needs_stable_key=True,
+        needs_order=True,
     ),
     "transform.neighborFinder": OperationContract(
         op="transform.neighborFinder",
@@ -665,7 +665,7 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
         engine="duckdb",
         engine_license="MIT (DuckDB)",
         compile=_filtering.compile_neighbor_finder,
-        needs_stable_key=True,
+        needs_order=True,
         pre_check=_filtering.pre_check_neighbor_finder,
     ),
     "transform.sqlExecutor": OperationContract(
@@ -775,8 +775,73 @@ def _flag_experimental(operations: dict[str, OperationContract]) -> dict[str, Op
     }
 
 
-OPERATIONS: dict[str, OperationContract] = _flag_experimental(
-    _aggregate(_BASE_OPERATIONS, LANE_MODULES)
+# DATA-02 : op qui conservent les lignes (ou en filtrent) sans modifier les valeurs des
+# colonnes existantes hors géométrie — l'ordre déclaré amont (transform.sort) les traverse.
+# Tout ajout ici doit le vérifier dans le compilateur : une op qui réécrit une colonne lue par
+# l'ordre (clé de tri, clé stable) rendrait l'ordre hérité faux.
+ORDER_PRESERVING_OPS: frozenset[str] = frozenset(
+    {
+        "transform.filter",
+        "transform.testFilter",
+        "transform.attributeRangeFilter",
+        "transform.featureTypeFilter",
+        "transform.geometryFilter",
+        "transform.derive",
+        "transform.countVertices",
+        "transform.extractSrid",
+        "transform.buffer",
+        "transform.simplify",
+        "transform.reproject",
+        "transform.centroid",
+        "transform.convexHull",
+        "transform.roundCoordinates",
+        "transform.rotateGeometry",
+        "transform.scaleGeometry",
+        "transform.translateGeometry",
+        "transform.swapCoordinates",
+        "transform.setSrid",
+        "transform.removeSrid",
+    }
+)
+# DATA-02 : op `execute` et writers dont le résultat dépend de l'ordre de lecture (octets du
+# fichier, ordre des messages, dernière valeur gagnante, dernière géométrie gravée). Les op
+# `compile` le déclarent elles-mêmes (`needs_order=True` dans leur contrat).
+ORDER_NEEDING_OPS: frozenset[str] = frozenset(
+    {
+        "transform.vectorOnRaster",
+        "writer.file",
+        "writer.topojson",
+        "writer.ftp",
+        "writer.connector.postgres.update",
+        "writer.connector.postgres.delete",
+        "writer.email",
+        "writer.slack",
+        "writer.trello",
+        "writer.servicebus",
+        "writer.azurequeue",
+        "writer.sns",
+        "writer.kinesis",
+        "writer.rabbitmq",
+    }
+)
+
+
+def _flag_ordering(operations: dict[str, OperationContract]) -> dict[str, OperationContract]:
+    unknown = (ORDER_PRESERVING_OPS | ORDER_NEEDING_OPS) - operations.keys()
+    if unknown:
+        raise ValueError(f"ordre DATA-02 : op inconnues {sorted(unknown)}")
+    return {
+        op: replace(
+            c,
+            preserves_order=c.preserves_order or op in ORDER_PRESERVING_OPS,
+            needs_order=c.needs_order or op in ORDER_NEEDING_OPS,
+        )
+        for op, c in operations.items()
+    }
+
+
+OPERATIONS: dict[str, OperationContract] = _flag_ordering(
+    _flag_experimental(_aggregate(_BASE_OPERATIONS, LANE_MODULES))
 )
 # Ops apportées par les modules de voie : les tests à liste figée comparent
 # `set(...) - LANE_OPS` à la liste socle, chaque voie teste ses ops dans son propre fichier.
