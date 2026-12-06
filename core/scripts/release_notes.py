@@ -19,7 +19,10 @@ def section(changelog: str, tag: str) -> str:
     )
     if not match:
         raise SystemExit(f"CHANGELOG.md : section [{version}] introuvable")
-    return match.group(1).strip() + "\n"
+    body = match.group(1).strip()
+    if not body:
+        raise SystemExit(f"CHANGELOG.md : section [{version}] vide")
+    return body + "\n"
 
 
 def main() -> int:

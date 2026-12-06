@@ -26,6 +26,10 @@ jobs:
         # V3 : .env.example, pyproject, openapi.json, package.json/lock, Tauri, Cargo, Helm,
         # group_vars Ansible (scripts/check_versions.py). Bumper avec CONTRIBUTING.md.
         run: python3 scripts/check_versions.py "$GITHUB_REF_NAME"
+      - name: CHANGELOG.md a une section non vide pour ce tag
+        # Avant tout build/push : sans elle, github-release échouerait APRÈS la publication des
+        # images et du chart (tag mort, installeur sans digests).
+        run: python3 core/scripts/release_notes.py CHANGELOG.md "$GITHUB_REF_NAME" >/dev/null
       - name: Le commit est atteignable depuis main
         run: |
           git fetch origin main
@@ -330,6 +334,13 @@ jobs:
         with:
           name: helm-chart
           path: assets
+      - name: Assets complets (digests, SBOM, chart)
+        # download-artifact ne échoue pas quand `pattern` ne trouve rien : un SBOM manquant
+        # bloque la release ici plutôt que de partir sans.
+        run: |
+          [ -s assets/docker-compose.digests.yml ] || { echo "::error::compose épinglé absent"; exit 1; }
+          ls assets/*-sbom.cdx.json >/dev/null || { echo "::error::aucun SBOM"; exit 1; }
+          ls assets/geostudio-*.tgz >/dev/null || { echo "::error::chart Helm absent"; exit 1; }
       - name: Notes de version
         run: python3 core/scripts/release_notes.py CHANGELOG.md "$GITHUB_REF_NAME" > notes.md
       - name: Crée la Release GitHub
