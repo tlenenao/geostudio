@@ -30,11 +30,12 @@ logger = logging.getLogger(__name__)
 
 
 def session_factory() -> sessionmaker[Session]:
-    """Engine + session factory depuis `DATABASE_URL` (repli SQLite mémoire pour ne
-    jamais casser la collecte pytest sur un process sans cette variable)."""
-    return make_session_factory(
-        _engine(os.environ.get("DATABASE_URL", "sqlite+pysqlite:///:memory:"))
-    )
+    """Engine + session factory depuis `DATABASE_URL`. Sans elle : RuntimeError (CORE-04),
+    jamais de repli silencieux sur une base en mémoire."""
+    url = os.environ.get("DATABASE_URL", "")
+    if not url:
+        raise RuntimeError("DATABASE_URL est requise pour le worker : refus de démarrer sans base")
+    return make_session_factory(_engine(url))
 
 
 def database_reachable() -> bool:

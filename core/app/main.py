@@ -249,7 +249,13 @@ def create_app() -> FastAPI:
     require_public_s3_endpoint()  # REV-315 : liens présignés injoignables sinon
     reject_admin_tools_without_secret()  # échec rapide si gate admin sans secret
     validate_quota_settings()  # AUD-132 : « 10GB » = 500 à l'usage sinon
-    database_url = os.environ.get("DATABASE_URL", "sqlite+pysqlite:///:memory:")
+    database_url = os.environ.get("DATABASE_URL", "")
+    if not database_url:
+        # CORE-04 : échec rapide, comme la clé maîtresse ou le mode mock. L'ancien repli
+        # SQLite :memory: démarrait une API vide, perdue au redémarrage, sans aucun signal.
+        raise RuntimeError(
+            "DATABASE_URL est requise (postgresql+psycopg://…) : refus de démarrer sans base"
+        )
     # CORE-14 : transactions de l'API bornées (le worker garde ses jobs longs).
     engine = make_engine(
         database_url,

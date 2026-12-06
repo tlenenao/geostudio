@@ -35,6 +35,10 @@ os.environ.setdefault("CORE_SECRETS_MASTER_KEY", "AAECAwQFBgcICQoLDA0ODxAREhMUFR
 # qui monkeypatch.setenv("CORE_ENV", ...) explicitement reste maître de sa
 # propre valeur (ex. test_mock_mode_guard.py ci-dessus).
 os.environ.setdefault("CORE_ENV", "development")
+# CORE-04 : create_app() et le worker refusent désormais de démarrer sans DATABASE_URL.
+# Les tests rapides utilisent SQLite en mémoire EXPLICITEMENT (setdefault : un test qui
+# pose sa propre URL, ou la retire pour tester la garde, reste maître de sa valeur).
+os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
 # Lot 9 : la suite exerce les op expérimentales ; les tests du flag éteint le
 # monkeypatchent explicitement (tests/test_pipeline_experimental_ops.py).
 os.environ.setdefault("CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED", "true")

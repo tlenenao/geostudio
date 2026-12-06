@@ -64,14 +64,10 @@ def test_session_factory_returns_a_working_session_factory(monkeypatch, tmp_path
         session.close()
 
 
-def test_session_factory_falls_back_to_in_memory_sqlite_without_database_url(monkeypatch):
+def test_session_factory_refuses_to_run_without_database_url(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
-    factory = session_factory()
-    session = factory()
-    try:
-        assert session is not None
-    finally:
-        session.close()
+    with pytest.raises(RuntimeError, match="DATABASE_URL"):
+        session_factory()
 
 
 def test_resolve_owner_user_returns_the_item_owner(db_session):
