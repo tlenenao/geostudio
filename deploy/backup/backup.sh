@@ -87,14 +87,10 @@ echo "[backup] postgres.dump: $(du -h "${WORKDIR}/postgres.dump" | cut -f1)"
 # core/tests/test_deployability.py::BACKUP_EXCLUDED_BUCKETS.
 mc alias set local "$MINIO_URL" "$MINIO_USER" "$MINIO_PASSWORD" >/dev/null
 mkdir -p "${WORKDIR}/minio"
-for bucket in "${S3_THUMBNAILS_BUCKET:-geostudio-thumbnails}" \
-              "${S3_UPLOADS_BUCKET:-geostudio-uploads}" \
-              "${S3_CDC_BUCKET:-geostudio-cdc}" \
-              "${S3_TILESET3D_BUCKET:-geostudio-tileset3d}" \
-              "${S3_TERRAIN3D_BUCKET:-geostudio-terrain3d}" \
-              "${S3_RASTER_BUCKET:-geostudio-raster}" \
-              "${S3_MAPICONS_BUCKET:-geostudio-mapicons}" \
-              "${S3_ATTACHMENTS_BUCKET:-geostudio-attachments}"; do
+# shellcheck source=deploy/backup/buckets.sh
+. "$(dirname "$0")/buckets.sh"
+# shellcheck disable=SC2086 # découpage voulu : un nom de bucket par mot
+for bucket in $BACKUP_BUCKETS; do
   if mc ls "local/${bucket}" >/dev/null 2>&1; then
     mc mirror --overwrite --quiet "local/${bucket}" "${WORKDIR}/minio/${bucket}"
   else

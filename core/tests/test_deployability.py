@@ -74,6 +74,7 @@ ENV_EXAMPLE = REPO / ".env.example"
 BOOTSTRAP_ENV_SH = REPO / "scripts/bootstrap-env.sh"
 BACKUP_SH = REPO / "deploy/backup/backup.sh"
 RESTORE_SH = REPO / "deploy/backup/restore.sh"
+BUCKETS_SH = REPO / "deploy/backup/buckets.sh"
 INSTALL_SH = REPO / "scripts/install.sh"
 CORE_APP = REPO / "core/app"
 BOOTSTRAP_ENV_SH = REPO / "scripts/bootstrap-env.sh"
@@ -1096,7 +1097,7 @@ def test_backup_covers_every_bucket_the_core_uses():
     erreur au moment de la restauration. Le cas réel est `tileset3d` : un
     tileset uploadé est un objet S3 jamais extrait, sans autre copie."""
     used = {v for v in core_env_vars() if v.startswith("S3_") and v.endswith("_BUCKET")}
-    mirrored = set(re.findall(r"\$\{(S3_[A-Z0-9_]*_BUCKET)", BACKUP_SH.read_text()))
+    mirrored = set(re.findall(r"\$\{(S3_[A-Z0-9_]*_BUCKET)", BUCKETS_SH.read_text()))
     missing = used - mirrored - BACKUP_EXCLUDED_BUCKETS
     assert not missing, (
         f"buckets utilisés par le cœur et jamais sauvegardés : {sorted(missing)}. "
@@ -1112,13 +1113,30 @@ def test_restore_recreates_every_bucket_backup_mirrors():
     §1.2b — trouvé réellement dérivé au moment de l'écriture de cette
     spec, entre backup.sh et le runbook manuel : 5 buckets recréés contre 7
     réellement sauvegardés)."""
-    backed_up = set(re.findall(r"\$\{(S3_[A-Z0-9_]*_BUCKET)", BACKUP_SH.read_text()))
-    restored = set(re.findall(r"\$\{(S3_[A-Z0-9_]*_BUCKET)", RESTORE_SH.read_text()))
+    backed_up = set(re.findall(r"\$\{(S3_[A-Z0-9_]*_BUCKET)", BUCKETS_SH.read_text()))
+    restored = set(re.findall(r"\$\{(S3_[A-Z0-9_]*_BUCKET)", BUCKETS_SH.read_text()))
     missing = backed_up - restored
     assert not missing, (
         f"buckets sauvegardés par backup.sh et jamais recréés par restore.sh : "
         f"{sorted(missing)}."
     )
+
+
+def test_backup_restore_and_drill_read_the_single_bucket_list():
+    """OPS-03 : trois copies de la liste ont déjà divergé (drill rouge 5 semaines)."""
+    for script in (BACKUP_SH, RESTORE_SH):
+        text = script.read_text()
+        assert '. "$(dirname "$0")/buckets.sh"' in text, script.name
+        assert "for bucket in $BACKUP_BUCKETS" in text, script.name
+        assert 'for bucket in "${S3_' not in text, script.name
+    drill = (REPO / "scripts/replay/drill.sh").read_text()
+    assert ". deploy/backup/buckets.sh" in drill
+    assert "attendus" not in drill
+
+
+def test_backup_image_ships_the_bucket_list():
+    dockerfile = (REPO / "deploy/backup/Dockerfile").read_text()
+    assert "COPY buckets.sh /usr/local/bin/buckets.sh" in dockerfile
 
 
 # SEC-01 (D4) : clé publique de la clé de test dont la clé PRIVÉE reste lisible dans

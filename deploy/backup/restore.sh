@@ -12,12 +12,8 @@
 #     -v "$(pwd)/<horodatage>:/backup/restore:ro" \
 #     --entrypoint /usr/local/bin/restore.sh backup <horodatage>
 #
-# La liste de buckets MinIO ci-dessous DOIT rester identique à celle de
-# deploy/backup/backup.sh — un test dédié
-# (core/tests/test_deployability.py::test_restore_recreates_every_bucket_backup_mirrors)
-# garantit que les deux ne peuvent plus dériver silencieusement l'une de
-# l'autre (spec SP-59 §1.2b : 5 buckets recréés ici contre 7 réellement
-# sauvegardés, avant ce correctif).
+# La liste des buckets vient de buckets.sh, partagée avec backup.sh et le drill
+# (OPS-03) : plus de copie à maintenir.
 set -eu
 
 TS="$1"
@@ -44,20 +40,12 @@ PGPASSWORD="$PG_PASSWORD" pg_restore -h "$PG_HOST" -p "$PG_PORT" -U gis -d gis \
   --clean --if-exists --no-owner "${RESTORE_DIR}/postgres.dump"
 echo "[restore] postgres.dump restauré."
 
-# --- MinIO : même liste que deploy/backup/backup.sh, tenue synchronisée
-# par test_restore_recreates_every_bucket_backup_mirrors plutôt que
-# recopiée à l'œil — c'est exactement la dérive silencieuse trouvée en
-# session (spec SP-59 §1.2b) que ce script et son test doivent rendre
-# impossible à reproduire. ---
+# --- MinIO : liste partagée (buckets.sh), sourcée avant la boucle. ---
 mc alias set local "$MINIO_URL" "$MINIO_USER" "$MINIO_PASSWORD" >/dev/null
-for bucket in "${S3_THUMBNAILS_BUCKET:-geostudio-thumbnails}" \
-              "${S3_UPLOADS_BUCKET:-geostudio-uploads}" \
-              "${S3_CDC_BUCKET:-geostudio-cdc}" \
-              "${S3_TILESET3D_BUCKET:-geostudio-tileset3d}" \
-              "${S3_TERRAIN3D_BUCKET:-geostudio-terrain3d}" \
-              "${S3_RASTER_BUCKET:-geostudio-raster}" \
-              "${S3_MAPICONS_BUCKET:-geostudio-mapicons}" \
-              "${S3_ATTACHMENTS_BUCKET:-geostudio-attachments}"; do
+# shellcheck source=deploy/backup/buckets.sh
+. "$(dirname "$0")/buckets.sh"
+# shellcheck disable=SC2086 # découpage voulu : un nom de bucket par mot
+for bucket in $BACKUP_BUCKETS; do
   mc mb --ignore-existing "local/${bucket}"
   b="${RESTORE_DIR}/minio/${bucket}"
   # Garde contre le glob vide (bug déjà rencontré et documenté par le
