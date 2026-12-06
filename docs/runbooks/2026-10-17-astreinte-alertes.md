@@ -15,8 +15,8 @@ Régler
 une URL de webhook (Slack, Mattermost, Teams, ntfy, un relais e-mail…) puis
 `docker compose --profile observability up -d otel-lgtm`. Vérifier la chaîne de bout en bout en injectant une alerte :
 `docker compose exec otel-lgtm curl -fsS -u "admin:$GRAFANA_ADMIN_PASSWORD" -H 'Content-Type: application/json' -X POST http://localhost:3000/admin/grafana/api/alertmanager/grafana/api/v2/alerts -d '[{"labels":{"alertname":"test-manuel","slo":"test"}}]'`
-(le job d'installation à froid `scripts/ci/cold-install.sh` fera la même injection ; il n'est
-pas encore livré — Task 16 du plan `2026-12-06-v04-c-installation-exploitation.md`).
+(le job d'installation à froid `scripts/ci/cold-install.sh` fait la même injection et exige que
+le webhook la reçoive en 180 s).
 
 Les règles sont en `noDataState: Alerting` (une métrique qui disparaît — service arrêté,
 export OTLP coupé — sonne comme une panne, ce qu'elle est), sauf les deux latences
