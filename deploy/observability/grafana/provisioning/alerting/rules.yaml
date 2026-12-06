@@ -252,7 +252,10 @@ groups:
               editorMode: code
               # Une série par cible : scrapées (postgres-exporter, collecteur) et sondées (core,
               # shell, MinIO). 0 = injoignable ; la disparition de toutes = NoData = alerte.
-              expr: min by (target) (label_replace(up{job!=""}, "target", "$1", "job", "(.*)")) or min by (target) (label_replace({__name__=~"httpcheck_status(_ratio)?", http_status_class="2xx"}, "target", "$1", "http_url", "(.*)"))
+              # Nom et labels mesurés (otel-lgtm 0.42.0) : httpcheck_status{http_url, http_status_class}.
+              # last_over_time[1m] (sondes toutes les 30 s) : la série 2xx sans http_status_code
+              # (panne) et celle avec (rétablie) coexistent 5 min sinon, et min gardait le 0.
+              expr: min by (target) (label_replace(up{job!=""}, "target", "$1", "job", "(.*)")) or min by (target) (label_replace(last_over_time(httpcheck_status{http_status_class="2xx"}[1m]), "target", "$1", "http_url", "(.*)"))
               instant: true
               refId: A
           - refId: B

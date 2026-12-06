@@ -141,6 +141,11 @@ manquent au lac (recharger les collections concernées après reprise du `cdc-wo
 **Sens** : la cible du label `target` ne répond plus depuis 2 min (`up` d'une cible scrapée
 à 0, ou sonde HTTP interne hors 2xx : `http://core:8200/health`, `http://shell:8300/`, MinIO).
 
+Non sondés ici (pas de port HTTP) : `worker` est vu par `ops-jobs-oldest-age` et
+`slo-jobs-backlog` (jobs qui attendent), `cdc-worker` par `ops-cdc-slot-inactive` (slot non
+tenu) ; tous deux ont aussi un healthcheck Docker (`docker compose ps`). Une alerte résolue
+redevient Normal moins d'une minute après le retour du service (`last_over_time[1m]`).
+
 1. `docker compose ps` : le conteneur est-il `unhealthy`, en redémarrage, absent ?
 2. `docker compose logs --tail 200 <service>` ; pour `core`, une migration en échec au
    démarrage ou une base injoignable (`/health` vérifie la base) ?

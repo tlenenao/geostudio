@@ -2458,7 +2458,11 @@ def test_availability_rule_covers_scraped_targets_and_http_probes():
     sonde donc leurs /health (httpcheck) et la règle unit `up` (cibles scrapées) et ces sondes."""
     rule = _alert_rules()["ops-service-up"]
     expr = next(d for d in rule["data"] if d["refId"] == "A")["model"]["expr"]
-    assert "up{" in expr and "httpcheck_status" in expr
+    assert "up{" in expr
+    # Revue T10 : nom et label mesurés (otel-lgtm 0.42.0, pas de `_ratio`) ; fenêtre bornée, sinon
+    # la série 2xx de la panne (sans http_status_code) restait à 0 cinq minutes après le retour.
+    assert 'last_over_time(httpcheck_status{http_status_class="2xx"}[1m])' in expr
+    assert "_ratio" not in expr and "__name__" not in expr
     threshold = next(d for d in rule["data"] if d["refId"] == "B")["model"]["conditions"][0]["evaluator"]
     assert threshold == {"type": "lt", "params": [1]}
     assert rule["noDataState"] == "Alerting" and rule["isPaused"] is False
