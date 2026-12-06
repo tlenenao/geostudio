@@ -1,18 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Fixtures partagées. Les fixtures SQLite restent locales à chaque fichier
-(pattern existant) ; ce conftest ne porte que l'infra PostGIS optionnelle
-et la clé de test fixe du coffre de secrets (SP-15e, ci-dessous)."""
+"""Fixtures partagées. Les tests du cœur tournent sur PostGIS via `core_db` (CORE-05) ;
+ce conftest porte aussi l'infra PostGIS (`pg_engine`…) et la clé de test fixe du coffre
+de secrets (SP-15e, ci-dessous)."""
 
 import os
 import re
+import weakref
 import zlib
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
+from sqlalchemy import Engine, create_engine, event, text
 
-from app.db import make_session_factory
+from app.db import Base, core_table_names, make_session_factory
 from app.tile_proxy import clear_cache as _clear_tile_proxy_cache
 
 
@@ -264,3 +265,52 @@ def _clear_verified_callers():
     limiter._verified.clear()
     yield
     limiter._verified.clear()
+
+
+@pytest.fixture(scope="session")
+def _core_schema(pg_engine_with_procrastinate_schema):
+    """CORE-05 : schéma du cœur posé une fois par session (create_all, patron des fixtures pg_*
+    existantes ; l'aller-retour des migrations a ses propres tests). Rejouable : create_all ne
+    crée que l'absent. Après une migration qui modifie une table existante, recréer la base
+    (DROP/CREATE DATABASE gs_v1_core) : create_all n'altère jamais une table (piège SP-42)."""
+    engine = pg_engine_with_procrastinate_schema
+    core_table_names()  # enregistre tous les modèles sur Base.metadata
+    Base.metadata.create_all(engine)
+    with engine.connect() as conn:
+        procrastinate = (
+            conn.execute(
+                text(
+                    "SELECT tablename FROM pg_tables WHERE schemaname = 'public' "
+                    "AND tablename LIKE 'procrastinate\\_%'"
+                )
+            )
+            .scalars()
+            .all()
+        )
+    tables = [t.name for t in Base.metadata.sorted_tables] + list(procrastinate)
+    truncate = text("TRUNCATE " + ", ".join(f'"{t}"' for t in tables) + " RESTART IDENTITY CASCADE")
+    return engine, truncate
+
+
+@pytest.fixture()
+def core_db(_core_schema, test_db_url, monkeypatch):
+    """CORE-05 : base PostGIS vierge pour un test (remplace sqlite+pysqlite:///:memory:)."""
+    engine, truncate = _core_schema
+    with engine.begin() as conn:
+        conn.execute(truncate)
+    monkeypatch.setenv("DATABASE_URL", test_db_url)
+    opened: weakref.WeakSet[Engine] = weakref.WeakSet()
+
+    def _track(connection):
+        opened.add(connection.engine)
+
+    # Chaque create_app()/make_engine() du test ouvre son propre pool : sans dispose(), des
+    # centaines de tests épuisent max_connections du conteneur de test.
+    event.listen(Engine, "engine_connect", _track)
+    try:
+        yield test_db_url
+    finally:
+        event.remove(Engine, "engine_connect", _track)
+        for other in list(opened):
+            if other is not engine:
+                other.dispose()

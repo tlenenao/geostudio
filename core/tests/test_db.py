@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 from sqlalchemy import inspect
+from sqlalchemy import text as _text
 
 import app.db as db_module
 from app.db import init_db, make_engine, make_session_factory
 from app.tenants.models import Tenant
+from app.tenants.repository import get_or_create_default_tenant
 
 
 def test_make_engine_disables_psycopg_autoprepare_on_postgres(monkeypatch):
@@ -82,3 +84,17 @@ def test_init_db_skips_create_all_on_non_sqlite_dialect():
         init_db(engine)
     finally:
         engine.dispose()
+
+
+def test_core_db_starts_empty_each_time_first(core_db):
+    engine = make_engine(core_db)
+    with make_session_factory(engine)() as s:
+        assert s.execute(_text("SELECT count(*) FROM tenants")).scalar_one() == 0
+        get_or_create_default_tenant(s)
+        s.commit()
+
+
+def test_core_db_starts_empty_each_time_second(core_db):
+    engine = make_engine(core_db)
+    with make_session_factory(engine)() as s:
+        assert s.execute(_text("SELECT count(*) FROM tenants")).scalar_one() == 0
