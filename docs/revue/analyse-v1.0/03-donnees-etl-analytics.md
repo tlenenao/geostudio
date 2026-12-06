@@ -1,0 +1,86 @@
+# 03 — Données, pipelines ETL, lakehouse, analytics
+
+Analyste : données/ETL. Base : `analyse-v1.0` @ `5bb44ab8` (v0.2.0). Lus d'abord : `99-synthese.md`, `100`/`101`/`102`,
+`concurrents/data-bi.md`, `fme-*.md`, `2026-10-16-mesures-rev283-1e6.md`, `2026-10-16-ops-experimentales.md`, backlog (REV ouverts).
+Tout constat porte une preuve `chemin:ligne` relue dans le code, sinon `(nv)`. Commandes : grep, lecture, un import Python du registre.
+
+## 1. État des lieux mesuré
+
+| Mesure | Valeur | Source |
+|---|---|---|
+| Code du domaine (Python) | pipelines 20 776 l. (47 fichiers), harvest 3 547, features 3 429, collections 3 308, ingestion 2 962, analytics 2 181, cdc 1 528, raster 1 308, export 1 035, relations 960, geocoding 751, dataexport 630, quality 458, lineage 325 | `wc -l` |
+| Registre `OPERATIONS` | **155 op brutes** (108 transform, 31 reader, 16 writer). CLAUDE.md dit 152 : dérive | import de `app.pipelines.ops.contracts` |
+| Moteurs | duckdb 63, python 59, shapely 17, sans moteur (I/O) 16 ; 55 op `execute` (Python en process), 53 `compile` (SQL) ; **155/155 `execution_model = in_process`** | idem |
+| Catalogue exposé (flags éteints) | **94 op** (CLAUDE.md dit 91) ; 32 expérimentales ; 20 sous `CORE_RASTER_ENABLED` ; 11 sous `CORE_PIPELINE_FILE_IO_ENABLED` (desktop) | `ops_catalog()` `ops/contracts.py:830` |
+| Tests | 1 093 tests `test_pipeline*` (64 fichiers, 15 marqués postgis) ; 354 cdc/lac/analytics ; 285 ingestion ; les 155 op sont citées au moins une fois dans `tests/` | grep |
+| Oracle de justesse | **0** test par propriété (pas de `hypothesis` dans `pyproject.toml`), **0** comparaison à une référence géodésique (`pyproj.Geod`, `geography` PostGIS) | grep |
+| Matrice FME | 290 lignes : 215 `implemented`, 47 `out_of_scope`, 10 `license_blocked`, 7 `capability_removed` (raster QGIS, « courant »), 5 `planned_duckdb`, 3 `planned_otb`, 3 `unknown` | `matrice-couverture-fme.jsonl` |
+| Échelle mesurée | tuile brute 10^6 pts 0,25 à 15,6 ms, agrégat z5 315 ms ; `GROUP BY` 4,9 M groupes 0,84 s **avec `memory_limit=2GB`** ; jamais : pipeline bout en bout à 10^6, lac S3 réel, débit CDC v2 | `2026-10-16-mesures-rev283-1e6.md` |
+| Bornes d'exécution | worker unique 2 Go, 2 CPU, concurrence 4, 10 files (`etl` avec ingestion, dataexport, raster…) ; DuckDB 512 Mo/connexion ; run 6 h max | `docker-compose.yml:587,605`, `.env.example:532,543` |
+| Statut des AUD du domaine (relus) | **fermés et vrais** : 005 (tampon aeqd `compiler.py:208-226`), 012 (wal2json v2 + `max_slot_wal_keep_size` `docker-compose.yml:52`), 013 (snapshot + `latest_per_key` `analytics/aggregate.py:627-640`), 021 (`spatialJoin` `ops/quality.py:115-185`), 128 (`harvest/connectors/udata.py`), garde SRID sur 7 op binaires (`compiler.py:964-971`). **Encore ouverts** : 029, 014 (reste), 148, 144, AUD-002 (décision B), REV-368 | voir §3 |
+
+## 2. Forces à préserver
+
+1. Registre unique `OperationContract` (schéma, moteur, licence, SRID, flag, expérimental) : un seul point pour gouverner le catalogue.
+2. Sécurité homogène sur les lectures du lac : masquage de colonne dans la clé de cache, refus explicite des collections sous limite géographique sur toutes les surfaces lac (`features/routes.py:581,636,686`, `pipelines/runtime.py:177`).
+3. Le lac se répare seul : slot perdu → purge + backfill en flux (`cdc/consumer.py:168-180`, `cdc/main.py:142-148`), ack après flush seulement.
+4. DuckDB verrouillé (`enable_external_access=false`, `lock_configuration`) avant tout SQL d'auteur (`pipelines/runtime.py:660-676`) ; connecteurs SQL en lecture seule (`connector_runtime.py:337,359`).
+5. Quarantaine `__rejected`, checkpoints/reprise, annulation par `conn.interrupt()` : l'ossature d'un ETL d'exploitation existe.
+
+## 3. Constats (classés par valeur/effort)
+
+| id | type | constat | preuve | impact | effort | v1.0 |
+|---|---|---|---|---|---|---|
+| DATA-01 | améliorer | **Même classe que AUD-005, non soldée** : seul `transform.buffer` a une unité (`meters`/`native`). Les autres distances et tolérances sont en unités du SCR, donc **en degrés** sur une collection 4326 (le cas par défaut), sans unité dans le schéma : `spatialJoin` `dwithin`, `simplify`, `snapToLayer`, `reducePrecision`, `neighborFinder` (sa sortie `neighbor_distance` est aussi en degrés). `neighborFinder` est la seule op qui le documente | `ops/quality.py:124,155` ; `ops/schemas.py:447,702,720` ; `ops/filtering.py:38,95,103` ; contre-exemple `ops/schemas.py:149-151` + `compiler.py:201-226` | fort | S-M | bloquant |
+| DATA-02 | améliorer | **Sorties non déterministes** : 19 `row_number() OVER ()` sans ORDER BY. `spatialJoin match="first"` est documenté « arbitraire mais stable » mais trie sur `ORDER BY 1` (constante), donc pas stable avec 4 threads. 8 op (zonalStats, routing, httpCall, raster2, messaging) rattachent leurs résultats en recalculant `row_number() OVER ()` dans une **deuxième** lecture. En aperçu, l'entrée est une VIEW (`kind="VIEW" if preview`) qui peut être réévaluée dans un autre ordre, d'où un risque de valeurs rattachées à la mauvaise ligne (nv : pas reproduit) | `ops/quality.py:118,176,181-184` ; `ops/raster.py:151-153,199-202` ; `runtime.py:1000-1001` ; grep `OVER ()` = 19 | fort | M | bloquant |
+| DATA-03 | améliorer | **`reader.collection` lit le lac CDC, pas PostGIS**, sans `asOf`, sans retard et sans attente de fraîcheur. Un pipeline lancé juste après un import, un webhook ou un autre pipeline lit un état périmé, et `detectChanges`/upsert calculent leur diff sur cet état. AUD-061 a affiché `asOf` côté widgets, pas côté runs | `pipelines/runtime.py:276-311` ; aucun `lake_lag`/`asOf` dans `runtime.py`/`jobs.py` (grep) ; `analytics/lake_lag.py:18` non consommé | fort | M | bloquant |
+| DATA-04 | améliorer | **Débit CDC v2 jamais mesuré (REV-368 toujours `ouvert`)**. Chaque message attend 100 ms (`_SETTLE_S`), une itération traite au plus 2 messages, et tout import passe par le WAL. Pire cas théorique : ~20 lignes/s, soit ~14 h pour qu'un import de 10^6 lignes atteigne le lac (nv : `select` peut rendre la main tout de suite si le socket est lisible). Couplé à DATA-03, ce retard se propage aux pipelines | `cdc/consumer.py:126,309-321` ; backlog REV-368 | critique (si confirmé) | S (mesurer), M (grouper) | bloquant |
+| DATA-05 | améliorer | **Aucune isolation d'exécution (AUD-029 ouvert, confirmé)**. Un code GEOS/GDAL/httpCall bloqué ne s'arrête qu'au nœud suivant (`ponytail` de `_RunGuard`). Les op `execute` chargent jusqu'à 10^6 lignes en pandas (`fetchdf`) **hors** `memory_limit` DuckDB. 4 runs × 512 Mo DuckDB + pandas, dans un worker de 2 Go qui sert aussi ingestion, export et raster : un OOM tue tous les jobs en cours, toutes files confondues | `pipelines/runtime.py:1097-1099` ; `ops/execute.py:20-51` ; `ops/geom2.py:43-46` (délai de 60 s seulement coopératif) ; `docker-compose.yml:587,605` | fort | L | bloquant (au moins une file `etl` dans un worker dédié plus un sous-processus par run) |
+| DATA-06 | améliorer | **Encore un chiffre faux affiché comme vrai (AUD-002, décision B non prise)**. L'indicateur sur une source `features` (page échantillonnée) fait `sum` sur la seule page ; `avg/min/max` (posés par config ou MCP) retombent sur **le total des lignes**. Seul un badge « échantillon » le signale. Une source groupée affiche le 1er groupe | `shell/src/builder/widgets/indicator.tsx:186-196,290-291,408` ; `99-synthese.md:310` | moyen | S | bloquant |
+| DATA-07 | améliorer | **Statut expérimental incohérent** : `transform.geocode` réutilise `app.geocoding` (BAN, livré et stable en REST) ; `route`/`isochrone` réutilisent `app.routing` (widget Directions livré) ; `reader.connector.blob` est testable contre le MinIO de la stack. Ces 4 op sont masquées alors que leur moteur est en production | `ops/geocode.py:17-18` ; `ops/routing.py:22-30` ; `docker-compose.yml:925` (valhalla) ; `ops-experimentales.md` | moyen | S | souhaitable |
+| DATA-08 | optimiser | **Les 32 op expérimentales sont le passif principal du catalogue**. Graduables avec un conteneur de CI (≈16) : mssql, oracle-free, mongodb, rabbitmq, FTPS (vsftpd), SMTP (mailpit), GeoServer (wfs/wms/wcs), valhalla, minio (blob), BAN. À supprimer avant 1.0 (≈12), faute de rejeu possible sans compte payant : trello, sns, kinesis (r/w), servicebus, azurequeue (r/w), cloudfile (Drive/Dropbox/Box/Graph), mcpCall, arcgisonline. Snowflake/Databricks/BigQuery : à garder seulement si un client fournit un compte | `ops/contracts.py` (`EXPERIMENTAL_OPS`, 32 entrées relues) | moyen | M | bloquant (0 op expérimentale en 1.0) |
+| DATA-09 | améliorer | **Pas d'oracle de justesse**, ce qui explique les 22 Critical « verts mais faux » : les tests vérifient la cohérence interne, jamais une référence. Aucun test métamorphique (même résultat après reprojection, permutation des lignes ou découpage), aucune comparaison de `measure`/`buffer` avec `pyproj.Geod` ou `geography` PostGIS | grep `hypothesis`/`Geod`/`geography` dans `core/tests` + `pyproject.toml` = 0 utile | fort | M | bloquant |
+| DATA-10 | améliorer | **Le lac n'est pas transactionnel** : la compaction écrit puis supprime. Un lecteur qui a listé le glob avant la suppression échoue (seule `IOException` est interceptée, et seulement dans `snapshot.py`). Pas d'isolation par instantané. La fusion passe par geopandas (types recalculés, REV-308). Résultat : erreurs transitoires plutôt que chiffres faux, puisque le dédoublonnage par PK absorbe les doublons | `cdc/compaction.py:116-120` ; `analytics/snapshot.py:153` ; `cdc/compaction.py:86-101` | moyen | S (suppression différée + 1 relecture) ; XL (DuckLake) | souhaitable (S) / post-1.0 (DuckLake) |
+| DATA-11 | améliorer | **Mesures d'échelle non représentatives** : REV-280d a été mesuré à `memory_limit=2GB`, alors que la prod est à 512 Mo ; un `GROUP BY` de 4,9 M groupes (944 Mo de RSS) déborderait sur disque. Jamais mesurés : pipeline de bout en bout à 10^6, lac S3 de plusieurs Go, op Python à 10^6 lignes | `analytics/duckdb_conn.py:49` ; `.env.example:543` ; `mesures-rev283-1e6.md` §2 | fort | M | bloquant (porte §4) |
+| DATA-12 | enrichir | **Pas de tests de qualité sur la sortie d'un run** (non-null, unique, volumétrie, fraîcheur, à la dbt). `quality/` évalue une collection entière, à la demande, sans lien avec un run. Le seul garde-fou d'un run est la quarantaine du writer | `quality/runner.py:25` ; `data-bi.md` #18 | fort | M | souhaitable |
+| DATA-13 | enrichir | **Le modèle dataset est en retrait sur A28** (« pipeline déclaratif + métriques CEL ») : `source ∈ {collection, arcgis}`, pas de filtre de dataset, pas de dimension, pas de métrique dérivée (ratio). `sourcePipelineId` n'est qu'un pointeur. Les datasets arcgis/pipeline ne s'exportent pas | `configs/schemas.py:235-305` ; `100-reliquats-partiels.md` (SP-L0 matérialisation) | moyen | M | souhaitable (amender A28 explicitement) |
+| DATA-14 | améliorer | **L'ETL, différenciateur annoncé, est éteint par défaut** (`CORE_ETL_ENABLED=false`, core et worker). Une installation standard ne montre aucun pipeline | `.env.example:233` ; `docker-compose.yml:327,640` | fort (produit) | S | souhaitable (question §6) |
+| DATA-15 | améliorer | **Plafonds hétérogènes et invisibles pour l'auteur** : 10^6 lignes/2·10^7 sommets (`execute`), 20 000 entités topologiques + 60 s (`geom2`), 5 000 sans distance (`neighborFinder`), `MAX_POLYGONS` (zonal), `MAX_GROUPS`. Aucune borne n'apparaît dans `paramsSchema` du catalogue : l'auteur les découvre à l'échec du run | `ops/execute.py:20-21` ; `ops/geom2.py:43-49` ; `ops/filtering.py:75` ; `ops/contracts.py:830-847` | moyen | S | souhaitable |
+| DATA-16 | optimiser | `neighborFinder` : auto-jointure O(n²) sans index, bornée seulement par `ST_DWithin` (en degrés, cf. DATA-01) | `ops/filtering.py:99-110` | faible | S | post-1.0 |
+| DATA-17 | améliorer | **Reste d'AUD-014** : un upload jusqu'à 512 Mo est chargé en `bytes` dans un worker de 2 Go avant le parsing en flux | `ingestion/storage.py:161-172` ; `ingestion/tasks.py:128` | moyen | M | souhaitable |
+| DATA-18 | optimiser | Import par `INSERT` en lots de 10 000, puis réécrit ligne à ligne par le CDC : double coût pour les gros imports. `COPY` plus un backfill direct du lac au premier chargement réduiraient le délai de DATA-04 | `ingestion/importer.py:255,457` ; `cdc/main.py:204-218` | moyen | M | post-1.0 |
+| DATA-19 | améliorer | Utilisateur sous limite géographique : refusé en bloc sur agrégats, profil, export agrégé, pipelines, analyse. Sûr, mais l'analytique entière lui est inaccessible | `features/routes.py:581,636,686` ; `pipelines/runtime.py:177-180` | moyen | L | post-1.0 (question §6) |
+| DATA-20 | enrichir | **Pas de sous-pipeline ni de transformer réutilisable** (AUD-144, classe b). Équivalent du custom transformer FME et du `ref()` dbt : c'est le premier manque ressenti par un intégrateur | `102-l13-cadrage.md` ; registre fermé `ops/contracts.py` | fort | L | souhaitable |
+| DATA-21 | enrichir | Lineage statique par items (clés JSON), sans colonne, sans run (quel run a produit quelles lignes), sans OpenLineage | `lineage/service.py:1-14` | faible | M | post-1.0 |
+| DATA-22 | optimiser | **Code mort QGIS** : `qgis_algorithms.py/.json` (1 976 lignes) n'a plus de consommateur dans `app/`, seulement dans le test de la CLI de matrice | grep `qgis_algorithms` | faible | S | souhaitable |
+| DATA-23 | améliorer | **Les chiffres de CLAUDE.md dérivent** : 152/91 op annoncées pour 155/94 réelles (piège n°12). Il manque un compteur généré | `ops_catalog()` | faible | S | souhaitable |
+| DATA-24 | optimiser | Export GPKG/XLSX construit en mémoire (borné par `CORE_EXPORT_JOB_MAX`) | `dataexport/jobs.py:124` | faible | M | post-1.0 |
+| DATA-25 | enrichir | **Face à Airbyte/dlt, la synchro incrémentale reste mono-flux**, sans dédoublonnage par PK côté lecteur ni catalogue de sources SaaS (AUD-148 ouvert, reco « non à Airbyte » à confirmer) | `pipelines/reader_state.py` ; `data-bi.md` #16 | moyen | L | post-1.0 |
+
+## 4. Ce que « parfait en 1.0 » veut dire pour ce domaine
+
+| # | Porte go/no-go | Mesure |
+|---|---|---|
+| P1 | **Justesse par oracle** | Chaque op stable géométrique ou métrique a ≥1 test contre une référence indépendante (PostGIS `geography`, `pyproj.Geod`, Shapely), à tolérance chiffrée. Aucun paramètre de distance sans unité explicite (`meters` par défaut). |
+| P2 | **Déterminisme** | Même entrée → même sortie (hash trié par PK) sur 3 runs à `threads=4`, et aperçu = run sur les 50 premières lignes, pour 100 % des op stables. |
+| P3 | **Fraîcheur** | Import de 10^6 lignes visible dans le lac en < 10 min sur la VM de référence. Tout lecteur du lac (agrégat, SQL Lab, `reader.collection`) renvoie `asOf`. Un run peut exiger « lac à jour à T ». |
+| P4 | **Échelle bornée** | Pipeline type (collection → filter → spatialJoin → writer) sur 10^6 entités en < 15 min dans le worker de 2 Go avec DuckDB à 512 Mo, sans OOM. Agrégat p95 < 1 s sur 10^7 lignes de lac. |
+| P5 | **Isolation** | Un nœud Python bloqué est tué en moins de (timeout + 30 s). L'OOM d'un run ne fait échouer aucun autre job (file `etl` isolée, un sous-processus par run). |
+| P6 | **Catalogue sans zone grise** | 0 op `experimental` dans le catalogue 1.0 ; les bornes de chaque op figurent dans `paramsSchema`. |
+
+## 5. Ce qu'il faut supprimer ou geler avant 1.0
+
+- **Graduer** (rejeu CI conteneurisé) : `transform.geocode`, `route`, `isochrone`, `reader.connector.blob` (immédiat, DATA-07), puis mssql, oracle, mongodb, rabbitmq, ftp (r/w), email, wfs/wms/wcs, imageFetch/webMapTiler.
+- **Supprimer** (pas de rejeu possible sans compte tiers) : `writer.trello`, `writer.sns`, `reader/writer.kinesis`, `writer.servicebus`, `reader/writer.azurequeue`, `reader.cloudfile`, `transform.mcpCall`, `reader.arcgisonline`, `reader.connector.googlesheets` ; garder Snowflake/Databricks/BigQuery seulement avec un compte de rejeu.
+- **Geler côté serveur** les 11 op `FILE_IO` (périmètre desktop) : ne pas les compter dans la parité serveur.
+- **Retirer** `ops/qgis_algorithms.py/.json` de `app/` (à déplacer dans `docs/` ou `scripts/` si la CLI de matrice en a besoin).
+- **Geler le modèle dataset** tant que A28 n'est pas amendé : pas de nouvelle source avant une décision sur les datasets pipeline/SQL.
+
+## 6. Questions produit pour Tanguy
+
+1. **ETL activé par défaut en 1.0 ?** (`CORE_ETL_ENABLED=false` aujourd'hui.) Si le pipeline est le différenciateur, il doit apparaître dans l'installation standard, ce qui suppose DATA-05 réglé.
+2. **AUD-002, décision B** : pour un indicateur `avg/min/max/sum` sur une source échantillonnée, afficher « — » ou basculer automatiquement sur la source `statistics` exacte ?
+3. **Les 12 op sans rejeu possible** : suppression en 1.0 (recommandé) ou maintien derrière le flag ?
+4. **Lac transactionnel** : A27 a différé Iceberg ; DuckLake (catalogue dans le Postgres existant, DuckDB 1.5) entre-t-il dans le périmètre 1.0, ou suffit-il d'une suppression différée et d'une relecture pour la 1.0 (recommandé), DuckLake en 1.x ?
+5. **A28** : le dataset reste-t-il « pointeur + métriques nommées » (à acter dans la feuille de route), ou gagne-t-il filtre, dimensions et métriques dérivées (ratio) avant 1.0 ?
+6. **Limites géographiques et analytique** : le refus en bloc (DATA-19) est-il acceptable en 1.0 ?
