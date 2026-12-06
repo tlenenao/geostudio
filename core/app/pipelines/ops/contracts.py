@@ -567,7 +567,7 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
         params_schema=TransformDensifyParams,
         engine="shapely",
         engine_license="BSD-3-Clause (Shapely)",
-        execute=metric_execute("transform.densify", _execute._execute_densify),
+        execute=metric_execute("transform.densify", _execute._execute_densify, keep_untouched=True),
         needs_runtime_context=True,
     ),
     "transform.minimumBoundingCircle": OperationContract(

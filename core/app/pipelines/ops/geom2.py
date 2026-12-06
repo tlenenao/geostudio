@@ -38,6 +38,7 @@ from app.pipelines.ops.execute import (
     _write_geometry_rows,
 )
 from app.pipelines.ops.operation_contract import OperationContract, OutputColumn
+from app.pipelines.units import DistanceUnit, metric_execute
 from app.sql_ident import quote_ident_duckdb as _qi
 
 MAX_FEATURES = 20_000
@@ -307,10 +308,16 @@ class TransformCleanAreaGapsOverlapsParams(_Strict):
     (ordre d'entrée), les interstices de surface au plus `maxGapArea` sont comblés en les
     rattachant au voisin partageant la plus longue frontière. `gapTolerance` (> 0) ferme aussi
     les interstices ouverts plus étroits que cette distance. `groupBy` nettoie chaque groupe
-    séparément."""
+    séparément. `maxGapArea` en m² et `gapTolerance` en mètres par défaut (`unit`) ; ex.
+    `{"maxGapArea": 50, "gapTolerance": 0.5}`."""
 
     maxGapArea: float = Field(..., gt=0)
     gapTolerance: float = Field(0.0, ge=0)
+    unit: DistanceUnit = Field(
+        "meters",
+        description="meters = mètres et m² au sol (défaut, repère azimutal local unique) ; "
+        "native = unités du CRS d'entrée.",
+    )
     groupBy: list[str] = Field(default_factory=list)
 
 
@@ -415,10 +422,17 @@ def _group_op(conn, input_view, view_name, op, group_by, build, families, topolo
 class TransformAmalgamateAreasParams(_Strict):
     """Généralise une couverture de polygones : relie les polygones distants d'au plus
     `distance`, fusionne les voisins et comble les trous de surface au plus `fillHolesBelowArea`.
-    Une ligne par polygone résultant ; seules les colonnes `groupBy` sont conservées."""
+    Une ligne par polygone résultant ; seules les colonnes `groupBy` sont conservées.
+    `distance` en mètres et `fillHolesBelowArea` en m² par défaut (`unit`) ;
+    ex. `{"distance": 25, "fillHolesBelowArea": 100}`."""
 
     distance: float = Field(0.0, ge=0)
     fillHolesBelowArea: float | None = Field(None, gt=0)
+    unit: DistanceUnit = Field(
+        "meters",
+        description="meters = mètres et m² au sol (défaut, repère azimutal local unique) ; "
+        "native = unités du CRS d'entrée.",
+    )
     groupBy: list[str] = Field(default_factory=list)
 
 
@@ -528,10 +542,16 @@ def _exec_extract_donut_holes(conn, *, input_view, view_name, params) -> None:
 class TransformChopParams(_Strict):
     """Découpe les lignes et polygones en morceaux plus petits, attributs recopiés : au plus
     `maxVertices` sommets par morceau et/ou `maxLength` de longueur (lignes seulement). Les
-    polygones sont découpés par bissection de leur emprise. Les points passent inchangés."""
+    polygones sont découpés par bissection de leur emprise. Les points passent inchangés.
+    `maxLength` en mètres au sol par défaut (`unit`) ; ex. `{"maxLength": 100}`."""
 
     maxVertices: int | None = Field(None, ge=4, le=1_000_000)
     maxLength: float | None = Field(None, gt=0)
+    unit: DistanceUnit = Field(
+        "meters",
+        description="meters = mètres et m² au sol (défaut, repère azimutal local unique) ; "
+        "native = unités du CRS d'entrée.",
+    )
 
     @model_validator(mode="after")
     def _one(self):
@@ -1024,8 +1044,19 @@ def _exec_convert_crs_description(conn, *, input_view, view_name, params) -> Non
 
 _SHAPELY = {"engine": "shapely", "engine_license": "BSD-3-Clause (Shapely)"}
 
+_METRIC = {"transform.cleanAreaGapsOverlaps", "transform.amalgamateAreas", "transform.chop"}
+
 CONTRACTS += [
-    OperationContract(op=op, kind="transform", params_schema=schema, execute=fn, **_SHAPELY)
+    OperationContract(
+        op=op,
+        kind="transform",
+        params_schema=schema,
+        execute=metric_execute(op, fn, keep_untouched=op == "transform.chop")
+        if op in _METRIC
+        else fn,
+        needs_runtime_context=op in _METRIC,
+        **_SHAPELY,
+    )
     for op, schema, fn in [
         (
             "transform.triangulatePolygon",

@@ -125,6 +125,7 @@ def run_in_local_metric_frame(
     view_name: str,
     srid: int,
     run: Callable[[str, str], None],
+    keep_untouched: bool = False,
 ) -> None:
     """Projette `input_view` dans UN repère aeqd centré sur son emprise, exécute
     `run(vue_métrique_entrée, vue_métrique_sortie)`, puis ramène la sortie au CRS source
@@ -155,16 +156,40 @@ def run_in_local_metric_frame(
         f"ST_Transform(geometry, {src}, {aeqd}, true) AS geometry FROM {_qi(input_view)}"
     )
     run(m_in, m_out)
+    if not keep_untouched:
+        conn.execute(
+            f"CREATE TEMP TABLE {_qi(view_name)} AS SELECT * EXCLUDE (geometry), "
+            f"ST_Transform(geometry, {aeqd}, {src}, true) AS geometry FROM {_qi(m_out)}"
+        )
+        return
+    # Un aller-retour de projection déplace les sommets d'environ 1e-14° : une géométrie que
+    # l'op a laissée intacte (même WKB dans le repère métrique) retrouve sa valeur d'ORIGINE,
+    # à l'identique. Réservé aux op qui traitent chaque géométrie indépendamment — sur une
+    # couverture topologique, mélanger des géométries exactes et reprojetées ouvrirait des
+    # micro-interstices. L'ordre de sortie (rowid de la table de l'op) est rétabli par ORDER BY.
+    orig = _qi(view_name + "__orig")
     conn.execute(
-        f"CREATE TEMP TABLE {_qi(view_name)} AS SELECT * EXCLUDE (geometry), "
-        f"ST_Transform(geometry, {aeqd}, {src}, true) AS geometry FROM {_qi(m_out)}"
+        f"CREATE TEMP TABLE {orig} AS SELECT k, any_value(g) AS g FROM "
+        f"(SELECT ST_AsWKB(ST_Transform(geometry, {src}, {aeqd}, true)) AS k, geometry AS g "
+        f"FROM {_qi(input_view)} WHERE geometry IS NOT NULL) GROUP BY k"
+    )
+    conn.execute(
+        f"CREATE TEMP TABLE {_qi(view_name)} AS SELECT * EXCLUDE "
+        f"(geometry, __gs_rn, __gs_k, __gs_orig), "
+        f"COALESCE(__gs_orig, ST_Transform(geometry, {aeqd}, {src}, true)) AS geometry "
+        f"FROM (SELECT o.*, r.g AS __gs_orig FROM (SELECT *, rowid AS __gs_rn, "
+        f"ST_AsWKB(geometry) AS __gs_k FROM {_qi(m_out)}) o LEFT JOIN {orig} r "
+        "ON o.__gs_k = r.k) ORDER BY __gs_rn"
     )
 
 
-def metric_execute(op: str, native: Callable[..., None]) -> Callable[..., None]:
+def metric_execute(
+    op: str, native: Callable[..., None], *, keep_untouched: bool = False
+) -> Callable[..., None]:
     """Enveloppe une op `execute` écrite en unités natives : `unit='meters'` (défaut)
     l'exécute dans un repère aeqd unique (`run_in_local_metric_frame`), `native` telle
-    quelle. Le contrat doit porter `needs_runtime_context=True` (réception d'`input_srid`)."""
+    quelle. `keep_untouched` : voir `run_in_local_metric_frame`. Le contrat doit porter
+    `needs_runtime_context=True` (réception d'`input_srid`)."""
 
     def execute(
         conn: Any,
@@ -184,6 +209,7 @@ def metric_execute(op: str, native: Callable[..., None]) -> Callable[..., None]:
             view_name=view_name,
             srid=require_srid(input_srid, op),
             run=lambda i, o: native(conn, input_view=i, view_name=o, params=params),
+            keep_untouched=keep_untouched,
         )
 
     return execute

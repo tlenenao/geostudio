@@ -10,7 +10,7 @@ import shapely
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 from pydantic import ValidationError
-from pyproj import Geod
+from pyproj import Geod, Transformer
 
 from app.pipelines.analysis import SimplifyArgs
 from app.pipelines.compiler import compile_transform_sql
@@ -328,3 +328,143 @@ def test_snap_agrees_with_geod(lat, az, dist, tol):
     out = shapely.from_wkt(_snap(tol, [_pt((10.0, lat))], target)[0][-1])
     snapped = GEOD.inv(out.x, out.y, *target)[2] < 1e-2
     assert snapped == (dist < tol)
+
+
+# --- Task 12 : couverture, fusion, découpe -------------------------------------------
+_TO_LL = Transformer.from_crs(
+    "+proj=aeqd +lat_0=60 +lon_0=10 +datum=WGS84 +units=m", 4326, always_xy=True
+)
+
+
+def _rect_ll(x0: float, x1: float, y0: float = 0, y1: float | None = None, lat_shift=0.0) -> str:
+    y1 = x1 - x0 if y1 is None else y1
+    ring = [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]
+    ll = [_TO_LL.transform(x, y) for x, y in ring]
+    return "POLYGON((" + ", ".join(f"{x!r} {y!r}" for x, y in ll) + "))"
+
+
+def _square_ll(x0: float, size: float) -> str:
+    return _rect_ll(x0, x0 + size, 0, size)
+
+
+def _execute(op: str, params: dict, wkts: list[str], srid: int | None = 4326) -> list[str]:
+    c = duck()
+    try:
+        c.execute("CREATE TABLE src (id INTEGER, geometry GEOMETRY)")
+        for i, w in enumerate(wkts):
+            c.execute("INSERT INTO src VALUES (?, ST_GeomFromText(?))", [i, w])
+        OPERATIONS[op].execute(c, input_view="src", view_name="out", params=params, input_srid=srid)
+        return [r[0] for r in c.execute("SELECT ST_AsText(geometry) FROM out").fetchall()]
+    finally:
+        c.close()
+
+
+def test_amalgamate_distance_is_in_ground_meters():
+    squares = [_square_ll(0, 500), _square_ll(600, 500)]  # 100 m d'écart au sol
+    assert len(_execute("transform.amalgamateAreas", {"distance": 150.0}, squares)) == 1
+    assert len(_execute("transform.amalgamateAreas", {"distance": 50.0}, squares)) == 2
+
+
+def test_amalgamate_fill_holes_below_area_is_in_square_meters():
+    outer = [(0, 0), (1000, 0), (1000, 1000), (0, 1000), (0, 0)]
+    hole = [(400, 400), (400, 500), (500, 500), (500, 400), (400, 400)]  # 10 000 m²
+
+    def poly(r):
+        return "(" + ", ".join(f"{x!r} {y!r}" for x, y in (_TO_LL.transform(*p) for p in r)) + ")"
+
+    donut = f"POLYGON({poly(outer)}, {poly(hole)})"
+    filled = _execute("transform.amalgamateAreas", {"fillHolesBelowArea": 12000.0}, [donut])
+    kept = _execute("transform.amalgamateAreas", {"fillHolesBelowArea": 8000.0}, [donut])
+    assert not shapely.from_wkt(filled[0]).interiors.__len__()
+    assert len(shapely.from_wkt(kept[0]).interiors) == 1
+
+
+def test_clean_gap_area_is_in_square_meters_and_neighbours_stay_adjacent():
+    # deux rectangles séparés par un interstice de 10 m x 100 m = 1000 m²
+    a, b = _rect_ll(0, 100, 0, 100), _rect_ll(110, 210, 0, 100)
+    out = _execute(
+        "transform.cleanAreaGapsOverlaps", {"maxGapArea": 2000.0, "gapTolerance": 12.0}, [a, b]
+    )
+    assert len(out) == 2
+    assert (
+        shapely.from_wkt(out[0]).union(shapely.from_wkt(out[1])).buffer(1e-9).geom_type == "Polygon"
+    )
+    out = _execute(
+        "transform.cleanAreaGapsOverlaps", {"maxGapArea": 500.0, "gapTolerance": 12.0}, [a, b]
+    )
+    assert (
+        shapely.from_wkt(out[0]).union(shapely.from_wkt(out[1])).buffer(1e-9).geom_type
+        == "MultiPolygon"
+    )
+
+
+def test_clean_keeps_adjacent_polygons_exactly_adjacent():
+    a, b = _rect_ll(0, 100, 0, 100), _rect_ll(100, 200, 0, 100)
+    out = [
+        shapely.from_wkt(w)
+        for w in _execute("transform.cleanAreaGapsOverlaps", {"maxGapArea": 10.0}, [a, b])
+    ]
+    assert out[0].intersection(out[1]).area == 0
+    assert out[0].touches(out[1])
+
+
+def test_chop_max_length_is_in_ground_meters():
+    end = GEOD.fwd(10.0, 60.0, 30.0, 950.0)[:2]
+    line = f"LINESTRING(10 60, {end[0]!r} {end[1]!r})"
+    pieces = _execute("transform.chop", {"maxLength": 100.0}, [line])
+    assert len(pieces) == 10
+    for wkt in pieces:
+        assert GEOD.geometry_length(shapely.from_wkt(wkt)) <= 100.0 * 1.005
+
+
+@pytest.mark.parametrize(
+    ("op", "params"),
+    [
+        ("transform.cleanAreaGapsOverlaps", {"maxGapArea": 10.0}),
+        ("transform.amalgamateAreas", {"distance": 10.0}),
+        ("transform.chop", {"maxLength": 10.0}),
+    ],
+)
+def test_geom2_metric_ops_need_a_srid_and_runtime_context(op, params):
+    assert OPERATIONS[op].needs_runtime_context
+    geom = "LINESTRING(10 60, 10.01 60.01)" if op == "transform.chop" else _square_ll(0, 100)
+    with pytest.raises(PipelineRuntimeError, match="SRID"):
+        _execute(op, params, [geom], srid=None)
+    assert _execute(op, {**params, "unit": "native"}, [geom], srid=None)
+
+
+@pytest.mark.parametrize("lat", [-85.0, 0.0, 70.0])
+def test_amalgamate_distance_at_extreme_latitudes(lat):
+    def sq(lon0):
+        pts = [GEOD.fwd(lon0, lat, az, d)[:2] for az, d in ((90, 0), (90, 500))]
+        x0, x1 = pts[0][0], pts[1][0]
+        y1 = GEOD.fwd(lon0, lat, 0, 500)[1] if lat < 80 else lat - 0.004
+        y0 = lat
+        return (
+            f"POLYGON(({x0!r} {y0!r}, {x1!r} {y0!r}, {x1!r} {y1!r}, {x0!r} {y1!r}, {x0!r} {y0!r}))"
+        )
+
+    gap_end = GEOD.fwd(10.0, lat, 90, 600)[0]
+    squares = [sq(10.0), sq(gap_end)]
+    assert len(_execute("transform.amalgamateAreas", {"distance": 150.0}, squares)) == 1
+    assert len(_execute("transform.amalgamateAreas", {"distance": 50.0}, squares)) == 2
+
+
+def test_metric_frame_returns_untouched_geometries_bit_for_bit():
+    # chop : une ligne plus courte que maxLength n'est pas modifiée -> coordonnées identiques
+    short = "LINESTRING(10.123456789012 60.123456789012, 10.1235 60.1236)"
+    long_ = "LINESTRING(10 60, 10.05 60.05)"
+    out = _execute("transform.chop", {"maxLength": 1000.0}, [short, long_])
+    assert shapely.from_wkt(out[0]).equals_exact(shapely.from_wkt(short), 0)
+    assert len(out) > 2
+    # densify : une ligne déjà assez courte est rendue à l'identique
+    got = _execute("transform.densify", {"maxSegmentLength": 1000.0}, [short])
+    assert shapely.from_wkt(got[0]).equals_exact(shapely.from_wkt(short), 0)
+
+
+def test_metric_frame_keeps_row_order_on_many_rows():
+    wkts = [f"LINESTRING({10 + i * 1e-3!r} 60, {10 + i * 1e-3!r} 60.0001)" for i in range(3000)]
+    out = _execute("transform.chop", {"maxLength": 1000.0}, wkts)
+    assert [shapely.from_wkt(w).coords[0][0] for w in out] == [
+        shapely.from_wkt(w).coords[0][0] for w in wkts
+    ]
