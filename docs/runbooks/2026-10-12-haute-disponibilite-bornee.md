@@ -1,5 +1,8 @@
 # Runbook — haute disponibilité bornée (ARC-18, ADR 0019)
 
+> **Hors support en 1.0 (CORE-08, ADR 0019)** : ce runbook décrit une préversion. La 1.0 supporte
+> un seul réplica du cœur.
+
 > **Mis à jour par ARC-32** : limiteur partagé, élection du `cdc-worker` et MCP sans état sont livrés — voir
 > `2026-10-14-haute-disponibilite-reelle.md`. Les passages ci-dessous sur ces trois points décrivent l'état
 > d'ARC-18 (mesures historiques conservées).

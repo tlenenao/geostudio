@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 import hashlib
-import os
 import uuid
 
 from fastapi import HTTPException
@@ -12,6 +11,7 @@ from app.db import retry_on_sqlite_row_corruption
 from app.i18n_core import normalize_locale
 from app.quotas.service import check_quota_or_raise
 from app.roles.repository import ensure_built_in_roles
+from app.settings import get_settings
 from app.users.models import User
 
 
@@ -30,7 +30,7 @@ def default_role_slug() -> str:
     """SEC-06/D3 : rôle prédéfini d'un compte créé à sa première connexion, hors bootstraps
     CORE_ADMIN_SUBS/CORE_ANALYST_SUBS. Lecteur par défaut ; jamais admin (un IdP fédéré
     donnerait l'administration à tout agent)."""
-    slug = os.environ.get("CORE_DEFAULT_ROLE", "").strip() or "reader"
+    slug = get_settings().core_default_role.strip() or "reader"
     if slug not in DEFAULT_ROLE_CHOICES:
         choices = ", ".join(DEFAULT_ROLE_CHOICES)
         raise RuntimeError(f"CORE_DEFAULT_ROLE={slug!r} invalide : attendu l'un de {choices}")

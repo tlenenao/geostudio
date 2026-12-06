@@ -25,19 +25,6 @@ APP = CORE / "app"
 # (image séparée, deploy/appexport-standalone/Dockerfile, qui ne charge pas toute l'app).
 ENVIRON_READERS_ALLOWED = frozenset({"app/settings.py", "app/appexport/miniserver/main.py"})
 
-# Cliquet : fichiers qui lisent encore os.environ en direct. Chaque tâche de migration (2 à 6) en
-# retire son lot ; la tâche 6 supprime la constante. Ne jamais y AJOUTER un fichier,
-# ni relever un compte (nombre de lectures par fichier).
-SETTINGS_PENDING = {
-    "app/i18n_core.py": 1,
-    "app/jobs/__init__.py": 2,
-    "app/jobs/engine.py": 1,
-    "app/jobs/recovery.py": 1,  # v0.2.1 (CORE_JOBS_RETENTION_DAYS), migré en tâche 6
-    "app/migration_guard.py": 1,
-    "app/observability.py": 4,
-    "app/users/repository.py": 1,  # v0.2.1 (CORE_DEFAULT_ROLE), migré en tâche 6
-}
-
 
 def environ_reads(tree: ast.AST) -> int:
     """Nombre de lectures de configuration dans l'environnement : `getenv(...)`,
@@ -93,30 +80,16 @@ def environ_reads(tree: ast.AST) -> int:
     return count
 
 
-def environ_read_counts() -> dict[str, int]:
-    counts = {}
-    for path in APP.rglob("*.py"):
-        reads = environ_reads(ast.parse(path.read_text()))
-        if reads:
-            counts[path.relative_to(CORE).as_posix()] = reads
-    return counts
-
-
 def test_env_reads_go_through_settings():
-    counts = environ_read_counts()
-    unexpected = set(counts) - ENVIRON_READERS_ALLOWED - set(SETTINGS_PENDING)
+    unexpected = {
+        path.relative_to(CORE).as_posix()
+        for path in APP.rglob("*.py")
+        if environ_reads(ast.parse(path.read_text()))
+    } - ENVIRON_READERS_ALLOWED
     assert not unexpected, (
         f"lecture directe d'os.environ hors app/settings.py : {sorted(unexpected)}. "
         "Déclarer la variable dans app.settings.Settings et lire get_settings().<nom>."
     )
-    grown = {f: (counts[f], n) for f, n in SETTINGS_PENDING.items() if counts.get(f, 0) > n}
-    assert not grown, f"nouvelles lectures d'os.environ dans un fichier en attente : {grown}"
-
-
-def test_pending_list_only_shrinks():
-    counts = environ_read_counts()
-    stale = {f for f in SETTINGS_PENDING if f not in counts}
-    assert not stale, f"déjà migrés, à retirer de SETTINGS_PENDING : {sorted(stale)}"
 
 
 @pytest.mark.parametrize(
@@ -186,9 +159,16 @@ def test_empty_value_means_default(monkeypatch):
 
 
 def test_invalid_values_are_refused(monkeypatch):
-    monkeypatch.setenv("GEOSTUDIO_ALLOW_DESTRUCTIVE_DOWNGRADE", "peut-etre")
-    with pytest.raises(ValidationError, match="geostudio_allow_destructive_downgrade"):
+    monkeypatch.setenv("CORE_UPLOAD_MAX_BYTES", "beaucoup")
+    with pytest.raises(ValidationError, match="core_upload_max_bytes"):
         Settings()
+
+
+def test_destructive_downgrade_flag_accepts_only_one(monkeypatch):
+    # Lecture historique `== "1"` : toute autre valeur est fausse, sans erreur.
+    for raw, expected in (("1", True), ("true", False), ("peut-etre", False), ("", False)):
+        monkeypatch.setenv("GEOSTUDIO_ALLOW_DESTRUCTIVE_DOWNGRADE", raw)
+        assert Settings().geostudio_allow_destructive_downgrade is expected
 
 
 def test_non_positive_limits_are_refused(monkeypatch):

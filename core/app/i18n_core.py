@@ -6,8 +6,9 @@ traduit que si le client le demande (`Accept-Language`) ET que le message est au
 membre `code` (slug du texte source) est le contrat stable, `detail` n'est qu'un libellé.
 ponytail: dictionnaires en code, pas de gettext ; passer à .po si une 3e langue arrive."""
 
-import os
 import re
+
+from app.settings import get_settings
 
 SUPPORTED_LOCALES = ("fr", "en")
 
@@ -60,7 +61,7 @@ def format_local(moment, tz: str | None, locale: str | None) -> str:
 
 
 def default_locale() -> str:
-    return normalize_locale(os.environ.get("CORE_DEFAULT_LOCALE")) or "fr"
+    return normalize_locale(get_settings().core_default_locale) or "fr"
 
 
 # --- erreurs ---------------------------------------------------------------------------------

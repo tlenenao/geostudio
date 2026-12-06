@@ -238,10 +238,14 @@ class Settings(BaseSettings):
     def _one_or_true(cls, v: Any) -> Any:
         return v.lower() in ("1", "true") if isinstance(v, str) else v
 
-    @field_validator("core_public_submit_pow_disabled", mode="before")
+    @field_validator(
+        "core_public_submit_pow_disabled", "geostudio_allow_destructive_downgrade", mode="before"
+    )
     @classmethod
     def _one_only(cls, v: Any) -> Any:
-        return v == "1" if isinstance(v, str) else v  # seul « 1 » désactive la preuve de travail
+        return (
+            v == "1" if isinstance(v, str) else v
+        )  # seul « 1 » (désactive la preuve de travail ; autorise le downgrade destructif)
 
     @field_validator("core_external_basemaps_enabled", mode="before")
     @classmethod
