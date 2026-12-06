@@ -30,6 +30,10 @@ from app.cdc.buffer import CdcBufferManager  # noqa: E402
 from app.cdc.parquet_writer import write_geoparquet  # noqa: E402
 from app.collections.models import Collection  # noqa: E402
 from app.db import make_engine, make_session_factory  # noqa: E402
+from app.settings import get_settings, reject_example_values  # noqa: E402
+
+# CORE-06 : comme app.jobs, ce point d'entrée ne passe jamais par create_app().
+reject_example_values(get_settings())
 
 
 class _WorkerState:

@@ -756,6 +756,23 @@ def test_core_env_default_cannot_silently_satisfy_the_mock_mode_guard():
     )
 
 
+def test_every_service_validating_settings_receives_core_env():
+    """CORE-06 : un process qui charge app.jobs/app.main/app.cdc.main valide Settings au démarrage
+    (`reject_example_values`). Sans CORE_ENV il se croit « hors développement » et refuse les
+    valeurs d'exemple que `core` accepte — boucle de redémarrage sur une stack de dev."""
+    entry_points = ("app.jobs", "app.main", "app.cdc.main")
+    checked = []
+    for name, svc in services(BASE).items():
+        command = svc.get("command")
+        command = " ".join(command) if isinstance(command, list) else str(command or "")
+        if any(point in command for point in entry_points):
+            checked.append(name)
+            assert "CORE_ENV" in (svc.get("environment") or {}), (
+                f"le service `{name}` valide Settings mais ne reçoit pas CORE_ENV"
+            )
+    assert {"core", "worker", "export-worker", "cdc-worker"} <= set(checked)
+
+
 def test_ows_flag_is_wired_to_core_and_off_by_default():
     """ARC-11 / ADR 0018 : CORE_OWS_ENABLED est câblée sur `core` (qui monte les
     routes WFS/Tiles) et la valeur RÉSOLUE sans .env est « false » : capacité

@@ -20,127 +20,189 @@ APP = CORE / "app"
 ENVIRON_READERS_ALLOWED = frozenset({"app/settings.py", "app/appexport/miniserver/main.py"})
 
 # Cliquet : fichiers qui lisent encore os.environ en direct. Chaque tâche de migration (2 à 6) en
-# retire son lot ; la tâche 6 supprime la constante. Ne jamais y AJOUTER un fichier.
-SETTINGS_PENDING = frozenset(
-    {
-        "app/alerts/jobs.py",
-        "app/analytics/duckdb_conn.py",
-        "app/analytics/export.py",
-        "app/appexport/bundler.py",
-        "app/appexport/jobs.py",
-        "app/appexport/routes.py",
-        "app/attachments/routes.py",
-        "app/audit/retention.py",
-        "app/audit/store.py",
-        "app/cdc/jobs.py",
-        "app/cdc/main.py",
-        "app/collections/routes.py",
-        "app/compliance/jobs.py",
-        "app/compliance/journal.py",
-        "app/compliance/orphans.py",
-        "app/compliance/purge.py",
-        "app/compliance/replay.py",
-        "app/dataexport/jobs.py",
-        "app/egress_guard.py",
-        "app/export/jobs.py",
-        "app/export/routes.py",
-        "app/features/rls.py",
-        "app/features/routes.py",
-        "app/features/tiles.py",
-        "app/geocoding/provider.py",
-        "app/harvest/egress.py",
-        "app/i18n_core.py",
-        "app/ingestion/importer.py",
-        "app/ingestion/routes.py",
-        "app/ingestion/storage.py",
-        "app/ingestion/tasks.py",
-        "app/items/routes.py",
-        "app/job_timeouts.py",
-        "app/jobs/__init__.py",
-        "app/jobs/engine.py",
-        "app/jobs/recovery.py",  # v0.2.1 (CORE_JOBS_RETENTION_DAYS), migré en tâche 6
-        "app/mapicons/routes.py",
-        "app/migration_guard.py",
-        "app/observability.py",
-        "app/ows/routes.py",
-        "app/ows/wms_routes.py",
-        "app/pipelines/analysis.py",
-        "app/pipelines/analysis_routes.py",
-        "app/pipelines/checkpoints.py",
-        "app/pipelines/connector_runtime.py",
-        "app/pipelines/egress.py",
-        "app/pipelines/http_call_runtime.py",
-        "app/pipelines/jobs.py",
-        "app/pipelines/ops/database.py",
-        "app/pipelines/routes.py",
-        "app/pipelines/runtime.py",
-        "app/public/routes.py",
-        "app/quotas/service.py",
-        "app/raster/jobs.py",
-        "app/raster/publish.py",
-        "app/raster/routes.py",
-        "app/raster/service.py",
-        "app/reports/jobs.py",
-        "app/reports/routes.py",
-        "app/routing/client.py",
-        "app/search/providers.py",
-        "app/terrain3d/jobs.py",
-        "app/terrain3d/routes.py",
-        "app/tile_proxy.py",
-        "app/tileset3d/jobs.py",
-        "app/tileset3d/routes.py",
-        "app/users/repository.py",  # v0.2.1 (CORE_DEFAULT_ROLE), migré en tâche 6
-    }
-)
+# retire son lot ; la tâche 6 supprime la constante. Ne jamais y AJOUTER un fichier,
+# ni relever un compte (nombre de lectures par fichier).
+SETTINGS_PENDING = {
+    "app/alerts/jobs.py": 8,
+    "app/analytics/duckdb_conn.py": 4,
+    "app/analytics/export.py": 2,
+    "app/appexport/bundler.py": 1,
+    "app/appexport/jobs.py": 6,
+    "app/appexport/routes.py": 1,
+    "app/attachments/routes.py": 1,
+    "app/audit/retention.py": 1,
+    "app/audit/store.py": 1,
+    "app/cdc/jobs.py": 15,
+    "app/cdc/main.py": 5,
+    "app/collections/routes.py": 2,
+    "app/compliance/jobs.py": 6,
+    "app/compliance/journal.py": 4,
+    "app/compliance/orphans.py": 8,
+    "app/compliance/purge.py": 3,
+    "app/compliance/replay.py": 1,
+    "app/dataexport/jobs.py": 4,
+    "app/egress_guard.py": 1,
+    "app/export/jobs.py": 9,
+    "app/export/routes.py": 1,
+    "app/features/rls.py": 1,
+    "app/features/routes.py": 5,
+    "app/features/tiles.py": 1,
+    "app/geocoding/provider.py": 4,
+    "app/harvest/egress.py": 1,
+    "app/i18n_core.py": 1,
+    "app/ingestion/importer.py": 1,
+    "app/ingestion/routes.py": 1,
+    "app/ingestion/storage.py": 6,
+    "app/ingestion/tasks.py": 4,
+    "app/items/routes.py": 1,
+    "app/job_timeouts.py": 1,
+    "app/jobs/__init__.py": 2,
+    "app/jobs/engine.py": 1,
+    "app/jobs/recovery.py": 1,  # v0.2.1 (CORE_JOBS_RETENTION_DAYS), migré en tâche 6
+    "app/mapicons/routes.py": 1,
+    "app/migration_guard.py": 1,
+    "app/observability.py": 4,
+    "app/ows/routes.py": 1,
+    "app/ows/wms_routes.py": 1,
+    "app/pipelines/analysis.py": 1,
+    "app/pipelines/analysis_routes.py": 3,
+    "app/pipelines/checkpoints.py": 2,
+    "app/pipelines/connector_runtime.py": 1,
+    "app/pipelines/egress.py": 2,
+    "app/pipelines/http_call_runtime.py": 1,
+    "app/pipelines/jobs.py": 9,
+    "app/pipelines/ops/database.py": 1,
+    "app/pipelines/routes.py": 4,
+    "app/pipelines/runtime.py": 2,
+    "app/public/routes.py": 5,
+    "app/quotas/service.py": 6,
+    "app/raster/jobs.py": 6,
+    "app/raster/publish.py": 6,
+    "app/raster/routes.py": 2,
+    "app/raster/service.py": 4,
+    "app/reports/jobs.py": 1,
+    "app/reports/routes.py": 1,
+    "app/routing/client.py": 3,
+    "app/search/providers.py": 4,
+    "app/terrain3d/jobs.py": 6,
+    "app/terrain3d/routes.py": 2,
+    "app/tile_proxy.py": 1,
+    "app/tileset3d/jobs.py": 7,
+    "app/tileset3d/routes.py": 2,
+    "app/users/repository.py": 1,  # v0.2.1 (CORE_DEFAULT_ROLE), migré en tâche 6
+}
 
 
-def _reads_environ(node: ast.AST) -> bool:
-    """`os.getenv(...)`, `os.environ.get(...)`, `os.environ[...]` en lecture. Les écritures
-    (`os.environ.setdefault` pour dlt) et les copies pour un sous-processus ne sont pas des
-    lectures de configuration."""
-    if isinstance(node, ast.Call):
-        func = node.func
-        if (
-            isinstance(func, ast.Attribute)
-            and func.attr == "getenv"
-            and isinstance(func.value, ast.Name)
-            and func.value.id == "os"
-        ):
-            return True
-        if (
-            isinstance(func, ast.Attribute)
-            and func.attr == "get"
-            and isinstance(func.value, ast.Attribute)
-            and func.value.attr == "environ"
-        ):
-            return True
-    return (
-        isinstance(node, ast.Subscript)
-        and isinstance(node.ctx, ast.Load)
-        and isinstance(node.value, ast.Attribute)
-        and node.value.attr == "environ"
-    )
+def environ_reads(tree: ast.AST) -> int:
+    """Nombre de lectures de configuration dans l'environnement : `getenv(...)`,
+    `environ.get/items/keys/values(...)`, `environ[...]`, `"X" in environ`, `for … in environ`,
+    sous tous les alias (`import os as o`, `from os import getenv, environ as e`). Les écritures
+    (`environ.setdefault`, `environ[k] = v`) et les copies de sous-processus ne comptent pas."""
+    os_names, from_os = set(), {}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            os_names |= {a.asname or a.name for a in n.names if a.name == "os"}
+        elif isinstance(n, ast.ImportFrom) and n.module == "os":
+            from_os |= {a.asname or a.name: a.name for a in n.names}
+
+    def is_environ(node: ast.AST) -> bool:
+        if isinstance(node, ast.Name):
+            return from_os.get(node.id) == "environ"
+        return (
+            isinstance(node, ast.Attribute)
+            and node.attr == "environ"
+            and isinstance(node.value, ast.Name)
+            and node.value.id in os_names | {"os"}
+        )
+
+    def is_getenv(node: ast.AST) -> bool:
+        if isinstance(node, ast.Name):
+            return from_os.get(node.id) == "getenv"
+        return (
+            isinstance(node, ast.Attribute)
+            and node.attr == "getenv"
+            and isinstance(node.value, ast.Name)
+            and node.value.id in os_names | {"os"}
+        )
+
+    count = 0
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call):
+            f = n.func
+            count += is_getenv(f) or (
+                isinstance(f, ast.Attribute)
+                and f.attr in {"get", "items", "keys", "values"}
+                and is_environ(f.value)
+            )
+        elif isinstance(n, ast.Subscript):
+            count += isinstance(n.ctx, ast.Load) and is_environ(n.value)
+        elif isinstance(n, ast.Compare):
+            count += any(
+                isinstance(op, ast.In | ast.NotIn) and is_environ(c)
+                for op, c in zip(n.ops, n.comparators, strict=True)
+            )
+        elif isinstance(n, ast.For | ast.comprehension):
+            count += is_environ(n.iter)
+    return count
 
 
-def files_reading_environ() -> set[str]:
-    found = set()
+def environ_read_counts() -> dict[str, int]:
+    counts = {}
     for path in APP.rglob("*.py"):
-        if any(_reads_environ(n) for n in ast.walk(ast.parse(path.read_text()))):
-            found.add(path.relative_to(CORE).as_posix())
-    return found
+        reads = environ_reads(ast.parse(path.read_text()))
+        if reads:
+            counts[path.relative_to(CORE).as_posix()] = reads
+    return counts
 
 
 def test_env_reads_go_through_settings():
-    unexpected = files_reading_environ() - ENVIRON_READERS_ALLOWED - SETTINGS_PENDING
+    counts = environ_read_counts()
+    unexpected = set(counts) - ENVIRON_READERS_ALLOWED - set(SETTINGS_PENDING)
     assert not unexpected, (
         f"lecture directe d'os.environ hors app/settings.py : {sorted(unexpected)}. "
         "Déclarer la variable dans app.settings.Settings et lire get_settings().<nom>."
     )
+    grown = {f: (counts[f], n) for f, n in SETTINGS_PENDING.items() if counts.get(f, 0) > n}
+    assert not grown, f"nouvelles lectures d'os.environ dans un fichier en attente : {grown}"
 
 
 def test_pending_list_only_shrinks():
-    stale = SETTINGS_PENDING - files_reading_environ()
+    counts = environ_read_counts()
+    stale = {f for f in SETTINGS_PENDING if f not in counts}
     assert not stale, f"déjà migrés, à retirer de SETTINGS_PENDING : {sorted(stale)}"
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "import os\nos.getenv('X')",
+        "from os import getenv\ngetenv('X')",
+        "from os import getenv as g\ng('X')",
+        "from os import environ\nenviron.get('X')",
+        "from os import environ as e\ne['X']",
+        "import os as o\no.getenv('X')",
+        "import os as o\no.environ['X']",
+        "import os\n'X' in os.environ",
+        "import os\n'X' not in os.environ",
+        "import os\nfor k, v in os.environ.items(): pass",
+        "import os\n[k for k in os.environ]",
+    ],
+)
+def test_environ_guard_catches_every_read_form(source):
+    assert environ_reads(ast.parse(source)) >= 1
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "import os\nos.environ.setdefault('X', '1')",
+        "import os\nos.environ['X'] = '1'",
+        "import os\nenv = {**os.environ}",
+        "environ = {}\nenviron.get('X')",
+    ],
+)
+def test_environ_guard_ignores_writes_and_copies(source):
+    assert environ_reads(ast.parse(source)) == 0
 
 
 def test_field_names_are_the_lowercase_variable_names():
@@ -251,7 +313,7 @@ def test_standalone_image_installs_pydantic_settings_when_miniserver_needs_it(tm
         },
     )
     if probe.stdout.strip() != "True":
-        return
+        pytest.skip("le mini-serveur n'importe pas encore app.settings (tâche 5)")
     dockerfile = (CORE.parent / "deploy/appexport-standalone/Dockerfile").read_text()
     lock = (CORE / "uv.lock").read_text()
     version = lock.split('name = "pydantic-settings"\nversion = "', 1)[1].split('"', 1)[0]
