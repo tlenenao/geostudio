@@ -165,6 +165,8 @@ def compile_spatial_join(
     out = [f"{p.prefix}{c}" for c in right]
     oid = '"__gs_oid"'
     _no_clash("transform.spatialJoin", input_columns or [], *out, _RID.strip('"'), "__gs_oid")
+    # re-revue m-c : `__gs_mrid` est projeté à côté de `o.*` (rattachement LEFT en mètres).
+    _no_clash("transform.spatialJoin", join_columns or [], "__gs_mrid")
     pred = {
         "intersects": "ST_Intersects(t.geometry, o.geometry)",
         "within": "ST_Within(t.geometry, o.geometry)",

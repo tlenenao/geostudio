@@ -927,11 +927,21 @@ class _Orders:
         )
 
     def needs_table(self, node_id: str) -> bool:
-        """Sortie à matérialiser même en aperçu : son ordre déclaré lit `rowid`."""
+        """Sortie à matérialiser même en aperçu : son ordre déclaré lit `rowid` — nœud figé,
+        ou tri / op `preserves_order` en aval d'une sortie qui le lit (une VIEW n'expose
+        pas `rowid` : l'aperçu retomberait sur la clé stable, le run sur Hilbert)."""
+        from app.pipelines.ops.contracts import OPERATIONS
+
         if self.frozen(node_id):
             return True
         node, pred = self.nodes[node_id], self._pred(node_id)
-        return node.op == "transform.sort" and pred is not None and self.needs_table(pred)
+        if pred is None:
+            return False
+        contract = OPERATIONS.get(node.op)
+        transmits = node.op == "transform.sort" or (
+            contract is not None and contract.preserves_order
+        )
+        return transmits and self.needs_table(pred)
 
     def of_view(self, view: str) -> Order | None:
         """Clé stable d'une vue sans nœud amont connu (vue `__join` d'un withCollectionId)."""

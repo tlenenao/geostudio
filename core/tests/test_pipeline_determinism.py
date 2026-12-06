@@ -410,11 +410,17 @@ def test_hilbert_order_through_a_geometry_op_is_the_same_in_preview(monkeypatch,
     from app.pipelines import runtime
 
     direct = _run_ids(monkeypatch, tmp_path, _hilbert_chain())
-    for middle in [(_REPROJECT,), (_REPROJECT, _SORT_POP)]:
+    # re-revue 3e correctif I-1 : une op transmettrice (filter, derive, seconde op
+    # géométrique) après le nœud figé doit aussi être matérialisée en aperçu.
+    buffer_after = {**_BUFFER, "id": "g2"}
+    for middle in [(_REPROJECT,), (_REPROJECT, _SORT_POP), (_REPROJECT, _FILTER),
+                   (_REPROJECT, _DERIVE), (_BUFFER, _FILTER),
+                   (_REPROJECT, buffer_after)]:  # fmt: skip
         payload = _hilbert_chain(*middle, tail=(_SAMPLER, _WRITER))
         rows = runtime.preview_pipeline(session=None, payload=payload, up_to="p",
                                         base_uri=str(tmp_path), **_RUN)  # fmt: skip
-        want = direct[:3] if len(middle) == 1 else [i for i in direct if i % 5 == 0][:3]
+        sort_pop = _SORT_POP in middle
+        want = [i for i in direct if i % 5 == 0][:3] if sort_pop else direct[:3]
         assert sorted(r["id"] for r in rows) == sorted(want)
 
 
