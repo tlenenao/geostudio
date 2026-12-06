@@ -50,6 +50,34 @@ os.environ.setdefault("CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED", "true")
 # réservé aux tests) ; tests/test_pow.py et test_collect_kit.py la rallument explicitement.
 os.environ.setdefault("CORE_PUBLIC_SUBMIT_POW_DISABLED", "1")
 
+from app.settings import reset_settings  # noqa: E402
+
+_original_setenv = pytest.MonkeyPatch.setenv
+_original_delenv = pytest.MonkeyPatch.delenv
+
+
+def _setenv_and_reset(self, name, value, prepend=None):
+    _original_setenv(self, name, value, prepend)
+    reset_settings()
+
+
+def _delenv_and_reset(self, name, raising=True):
+    _original_delenv(self, name, raising)
+    reset_settings()
+
+
+# CORE-06 : get_settings() est mis en cache par processus ; un monkeypatch.setenv/delenv
+# doit être vu immédiatement, comme quand chaque site relisait os.environ.
+pytest.MonkeyPatch.setenv = _setenv_and_reset
+pytest.MonkeyPatch.delenv = _delenv_and_reset
+
+
+@pytest.fixture(autouse=True)
+def _fresh_settings():
+    reset_settings()
+    yield
+    reset_settings()
+
 
 _WRITE_GUARDED = re.compile(r"^(/v1)?/(configs/(?!.*/rollback)[^/]+(/[^/]+)?|items/[^/]+)$")
 

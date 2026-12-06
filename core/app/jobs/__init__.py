@@ -26,6 +26,7 @@ import procrastinate
 import psycopg_pool
 
 from app import observability
+from app.settings import get_settings, reject_example_values
 
 # Le worker réel (docker-compose.yml, `python -m procrastinate --app
 # app.jobs.app worker ...`) n'exécute jamais app.main/create_app() — la même
@@ -37,6 +38,8 @@ from app import observability
 # (_configured), donc sans risque même si create_app() l'appelle aussi dans
 # le même process (API + worker co-localisés, tests, etc.).
 observability.setup()
+# CORE-06 : le worker ne passe jamais par create_app() — même validation à l'import.
+reject_example_values(get_settings())
 
 
 def _conninfo() -> str:

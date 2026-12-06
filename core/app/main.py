@@ -97,6 +97,7 @@ from app.saved_queries import routes as saved_queries_routes
 from app.schemas_routes import router as schemas_router
 from app.secrets import crypto as secrets_crypto
 from app.secrets import routes as secrets_routes
+from app.settings import get_settings, reject_example_values
 from app.sharing import routes as sharing_routes
 from app.stac import routes as stac_routes
 from app.styles import routes as styles_routes
@@ -245,6 +246,8 @@ def _tag_for(path: str) -> str:
 
 def create_app() -> FastAPI:
     observability.setup()
+    settings = get_settings()  # CORE-06 : lit et valide toute la configuration (échec rapide)
+    reject_example_values(settings)
     secrets_crypto.load_master_key()  # échec rapide si absente/mal formée (design SP-15e §4/§8)
     reject_mock_outside_development()  # échec rapide si mock hors dev (design SP-26 §3.1)
     require_public_s3_endpoint()  # REV-315 : liens présignés injoignables sinon

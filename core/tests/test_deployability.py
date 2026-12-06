@@ -442,6 +442,10 @@ ENV_WIRING_EXEMPTIONS = {
     # AUD-115/099 : réglages optionnels à défaut sûr (langue fr, plafond SQL 60 s) ;
     # non câblés par défaut, un opérateur les ajoute à `core` s'il veut les changer.
     "CORE_DEFAULT_LOCALE",
+    # CORE-06 : lus par app/tile_proxy.py via un nom calculé (invisibles à l'AST jusqu'ici) ;
+    # réglages optionnels à défaut sûr, non câblés par défaut.
+    "CORE_TILE_PROXY_CACHE_BYTES",
+    "CORE_TILE_PROXY_CONCURRENCY",
 }
 
 
@@ -532,7 +536,9 @@ def core_env_vars() -> set[str]:
                 found.add(literal)
             elif isinstance(key_node, ast.Name) and key_node.id in constants:
                 found.add(constants[key_node.id])
-    return found
+    from app.settings import env_names
+
+    return found | env_names()
 
 
 def _wired_env_vars() -> set[str]:
@@ -605,6 +611,25 @@ def test_every_compose_substitution_is_documented():
     undocumented = compose_substitutions() - documented_env_vars()
     assert not undocumented, (
         f"substitutions de compose absentes de .env.example : {sorted(undocumented)}."
+    )
+
+
+# Lues par le seul mini-serveur de l'export autoporté (image séparée, compose généré) : hors de
+# app.settings, documentées par build_standalone_bundle_zip.
+STANDALONE_ONLY_ENV_VARS = {"APPEXPORT_STANDALONE_DATA_DIR", "APPEXPORT_STANDALONE_RUNTIME_DIR"}
+
+
+def test_every_env_var_read_is_declared_in_settings_and_documented():
+    """CORE-06 : toute variable lue par core/app/ est un champ d'app.settings.Settings, et chaque
+    champ apparaît dans .env.example (ligne active ou commentée `#VAR=`)."""
+    from app.settings import env_names
+
+    undeclared = core_env_vars() - env_names() - STANDALONE_ONLY_ENV_VARS
+    assert not undeclared, f"variables lues mais absentes de Settings : {sorted(undeclared)}"
+    undocumented = env_names() - documented_env_vars()
+    assert not undocumented, (
+        f"champs de Settings absents de .env.example : {sorted(undocumented)} — ajouter une "
+        "ligne (commentée `#VAR=valeur` si elle est posée par le compose)."
     )
 
 

@@ -44,6 +44,10 @@ Vérifier l'authenticité des images avant de démarrer :
 ## Après l'installation
 
 - **Santé** : `GET /health` ; `docker compose ps` doit montrer les services `healthy`.
+- **Configuration validée au démarrage** : le cœur et le worker lisent toutes leurs variables une
+  seule fois (`core/app/settings.py`) et refusent de démarrer sur une valeur mal typée (booléen
+  inconnu, entier négatif…) ou, hors `CORE_ENV=development`, sur une valeur d'exemple
+  `ChangezMoi…` de `.env.example`. Le message nomme la variable, jamais sa valeur.
 - **Montée de version** : [runbook](../runbooks/2026-10-17-montee-de-version.md)
   (sauvegarde, nouveau tag, vérification, retour arrière).
 - **Sauvegarde / restauration** : [runbook](../runbooks/2026-07-24-restauration-sauvegardes.md).
