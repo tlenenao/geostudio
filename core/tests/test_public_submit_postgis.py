@@ -195,12 +195,13 @@ def test_rls_invariant_no_core_table_granted_to_rls_roles(pg_app):
 def test_only_whitelisted_modules_touch_the_staging_table():
     """Garde structurelle des jumelles (MCP, DuckDB/lac, moissonnage, exports, STAC,
     DCAT, tuiles) : aucun chemin de lecture des features ne référence la file."""
-    allowed = {"public_submit", "compliance", "db.py", "main.py", "settings.py", "pow.py"}
+    allowed_dirs = {"public_submit", "compliance"}
+    allowed_files = {"db.py", "main.py", "settings.py", "collect/pow.py"}  # relatifs à app/
     root = pathlib.Path(__file__).resolve().parent.parent / "app"
     offenders = []
     for path in root.rglob("*.py"):
         rel = path.relative_to(root)
-        if rel.parts[0] in allowed or rel.name in allowed:
+        if rel.parts[0] in allowed_dirs or str(rel) in allowed_files:
             continue
         if "public_submit" in path.read_text():
             offenders.append(str(rel))
