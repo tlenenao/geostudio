@@ -6,7 +6,18 @@ import time
 import urllib.request
 from pathlib import Path
 
+import yaml
+
 REPO = Path(__file__).resolve().parents[2]
+
+
+def _load(name: str) -> dict:
+    return yaml.safe_load((REPO / ".github/workflows" / name).read_text())
+
+
+def _on(wf: dict) -> dict:
+    # PyYAML (YAML 1.1) lit la clé `on` comme le booléen True.
+    return wf.get("on", wf.get(True))
 
 
 def test_cold_install_script_enforces_the_v4_gate():
@@ -44,3 +55,33 @@ def test_alert_sink_records_every_post(tmp_path):
         assert '"status": "firing"' in out.read_text()
     finally:
         proc.terminate()
+
+
+def test_cold_install_workflow_runs_weekly_after_releases_and_on_demand():
+    wf = _load("cold-install.yml")
+    on = _on(wf)
+    assert "schedule" in on and "workflow_dispatch" in on
+    assert on["release"]["types"] == ["published"]
+    assert {"cold-install", "try-five-minutes"} <= set(wf["jobs"])
+    runs = " ".join(s.get("run", "") for j in wf["jobs"].values() for s in j["steps"])
+    assert "scripts/ci/cold-install.sh" in runs and "scripts/ci/try-five-minutes.sh" in runs
+    # Un échec (planifié ou non) est rendu visible par une issue dédiée, comme le drill.
+    for job in wf["jobs"].values():
+        assert job["permissions"].get("issues") == "write"
+        notify = [s for s in job["steps"] if "notify-drill-failure.sh" in s.get("run", "")]
+        assert notify and notify[0]["if"] == "failure()"
+        assert notify[0]["env"]["NOTIFY_LABEL"] == "cold-install"
+
+
+def test_try_five_minutes_never_builds():
+    script = (REPO / "scripts/ci/try-five-minutes.sh").read_text()
+    assert "bootstrap-env.sh" in script and "up -d --wait" in script
+    assert "build" not in script.replace("docker-compose.build.yml", "")
+
+
+def test_try_five_minutes_refuses_a_missing_checkout(tmp_path):
+    script = str(REPO / "scripts/ci/try-five-minutes.sh")
+    r = subprocess.run(["bash", script], capture_output=True, text=True)
+    assert r.returncode == 2 and "usage" in r.stderr
+    r = subprocess.run(["bash", script, str(tmp_path / "absent")], capture_output=True, text=True)
+    assert r.returncode != 0 and "bootstrap" not in r.stdout

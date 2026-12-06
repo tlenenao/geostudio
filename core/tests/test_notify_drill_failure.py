@@ -40,3 +40,12 @@ def test_comments_the_open_issue_instead_of_duplicating(tmp_path):
     log = _run(tmp_path, "42")
     assert "gh issue comment 42" in log
     assert "issue create" not in log
+
+
+def test_label_and_title_are_overridable_for_other_scheduled_workflows(tmp_path, monkeypatch):
+    monkeypatch.setenv("NOTIFY_LABEL", "cold-install")
+    monkeypatch.setenv("NOTIFY_TITLE", "Installation à froid en échec")
+    log = _run(tmp_path, "")
+    assert "gh label create cold-install" in log
+    assert "gh issue list --label cold-install" in log
+    assert "gh issue create --title Installation à froid en échec --label cold-install" in log
