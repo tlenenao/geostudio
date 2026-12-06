@@ -96,7 +96,12 @@ def test_ci_checks_never_pipe_into_grep_q():
         assert "| grep -q" not in script and "| grep -vq" not in script, name
 
 
-SKIP_ON_DEV_PR = "!(github.event_name == 'pull_request' && github.head_ref == 'dev')"
+# Une PR de fork nommée « dev » n'est pas la PR dev → main : elle rejoue la CI complète.
+DEV_PR = (
+    "github.event_name == 'pull_request' && github.head_ref == 'dev'"
+    " && github.event.pull_request.head.repo.full_name == github.repository"
+)
+SKIP_ON_DEV_PR = f"!({DEV_PR})"
 LIGHT_JOBS = {"commitlint", "dev-push-verdict"}
 
 
@@ -110,9 +115,10 @@ def test_ci_keeps_push_on_dev_and_skips_the_duplicate_dev_pr_run():
             continue
         assert SKIP_ON_DEV_PR in str(job.get("if", "")), name
     verdict = wf["jobs"]["dev-push-verdict"]
-    assert verdict["if"] == "github.event_name == 'pull_request' && github.head_ref == 'dev'"
+    assert verdict["if"] == DEV_PR
     assert verdict["permissions"] == {"actions": "read"}
     run = " ".join(s.get("run", "") for s in verdict["steps"])
+    assert "|| line=" in run  # gh transitoire : nouvel essai au lieu d'un échec sous -e
     assert "--event push" in run and "github.event.pull_request.head.sha" in str(verdict)
 
 

@@ -354,7 +354,16 @@ la stack de référence ; le script refuse le projet `geostudio` et tout port oc
 scripts/replay/drill.sh                          # CI : ports 8180/8300/8200/9000
 DRILL_PORT_OFFSET=10000 scripts/replay/drill.sh  # poste de dev avec une stack déjà levée
 DRILL_FALSIFY=1 ...                              # auto-test : le drill DOIT échouer (sentinelle retirée)
+DRILL_IMAGE_TAG=v0.2.0 scripts/replay/drill.sh   # images publiées d'une release (défaut : edge)
+DRILL_BUILD=1 scripts/replay/drill.sh            # images construites depuis les sources (branche dev)
 ```
+
+Images : par défaut le drill tire les images **publiées** `ghcr.io/tlenenao/geostudio-*:edge`
+(`DRILL_IMAGE_TAG`, défaut `edge` = dernier merge sur `main`) ; un tag de release rejoue cette
+version. `DRILL_BUILD=1` ajoute `docker-compose.build.yml` et construit core/shell/postgis/minio et
+l'image de sauvegarde localement (à utiliser sur une branche autre que `main`). Attention : un
+`workflow_dispatch` hors `main`, ou pendant que `publish-edge` n'a pas fini, combine le compose du
+checkout et des images `edge` d'un autre commit — utiliser `DRILL_BUILD=1` ou un tag dans ce cas.
 
 Déroulé : stack OIDC réelle -> alice crée une carte -> sentinelle dans chacun des 8 buckets sauvegardés
 -> `backup.sh` réel (clé `age` jetable) -> sonde de fraîcheur (`.last_success`) -> `down -v` ->

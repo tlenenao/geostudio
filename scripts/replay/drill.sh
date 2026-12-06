@@ -113,7 +113,7 @@ echo "[drill] 0 : images ${DRILL_IMAGE_TAG}$([ "${DRILL_BUILD:-0}" = 1 ] && echo
 if [ "${DRILL_BUILD:-0}" = "1" ]; then
   "${DC[@]}" build postgis minio core shell >/dev/null
 else
-  "${DC[@]}" pull postgis minio core shell >/dev/null
+  "${DC[@]}" pull --quiet postgis minio core shell   # erreurs visibles (tag absent, ghcr indisponible)
 fi
 "${DC[@]}" up -d "${SERVICES[@]}"
 for s in postgis minio; do wait_healthy "$s"; done
@@ -124,7 +124,7 @@ echo "[drill] 1-2 : connexion alice (OIDC réel) + création d'une carte"
 oidc before
 
 echo "[drill] 3 : sentinelles dans les ${#BUCKETS[@]} buckets sauvegardés + backup réel (clé age jetable)"
-if [ "${DRILL_BUILD:-0}" = "1" ]; then docker build -q -t "$BK_IMAGE" deploy/backup >/dev/null; else docker pull -q "$BK_IMAGE" >/dev/null; fi
+if [ "${DRILL_BUILD:-0}" = "1" ]; then docker build -q -t "$BK_IMAGE" deploy/backup >/dev/null; else docker pull -q "$BK_IMAGE"; fi
 docker run --rm --entrypoint age-keygen "$BK_IMAGE" > "$KEY" 2>/dev/null
 RECIPIENT="$(grep '^# public key:' "$KEY" | awk '{print $4}')"
 [ -n "$RECIPIENT" ] || { echo "clé age non générée" >&2; exit 1; }
