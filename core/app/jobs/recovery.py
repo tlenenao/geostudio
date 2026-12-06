@@ -88,7 +88,8 @@ def purge_finished_jobs(
         return 0
     total = 0
     for _ in range(max_batches):
-        deleted = session.execute(_PURGE_FINISHED_JOBS_SQL, {"days": days, "batch": batch}).rowcount
+        result = session.execute(_PURGE_FINISHED_JOBS_SQL, {"days": days, "batch": batch})
+        deleted = result.rowcount  # type: ignore[attr-defined]
         session.commit()
         total += deleted
         if deleted < batch:
