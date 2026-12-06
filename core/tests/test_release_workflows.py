@@ -193,3 +193,16 @@ def test_release_gate_checks_every_version_source():
         str(s.get("run", "")) for j in _load("ci.yml")["jobs"].values() for s in j.get("steps", [])
     ]
     assert any(r.strip() == "python3 scripts/check_versions.py" for r in ci_runs)
+
+
+def test_trivy_gate_blocks_on_fixable_critical():
+    """SEC-11 : le rapport SARIF reste informatif ; une étape distincte bloque."""
+    gate = next(s for s in _steps() if s.get("name") == "Trivy (bloquant, CRITICAL corrigeable)")
+    assert str(gate["uses"]).startswith("aquasecurity/trivy-action@")
+    assert gate["if"] == "inputs.run_scans"
+    assert gate["with"]["severity"] == "CRITICAL"
+    assert gate["with"]["ignore-unfixed"] is True
+    assert gate["with"]["exit-code"] == "1"
+    assert gate["with"]["trivyignores"] == ".trivyignore"
+    assert "continue-on-error" not in gate
+    assert (REPO / ".trivyignore").exists()

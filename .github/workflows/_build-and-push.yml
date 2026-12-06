@@ -174,6 +174,22 @@ jobs:
           severity: CRITICAL,HIGH
           exit-code: "0"
 
+      # SEC-11 : porte bloquante, distincte du rapport SARIF ci-dessus. CRITICAL corrigeable
+      # seulement (ignore-unfixed) : une CVE sans correctif amont ne doit pas bloquer une
+      # release qu'aucune action de notre part ne débloque. Exceptions : .trivyignore (raison
+      # + date), jamais un continue-on-error. Les images sont déjà poussées et signées à ce
+      # stade : un échec rend la release rouge et bloque la suite (vérification, digests).
+      - name: Trivy (bloquant, CRITICAL corrigeable)
+        if: inputs.run_scans
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ghcr.io/tlenenao/${{ matrix.image }}:${{ inputs.image_tag }}
+          format: table
+          severity: CRITICAL
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          exit-code: "1"
+
       # SP-22, résidu de revue : un `continue-on-error: true` ici tolérait
       # *tout* échec, y compris un vrai rejet SARIF (403, catégorie
       # invalide) que l'on veut voir — ces étapes n'ont encore jamais tourné

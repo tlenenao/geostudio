@@ -83,5 +83,6 @@ Accepted and documented trade-offs, not vulnerabilities to report:
 
 Secret scanning (with push protection) and Dependabot security updates are **enabled** on this
 repository; CI runs CodeQL, gitleaks on the full git history, and Trivy on released images
-(blocking on fixable critical vulnerabilities). GitHub private vulnerability reporting was
+(a SARIF report stays informational; a separate step blocks the release on fixable CRITICAL
+vulnerabilities, with exceptions listed in `.trivyignore`). GitHub private vulnerability reporting was
 verified **not yet enabled** on 2026-12-06; it is a prerequisite of the `v0.2.1` tag.
