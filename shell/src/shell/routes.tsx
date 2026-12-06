@@ -98,9 +98,11 @@ const LlmGovernancePage = lazy(() =>
 const UsersAdminPage = lazy(() =>
   import("../pages/UsersAdminPage").then((m) => ({ default: m.UsersAdminPage })),
 );
-const KitGalleryPage = lazy(() =>
-  import("../pages/KitGalleryPage").then((m) => ({ default: m.KitGalleryPage })),
-);
+// UX-10 : galerie de développement absente du build de production. Vite remplace
+// import.meta.env.DEV statiquement : la branche et le chunk disparaissent du bundle.
+const KitGalleryPage = import.meta.env.DEV
+  ? lazy(() => import("../pages/KitGalleryPage").then((m) => ({ default: m.KitGalleryPage })))
+  : null;
 const UsagePage = lazy(() => import("../pages/UsagePage").then((m) => ({ default: m.UsagePage })));
 const SettingsPage = lazy(() =>
   import("../pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
@@ -385,7 +387,7 @@ function routeElements() {
             </RequirePrivilege>
           }
         />
-        <Route path="/internal/kit-gallery" element={<KitGalleryPage />} />
+        {KitGalleryPage && <Route path="/internal/kit-gallery" element={<KitGalleryPage />} />}
         <Route
           path="/tasks"
           element={
