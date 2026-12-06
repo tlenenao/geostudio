@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rate limiting is keyed on the verified user, never on the raw `Authorization` header;
   JWKS refetches are bounded (cooldown, backoff, short timeout).
 - Trivy blocks a release on fixable critical vulnerabilities; `/.well-known/security.txt` added.
+- MCP write tools require the `mcp:write` OAuth scope (realm, installer and copilot updated).
+- New accounts get the Reader role by default (`CORE_DEFAULT_ROLE`, default `reader`).
 
 ### Fixed
 
@@ -36,7 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `DATABASE_URL`.
 - `/internal/kit-gallery` is no longer part of the production build.
 - One version everywhere, checked by CI and by the release gate.
-- The restore drill, backup and restore share one bucket list.
+- The restore drill, backup and restore share one bucket list; a failed drill opens (or comments on)
+  a `restore-drill` issue.
 
 ## [0.2.0] - 2026-12-05
 
