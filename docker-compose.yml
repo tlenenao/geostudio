@@ -936,6 +936,8 @@ services:
       # (P17.01, j09b-007). Viewer = lecture seule des dashboards provisionnés.
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      # Sans lui, l'image garde admin/admin (formulaire de connexion derrière /admin/grafana).
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
     ports:
       - "127.0.0.1:${GRAFANA_HOST_PORT:-3001}:3000"
       - "127.0.0.1:4317:4317"

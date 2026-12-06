@@ -2681,6 +2681,16 @@ def test_every_empty_default_secret_is_generated_by_bootstrap_env():
     assert not missing, f"secrets à défaut vide non générés par bootstrap-env.sh : {missing}"
 
 
+def test_grafana_admin_password_is_generated_and_wired():
+    """L'image otel-lgtm garde admin/admin sans GF_SECURITY_ADMIN_PASSWORD (joignable derrière la
+    passerelle /admin/grafana) ; l'API d'alerting (alerte injectée de la CI) en a besoin."""
+    env = services(BASE)["otel-lgtm"]["environment"]
+    assert env["GF_SECURITY_ADMIN_PASSWORD"] == "${GRAFANA_ADMIN_PASSWORD:-}"
+    assert "GRAFANA_ADMIN_PASSWORD" in BOOTSTRAP_ENV_SH.read_text()
+    assert "GRAFANA_ADMIN_PASSWORD" in INSTALL_SH.read_text()
+    assert "GRAFANA_ADMIN_PASSWORD" in documented_env_vars(include_commented=False)
+
+
 def test_release_tag_images_and_deployed_revision_move_together():
     """P08.01 : le playbook clone le tag `geostudio_version` (pas `main`), le
     passe à l'installeur, les group_vars suivent GEOSTUDIO_VERSION de

@@ -15,6 +15,7 @@ lisant le script en entier avant d'écrire ces tests)."""
 
 import os
 import pathlib
+import re
 import shutil
 import stat
 import subprocess
@@ -166,7 +167,10 @@ def install_workdir(tmp_path):
     shutil.copy(INSTALL_SH, work / "scripts/install.sh")
     (work / "scripts/lib").mkdir()
     shutil.copy(REPO / "scripts/lib/common.sh", work / "scripts/lib/common.sh")
-    shutil.copy(ENV_EXAMPLE, work / ".env")
+    text = ENV_EXAMPLE.read_text()
+    for var in ("PG_PASSWORD", "MINIO_PASSWORD", "KC_PASSWORD"):
+        text = re.sub(rf"^{var}=.*$", f"{var}=fixture-{var.lower()}-0123456789", text, flags=re.M)
+    (work / ".env").write_text(text)
     (work / "deploy/sizing").mkdir(parents=True)
     shutil.copy(REPO / "deploy/sizing/presets.env", work / "deploy/sizing/presets.env")
     return work
@@ -849,3 +853,27 @@ def test_install_proxy_default_trusts_loopback_and_docker_bridges_only(
     )
     assert result.returncode == 0, result.stderr
     assert "TRUSTED_PROXY_IPS=127.0.0.1/32,172.16.0.0/12" in _env(install_workdir)
+
+
+def test_install_refuses_example_secrets_left_in_env(install_workdir, fake_bin_path):
+    env_path = install_workdir / ".env"
+    env_path.write_text(
+        re.sub(
+            r"^PG_PASSWORD=.*$",
+            "PG_PASSWORD=ChangezMoiImmediatement!",
+            env_path.read_text(),
+            flags=re.M,
+        )
+    )
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 1
+    assert "PG_PASSWORD vaut une valeur d'exemple" in result.stderr
+    assert " up " not in log
+
+
+def test_install_generates_a_grafana_admin_password(install_workdir, fake_bin_path):
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    lines = (install_workdir / ".env").read_text().splitlines()
+    values = dict(line.split("=", 1) for line in lines if "=" in line)
+    assert len(values["GRAFANA_ADMIN_PASSWORD"]) >= 32

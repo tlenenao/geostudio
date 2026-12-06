@@ -208,6 +208,26 @@ ensure_env_file() {
 
 ensure_env_file
 
+refuse_example_secrets() {
+  # Rapport 02 § 5 : un .env recopié à la main depuis .env.example garde des mots de passe
+  # publics. Refus plutôt que régénération : si la stack a déjà tourné, Postgres/MinIO/Keycloak
+  # ont été initialisés avec cette valeur et la changer seule les rendrait injoignables.
+  local var value
+  for var in PG_PASSWORD MINIO_PASSWORD KC_PASSWORD; do
+    value="$(env_value "$var")"
+    case "$value" in
+      ""|*ChangezMoi*)
+        echo "✗ ${var} vaut une valeur d'exemple ou vide dans .env." >&2
+        echo "  Remplacez-la par un secret fort (openssl rand -base64 32) ; si la stack a déjà" >&2
+        echo "  tourné avec elle, changez-la aussi dans le service concerné avant de relancer." >&2
+        exit 1
+        ;;
+    esac
+  done
+}
+
+refuse_example_secrets
+
 persist_compose_settings() {
   set_env_var COMPOSE_FILE "$(IFS=:; echo "${COMPOSE_FILES_LIST[*]}")"
   set_env_var COMPOSE_PROFILES "$(IFS=,; echo "${SELECTED_PROFILES[*]+"${SELECTED_PROFILES[*]}"}")"
@@ -220,7 +240,7 @@ ensure_hmac_secrets() {
   # .env antérieur à bootstrap-env.sh les a vides (défaut compose `:-`) ;
   # les générer ici sans toucher à une valeur déjà posée (P08.06).
   local var
-  for var in CORE_EXPORT_TOKEN_SECRET CORE_SHARE_LINK_TOKEN_SECRET CORE_ADMIN_TOOLS_TOKEN_SECRET; do
+  for var in CORE_EXPORT_TOKEN_SECRET CORE_SHARE_LINK_TOKEN_SECRET CORE_ADMIN_TOOLS_TOKEN_SECRET GRAFANA_ADMIN_PASSWORD; do
     if ! grep -Eq "^${var}=.+" .env; then
       set_env_var "$var" "$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 40)"
     fi
