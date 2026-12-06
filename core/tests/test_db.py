@@ -37,11 +37,9 @@ def test_make_engine_disables_psycopg_autoprepare_on_postgres(monkeypatch):
     assert captured["connect_args"] == {"prepare_threshold": None}
 
 
-def test_init_db_creates_all_tables_on_sqlite():
-    """create_all() must still run for the SQLite fast-test/dev path: every
-    other test in the suite relies on init_db() populating the schema on an
-    in-memory SQLite engine."""
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_core_db_schema_is_present_and_usable(core_db):
+    """Le schéma du cœur est posé par `_core_schema` (init_db ne fait plus rien hors SQLite)."""
+    engine = make_engine(core_db)
     try:
         init_db(engine)
 

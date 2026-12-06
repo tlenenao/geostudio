@@ -54,7 +54,7 @@ def test_problem_body_carries_the_catalogued_code():
     assert b'"code":"conflict"' in response.body
 
 
-def test_api_error_code_reaches_the_client():
+def test_api_error_code_reaches_the_client(core_db):
     from app.main import create_app
 
     app = create_app()
@@ -70,7 +70,7 @@ def test_api_error_code_reaches_the_client():
     assert (body["status"], body["code"], body["type"]) == (409, "conflict", "about:blank")
 
 
-def test_unknown_route_still_answers_not_found():
+def test_unknown_route_still_answers_not_found(core_db):
     from app.main import create_app
 
     body = TestClient(create_app()).get("/v1/n-existe-pas").json()
@@ -118,7 +118,7 @@ def test_problem_responses_are_built_by_problem_only():
     )
 
 
-def test_quota_response_carries_code_and_keeps_its_type():
+def test_quota_response_carries_code_and_keeps_its_type(core_db):
     from app.main import create_app
     from app.quotas.service import QuotaExceededError
 

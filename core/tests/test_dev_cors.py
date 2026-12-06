@@ -15,7 +15,7 @@ PREFLIGHT = {
 }
 
 
-def test_preflight_from_listed_dev_origin_allows_authorization(monkeypatch):
+def test_preflight_from_listed_dev_origin_allows_authorization(core_db, monkeypatch):
     monkeypatch.setenv("CORE_CORS_ALLOWED_ORIGINS", f"{SHELL}, http://127.0.0.1:8300")
     r = TestClient(create_app()).options("/v1/me", headers={"Origin": SHELL, **PREFLIGHT})
     assert r.status_code == 200
@@ -23,7 +23,7 @@ def test_preflight_from_listed_dev_origin_allows_authorization(monkeypatch):
     assert "authorization" in r.headers["access-control-allow-headers"].lower()
 
 
-def test_simple_response_exposes_the_headers_the_shell_reads(monkeypatch):
+def test_simple_response_exposes_the_headers_the_shell_reads(core_db, monkeypatch):
     monkeypatch.setenv("CORE_CORS_ALLOWED_ORIGINS", SHELL)
     r = TestClient(create_app()).get("/health", headers={"Origin": SHELL})
     assert r.headers["access-control-allow-origin"] == SHELL
@@ -32,7 +32,7 @@ def test_simple_response_exposes_the_headers_the_shell_reads(monkeypatch):
         assert h in exposed, h
 
 
-def test_unlisted_origin_gets_no_cors_and_appexport_preflight_is_untouched(monkeypatch):
+def test_unlisted_origin_gets_no_cors_and_appexport_preflight_is_untouched(core_db, monkeypatch):
     monkeypatch.setenv("CORE_CORS_ALLOWED_ORIGINS", SHELL)
     monkeypatch.setenv("CORE_APPEXPORT_ENABLED", "true")
     client = TestClient(create_app())
@@ -46,13 +46,13 @@ def test_unlisted_origin_gets_no_cors_and_appexport_preflight_is_untouched(monke
     assert r.status_code == 204 and r.headers["access-control-allow-origin"] == "*"
 
 
-def test_no_cors_when_unset(monkeypatch):
+def test_no_cors_when_unset(core_db, monkeypatch):
     monkeypatch.delenv("CORE_CORS_ALLOWED_ORIGINS", raising=False)
     r = TestClient(create_app()).options("/v1/me", headers={"Origin": SHELL, **PREFLIGHT})
     assert "access-control-allow-origin" not in r.headers
 
 
-def test_version_comes_from_the_deployed_tag(monkeypatch):
+def test_version_comes_from_the_deployed_tag(core_db, monkeypatch):
     monkeypatch.setenv("GEOSTUDIO_VERSION", "v0.2.0")
     assert create_app().version == "0.2.0"
     monkeypatch.delenv("GEOSTUDIO_VERSION")
@@ -62,7 +62,7 @@ def test_version_comes_from_the_deployed_tag(monkeypatch):
     assert create_app().version == _core_version() != "dev"
 
 
-def test_swagger_ui_fetches_the_schema_relatively():
+def test_swagger_ui_fetches_the_schema_relatively(core_db):
     """Derrière Traefik (`/api` retiré), une URL absolue `/openapi.json`
     tombait sur le shell."""
     html = TestClient(create_app()).get("/docs").text
@@ -80,7 +80,7 @@ def test_swagger_ui_fetches_the_schema_relatively():
         "CORE_QUOTA_MAX_ACTIVE_RUNS_PER_TENANT",
     ],
 )
-def test_malformed_quota_fails_fast_naming_the_variable(monkeypatch, var):
+def test_malformed_quota_fails_fast_naming_the_variable(core_db, monkeypatch, var):
     monkeypatch.setenv(var, "10GB")
     # CORE-06 : refusé dès la lecture typée de la configuration (nomme le champ en minuscules).
     with pytest.raises(ValidationError, match=var.lower()):

@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """AUD-153 : le corps d'une soumission publique est refusé AVANT le parsing multipart."""
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+
+pytestmark = pytest.mark.usefixtures("core_db")
 
 
 def _client(monkeypatch):

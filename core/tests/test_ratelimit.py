@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import duckdb
+import pytest
 from fastapi.testclient import TestClient
 
 from app.features import routes as features_routes
@@ -11,6 +12,8 @@ from app.ratelimit.limiter import (
     remember_verified_caller,
     route_group,
 )
+
+pytestmark = pytest.mark.usefixtures("core_db")
 
 
 def _fake_duckdb_factory():
@@ -270,7 +273,7 @@ def test_share_link_key_ignores_token_and_authorization():
     assert a != caller_key(None, "5.6.7.8", "share-link", "/v1/share-links/tok1")
 
 
-def test_share_link_budget_is_per_ip_and_not_bypassed_by_varying_tokens(monkeypatch):
+def test_share_link_budget_is_per_ip_and_not_bypassed_by_varying_tokens(core_db, monkeypatch):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.setenv("CORE_TRUSTED_PROXIES", "*")
     client = TestClient(create_app(), raise_server_exceptions=False)
@@ -292,7 +295,7 @@ def test_route_group_covers_geocode_with_its_own_budget():
     assert _BUDGETS["geocode"] == 60
 
 
-def test_forwarded_for_is_honoured_from_a_trusted_proxy(monkeypatch):
+def test_forwarded_for_is_honoured_from_a_trusted_proxy(core_db, monkeypatch):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.delenv("CORE_TRUSTED_PROXIES", raising=False)
     # 10.1.2.3 : dans 10.0.0.0/8 (défaut), donc proxy de confiance.
@@ -307,7 +310,7 @@ def test_forwarded_for_is_honoured_from_a_trusted_proxy(monkeypatch):
     assert other.status_code != 429  # IP client distincte → budget frais
 
 
-def test_forwarded_for_is_ignored_from_an_untrusted_peer(monkeypatch):
+def test_forwarded_for_is_ignored_from_an_untrusted_peer(core_db, monkeypatch):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.delenv("CORE_TRUSTED_PROXIES", raising=False)
     # Pair public : l'en-tête forgé ne doit PAS renouveler le budget.

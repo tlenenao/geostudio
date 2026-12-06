@@ -3,6 +3,7 @@
 ce conftest porte aussi l'infra PostGIS (`pg_engine`…) et la clé de test fixe du coffre
 de secrets (SP-15e, ci-dessous)."""
 
+import gc
 import os
 import re
 import weakref
@@ -288,7 +289,11 @@ def _core_schema(pg_engine_with_procrastinate_schema):
             .all()
         )
     tables = [t.name for t in Base.metadata.sorted_tables] + list(procrastinate)
-    truncate = text("TRUNCATE " + ", ".join(f'"{t}"' for t in tables) + " RESTART IDENTITY CASCADE")
+    # Un TRUNCATE de ~100 tables coûte ~0,5 s (E/S) : on ne vide que les tables non vides.
+    probe = text(
+        " UNION ALL ".join(f"SELECT '{t}' WHERE EXISTS (SELECT 1 FROM \"{t}\")" for t in tables)
+    )
+    truncate = (probe, tables)
     return engine, truncate
 
 
@@ -296,8 +301,13 @@ def _core_schema(pg_engine_with_procrastinate_schema):
 def core_db(_core_schema, test_db_url, monkeypatch):
     """CORE-05 : base PostGIS vierge pour un test (remplace sqlite+pysqlite:///:memory:)."""
     engine, truncate = _core_schema
+    probe, _ = truncate
     with engine.begin() as conn:
-        conn.execute(truncate)
+        dirty = conn.execute(probe).scalars().all()
+        if dirty:
+            conn.execute(
+                text("TRUNCATE " + ", ".join(f'"{t}"' for t in dirty) + " RESTART IDENTITY CASCADE")
+            )
     monkeypatch.setenv("DATABASE_URL", test_db_url)
     opened: weakref.WeakSet[Engine] = weakref.WeakSet()
 
@@ -306,11 +316,32 @@ def core_db(_core_schema, test_db_url, monkeypatch):
 
     # Chaque create_app()/make_engine() du test ouvre son propre pool : sans dispose(), des
     # centaines de tests épuisent max_connections du conteneur de test.
+    pids: set[int] = set()
+
+    def _track_pid(dbapi_connection, _record):
+        pids.add(dbapi_connection.info.backend_pid)
+
     event.listen(Engine, "engine_connect", _track)
+    event.listen(Engine, "connect", _track_pid)
     try:
         yield test_db_url
     finally:
         event.remove(Engine, "engine_connect", _track)
+        event.remove(Engine, "connect", _track_pid)
+        gc.collect()  # une Session non fermée rend sa connexion au pool au ramasse-miettes
         for other in list(opened):
             if other is not engine:
                 other.dispose()
+        # Une connexion encore « idle in transaction » (session fuitée par le test) bloquerait le
+        # TRUNCATE du test suivant : on ne coupe QUE les connexions ouvertes par ce test, dans ce
+        # processus (jamais celles d'une autre session sur la base partagée).
+        if pids:
+            with engine.begin() as conn:
+                conn.execute(
+                    text(
+                        "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                        "WHERE pid = ANY(:pids) AND datname = current_database() "
+                        "AND state = 'idle in transaction'"
+                    ),
+                    {"pids": list(pids)},
+                )

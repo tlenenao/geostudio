@@ -207,7 +207,7 @@ def test_example_values_are_tolerated_in_development(monkeypatch):
     reject_example_values(Settings())
 
 
-def test_create_app_refuses_example_values(monkeypatch):
+def test_create_app_refuses_example_values(core_db, monkeypatch):
     from app.main import create_app
 
     monkeypatch.setenv("CORE_ENV", "production")

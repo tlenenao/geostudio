@@ -3,9 +3,12 @@
 /health et le montage /mcp restent hors versionnement (contrats externes à
 protocole fixe : healthcheck Docker, découverte OAuth MCP)."""
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+
+pytestmark = pytest.mark.usefixtures("core_db")
 
 
 def _client(monkeypatch):
