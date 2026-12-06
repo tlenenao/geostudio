@@ -37,7 +37,9 @@ porte un paramètre `unit` :
 `meters` exige un SRID connu (sinon : déclarer le SRID avec `transform.setSrid`).
 Les opérations de surface (`cleanAreaGapsOverlaps`, `amalgamateAreas`) en `meters`
 travaillent dans un repère unique centré sur l'emprise de l'entrée : elles refusent une
-emprise de plus de 500 km de rayon ou traversant l'antiméridien (découper l'entrée ou
+emprise de plus de 1 000 km de rayon (la France
+métropolitaine, Corse comprise, en fait environ 800 ; un `groupBy` n'y change rien : c'est
+l'emprise de toute l'entrée qui compte) ou traversant l'antiméridien (découper l'entrée ou
 passer `unit='native'`). `chop` sans `maxLength` (découpe au nombre de sommets) n'a pas
 de distance et s'exécute en natif.
 Les pipelines enregistrés avant la v0.3 ont été figés en `native` par la migration 0200 :

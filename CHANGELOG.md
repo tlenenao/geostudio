@@ -20,10 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   creates the scope on existing instances; run it again after upgrading.
 - **Deterministic pipeline sampling and write order** (DATA-02). `transform.sampler` `random`
   now draws a different sample for a given seed (seeded hash of the stable key — first column
-  when unique —, else of the whole row, instead of reservoir sampling; reproducible for a given DuckDB version, a DuckDB upgrade may change it).
+  when unique —, else of the whole row, instead of reservoir sampling; reproducible for a
+  given DuckDB version, a DuckDB upgrade may change it).
   `first` and `everyNth` follow the upstream `transform.sort` order (carried through filters,
   attribute calculations and 1:1 geometry transforms; a Hilbert order stays the one computed
-  on the geometry at sort time), otherwise the stable key (first
+  on the geometry at sort time; a `transform.testFilter` placed after a geometry-rewriting
+  operation falls back to the stable key), otherwise the stable key (first
   column when unique, else the whole row) instead of the physical read order. Every writer
   except `writer.dataset` (`writer.collection` — the first occurrence of a duplicated key wins
   in `upsert`/`update` —, `writer.export`, file, message and Postgres update/delete writers)
@@ -34,9 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `neighborFinder`, `cleanAreaGapsOverlaps`, `amalgamateAreas`, `chop`, and the Analysis widget
   `simplify` tool. Stored pipelines are pinned to `unit: "native"` by migration 0200 (unchanged
   results); new nodes default to meters. Area operations in meters (`cleanAreaGapsOverlaps`,
-  `amalgamateAreas`) refuse an input extent wider than 500 km in radius or crossing the
-  antimeridian (the error suggests `unit='native'`). Downgrading 0200 drops the `unit` key
-  (meter nodes become native).
+  `amalgamateAreas`) refuse an input extent wider than 1,000 km in radius (+0.41 % area error;
+  metropolitan France fits) or crossing the antimeridian (the error suggests `unit='native'`).
+  Downgrading 0200 drops the `unit` key (meter nodes become native).
 
 ### Upgrade notes
 

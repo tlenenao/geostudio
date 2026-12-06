@@ -316,7 +316,7 @@ class TransformCleanAreaGapsOverlapsParams(_Strict):
     unit: DistanceUnit = Field(
         "meters",
         description="meters = mètres et m² au sol (défaut, repère azimutal local unique : "
-        "emprise d'au plus 500 km de rayon, hors antiméridien) ; native = unités du CRS "
+        "emprise d'au plus 1 000 km de rayon, hors antiméridien) ; native = unités du CRS "
         "d'entrée.",
     )
     groupBy: list[str] = Field(default_factory=list)
@@ -447,7 +447,7 @@ class TransformAmalgamateAreasParams(_Strict):
     unit: DistanceUnit = Field(
         "meters",
         description="meters = mètres et m² au sol (défaut, repère azimutal local unique : "
-        "emprise d'au plus 500 km de rayon, hors antiméridien) ; native = unités du CRS "
+        "emprise d'au plus 1 000 km de rayon, hors antiméridien) ; native = unités du CRS "
         "d'entrée.",
     )
     groupBy: list[str] = Field(default_factory=list)

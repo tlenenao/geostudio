@@ -34,9 +34,11 @@ M_PER_DEG_LON_EQUATOR = 111_319.0
 # Grille (m) des opérations ensemblistes exécutées dans le repère métrique (snap-rounding GEOS).
 METRIC_GRID_M = 1e-6
 # Rayon maximal (m) de l'emprise d'une op topologique en repère aeqd unique : échelle
-# tangentielle (donc aire) ρ/sin ρ ≈ 1 + ρ²/6, ρ = r/6 371 km — +0,10 % à 500 km (+11 % à
-# 5 000 km). Au-delà, un seuil en m² dépendrait des autres lignes de l'entrée (revue T12, I2).
-METRIC_FRAME_MAX_RADIUS_M = 500_000.0
+# tangentielle (donc aire) ρ/sin ρ ≈ 1 + ρ²/6, ρ = r/6 371 km — +0,41 % à 1 000 km (mesuré :
+# aire et distance d'un carré de 5 km, +0,413 %/+0,411 % ; +11 % à 5 000 km). 1 000 km couvre la
+# France métropolitaine Corse comprise (rayon ≈ 795 km, re-revue m-d). Au-delà, un seuil en m²
+# dépendrait des autres lignes de l'entrée (revue T12, I2).
+METRIC_FRAME_MAX_RADIUS_M = 1_000_000.0
 _GEOD = Geod(ellps="WGS84")
 
 _AEQD = (
@@ -151,7 +153,7 @@ def run_in_local_metric_frame(
     emprise refusée au-delà de `METRIC_FRAME_MAX_RADIUS_M` de rayon (ou traversant
     l'antiméridien) — exact pour une emprise de quelques centaines de km."""
     # ponytail: un seul centre pour toute l'entrée — échelle tangentielle et aire ρ/sin ρ
-    # (+0,1 % à 500 km, garde pour les op topologiques ; chop/densify, ligne à ligne et
+    # (+0,4 % à 1 000 km, garde pour les op topologiques ; chop/densify, ligne à ligne et
     # conservatrices, non gardées) ; découper par tuiles si des couvertures continentales
     # l'exigent.
     src = f"'EPSG:{int(srid)}'"

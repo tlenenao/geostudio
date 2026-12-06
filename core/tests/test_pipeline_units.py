@@ -545,7 +545,7 @@ def test_topological_metric_ops_refuse_a_too_wide_extent(op, far):
     """Revue T12, I2 : repère aeqd unique faux au-delà de quelques centaines de km (aire
     +10 % à 5 000 km) — refus explicite plutôt qu'un seuil en m² dépendant des autres lignes."""
     params = {"maxGapArea": 2500.0} if op.endswith("Overlaps") else {"distance": 10.0}
-    with pytest.raises(PipelineRuntimeError, match="500 km de rayon.*unit='native'"):
+    with pytest.raises(PipelineRuntimeError, match="1000 km de rayon.*unit='native'"):
         _execute(op, params, [*_DEPT, *far])
     assert _execute(op, {**params, "unit": "native"}, [*_DEPT, *far])
 
@@ -562,6 +562,14 @@ def test_topological_metric_ops_accept_a_regional_extent():
     assert len(_execute("transform.amalgamateAreas", {"distance": 20.0}, [*_DEPT, *corner])) == 2
     assert len(_execute("transform.cleanAreaGapsOverlaps", {"maxGapArea": 2500.0},
                         [*_DEPT, *corner])) == 3  # fmt: skip
+
+
+def test_topological_metric_ops_accept_metropolitan_france():
+    """Re-revue m-d : borne à 1 000 km (+0,41 % d'aire), la France métropolitaine Corse
+    comprise (emprise -4,8..9,6 × 41,3..51,1, rayon ≈ 795 km) passe en mètres."""
+    france = [_rect_deg(-4.8, 48.4, 0.001, 0.001), _rect_deg(9.6, 41.3, 0.001, 0.001),
+              _rect_deg(2.4, 51.1, 0.001, 0.001)]  # fmt: skip
+    assert len(_execute("transform.amalgamateAreas", {"distance": 20.0}, [*_DEPT, *france])) == 4
 
 
 def test_chop_by_vertices_only_needs_no_srid_and_stays_native():
