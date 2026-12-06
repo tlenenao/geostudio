@@ -14,6 +14,9 @@ appel d'outil est **audité** (`mcp.tool_call`).
   Keycloak et présente un jeton dont l'audience est `CORE_MCP_AUDIENCE`
   (`geostudio-mcp`). Les jetons de l'API REST ne sont **pas** valides ici, et
   inversement.
+- **Écriture** : un agent doit demander le scope `mcp:write` (écran de consentement
+  Keycloak) ; sans lui, seuls les outils de lecture répondent (`[403] scope OAuth
+  « mcp:write » requis`). Le copilote intégré le demande d'office.
 - **URL publique** : `CORE_BASE_URL` / `PUBLIC_BASE_URL` doivent être l'URL
   joignable de l'extérieur, sinon la découverte OAuth échoue.
 

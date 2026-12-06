@@ -65,6 +65,12 @@ if [ "$1" = "compose" ]; then
               else
                 echo "[{\"id\":\"shell-client-fake-id\"}]"
               fi
+            elif [ "$resource" = "client-scopes" ]; then
+              if [ "${FAKE_KC_MCP_WRITE_EXISTS:-0}" = "1" ]; then
+                echo '[{"id":"existing-mcp-write-id","name":"mcp:write"}]'
+              else
+                echo "[]"
+              fi
             elif printf '%s' "$*" | grep -q "username=alice"; then
               echo "[{\"id\":\"alice-fake-id\"}]"
             elif printf '%s' "$*" | grep -q "username=bob"; then
@@ -89,6 +95,10 @@ if [ "$1" = "compose" ]; then
             exit 0
             ;;
           create)
+            if printf '%s' "$*" | grep -q "client-scopes"; then
+              cat >/dev/null
+              echo "mcp-write-fake-id"
+            fi
             exit 0
             ;;
           *)
@@ -142,6 +152,8 @@ elif filt == ".[0].id":
 elif filt == ".Self.DNSName // empty":
     value = data.get("Self", {}).get("DNSName")
     print(value if value else "")
+elif filt == '.[] | select(.name == "mcp:write") | .id':
+    print("\\n".join(s["id"] for s in data if s.get("name") == "mcp:write"))
 else:
     sys.exit(f"fake jq: unsupported filter {filt!r}")
 """
@@ -574,3 +586,26 @@ def test_install_keeps_development_and_warns_on_a_local_host(install_workdir, fa
     assert result.returncode == 0, result.stderr
     assert "CORE_ENV=development" in (install_workdir / ".env").read_text().splitlines()
     assert "CORE_ENV=development conservé" in result.stderr
+
+
+def test_install_creates_and_attaches_the_mcp_write_scope(install_workdir, fake_bin_path):
+    """GEO-05 : le realm n'est importé qu'au premier boot ; une instance existante doit
+    recevoir le scope mcp:write, sinon le copilote perd l'écriture."""
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "get client-scopes -r geostudio" in log
+    assert "create client-scopes -r geostudio -f - -i" in log
+    assert (
+        "update clients/shell-client-fake-id/optional-client-scopes/mcp-write-fake-id -r geostudio"
+        in log
+    )
+    assert "update default-optional-client-scopes/mcp-write-fake-id -r geostudio" in log
+
+
+def test_install_reuses_an_existing_mcp_write_scope(install_workdir, fake_bin_path):
+    result, log = _run_install(
+        install_workdir, fake_bin_path, extra_env={"FAKE_KC_MCP_WRITE_EXISTS": "1"}
+    )
+    assert result.returncode == 0, result.stderr
+    assert "create client-scopes" not in log
+    assert "optional-client-scopes/existing-mcp-write-id -r geostudio" in log

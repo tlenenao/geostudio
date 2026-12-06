@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const oidc = { signinSilent: vi.fn() };
 vi.mock("react-oidc-context", () => ({ useAuth: () => oidc }));
 
-const MCP_SCOPE = "openid profile email geostudio-mcp-audience";
+const MCP_SCOPE = "openid profile email geostudio-mcp-audience mcp:write";
 
 beforeEach(() => {
   oidc.signinSilent.mockReset();

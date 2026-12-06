@@ -2966,3 +2966,20 @@ def test_production_images_do_not_embed_the_whole_scripts_directory(dockerfile):
     for name in re.findall(r"scripts/(\S+\.py)", copied[0]):
         assert not name.startswith(("spike_", "measure_", "audit_")), name
         assert (REPO / "core/scripts" / name).is_file(), name
+
+
+REALM_JSON = REPO / "deploy/keycloak/geostudio-realm.json"
+
+
+def test_realm_declares_mcp_write_as_an_optional_consented_scope():
+    """GEO-05 : écrire via /mcp exige `mcp:write`, consenti explicitement par un agent
+    externe ; jamais un scope par défaut (sinon tout client l'aurait sans le demander)."""
+    realm = json.loads(REALM_JSON.read_text())
+    scope = next(s for s in realm["clientScopes"] if s["name"] == "mcp:write")
+    assert scope["protocol"] == "openid-connect"
+    assert scope["attributes"]["include.in.token.scope"] == "true"
+    assert scope["attributes"]["display.on.consent.screen"] == "true"
+    assert "mcp:write" in realm["defaultOptionalClientScopes"]
+    assert "mcp:write" not in realm["defaultDefaultClientScopes"]
+    shell = next(c for c in realm["clients"] if c["clientId"] == "geostudio-shell")
+    assert "mcp:write" in shell["optionalClientScopes"]
