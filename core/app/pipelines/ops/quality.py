@@ -137,8 +137,8 @@ class TransformSpatialJoinParams(BaseModel):
     outputGeometry: Literal["left", "intersection"] = "left"
     unit: DistanceUnit = Field(
         "meters",
-        description="Unité de `distance`/`maxDistance` et de la distance rapportée : "
-        "meters = mètres au sol (défaut) ; native = unité du CRS d'entrée.",
+        description="Unité de `distance` (prédicat dwithin seulement ; ignorée par les "
+        "autres prédicats) : meters = mètres au sol (défaut) ; native = unité du CRS d'entrée.",
     )
 
     @model_validator(mode="after")

@@ -148,8 +148,10 @@ def compile_neighbor_finder(
             else ""
         )
         drop = '"__i", __gs_g4, __gs_aeqd'
-    # ponytail: produit croisé O(n²) borné par la fenêtre quand maxDistance est posé ; index
-    # spatial (R-tree) si des entrées de plusieurs dizaines de milliers de lignes l'exigent.
+    # ponytail: produit croisé O(n²) borné par la fenêtre quand maxDistance est posé ; sans
+    # maxDistance (≤ 5 000 lignes, pre_check), n² paires à 2 ST_Transform chacune en mètres
+    # (aucun préfiltre en degrés n'est correct pour un plus-proche-voisin). Index spatial
+    # (R-tree) si des entrées de plusieurs dizaines de milliers de lignes l'exigent.
     return (
         f"WITH b AS {src}, "
         f'pairs AS (SELECT a."__i" AS s, c."__i" AS n, {dist} AS d '

@@ -102,15 +102,19 @@ def test_round_coordinates_in_meters_never_moves_a_point_further_than_the_grid()
         assert d <= 1.0, (i, d)
 
 
-@pytest.mark.parametrize(
-    ("op", "params"),
-    [("transform.simplify", {"tolerance": 5}), ("transform.roundCoordinates", {"gridSize": 1})],
-)
-def test_meters_keeps_null_and_empty_geometries(op, params):
-    out = _run(op, params, [None, "GEOMETRYCOLLECTION EMPTY", "POINT(10 60)"])
-    assert out[0][-1] is None
-    assert out[1][-1] == "GEOMETRYCOLLECTION EMPTY"
-    assert out[2][-1] is not None
+def test_simplify_meters_keeps_null_and_empty_geometries():
+    """`POINT EMPTY` : seul cas où le CASE de metric_geometry_select change le résultat
+    (sans lui, l'aller-retour aeqd rend `POINT Z EMPTY`)."""
+    wkts = [None, "GEOMETRYCOLLECTION EMPTY", "POINT EMPTY", "POINT(10 60)"]
+    out = _run("transform.simplify", {"tolerance": 5}, wkts)
+    assert [r[-1] for r in out[:3]] == [None, "GEOMETRYCOLLECTION EMPTY", "POINT EMPTY"]
+    assert out[3][-1] is not None
+
+
+def test_round_coordinates_meters_keeps_null_and_empty_geometries():
+    """Non-régression (ST_ReducePrecision direct, pas de CASE à protéger)."""
+    out = _run("transform.roundCoordinates", {"gridSize": 1}, [None, "GEOMETRYCOLLECTION EMPTY"])
+    assert [r[-1] for r in out] == [None, "GEOMETRYCOLLECTION EMPTY"]
 
 
 def test_simplify_meters_in_projected_crs():
@@ -163,15 +167,51 @@ def test_spatial_join_dwithin_is_in_ground_meters():
     assert [r[1] for r in out] == ["east"]  # colonnes : id, join_name, wkt
 
 
-@settings(max_examples=40, deadline=None)
+# Revue T10 : pôle (P0 à -89,99°, voisin à 300 m) et antiméridien (voisin à 900 m de l'autre
+# côté de ±180°), rayon au-delà de la distance — le préfiltre en degrés ne doit rien perdre.
+EDGE_CASES = [
+    ((10.0, -89.99), 45.0, 300.0, 500.0),
+    ((10.0, 89.99), 200.0, 300.0, 500.0),
+    ((179.9995, 0.0), 90.0, 900.0, 1000.0),
+    ((-179.9995, 0.0), 270.0, 900.0, 1000.0),
+    ((179.9995, 60.0), 90.0, 900.0, 1000.0),
+]
+
+
+@pytest.mark.parametrize(("p0", "az", "dist", "radius"), EDGE_CASES)
+def test_dwithin_meters_at_poles_and_antimeridian(p0, az, dist, radius):
+    other = GEOD.fwd(p0[0], p0[1], az, dist)[:2]
+    out = _run(
+        "transform.spatialJoin",
+        {"predicate": "dwithin", "distance": radius, "match": "all", "how": "inner"},
+        [_pt(p0)],
+        join=[("o", _pt(other))],
+    )
+    assert [r[1] for r in out] == ["o"]
+
+
+@pytest.mark.parametrize(("p0", "az", "dist", "radius"), EDGE_CASES)
+def test_neighbor_finder_max_distance_at_poles_and_antimeridian(p0, az, dist, radius):
+    other = GEOD.fwd(p0[0], p0[1], az, dist)[:2]
+    params = {"count": 1, "maxDistance": radius}
+    out = _run("transform.neighborFinder", params, [_pt(p0), _pt(other)])
+    row = dict(zip(_NF_COLS, out[0], strict=True))
+    assert row["neighbor_index"] is not None
+    assert math.isclose(row["neighbor_distance"], dist, rel_tol=1e-4)
+
+
+@settings(max_examples=60, deadline=None, derandomize=True, database=None)
 @given(
-    st.floats(-60, 60),
-    st.floats(-170, 170),
+    st.floats(-89.999, 89.999) | st.sampled_from([-89.99, 89.99]),
+    st.floats(-180, 180) | st.sampled_from([-179.9995, 179.9995]),
     st.floats(0, 360),
     st.floats(10, 20_000),
-    st.floats(10, 20_000),
+    st.floats(0.9, 1.1),
 )
-def test_dwithin_meters_agrees_with_geod(lat, lon, az, dist, radius):
+def test_dwithin_meters_agrees_with_geod(lat, lon, az, radius, ratio):
+    """Distances concentrées sur la frontière (dist = rayon × [0,9 ; 1,1]), latitudes et
+    longitudes extrêmes comprises ; graine fixe (reproductible)."""
+    dist = radius * ratio
     assume(abs(dist - radius) > 1e-3 * radius)
     other = GEOD.fwd(lon, lat, az, dist)[:2]
     out = _run(

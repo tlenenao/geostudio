@@ -92,16 +92,22 @@ def metric_geometry_select(
 
 
 def degree_window_sql(g4: str, meters: float) -> str:
-    """Enveloppe EPSG:4326 contenant tout point à moins de `meters` de `g4` (préfiltre
-    conservateur d'un prédicat en mètres)."""
-    # ponytail: antiméridien non géré (fenêtre non repliée) ; replier si des données
-    # traversent ±180°.
+    """Fenêtre EPSG:4326 contenant tout point à moins de `meters` de `g4` (préfiltre
+    conservateur d'un prédicat en mètres, gardé dans un seul ST_Intersects pour que DuckDB
+    garde sa jointure spatiale). Fenêtre qui atteint un pôle (latitude ≥ 89,9° ou
+    demi-largeur ≥ 180°) : toutes les longitudes. Fenêtre qui dépasse ±180° : enveloppe
+    + copie décalée de ∓360° (MULTIPOLYGON ; boîte large pour ces seules lignes)."""
     dlat = meters / M_PER_DEG_LAT_MIN
-    lat = f"least(89.9, greatest(abs(ST_YMin({g4})), abs(ST_YMax({g4}))) + {dlat})"
-    dlon = f"({meters} / ({M_PER_DEG_LON_EQUATOR} * cos(radians({lat}))))"
+    reach = f"(greatest(abs(ST_YMin({g4})), abs(ST_YMax({g4}))) + {dlat})"
+    dlon = f"({meters} / ({M_PER_DEG_LON_EQUATOR} * cos(radians(least(89.9, {reach})))))"
+    y0, y1 = f"ST_YMin({g4}) - {dlat}", f"ST_YMax({g4}) + {dlat}"
+    x0, x1 = f"ST_XMin({g4}) - {dlon}", f"ST_XMax({g4}) + {dlon}"
+    env = f"ST_MakeEnvelope({x0}, {y0}, {x1}, {y1})"
     return (
-        f"ST_MakeEnvelope(ST_XMin({g4}) - {dlon}, ST_YMin({g4}) - {dlat}, "
-        f"ST_XMax({g4}) + {dlon}, ST_YMax({g4}) + {dlat})"
+        f"(CASE WHEN {reach} >= 89.9 OR {dlon} >= 180 THEN ST_MakeEnvelope(-180, {y0}, 180, {y1}) "
+        f"WHEN {x0} < -180 THEN ST_Collect([{env}, ST_Translate({env}, 360, 0)]) "
+        f"WHEN {x1} > 180 THEN ST_Collect([{env}, ST_Translate({env}, -360, 0)]) "
+        f"ELSE {env} END)"
     )
 
 
