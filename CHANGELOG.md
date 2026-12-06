@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking changes
+
+- **MCP write tools require the `mcp:write` OAuth scope** (GEO-05). External MCP clients must
+  request it (Keycloak consent screen); without it only read tools answer
+  (`[403] scope OAuth « mcp:write » requis`). The built-in copilot requests it. `install.sh`
+  creates the scope on existing instances; run it again after upgrading.
+
 ## [0.2.0] - 2026-12-05
 
 ### Upgrade notes for 0.2.0 (breaking changes since 0.1.0, consolidated)

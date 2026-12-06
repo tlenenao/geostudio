@@ -60,7 +60,8 @@ class MockTokenVerifier(TokenVerifier):
         return AccessToken(
             token=token,
             client_id="mock-client",
-            scopes=[],
+            # même portée que le copilote réel (GEO-05) : le dev et l'E2E mock écrivent
+            scopes=["mcp:write"],
             expires_at=None,
             resource=os.environ.get("CORE_MCP_AUDIENCE", "geostudio-mcp"),
             subject="mock-sub",
