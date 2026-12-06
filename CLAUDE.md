@@ -707,6 +707,7 @@ débloqué par SP-44 (cf. `### Livré` ci-dessus, `REV-095` clos).
 - **V11-2 rupture `create_bookmark`** — `crossFilter` imbriqué (datasetId → originSourceId → entrée) accepté et documenté au `CHANGELOG` (section non publiée), rien d'autre.
 - **V11-3 signature v2 des webhooks sortants** — `X-GeoStudio-Timestamp` + `X-GeoStudio-Signature-V2` (HMAC de `timestamp.corps`) en parallèle de la v1 inchangée, sur outbox/alertes/rapports (`app/webhook_signing.py`) ; guide récepteur `docs/guides/webhooks-signature.md` (fenêtre 5 min).
 - **V7 images tierces** — Keycloak 26.8.2 (santé sur :9000, `KC_CLI_PASSWORD`, `KC_BOOTSTRAP_ADMIN_*`), Martin 1.16.1 (`base_path` en config), otel-lgtm 0.42.0 (exportateurs renommés), pgbouncer v1.26.1-p0, Node 26, golang 1.26 ; rejeu stack réelle vert, défaut de redirection d'export corrigé, alertes Dependabot soldées (`docs/revue/2026-12-05-v7-relecture-images.md`).
+- **Couloir URG (v0.2.1, feuille de route v1.0)** — 19 tâches : clé `age` exposée révoquée dans `backup.sh`, gitleaks sur tout l'historique, Martin retiré (contournait RLS/masquage ; `up -d --remove-orphans`), scope `mcp:write`, purge des jobs finis, bornes de transaction API, JWKS borné, limiteur clé sur l'appelant vérifié, rôle Lecteur par défaut (`CORE_DEFAULT_ROLE`), galerie du kit hors prod, version unique vérifiée (`scripts/check_versions.py`), drill sur liste de buckets unique + issue d'échec, Trivy bloquant, récits § 7 corrigés ; aucune migration, aucun tag (exécution continue jusqu'à 1.0). Détail dans l'archive.
 
 ### Conventions tranchées (2026-09-01)
 
