@@ -13,7 +13,10 @@ Procédure de reprise sur perte totale (machine détruite/volée/disque mort).
   (gestionnaire de mots de passe, copie papier, ou tout autre stockage
   personnel sécurisé équivalent). Sans elle, les archives sont
   irrécupérables : c'est volontaire (chiffrement au repos, spec
-  SP-Deploy §4.1).
+  SP-Deploy §4.1). Depuis v0.4, `scripts/install.sh` génère cette paire à la
+  première installation et **affiche la clé privée une seule fois** dans son
+  résumé final (jamais écrite sur disque) : c'est à ce moment qu'il faut la
+  mettre en lieu sûr.
 - Accès à la cible hors-site (`BACKUP_S3_ENDPOINT`/`BACKUP_S3_BUCKET`) ou,
   à défaut, une copie locale d'une archive `.tar.gz.age`.
 - Ce dépôt cloné, `.env` reconstruit (`./scripts/bootstrap-env.sh` puis

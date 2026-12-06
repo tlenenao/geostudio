@@ -8,8 +8,10 @@ alignés). Commandes écrites pour le compose ; en Helm, remplacer
 
 ## Recevoir les alertes
 
-Sans `GRAFANA_ALERT_WEBHOOK_URL` dans `.env`, Grafana évalue les règles mais
-les livre à `http://127.0.0.1:1/...` : **personne n'est prévenu**. Régler
+`scripts/install.sh` exige un webhook d'alerte (`INSTALL_ALERT_WEBHOOK_URL`) et l'écrit dans
+`GRAFANA_ALERT_WEBHOOK_URL` **et** `BACKUP_ALERT_WEBHOOK_URL`. Sans lui (installation manuelle,
+ou `INSTALL_NO_ALERT_WEBHOOK=1`), Grafana livre à `http://127.0.0.1:1/...` : **personne n'est prévenu**.
+Régler
 une URL de webhook (Slack, Mattermost, Teams, ntfy, un relais e-mail…) puis
 `docker compose --profile observability up -d otel-lgtm`. Vérifier une fois
 la chaîne de bout en bout : passer `isPaused: false` sur

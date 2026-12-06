@@ -32,6 +32,14 @@ if [ "$1" = "compose" ]; then
   shift
   while [ "$1" = "-f" ] || [ "$1" = "--profile" ]; do shift; shift; done
   case "$1" in
+    run)
+      if printf '%s' "$*" | grep -q "age-keygen"; then
+        echo "# created: 2026-12-06T00:00:00Z"
+        echo "# public key: age1fakepublickey0123456789"
+        echo "AGE-SECRET-KEY-1FAKEPRIVATE"
+      fi
+      exit 0
+      ;;
     config)
       echo "${FAKE_COMPOSE_PROFILES:-}"
       exit 0
@@ -208,6 +216,7 @@ def _run_install(install_workdir, fake_bin_path, *, extra_env=None, unset_env=No
     env["INSTALL_INGRESS"] = "tailscale"
     env["BACKUP_S3_ENDPOINT"] = ""
     env["INSTALL_ADMIN_EMAIL"] = "admin@test.example"
+    env["INSTALL_ALERT_WEBHOOK_URL"] = "https://hooks.test.example/alert"
     if extra_env:
         env.update(extra_env)
     if unset_env:
@@ -877,3 +886,55 @@ def test_install_generates_a_grafana_admin_password(install_workdir, fake_bin_pa
     lines = (install_workdir / ".env").read_text().splitlines()
     values = dict(line.split("=", 1) for line in lines if "=" in line)
     assert len(values["GRAFANA_ADMIN_PASSWORD"]) >= 32
+
+
+def test_install_generates_the_backup_key_and_shows_the_private_key_once(
+    install_workdir, fake_bin_path
+):
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    env_text = (install_workdir / ".env").read_text()
+    assert "BACKUP_AGE_RECIPIENT=age1fakepublickey0123456789" in env_text.splitlines()
+    assert "AGE-SECRET-KEY-1FAKEPRIVATE" not in env_text
+    assert result.stdout.count("AGE-SECRET-KEY-1FAKEPRIVATE") == 1
+    assert "--entrypoint age-keygen backup" in log
+
+
+def test_install_keeps_an_existing_backup_key(install_workdir, fake_bin_path):
+    env_path = install_workdir / ".env"
+    env_path.write_text(
+        env_path.read_text().replace(
+            "BACKUP_AGE_RECIPIENT=\n", "BACKUP_AGE_RECIPIENT=age1alreadyset\n"
+        )
+    )
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "age-keygen" not in log
+    assert "AGE-SECRET-KEY" not in result.stdout
+
+
+def test_install_wires_the_alert_webhook_to_backup_and_grafana(install_workdir, fake_bin_path):
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    env = (install_workdir / ".env").read_text().splitlines()
+    assert "BACKUP_ALERT_WEBHOOK_URL=https://hooks.test.example/alert" in env
+    assert "GRAFANA_ALERT_WEBHOOK_URL=https://hooks.test.example/alert" in env
+
+
+def test_install_refuses_to_run_without_alert_contact(install_workdir, fake_bin_path):
+    result, log = _run_install(
+        install_workdir, fake_bin_path, extra_env={"INSTALL_ALERT_WEBHOOK_URL": ""}
+    )
+    assert result.returncode == 1
+    assert "webhook d'alerte est requis" in result.stderr
+    assert "up -d postgis" not in log
+
+
+def test_install_accepts_an_explicit_no_alert_waiver(install_workdir, fake_bin_path):
+    result, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"INSTALL_ALERT_WEBHOOK_URL": "", "INSTALL_NO_ALERT_WEBHOOK": "1"},
+    )
+    assert result.returncode == 0, result.stderr
+    assert "ne préviendra personne" in result.stderr

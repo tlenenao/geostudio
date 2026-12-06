@@ -558,15 +558,66 @@ prompt_backup_target() {
     set_env_var BACKUP_S3_ACCESS_KEY "$s3_access"
     set_env_var BACKUP_S3_SECRET_KEY "$s3_secret"
     set_env_var BACKUP_S3_BUCKET "$s3_bucket"
-    echo "  Rappel : générez une paire de clés age (age-keygen) et renseignez la clé"
-    echo "  PUBLIQUE dans BACKUP_AGE_RECIPIENT — gardez la clé privée hors de cette machine."
   else
     echo "  Aucune cible hors-site — les sauvegardes resteront locales (avertissement du service backup à chaque exécution)."
   fi
 }
 
+prompt_alert_webhook() {
+  # OPS-02/OPS-10 : un seul point de contact pour la sauvegarde abandonnée (entrypoint du
+  # service backup) et les alertes Grafana (profil observability). Obligatoire : sans lui,
+  # une instance « sauvegardée et surveillée » ne prévient personne.
+  echo ""
+  local url
+  if [ -n "${INSTALL_ALERT_WEBHOOK_URL+x}" ]; then
+    url="$INSTALL_ALERT_WEBHOOK_URL"
+  else
+    url="$(env_value BACKUP_ALERT_WEBHOOK_URL)"
+    [ -n "$url" ] || read -r -p "Webhook d'alerte (Slack, Mattermost, ntfy… — sauvegarde en échec, pannes) : " url
+  fi
+  if [ -z "$url" ]; then
+    if [ "${INSTALL_NO_ALERT_WEBHOOK:-0}" = "1" ] \
+      || { [ "${INSTALL_YES:-0}" != "1" ] && confirm "Continuer SANS aucune alerte (sauvegarde en échec, panne) ?"; }; then
+      echo "⚠ Aucun webhook d'alerte : un échec de sauvegarde ou une panne ne préviendra personne." >&2
+      return 0
+    fi
+    echo "✗ Un webhook d'alerte est requis (INSTALL_ALERT_WEBHOOK_URL), ou INSTALL_NO_ALERT_WEBHOOK=1 pour y renoncer explicitement." >&2
+    exit 1
+  fi
+  case "$url" in
+    https://*|http://*) ;;
+    *) echo "✗ Webhook d'alerte invalide (http(s):// attendu) : ${url}" >&2; exit 1 ;;
+  esac
+  set_env_var BACKUP_ALERT_WEBHOOK_URL "$url"
+  set_env_var GRAFANA_ALERT_WEBHOOK_URL "$url"
+  echo "✓ Webhook d'alerte configuré (sauvegarde + Grafana)."
+}
+
+ensure_backup_key() {
+  # OPS-02 : la sauvegarde quotidienne (RPO 24 h, D9) refuse de tourner sans destinataire age.
+  # La paire est générée par l'image backup (age-keygen) ; seule la clé PUBLIQUE va dans .env,
+  # la privée n'est jamais écrite sur disque : affichée une fois par print_summary.
+  if [[ "$(env_value BACKUP_AGE_RECIPIENT)" == age1* ]]; then
+    echo "✓ Clé de sauvegarde age déjà configurée (BACKUP_AGE_RECIPIENT)."
+    return 0
+  fi
+  local out recipient
+  out="$($COMPOSE run --rm -T --no-deps --entrypoint age-keygen backup 2>/dev/null)" \
+    || { echo "✗ Génération de la clé age impossible (image backup)." >&2; exit 1; }
+  recipient="$(printf '%s\n' "$out" | sed -n 's/^# public key: //p')"
+  BACKUP_SECRET_KEY_ONCE="$(printf '%s\n' "$out" | grep '^AGE-SECRET-KEY-' || true)"
+  if [ -z "$recipient" ] || [ -z "$BACKUP_SECRET_KEY_ONCE" ]; then
+    echo "✗ Sortie d'age-keygen inattendue : clé de sauvegarde non générée." >&2
+    exit 1
+  fi
+  set_env_var BACKUP_AGE_RECIPIENT "$recipient"
+  echo "✓ Sauvegarde chiffrée activée (clé publique ${recipient})."
+}
+
 activate_funnel
 prompt_backup_target
+prompt_alert_webhook
+ensure_backup_key
 
 prompt_admin() {
   echo ""
@@ -774,10 +825,15 @@ print_summary() {
     proxy) echo "  - Proxy amont : https://${PUBLIC_HOST} → http://$(env_value GEOSTUDIO_HTTP_BIND) en transmettant Host, X-Forwarded-For et X-Forwarded-Proto: https." ;;
   esac
   echo "  - Se connecter avec le compte admin (mot de passe temporaire affiché ci-dessus, à changer)."
-  echo "  - Si une cible de sauvegarde a été configurée : générer une paire de clés"
-  echo "    age (age-keygen) et renseigner BACKUP_AGE_RECIPIENT dans .env, puis"
-  echo "    redémarrer le service backup ('docker compose ... restart backup')."
-  echo "  - Conserver .env et la clé privée age en lieu sûr, hors de cette machine."
+  if [ -n "${BACKUP_SECRET_KEY_ONCE:-}" ]; then
+    echo ""
+    echo "══ CLÉ PRIVÉE DE SAUVEGARDE — affichée UNE SEULE FOIS, stockée nulle part ══"
+    echo "${BACKUP_SECRET_KEY_ONCE}"
+    echo "Copiez-la maintenant dans votre gestionnaire de secrets, hors de cette machine :"
+    echo "sans elle, aucune sauvegarde n'est restaurable (docs/runbooks/2026-07-24-restauration-sauvegardes.md)."
+  fi
+  echo "  - Sauvegarde quotidienne à $(env_value BACKUP_HOUR)h UTC (RPO 24 h) ; PITR en option : docs/runbooks/2026-12-06-pitr-archivage-wal.md."
+  echo "  - Conserver une copie de .env en lieu sûr, hors de cette machine."
 }
 
 launch_stack
