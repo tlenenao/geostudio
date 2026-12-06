@@ -5,12 +5,16 @@ Le hash porte sur la sortie TRIÉE : seul un rattachement ou une sélection dép
 de l'ordre physique peut le faire varier."""
 
 import hashlib
+import json
 import random
+import re
+from pathlib import Path
 
 import duckdb
 import pytest
 
 from app.pipelines.compiler import compile_transform_sql
+from app.pipelines.ops import routing
 
 ORACLE_FEATURES = (
     "automatisation-construire-un-pipeline-etl-no-code-graphe-reader-transform-writer",
@@ -72,3 +76,43 @@ def _digest(op: str, params: dict, binary: bool, seed: int) -> str:
 @pytest.mark.parametrize(("op", "params", "binary"), CASES, ids=[c[0] for c in CASES])
 def test_three_runs_with_shuffled_input_give_the_same_hash(op, params, binary):
     assert len({_digest(op, params, binary, seed) for seed in (1, 2, 3)}) == 1
+
+
+def test_service_results_are_attached_to_their_own_row():
+    """Deux lectures d'une vue à ordre instable (ORDER BY random()) : le résultat calculé
+    pour la ligne `rn` doit revenir sur CETTE ligne (rattachement par rang stable)."""
+    c = duckdb.connect(":memory:")
+    c.execute("INSTALL spatial; LOAD spatial; SET threads=4")
+    c.execute(
+        "CREATE TABLE t AS SELECT i AS id, ST_Point(i * 0.001, 45.0) AS geometry "
+        "FROM range(200) r(i)"
+    )
+    c.execute("CREATE VIEW v AS SELECT * FROM t ORDER BY random()")
+    origins = routing._origins(c, "v", [], False, 4326)
+    results = [
+        {
+            "rn": rn,
+            "geom": json.dumps({"type": "Point", "coordinates": [x, y]}),
+            "routing_status": "ok",
+        }
+        for rn, x, y in origins
+    ]
+    routing._materialize(
+        c, input_view="v", view_name="out", results=results, extra_cols=[], inner_join=False
+    )
+    wrong = c.execute(
+        "SELECT count(*) FROM out JOIN t USING (id) "
+        "WHERE abs(ST_X(out.geometry) - ST_X(t.geometry)) > 1e-12"
+    ).fetchone()[0]
+    assert wrong == 0
+
+
+def test_no_unordered_row_number_left_in_core_app():
+    app_dir = Path(__file__).resolve().parent.parent / "app"
+    offenders = [
+        f"{p.relative_to(app_dir)}:{n}"
+        for p in app_dir.rglob("*.py")
+        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+        if re.search(r"OVER\s*\(\s*\)", line)
+    ]
+    assert offenders == []

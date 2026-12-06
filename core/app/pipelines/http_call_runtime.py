@@ -20,6 +20,7 @@ import pandas as pd
 import requests
 
 from app.pipelines.errors import PipelineRuntimeError
+from app.pipelines.ordering import STABLE_ROW_NUMBER, STABLE_SRC
 from app.sql_ident import quote_ident_duckdb as _qi
 
 _RETRYABLE_STATUS = frozenset({429, 500, 502, 503, 504})
@@ -426,7 +427,8 @@ def _stage(conn, p, input_view: str, stage: str) -> None:
     cols = ", ".join(f"({e}) AS {_qi(k)}" for k, e in exprs.items())
     conn.execute(
         f"CREATE TEMP TABLE {_qi(stage)} AS "
-        f"SELECT (row_number() OVER ()) - 1 AS __rn, *, {cols} FROM {_qi(input_view)}"
+        f"SELECT ({STABLE_ROW_NUMBER}) - 1 AS __rn, {STABLE_SRC}.*, {cols} "
+        f"FROM {_qi(input_view)} {STABLE_SRC}"
     )
 
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """DATA-02 : numérotation stable des lignes d'une vue DuckDB.
 
-`row_number() OVER ()` numérote dans l'ordre PHYSIQUE de lecture : il change avec
+`row_number()` sans tri numérote dans l'ordre PHYSIQUE de lecture : il change avec
 l'ordre d'insertion, le découpage en fichiers et le parallélisme. Toute numérotation
 qui sert à rattacher, échantillonner ou départager passe par ce module : le rang est
 celui du tri sur la ligne ENTIÈRE (struct de la ligne, alias de table `__gs_src`).
