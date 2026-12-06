@@ -8,9 +8,15 @@ def main(output_path: str) -> None:
     # REV-315 (S3_PUBLIC_ENDPOINT_URL vide) ne doit pas bloquer la génération (CI
     # api-types-drift). Posé le temps de l'export seulement : un setdefault à l'import
     # fuirait dans toute la suite de tests qui importe ce module.
-    added = "S3_PUBLIC_ENDPOINT_URL" not in os.environ
-    if added:
-        os.environ["S3_PUBLIC_ENDPOINT_URL"] = "http://localhost:9000"
+    # Idem DATABASE_URL (CORE-04 : create_app refuse de démarrer sans) : l'export
+    # OpenAPI ne se connecte jamais, une URL psycopg factice suffit.
+    placeholders = {
+        "S3_PUBLIC_ENDPOINT_URL": "http://localhost:9000",
+        "DATABASE_URL": "postgresql+psycopg://openapi:openapi@localhost:5432/openapi",
+    }
+    added = [k for k in placeholders if k not in os.environ]
+    for k in added:
+        os.environ[k] = placeholders[k]
     try:
         from app.main import create_app
 
@@ -18,8 +24,8 @@ def main(output_path: str) -> None:
         with open(output_path, "w") as f:
             json.dump(app.openapi(), f, indent=2, sort_keys=True)
     finally:
-        if added:
-            del os.environ["S3_PUBLIC_ENDPOINT_URL"]
+        for k in added:
+            del os.environ[k]
 
 
 if __name__ == "__main__":
