@@ -18,6 +18,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from scripts.check_published_images import check_signatures, release_images  # noqa: E402
 from scripts.pin_compose_digests import build_override, load_services  # noqa: E402
+from scripts.release_notes import section  # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 WF = REPO / ".github/workflows"
@@ -340,3 +341,63 @@ def test_verify_images_identity_is_anchored_on_our_publishing_workflows():
     assert not identity.search(
         "https://githubXcom/tlenenao/geostudio/.github/workflows/release.yml@refs/tags/v1"
     )
+
+
+CHANGELOG_SAMPLE = """# Changelog
+
+## [Unreleased]
+
+- en cours
+
+## [0.4.0] - 2027-01-10
+
+### Ajouté
+- installation à froid
+
+## [0.3.0] - 2026-12-20
+
+- socle juste
+"""
+
+
+def test_release_notes_extract_only_the_tagged_section():
+    notes = section(CHANGELOG_SAMPLE, "v0.4.0")
+    assert notes.startswith("### Ajouté") and "installation à froid" in notes
+    assert "socle juste" not in notes and "en cours" not in notes
+
+
+def test_release_notes_of_a_prerelease_use_its_base_version():
+    assert "installation à froid" in section(CHANGELOG_SAMPLE, "v0.4.0-rc1")
+
+
+def test_release_notes_refuse_a_missing_section():
+    try:
+        section(CHANGELOG_SAMPLE, "v9.9.9")
+    except SystemExit as exc:
+        assert "9.9.9" in str(exc)
+        return
+    raise AssertionError("une section absente doit échouer")
+
+
+def test_release_publishes_a_github_release_with_digests_sbom_and_chart():
+    jobs = _load("release.yml")["jobs"]
+    rel = jobs["github-release"]
+    assert {"pin-digests", "helm-chart"} <= set(rel["needs"])
+    assert rel["permissions"] == {"contents": "write"}
+    patterns = {
+        s.get("with", {}).get("pattern") or s.get("with", {}).get("name")
+        for s in rel["steps"]
+        if str(s.get("uses", "")).startswith("actions/download-artifact")
+    }
+    assert {"docker-compose.digests.yml", "*-sbom.cdx.json", "helm-chart"} <= patterns
+    run = " ".join(s.get("run", "") for s in rel["steps"])
+    assert "gh release create" in run and "--verify-tag" in run and "release_notes.py" in run
+
+
+def test_helm_chart_is_pushed_to_ghcr_as_oci_with_the_tag_version():
+    job = _load("release.yml")["jobs"]["helm-chart"]
+    assert job["permissions"]["packages"] == "write"
+    run = " ".join(s.get("run", "") for s in job["steps"])
+    assert 'helm package deploy/helm/geostudio --version "${GITHUB_REF_NAME#v}"' in run
+    assert "helm push" in run and "oci://ghcr.io/tlenenao/charts" in run
+    assert "--password-stdin" in run

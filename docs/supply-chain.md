@@ -6,7 +6,7 @@
 - Images `ghcr.io/tlenenao/geostudio-*` construites par `_build-and-push.yml`, **signées
   par cosign en mode keyless** (identité = les workflows de ce dépôt) ; releases :
   SBOM SPDX + attestation, scan Trivy (informatif, déposé dans l'onglet *Security*).
-- `docker-compose.digests.yml` (artefact de release) épingle chaque image par digest.
+- Chaque **Release GitHub** joint `docker-compose.digests.yml` (images épinglées par digest), les SBOM CycloneDX de chaque image et le chart Helm ; le chart est aussi publié en OCI (`helm pull oci://ghcr.io/tlenenao/charts/geostudio --version X.Y.Z`).
 - Dépendances Python figées par `core/uv.lock` — **toutes** les images Python, export-worker
   compris — et auditées par `pip-audit --strict` ; npm par `npm audit` (seuil *high*).
 - **Licences** : `core/scripts/check_licenses.py` et `shell/scripts/check-licenses.mjs`
@@ -42,16 +42,13 @@ cosign verify \
 ```
 
 Pour épingler par digest : `COMPOSE_FILE="$(grep ^COMPOSE_FILE= .env | cut -d= -f2-):docker-compose.digests.yml"
-docker compose up -d` avec le fichier joint à la release (jamais `-f` : il ferait ignorer
+docker compose up -d` avec le fichier joint à la Release GitHub (l'installeur le fait seul ; jamais `-f` : il ferait ignorer
 l'overlay d'entrée réseau de `COMPOSE_FILE`). Le SBOM d'une
 image se vérifie avec `gh attestation verify oci://ghcr.io/tlenenao/geostudio-core:vX.Y.Z
 --repo tlenenao/geostudio`.
 
 ## Limites connues (décisions assumées)
 
-- **Jamais rejoué sur une release réelle** (AUD-177) : la signature, l'attestation et
-  `verify-images.sh` sont testés avec des doublures ; la première release signée est
-  leur première exécution réelle — la rejouer et corriger ici au besoin.
 - **Images de base sans digest** (`python:3.12-slim`, `node:22-slim`, `nginx`, `debian`…) : tags
   flottants au sein d'une branche mineure ; l'épinglage par digest sera fait avec Dependabot
   Docker une fois la cadence de mises à jour acceptée. Les images GeoStudio **publiées** sont,
