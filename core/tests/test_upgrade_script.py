@@ -300,6 +300,16 @@ def test_upgrade_abandon_lifts_the_marker_and_stale_prev_files(upgrade_workdir):
     assert result.returncode == 0
     assert not (work / ".upgrade-in-progress").exists()
     assert not (work / "docker-compose.digests.yml.prev").exists()
+    # l'opérateur voit quelle sauvegarde restaurer et quels .prev ont disparu
+    assert "backup=x" in result.stdout and "from=v0.2.0" in result.stdout
+    assert "target=v0.4.0" in result.stdout
+    assert "docker-compose.digests.yml.prev" in result.stdout
+
+
+def test_upgrade_abandon_without_marker_says_so(upgrade_workdir):
+    result, _, _ = _run(upgrade_workdir, "--abandon")
+    assert result.returncode == 0
+    assert "ucune montée en cours" in result.stdout
 
 
 def test_a_fresh_upgrade_discards_a_stale_prev_file(upgrade_workdir):

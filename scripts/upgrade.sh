@@ -18,8 +18,17 @@ cd "$(dirname "$0")/.."
 
 if [ "${1:-}" = "--abandon" ]; then
   # À utiliser APRÈS une restauration manuelle (runbook) : lève le marqueur et les .prev périmés.
-  rm -f .upgrade-in-progress docker-compose.digests.yml.prev docker-compose.pitr-digests.yml.prev
-  echo "✓ Montée abandonnée : marqueur levé (l'état doit avoir été restauré à la main)."
+  if [ ! -f .upgrade-in-progress ]; then
+    echo "Aucune montée en cours (pas de .upgrade-in-progress) : rien à abandonner."
+    exit 0
+  fi
+  echo "Marqueur levé — sauvegarde à avoir restaurée :"
+  grep -E '^(backup|from|target)=' .upgrade-in-progress | sed 's/^/  /' || true
+  rm -f .upgrade-in-progress
+  for f in docker-compose.digests.yml.prev docker-compose.pitr-digests.yml.prev; do
+    if [ -f "$f" ]; then rm -f "$f"; echo "  retiré : $f"; fi
+  done
+  echo "✓ Montée abandonnée (l'état doit avoir été restauré à la main)."
   exit 0
 fi
 TARGET="${1:-}"
