@@ -250,7 +250,14 @@ def create_app() -> FastAPI:
     reject_admin_tools_without_secret()  # échec rapide si gate admin sans secret
     validate_quota_settings()  # AUD-132 : « 10GB » = 500 à l'usage sinon
     database_url = os.environ.get("DATABASE_URL", "sqlite+pysqlite:///:memory:")
-    engine = make_engine(database_url)
+    # CORE-14 : transactions de l'API bornées (le worker garde ses jobs longs).
+    engine = make_engine(
+        database_url,
+        statement_timeout_ms=int(os.environ.get("CORE_DB_API_STATEMENT_TIMEOUT_MS", "60000")),
+        idle_in_transaction_timeout_ms=int(
+            os.environ.get("CORE_DB_API_IDLE_TX_TIMEOUT_MS", "60000")
+        ),
+    )
     observability.instrument_engine(engine)
     observability.register_jobs_backlog_gauge(engine)
     init_db(engine)
