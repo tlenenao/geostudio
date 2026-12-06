@@ -3,6 +3,7 @@
 Oracle : pyproj.Geod (distances au sol WGS84)."""
 
 import math
+import random
 
 import duckdb
 import pytest
@@ -471,6 +472,103 @@ def test_clean_keeps_adjacent_polygons_exactly_adjacent():
     ]
     assert out[0].intersection(out[1]).area == 0
     assert out[0].touches(out[1])
+
+
+def _rect_deg(lon: float, lat: float, w: float, h: float) -> str:
+    """Rectangle défini EN LAT/LON (arêtes alignées sur les degrés, coordonnées à 4 décimales
+    comme un jeu réel) — pas dans le repère aeqd."""
+    x0, y0, x1, y1 = (round(v, 4) for v in (lon, lat, lon + w, lat + h))
+    return f"POLYGON(({x0} {y0}, {x1} {y0}, {x1} {y1}, {x0} {y1}, {x0} {y0}))"
+
+
+def _latlon_pairs(n: int, seed: int = 5) -> list[tuple[list[str], float]]:
+    rnd = random.Random(seed)
+    out = []
+    for _ in range(n):
+        lat, lon = rnd.uniform(-60, 60), rnd.uniform(-170, 170)
+        w1, h1, w2, h2 = (rnd.uniform(0.0003, 0.003) for _ in range(4))
+        gap, dy, tol = rnd.uniform(2e-5, 4e-4), rnd.uniform(-1e-3, 1e-3), rnd.uniform(5, 40)
+        out.append(
+            ([_rect_deg(lon, lat, w1, h1), _rect_deg(lon + w1 + gap, lat + dy, w2, h2)], tol)
+        )
+    return out
+
+
+def test_clean_with_gap_tolerance_on_latlon_rectangles_fills_the_gap():
+    """Revue T12, I1 : rectangles lat/lon réels (21°S, 55,5°E, interstice 0,0002° ≈ 21 m) —
+    TopologyException avant le snap-rounding du repère métrique."""
+    a = "POLYGON((55.5 -21.1,55.5009 -21.1,55.5009 -21.0991,55.5 -21.0991,55.5 -21.1))"
+    b = "POLYGON((55.5011 -21.1,55.502 -21.1,55.502 -21.0991,55.5011 -21.0991,55.5011 -21.1))"
+    out = [
+        shapely.from_wkt(w)
+        for w in _execute(
+            "transform.cleanAreaGapsOverlaps", {"maxGapArea": 2500.0, "gapTolerance": 30.0}, [a, b]
+        )
+    ]
+    assert all(g.is_valid for g in out)
+    assert shapely.union_all(out).buffer(1e-9).geom_type == "Polygon"  # interstice comblé
+    assert out[0].intersection(out[1]).area < 1e-15
+
+
+@pytest.mark.parametrize(
+    ("op", "params"),
+    [
+        (
+            "transform.cleanAreaGapsOverlaps",
+            lambda tol: {"maxGapArea": 2500.0, "gapTolerance": tol},
+        ),
+        ("transform.amalgamateAreas", lambda tol: {"distance": tol, "fillHolesBelowArea": 2500.0}),
+    ],
+)
+def test_topological_metric_ops_are_robust_on_latlon_rectangles(op, params):
+    """30 paires de rectangles lat/lon (graine fixe) : ni exception GEOS ni géométrie invalide
+    (sommets quasi confondus une fois ramenés en degrés) — 11/60 en échec avant correctif."""
+    for wkts, tol in _latlon_pairs(30):
+        out = _execute(op, params(tol), wkts)
+        assert all(shapely.from_wkt(w).is_valid for w in out), (wkts, tol)
+
+
+_DEPT = [_rect_deg(2.30, 48.80, 0.001, 0.001), _rect_deg(2.3012, 48.80, 0.001, 0.001)]
+
+
+@pytest.mark.parametrize(
+    "far",
+    [
+        [_rect_deg(55.5, -21.1, 0.001, 0.001)],  # La Réunion
+        [_rect_deg(-52.3, 4.9, 0.001, 0.001), _rect_deg(-149.6, -17.5, 0.001, 0.001)],
+    ],
+    ids=["reunion", "guyane+polynesie"],
+)
+@pytest.mark.parametrize("op", ["transform.cleanAreaGapsOverlaps", "transform.amalgamateAreas"])
+def test_topological_metric_ops_refuse_a_too_wide_extent(op, far):
+    """Revue T12, I2 : repère aeqd unique faux au-delà de quelques centaines de km (aire
+    +10 % à 5 000 km) — refus explicite plutôt qu'un seuil en m² dépendant des autres lignes."""
+    params = {"maxGapArea": 2500.0} if op.endswith("Overlaps") else {"distance": 10.0}
+    with pytest.raises(PipelineRuntimeError, match="500 km de rayon.*unit='native'"):
+        _execute(op, params, [*_DEPT, *far])
+    assert _execute(op, {**params, "unit": "native"}, [*_DEPT, *far])
+
+
+def test_topological_metric_ops_refuse_an_extent_across_the_antimeridian():
+    fiji = [_rect_deg(179.9, -17.0, 0.001, 0.001), _rect_deg(-179.95, -17.0, 0.001, 0.001)]
+    with pytest.raises(PipelineRuntimeError, match="antiméridien"):
+        _execute("transform.amalgamateAreas", {"distance": 10.0}, fiji)
+
+
+def test_topological_metric_ops_accept_a_regional_extent():
+    corner = [_rect_deg(7.5, 48.6, 0.001, 0.001)]  # Strasbourg : ~380 km, rayon ~190 km
+    # interstice de 0,0002° ≈ 14,7 m à 48,8°N : fusionné à 20 m, le coin éloigné reste seul
+    assert len(_execute("transform.amalgamateAreas", {"distance": 20.0}, [*_DEPT, *corner])) == 2
+    assert len(_execute("transform.cleanAreaGapsOverlaps", {"maxGapArea": 2500.0},
+                        [*_DEPT, *corner])) == 3  # fmt: skip
+
+
+def test_chop_by_vertices_only_needs_no_srid_and_stays_native():
+    """Revue T12, M1 : aucune distance en jeu — pas d'exigence de SRID, découpage natif."""
+    line = "LINESTRING(0 0, 1 1, 2 2, 3 3, 4 4, 5 5)"
+    out = _execute("transform.chop", {"maxVertices": 4}, [line], srid=None)
+    assert out == _execute("transform.chop", {"maxVertices": 4, "unit": "native"}, [line])
+    assert len(out) == 2
 
 
 def test_chop_max_length_is_in_ground_meters():

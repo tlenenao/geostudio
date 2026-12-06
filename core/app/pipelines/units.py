@@ -19,7 +19,7 @@ from collections.abc import Callable
 from functools import lru_cache
 from typing import Any, Literal
 
-from pyproj import CRS
+from pyproj import CRS, Geod
 
 from app.pipelines.errors import PipelineRuntimeError
 from app.sql_ident import quote_ident_duckdb as _qi
@@ -31,6 +31,13 @@ DistanceUnit = Literal["meters", "native"]
 M_PER_DEG_LAT_MIN = 110_574.0
 M_PER_DEG_MAX = 111_694.0
 M_PER_DEG_LON_EQUATOR = 111_319.0
+# Grille (m) des opérations ensemblistes exécutées dans le repère métrique (snap-rounding GEOS).
+METRIC_GRID_M = 1e-6
+# Rayon maximal (m) de l'emprise d'une op topologique en repère aeqd unique : échelle
+# tangentielle (donc aire) ρ/sin ρ ≈ 1 + ρ²/6, ρ = r/6 371 km — +0,10 % à 500 km (+11 % à
+# 5 000 km). Au-delà, un seuil en m² dépendrait des autres lignes de l'entrée (revue T12, I2).
+METRIC_FRAME_MAX_RADIUS_M = 500_000.0
+_GEOD = Geod(ellps="WGS84")
 
 _AEQD = (
     "printf('+proj=aeqd +lat_0=%d +lon_0=%d +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs', "
@@ -136,12 +143,17 @@ def run_in_local_metric_frame(
     srid: int,
     run: Callable[[str, str], None],
     keep_untouched: bool = False,
+    op: str = "op",
 ) -> None:
     """Projette `input_view` dans UN repère aeqd centré sur son emprise, exécute
     `run(vue_métrique_entrée, vue_métrique_sortie)`, puis ramène la sortie au CRS source
-    dans `view_name`."""
-    # ponytail: un seul centre pour toute l'entrée — erreur d'échelle ~(r/R)²/6, 0,1 % à
-    # 500 km du centre ; découper par tuiles si des couvertures continentales l'exigent.
+    dans `view_name`. Op topologiques (`keep_untouched=False` : couverture, fusion) :
+    emprise refusée au-delà de `METRIC_FRAME_MAX_RADIUS_M` de rayon (ou traversant
+    l'antiméridien) — exact pour une emprise de quelques centaines de km."""
+    # ponytail: un seul centre pour toute l'entrée — échelle tangentielle et aire ρ/sin ρ
+    # (+0,1 % à 500 km, garde pour les op topologiques ; chop/densify, ligne à ligne et
+    # conservatrices, non gardées) ; découper par tuiles si des couvertures continentales
+    # l'exigent.
     src = f"'EPSG:{int(srid)}'"
     row = conn.execute(
         "SELECT ST_XMin(e), ST_YMin(e), ST_XMax(e), ST_YMax(e) FROM (SELECT "
@@ -156,6 +168,8 @@ def run_in_local_metric_frame(
             (row[1] + row[3]) / 2,
         )
     )
+    if not keep_untouched and row is not None and row[0] is not None:
+        _check_frame_extent(op, row, lon0, lat0)
     aeqd = (
         f"'+proj=aeqd +lat_0={lat0:.6f} +lon_0={lon0:.6f} +x_0=0 +y_0=0 "
         "+datum=WGS84 +units=m +no_defs'"
@@ -193,12 +207,32 @@ def run_in_local_metric_frame(
     )
 
 
+def _check_frame_extent(op: str, bbox: tuple, lon0: float, lat0: float) -> None:
+    xmin, ymin, xmax, ymax = bbox[:4]
+    corners = [(xmin, ymin), (xmin, ymax), (xmax, ymin), (xmax, ymax)]
+    radius = max(_GEOD.inv(lon0, lat0, x, y)[2] for x, y in corners)
+    if radius <= METRIC_FRAME_MAX_RADIUS_M:
+        return
+    where = " (l'emprise traverse peut-être l'antiméridien)" if xmax - xmin > 180 else ""
+    raise PipelineRuntimeError(
+        f"{op} : unit='meters' exige une emprise d'au plus "
+        f"{METRIC_FRAME_MAX_RADIUS_M / 1000:.0f} km de rayon, celle de l'entrée en fait "
+        f"{radius / 1000:.0f}{where} — découper l'entrée (filtre par zone) ou passer "
+        "unit='native'"
+    )
+
+
 def metric_execute(
-    op: str, native: Callable[..., None], *, keep_untouched: bool = False
+    op: str,
+    native: Callable[..., None],
+    *,
+    keep_untouched: bool = False,
+    needs_metric: Callable[[dict[str, Any]], bool] = lambda _params: True,
 ) -> Callable[..., None]:
     """Enveloppe une op `execute` écrite en unités natives : `unit='meters'` (défaut)
     l'exécute dans un repère aeqd unique (`run_in_local_metric_frame`), `native` telle
-    quelle. `keep_untouched` : voir `run_in_local_metric_frame`. Le contrat doit porter
+    quelle. `needs_metric(params)` faux (aucune distance en jeu) : native aussi.
+    `keep_untouched` : voir `run_in_local_metric_frame`. Le contrat doit porter
     `needs_runtime_context=True` (réception d'`input_srid`)."""
 
     def execute(
@@ -210,7 +244,7 @@ def metric_execute(
         input_srid: int | None = None,
         **_: Any,
     ) -> None:
-        if params.get("unit", "meters") == "native":
+        if params.get("unit", "meters") == "native" or not needs_metric(params):
             native(conn, input_view=input_view, view_name=view_name, params=params)
             return
         run_in_local_metric_frame(
@@ -220,6 +254,7 @@ def metric_execute(
             srid=require_srid(input_srid, op),
             run=lambda i, o: native(conn, input_view=i, view_name=o, params=params),
             keep_untouched=keep_untouched,
+            op=op,
         )
 
     return execute
