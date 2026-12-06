@@ -44,7 +44,8 @@ TABLE_INFO = TableInfo(
 _CHANGE = st.fixed_dictionaries(
     {
         "id": st.integers(1, 15),
-        "cat": st.sampled_from(["a", "b", "c"]),
+        "cat": st.sampled_from(["a", "b", "c", None]),
+        "lsn": st.integers(1, 6),  # petite plage : ex-aequo de _lsn fréquents, départagés par _seq
         "v": st.one_of(st.none(), st.integers(-10_000, 10_000)),
         "op": st.sampled_from(["insert", "insert", "update", "delete"]),
     }
@@ -60,6 +61,7 @@ def write_lake(base: Path, rows: list[dict], *, n_files: int, collection_id: str
             continue
         frame = pd.DataFrame(chunk)
         frame["v"] = frame["v"].astype("Int64")  # colonne toute NULL : type stable entre fichiers
+        frame["cat"] = frame["cat"].astype("string")
         gdf = gpd.GeoDataFrame(frame, geometry="geometry", crs="EPSG:4326")
         gdf.to_parquet(part_dir / f"part-{k}.parquet")
 
@@ -71,7 +73,7 @@ def _lake_rows(changes: list[dict]) -> list[dict]:
             "cat": c["cat"],
             "v": c["v"],
             "_op": c["op"],
-            "_lsn": i + 1,
+            "_lsn": c["lsn"],
             "_seq": i,
             "_ts": 1.0,
             "geometry": Point(0, 0),
@@ -80,11 +82,12 @@ def _lake_rows(changes: list[dict]) -> list[dict]:
     ]
 
 
-def _python_oracle(changes: list[dict]) -> dict[str, dict]:
+def _python_oracle(changes: list[dict]) -> dict[str | None, dict]:
     current: dict[int, dict] = {}
-    for c in changes:  # ordre = _lsn croissant : le dernier gagne
+    # la version gagnante par clé est le max de (_lsn, _seq), _seq = index d'ajout
+    for _, c in sorted(enumerate(changes), key=lambda ic: (ic[1]["lsn"], ic[0])):
         current[c["id"]] = c
-    groups: dict[str, list] = defaultdict(list)
+    groups: dict[str | None, list] = defaultdict(list)
     for c in current.values():
         if c["op"] != "delete":
             groups[c["cat"]].append(c["v"])
@@ -110,7 +113,7 @@ _MEASURES = [
 ]
 
 
-def _run(changes: list[dict], n_files: int) -> dict[str, dict]:
+def _run(changes: list[dict], n_files: int) -> dict[str | None, dict]:
     with tempfile.TemporaryDirectory() as tmp:
         write_lake(Path(tmp), _lake_rows(changes), n_files=n_files)
         conn = duckdb.connect(":memory:")
@@ -129,7 +132,7 @@ def _run(changes: list[dict], n_files: int) -> dict[str, dict]:
     return {r["cat"]: {k: r[k] for k in ("n", "s", "lo", "hi", "avg")} for r in rows}
 
 
-def _same(actual: dict[str, dict], expected: dict[str, dict]) -> None:
+def _same(actual: dict[str | None, dict], expected: dict[str | None, dict]) -> None:
     assert set(actual) == set(expected)
     for cat, exp in expected.items():
         got = actual[cat]
@@ -149,4 +152,6 @@ def test_grouped_measures_match_the_python_oracle(changes):
 
 @given(st.lists(_CHANGE, min_size=1, max_size=40))
 def test_splitting_the_lake_into_files_changes_nothing(changes):
-    assert _run(changes, n_files=3) == _run(changes, n_files=1)
+    split = _run(changes, n_files=3)
+    assert split == _run(changes, n_files=1)
+    _same(split, _python_oracle(changes))
