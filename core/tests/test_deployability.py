@@ -3616,3 +3616,23 @@ def test_pitr_postgis_healthcheck_flags_only_a_stale_clear_segment(tmp_path):
     assert run() == 0
     _age(tmp_path / "000000010000000000000003", 11)
     assert run() == 1
+
+
+DRILL_SH = REPO / "scripts" / "replay" / "drill.sh"
+
+
+def test_restore_drill_runs_on_published_images_by_default():
+    """OPS-03 : le drill hebdomadaire prouve la restauration DES IMAGES LIVRÉES ; construire depuis
+    les sources n'est qu'un mode développeur explicite (DRILL_BUILD=1)."""
+    text = DRILL_SH.read_text()
+    assert 'DRILL_IMAGE_TAG="${DRILL_IMAGE_TAG:-edge}"' in text
+    assert '"${DC[@]}" pull' in text
+    assert "ghcr.io/tlenenao/geostudio-backup:${DRILL_IMAGE_TAG}" in text
+    build_lines = [ln for ln in text.splitlines() if " build " in ln and not ln.lstrip().startswith("#")]
+    assert build_lines
+    assert all("docker build" in ln or '"${DC[@]}" build' in ln for ln in build_lines)
+    assert '[ "${DRILL_BUILD:-0}" = "1" ] && DC+=(-f docker-compose.build.yml)' in text
+    assert '"images"' in text
+    wf = (REPO / ".github/workflows/restore-drill.yml").read_text()
+    assert "DRILL_BUILD" not in wf
+    assert "DRILL_IMAGE_TAG: edge" in wf
