@@ -4,7 +4,13 @@ from fastapi.testclient import TestClient
 
 from app.features import routes as features_routes
 from app.main import _EXPORT_PATH_RE, create_app
-from app.ratelimit.limiter import _SWEEP_INTERVAL, RateLimiter, caller_key, route_group
+from app.ratelimit.limiter import (
+    _SWEEP_INTERVAL,
+    RateLimiter,
+    caller_key,
+    remember_verified_caller,
+    route_group,
+)
 
 
 def _fake_duckdb_factory():
@@ -40,18 +46,36 @@ def test_sql_route_rate_limited_after_budget_exhausted(monkeypatch):
 
 
 def test_different_callers_have_independent_budgets(monkeypatch):
-    client = _client(monkeypatch)
+    app = _client(monkeypatch).app
+    first = TestClient(app, client=("10.0.0.1", 50000))
+    second = TestClient(app, client=("10.0.0.2", 50000))
     for _ in range(10):
-        client.post(
+        first.post(
             "/v1/analytics/sql",
             json={"sql": "select 1"},
             headers={"Authorization": "Bearer caller-a"},
         )
-    # caller-a est épuisé, mais caller-b démarre avec un budget frais
-    response = client.post(
+    response = second.post(
         "/v1/analytics/sql", json={"sql": "select 1"}, headers={"Authorization": "Bearer caller-b"}
     )
     assert response.status_code != 429
+
+
+def test_rotating_unverified_tokens_does_not_bypass_the_budget(monkeypatch):
+    """SEC-07 : avant, chaque jeton forgé avait son propre budget."""
+    client = _client(monkeypatch)
+    for i in range(10):
+        client.post(
+            "/v1/analytics/sql",
+            json={"sql": "select 1"},
+            headers={"Authorization": f"Bearer forged-{i}"},
+        )
+    response = client.post(
+        "/v1/analytics/sql",
+        json={"sql": "select 1"},
+        headers={"Authorization": "Bearer forged-new"},
+    )
+    assert response.status_code == 429
 
 
 def test_health_endpoint_not_rate_limited_by_sql_budget(monkeypatch):
@@ -126,8 +150,14 @@ def test_route_group_budgets_pipeline_ddl_and_previews():
     assert rg("/v1/pipelines/p1/runs", "POST", _EXPORT_PATH_RE) is None
 
 
-def test_caller_key_uses_authorization_header_when_present():
-    assert caller_key("Bearer abc", "1.2.3.4") == "Bearer abc"
+def test_caller_key_uses_the_verified_subject_once_the_token_was_validated():
+    remember_verified_caller("Bearer good-token", "user-1")
+    assert caller_key("Bearer good-token", "1.2.3.4") == "user:user-1"
+    assert caller_key("Bearer good-token", "5.6.7.8") == "user:user-1"
+
+
+def test_caller_key_counts_an_unverified_token_on_the_ip():
+    assert caller_key("Bearer never-validated", "1.2.3.4") == "anon:1.2.3.4"
 
 
 def test_caller_key_falls_back_to_client_host_when_anonymous():

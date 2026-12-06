@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Rate limiting en mémoire process, par (clé d'appelant, groupe de route)
-— design SP-26 §3.4. Clé d'appelant = l'en-tête Authorization brut, pas un
-user_id résolu : ce middleware tourne AVANT l'injection de dépendances
+— design SP-26 §3.4. Clé d'appelant = sujet d'un jeton déjà validé (SEC-07), sinon IP ;
+ce middleware ne valide jamais le JWT lui-même : il tourne AVANT l'injection de dépendances
 FastAPI (donc avant get_current_user), et /mcp est un mount ASGI brut sans
 dépendances du tout — décoder/vérifier le JWT ici dupliquerait toute la
 logique de app.auth.dependency pour un usage qui n'a besoin que d'une clé
@@ -16,7 +16,7 @@ import os
 import re
 import threading
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, defaultdict, deque
 
 from sqlalchemy import Engine, create_engine, text
 
@@ -132,20 +132,50 @@ def ip_bucket(host: str | None) -> str:
     return str(ip)
 
 
+# SEC-07 : jetons déjà validés par l'authentification -> sujet. Le limiteur (middleware,
+# AVANT l'authentification) ne fait confiance qu'à ce registre : un jeton jamais validé est
+# compté sur l'IP, donc varier le jeton ne donne plus de budget neuf, et tous les jetons
+# rafraîchis d'un même utilisateur partagent un budget. Aucune validation ici (pas de JWKS).
+# ponytail: registre par process ; sur un autre réplica, la 1re requête d'un jeton est
+# comptée sur l'IP. Partager via rate_limit_counters si un déploiement HA le demande.
+_VERIFIED_MAX = 10_000
+_VERIFIED_TTL_S = 300.0
+_verified: OrderedDict[str, tuple[str, float]] = OrderedDict()
+_verified_lock = threading.Lock()
+
+
+def _token_digest(auth_header: str) -> str:
+    return hashlib.sha256(auth_header.encode()).hexdigest()
+
+
+def remember_verified_caller(auth_header: str, subject: str) -> None:
+    """Appelée APRÈS validation du jeton (app.auth.dependency.get_current_user)."""
+    key = _token_digest(auth_header)
+    with _verified_lock:
+        _verified[key] = (subject, time.monotonic() + _VERIFIED_TTL_S)
+        _verified.move_to_end(key)
+        while len(_verified) > _VERIFIED_MAX:
+            _verified.popitem(last=False)
+
+
+def _verified_subject(auth_header: str) -> str | None:
+    with _verified_lock:
+        entry = _verified.get(_token_digest(auth_header))
+    if entry is None or entry[1] < time.monotonic():
+        return None
+    return entry[0]
+
+
 def caller_key(
     auth_header: str | None,
     client_host: str | None,
     group: str | None = None,
     path: str | None = None,
 ) -> str:
-    """Clé d'appelant pour le compteur glissant : l'en-tête Authorization
-    brut s'il existe (comportement inchangé pour tout appelant authentifié),
-    sinon l'IP réelle du visiteur (nécessite ProxyHeadersMiddleware côté
-    app.main, cf. commentaire dédié) — jamais la chaîne vide partagée par
-    tous les anonymes (GAP-61.a). Exception (j06b-011) : la route webhook-trigger
-    est indexée sur IP + chemin (donc pipeline), jamais sur le jeton présenté —
-    sinon varier le jeton à chaque essai contourne le budget (brute-force) ;
-    idem pour share-link, indexée sur la seule IP."""
+    """Clé d'appelant : le sujet d'un jeton déjà validé par l'authentification
+    (SEC-07), sinon l'IP réelle (/64 en IPv6) — jamais l'en-tête brut, qui
+    donnait un budget neuf à chaque faux jeton. Exceptions : webhook-trigger
+    (IP + chemin), share-link et public-submit (IP seule)."""
     bucket = ip_bucket(client_host)
     if group == "public-submit":
         return f"submit:{bucket}"
@@ -154,7 +184,9 @@ def caller_key(
     if group == "share-link":
         return f"share:{bucket}"
     if auth_header:
-        return auth_header
+        subject = _verified_subject(auth_header)
+        if subject is not None:
+            return f"user:{subject}"
     return f"anon:{bucket}"
 
 

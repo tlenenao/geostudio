@@ -804,8 +804,8 @@ change le comportement d'une session sur la stack/l'environnement de dev :
 - Conteneur `postgis-test` non tracké par Alembic — `ALTER TABLE` manuel
   après une migration qui ajoute des colonnes, sinon échecs
   `UndefinedColumn` sans rapport.
-- Rate limiter clé sur l'en-tête `Authorization` brut : budget « par
-  jeton », réinitialisé à chaque rafraîchissement OIDC.
+- Rate limiter clé sur le sujet vérifié (SEC-07) : un jeton non encore validé compte sur
+  l'IP ; registre par process (cf. `ratelimit/limiter.py`).
 - Ne pas réintroduire `dependency-type` sur l'entrée Dependabot `uv`
   (silencieusement ignoré par GitHub).
 - Clé privée `age` de test **toujours lisible** dans l'historique public (`0b4733a1`,
