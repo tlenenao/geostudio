@@ -2,12 +2,13 @@
 import hashlib
 import uuid
 
-from fastapi import HTTPException
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db import retry_on_sqlite_row_corruption
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.i18n_core import normalize_locale
 from app.quotas.service import check_quota_or_raise
 from app.roles.repository import ensure_built_in_roles
@@ -64,7 +65,9 @@ def get_or_create_user(
             )
         )
         if tombstone is not None:
-            raise HTTPException(status_code=403, detail="this account has been erased")
+            raise ApiError(
+                403, ErrorCode.THIS_ACCOUNT_HAS_BEEN_ERASED, "this account has been erased"
+            )
         if bootstrap_admin:
             initial_role = roles["admin"]
         elif bootstrap_analyst:

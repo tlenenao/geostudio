@@ -414,7 +414,7 @@ def create_app() -> FastAPI:
     async def _table_not_found_handler(request: Request, exc: TableNotFound):
         # j07-009 : table d'une collection disparue -> 404 stable, jamais 500.
         return await _http_exception_handler(
-            request, HTTPException(status_code=404, detail="backing table not found")
+            request, ApiError(404, ErrorCode.BACKING_TABLE_NOT_FOUND, "backing table not found")
         )
 
     @app.exception_handler(UnsupportedTable)

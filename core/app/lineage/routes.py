@@ -4,12 +4,14 @@ par ce que l'utilisateur peut lire ; un objet illisible est indistinguable d'un 
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.lineage import service
 from app.lineage.service import NodeKey
 from app.users.models import User
@@ -61,7 +63,7 @@ class LineageRead(BaseModel):
 def _resolve(session: Session, user: User, key: NodeKey) -> service.Graph:
     graph = service.build_graph(session, tenant_id=user.tenant_id)
     if key not in graph.titles or key not in service.visible_nodes(session, user, {key}):
-        raise HTTPException(status_code=404, detail="not found")
+        raise ApiError(404, ErrorCode.NOT_FOUND, "not found")
     return graph
 
 

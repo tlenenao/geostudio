@@ -12,6 +12,8 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.items import repository as repo
 from app.items.schemas import ItemRead, ItemUpdatePatch
 from app.items.slug import InvalidSlugError, SlugCollisionError
@@ -38,7 +40,9 @@ def require_publish_rights(session: Session, user: User, facts: ItemAccessFacts)
     le privilège `items.publish`. Appelée par PATCH /items (isPublished) et par
     set_sharing_service (public) — donc aussi par le tool MCP `set_sharing`."""
     if not can(session, user_id=user.id, action="share", item=facts):
-        raise HTTPException(status_code=403, detail="share access required to publish")
+        raise ApiError(
+            403, ErrorCode.SHARE_ACCESS_REQUIRED_TO_PUBLISH, "share access required to publish"
+        )
     require_privilege(session, user, Privilege.ITEMS_PUBLISH.value)
 
 
@@ -55,12 +59,12 @@ def get_item_service(session: Session, *, item_id: str, user: User) -> ItemRead:
     """Extrait de GET /items/{id} (app/items/routes.py::get_item)."""
     facts = repo.get_access_facts(session, tenant_id=user.tenant_id, item_id=item_id)
     if facts is None or not can(session, user_id=user.id, action="read", item=facts):
-        raise HTTPException(status_code=404, detail="item not found")
+        raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
     result = repo.get_item(
         session, tenant_id=user.tenant_id, item_id=item_id, current_user_id=user.id
     )
     if result is None:
-        raise HTTPException(status_code=404, detail="item not found")
+        raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
     return result
 
 
@@ -68,9 +72,11 @@ def get_sharing_service(session: Session, *, item_id: str, user: User) -> Sharin
     """Extrait de GET /items/{id}/sharing (app/items/routes.py::get_sharing)."""
     facts = repo.get_access_facts(session, tenant_id=user.tenant_id, item_id=item_id)
     if facts is None or not can(session, user_id=user.id, action="read", item=facts):
-        raise HTTPException(status_code=404, detail="item not found")
+        raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
     if not can(session, user_id=user.id, action="share", item=facts):
-        raise HTTPException(status_code=403, detail="not allowed to share this item")
+        raise ApiError(
+            403, ErrorCode.NOT_ALLOWED_TO_SHARE_THIS_ITEM, "not allowed to share this item"
+        )
     require_kind_privilege(session, user, facts)
     shares = sharing_repo.list_shares(session, item_id=item_id)
     names = sharing_repo.group_names(
@@ -119,9 +125,11 @@ def update_item_service(
     `expectedUpdatedAt` MCP, REV-367 h) ; audite l'écriture."""
     facts = repo.get_access_facts(session, tenant_id=user.tenant_id, item_id=item_id)
     if facts is None or not can(session, user_id=user.id, action="read", item=facts):
-        raise HTTPException(status_code=404, detail="item not found")
+        raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
     if not can(session, user_id=user.id, action="write", item=facts):
-        raise HTTPException(status_code=403, detail="not allowed to modify this item")
+        raise ApiError(
+            403, ErrorCode.NOT_ALLOWED_TO_MODIFY_THIS_ITEM, "not allowed to modify this item"
+        )
     require_kind_privilege(session, user, facts)
     if patch.isPublished is not None and patch.isPublished != facts.is_published:
         require_publish_rights(session, user, facts)
@@ -147,16 +155,17 @@ def update_item_service(
             expected_updated_at=expected_updated_at,
         )
     except repo.StaleItemVersion as err:
-        raise HTTPException(
-            status_code=412,
-            detail=f"stale version: the item is now at {err.current}",
+        raise ApiError(
+            412,
+            ErrorCode.STALE_VERSION_THE_ITEM_IS_NOW_AT,
+            f"stale version: the item is now at {err.current}",
         ) from None
     except SlugCollisionError as err:
         raise HTTPException(status_code=409, detail=str(err)) from err
     except InvalidSlugError as err:
         raise HTTPException(status_code=422, detail=str(err)) from err
     if result is None:
-        raise HTTPException(status_code=404, detail="item not found")
+        raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
 
     if patch.isPublished is True:
         action = "item.publish"
@@ -191,9 +200,11 @@ def set_sharing_service(
     que pipelines/service.py::run_pipeline_service."""
     facts = repo.get_access_facts(session, tenant_id=user.tenant_id, item_id=item_id)
     if facts is None or not can(session, user_id=user.id, action="read", item=facts):
-        raise HTTPException(status_code=404, detail="item not found")
+        raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
     if not can(session, user_id=user.id, action="share", item=facts):
-        raise HTTPException(status_code=403, detail="not allowed to share this item")
+        raise ApiError(
+            403, ErrorCode.NOT_ALLOWED_TO_SHARE_THIS_ITEM, "not allowed to share this item"
+        )
     require_kind_privilege(session, user, facts)
     if sharing.public != facts.is_public:
         require_publish_rights(session, user, facts)
@@ -207,7 +218,7 @@ def set_sharing_service(
         ],
     )
     if not ok:
-        raise HTTPException(status_code=404, detail="group not found")
+        raise ApiError(404, ErrorCode.GROUP_NOT_FOUND, "group not found")
     repo.set_is_public(session, tenant_id=user.tenant_id, item_id=item_id, is_public=sharing.public)
 
     write_audit(

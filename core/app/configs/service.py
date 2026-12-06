@@ -45,6 +45,8 @@ from app.configs.schemas import BuilderConfig
 from app.configs.terrain3d_validation import validate_terrain3d_payload
 from app.configs.tileset3d_validation import validate_tileset3d_payload
 from app.configs.widget_registry import validate_widget_types
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.items import repository as items_repo
 from app.items.models import Item
 from app.items.slug import InvalidSlugError, SlugCollisionError
@@ -69,7 +71,11 @@ class CreatedConfig:
 # créateurs) que pour le chemin update (PUT /configs/{id}, /rollback).
 def _require_etl_enabled_for_pipeline(config: BuilderConfig) -> None:
     if config.kind == "pipeline" and not is_etl_enabled():
-        raise HTTPException(status_code=403, detail="ETL capability disabled on this instance")
+        raise ApiError(
+            403,
+            ErrorCode.ETL_CAPABILITY_DISABLED_ON_THIS_INSTANCE,
+            "ETL capability disabled on this instance",
+        )
 
 
 def _require_export_enabled_for_report(config: BuilderConfig) -> None:
@@ -79,7 +85,11 @@ def _require_export_enabled_for_report(config: BuilderConfig) -> None:
     # `export`, et export_repo.reclaim_stuck_jobs ne récupère que les
     # "running". Mieux vaut refuser la création tout de suite.
     if config.kind == "report" and not is_export_enabled():
-        raise HTTPException(status_code=403, detail="Export capability disabled on this instance")
+        raise ApiError(
+            403,
+            ErrorCode.EXPORT_CAPABILITY_DISABLED_ON_THIS_INSTANCE,
+            "Export capability disabled on this instance",
+        )
 
 
 def _validate_extension_scope(session: Session, config: BuilderConfig, *, tenant_id: str) -> None:

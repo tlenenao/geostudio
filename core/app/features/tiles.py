@@ -27,6 +27,8 @@ from app.collections.routes import get_collection_for_read, get_introspector
 from app.collections.sensitive import unmask_for_owner
 from app.configs.guest_access import GuestActor, get_share_link_actor
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.features.routes import get_masked_for_user, get_rls_scope
 from app.settings import get_settings
 from app.sharing.geo_limits import geo_source
@@ -390,9 +392,11 @@ def get_collection_tile(
     try:
         info = introspect(session, col.table_name)
     except TableNotFound as exc:
-        raise HTTPException(status_code=404, detail="collection not found") from exc
+        raise ApiError(404, ErrorCode.COLLECTION_NOT_FOUND, "collection not found") from exc
     if info.geometry_column is None:
-        raise HTTPException(status_code=400, detail="collection has no geometry column")
+        raise ApiError(
+            400, ErrorCode.COLLECTION_HAS_NO_GEOMETRY_COLUMN, "collection has no geometry column"
+        )
     if masked:
         info = hide_sensitive_columns(info, col.sensitive_fields)
 
@@ -402,9 +406,10 @@ def get_collection_tile(
             by_name = {c.name: c for c in info.columns}
             col_info = by_name.get(field or "")
             if col_info is None or col_info.type not in BIN_NUMERIC_TYPES:
-                raise HTTPException(
-                    status_code=400,
-                    detail="stat sum/avg requires a numeric 'field' of the collection",
+                raise ApiError(
+                    400,
+                    ErrorCode.STAT_SUM_AVG_REQUIRES_A_NUMERIC_FIELD_OF_THE_COLLECTION,
+                    "stat sum/avg requires a numeric 'field' of the collection",
                 )
             bin_field = col_info.name
 

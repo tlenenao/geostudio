@@ -23,6 +23,8 @@ from app.collections.routes import get_collection_for_read, get_introspector
 from app.collections.sensitive import unmask_for_owner
 from app.configs.guest_access import GuestActor, get_share_link_actor
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.features.repository import CursorError, FilterError
 from app.features.routes import (
     MAX_LIMIT,
@@ -331,7 +333,7 @@ def list_tile_matrix_sets(request: Request):
 @router.get("/tileMatrixSets/{tms_id}")
 def get_tile_matrix_set(tms_id: str):
     if tms_id != TMS:
-        raise HTTPException(status_code=404, detail="unknown tile matrix set")
+        raise ApiError(404, ErrorCode.UNKNOWN_TILE_MATRIX_SET, "unknown tile matrix set")
     return wms.tile_matrix_set_json()
 
 
@@ -358,7 +360,7 @@ def get_tileset(
 ):
     col = _tiles_collection(session, user, guest, collection_id)
     if tms != TMS:
-        raise HTTPException(status_code=404, detail="unknown tile matrix set")
+        raise ApiError(404, ErrorCode.UNKNOWN_TILE_MATRIX_SET, "unknown tile matrix set")
     return _tileset(request, col)
 
 
@@ -388,7 +390,7 @@ def get_ogc_tile(
     `/tiles/{z}/{x}/{y}.mvt` : délégation directe, aucune seconde requête SQL."""
     _tiles_collection(session, user, guest, collection_id)
     if tms != TMS:
-        raise HTTPException(status_code=404, detail="unknown tile matrix set")
+        raise ApiError(404, ErrorCode.UNKNOWN_TILE_MATRIX_SET, "unknown tile matrix set")
     return get_collection_tile(
         collection_id,
         tile_matrix,

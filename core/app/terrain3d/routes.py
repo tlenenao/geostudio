@@ -20,6 +20,8 @@ from app.auth.dependency import get_current_user, get_current_user_optional
 from app.configs import repository as configs_repo
 from app.configs.guest_access import GuestActor, can_read_item, get_share_link_actor
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.ingestion.routes import get_s3_client
 from app.ingestion.storage import ensure_uploads_bucket, generate_presigned_put_url
 from app.jobs.defer import defer_resilient
@@ -76,7 +78,7 @@ def presign_terrain3d_upload(
     from app.terrain3d.jobs import _max_upload_bytes  # import paresseux, comme la tâche
 
     if body.size > _max_upload_bytes():
-        raise HTTPException(status_code=413, detail="file too large")
+        raise ApiError(413, ErrorCode.FILE_TOO_LARGE, "file too large")
     key = f"{user.tenant_id}/{uuid.uuid4().hex}/{body.filename}"
     url = generate_presigned_put_url(
         s3,
@@ -115,9 +117,9 @@ def create_terrain3d_upload(
     # (jobs.py purge la source dans tous les cas). Même patron que raster/routes.py.
     key_ok = re.fullmatch(rf"{re.escape(user.tenant_id)}/[0-9a-f]{{32}}/([^/]+)", body.key)
     if key_ok is None or key_ok.group(1) in ("dem-cog.tif", "..") or ".." in key_ok.group(1):
-        raise HTTPException(status_code=400, detail="invalid upload key")
+        raise ApiError(400, ErrorCode.INVALID_UPLOAD_KEY, "invalid upload key")
     if repo.key_in_use(session, tenant_id=user.tenant_id, key=body.key):
-        raise HTTPException(status_code=409, detail="upload key already used")
+        raise ApiError(409, ErrorCode.UPLOAD_KEY_ALREADY_USED, "upload key already used")
     # SP-58 Tâche 5 (GAP-73/GAP-11) : cette route ne connaissait jusqu'ici
     # pas la taille de l'objet déjà téléversé (upload direct présigné, pas
     # de s3=Depends ici avant cette tâche) — head_object est le seul moyen
@@ -164,7 +166,7 @@ def get_terrain3d_upload_job(
     if job is None or (
         job.created_by != user.id and not has_privilege(session, user, Privilege.DATA_MANAGE.value)
     ):
-        raise HTTPException(status_code=404, detail="job not found")
+        raise ApiError(404, ErrorCode.JOB_NOT_FOUND, "job not found")
     return Terrain3DJobStatus(status=job.status, errorMessage=job.error_message, itemId=job.item_id)
 
 
@@ -185,10 +187,10 @@ def read_terrain3d_tile(
     titiler_url: str = Depends(get_titiler_url),
 ) -> Response:
     if not can_read_item(session, user, guest, item_id):
-        raise HTTPException(status_code=404, detail="item not found")
+        raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
     config = configs_repo.get_config_by_item(session, item_id)
     if config is None or config.config.terrain3d is None:
-        raise HTTPException(status_code=404, detail="terrain not found")
+        raise ApiError(404, ErrorCode.TERRAIN_NOT_FOUND, "terrain not found")
     source_key = config.config.terrain3d.sourceKey
     # AUD-056 : connexion rendue avant l'appel sortant (cf. raster/routes.py).
     session.commit()
@@ -199,11 +201,16 @@ def read_terrain3d_tile(
             {"url": f"s3://{bucket}/{source_key}", "algorithm": "terrarium"},
         )
     except TileProxyBusyError as exc:
-        raise HTTPException(
-            status_code=503, detail="terrain tile service busy", headers={"Retry-After": "2"}
+        raise ApiError(
+            503,
+            ErrorCode.TERRAIN_TILE_SERVICE_BUSY,
+            "terrain tile service busy",
+            headers={"Retry-After": "2"},
         ) from exc
     except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502, detail="terrain tile service unavailable") from exc
+        raise ApiError(
+            502, ErrorCode.TERRAIN_TILE_SERVICE_UNAVAILABLE, "terrain tile service unavailable"
+        ) from exc
 
     # TiTiler répond 404 (TileOutsideBounds) pour toute tuile hors de
     # l'emprise du DEM — cas parfaitement normal : une source raster-dem
@@ -221,9 +228,9 @@ def read_terrain3d_tile(
         logger.warning(
             "terrain3d tile proxy: TiTiler a répondu 404 pour %s (item %s)", source_key, item_id
         )
-        raise HTTPException(status_code=404, detail="tile not found")
+        raise ApiError(404, ErrorCode.TILE_NOT_FOUND, "tile not found")
     if status != 200:
-        raise HTTPException(status_code=502, detail="terrain tile service error")
+        raise ApiError(502, ErrorCode.TERRAIN_TILE_SERVICE_ERROR, "terrain tile service error")
 
     return Response(
         content=content,

@@ -18,6 +18,8 @@ from app.auth.dependency import get_current_user
 from app.collections import repository as repo
 from app.collections.ddl import ensure_geo_limit_policy
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.roles.guards import require_privilege
 from app.roles.models import Role
 from app.roles.privileges import Privilege
@@ -58,7 +60,7 @@ def _admin_collection(session: Session, user, collection_id: str):
     require_privilege(session, user, Privilege.ADMIN_COLLECTIONS_MANAGE.value)
     col = repo.get_collection(session, tenant_id=user.tenant_id, collection_id=collection_id)
     if col is None:
-        raise HTTPException(status_code=404, detail="collection not found")
+        raise ApiError(404, ErrorCode.COLLECTION_NOT_FOUND, "collection not found")
     return col
 
 
@@ -68,7 +70,7 @@ def _require_target(session: Session, tenant_id: str, target_type: str, target_i
         select(model.id).where(model.id == target_id, model.tenant_id == tenant_id)
     ).first()
     if found is None:
-        raise HTTPException(status_code=404, detail=f"{target_type} not found")
+        raise ApiError(404, ErrorCode.NOT_FOUND, f"{target_type} not found")
 
 
 @router.get("/collections/{collection_id}/geo-limits", response_model=GeoLimitList)
@@ -99,9 +101,10 @@ def put_geo_limit(
     if target_type == "role":
         role = session.get(Role, target_id)
         if role is not None and Privilege.ADMIN_COLLECTIONS_MANAGE.value in role.privileges:
-            raise HTTPException(
-                status_code=422,
-                detail="a role holding admin.collections.manage is never geo-limited "
+            raise ApiError(
+                422,
+                ErrorCode.A_ROLE_HOLDING_ADMIN_COLLECTIONS_MANAGE_IS_NEVER_GEO_LIMITED_ADM,
+                "a role holding admin.collections.manage is never geo-limited "
                 "(administrator exemption)",
             )
     try:
@@ -112,8 +115,10 @@ def put_geo_limit(
     # antérieure à cette fonctionnalité la reçoit ici (idempotent). Sans elle (pas
     # de géométrie, hors PostGIS) la limite ne serait jamais appliquée : refus.
     if not ensure_geo_limit_policy(session, col.table_name):
-        raise HTTPException(
-            status_code=422, detail="geo limits require a geometry column on PostGIS"
+        raise ApiError(
+            422,
+            ErrorCode.GEO_LIMITS_REQUIRE_A_GEOMETRY_COLUMN_ON_POSTGIS,
+            "geo limits require a geometry column on PostGIS",
         )
     row = geo.upsert_limit(
         session,
@@ -154,7 +159,7 @@ def delete_geo_limit(
         target_id=target_id,
     )
     if not ok:
-        raise HTTPException(status_code=404, detail="geo limit not found")
+        raise ApiError(404, ErrorCode.GEO_LIMIT_NOT_FOUND, "geo limit not found")
     write_audit(
         session,
         tenant_id=user.tenant_id,

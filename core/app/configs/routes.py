@@ -30,6 +30,8 @@ from app.configs.tileset3d_validation import (
 )
 from app.configs.widget_registry import validate_widget_types, with_warnings
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.items import repository as items_repo
 from app.items.models import Item
 from app.items.service import IF_MATCH_REQUIRED_DETAIL
@@ -68,7 +70,9 @@ def _parse_if_match(value: str | None) -> int | None:
     try:
         return int(value.strip().removeprefix("W/").strip('"'))
     except ValueError:
-        raise HTTPException(status_code=400, detail="invalid If-Match version") from None
+        raise ApiError(
+            400, ErrorCode.INVALID_IF_MATCH_VERSION, "invalid If-Match version"
+        ) from None
 
 
 def _update_guarded(
@@ -88,18 +92,19 @@ def _update_guarded(
             expected_version=_parse_if_match(if_match),
         )
     except repo.StaleConfigVersion as exc:
-        raise HTTPException(
-            status_code=412,
-            detail=f"stale version: the config is now at version {exc.current}",
+        raise ApiError(
+            412,
+            ErrorCode.STALE_VERSION_THE_CONFIG_IS_NOW_AT_VERSION,
+            f"stale version: the config is now at version {exc.current}",
         ) from None
 
 
 def _require_access(session: Session, *, user: User, item_id: str, action: str) -> None:
     facts = items_repo.get_access_facts(session, tenant_id=user.tenant_id, item_id=item_id)
     if facts is None or not can(session, user_id=user.id, action="read", item=facts):
-        raise HTTPException(status_code=404, detail="not found")
+        raise ApiError(404, ErrorCode.NOT_FOUND, "not found")
     if action != "read" and not can(session, user_id=user.id, action=action, item=facts):
-        raise HTTPException(status_code=403, detail="not allowed")
+        raise ApiError(403, ErrorCode.NOT_ALLOWED, "not allowed")
 
 
 def _require_no_reverse_references(session: Session, *, tenant_id: str, item_id: str) -> None:
@@ -164,12 +169,11 @@ def _require_privilege_for_kind(session: Session, user: User, config: BuilderCon
 # consulter le catalogue de privilèges.
 def _require_kind_matches_existing(existing_kind: str, submitted_kind: str) -> None:
     if submitted_kind != existing_kind:
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                f"config kind cannot change on update: item is '{existing_kind}', "
-                f"got '{submitted_kind}'"
-            ),
+        raise ApiError(
+            400,
+            ErrorCode.CONFIG_KIND_CANNOT_CHANGE_ON_UPDATE_ITEM_IS_GOT,
+            f"config kind cannot change on update: item is '{existing_kind}', "
+            f"got '{submitted_kind}'",
         )
 
 
@@ -213,7 +217,7 @@ def get_config(
 ) -> ConfigRead:
     result = repo.get_config(session, config_id)
     if result is None or result.itemId is None:
-        raise HTTPException(status_code=404, detail="config not found")
+        raise ApiError(404, ErrorCode.CONFIG_NOT_FOUND, "config not found")
     _require_access(session, user=user, item_id=result.itemId, action="read")
     return with_warnings(session, result, tenant_id=user.tenant_id)
 
@@ -228,7 +232,7 @@ def update_config(
 ) -> ConfigRead:
     existing = repo.get_config(session, config_id)
     if existing is None or existing.itemId is None:
-        raise HTTPException(status_code=404, detail="config not found")
+        raise ApiError(404, ErrorCode.CONFIG_NOT_FOUND, "config not found")
     _require_access(session, user=user, item_id=existing.itemId, action="write")
     _require_kind_matches_existing(existing.kind, config.kind)
     _require_privilege_for_kind(session, user, config)
@@ -249,7 +253,7 @@ def update_config(
         session, config_id, config, tenant_id=user.tenant_id, if_match=if_match
     )
     if result is None:
-        raise HTTPException(status_code=404, detail="config not found")
+        raise ApiError(404, ErrorCode.CONFIG_NOT_FOUND, "config not found")
     write_audit(
         session,
         tenant_id=user.tenant_id,
@@ -271,7 +275,7 @@ def list_revisions(
 ) -> list[RevisionInfo]:
     existing = repo.get_config(session, config_id)
     if existing is None or existing.itemId is None:
-        raise HTTPException(status_code=404, detail="config not found")
+        raise ApiError(404, ErrorCode.CONFIG_NOT_FOUND, "config not found")
     _require_access(session, user=user, item_id=existing.itemId, action="read")
     return repo.list_revisions(session, config_id)
 
@@ -285,7 +289,7 @@ def rollback_config(
 ) -> ConfigRead:
     existing = repo.get_config(session, config_id)
     if existing is None or existing.itemId is None:
-        raise HTTPException(status_code=404, detail="config not found")
+        raise ApiError(404, ErrorCode.CONFIG_NOT_FOUND, "config not found")
     _require_access(session, user=user, item_id=existing.itemId, action="write")
 
     # REV-271 : volontairement SANS garde If-Match. Restaurer une révision est
@@ -302,7 +306,7 @@ def rollback_config(
     # l'écrire, avec exactement la même séquence que update_config.
     candidate = repo.get_revision_config(session, config_id, request.version)
     if candidate is None:
-        raise HTTPException(status_code=404, detail="config or version not found")
+        raise ApiError(404, ErrorCode.CONFIG_OR_VERSION_NOT_FOUND, "config or version not found")
     # SP-42, revue du lot de correctifs 1 (Important) : même trou que
     # create_config/update_config avant eafb02cc, resté ouvert ici — le
     # rollback rejoue "exactement la même séquence que update_config" (cf.
@@ -335,17 +339,16 @@ def rollback_config(
         _validate_tileset3d_payload(session, candidate, user=user)
         _validate_terrain3d_payload(session, candidate, user=user)
     except HTTPException as exc:
-        raise HTTPException(
-            status_code=422,
-            detail=(
-                f"la version {request.version} n'est plus valide et ne peut pas "
-                f"être restaurée : {exc.detail}"
-            ),
+        raise ApiError(
+            422,
+            ErrorCode.LA_VERSION_N_EST_PLUS_VALIDE_ET_NE_PEUT_PAS_TRE_RESTAUR_E,
+            f"la version {request.version} n'est plus valide et ne peut pas "
+            f"être restaurée : {exc.detail}",
         ) from exc
 
     result = repo.rollback_config(session, config_id, request.version, tenant_id=user.tenant_id)
     if result is None:
-        raise HTTPException(status_code=404, detail="config or version not found")
+        raise ApiError(404, ErrorCode.CONFIG_OR_VERSION_NOT_FOUND, "config or version not found")
     write_audit(
         session,
         tenant_id=user.tenant_id,
@@ -367,7 +370,7 @@ def delete_config(
 ) -> Response:
     result = repo.get_config(session, config_id)
     if result is None or result.itemId is None:
-        raise HTTPException(status_code=404, detail="config not found")
+        raise ApiError(404, ErrorCode.CONFIG_NOT_FOUND, "config not found")
     _require_access(session, user=user, item_id=result.itemId, action="delete")
     # SP-42, revue de la dernière passe de correctifs (point 6, Important) :
     # can()/_require_access(action="delete") autorise déjà un partage
@@ -429,7 +432,7 @@ def get_config_by_item(
     if user is not None:
         _require_access(session, user=user, item_id=item_id, action="read")
     elif not authorize_guest_item_read(guest, item_id):
-        raise HTTPException(status_code=404, detail="config not found")
+        raise ApiError(404, ErrorCode.CONFIG_NOT_FOUND, "config not found")
     elif guest is not None and item_id != guest.item_id:
         guest_item_facts = items_repo.get_access_facts(
             session, tenant_id=guest.tenant_id, item_id=item_id
@@ -437,15 +440,15 @@ def get_config_by_item(
         if guest_item_facts is None or not can(
             session, user_id=guest.created_by, action="read", item=guest_item_facts
         ):
-            raise HTTPException(status_code=404, detail="config not found")
+            raise ApiError(404, ErrorCode.CONFIG_NOT_FOUND, "config not found")
     result = repo.get_config_by_item(session, item_id)
     if result is None:
-        raise HTTPException(status_code=404, detail="config not found")
+        raise ApiError(404, ErrorCode.CONFIG_NOT_FOUND, "config not found")
     if mode == "runtime":
         _apps_runtime_executions_counter.add(1)
     if user is None:
         if guest is None:  # inatteignable : authorize_guest_item_read l'a déjà exigé
-            raise HTTPException(status_code=401, detail="authentication required")
+            raise ApiError(401, ErrorCode.AUTHENTICATION_REQUIRED, "authentication required")
         return result  # invité : pas d'avertissements d'édition (REV-278)
     return with_warnings(session, result, tenant_id=user.tenant_id)
 
@@ -461,7 +464,7 @@ def update_config_by_item(
     _require_access(session, user=user, item_id=item_id, action="write")
     existing = repo.get_config_by_item(session, item_id)
     if existing is None:
-        raise HTTPException(status_code=404, detail="config not found")
+        raise ApiError(404, ErrorCode.CONFIG_NOT_FOUND, "config not found")
     _require_kind_matches_existing(existing.kind, config.kind)
     _require_privilege_for_kind(session, user, config)
     _require_etl_enabled_for_pipeline(config)
@@ -480,7 +483,7 @@ def update_config_by_item(
         session, existing.id, config, tenant_id=user.tenant_id, if_match=if_match
     )
     if result is None:
-        raise HTTPException(status_code=404, detail="config not found")
+        raise ApiError(404, ErrorCode.CONFIG_NOT_FOUND, "config not found")
     write_audit(
         session,
         tenant_id=user.tenant_id,
@@ -503,7 +506,7 @@ def delete_config_by_item(
     _require_access(session, user=user, item_id=item_id, action="delete")
     result = repo.get_config_by_item(session, item_id)
     if result is None:
-        raise HTTPException(status_code=404, detail="config not found")
+        raise ApiError(404, ErrorCode.CONFIG_NOT_FOUND, "config not found")
     # SP-42, revue de la dernière passe de correctifs (point 6, Important) :
     # cf. commentaire jumeau sur delete_config ci-dessus.
     _require_privilege_for_kind(session, user, result.config)
@@ -545,7 +548,7 @@ def delete_item(
     _require_access(session, user=user, item_id=item_id, action="delete")
     result = repo.get_config_by_item(session, item_id)
     if result is None:
-        raise HTTPException(status_code=404, detail="item not found")
+        raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
     # SP-42, revue de la dernière passe de correctifs (point 6, Important) :
     # cf. commentaire jumeau sur delete_config ci-dessus.
     _require_privilege_for_kind(session, user, result.config)

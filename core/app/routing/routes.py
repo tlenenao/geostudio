@@ -14,6 +14,8 @@ from sqlalchemy.orm import Session
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.roles.guards import privilege_required_error
 from app.roles.privileges import Privilege
 from app.routing.client import (
@@ -103,8 +105,10 @@ def serve(
     try:
         return call(get_routing(throttle))
     except RateLimited:
-        raise HTTPException(
-            status_code=429, detail="Trop de requêtes de routage, réessayez dans une minute."
+        raise ApiError(
+            429,
+            ErrorCode.TROP_DE_REQU_TES_DE_ROUTAGE_R_ESSAYEZ_DANS_UNE_MINUTE,
+            "Trop de requêtes de routage, réessayez dans une minute.",
         ) from None
     except RoutingUnavailable as exc:
         audit_once()  # service absent : tracé aussi

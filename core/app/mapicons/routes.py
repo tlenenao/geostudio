@@ -24,14 +24,15 @@ import re
 import uuid
 
 from botocore.exceptions import ClientError
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user, get_current_user_optional
 from app.configs.guest_access import GuestActor, get_share_link_actor, read_tenant_id
 from app.db import get_session
-from app.errors import ValidationHTTPException
+from app.error_codes import ErrorCode
+from app.errors import ApiError, ValidationHTTPException
 from app.ingestion.routes import get_s3_client
 from app.ingestion.storage import ensure_uploads_bucket
 from app.mapicons import repository as repo
@@ -96,9 +97,10 @@ def _read_bounded(file: UploadFile) -> bytes:
             break
         total += len(chunk)
         if total > MAX_ICON_BYTES:
-            raise HTTPException(
-                status_code=413,
-                detail=f"icon too large (limite {MAX_ICON_BYTES} octets)",
+            raise ApiError(
+                413,
+                ErrorCode.ICON_TOO_LARGE_LIMITE_OCTETS,
+                f"icon too large (limite {MAX_ICON_BYTES} octets)",
             )
         chunks.append(chunk)
     return b"".join(chunks)
@@ -120,14 +122,15 @@ def create_map_icon(
     # arrivent en multipart, donc validés ici et non par un modèle pydantic.
     for name, value in (("title", title), ("category", category)):
         if not value.strip() or len(value) > MAX_TEXT_FIELD_CHARS:
-            raise HTTPException(
-                status_code=422,
-                detail=f"{name} must be between 1 and {MAX_TEXT_FIELD_CHARS} characters",
+            raise ApiError(
+                422,
+                ErrorCode.MUST_BE_BETWEEN_1_AND_CHARACTERS,
+                f"{name} must be between 1 and {MAX_TEXT_FIELD_CHARS} characters",
             )
 
     declared = file.content_type or ""
     if declared not in ALLOWED_CONTENT_TYPES:
-        raise HTTPException(status_code=422, detail="unsupported content type")
+        raise ApiError(422, ErrorCode.UNSUPPORTED_CONTENT_TYPE, "unsupported content type")
 
     raw = _read_bounded(file)
 
@@ -211,7 +214,7 @@ def delete_map_icon(
 ) -> None:
     icon = repo.get_icon(session, tenant_id=user.tenant_id, icon_id=icon_id)
     if icon is None:
-        raise HTTPException(status_code=404, detail="icon not found")
+        raise ApiError(404, ErrorCode.ICON_NOT_FOUND, "icon not found")
     # SP-42/F-securite-autorisation-13 : la lecture reste partagée à
     # l'échelle du tenant (docstring de module), mais la suppression — qui
     # supprime aussi l'objet S3, sans possibilité de restauration — est
@@ -226,7 +229,7 @@ def delete_map_icon(
     if icon.created_by != user.id and not has_privilege(
         session, user, Privilege.ADMIN_USERS_MANAGE.value
     ):
-        raise HTTPException(status_code=403, detail="not allowed")
+        raise ApiError(403, ErrorCode.NOT_ALLOWED, "not allowed")
     title, category, s3_key = icon.title, icon.category, icon.s3_key
     # Base d'abord, S3 ensuite en best-effort : la transaction reste ouverte
     # jusqu'à la fin de la requête (request_scoped_session), donc supprimer
@@ -271,11 +274,11 @@ def read_map_icon_file(
             only_item_ids=guest.allowed_item_ids if guest is not None else None,
         )
     ):
-        raise HTTPException(status_code=404, detail="icon not found")
+        raise ApiError(404, ErrorCode.ICON_NOT_FOUND, "icon not found")
     try:
         obj = s3_client.get_object(Bucket=get_mapicons_bucket(), Key=icon.s3_key)
     except ClientError as exc:
-        raise HTTPException(status_code=404, detail="icon file not found") from exc
+        raise ApiError(404, ErrorCode.ICON_FILE_NOT_FOUND, "icon file not found") from exc
     # Nom de fichier servi au navigateur : le dernier segment de la clé, moins
     # le préfixe uuid. La clé est déjà passée par _SAFE_FILENAME à l'écriture,
     # donc elle ne peut contenir ni guillemet ni retour à la ligne.

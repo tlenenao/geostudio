@@ -12,10 +12,11 @@ app.configs.dataset_validation exactly."""
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
-from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.configs.schemas import BuilderConfig, PipelineEdge, PipelineNode
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.users.models import User
 
 NodeValidator = Callable[[Session, PipelineNode, list[PipelineEdge], User], None]
@@ -35,16 +36,18 @@ def _check_topology(nodes: list[PipelineNode], edges: list[PipelineEdge]) -> Non
         bucket[edge.to] = bucket.get(edge.to, 0) + 1
     for node_id, count in primary_count.items():
         if count > 1:
-            raise HTTPException(
-                status_code=422,
-                detail=f"node '{node_id}' has more than one incoming edge "
+            raise ApiError(
+                422,
+                ErrorCode.NODE_HAS_MORE_THAN_ONE_INCOMING_EDGE_LINEAR_JOIN_TOPOLOGY_ONLY_S,
+                f"node '{node_id}' has more than one incoming edge "
                 "(linear+join topology only, SP-15a MVP)",
             )
     for node_id, count in secondary_count.items():
         if count > 1:
-            raise HTTPException(
-                status_code=422,
-                detail=f"node '{node_id}' has more than one secondary incoming edge",
+            raise ApiError(
+                422,
+                ErrorCode.NODE_HAS_MORE_THAN_ONE_SECONDARY_INCOMING_EDGE,
+                f"node '{node_id}' has more than one secondary incoming edge",
             )
 
     # j06-002 : sans ces gardes, run_pipeline plantait sur un `assert` muet
@@ -52,26 +55,30 @@ def _check_topology(nodes: list[PipelineNode], edges: list[PipelineEdge]) -> Non
     kind_by_id = {n.id: n.kind for n in nodes}
     for edge in edges:
         if kind_by_id.get(edge.to) == "reader":
-            raise HTTPException(
-                status_code=422,
-                detail=f"node '{edge.to}' is a reader and cannot have an incoming edge",
+            raise ApiError(
+                422,
+                ErrorCode.NODE_IS_A_READER_AND_CANNOT_HAVE_AN_INCOMING_EDGE,
+                f"node '{edge.to}' is a reader and cannot have an incoming edge",
             )
         if kind_by_id.get(edge.from_) == "writer":
-            raise HTTPException(
-                status_code=422,
-                detail=f"node '{edge.from_}' is a writer and cannot have an outgoing edge",
+            raise ApiError(
+                422,
+                ErrorCode.NODE_IS_A_WRITER_AND_CANNOT_HAVE_AN_OUTGOING_EDGE,
+                f"node '{edge.from_}' is a writer and cannot have an outgoing edge",
             )
         if edge.role == "secondary" and kind_by_id.get(edge.to) == "writer":
-            raise HTTPException(
-                status_code=422,
-                detail=f"node '{edge.to}' is a writer and accepts no secondary input",
+            raise ApiError(
+                422,
+                ErrorCode.NODE_IS_A_WRITER_AND_ACCEPTS_NO_SECONDARY_INPUT,
+                f"node '{edge.to}' is a writer and accepts no secondary input",
             )
     has_incoming = {e.to for e in edges}
     for node in nodes:
         if node.kind != "reader" and node.id not in has_incoming:
-            raise HTTPException(
-                status_code=422,
-                detail=f"node '{node.id}' ({node.op}) has no incoming edge",
+            raise ApiError(
+                422,
+                ErrorCode.NODE_HAS_NO_INCOMING_EDGE,
+                f"node '{node.id}' ({node.op}) has no incoming edge",
             )
 
 
@@ -94,7 +101,9 @@ def _check_acyclic(nodes: list[PipelineNode], edges: list[PipelineEdge]) -> None
         return False
 
     if any(color[n.id] == WHITE and visit(n.id) for n in nodes):
-        raise HTTPException(status_code=422, detail="pipeline graph must be acyclic")
+        raise ApiError(
+            422, ErrorCode.PIPELINE_GRAPH_MUST_BE_ACYCLIC, "pipeline graph must be acyclic"
+        )
 
 
 MIN_SCHEDULE_INTERVAL_MINUTES = 5
@@ -109,12 +118,11 @@ def _check_min_interval(cron: str) -> None:
     ticks = [it.get_next(datetime) for _ in range(20)]
     gap = min(b - a for a, b in zip(ticks, ticks[1:], strict=False))
     if gap < timedelta(minutes=MIN_SCHEDULE_INTERVAL_MINUTES):
-        raise HTTPException(
-            status_code=422,
-            detail=(
-                f"planification trop fréquente : intervalle minimal "
-                f"{MIN_SCHEDULE_INTERVAL_MINUTES} minutes (le balayage tourne toutes les 5 minutes)"
-            ),
+        raise ApiError(
+            422,
+            ErrorCode.PLANIFICATION_TROP_FR_QUENTE_INTERVALLE_MINIMAL_MINUTES_LE_BALAY,
+            f"planification trop fréquente : intervalle minimal "
+            f"{MIN_SCHEDULE_INTERVAL_MINUTES} minutes (le balayage tourne toutes les 5 minutes)",
         )
 
 
@@ -128,8 +136,10 @@ def validate_pipeline_payload(session: Session, config: BuilderConfig, *, user: 
     if policy is not None and len(policy.cron.split()) != 5:
         # j06b-012 : le balayage ne tourne que toutes les 5 min, un cron à
         # 6 champs (secondes) n'aurait aucun sens. Écriture seulement.
-        raise HTTPException(
-            status_code=422, detail=f"cron must have exactly 5 fields: {policy.cron!r}"
+        raise ApiError(
+            422,
+            ErrorCode.CRON_MUST_HAVE_EXACTLY_5_FIELDS,
+            f"cron must have exactly 5 fields: {policy.cron!r}",
         )
     if policy is not None and policy.enabled:
         # revue L5 : une planification désactivée ne tourne pas, son cron reste enregistrable.
@@ -140,5 +150,5 @@ def validate_pipeline_payload(session: Session, config: BuilderConfig, *, user: 
     for node in payload.nodes:
         validator = _node_validators.get(node.op)
         if validator is None:
-            raise HTTPException(status_code=422, detail=f"unknown op '{node.op}'")
+            raise ApiError(422, ErrorCode.UNKNOWN_OP, f"unknown op '{node.op}'")
         validator(session, node, payload.edges, user)

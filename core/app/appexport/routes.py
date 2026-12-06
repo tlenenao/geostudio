@@ -15,6 +15,8 @@ from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
 from app.configs import repository as configs_repo
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.ingestion.routes import get_s3_client
 from app.ingestion.storage import generate_presigned_get_url
 from app.items import repository as items_repo
@@ -49,7 +51,7 @@ class AppExportJobStatus(BaseModel):
 def _require_export_read_access(session: Session, *, user: User, item_id: str) -> None:
     facts = items_repo.get_access_facts(session, tenant_id=user.tenant_id, item_id=item_id)
     if facts is None or not can(session, user_id=user.id, action="read", item=facts):
-        raise HTTPException(status_code=404, detail="item not found")
+        raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
 
 
 def get_appexports_bucket() -> str:
@@ -71,15 +73,16 @@ def create_app_export_route(
     defer_task: Callable[[str, str], None] = Depends(get_task_deferrer),
 ) -> CreateAppExportResponse:
     if body.mode not in _SUPPORTED_MODES:
-        raise HTTPException(
-            status_code=422, detail=f"mode must be one of {sorted(_SUPPORTED_MODES)}"
+        raise ApiError(
+            422, ErrorCode.MODE_MUST_BE_ONE_OF, f"mode must be one of {sorted(_SUPPORTED_MODES)}"
         )
     _require_export_read_access(session, user=user, item_id=body.itemId)
     config_read = configs_repo.get_config_by_item(session, body.itemId)
     if config_read is not None and config_read.config.kind not in EXPORTABLE_KINDS:
-        raise HTTPException(
-            status_code=422,
-            detail=f"item kind '{config_read.config.kind}' is not exportable (app/dashboard only)",
+        raise ApiError(
+            422,
+            ErrorCode.ITEM_KIND_IS_NOT_EXPORTABLE_APP_DASHBOARD_ONLY,
+            f"item kind '{config_read.config.kind}' is not exportable (app/dashboard only)",
         )
     job = appexport_repo.create_job(
         session, tenant_id=user.tenant_id, item_id=body.itemId, user_id=user.id, mode=body.mode
@@ -117,7 +120,7 @@ def get_app_export_job_route(
     if job is None or (
         job.user_id != user.id and not has_privilege(session, user, Privilege.DATA_MANAGE.value)
     ):
-        raise HTTPException(status_code=404, detail="app export job not found")
+        raise ApiError(404, ErrorCode.APP_EXPORT_JOB_NOT_FOUND, "app export job not found")
     _require_export_read_access(session, user=user, item_id=job.item_id)
     result_url = None
     if job.status == "done" and job.result_key:

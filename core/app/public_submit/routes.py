@@ -17,7 +17,6 @@ from fastapi import (
     Depends,
     File,
     Form,
-    HTTPException,
     Query,
     Request,
     Response,
@@ -47,6 +46,8 @@ from app.collections.repository import get_collection
 from app.collections.routes import get_introspector
 from app.configs.geo_limits_dep import get_request_geo_limits
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.features.routes import (
     _get_writable,
     _raise_if_outside_geo_limit,
@@ -95,22 +96,30 @@ def submit(
 ):
     ip = ip_bucket(request.client.host if request.client else None)  # AUD-154 : /64 en IPv6
     if not service.ip_limiter.allow(ip):
-        raise HTTPException(status_code=429, detail="too many submissions, retry later")
+        raise ApiError(
+            429, ErrorCode.TOO_MANY_SUBMISSIONS_RETRY_LATER, "too many submissions, retry later"
+        )
     if not service.token_limiter.has_room(token):
-        raise HTTPException(
-            status_code=429, detail="too many submissions for this form, retry later"
+        raise ApiError(
+            429,
+            ErrorCode.TOO_MANY_SUBMISSIONS_FOR_THIS_FORM_RETRY_LATER,
+            "too many submissions for this form, retry later",
         )
     row = service.find_token(session, token)
     if row is None:
-        raise HTTPException(status_code=404, detail="submission link not found")
+        raise ApiError(404, ErrorCode.SUBMISSION_LINK_NOT_FOUND, "submission link not found")
     if not service.token_is_usable(row):
-        raise HTTPException(status_code=410, detail="submission link expired or revoked")
+        raise ApiError(
+            410, ErrorCode.SUBMISSION_LINK_EXPIRED_OR_REVOKED, "submission link expired or revoked"
+        )
     if website.strip():
         # Honeypot : réponse indiscernable d'un succès, rien n'est stocké ni décompté.
         return _ACCEPTED
     col = get_collection(session, tenant_id=row.tenant_id, collection_id=row.collection_id)
     if col is None or not col.editable:
-        raise HTTPException(status_code=410, detail="submission link expired or revoked")
+        raise ApiError(
+            410, ErrorCode.SUBMISSION_LINK_EXPIRED_OR_REVOKED, "submission link expired or revoked"
+        )
     if clientOpId is not None and not _CLIENT_OP_RE.fullmatch(clientOpId):
         raise _validation_error(
             [{"field": "clientOpId", "code": "invalid", "message": "clientOpId must be a UUID"}]
@@ -120,9 +129,13 @@ def submit(
     if not collect_pow.disabled() and not collect_pow.verify(
         row.token_prefix, powChallenge or "", powNonce or ""
     ):
-        raise HTTPException(status_code=403, detail="proof of work missing, invalid or expired")
+        raise ApiError(
+            403,
+            ErrorCode.PROOF_OF_WORK_MISSING_INVALID_OR_EXPIRED,
+            "proof of work missing, invalid or expired",
+        )
     if len(payload.encode()) > service.MAX_PAYLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="payload too large")
+        raise ApiError(413, ErrorCode.PAYLOAD_TOO_LARGE, "payload too large")
     try:
         feature = json.loads(payload)
     except ValueError:
@@ -139,17 +152,23 @@ def submit(
         raise _validation_error(errors)
     uploads = [f for f in ([file] if file is not None else []) + files if f.filename]
     if len(uploads) > service.MAX_FILES:
-        raise HTTPException(status_code=400, detail=f"at most {service.MAX_FILES} files")
+        raise ApiError(400, ErrorCode.AT_MOST_FILES, f"at most {service.MAX_FILES} files")
     keys = list(fieldKeys or []) if fieldKeys else [fieldKey] * len(uploads)
     if len(keys) != len(uploads):
-        raise HTTPException(status_code=400, detail="fieldKeys must match the files one to one")
+        raise ApiError(
+            400,
+            ErrorCode.FIELDKEYS_MUST_MATCH_THE_FILES_ONE_TO_ONE,
+            "fieldKeys must match the files one to one",
+        )
     # Quota réservé AVANT tout envoi S3 : un jeton épuisé n'écrit rien. Le tout dans un
     # SAVEPOINT : un échec (fichier refusé, S3, course sur clientOpId) annule la réservation.
     stored: list[tuple[dict, str]] = []
     try:
         with session.begin_nested():
             if not service.reserve_slot(session, row):
-                raise HTTPException(status_code=429, detail="submission quota exhausted")
+                raise ApiError(
+                    429, ErrorCode.SUBMISSION_QUOTA_EXHAUSTED, "submission quota exhausted"
+                )
             total = 0
             for up, key_name in zip(uploads, keys, strict=True):
                 meta, s3_key = _store_attachment(
@@ -158,7 +177,11 @@ def submit(
                 stored.append((meta, s3_key))
                 total += meta["byteSize"]
                 if total > service.MAX_TOTAL_BYTES:
-                    raise HTTPException(status_code=413, detail="files too large (> 25 MB total)")
+                    raise ApiError(
+                        413,
+                        ErrorCode.FILES_TOO_LARGE_25_MB_TOTAL,
+                        "files too large (> 25 MB total)",
+                    )
             service.create_submission(
                 session,
                 token=row,
@@ -188,9 +211,11 @@ def _usable_token(session: Session, token: str) -> SubmissionToken:
     donc le brute-force du jeton n'est jamais gratuit)."""
     row = service.find_token(session, token)
     if row is None:
-        raise HTTPException(status_code=404, detail="submission link not found")
+        raise ApiError(404, ErrorCode.SUBMISSION_LINK_NOT_FOUND, "submission link not found")
     if not service.token_is_usable(row):
-        raise HTTPException(status_code=410, detail="submission link expired or revoked")
+        raise ApiError(
+            410, ErrorCode.SUBMISSION_LINK_EXPIRED_OR_REVOKED, "submission link expired or revoked"
+        )
     return row
 
 
@@ -205,7 +230,9 @@ def public_kit(
     row = _usable_token(session, token)
     col = get_collection(session, tenant_id=row.tenant_id, collection_id=row.collection_id)
     if col is None or not col.editable:
-        raise HTTPException(status_code=410, detail="submission link expired or revoked")
+        raise ApiError(
+            410, ErrorCode.SUBMISSION_LINK_EXPIRED_OR_REVOKED, "submission link expired or revoked"
+        )
     kit = build_kit(session, col, introspect, sees_sensitive=False, public=True)
     headers = {"ETag": f'"{kit["etag"]}"', "Cache-Control": "private, no-cache"}
     if if_none_match_hits(request.headers.get("if-none-match"), kit["etag"]):
@@ -247,21 +274,29 @@ def _store_attachment(
 ):
     declared = [f["key"] for f in col.attachment_fields]
     if not declared:
-        raise HTTPException(status_code=400, detail="this collection does not accept attachments")
+        raise ApiError(
+            400,
+            ErrorCode.THIS_COLLECTION_DOES_NOT_ACCEPT_ATTACHMENTS,
+            "this collection does not accept attachments",
+        )
     key_name = field_key or (declared[0] if len(declared) == 1 else None)
     if key_name not in declared:
-        raise HTTPException(status_code=400, detail=f"unknown attachment field: {field_key}")
+        raise ApiError(
+            400, ErrorCode.UNKNOWN_ATTACHMENT_FIELD, f"unknown attachment field: {field_key}"
+        )
     filename = file.filename or "fichier"
     _reject_dangerous_extension(filename)
     data = file.file.read(max_bytes + 1)
     if len(data) > max_bytes:
-        raise HTTPException(
-            status_code=413, detail=f"fichier trop volumineux (> {max_bytes // (1024 * 1024)} Mo)"
+        raise ApiError(
+            413,
+            ErrorCode.FICHIER_TROP_VOLUMINEUX_MO,
+            f"fichier trop volumineux (> {max_bytes // (1024 * 1024)} Mo)",
         )
     content_type = sniff_content_type(data[:HEAD_BYTES])
     kind = next((f.get("kind") for f in col.attachment_fields if f["key"] == key_name), None)
     if looks_executable(data[:HEAD_BYTES]) or not allowed_for_kind(content_type, kind):
-        raise HTTPException(status_code=415, detail="type de fichier non autorisé")
+        raise ApiError(415, ErrorCode.TYPE_DE_FICHIER_NON_AUTORIS, "type de fichier non autorisé")
     bucket = get_attachments_bucket()
     ensure_uploads_bucket(s3, bucket)
     s3_key = f"{col.tenant_id}/{col.id}/pending-{uuid.uuid4().hex}/{_sanitize_filename(filename)}"
@@ -346,7 +381,7 @@ def revoke_submission_token(
     col = _get_writable(session, user, collection_id)
     row = session.get(SubmissionToken, token_id)
     if row is None or row.collection_id != col.id or row.tenant_id != col.tenant_id:
-        raise HTTPException(status_code=404, detail="token not found")
+        raise ApiError(404, ErrorCode.TOKEN_NOT_FOUND, "token not found")
     if row.revoked_at is None:
         row.revoked_at = datetime.now(UTC).replace(tzinfo=None)
         write_audit(
@@ -422,7 +457,7 @@ def _get_submission(session: Session, col: Collection, submission_id: str) -> Su
         .with_for_update()
     )
     if sub is None:
-        raise HTTPException(status_code=404, detail="submission not found")
+        raise ApiError(404, ErrorCode.SUBMISSION_NOT_FOUND, "submission not found")
     return sub
 
 
@@ -436,7 +471,7 @@ def list_submissions(
 ):
     col = _get_moderable(session, user, collection_id, geo_limits)
     if status not in ("pending", "approved", "rejected"):
-        raise HTTPException(status_code=400, detail="invalid status")
+        raise ApiError(400, ErrorCode.INVALID_STATUS, "invalid status")
     rows = session.scalars(
         select(Submission)
         .where(
@@ -467,18 +502,20 @@ def read_submission_attachment(
     if fileId is not None:
         f = session.get(SubmissionFile, fileId)
         if f is None or f.submission_id != sub.id:
-            raise HTTPException(status_code=404, detail="attachment not found")
+            raise ApiError(404, ErrorCode.ATTACHMENT_NOT_FOUND, "attachment not found")
         meta, key = f.attachment, f.attachment_key
     elif not meta:  # compat : sans fileId, le premier fichier (anciens clients de la modération)
         first = next(iter(_files_by_submission(session, [sub.id]).get(sub.id, [])), None)
         if first is not None:
             meta, key = first.attachment, first.attachment_key
     if sub.status != "pending" or not key or not meta:
-        raise HTTPException(status_code=404, detail="attachment not found")
+        raise ApiError(404, ErrorCode.ATTACHMENT_NOT_FOUND, "attachment not found")
     try:
         obj = s3.get_object(Bucket=get_attachments_bucket(), Key=key)
     except ClientError as exc:
-        raise HTTPException(status_code=404, detail="attachment file not found") from exc
+        raise ApiError(
+            404, ErrorCode.ATTACHMENT_FILE_NOT_FOUND, "attachment file not found"
+        ) from exc
     return Response(
         content=obj["Body"].read(),
         media_type=meta["contentType"],
@@ -506,7 +543,7 @@ def approve_submission(
     col = _get_moderable(session, user, collection_id, geo_limits)
     sub = _get_submission(session, col, submission_id)
     if sub.status != "pending":
-        raise HTTPException(status_code=409, detail="submission already moderated")
+        raise ApiError(409, ErrorCode.SUBMISSION_ALREADY_MODERATED, "submission already moderated")
     # Même validation que le POST REST (ARC-13/14) ; le schéma et les règles ont pu évoluer.
     info = with_attribute_rules(introspect(session, col.table_name), col)
     feature = {"type": "Feature", **copy.deepcopy(sub.payload)}
@@ -524,8 +561,10 @@ def approve_submission(
             )
         after = _snapshot(session, repo, info, fid)
     except IntegrityError as exc:
-        raise HTTPException(
-            status_code=409, detail="feature conflicts with an existing row"
+        raise ApiError(
+            409,
+            ErrorCode.FEATURE_CONFLICTS_WITH_AN_EXISTING_ROW,
+            "feature conflicts with an existing row",
         ) from exc
     except DBAPIError as exc:
         _raise_if_outside_geo_limit(exc)
@@ -611,7 +650,7 @@ def reject_submission(
     col = _get_moderable(session, user, collection_id, geo_limits)
     sub = _get_submission(session, col, submission_id)
     if sub.status != "pending":
-        raise HTTPException(status_code=409, detail="submission already moderated")
+        raise ApiError(409, ErrorCode.SUBMISSION_ALREADY_MODERATED, "submission already moderated")
     for f in session.scalars(select(SubmissionFile).where(SubmissionFile.submission_id == sub.id)):
         if f.attachment_key:
             _delete_object(s3, f.attachment_key)

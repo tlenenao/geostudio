@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.notifications import stream
 from app.notifications.models import Notification
 from app.notifications.repository import (
@@ -115,7 +117,7 @@ def post_notification_read(
         notification_id=notification_id,
     )
     if notification is None:
-        raise HTTPException(status_code=404, detail="notification not found")
+        raise ApiError(404, ErrorCode.NOTIFICATION_NOT_FOUND, "notification not found")
     return _notification_json(notification)
 
 
@@ -146,7 +148,9 @@ def patch_preference(
     session: Session = Depends(get_session, scope="function"),
 ) -> NotificationPreferenceRead:
     if body.value not in _VALID_PREFERENCE_VALUES:
-        raise HTTPException(status_code=400, detail=f"unknown preference value: {body.value}")
+        raise ApiError(
+            400, ErrorCode.UNKNOWN_PREFERENCE_VALUE, f"unknown preference value: {body.value}"
+        )
     value = set_notification_preference(
         session, tenant_id=user.tenant_id, user_id=user.id, value=body.value
     )

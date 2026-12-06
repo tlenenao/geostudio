@@ -6,12 +6,14 @@ connect-src) ; groupe de rate limit dédié « geocode »."""
 import logging
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.geocoding import jobs as geocode_jobs
 from app.geocoding.batch import MAX_BATCH, BatchBusy, BatchRow, geocode_batch
 from app.geocoding.egress import EgressBlockedError
@@ -46,8 +48,10 @@ def geocode(
         TypeError,
         ValueError,
     ) as exc:
-        raise HTTPException(
-            status_code=502, detail="Le service de géocodage est indisponible."
+        raise ApiError(
+            502,
+            ErrorCode.LE_SERVICE_DE_G_OCODAGE_EST_INDISPONIBLE,
+            "Le service de géocodage est indisponible.",
         ) from exc
 
 
@@ -73,16 +77,26 @@ def geocode_many(
     # ponytail: synchrone (500 adresses ~ 15 s à 40 req/s), pas de table de job
     # (migration non autorisée sur cette voie) ; job + reprise = vague 1.
     if any(not 3 <= len(a) <= 200 for a in body.addresses):
-        raise HTTPException(status_code=422, detail="Chaque adresse doit faire 3 à 200 caractères.")
+        raise ApiError(
+            422,
+            ErrorCode.CHAQUE_ADRESSE_DOIT_FAIRE_3_200_CARACT_RES,
+            "Chaque adresse doit faire 3 à 200 caractères.",
+        )
     try:
         rows = geocode_batch(geocoder, body.addresses)
     except BatchBusy:
-        raise HTTPException(
-            status_code=429, detail="Un lot de géocodage est déjà en cours, réessayez."
+        raise ApiError(
+            429,
+            ErrorCode.UN_LOT_DE_G_OCODAGE_EST_D_J_EN_COURS_R_ESSAYEZ,
+            "Un lot de géocodage est déjà en cours, réessayez.",
         ) from None
     errors = sum(r.status == "erreur" for r in rows)
     if errors == len(rows):  # amont injoignable/bloqué : même 502 que GET /geocode
-        raise HTTPException(status_code=502, detail="Le service de géocodage est indisponible.")
+        raise ApiError(
+            502,
+            ErrorCode.LE_SERVICE_DE_G_OCODAGE_EST_INDISPONIBLE,
+            "Le service de géocodage est indisponible.",
+        )
     return BatchResponse(
         results=rows,
         found=sum(r.status == "trouvé" for r in rows),
@@ -133,11 +147,17 @@ def create_geocode_job(
     par GET /geocode/jobs/{id}. Le POST /batch synchrone reste pour <= 500."""
     require_privilege(session, user, Privilege.DATA_MANAGE.value)  # REV-398
     if any(not 3 <= len(a) <= 200 for a in body.addresses):
-        raise HTTPException(status_code=422, detail="Chaque adresse doit faire 3 à 200 caractères.")
+        raise ApiError(
+            422,
+            ErrorCode.CHAQUE_ADRESSE_DOIT_FAIRE_3_200_CARACT_RES,
+            "Chaque adresse doit faire 3 à 200 caractères.",
+        )
     active = geocode_jobs.count_active_jobs(session, tenant_id=user.tenant_id, user_id=user.id)
     if active >= geocode_jobs.MAX_ACTIVE_JOBS_PER_USER:  # AUD-156
-        raise HTTPException(
-            status_code=429, detail="Trop de lots de géocodage en cours, réessayez plus tard."
+        raise ApiError(
+            429,
+            ErrorCode.TROP_DE_LOTS_DE_G_OCODAGE_EN_COURS_R_ESSAYEZ_PLUS_TARD,
+            "Trop de lots de géocodage en cours, réessayez plus tard.",
         )
     job = geocode_jobs.create_job(
         session, tenant_id=user.tenant_id, user_id=user.id, addresses=body.addresses
@@ -159,7 +179,7 @@ def get_geocode_job(
 ) -> GeocodeJobOut:
     job = geocode_jobs.get_job(session, job_id, user.tenant_id)
     if job is None or job.created_by != user.id:
-        raise HTTPException(status_code=404, detail="Job de géocodage introuvable.")
+        raise ApiError(404, ErrorCode.JOB_DE_G_OCODAGE_INTROUVABLE, "Job de géocodage introuvable.")
     return _job_out(job)
 
 
@@ -184,6 +204,8 @@ def reverse_geocode(
         TypeError,
         ValueError,
     ) as exc:
-        raise HTTPException(
-            status_code=502, detail="Le service de géocodage est indisponible."
+        raise ApiError(
+            502,
+            ErrorCode.LE_SERVICE_DE_G_OCODAGE_EST_INDISPONIBLE,
+            "Le service de géocodage est indisponible.",
         ) from exc

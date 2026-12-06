@@ -6,7 +6,6 @@ from fastapi import (
     Depends,
     File,
     Header,
-    HTTPException,
     Query,
     Response,
     UploadFile,
@@ -18,6 +17,8 @@ from app.audit.writer import write_audit
 from app.auth.dependency import forbid_api_key, get_current_user
 from app.bbox import parse_bbox_floats
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.items import repository as repo
 from app.items.schemas import ContentStatus, ItemFacets, ItemPage, ItemRead, ItemUpdatePatch
 from app.items.service import (
@@ -73,7 +74,9 @@ def _parse_bbox(raw: str | None) -> tuple[float, float, float, float] | None:
     try:
         return parse_bbox_floats(raw)
     except ValueError:
-        raise HTTPException(status_code=422, detail="bbox must be minX,minY,maxX,maxY") from None
+        raise ApiError(
+            422, ErrorCode.BBOX_MUST_BE_MINX_MINY_MAXX_MAXY, "bbox must be minX,minY,maxX,maxY"
+        ) from None
 
 
 @router.get("/items", response_model=ItemPage)
@@ -174,17 +177,19 @@ def upload_thumbnail(
 ) -> Response:
     facts = repo.get_access_facts(session, tenant_id=user.tenant_id, item_id=item_id)
     if facts is None or not can(session, user_id=user.id, action="read", item=facts):
-        raise HTTPException(status_code=404, detail="item not found")
+        raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
     if not can(session, user_id=user.id, action="write", item=facts):
-        raise HTTPException(status_code=403, detail="not allowed to modify this item")
+        raise ApiError(
+            403, ErrorCode.NOT_ALLOWED_TO_MODIFY_THIS_ITEM, "not allowed to modify this item"
+        )
     require_kind_privilege(session, user, facts)
 
     content_type = file.content_type or "application/octet-stream"
     if not content_type.startswith("image/"):
-        raise HTTPException(status_code=400, detail="file must be an image")
+        raise ApiError(400, ErrorCode.FILE_MUST_BE_AN_IMAGE, "file must be an image")
     content = file.file.read()
     if len(content) > _MAX_THUMBNAIL_BYTES:
-        raise HTTPException(status_code=413, detail="thumbnail too large")
+        raise ApiError(413, ErrorCode.THUMBNAIL_TOO_LARGE, "thumbnail too large")
 
     key = f"{item_id}.bin"
     store.upload(key, content, content_type)
@@ -201,10 +206,10 @@ def read_thumbnail(
 ) -> Response:
     facts = repo.get_access_facts(session, tenant_id=user.tenant_id, item_id=item_id)
     if facts is None or not can(session, user_id=user.id, action="read", item=facts):
-        raise HTTPException(status_code=404, detail="item not found")
+        raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
     key = repo.get_thumbnail_key(session, tenant_id=user.tenant_id, item_id=item_id)
     if key is None:
-        raise HTTPException(status_code=404, detail="no thumbnail")
+        raise ApiError(404, ErrorCode.NO_THUMBNAIL, "no thumbnail")
     content, content_type = store.read(key)
     return Response(content=content, media_type=content_type)
 
@@ -236,9 +241,11 @@ def _require_share_access(session: Session, *, item_id: str, user: User):
     partage groupe/rôle plat."""
     facts = repo.get_access_facts(session, tenant_id=user.tenant_id, item_id=item_id)
     if facts is None or not can(session, user_id=user.id, action="read", item=facts):
-        raise HTTPException(status_code=404, detail="item not found")
+        raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
     if not can(session, user_id=user.id, action="share", item=facts):
-        raise HTTPException(status_code=403, detail="not allowed to share this item")
+        raise ApiError(
+            403, ErrorCode.NOT_ALLOWED_TO_SHARE_THIS_ITEM, "not allowed to share this item"
+        )
     require_kind_privilege(session, user, facts)
 
 
@@ -257,9 +264,10 @@ def create_share_link_route(
     _require_share_access(session, item_id=item_id, user=user)
     require_privilege(session, user, Privilege.ITEMS_PUBLISH.value)  # lien anonyme = publication
     if not share_link_secret_configured():
-        raise HTTPException(
-            status_code=503,
-            detail="share links unavailable: CORE_SHARE_LINK_TOKEN_SECRET is not configured",
+        raise ApiError(
+            503,
+            ErrorCode.SHARE_LINKS_UNAVAILABLE_CORE_SHARE_LINK_TOKEN_SECRET_IS_NOT_CONF,
+            "share links unavailable: CORE_SHARE_LINK_TOKEN_SECRET is not configured",
         )
     ttl_seconds = body.ttlDays * 86400
     link = sharing_repo.create_share_link(
@@ -326,7 +334,7 @@ def revoke_share_link_route(
         session, tenant_id=user.tenant_id, item_id=item_id, link_id=link_id
     )
     if not ok:
-        raise HTTPException(status_code=404, detail="share link not found")
+        raise ApiError(404, ErrorCode.SHARE_LINK_NOT_FOUND, "share link not found")
     write_audit(
         session,
         tenant_id=user.tenant_id,
@@ -353,23 +361,31 @@ def resolve_share_link_route(
     try:
         claims = decode_share_link_token(token)
     except ShareLinkTokenError:
-        raise HTTPException(status_code=401, detail="invalid or expired share link") from None
+        raise ApiError(
+            401, ErrorCode.INVALID_OR_EXPIRED_SHARE_LINK, "invalid or expired share link"
+        ) from None
     link = sharing_repo.get_active_share_link(
         session, tenant_id=claims.tenant_id, link_id=claims.share_link_id
     )
     if link is None:
-        raise HTTPException(status_code=401, detail="invalid or expired share link")
+        raise ApiError(
+            401, ErrorCode.INVALID_OR_EXPIRED_SHARE_LINK, "invalid or expired share link"
+        )
     facts = repo.get_access_facts(session, tenant_id=claims.tenant_id, item_id=claims.item_id)
     # c01-005 : même recoupement que configs.guest_access.resolve_guest_scope.
     if facts is None or not link_creator_can_still_share(
         session, created_by=link.created_by, facts=facts
     ):
-        raise HTTPException(status_code=401, detail="invalid or expired share link")
+        raise ApiError(
+            401, ErrorCode.INVALID_OR_EXPIRED_SHARE_LINK, "invalid or expired share link"
+        )
     item = repo.get_item(
         session, tenant_id=claims.tenant_id, item_id=claims.item_id, current_user_id=None
     )
     if item is None:
-        raise HTTPException(status_code=401, detail="invalid or expired share link")
+        raise ApiError(
+            401, ErrorCode.INVALID_OR_EXPIRED_SHARE_LINK, "invalid or expired share link"
+        )
     write_audit(
         session,
         tenant_id=claims.tenant_id,

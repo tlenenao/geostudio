@@ -17,6 +17,8 @@ from app.alerts.egress import EgressBlockedError, assert_egress_allowed
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.outbox.emit import EVENT_TYPES
 from app.outbox.models import FileTrigger, OutboundWebhook, OutboxEvent
 from app.pipelines.service import require_pipeline_access, require_pipeline_config
@@ -96,7 +98,7 @@ def _get(session: Session, user: User, webhook_id: str) -> OutboundWebhook:
         )
     )
     if hook is None:
-        raise HTTPException(status_code=404, detail="webhook not found")
+        raise ApiError(404, ErrorCode.WEBHOOK_NOT_FOUND, "webhook not found")
     return hook
 
 
@@ -105,9 +107,11 @@ def _require_secret(session: Session, user: User, name: str, kind: str) -> None:
         session, tenant_id=user.tenant_id, name=name, user=user
     )
     if payload is None:
-        raise HTTPException(status_code=422, detail=f"secret '{name}' introuvable")
+        raise ApiError(422, ErrorCode.SECRET_INTROUVABLE, f"secret '{name}' introuvable")
     if payload.kind != kind:
-        raise HTTPException(status_code=422, detail=f"le secret doit être de type {kind}")
+        raise ApiError(
+            422, ErrorCode.LE_SECRET_DOIT_TRE_DE_TYPE, f"le secret doit être de type {kind}"
+        )
 
 
 @router.get("/webhooks", response_model=list[WebhookRead])
@@ -134,7 +138,7 @@ def create_webhook(
     try:
         assert_egress_allowed(body.url)  # destination privée/RFC1918 refusée dès la création
     except EgressBlockedError as exc:
-        raise HTTPException(status_code=422, detail=f"URL refusée : {exc}") from exc
+        raise ApiError(422, ErrorCode.URL_REFUS_E, f"URL refusée : {exc}") from exc
     _require_secret(session, user, body.secretName, "bearer_token")
     count = session.scalar(
         select(func.count())
@@ -142,9 +146,10 @@ def create_webhook(
         .where(OutboundWebhook.tenant_id == user.tenant_id)
     )
     if (count or 0) >= MAX_WEBHOOKS_PER_TENANT:
-        raise HTTPException(
-            status_code=409,
-            detail=f"plafond de {MAX_WEBHOOKS_PER_TENANT} webhooks par tenant atteint",
+        raise ApiError(
+            409,
+            ErrorCode.PLAFOND_DE_WEBHOOKS_PAR_TENANT_ATTEINT,
+            f"plafond de {MAX_WEBHOOKS_PER_TENANT} webhooks par tenant atteint",
         )
     hook = OutboundWebhook(
         id=uuid.uuid4().hex,
@@ -267,10 +272,12 @@ def replay_delivery(
         select(OutboxEvent).where(OutboxEvent.id == event_id, OutboxEvent.webhook_id == hook.id)
     )
     if ev is None:
-        raise HTTPException(status_code=404, detail="delivery not found")
+        raise ApiError(404, ErrorCode.DELIVERY_NOT_FOUND, "delivery not found")
     if not hook.enabled:
-        raise HTTPException(
-            status_code=409, detail="webhook disabled: re-enable it (PATCH enabled=true) first"
+        raise ApiError(
+            409,
+            ErrorCode.WEBHOOK_DISABLED_RE_ENABLE_IT_PATCH_ENABLED_TRUE_FIRST,
+            "webhook disabled: re-enable it (PATCH enabled=true) first",
         )
     ev.status = "pending"
     ev.attempts = 0
@@ -388,7 +395,7 @@ def delete_file_trigger(
         )
     )
     if trigger is None:
-        raise HTTPException(status_code=404, detail="file trigger not found")
+        raise ApiError(404, ErrorCode.FILE_TRIGGER_NOT_FOUND, "file trigger not found")
     require_pipeline_access(session, user=user, item_id=trigger.pipeline_item_id, action="write")
     session.delete(trigger)
     write_audit(

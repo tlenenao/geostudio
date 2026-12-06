@@ -11,6 +11,8 @@ from app.auth.dependency import get_current_user
 from app.collections.repository import get_access_facts
 from app.collections.routes import get_readable_collection
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.ingestion import repository as repo
 from app.ingestion.parsers import (
     IngestionParseError,
@@ -83,7 +85,7 @@ def _check_upload_key(user: User, key: str) -> None:
     de l'appelant, sans segment vide ni `..`."""
     parts = key.split("/")
     if parts[0] != user.tenant_id or len(parts) < 2 or any(p in ("", "..") for p in parts):
-        raise HTTPException(status_code=400, detail="invalid upload key")
+        raise ApiError(400, ErrorCode.INVALID_UPLOAD_KEY, "invalid upload key")
 
 
 @router.post("/uploads/presign", response_model=PresignResponse)
@@ -97,7 +99,7 @@ def presign_upload(
     require_privilege(session, user, Privilege.DATA_MANAGE.value)
     ensure_uploads_bucket(s3, bucket, expire_days=7)
     if body.size > max_upload_bytes():
-        raise HTTPException(status_code=413, detail="file too large")
+        raise ApiError(413, ErrorCode.FILE_TOO_LARGE, "file too large")
     key = f"{user.tenant_id}/{uuid.uuid4().hex}-{body.filename}"
     url = generate_presigned_put_url(
         s3, bucket=bucket, key=key, content_type=body.contentType, content_length=body.size
@@ -122,7 +124,7 @@ def inspect_upload(
     except ObjectTooLarge as exc:
         raise HTTPException(status_code=413, detail=str(exc)) from exc
     except ClientError as exc:
-        raise HTTPException(status_code=404, detail="objet introuvable") from exc
+        raise ApiError(404, ErrorCode.OBJET_INTROUVABLE, "objet introuvable") from exc
     if body.filename.lower().endswith(".xlsx"):
         try:
             if body.layerName is not None:
@@ -214,7 +216,7 @@ def create_upload_job(
             kind="collection",
             actor_is_admin=user.acts_as_admin(),
         ):
-            raise HTTPException(status_code=403, detail="write access required")
+            raise ApiError(403, ErrorCode.WRITE_ACCESS_REQUIRED, "write access required")
     # La clé est censée venir du présigné (/uploads/presign), qui la préfixe
     # toujours par le tenant de l'appelant — un client qui en soumet une
     # sous le préfixe d'un AUTRE tenant (deviné, réutilisé depuis une fuite,
@@ -224,7 +226,7 @@ def create_upload_job(
     if repo.key_in_use(session, tenant_id=user.tenant_id, key=body.key):
         # Jumelle terrain3d (AUD-151) : un job supprime sa source ; rejouer la clé d'un autre
         # job ferait lire/supprimer son objet.
-        raise HTTPException(status_code=409, detail="upload key already used")
+        raise ApiError(409, ErrorCode.UPLOAD_KEY_ALREADY_USED, "upload key already used")
     # SP-58 Tâche 5 (GAP-73/GAP-11) : cette route ne connaissait jusqu'ici
     # pas la taille de l'objet déjà téléversé (upload direct présigné) —
     # head_object est le seul moyen de l'apprendre, même patron que
@@ -280,7 +282,7 @@ def _visible_job(session: Session, user: User, job_id: str):
     if job is None or (
         job.created_by != user.id and not has_privilege(session, user, Privilege.DATA_MANAGE.value)
     ):
-        raise HTTPException(status_code=404, detail="job not found")
+        raise ApiError(404, ErrorCode.JOB_NOT_FOUND, "job not found")
     return job
 
 
@@ -311,11 +313,17 @@ def cancel_upload_job(
     if job.status in ("cancelled", "cancel_requested"):
         return _job_status(session, job)
     if job.status in ("done", "error"):
-        raise HTTPException(status_code=409, detail=f"job is {job.status}, cannot be cancelled")
+        raise ApiError(
+            409, ErrorCode.JOB_IS_CANNOT_BE_CANCELLED, f"job is {job.status}, cannot be cancelled"
+        )
     new_status = repo.request_cancel(session, job_id=job_id)
     if new_status is None:  # terminé entre la lecture et l'UPDATE : rien annulé, pas d'audit
         session.rollback()
-        raise HTTPException(status_code=409, detail="job already finished, cannot be cancelled")
+        raise ApiError(
+            409,
+            ErrorCode.JOB_ALREADY_FINISHED_CANNOT_BE_CANCELLED,
+            "job already finished, cannot be cancelled",
+        )
     write_audit(
         session,
         tenant_id=user.tenant_id,

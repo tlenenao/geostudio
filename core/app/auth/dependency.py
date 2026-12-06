@@ -4,13 +4,15 @@ from functools import lru_cache
 from typing import Any
 
 import jwt
-from fastapi import Depends, Header, HTTPException, Request
+from fastapi import Depends, Header, Request
 from sqlalchemy.orm import Session
 
 from app import observability
 from app.apikeys import service as api_key_service
 from app.auth.export_tokens import ExportTokenError, decode_export_token, is_export_token
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.jwks import make_jwks_client
 from app.ratelimit.limiter import remember_verified_caller
 from app.settings import get_settings
@@ -229,7 +231,7 @@ def forbid_api_key(authorization: str = Header(default="")) -> None:
     survivrait à sa propre révocation), ni effacement, liens de partage, jetons
     webhook ou rôles (AUD-094)."""
     if api_key_service.is_api_key(authorization.removeprefix("Bearer ")):
-        raise HTTPException(status_code=403, detail="not allowed with an api key")
+        raise ApiError(403, ErrorCode.NOT_ALLOWED_WITH_AN_API_KEY, "not allowed with an api key")
 
 
 def get_current_user(
@@ -254,7 +256,7 @@ def _resolve_current_user(authorization: str, session: Session, *, is_read: bool
     # accès base avant même son 401. Les trois branches ci-dessous
     # (mock/jeton d'export/OIDC) sont toutes en aval de ce contrôle.
     if not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="missing bearer token")
+        raise ApiError(401, ErrorCode.MISSING_BEARER_TOKEN, "missing bearer token")
     token = authorization.removeprefix("Bearer ")
 
     tenant = get_or_create_default_tenant(session)
@@ -266,9 +268,9 @@ def _resolve_current_user(authorization: str, session: Session, *, is_read: bool
     if api_key_service.is_api_key(token):
         api_user = api_key_service.authenticate(session, token=token, tenant_id=tenant.id)
         if api_user is None:
-            raise HTTPException(status_code=401, detail="invalid api key")
+            raise ApiError(401, ErrorCode.INVALID_API_KEY, "invalid api key")
         if api_user.api_key_read_only and not is_read:  # AUD-091
-            raise HTTPException(status_code=403, detail="read-only api key")
+            raise ApiError(403, ErrorCode.READ_ONLY_API_KEY, "read-only api key")
         return api_user
 
     if _mock_mode():
@@ -288,15 +290,15 @@ def _resolve_current_user(authorization: str, session: Session, *, is_read: bool
         try:
             claims = decode_export_token(token)
         except ExportTokenError as exc:
-            raise HTTPException(status_code=401, detail="invalid export token") from exc
+            raise ApiError(401, ErrorCode.INVALID_EXPORT_TOKEN, "invalid export token") from exc
         if claims.tenant_id != tenant.id:
-            raise HTTPException(status_code=401, detail="invalid export token")
+            raise ApiError(401, ErrorCode.INVALID_EXPORT_TOKEN, "invalid export token")
         # AUD-024 : un jeton d'export ne fait que lire (GET, ou POST marqué @read_post).
         if not is_read:
-            raise HTTPException(status_code=403, detail="export token is read-only")
+            raise ApiError(403, ErrorCode.EXPORT_TOKEN_IS_READ_ONLY, "export token is read-only")
         user = session.get(User, claims.user_id)
         if user is None or user.erased_at is not None:  # AUD-094
-            raise HTTPException(status_code=401, detail="invalid export token")
+            raise ApiError(401, ErrorCode.INVALID_EXPORT_TOKEN, "invalid export token")
         return user
 
     try:
@@ -313,11 +315,13 @@ def _resolve_current_user(authorization: str, session: Session, *, is_read: bool
             issuer=get_settings().required("core_oidc_issuer"),
         )
     except jwt.PyJWKClientConnectionError as exc:
-        raise HTTPException(status_code=503, detail="identity provider unreachable") from exc
+        raise ApiError(
+            503, ErrorCode.IDENTITY_PROVIDER_UNREACHABLE, "identity provider unreachable"
+        ) from exc
     except jwt.PyJWKClientError as exc:
-        raise HTTPException(status_code=401, detail="invalid token") from exc
+        raise ApiError(401, ErrorCode.INVALID_TOKEN, "invalid token") from exc
     except jwt.PyJWTError as exc:
-        raise HTTPException(status_code=401, detail="invalid token") from exc
+        raise ApiError(401, ErrorCode.INVALID_TOKEN, "invalid token") from exc
 
     user = get_or_create_user(
         session,

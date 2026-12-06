@@ -26,6 +26,8 @@ from app.collections.sensitive import masked_fields_for, may_read_sensitive
 from app.configs.geo_limits_dep import get_request_geo_limits
 from app.configs.service import create_config_service
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.history import service as history
 from app.history.models import EntityHistory
 from app.mcp.form_app import build_collect_config
@@ -122,7 +124,7 @@ def _reimport(session, user, collection_id, plan, introspect):
         kind="collection",
         actor_is_admin=user.acts_as_admin(),
     ):
-        raise HTTPException(status_code=403, detail="write access required")
+        raise ApiError(403, ErrorCode.WRITE_ACCESS_REQUIRED, "write access required")
     differences, problems = apply_reimport(session, col, plan, introspect)
     if problems:
         raise HTTPException(status_code=422, detail="; ".join(problems))

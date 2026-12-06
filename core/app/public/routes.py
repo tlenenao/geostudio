@@ -3,13 +3,15 @@ from html import escape
 from urllib.parse import quote
 from xml.sax.saxutils import escape as xml_escape
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.collections import repository as collections_repo
 from app.configs import repository as configs_repo
 from app.configs.repository import ConfigRead
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.items import repository as items_repo
 from app.items.routes import get_thumbnail_store
 from app.items.schemas import ItemPage, ItemRead
@@ -116,7 +118,7 @@ def get_public_item(
     result = items_repo.get_published_item(session, item_id=item_id, tenant_id=DEFAULT_TENANT_SLUG)
     # REV-370 : comme la liste publique et Records, un item déprécié n'est plus servi.
     if result is None or result.contentStatus == "deprecated":
-        raise HTTPException(status_code=404, detail="item not found")
+        raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
     return result
 
 
@@ -126,7 +128,7 @@ def get_public_site(
 ) -> ItemRead:
     result = items_repo.get_published_site_by_slug(session, slug=slug)
     if result is None or result.contentStatus == "deprecated":
-        raise HTTPException(status_code=404, detail="site not found")
+        raise ApiError(404, ErrorCode.SITE_NOT_FOUND, "site not found")
     return result
 
 
@@ -175,7 +177,7 @@ def public_sitemap_slice(
     items, dataset_ids, total = _sitemap_slice(session, max(n, 1))
     # Pas de tranche sous le plafond (/sitemap.xml est alors un urlset), ni hors plage.
     if n < 1 or total <= _SITEMAP_MAX_URLS or not (items or dataset_ids):
-        raise HTTPException(status_code=404, detail="sitemap slice not found")
+        raise ApiError(404, ErrorCode.SITEMAP_SLICE_NOT_FOUND, "sitemap slice not found")
     return _xml(_render_sitemap_xml(get_settings().required("public_base_url"), items, dataset_ids))
 
 
@@ -201,7 +203,7 @@ def public_site_social_preview(
 ) -> Response:
     item = items_repo.get_published_site_by_slug(session, slug=slug)
     if item is None:
-        raise HTTPException(status_code=404, detail="site not found")
+        raise ApiError(404, ErrorCode.SITE_NOT_FOUND, "site not found")
     return _preview(
         title=item.title,
         description=item.abstract or "",
@@ -216,7 +218,7 @@ def public_item_social_preview(
 ) -> Response:
     item = items_repo.get_published_item(session, item_id=item_id, tenant_id=DEFAULT_TENANT_SLUG)
     if item is None:
-        raise HTTPException(status_code=404, detail="item not found")
+        raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
     return _preview(
         title=item.title,
         description=item.abstract or "",
@@ -234,7 +236,7 @@ def public_dataset_social_preview(
         session, tenant_id=DEFAULT_TENANT_SLUG, collection_id=collection_id
     )
     if col is None or not col.is_public:
-        raise HTTPException(status_code=404, detail="dataset not found")
+        raise ApiError(404, ErrorCode.DATASET_NOT_FOUND, "dataset not found")
     return _preview(
         title=col.title, description=col.description or "", path=f"/public/datasets/{col.id}"
     )
@@ -248,7 +250,7 @@ def public_item_thumbnail(
 ) -> Response:
     key = items_repo.get_published_thumbnail_key(session, item_id=item_id)
     if key is None:
-        raise HTTPException(status_code=404, detail="no thumbnail")
+        raise ApiError(404, ErrorCode.NO_THUMBNAIL, "no thumbnail")
     content, content_type = store.read(key)
     # nosniff : un contenu uploadé servi sans authentification ne doit jamais
     # être interprété comme HTML ; sandbox neutralise un SVG scripté (image/*
@@ -270,8 +272,8 @@ def get_public_config_by_item(
 ) -> ConfigRead:
     item = items_repo.get_published_item(session, item_id=item_id, tenant_id=DEFAULT_TENANT_SLUG)
     if item is None:
-        raise HTTPException(status_code=404, detail="item not found")
+        raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
     result = configs_repo.get_config_by_item(session, item_id)
     if result is None:
-        raise HTTPException(status_code=404, detail="config not found")
+        raise ApiError(404, ErrorCode.CONFIG_NOT_FOUND, "config not found")
     return result

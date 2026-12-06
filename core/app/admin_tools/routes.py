@@ -9,7 +9,7 @@ Traefik, jamais par le shell — cf. plan d'implémentation, Tâche 4)."""
 
 from typing import Literal
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
+from fastapi import APIRouter, Cookie, Depends, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -23,6 +23,8 @@ from app.admin_tools.tokens import (
 )
 from app.auth.dependency import get_current_user
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.roles.guards import has_privilege, require_privilege
 from app.roles.privileges import Privilege
 from app.settings import get_settings
@@ -64,9 +66,9 @@ def bootstrap_admin_tool_session(tool: ToolName, _at: str) -> Response:
     try:
         claims = decode_launch_token(_at)
     except AdminToolsTokenError as exc:
-        raise HTTPException(status_code=401, detail="invalid launch token") from exc
+        raise ApiError(401, ErrorCode.INVALID_LAUNCH_TOKEN, "invalid launch token") from exc
     if claims.tool != tool:
-        raise HTTPException(status_code=401, detail="invalid launch token")
+        raise ApiError(401, ErrorCode.INVALID_LAUNCH_TOKEN, "invalid launch token")
     session_token = mint_session_token(sub=claims.sub)
     # Le cœur ne sert pas /admin : en dev il tourne sur un autre port que
     # Traefik, d'où une redirection absolue vers la passerelle (P17.03).
@@ -90,11 +92,11 @@ def verify_admin_tool_session(
     session: Session = Depends(get_session, scope="function"),
 ) -> Response:
     if gs_admin_session is None:
-        raise HTTPException(status_code=403, detail="no admin session")
+        raise ApiError(403, ErrorCode.NO_ADMIN_SESSION, "no admin session")
     try:
         claims = decode_session_token(gs_admin_session)
     except AdminToolsTokenError as exc:
-        raise HTTPException(status_code=403, detail="invalid admin session") from exc
+        raise ApiError(403, ErrorCode.INVALID_ADMIN_SESSION, "invalid admin session") from exc
     # SP-42/F-securite-surfaces-03 : le cookie de session (30 min) n'était
     # jamais revérifié en base — une révocation du privilège en cours de
     # session restait sans effet jusqu'à expiration. Appelée par le
@@ -104,5 +106,5 @@ def verify_admin_tool_session(
     # route gardée par require_privilege/has_privilege dans ce dépôt.
     user = session.get(User, claims.sub)
     if user is None or not has_privilege(session, user, Privilege.SETTINGS_INSTANCE_MANAGE.value):
-        raise HTTPException(status_code=403, detail="admin session revoked")
+        raise ApiError(403, ErrorCode.ADMIN_SESSION_REVOKED, "admin session revoked")
     return Response(status_code=200)

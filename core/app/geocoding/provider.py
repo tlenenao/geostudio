@@ -10,9 +10,10 @@ from collections.abc import Callable
 from typing import Protocol
 
 import httpx
-from fastapi import HTTPException
 from pydantic import BaseModel
 
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.geocoding.egress import build_guarded_client
 from app.settings import get_settings
 
@@ -144,20 +145,26 @@ class NominatimGeocoder:
 def get_geocoder() -> Geocoder:
     provider = get_settings().core_geocoding_provider
     if provider not in ("ban", "nominatim"):
-        raise HTTPException(
-            status_code=503,
-            detail=f"Fournisseur de géocodage inconnu : {provider!r} (attendu : ban ou nominatim).",
+        raise ApiError(
+            503,
+            ErrorCode.FOURNISSEUR_DE_G_OCODAGE_INCONNU_ATTENDU_BAN_OU_NOMINATIM,
+            f"Fournisseur de géocodage inconnu : {provider!r} (attendu : ban ou nominatim).",
         )
     if provider == "nominatim" and not get_settings().core_geocoding_url:
         # Pas de repli silencieux sur l'instance publique OSM (REV-323 B) :
         # l'opérateur choisit son instance (la publique = DEFAULT_NOMINATIM_URL).
-        raise HTTPException(
-            status_code=503,
-            detail="CORE_GEOCODING_URL est requis avec le fournisseur nominatim.",
+        raise ApiError(
+            503,
+            ErrorCode.CORE_GEOCODING_URL_EST_REQUIS_AVEC_LE_FOURNISSEUR_NOMINATIM,
+            "CORE_GEOCODING_URL est requis avec le fournisseur nominatim.",
         )
     url = get_settings().core_geocoding_url
     if url is None:  # posée vide = géocodage désactivé ; absente = défaut
         url = DEFAULT_GEOCODING_URL
     if not url:
-        raise HTTPException(status_code=503, detail="Géocodage désactivé sur cette instance.")
+        raise ApiError(
+            503,
+            ErrorCode.G_OCODAGE_D_SACTIV_SUR_CETTE_INSTANCE,
+            "Géocodage désactivé sur cette instance.",
+        )
     return NominatimGeocoder(url) if provider == "nominatim" else BanGeocoder(url)
