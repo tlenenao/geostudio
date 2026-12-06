@@ -17,6 +17,13 @@ from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.ops.attrs import _columns, _create_view, _no_clash, _udf
 from app.pipelines.ops.operation_contract import OperationContract, OutputColumn
 from app.pipelines.ordering import numbered
+from app.pipelines.units import (
+    DistanceUnit,
+    degree_window_sql,
+    meters_distance_sql,
+    require_srid,
+    with_aeqd,
+)
 from app.sql_ident import quote_ident_duckdb as _qi
 
 CONTRACTS: list[OperationContract] = []
@@ -128,6 +135,11 @@ class TransformSpatialJoinParams(BaseModel):
     match: Literal["all", "first", "largestOverlap"] = "first"
     prefix: str = Field("join_", pattern=r"^[A-Za-z_][A-Za-z0-9_]{0,30}$")
     outputGeometry: Literal["left", "intersection"] = "left"
+    unit: DistanceUnit = Field(
+        "meters",
+        description="Unité de `distance`/`maxDistance` et de la distance rapportée : "
+        "meters = mètres au sol (défaut) ; native = unité du CRS d'entrée.",
+    )
 
     @model_validator(mode="after")
     def _distance_for_dwithin(self) -> "TransformSpatialJoinParams":
@@ -159,6 +171,22 @@ def compile_spatial_join(
         "contains": "ST_Contains(t.geometry, o.geometry)",
         "dwithin": f"ST_DWithin(t.geometry, o.geometry, {p.distance})",
     }[p.predicate]
+    t_src, o_src = _qi(input_view), _qi(join_view)
+    t_drop = "geometry"
+    if p.predicate == "dwithin" and p.unit == "meters":
+        # DATA-01 : distance au sol, mesurée dans le repère aeqd de la ligne de gauche ;
+        # préfiltre conservateur en degrés pour garder la jointure indexable.
+        srid = require_srid(input_srid, "transform.spatialJoin")
+        t_src = with_aeqd(t_src, srid)
+        o_src = (
+            f"(SELECT *, ST_Transform(geometry, 'EPSG:{srid}', 'EPSG:4326', true) AS __gs_g4 "
+            f"FROM {o_src})"
+        )
+        t_drop = "geometry, __gs_g4, __gs_aeqd"
+        pred = (
+            f"ST_Intersects({degree_window_sql('t.__gs_g4', p.distance)}, o.__gs_g4) AND "
+            f"{meters_distance_sql('t.__gs_g4', 'o.__gs_g4', 't.__gs_aeqd')} <= {p.distance}"
+        )
     join_kw = "LEFT JOIN" if p.how == "left" else "JOIN"
     right_sel = "".join(f", o.{_qi(c)} AS {_qi(n)}" for c, n in zip(right, out, strict=True))
     geom = (
@@ -177,16 +205,16 @@ def compile_spatial_join(
     )
     if p.match == "all":  # aucun départage : pas de rang, pas de tri
         return (
-            f"SELECT t.* EXCLUDE (geometry), {geom} AS geometry{right_sel} "
-            f"FROM {_qi(input_view)} t {join_kw} {_qi(join_view)} o ON {pred}"
+            f"SELECT t.* EXCLUDE ({t_drop}), {geom} AS geometry{right_sel} "
+            f"FROM {t_src} t {join_kw} {o_src} o ON {pred}"
         )
     # DATA-02 : rangs stables des deux côtés — `first` = la première correspondance dans
     # l'ordre stable de la seconde entrée, `largestOverlap` départagé par ce même rang.
     base = (
-        f"SELECT t.* EXCLUDE (geometry), {geom} AS geometry{right_sel}, t.{_RID} AS {_RID}, "
+        f"SELECT t.* EXCLUDE ({t_drop}), {geom} AS geometry{right_sel}, t.{_RID} AS {_RID}, "
         f"o.{oid} AS {oid}, {overlap} AS __gs_overlap "
-        f"FROM {numbered(_qi(input_view), _RID, input_key)} t "
-        f"{join_kw} {numbered(_qi(join_view), oid, join_key)} o ON {pred}"
+        f"FROM {numbered(t_src, _RID, input_key)} t "
+        f"{join_kw} {numbered(o_src, oid, join_key)} o ON {pred}"
     )
     drop = f"{_RID}, {oid}, __gs_overlap"
     order = f"__gs_overlap DESC NULLS LAST, {oid}" if p.match == "largestOverlap" else oid

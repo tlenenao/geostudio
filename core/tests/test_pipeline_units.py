@@ -7,6 +7,8 @@ import math
 import duckdb
 import pytest
 import shapely
+from hypothesis import assume, given, settings
+from hypothesis import strategies as st
 from pyproj import Geod
 
 from app.pipelines.compiler import compile_transform_sql
@@ -96,3 +98,55 @@ def test_round_coordinates_in_meters_never_moves_a_point_further_than_the_grid()
         a, b = shapely.from_wkt(src), shapely.from_wkt(wkt)
         _, _, d = GEOD.inv(a.x, a.y, b.x, b.y)
         assert d <= 1.0, (i, d)
+
+
+# Sur le 60e parallèle, 900 m vers l'est ≈ 0,0162° ; 1 100 m vers le nord ≈ 0,0099° :
+# le plus proche en degrés n'est PAS le plus proche au sol.
+P0 = (10.0, 60.0)
+P_EAST = GEOD.fwd(10.0, 60.0, 90.0, 900.0)[:2]
+P_NORTH = GEOD.fwd(10.0, 60.0, 0.0, 1100.0)[:2]
+_NF_COLS = ["id", "source_index", "neighbor_index", "neighbor_distance", "neighbor_rank", "wkt"]
+
+
+def _pt(p) -> str:
+    return f"POINT({p[0]!r} {p[1]!r})"
+
+
+def test_neighbor_finder_ranks_by_ground_distance():
+    pts = [_pt(P0), _pt(P_EAST), _pt(P_NORTH)]
+    out = _run("transform.neighborFinder", {"count": 1}, pts)
+    row = dict(zip(_NF_COLS, [r for r in out if r[0] == 0][0], strict=True))
+    assert math.isclose(row["neighbor_distance"], 900.0, rel_tol=1e-4)
+    native = _run("transform.neighborFinder", {"count": 1, "unit": "native"}, pts)
+    nrow = dict(zip(_NF_COLS, [r for r in native if r[0] == 0][0], strict=True))
+    assert nrow["neighbor_distance"] < 0.02  # degrés : le voisin « nord » gagne
+
+
+def test_spatial_join_dwithin_is_in_ground_meters():
+    out = _run(
+        "transform.spatialJoin",
+        {"predicate": "dwithin", "distance": 1000.0, "match": "all", "how": "inner"},
+        [_pt(P0)],
+        join=[("east", _pt(P_EAST)), ("north", _pt(P_NORTH))],
+    )
+    assert [r[1] for r in out] == ["east"]  # colonnes : id, join_name, wkt
+
+
+@settings(max_examples=40, deadline=None)
+@given(
+    st.floats(-60, 60),
+    st.floats(-170, 170),
+    st.floats(0, 360),
+    st.floats(10, 20_000),
+    st.floats(10, 20_000),
+)
+def test_dwithin_meters_agrees_with_geod(lat, lon, az, dist, radius):
+    assume(abs(dist - radius) > 1e-3 * radius)
+    other = GEOD.fwd(lon, lat, az, dist)[:2]
+    out = _run(
+        "transform.spatialJoin",
+        {"predicate": "dwithin", "distance": radius, "match": "all", "how": "inner"},
+        [_pt((lon, lat))],
+        join=[("o", _pt(other))],
+    )
+    assert bool(out) == (dist <= radius)

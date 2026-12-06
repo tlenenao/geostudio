@@ -12,6 +12,13 @@ from pydantic import BaseModel, Field
 from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.expr_validation import validate_bounded_expr
 from app.pipelines.ordering import STABLE_SRC, numbered, stable_order
+from app.pipelines.units import (
+    DistanceUnit,
+    degree_window_sql,
+    meters_distance_sql,
+    require_srid,
+    with_aeqd,
+)
 from app.sql_ident import quote_ident_duckdb as _qi
 
 _I = '"__i"'
@@ -38,13 +45,18 @@ class TransformSamplerParams(BaseModel):
 
 class TransformNeighborFinderParams(BaseModel):
     """Associe à chaque ligne ses `count` plus proches voisines parmi les autres lignes de
-    l'entrée (distance en unités du CRS, donc en degrés pour EPSG:4326 — reprojeter avant au
-    besoin). Une ligne par couple (ligne, voisine), colonnes `source_index`, `neighbor_index`
+    l'entrée (distance au sol en mètres par défaut, `unit='native'` pour l'unité du CRS).
+    Une ligne par couple (ligne, voisine), colonnes `source_index`, `neighbor_index`
     (rang 1-based dans l'entrée), `neighbor_distance`, `neighbor_rank` ; une ligne sans voisine
     (aucune dans `maxDistance`) est conservée avec des valeurs NULL."""
 
     count: int = Field(1, ge=1, le=100)
     maxDistance: float | None = Field(None, gt=0)
+    unit: DistanceUnit = Field(
+        "meters",
+        description="Unité de `distance`/`maxDistance` et de la distance rapportée : "
+        "meters = mètres au sol (défaut) ; native = unité du CRS d'entrée.",
+    )
 
 
 def execute_test_filter(conn, *, input_view: str, view_name: str, params: dict) -> None:
@@ -114,20 +126,34 @@ def compile_neighbor_finder(
     join_key: str | None = None,
 ) -> str:
     p = TransformNeighborFinderParams.model_validate(params)
-    near = (
-        f"AND ST_DWithin(a.geometry, c.geometry, {float(p.maxDistance)})"
-        if p.maxDistance is not None
-        else ""
-    )
-    # ponytail: produit croisé O(n²) borné par ST_DWithin quand maxDistance est posé ; index
+    src = numbered(_qi(input_view), _I, input_key)
+    if p.unit == "native":
+        dist = "ST_Distance(a.geometry, c.geometry)"
+        near = (
+            f"AND ST_DWithin(a.geometry, c.geometry, {float(p.maxDistance)})"
+            if p.maxDistance is not None
+            else ""
+        )
+        drop = '"__i"'
+    else:
+        src = with_aeqd(src, require_srid(input_srid, "transform.neighborFinder"))
+        dist = meters_distance_sql("a.__gs_g4", "c.__gs_g4", "a.__gs_aeqd")
+        near = (
+            f"AND ST_Intersects({degree_window_sql('a.__gs_g4', float(p.maxDistance))}, "
+            f"c.__gs_g4) AND {dist} <= {float(p.maxDistance)}"
+            if p.maxDistance is not None
+            else ""
+        )
+        drop = '"__i", __gs_g4, __gs_aeqd'
+    # ponytail: produit croisé O(n²) borné par la fenêtre quand maxDistance est posé ; index
     # spatial (R-tree) si des entrées de plusieurs dizaines de milliers de lignes l'exigent.
     return (
-        f"WITH b AS {numbered(_qi(input_view), _I, input_key)}, "
-        f'pairs AS (SELECT a."__i" AS s, c."__i" AS n, ST_Distance(a.geometry, c.geometry) AS d '
+        f"WITH b AS {src}, "
+        f'pairs AS (SELECT a."__i" AS s, c."__i" AS n, {dist} AS d '
         f'FROM b a JOIN b c ON a."__i" <> c."__i" {near}), '
         f"ranked AS (SELECT s, n, d, row_number() OVER (PARTITION BY s ORDER BY d, n) AS r "
         f"FROM pairs) "
-        f'SELECT b.* EXCLUDE ("__i"), b."__i" AS source_index, ranked.n AS neighbor_index, '
+        f'SELECT b.* EXCLUDE ({drop}), b."__i" AS source_index, ranked.n AS neighbor_index, '
         f"ranked.d AS neighbor_distance, ranked.r AS neighbor_rank "
         f'FROM b LEFT JOIN ranked ON ranked.s = b."__i" AND ranked.r <= {p.count}'
     )
