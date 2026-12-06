@@ -153,3 +153,31 @@ def test_sign_step_goes_through_the_idempotent_script():
     step = next(s for s in _steps() if s.get("name", "").startswith("Sign image"))
     assert "scripts/ci/sign-image.sh" in step["run"]
     assert "cosign sign" not in step["run"]
+
+
+def test_gitleaks_scans_the_full_history():
+    """SEC-11 : le scan d'arbre (`dir`) ne voit jamais un secret retiré de HEAD."""
+    jobs = _load("gitleaks.yml")["jobs"]
+    history = jobs["history"]
+    checkout = next(
+        s for s in history["steps"] if str(s.get("uses", "")).startswith("actions/checkout")
+    )
+    assert checkout["with"]["fetch-depth"] == 0
+    run = next(s["run"] for s in history["steps"] if "gitleaks" in str(s.get("run", "")))
+    assert " git . " in run and "--exit-code 1" in run and "--redact" in run
+    assert "dir . " in next(s["run"] for s in jobs["scan"]["steps"] if "run" in s)
+
+
+def test_gitleaks_allowlist_of_the_revoked_age_key_is_scoped_to_its_commits():
+    """L'exception de la clé révoquée (SEC-01) ne couvre que la règle age et les deux
+    commits historiques : une nouvelle fuite de clé age reste bloquante."""
+    import tomllib
+
+    cfg = tomllib.loads((REPO / ".gitleaks.toml").read_text())
+    blocks = [b for b in cfg["allowlists"] if b.get("targetRules") == ["age-secret-key"]]
+    assert len(blocks) == 1
+    assert sorted(blocks[0]["commits"]) == [
+        "0b4733a11b8a616ed964d6ed042f0a8d7827b364",
+        "b4402f6c4c335481de13dcc622727bc0420d26db",
+    ]
+    assert "paths" not in blocks[0] and "regexes" not in blocks[0]
