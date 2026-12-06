@@ -2894,6 +2894,15 @@ def test_playbook_forwards_the_public_s3_host_to_the_installer():
         assert "geostudio_s3_public_host:" in vars_, target
 
 
+def test_playbook_forwards_the_ingress_mode_and_keeps_tailscale_for_existing_targets():
+    """OPS-01 : Proxmox/OCI étaient installés en Tailscale ; le mode est explicite et conservé."""
+    playbook = (REPO / "deploy/ansible/playbook.yml").read_text()
+    assert 'INSTALL_INGRESS: "{{ geostudio_ingress }}"' in playbook
+    for target in ("proxmox", "oci"):
+        gv = yaml.safe_load((REPO / f"deploy/{target}/ansible/group_vars/all.yml").read_text())
+        assert gv["geostudio_ingress"] == "tailscale", target
+
+
 def test_routing_is_wired_by_value_and_valhalla_is_profile_gated_and_unpublished():
     """ARC-34 : CORE_ROUTING_URL dans core ET worker (transform.isochrone/route s'exécutent
     dans le worker), vide par défaut ; Valhalla derrière le profil `routing`, jamais publié."""
@@ -3135,3 +3144,9 @@ def test_tunnel_lives_only_in_the_tailscale_overlay():
     tunnel = services(INGRESS["tailscale"])["tunnel"]
     assert tunnel["network_mode"] == "service:traefik"
     assert tunnel["environment"]["TS_AUTHKEY"] == "${TS_AUTHKEY:?TS_AUTHKEY requis en mode tailscale}"
+
+
+def test_trusted_proxy_ips_default_is_not_the_whole_lan():
+    """OPS-01 (I1) : le défaut de TRUSTED_PROXY_IPS ne cède pas X-Forwarded-* à tout le LAN."""
+    line = next(l for l in (REPO / ".env.example").read_text().splitlines() if l.startswith("TRUSTED_PROXY_IPS="))
+    assert "10.0.0.0/8" not in line and "192.168.0.0/16" not in line

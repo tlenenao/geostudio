@@ -3,7 +3,19 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-COMPOSE="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
+# shellcheck source=scripts/lib/common.sh
+. scripts/lib/common.sh
+
+# Fichiers compose de cette instance : base + prod + entrée réseau (choose_ingress).
+# Persistés dans .env (COMPOSE_FILE) pour que `docker compose …` sans -f et
+# scripts/upgrade.sh visent la même configuration.
+COMPOSE_FILES_LIST=(docker-compose.yml docker-compose.prod.yml)
+compose_cmd() {
+  COMPOSE="docker compose"
+  local f
+  for f in "${COMPOSE_FILES_LIST[@]}"; do COMPOSE+=" -f $f"; done
+}
+compose_cmd
 
 # Confirmation interactive — jamais d'action destructive/installante sans
 # accord explicite (spec SP-Deploy §5.1). INSTALL_YES=1 permet un mode
@@ -99,6 +111,29 @@ ensure_jq() {
 
 ensure_jq
 
+choose_ingress() {
+  local mode="${INSTALL_INGRESS:-}"
+  if [ -z "$mode" ]; then
+    echo ""
+    echo "── Entrée réseau (D5) ──"
+    echo "  acme      : DNS public + certificat Let's Encrypt (ports 80/443 ouverts sur cet hôte)"
+    echo "  proxy     : derrière un reverse-proxy existant qui termine TLS"
+    echo "  tailscale : tunnel Tailscale Funnel (aucun port ouvert, compte Tailscale requis)"
+    read -r -p "Mode [acme] : " mode
+    mode="${mode:-acme}"
+  fi
+  case "$mode" in
+    acme|proxy|tailscale) ;;
+    *) echo "✗ INSTALL_INGRESS inconnu : '${mode}' (acme, proxy ou tailscale)." >&2; exit 1 ;;
+  esac
+  INGRESS="$mode"
+  COMPOSE_FILES_LIST+=("deploy/ingress/${mode}.yml")
+  compose_cmd
+  echo "✓ Entrée réseau : ${INGRESS}"
+}
+
+choose_ingress
+
 profile_label() {
   case "$1" in
     observability) echo "Observabilité (Grafana/Loki/Tempo/Prometheus)" ;;
@@ -118,7 +153,7 @@ prompt_profiles() {
   local label
   local compose_err
   compose_err="$(mktemp)"
-  if ! available="$($COMPOSE config --profiles 2>"$compose_err")"; then
+  if ! available="$(docker compose -f docker-compose.yml -f docker-compose.prod.yml config --profiles 2>"$compose_err")"; then
     echo "✗ Impossible de lire la configuration Docker Compose :" >&2
     cat "$compose_err" >&2
     rm -f "$compose_err"
@@ -171,29 +206,14 @@ ensure_env_file() {
   fi
 }
 
-set_env_var() {
-  # $1 = nom, $2 = valeur — jamais d'écrasement d'une AUTRE variable que
-  # celle ciblée (même précaution que bootstrap-env.sh : sed -i.bak, ligne
-  # exacte "^NAME=", suffixe .bak supprimé immédiatement après).
-  # Upsert : un `.env` d'un déploiement antérieur à l'ajout d'une variable
-  # (ex. OTEL_EXPORTER_OTLP_ENDPOINT, SP-19) n'a pas encore la ligne —
-  # `ensure_env_file` conserve ce `.env` tel quel (idempotent), donc un
-  # `sed` pur remplacement resterait un no-op silencieux dans ce cas
-  # (trouvé en revue finale, contre-exemple réel sur ce poste).
-  if grep -q "^${1}=" .env; then
-    # awk + ENVIRON, jamais sed : la valeur (secret S3, TS_AUTHKEY…) peut
-    # contenir `&`, `\`, `|` ou `/`, que sed interprète dans le remplacement
-    # (P08.02). `cat >` préserve le mode/propriétaire de .env.
-    NAME="$1" VALUE="$2" awk 'BEGIN { n = ENVIRON["NAME"] "="; v = ENVIRON["VALUE"] }
-      index($0, n) == 1 { print n v; next } { print }' .env >.env.new
-    cat .env.new >.env
-    rm -f .env.new
-  else
-    printf '%s=%s\n' "${1}" "${2}" >>.env
-  fi
+ensure_env_file
+
+persist_compose_settings() {
+  set_env_var COMPOSE_FILE "$(IFS=:; echo "${COMPOSE_FILES_LIST[*]}")"
+  set_env_var COMPOSE_PROFILES "$(IFS=,; echo "${SELECTED_PROFILES[*]+"${SELECTED_PROFILES[*]}"}")"
 }
 
-ensure_env_file
+persist_compose_settings
 
 ensure_hmac_secrets() {
   # Secrets HMAC des jetons (export, lien de partage, passerelle admin) : un
@@ -359,20 +379,68 @@ configure_s3_public_host() {
 
 configure_s3_public_host
 
+configure_ingress() {
+  case "$INGRESS" in
+    acme)
+      local email="${INSTALL_ACME_EMAIL:-}"
+      [ -n "$email" ] || read -r -p "Email du compte Let's Encrypt (avis d'expiration) : " email
+      case "$email" in
+        ""|*@votre-domaine.fr)  # vide ou valeur d'exemple de .env.example
+          echo "✗ Email ACME réel requis en mode acme (INSTALL_ACME_EMAIL) : '${email}' refusé." >&2
+          exit 1 ;;
+      esac
+      set_env_var ACME_EMAIL "$email"
+      if [ -z "${GEOSTUDIO_S3_PUBLIC_HOST:-}" ]; then
+        echo "⚠ Pas d'hôte S3 public : aucun certificat demandé pour le S3 (exports/téléchargements présignés indisponibles)." >&2
+      fi
+      ;;
+    proxy)
+      local bind="${INSTALL_HTTP_BIND:-127.0.0.1:8080}" trusted="${INSTALL_TRUSTED_PROXY_IPS:-}"
+      local loopback_default="127.0.0.1/32,172.16.0.0/12"  # un proxy local arrive via la passerelle du pont Docker
+      case "$bind" in
+        127.*|localhost:*|\[::1\]:*) ;;
+        *)
+          if [ -z "$trusted" ]; then
+            [ "${INSTALL_YES:-0}" = "1" ] || read -r -p "IP/CIDR exact du proxy amont (écoute ${bind}) : " trusted
+            [ -n "$trusted" ] || { echo "✗ INSTALL_TRUSTED_PROXY_IPS requis quand l'écoute (${bind}) sort de la boucle locale." >&2; exit 1; }
+          fi ;;
+      esac
+      if [ -z "$trusted" ]; then
+        trusted="$loopback_default"
+        if [ "${INSTALL_YES:-0}" != "1" ]; then
+          read -r -p "IP/CIDR du proxy amont crus pour X-Forwarded-* [${loopback_default}] : " trusted
+          trusted="${trusted:-$loopback_default}"
+        fi
+      fi
+      set_env_var GEOSTUDIO_HTTP_BIND "$bind"
+      set_env_var TRUSTED_PROXY_IPS "$trusted"
+      echo "  Si le proxy est hors des réseaux privés, l'ajouter aussi à CORE_TRUSTED_PROXIES (.env)."
+      ;;
+  esac
+}
+
+configure_ingress
+
 prompt_public_host() {
   echo ""
   if [ -n "${GEOSTUDIO_PUBLIC_HOST+x}" ]; then
     PUBLIC_HOST_INPUT="$GEOSTUDIO_PUBLIC_HOST"
     if [ -n "$PUBLIC_HOST_INPUT" ]; then
       echo "Nom d'hôte public : ${PUBLIC_HOST_INPUT} (GEOSTUDIO_PUBLIC_HOST)"
-    else
+    elif [ "$INGRESS" = tailscale ]; then
       echo "GEOSTUDIO_PUBLIC_HOST défini vide — découverte automatique via Tailscale Funnel."
     fi
-  else
+  elif [ "$INGRESS" = tailscale ]; then
     read -r -p "Nom d'hôte public (laisser vide pour le découvrir via Tailscale Funnel) : " PUBLIC_HOST_INPUT
+  else
+    read -r -p "Nom d'hôte public (DNS pointant vers cet hôte ou vers votre proxy) : " PUBLIC_HOST_INPUT
   fi
-  # TS_AUTHKEY déjà exporté dans l'environnement (automatisation, Step 5 de
-  # cette tâche) : ne pas redemander — sinon, question interactive.
+  if [ "$INGRESS" != tailscale ]; then
+    [ -n "$PUBLIC_HOST_INPUT" ] || { echo "✗ Nom d'hôte public requis en mode ${INGRESS} (GEOSTUDIO_PUBLIC_HOST)." >&2; exit 1; }
+    PUBLIC_HOST="$PUBLIC_HOST_INPUT"
+    return 0
+  fi
+  # TS_AUTHKEY déjà exporté dans l'environnement (automatisation) : ne pas redemander.
   if [ -z "${TS_AUTHKEY:-}" ]; then
     read -r -p "Clé Tailscale (TS_AUTHKEY — https://login.tailscale.com/admin/settings/keys) : " TS_AUTHKEY
   fi
@@ -440,6 +508,7 @@ configure_core_env() {
 configure_core_env
 
 activate_funnel() {
+  [ "$INGRESS" = tailscale ] || return 0
   echo "Activation de Tailscale Funnel (accès public sans port ouvert)..."
   $COMPOSE exec -T tunnel tailscale funnel --bg 80
 }
@@ -626,6 +695,7 @@ prompt_admin() {
 prompt_admin
 
 launch_stack() {
+  persist_compose_settings  # SELECTED_PROFILES a pu gagner `raster` depuis le premier appel
   # AUD-113 : INSTALL_VERIFY_SIGNATURES=1 refuse de démarrer si une image n'a pas de
   # signature cosign valide (exige cosign ; voir docs/supply-chain.md).
   if [ "${INSTALL_VERIFY_SIGNATURES:-0}" = "1" ]; then
@@ -679,6 +749,10 @@ print_summary() {
   echo "Admin        : ${ADMIN_EMAIL:-<déjà existant>}"
   echo ""
   echo "Prochaines étapes :"
+  case "$INGRESS" in
+    acme) echo "  - DNS : un enregistrement A/AAAA ${PUBLIC_HOST} vers cette machine, ports 80 et 443 ouverts (certificat obtenu au premier accès)." ;;
+    proxy) echo "  - Proxy amont : https://${PUBLIC_HOST} → http://$(env_value GEOSTUDIO_HTTP_BIND) en transmettant Host, X-Forwarded-For et X-Forwarded-Proto: https." ;;
+  esac
   echo "  - Se connecter avec le compte admin (mot de passe temporaire affiché ci-dessus, à changer)."
   echo "  - Si une cible de sauvegarde a été configurée : générer une paire de clés"
   echo "    age (age-keygen) et renseigner BACKUP_AGE_RECIPIENT dans .env, puis"

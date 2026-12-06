@@ -1,6 +1,10 @@
 geostudio_repo_url: "https://github.com/tlenenao/geostudio.git"
 geostudio_repo_dest: "/home/geostudio/geostudio"
 geostudio_public_host: ""
+# Entrée réseau (D5) : acme | proxy | tailscale. Tailscale = comportement des déploiements
+# existants ; acme exige geostudio_public_host (DNS) et geostudio_acme_email.
+geostudio_ingress: "tailscale"
+geostudio_acme_email: ""
 # Hôte S3 public (liens présignés exports/app-exports, REV-315) : à faire pointer
 # vers Traefik par DNS. Vide = non réglé (l'installeur avertit).
 geostudio_s3_public_host: ""

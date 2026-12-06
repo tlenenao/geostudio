@@ -32,3 +32,9 @@ services:
     volumes: !override
       - csp-dynamic-conf:/csp-dynamic
       - traefik-certs:/certs
+
+  # Sans S3_PUBLIC_HOST, la base route Host(`s3.invalid`) et Traefik tenterait en boucle d'obtenir
+  # un certificat pour ce nom : règle vide = routeur ignoré, aucune demande de certificat.
+  minio:
+    labels:
+      - traefik.http.routers.minio-s3.rule=${S3_PUBLIC_HOST:+Host(`${S3_PUBLIC_HOST}`)}

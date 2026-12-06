@@ -21,6 +21,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Upgrade notes
 
+- **Network entry is now chosen at install time** (OPS-01, D5): `acme` (DNS + Let's Encrypt),
+  `proxy` (behind an existing reverse proxy) or `tailscale` (optional). The Tailscale `tunnel`
+  service moved out of `docker-compose.prod.yml` into `deploy/ingress/tailscale.yml`;
+  `install.sh` persists `COMPOSE_FILE` and `COMPOSE_PROFILES` in `.env`. **Existing Tailscale
+  installs must re-run `INSTALL_INGRESS=tailscale ./scripts/install.sh` before
+  `docker compose up -d`**, otherwise Traefik is recreated without ports and the old `tunnel`
+  container is orphaned (see the upgrade runbook). Ansible: set `geostudio_ingress`
+  (default `tailscale` for Proxmox/OCI).
 - TiTiler (~1 GB) is now opt-in: it only starts with the compose profile `raster`, which also
   drives `CORE_RASTER_ENABLED` and `CORE_TERRAIN3D_ENABLED`. `scripts/install.sh` adds the profile
   (with a warning) when either flag is already `true` in `.env`; otherwise add `raster` to

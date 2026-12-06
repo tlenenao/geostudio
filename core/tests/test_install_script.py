@@ -164,6 +164,8 @@ def install_workdir(tmp_path):
     work = tmp_path / "repo"
     (work / "scripts").mkdir(parents=True)
     shutil.copy(INSTALL_SH, work / "scripts/install.sh")
+    (work / "scripts/lib").mkdir()
+    shutil.copy(REPO / "scripts/lib/common.sh", work / "scripts/lib/common.sh")
     shutil.copy(ENV_EXAMPLE, work / ".env")
     (work / "deploy/sizing").mkdir(parents=True)
     shutil.copy(REPO / "deploy/sizing/presets.env", work / "deploy/sizing/presets.env")
@@ -199,6 +201,7 @@ def _run_install(install_workdir, fake_bin_path, *, extra_env=None, unset_env=No
     env["INSTALL_CORE_ETL_ENABLED"] = "0"
     env["GEOSTUDIO_PUBLIC_HOST"] = "geostudio-test.example"
     env["TS_AUTHKEY"] = "tskey-test-fake"
+    env["INSTALL_INGRESS"] = "tailscale"
     env["BACKUP_S3_ENDPOINT"] = ""
     env["INSTALL_ADMIN_EMAIL"] = "admin@test.example"
     if extra_env:
@@ -735,3 +738,114 @@ def test_install_rejects_an_unknown_preset(install_workdir, fake_bin_path):
     result, _ = _run_install(install_workdir, fake_bin_path, extra_env={"GEOSTUDIO_SIZE": "xxl"})
     assert result.returncode == 1
     assert "GEOSTUDIO_SIZE" in result.stderr
+
+
+def _env(install_workdir):
+    return (install_workdir / ".env").read_text().splitlines()
+
+
+def test_install_acme_mode_needs_no_tailscale_and_persists_compose_file(
+    install_workdir, fake_bin_path
+):
+    result, log = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"INSTALL_INGRESS": "acme", "INSTALL_ACME_EMAIL": "ops@test.example"},
+        unset_env=["TS_AUTHKEY"],
+    )
+    assert result.returncode == 0, result.stderr
+    env = _env(install_workdir)
+    compose_file = next(line for line in env if line.startswith("COMPOSE_FILE="))
+    assert compose_file.startswith(
+        "COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:deploy/ingress/acme.yml"
+    )
+    assert "ACME_EMAIL=ops@test.example" in env
+    assert "-f deploy/ingress/acme.yml" in log
+    assert "tunnel" not in log and "funnel" not in log
+
+
+def test_install_proxy_mode_sets_bind_and_trusted_upstreams(install_workdir, fake_bin_path):
+    result, log = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={
+            "INSTALL_INGRESS": "proxy",
+            "INSTALL_HTTP_BIND": "0.0.0.0:8081",
+            "INSTALL_TRUSTED_PROXY_IPS": "10.1.2.3/32",
+        },
+        unset_env=["TS_AUTHKEY"],
+    )
+    assert result.returncode == 0, result.stderr
+    env = _env(install_workdir)
+    assert "GEOSTUDIO_HTTP_BIND=0.0.0.0:8081" in env
+    assert "TRUSTED_PROXY_IPS=10.1.2.3/32" in env
+    assert "-f deploy/ingress/proxy.yml" in log
+    assert "X-Forwarded-Proto" in result.stdout
+
+
+def test_install_refuses_an_unknown_ingress_mode(install_workdir, fake_bin_path):
+    result, _ = _run_install(install_workdir, fake_bin_path, extra_env={"INSTALL_INGRESS": "ngrok"})
+    assert result.returncode == 1
+    assert "INSTALL_INGRESS inconnu" in result.stderr
+
+
+def test_install_requires_a_public_host_outside_tailscale(install_workdir, fake_bin_path):
+    result, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={
+            "INSTALL_INGRESS": "acme",
+            "INSTALL_ACME_EMAIL": "ops@test.example",
+            "GEOSTUDIO_PUBLIC_HOST": "",
+        },
+    )
+    assert result.returncode == 1
+    assert "Nom d'hôte public requis" in result.stderr
+
+
+def test_install_persists_the_selected_profiles(install_workdir, fake_bin_path):
+    result, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={
+            "INSTALL_PROFILES": "observability,raster",
+            "FAKE_COMPOSE_PROFILES": "observability\nraster",
+        },
+    )
+    assert result.returncode == 0, result.stderr
+    assert "COMPOSE_PROFILES=observability,raster" in _env(install_workdir)
+
+
+def test_install_refuses_the_example_acme_email(install_workdir, fake_bin_path):
+    result, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"INSTALL_INGRESS": "acme", "INSTALL_ACME_EMAIL": "admin@votre-domaine.fr"},
+        unset_env=["TS_AUTHKEY"],
+    )
+    assert result.returncode == 1
+    assert "Email ACME réel requis" in result.stderr
+
+
+def test_install_proxy_open_bind_requires_the_exact_proxy_ip(install_workdir, fake_bin_path):
+    result, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"INSTALL_INGRESS": "proxy", "INSTALL_HTTP_BIND": "0.0.0.0:8080"},
+        unset_env=["TS_AUTHKEY"],
+    )
+    assert result.returncode == 1
+    assert "INSTALL_TRUSTED_PROXY_IPS requis" in result.stderr
+
+
+def test_install_proxy_default_trusts_loopback_and_docker_bridges_only(
+    install_workdir, fake_bin_path
+):
+    result, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"INSTALL_INGRESS": "proxy"},
+        unset_env=["TS_AUTHKEY"],
+    )
+    assert result.returncode == 0, result.stderr
+    assert "TRUSTED_PROXY_IPS=127.0.0.1/32,172.16.0.0/12" in _env(install_workdir)

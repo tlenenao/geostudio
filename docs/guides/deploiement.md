@@ -20,14 +20,24 @@ git checkout vX.Y.Z                 # le dépôt et les images doivent porter la
 ./scripts/install.sh                # génère .env et les secrets, pose GEOSTUDIO_VERSION, démarre
 ```
 
-L'installeur : génère les secrets forts (dont la clé du coffre), configure
-Keycloak (realm, URI de redirection à l'hôte public), peut activer les profils
-optionnels (`export`, `appexport`, `observability`), le tunnel Tailscale Funnel (**requis par l'installeur actuel**, clé `TS_AUTHKEY` ; les modes DNS + ACME et reverse-proxy existant arrivent en v0.4) et
-les **sauvegardes chiffrées** planifiées. Variables non interactives :
-`INSTALL_YES=1`, `INSTALL_PROFILES`, `INSTALL_SEED_DEMO`, `INSTALL_CORE_ETL_ENABLED`,
+L'installeur demande d'abord **l'entrée réseau** (`INSTALL_INGRESS`) :
+
+| Mode | Pour qui | Ce qu'il faut |
+|---|---|---|
+| `acme` (défaut) | serveur exposé, DNS public | un enregistrement DNS vers l'hôte, ports 80/443, `INSTALL_ACME_EMAIL` |
+| `proxy` | DSI avec reverse-proxy existant (certificats RGS…) | le proxy termine TLS et transmet `Host`, `X-Forwarded-For`, `X-Forwarded-Proto: https` vers `INSTALL_HTTP_BIND` (défaut `127.0.0.1:8080`) ; ses IP dans `INSTALL_TRUSTED_PROXY_IPS` |
+| `tailscale` | aucun port ouvrable | un compte Tailscale, `TS_AUTHKEY` (Funnel) |
+
+Il génère ensuite les secrets forts (dont la clé du coffre), configure Keycloak, active les
+profils optionnels (`raster`, `routing`, `export`, `appexport`, `observability`) et les
+**sauvegardes chiffrées**, puis écrit `COMPOSE_FILE` et `COMPOSE_PROFILES` dans `.env` : un
+`docker compose …` sans `-f` vise ensuite la même configuration. Variables non interactives :
+`INSTALL_YES=1`, `INSTALL_INGRESS`, `INSTALL_ACME_EMAIL`, `INSTALL_HTTP_BIND`,
+`INSTALL_TRUSTED_PROXY_IPS`, `INSTALL_PROFILES`, `INSTALL_SEED_DEMO`, `INSTALL_CORE_ETL_ENABLED`,
 `INSTALL_ADMIN_EMAIL`, `GEOSTUDIO_PUBLIC_HOST`, `GEOSTUDIO_S3_PUBLIC_HOST`, `GEOSTUDIO_VERSION`,
-`TS_AUTHKEY` (Tailscale) et `BACKUP_S3_ENDPOINT`/`_ACCESS_KEY`/`_SECRET_KEY`/`_BUCKET`
-(sauvegarde hors-site, optionnelle) — c'est ce que le playbook Ansible de Proxmox/OCI passe.
+`TS_AUTHKEY` (mode `tailscale` seulement) et `BACKUP_S3_ENDPOINT`/`_ACCESS_KEY`/`_SECRET_KEY`/`_BUCKET`
+(sauvegarde hors-site, optionnelle) — c'est ce que le playbook Ansible de Proxmox/OCI passe
+(`geostudio_ingress`, `tailscale` par défaut pour ces deux cibles).
 
 **Soumission publique (collecte)** : la preuve de travail est exigée par défaut
 (`CORE_PUBLIC_SUBMIT_POW_DISABLED=0`, câblée dans le compose et le chart Helm). Ne la

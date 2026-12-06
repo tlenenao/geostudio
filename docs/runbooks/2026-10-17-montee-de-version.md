@@ -11,8 +11,17 @@ quelques minutes : le conteneur `core` applique `alembic upgrade head` avant
 de servir. Une mise à jour sans interruption n'est pas outillée (AUD-033).
 
 ```bash
-COMPOSE="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
+COMPOSE="docker compose"   # COMPOSE_FILE et COMPOSE_PROFILES viennent de .env (écrits par install.sh)
 ```
+
+**Instance installée avant l'entrée réseau configurable (D5)** : `.env` n'a pas de `COMPOSE_FILE`
+et le tunnel Tailscale vivait dans `docker-compose.prod.yml`. Avant de monter, relancer
+`INSTALL_INGRESS=tailscale ./scripts/install.sh` (idempotent ; `TS_AUTHKEY` est conservée dans
+`.env`) : il écrit `COMPOSE_FILE=…:deploy/ingress/tailscale.yml`. Sans cela, `docker compose up`
+recrée Traefik sans port et laisse un conteneur `tunnel` orphelin. Si le tunnel est déjà
+orphelin : `docker compose up -d --remove-orphans` après la relance de l'installeur, puis
+vérifier `docker compose ps tunnel`. Pour passer à `acme` ou `proxy`, relancer l'installeur avec
+ce mode (le tunnel est alors retiré par `--remove-orphans`).
 
 ## 1. Avant
 
