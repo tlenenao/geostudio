@@ -41,6 +41,21 @@ Vérifier l'authenticité des images avant de démarrer :
 `INSTALL_VERIFY_SIGNATURES=1 ./scripts/install.sh` (exige `cosign`) — voir
 [la chaîne d'approvisionnement](../supply-chain.md).
 
+## Dimensionnement
+
+Les plafonds par défaut (`*_MEM_LIMIT` de `.env`) visent la VM de référence **8 Go / 40 Go**
+(4 vCPU) en mode « mini » (sans profil) : postgis 1,5 Go, core 1 Go, worker 1,5 Go,
+cdc-worker 1 Go, Keycloak 1,25 Go, MinIO 0,5 Go (6,75 Go bornés). Chaque profil ajouté
+coûte de la mémoire : `raster` +1 Go, `export` +1 Go, `observability` ~1,5 Go, `routing`
+selon l'extrait OSM. Au-delà de 8 Go, relever d'abord `PG_MEM_LIMIT` avec
+`PG_SHARED_BUFFERS` (~25 %) et `PG_EFFECTIVE_CACHE_SIZE`, puis `WORKER_MEM_LIMIT`.
+
+| Taille | RAM / disque | Réglages |
+|---|---|---|
+| S (défaut) | 8 Go / 40 Go | valeurs de `.env.example`, au plus un profil lourd |
+| M | 16 Go / 100 Go | `PG_MEM_LIMIT=4g`, `PG_SHARED_BUFFERS=1GB`, `PG_EFFECTIVE_CACHE_SIZE=3GB`, `WORKER_MEM_LIMIT=3g`, `PG_MAX_SLOT_WAL_KEEP_SIZE=10GB` |
+| L | 32 Go / 250 Go | `PG_MEM_LIMIT=8g`, `PG_SHARED_BUFFERS=2GB`, `PG_EFFECTIVE_CACHE_SIZE=6GB`, `WORKER_MEM_LIMIT=6g`, `CORE_MEM_LIMIT=2g`, `PG_MAX_SLOT_WAL_KEEP_SIZE=20GB` |
+
 ## Après l'installation
 
 - **Santé** : `GET /health` ; `docker compose ps` doit montrer les services `healthy`.

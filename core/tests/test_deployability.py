@@ -745,18 +745,18 @@ def test_worker_has_a_resolved_memory_limit():
     est documenté pour l'opérateur."""
     raw = services(BASE)["worker"].get("mem_limit")
     assert raw is not None, "service `worker` sans mem_limit"
-    assert _resolve_effective_value(str(raw), "WORKER_MEM_LIMIT") == "2g"
+    assert _resolve_effective_value(str(raw), "WORKER_MEM_LIMIT") == "1536m"
     assert "WORKER_MEM_LIMIT" in documented_env_vars(include_commented=False)
 
 
-# AUD-031/184 : bornes par défaut taillées pour la VM de référence (8 Go).
+# AUD-031/184 puis OPS-12 : bornes par défaut taillées pour la VM de référence (8 Go / 40 Go).
 MEM_LIMITS = {
-    "postgis": ("PG_MEM_LIMIT", "2g"),
-    "core": ("CORE_MEM_LIMIT", "1536m"),
-    "worker": ("WORKER_MEM_LIMIT", "2g"),
+    "postgis": ("PG_MEM_LIMIT", "1536m"),
+    "core": ("CORE_MEM_LIMIT", "1024m"),
+    "worker": ("WORKER_MEM_LIMIT", "1536m"),
     "export-worker": ("EXPORT_WORKER_MEM_LIMIT", "1g"),
-    "cdc-worker": ("CDC_WORKER_MEM_LIMIT", "2g"),  # AUD-184 : plafond par défaut
-    "keycloak": ("KEYCLOAK_MEM_LIMIT", "1536m"),
+    "cdc-worker": ("CDC_WORKER_MEM_LIMIT", "1g"),
+    "keycloak": ("KEYCLOAK_MEM_LIMIT", "1280m"),
     "minio": ("MINIO_MEM_LIMIT", "512m"),
     "titiler": ("TITILER_MEM_LIMIT", "1g"),
 }
@@ -799,8 +799,37 @@ def test_postgis_bounds_the_wal_a_replication_slot_can_retain():
     cmd = str(services(BASE)["postgis"]["command"])
     match = re.search(r"-c max_slot_wal_keep_size=(\S+)", cmd)
     assert match, "postgis sans max_slot_wal_keep_size"
-    assert _resolve_effective_value(match.group(1), "PG_MAX_SLOT_WAL_KEEP_SIZE") == "10GB"
+    assert _resolve_effective_value(match.group(1), "PG_MAX_SLOT_WAL_KEEP_SIZE") == "4GB"
     assert "PG_MAX_SLOT_WAL_KEEP_SIZE" in documented_env_vars(include_commented=False)
+
+
+# 8 Go − ~1,1 Go pour l'OS, Docker et les petits services non bornés (shell, traefik, pgbouncer).
+VM_REFERENCE_BUDGET_MIB = 6912
+
+
+def test_default_memory_limits_fit_the_reference_vm():
+    """OPS-12 : la somme des plafonds des services lancés SANS profil tient dans la VM de
+    référence (deploy/proxmox/terraform : 8 Go). .env.example est copié tel quel par
+    bootstrap-env.sh : ses valeurs SONT les valeurs effectives, elles doivent égaler les défauts."""
+    env = dict(re.findall(r"^([A-Z0-9_]+)=(.*)$", ENV_EXAMPLE.read_text(), re.MULTILINE))
+    total = 0
+    for name in sorted(DEFAULT_SERVICES & set(MEM_LIMITS)):
+        var, default = MEM_LIMITS[name]
+        assert env.get(var) == default, f".env.example {var}={env.get(var)} ≠ défaut {default}"
+        total += _bytes(_resolve_effective_value(str(services(BASE)[name]["mem_limit"]), var))
+    assert total <= VM_REFERENCE_BUDGET_MIB * 2**20, f"{total / 2**20:.0f} Mio > budget"
+
+
+def test_cdc_wal_alert_fires_before_the_slot_is_invalidated():
+    """OPS-12 : à 4 Go retenus, Postgres invalide le slot (le lac perd des changements) ;
+    l'alerte doit sonner avant ce plafond."""
+    cmd = str(services(BASE)["postgis"]["command"])
+    cap = _bytes(_resolve_effective_value(
+        re.search(r"-c max_slot_wal_keep_size=(\S+)", cmd).group(1), "PG_MAX_SLOT_WAL_KEEP_SIZE"))
+    rule = _alert_rules()["ops-cdc-slot-wal"]
+    threshold = next(d for d in rule["data"] if d["refId"] == "B")["model"]["conditions"][0][
+        "evaluator"]["params"][0]
+    assert threshold < cap, (threshold, cap)
 
 
 _UNITS = {"k": 2**10, "kb": 2**10, "m": 2**20, "mb": 2**20, "g": 2**30, "gb": 2**30}
@@ -829,11 +858,11 @@ def test_duckdb_memory_limit_is_well_below_the_container_limit(service):
 
 
 def test_cdc_worker_is_bounded_by_default_and_titiler_concurrency_is_pinned():
-    """Revue finale SP-L3 (C1/I1) puis AUD-184. cdc-worker : plafond par défaut 2g
+    """Revue finale SP-L3 (C1/I1) puis AUD-184. cdc-worker : plafond par défaut 1g
     (wal2json v2 : une ligne par message, backfill en flux). titiler : gunicorn = 1 worker par cœur de l'hôte sans WEB_CONCURRENCY."""
     assert _resolve_effective_value(
         str(services(BASE)["cdc-worker"]["mem_limit"]), "CDC_WORKER_MEM_LIMIT"
-    ) == "2g"
+    ) == "1g"
     env = services(BASE)["titiler"]["environment"]
     assert _resolve_effective_value(str(env["WEB_CONCURRENCY"]), "TITILER_WEB_CONCURRENCY") == "2"
     assert "GDAL_CACHEMAX" in env

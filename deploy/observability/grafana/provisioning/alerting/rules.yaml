@@ -152,7 +152,7 @@ groups:
         isPaused: false
 
       - uid: ops-cdc-slot-wal
-        title: "Exploitation: WAL retenu par le slot CDC < 5 Gio"
+        title: "Exploitation: WAL retenu par le slot CDC < 3 Gio"
         condition: B
         data:
           - refId: A
@@ -169,13 +169,13 @@ groups:
               type: threshold
               expression: A
               conditions:
-                - evaluator: {type: gt, params: [5368709120]}
+                - evaluator: {type: gt, params: [3221225472]}
               refId: B
         for: 10m
         noDataState: Alerting
         execErrState: Error
         labels: {severity: critical, slo: ops-cdc-slot-wal}
-        annotations: {summary: "Le slot de réplication CDC retient plus de 5 Gio de WAL : pg_wal grossit jusqu'à saturer le disque de Postgres", runbook_url: "https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-17-astreinte-alertes.md#ops-cdc-slot-wal"}
+        annotations: {summary: "Le slot de réplication CDC retient plus de 3 Gio de WAL : à 4 Gio (PG_MAX_SLOT_WAL_KEEP_SIZE) Postgres l'invalide et le lac perd des changements", runbook_url: "https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-17-astreinte-alertes.md#ops-cdc-slot-wal"}
         isPaused: false
 
       - uid: ops-jobs-failed

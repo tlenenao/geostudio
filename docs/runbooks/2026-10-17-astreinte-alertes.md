@@ -88,8 +88,9 @@ depuis la dernière confirmation.
 
 ## ops-cdc-slot-wal
 
-**Sens** : le slot retient plus de 5 Gio de WAL. Le disque de Postgres se
-remplit ; à saturation, **toute la plateforme s'arrête**.
+**Sens** : le slot retient plus de 3 Gio de WAL. À 4 Gio (`PG_MAX_SLOT_WAL_KEEP_SIZE`),
+Postgres **invalide le slot** : le disque est protégé, mais les changements non consommés
+manquent au lac (recharger les collections concernées après reprise du `cdc-worker`).
 
 1. Traiter d'abord `ops-cdc-slot-inactive` si elle sonne aussi.
 2. Slot actif mais en retard : le worker n'écrit pas assez vite (S3 lent ?
