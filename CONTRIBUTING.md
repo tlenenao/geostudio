@@ -98,22 +98,25 @@ ci-publique-release-design.md`).
 To cut a release:
 
 1. Make sure `dev` is green (all CI jobs passing) and merged into `main`.
-2. Bump the version in both `core/pyproject.toml` (`[project].version`) and
-   `shell/package.json` (`.version`) to the new `X.Y.Z`. Keep them in sync.
+2. Bump the version everywhere to `X.Y.Z` (or `vX.Y.Z` for image tags):
+   `.env.example` (`GEOSTUDIO_VERSION=vX.Y.Z`), `core/pyproject.toml` (then `uv lock`),
+   `shell/package.json` (`npm version X.Y.Z --no-git-tag-version`),
+   `desktop-etl/src-tauri/tauri.conf.json`, `Cargo.toml` and its `Cargo.lock` entry,
+   `deploy/helm/geostudio/Chart.yaml` (`version`, `appVersion`), the `geostudio_version` of
+   `deploy/{proxmox,oci}/ansible/group_vars/all.yml`; regenerate `core/openapi.json`
+   (see `CLAUDE.md` § Commandes). `python3 scripts/check_versions.py vX.Y.Z` must pass:
+   CI runs it on every PR and the release workflow refuses a tag that disagrees.
 3. In `CHANGELOG.md`, move the `## [Unreleased]` entries under a new
    `## [X.Y.Z] - YYYY-MM-DD` heading (create the entries if `Unreleased` was
-   empty, by summarizing the commits since the previous tag — the
-   `type(scope): …` convention makes this easy to skim — but write the
+   empty, by summarizing the commits since the previous tag; write the
    final wording by hand, not a raw commit list).
-4. Commit: `git commit -m "chore: release vX.Y.Z"`.
-5. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-6. Pushing the tag triggers `.github/workflows/release.yml`, which
-   re-runs the full test suite and, if it passes, builds and pushes three
-   images to `ghcr.io/tlenenao/geostudio-{core,shell,postgis}`, tagged both
-   `vX.Y.Z` and `latest`.
-7. Verify the images are pullable:
-   `docker pull ghcr.io/tlenenao/geostudio-core:vX.Y.Z` (repeat for `shell`
-   and `postgis`).
+4. Commit (`chore(release): vX.Y.Z`), open the `dev` -> `main` pull request, merge it.
+5. Tag the merge commit on `main` and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+6. `.github/workflows/release.yml` checks the tag (versions, reachable from `main`, green CI),
+   re-runs the tests, then builds and pushes the multi-arch images
+   `ghcr.io/tlenenao/geostudio-*` listed in `core/scripts/check_published_images.py`, signed
+   with cosign by digest (no `latest` tag is ever published).
+7. Verify: `scripts/verify-images.sh vX.Y.Z` (pull + cosign signature of every image).
 
 If the tests fail on a tag that's already been pushed, the tag stays (tags
 are not deleted automatically — that's a destructive action, out of scope
@@ -121,12 +124,8 @@ here) and no image is published. Fix the issue, then cut a new tag
 (`vX.Y.Z+1` or a corrected `vX.Y.Z`, whichever fits) rather than force-moving
 the existing one.
 
-Note: the published `geostudio-shell` image bakes `VITE_CORE_URL`/
-`VITE_OIDC_*` at build time with the same defaults as the dev compose file
-(`localhost`-based). It's directly usable only for that default config or
-after a local rebuild with different `--build-arg` values — see the
-Dockerfile. Making these configurable at container start is a separate, not-yet-scheduled
-piece of work.
+Note: the published `geostudio-shell` image renders its runtime configuration
+(`VITE_CORE_URL`, `VITE_OIDC_*`) at container start (`shell/docker-entrypoint.d/`), so it needs no rebuild per environment.
 
 ## Reporting a bug or proposing a feature
 

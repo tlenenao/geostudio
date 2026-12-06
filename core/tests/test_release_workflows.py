@@ -181,3 +181,15 @@ def test_gitleaks_allowlist_of_the_revoked_age_key_is_scoped_to_its_commits():
         "b4402f6c4c335481de13dcc622727bc0420d26db",
     ]
     assert "paths" not in blocks[0] and "regexes" not in blocks[0]
+
+
+def test_release_gate_checks_every_version_source():
+    steps = _load("release.yml")["jobs"]["verify-tag"]["steps"]
+    assert any(
+        'python3 scripts/check_versions.py "$GITHUB_REF_NAME"' in str(s.get("run", ""))
+        for s in steps
+    )
+    ci_runs = [
+        str(s.get("run", "")) for j in _load("ci.yml")["jobs"].values() for s in j.get("steps", [])
+    ]
+    assert any(r.strip() == "python3 scripts/check_versions.py" for r in ci_runs)

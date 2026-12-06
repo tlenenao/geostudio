@@ -22,13 +22,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-      - name: GEOSTUDIO_VERSION de .env.example == tag
-        run: |
-          v="$(grep '^GEOSTUDIO_VERSION=' .env.example | cut -d= -f2-)"
-          if [ "$v" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::.env.example fixe GEOSTUDIO_VERSION=$v, le tag est $GITHUB_REF_NAME : bumper .env.example (et geostudio_version des group_vars Ansible) avant de tagguer."
-            exit 1
-          fi
+      - name: Toutes les sources de version == tag
+        # V3 : .env.example, pyproject, openapi.json, package.json/lock, Tauri, Cargo, Helm,
+        # group_vars Ansible (scripts/check_versions.py). Bumper avec CONTRIBUTING.md.
+        run: python3 scripts/check_versions.py "$GITHUB_REF_NAME"
       - name: Le commit est atteignable depuis main
         run: |
           git fetch origin main

@@ -286,8 +286,8 @@ def create_app() -> FastAPI:
             async with mcp_server.session_manager.run():
                 yield
 
-    # AUD-132 : version réelle (tag déployé) dans /v1/me et le pied de page.
-    version = os.environ.get("GEOSTUDIO_VERSION", "").removeprefix("v") or "dev"
+    # AUD-132/SHELL-19 : tag déployé, sinon pyproject.toml (source unique, jamais « dev »).
+    version = os.environ.get("GEOSTUDIO_VERSION", "").removeprefix("v") or _core_version()
     app = FastAPI(
         title="GeoStudio Builder Service",
         version=version,
@@ -303,7 +303,7 @@ def create_app() -> FastAPI:
             return app.openapi_schema
         schema = get_openapi(
             title=app.title,
-            version=version if version != "dev" else _core_version(),
+            version=version,
             description=app.description,
             routes=app.routes,
             openapi_version=app.openapi_version,
