@@ -9,6 +9,7 @@ from pathlib import Path
 import yaml
 
 REPO = Path(__file__).resolve().parents[2]
+WF = REPO / ".github/workflows"
 
 
 def _load(name: str) -> dict:
@@ -93,3 +94,35 @@ def test_ci_checks_never_pipe_into_grep_q():
     for name in ("cold-install.sh", "try-five-minutes.sh"):
         script = (REPO / "scripts/ci" / name).read_text()
         assert "| grep -q" not in script and "| grep -vq" not in script, name
+
+
+SKIP_ON_DEV_PR = "!(github.event_name == 'pull_request' && github.head_ref == 'dev')"
+LIGHT_JOBS = {"commitlint", "dev-push-verdict"}
+
+
+def test_ci_keeps_push_on_dev_and_skips_the_duplicate_dev_pr_run():
+    """REV-400 : push sur dev conservé (seul CI automatique de dev) ; la PR dev → main ne
+    rejoue pas les jobs lourds, elle reprend le verdict du run push du même SHA."""
+    wf = _load("ci.yml")
+    assert _on(wf)["push"]["branches"] == ["main", "dev"]
+    for name, job in wf["jobs"].items():
+        if name in LIGHT_JOBS:
+            continue
+        assert SKIP_ON_DEV_PR in str(job.get("if", "")), name
+    verdict = wf["jobs"]["dev-push-verdict"]
+    assert verdict["if"] == "github.event_name == 'pull_request' && github.head_ref == 'dev'"
+    assert verdict["permissions"] == {"actions": "read"}
+    run = " ".join(s.get("run", "") for s in verdict["steps"])
+    assert "--event push" in run and "github.event.pull_request.head.sha" in str(verdict)
+
+
+def test_desktop_etl_is_frozen_to_manual_runs():
+    assert not (WF / "desktop-etl-spike.yml").exists()
+    assert not (REPO / "core/scripts/pipeline_sidecar_spike.py").exists()
+    for name in ("desktop-etl-sidecar-freeze.yml", "desktop-etl-webdriver.yml"):
+        assert set(_on(_load(name))) == {"workflow_dispatch"}, name
+    for rel in (
+        "core/scripts/pipeline_sidecar.py",
+        "core/scripts/pipeline_sidecar.pyinstaller-args.txt",
+    ):
+        assert "pipeline_sidecar_spike" not in (REPO / rel).read_text(), rel

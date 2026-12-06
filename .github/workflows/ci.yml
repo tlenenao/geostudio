@@ -13,6 +13,7 @@ concurrency:
 
 jobs:
   migrations:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -47,6 +48,7 @@ jobs:
   # puis dépassait les 75 min (49-68 min mesurés, annulée à 1h15 le
   # 2026-10-13). Chaque shard a sa propre base postgis.
   core-tests:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -102,6 +104,7 @@ jobs:
   # Test MinIO réel (CORS, bucket, URL présignées) : l'image est construite depuis les sources
   # AGPL (deploy/minio), le skip est interdit (CORE_REQUIRE_S3).
   core-s3-real:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -140,7 +143,7 @@ jobs:
   # (`api-types-drift`, `feature-health`) ne sont plus sautés en silence.
   core:
     needs: [core-tests, core-s3-real]
-    if: always()
+    if: ${{ always() && !(github.event_name == 'pull_request' && github.head_ref == 'dev') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -208,6 +211,7 @@ jobs:
   #     les logs, jamais bloquantes) jusqu'à ce chantier ; à repasser en
   #     bloquant une fois fermé.
   stac-conformance:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -280,6 +284,7 @@ jobs:
         run: cat core-stac.log
 
   core-deps-audit:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -312,6 +317,7 @@ jobs:
       - run: uv run python scripts/check_licenses.py license-exceptions.json
 
   api-types-drift:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: core
@@ -335,6 +341,7 @@ jobs:
       - run: git diff --exit-code -- shell/src/api/generated/core-schema.d.ts
 
   shell:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
@@ -361,6 +368,7 @@ jobs:
       - run: node scripts/check-bundle-size.mjs dist/.vite/manifest.json .bundle-size-threshold
 
   shell-e2e-oidc:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -420,6 +428,7 @@ jobs:
   # l'API et export d'app contre les vrais conteneurs (auth mock : l'OIDC est
   # couvert par shell-e2e-oidc).
   stack-smoke:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -460,6 +469,7 @@ jobs:
         run: docker compose ps -a && docker compose logs --tail=200 core worker cdc-worker shell minio
 
   shell-deps-audit:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -477,6 +487,7 @@ jobs:
       - run: node --test scripts/check-licenses.test.mjs
 
   feature-health:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [core, shell]
@@ -566,6 +577,7 @@ jobs:
         run: npx --prefix shell commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }}
 
   claude-md-size:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev') }}
     # Miroir CI du hook local `claude-md-size` (.pre-commit-config.yaml) —
     # garde-fou posé le 2026-09-17 après une dérive vécue pendant ~35 SP
     # (CLAUDE.md gonflé à 2324 lignes malgré une règle déjà écrite en prose).
@@ -576,3 +588,32 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: python3 scripts/check_claude_md_size.py CLAUDE.md .claude-md-size-threshold
       - run: python3 scripts/check_versions.py
+
+  # REV-400 : la PR dev → main ne rejoue pas la CI ; elle reprend le verdict du run `push` du
+  # même SHA sur dev (ce run existe : push sur dev conservé). Les checks requis de main doivent
+  # inclure ce job (réglage GitHub, cf. backlog REV-400). Run push absent (PR d'un fork nommée
+  # `dev`, SHA jamais poussé sur dev) ou en cours : on attend, borné ; échoué/annulé : échec.
+  dev-push-verdict:
+    if: github.event_name == 'pull_request' && github.head_ref == 'dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      actions: read
+    steps:
+      - name: Verdict du run push de dev pour ce SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          for _ in $(seq 1 85); do
+            line="$(gh run list --workflow ci.yml --commit "$SHA" --event push --limit 1 --json status,conclusion,url \
+              --jq '.[0] | "\(.status) \(.conclusion) \(.url)"')"
+            echo "$line"
+            case "$line" in
+              "completed success "*) exit 0 ;;
+              completed*) echo "::error::run push de dev en échec : ${line##* }"; exit 1 ;;
+            esac
+            sleep 60
+          done
+          echo "::error::aucun run push terminé pour ${SHA}"; exit 1
