@@ -51,6 +51,28 @@ ship_once() {
   touch "$E/.ship_ok"
 }
 
+# Supprime hors site les noms de .offsite-purge ; ceux qui échouent restent dans la liste.
+# Un `mc rm` en échec dont `mc ls` répond vide (objet jamais expédié) est considéré fait.
+flush_offsite_purge() {
+  local list="$E/.offsite-purge" n rc=0
+  [ -s "$list" ] && [ -n "${BACKUP_S3_ENDPOINT:-}" ] || return 0
+  offsite_alias || { echo "[wal-ship] ERREUR: purge hors site reportée (alias)" >&2; return 0; }
+  : >"$list.new"
+  while IFS= read -r n; do
+    if mc rm --quiet "$OFFSITE/$n" >/dev/null 2>&1; then
+      echo "[wal-ship] purgé hors site: $n"
+    elif out="$(mc ls "$OFFSITE/$n" 2>/dev/null)" && [ -z "$out" ]; then
+      echo "[wal-ship] déjà absent hors site: $n"
+    else
+      echo "$n" >>"$list.new"
+      rc=1
+    fi
+  done <"$list"
+  mv "$list.new" "$list"
+  [ "$rc" = 0 ] || echo "[wal-ship] ERREUR: purge hors site incomplète (nouvel essai au prochain passage)" >&2
+  return 0
+}
+
 # Rétention : garder la dernière base antérieure à (maintenant − RETENTION_DAYS) — c'est elle qui
 # permet de restaurer jusqu'au début de la fenêtre — et toutes les suivantes ; supprimer les bases
 # plus anciennes et les segments WAL antérieurs au segment de départ de la plus ancienne gardée.
@@ -76,13 +98,10 @@ purge() {
     esac
     rm -f "$f" && purged+=("$n")
   done
-  # La rétention se reporte hors site, nommément.
-  # ponytail: un `mc rm` en échec laisse ces fichiers hors site pour toujours (leur copie locale
-  # n'existe plus) ; règle de cycle de vie du bucket si ça compte.
-  if [ "${#purged[@]}" -gt 0 ] && [ -n "${BACKUP_S3_ENDPOINT:-}" ]; then
-    (offsite_alias && for n in "${purged[@]}"; do mc rm --quiet "$OFFSITE/$n" >/dev/null || exit 1; done) \
-      || echo "[wal-ship] ERREUR: purge hors site incomplète" >&2
-  fi
+  # La rétention se reporte hors site, nommément. Les noms vont dans une liste persistée
+  # (dotfile : exclue du mirror) : un échec n'oublie rien, le passage suivant retente.
+  [ "${#purged[@]}" -eq 0 ] || [ -z "${BACKUP_S3_ENDPOINT:-}" ] || printf '%s\n' "${purged[@]}" >>"$E/.offsite-purge"
+  flush_offsite_purge
   return 0
 }
 

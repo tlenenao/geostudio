@@ -3495,6 +3495,38 @@ def test_wal_ship_purge_removes_offsite_only_what_it_purged_locally(tmp_path):
     assert removed == [p + "000000010000000000000003.gz.age", p + old]
 
 
+def test_wal_ship_offsite_purge_continues_after_a_failure_and_retries_next_pass(tmp_path):
+    """Revue groupée (I1) : le 1er `rm` hors site en échec n'abandonne pas les suivants, et le
+    nom non purgé est retenté au passage suivant ; un objet jamais expédié (ls vide) est soldé."""
+    enc = tmp_path / "a" / "enc"
+    enc.mkdir(parents=True)
+    old, new = (
+        "base-20200101T000000Z-000000010000000000000002.tar.gz.age",
+        "base-20200102T000000Z-000000010000000000000005.tar.gz.age",
+    )
+    seg3, seg4 = "000000010000000000000003.gz.age", "000000010000000000000004.gz.age"
+    for n in (old, new, seg3, seg4, "000000010000000000000005.gz.age"):
+        (enc / n).write_bytes(b"x")
+    log, state = tmp_path / "mc.log", tmp_path / "rm-fails"
+    state.write_text("1")
+    _fake(
+        tmp_path / "bin",
+        "mc",
+        f'echo "$*" >>{log}\n'
+        f'if [ "$1" = rm ] && [ -f {state} ] && [[ "$*" == *{seg3}* ]]; then exit 1; fi\n'
+        f'if [ "$1" = ls ] && [[ "$*" == *{seg3}* ]]; then echo "[2026] 1B {seg3}"; fi\n'
+        f'if [ "$1" = rm ] && [[ "$*" == *{old}* ]]; then exit 1; fi\n'  # jamais expédié
+        "exit 0\n",
+    )
+    assert _wal_ship(tmp_path, "purge", **S3).returncode == 0
+    rms = [l.split()[-1].rsplit("/", 1)[1] for l in log.read_text().splitlines() if l.startswith("rm")]
+    assert set(rms) == {old, seg3, seg4}  # seg4 tenté malgré l'échec de l'ancien
+    assert (enc / ".offsite-purge").read_text().split() == [seg3]  # old : ls vide = soldé
+    state.unlink()
+    assert _wal_ship(tmp_path, "purge", **S3).returncode == 0
+    assert (enc / ".offsite-purge").read_text() == ""
+
+
 def _run_loop(tmp_path, iterations, on_sleep="", **env):
     """Boucle `run` réelle : un faux `sleep` arrête le script au N-ième tour (set -e)."""
     count = tmp_path / "sleeps"
