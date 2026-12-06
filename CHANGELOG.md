@@ -24,9 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `first` and `everyNth` follow the upstream `transform.sort` order (carried through filters,
   attribute calculations and 1:1 geometry transforms; a Hilbert order stays the one computed
   on the geometry at sort time), otherwise the stable key (first
-  column when unique, else the whole row) instead of the physical read order. File and
-  message writers (`writer.file`, `writer.topojson`, `writer.ftp`, messaging and Postgres
-  update/delete writers) and `transform.vectorOnRaster` use the same order.
+  column when unique, else the whole row) instead of the physical read order. Every writer
+  except `writer.dataset` (`writer.collection` — the first occurrence of a duplicated key wins
+  in `upsert`/`update` —, `writer.export`, file, message and Postgres update/delete writers)
+  and `transform.vectorOnRaster` use the same order.
 
 ### Upgrade notes
 

@@ -333,13 +333,14 @@ def test_lazy_orders_are_resolved_only_when_the_compilation_reads_them():
                           input_order=lambda: None, join_order=boom, **common)  # fmt: skip
 
 
-def test_every_file_or_message_writer_reads_a_sorted_view():
-    """I2 (jumelles) : tout writer hors base/export déclare needs_order — le runtime lui
-    donne une vue triée (ordre hérité, sinon clé stable)."""
+def test_every_writer_but_the_lake_reads_a_sorted_view():
+    """I2 / I-B : tout writer hors writer.dataset (lac, relu sans ordre) déclare needs_order —
+    le runtime lui donne une vue triée (ordre hérité, sinon clé stable). writer.collection :
+    doublon retenu en upsert ; writer.export : octets du fichier."""
     from app.pipelines.ops.contracts import OPERATIONS
 
     unordered = {op for op, c in OPERATIONS.items() if c.kind == "writer" and not c.needs_order}
-    assert unordered == {"writer.collection", "writer.dataset", "writer.export"}
+    assert unordered == {"writer.dataset"}
     assert OPERATIONS["transform.vectorOnRaster"].needs_order
 
 
@@ -415,3 +416,38 @@ def test_hilbert_order_through_a_geometry_op_is_the_same_in_preview(monkeypatch,
                                         base_uri=str(tmp_path), **_RUN)  # fmt: skip
         want = direct[:3] if len(middle) == 1 else [i for i in direct if i % 5 == 0][:3]
         assert sorted(r["id"] for r in rows) == sorted(want)
+
+
+# ------------------------------------- I-B (revue T7/T8 fix2) : collection et export triés
+
+
+@pytest.mark.parametrize("op", ["writer.collection", "writer.export"])
+def test_collection_and_export_writers_read_the_stable_order(monkeypatch, tmp_path, op):
+    """Lecteur mélangé, sans tri amont : le writer lit l'ordre de la clé stable (id)."""
+    from app.pipelines import runtime
+    from app.pipelines.registries import READERS, WRITERS
+
+    monkeypatch.setitem(READERS, "reader.connector.rest", _shuffled_reader)
+    seen: list = []
+
+    def rec(*args, node, view_by_node, **_):
+        conn = args[1] if op == "writer.collection" else args[0]
+        seen[:] = conn.execute(f'SELECT id FROM "{view_by_node[node.id]}"').fetchall()
+        return runtime.NodeStat(node.id, node.op, len(seen))
+
+    monkeypatch.setitem(WRITERS, op, rec)
+    from app.configs.schemas import PipelinePayload
+
+    params = (
+        {"collectionId": "c", "mode": "upsert"}
+        if op == "writer.collection"
+        else {"format": "csv", "key": "x.csv"}
+    )
+    nodes = [{"id": "r", "kind": "reader", "op": "reader.connector.rest",
+              "params": {"baseUrl": "https://x.test"}}, _FILTER,
+             {"id": "w", "kind": "writer", "op": op, "params": params}]  # fmt: skip
+    edges = [{"id": "e0", "from": "r", "to": "f"}, {"id": "e1", "from": "f", "to": "w"}]
+    payload = PipelinePayload.model_validate({"nodes": nodes, "edges": edges})
+    kw = {"s3_client": object(), "exports_bucket": "b"} if op == "writer.export" else {}
+    runtime.run_pipeline(None, payload=payload, base_uri=str(tmp_path), **_RUN, **kw)
+    assert [i for (i,) in seen] == list(range(101))

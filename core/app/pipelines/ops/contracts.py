@@ -831,6 +831,8 @@ assert GEOMETRY_REWRITING_OPS <= ORDER_PRESERVING_OPS
 ORDER_NEEDING_OPS: frozenset[str] = frozenset(
     {
         "transform.vectorOnRaster",
+        "writer.collection",  # upsert/update : la 1re occurrence d'une clé dupliquée gagne
+        "writer.export",  # octets du fichier exporté
         "writer.file",
         "writer.topojson",
         "writer.ftp",
