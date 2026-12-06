@@ -84,6 +84,7 @@ POSTGIS_INITDB_SCRIPT = REPO / "deploy" / "postgis" / "10_postgis.sh"
 TITILER_DOCKERFILE = REPO / "deploy" / "titiler" / "Dockerfile"
 MINIO_DOCKERFILE = REPO / "deploy" / "minio" / "Dockerfile"
 BUILD_OVERLAY = REPO / "docker-compose.build.yml"
+INGRESS = {mode: REPO / "deploy" / "ingress" / f"{mode}.yml" for mode in ("acme", "proxy", "tailscale")}
 
 # Préfixe des images que nous publions nous-mêmes.
 # AUD-112 : plus de repli `:-latest` — la version est exigée (install.sh la pose toujours).
@@ -512,7 +513,7 @@ def core_env_vars() -> set[str]:
 
 def _wired_env_vars() -> set[str]:
     wired = set()
-    for path in (BASE, PROD):
+    for path in (BASE, PROD, *INGRESS.values()):
         for service in services(path).values():
             env = service.get("environment") or {}
             if isinstance(env, dict):
@@ -555,7 +556,7 @@ def compose_substitutions() -> set[str]:
     """Tout nom apparaissant dans une substitution `${VAR}` du compose de
     base ou de l'overlay de production."""
     substitutions = set()
-    for path in (BASE, PROD):
+    for path in (BASE, PROD, *INGRESS.values()):
         substitutions |= set(re.findall(r"\$\{([A-Z0-9_]+)", path.read_text()))
     return substitutions
 
@@ -1274,7 +1275,7 @@ def test_images_are_pinned():
     que par ce fichier — une image tierce derrière une substitution reste un
     tag fourni par l'opérateur, invérifiable ici, et donc signalée."""
     unpinned = {}
-    for path in (BASE, PROD):
+    for path in (BASE, PROD, *INGRESS.values()):
         for name, service in services(path).items():
             image = service.get("image")
             if not image:
@@ -3079,3 +3080,58 @@ def test_realm_declares_mcp_write_as_an_optional_consented_scope():
     assert "mcp:write" not in realm["defaultDefaultClientScopes"]
     shell = next(c for c in realm["clients"] if c["clientId"] == "geostudio-shell")
     assert "mcp:write" in shell["optionalClientScopes"]
+
+
+def _prod_traefik_flags() -> list[str]:
+    return list(services(PROD)["traefik"]["command"])
+
+
+@pytest.mark.parametrize("mode", ["acme", "proxy"])
+def test_ingress_traefik_command_keeps_every_prod_flag(mode):
+    """`command:` est remplacé en entier par la fusion Compose : une surcouche d'entrée qui
+    oublierait le provider Docker par le proxy de socket ou le provider fichier (CSP) casserait
+    tout le routage en silence (piège n°2). Seule l'adresse de `web` peut changer (ACME : :443)."""
+    cmd = services(INGRESS[mode])["traefik"]["command"]
+    for flag in _prod_traefik_flags():
+        if mode == "acme" and flag == "--entrypoints.web.address=:80":
+            continue
+        assert flag in cmd, f"{mode}: {flag} manquant"
+
+
+def test_acme_overlay_terminates_tls_on_the_web_entrypoint():
+    """OPS-01/SEC-23 : tous les routeurs de l'overlay prod sont sur `web` ; en ACME, `web`
+    écoute :443 avec le résolveur Let's Encrypt par défaut et :80 redirige vers HTTPS."""
+    traefik = services(INGRESS["acme"])["traefik"]
+    cmd = traefik["command"]
+    for flag in (
+        "--entrypoints.web.address=:443",
+        "--entrypoints.web.http.tls.certresolver=letsencrypt",
+        "--entrypoints.http.address=:80",
+        "--entrypoints.http.http.redirections.entrypoint.to=web",
+        "--entrypoints.http.http.redirections.entrypoint.scheme=https",
+        "--certificatesresolvers.letsencrypt.acme.tlschallenge=true",
+    ):
+        assert flag in cmd, flag
+    assert any(f.startswith("--certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL:?") for f in cmd)
+    assert traefik["ports"] == ["80:80", "443:443"]
+    assert "traefik-certs:/certs" in traefik["volumes"]
+
+
+def test_proxy_overlay_trusts_only_declared_upstreams_on_a_loopback_default():
+    """D5 : derrière un proxy existant, X-Forwarded-Proto n'est cru que depuis les IP déclarées
+    (sinon Keycloak reconstruit des URL http://) ; écoute par défaut sur la boucle locale."""
+    traefik = services(INGRESS["proxy"])["traefik"]
+    cmd = traefik["command"]
+    assert any(
+        f.startswith("--entrypoints.web.forwardedHeaders.trustedIPs=${TRUSTED_PROXY_IPS:?") for f in cmd
+    )
+    assert not any("insecure=true" in f for f in cmd)
+    assert traefik["ports"] == ["${GEOSTUDIO_HTTP_BIND:-127.0.0.1:8080}:80"]
+
+
+def test_tunnel_lives_only_in_the_tailscale_overlay():
+    """D5 : Tailscale devient optionnel — le tunnel n'est plus dans l'overlay prod."""
+    assert "tunnel" not in services(PROD)
+    tunnel = services(INGRESS["tailscale"])["tunnel"]
+    assert tunnel["network_mode"] == "service:traefik"
+    assert tunnel["environment"]["TS_AUTHKEY"] == "${TS_AUTHKEY:?TS_AUTHKEY requis en mode tailscale}"

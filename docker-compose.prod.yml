@@ -1,12 +1,11 @@
 # Surcouche prod (SP-Deploy) — appliquée par-dessus docker-compose.yml :
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
-# Différences avec le compose de base : tunnel sortant (aucun port hôte publié), Traefik
-# sans ACME (le TLS est terminé au bord du tunnel — cf. service `tunnel`), nom d'hôte
+# Différences avec le compose de base : Traefik sans ACME ni port publié (l'entrée réseau
+# vient d'une surcouche deploy/ingress/{acme,proxy,tailscale}.yml, D5), nom d'hôte
 # public unique `GEOSTUDIO_PUBLIC_HOST`. Les images ghcr.io/tlenenao/geostudio-* sont
 # déclarées dans le compose de BASE (OPS-04) ; cet overlay n'ajoute que `backup`.
 
 volumes:
-  tailscale-state:
   backup-archives:
   backup-work:
 
@@ -332,26 +331,6 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks: [gis-net]
     restart: unless-stopped
-
-  tunnel:
-    image: tailscale/tailscale:v1.102.3
-    restart: unless-stopped
-    network_mode: service:traefik
-    healthcheck:
-      test: ["CMD", "tailscale", "status", "--peers=false"]
-      interval: 60s
-      timeout: 10s
-      retries: 3
-      start_period: 30s
-    environment:
-      TS_AUTHKEY: ${TS_AUTHKEY}
-      TS_STATE_DIR: /var/lib/tailscale
-      TS_HOSTNAME: geostudio
-    volumes:
-      - tailscale-state:/var/lib/tailscale
-    depends_on:
-      traefik:
-        condition: service_started
 
   backup:
     # SP-21 : `backup` n'existe que dans cet overlay et était le seul service
