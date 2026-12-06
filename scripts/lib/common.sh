@@ -74,3 +74,18 @@ verify_signatures() {
     return 1
   }
 }
+
+# Le cœur répond (base comprise : /health la vérifie). Ni curl ni wget dans l'image core :
+# l'interpréteur Python du conteneur fait la requête (même écueil que launch_stack d'install.sh).
+wait_core() {
+
+  for _ in $(seq 1 "${GEOSTUDIO_WAIT_TRIES:-60}"); do
+    if docker compose exec -T core python -c \
+        "import urllib.request; urllib.request.urlopen('http://localhost:8200/health', timeout=5)" \
+        >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 5
+  done
+  return 1
+}

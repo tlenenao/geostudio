@@ -14,51 +14,38 @@ de servir. Une mise à jour sans interruption n'est pas outillée (AUD-033).
 COMPOSE="docker compose"   # COMPOSE_FILE et COMPOSE_PROFILES viennent de .env (écrits par install.sh)
 ```
 
-**Instance installée avant l'entrée réseau configurable (D5)** : `.env` n'a pas de `COMPOSE_FILE`
-et le tunnel Tailscale vivait dans `docker-compose.prod.yml`. Avant de monter, relancer
-`INSTALL_INGRESS=tailscale ./scripts/install.sh` (idempotent ; `TS_AUTHKEY` est conservée dans
-`.env`) : il écrit `COMPOSE_FILE=…:deploy/ingress/tailscale.yml`. Sans cela, `docker compose up`
-recrée Traefik sans port et laisse un conteneur `tunnel` orphelin. Si le tunnel est déjà
-orphelin : `docker compose up -d --remove-orphans` après la relance de l'installeur, puis
-vérifier `docker compose ps tunnel`. Pour passer à `acme` ou `proxy`, relancer l'installeur avec
-ce mode (le tunnel est alors retiré par `--remove-orphans`).
+**Instance installée avant v0.4** : `.env` n'a pas de `COMPOSE_FILE` ; `upgrade.sh` l'écrit en mode
+Tailscale (seul mode de l'époque). Pour changer d'entrée réseau ensuite, relancer
+`scripts/install.sh` avec le mode voulu (`--remove-orphans` retire l'ancien tunnel).
 
 ## 1. Avant
 
-1. Lire `CHANGELOG.md` entre la version en place et la cible : ruptures,
-   variables d'environnement nouvelles (à reporter dans `.env` depuis
-   `.env.example`), migrations longues annoncées.
-2. Noter la version en place : `grep ^GEOSTUDIO_VERSION= .env` (aussi
-   affichée dans le pied de page du shell et dans `GET /api/v1/me`).
-3. **Sauvegarde fraîche**, et vérifier qu'elle est complète :
+1. Lire `CHANGELOG.md` entre la version en place et la cible : ruptures, variables d'environnement
+   nouvelles (à reporter dans `.env` depuis `.env.example`), migrations longues annoncées.
+2. Noter la version en place : `grep ^GEOSTUDIO_VERSION= .env` (aussi dans le pied de page du shell
+   et `GET /api/v1/me`).
+3. **Mémoire** : les plafonds viennent du préréglage `GEOSTUDIO_SIZE` (`mini` = VM 8 Go, défaut ;
+   `standard` = VM 16 Go), tables dans `deploy/sizing/presets.env`. Pour changer de préréglage,
+   relancer `./scripts/install.sh` ; un réglage manuel survit à une relance du même préréglage.
 
-   ```bash
-   $COMPOSE run --rm --entrypoint /usr/local/bin/backup.sh backup
-   $COMPOSE run --rm --entrypoint sh backup -c 'ls -l /backup/archives | tail -n 3'
-   ```
-
-   Code de sortie 0 attendu (75 = archive locale écrite mais envoi hors-site
-   en échec : acceptable pour une montée de version, à corriger ensuite).
-4. **Mémoire** : les plafonds viennent du préréglage `GEOSTUDIO_SIZE` (`mini` = VM 8 Go, défaut ;
-   `standard` = VM 16 Go), tables dans `deploy/sizing/presets.env`. Sur un hôte plus gros, passer à
-   `standard` puis relancer `./scripts/install.sh` (réécrit les `*_MEM_LIMIT`, `PG_*` et la
-   concurrence du worker) ; un réglage manuel survit à une relance du même préréglage.
-
-## 2. Monter
+## 2. Monter (depuis v0.2.0, D14)
 
 ```bash
-sed -i 's/^GEOSTUDIO_VERSION=.*/GEOSTUDIO_VERSION=vX.Y.Z/' .env
-./scripts/install.sh   # idempotent : compose épinglé de vX.Y.Z, signatures, pull, up -d --remove-orphans
+git fetch --tags && git checkout vX.Y.Z
+./scripts/upgrade.sh vX.Y.Z
 ```
 
-**Ne pas** se contenter de `$COMPOSE pull && $COMPOSE up -d` : `docker-compose.digests.yml`
-(dans `COMPOSE_FILE`) épingle les images par digest et l'emporte sur `GEOSTUDIO_VERSION` — les
-anciennes images resteraient en place, sans erreur. L'installeur re-télécharge ce fichier pour la
-nouvelle version ; sa 1re ligne porte la version (`head -1 docker-compose.digests.yml` doit
-afficher `# geostudio-version: vX.Y.Z`) et `scripts/verify-images.sh vX.Y.Z` refuse un fichier
-d'une autre version. L'installeur resynchronise aussi le realm Keycloak (Keycloak n'importe le
-fichier realm qu'au tout premier démarrage : URLs de redirection, comptes de démonstration
-désactivés, flux mot de passe fermé sur le client du shell).
+`upgrade.sh` enchaîne : sauvegarde forcée (code 75 = archive locale écrite, envoi hors-site différé :
+accepté) → compose épinglé par digest de vX.Y.Z + garde de version (`head -1
+docker-compose.digests.yml` = `# geostudio-version: vX.Y.Z`) → signatures cosign (sauf
+`GEOSTUDIO_VERIFY_SIGNATURES=0` persisté dans `.env`) → `pull` → `up -d --remove-orphans` → cœur
+joignable → migrations à la tête. Il s'arrête **sans rien changer** (`.env` et fichiers épinglés
+restaurés) si la sauvegarde, l'épinglage, une signature ou le `pull` échoue. Codes : 0 vérifiée,
+1 échec, 2 usage.
+
+**Ne pas** faire `pull && up -d` à la main : `docker-compose.digests.yml` l'emporte sur
+`GEOSTUDIO_VERSION`, les anciennes images resteraient en place sans erreur. Le realm Keycloak,
+lui, est resynchronisé par `scripts/install.sh` (relancez-le si la version cible modifie le realm).
 
 ## 3. Vérifier
 
@@ -82,7 +69,7 @@ les migrations de la version cible et l'ancienne image ne connaît pas ces
 révisions.
 
 - **Chemin sûr** : remettre l'ancien `GEOSTUDIO_VERSION` dans `.env`, puis
-  restaurer la sauvegarde de l'étape 1 selon
+  restaurer la sauvegarde prise par `upgrade.sh` selon
   [`2026-07-24-restauration-sauvegardes.md`](2026-07-24-restauration-sauvegardes.md)
   (perte des écritures faites depuis la montée).
 - **Sans restauration** (seulement si toutes les migrations ajoutées ont un
