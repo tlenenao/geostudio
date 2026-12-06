@@ -479,3 +479,11 @@ def test_upgrade_test_overlay_only_uses_keys_stable_since_v0_2():
     ov = yaml.safe_load((REPO / "deploy/upgrade/docker-compose.upgrade-test.yml").read_text())
     assert ov["services"]["core"]["environment"]["CORE_AUTH_MODE"] == "mock"
     assert ov["services"]["core"]["environment"]["CORE_ENV"] == "development"
+
+
+def test_release_requires_one_sbom_per_published_image():
+    run = " ".join(
+        s.get("run", "") for s in _load("release.yml")["jobs"]["github-release"]["steps"]
+    )
+    n = len(release_images())
+    assert f"-ge {n}" in run and "sbom.cdx.json" in run

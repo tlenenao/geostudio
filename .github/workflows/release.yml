@@ -374,7 +374,8 @@ jobs:
         # bloque la release ici plutôt que de partir sans.
         run: |
           [ -s assets/docker-compose.digests.yml ] || { echo "::error::compose épinglé absent"; exit 1; }
-          ls assets/*-sbom.cdx.json >/dev/null || { echo "::error::aucun SBOM"; exit 1; }
+          # Un SBOM par image publiée (9, cf. matrice de _build-and-push.yml).
+          [ "$(find assets -name '*-sbom.cdx.json' | wc -l)" -ge 9 ] || { echo "::error::SBOM manquant (9 attendus)"; exit 1; }
           ls assets/geostudio-*.tgz >/dev/null || { echo "::error::chart Helm absent"; exit 1; }
       - name: Notes de version
         run: python3 core/scripts/release_notes.py CHANGELOG.md "$GITHUB_REF_NAME" > notes.md

@@ -13,3 +13,4 @@ test-results/
 .replay-results/
 docker-compose.digests.yml
 docker-compose.pitr-digests.yml
+.upgrade-in-progress

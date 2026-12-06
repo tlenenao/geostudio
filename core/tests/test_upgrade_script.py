@@ -15,7 +15,12 @@ REPO = Path(__file__).resolve().parents[2]
 _FAKE_DOCKER = r"""#!/bin/sh
 echo "docker $*" >> "$FAKE_BIN_LOG"
 case "$*" in
-  *"run --rm --no-deps --entrypoint /usr/local/bin/backup.sh backup"*) exit "${FAKE_BACKUP_RC:-0}" ;;
+  *"run --rm --no-deps --entrypoint /usr/local/bin/backup.sh backup"*)
+    echo "[backup] archive chiffrée: /archives/20261206T100000Z.tar.gz.age"
+    exit "${FAKE_BACKUP_RC:-0}" ;;
+  *"ps --status running"*) [ "${FAKE_CORE_RUNNING:-0}" = "1" ] && echo core; exit 0 ;;
+  *" up -d"*) exit "${FAKE_UP_RC:-0}" ;;
+  *"exec -T core python"*) exit "${FAKE_HEALTH_RC:-0}" ;;
   *" pull"*) exit "${FAKE_PULL_RC:-0}" ;;
   *"alembic current"*)
     if [ "${FAKE_ALEMBIC_BEHIND:-0}" = "1" ]; then echo "0210"; else echo "0219 (head)"; fi
@@ -180,3 +185,88 @@ def test_upgrade_fails_when_migrations_are_not_at_head(upgrade_workdir):
     assert result.returncode == 1
     assert "migrations ne sont pas à la tête" in result.stderr
     assert "2026-07-24-restauration-sauvegardes.md" in result.stderr
+
+
+def _prev_files(work):
+    (work / "docker-compose.digests.yml").write_text("# geostudio-version: v0.2.0\nprevious\n")
+    (work / "docker-compose.pitr-digests.yml").write_text("previous-pitr\n")
+
+
+def test_upgrade_failed_pull_restores_env_and_previous_digests(upgrade_workdir):
+    work, _ = upgrade_workdir
+    _prev_files(work)
+    result, _, env = _run(upgrade_workdir, "v0.4.0", FAKE_PULL_RC="1")
+    assert result.returncode == 1
+    assert "GEOSTUDIO_VERSION=v0.2.0" in env
+    assert (work / "docker-compose.digests.yml").read_text().endswith("previous\n")
+    assert (work / "docker-compose.pitr-digests.yml").read_text() == "previous-pitr\n"
+    assert not (work / ".upgrade-in-progress").exists()
+
+
+def test_upgrade_keeps_previous_digests_until_the_new_stack_is_healthy(upgrade_workdir):
+    work, _ = upgrade_workdir
+    _prev_files(work)
+    result, _, _ = _run(upgrade_workdir, "v0.4.0")
+    assert result.returncode == 0, result.stderr
+    assert not list(work.glob("*.prev"))
+    assert not (work / ".upgrade-in-progress").exists()
+
+
+def test_upgrade_rerun_after_a_failure_after_up_keeps_the_pre_upgrade_backup(upgrade_workdir):
+    work, _ = upgrade_workdir
+    result, log, _ = _run(upgrade_workdir, "v0.4.0", FAKE_HEALTH_RC="1")
+    assert result.returncode == 1
+    marker = (work / ".upgrade-in-progress").read_text()
+    assert "from=v0.2.0" in marker and "target=v0.4.0" in marker
+    assert "backup=20261206T100000Z.tar.gz.age" in marker
+    # La relance ne refait pas de sauvegarde (rotation) et cite la bonne version d'origine.
+    result, log, env = _run(upgrade_workdir, "v0.4.0", FAKE_HEALTH_RC="1")
+    assert result.returncode == 1
+    assert "backup.sh" not in log
+    assert "Reprise de la montée v0.2.0 → v0.4.0" in result.stdout
+    assert (
+        "GEOSTUDIO_VERSION=v0.2.0" in result.stderr
+        and "20261206T100000Z.tar.gz.age" in result.stderr
+    )
+    assert "GEOSTUDIO_VERSION=v0.4.0" in env
+    # Réussite de la relance : marqueur levé.
+    result, log, _ = _run(upgrade_workdir, "v0.4.0")
+    assert result.returncode == 0, result.stderr
+    assert not (work / ".upgrade-in-progress").exists()
+
+
+def test_upgrade_refuses_another_target_while_an_upgrade_is_in_progress(upgrade_workdir):
+    work, _ = upgrade_workdir
+    (work / ".upgrade-in-progress").write_text("from=v0.2.0\ntarget=v0.4.0\nbackup=x\n")
+    result, log, _ = _run(upgrade_workdir, "v0.5.0")
+    assert result.returncode == 1 and "backup.sh" not in log
+    assert "v0.4.0" in result.stderr
+
+
+def test_upgrade_refuses_a_downgrade_unless_explicit(upgrade_workdir):
+    work, _ = upgrade_workdir
+    (work / ".env").write_text("GEOSTUDIO_VERSION=v0.4.0\n")
+    result, log, _ = _run(upgrade_workdir, "v0.3.0")
+    assert result.returncode == 1 and "Rétrogradation" in result.stderr and "backup.sh" not in log
+    result, _, _ = _run(upgrade_workdir, "v0.3.0", GEOSTUDIO_ALLOW_DOWNGRADE="1")
+    assert result.returncode == 0, result.stderr
+
+
+def test_upgrade_distinguishes_a_core_still_starting_from_a_dead_one(upgrade_workdir):
+    result, _, _ = _run(upgrade_workdir, "v0.4.0", FAKE_HEALTH_RC="1", FAKE_CORE_RUNNING="1")
+    assert "encore en démarrage ou en migration" in result.stderr
+    assert "GEOSTUDIO_WAIT_TRIES" in result.stderr
+    (upgrade_workdir[0] / ".upgrade-in-progress").unlink()
+    result, _, _ = _run(upgrade_workdir, "v0.4.0", FAKE_HEALTH_RC="1")
+    assert "n'est pas démarré" in result.stderr
+
+
+def test_upgrade_writes_compose_file_only_after_the_backup(upgrade_workdir):
+    result, _, env = _run(upgrade_workdir, "v0.4.0", FAKE_BACKUP_RC="1")
+    assert result.returncode == 1
+    assert not any(line.startswith("COMPOSE_FILE=") for line in env)
+
+
+def test_upgrade_usage_documents_the_unpinned_opt_in(upgrade_workdir):
+    result, _, _ = _run(upgrade_workdir)
+    assert "GEOSTUDIO_ALLOW_UNPINNED=1" in result.stderr

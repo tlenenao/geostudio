@@ -3527,6 +3527,16 @@ def test_wal_ship_offsite_purge_continues_after_a_failure_and_retries_next_pass(
     assert (enc / ".offsite-purge").read_text() == ""
 
 
+def test_wal_ship_offsite_purge_keeps_the_name_queued_when_rm_and_ls_both_fail(tmp_path):
+    enc = tmp_path / "a" / "enc"
+    enc.mkdir(parents=True)
+    seg = "000000010000000000000003.gz.age"
+    (enc / ".offsite-purge").write_text(seg + "\n")
+    _fake_mc(tmp_path, fail="rm|ls")
+    assert _wal_ship(tmp_path, "purge", **S3).returncode == 0
+    assert (enc / ".offsite-purge").read_text().split() == [seg]
+
+
 def _run_loop(tmp_path, iterations, on_sleep="", **env):
     """Boucle `run` réelle : un faux `sleep` arrête le script au N-ième tour (set -e)."""
     count = tmp_path / "sleeps"
