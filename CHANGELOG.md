@@ -19,6 +19,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`[403] scope OAuth « mcp:write » requis`). The built-in copilot requests it. `install.sh`
   creates the scope on existing instances; run it again after upgrading.
 
+### Security
+
+- Revoked the test `age` key whose private part is readable in the public git history
+  (`backup.sh` refuses its recipient; see `SECURITY.md`). gitleaks now scans the full history.
+- Removed Martin (connected as table owner: bypassed row-level security and field masking).
+- Rate limiting is keyed on the verified user, never on the raw `Authorization` header;
+  JWKS refetches are bounded (cooldown, backoff, short timeout).
+- Trivy blocks a release on fixable critical vulnerabilities; `/.well-known/security.txt` added.
+
+### Fixed
+
+- Finished procrastinate jobs are purged daily (`CORE_JOBS_RETENTION_DAYS`, default 30).
+- API transactions are bounded (`CORE_DB_API_STATEMENT_TIMEOUT_MS` default 60 s,
+  `CORE_DB_API_IDLE_TX_TIMEOUT_MS` default 300 s); the core refuses to start without
+  `DATABASE_URL`.
+- `/internal/kit-gallery` is no longer part of the production build.
+- One version everywhere, checked by CI and by the release gate.
+- The restore drill, backup and restore share one bucket list.
+
 ## [0.2.0] - 2026-12-05
 
 ### Upgrade notes for 0.2.0 (breaking changes since 0.1.0, consolidated)

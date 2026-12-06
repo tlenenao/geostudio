@@ -22,7 +22,7 @@ git checkout vX.Y.Z                 # le dépôt et les images doivent porter la
 
 L'installeur : génère les secrets forts (dont la clé du coffre), configure
 Keycloak (realm, URI de redirection à l'hôte public), peut activer les profils
-optionnels (`export`, `appexport`, `observability`), le tunnel Tailscale Funnel et
+optionnels (`export`, `appexport`, `observability`), le tunnel Tailscale Funnel (**requis par l'installeur actuel**, clé `TS_AUTHKEY` ; les modes DNS + ACME et reverse-proxy existant arrivent en v0.4) et
 les **sauvegardes chiffrées** planifiées. Variables non interactives :
 `INSTALL_YES=1`, `INSTALL_PROFILES`, `INSTALL_SEED_DEMO`, `INSTALL_CORE_ETL_ENABLED`,
 `INSTALL_ADMIN_EMAIL`, `GEOSTUDIO_PUBLIC_HOST`, `GEOSTUDIO_S3_PUBLIC_HOST`, `GEOSTUDIO_VERSION`,

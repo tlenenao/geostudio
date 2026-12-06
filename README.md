@@ -111,7 +111,7 @@ Premiers pas guidés : [`docs/guides/demarrage.md`](docs/guides/demarrage.md).
 
 Images publiées (pas de build sur l'hôte), `GEOSTUDIO_VERSION` toujours explicite :
 installeur guidé `scripts/install.sh` (Compose, sauvegardes chiffrées planifiées,
-tunnel Tailscale Funnel en option), Proxmox, Oracle Cloud arm64, chart Helm — tout est
+tunnel Tailscale Funnel **requis par l'installeur actuel** : clé `TS_AUTHKEY` ; les modes DNS + ACME et reverse-proxy existant arrivent en v0.4), Proxmox, Oracle Cloud arm64, chart Helm — tout est
 dans [`docs/guides/deploiement.md`](docs/guides/deploiement.md). Les signatures
 d'images se vérifient avec cosign ([chaîne d'approvisionnement](docs/supply-chain.md)).
 Côté développement, voir [`CONTRIBUTING.md`](CONTRIBUTING.md). Pour une instance Keycloak déjà déployée, voir
