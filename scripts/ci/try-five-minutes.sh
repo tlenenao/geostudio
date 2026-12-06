@@ -11,7 +11,9 @@ t0=$SECONDS
 ./scripts/bootstrap-env.sh
 trap 'docker compose down -v --remove-orphans >/dev/null 2>&1 || true' EXIT
 docker compose up -d --wait
-if docker compose ps --format '{{.Image}}' | grep -q ':local$'; then
+# Sortie capturée : sous pipefail, un SIGPIPE de docker (grep -q sort tôt) masquerait le défaut.
+images="$(docker compose ps --format '{{.Image}}')"
+if grep -q ':local$' <<<"$images"; then
   echo "✗ image :local démarrée : « Essayer » a compilé" >&2; exit 1
 fi
 elapsed=$((SECONDS - t0))

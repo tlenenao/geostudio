@@ -85,3 +85,11 @@ def test_try_five_minutes_refuses_a_missing_checkout(tmp_path):
     assert r.returncode == 2 and "usage" in r.stderr
     r = subprocess.run(["bash", script, str(tmp_path / "absent")], capture_output=True, text=True)
     assert r.returncode != 0 and "bootstrap" not in r.stdout
+
+
+def test_ci_checks_never_pipe_into_grep_q():
+    # Sous pipefail, `cmd | grep -q` est faux si cmd prend SIGPIPE quand grep -q sort tôt :
+    # le contrôle passerait à tort. Capturer la sortie avant de tester.
+    for name in ("cold-install.sh", "try-five-minutes.sh"):
+        script = (REPO / "scripts/ci" / name).read_text()
+        assert "| grep -q" not in script and "| grep -vq" not in script, name

@@ -34,9 +34,13 @@ INSTALL_ADMIN_EMAIL="$ADMIN" INSTALL_ALERT_WEBHOOK_URL="http://${GW}:18099/alert
   ./scripts/install.sh 2>&1 | tee "$OUT/install.log"
 
 # Aucune image construite sur l'hôte, toutes épinglées par digest (COMPOSE_FILE est dans .env).
-if docker compose ps --format '{{.Image}}' | grep -q ':local$'; then fail "image :local démarrée (build sur l'hôte)"; fi
+# Sorties capturées avant grep -q : sous pipefail, un SIGPIPE de l'émetteur (grep -q sort tôt)
+# rendrait le pipeline faux et masquerait le défaut.
+images="$(docker compose ps --format '{{.Image}}')"
+if grep -q ':local$' <<<"$images"; then fail "image :local démarrée (build sur l'hôte)"; fi
 pinned=true
-if docker compose config --images | grep 'ghcr.io/tlenenao/' | grep -vq '@sha256:'; then
+unpinned="$(docker compose config --images | grep 'ghcr.io/tlenenao/' | grep -v '@sha256:' || true)"
+if [ -n "$unpinned" ]; then
   pinned=false
   [ "${COLD_ALLOW_UNPINNED:-0}" = "1" ] || fail "image GeoStudio non épinglée par digest"
 fi
