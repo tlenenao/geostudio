@@ -143,7 +143,7 @@ choose_ingress() {
   IFS=: read -ra extra <<<"$(env_value COMPOSE_FILE)"
   for f in "${extra[@]}"; do
     case "$f" in
-      ""|docker-compose.yml|docker-compose.prod.yml|deploy/ingress/*) ;;
+      ""|docker-compose.yml|docker-compose.prod.yml|docker-compose.digests.yml|deploy/ingress/*) ;;
       *) COMPOSE_FILES_LIST+=("$f") ;;
     esac
   done
@@ -297,6 +297,22 @@ ensure_image_version() {
 }
 
 ensure_image_version
+
+pin_and_verify_images() {
+  # Avant TOUT pull/run : rien ne tourne qui ne soit épinglé puis vérifié.
+  local v rc=0
+  v="$(env_value GEOSTUDIO_VERSION)"
+  fetch_digests "$v" || rc=$?
+  [ "$rc" = 1 ] && exit 1
+  if [ "$rc" = 0 ]; then
+    COMPOSE_FILES_LIST+=(docker-compose.digests.yml)
+    compose_cmd
+    persist_compose_settings
+  fi
+  verify_signatures "$v" || exit 1
+}
+
+pin_and_verify_images
 
 apply_sizing_preset() {
   # OPS-12 (X1-bis) : préréglage de dimensionnement. Source unique des valeurs :
@@ -823,12 +839,6 @@ prompt_admin
 
 launch_stack() {
   persist_compose_settings  # SELECTED_PROFILES a pu gagner `raster` depuis le premier appel
-  # AUD-113 : INSTALL_VERIFY_SIGNATURES=1 refuse de démarrer si une image n'a pas de
-  # signature cosign valide (exige cosign ; voir docs/supply-chain.md).
-  if [ "${INSTALL_VERIFY_SIGNATURES:-0}" = "1" ]; then
-    bash scripts/verify-images.sh "$(grep '^GEOSTUDIO_VERSION=' .env | cut -d= -f2-)" \
-      || { echo "Signatures d'images invalides ou cosign absent : arrêt." >&2; exit 1; }
-  fi
   echo ""
   echo "Démarrage complet de la stack..."
   local profile_args=()

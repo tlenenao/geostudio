@@ -169,6 +169,23 @@ else:
 """
 
 
+_FAKE_CURL = r"""#!/bin/sh
+echo "curl $*" >> "$FAKE_BIN_LOG"
+[ "${FAKE_CURL_FAIL:-0}" = "1" ] && exit 22
+out=""; prev=""
+for a in "$@"; do [ "$prev" = "-o" ] && out="$a"; prev="$a"; done
+img=ghcr.io/tlenenao/geostudio-core
+[ -n "$out" ] && printf 'services:\n  core:\n    image: %s@sha256:%064d\n' "$img" 0 > "$out"
+exit 0
+"""
+
+_FAKE_COSIGN = r"""#!/bin/sh
+echo "cosign $*" >> "$FAKE_BIN_LOG"
+[ "${FAKE_COSIGN_FAIL:-0}" = "1" ] && exit 1
+exit 0
+"""
+
+
 @pytest.fixture()
 def install_workdir(tmp_path):
     work = tmp_path / "repo"
@@ -176,6 +193,9 @@ def install_workdir(tmp_path):
     shutil.copy(INSTALL_SH, work / "scripts/install.sh")
     (work / "scripts/lib").mkdir()
     shutil.copy(REPO / "scripts/lib/common.sh", work / "scripts/lib/common.sh")
+    shutil.copy(REPO / "scripts/verify-images.sh", work / "scripts/verify-images.sh")
+    for name in ("docker-compose.yml", "docker-compose.prod.yml"):
+        shutil.copy(REPO / name, work / name)
     text = ENV_EXAMPLE.read_text()
     for var in ("PG_PASSWORD", "MINIO_PASSWORD", "KC_PASSWORD"):
         text = re.sub(rf"^{var}=.*$", f"{var}=fixture-{var.lower()}-0123456789", text, flags=re.M)
@@ -199,6 +219,11 @@ def fake_bin_path(tmp_path):
     jq = bin_dir / "jq"
     jq.write_text(_FAKE_JQ)
     jq.chmod(jq.stat().st_mode | stat.S_IEXEC)
+
+    for name, body in (("curl", _FAKE_CURL), ("cosign", _FAKE_COSIGN)):
+        fake = bin_dir / name
+        fake.write_text(body)
+        fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
 
     return bin_dir, log_file
 
@@ -964,7 +989,10 @@ def test_install_rerun_keeps_ingress_profiles_and_proxy_settings(install_workdir
     )
     assert second.returncode == 0, second.stderr
     env = _env(install_workdir)
-    assert "COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:deploy/ingress/proxy.yml" in env
+    assert (
+        "COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:deploy/ingress/proxy.yml"
+        ":docker-compose.digests.yml"
+    ) in env
     assert "COMPOSE_PROFILES=observability,raster" in env
     assert "GEOSTUDIO_HTTP_BIND=0.0.0.0:8081" in env
     assert "TRUSTED_PROXY_IPS=10.1.2.3/32" in env
@@ -1085,7 +1113,7 @@ def test_install_rerun_keeps_compose_files_it_does_not_manage(install_workdir, f
     compose_file = [line for line in _env(install_workdir) if line.startswith("COMPOSE_FILE=")]
     assert compose_file == [
         "COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:deploy/ingress/tailscale.yml"
-        ":deploy/pitr/docker-compose.pitr.yml"
+        ":deploy/pitr/docker-compose.pitr.yml:docker-compose.digests.yml"
     ]
     assert "-f deploy/pitr/docker-compose.pitr.yml" in log
 
@@ -1120,3 +1148,55 @@ def test_install_rerun_with_a_new_webhook_moves_grafana_along(install_workdir, f
     lines = _env(install_workdir)
     assert "GRAFANA_ALERT_WEBHOOK_URL=https://hooks.test.example/new" in lines
     assert "BACKUP_ALERT_WEBHOOK_URL=https://hooks.test.example/new" in lines
+
+
+def test_install_pins_images_by_digest_and_verifies_them(install_workdir, fake_bin_path):
+    result, log = _run_install(
+        install_workdir, fake_bin_path, extra_env={"GEOSTUDIO_VERSION": "v0.4.0"}
+    )
+    assert result.returncode == 0, result.stderr
+    assert "releases/download/v0.4.0/docker-compose.digests.yml" in log
+    assert (install_workdir / "docker-compose.digests.yml").exists()
+    env = (install_workdir / ".env").read_text().splitlines()
+    assert next(x for x in env if x.startswith("COMPOSE_FILE=")).endswith(
+        ":docker-compose.digests.yml"
+    )
+    assert "cosign verify" in log and "@sha256:" + "0" * 64 in log
+    assert log.index("cosign verify") < log.index("up -d postgis")
+
+
+def test_install_refuses_unsigned_images(install_workdir, fake_bin_path):
+    result, log = _run_install(install_workdir, fake_bin_path, extra_env={"FAKE_COSIGN_FAIL": "1"})
+    assert result.returncode == 1
+    assert "Signatures d'images invalides" in result.stderr
+    assert " up " not in log
+
+
+def test_install_refuses_a_release_without_pinned_compose(install_workdir, fake_bin_path):
+    result, _ = _run_install(install_workdir, fake_bin_path, extra_env={"FAKE_CURL_FAIL": "1"})
+    assert result.returncode == 1
+    assert "docker-compose.digests.yml introuvable" in result.stderr
+
+
+def test_install_can_explicitly_run_unpinned_and_unverified(install_workdir, fake_bin_path):
+    result, log = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={
+            "FAKE_CURL_FAIL": "1",
+            "GEOSTUDIO_ALLOW_UNPINNED": "1",
+            "GEOSTUDIO_VERIFY_SIGNATURES": "0",
+        },
+    )
+    assert result.returncode == 0, result.stderr
+    assert "cosign" not in log
+    assert "tirées par tag" in result.stderr and "désactivée" in result.stderr
+
+
+def test_install_rerun_does_not_duplicate_the_digests_overlay(install_workdir, fake_bin_path):
+    for _ in range(2):
+        result, _ = _run_install(install_workdir, fake_bin_path)
+        assert result.returncode == 0, result.stderr
+    env = (install_workdir / ".env").read_text().splitlines()
+    line = next(x for x in env if x.startswith("COMPOSE_FILE="))
+    assert line.count("docker-compose.digests.yml") == 1

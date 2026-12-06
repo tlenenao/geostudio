@@ -3,8 +3,12 @@
 compose de production épinglé par digest. Tests statiques des workflows + du script
 de pin ; la vérification réelle exige un run GitHub (jamais exécuté ici)."""
 
+import os
 import pathlib
 import re
+import shutil
+import stat
+import subprocess
 import sys
 
 import yaml
@@ -204,3 +208,50 @@ def test_trivy_gate_blocks_on_fixable_critical():
     assert gate["with"]["trivyignores"] == ".trivyignore"
     assert "continue-on-error" not in gate
     assert (REPO / ".trivyignore").exists()
+
+
+def _verify_images(tmp_path, *, with_digests):
+    shutil.copy(REPO / "scripts/verify-images.sh", tmp_path / "verify-images.sh")
+    for name in ("docker-compose.yml", "docker-compose.prod.yml"):
+        shutil.copy(REPO / name, tmp_path / name)
+    if with_digests:
+        (tmp_path / "docker-compose.digests.yml").write_text(
+            "services:\n  core:\n    image: ghcr.io/tlenenao/geostudio-core@sha256:"
+            + "a" * 64
+            + "\n"
+        )
+    log = tmp_path / "cosign.log"
+    cosign = tmp_path / "bin" / "cosign"
+    cosign.parent.mkdir()
+    cosign.write_text(f'#!/bin/sh\necho "$@" >> {log}\n')
+    cosign.chmod(cosign.stat().st_mode | stat.S_IEXEC)
+    env = {**os.environ, "PATH": f"{cosign.parent}:{os.environ['PATH']}"}
+    result = subprocess.run(
+        ["bash", "verify-images.sh", "v9.9.9"],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    return result, log.read_text()
+
+
+def test_verify_images_checks_the_pinned_digests_when_present(tmp_path):
+    result, log = _verify_images(tmp_path, with_digests=True)
+    assert result.returncode == 0, result.stderr
+    assert log.strip().endswith("ghcr.io/tlenenao/geostudio-core@sha256:" + "a" * 64)
+    assert ":v9.9.9" not in log
+
+
+def test_verify_images_falls_back_to_tags_of_base_and_prod(tmp_path):
+    result, log = _verify_images(tmp_path, with_digests=False)
+    assert result.returncode == 0, result.stderr
+    assert "geostudio-backup:v9.9.9" in log and "geostudio-core:v9.9.9" in log
+
+
+def test_pin_digests_also_covers_the_pitr_overlay():
+    # pg-wal-ship (image backup) vit dans la surcouche PITR : sans elle, tirée par tag.
+    run = "\n".join(s.get("run", "") for s in _load("release.yml")["jobs"]["pin-digests"]["steps"])
+    assert "deploy/pitr/docker-compose.pitr.yml" in run
+    merged = load_services([REPO / "deploy/pitr/docker-compose.pitr.yml"])
+    assert "pg-wal-ship" in build_override(merged, {"geostudio-backup": "sha256:" + "b" * 64})

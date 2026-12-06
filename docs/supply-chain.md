@@ -21,8 +21,10 @@
 
 ```bash
 ./scripts/verify-images.sh vX.Y.Z      # exige cosign ; chaque image du compose de production
-# ou, à l'installation :
-INSTALL_VERIFY_SIGNATURES=1 ./scripts/install.sh
+# `install.sh` le fait par défaut : il télécharge le docker-compose.digests.yml de la Release,
+# l'ajoute à COMPOSE_FILE et vérifie chaque image par digest avant tout démarrage.
+# Échappatoires explicites : GEOSTUDIO_ALLOW_UNPINNED=1 (version sans Release, images par tag),
+# GEOSTUDIO_VERIFY_SIGNATURES=0 (alias historique : INSTALL_VERIFY_SIGNATURES=0).
 ```
 
 Équivalent manuel pour une image :
