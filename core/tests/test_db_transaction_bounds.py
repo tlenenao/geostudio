@@ -61,4 +61,4 @@ def test_create_app_bounds_the_api_engine(monkeypatch):
     monkeypatch.setenv("CORE_DB_API_STATEMENT_TIMEOUT_MS", "1234")
     monkeypatch.delenv("CORE_DB_API_IDLE_TX_TIMEOUT_MS", raising=False)
     main.create_app()
-    assert calls[0] == {"statement_timeout_ms": 1234, "idle_in_transaction_timeout_ms": 60000}
+    assert calls[0] == {"statement_timeout_ms": 1234, "idle_in_transaction_timeout_ms": 300000}

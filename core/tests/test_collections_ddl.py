@@ -241,3 +241,24 @@ def test_reapplying_ddl_with_sensitive_fields_keeps_the_column_masked(pg_table, 
 
         with pytest.raises(sqlalchemy.exc.DBAPIError):
             session.execute(text("SELECT salary FROM t_rls")).first()
+
+
+def test_ddl_is_not_bounded_by_the_api_statement_timeout(pg_table, pg_engine):
+    from sqlalchemy.orm import sessionmaker
+
+    from app.db import make_engine
+
+    engine = make_engine(
+        str(pg_engine.url.render_as_string(hide_password=False)), statement_timeout_ms=1
+    )
+    seen = []
+    try:
+        with sessionmaker(bind=engine)() as session:
+            session.execute(text("SELECT 1"))
+            apply_collection_ddl(session, pg_table)
+            # restaurée pour la suite de la transaction
+            seen.append(session.execute(text("SHOW statement_timeout")).scalar_one())
+            session.commit()
+    finally:
+        engine.dispose()
+    assert seen == ["1ms"]

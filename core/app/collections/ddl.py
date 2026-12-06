@@ -270,6 +270,10 @@ def apply_collection_ddl(
     tenant_id: str = DEFAULT_TENANT_SLUG,
     sensitive_fields: list[str] | None = None,
 ) -> None:
+    # CORE-14 : ALTER/CREATE INDEX sur une grosse table dépassent la borne de l'API ;
+    # levée locale à la transaction, restaurée en fin de fonction.
+    previous_timeout = session.execute(text("SHOW statement_timeout")).scalar_one()
+    session.execute(text("SET LOCAL statement_timeout = 0"))
     _reject_preexisting_mismatched_tenant_column(session, table_name, tenant_id)
     t = _qi(session, table_name)
     stmts = [
@@ -327,3 +331,6 @@ def apply_collection_ddl(
     # GAP-27 : policy de limite géographique sur toute collection géométrique.
     ensure_geo_limit_policy(session, table_name)
     add_table_to_publication(session, table_name)
+    session.execute(
+        text("SELECT set_config('statement_timeout', :v, true)"), {"v": previous_timeout}
+    )

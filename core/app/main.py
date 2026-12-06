@@ -255,7 +255,7 @@ def create_app() -> FastAPI:
         database_url,
         statement_timeout_ms=int(os.environ.get("CORE_DB_API_STATEMENT_TIMEOUT_MS", "60000")),
         idle_in_transaction_timeout_ms=int(
-            os.environ.get("CORE_DB_API_IDLE_TX_TIMEOUT_MS", "60000")
+            os.environ.get("CORE_DB_API_IDLE_TX_TIMEOUT_MS", "300000")
         ),
     )
     observability.instrument_engine(engine)

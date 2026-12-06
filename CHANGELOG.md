@@ -114,6 +114,8 @@ sections below.
 
 ### Fixed
 
+- **API transactions are bounded** (CORE-14): `CORE_DB_API_STATEMENT_TIMEOUT_MS` (default 60000) and `CORE_DB_API_IDLE_TX_TIMEOUT_MS` (default 300000) apply to every API transaction (0 disables); collection registration DDL lifts the statement bound locally. The worker stays unbounded.
+
 - **`transform.detectChanges`** (AUD-007): the output now carries the "after" schema (data and
   geometry columns, "before" values for `deleted` rows) plus the status column, so
   `detectChanges -> writer.collection` (`upsert`, `statusColumn`) writes real rows instead of
