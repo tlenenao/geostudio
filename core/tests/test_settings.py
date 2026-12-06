@@ -26,40 +26,26 @@ SETTINGS_PENDING = {
     "app/alerts/jobs.py": 8,
     "app/analytics/duckdb_conn.py": 4,
     "app/analytics/export.py": 2,
-    "app/appexport/bundler.py": 1,
-    "app/appexport/jobs.py": 6,
-    "app/appexport/routes.py": 1,
-    "app/attachments/routes.py": 1,
     "app/audit/retention.py": 1,
     "app/audit/store.py": 1,
     "app/cdc/jobs.py": 15,
     "app/cdc/main.py": 5,
-    "app/collections/routes.py": 2,
     "app/compliance/jobs.py": 6,
     "app/compliance/journal.py": 4,
     "app/compliance/orphans.py": 8,
     "app/compliance/purge.py": 3,
     "app/compliance/replay.py": 1,
-    "app/dataexport/jobs.py": 4,
     "app/egress_guard.py": 1,
-    "app/export/jobs.py": 9,
-    "app/export/routes.py": 1,
     "app/features/rls.py": 1,
     "app/features/routes.py": 5,
     "app/features/tiles.py": 1,
     "app/geocoding/provider.py": 4,
     "app/harvest/egress.py": 1,
     "app/i18n_core.py": 1,
-    "app/ingestion/importer.py": 1,
-    "app/ingestion/routes.py": 1,
-    "app/ingestion/storage.py": 6,
-    "app/ingestion/tasks.py": 4,
-    "app/items/routes.py": 1,
     "app/job_timeouts.py": 1,
     "app/jobs/__init__.py": 2,
     "app/jobs/engine.py": 1,
     "app/jobs/recovery.py": 1,  # v0.2.1 (CORE_JOBS_RETENTION_DAYS), migré en tâche 6
-    "app/mapicons/routes.py": 1,
     "app/migration_guard.py": 1,
     "app/observability.py": 4,
     "app/ows/routes.py": 1,
@@ -74,14 +60,10 @@ SETTINGS_PENDING = {
     "app/pipelines/ops/database.py": 1,
     "app/pipelines/routes.py": 4,
     "app/pipelines/runtime.py": 2,
-    "app/public/routes.py": 5,
-    "app/quotas/service.py": 6,
     "app/raster/jobs.py": 6,
     "app/raster/publish.py": 6,
     "app/raster/routes.py": 2,
     "app/raster/service.py": 4,
-    "app/reports/jobs.py": 1,
-    "app/reports/routes.py": 1,
     "app/routing/client.py": 3,
     "app/search/providers.py": 4,
     "app/terrain3d/jobs.py": 6,
@@ -356,6 +338,8 @@ def test_master_key_still_raises_keyerror_when_absent(monkeypatch):
         ("CORE_ETL_ENABLED", "1", "core_etl_enabled", False),  # seul « true » active
         ("CORE_READ_ONLY_MODE", "yes", "core_read_only_mode", False),
         ("CORE_MCP_STATELESS", "on", "core_mcp_stateless", False),
+        ("CORE_QUOTAS_ENABLED", "1", "core_quotas_enabled", False),
+        ("CORE_QUOTAS_ENABLED", "TRUE", "core_quotas_enabled", True),
         ("CORE_PUBLIC_SUBMIT_POW_DISABLED", "1", "core_public_submit_pow_disabled", True),
         ("CORE_PUBLIC_SUBMIT_POW_DISABLED", "true", "core_public_submit_pow_disabled", False),
         ("CORE_EXTERNAL_BASEMAPS_ENABLED", " False ", "core_external_basemaps_enabled", False),
@@ -374,3 +358,40 @@ def test_empty_trusted_proxies_means_none(monkeypatch):
     assert trusted_proxy_hosts() == ""
     monkeypatch.delenv("CORE_TRUSTED_PROXIES")
     assert "10.0.0.0/8" in trusted_proxy_hosts()
+
+
+def test_quota_limits_are_validated_at_startup(monkeypatch):
+    monkeypatch.setenv("CORE_QUOTA_MAX_STORAGE_BYTES_PER_TENANT", "10GB")
+    with pytest.raises(ValidationError, match="core_quota_max_storage_bytes_per_tenant"):
+        get_settings()
+
+
+def test_quota_limit_comes_from_settings(monkeypatch):
+    from app.quotas.service import max_items_per_tenant
+
+    monkeypatch.setenv("CORE_QUOTA_MAX_ITEMS_PER_TENANT", "12")
+    assert max_items_per_tenant() == 12
+
+
+def test_quota_limit_empty_means_unlimited_and_blank_padding_is_tolerated(monkeypatch):
+    from app.quotas.service import max_items_per_tenant, max_users_per_tenant
+
+    monkeypatch.setenv("CORE_QUOTA_MAX_ITEMS_PER_TENANT", "")
+    monkeypatch.setenv("CORE_QUOTA_MAX_USERS_PER_TENANT", " 7 ")
+    assert max_items_per_tenant() is None
+    assert max_users_per_tenant() == 7
+
+
+def test_required_storage_and_url_settings_keep_their_keyerror(monkeypatch):
+    for name in ("PUBLIC_BASE_URL", "SHELL_BASE_URL", "APPEXPORT_RUNTIME_DIR", "S3_ENDPOINT_URL"):
+        monkeypatch.delenv(name, raising=False)
+        with pytest.raises(KeyError, match=name):
+            get_settings().required(name.lower())
+
+
+def test_upload_limit_zero_is_refused_and_empty_is_default(monkeypatch):
+    monkeypatch.setenv("CORE_UPLOAD_MAX_BYTES", "")
+    assert get_settings().core_upload_max_bytes == 512 * 1024 * 1024
+    monkeypatch.setenv("CORE_UPLOAD_MAX_BYTES", "0")
+    with pytest.raises(ValidationError, match="core_upload_max_bytes"):
+        get_settings()

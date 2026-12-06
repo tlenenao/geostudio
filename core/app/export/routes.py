@@ -3,7 +3,6 @@
 CORE_EXPORT_ENABLED est actif (app.main, à la construction de l'app, jamais
 par requête — même patron que app.pipelines.routes)."""
 
-import os
 from collections.abc import Callable
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -29,6 +28,7 @@ from app.items import repository as items_repo
 from app.jobs.defer import defer_resilient
 from app.roles.guards import has_privilege
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.sharing.authorization import can
 from app.users.models import User
 
@@ -65,7 +65,7 @@ def _require_export_read_access(session: Session, *, user: User, item_id: str) -
 
 
 def get_exports_bucket() -> str:
-    return os.environ.get("S3_EXPORTS_BUCKET", "geostudio-exports")
+    return get_settings().s3_exports_bucket
 
 
 def get_task_deferrer() -> Callable[[str, str], None]:  # overridden in tests

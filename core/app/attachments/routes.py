@@ -43,6 +43,7 @@ from app.configs.guest_access import GuestActor, get_share_link_actor
 from app.db import get_session
 from app.ingestion.storage import ensure_uploads_bucket, generate_presigned_put_url
 from app.quotas.service import enforce_storage_quota
+from app.settings import get_settings
 from app.sharing.authorization import can
 from app.sharing.geo_limits import refuse_if_geo_limited
 from app.upload_sniff import HEAD_BYTES, allowed_for_kind, looks_executable, sniff_content_type
@@ -136,7 +137,7 @@ def get_s3_client():  # overridé dans main.py quand S3_* est configuré
 
 
 def get_attachments_bucket() -> str:
-    return os.environ.get("S3_ATTACHMENTS_BUCKET", "geostudio-attachments")
+    return get_settings().s3_attachments_bucket
 
 
 def _get_writable_collection(session: Session, user: User, collection_id: str):

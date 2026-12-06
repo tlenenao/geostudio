@@ -2,7 +2,6 @@
 """Routes REST de l'export d'app (SP-18a) — montées uniquement quand
 CORE_APPEXPORT_ENABLED est actif, même patron que app.export.routes."""
 
-import os
 from collections.abc import Callable
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -22,6 +21,7 @@ from app.items import repository as items_repo
 from app.jobs.defer import defer_resilient
 from app.roles.guards import has_privilege
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.sharing.authorization import can
 from app.users.models import User
 
@@ -53,7 +53,7 @@ def _require_export_read_access(session: Session, *, user: User, item_id: str) -
 
 
 def get_appexports_bucket() -> str:
-    return os.environ.get("S3_APPEXPORTS_BUCKET", "geostudio-appexports")
+    return get_settings().s3_appexports_bucket
 
 
 def get_task_deferrer() -> Callable[[str, str], None]:  # overridden in tests

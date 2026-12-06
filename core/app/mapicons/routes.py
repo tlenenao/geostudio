@@ -20,7 +20,6 @@ app.tileset3d/app.terrain3d.
 """
 
 import logging
-import os
 import re
 import uuid
 
@@ -49,6 +48,7 @@ from app.mapicons.svg import SvgRejected, sanitize_svg, sniff_content_type
 from app.quotas.service import enforce_storage_quota
 from app.roles.guards import has_privilege, require_privilege
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.users.models import User
 
 logger = logging.getLogger(__name__)
@@ -60,7 +60,7 @@ _SAFE_FILENAME = re.compile(r"[^A-Za-z0-9._-]+")
 
 
 def get_mapicons_bucket() -> str:
-    return os.environ.get("S3_MAPICONS_BUCKET", "geostudio-mapicons")
+    return get_settings().s3_mapicons_bucket
 
 
 def _to_response(icon: MapIcon) -> MapIconOut:

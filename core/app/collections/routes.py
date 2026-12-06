@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import dataclasses
 import logging
-import os
 from collections.abc import Callable
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -50,6 +49,7 @@ from app.db import core_table_names, get_session
 from app.ogc_crs import collection_crs_fields
 from app.roles.guards import has_privilege, privilege_required_error, require_privilege
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.sharing import repository as sharing_repo
 from app.sharing.authorization import can
 from app.sharing.geo_limits import resolve_geo_limits, set_geo_limits_guc
@@ -225,7 +225,7 @@ def get_attachments_bucket() -> str:
     # Duplique app.attachments.routes.get_attachments_bucket (même raison
     # que get_s3_client ci-dessus : éviter une exemption de couches pour un
     # simple accès à une variable d'environnement).
-    return os.environ.get("S3_ATTACHMENTS_BUCKET", "geostudio-attachments")
+    return get_settings().s3_attachments_bucket
 
 
 def get_extent_provider(geo_limits=Depends(get_request_geo_limits)):
@@ -1111,7 +1111,7 @@ def unregister_collection(
     # ligne catalogue : un échec S3 annule la requête sans rien avoir supprimé.
     lake_purge.purge_prefix(
         s3,
-        bucket=os.environ.get("S3_CDC_BUCKET", "geostudio-cdc"),
+        bucket=get_settings().s3_cdc_bucket,
         prefix=lake_purge.lake_prefix(col.tenant_id, col.id),
     )
     repo.delete_collection(session, col)

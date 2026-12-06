@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0
-import os
 from typing import Literal
 
 from fastapi import (
@@ -33,6 +32,7 @@ from app.items.service import (
 from app.items.storage import InMemoryThumbnailStore, ThumbnailStore
 from app.roles.guards import require_privilege
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.sharing import repository as sharing_repo
 from app.sharing.authorization import can
 from app.sharing.schemas import (
@@ -285,7 +285,7 @@ def create_share_link_route(
     # j13-011 : le lien partageable est une PAGE du shell (route publique
     # /embed/:token, domaine public PUBLIC_BASE_URL), pas l'URL JSON de l'API
     # (GET /v1/share-links/{token}, que le shell appelle lui-même).
-    base_url = os.environ.get("PUBLIC_BASE_URL", "http://localhost:8300").rstrip("/")
+    base_url = (get_settings().public_base_url or "http://localhost:8300").rstrip("/")
     return ShareLinkCreated(
         url=f"{base_url}/embed/{token}",
         expiresAt=link.expires_at.isoformat(),

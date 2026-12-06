@@ -9,7 +9,6 @@ le job "error", jamais un job bloqué en "running" (même critère que
 app.export.jobs/app.pipelines.jobs)."""
 
 import logging
-import os
 import tempfile
 
 from app.appexport import repository as appexport_repo
@@ -29,6 +28,7 @@ from app.job_errors import public_error
 from app.jobs import app
 from app.jobs.common import notify_best_effort
 from app.jobs.common import session_factory as _session_factory
+from app.settings import get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -61,9 +61,9 @@ def _notify(session_factory, *, tenant_id, item_id, user_id, status, error=None)
 
 def s3_client_from_env():
     return make_s3_client(
-        endpoint_url=os.environ["S3_ENDPOINT_URL"],
-        access_key=os.environ["S3_ACCESS_KEY"],
-        secret_key=os.environ["S3_SECRET_KEY"],
+        endpoint_url=get_settings().required("s3_endpoint_url"),
+        access_key=get_settings().required("s3_access_key"),
+        secret_key=get_settings().required("s3_secret_key"),
     )
 
 
@@ -76,7 +76,7 @@ def _prepare_bundle_inputs(
     warnings: list[str],
 ) -> tuple[BuilderConfig, dict | None]:
     if mode == "connected":
-        core_url = os.environ.get("CORE_BASE_URL", "http://localhost:8200")
+        core_url = get_settings().core_base_url
         return config, {"coreUrl": core_url}
     return freeze_config(session, tenant_id=tenant_id, config=config, warnings=warnings), None
 
@@ -99,7 +99,7 @@ def _build_zip_bytes(
     bundle_config, connection = _prepare_bundle_inputs(
         session, tenant_id=tenant_id, mode=mode, config=config, warnings=warnings
     )
-    runtime_dir = os.environ["APPEXPORT_RUNTIME_DIR"]
+    runtime_dir = get_settings().required("appexport_runtime_dir")
     zip_bytes = build_bundle_zip(bundle_config, runtime_dir=runtime_dir, connection=connection)
     return zip_bytes, warnings
 
@@ -156,7 +156,7 @@ def build_app_export_task(job_id: str, tenant_id: str) -> None:
             )
 
         result_key = f"appexports/{job_id}.zip"
-        bucket = os.environ.get("S3_APPEXPORTS_BUCKET", "geostudio-appexports")
+        bucket = get_settings().s3_appexports_bucket
         s3_client = s3_client_from_env()
         ensure_uploads_bucket(s3_client, bucket)
         s3_client.put_object(

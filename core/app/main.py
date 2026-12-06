@@ -83,7 +83,7 @@ from app.public_submit import routes as public_submit_routes
 from app.public_submit import service as submit_service
 from app.quality import routes as quality_routes
 from app.quotas import routes as quotas_routes
-from app.quotas.service import QuotaExceededError, validate_quota_settings
+from app.quotas.service import QuotaExceededError
 from app.raster import routes as raster_routes
 from app.ratelimit.limiter import PgRateLimiter, caller_key, make_rate_limiter, route_group
 from app.records import routes as records_routes
@@ -249,7 +249,6 @@ def create_app() -> FastAPI:
     reject_mock_outside_development()  # échec rapide si mock hors dev (design SP-26 §3.1)
     require_public_s3_endpoint()  # REV-315 : liens présignés injoignables sinon
     reject_admin_tools_without_secret()  # échec rapide si gate admin sans secret
-    validate_quota_settings()  # AUD-132 : « 10GB » = 500 à l'usage sinon
     default_role_slug()  # SEC-06 : échec rapide si CORE_DEFAULT_ROLE invalide
     database_url = settings.database_url or ""
     if not database_url:

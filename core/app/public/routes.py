@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0
-import os
 from html import escape
 from urllib.parse import quote
 from xml.sax.saxutils import escape as xml_escape
@@ -15,6 +14,7 @@ from app.items import repository as items_repo
 from app.items.routes import get_thumbnail_store
 from app.items.schemas import ItemPage, ItemRead
 from app.items.storage import ThumbnailStore
+from app.settings import get_settings
 from app.tenants.repository import DEFAULT_TENANT_SLUG
 
 router = APIRouter(prefix="/public")
@@ -87,7 +87,7 @@ def _thumb_url(item: ItemRead) -> str | None:
     # plus de préfixe Traefik « /api » codé en dur.
     if not item.thumbnailUrl:
         return None
-    core = os.environ.get("CORE_BASE_URL", "http://localhost:8200").rstrip("/")
+    core = get_settings().core_base_url.rstrip("/")
     return f"{core}/v1{item.thumbnailUrl}"
 
 
@@ -152,7 +152,7 @@ def _xml(body: str) -> Response:
 @router.get("/sitemap.xml", response_class=Response)
 @router.head("/sitemap.xml", include_in_schema=False)
 def public_sitemap(session: Session = Depends(get_session, scope="function")) -> Response:
-    base_url = os.environ["PUBLIC_BASE_URL"]
+    base_url = get_settings().required("public_base_url")
     items, dataset_ids, total = _sitemap_slice(session, 1)
     if total <= _SITEMAP_MAX_URLS:
         return _xml(_render_sitemap_xml(base_url, items, dataset_ids))
@@ -176,13 +176,13 @@ def public_sitemap_slice(
     # Pas de tranche sous le plafond (/sitemap.xml est alors un urlset), ni hors plage.
     if n < 1 or total <= _SITEMAP_MAX_URLS or not (items or dataset_ids):
         raise HTTPException(status_code=404, detail="sitemap slice not found")
-    return _xml(_render_sitemap_xml(os.environ["PUBLIC_BASE_URL"], items, dataset_ids))
+    return _xml(_render_sitemap_xml(get_settings().required("public_base_url"), items, dataset_ids))
 
 
 @router.get("/robots.txt", response_class=Response)
 @router.head("/robots.txt", include_in_schema=False)
 def public_robots() -> Response:
-    base_url = os.environ["PUBLIC_BASE_URL"]
+    base_url = get_settings().required("public_base_url")
     return Response(
         content=f"User-agent: *\nAllow: /\nSitemap: {base_url}/sitemap.xml\n",
         media_type="text/plain",
@@ -191,7 +191,7 @@ def public_robots() -> Response:
 
 
 def _preview(**kw: str | None) -> Response:
-    html = _render_social_preview_html(os.environ["PUBLIC_BASE_URL"], **kw)  # type: ignore[arg-type]
+    html = _render_social_preview_html(get_settings().required("public_base_url"), **kw)  # type: ignore[arg-type]
     return Response(content=html, media_type="text/html", headers=_CACHE)
 
 

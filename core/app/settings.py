@@ -37,6 +37,7 @@ _TRUE_ONLY = (
     "core_tileset3d_enabled",
     "core_raster_enabled",
     "core_terrain3d_enabled",
+    "core_quotas_enabled",
 )
 # Variables dont la chaîne vide est une valeur (pas « non posée »).
 _KEEP_EMPTY = frozenset({"core_trusted_proxies"})

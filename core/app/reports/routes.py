@@ -4,8 +4,6 @@ entièrement par les routes génériques /configs (kind="report"), comme pour
 AlertRule/Pipeline ; ce module ne porte que l'unique lecture sur mesure,
 reproduisant GET /alerts/{id}/evaluations."""
 
-import os
-
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -17,6 +15,7 @@ from app.ingestion.routes import get_s3_client
 from app.ingestion.storage import generate_presigned_get_url
 from app.items import repository as items_repo
 from app.reports import repository as reports_repo
+from app.settings import get_settings
 from app.sharing.authorization import can
 from app.users.models import User
 
@@ -41,7 +40,7 @@ def get_exports_bucket() -> str:
     # d'override distinctes, et app.main n'override que celle d'app.export —
     # sans conséquence : la valeur est lue dans l'environnement à chaque
     # appel, exactement comme le fait l'override.
-    return os.environ.get("S3_EXPORTS_BUCKET", "geostudio-exports")
+    return get_settings().s3_exports_bucket
 
 
 def _require_report_read_access(session: Session, *, user: User, item_id: str) -> None:

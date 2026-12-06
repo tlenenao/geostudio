@@ -5,7 +5,6 @@ téléverse dans le bucket des exports, notifie (best-effort, bloc séparé du
 commit de statut — SP-39). Toute erreur finit `failed`, jamais zombie."""
 
 import logging
-import os
 import tempfile
 from contextlib import ExitStack
 from pathlib import Path
@@ -34,6 +33,7 @@ from app.ingestion.storage import ensure_uploads_bucket, make_s3_client
 from app.job_errors import public_error
 from app.jobs import app
 from app.jobs.common import notify_best_effort, session_factory
+from app.settings import get_settings
 from app.sharing.geo_limits import resolve_geo_limits
 from app.users.models import User
 
@@ -43,14 +43,14 @@ PAGE_SIZE = 1000
 
 
 def exports_bucket() -> str:
-    return os.environ.get("S3_EXPORTS_BUCKET", "geostudio-exports")
+    return get_settings().s3_exports_bucket
 
 
 def s3_client_from_env():
     return make_s3_client(
-        endpoint_url=os.environ["S3_ENDPOINT_URL"],
-        access_key=os.environ["S3_ACCESS_KEY"],
-        secret_key=os.environ["S3_SECRET_KEY"],
+        endpoint_url=get_settings().required("s3_endpoint_url"),
+        access_key=get_settings().required("s3_access_key"),
+        secret_key=get_settings().required("s3_secret_key"),
     )
 
 

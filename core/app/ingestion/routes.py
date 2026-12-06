@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0
-import os
 import uuid
 from collections.abc import Callable
 
@@ -47,6 +46,7 @@ from app.jobs.defer import defer_resilient
 from app.quotas.service import check_quota_or_raise, enforce_storage_quota
 from app.roles.guards import has_privilege, require_privilege
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.sharing.authorization import can
 from app.users.models import User
 
@@ -58,7 +58,7 @@ def get_s3_client():  # overridé dans main.py quand S3_* est configuré
 
 
 def get_uploads_bucket() -> str:
-    return os.environ.get("S3_UPLOADS_BUCKET", "geostudio-uploads")
+    return get_settings().s3_uploads_bucket
 
 
 # Hors périmètre SP-7 (revue finale de branche, finding Important) : ce
