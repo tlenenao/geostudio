@@ -5,10 +5,11 @@ non révocable avant expiration, sans suivi de consommation (même choix
 que app.auth.export_tokens, SP-17a), qui bootstrap un cookie de session
 (30 min) posé par app.admin_tools.routes."""
 
-import os
 import time
 
 import jwt
+
+from app.settings import get_settings
 
 _ALGORITHM = "HS256"
 _LAUNCH_TYP = "admin_launch"
@@ -33,7 +34,7 @@ class SessionTokenClaims:
 
 
 def _secret() -> str:
-    secret = os.environ.get("CORE_ADMIN_TOOLS_TOKEN_SECRET")
+    secret = get_settings().core_admin_tools_token_secret
     if not secret:  # absent OU vide : une clé HMAC vide est forgeable (P08.06)
         raise KeyError("CORE_ADMIN_TOOLS_TOKEN_SECRET")
     return secret

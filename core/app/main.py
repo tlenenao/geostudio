@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 import contextlib
-import os
 import re
 import time
 import tomllib
@@ -169,9 +168,7 @@ _APPEXPORT_CORS_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
 
 
 def trusted_proxy_hosts() -> str:
-    return os.environ.get(
-        "CORE_TRUSTED_PROXIES", "127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
-    )
+    return get_settings().core_trusted_proxies
 
 
 class _ListedOriginsCORS:
@@ -254,7 +251,7 @@ def create_app() -> FastAPI:
     reject_admin_tools_without_secret()  # échec rapide si gate admin sans secret
     validate_quota_settings()  # AUD-132 : « 10GB » = 500 à l'usage sinon
     default_role_slug()  # SEC-06 : échec rapide si CORE_DEFAULT_ROLE invalide
-    database_url = os.environ.get("DATABASE_URL", "")
+    database_url = settings.database_url or ""
     if not database_url:
         # CORE-04 : échec rapide, comme la clé maîtresse ou le mode mock. L'ancien repli
         # SQLite :memory: démarrait une API vide, perdue au redémarrage, sans aucun signal.
@@ -264,17 +261,15 @@ def create_app() -> FastAPI:
     # CORE-14 : transactions de l'API bornées (le worker garde ses jobs longs).
     engine = make_engine(
         database_url,
-        statement_timeout_ms=int(os.environ.get("CORE_DB_API_STATEMENT_TIMEOUT_MS", "60000")),
-        idle_in_transaction_timeout_ms=int(
-            os.environ.get("CORE_DB_API_IDLE_TX_TIMEOUT_MS", "300000")
-        ),
+        statement_timeout_ms=settings.core_db_api_statement_timeout_ms,
+        idle_in_transaction_timeout_ms=settings.core_db_api_idle_tx_timeout_ms,
     )
     observability.instrument_engine(engine)
     observability.register_jobs_backlog_gauge(engine)
     init_db(engine)
     session_factory = make_session_factory(engine)
 
-    base_url = os.environ.get("CORE_BASE_URL", "http://localhost:8200")
+    base_url = settings.core_base_url
     # Deliberately not memoized process-wide: create_app() is called exactly
     # once in production (module import below), but the test suite calls it
     # repeatedly with different CORE_AUTH_MODE/CORE_OIDC_ISSUER per test —
@@ -290,7 +285,7 @@ def create_app() -> FastAPI:
                 yield
 
     # AUD-132/SHELL-19 : tag déployé, sinon pyproject.toml (source unique, jamais « dev »).
-    version = os.environ.get("GEOSTUDIO_VERSION", "").removeprefix("v") or _core_version()
+    version = (settings.geostudio_version or "").removeprefix("v") or _core_version()
     app = FastAPI(
         title="GeoStudio Builder Service",
         version=version,
@@ -673,10 +668,10 @@ def create_app() -> FastAPI:
         v1_router.include_router(admin_tools_routes.router)
     app.include_router(v1_router)
 
-    s3_endpoint = os.environ.get("S3_ENDPOINT_URL")
-    s3_access_key = os.environ.get("S3_ACCESS_KEY")
-    s3_secret_key = os.environ.get("S3_SECRET_KEY")
-    s3_bucket = os.environ.get("S3_THUMBNAILS_BUCKET", "geostudio-thumbnails")
+    s3_endpoint = settings.s3_endpoint_url
+    s3_access_key = settings.s3_access_key
+    s3_secret_key = settings.s3_secret_key
+    s3_bucket = settings.s3_thumbnails_bucket
     if s3_endpoint and s3_access_key and s3_secret_key:
         from app.items.storage import S3ThumbnailStore
 
@@ -697,8 +692,8 @@ def create_app() -> FastAPI:
         dataexport_routes.default_starter
     )
 
-    s3_uploads_bucket = os.environ.get("S3_UPLOADS_BUCKET", "geostudio-uploads")
-    s3_exports_bucket = os.environ.get("S3_EXPORTS_BUCKET", "geostudio-exports")
+    s3_uploads_bucket = settings.s3_uploads_bucket
+    s3_exports_bucket = settings.s3_exports_bucket
     if s3_endpoint and s3_access_key and s3_secret_key:
         from app.ingestion.storage import make_s3_client
 
@@ -713,17 +708,17 @@ def create_app() -> FastAPI:
         # diffère, donc seul get_exports_bucket a besoin de son propre
         # override ici (revue SP-17a, finding Important task 7, fix round 1).
         app.dependency_overrides[export_routes.get_exports_bucket] = lambda: s3_exports_bucket
-        s3_appexports_bucket = os.environ.get("S3_APPEXPORTS_BUCKET", "geostudio-appexports")
+        s3_appexports_bucket = settings.s3_appexports_bucket
         app.dependency_overrides[appexport_routes.get_appexports_bucket] = lambda: (
             s3_appexports_bucket
         )
-        s3_tileset3d_bucket = os.environ.get("S3_TILESET3D_BUCKET", "geostudio-tileset3d")
+        s3_tileset3d_bucket = settings.s3_tileset3d_bucket
         app.dependency_overrides[tileset3d_routes.get_tileset3d_bucket] = lambda: (
             s3_tileset3d_bucket
         )
-        s3_raster_bucket = os.environ.get("S3_RASTER_BUCKET", "geostudio-raster")
+        s3_raster_bucket = settings.s3_raster_bucket
         app.dependency_overrides[raster_routes.get_raster_bucket] = lambda: s3_raster_bucket
-        s3_terrain3d_bucket = os.environ.get("S3_TERRAIN3D_BUCKET", "geostudio-terrain3d")
+        s3_terrain3d_bucket = settings.s3_terrain3d_bucket
         app.dependency_overrides[terrain3d_routes.get_terrain3d_bucket] = lambda: (
             s3_terrain3d_bucket
         )
@@ -812,9 +807,7 @@ def create_app() -> FastAPI:
     app.add_middleware(observability.RequestIdMiddleware)
     # AUD-132 : démarrage rapide (shell :8300 → cœur :8200 cross-origin).
     # Le plus externe : les erreurs portent aussi les en-têtes CORS.
-    dev_origins = [
-        o.strip() for o in os.environ.get("CORE_CORS_ALLOWED_ORIGINS", "").split(",") if o.strip()
-    ]
+    dev_origins = [o.strip() for o in settings.core_cors_allowed_origins.split(",") if o.strip()]
     if dev_origins:
         app.add_middleware(_ListedOriginsCORS, origins=dev_origins)
 

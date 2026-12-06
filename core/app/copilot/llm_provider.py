@@ -5,13 +5,13 @@ OpenAI pour la production, un provider déterministe sans réseau pour
 dev/test/mock (CORE_LLM_PROVIDER=fake, ou absent)."""
 
 import json
-import os
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 import httpx
 
 from app.copilot.egress import build_guarded_async_client
+from app.settings import get_settings
 
 # Plafond par appel, sous le budget global du tour (app.copilot.routes).
 LLM_CALL_TIMEOUT_SECONDS = 30.0
@@ -158,7 +158,7 @@ class OpenAICompatibleLLMProvider:
 
 
 def get_llm_provider() -> LLMProvider:
-    kind = os.environ.get("CORE_LLM_PROVIDER")
+    kind = get_settings().core_llm_provider
     if kind == "":
         raise LLMNotConfiguredError(
             "fournisseur LLM non configuré : un administrateur doit définir "
@@ -168,8 +168,8 @@ def get_llm_provider() -> LLMProvider:
         return FakeLLMProvider()
     if kind == "openai":
         return OpenAICompatibleLLMProvider(
-            api_url=os.environ["CORE_LLM_API_URL"],
-            api_key=os.environ["CORE_LLM_API_KEY"],
-            model=os.environ.get("CORE_LLM_MODEL", "gpt-4o-mini"),
+            api_url=get_settings().required("core_llm_api_url"),
+            api_key=get_settings().required("core_llm_api_key"),
+            model=get_settings().core_llm_model,
         )
     raise ValueError(f"unknown CORE_LLM_PROVIDER: {kind}")

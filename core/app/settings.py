@@ -8,12 +8,47 @@ couches. La documentation opérateur de chaque variable reste `.env.example` (ga
 tests/test_deployability.py)."""
 
 from functools import cache
+from typing import Any
 
-from pydantic import NonNegativeFloat, NonNegativeInt, PositiveFloat, PositiveInt
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import (
+    NonNegativeFloat,
+    NonNegativeInt,
+    PositiveFloat,
+    PositiveInt,
+    field_validator,
+)
+from pydantic_settings import BaseSettings, EnvSettingsSource, SettingsConfigDict
 
 _MIB = 1024 * 1024
 _GIB = 1024 * _MIB
+
+# Interrupteurs lus historiquement avec `.lower() == "true"` : « 1 », « yes », « on » valaient FAUX
+# (et valent toujours faux : une capacité ne s'active pas par accident).
+_TRUE_ONLY = (
+    "core_read_only_mode",
+    "core_minio_console_published",
+    "core_mcp_stateless",
+    "core_admin_tools_enabled",
+    "core_etl_enabled",
+    "core_pipeline_file_io_enabled",
+    "core_pipeline_experimental_ops_enabled",
+    "core_export_enabled",
+    "core_appexport_enabled",
+    "core_tileset3d_enabled",
+    "core_raster_enabled",
+    "core_terrain3d_enabled",
+)
+# Variables dont la chaîne vide est une valeur (pas « non posée »).
+_KEEP_EMPTY = frozenset({"core_trusted_proxies"})
+
+
+class _KeepEmptySource(EnvSettingsSource):
+    """Relit l'environnement SANS ignorer le vide, pour les seuls champs de `_KEEP_EMPTY` :
+    `CORE_TRUSTED_PROXIES=""` = aucun proxy de confiance (le défaut RFC 1918 permettrait de
+    forger X-Forwarded-For)."""
+
+    def __call__(self) -> dict[str, Any]:
+        return {k: v for k, v in super().__call__().items() if k in _KEEP_EMPTY}
 
 
 class Settings(BaseSettings):
@@ -180,6 +215,28 @@ class Settings(BaseSettings):
     core_harvest_egress_allowlist: str = ""
     core_harvest_max_response_bytes: PositiveInt = 10 * _MIB
     core_alerts_egress_allowlist: str = ""
+
+    @classmethod
+    def settings_customise_sources(  # type: ignore[no-untyped-def]
+        cls, settings_cls, init_settings, env_settings, dotenv_settings, file_secret_settings
+    ):
+        keep = _KeepEmptySource(settings_cls, env_ignore_empty=False)
+        return (init_settings, keep, env_settings, dotenv_settings, file_secret_settings)
+
+    @field_validator(*_TRUE_ONLY, mode="before")
+    @classmethod
+    def _true_only(cls, v: Any) -> Any:
+        return v.lower() == "true" if isinstance(v, str) else v
+
+    @field_validator("core_public_submit_pow_disabled", mode="before")
+    @classmethod
+    def _one_only(cls, v: Any) -> Any:
+        return v == "1" if isinstance(v, str) else v  # seul « 1 » désactive la preuve de travail
+
+    @field_validator("core_external_basemaps_enabled", mode="before")
+    @classmethod
+    def _not_false(cls, v: Any) -> Any:
+        return v.strip().lower() != "false" if isinstance(v, str) else v
 
     def required(self, name: str) -> str:
         """Valeur obligatoire : `KeyError(NOM)` si absente ou vide, l'exception qu'`os.environ[...]`

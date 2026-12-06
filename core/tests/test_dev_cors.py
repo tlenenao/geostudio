@@ -4,6 +4,7 @@ version réelle, Swagger derrière un préfixe, quotas mal formés."""
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from app.main import create_app
 
@@ -81,5 +82,6 @@ def test_swagger_ui_fetches_the_schema_relatively():
 )
 def test_malformed_quota_fails_fast_naming_the_variable(monkeypatch, var):
     monkeypatch.setenv(var, "10GB")
-    with pytest.raises(RuntimeError, match=var):
+    # CORE-06 : refusé dès la lecture typée de la configuration (nomme le champ en minuscules).
+    with pytest.raises(ValidationError, match=var.lower()):
         create_app()

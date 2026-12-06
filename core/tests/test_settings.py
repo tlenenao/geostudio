@@ -23,8 +23,6 @@ ENVIRON_READERS_ALLOWED = frozenset({"app/settings.py", "app/appexport/miniserve
 # retire son lot ; la tâche 6 supprime la constante. Ne jamais y AJOUTER un fichier.
 SETTINGS_PENDING = frozenset(
     {
-        "app/admin_tools/routes.py",
-        "app/admin_tools/tokens.py",
         "app/alerts/jobs.py",
         "app/analytics/duckdb_conn.py",
         "app/analytics/export.py",
@@ -34,22 +32,14 @@ SETTINGS_PENDING = frozenset(
         "app/attachments/routes.py",
         "app/audit/retention.py",
         "app/audit/store.py",
-        "app/auth/dependency.py",
-        "app/auth/export_tokens.py",
         "app/cdc/jobs.py",
         "app/cdc/main.py",
-        "app/collect/pow.py",
         "app/collections/routes.py",
         "app/compliance/jobs.py",
         "app/compliance/journal.py",
         "app/compliance/orphans.py",
         "app/compliance/purge.py",
         "app/compliance/replay.py",
-        "app/configs/widget_registry.py",
-        "app/copilot/governance.py",
-        "app/copilot/llm_provider.py",
-        "app/copilot/mcp_loopback.py",
-        "app/copilot/mcp_token.py",
         "app/dataexport/jobs.py",
         "app/egress_guard.py",
         "app/export/jobs.py",
@@ -64,16 +54,12 @@ SETTINGS_PENDING = frozenset(
         "app/ingestion/routes.py",
         "app/ingestion/storage.py",
         "app/ingestion/tasks.py",
-        "app/instance/routes.py",
         "app/items/routes.py",
         "app/job_timeouts.py",
         "app/jobs/__init__.py",
         "app/jobs/engine.py",
         "app/jobs/recovery.py",  # v0.2.1 (CORE_JOBS_RETENTION_DAYS), migré en tâche 6
-        "app/main.py",
         "app/mapicons/routes.py",
-        "app/mcp/auth.py",
-        "app/mcp/server.py",
         "app/migration_guard.py",
         "app/observability.py",
         "app/ows/routes.py",
@@ -89,21 +75,15 @@ SETTINGS_PENDING = frozenset(
         "app/pipelines/routes.py",
         "app/pipelines/runtime.py",
         "app/public/routes.py",
-        "app/public_submit/service.py",
         "app/quotas/service.py",
         "app/raster/jobs.py",
         "app/raster/publish.py",
         "app/raster/routes.py",
         "app/raster/service.py",
-        "app/ratelimit/limiter.py",
         "app/reports/jobs.py",
         "app/reports/routes.py",
         "app/routing/client.py",
         "app/search/providers.py",
-        "app/secrets/crypto.py",
-        "app/security/jobs.py",
-        "app/sharing/claim_sync.py",
-        "app/sharing/share_links.py",
         "app/terrain3d/jobs.py",
         "app/terrain3d/routes.py",
         "app/tile_proxy.py",
@@ -197,8 +177,8 @@ def test_empty_value_means_default(monkeypatch):
 
 
 def test_invalid_values_are_refused(monkeypatch):
-    monkeypatch.setenv("CORE_ETL_ENABLED", "peut-etre")
-    with pytest.raises(ValidationError, match="core_etl_enabled"):
+    monkeypatch.setenv("CORE_OWS_ENABLED", "peut-etre")
+    with pytest.raises(ValidationError, match="core_ows_enabled"):
         Settings()
 
 
@@ -289,3 +269,46 @@ def test_worker_import_refuses_example_values():
     )
     assert probe.returncode != 0
     assert "S3_SECRET_KEY" in probe.stderr and "MinioSecret" not in probe.stderr
+
+
+def test_capability_flags_are_read_through_settings(monkeypatch):
+    from app.auth.dependency import is_etl_enabled, is_external_basemaps_enabled
+
+    monkeypatch.setenv("CORE_ETL_ENABLED", "TRUE")
+    assert is_etl_enabled() is True
+    monkeypatch.setenv("CORE_EXTERNAL_BASEMAPS_ENABLED", "false")
+    assert is_external_basemaps_enabled() is False
+
+
+def test_master_key_still_raises_keyerror_when_absent(monkeypatch):
+    from app.secrets.crypto import load_master_key
+
+    monkeypatch.delenv("CORE_SECRETS_MASTER_KEY", raising=False)
+    with pytest.raises(KeyError, match="CORE_SECRETS_MASTER_KEY"):
+        load_master_key()
+
+
+@pytest.mark.parametrize(
+    ("var", "value", "attr", "expected"),
+    [
+        ("CORE_ETL_ENABLED", "1", "core_etl_enabled", False),  # seul « true » active
+        ("CORE_READ_ONLY_MODE", "yes", "core_read_only_mode", False),
+        ("CORE_MCP_STATELESS", "on", "core_mcp_stateless", False),
+        ("CORE_PUBLIC_SUBMIT_POW_DISABLED", "1", "core_public_submit_pow_disabled", True),
+        ("CORE_PUBLIC_SUBMIT_POW_DISABLED", "true", "core_public_submit_pow_disabled", False),
+        ("CORE_EXTERNAL_BASEMAPS_ENABLED", " False ", "core_external_basemaps_enabled", False),
+        ("CORE_EXTERNAL_BASEMAPS_ENABLED", "0", "core_external_basemaps_enabled", True),
+    ],
+)
+def test_flag_semantics_unchanged(monkeypatch, var, value, attr, expected):
+    monkeypatch.setenv(var, value)
+    assert getattr(get_settings(), attr) is expected
+
+
+def test_empty_trusted_proxies_means_none(monkeypatch):
+    from app.main import trusted_proxy_hosts
+
+    monkeypatch.setenv("CORE_TRUSTED_PROXIES", "")
+    assert trusted_proxy_hosts() == ""
+    monkeypatch.delenv("CORE_TRUSTED_PROXIES")
+    assert "10.0.0.0/8" in trusted_proxy_hosts()

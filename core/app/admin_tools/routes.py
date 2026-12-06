@@ -7,7 +7,6 @@ le shell), bootstrap de session (jeton de lancement à durée de vie courte
 renvoyée par le lancement), et vérification (appelée par le forwardAuth de
 Traefik, jamais par le shell — cf. plan d'implémentation, Tâche 4)."""
 
-import os
 from typing import Literal
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
@@ -26,6 +25,7 @@ from app.auth.dependency import get_current_user
 from app.db import get_session
 from app.roles.guards import has_privilege, require_privilege
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.users.models import User
 
 router = APIRouter()
@@ -49,7 +49,7 @@ def launch_admin_tool(
     session: Session = Depends(get_session, scope="function"),
 ) -> LaunchAdminToolResponse:
     require_privilege(session, user, Privilege.SETTINGS_INSTANCE_MANAGE.value)
-    base = os.environ.get("CORE_BASE_URL", "http://localhost:8200")
+    base = get_settings().core_base_url
     token = mint_launch_token(sub=user.id, tool=tool)
     # /admin-tools/session/{tool} (juste en dessous) est un GET normal du
     # même routeur — nesté sous /v1 comme tout le reste (SP-57b) — jamais
@@ -70,7 +70,7 @@ def bootstrap_admin_tool_session(tool: ToolName, _at: str) -> Response:
     session_token = mint_session_token(sub=claims.sub)
     # Le cœur ne sert pas /admin : en dev il tourne sur un autre port que
     # Traefik, d'où une redirection absolue vers la passerelle (P17.03).
-    gateway = os.environ.get("CORE_ADMIN_TOOLS_GATEWAY_URL", "").rstrip("/")
+    gateway = get_settings().core_admin_tools_gateway_url.rstrip("/")
     response = RedirectResponse(url=f"{gateway}{_ADMIN_PATHS[tool]}", status_code=302)
     response.set_cookie(
         key=_SESSION_COOKIE,
