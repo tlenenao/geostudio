@@ -66,7 +66,7 @@ EOF2
 GEOSTUDIO_ALLOW_UNPINNED=1 ./scripts/upgrade.sh "$TO_TAG"
 
 (cd "$REPO/core" && uv run python scripts/upgrade_snapshot.py verify "$DSN" "$OUT/before.json" \
-  --allow "$WORK/to/deploy/upgrade/expected-changes.json")
+  --allow "$WORK/to/deploy/upgrade/expected-changes.json" --version "$TO_TAG")
 "$WORK/to/scripts/ci/stack-smoke.sh"
 
 printf '{"from":"%s","to":"%s","images":"%s","seconds":%d,"result":"ok"}\n' \
