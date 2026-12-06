@@ -10,6 +10,8 @@ ensemble)."""
 
 import os
 
+from app.settings import get_settings
+
 # Doit précéder `import dlt` : la télémétrie anonyme de dlt est activée par
 # défaut (design SP-15f Global Constraints) — un worker ne doit jamais
 # téléphoner à l'extérieur par variable d'environnement oubliée.
@@ -142,38 +144,36 @@ class PostgresSecretResolver:
         return payload
 
 
-def _env_int(name: str, default: int) -> int:
-    raw = os.environ.get(name, "").strip()
-    value = int(raw) if raw else default
-    return value if value > 0 else default
+def _limit(name: str) -> int:
+    return int(getattr(get_settings(), name.lower()))
 
 
 def _connect_timeout_s() -> int:
-    return _env_int("CORE_PIPELINES_CONNECT_TIMEOUT_S", 10)
+    return _limit("CORE_PIPELINES_CONNECT_TIMEOUT_S")
 
 
 def _query_timeout_s() -> int:
-    return _env_int("CORE_PIPELINES_QUERY_TIMEOUT_S", 60)
+    return _limit("CORE_PIPELINES_QUERY_TIMEOUT_S")
 
 
 def _max_rows() -> int:
-    return _env_int("CORE_PIPELINES_CONNECTOR_MAX_ROWS", 1_000_000)
+    return _limit("CORE_PIPELINES_CONNECTOR_MAX_ROWS")
 
 
 def _max_pages() -> int:
-    return _env_int("CORE_PIPELINES_CONNECTOR_MAX_PAGES", 1000)
+    return _limit("CORE_PIPELINES_CONNECTOR_MAX_PAGES")
 
 
 def _blob_max_files() -> int:
-    return _env_int("CORE_PIPELINES_BLOB_MAX_FILES", 100)
+    return _limit("CORE_PIPELINES_BLOB_MAX_FILES")
 
 
 def _blob_max_bytes() -> int:
-    return _env_int("CORE_PIPELINES_BLOB_MAX_BYTES", 1_073_741_824)
+    return _limit("CORE_PIPELINES_BLOB_MAX_BYTES")
 
 
 def _blob_timeout_s() -> int:
-    return _env_int("CORE_PIPELINES_BLOB_TIMEOUT_S", 600)
+    return _limit("CORE_PIPELINES_BLOB_TIMEOUT_S")
 
 
 class _CappedReader(io.RawIOBase):

@@ -9,7 +9,6 @@ exposition par collection (`Collection.ows_enabled`, faux par défaut)."""
 
 import json
 import math
-import os
 from datetime import UTC, datetime
 from urllib.parse import urlencode
 
@@ -37,6 +36,7 @@ from app.features.tiles import apply_tile_statement_timeout, get_collection_tile
 from app.ows import wfs, wms
 from app.roles.guards import has_privilege
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 
 router = APIRouter()
 TMS = "WebMercatorQuad"
@@ -49,7 +49,7 @@ STATEMENT_TIMEOUT_MS = 5000
 def is_ows_enabled() -> bool:
     """CORE_OWS_ENABLED — capacité instance-wide optionnelle, lue à chaque appel
     (même convention que is_tileset3d_enabled). Faux : aucune route montée."""
-    return os.environ.get("CORE_OWS_ENABLED", "false").lower() == "true"
+    return get_settings().core_ows_enabled
 
 
 class _OwsError(Exception):

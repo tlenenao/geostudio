@@ -287,13 +287,17 @@ def test_tile_agg_zoom_default_and_disabled(monkeypatch):
 
 
 @pytest.mark.parametrize("raw", ["abc", "", "-3", "7.5"])
-def test_tile_agg_zoom_invalid_falls_back_to_7_with_a_warning(monkeypatch, caplog, raw):
-    from app.features.tiles import tile_agg_max_zoom
+def test_tile_agg_zoom_invalid_is_refused_at_startup(monkeypatch, raw):
+    from pydantic import ValidationError
+
+    from app.settings import get_settings
 
     monkeypatch.setenv("CORE_TILE_AGG_MAX_ZOOM", raw)
-    with caplog.at_level("WARNING"):
-        assert tile_agg_max_zoom() == 7
-    assert "CORE_TILE_AGG_MAX_ZOOM" in caplog.text
+    if raw == "":  # vide = non posée : défaut 7
+        assert get_settings().core_tile_agg_max_zoom == 7
+    else:
+        with pytest.raises(ValidationError):
+            get_settings()
 
 
 def _dense_recording(monkeypatch, *, fail_agg=False):

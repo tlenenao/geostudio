@@ -38,15 +38,19 @@ _TRUE_ONLY = (
     "core_raster_enabled",
     "core_terrain3d_enabled",
     "core_quotas_enabled",
+    "core_ows_enabled",
+    "core_ows_wms_enabled",
 )
+# Interrupteurs lus avec `(v or défaut).lower() in ("1", "true")` : « yes »/« on » valaient FAUX.
+_ONE_OR_TRUE = ("core_cdc_compaction_monthly", "core_lake_snapshot_enabled")
 # Variables dont la chaîne vide est une valeur (pas « non posée »).
-_KEEP_EMPTY = frozenset({"core_trusted_proxies"})
+_KEEP_EMPTY = frozenset({"core_trusted_proxies", "core_geocoding_url"})
 
 
 class _KeepEmptySource(EnvSettingsSource):
     """Relit l'environnement SANS ignorer le vide, pour les seuls champs de `_KEEP_EMPTY` :
     `CORE_TRUSTED_PROXIES=""` = aucun proxy de confiance (le défaut RFC 1918 permettrait de
-    forger X-Forwarded-For)."""
+    forger X-Forwarded-For) ; `CORE_GEOCODING_URL=""` = géocodage désactivé."""
 
     def __call__(self) -> dict[str, Any]:
         return {k: v for k, v in super().__call__().items() if k in _KEEP_EMPTY}
@@ -228,6 +232,11 @@ class Settings(BaseSettings):
     @classmethod
     def _true_only(cls, v: Any) -> Any:
         return v.lower() == "true" if isinstance(v, str) else v
+
+    @field_validator(*_ONE_OR_TRUE, mode="before")
+    @classmethod
+    def _one_or_true(cls, v: Any) -> Any:
+        return v.lower() in ("1", "true") if isinstance(v, str) else v
 
     @field_validator("core_public_submit_pow_disabled", mode="before")
     @classmethod

@@ -1806,9 +1806,14 @@ def test_materialize_blob_connector_without_endpoint_has_no_custom_resolver(
 
 
 @pytest.mark.parametrize("raw", ["0", "-5"])
-def test_env_int_non_positive_falls_back_to_default(monkeypatch, raw):
+def test_non_positive_limit_is_refused_at_startup(monkeypatch, raw):
+    from pydantic import ValidationError
+
+    from app.settings import get_settings
+
     monkeypatch.setenv("CORE_PIPELINES_BLOB_MAX_FILES", raw)
-    assert connector_runtime._blob_max_files() == 100
+    with pytest.raises(ValidationError):
+        get_settings()
 
 
 def test_stream_sql_passes_hostaddr_pin_to_the_driver(monkeypatch):

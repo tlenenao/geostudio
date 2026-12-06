@@ -13,7 +13,6 @@ import functools
 import hashlib
 import logging
 import math
-import os
 from collections.abc import Callable
 from typing import Literal
 
@@ -29,6 +28,7 @@ from app.collections.sensitive import unmask_for_owner
 from app.configs.guest_access import GuestActor, get_share_link_actor
 from app.db import get_session
 from app.features.routes import get_masked_for_user, get_rls_scope
+from app.settings import get_settings
 from app.sharing.geo_limits import geo_source
 from app.sql_ident import quote_ident
 
@@ -151,16 +151,8 @@ def agg_cell_size(z: int) -> float:
 
 def tile_agg_max_zoom() -> int:
     """REV-283a : zoom max (inclus) sous lequel une tuile dense est agrégée ; 0 désactive.
-    Valeur invalide (non entière, négative) : 7 + avertissement, jamais un 500."""
-    raw = os.environ.get("CORE_TILE_AGG_MAX_ZOOM", "7")
-    try:
-        value = int(raw)
-        if value >= 0:
-            return value
-    except ValueError:
-        pass
-    logger.warning("CORE_TILE_AGG_MAX_ZOOM=%r invalide, repli sur 7", raw)
-    return 7
+    Valeur invalide (non entière, négative) : refusée au démarrage (Settings)."""
+    return get_settings().core_tile_agg_max_zoom
 
 
 def build_probe_sql(quote: Callable[[str], str], info: TableInfo, src: str | None = None) -> str:

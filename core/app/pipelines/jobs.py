@@ -7,7 +7,6 @@ partagé (docker-compose.yml, queue dédiée "etl", cf. app.jobs pour la
 raison de import_paths)."""
 
 import logging
-import os
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -33,6 +32,7 @@ from app.pipelines.errors import PipelineCancelledError, PipelineTerminatedError
 from app.pipelines.reader_state import ReaderState
 from app.pipelines.runtime import NodeStat, PipelineRuntimeError, access_facts, run_pipeline
 from app.quotas.service import QuotaExceededError
+from app.settings import get_settings
 from app.users.models import User
 
 logger = logging.getLogger(__name__)
@@ -212,17 +212,17 @@ def _s3_client_from_env():
     from app.ingestion.storage import make_s3_client
 
     return make_s3_client(
-        endpoint_url=os.environ["S3_ENDPOINT_URL"],
-        access_key=os.environ["S3_ACCESS_KEY"],
-        secret_key=os.environ["S3_SECRET_KEY"],
+        endpoint_url=get_settings().required("s3_endpoint_url"),
+        access_key=get_settings().required("s3_access_key"),
+        secret_key=get_settings().required("s3_secret_key"),
     )
 
 
 def _analytics_base_uri() -> str:
-    override = os.environ.get("S3_CDC_BUCKET_BASE_URI")  # test seam, local-disk fixtures
+    override = get_settings().s3_cdc_bucket_base_uri  # test seam, local-disk fixtures
     if override:
         return override
-    bucket = os.environ.get("S3_CDC_BUCKET", "geostudio-cdc")
+    bucket = get_settings().s3_cdc_bucket
     return f"s3://{bucket}/cdc"
 
 
@@ -413,12 +413,12 @@ def run_pipeline_task(run_id: str, tenant_id: str) -> None:
                     payload=payload,
                     tenant_id=tenant_id,
                     user=user,
-                    endpoint_url=os.environ["S3_ENDPOINT_URL"],
-                    access_key=os.environ["S3_ACCESS_KEY"],
-                    secret_key=os.environ["S3_SECRET_KEY"],
+                    endpoint_url=get_settings().required("s3_endpoint_url"),
+                    access_key=get_settings().required("s3_access_key"),
+                    secret_key=get_settings().required("s3_secret_key"),
                     base_uri=_analytics_base_uri(),
                     s3_client=_s3_client_from_env(),
-                    exports_bucket=os.environ.get("S3_EXPORTS_BUCKET", "geostudio-exports"),
+                    exports_bucket=get_settings().s3_exports_bucket,
                     on_node_complete=_make_progress_callback(
                         factory, run_id=run_id, tenant_id=tenant_id
                     ),

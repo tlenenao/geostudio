@@ -5,7 +5,6 @@ vers CSV/XLSX/GeoJSON/GPKG. Fonctions pures, réutilisables telles quelles
 par SP-16b (rapports planifiés) sans passer par un appel HTTP interne."""
 
 import json
-import os
 import re
 import tempfile
 import unicodedata
@@ -22,11 +21,12 @@ import duckdb
 from openpyxl import Workbook
 
 from app.cell_safety import sanitize_cell
+from app.settings import get_settings
 
 
 def export_sync_max() -> int:
     """Au-delà (total exact), `export/items` répond 202 au lieu d'un fichier."""
-    return int(os.environ.get("CORE_EXPORT_SYNC_MAX") or "100000")
+    return get_settings().core_export_sync_max
 
 
 def export_job_max(format: str | None = None) -> int:
@@ -35,7 +35,7 @@ def export_job_max(format: str | None = None) -> int:
     mesuré) → défaut relevé à 1 000 000 ; gpkg/xlsx restent en mémoire (200 000).
     `CORE_EXPORT_JOB_MAX`, s'il est posé, prime pour tous les formats."""
     default = "1000000" if format in ("csv", "geojson") else "200000"
-    return int(os.environ.get("CORE_EXPORT_JOB_MAX") or default)
+    return get_settings().core_export_job_max or int(default)
 
 
 EXPORT_MEDIA_TYPES = {

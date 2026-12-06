@@ -154,14 +154,14 @@ def _rebuild_lake_if_slot_unusable(raw_dsn: str, session, collection_meta: dict,
 
 
 def run() -> None:
-    raw_dsn = os.environ["CDC_DATABASE_URL"]
+    raw_dsn = get_settings().required("cdc_database_url")
     engine = make_engine(raw_dsn.replace("postgresql://", "postgresql+psycopg://"))
     session_factory = make_session_factory(engine)
-    s3_bucket = os.environ.get("S3_CDC_BUCKET", "geostudio-cdc")
+    s3_bucket = get_settings().s3_cdc_bucket
     s3_client = storage.make_s3_client(
-        endpoint_url=os.environ["S3_ENDPOINT_URL"],
-        access_key=os.environ["S3_ACCESS_KEY"],
-        secret_key=os.environ["S3_SECRET_KEY"],
+        endpoint_url=get_settings().required("s3_endpoint_url"),
+        access_key=get_settings().required("s3_access_key"),
+        secret_key=get_settings().required("s3_secret_key"),
     )
     storage.ensure_cdc_bucket(s3_client, s3_bucket)
 

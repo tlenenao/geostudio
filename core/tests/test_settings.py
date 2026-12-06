@@ -10,7 +10,13 @@ import sys
 import pytest
 from pydantic import ValidationError
 
-from app.settings import Settings, env_names, get_settings, reject_example_values
+from app.settings import (
+    Settings,
+    env_names,
+    get_settings,
+    reject_example_values,
+    reset_settings,
+)
 
 CORE = pathlib.Path(__file__).resolve().parents[1]
 APP = CORE / "app"
@@ -23,39 +29,12 @@ ENVIRON_READERS_ALLOWED = frozenset({"app/settings.py", "app/appexport/miniserve
 # retire son lot ; la tâche 6 supprime la constante. Ne jamais y AJOUTER un fichier,
 # ni relever un compte (nombre de lectures par fichier).
 SETTINGS_PENDING = {
-    "app/alerts/jobs.py": 8,
-    "app/analytics/duckdb_conn.py": 4,
-    "app/analytics/export.py": 2,
-    "app/cdc/jobs.py": 15,
-    "app/cdc/main.py": 5,
-    "app/egress_guard.py": 1,
-    "app/features/rls.py": 1,
-    "app/features/routes.py": 5,
-    "app/features/tiles.py": 1,
-    "app/geocoding/provider.py": 4,
-    "app/harvest/egress.py": 1,
     "app/i18n_core.py": 1,
-    "app/job_timeouts.py": 1,
     "app/jobs/__init__.py": 2,
     "app/jobs/engine.py": 1,
     "app/jobs/recovery.py": 1,  # v0.2.1 (CORE_JOBS_RETENTION_DAYS), migré en tâche 6
     "app/migration_guard.py": 1,
     "app/observability.py": 4,
-    "app/ows/routes.py": 1,
-    "app/ows/wms_routes.py": 1,
-    "app/pipelines/analysis.py": 1,
-    "app/pipelines/analysis_routes.py": 3,
-    "app/pipelines/checkpoints.py": 2,
-    "app/pipelines/connector_runtime.py": 1,
-    "app/pipelines/egress.py": 2,
-    "app/pipelines/http_call_runtime.py": 1,
-    "app/pipelines/jobs.py": 9,
-    "app/pipelines/ops/database.py": 1,
-    "app/pipelines/routes.py": 4,
-    "app/pipelines/runtime.py": 2,
-    "app/routing/client.py": 3,
-    "app/search/providers.py": 4,
-    "app/tile_proxy.py": 1,
     "app/users/repository.py": 1,  # v0.2.1 (CORE_DEFAULT_ROLE), migré en tâche 6
 }
 
@@ -206,8 +185,8 @@ def test_empty_value_means_default(monkeypatch):
 
 
 def test_invalid_values_are_refused(monkeypatch):
-    monkeypatch.setenv("CORE_OWS_ENABLED", "peut-etre")
-    with pytest.raises(ValidationError, match="core_ows_enabled"):
+    monkeypatch.setenv("GEOSTUDIO_ALLOW_DESTRUCTIVE_DOWNGRADE", "peut-etre")
+    with pytest.raises(ValidationError, match="geostudio_allow_destructive_downgrade"):
         Settings()
 
 
@@ -393,3 +372,44 @@ def test_audit_retention_comes_from_settings(monkeypatch):
     finally:
         monkeypatch.undo()
         reset_settings()
+
+
+def test_connector_limits_come_from_settings(monkeypatch):
+    from app.pipelines import connector_runtime as cr
+
+    monkeypatch.setenv("CORE_PIPELINES_CONNECTOR_MAX_ROWS", "42")
+    assert cr._limit("CORE_PIPELINES_CONNECTOR_MAX_ROWS") == 42
+
+
+def test_egress_allowlist_reads_settings(monkeypatch):
+    from app.egress_guard import allowlist
+
+    monkeypatch.setenv("CORE_HARVEST_EGRESS_ALLOWLIST", "a.example, b.example")
+    assert allowlist("CORE_HARVEST_EGRESS_ALLOWLIST") == {"a.example", "b.example"}
+
+
+def test_tile_agg_max_zoom_invalid_is_refused(monkeypatch):
+    monkeypatch.setenv("CORE_TILE_AGG_MAX_ZOOM", "-1")
+    with pytest.raises(ValidationError):
+        get_settings()
+
+
+@pytest.mark.parametrize("name", ["CORE_OWS_ENABLED", "CORE_OWS_WMS_ENABLED"])
+def test_ows_flags_are_true_only(monkeypatch, name):
+    monkeypatch.setenv(name, "yes")
+    assert getattr(get_settings(), name.lower()) is False
+    reset_settings()
+    monkeypatch.setenv(name, "TRUE")
+    assert getattr(get_settings(), name.lower()) is True
+
+
+def test_lake_flags_keep_one_or_true_semantics(monkeypatch):
+    monkeypatch.setenv("CORE_LAKE_SNAPSHOT_ENABLED", "yes")
+    monkeypatch.setenv("CORE_CDC_COMPACTION_MONTHLY", "1")
+    s = get_settings()
+    assert s.core_lake_snapshot_enabled is False and s.core_cdc_compaction_monthly is True
+
+
+def test_empty_geocoding_url_stays_empty(monkeypatch):
+    monkeypatch.setenv("CORE_GEOCODING_URL", "")
+    assert get_settings().core_geocoding_url == ""

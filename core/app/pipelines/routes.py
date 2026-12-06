@@ -3,7 +3,6 @@
 CORE_ETL_ENABLED est actif (app.main, à la construction de l'app, jamais
 par requête : cf. design §3.2 et ce plan, Global Constraints)."""
 
-import os
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
@@ -43,6 +42,7 @@ from app.pipelines.service import (
 from app.roles.guards import require_privilege
 from app.roles.kind_registry import privilege_for_kind
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.users.models import User
 
 router = APIRouter()
@@ -310,10 +310,10 @@ def _preview_kwargs(session: Session, user: User) -> dict[str, Any]:
         "session": session,
         "tenant_id": user.tenant_id,
         "user": user,
-        "endpoint_url": os.environ.get("S3_ENDPOINT_URL", ""),
-        "access_key": os.environ.get("S3_ACCESS_KEY", ""),
-        "secret_key": os.environ.get("S3_SECRET_KEY", ""),
-        "base_uri": f"s3://{os.environ.get('S3_CDC_BUCKET', 'geostudio-cdc')}/cdc",
+        "endpoint_url": (get_settings().s3_endpoint_url or ""),
+        "access_key": (get_settings().s3_access_key or ""),
+        "secret_key": (get_settings().s3_secret_key or ""),
+        "base_uri": f"s3://{get_settings().s3_cdc_bucket}/cdc",
     }
 
 

@@ -5,7 +5,6 @@ un fake et un scope nul ; le vrai chemin est PostGIS-only."""
 
 import functools
 import json
-import os
 from contextlib import contextmanager
 from datetime import UTC, datetime
 
@@ -70,6 +69,7 @@ from app.i18n_core import with_default_tz
 from app.ogc_crs import SUPPORTED_EPSG, crs_uri
 from app.roles.guards import has_privilege, require_privilege
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.sharing.authorization import can
 from app.sharing.geo_limits import refuse_if_geo_limited
 
@@ -550,16 +550,16 @@ def get_duckdb_connection_factory():  # overridé en test
 
     def factory():
         return open_connection(
-            endpoint_url=os.environ["S3_ENDPOINT_URL"],
-            access_key=os.environ["S3_ACCESS_KEY"],
-            secret_key=os.environ["S3_SECRET_KEY"],
+            endpoint_url=get_settings().required("s3_endpoint_url"),
+            access_key=get_settings().required("s3_access_key"),
+            secret_key=get_settings().required("s3_secret_key"),
         )
 
     return factory
 
 
 def get_analytics_base_uri():  # overridé en test (pointe un répertoire tmp_path local)
-    bucket = os.environ.get("S3_CDC_BUCKET", "geostudio-cdc")
+    bucket = get_settings().s3_cdc_bucket
     return f"s3://{bucket}/cdc"
 
 
@@ -730,7 +730,7 @@ EXPORT_FORMATS_ITEMS = {"csv", "xlsx", "geojson", "gpkg"}
 # Export de collection : synchrone jusqu'à CORE_EXPORT_SYNC_MAX, puis job (écriture en
 # flux, analytics/export.py). Ce plafond-ci borne l'export en mémoire du moissonnage
 # (harvest/routes.py l'importe : un seul réglage, REV-283c).
-EXPORT_ITEMS_CAP = int(os.environ.get("CORE_EXPORT_ITEMS_MAX", "100000"))
+EXPORT_ITEMS_CAP = get_settings().core_export_items_max
 
 
 def get_export_job_starter():  # câblé dans main.py (app.dataexport) : pas d'arête vers le haut
