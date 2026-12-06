@@ -55,7 +55,10 @@ def test_version_comes_from_the_deployed_tag(monkeypatch):
     monkeypatch.setenv("GEOSTUDIO_VERSION", "v0.2.0")
     assert create_app().version == "0.2.0"
     monkeypatch.delenv("GEOSTUDIO_VERSION")
-    assert create_app().version == "dev"
+    # sans tag déployé : la version de pyproject, jamais « dev » (CORE-15)
+    from app.main import _core_version
+
+    assert create_app().version == _core_version() != "dev"
 
 
 def test_swagger_ui_fetches_the_schema_relatively():
