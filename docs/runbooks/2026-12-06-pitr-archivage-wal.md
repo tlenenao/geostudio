@@ -11,13 +11,28 @@ Ce que fait la surcouche `deploy/pitr/docker-compose.pitr.yml` :
 - `pg-wal-ship` (image de sauvegarde : l'image postgis n'embarque pas `age`) le compresse et le
   **chiffre avec `BACKUP_AGE_RECIPIENT`** — la clé de la sauvegarde quotidienne — dans
   `pg-wal-archive/enc/`, supprime le clair (il vit moins d'une minute, sur le même disque que
-  `pg-data`, lui-même en clair), puis mire `enc/` vers `BACKUP_S3_BUCKET/pitr/` si `BACKUP_S3_*`
-  est configuré ;
+  `pg-data`, lui-même en clair), puis copie `enc/` vers `BACKUP_S3_BUCKET/pitr/` si `BACKUP_S3_*`
+  est configuré (`mc mirror` **sans** `--remove` : une archive locale vidée ou recréée n'efface
+  jamais le bucket) ;
 - `deploy/pitr/base-backup.sh` (cron de l'hôte) prend une sauvegarde de base chiffrée et applique
-  la rétention ; `pg-wal-ship` passe **unhealthy** (et alerte une fois sur
-  `BACKUP_ALERT_WEBHOOK_URL`) si le disque du volume dépasse `PG_WAL_ARCHIVE_MAX_USE_PERCENT`
-  (80 %), si l'expédition s'arrête, ou sans sauvegarde de base de moins de
-  `PG_WAL_ARCHIVE_RETENTION_DAYS` jours — donc aussi tant que la première n'est pas prise.
+  la rétention.
+
+### Surveillance : ce qui alerte réellement
+
+| Panne | Sans profil `observability` | Avec |
+|---|---|---|
+| Volume au-delà de `PG_WAL_ARCHIVE_MAX_USE_PERCENT` (80 %) | `pg-wal-ship` unhealthy + webhook | + `ops-pitr-archive` (échec d'`archive_command` une fois plein) |
+| Hors site en échec | `pg-wal-ship` unhealthy après 10 min + webhook | + `ops-pitr-archive` après 15 min |
+| Base quotidienne manquée (cron en échec ou absent) | `pg-wal-ship` unhealthy après 26 h + webhook | + `ops-pitr-archive` |
+| **`pg-wal-ship` lui-même** arrêté, en boucle (destinataire absent ou révoqué), OOM | `postgis` **unhealthy** dès qu'un segment en clair a plus de 10 min ; **aucune notification** | `ops-pitr-archive` après 15 min |
+
+Le webhook est `BACKUP_ALERT_WEBHOOK_URL`, une fois par cause (une nouvelle cause réalerte).
+Sans base, une grâce de 26 h court depuis la mise en service de `pg-wal-ship` : pas d'alerte à
+l'installation. Un `postgis` unhealthy n'envoie rien tout seul, mais `docker compose up` refuse
+alors de démarrer les services qui l'attendent healthy (montée de version, redéploiement) :
+réparer `pg-wal-ship` d'abord. **Sans le profil `observability`, un `pg-wal-ship` mort n'est
+notifié par personne** : activer le profil, ou surveiller `docker compose ps --filter
+health=unhealthy` depuis l'outil de supervision de l'hôte.
 
 ## 1. Activer
 
@@ -25,10 +40,12 @@ Ce que fait la surcouche `deploy/pitr/docker-compose.pitr.yml` :
    `COMPOSE_FILE=<valeur actuelle>:deploy/pitr/docker-compose.pitr.yml`.
    `scripts/install.sh` conserve cette entrée lorsqu'on le relance (réparation, changement
    d'entrée réseau) : seules la base, `docker-compose.prod.yml` et `deploy/ingress/*` sont gérées
-   par lui.
+   par lui ; une entrée dont le fichier n'existe plus est retirée avec un avertissement.
 2. `BACKUP_AGE_RECIPIENT` doit être défini (l'installeur le génère) : sans lui, `pg-wal-ship`
-   refuse de démarrer et le clair s'accumule (alerte disque).
-3. `docker compose up -d postgis pg-wal-ship` (redémarrage de Postgres, quelques secondes).
+   refuse de démarrer, le clair s'accumule et `postgis` passe unhealthy (voir le tableau).
+3. `docker compose up -d postgis pg-wal-ship` (redémarrage de Postgres, quelques secondes) ;
+   avec le profil `observability`, aussi `docker compose up -d postgres-exporter` (requête de
+   fraîcheur de la règle `ops-pitr-archive`).
 4. Vérifier : `docker compose exec postgis psql -U gis -c "SELECT archived_count, failed_count, last_archived_wal FROM pg_stat_archiver"` — `archived_count` croît, `failed_count` reste à 0 ;
    `docker compose exec pg-wal-ship ls /wal-archive/enc` montre des `*.gz.age`.
 5. Première sauvegarde de base, puis cron quotidien de l'hôte :
@@ -44,7 +61,9 @@ Après chaque sauvegarde de base, `wal-ship.sh commit-base` garde la dernière b
 *maintenant − `PG_WAL_ARCHIVE_RETENTION_DAYS`* (défaut 7) et toutes les suivantes, supprime les
 plus anciennes et les segments antérieurs au segment de départ de la plus ancienne gardée (nom de
 la base : `base-<horodatage>-<segment WAL>.tar.gz.age` ; même règle que `pg_archivecleanup`, sans
-la timeline). La copie hors site suit (`mc mirror --remove`). Fenêtre de restauration garantie :
+la timeline). La copie hors site suit, nommément (`mc rm` des seuls fichiers purgés en local ;
+un `mc rm` en échec laisse le fichier hors site, à purger à la main ou par une règle de cycle
+de vie du bucket plus longue que la rétention). Fenêtre de restauration garantie :
 les `PG_WAL_ARCHIVE_RETENTION_DAYS` derniers jours.
 
 Débit : `archive_timeout=900` force jusqu'à 96 segments de 16 Mo par jour dès qu'il y a la moindre

@@ -14,7 +14,11 @@ groups:
             relativeTimeRange: {from: 300, to: 0}
             model:
               editorMode: code
-              expr: histogram_quantile(0.95, sum(rate(http_server_duration_milliseconds_bucket{http_target=~"/v1/collections/.*/items.*"}[5m])) by (le))
+              # `> bool` : trafic nul (NaN) = 0, jamais une alerte, sans dépendre du traitement des NaN
+              # par Grafana. Série absente (route jamais appelée depuis le démarrage de core) = NoData
+              # → KeepLast : pas d'alerte à chaque redémarrage ; la panne est couverte par
+              # ops-service-up et slo-api-5xx-rate.
+              expr: histogram_quantile(0.95, sum(rate(http_server_duration_milliseconds_bucket{http_target=~"/v1/collections/.*/items.*"}[5m])) by (le)) > bool 200
               instant: true
               refId: A
           - refId: B
@@ -23,10 +27,10 @@ groups:
               type: threshold
               expression: A
               conditions:
-                - evaluator: {type: gt, params: [200]}
+                - evaluator: {type: gt, params: [0]}
               refId: B
         for: 5m
-        noDataState: Alerting
+        noDataState: KeepLast
         execErrState: Error
         labels: {severity: warning, slo: api-features-latency}
         annotations: {summary: "Latence P95 des routes OGC API Features au-dessus de 200ms depuis 5 minutes", runbook_url: "https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-17-astreinte-alertes.md#slo-api-features-latency-p95"}
@@ -41,8 +45,8 @@ groups:
             relativeTimeRange: {from: 300, to: 0}
             model:
               editorMode: code
-              # Sans `or vector(0)` : trafic nul = NaN (série présente, Normal) ; série absente = NoData = alerte.
-              expr: histogram_quantile(0.95, sum(rate(http_server_duration_milliseconds_bucket{http_target=~"/v1/collections/.*/tiles/.*"}[5m])) by (le))
+              # Même forme que slo-api-features-latency-p95 (`> bool`, NoData → KeepLast).
+              expr: histogram_quantile(0.95, sum(rate(http_server_duration_milliseconds_bucket{http_target=~"/v1/collections/.*/tiles/.*"}[5m])) by (le)) > bool 250
               instant: true
               refId: A
           - refId: B
@@ -51,10 +55,10 @@ groups:
               type: threshold
               expression: A
               conditions:
-                - evaluator: {type: gt, params: [250]}
+                - evaluator: {type: gt, params: [0]}
               refId: B
         for: 5m
-        noDataState: Alerting
+        noDataState: KeepLast
         execErrState: Error
         labels: {severity: warning, slo: core-tiles-latency}
         annotations: {summary: "Latence P95 des tuiles vectorielles du cœur au-dessus de 250ms depuis 5 minutes", runbook_url: "https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-17-astreinte-alertes.md#slo-core-tiles-latency-p95"}
@@ -264,4 +268,34 @@ groups:
         execErrState: Error
         labels: {severity: critical, slo: ops-service-up}
         annotations: {summary: "Un service ne répond plus depuis 2 minutes (voir le label target)", runbook_url: "https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-17-astreinte-alertes.md#ops-service-up"}
+        isPaused: false
+
+      # D9 (option PITR, deploy/pitr/postgres-exporter-queries.yaml) : vu depuis Postgres, donc
+      # même quand pg-wal-ship est arrêté, en boucle ou OOM. Sans PITR les âges valent 0 ;
+      # NoData = exporter ou Postgres injoignable → alerte.
+      - uid: ops-pitr-archive
+        title: "Exploitation: archive PITR à jour (WAL expédié < 15 min, base < 26 h, archivage sans échec)"
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 900, to: 0}
+            model:
+              editorMode: code
+              expr: (max(pg_pitr_ship_age) > bool 900) + (max(pg_pitr_base_age) > bool 93600) + (sum(increase(pg_stat_archiver_failed_count[15m])) > bool 0)
+              instant: true
+              refId: A
+          - refId: B
+            datasourceUid: "__expr__"
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+              refId: B
+        for: 5m
+        noDataState: Alerting
+        execErrState: Error
+        labels: {severity: critical, slo: ops-pitr-archive}
+        annotations: {summary: "Archive PITR en retard : expédition du WAL arrêtée (pg-wal-ship), sauvegarde de base manquée (cron base-backup.sh) ou archive_command en échec", runbook_url: "https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-17-astreinte-alertes.md#ops-pitr-archive"}
         isPaused: false

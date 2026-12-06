@@ -1108,6 +1108,8 @@ def test_install_rerun_keeps_compose_files_it_does_not_manage(install_workdir, f
         COMPOSE_FILE="docker-compose.yml:docker-compose.prod.yml:deploy/ingress/acme.yml"
         ":deploy/pitr/docker-compose.pitr.yml",
     )
+    (install_workdir / "deploy/pitr").mkdir(parents=True)
+    (install_workdir / "deploy/pitr/docker-compose.pitr.yml").write_text("services: {}\n")
     result, log = _run_install(install_workdir, fake_bin_path)
     assert result.returncode == 0, result.stderr
     compose_file = [line for line in _env(install_workdir) if line.startswith("COMPOSE_FILE=")]
@@ -1116,6 +1118,23 @@ def test_install_rerun_keeps_compose_files_it_does_not_manage(install_workdir, f
         ":deploy/pitr/docker-compose.pitr.yml:docker-compose.digests.yml"
     ]
     assert "-f deploy/pitr/docker-compose.pitr.yml" in log
+
+
+def test_install_rerun_drops_a_kept_compose_file_that_no_longer_exists(
+    install_workdir, fake_bin_path
+):
+    """Revue T8 (Minor 4) : une entrée non gérée dont le fichier a disparu ferait échouer toute
+    commande compose (« no such file »), y compris la relance de réparation : retirée, avertie."""
+    _seed_env(
+        install_workdir,
+        COMPOSE_FILE="docker-compose.yml:docker-compose.prod.yml:deploy/ingress/acme.yml:deploy/old/gone.yml",
+    )
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "deploy/old/gone.yml n'existe plus" in result.stderr
+    assert "gone.yml" not in log
+    compose_file = next(line for line in _env(install_workdir) if line.startswith("COMPOSE_FILE="))
+    assert "gone.yml" not in compose_file
 
 
 def test_install_keeps_a_distinct_grafana_webhook(install_workdir, fake_bin_path):

@@ -144,7 +144,10 @@ choose_ingress() {
   for f in "${extra[@]}"; do
     case "$f" in
       ""|docker-compose.yml|docker-compose.prod.yml|docker-compose.digests.yml|deploy/ingress/*) ;;
-      *) COMPOSE_FILES_LIST+=("$f") ;;
+      *)
+        # Fichier disparu : le garder ferait échouer toute commande compose, y compris cette relance.
+        [ -f "$f" ] || { echo "⚠ COMPOSE_FILE : $f n'existe plus, entrée retirée" >&2; continue; }
+        COMPOSE_FILES_LIST+=("$f") ;;
     esac
   done
   compose_cmd

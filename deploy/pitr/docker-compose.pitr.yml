@@ -24,6 +24,11 @@ services:
         condition: service_completed_successfully
     volumes:
       - pg-wal-archive:/wal-archive
+    # Sonde EXTERNE à pg-wal-ship (arrêté, en boucle, OOM) : un segment en clair resté plus de
+    # 10 min = expédition arrêtée → postgis unhealthy, et `up` des services qui attendent postgis
+    # healthy refuse de démarrer (seul signal sans le profil observability ; avec : ops-pitr-archive).
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gis -q && test -z \"$$(find /wal-archive -maxdepth 1 -type f ! -name '*.tmp' -mmin +10)\""]
     command: >
       postgres
         -c shared_buffers=${PG_SHARED_BUFFERS:-384MB}
@@ -74,3 +79,11 @@ services:
     depends_on:
       pg-wal-archive-init:
         condition: service_completed_successfully
+
+  # Profil observability (hérité de la base) : fraîcheur de l'archive lue par Postgres → règle
+  # Grafana ops-pitr-archive, qui alerte même quand pg-wal-ship est mort.
+  postgres-exporter:
+    environment:
+      PG_EXPORTER_EXTEND_QUERY_PATH: /pitr/postgres-exporter-queries.yaml
+    volumes:
+      - ./deploy/pitr/postgres-exporter-queries.yaml:/pitr/postgres-exporter-queries.yaml:ro

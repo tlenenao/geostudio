@@ -2358,7 +2358,11 @@ def test_slo_rules_cover_the_four_documented_slos_and_are_active():
         assert "slo" in rule["labels"], f"{uid} doit porter un label slo (routage policies.yaml)"
         threshold_expr = next(d for d in rule["data"] if d["refId"] == "B")
         params = threshold_expr["model"]["conditions"][0]["evaluator"]["params"]
-        assert params == [threshold], f"{uid}: seuil attendu {threshold}, trouvé {params}"
+        expr = next(d for d in rule["data"] if d["refId"] == "A")["model"]["expr"]
+        if "histogram_quantile" in expr:  # seuil porté par `> bool` (NaN déterministe)
+            assert expr.endswith(f"> bool {threshold}") and params == [0], f"{uid}: {expr} / {params}"
+        else:
+            assert params == [threshold], f"{uid}: seuil attendu {threshold}, trouvé {params}"
 
 
 OPENAPI = REPO / "core" / "openapi.json"
@@ -2398,25 +2402,27 @@ def test_http_label_filters_match_real_routes():
         assert any(re.fullmatch(rx, p) for p in paths), f"{rx} ne matche aucune route de l'OpenAPI"
 
 
-# OPS-11 : plus aucune règle en `noDataState: OK`. Une latence sans trafic vaut NaN (le compteur
-# existe, ses taux sont nuls : série présente, seuil faux, Normal) ; une série qui disparaît
-# (core arrêté, export OTLP coupé) est NoData, donc une alerte.
-NO_DATA_OK_RULES: dict[str, str] = {}
+# OPS-11 : plus aucune règle en `noDataState: OK`. Exception (décision du contrôleur, re-revue
+# T9) : les latences sont en KeepLast — leur série naît au premier appel de la route, donc
+# disparaît à CHAQUE redémarrage de core ; en Alerting elles sonnaient après chaque montée de
+# version. La panne de core reste couverte par ops-service-up et slo-api-5xx-rate (Alerting).
+NO_DATA_KEEP_LAST_RULES = {"slo-api-features-latency-p95", "slo-core-tiles-latency-p95"}
 
 
 def test_latency_slos_never_mask_a_missing_series():
-    """Revue T9 : `histogram_quantile(...) or vector(0)` répond 0 quand la série disparaît, jamais
-    NoData : la règle restait Normal pendant une panne. Aucun quantile ne se replie sur un vecteur
-    constant (pas d'évaluateur PromQL local : test structurel)."""
+    """Revue T9 : `histogram_quantile(...) or vector(0)` répond 0 quand la série disparaît. Re-revue :
+    trafic nul = NaN ; `> bool` le rend 0 quel que soit le traitement des NaN par Grafana (pas de
+    `dropNN`, qui ferait de NaN un NoData). Pas d'évaluateur PromQL local : test structurel."""
     latency = {
         uid: next(d for d in rule["data"] if d["refId"] == "A")["model"]["expr"]
         for uid, rule in _alert_rules().items()
         if "histogram_quantile" in str(rule["data"])
     }
-    assert {"slo-api-features-latency-p95", "slo-core-tiles-latency-p95"} <= set(latency)
+    assert set(latency) == NO_DATA_KEEP_LAST_RULES
     for uid, expr in latency.items():
         assert "or vector(" not in expr, uid
-        assert _alert_rules()[uid]["noDataState"] == "Alerting", uid
+        assert re.search(r"\) > bool \d+$", expr), uid
+        assert "dropNN" not in str(_alert_rules()[uid]), uid
 
 
 def test_no_always_firing_test_rule_ships_in_production_rules():
@@ -2429,9 +2435,9 @@ def test_no_always_firing_test_rule_ships_in_production_rules():
 
 
 def test_outage_rules_alert_on_no_data():
-    """AUD-018 : 5 règles en `noDataState: OK` = core arrêté, aucune alerte."""
+    """AUD-018 : 5 règles en `noDataState: OK` = core arrêté, aucune alerte. Aucune en OK."""
     for uid, rule in _alert_rules().items():
-        expected = "OK" if uid in NO_DATA_OK_RULES else "Alerting"
+        expected = "KeepLast" if uid in NO_DATA_KEEP_LAST_RULES else "Alerting"
         assert rule["noDataState"] == expected, f"{uid}: noDataState={rule['noDataState']}"
 
 
@@ -3295,19 +3301,27 @@ def test_pitr_overlay_ships_wal_encrypted_with_the_backup_key():
     assert "#PG_WAL_ARCHIVE_MAX_USE_PERCENT=80" in example
 
 
-def _wal_ship(tmp_path, *args):
-    fakebin = tmp_path / "bin"
+def _fake(fakebin, name, body):
     fakebin.mkdir(exist_ok=True)
-    (fakebin / "age").write_text("#!/bin/sh\nexec cat\n")  # chiffrement simulé
-    (fakebin / "age").chmod(0o755)
+    (fakebin / name).write_text("#!/bin/bash\n" + body)
+    (fakebin / name).chmod(0o755)
+
+
+def _wal_ship(tmp_path, *args, stdin=None, **env_over):
+    fakebin = tmp_path / "bin"
+    _fake(fakebin, "age", "exec cat\n")  # chiffrement simulé
     env = {
         **os.environ,
         "PATH": f"{fakebin}:{os.environ['PATH']}",
         "PITR_ARCHIVE_DIR": str(tmp_path / "a"),
         "BACKUP_AGE_RECIPIENT": "age1test",
         "BACKUP_S3_ENDPOINT": "",
+        "WAL_SHIP_REVOKED_SOURCE": str(tmp_path / "absent"),
+        **env_over,
     }
-    return subprocess.run(["bash", str(PITR_SHIP), *args], env=env, capture_output=True, text=True)
+    return subprocess.run(
+        ["bash", str(PITR_SHIP), *args], env=env, capture_output=True, text=True, input=stdin, timeout=60
+    )
 
 
 def test_wal_ship_encrypts_segments_removes_the_clear_copy_and_skips_tmp(tmp_path):
@@ -3352,5 +3366,207 @@ def test_wal_ship_purge_keeps_the_window_anchor_base_and_the_wal_it_needs(tmp_pa
         (enc / n).write_bytes(b"x")
     r = _wal_ship(tmp_path, "purge")
     assert r.returncode == 0, r.stderr
-    left = {p.name for p in enc.iterdir()}
+    left = {p.name for p in enc.iterdir()} - {".since"}
     assert left == {bases[10], bases[1], *wal[2:]}
+
+
+def _age(path, minutes):
+    t = path.stat().st_mtime - minutes * 60
+    os.utime(path, (t, t))
+
+
+def _healthy_archive(tmp_path):
+    enc = tmp_path / "a" / "enc"
+    enc.mkdir(parents=True)
+    for n in (".since", ".ship_ok", "base-20261206T000000Z-000000010000000000000002.tar.gz.age"):
+        (enc / n).write_bytes(b"")
+    return enc
+
+
+def test_wal_ship_health_flags_disk_stalled_shipping_and_missing_base(tmp_path):
+    """Re-revue T8 (I3) : les trois branches de la sonde, et la grâce avant la première base."""
+    enc = _healthy_archive(tmp_path)
+    assert _wal_ship(tmp_path, "health").returncode == 0
+    r = _wal_ship(tmp_path, "health", PG_WAL_ARCHIVE_MAX_USE_PERCENT="0")
+    assert r.returncode == 1 and "rempli au-delà de 0%" in r.stdout
+    _age(enc / ".ship_ok", 11)
+    r = _wal_ship(tmp_path, "health")
+    assert r.returncode == 1 and "expédition" in r.stdout
+    (enc / ".ship_ok").touch()
+    base = next(enc.glob("base-*"))
+    _age(base, 27 * 60)
+    r = _wal_ship(tmp_path, "health")
+    assert r.returncode == 1 and "base de moins de 26 h" in r.stdout, r.stdout
+    # Sans aucune base : grâce de 26 h depuis la mise en service (.since), puis alerte.
+    base.unlink()
+    assert _wal_ship(tmp_path, "health").returncode == 0
+    _age(enc / ".since", 27 * 60)
+    assert _wal_ship(tmp_path, "health").returncode == 1
+
+
+def test_wal_ship_store_then_commit_base_applies_retention(tmp_path):
+    enc = _healthy_archive(tmp_path)
+    name = "base-20261206T020000Z-000000010000000000000009"
+    assert _wal_ship(tmp_path, "store-base", name, stdin="tar").returncode == 0
+    assert (enc / f"{name}.tar.gz.age.tmp").exists() and not (enc / f"{name}.tar.gz.age").exists()
+    (enc / "base-20261205T020000Z-000000010000000000000008.tar.gz.age.tmp").write_bytes(b"interrompue")
+    assert _wal_ship(tmp_path, "commit-base", name).returncode == 0
+    import gzip
+
+    assert gzip.decompress((enc / f"{name}.tar.gz.age").read_bytes()) == b"tar"
+    assert not list(enc.glob("*.tmp"))
+    assert _wal_ship(tmp_path, "store-base", "../evil", stdin="x").returncode == 2
+
+
+def test_base_backup_commits_only_when_the_whole_pipeline_succeeded(tmp_path):
+    """Re-revue T8 (I3) : base-backup.sh réel, faux `docker` ; un maillon du pipe en échec ⇒ pas de
+    commit-base (donc ni base tronquée ni purge)."""
+    repo = tmp_path / "repo"
+    (repo / "deploy" / "pitr").mkdir(parents=True)
+    shutil.copy(REPO / "deploy/pitr/base-backup.sh", repo / "deploy/pitr/base-backup.sh")
+    log = tmp_path / "docker.log"
+    _fake(
+        tmp_path / "bin",
+        "docker",
+        f'echo "$*" >>{log}\n'
+        'case "$*" in\n'
+        '  *psql*) echo 000000010000000000000007 ;;\n'
+        '  *pg_basebackup*) [ -z "$FAIL_BASEBACKUP" ] || exit 1; echo tar ;;\n'
+        '  *store-base*) cat >/dev/null; [ -z "$FAIL_STORE" ] || exit 1 ;;\n'
+        "esac\n",
+    )
+    run = lambda **e: subprocess.run(  # noqa: E731
+        ["bash", str(repo / "deploy/pitr/base-backup.sh")],
+        env={**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", **e},
+        capture_output=True,
+        text=True,
+    )
+    r = run()
+    assert r.returncode == 0, r.stderr
+    calls = log.read_text()
+    assert re.search(r"store-base base-\d{8}T\d{6}Z-000000010000000000000007\n", calls)
+    assert "commit-base base-" in calls
+    for failing in ("FAIL_BASEBACKUP", "FAIL_STORE"):
+        log.write_text("")
+        assert run(**{failing: "1"}).returncode != 0, failing
+        assert "commit-base" not in log.read_text(), failing
+
+
+def _fake_mc(tmp_path, fail=""):
+    log = tmp_path / "mc.log"
+    _fake(tmp_path / "bin", "mc", f'echo "$*" >>{log}\ncase "$1" in {fail or "__none__"}) exit 1 ;; esac\n')
+    return log
+
+
+S3 = {"BACKUP_S3_ENDPOINT": "https://s3.test", "BACKUP_S3_ACCESS_KEY": "k", "BACKUP_S3_SECRET_KEY": "s"}
+
+
+def test_wal_ship_offsite_copy_never_deletes_remotely_and_failure_is_not_success(tmp_path):
+    """Re-revue T8 (I1) : `mc mirror` sans --remove (un volume local vidé effaçait le bucket) ;
+    (Minor 3) .ship_ok n'est touché que si la copie hors site a réussi."""
+    enc = tmp_path / "a" / "enc"
+    log = _fake_mc(tmp_path)
+    assert _wal_ship(tmp_path, "once", **S3).returncode == 0
+    mirror = next(l for l in log.read_text().splitlines() if l.startswith("mirror"))
+    assert "--remove" not in mirror and mirror.endswith("offsite/geostudio-backups/pitr")
+    (enc / ".ship_ok").unlink()
+    _fake_mc(tmp_path, fail="mirror")
+    assert _wal_ship(tmp_path, "once", **S3).returncode != 0
+    assert not (enc / ".ship_ok").exists()
+
+
+def test_wal_ship_purge_removes_offsite_only_what_it_purged_locally(tmp_path):
+    enc = tmp_path / "a" / "enc"
+    enc.mkdir(parents=True)
+    old, new = (
+        "base-20200101T000000Z-000000010000000000000002.tar.gz.age",
+        "base-20200102T000000Z-000000010000000000000005.tar.gz.age",
+    )
+    for n in (old, new, "000000010000000000000003.gz.age", "000000010000000000000005.gz.age"):
+        (enc / n).write_bytes(b"x")
+    log = _fake_mc(tmp_path)
+    assert _wal_ship(tmp_path, "purge", **S3).returncode == 0
+    removed = sorted(l.split()[-1] for l in log.read_text().splitlines() if l.startswith("rm"))
+    p = "offsite/geostudio-backups/pitr/"
+    assert removed == [p + "000000010000000000000003.gz.age", p + old]
+
+
+def _run_loop(tmp_path, iterations, on_sleep="", **env):
+    """Boucle `run` réelle : un faux `sleep` arrête le script au N-ième tour (set -e)."""
+    count = tmp_path / "sleeps"
+    _fake(
+        tmp_path / "bin",
+        "sleep",
+        f'n=$(( $(cat {count} 2>/dev/null || echo 0) + 1 )); echo $n >{count}\n{on_sleep}\n[ $n -lt {iterations} ]\n',
+    )
+    hooks = tmp_path / "hooks.log"
+    _fake(tmp_path / "bin", "curl", f'printf "%s\\n" "$*" >>{hooks}\n')
+    r = _wal_ship(tmp_path, BACKUP_ALERT_WEBHOOK_URL="https://hook.test", **env)
+    return r, (hooks.read_text().splitlines() if hooks.exists() else [])
+
+
+def test_wal_ship_loop_refuses_to_ship_without_a_recipient(tmp_path):
+    r, hooks = _run_loop(tmp_path, 3, BACKUP_AGE_RECIPIENT="")
+    assert r.returncode == 1 and "BACKUP_AGE_RECIPIENT non défini" in r.stderr and hooks == []
+
+
+def test_wal_ship_refuses_every_key_revoked_in_backup_sh(tmp_path):
+    """Minor 2 : la garde lit REVOKED_AGE_RECIPIENTS dans backup.sh (source unique). Les clés sont
+    extraites ici en évaluant la ligne en bash, indépendamment du `sed` de wal-ship.sh : si le format
+    de backup.sh change, l'une des deux extractions casse et ce test échoue."""
+    line = next(l for l in BACKUP_SH.read_text().splitlines() if l.startswith("REVOKED_AGE_RECIPIENTS="))
+    keys = subprocess.run(
+        ["bash", "-c", f'{line}\nprintf "%s\\n" "${{REVOKED_AGE_RECIPIENTS[@]}}"'],
+        capture_output=True, text=True, check=True,
+    ).stdout.split()
+    assert keys, "aucune clé révoquée lue dans backup.sh"
+    for key in keys:
+        r, _ = _run_loop(tmp_path, 3, BACKUP_AGE_RECIPIENT=key, WAL_SHIP_REVOKED_SOURCE=str(BACKUP_SH))
+        assert r.returncode == 1 and "clé révoquée" in r.stderr, key
+
+
+def test_wal_ship_loop_alerts_once_per_cause_and_again_after_recovery(tmp_path):
+    """Une alerte par cause (pas une par minute), une nouvelle quand la cause change ou revient."""
+    enc = _healthy_archive(tmp_path)
+    base = next(enc.glob("base-*"))
+    _age(base, 27 * 60)  # tours 1-2 : base trop vieille
+    on_sleep = (
+        f'[ $n -eq 2 ] && touch {base}\n'  # tour 3 : rétabli
+        f'[ $n -eq 3 ] && touch -d "-2 days" {base}\n'  # tour 4 : la même cause revient
+        "true"
+    )
+    r, hooks = _run_loop(tmp_path, 4, on_sleep=on_sleep)
+    assert r.returncode == 1, r.stderr  # arrêt par le faux sleep
+    assert len(hooks) == 2 and all("base de moins de 26 h" in h for h in hooks), hooks
+
+
+def test_pitr_alerting_does_not_live_only_in_pg_wal_ship():
+    """Re-revue T8 (I2) : pg-wal-ship arrêté/en boucle/OOM est vu de l'extérieur — healthcheck de
+    postgis (segment en clair > 10 min) et requête postgres-exporter → règle ops-pitr-archive."""
+    pitr = services(PITR_OVERLAY)
+    test = pitr["postgis"]["healthcheck"]["test"]
+    assert test[0] == "CMD-SHELL" and "pg_isready" in test[1] and "-mmin +10" in test[1]
+    exporter = pitr["postgres-exporter"]
+    path = exporter["environment"]["PG_EXPORTER_EXTEND_QUERY_PATH"]
+    assert f"./deploy/pitr/postgres-exporter-queries.yaml:{path}:ro" in exporter["volumes"]
+    assert "profiles" not in exporter  # hérité de la base : observability seulement
+    queries = yaml.safe_load((REPO / "deploy/pitr/postgres-exporter-queries.yaml").read_text())
+    metrics = {f"{ns}_{m}" for ns, q in queries.items() for d in q["metrics"] for m in d}
+    rule = _alert_rules()["ops-pitr-archive"]
+    expr = next(d for d in rule["data"] if d["refId"] == "A")["model"]["expr"]
+    assert metrics == {"pg_pitr_ship_age", "pg_pitr_base_age"} and all(m in expr for m in metrics)
+    assert "pg_stat_archiver_failed_count" in expr
+    assert rule["noDataState"] == "Alerting" and rule["isPaused"] is False
+
+
+def test_pitr_postgis_healthcheck_flags_only_a_stale_clear_segment(tmp_path):
+    cmd = services(PITR_OVERLAY)["postgis"]["healthcheck"]["test"][1]
+    cmd = cmd.split("&&", 1)[1].replace("$$", "$").replace("/wal-archive", str(tmp_path))
+    run = lambda: subprocess.run(["sh", "-c", cmd]).returncode  # noqa: E731
+    (tmp_path / "enc").mkdir()
+    (tmp_path / "000000010000000000000003").write_bytes(b"")
+    (tmp_path / "000000010000000000000004.tmp").write_bytes(b"")
+    _age(tmp_path / "000000010000000000000004.tmp", 30)
+    assert run() == 0
+    _age(tmp_path / "000000010000000000000003", 11)
+    assert run() == 1

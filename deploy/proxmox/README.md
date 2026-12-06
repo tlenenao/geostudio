@@ -101,6 +101,11 @@ temporaire de l'admin et, au premier passage, la **clé privée age** de la sauv
 résumé est réaffiché à la fin, et en cas d'échec un `rescue` affiche la sortie complète avant
 d'arrêter le play. Dans les deux cas cette clé figure donc dans la sortie Ansible (terminal,
 AWX, journaux de CI) : la copier dans votre coffre, puis purger ou restreindre ces journaux.
+**Hôte injoignable** en cours d'installation (coupure SSH, redémarrage) : le `rescue` ne
+s'exécute pas (Ansible n'attrape pas `unreachable`) et la clé privée générée n'a été vue par
+personne, alors que la relance répondra « déjà configurée ». Avant toute sauvegarde utile, sur
+l'hôte : retirer la ligne `BACKUP_AGE_RECIPIENT=` de `.env`, puis relancer le playbook — une
+nouvelle paire est générée et affichée.
 
 ## 3. Vérifications réelles (critères §8 de la spec)
 

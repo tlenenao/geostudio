@@ -18,12 +18,16 @@ une URL de webhook (Slack, Mattermost, Teams, ntfy, un relais e-mail…) puis
 (le job d'installation à froid `scripts/ci/cold-install.sh` fera la même injection ; il n'est
 pas encore livré — Task 16 du plan `2026-12-06-v04-c-installation-exploitation.md`).
 
-Toutes les règles ci-dessous sont en `noDataState: Alerting` y compris les latences. Sans
-trafic, une latence vaut NaN (seuil non franchi, Normal) ; une métrique qui disparaît (service
-arrêté, export OTLP coupé) sonne comme une panne, ce qu'elle est. Limite : une route jamais
-appelée depuis le dernier démarrage de `core` n'a pas encore de série (le compteur naît au
-premier appel) — sur une instance neuve, `slo-core-tiles-latency-p95` est en NoData, donc en
-alerte, jusqu'au premier affichage d'une carte servie en tuiles.
+Les règles sont en `noDataState: Alerting` (une métrique qui disparaît — service arrêté,
+export OTLP coupé — sonne comme une panne, ce qu'elle est), sauf les deux latences
+(`slo-api-features-latency-p95`, `slo-core-tiles-latency-p95`), en `KeepLast` : la série d'une
+route naît à son premier appel, donc après **chaque redémarrage de `core`** (montée de version,
+redéploiement, OOM) comme sur une instance neuve, elle est absente tant que personne n'a appelé
+`/items` ou affiché une carte en tuiles. En `Alerting`, les deux sonneraient 5 min après chaque
+redémarrage, la nuit comprise. `KeepLast` garde l'état d'avant (Normal après un redémarrage ou
+sur une instance neuve) ; la panne réelle de `core` est couverte par `ops-service-up` (sonde
+`/health`) et `slo-api-5xx-rate`. Sans trafic, `histogram_quantile(…) > bool <seuil>` vaut 0
+(NaN comparé = faux) : jamais d'alerte.
 
 **Attendu en développement** : sans `OTEL_EXPORTER_OTLP_ENDPOINT` dans `.env`
 (le défaut du compose de base), `core` et les workers n'exportent aucune
@@ -142,3 +146,21 @@ manquent au lac (recharger les collections concernées après reprise du `cdc-wo
    démarrage ou une base injoignable (`/health` vérifie la base) ?
 3. OOM : `docker inspect <conteneur> --format '{{.State.OOMKilled}}'` → relever le
    `*_MEM_LIMIT` concerné (guide de déploiement, « Dimensionnement »).
+
+## ops-pitr-archive
+
+**Sens** (option PITR seulement, `deploy/pitr/`) : vu depuis Postgres, donc même quand
+`pg-wal-ship` est mort, au moins un des trois depuis 5 min :
+- aucun passage complet de `pg-wal-ship` (chiffrement + copie hors site) depuis 15 min
+  (`pg_pitr_ship_age`) ;
+- aucune sauvegarde de base depuis 26 h (`pg_pitr_base_age` ; sans base, compté depuis la mise
+  en service de `pg-wal-ship`) ;
+- `archive_command` en échec (`pg_stat_archiver_failed_count`, volume plein le plus souvent).
+
+1. `docker compose ps pg-wal-ship postgis` puis `docker compose logs --tail 100 pg-wal-ship` :
+   arrêté, en boucle (`BACKUP_AGE_RECIPIENT` absent ou révoqué), OOM, hors site en échec ?
+2. Base manquée : `tail /var/log/geostudio-pitr.log` (cron de l'hôte) ; relancer
+   `deploy/pitr/base-backup.sh`.
+3. Archivage en échec : `docker compose exec postgis df -h /wal-archive` et
+   `SELECT * FROM pg_stat_archiver` ; procédure complète :
+   `docs/runbooks/2026-12-06-pitr-archivage-wal.md`.
