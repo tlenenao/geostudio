@@ -38,13 +38,13 @@ en NoData, donc en alerte, dès que le profil `observability` tourne. Régler
 3. Vérifier la saturation de pgbouncer (`docker compose logs --tail 100 pgbouncer`)
    et le CPU de `core` (`docker stats`).
 
-## slo-martin-tiles-latency-p95
+## slo-core-tiles-latency-p95
 
-**Sens** : P95 des tuiles Martin > 50 ms sur 5 min.
+**Sens** : P95 des tuiles du cœur > 300 ms sur 5 min.
 
-1. Tableau de bord « GeoStudio — Martin (tuiles) » : pic de requêtes/s
-   (trafic) ou latence seule (base) ? `docker compose logs --tail 200 martin`
-   pour repérer la source lente.
+1. Tuiles servies par `GET /v1/collections/{id}/tiles/{z}/{x}/{y}.mvt` (ST_AsMVT sous
+   RLS) : vérifier `CORE_DB_STATEMENT_TIMEOUT_MS`, le plafond de 5000 lignes et les index
+   spatiaux ; `docker compose logs --tail 200 core` pour repérer la collection lente.
 2. Index spatial manquant sur la table d'une collection importée :
    `\d+ <table>` dans psql, `CREATE INDEX ... USING gist (geom)` si absent.
 3. Postgres saturé : mêmes vérifications que la section précédente.

@@ -62,7 +62,7 @@ updates:
       interval: "weekly"
 
   # AUD-112 : écosystèmes jusque-là ignorés — sidecar Rust, e2e desktop, images `image:`
-  # des compose (Keycloak, pgbouncer, martin, traefik…) et du chart Helm.
+  # des compose (Keycloak, pgbouncer, traefik…) et du chart Helm.
   - package-ecosystem: "cargo"
     directory: "/desktop-etl/src-tauri"
     target-branch: "dev"

@@ -222,8 +222,8 @@ cd core && PYTHONPATH=. uv run python scripts/feature_health_cli.py --repo .. --
 python3 scripts/check_claude_md_size.py CLAUDE.md .claude-md-size-threshold
 
 # stack
-docker compose up -d # nécessite .env (cf. .env.example) ; 12 services par
-                     # défaut (postgis, pgbouncer, minio, martin, titiler,
+docker compose up -d # nécessite .env (cf. .env.example) ; 11 services par
+                     # défaut (postgis, pgbouncer, minio, titiler,
                      # core, worker, cdc-worker, csp-dynamic-conf-init,
                      # keycloak, shell, traefik) + 4 derrière un profil :
                      # export (export-worker), appexport

@@ -50,44 +50,12 @@ services:
       - traefik.http.routers.minio-s3.priority=20
       - traefik.http.services.minio-s3.loadbalancer.server.port=9000
 
-  martin:
-    restart: unless-stopped
-    ports: !reset []
-    # Plus de route publique depuis SP-24 : Martin se connecte en propriétaire
-    # des tables (donc hors RLS) et n'a aucune notion de collection ni de
-    # can(). Les tuiles vectorielles d'une collection passent désormais par
-    # GET /collections/{id}/tiles/{z}/{x}/{y}.mvt, servi par le cœur. Le
-    # service reste joignable sur le réseau interne.
-    #
-    # /admin/martin (ce plan) reste une exception délibérée : connexion
-    # directe d'un outil desktop (QGIS) par un admin authentifié, en toute
-    # connaissance du bypass RLS — pas une réouverture de la route
-    # applicative retirée par SP-24.
-    #
-    # labels: !override (pas une simple fusion) : le fichier de base
-    # (Task 4) porte déjà entrypoints=websecure +
-    # tls.certresolver=letsencrypt sur ce routeur. Compose fusionne les
-    # labels comme une map par clé — sans !override, entrypoints=web
-    # écraserait bien la clé entrypoints, mais tls.certresolver=letsencrypt
-    # survivrait à côté (vérifié empiriquement avec `docker compose config`
-    # sur un cas réduit) : un routeur sur l'entrypoint web qui tente quand
-    # même une résolution ACME. !override remplace la map entière.
-    labels: !override
-      - traefik.enable=true
-      - traefik.http.routers.martin.rule=Host(`${GEOSTUDIO_PUBLIC_HOST}`) && PathPrefix(`/admin/martin`)
-      - traefik.http.routers.martin.entrypoints=web
-      - traefik.http.routers.martin.priority=15
-      - traefik.http.routers.martin.middlewares=admin-auth@docker,security-headers@docker,rate-limit@docker,strip-admin-martin@docker,csp-dynamic@file
-      - traefik.http.middlewares.strip-admin-martin.stripprefix.prefixes=/admin/martin
-      - traefik.http.middlewares.admin-auth.forwardauth.address=http://core:8200/v1/admin-tools/verify
-      - traefik.http.services.martin.loadbalancer.server.port=3000
-
   titiler:
     image: ghcr.io/tlenenao/geostudio-titiler:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
     build: !reset null
     restart: unless-stopped
     ports: !reset []
-    # labels: !override — même raison que martin ci-dessus (le fichier de
+    # labels: !override — (le fichier de
     # base porte déjà entrypoints=websecure + tls.certresolver=letsencrypt
     # sur ce routeur ; une fusion par clé laisserait tls.certresolver
     # survivre à côté d'entrypoints=web).
@@ -160,7 +128,7 @@ services:
       GF_SERVER_ROOT_URL: https://${GEOSTUDIO_PUBLIC_HOST}/admin/grafana/
     # labels: !override — le fichier de base porte déjà
     # entrypoints=websecure + tls.certresolver=letsencrypt sur ce routeur ;
-    # même raison que martin/titiler ci-dessus (vérifié empiriquement avec
+    # même raison que titiler ci-dessus (vérifié empiriquement avec
     # `docker compose config` : sans !override, tls.certresolver survivrait
     # à côté d'entrypoints=web).
     labels: !override
@@ -233,6 +201,9 @@ services:
       - traefik.http.middlewares.security-headers.headers.customResponseHeaders.Permissions-Policy=camera=(), microphone=(), payment=(), usb=(), geolocation=()
       - traefik.http.middlewares.rate-limit.ratelimit.average=100
       - traefik.http.middlewares.rate-limit.ratelimit.burst=200
+      # Gate /admin/* (SP-32) : forwardAuth défini ICI, une seule fois pour tout le provider
+      # @docker (titiler et grafana le référencent) ; core est toujours présent (GEO-23).
+      - traefik.http.middlewares.admin-auth.forwardauth.address=http://core:8200/v1/admin-tools/verify
       - traefik.http.middlewares.compress.compress=true
       # SP-55 GAP-07 : mêmes routeurs que le fichier de base
       # (docker-compose.yml), adaptés aux conventions de cet overlay

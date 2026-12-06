@@ -1380,7 +1380,7 @@ def test_dockerfile_creates_and_chowns_scratch_before_switching_user(dockerfile,
 # routeurs restent bien gardés, ni que l'overlay prod ne diverge pas du
 # fichier de base sur ces noms.
 
-ADMIN_TOOL_ROUTERS = ("martin", "titiler", "grafana")
+ADMIN_TOOL_ROUTERS = ("titiler", "grafana")
 
 
 def _traefik_labels(service: dict) -> dict[str, str]:
@@ -1407,7 +1407,7 @@ def test_grafana_router_has_no_stripprefix_middleware(compose):
     service qui le DÉFINIT — Traefik fusionne les labels `@docker`
     globalement à travers tous les conteneurs, cf. docstring de
     `test_admin_auth_forwardauth_middleware_defined_exactly_once` — donc un
-    `strip-admin-grafana` déclaré sur `martin` mais référencé par le
+    `strip-admin-grafana` déclaré sur `core` mais référencé par le
     routeur `grafana` échapperait à un scan limité à `otel-lgtm`) ne doit
     être référencé par le routeur grafana."""
     all_labels = {
@@ -1433,7 +1433,7 @@ def test_grafana_router_has_no_stripprefix_middleware(compose):
 @pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
 @pytest.mark.parametrize("tool", ADMIN_TOOL_ROUTERS)
 def test_admin_tool_router_is_gated_by_admin_auth(compose, tool):
-    """Les trois outils (martin, titiler, grafana) doivent tous passer par
+    """Les deux outils (titiler, grafana) doivent tous passer par
     le même gate — un routeur qui perdrait `admin-auth@docker` de sa liste
     de middlewares deviendrait accessible sans authentification admin,
     silencieusement (Traefik ne refuse pas de démarrer pour ça)."""
@@ -1449,7 +1449,7 @@ def test_admin_tool_router_is_gated_by_admin_auth(compose, tool):
 @pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
 def test_admin_auth_forwardauth_middleware_defined_exactly_once(compose):
     """Le middleware `admin-auth` (forwardauth) n'est déclaré que sur le
-    service `martin` — titiler/grafana le RÉFÉRENCENT
+    service `core` (toujours présent, et cible elle-même du forwardAuth) — titiler/grafana le RÉFÉRENCENT
     (`admin-auth@docker` dans leurs `middlewares`) sans le redéfinir.
     Compose fusionne les labels Traefik globalement à travers tous les
     services d'un même provider (`@docker`) : une redéfinition sur un
@@ -1463,12 +1463,12 @@ def test_admin_auth_forwardauth_middleware_defined_exactly_once(compose):
         labels = _traefik_labels(service)
         if "traefik.http.middlewares.admin-auth.forwardauth.address" in labels:
             defining_services[name] = labels["traefik.http.middlewares.admin-auth.forwardauth.address"]
-    assert list(defining_services) == ["martin"], (
+    assert list(defining_services) == ["core"], (
         f"le middleware admin-auth.forwardauth.address doit être défini "
-        f"exactement une fois, sur le service martin — trouvé sur : "
+        f"exactement une fois, sur le service core — trouvé sur : "
         f"{sorted(defining_services)} ({compose.name})"
     )
-    address = defining_services["martin"]
+    address = defining_services["core"]
     assert address.endswith("/admin-tools/verify"), (
         f"admin-auth.forwardauth.address ({compose.name}) doit cibler "
         f"/admin-tools/verify, a trouvé : {address!r}"
@@ -1839,11 +1839,19 @@ def test_prod_traefik_command_also_enables_file_provider():
     )
 
 
+@pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
+def test_martin_is_gone(compose):
+    """GEO-23 : Martin se connectait en propriétaire (RLS et masquage contournés) et
+    auto-publiait toutes les tables, pour aucun usage produit depuis SP-24."""
+    assert "martin" not in services(compose)
+    assert not (REPO / "martin-config.yaml").exists()
+
+
 def test_dev_tooling_host_ports_bind_loopback_only():
-    """REV-274d : Grafana (Viewer anonyme), OTLP, Martin et TiTiler ne
+    """REV-274d : Grafana (Viewer anonyme), OTLP et TiTiler ne
     doivent pas être joignables depuis le réseau sur un poste de dev."""
     svc = services(BASE)
-    for name in ("martin", "titiler", "otel-lgtm"):
+    for name in ("titiler", "otel-lgtm"):
         for port in svc[name].get("ports", []):
             assert str(port).startswith("127.0.0.1:"), f"{name}: port {port!r} exposé sur 0.0.0.0"
 
@@ -1900,7 +1908,6 @@ CSP_DYNAMIC_ROUTERS = (
     (BASE, "shell"),
     (BASE, "seo-static"),
     (BASE, "seo-bots"),
-    (BASE, "martin"),
     (BASE, "titiler"),
     # grafana volontairement absent : ses scripts en ligne seraient bloqués
     # (P17.05, test_grafana_router_is_not_under_dynamic_csp).
@@ -1908,7 +1915,6 @@ CSP_DYNAMIC_ROUTERS = (
     (PROD, "shell"),
     (PROD, "seo-static"),
     (PROD, "seo-bots"),
-    (PROD, "martin"),
     (PROD, "titiler"),
     (PROD, "keycloak"),
 )
@@ -2231,7 +2237,7 @@ def test_slo_rules_cover_the_four_documented_slos_and_are_active():
     rules_by_uid = {r["uid"]: r for r in slo_group["rules"]}
     expected = {
         "slo-api-features-latency-p95": 200,
-        "slo-martin-tiles-latency-p95": 0.05,
+        "slo-core-tiles-latency-p95": 300,
         "slo-jobs-backlog": 50,
         "slo-api-5xx-rate": 0.01,
     }
@@ -2287,7 +2293,7 @@ def test_http_label_filters_match_real_routes():
 # séries disparaissent (core/worker/cdc-worker arrêtés, export OTLP cassé).
 NO_DATA_OK_RULES = {
     "slo-api-features-latency-p95": "aucun trafic Features = rien à mesurer",
-    "slo-martin-tiles-latency-p95": "aucun trafic de tuiles = rien à mesurer",
+    "slo-core-tiles-latency-p95": "aucun trafic de tuiles = rien à mesurer",
     "test-alert-always-firing": "règle de démonstration, en pause",
 }
 
@@ -2771,12 +2777,11 @@ def test_env_example_dev_env_and_localhost_s3_are_labelled_dev_only():
         assert "DEV UNIQUEMENT" in window, key
 
 
-def test_core_start_period_covers_migrations_and_martin_restarts():
+def test_core_start_period_covers_migrations():
     """REV-320 : le cœur applique Alembic avant de servir (90 s observé sur base
-    vide) ; Martin, dans le fichier de base seul, doit aussi redémarrer."""
+    vide)."""
     start = services(BASE)["core"]["healthcheck"]["start_period"]
     assert int(str(start).rstrip("s")) >= 180, start
-    assert services(BASE)["martin"].get("restart") == "unless-stopped"
 
 
 def test_playbook_forwards_the_public_s3_host_to_the_installer():
