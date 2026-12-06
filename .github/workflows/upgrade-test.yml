@@ -17,6 +17,11 @@ on:
       to: {type: string, required: true, default: main}
       image_tag: {type: string, required: true, default: edge}
 
+# Deux `edge` rapprochés : seul le dernier est testé (l'image :edge est mouvante).
+concurrency:
+  group: upgrade-${{ github.event_name }}-${{ github.event_name == 'workflow_run' && 'edge' || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'workflow_run' }}
+
 jobs:
   upgrade:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'

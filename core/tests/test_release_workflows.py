@@ -449,7 +449,14 @@ def test_release_runs_the_upgrade_test_from_v0_2_and_from_the_previous_release()
     assert up["uses"] == "./.github/workflows/upgrade-test.yml"
     assert up["strategy"]["matrix"]["from"] == "${{ fromJSON(needs.prev-tags.outputs.froms) }}"
     assert up["with"]["image_tag"] == "${{ github.ref_name }}"
-    assert "upgrade-test" in jobs["github-release"]["needs"]
+    rel = jobs["github-release"]
+    assert "upgrade-test" in rel["needs"]
+    cond = rel["if"]  # consultatif par défaut ; bloquant si UPGRADE_GATE_BLOCKING == 'true'
+    assert "!cancelled()" in cond and "UPGRADE_GATE_BLOCKING != 'true'" in cond
+    assert "needs.pin-digests.result == 'success'" in cond
+    assert "needs.helm-chart.result == 'success'" in cond
+    assert "needs.upgrade-test.result == 'failure'" in cond
+    assert "continue-on-error" not in up
     # Un appelant ne peut pas accorder moins que le job appelé.
     called = _load("upgrade-test.yml")["jobs"]["upgrade"]["permissions"]
     for perm, level in called.items():

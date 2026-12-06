@@ -62,6 +62,10 @@ d'une app ; le pied de page affiche la nouvelle version.
 création de la base Grafana ; sur un volume `otel-lgtm-data` existant, `admin/admin` reste en
 vigueur. Le changer : `$COMPOSE exec otel-lgtm grafana cli --homepath /otel-lgtm/grafana admin reset-admin-password "$(grep '^GRAFANA_ADMIN_PASSWORD=' .env | cut -d= -f2-)"`.
 
+Après une **restauration manuelle** suite à un échec, le marqueur `.upgrade-in-progress` reste (il
+ferait traiter la relance comme une reprise) : `./scripts/upgrade.sh --abandon` le lève, avec les
+`*.prev` périmés.
+
 ## 4. Revenir en arrière
 
 Les images se rétrogradent, **le schéma de base non** : `core` a déjà appliqué

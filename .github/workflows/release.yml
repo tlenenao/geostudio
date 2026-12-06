@@ -348,8 +348,16 @@ jobs:
 
   # OPS-05 : la Release GitHub porte ce qu'un opérateur doit pouvoir vérifier sans CI :
   # notes (CHANGELOG), compose épinglé par digest (consommé par install.sh/upgrade.sh), SBOM, chart.
+  # La porte de montée est consultative (son échec ne bloque pas) tant que la variable de dépôt
+  # UPGRADE_GATE_BLOCKING n'est pas 'true' (à poser après un premier passage vert sur main).
+  # Un job `uses:` n'accepte pas continue-on-error : d'où le `if:` explicite.
   github-release:
     needs: [pin-digests, helm-chart, upgrade-test]
+    if: >-
+      ${{ !cancelled() && needs.pin-digests.result == 'success'
+      && needs.helm-chart.result == 'success'
+      && (needs.upgrade-test.result == 'success'
+      || (needs.upgrade-test.result == 'failure' && vars.UPGRADE_GATE_BLOCKING != 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

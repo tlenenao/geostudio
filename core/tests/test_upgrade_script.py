@@ -270,3 +270,42 @@ def test_upgrade_writes_compose_file_only_after_the_backup(upgrade_workdir):
 def test_upgrade_usage_documents_the_unpinned_opt_in(upgrade_workdir):
     result, _, _ = _run(upgrade_workdir)
     assert "GEOSTUDIO_ALLOW_UNPINNED=1" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("current", "target", "ok"),
+    [
+        ("v0.6.0-rc1", "v0.6.0", True),
+        ("v0.6.0", "v0.6.0-rc1", False),
+        ("v0.6.0-rc1", "v0.6.0-rc2", True),
+        ("v0.6.0-rc2", "v0.6.0-rc1", False),
+        ("v0.5.0", "v0.6.0-rc1", True),
+        ("v0.6.0-rc1", "v0.5.0", False),
+    ],
+)
+def test_upgrade_downgrade_guard_follows_semver_prereleases(upgrade_workdir, current, target, ok):
+    work, _ = upgrade_workdir
+    (work / ".env").write_text(f"GEOSTUDIO_VERSION={current}\n")
+    result, _, _ = _run(upgrade_workdir, target)
+    assert ("Rétrogradation" not in result.stderr) is ok, result.stderr
+
+
+def test_upgrade_abandon_lifts_the_marker_and_stale_prev_files(upgrade_workdir):
+    work, _ = upgrade_workdir
+    (work / ".upgrade-in-progress").write_text("from=v0.2.0\ntarget=v0.4.0\nbackup=x\n")
+    (work / "docker-compose.digests.yml.prev").write_text("old")
+    refused, _, _ = _run(upgrade_workdir, "v0.5.0")
+    assert refused.returncode == 1 and "--abandon" in refused.stderr
+    result, _, _ = _run(upgrade_workdir, "--abandon")
+    assert result.returncode == 0
+    assert not (work / ".upgrade-in-progress").exists()
+    assert not (work / "docker-compose.digests.yml.prev").exists()
+
+
+def test_a_fresh_upgrade_discards_a_stale_prev_file(upgrade_workdir):
+    work, _ = upgrade_workdir
+    (work / "docker-compose.digests.yml.prev").write_text("# stale\n")
+    (work / "docker-compose.digests.yml").write_text("# current\n")
+    result, _, _ = _run(upgrade_workdir, "v0.4.0", FAKE_PULL_RC="1")
+    assert result.returncode == 1
+    assert (work / "docker-compose.digests.yml").read_text() == "# current\n"

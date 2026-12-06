@@ -6,7 +6,8 @@
 # Version sans Release GitHub (edge) : GEOSTUDIO_ALLOW_UNPINNED=1 (images tirées par tag).
 # Rétrogradation refusée sauf GEOSTUDIO_ALLOW_DOWNGRADE=1. Délai d'attente du cœur :
 # GEOSTUDIO_WAIT_TRIES (60 essais de 5 s). Une montée interrompue laisse .upgrade-in-progress :
-# relancer la même commande reprend sans nouvelle sauvegarde.
+# relancer la même commande reprend sans nouvelle sauvegarde ;
+# après une restauration manuelle : scripts/upgrade.sh --abandon.
 # Montée supportée depuis v0.2.0 (D14). Aucun retour arrière automatique après le redémarrage :
 # une migration appliquée ne se défait pas sans restauration
 # (docs/runbooks/2026-07-24-restauration-sauvegardes.md).
@@ -15,6 +16,12 @@ cd "$(dirname "$0")/.."
 # shellcheck source=scripts/lib/common.sh
 . scripts/lib/common.sh
 
+if [ "${1:-}" = "--abandon" ]; then
+  # À utiliser APRÈS une restauration manuelle (runbook) : lève le marqueur et les .prev périmés.
+  rm -f .upgrade-in-progress docker-compose.digests.yml.prev docker-compose.pitr-digests.yml.prev
+  echo "✓ Montée abandonnée : marqueur levé (l'état doit avoir été restauré à la main)."
+  exit 0
+fi
 TARGET="${1:-}"
 [ -n "$TARGET" ] || { echo "usage : scripts/upgrade.sh <vX.Y.Z|edge>  (edge : GEOSTUDIO_ALLOW_UNPINNED=1)" >&2; exit 2; }
 [ -f .env ] || { echo "✗ .env absent : ce dépôt n'est pas une instance installée (scripts/install.sh)." >&2; exit 1; }
@@ -25,7 +32,7 @@ RESUME=0
 if [ -f "$MARKER" ]; then
   mtarget="$(sed -n 's/^target=//p' "$MARKER")"
   if [ "$mtarget" != "$TARGET" ]; then
-    echo "✗ Une montée vers ${mtarget} est en cours (${MARKER}) : la relancer (scripts/upgrade.sh ${mtarget}) ou la restaurer avant d'en viser une autre." >&2
+    echo "✗ Une montée vers ${mtarget} est en cours (${MARKER}) : la relancer (scripts/upgrade.sh ${mtarget}) ou, après restauration manuelle, lever le marqueur : scripts/upgrade.sh --abandon." >&2
     exit 1
   fi
   CURRENT="$(sed -n 's/^from=//p' "$MARKER")"
@@ -37,9 +44,22 @@ case "$CURRENT" in
     echo "✗ Montée supportée depuis v0.2.0 (D14) ; version actuelle : ${CURRENT:-inconnue}." >&2
     exit 1 ;;
 esac
-# Rétrogradation : une migration appliquée ne se défait pas (comparaison seulement entre vX.Y.Z).
+# Rétrogradation : une migration appliquée ne se défait pas (comparaison seulement entre vX.Y.Z,
+# semver : la version finale est postérieure à ses pré-releases, rc1 < rc2 < final).
+semver_lt() { # $1 < $2 ?
+  local a="${1#v}" b="${2#v}" ca cb
+  ca="${a%%-*}"; cb="${b%%-*}"
+  if [ "$ca" != "$cb" ]; then
+    [ "$(printf '%s\n%s\n' "$ca" "$cb" | sort -V | head -n 1)" = "$ca" ]
+    return
+  fi
+  [ "$a" = "$b" ] && return 1
+  [ "$a" != "$ca" ] || return 1                    # a final, b pré-release : a > b
+  [ "$b" = "$cb" ] && return 0                     # a pré-release, b final : a < b
+  [ "$(printf '%s\n%s\n' "$a" "$b" | sort -V | head -n 1)" = "$a" ]  # rc1 / rc2
+}
 if [ "$RESUME" = 0 ] && [[ "$TARGET" =~ ^v[0-9] && "$CURRENT" =~ ^v[0-9] ]] \
-   && [ "$(printf '%s\n%s\n' "${CURRENT#v}" "${TARGET#v}" | sort -V | head -n 1)" != "${CURRENT#v}" ] \
+   && semver_lt "$TARGET" "$CURRENT" \
    && [ "${GEOSTUDIO_ALLOW_DOWNGRADE:-0}" != 1 ]; then
   echo "✗ Rétrogradation ${CURRENT} → ${TARGET} refusée (les migrations ne se défont pas) ; GEOSTUDIO_ALLOW_DOWNGRADE=1 pour la forcer." >&2
   exit 1
@@ -81,6 +101,8 @@ echo "── Images de ${TARGET} ──"
 # fetch_digests efface les fichiers épinglés en cas d'échec : on garde l'état précédent.
 # Les .prev ne sont supprimés qu'après un `up` sain : un `pull` en échec doit tout restaurer.
 for f in docker-compose.digests.yml docker-compose.pitr-digests.yml; do
+  # Montée neuve (pas une reprise) : un .prev ancien serait celui d'une montée abandonnée.
+  if [ "$RESUME" = 0 ]; then rm -f "$f.prev"; fi
   if [ -f "$f" ] && [ ! -f "$f.prev" ]; then cp "$f" "$f.prev"; fi
 done
 restore_previous() {
