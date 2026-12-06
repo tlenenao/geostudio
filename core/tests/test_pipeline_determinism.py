@@ -451,3 +451,70 @@ def test_collection_and_export_writers_read_the_stable_order(monkeypatch, tmp_pa
     kw = {"s3_client": object(), "exports_bucket": "b"} if op == "writer.export" else {}
     runtime.run_pipeline(None, payload=payload, base_uri=str(tmp_path), **_RUN, **kw)
     assert [i for (i,) in seen] == list(range(101))
+
+
+# ----------------------------------------- m2 (revue T7/T8 fix2) : sampler random sur la clé
+
+
+def test_sampler_random_hashes_the_stable_key_in_run_and_preview(monkeypatch, tmp_path):
+    """Une colonne ajoutée en amont (derive) ne change pas l'échantillon ; aperçu = run."""
+    from app.configs.schemas import PipelinePayload
+    from app.pipelines import runtime
+    from app.pipelines.registries import READERS, WRITERS
+
+    monkeypatch.setitem(READERS, "reader.connector.rest", _shuffled_reader)
+    seen: list = []
+    monkeypatch.setitem(WRITERS, "writer.topojson", _recording_writer(seen))
+    sampler = {"id": "p", "kind": "transform", "op": "transform.sampler",
+               "params": {"mode": "random", "value": 10, "seed": 3}}  # fmt: skip
+
+    def payload(*middle):
+        nodes = [{"id": "r", "kind": "reader", "op": "reader.connector.rest",
+                  "params": {"baseUrl": "https://x.test"}}, *middle, sampler, _WRITER]  # fmt: skip
+        pairs = enumerate(zip(nodes, nodes[1:], strict=False))
+        edges = [{"id": f"e{i}", "from": a["id"], "to": b["id"]} for i, (a, b) in pairs]
+        return PipelinePayload.model_validate({"nodes": nodes, "edges": edges})
+
+    samples = []
+    for middle in [(), (_DERIVE,)]:
+        runtime.run_pipeline(None, payload=payload(*middle), base_uri=str(tmp_path), **_RUN)
+        run_ids = sorted(i for i, _ in seen)
+        rows = runtime.preview_pipeline(session=None, payload=payload(*middle), up_to="p",
+                                        base_uri=str(tmp_path), **_RUN)  # fmt: skip
+        assert sorted(r["id"] for r in rows) == run_ids
+        samples.append(run_ids)
+    assert samples[0] == samples[1]
+
+
+# ----------------------------------- m1 (revue T7/T8 fix2) : ORDER BY d'une vue triée conservé
+
+
+def test_sorted_view_order_survives_projection_filter_and_limit_on_many_rows():
+    """Writers et op `execute` lisent `_Orders.sorted_view` en supposant que DuckDB conserve
+    l'ORDER BY de la vue dans la requête englobante (vrai en 1.5.5, non contractuel) : 300 000
+    lignes mélangées, 4 threads — une montée de version qui casse l'hypothèse fait rougir."""
+    from app.configs.schemas import PipelineNode
+    from app.pipelines.runtime import _Orders
+
+    c = duckdb.connect(":memory:")
+    try:
+        c.execute("SET threads = 4")
+        c.execute(
+            "CREATE TEMP TABLE t AS SELECT id, id % 13 AS g, md5(id::VARCHAR) AS s "
+            "FROM range(300000) r(id) ORDER BY random()"
+        )
+        node = PipelineNode.model_validate(
+            {"id": "r", "kind": "reader", "op": "reader.connector.rest", "params": {}}
+        )
+        orders = _Orders(c, [node], [], {"r": "t"}, verify=True)
+        assert orders.sorted_view("r", "v") == "v"
+        physical = [i for (i,) in c.execute("SELECT id FROM t LIMIT 1000").fetchall()]
+        assert physical != sorted(physical)  # sans tri, l'ordre se voit
+        for q, want in [
+            ("SELECT id, s FROM v", list(range(300000))),
+            ("SELECT id FROM v WHERE g <> 0", [i for i in range(300000) if i % 13]),
+            ("SELECT id FROM v LIMIT 250001", list(range(250001))),
+        ]:
+            assert [r[0] for r in c.execute(q).fetchall()] == want, q
+    finally:
+        c.close()

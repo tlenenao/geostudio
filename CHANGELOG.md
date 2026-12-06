@@ -19,8 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`[403] scope OAuth « mcp:write » requis`). The built-in copilot requests it. `install.sh`
   creates the scope on existing instances; run it again after upgrading.
 - **Deterministic pipeline sampling and write order** (DATA-02). `transform.sampler` `random`
-  now draws a different sample for a given seed (seeded hash of the row instead of reservoir
-  sampling; reproducible for a given DuckDB version, a DuckDB upgrade may change it).
+  now draws a different sample for a given seed (seeded hash of the stable key — first column
+  when unique —, else of the whole row, instead of reservoir sampling; reproducible for a given DuckDB version, a DuckDB upgrade may change it).
   `first` and `everyNth` follow the upstream `transform.sort` order (carried through filters,
   attribute calculations and 1:1 geometry transforms; a Hilbert order stays the one computed
   on the geometry at sort time), otherwise the stable key (first

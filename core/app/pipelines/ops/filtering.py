@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.expr_validation import validate_bounded_expr
-from app.pipelines.ordering import STABLE_SRC, OrderArg, numbered, stable_order
+from app.pipelines.ordering import STABLE_SRC, Order, OrderArg, numbered, stable_order
 from app.pipelines.units import (
     DistanceUnit,
     meters_distance_sql,
@@ -40,7 +40,12 @@ class TransformSamplerParams(BaseModel):
 
     mode: Literal["first", "random", "everyNth"] = "first"
     value: int = Field(..., ge=1)
-    seed: int = 42
+    seed: int = Field(
+        42,
+        description="Graine du tirage random : même graine, même échantillon (hash de la clé "
+        "stable — 1re colonne unique — sinon de la ligne entière ; peut changer avec la "
+        "version de DuckDB).",
+    )
 
 
 class TransformNeighborFinderParams(BaseModel):
@@ -84,18 +89,24 @@ def compile_sampler(
     src = _qi(input_view)
     # DATA-02 : ORDER BY ... LIMIT = top-N (tas de n lignes), jamais un tri complet.
     # `first`/`everyNth` : ordre hérité de l'amont (transform.sort), sinon clé stable.
-    # `random` : hash graine de la ligne entière — indépendant de l'ordre d'entrée, du nombre
-    # de threads et de la présence d'une clé (aperçu = run) ; l'ordre stable départage les
-    # collisions. Reproductible pour une version de DuckDB donnée (`hash` n'est pas garanti
-    # stable entre versions).
+    # `random` : hash graine de la clé stable quand l'entrée en a une (le runtime la vérifie,
+    # aperçu compris : aperçu = run), sinon de la ligne entière — indépendant de l'ordre
+    # d'entrée, du nombre de threads et des colonnes ajoutées en amont (clé présente) ; l'ordre
+    # stable départage les collisions. Reproductible pour une version de DuckDB donnée (`hash`
+    # n'est pas garanti stable entre versions).
     if p.mode == "first":
         order = stable_order(input_order)
         return f"SELECT {STABLE_SRC}.* FROM {src} {STABLE_SRC} ORDER BY {order} LIMIT {p.value}"
     if p.mode == "random":
-        order = stable_order(input_order)
+        resolved = input_order() if callable(input_order) else input_order
+        hashed = STABLE_SRC
+        if isinstance(resolved, Order) and resolved.tie and not resolved.keys:
+            hashed = resolved.tie
+        elif isinstance(resolved, str) and resolved:
+            hashed = f"{STABLE_SRC}.{resolved}"
         return (
             f"SELECT {STABLE_SRC}.* FROM {src} {STABLE_SRC} "
-            f"ORDER BY hash({STABLE_SRC}, {p.seed}), {order} LIMIT {p.value}"
+            f"ORDER BY hash({hashed}, {p.seed}), {stable_order(resolved)} LIMIT {p.value}"
         )
     return (
         f'SELECT * EXCLUDE ("__i") FROM {numbered(src, _I, input_order)} '

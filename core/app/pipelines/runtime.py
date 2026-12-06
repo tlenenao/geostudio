@@ -880,7 +880,7 @@ class _Orders:
         self.view_by_node = view_by_node
         self.verify = verify
         self._by_node: dict[str, Order | None] = {}
-        self._by_view: dict[str, Order | None] = {}
+        self._by_view: dict[str | tuple[str, str], Order | None] = {}
 
     def _is_table(self, view: str) -> bool:
         return bool(
@@ -941,6 +941,17 @@ class _Orders:
                 order = Order(tie=f"{STABLE_SRC}.{key}")
             self._by_view[view] = order
         return self._by_view[view]
+
+    def key_of(self, node_id: str) -> Order | None:
+        """Clé stable de la sortie de `node_id`, vérifiée même sur une VIEW et en aperçu
+        (sampler random : l'échantillon hache la clé, il doit être le même en aperçu et en
+        run ; le `count(DISTINCT)` rejoue la chaîne, que le tirage lit en entier de toute
+        façon)."""
+        view = self.view_by_node[node_id]
+        if (view, "key") not in self._by_view:
+            key = stable_key(self.conn, _qi(view))
+            self._by_view[(view, "key")] = Order(tie=f"{STABLE_SRC}.{key}") if key else None
+        return self._by_view[(view, "key")]
 
     def of(self, node_id: str) -> Order | None:
         if node_id in self._by_node:
@@ -1123,7 +1134,12 @@ def _execute_transform_chain(
                 # compilation la lit (spatialJoin `all` n'en lit aucune, countWithin une seule).
                 input_order = join_order = None
                 if contract.needs_order:
-                    input_order = partial(orders.of, pred_id)
+                    input_order = partial(
+                        orders.key_of
+                        if node.op == "transform.sampler" and node.params.get("mode") == "random"
+                        else orders.of,
+                        pred_id,
+                    )
                     join_order = (
                         partial(orders.of, secondary_pred)
                         if secondary_pred is not None
