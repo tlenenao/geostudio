@@ -6,8 +6,13 @@ docker compose up` (l'overlay digests s'ajoute à COMPOSE_FILE de .env : un `-f`
 l'overlay d'entrée réseau). Les digests viennent des fichiers
 `<image>.digest` écrits par `_build-and-push.yml` — jamais écrits à la main.
 Depuis OPS-04 les images vivent dans la base ET la prod : les deux sont lues.
+N'y passer QUE des compose toujours chargés (base, prod, entrée réseau) : un service déclaré ici
+existe même sans sa surcouche (revue T11 : pg-wal-ship fantôme sans PITR). L'épinglage de la
+surcouche PITR est dérivé à l'installation (scripts/lib/common.sh, pin_pitr_overlay).
+La 1re ligne porte la version (`# geostudio-version: vX.Y.Z`) : verify-images.sh refuse un fichier
+d'une autre version que GEOSTUDIO_VERSION (montée de version sans re-téléchargement).
 
-Usage : pin_compose_digests.py <dossier digests> <sortie.yml> <compose>..."""
+Usage : pin_compose_digests.py <version> <dossier digests> <sortie.yml> <compose>..."""
 
 import pathlib
 import sys
@@ -50,9 +55,11 @@ def build_override(prod: dict, digests: dict[str, str]) -> str:
 
 
 def main() -> int:
-    digests_dir, out, *composes = map(pathlib.Path, sys.argv[1:])
+    version = sys.argv[1]
+    digests_dir, out, *composes = map(pathlib.Path, sys.argv[2:])
     digests = {p.stem: p.read_text().strip() for p in digests_dir.glob("*.digest")}
-    out.write_text(build_override(load_services(composes), digests))
+    header = f"# geostudio-version: {version}\n"
+    out.write_text(header + build_override(load_services(composes), digests))
     return 0
 
 

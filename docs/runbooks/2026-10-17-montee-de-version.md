@@ -48,15 +48,17 @@ ce mode (le tunnel est alors retiré par `--remove-orphans`).
 
 ```bash
 sed -i 's/^GEOSTUDIO_VERSION=.*/GEOSTUDIO_VERSION=vX.Y.Z/' .env
-$COMPOSE pull
-$COMPOSE up -d --remove-orphans   # retire les services sortis de la stack (Martin, v0.2.1)
+./scripts/install.sh   # idempotent : compose épinglé de vX.Y.Z, signatures, pull, up -d --remove-orphans
 ```
 
-Relancer ensuite `./scripts/install.sh` (idempotent) si la version cible
-modifie le realm Keycloak : Keycloak n'importe le fichier realm qu'au tout
-premier démarrage, l'installeur resynchronise les réglages qui comptent
-(URLs de redirection, comptes de démonstration désactivés, flux mot de passe
-fermé sur le client du shell).
+**Ne pas** se contenter de `$COMPOSE pull && $COMPOSE up -d` : `docker-compose.digests.yml`
+(dans `COMPOSE_FILE`) épingle les images par digest et l'emporte sur `GEOSTUDIO_VERSION` — les
+anciennes images resteraient en place, sans erreur. L'installeur re-télécharge ce fichier pour la
+nouvelle version ; sa 1re ligne porte la version (`head -1 docker-compose.digests.yml` doit
+afficher `# geostudio-version: vX.Y.Z`) et `scripts/verify-images.sh vX.Y.Z` refuse un fichier
+d'une autre version. L'installeur resynchronise aussi le realm Keycloak (Keycloak n'importe le
+fichier realm qu'au tout premier démarrage : URLs de redirection, comptes de démonstration
+désactivés, flux mot de passe fermé sur le client du shell).
 
 ## 3. Vérifier
 

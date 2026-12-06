@@ -34,12 +34,13 @@ env_value() {
 # 0 = épinglé ; 2 = absent mais GEOSTUDIO_ALLOW_UNPINNED=1 (images tirées par tag) ; 1 = échec.
 fetch_digests() {
   local url="https://github.com/tlenenao/geostudio/releases/download/${1}/docker-compose.digests.yml"
+  command -v curl >/dev/null || { echo "✗ curl introuvable : installez-le (apt install curl) puis relancez." >&2; return 1; }
   if curl -fsSL -o docker-compose.digests.yml.new "$url"; then
     mv -f docker-compose.digests.yml.new docker-compose.digests.yml
     echo "✓ Images épinglées par digest (docker-compose.digests.yml de ${1})."
     return 0
   fi
-  rm -f docker-compose.digests.yml.new docker-compose.digests.yml
+  rm -f docker-compose.digests.yml.new docker-compose.digests.yml docker-compose.pitr-digests.yml
   if [ "${GEOSTUDIO_ALLOW_UNPINNED:-0}" = "1" ]; then
     echo "⚠ Compose épinglé introuvable pour ${1} : images tirées par tag (GEOSTUDIO_ALLOW_UNPINNED=1)." >&2
     return 2
@@ -49,10 +50,23 @@ fetch_digests() {
   return 1
 }
 
+# pg-wal-ship (surcouche PITR) tourne sur l'image backup : épinglé au même digest, dans un fichier
+# chargé seulement avec la surcouche (dans docker-compose.digests.yml, le service existerait sans
+# elle : conteneur fantôme). $1 = version.
+pin_pitr_overlay() {
+  local img
+  img="$(awk '/^  backup:$/ { f = 1; next } f && $1 == "image:" { print $2; exit }' docker-compose.digests.yml)"
+  [ -n "$img" ] || { echo "✗ image backup absente de docker-compose.digests.yml" >&2; return 1; }
+  printf '# geostudio-version: %s\nservices:\n  pg-wal-ship:\n    image: %s\n' "$1" "$img" >docker-compose.pitr-digests.yml
+}
+
 # AUD-113 : signature cosign keyless de chaque image, par digest si le compose épinglé existe.
+# Opt-out explicite (GEOSTUDIO_VERIFY_SIGNATURES=0) persisté dans .env : une relance le garde.
 verify_signatures() {
-  if [ "${GEOSTUDIO_VERIFY_SIGNATURES:-${INSTALL_VERIFY_SIGNATURES:-1}}" != "1" ]; then
-    echo "⚠ Vérification des signatures cosign désactivée (GEOSTUDIO_VERIFY_SIGNATURES=0)." >&2
+  local want="${GEOSTUDIO_VERIFY_SIGNATURES:-${INSTALL_VERIFY_SIGNATURES:-}}"
+  [ -z "$want" ] || set_env_var GEOSTUDIO_VERIFY_SIGNATURES "$want"
+  if [ "${want:-$(env_value GEOSTUDIO_VERIFY_SIGNATURES)}" = "0" ]; then
+    echo "⚠ Vérification des signatures cosign désactivée (GEOSTUDIO_VERIFY_SIGNATURES=0 dans .env)." >&2
     return 0
   fi
   bash scripts/verify-images.sh "$1" || {

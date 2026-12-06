@@ -143,7 +143,7 @@ choose_ingress() {
   IFS=: read -ra extra <<<"$(env_value COMPOSE_FILE)"
   for f in "${extra[@]}"; do
     case "$f" in
-      ""|docker-compose.yml|docker-compose.prod.yml|docker-compose.digests.yml|deploy/ingress/*) ;;
+      ""|docker-compose.yml|docker-compose.prod.yml|docker-compose.digests.yml|docker-compose.pitr-digests.yml|deploy/ingress/*) ;;
       *)
         # Fichier disparu : le garder ferait échouer toute commande compose, y compris cette relance.
         [ -f "$f" ] || { echo "⚠ COMPOSE_FILE : $f n'existe plus, entrée retirée" >&2; continue; }
@@ -309,6 +309,12 @@ pin_and_verify_images() {
   [ "$rc" = 1 ] && exit 1
   if [ "$rc" = 0 ]; then
     COMPOSE_FILES_LIST+=(docker-compose.digests.yml)
+    case " ${COMPOSE_FILES_LIST[*]} " in
+      *" deploy/pitr/docker-compose.pitr.yml "*)
+        pin_pitr_overlay "$v" || exit 1
+        COMPOSE_FILES_LIST+=(docker-compose.pitr-digests.yml) ;;
+      *) rm -f docker-compose.pitr-digests.yml ;;
+    esac
     compose_cmd
     persist_compose_settings
   fi

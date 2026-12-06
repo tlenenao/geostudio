@@ -24,14 +24,19 @@
 # `install.sh` le fait par défaut : il télécharge le docker-compose.digests.yml de la Release,
 # l'ajoute à COMPOSE_FILE et vérifie chaque image par digest avant tout démarrage.
 # Échappatoires explicites : GEOSTUDIO_ALLOW_UNPINNED=1 (version sans Release, images par tag),
-# GEOSTUDIO_VERIFY_SIGNATURES=0 (alias historique : INSTALL_VERIFY_SIGNATURES=0).
+# GEOSTUDIO_VERIFY_SIGNATURES=0 (alias historique : INSTALL_VERIFY_SIGNATURES=0), persisté dans
+# .env. Le fichier porte sa version en 1re ligne : verify-images.sh refuse un fichier d'une autre
+# version que celle vérifiée. Avec la surcouche PITR, install.sh dérive
+# docker-compose.pitr-digests.yml (pg-wal-ship = image backup, même digest).
+# Limite : le fichier lui-même n'est pas signé (HTTPS GitHub) ; un fichier remplacé par
+# d'anciens digests signés (rétrogradation) passerait la vérification.
 ```
 
 Équivalent manuel pour une image :
 
 ```bash
 cosign verify \
-  --certificate-identity-regexp '^https://github.com/tlenenao/geostudio/\.github/workflows/' \
+  --certificate-identity-regexp '^https://github\.com/tlenenao/geostudio/\.github/workflows/(release|_build-and-push|publish-edge)\.yml@refs/(tags/v.+|heads/main)$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   ghcr.io/tlenenao/geostudio-core:vX.Y.Z
 ```

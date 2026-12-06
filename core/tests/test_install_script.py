@@ -174,8 +174,11 @@ echo "curl $*" >> "$FAKE_BIN_LOG"
 [ "${FAKE_CURL_FAIL:-0}" = "1" ] && exit 22
 out=""; prev=""
 for a in "$@"; do [ "$prev" = "-o" ] && out="$a"; prev="$a"; done
-img=ghcr.io/tlenenao/geostudio-core
-[ -n "$out" ] && printf 'services:\n  core:\n    image: %s@sha256:%064d\n' "$img" 0 > "$out"
+v=$(printf '%s' "$*" | sed -n 's|.*/download/\([^/]*\)/.*|\1|p')
+img=ghcr.io/tlenenao/geostudio
+[ -n "$out" ] && printf '%s\n' "# geostudio-version: $v" services: \
+  "  backup:" "    image: $img-backup@sha256:$(printf %064d 1)" \
+  "  core:" "    image: $img-core@sha256:$(printf %064d 0)" > "$out"
 exit 0
 """
 
@@ -1116,6 +1119,7 @@ def test_install_rerun_keeps_compose_files_it_does_not_manage(install_workdir, f
     assert compose_file == [
         "COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:deploy/ingress/tailscale.yml"
         ":deploy/pitr/docker-compose.pitr.yml:docker-compose.digests.yml"
+        ":docker-compose.pitr-digests.yml"
     ]
     assert "-f deploy/pitr/docker-compose.pitr.yml" in log
 
@@ -1219,3 +1223,70 @@ def test_install_rerun_does_not_duplicate_the_digests_overlay(install_workdir, f
     env = (install_workdir / ".env").read_text().splitlines()
     line = next(x for x in env if x.startswith("COMPOSE_FILE="))
     assert line.count("docker-compose.digests.yml") == 1
+
+
+def test_install_pins_pg_wal_ship_only_with_the_pitr_overlay(install_workdir, fake_bin_path):
+    """Revue T11 (I1) : sans PITR, aucun fichier ne déclare pg-wal-ship (conteneur fantôme) ; avec,
+    docker-compose.pitr-digests.yml l'épingle au digest de l'image backup, après la surcouche."""
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert not (install_workdir / "docker-compose.pitr-digests.yml").exists()
+    assert "pitr-digests" not in next(
+        x for x in _env(install_workdir) if x.startswith("COMPOSE_FILE=")
+    )
+    _seed_env(
+        install_workdir,
+        COMPOSE_FILE="docker-compose.yml:docker-compose.prod.yml:deploy/ingress/tailscale.yml"
+        ":deploy/pitr/docker-compose.pitr.yml",
+    )
+    (install_workdir / "deploy/pitr").mkdir(parents=True)
+    (install_workdir / "deploy/pitr/docker-compose.pitr.yml").write_text("services: {}\n")
+    for _ in range(2):  # relance : pas de doublon
+        result, _ = _run_install(install_workdir, fake_bin_path)
+        assert result.returncode == 0, result.stderr
+    compose_file = next(x for x in _env(install_workdir) if x.startswith("COMPOSE_FILE="))
+    assert compose_file.endswith(
+        ":deploy/pitr/docker-compose.pitr.yml:docker-compose.digests.yml:docker-compose.pitr-digests.yml"
+    )
+    pinned = (install_workdir / "docker-compose.pitr-digests.yml").read_text()
+    assert (
+        "  pg-wal-ship:\n    image: ghcr.io/tlenenao/geostudio-backup@sha256:" + "0" * 63 + "1"
+        in pinned
+    )
+
+
+def test_install_persists_the_signature_opt_out(install_workdir, fake_bin_path):
+    """Revue T11 (Minor) : l'opt-out explicite est gardé à la relance (et dit à chaque fois)."""
+    result, _ = _run_install(
+        install_workdir, fake_bin_path, extra_env={"GEOSTUDIO_VERIFY_SIGNATURES": "0"}
+    )
+    assert result.returncode == 0, result.stderr
+    assert "GEOSTUDIO_VERIFY_SIGNATURES=0" in _env(install_workdir)
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "cosign" not in log and "désactivée" in result.stderr
+
+
+def test_install_stops_with_an_actionable_message_without_cosign(install_workdir, fake_bin_path):
+    bin_dir, _ = fake_bin_path
+    (bin_dir / "cosign").unlink()
+    if shutil.which("cosign", path=os.environ["PATH"]):
+        pytest.skip("cosign réel installé sur ce poste")
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 1
+    assert "cosign introuvable" in result.stderr and "docs.sigstore.dev" in result.stderr
+    assert " up " not in log
+
+
+def test_fetch_digests_says_curl_is_missing(tmp_path):
+    result = subprocess.run(
+        [
+            "bash",
+            "-c",
+            f'source "{REPO}/scripts/lib/common.sh"; PATH=/nonexistent; fetch_digests v1',
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 1 and "curl introuvable" in result.stderr

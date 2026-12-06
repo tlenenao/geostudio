@@ -6,6 +6,7 @@ de pin ; la vérification réelle exige un run GitHub (jamais exécuté ici)."""
 import os
 import pathlib
 import re
+import shlex
 import shutil
 import stat
 import subprocess
@@ -210,12 +211,13 @@ def test_trivy_gate_blocks_on_fixable_critical():
     assert (REPO / ".trivyignore").exists()
 
 
-def _verify_images(tmp_path, *, with_digests):
+def _verify_images(tmp_path, *, with_digests, pinned_version="v9.9.9"):
     shutil.copy(REPO / "scripts/verify-images.sh", tmp_path / "verify-images.sh")
     for name in ("docker-compose.yml", "docker-compose.prod.yml"):
         shutil.copy(REPO / name, tmp_path / name)
     if with_digests:
         (tmp_path / "docker-compose.digests.yml").write_text(
+            f"# geostudio-version: {pinned_version}\n"
             "services:\n  core:\n    image: ghcr.io/tlenenao/geostudio-core@sha256:"
             + "a" * 64
             + "\n"
@@ -233,7 +235,7 @@ def _verify_images(tmp_path, *, with_digests):
         capture_output=True,
         text=True,
     )
-    return result, log.read_text()
+    return result, log.read_text() if log.exists() else ""
 
 
 def test_verify_images_checks_the_pinned_digests_when_present(tmp_path):
@@ -249,9 +251,92 @@ def test_verify_images_falls_back_to_tags_of_base_and_prod(tmp_path):
     assert "geostudio-backup:v9.9.9" in log and "geostudio-core:v9.9.9" in log
 
 
-def test_pin_digests_also_covers_the_pitr_overlay():
-    # pg-wal-ship (image backup) vit dans la surcouche PITR : sans elle, tirée par tag.
-    run = "\n".join(s.get("run", "") for s in _load("release.yml")["jobs"]["pin-digests"]["steps"])
-    assert "deploy/pitr/docker-compose.pitr.yml" in run
-    merged = load_services([REPO / "deploy/pitr/docker-compose.pitr.yml"])
-    assert "pg-wal-ship" in build_override(merged, {"geostudio-backup": "sha256:" + "b" * 64})
+def test_pinned_compose_declares_no_service_absent_from_base_and_prod(tmp_path):
+    """Revue T11 (I1) : docker-compose.digests.yml est toujours dans COMPOSE_FILE ; un service qu'il
+    déclare existe donc même sans sa surcouche (pg-wal-ship fantôme sans PITR, image backup avec
+    son ENTRYPOINT de sauvegarde). Il ne lit que base, prod et entrée réseau ; la 1re ligne porte la
+    version (I2)."""
+    step = next(
+        s
+        for s in _load("release.yml")["jobs"]["pin-digests"]["steps"]
+        if "pin_compose" in s.get("run", "")
+    )
+    args = shlex.split(step["run"].split("pin_compose_digests.py", 1)[1])
+    assert (
+        args[:2] == ["$IMAGE_TAG", "../digests"]
+        and step["env"]["IMAGE_TAG"] == "${{ github.ref_name }}"
+    )
+    assert args[3:] == [
+        "../docker-compose.yml",
+        "../docker-compose.prod.yml",
+        "../deploy/ingress/*.yml",
+    ]
+    composes = [
+        REPO / "docker-compose.yml",
+        REPO / "docker-compose.prod.yml",
+        *REPO.glob("deploy/ingress/*.yml"),
+    ]
+    names = {i.split("/")[-1].split(":")[0] for i in _own_images(load_services(composes))}
+    digests = tmp_path / "digests"
+    digests.mkdir()
+    for n in names:
+        (digests / f"{n}.digest").write_text("sha256:" + "c" * 64)
+    out = tmp_path / "docker-compose.digests.yml"
+    subprocess.run(
+        [
+            sys.executable,
+            str(REPO / "core/scripts/pin_compose_digests.py"),
+            "v1.2.3",
+            str(digests),
+            str(out),
+            *map(str, composes),
+        ],
+        check=True,
+    )
+    assert out.read_text().splitlines()[0] == "# geostudio-version: v1.2.3"
+    base_and_prod = set(load_services(composes[:2])["services"])
+    assert set(yaml.safe_load(out.read_text())["services"]) <= base_and_prod
+    assert "backup" in yaml.safe_load(out.read_text())["services"]  # source de pin_pitr_overlay
+
+
+def _own_images(merged):
+    return [
+        s["image"]
+        for s in merged["services"].values()
+        if (s.get("image") or "").startswith("ghcr.io/tlenenao/")
+    ]
+
+
+def test_verify_images_refuses_a_pinned_compose_of_another_version(tmp_path):
+    """Revue T11 (I2) : montée de version en changeant GEOSTUDIO_VERSION seul — l'ancien fichier
+    épinglé surchargerait le nouveau tag, en silence."""
+    result, log = _verify_images(tmp_path, with_digests=True, pinned_version="v9.9.8")
+    assert result.returncode == 2 and "celui de v9.9.8, pas de v9.9.9" in result.stderr
+    assert log == ""
+
+
+def test_verify_images_identity_is_anchored_on_our_publishing_workflows():
+    """Revue T11 (Minor) : n'importe quel workflow du dépôt sur n'importe quelle branche passait."""
+    line = next(
+        x
+        for x in (REPO / "scripts/verify-images.sh").read_text().splitlines()
+        if x.startswith("identity=")
+    )
+    identity = re.compile(line.split("=", 1)[1].strip("'"))
+    wf = "https://github.com/tlenenao/geostudio/.github/workflows/"
+    for ok in (
+        "release.yml@refs/tags/v0.3.0",
+        "_build-and-push.yml@refs/tags/v1.0.0",
+        "publish-edge.yml@refs/heads/main",
+        "_build-and-push.yml@refs/heads/main",
+    ):
+        assert identity.search(wf + ok), ok
+    for ko in (
+        "ci.yml@refs/tags/v0.3.0",
+        "release.yml@refs/heads/feature",
+        "release.yml@refs/tags/x1",
+    ):
+        assert not identity.search(wf + ko), ko
+    assert not identity.search(
+        "https://githubXcom/tlenenao/geostudio/.github/workflows/release.yml@refs/tags/v1"
+    )
