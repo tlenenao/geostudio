@@ -122,7 +122,7 @@ dependencies = [
                              # réplication elle-même, psycopg[binary] reste le driver
                              # de tout le reste du cœur.
     "alembic>=1.13",
-    "pyjwt[crypto]>=2.8",
+    "pyjwt[crypto]>=2.15",
     "cryptography>=42.0",  # SP-15e : chiffrement applicatif AES-GCM du
                            # coffre de secrets ; déjà présent transitivement
                            # via pyjwt[crypto] (49.0.0 dans uv.lock, vérifié),
@@ -602,6 +602,7 @@ allow_indirect_imports = true
 source_modules = [
     "app.sql_ident",
     "app.net_pin",
+    "app.jwks",
     "app.tile_proxy",
     "app.i18n_core",
     "app.bbox",

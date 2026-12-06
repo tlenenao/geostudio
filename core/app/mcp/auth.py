@@ -6,15 +6,15 @@ import anyio
 import jwt
 from mcp.server.auth.provider import AccessToken, TokenVerifier
 
+from app.jwks import make_jwks_client
+
 
 @lru_cache(maxsize=1)
 def _jwks_client() -> jwt.PyJWKClient:
-    # Deliberately duplicated from app.auth.dependency._jwks_client rather
-    # than imported — the two auth surfaces (shell REST API vs. MCP) must be
-    # free to evolve independently (see plan Architecture).
+    # Même client borné que app.auth.dependency (app.jwks, SEC-07) ; URL et cache locaux.
     issuer = os.environ["CORE_OIDC_ISSUER"]
     jwks_url = os.environ.get("CORE_OIDC_JWKS_URL", f"{issuer}/protocol/openid-connect/certs")
-    return jwt.PyJWKClient(jwks_url, lifespan=600)
+    return make_jwks_client(jwks_url)
 
 
 class KeycloakTokenVerifier(TokenVerifier):
