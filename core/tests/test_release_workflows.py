@@ -439,3 +439,43 @@ def test_helm_chart_is_pushed_to_ghcr_as_oci_with_the_tag_version():
     assert "helm push" in run and "oci://ghcr.io/tlenenao/charts" in run
     assert "--password-stdin" in run
     assert run.index("helm registry login") < run.index("helm push")  # login → push
+
+
+def test_release_runs_the_upgrade_test_from_v0_2_and_from_the_previous_release():
+    jobs = _load("release.yml")["jobs"]
+    prev = " ".join(s.get("run", "") for s in jobs["prev-tags"]["steps"])
+    assert "v0.2.0" in prev and "--sort=-v:refname" in prev
+    up = jobs["upgrade-test"]
+    assert up["uses"] == "./.github/workflows/upgrade-test.yml"
+    assert up["strategy"]["matrix"]["from"] == "${{ fromJSON(needs.prev-tags.outputs.froms) }}"
+    assert up["with"]["image_tag"] == "${{ github.ref_name }}"
+    assert "upgrade-test" in jobs["github-release"]["needs"]
+    # Un appelant ne peut pas accorder moins que le job appelé.
+    called = _load("upgrade-test.yml")["jobs"]["upgrade"]["permissions"]
+    for perm, level in called.items():
+        assert up["permissions"][perm] == level, perm
+
+
+def test_upgrade_test_workflow_is_reusable_and_runs_after_each_edge_publication():
+    wf = _load("upgrade-test.yml")
+    on = wf.get("on") or wf.get(True)
+    assert set(on["workflow_call"]["inputs"]) == {"from", "to", "image_tag"}
+    assert on["workflow_run"]["workflows"] == ["Publish edge images"]
+    assert _load("publish-edge.yml")["name"] == "Publish edge images"
+    script = (REPO / "scripts/ci/upgrade-test.sh").read_text()
+    for needle in (
+        "upgrade_snapshot.py snapshot",
+        "upgrade_snapshot.py verify",
+        "scripts/upgrade.sh",
+        "GEOSTUDIO_ALLOW_UNPINNED",
+        "down -v",
+        "stack-smoke.sh",
+    ):
+        assert needle in script, needle
+    assert os.access(REPO / "scripts/ci/upgrade-test.sh", os.X_OK)
+
+
+def test_upgrade_test_overlay_only_uses_keys_stable_since_v0_2():
+    ov = yaml.safe_load((REPO / "deploy/upgrade/docker-compose.upgrade-test.yml").read_text())
+    assert ov["services"]["core"]["environment"]["CORE_AUTH_MODE"] == "mock"
+    assert ov["services"]["core"]["environment"]["CORE_ENV"] == "development"

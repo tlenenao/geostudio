@@ -311,10 +311,45 @@ jobs:
           name: helm-chart
           path: dist/geostudio-*.tgz
 
+  # D14 : montée supportée depuis v0.2.0 ET depuis la release précédente (dédoublonnées).
+  prev-tags:
+    needs: verify-tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      froms: ${{ steps.t.outputs.froms }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - id: t
+        run: |
+          prev="$(git tag --list 'v*' --sort=-v:refname | grep -v -- - | grep -vx "$GITHUB_REF_NAME" | head -n 1)"
+          froms="$(printf '%s\n' v0.2.0 "$prev" | sort -u | python3 -c 'import json,sys; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))')"
+          echo "froms=$froms" >> "$GITHUB_OUTPUT"
+
+  upgrade-test:
+    needs: [verify-published, prev-tags]
+    strategy:
+      fail-fast: false
+      matrix:
+        from: ${{ fromJSON(needs.prev-tags.outputs.froms) }}
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/upgrade-test.yml
+    secrets: inherit
+    with:
+      from: ${{ matrix.from }}
+      to: ${{ github.sha }}
+      image_tag: ${{ github.ref_name }}
+
   # OPS-05 : la Release GitHub porte ce qu'un opérateur doit pouvoir vérifier sans CI :
   # notes (CHANGELOG), compose épinglé par digest (consommé par install.sh/upgrade.sh), SBOM, chart.
   github-release:
-    needs: [pin-digests, helm-chart]
+    needs: [pin-digests, helm-chart, upgrade-test]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
