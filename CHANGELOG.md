@@ -25,6 +25,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   anonyme à Grafana est coupé. Côté Compose, le mot de passe généré par `install.sh` n'a aucun
   effet sur un volume `otel-lgtm-data` existant (voir le runbook de montée de version).
 
+- **`docker-compose.yml` runs the published images** (OPS-04): `GEOSTUDIO_VERSION` is required
+  and nothing is built by default. To build from source:
+  `COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml` (dev, replay and drill scripts do it).
+- **`install.sh` is stricter** (OPS-02, OPS-05, OPS-10): it refuses the example secrets of
+  `.env.example`, requires an alert webhook (or an explicit waiver), generates the `age` backup key
+  (backup active by default, RPO 24 h) and verifies the release's digest-pinned compose and cosign
+  signatures by default (`GEOSTUDIO_VERIFY_SIGNATURES=0` to opt out, persisted).
+
 ### Upgrade notes
 
 - **Network entry is now chosen at install time** (OPS-01, D5): `acme` (DNS + Let's Encrypt),
@@ -44,6 +52,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (the runbook and `scripts/install.sh` do it), otherwise the old `martin` container keeps running
   as table owner, outside row-level security.
 
+### Added
+
+- `scripts/upgrade.sh` (OPS-07, D14, from v0.2.0): pre-upgrade backup, digest-pinned target compose
+  (`docker-compose.digests.yml`, and `docker-compose.pitr-digests.yml` with PITR) restored if the
+  pull fails, resumable after an interruption (`.upgrade-in-progress` marker), `--abandon` after a
+  manual restore. Runbook `docs/runbooks/2026-10-17-montee-de-version.md`.
+- GitHub Release with notes from this changelog (the tag is refused without its section),
+  digest-pinned compose files, one SBOM per image and the Helm chart
+  (`oci://ghcr.io/tlenenao/charts/geostudio`). The cosign identity accepts `refs/tags/v*` and
+  `refs/heads/main` (an image already signed by `publish-edge` is not re-signed).
+- Sizing presets `GEOSTUDIO_SIZE=mini|standard` (8 GB / 16 GB VM, `deploy/sizing/presets.env`),
+  with room reserved for the ETL worker.
+- Optional point-in-time recovery (D9): `deploy/pitr/docker-compose.pitr.yml`, WAL and base backups
+  encrypted with `age`, atomic archiving, retention `PG_WAL_ARCHIVE_RETENTION_DAYS=7`, off-site copy
+  never mirrored with deletion. Runbook `docs/runbooks/2026-12-06-pitr-archivage-wal.md`.
+- CI: weekly cold install on published images, timed, with a real OIDC login and an injected alert
+  (also dispatched by `release.yml` after each release); N-1 → N upgrade on a populated database
+  with data fingerprints (`upgrade_snapshot.py`) before each release and after `edge`, advisory
+  until `UPGRADE_GATE_BLOCKING=true`; weekly restore drill on published images
+  (`DRILL_IMAGE_TAG`, default `edge`; `DRILL_BUILD=1` builds from source).
+- Monitoring: `ops-service-up` availability alert (`up == 0` and internal HTTP probes), core tile
+  latency SLO; latency SLOs keep their last state on missing data instead of reporting OK.
+- `dev-push-verdict` CI job: the `dev → main` PR reuses the verdict of the `dev` push run of the
+  same SHA instead of re-running the heavy jobs (REV-400).
+
 ### Security
 
 - Revoked the test `age` key whose private part is readable in the public git history
@@ -54,6 +87,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Trivy blocks a release on fixable critical vulnerabilities; `/.well-known/security.txt` added.
 - MCP write tools require the `mcp:write` OAuth scope (realm, installer and copilot updated).
 - New accounts get the Reader role by default (`CORE_DEFAULT_ROLE`, default `reader`).
+
+### Removed
+
+- Grafana rule `test-alert-always-firing`; workflow `desktop-etl-spike` (desktop-etl frozen, its
+  remaining workflows are manual dispatch only).
 
 ### Fixed
 
