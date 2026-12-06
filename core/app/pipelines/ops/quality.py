@@ -16,6 +16,7 @@ from app.pipelines.compiler import _output_srid_reconcile_join
 from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.ops.attrs import _columns, _create_view, _no_clash, _udf
 from app.pipelines.ops.operation_contract import OperationContract, OutputColumn
+from app.pipelines.ordering import numbered
 from app.sql_ident import quote_ident_duckdb as _qi
 
 CONTRACTS: list[OperationContract] = []
@@ -114,8 +115,9 @@ def execute_measure(
 
 class TransformSpatialJoinParams(BaseModel):
     """Jointure spatiale avec report des attributs de la seconde entrée, préfixés par
-    `prefix`. `match` : `all` (une ligne par correspondance), `first` (une seule, arbitraire
-    mais stable), `largestOverlap` (celle de plus grande surface d'intersection — polygones).
+    `prefix`. `match` : `all` (une ligne par correspondance), `first` (une seule : la
+    première dans l'ordre stable des lignes de la seconde entrée — reproductible),
+    `largestOverlap` (celle de plus grande surface d'intersection — polygones).
     `how=left` garde les lignes sans correspondance (attributs NULL). La géométrie de sortie
     est celle de l'entrée principale, ou l'intersection."""
 
@@ -147,7 +149,8 @@ def compile_spatial_join(
     assert join_view is not None, "transform.spatialJoin requires join_view"
     right = [c for c in (join_columns or []) if c != "geometry"]
     out = [f"{p.prefix}{c}" for c in right]
-    _no_clash("transform.spatialJoin", input_columns or [], *out, _RID.strip('"'))
+    oid = '"__gs_oid"'
+    _no_clash("transform.spatialJoin", input_columns or [], *out, _RID.strip('"'), "__gs_oid")
     pred = {
         "intersects": "ST_Intersects(t.geometry, o.geometry)",
         "within": "ST_Within(t.geometry, o.geometry)",
@@ -170,17 +173,20 @@ def compile_spatial_join(
         if p.match == "largestOverlap"
         else "NULL::DOUBLE"
     )
+    # DATA-02 : rangs stables des deux côtés — `first` = la première correspondance dans
+    # l'ordre stable de la seconde entrée, `largestOverlap` départagé par ce même rang.
     base = (
         f"SELECT t.* EXCLUDE (geometry), {geom} AS geometry{right_sel}, t.{_RID} AS {_RID}, "
-        f"{overlap} AS __gs_overlap "
-        f"FROM (SELECT *, row_number() OVER () AS {_RID} FROM {_qi(input_view)}) t "
-        f"{join_kw} {_qi(join_view)} o ON {pred}"
+        f"o.{oid} AS {oid}, {overlap} AS __gs_overlap "
+        f"FROM {numbered(_qi(input_view), _RID)} t "
+        f"{join_kw} {numbered(_qi(join_view), oid)} o ON {pred}"
     )
+    drop = f"{_RID}, {oid}, __gs_overlap"
     if p.match == "all":
-        return f"SELECT * EXCLUDE ({_RID}, __gs_overlap) FROM ({base})"
-    order = "__gs_overlap DESC NULLS LAST" if p.match == "largestOverlap" else "1"
+        return f"SELECT * EXCLUDE ({drop}) FROM ({base})"
+    order = f"__gs_overlap DESC NULLS LAST, {oid}" if p.match == "largestOverlap" else oid
     return (
-        f"SELECT * EXCLUDE ({_RID}, __gs_overlap) FROM ({base}) "
+        f"SELECT * EXCLUDE ({drop}) FROM ({base}) "
         f"QUALIFY row_number() OVER (PARTITION BY {_RID} ORDER BY {order}) = 1"
     )
 

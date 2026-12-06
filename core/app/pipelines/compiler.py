@@ -55,6 +55,7 @@ from app.pipelines.ops.schemas import (
     TransformTranslateGeometryParams,
     TransformValidateAttributesParams,
 )
+from app.pipelines.ordering import numbered
 from app.sql_ident import quote_ident_duckdb as _qi
 
 _RID = '"__gs_rid"'
@@ -308,7 +309,7 @@ def _compile_count_within(
     # Regroupement par identifiant de ligne, jamais GROUP BY ALL : deux lignes d'entrée
     # identiques restent deux lignes (AUD-077, patron de transform.spatialRelator).
     return (
-        f"WITH __gs_b AS (SELECT *, row_number() OVER () AS {_RID} FROM {_qi(input_view)}), "
+        f"WITH __gs_b AS {numbered(_qi(input_view), _RID)}, "
         f"__gs_c AS (SELECT t.{_RID} AS rid, COUNT(o.geometry) AS n FROM __gs_b t "
         f"LEFT JOIN {_qi(join_view)} o ON {predicate_expr} GROUP BY t.{_RID}) "
         f"SELECT b.* EXCLUDE ({_RID}), c.n AS {_qi(p.countColumn)} "
@@ -861,7 +862,7 @@ def _compile_merge_children(
     )
     # Regroupement par identifiant de ligne (AUD-077) : deux parents identiques restent deux.
     return (
-        f"WITH __gs_b AS (SELECT *, row_number() OVER () AS {_RID} FROM {_qi(input_view)}), "
+        f"WITH __gs_b AS {numbered(_qi(input_view), _RID)}, "
         f"__gs_c AS (SELECT t.{_RID} AS rid, {children_expr} AS kids FROM __gs_b t "
         f"LEFT JOIN {_qi(join_view)} o ON t.{_qi(p.parentOn)} = o.{_qi(p.childOn)} "
         f"GROUP BY t.{_RID}) "
