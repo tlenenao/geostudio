@@ -53,7 +53,8 @@ from app.copilot import routes as copilot_routes
 from app.dataexport import routes as dataexport_routes
 from app.db import init_db, make_engine, make_session_factory, request_scoped_session
 from app.dcat import routes as dcat_routes
-from app.errors import ValidationHTTPException
+from app.error_codes import ErrorCode
+from app.errors import ApiError, ValidationHTTPException, code_for_status, problem
 from app.export import routes as export_routes
 from app.extensions import routes as extensions_routes
 from app.features import routes as features_routes
@@ -62,7 +63,7 @@ from app.geocoding import routes as geocoding_routes
 from app.harvest import dataset_validation as harvest_dataset_validation  # noqa: F401
 from app.harvest import routes as harvest_routes
 from app.history import routes as history_routes
-from app.i18n_core import error_code, negotiate_locale, translate_detail, translate_title
+from app.i18n_core import negotiate_locale, translate_detail, translate_title
 from app.ingestion import routes as ingestion_routes
 from app.ingestion.storage import require_public_s3_endpoint
 from app.instance import routes as instance_routes
@@ -334,16 +335,8 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(ValidationHTTPException)
     async def _validation_exception_handler(request: Request, exc: ValidationHTTPException):
-        return JSONResponse(
-            status_code=exc.status_code,
-            media_type="application/problem+json",
-            content={
-                "type": "about:blank",
-                "title": HTTPStatus(exc.status_code).phrase,
-                "status": exc.status_code,
-                "detail": exc.detail,
-                "errors": exc.errors,
-            },
+        return problem(
+            exc.status_code, ErrorCode.VALIDATION_FAILED, str(exc.detail), errors=exc.errors
         )
 
     @app.exception_handler(RequestValidationError)
@@ -362,35 +355,24 @@ def create_app() -> FastAPI:
         detail = "; ".join(
             f"{e['field']}: {e['message']}" if e["field"] else e["message"] for e in errors
         )
-        return JSONResponse(
-            status_code=422,
-            media_type="application/problem+json",
-            content={
-                "type": "about:blank",
-                "title": HTTPStatus(422).phrase,
-                "status": 422,
-                "detail": detail or "validation failed",
-                "errors": jsonable_encoder(errors),
-            },
+        return problem(
+            422,
+            ErrorCode.VALIDATION_FAILED,
+            detail or "validation failed",
+            errors=jsonable_encoder(errors),
         )
 
     @app.exception_handler(StarletteHTTPException)
     async def _http_exception_handler(request: Request, exc: StarletteHTTPException):
-        # AUD-115 : `code` stable ; title/detail traduits seulement si Accept-Language le demande.
+        # CORE-03 : code catalogué ; title/detail traduits seulement si Accept-Language le demande.
         source = exc.detail if isinstance(exc.detail, str) else "request failed"
         locale = negotiate_locale(request.headers.get("accept-language"))
-        return JSONResponse(
-            status_code=exc.status_code,
-            media_type="application/problem+json",
-            content={
-                "type": "about:blank",
-                "title": translate_title(
-                    exc.status_code, HTTPStatus(exc.status_code).phrase, locale
-                ),
-                "status": exc.status_code,
-                "detail": translate_detail(source, locale),
-                "code": error_code(source),
-            },
+        code = exc.code if isinstance(exc, ApiError) else code_for_status(exc.status_code)
+        return problem(
+            exc.status_code,
+            code,
+            translate_detail(source, locale),
+            title=translate_title(exc.status_code, HTTPStatus(exc.status_code).phrase, locale),
             # AUD-084 : les en-têtes de l'exception (Retry-After, WWW-Authenticate…) survivent.
             headers=getattr(exc, "headers", None),
         )
@@ -449,17 +431,12 @@ def create_app() -> FastAPI:
         # Rendu par ServerErrorMiddleware, hors de RequestIdMiddleware : l'en-tête
         # est reposé ici, et l'identifiant donné dans le corps pour le support.
         request_id = observability.current_request_id()
-        return JSONResponse(
-            status_code=500,
-            media_type="application/problem+json",
+        return problem(
+            500,
+            ErrorCode.INTERNAL_SERVER_ERROR,
+            "internal server error",
             headers={"X-Request-ID": request_id} if request_id else None,
-            content={
-                "type": "about:blank",
-                "title": HTTPStatus.INTERNAL_SERVER_ERROR.phrase,
-                "status": 500,
-                "detail": "internal server error",
-                "requestId": request_id,
-            },
+            requestId=request_id,
         )
 
     @app.middleware("http")

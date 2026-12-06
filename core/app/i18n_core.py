@@ -159,11 +159,6 @@ def translate_title(status: int, phrase: str, locale: str | None) -> str:
     return _TITLES_FR.get(status, phrase) if locale == "fr" else phrase
 
 
-def error_code(detail: str) -> str:
-    """Slug stable du texte source (ex. `tile_not_found`), identique quelle que soit la langue."""
-    return re.sub(r"[^a-z0-9]+", "_", detail.lower()).strip("_")[:64] or "error"
-
-
 # --- e-mails ---------------------------------------------------------------------------------
 
 _MAILS = {
