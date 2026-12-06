@@ -6,7 +6,6 @@ jamais de job bloqué en pending/finalizing ("zombie") — même critère que
 app.ingestion.tasks/app.export.jobs."""
 
 import logging
-import os
 
 from app.audit.writer import write_audit
 from app.configs import repository as configs_repo
@@ -18,6 +17,7 @@ from app.job_errors import INTERNAL_ERROR_MESSAGE, public_error
 from app.jobs import app
 from app.jobs.common import notify_best_effort
 from app.jobs.engine import session_factory as common_session_factory
+from app.settings import get_settings
 from app.tileset3d import repository as tileset3d_repo
 from app.tileset3d.storage import S3RangeFile, Tileset3DValidationError, validate_tileset_zip
 
@@ -26,9 +26,9 @@ logger = logging.getLogger(__name__)
 
 def s3_client_from_env():
     return make_s3_client(
-        endpoint_url=os.environ["S3_ENDPOINT_URL"],
-        access_key=os.environ["S3_ACCESS_KEY"],
-        secret_key=os.environ["S3_SECRET_KEY"],
+        endpoint_url=get_settings().required("s3_endpoint_url"),
+        access_key=get_settings().required("s3_access_key"),
+        secret_key=get_settings().required("s3_secret_key"),
     )
 
 
@@ -37,19 +37,19 @@ def _session_factory():
 
 
 def _tileset3d_bucket() -> str:
-    return os.environ.get("S3_TILESET3D_BUCKET", "geostudio-tileset3d")
+    return get_settings().s3_tileset3d_bucket
 
 
 def _max_entries() -> int:
-    return int(os.environ.get("CORE_TILESET3D_MAX_ENTRIES", "20000"))
+    return get_settings().core_tileset3d_max_entries
 
 
 def _max_total_bytes() -> int:
-    return int(os.environ.get("CORE_TILESET3D_MAX_TOTAL_BYTES", str(20 * 1024 * 1024 * 1024)))
+    return get_settings().core_tileset3d_max_total_bytes
 
 
 def _max_entry_bytes() -> int:
-    return int(os.environ.get("CORE_TILESET3D_MAX_ENTRY_BYTES", str(2 * 1024 * 1024 * 1024)))
+    return get_settings().core_tileset3d_max_entry_bytes
 
 
 @app.task(queue="tileset3d")

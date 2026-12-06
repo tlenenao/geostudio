@@ -5,7 +5,6 @@ l'app, même patron que app.pipelines/app.export). Le proxy de lecture
 (GET /tileset3d/{item_id}/{path}) est ajouté dans ce même module en Task 6."""
 
 import logging
-import os
 import threading
 import time
 import uuid
@@ -29,6 +28,7 @@ from app.quotas.service import enforce_storage_quota
 from app.roles.guards import has_privilege, require_privilege
 from app.roles.kind_registry import privilege_for_kind
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.tileset3d import repository as repo
 from app.tileset3d.schemas import (
     Tileset3DCompleteRequest,
@@ -99,7 +99,7 @@ def _content_type_for(path: str) -> str:
 
 
 def get_tileset3d_bucket() -> str:
-    return os.environ.get("S3_TILESET3D_BUCKET", "geostudio-tileset3d")
+    return get_settings().s3_tileset3d_bucket
 
 
 def _max_proxy_read_bytes() -> int:
@@ -113,7 +113,7 @@ def _max_proxy_read_bytes() -> int:
     # fait typiquement quelques Mio ; ce plafond n'a donc pas besoin
     # d'approcher le plafond de validation pour rester généreux en usage
     # légitime.
-    return int(os.environ.get("CORE_TILESET3D_MAX_PROXY_READ_BYTES", str(128 * 1024 * 1024)))
+    return get_settings().core_tileset3d_max_proxy_read_bytes
 
 
 _READ_CHUNK_BYTES = 1024 * 1024  # 1 Mio

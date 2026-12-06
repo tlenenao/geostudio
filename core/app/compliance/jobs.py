@@ -9,7 +9,6 @@ défaut déjà payée plusieurs fois dans ce dépôt), risque qu'évite le choix
 de réutiliser une file déjà dans cette liste."""
 
 import logging
-import os
 
 from app.collect.repository import purge_expired as purge_expired_client_ops
 from app.compliance.models import PurgeReceipt
@@ -22,13 +21,14 @@ from app.job_errors import public_error
 from app.jobs import app
 from app.jobs.common import session_factory as _session_factory
 from app.notifications.repository import purge_expired_notifications
+from app.settings import get_settings
 
 
 def s3_client_from_env():
     return make_s3_client(
-        endpoint_url=os.environ["S3_ENDPOINT_URL"],
-        access_key=os.environ["S3_ACCESS_KEY"],
-        secret_key=os.environ["S3_SECRET_KEY"],
+        endpoint_url=get_settings().required("s3_endpoint_url"),
+        access_key=get_settings().required("s3_access_key"),
+        secret_key=get_settings().required("s3_secret_key"),
     )
 
 
@@ -74,7 +74,7 @@ def sweep_orphan_job_objects_task(timestamp: int) -> None:
     disparu (suppression d'item en CASCADE) et les objets des buckets
     uploads/attachments sans ligne vivante (REV-268). Quotidien, plafonné par passe.
     Pas de garde de flag : un bucket absent (capacité éteinte) est ignoré."""
-    if not os.environ.get("S3_ENDPOINT_URL"):
+    if not get_settings().s3_endpoint_url:
         return
     factory = _session_factory()
     with request_scoped_session(factory) as session:
@@ -109,7 +109,7 @@ def purge_collect_client_ops_task(timestamp: int) -> None:
 @app.task(queue="etl", queueing_lock="retry_pending_s3_purges_task")
 def retry_pending_s3_purges_task(timestamp: int) -> None:
     """Reprend le nettoyage S3 d'une purge de tenant restée `done_with_s3_pending` (AUD-121)."""
-    if not os.environ.get("S3_ENDPOINT_URL"):
+    if not get_settings().s3_endpoint_url:
         return
     with request_scoped_session(_session_factory()) as session:
         n = retry_pending_s3_purges(session, s3_client_from_env())
@@ -143,7 +143,7 @@ def audit_retention_task(timestamp: int) -> None:
     Sans effet tant que la variable vaut 0 (défaut : conservation illimitée)."""
     from app.audit.retention import apply_retention, retention_days
 
-    if retention_days() <= 0 or not os.environ.get("S3_ENDPOINT_URL"):
+    if retention_days() <= 0 or not get_settings().s3_endpoint_url:
         return
     with request_scoped_session(_session_factory()) as session:
         n = apply_retention(session, s3_client_from_env())

@@ -9,7 +9,6 @@ pas être découpée, un lecteur limité reçoit 403)."""
 
 import functools
 import logging
-import os
 import re
 import uuid
 from collections.abc import Callable
@@ -50,6 +49,7 @@ from app.raster.schemas import (
 from app.raster.service import open_asset, polygons_from_geojson, refuse_if_raster_geo_limited
 from app.roles.guards import has_privilege, require_privilege
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.tile_proxy import TileProxyBusyError, fetch_tile
 from app.users.models import User
 
@@ -67,11 +67,11 @@ _RENDER_PARAMS = {
 
 
 def get_raster_bucket() -> str:
-    return os.environ.get("S3_RASTER_BUCKET", "geostudio-raster")
+    return get_settings().s3_raster_bucket
 
 
 def get_titiler_url() -> str:
-    return os.environ.get("TITILER_URL", "http://titiler:8000")
+    return get_settings().titiler_url
 
 
 def get_task_deferrer() -> Callable[[str, str], None]:  # overridden in tests

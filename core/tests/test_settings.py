@@ -26,15 +26,8 @@ SETTINGS_PENDING = {
     "app/alerts/jobs.py": 8,
     "app/analytics/duckdb_conn.py": 4,
     "app/analytics/export.py": 2,
-    "app/audit/retention.py": 1,
-    "app/audit/store.py": 1,
     "app/cdc/jobs.py": 15,
     "app/cdc/main.py": 5,
-    "app/compliance/jobs.py": 6,
-    "app/compliance/journal.py": 4,
-    "app/compliance/orphans.py": 8,
-    "app/compliance/purge.py": 3,
-    "app/compliance/replay.py": 1,
     "app/egress_guard.py": 1,
     "app/features/rls.py": 1,
     "app/features/routes.py": 5,
@@ -60,17 +53,9 @@ SETTINGS_PENDING = {
     "app/pipelines/ops/database.py": 1,
     "app/pipelines/routes.py": 4,
     "app/pipelines/runtime.py": 2,
-    "app/raster/jobs.py": 6,
-    "app/raster/publish.py": 6,
-    "app/raster/routes.py": 2,
-    "app/raster/service.py": 4,
     "app/routing/client.py": 3,
     "app/search/providers.py": 4,
-    "app/terrain3d/jobs.py": 6,
-    "app/terrain3d/routes.py": 2,
     "app/tile_proxy.py": 1,
-    "app/tileset3d/jobs.py": 7,
-    "app/tileset3d/routes.py": 2,
     "app/users/repository.py": 1,  # v0.2.1 (CORE_DEFAULT_ROLE), migré en tâche 6
 }
 
@@ -395,3 +380,16 @@ def test_upload_limit_zero_is_refused_and_empty_is_default(monkeypatch):
     monkeypatch.setenv("CORE_UPLOAD_MAX_BYTES", "0")
     with pytest.raises(ValidationError, match="core_upload_max_bytes"):
         get_settings()
+
+
+def test_audit_retention_comes_from_settings(monkeypatch):
+    from app.audit.retention import retention_days
+    from app.settings import reset_settings
+
+    monkeypatch.setenv("CORE_AUDIT_RETENTION_DAYS", "-3")
+    reset_settings()
+    try:
+        assert retention_days() == 0  # borne basse conservée
+    finally:
+        monkeypatch.undo()
+        reset_settings()

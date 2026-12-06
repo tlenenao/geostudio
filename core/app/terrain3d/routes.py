@@ -7,7 +7,6 @@ relaie vers TiTiler (réseau interne, jamais une URL fournie par
 l'appelant)."""
 
 import logging
-import os
 import re
 import uuid
 from collections.abc import Callable
@@ -28,6 +27,7 @@ from app.quotas.service import enforce_storage_quota
 from app.roles.guards import has_privilege, require_privilege
 from app.roles.kind_registry import privilege_for_kind
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.terrain3d import repository as repo
 from app.terrain3d.schemas import (
     Terrain3DJobStatus,
@@ -45,7 +45,7 @@ router = APIRouter()
 
 
 def get_terrain3d_bucket() -> str:
-    return os.environ.get("S3_TERRAIN3D_BUCKET", "geostudio-terrain3d")
+    return get_settings().s3_terrain3d_bucket
 
 
 def get_task_deferrer() -> Callable[[str, str], None]:  # overridden in tests
@@ -169,7 +169,7 @@ def get_terrain3d_upload_job(
 
 
 def get_titiler_url() -> str:
-    return os.environ.get("TITILER_URL", "http://titiler:8000")
+    return get_settings().titiler_url
 
 
 @router.get("/terrain3d/{item_id}/tiles/{z}/{x}/{y}.png")
