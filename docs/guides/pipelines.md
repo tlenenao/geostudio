@@ -24,6 +24,26 @@ exécuté par le moteur DuckDB du cœur, en tâche de fond. Il est activé par
 > **expérimentales** : masquées tant que `CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED`
 > vaut `false`.
 
+## Unités des distances
+
+Toute distance d'une opération (tampon, simplification, accrochage, jointure à distance,
+plus proches voisins, densification, découpe, fusion, nettoyage de couverture, arrondi)
+porte un paramètre `unit` :
+
+- `meters` (**défaut**) : mètres — et m² pour les surfaces — **au sol**, quel que soit le
+  CRS des données. Le calcul se fait dans une projection azimutale équidistante locale.
+- `native` : unités du CRS d'entrée (degrés pour EPSG:4326, mètres pour Lambert-93).
+
+`meters` exige un SRID connu (sinon : déclarer le SRID avec `transform.setSrid`).
+Les opérations de surface (`cleanAreaGapsOverlaps`, `amalgamateAreas`) en `meters`
+travaillent dans un repère unique centré sur l'emprise de l'entrée : elles refusent une
+emprise de plus de 500 km de rayon ou traversant l'antiméridien (découper l'entrée ou
+passer `unit='native'`). `chop` sans `maxLength` (découpe au nombre de sommets) n'a pas
+de distance et s'exécute en natif.
+Les pipelines enregistrés avant la v0.3 ont été figés en `native` par la migration 0200 :
+leur résultat ne change pas. `roundCoordinates` convertit la grille de façon conservatrice
+(grille au moins aussi fine que demandée).
+
 ## Exécuter
 
 - **Aperçu** d'un nœud (échantillon, tri, pagination) avant d'exécuter ; l'aperçu

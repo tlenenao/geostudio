@@ -4,6 +4,7 @@ Oracle : pyproj.Geod (distances au sol WGS84)."""
 
 import math
 import random
+import re
 
 import duckdb
 import pytest
@@ -655,3 +656,41 @@ def test_snap_meters_clips_reference_but_still_snaps_to_a_far_segment_vertex():
     rows = _run("transform.snapToLayer", {"tolerance": 50.0}, [_pt(p)], join=[("r", line)])
     out = shapely.from_wkt(rows[0][-1])
     assert abs(out.y - 60.0001) < 1e-9
+
+
+# Champs de distance/surface exemptés, avec la raison (revue à chaque nouvelle op).
+_Z_RMS = "écart RMS en Z (unité verticale), pas une distance au sol"
+_GEOREF = "géoréférencement raster : unités du CRS cible par définition"
+_TRANSLATE = "translation : un « mètre » n'a pas de sens constant en degrés"
+EXEMPT = {
+    ("reader.wcs", "width"): "pixels",
+    ("reader.wcs", "height"): "pixels",
+    ("reader.wms", "width"): "pixels",
+    ("reader.wms", "height"): "pixels",
+    ("transform.planarityFilter", "tolerance"): _Z_RMS,
+    ("transform.rasterGeoreference", "cellWidth"): _GEOREF,
+    ("transform.rasterGeoreference", "cellHeight"): _GEOREF,
+    ("transform.translateGeometry", "dx"): _TRANSLATE,
+    ("transform.translateGeometry", "dy"): _TRANSLATE,
+}
+_DIST = re.compile(r"(distance|tolerance|length|gridsize|area|radius|width|height|dx|dy)$", re.I)
+
+
+def test_every_distance_parameter_has_an_explicit_unit():
+    missing = [
+        (op, field)
+        for op, contract in sorted(OPERATIONS.items())
+        if contract.params_schema is not None
+        for field in contract.params_schema.model_fields
+        if _DIST.search(field)
+        and (op, field) not in EXEMPT
+        and "unit" not in contract.params_schema.model_fields
+    ]
+    assert missing == []
+
+
+def test_unit_defaults_to_meters_everywhere():
+    for op, contract in OPERATIONS.items():
+        schema = contract.params_schema
+        if schema is not None and "unit" in schema.model_fields:
+            assert schema.model_fields["unit"].default == "meters", op

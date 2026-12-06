@@ -28,6 +28,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   except `writer.dataset` (`writer.collection` — the first occurrence of a duplicated key wins
   in `upsert`/`update` —, `writer.export`, file, message and Postgres update/delete writers)
   and `transform.vectorOnRaster` use the same order.
+- **Explicit units on pipeline distances** (DATA-01, D14). Every distance parameter of a pipeline
+  operation now has an explicit `unit` (`meters` by default = ground meters/m², `native` = CRS
+  units): `simplify`, `roundCoordinates`, `snapToLayer`, `densify`, `spatialJoin` (dwithin),
+  `neighborFinder`, `cleanAreaGapsOverlaps`, `amalgamateAreas`, `chop`, and the Analysis widget
+  `simplify` tool. Stored pipelines are pinned to `unit: "native"` by migration 0200 (unchanged
+  results); new nodes default to meters. Area operations in meters (`cleanAreaGapsOverlaps`,
+  `amalgamateAreas`) refuse an input extent wider than 500 km in radius or crossing the
+  antimeridian (the error suggests `unit='native'`). Downgrading 0200 drops the `unit` key
+  (meter nodes become native).
 
 ### Upgrade notes
 
