@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`[403] scope OAuth « mcp:write » requis`). The built-in copilot requests it. `install.sh`
   creates the scope on existing instances; run it again after upgrading.
 
+### Upgrade notes
+
+- Martin is no longer part of the stack: upgrade with `docker compose up -d --remove-orphans`
+  (the runbook and `scripts/install.sh` do it), otherwise the old `martin` container keeps running
+  as table owner, outside row-level security.
+
 ### Security
 
 - Revoked the test `age` key whose private part is readable in the public git history
@@ -140,8 +146,6 @@ sections below.
   `CORE_ANALYSIS_MAX_FEATURES` caps analysis reads.
 
 ### Fixed
-
-- **API transactions are bounded** (CORE-14): `CORE_DB_API_STATEMENT_TIMEOUT_MS` (default 60000) and `CORE_DB_API_IDLE_TX_TIMEOUT_MS` (default 300000) apply to every API transaction (0 disables); collection registration DDL lifts the statement bound locally. The worker stays unbounded.
 
 - **`transform.detectChanges`** (AUD-007): the output now carries the "after" schema (data and
   geometry columns, "before" values for `deleted` rows) plus the status column, so

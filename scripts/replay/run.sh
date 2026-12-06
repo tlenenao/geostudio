@@ -39,6 +39,8 @@ stage_preflight() {
   echo "git: $(git rev-parse HEAD) ($(git status --short | grep -vc '^?? .codegraph') fichiers modifiés)"
 }
 stage_up() {
+  # journeys OIDC : alice crée des configs (Lecteur par défaut depuis v0.2.1, SEC-06)
+  export CORE_DEFAULT_ROLE="${CORE_DEFAULT_ROLE:-creator}"
   # COMPOSE_PROFILES (export,appexport,observability) est posé dans .env par enable-flags.sh
   scripts/audit/enable-flags.sh && docker compose up -d --build \
     && scripts/audit/seed-personas.sh && scripts/audit/stack-reset.sh snapshot

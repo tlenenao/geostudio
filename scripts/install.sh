@@ -573,7 +573,7 @@ launch_stack() {
   for p in "${SELECTED_PROFILES[@]+"${SELECTED_PROFILES[@]}"}"; do
     profile_args+=(--profile "$p")
   done
-  $COMPOSE ${profile_args[@]+"${profile_args[@]}"} up -d
+  $COMPOSE ${profile_args[@]+"${profile_args[@]}"} up -d --remove-orphans
 
   echo "Attente de la disponibilité du cœur..."
   # Ni curl ni wget ne sont présents dans l'image core (python:3.12-slim +
