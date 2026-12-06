@@ -7,6 +7,7 @@ import jwt
 from mcp.server.auth.provider import AccessToken, TokenVerifier
 
 from app.jwks import make_jwks_client
+from app.ratelimit.limiter import remember_verified_caller
 
 
 @lru_cache(maxsize=1)
@@ -40,6 +41,9 @@ class KeycloakTokenVerifier(TokenVerifier):
         except jwt.PyJWTError:
             return None
 
+        # /mcp ne passe pas par get_current_user : sans cela, tout le loopback du copilote
+        # (et les agents MCP derrière un NAT) partagerait un seul seau d'IP (SEC-07).
+        remember_verified_caller(f"Bearer {token}", f"mcp:{claims['sub']}")
         return AccessToken(
             token=token,
             client_id=claims.get("azp", "unknown"),

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Breaking changes
 
+- **Rate limiter keyed on the verified subject** (SEC-07): the budget is counted per authenticated user (REST and `/mcp`), invalid or unknown tokens fall back to the per-IP bucket, and `gsk_` API keys share their creator's interactive budget.
 - **MCP write tools require the `mcp:write` OAuth scope** (GEO-05). External MCP clients must
   request it (Keycloak consent screen); without it only read tools answer
   (`[403] scope OAuth « mcp:write » requis`). The built-in copilot requests it. `install.sh`

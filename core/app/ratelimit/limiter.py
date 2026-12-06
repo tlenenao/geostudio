@@ -256,7 +256,7 @@ class RateLimiter:
     `_SWEEP_INTERVAL` requêtes, cf. `_sweep`) purge en plus TOUTES les
     autres entrées et retire du dict celles dont la deque retombe à vide —
     trouvé en revue finale SP-26 (I4) : sous une vraie rotation de jeton
-    OIDC, la clé d'appelant (l'en-tête Authorization brut) change à chaque
+    OIDC, la clé d'appelant (par jeton tant qu'il n'est pas validé) change à chaque
     refresh, quelques minutes ; purger seulement la deque de la clé
     courante ne suffit pas, une clé qui n'est plus jamais réutilisée après
     rotation ne serait plus jamais purgée du tout et resterait dans `_hits`
@@ -355,7 +355,7 @@ def pg_long_hit(engine: Engine, group: str, key: str, window: int, *, incr: bool
 
 class PgRateLimiter(RateLimiter):
     """Limiteur partagé entre réplicas `core` (ARC-32) : compteur à fenêtre fixe de 60 s en
-    UPSERT Postgres, un aller-retour par requête limitée. La clé (en-tête Authorization brut)
+    UPSERT Postgres, un aller-retour par requête limitée. La clé (sujet vérifié ou IP)
     n'est jamais stockée, seulement son SHA-256. Base lente ou injoignable : timeout court puis
     repli sur le compteur mémoire du process (budget par réplica, comportement ADR 0019) avec
     disjoncteur — la limitation ne doit jamais rendre l'API indisponible.

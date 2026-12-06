@@ -222,3 +222,13 @@ def dcat_shacl_shapes():
 # piège n°8) ; la garde de downgrade destructif (app/migration_guard.py) est donc levée par défaut
 # ici. test_migrations_populated.py la rétablit explicitement (monkeypatch.delenv) pour la tester.
 os.environ.setdefault("GEOSTUDIO_ALLOW_DESTRUCTIVE_DOWNGRADE", "1")
+
+
+@pytest.fixture(autouse=True)
+def _clear_verified_callers():
+    """Le registre des appelants vérifiés (limiteur, SEC-07) est global au process."""
+    from app.ratelimit import limiter
+
+    limiter._verified.clear()
+    yield
+    limiter._verified.clear()
