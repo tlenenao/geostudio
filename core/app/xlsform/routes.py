@@ -5,7 +5,7 @@
 import json
 from collections.abc import Callable
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -61,7 +61,7 @@ async def import_xlsform(
     try:
         plan = parse_xlsform(content)
     except XlsFormError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise ApiError(422, ErrorCode.INVALID_XLSFORM, str(exc)) from exc
 
     if collectionId is not None:  # L8 : réimport sur une collection existante
         response.status_code = 200
@@ -85,7 +85,7 @@ async def import_xlsform(
     info = with_attribute_rules(introspect(session, col.table_name), col)
     problems = check_domain_config(info, domains, {}) + check_rules_config(info, rules)
     if problems:
-        raise HTTPException(status_code=422, detail="; ".join(problems))
+        raise ApiError(422, ErrorCode.INVALID_XLSFORM, "; ".join(problems))
     col.attachment_fields = plan.attachment_fields
     col.geometry_required = plan.geometry_required
     col.field_domains = domains
@@ -127,7 +127,7 @@ def _reimport(session, user, collection_id, plan, introspect):
         raise ApiError(403, ErrorCode.WRITE_ACCESS_REQUIRED, "write access required")
     differences, problems = apply_reimport(session, col, plan, introspect)
     if problems:
-        raise HTTPException(status_code=422, detail="; ".join(problems))
+        raise ApiError(422, ErrorCode.INVALID_XLSFORM, "; ".join(problems))
     write_audit(
         session,
         tenant_id=user.tenant_id,

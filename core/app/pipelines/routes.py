@@ -9,7 +9,7 @@ from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import croniter
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -337,7 +337,7 @@ def _run_preview(
     # AUD-087 : une expression refusée par le bac à sable ou un paramètre invalide est un
     # refus métier (400), jamais un 500.
     except (PipelineRuntimeError, SqlSandboxError, ValueError) as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise ApiError(400, ErrorCode.PIPELINE_PREVIEW_FAILED, str(exc)) from exc
 
 
 _DUCKDB_TO_SQL = {
@@ -399,7 +399,7 @@ def create_pipeline_target_collection_route(
             **_preview_kwargs(session, user), payload=body.pipeline, up_to=pred
         )
     except (PipelineRuntimeError, SqlSandboxError, ValueError) as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise ApiError(400, ErrorCode.PIPELINE_PREVIEW_FAILED, str(exc)) from exc
     kinds = {_GEOM_MULTI.get(t) for t in schema.geometry_types}
     if None in kinds or len(kinds) > 1:
         raise ApiError(
@@ -421,7 +421,7 @@ def create_pipeline_target_collection_route(
             if n not in _RESERVED_TARGET_COLUMNS
         ]
     except ValueError as exc:  # nom de colonne trop long ou réservé
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise ApiError(400, ErrorCode.INVALID_COLUMN_NAME, str(exc)) from exc
     geometry_type = kinds.pop() if kinds else None
     target = create_empty_collection(
         session,

@@ -122,7 +122,7 @@ def inspect_upload(
         load = download_object_head if body.filename.lower().endswith(".jsonl") else download_object
         content = load(s3, bucket=bucket, key=body.key, max_bytes=max_upload_bytes())
     except ObjectTooLarge as exc:
-        raise HTTPException(status_code=413, detail=str(exc)) from exc
+        raise ApiError(413, ErrorCode.UPLOAD_TOO_LARGE, str(exc)) from exc
     except ClientError as exc:
         raise ApiError(404, ErrorCode.OBJET_INTROUVABLE, "objet introuvable") from exc
     if body.filename.lower().endswith(".xlsx"):
@@ -142,13 +142,13 @@ def inspect_upload(
                 )
             fields = read_xlsx_header_fields(content)
         except IngestionParseError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+            raise ApiError(422, ErrorCode.INGESTION_PARSE_ERROR, str(exc)) from exc
         return InspectResponse(layers=[], fields=fields)
     if body.filename.lower().endswith(".jsonl"):
         try:
             fields = read_jsonlines_header_fields(content)
         except IngestionParseError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+            raise ApiError(422, ErrorCode.INGESTION_PARSE_ERROR, str(exc)) from exc
         return InspectResponse(layers=[], fields=fields)
     if body.filename.lower().endswith(".parquet"):
         try:
@@ -156,20 +156,20 @@ def inspect_upload(
                 return InspectResponse(layers=[], fields=None)
             fields = read_parquet_header_fields(content)
         except IngestionParseError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+            raise ApiError(422, ErrorCode.INGESTION_PARSE_ERROR, str(exc)) from exc
         return InspectResponse(layers=[], fields=fields)
     if body.filename.lower().endswith(".xml"):
         try:
             fields = read_xml_header_fields(content)
         except IngestionParseError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+            raise ApiError(422, ErrorCode.INGESTION_PARSE_ERROR, str(exc)) from exc
         return InspectResponse(layers=[], fields=fields)
     try:
         layers = list_layers(content, body.filename)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise ApiError(400, ErrorCode.INGESTION_INVALID_REQUEST, str(exc)) from exc
     except IngestionParseError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise ApiError(422, ErrorCode.INGESTION_PARSE_ERROR, str(exc)) from exc
     return InspectResponse(
         layers=[
             LayerInfoOut(

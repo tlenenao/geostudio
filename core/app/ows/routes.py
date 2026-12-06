@@ -368,7 +368,7 @@ def _tiles_collection(session, user, guest, collection_id: str):
     try:
         return _readable(session, user, guest, collection_id, "collectionId")
     except _OwsError as e:
-        raise HTTPException(status_code=e.status, detail=e.message) from e
+        raise ApiError(e.status, ErrorCode.OWS_EXCEPTION, e.message) from e
 
 
 @router.get("/collections/{collection_id}/tiles/{tms}/{tile_matrix}/{tile_row}/{tile_col}")

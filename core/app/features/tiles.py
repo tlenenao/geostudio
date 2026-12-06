@@ -16,7 +16,7 @@ import math
 from collections.abc import Callable
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
@@ -28,7 +28,7 @@ from app.collections.sensitive import unmask_for_owner
 from app.configs.guest_access import GuestActor, get_share_link_actor
 from app.db import get_session
 from app.error_codes import ErrorCode
-from app.errors import ApiError
+from app.errors import ApiError, problem
 from app.features.routes import get_masked_for_user, get_rls_scope
 from app.settings import get_settings
 from app.sharing.geo_limits import geo_source
@@ -388,7 +388,7 @@ def get_collection_tile(
     try:
         validate_tile_coords(z, x, y)
     except InvalidTileCoords as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise ApiError(400, ErrorCode.INVALID_TILE_COORDS, str(exc)) from exc
     try:
         info = introspect(session, col.table_name)
     except TableNotFound as exc:
@@ -457,12 +457,10 @@ def get_collection_tile(
             except DBAPIError as exc:
                 if getattr(exc.orig, "sqlstate", None) != "57014":  # query_canceled
                     raise
-                # Réponse construite ici : le gestionnaire RFC 7807 global ne
-                # relaie pas les en-têtes d'une HTTPException (Retry-After perdu).
-                return Response(
-                    content=b'{"title":"tile aggregation timed out","status":503}',
-                    status_code=503,
-                    media_type="application/problem+json",
+                return problem(
+                    503,
+                    ErrorCode.TILE_AGGREGATION_TIMED_OUT,
+                    "tile aggregation timed out",
                     headers={"Retry-After": "5"},
                 )
             row = (row[0], 0) if row is not None else None

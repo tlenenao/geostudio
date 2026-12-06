@@ -2,7 +2,7 @@
 """Routes REST du coffre de secrets (design SP-15e §6) — admin-only, ne
 retourne jamais une valeur déchiffrée, un ciphertext ou un nonce."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -129,7 +129,7 @@ def delete_secret_route(
     try:
         repo.delete_secret_unless_used(session, secret, user=user)
     except repo.SecretInUseError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from None
+        raise ApiError(409, ErrorCode.SECRET_IN_USE, str(exc)) from None
     write_audit(
         session,
         tenant_id=user.tenant_id,

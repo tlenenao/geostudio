@@ -64,7 +64,7 @@ def _parse_if_match(value: str | None) -> int | None:
     """`If-Match: "3"` (ou `W/"3"`, ou `3`) = version lue par le client.
     REV-383 : l'en-tête est OBLIGATOIRE (428 sinon) ; `*` = écrasement explicite."""
     if value is None:
-        raise HTTPException(status_code=428, detail=IF_MATCH_REQUIRED_DETAIL)
+        raise ApiError(428, ErrorCode.IF_MATCH_REQUIRED, IF_MATCH_REQUIRED_DETAIL)
     if value.strip() == "*":
         return None
     try:
@@ -114,9 +114,8 @@ def _require_no_reverse_references(session: Session, *, tenant_id: str, item_id:
     # laissant une config orpheline silencieuse (204, aucun signal).
     referencing = repo.find_referencing_config_kinds(session, tenant_id=tenant_id, item_id=item_id)
     if referencing:
-        raise HTTPException(
-            status_code=409,
-            detail=repo.referencing_message(referencing),
+        raise ApiError(
+            409, ErrorCode.REFERENCED_BY_OTHER_ITEMS, repo.referencing_message(referencing)
         )
 
 

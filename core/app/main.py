@@ -7,14 +7,14 @@ from collections.abc import Iterator
 from http import HTTPStatus
 from pathlib import Path
 
-from fastapi import APIRouter, FastAPI, HTTPException, Request
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.openapi.utils import get_openapi
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, Response
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -380,34 +380,24 @@ def create_app() -> FastAPI:
     @app.exception_handler(AggregateBusy)
     async def _aggregate_busy_handler(request: Request, exc: AggregateBusy):
         # AUD-099 : file d'agrégats du tenant saturée -> 429 réessayable, jamais 500.
-        return JSONResponse(
-            status_code=429,
-            media_type="application/problem+json",
-            content={
-                "type": "about:blank",
-                "title": "Too Many Requests",
-                "status": 429,
-                "detail": "too many concurrent aggregates, retry shortly",
-                "code": "too_many_concurrent_aggregates",
-            },
+        return problem(
+            429,
+            ErrorCode.TOO_MANY_CONCURRENT_AGGREGATES,
+            "too many concurrent aggregates, retry shortly",
             headers={"Retry-After": "5"},
         )
 
     @app.exception_handler(QuotaExceededError)
     async def _quota_exceeded_handler(request: Request, exc: QuotaExceededError):
         # P26.09 : type dédié que le shell traite (message i18n + lien d'usage).
-        return JSONResponse(
-            status_code=exc.status_code,
-            media_type="application/problem+json",
-            content={
-                "type": "quota-exceeded",
-                "title": HTTPStatus(exc.status_code).phrase,
-                "status": exc.status_code,
-                "detail": exc.detail,
-                "quota": exc.quota,
-                "current": exc.current,
-                "limit": exc.limit,
-            },
+        return problem(
+            exc.status_code,
+            ErrorCode.QUOTA_EXCEEDED,
+            str(exc.detail),
+            type_="quota-exceeded",
+            quota=exc.quota,
+            current=exc.current,
+            limit=exc.limit,
         )
 
     @app.exception_handler(TableNotFound)
@@ -420,7 +410,7 @@ def create_app() -> FastAPI:
     @app.exception_handler(UnsupportedTable)
     async def _unsupported_table_handler(request: Request, exc: UnsupportedTable):
         return await _http_exception_handler(
-            request, HTTPException(status_code=409, detail=exc.reason)
+            request, ApiError(409, ErrorCode.UNSUPPORTED_TABLE, exc.reason)
         )
 
     @app.exception_handler(Exception)
@@ -449,15 +439,8 @@ def create_app() -> FastAPI:
             and not _AGGREGATE_PATH_RE.match(request.url.path)
             and not _EXPORT_READ_PATH_RE.match(request.url.path)
         ):
-            return JSONResponse(
-                status_code=403,
-                media_type="application/problem+json",
-                content={
-                    "type": "about:blank",
-                    "title": HTTPStatus(403).phrase,
-                    "status": 403,
-                    "detail": "Mode démo : lecture seule, écritures désactivées.",
-                },
+            return problem(
+                403, ErrorCode.READ_ONLY_MODE, "Mode démo : lecture seule, écritures désactivées."
             )
         return await call_next(request)
 
@@ -476,21 +459,12 @@ def create_app() -> FastAPI:
                 continue
             length = request.headers.get("content-length")
             if length is None or not length.isdigit():
-                status, detail = 411, "Content-Length required"
-            elif int(length) > max_bytes:
-                status, detail = 413, f"{label} too large (max {max_bytes} bytes)"
-            else:
-                break
-            return JSONResponse(
-                status_code=status,
-                media_type="application/problem+json",
-                content={
-                    "type": "about:blank",
-                    "title": HTTPStatus(status).phrase,
-                    "status": status,
-                    "detail": detail,
-                },
-            )
+                return problem(411, ErrorCode.LENGTH_REQUIRED, "Content-Length required")
+            if int(length) > max_bytes:
+                return problem(
+                    413, ErrorCode.BODY_TOO_LARGE, f"{label} too large (max {max_bytes} bytes)"
+                )
+            break
         return await call_next(request)
 
     # Deliberately created here, not at module level: create_app() is called
@@ -527,16 +501,11 @@ def create_app() -> FastAPI:
             else:
                 allowed = rate_limiter.allow(caller_key_value, group)
             if not allowed:
-                return JSONResponse(
-                    status_code=429,
-                    media_type="application/problem+json",
+                return problem(
+                    429,
+                    ErrorCode.RATE_LIMITED,
+                    f"rate limit exceeded for {group}",
                     headers={"Retry-After": "60"},
-                    content={
-                        "type": "about:blank",
-                        "title": "Too Many Requests",
-                        "status": 429,
-                        "detail": f"rate limit exceeded for {group}",
-                    },
                 )
         return await call_next(request)
 

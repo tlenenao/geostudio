@@ -117,7 +117,7 @@ def run_pipeline_service(
     try:
         values = resolve_params(payload.parameters, params)
     except PipelineParamError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise ApiError(422, ErrorCode.INVALID_PIPELINE_PARAMS, str(exc)) from exc
     if idempotency_key is not None:
         # AUD-084 : un événement rejoué (même clé) renvoie le run déjà créé, avant le garde 409.
         existing = pipelines_repo.find_run_by_idempotency_key(

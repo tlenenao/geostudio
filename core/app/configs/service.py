@@ -25,7 +25,6 @@ risque de régression que cette séparation évite."""
 
 from dataclasses import dataclass
 
-from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.auth.dependency import is_etl_enabled, is_export_enabled
@@ -96,7 +95,7 @@ def _validate_extension_scope(session: Session, config: BuilderConfig, *, tenant
     try:
         validate_extension_permissions(session, config, tenant_id=tenant_id)
     except ExtensionPermissionError as err:
-        raise HTTPException(status_code=400, detail=str(err)) from err
+        raise ApiError(400, ErrorCode.EXTENSION_PERMISSION_DENIED, str(err)) from err
 
 
 def create_config_service(
@@ -136,8 +135,8 @@ def create_config_service(
             slug=slug,
         )
     except SlugCollisionError as err:
-        raise HTTPException(status_code=409, detail=str(err)) from err
+        raise ApiError(409, ErrorCode.SLUG_ALREADY_TAKEN, str(err)) from err
     except InvalidSlugError as err:
-        raise HTTPException(status_code=422, detail=str(err)) from err
+        raise ApiError(422, ErrorCode.INVALID_SLUG, str(err)) from err
     result = repo.create_config(session, config, item_id=item.id, tenant_id=user.tenant_id)
     return CreatedConfig(item=item, config=result)

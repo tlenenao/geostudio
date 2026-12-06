@@ -8,7 +8,6 @@ surfaces (SP-43 Étape 8). Les fonctions ci-dessous lèvent HTTPException
 retraduit en ValueError, même patron que les validateurs partagés déjà
 existants (dataset_validation, bookmark_validation, ...)."""
 
-from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
@@ -105,7 +104,7 @@ def parse_if_match(value: str | None) -> str | None:
     """`If-Match: "<updatedAt>"` (ou `W/"…"`). REV-383 : obligatoire (428 sinon,
     REST comme MCP `expectedUpdatedAt`) ; `*` = écrasement explicite."""
     if value is None:
-        raise HTTPException(status_code=428, detail=IF_MATCH_REQUIRED_DETAIL)
+        raise ApiError(428, ErrorCode.IF_MATCH_REQUIRED, IF_MATCH_REQUIRED_DETAIL)
     if value.strip() == "*":
         return None
     return value.strip().removeprefix("W/").strip('"')
@@ -161,9 +160,9 @@ def update_item_service(
             f"stale version: the item is now at {err.current}",
         ) from None
     except SlugCollisionError as err:
-        raise HTTPException(status_code=409, detail=str(err)) from err
+        raise ApiError(409, ErrorCode.SLUG_ALREADY_TAKEN, str(err)) from err
     except InvalidSlugError as err:
-        raise HTTPException(status_code=422, detail=str(err)) from err
+        raise ApiError(422, ErrorCode.INVALID_SLUG, str(err)) from err
     if result is None:
         raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
 

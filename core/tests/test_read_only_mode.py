@@ -106,6 +106,7 @@ def test_read_only_mode_blocks_every_mutation_even_for_admin(env, monkeypatch, m
         "title": "Forbidden",
         "status": 403,
         "detail": READ_ONLY_MESSAGE,
+        "code": "read_only_mode",
     }
 
 

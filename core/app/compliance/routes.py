@@ -9,7 +9,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -84,7 +84,7 @@ def erase_user(
     except UserAlreadyErasedError as exc:
         raise ApiError(409, ErrorCode.USER_ALREADY_ERASED, "user already erased") from exc
     except AnonymizationLockoutError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        raise ApiError(409, ErrorCode.ANONYMIZATION_LOCKOUT, str(exc)) from exc
 
 
 class PurgeConfirmRequest(BaseModel):

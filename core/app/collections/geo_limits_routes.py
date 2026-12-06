@@ -8,7 +8,7 @@ lecture (RLS restrictive `geo_limit`, cf. app.collections.ddl) — jamais ici.""
 from datetime import UTC
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -110,7 +110,7 @@ def put_geo_limit(
     try:
         geometry = geo.validate_limit_geometry(body.geometry)
     except geo.InvalidGeoLimit as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise ApiError(422, ErrorCode.INVALID_GEO_LIMIT, str(exc)) from exc
     # La policy RLS est posée à l'enregistrement de la collection ; une collection
     # antérieure à cette fonctionnalité la reçoit ici (idempotent). Sans elle (pas
     # de géométrie, hors PostGIS) la limite ne serait jamais appliquée : refus.

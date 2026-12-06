@@ -9,13 +9,14 @@ import json
 import logging
 from pathlib import Path
 
-from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.configs.document_validation import document_warnings, widget_nodes
 from app.configs.repository import ConfigRead
 from app.configs.schemas import BuilderConfig
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.extensions.models import Extension
 from app.settings import get_settings
 
@@ -58,7 +59,7 @@ def widget_type_errors(session: Session, config: BuilderConfig, *, tenant_id: st
 def validate_widget_types(session: Session, config: BuilderConfig, *, tenant_id: str) -> None:
     errs = widget_type_errors(session, config, tenant_id=tenant_id)
     if errs:
-        raise HTTPException(status_code=422, detail="; ".join(errs))
+        raise ApiError(422, ErrorCode.INVALID_WIDGET_CONFIG, "; ".join(errs))
 
 
 def with_warnings(session: Session, read: ConfigRead, *, tenant_id: str) -> ConfigRead:

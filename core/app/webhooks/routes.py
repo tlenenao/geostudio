@@ -7,7 +7,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy import delete as sa_delete
 from sqlalchemy import func, select
@@ -357,7 +357,7 @@ def create_file_trigger(
     try:
         triggers.check_scope(secret, body.prefix)
     except (triggers.TriggerConfigError, EgressBlockedError) as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise ApiError(422, ErrorCode.INVALID_TRIGGER_CONFIG, str(exc)) from exc
     trigger = FileTrigger(
         id=uuid.uuid4().hex,
         tenant_id=user.tenant_id,

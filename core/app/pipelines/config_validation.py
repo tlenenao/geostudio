@@ -12,7 +12,6 @@ aggregate.metrics values) and transform.join.on column existence are only
 checked at execution time (app.pipelines.expr_validation / runtime) — a bad
 expression fails the run clearly, it never blocks saving the pipeline."""
 
-from fastapi import HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -54,7 +53,7 @@ def _validate_params(node: PipelineNode) -> BaseModel:
     try:
         return model.model_validate(node.params)
     except Exception as exc:  # pydantic.ValidationError, reported verbatim
-        raise HTTPException(status_code=422, detail=f"{node.op}: {exc}") from exc
+        raise ApiError(422, ErrorCode.INVALID_PIPELINE_NODE, f"{node.op}: {exc}") from exc
 
 
 def _require_readable_collection(session: Session, *, user: User, collection_id: str) -> None:
@@ -128,7 +127,7 @@ register_secret_usage_checker(_secret_usable)
 
 def _validate_node(session: Session, node: PipelineNode, edges: list, user: User) -> None:
     if blocked := blocked_experimental_ops([node.op]):
-        raise HTTPException(status_code=422, detail=experimental_refusal(blocked))
+        raise ApiError(422, ErrorCode.EXPERIMENTAL_OP_DISABLED, experimental_refusal(blocked))
     params = _validate_params(node)
     # REV-331 : l'exécution se fait sous l'identité du propriétaire — l'éditeur qui écrit
     # doit lui-même pouvoir utiliser le secret.

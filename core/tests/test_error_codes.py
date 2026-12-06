@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """CORE-03 : codes d'erreur stables, issus d'un catalogue énuméré, indépendants du texte."""
 
+import ast
 import pathlib
 
 import pytest
@@ -11,6 +12,15 @@ from app.errors import ApiError, code_for_status, problem
 
 CORE = pathlib.Path(__file__).resolve().parents[1]
 SNAPSHOT = CORE / "tests/fixtures/error_codes.txt"
+APP = CORE / "app"
+EXEMPT = {"app/errors.py", "app/appexport/miniserver/main.py"}  # définitions / image séparée
+
+
+def _modules():
+    for path in APP.rglob("*.py"):
+        rel = path.relative_to(CORE).as_posix()
+        if rel not in EXEMPT:
+            yield rel, ast.parse(path.read_text())
 
 
 def test_catalogue_matches_the_published_snapshot():
@@ -65,3 +75,61 @@ def test_unknown_route_still_answers_not_found():
 
     body = TestClient(create_app()).get("/v1/n-existe-pas").json()
     assert body["code"] == "not_found"
+
+
+def test_no_uncatalogued_http_exception_is_raised():
+    offenders = [
+        f"{rel}:{node.lineno}"
+        for rel, tree in _modules()
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and (
+            (isinstance(node.func, ast.Name) and node.func.id == "HTTPException")
+            or (isinstance(node.func, ast.Attribute) and node.func.attr == "HTTPException")
+        )
+    ]
+    assert not offenders, f"HTTPException sans code catalogué (utiliser ApiError) : {offenders}"
+
+
+def test_every_referenced_error_code_exists():
+    known = set(ErrorCode.__members__)
+    missing = sorted(
+        f"{rel}:{node.lineno} ErrorCode.{node.attr}"
+        for rel, tree in _modules()
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Attribute)
+        and isinstance(node.value, ast.Name)
+        and node.value.id == "ErrorCode"
+        and node.attr not in known
+    )
+    assert not missing, missing
+
+
+def test_problem_responses_are_built_by_problem_only():
+    offenders = [
+        f"{rel}:{node.lineno}"
+        for rel, tree in _modules()
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and node.value in ("about:blank", "application/problem+json")
+    ]
+    assert not offenders, (
+        f"réponse RFC 7807 construite à la main (utiliser problem()) : {offenders}"
+    )
+
+
+def test_quota_response_carries_code_and_keeps_its_type():
+    from app.main import create_app
+    from app.quotas.service import QuotaExceededError
+
+    app = create_app()
+
+    @app.get("/v1/__quota")
+    def _quota():
+        raise QuotaExceededError("items", 3, 3, "quota atteint")
+
+    app.router.routes.insert(0, app.router.routes.pop())
+    body = TestClient(app).get("/v1/__quota").json()
+    assert body["type"] == "quota-exceeded"  # consommé par shell/src/api/base.ts
+    assert body["code"] == "quota_exceeded"
+    assert (body["quota"], body["current"], body["limit"]) == ("items", 3, 3)

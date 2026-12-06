@@ -340,7 +340,7 @@ def raster_zonal_stats(
         try:
             polys = polygons_from_geojson(body.geojson)
         except ValueError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+            raise ApiError(422, ErrorCode.INVALID_RASTER_REQUEST, str(exc)) from exc
     else:
         # Polygones d'une collection : même porte de lecture, RLS, limites et masquage
         # que GET /collections/{id}/items.
@@ -366,9 +366,9 @@ def raster_zonal_stats(
         with opener(asset) as ds:
             stats = zonal.zonal_stats(ds, [g for _, g in polys], band=body.band, stats=body.stats)
     except zonal.ZonalBusy as exc:  # AUD-157
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        raise ApiError(503, ErrorCode.ZONAL_STATS_BUSY, str(exc)) from exc
     except zonal.ZonalError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise ApiError(422, ErrorCode.ZONAL_STATS_FAILED, str(exc)) from exc
     write_audit(
         session,
         tenant_id=user.tenant_id,

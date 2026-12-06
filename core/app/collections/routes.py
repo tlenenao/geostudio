@@ -3,7 +3,7 @@ import dataclasses
 import logging
 from collections.abc import Callable
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
@@ -480,11 +480,11 @@ def register_collection(
             400, ErrorCode.TABLE_NOT_FOUND_IN_SCHEMA_PUBLIC, "table not found in schema public"
         ) from exc
     except UnsupportedTable as exc:
-        raise HTTPException(status_code=400, detail=exc.reason) from exc
+        raise ApiError(400, ErrorCode.UNSUPPORTED_TABLE, exc.reason) from exc
     try:
         apply_ddl(session, info.table_name, tenant_id=user.tenant_id)
     except TenantColumnMismatch as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise ApiError(400, ErrorCode.TENANT_COLUMN_MISMATCH, str(exc)) from exc
     col = repo.create_collection(
         session,
         tenant_id=user.tenant_id,
@@ -772,7 +772,7 @@ def get_collection_schema(
     except TableNotFound as exc:
         raise ApiError(404, ErrorCode.BACKING_TABLE_NOT_FOUND, "backing table not found") from exc
     except UnsupportedTable as exc:
-        raise HTTPException(status_code=409, detail=exc.reason) from exc
+        raise ApiError(409, ErrorCode.UNSUPPORTED_TABLE, exc.reason) from exc
     info = with_attribute_rules(info, col)
     if not _may_see_sensitive(session, user, col):
         info = hide_sensitive_columns(info, col.sensitive_fields)
@@ -896,7 +896,7 @@ def _reject_invalid_domains(
     except (TableNotFound, UnsupportedTable):
         return
     if problems := check_domain_config(info, field_domains, subtypes):
-        raise HTTPException(status_code=422, detail="; ".join(problems))
+        raise ApiError(422, ErrorCode.INVALID_FIELD_DOMAINS, "; ".join(problems))
 
 
 def _reject_invalid_rules(session: Session, col, rules: list, introspect: Introspector) -> None:
@@ -905,7 +905,7 @@ def _reject_invalid_rules(session: Session, col, rules: list, introspect: Intros
     except (TableNotFound, UnsupportedTable):
         return
     if problems := check_rules_config(info, rules):
-        raise HTTPException(status_code=422, detail="; ".join(problems))
+        raise ApiError(422, ErrorCode.INVALID_ATTRIBUTE_RULES, "; ".join(problems))
 
 
 @router.patch("/collections/{collection_id}")
@@ -1097,9 +1097,10 @@ def unregister_collection(
         session, tenant_id=col.tenant_id, collection_id=col.id
     )
     if referencing:
-        raise HTTPException(
-            status_code=409,
-            detail=configs_repo.referencing_message(referencing),
+        raise ApiError(
+            409,
+            ErrorCode.REFERENCED_BY_OTHER_ITEMS,
+            configs_repo.referencing_message(referencing),
         )
     # AUD-167 : la FK `collection_relations` est ON DELETE CASCADE — sans cette garde, supprimer
     # une collection effaçait ses relations sans contrôle ni audit. 409 : on supprime d'abord la

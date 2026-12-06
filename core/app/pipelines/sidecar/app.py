@@ -10,7 +10,7 @@ mode sans authentification)."""
 
 import hmac
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 from starlette.middleware.cors import CORSMiddleware
@@ -188,6 +188,6 @@ def create_sidecar_app(*, base_uri: str, token: str) -> FastAPI:
                 base_uri=base_uri,
             )
         except (PipelineRuntimeError, ValueError) as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+            raise ApiError(400, ErrorCode.PIPELINE_PREVIEW_FAILED, str(exc)) from exc
 
     return app
