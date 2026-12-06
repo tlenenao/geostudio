@@ -45,6 +45,7 @@ if [ "$1" = "compose" ]; then
       exit 0
       ;;
     up)
+      [ "${FAKE_COMPOSE_UP_FAILS:-0}" = "1" ] && printf '%s' "$*" | grep -q postgis && exit 1
       echo "up GEOSTUDIO_PUBLIC_HOST=${GEOSTUDIO_PUBLIC_HOST-<unset>}" >> "$FAKE_BIN_LOG"
       exit 0
       ;;
@@ -1042,3 +1043,30 @@ def test_install_refuses_an_example_secret_whatever_its_case(install_workdir, fa
     result, _ = _run_install(install_workdir, fake_bin_path)
     assert result.returncode == 1
     assert "MINIO_PASSWORD vaut une valeur d'exemple" in result.stderr
+
+
+def test_backup_private_key_is_shown_even_if_the_install_fails_afterwards(
+    install_workdir, fake_bin_path
+):
+    """Revue T7 : échec après ensure_backup_key -> la clé est déjà affichée (la relance dira
+    « déjà configurée » et ne la remontrera plus)."""
+    result, _ = _run_install(
+        install_workdir, fake_bin_path, extra_env={"FAKE_COMPOSE_UP_FAILS": "1"}
+    )
+    assert result.returncode != 0
+    assert "AGE-SECRET-KEY-1FAKEPRIVATE" in result.stdout
+
+
+def test_alert_waiver_is_persisted_for_unattended_reruns(install_workdir, fake_bin_path):
+    first, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"INSTALL_ALERT_WEBHOOK_URL": "", "INSTALL_NO_ALERT_WEBHOOK": "1"},
+    )
+    assert first.returncode == 0, first.stderr
+    again, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"INSTALL_ALERT_WEBHOOK_URL": "", "INSTALL_YES": "1"},
+    )
+    assert again.returncode == 0, again.stderr

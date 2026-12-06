@@ -229,7 +229,9 @@ def test_images_are_released_multiarch_images_pinned_to_the_env_version(docs):
     ).group(1)
     chart = yaml.safe_load((CHART / "Chart.yaml").read_text())
     assert chart["appVersion"] == env_version, "Chart.appVersion doit suivre GEOSTUDIO_VERSION"
-    prod = (REPO / "docker-compose.prod.yml").read_text()
+    prod = (REPO / "docker-compose.yml").read_text() + (
+        REPO / "docker-compose.prod.yml"
+    ).read_text()
     for suffix, img in [
         ("core", "core"),
         ("worker", "core"),

@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`[403] scope OAuth « mcp:write » requis`). The built-in copilot requests it. `install.sh`
   creates the scope on existing instances; run it again after upgrading.
 
+- **Helm : Grafana sans accès anonyme, mot de passe obligatoire** (OPS-10). Avec
+  `observability.enabled=true`, `GRAFANA_ADMIN_PASSWORD` doit figurer dans
+  `secrets.existingSecret` (sinon le pod reste en `CreateContainerConfigError`) ; l'accès
+  anonyme à Grafana est coupé. Côté Compose, le mot de passe généré par `install.sh` n'a aucun
+  effet sur un volume `otel-lgtm-data` existant (voir le runbook de montée de version).
+
 ### Upgrade notes
 
 - **Network entry is now chosen at install time** (OPS-01, D5): `acme` (DNS + Let's Encrypt),

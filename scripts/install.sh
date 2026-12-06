@@ -607,7 +607,9 @@ prompt_alert_webhook() {
   fi
   if [ -z "$url" ]; then
     if [ "${INSTALL_NO_ALERT_WEBHOOK:-0}" = "1" ] \
+      || [ "$(env_value INSTALL_ALERT_WEBHOOK_WAIVED)" = "1" ] \
       || { [ "${INSTALL_YES:-0}" != "1" ] && confirm "Continuer SANS aucune alerte (sauvegarde en échec, panne) ?"; }; then
+      set_env_var INSTALL_ALERT_WEBHOOK_WAIVED 1
       echo "⚠ Aucun webhook d'alerte : un échec de sauvegarde ou une panne ne préviendra personne." >&2
       return 0
     fi
@@ -618,6 +620,7 @@ prompt_alert_webhook() {
     https://*|http://*) ;;
     *) echo "✗ Webhook d'alerte invalide (http(s):// attendu) : ${url}" >&2; exit 1 ;;
   esac
+  set_env_var INSTALL_ALERT_WEBHOOK_WAIVED 0
   set_env_var BACKUP_ALERT_WEBHOOK_URL "$url"
   set_env_var GRAFANA_ALERT_WEBHOOK_URL "$url"
   echo "✓ Webhook d'alerte configuré (sauvegarde + Grafana)."
@@ -626,13 +629,13 @@ prompt_alert_webhook() {
 ensure_backup_key() {
   # OPS-02 : la sauvegarde quotidienne (RPO 24 h, D9) refuse de tourner sans destinataire age.
   # La paire est générée par l'image backup (age-keygen) ; seule la clé PUBLIQUE va dans .env,
-  # la privée n'est jamais écrite sur disque : affichée une fois par print_summary.
+  # la privée n'est jamais écrite sur disque : affichée une fois, ici même.
   if [[ "$(env_value BACKUP_AGE_RECIPIENT)" == age1* ]]; then
     echo "✓ Clé de sauvegarde age déjà configurée (BACKUP_AGE_RECIPIENT)."
     return 0
   fi
   local out recipient
-  out="$($COMPOSE run --rm -T --no-deps --entrypoint age-keygen backup 2>/dev/null)" \
+  out="$($COMPOSE run --rm -T --no-deps --entrypoint age-keygen backup)" \
     || { echo "✗ Génération de la clé age impossible (image backup)." >&2; exit 1; }
   recipient="$(printf '%s\n' "$out" | sed -n 's/^# public key: //p')"
   BACKUP_SECRET_KEY_ONCE="$(printf '%s\n' "$out" | grep '^AGE-SECRET-KEY-' || true)"
@@ -640,6 +643,13 @@ ensure_backup_key() {
     echo "✗ Sortie d'age-keygen inattendue : clé de sauvegarde non générée." >&2
     exit 1
   fi
+  # Affichée tout de suite, AVANT de persister le destinataire : un échec plus loin puis une
+  # relance (« déjà configurée ») ne doit jamais laisser une clé que personne n'a vue.
+  echo ""
+  echo "══ CLÉ PRIVÉE DE SAUVEGARDE — affichée UNE SEULE FOIS, stockée nulle part ══"
+  echo "${BACKUP_SECRET_KEY_ONCE}"
+  echo "Copiez-la maintenant dans votre gestionnaire de secrets, hors de cette machine :"
+  echo "sans elle, aucune sauvegarde n'est restaurable (docs/runbooks/2026-07-24-restauration-sauvegardes.md)."
   set_env_var BACKUP_AGE_RECIPIENT "$recipient"
   echo "✓ Sauvegarde chiffrée activée (clé publique ${recipient})."
 }
@@ -855,13 +865,6 @@ print_summary() {
     proxy) echo "  - Proxy amont : https://${PUBLIC_HOST} → http://$(env_value GEOSTUDIO_HTTP_BIND) en transmettant Host, X-Forwarded-For et X-Forwarded-Proto: https." ;;
   esac
   echo "  - Se connecter avec le compte admin (mot de passe temporaire affiché ci-dessus, à changer)."
-  if [ -n "${BACKUP_SECRET_KEY_ONCE:-}" ]; then
-    echo ""
-    echo "══ CLÉ PRIVÉE DE SAUVEGARDE — affichée UNE SEULE FOIS, stockée nulle part ══"
-    echo "${BACKUP_SECRET_KEY_ONCE}"
-    echo "Copiez-la maintenant dans votre gestionnaire de secrets, hors de cette machine :"
-    echo "sans elle, aucune sauvegarde n'est restaurable (docs/runbooks/2026-07-24-restauration-sauvegardes.md)."
-  fi
   echo "  - Sauvegarde quotidienne à $(env_value BACKUP_HOUR)h UTC (RPO 24 h) ; PITR en option : docs/runbooks/2026-12-06-pitr-archivage-wal.md."
   echo "  - Conserver une copie de .env en lieu sûr, hors de cette machine."
 }

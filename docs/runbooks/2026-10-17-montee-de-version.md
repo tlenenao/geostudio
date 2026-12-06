@@ -69,6 +69,10 @@ $COMPOSE logs --since 10m core worker | grep -iE 'error|traceback' || true
 Puis dans le navigateur : connexion, catalogue, ouverture d'une carte et
 d'une app ; le pied de page affiche la nouvelle version.
 
+**Mot de passe Grafana** : `GRAFANA_ADMIN_PASSWORD` (généré par `install.sh`) n'agit qu'à la
+création de la base Grafana ; sur un volume `otel-lgtm-data` existant, `admin/admin` reste en
+vigueur. Le changer : `$COMPOSE exec otel-lgtm grafana cli --homepath /otel-lgtm/grafana admin reset-admin-password "$(grep '^GRAFANA_ADMIN_PASSWORD=' .env | cut -d= -f2-)"`.
+
 ## 4. Revenir en arrière
 
 Les images se rétrogradent, **le schéma de base non** : `core` a déjà appliqué
