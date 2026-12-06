@@ -239,8 +239,9 @@ otel_worker_middleware = make_worker_middleware()
 # Une ligne par file CONNUE (présente dans procrastinate_jobs), valeur 0
 # comprise : une file vide qui disparaîtrait de la série ferait sonner les
 # règles en `noDataState: Alerting` sur une instance au repos (SP-L3).
-# ponytail: GROUP BY sur toute la table à chaque tick d'export (aucune purge
-# de procrastinate_jobs aujourd'hui) ; index/purge si le tick ralentit.
+# ponytail: GROUP BY sur toute la table à chaque tick d'export ; la table est
+# bornée par la purge quotidienne (CORE-01, CORE_JOBS_RETENTION_DAYS) — index
+# si le tick ralentit.
 _JOBS_GAUGES_SQL = {
     "geostudio.jobs.backlog": (
         "SELECT queue_name, COUNT(*) FILTER (WHERE status IN ('todo', 'doing')) "

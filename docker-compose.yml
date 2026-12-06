@@ -562,6 +562,7 @@ services:
       S3_CDC_BUCKET: geostudio-cdc
       S3_COMPLIANCE_BUCKET: geostudio-compliance
       CORE_CDC_COMPACTION_RECENT_DAYS: ${CORE_CDC_COMPACTION_RECENT_DAYS:-7}
+      CORE_JOBS_RETENTION_DAYS: ${CORE_JOBS_RETENTION_DAYS:-30}
       # Balayage mensuel de toutes les partitions CDC (REV-280e), éteint par défaut.
       CORE_CDC_COMPACTION_MONTHLY: ${CORE_CDC_COMPACTION_MONTHLY:-false}
       # Snapshot horaire d'état courant du lac (REV-280a), actif par défaut (AUD-013) :
