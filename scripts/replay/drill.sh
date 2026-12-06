@@ -37,6 +37,7 @@ PG_PASSWORD="$(openssl rand -hex 12)"; KC_PASSWORD="$(openssl rand -hex 12)"
 MINIO_USER="drill-$(openssl rand -hex 4)"; MINIO_PASSWORD="$(openssl rand -hex 12)"
 sed "s#http://localhost:8300#$SHELL_URL#g" deploy/keycloak/geostudio-realm.json > "$OUT/realm.json"
 cat > "$ENVF" <<EOF
+GEOSTUDIO_VERSION=dev
 PG_PASSWORD=$PG_PASSWORD
 MINIO_USER=$MINIO_USER
 MINIO_PASSWORD=$MINIO_PASSWORD
@@ -59,7 +60,7 @@ DRILL_MINIO_PORT=$MINIO_PORT
 DRILL_MINIO_CONSOLE_PORT=$MINIO_CONSOLE_PORT
 DRILL_REALM_FILE=$OUT/realm.json
 EOF
-DC=(docker compose -p "$PROJECT" --env-file "$ENVF" -f docker-compose.yml -f deploy/drill/docker-compose.drill.yml)
+DC=(docker compose -p "$PROJECT" --env-file "$ENVF" -f docker-compose.yml -f docker-compose.build.yml -f deploy/drill/docker-compose.drill.yml)
 SERVICES=(postgis pgbouncer minio keycloak core shell)
 NET="${PROJECT}_gis-net"
 ARCHIVES="${PROJECT}-archives"
