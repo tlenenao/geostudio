@@ -2,12 +2,10 @@
 
 ## Supported versions
 
-GeoStudio is a pre-1.0 product (`v0.1.x`) developed on a single active
-branch (`dev`, merged into `main` for stable states). There is no long-term
-support policy across multiple release lines yet — only the latest tagged
-release and `main` are considered supported. If a fix is needed, it lands on
-`dev`/`main` and ships in the next tag; there is no backport process to
-older `v0.x` tags.
+GeoStudio is pre-1.0 (`v0.2.x`). Only the **latest tagged release** receives security fixes;
+fixes land on `dev`, then `main`, and ship in the next tag. There is **no support commitment
+and no backporting** to older tags (project decision D11, 2026-12-06). Upgrading is supported
+from `v0.2.0` onwards ([upgrade runbook](docs/runbooks/2026-10-17-montee-de-version.md)).
 
 ## Scope
 
@@ -19,23 +17,18 @@ services referenced by the stack (Keycloak, MinIO, Traefik, PostGIS, etc.)
 
 ## Reporting a vulnerability
 
-**Do not open a public GitHub issue for a security vulnerability** — use a
-private channel instead, so the issue isn't disclosed before a fix is
-available.
+**Do not open a public GitHub issue for a security vulnerability.**
 
-GitHub's private vulnerability reporting feature is **not currently enabled**
-on this repository (this document won't pretend otherwise). Until it is,
-please report vulnerabilities by email to the maintainer:
-**lenenaon.tanguy@gmail.com** (the address already associated with every
-commit in this repository's public history).
+Report it privately through GitHub's private vulnerability reporting
+(**Security -> Report a vulnerability**, or
+<https://github.com/tlenenao/geostudio/security/advisories/new>). A machine-readable contact is
+published by every instance at `/.well-known/security.txt` (RFC 9116).
 
-Include what you'd include in a bug report (see `CONTRIBUTING.md`): the
-affected component, steps to reproduce, and the potential impact.
+Include the affected component and version, steps to reproduce and the potential impact.
 
-There is no formal SLA on response time — this is a project with a single
-active maintainer. A best-effort acknowledgment and, if the report is
-confirmed, a fix and coordinated disclosure timeline, is the realistic
-expectation. There is no bug bounty program.
+This is a single-maintainer project: there is no SLA and no bug bounty. Expect a best-effort
+acknowledgment and, for a confirmed report, a fix in the next release with a coordinated
+disclosure date agreed with you.
 
 ## Exposed test `age` key (SEC-01)
 
@@ -86,8 +79,9 @@ Accepted and documented trade-offs, not vulnerabilities to report:
   (accessibility tree, emulated touch events); NVDA/JAWS/VoiceOver and real
   devices are not exercised.
 
-## What this document does not change
+## Repository security settings
 
-`secret_scanning` and `dependabot_security_updates` are currently disabled
-on this repository (cf. `CLAUDE.md`) — this file does not imply otherwise,
-and does not itself enable them.
+Secret scanning (with push protection) and Dependabot security updates are **enabled** on this
+repository; CI runs CodeQL, gitleaks on the full git history, and Trivy on released images
+(blocking on fixable critical vulnerabilities). GitHub private vulnerability reporting was
+verified **not yet enabled** on 2026-12-06; it is a prerequisite of the `v0.2.1` tag.

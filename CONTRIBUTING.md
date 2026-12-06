@@ -10,8 +10,8 @@ same terms.
 
 ## Prerequisites
 
-- Docker 24+ and Docker Compose
-- Node.js 22+ (version de la CI)
+- Docker 24+ and Docker Compose v2
+- Node.js 26 (the CI version, `.github/workflows/ci.yml`)
 - Python 3.12, managed via [`uv`](https://docs.astral.sh/uv/)
 
 ## Running the project locally
@@ -117,6 +117,8 @@ To cut a release:
    `ghcr.io/tlenenao/geostudio-*` listed in `core/scripts/check_published_images.py`, signed
    with cosign by digest (no `latest` tag is ever published).
 7. Verify: `scripts/verify-images.sh vX.Y.Z` (pull + cosign signature of every image).
+
+The release workflow only accepts strict `vX.Y.Z` tags: pre-release tags such as `v0.2.1-rc1` are refused.
 
 If the tests fail on a tag that's already been pushed, the tag stays (tags
 are not deleted automatically — that's a destructive action, out of scope
