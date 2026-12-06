@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Jetons du gate /admin/* (outils d'infrastructure Martin/Titiler/
+"""Jetons du gate /admin/* (outils d'infrastructure TiTiler/
 Grafana) : un jeton de lancement à durée de vie courte (60s),
 non révocable avant expiration, sans suivi de consommation (même choix
 que app.auth.export_tokens, SP-17a), qui bootstrap un cookie de session

@@ -76,14 +76,14 @@ def env():
 def test_routes_absent_when_disabled(monkeypatch):
     monkeypatch.setenv("CORE_ADMIN_TOOLS_ENABLED", "false")
     client = TestClient(create_app())
-    response = client.post("/v1/admin-tools/launch/martin")
+    response = client.post("/v1/admin-tools/launch/titiler")
     assert response.status_code == 404
 
 
 def test_launch_requires_admin(env):
     client, use_as, _admin_id, member_id, _sf = env
     use_as(member_id)
-    response = client.post("/v1/admin-tools/launch/martin")
+    response = client.post("/v1/admin-tools/launch/titiler")
     assert response.status_code == 403
 
 
@@ -97,18 +97,18 @@ def test_launch_rejects_unknown_tool(env):
 def test_launch_returns_session_url_for_admin(env):
     client, use_as, admin_id, _member_id, _sf = env
     use_as(admin_id)
-    response = client.post("/v1/admin-tools/launch/martin")
+    response = client.post("/v1/admin-tools/launch/titiler")
     assert response.status_code == 200
     url = response.json()["url"]
-    assert url.startswith("http://localhost:8200/v1/admin-tools/session/martin?_at=")
+    assert url.startswith("http://localhost:8200/v1/admin-tools/session/titiler?_at=")
 
 
 def test_session_redirects_and_sets_cookie_on_valid_token(env):
     client, _use_as, admin_id, _member_id, _sf = env
-    token = mint_launch_token(sub=admin_id, tool="martin")
-    response = client.get(f"/v1/admin-tools/session/martin?_at={token}", follow_redirects=False)
+    token = mint_launch_token(sub=admin_id, tool="titiler")
+    response = client.get(f"/v1/admin-tools/session/titiler?_at={token}", follow_redirects=False)
     assert response.status_code == 302
-    assert response.headers["location"] == "/admin/martin/"
+    assert response.headers["location"] == "/admin/titiler/"
     set_cookie = response.headers["set-cookie"]
     assert "gs_admin_session=" in set_cookie
     assert "HttpOnly" in set_cookie
@@ -124,20 +124,20 @@ def test_session_rejects_expired_launch_token(env):
         {
             "typ": "admin_launch",
             "sub": admin_id,
-            "tool": "martin",
+            "tool": "titiler",
             "iat": now - 120,
             "exp": now - 60,
         },
         _SECRET,
         algorithm="HS256",
     )
-    response = client.get(f"/v1/admin-tools/session/martin?_at={expired}", follow_redirects=False)
+    response = client.get(f"/v1/admin-tools/session/titiler?_at={expired}", follow_redirects=False)
     assert response.status_code == 401
 
 
 def test_session_rejects_tool_mismatch(env):
     client, _use_as, admin_id, _member_id, _sf = env
-    token = mint_launch_token(sub=admin_id, tool="martin")
+    token = mint_launch_token(sub=admin_id, tool="grafana")
     response = client.get(f"/v1/admin-tools/session/titiler?_at={token}", follow_redirects=False)
     assert response.status_code == 401
 
@@ -175,7 +175,7 @@ def test_verify_rejects_revoked_privilege(env):
     # base, aucun rappel de require_privilege/has_privilege. Un admin dont
     # le privilège settings.instance.manage est retiré EN COURS de session
     # (30 min de validité) gardait un accès live aux consoles
-    # Martin/Titiler/Grafana jusqu'à expiration du cookie.
+    # Titiler/Grafana jusqu'à expiration du cookie.
     client, _use_as, admin_id, _member_id, session_factory = env
     token = mint_session_token(sub=admin_id)
     client.cookies.set("gs_admin_session", token)
@@ -224,7 +224,7 @@ def test_launch_allowed_for_custom_role_with_settings_instance_manage(env):
         s.commit()
 
     use_as(member_id)
-    response = client.post("/v1/admin-tools/launch/martin")
+    response = client.post("/v1/admin-tools/launch/titiler")
     assert response.status_code == 200
 
 
@@ -254,7 +254,7 @@ def test_launch_rejected_for_custom_role_without_settings_instance_manage(env):
         s.commit()
 
     use_as(member_id)
-    response = client.post("/v1/admin-tools/launch/martin")
+    response = client.post("/v1/admin-tools/launch/titiler")
     assert response.status_code == 403
 
 
@@ -288,3 +288,11 @@ def test_instance_status_reports_minio_console_published(env, monkeypatch):
     assert client.get("/v1/instance/status").json()["minioConsolePublished"] is True
     monkeypatch.delenv("CORE_MINIO_CONSOLE_PUBLISHED")
     assert client.get("/v1/instance/status").json()["minioConsolePublished"] is False
+
+
+def test_launch_martin_is_rejected_since_geo23(env):
+    """GEO-23 : Martin n'existe plus ; le lancer est une valeur d'outil invalide."""
+    client, use_as, _admin_id, _member_id, _sf = env
+    use_as(_admin_id)
+    assert client.post("/v1/admin-tools/launch/martin").status_code == 422
+    assert client.get("/v1/admin-tools/session/martin?_at=x").status_code == 422

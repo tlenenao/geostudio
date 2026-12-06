@@ -22,7 +22,7 @@ sous-processus comme `mc` dans `deploy/backup/`.
   **Contrairement au client `mc` embarqué par `deploy/backup/` (invoqué en
   sous-processus, jamais exposé sur le réseau), ce conteneur EST le
   service réseau AGPL lui-même** : GeoStudio le déploie et l'expose (port
-  9000, API S3) à ses propres services internes (`core`, `martin`,
+  9000, API S3) à ses propres services internes (`core`,
   `titiler`, le worker d'export, etc.). La clause réseau de l'AGPL (§13 —
   obligation de proposer le code source aux utilisateurs distants d'un
   programme AGPL modifié et exploité comme service réseau) **s'applique

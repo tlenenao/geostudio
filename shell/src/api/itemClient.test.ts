@@ -2964,12 +2964,12 @@ test("setExtensionEnabled PATCHes the extension with the new enabled value", asy
 
 test("launchAdminTool POSTs to /admin-tools/launch/{tool} and returns the url", async () => {
   server.use(
-    http.post("https://core.test/v1/admin-tools/launch/martin", () =>
-      HttpResponse.json({ url: "https://core.test/admin-tools/session/martin?_at=abc" }),
+    http.post("https://core.test/v1/admin-tools/launch/titiler", () =>
+      HttpResponse.json({ url: "https://core.test/admin-tools/session/titiler?_at=abc" }),
     ),
   );
-  const result = await makeClient().launchAdminTool("martin");
-  expect(result.url).toBe("https://core.test/admin-tools/session/martin?_at=abc");
+  const result = await makeClient().launchAdminTool("titiler");
+  expect(result.url).toBe("https://core.test/admin-tools/session/titiler?_at=abc");
 });
 
 test("listCollections returns the admin collection shape including owner", async () => {

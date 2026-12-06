@@ -35,7 +35,7 @@ async function gateway(path: string, cookie?: string): Promise<{ status: number;
 }
 
 test("lancement : admin reçoit l'URL de session des 3 outils ; lecteur/créateur/analyste 403 ; anonyme 401", async () => {
-  for (const tool of ["martin", "titiler", "grafana"]) {
+  for (const tool of ["titiler", "grafana"]) {
     const r = await admin.send("POST", `/v1/admin-tools/launch/${tool}`);
     expect(r.status).toBe(200);
     expect(r.body.url).toContain(`/v1/admin-tools/session/${tool}?_at=`);
@@ -50,16 +50,16 @@ test("lancement : admin reçoit l'URL de session des 3 outils ; lecteur/créateu
 });
 
 test("cookie de session : HttpOnly, Secure, SameSite=Strict, Path=/admin, 30 min ; jeton d'un autre outil ou falsifié refusé", async () => {
-  const s = await session("martin");
+  const s = await session("titiler");
   expect(s.setCookie).toMatch(/HttpOnly/i);
   expect(s.setCookie).toMatch(/Secure/i);
   expect(s.setCookie).toMatch(/SameSite=strict/i);
   expect(s.setCookie).toMatch(/Path=\/admin/);
   expect(s.setCookie).toMatch(/Max-Age=1800/);
-  const launch = await admin.send("POST", "/v1/admin-tools/launch/martin");
-  const wrongTool = (launch.body.url as string).replace("/session/martin", "/session/grafana");
+  const launch = await admin.send("POST", "/v1/admin-tools/launch/titiler");
+  const wrongTool = (launch.body.url as string).replace("/session/titiler", "/session/grafana");
   expect((await fetch(wrongTool, { redirect: "manual" })).status).toBe(401);
-  expect((await fetch(`${CORE_URL}/v1/admin-tools/session/martin?_at=x`)).status).toBe(401);
+  expect((await fetch(`${CORE_URL}/v1/admin-tools/session/titiler?_at=x`)).status).toBe(401);
   expect((await fetch(`${CORE_URL}/v1/admin-tools/verify`)).status).toBe(403);
   expect(
     (
@@ -70,8 +70,8 @@ test("cookie de session : HttpOnly, Secure, SameSite=Strict, Path=/admin, 30 min
   ).toBe(403);
 });
 
-test("passerelle Traefik : Martin et Grafana répondent 200 avec le cookie, 403 sans", async () => {
-  for (const tool of ["martin", "grafana"]) {
+test("passerelle Traefik : TiTiler et Grafana répondent 200 avec le cookie, 403 sans", async () => {
+  for (const tool of ["titiler", "grafana"]) {
     const s = await session(tool);
     expect((await gateway(`/admin/${tool}/`)).status).toBe(403);
     expect((await gateway(`/admin/${tool}/`, s.cookie)).status).toBe(200);

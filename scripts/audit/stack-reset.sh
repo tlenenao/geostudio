@@ -101,7 +101,7 @@ cmd_reset() {
   fi
   CORE_AUTH_MODE="$auth" VITE_AUTH_MODE="$auth" CORE_ENV=development \
     docker compose up -d keycloak core worker cdc-worker shell
-  # Remonte aussi tout service arrêté par un agent (ex. martin/minio par t02) :
+  # Remonte aussi tout service arrêté par un agent (ex. worker/minio par t02) :
   # le `up` ciblé ci-dessus ne redémarre que ses cinq services.
   CORE_AUTH_MODE="$auth" VITE_AUTH_MODE="$auth" CORE_ENV=development \
     docker compose up -d

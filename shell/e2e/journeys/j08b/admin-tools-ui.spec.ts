@@ -11,11 +11,11 @@ async function openInfra(page: import("@playwright/test").Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "Outils d'infrastructure" })).toBeVisible();
 }
 
-test("outils activés : trois boutons Martin/Titiler/Grafana, plus de mention « Non activé »", async ({
+test("outils activés : deux boutons Titiler/Grafana, plus de mention « Non activé »", async ({
   page,
 }) => {
   await openInfra(page);
-  for (const name of ["Martin", "Titiler", "Grafana"]) {
+  for (const name of ["Titiler", "Grafana"]) {
     await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
   }
   await expect(page.getByText(/Non activé sur cette instance/)).toHaveCount(0);
@@ -43,10 +43,10 @@ test("échec du lancement (403) : le bouton affiche une alerte « Échec de l'ou
   page,
 }) => {
   await openInfra(page);
-  await page.route("**/v1/admin-tools/launch/martin", (route) =>
+  await page.route("**/v1/admin-tools/launch/titiler", (route) =>
     route.fulfill({ status: 403, contentType: "application/json", body: '{"detail":"forbidden"}' }),
   );
-  await page.getByRole("button", { name: "Martin", exact: true }).click();
+  await page.getByRole("button", { name: "Titiler", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText("Échec de l'ouverture de l'outil.");
 });
 

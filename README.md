@@ -86,7 +86,6 @@ coffre de secrets du cœur) — sans elle, le cœur refuse de démarrer.
 |---|---|
 | Shell (front) | http://localhost:8300 |
 | Cœur (API) | http://localhost:8200 |
-| Martin (tuiles MVT, accès dev uniquement) | http://localhost:3010 |
 | Keycloak | http://localhost:8180 |
 | MinIO console | http://localhost:9001 |
 
@@ -150,8 +149,8 @@ logique Postgres alimente un lakehouse GeoParquet pour l'analytique.
         └──────────┘   └────────────┘  └─────────────┘
 ```
 
-Martin (tuiles vectorielles) et TiTiler (raster/COG) sont utilisés en
-interne par le cœur, derrière Traefik. Des services supplémentaires
+Le cœur sert lui-même les tuiles vectorielles ; TiTiler (raster/COG) est utilisé en
+interne, derrière Traefik. Des services supplémentaires
 n'existent que derrière un profil compose optionnel : `export` (rendu
 Playwright des exports/rapports), `appexport` (construction du bundle
 Autoporté), `observability` (Grafana/Prometheus/Loki/Tempo).

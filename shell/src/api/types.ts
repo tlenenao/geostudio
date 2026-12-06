@@ -353,7 +353,7 @@ export type JobsBacklog = {
   queues?: Record<string, { todo: number; oldestTodoAgeSeconds: number | null }>;
 };
 
-export type AdminToolName = "martin" | "titiler" | "grafana";
+export type AdminToolName = "titiler" | "grafana";
 
 export type CopilotMessage = { role: "user" | "assistant"; content: string };
 export type CopilotClientOp = { op: string; args: Record<string, unknown> };

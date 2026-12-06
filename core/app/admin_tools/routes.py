@@ -30,9 +30,10 @@ from app.users.models import User
 
 router = APIRouter()
 
-ToolName = Literal["martin", "titiler", "grafana"]
+ToolName = Literal["titiler", "grafana"]
 # Cibles de redirection figées : jamais construites depuis la saisie.
-_ADMIN_PATHS: dict[str, str] = {t: f"/admin/{t}/" for t in ("martin", "titiler", "grafana")}
+# Martin retiré (GEO-23).
+_ADMIN_PATHS: dict[str, str] = {t: f"/admin/{t}/" for t in ("titiler", "grafana")}
 _SESSION_COOKIE = "gs_admin_session"
 _SESSION_MAX_AGE_SECONDS = 1800
 
@@ -97,7 +98,7 @@ def verify_admin_tool_session(
     # SP-42/F-securite-surfaces-03 : le cookie de session (30 min) n'était
     # jamais revérifié en base — une révocation du privilège en cours de
     # session restait sans effet jusqu'à expiration. Appelée par le
-    # forwardAuth Traefik à CHAQUE sous-requête vers /admin/martin|titiler|
+    # forwardAuth Traefik à CHAQUE sous-requête vers /admin/titiler|
     # grafana, cette route relit donc désormais le rôle courant de
     # l'utilisateur à chaque appel, exactement comme le fait toute autre
     # route gardée par require_privilege/has_privilege dans ce dépôt.

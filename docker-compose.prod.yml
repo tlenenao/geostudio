@@ -55,7 +55,7 @@ services:
     build: !reset null
     restart: unless-stopped
     ports: !reset []
-    # labels: !override — (le fichier de
+    # labels: !override — le fichier de
     # base porte déjà entrypoints=websecure + tls.certresolver=letsencrypt
     # sur ce routeur ; une fusion par clé laisserait tls.certresolver
     # survivre à côté d'entrypoints=web).

@@ -53,5 +53,5 @@ image se vérifie avec `gh attestation verify oci://ghcr.io/tlenenao/geostudio-c
 - **Canal `edge`** : image signée mais sans SBOM ni scan (coût) ; ne pas l'utiliser en production.
 - **Extensions DuckDB** (`httpfs`, `spatial`, `h3` communautaire) téléchargées au build, absentes
   du SBOM.
-- Keycloak 24.0.5, pgbouncer et martin sont suivis par Dependabot (compose) mais leur montée
+- Keycloak 24.0.5 et pgbouncer sont suivis par Dependabot (compose) mais leur montée
   de version reste une décision manuelle.
