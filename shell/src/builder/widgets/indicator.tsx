@@ -18,7 +18,8 @@ import type { DataSource, DataSourceState, DatasetConfig } from "../../api/types
 import { SourceMissing } from "./SourceMissing";
 import { t } from "../../i18n";
 import { formatNumber } from "../../lib/format";
-import { SampleBadge } from "./SampleBadge";
+import { SampleBadge, isSampled } from "./SampleBadge";
+import { exactStatisticsSource, pageAggregate } from "./exactAggregate";
 import { LoadingState } from "../../ui/kit/LoadingState";
 import "../../i18n/domains/widgets";
 import { NativeSelect } from "../../ui/kit/NativeSelect";
@@ -189,11 +190,11 @@ function resolveFlatValue(
     // donc le premier groupe.
     return parseAggregateValue(data.records[0]?.properties.value);
   }
-  if (agg === "sum") {
-    return data.records.reduce((acc, r) => acc + (Number(r.properties[field]) || 0), 0);
-  }
   // count : numberMatched du cœur est exact (filtres compris) ; la page ne l'est pas.
-  return data.total ?? data.records.length;
+  if (agg === "count") return data.total ?? data.records.length;
+  // DATA-06 : sum/avg/min/max d'une page — exacts seulement si la page est complète ;
+  // sinon le Component bascule sur l'agrégat serveur (exactStatisticsSource).
+  return pageAggregate(data.records, agg, field);
 }
 
 function displayValue(value: number | null | undefined): string {
@@ -355,12 +356,28 @@ export function registerIndicatorWidget(): void {
         field,
         data?.resolvedSource,
       );
+      // AUD-002 (décision B) : page échantillonnée → agrégat exact du serveur quand la
+      // requête de la page se traduit en POST /aggregate ; sinon page + SampleBadge.
+      const client = useItemClient();
+      const exactSource =
+        data && !data.loading && isSampled(data)
+          ? exactStatisticsSource(data.resolvedSource, agg, field)
+          : null;
+      const exactQuery = useQuery({
+        queryKey: ["indicator-exact", exactSource?.id, exactSource?.query],
+        queryFn: () => client.queryDataSource(exactSource as DataSource),
+        enabled: Boolean(exactSource),
+      });
+      const exact = Boolean(exactSource) && !exactQuery.isError;
 
       if (!data && props.dataSourceId) return <SourceMissing />;
-      if (!data || data.loading || comparison.loading) return <LoadingState />;
+      if (!data || data.loading || comparison.loading || (exact && exactQuery.isLoading))
+        return <LoadingState />;
       if (data.error) return <p className="text-xs text-danger">{t("widgetIndicator.error")}</p>;
 
-      const flatValue = resolveFlatValue(data, agg, field);
+      const flatValue = exact
+        ? parseAggregateValue(exactQuery.data?.[0]?.properties.value)
+        : resolveFlatValue(data, agg, field);
       const value =
         comparison.active && referencePeriod && comparison.hasResolvedValue
           ? comparison.value
@@ -405,7 +422,7 @@ export function registerIndicatorWidget(): void {
           </div>
           <span className="text-xs text-[var(--gs-color-muted)]">{String(props.label ?? "")}</span>
           {badge && <span className="text-xs text-[var(--gs-color-muted)]">{badge}</span>}
-          {agg !== "count" && <SampleBadge data={data} />}
+          {agg !== "count" && !exact && <SampleBadge data={data} />}
           {sparklineEnabled && comparison.active && comparison.sparklinePoints.length > 0 && (
             <div className="h-8 w-full">
               <Suspense fallback={null}>

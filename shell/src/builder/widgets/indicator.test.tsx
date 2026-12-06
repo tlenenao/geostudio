@@ -571,10 +571,85 @@ test("count sur source tronquée : pas de badge échantillon (valeur exacte)", (
   expect(screen.queryByRole("status")).toBeNull();
 });
 
-test("sum sur source features tronquée : badge échantillon visible", () => {
+// AUD-002 décision B : la page tronquée bascule sur l'agrégat exact ; si le serveur
+// échoue, repli sur la somme de la page + badge d'échantillon.
+test("sum sur source features tronquée, agrégat exact en échec : badge échantillon visible", async () => {
+  const queryDataSource = vi.fn().mockRejectedValue(new Error("boom"));
   renderIndicator(
     { agg: "sum", field: "v", dataSourceId: "s" },
     { data: state({ records: hundred, total: 5000, resolvedSource: featSrc }) },
+    { queryDataSource },
   );
-  expect(screen.getByRole("status")).toHaveTextContent("Échantillon : 100 sur 5000");
+  expect(await screen.findByText("Échantillon : 100 sur 5000")).toBeInTheDocument();
+  expect(screen.getByText("100")).toBeInTheDocument();
+});
+
+test("avg sur une source features complète : moyenne de la page, jamais le nombre de lignes", () => {
+  renderIndicator(
+    { dataSourceId: "d", label: "Moyenne", agg: "avg", field: "pop" },
+    {
+      data: state({
+        total: 2,
+        records: [
+          { id: 1, properties: { pop: 10 } },
+          { id: 2, properties: { pop: 30 } },
+        ],
+        resolvedSource: { id: "d", type: "features", service: "core", layer: "c", query: {} },
+      }),
+    },
+  );
+  expect(screen.getByText("20")).toBeInTheDocument();
+});
+
+test("page échantillonnée : l'indicateur bascule sur l'agrégat exact du serveur, sans badge", async () => {
+  const queryDataSource = vi
+    .fn()
+    .mockResolvedValue([{ id: "Total", properties: { group: "Total", value: 123.5 } }]);
+  renderIndicator(
+    { dataSourceId: "d", label: "Moyenne", agg: "avg", field: "pop" },
+    {
+      data: state({
+        total: 5000,
+        records: [{ id: 1, properties: { pop: 10 } }],
+        resolvedSource: {
+          id: "d",
+          type: "features",
+          service: "core",
+          layer: "c",
+          query: { commune: "Lyon" },
+        },
+      }),
+    },
+    { queryDataSource },
+  );
+  expect(await screen.findByText("123,5")).toBeInTheDocument();
+  expect(queryDataSource).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: "statistics",
+      layer: "c",
+      query: { commune: "Lyon", agg: "avg", field: "pop" },
+    }),
+  );
+  expect(screen.queryByText(/Échantillon/)).not.toBeInTheDocument();
+});
+
+test("page échantillonnée non traduisible (filtre CQL) : valeur de la page + badge d'échantillon", () => {
+  renderIndicator(
+    { dataSourceId: "d", label: "Moyenne", agg: "avg", field: "pop" },
+    {
+      data: state({
+        total: 5000,
+        records: [{ id: 1, properties: { pop: 10 } }],
+        resolvedSource: {
+          id: "d",
+          type: "features",
+          service: "core",
+          layer: "c",
+          query: { filter: "pop > 1" },
+        },
+      }),
+    },
+  );
+  expect(screen.getByText("10")).toBeInTheDocument();
+  expect(screen.getByText(/Échantillon : 1 sur 5/)).toBeInTheDocument();
 });
