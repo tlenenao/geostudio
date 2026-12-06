@@ -6,6 +6,8 @@ name: Cold install
 on:
   schedule:
     - cron: "41 4 * * 2"
+  # Release publiée à la main (UI/CLI d'un humain) : celles de release.yml, créées avec
+  # GITHUB_TOKEN, ne déclenchent pas cet événement et passent par workflow_dispatch.
   release:
     types: [published]
   workflow_dispatch:
@@ -111,5 +113,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           NOTIFY_LABEL: cold-install
-          NOTIFY_TITLE: Installation à froid en échec
+          NOTIFY_TITLE: « Essayer en cinq minutes » en échec
         run: scripts/ci/notify-drill-failure.sh

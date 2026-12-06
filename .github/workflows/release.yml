@@ -360,8 +360,10 @@ jobs:
       || (needs.upgrade-test.result == 'failure' && vars.UPGRADE_GATE_BLOCKING != 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Spécifier une permission met les autres à none : actions: write pour le dispatch ci-dessous.
     permissions:
       contents: write
+      actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -395,3 +397,9 @@ jobs:
           case "$GITHUB_REF_NAME" in *-*) pre="--prerelease" ;; esac
           gh release create "$GITHUB_REF_NAME" --verify-tag $pre \
             --title "GeoStudio $GITHUB_REF_NAME" --notes-file notes.md assets/*
+      # Une Release créée avec GITHUB_TOKEN ne déclenche aucun workflow (`release: published`
+      # de cold-install.yml reste muet) : seul workflow_dispatch fait exception (revue T17, I1).
+      - name: Installation à froid de la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run cold-install.yml --ref "$GITHUB_REF_NAME" -f tag="$GITHUB_REF_NAME"

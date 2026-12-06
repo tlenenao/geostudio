@@ -10,7 +10,8 @@ BUDGET="${2:-300}"
 t0=$SECONDS
 ./scripts/bootstrap-env.sh
 trap 'docker compose down -v --remove-orphans >/dev/null 2>&1 || true' EXIT
-docker compose up -d --wait
+# --wait seul attend sans fin un service qui ne devient jamais sain : borné au budget restant.
+docker compose up -d --wait --wait-timeout "$(( BUDGET - (SECONDS - t0) > 1 ? BUDGET - (SECONDS - t0) : 1 ))"
 # Sortie capturée : sous pipefail, un SIGPIPE de docker (grep -q sort tôt) masquerait le défaut.
 images="$(docker compose ps --format '{{.Image}}')"
 if grep -q ':local$' <<<"$images"; then

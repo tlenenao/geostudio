@@ -405,7 +405,8 @@ def test_release_publishes_a_github_release_with_digests_sbom_and_chart():
     jobs = _load("release.yml")["jobs"]
     rel = jobs["github-release"]
     assert {"pin-digests", "helm-chart"} <= set(rel["needs"])
-    assert rel["permissions"] == {"contents": "write"}
+    # actions: write = dispatch de cold-install.yml (I1 revue T17).
+    assert rel["permissions"] == {"contents": "write", "actions": "write"}
     downloads = [
         s["with"]
         for s in rel["steps"]

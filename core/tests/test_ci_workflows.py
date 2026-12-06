@@ -126,3 +126,30 @@ def test_desktop_etl_is_frozen_to_manual_runs():
         "core/scripts/pipeline_sidecar.pyinstaller-args.txt",
     ):
         assert "pipeline_sidecar_spike" not in (REPO / rel).read_text(), rel
+
+
+def test_release_dispatches_cold_install_explicitly():
+    """Une Release créée avec GITHUB_TOKEN ne déclenche aucun workflow (`release: published`
+    reste muet) : release.yml lance cold-install.yml par workflow_dispatch (revue T17, I1)."""
+    rel = _load("release.yml")["jobs"]["github-release"]
+    assert rel["permissions"]["actions"] == "write"
+    assert rel["permissions"]["contents"] == "write"
+    names = [s.get("name", "") for s in rel["steps"]]
+    runs = [s.get("run", "") for s in rel["steps"]]
+    i = next(k for k, r in enumerate(runs) if "gh workflow run cold-install.yml" in r)
+    assert i > next(k for k, r in enumerate(runs) if "gh release create" in r), names
+    assert '-f tag="$GITHUB_REF_NAME"' in runs[i]
+    assert "tag" in _on(_load("cold-install.yml"))["workflow_dispatch"]["inputs"]
+
+
+def test_cold_install_jobs_have_distinct_issue_titles_and_bounded_wait():
+    jobs = _load("cold-install.yml")["jobs"]
+    titles = {
+        s["env"]["NOTIFY_TITLE"]
+        for j in jobs.values()
+        for s in j["steps"]
+        if "notify-drill-failure.sh" in s.get("run", "")
+    }
+    assert len(titles) == len(jobs) == 2
+    script = (REPO / "scripts/ci/try-five-minutes.sh").read_text()
+    assert "--wait-timeout" in script
