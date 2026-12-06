@@ -1,0 +1,36 @@
+# D9 : PITR en OPTION (défaut = pg_dump quotidien, RPO 24 h). Archivage continu du WAL vers le
+# volume pg-wal-archive ; procédure : docs/runbooks/2026-12-06-pitr-archivage-wal.md.
+#   COMPOSE_FILE=…:deploy/pitr/docker-compose.pitr.yml   (à ajouter à la valeur de .env)
+# `command:` remplace celui de la base : il en recopie chaque -c
+# (test_pitr_overlay_keeps_every_base_postgres_flag_and_archives_wal).
+volumes:
+  pg-wal-archive:
+
+services:
+  pg-wal-archive-init:
+    image: busybox:1.38.0
+    # uid/gid de `postgres` dans l'image postgis (postgres:16-bookworm).
+    command: ["chown", "-R", "999:999", "/wal-archive"]
+    volumes:
+      - pg-wal-archive:/wal-archive
+
+  postgis:
+    depends_on:
+      pg-wal-archive-init:
+        condition: service_completed_successfully
+    volumes:
+      - pg-wal-archive:/wal-archive
+    command: >
+      postgres
+        -c shared_buffers=${PG_SHARED_BUFFERS:-384MB}
+        -c effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-768MB}
+        -c work_mem=${PG_WORK_MEM:-16MB}
+        -c max_connections=${PG_MAX_CONNECTIONS:-200}
+        -c random_page_cost=1.1
+        -c max_parallel_workers_per_gather=${PG_MAX_PARALLEL_WORKERS_PER_GATHER:-2}
+        -c wal_level=logical
+        -c output_plugin_libraries=wal2json,pgoutput,test_decoding
+        -c max_slot_wal_keep_size=${PG_MAX_SLOT_WAL_KEEP_SIZE:-4GB}
+        -c archive_mode=on
+        -c archive_timeout=${PG_ARCHIVE_TIMEOUT:-900}
+        -c archive_command='test ! -f /wal-archive/%f && cp %p /wal-archive/%f'

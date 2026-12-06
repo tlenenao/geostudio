@@ -84,6 +84,7 @@ POSTGIS_INITDB_SCRIPT = REPO / "deploy" / "postgis" / "10_postgis.sh"
 TITILER_DOCKERFILE = REPO / "deploy" / "titiler" / "Dockerfile"
 MINIO_DOCKERFILE = REPO / "deploy" / "minio" / "Dockerfile"
 BUILD_OVERLAY = REPO / "docker-compose.build.yml"
+PITR_OVERLAY = REPO / "deploy" / "pitr" / "docker-compose.pitr.yml"
 INGRESS = {mode: REPO / "deploy" / "ingress" / f"{mode}.yml" for mode in ("acme", "proxy", "tailscale")}
 
 # Préfixe des images que nous publions nous-mêmes.
@@ -513,7 +514,7 @@ def core_env_vars() -> set[str]:
 
 def _wired_env_vars() -> set[str]:
     wired = set()
-    for path in (BASE, PROD, *INGRESS.values()):
+    for path in (BASE, PROD, *INGRESS.values(), PITR_OVERLAY):
         for service in services(path).values():
             env = service.get("environment") or {}
             if isinstance(env, dict):
@@ -3160,3 +3161,21 @@ def test_trusted_proxy_ips_default_is_not_the_whole_lan():
     """OPS-01 (I1) : le défaut de TRUSTED_PROXY_IPS ne cède pas X-Forwarded-* à tout le LAN."""
     line = next(l for l in (REPO / ".env.example").read_text().splitlines() if l.startswith("TRUSTED_PROXY_IPS="))
     assert "10.0.0.0/8" not in line and "192.168.0.0/16" not in line
+
+
+def test_pitr_overlay_keeps_every_base_postgres_flag_and_archives_wal():
+    """D9 : option PITR. `command:` est remplacé en entier par la fusion : la surcouche recopie
+    chaque `-c` de la base (sinon wal_level=logical disparaîtrait et le CDC s'arrêterait)."""
+    base_flags = re.findall(r"-c (\S+)", str(services(BASE)["postgis"]["command"]))
+    pitr = services(PITR_OVERLAY)
+    cmd = str(pitr["postgis"]["command"])
+    for flag in base_flags:
+        assert f"-c {flag}" in cmd, flag
+    assert "-c archive_mode=on" in cmd and "/wal-archive/%f" in cmd
+    assert "pg-wal-archive:/wal-archive" in pitr["postgis"]["volumes"]
+    init = pitr["pg-wal-archive-init"]
+    assert init["image"] == "busybox:1.38.0"
+    assert (
+        pitr["postgis"]["depends_on"]["pg-wal-archive-init"]["condition"]
+        == "service_completed_successfully"
+    )
