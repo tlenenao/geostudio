@@ -2620,7 +2620,9 @@ def test_release_tag_images_and_deployed_revision_move_together():
     for job in ("test-gate", "test-gate-arm64"):
         assert doc["jobs"][job]["needs"] == "verify-tag", job
     steps = " ".join(s.get("run", "") for s in doc["jobs"]["verify-tag"]["steps"])
-    assert "GEOSTUDIO_VERSION" in steps and "merge-base --is-ancestor" in steps
+    # la porte délègue à check_versions.py, qui lit GEOSTUDIO_VERSION de .env.example (CORE-15)
+    assert "scripts/check_versions.py" in steps and "merge-base --is-ancestor" in steps
+    assert "GEOSTUDIO_VERSION" in (REPO / "scripts/check_versions.py").read_text()
     assert "ci.yml" in steps
 
 
