@@ -21,7 +21,7 @@ services:
   # ─── Base de données ───────────────────────────────────
 
   postgis:
-    build: ./deploy/postgis
+    image: ghcr.io/tlenenao/geostudio-postgis:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
     mem_limit: ${PG_MEM_LIMIT:-2g}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
     cpus: ${PG_CPUS:-2}
@@ -97,7 +97,7 @@ services:
     # registre public ne sert cette image. Reconstruite depuis les
     # sources AGPL-3.0 officielles (github.com/minio/minio) — voir
     # deploy/minio/Dockerfile.
-    build: ./deploy/minio
+    image: ghcr.io/tlenenao/geostudio-minio:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
     mem_limit: ${MINIO_MEM_LIMIT:-512m}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
     cpus: ${MINIO_CPUS:-1}
@@ -124,7 +124,7 @@ services:
       retries: 3
 
   titiler:
-    build: ./deploy/titiler
+    image: ghcr.io/tlenenao/geostudio-titiler:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
     mem_limit: ${TITILER_MEM_LIMIT:-1g}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
     cpus: ${TITILER_CPUS:-2}
@@ -192,7 +192,7 @@ services:
 
   # Cœur GeoStudio (ex builder-service, renommé — arbitrage A14 de la feuille de route).
   core:
-    build: ./core
+    image: ghcr.io/tlenenao/geostudio-core:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
     mem_limit: ${CORE_MEM_LIMIT:-1536m}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
     cpus: ${CORE_CPUS:-2}
@@ -529,7 +529,7 @@ services:
   # Worker d'ingestion (SP-6a) — même image que le cœur, process séparé
   # (procrastinate worker, file Postgres, pas de broker — arbitrage A5).
   worker:
-    build: ./core
+    image: ghcr.io/tlenenao/geostudio-core:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
     # REV-275 (d) : borne mémoire du process (DuckDB, pandas, geopandas des
     # runs de pipeline) — sans elle un run lourd peut faire OOM-killer l'hôte.
     # À dimensionner avec CORE_WORKER_CONCURRENCY (~1 job lourd par unité).
@@ -750,9 +750,7 @@ services:
   # simplement vide et `build_app_export_task` échoue proprement avec un
   # message `FileNotFoundError` explicite (comportement existant, Task 6).
   appexport-runtime-builder:
-    build:
-      context: .
-      dockerfile: deploy/appexport-runtime-builder/Dockerfile
+    image: ghcr.io/tlenenao/geostudio-appexport-runtime-builder:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
     profiles: ["appexport"]
     volumes:
       - appexport-runtime:/export-runtime
@@ -765,9 +763,7 @@ services:
   # partagé requis : le rendu (screenshot/PDF) reste en mémoire, upload S3
   # direct — pas d'intermédiaire disque comme etl-scratch.
   export-worker:
-    build:
-      context: ./core
-      dockerfile: ../deploy/export-worker/Dockerfile
+    image: ghcr.io/tlenenao/geostudio-export-worker:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
     profiles: ["export"]
     # AUD-027 : SIGTERM = fin gracieuse (jobs en cours menés à terme) avant SIGKILL.
     stop_grace_period: ${CORE_WORKER_STOP_GRACE:-300}s
@@ -833,7 +829,7 @@ services:
   # réplication logique. Service métier essentiel dès que SP-11 est livré,
   # pas un outil d'exploitation optionnel — pas de profil, comme core/worker.
   cdc-worker:
-    build: ./core
+    image: ghcr.io/tlenenao/geostudio-core:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
     # wal2json format-version 2 (AUD-012) : un message par ligne, plus de transaction
     # entière en mémoire. Le backfill de démarrage charge encore une table entière
     # (AUD-099, lot L7) : plafond par défaut 2g (AUD-184), relevable par CDC_WORKER_MEM_LIMIT.
@@ -1042,7 +1038,7 @@ services:
       start_period: 30s
 
   shell:
-    build: ./shell
+    image: ghcr.io/tlenenao/geostudio-shell:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
     environment:
       # No-op par défaut : même valeur que l'ARG de build de shell/Dockerfile
       # (http://localhost:8200), injectée au runtime via

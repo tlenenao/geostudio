@@ -1,16 +1,9 @@
 # Surcouche prod (SP-Deploy) — appliquée par-dessus docker-compose.yml :
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
-# Différences avec le compose de dev : images depuis GHCR (au lieu de
-# `build:`), tunnel sortant (aucun port hôte publié), Traefik sans ACME (le
-# TLS est terminé au bord du tunnel — cf. service `tunnel`, Task 5), nom
-# d'hôte public unique `GEOSTUDIO_PUBLIC_HOST` (cf. Task 3).
-#
-# Correctif (décision Tanguy) : chaque service substitué ci-dessous porte
-# aussi `build: !reset null`. La fusion Compose est additive, pas
-# remplaçante : sans ce reset, le `build:` du fichier de base survit à côté
-# de l'`image:` de cet overlay dans la configuration résolue, et un hôte de
-# production sans l'arbre source échoue dès qu'un build est déclenché —
-# exactement ce que cet overlay a pour but d'empêcher.
+# Différences avec le compose de base : tunnel sortant (aucun port hôte publié), Traefik
+# sans ACME (le TLS est terminé au bord du tunnel — cf. service `tunnel`), nom d'hôte
+# public unique `GEOSTUDIO_PUBLIC_HOST`. Les images ghcr.io/tlenenao/geostudio-* sont
+# déclarées dans le compose de BASE (OPS-04) ; cet overlay n'ajoute que `backup`.
 
 volumes:
   tailscale-state:
@@ -20,8 +13,6 @@ volumes:
 services:
 
   postgis:
-    image: ghcr.io/tlenenao/geostudio-postgis:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
-    build: !reset null
     restart: unless-stopped
     # AUD-183 : sql/init.sql (tables de démo communes/incidents, sans tenant_id ni RLS) ne
     # doit pas être monté en production ; l'image crée déjà l'extension postgis
@@ -33,8 +24,6 @@ services:
     restart: unless-stopped
 
   minio:
-    image: ghcr.io/tlenenao/geostudio-minio:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
-    build: !reset null
     restart: unless-stopped
     ports: !reset []
     # Liens signés (exports, rapports, envois présignés) : le navigateur doit
@@ -51,8 +40,6 @@ services:
       - traefik.http.services.minio-s3.loadbalancer.server.port=9000
 
   titiler:
-    image: ghcr.io/tlenenao/geostudio-titiler:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
-    build: !reset null
     restart: unless-stopped
     ports: !reset []
     # labels: !override — le fichier de
@@ -140,8 +127,6 @@ services:
       - traefik.http.services.grafana.loadbalancer.server.port=3000
 
   core:
-    image: ghcr.io/tlenenao/geostudio-core:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
-    build: !reset null
     ports: !reset []
     environment:
       # AUD-040 : service.version et /docs suivent le tag d'image déployé. Posé
@@ -245,8 +230,6 @@ services:
   # release.yml ne construit que core/shell/postgis (matrice
   # build-and-push), donc ces deux services réutilisent geostudio-core.
   worker:
-    image: ghcr.io/tlenenao/geostudio-core:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
-    build: !reset null
     environment:
       # REV-354 : sans cette ligne le worker garde `http://localhost:8200` du
       # fichier de base et ses liens/appels (exports, rapports) visent lui-même.
@@ -262,8 +245,6 @@ services:
       GEOSTUDIO_VERSION: ${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
 
   cdc-worker:
-    image: ghcr.io/tlenenao/geostudio-core:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
-    build: !reset null
     environment:
       # AUD-040 : service.version et /docs suivent le tag d'image déployé. Posé
       # ici seulement : le fichier de base construit depuis les sources (« dev »),
@@ -274,21 +255,13 @@ services:
   # non déployables sans compiler sur l'hôte. Leurs `profiles:` restent ceux
   # du fichier de base — substituer l'image n'allume aucune capacité.
   export-worker:
-    image: ghcr.io/tlenenao/geostudio-export-worker:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
-    build: !reset null
     environment:
       # AUD-040 : service.version et /docs suivent le tag d'image déployé. Posé
       # ici seulement : le fichier de base construit depuis les sources (« dev »),
       # le GEOSTUDIO_VERSION de .env n'y décrit aucune image.
       GEOSTUDIO_VERSION: ${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
 
-  appexport-runtime-builder:
-    image: ghcr.io/tlenenao/geostudio-appexport-runtime-builder:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
-    build: !reset null
-
   shell:
-    image: ghcr.io/tlenenao/geostudio-shell:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
-    build: !reset null
     ports: !reset []
     environment:
       VITE_CORE_URL: https://${GEOSTUDIO_PUBLIC_HOST}/api

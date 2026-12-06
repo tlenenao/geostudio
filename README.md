@@ -71,12 +71,11 @@ d'écriture ; voir la variable dans `.env.example`.
 
 ## Essayer en cinq minutes
 
-Prérequis : Docker 24+, Node 22+ (version de la CI), [uv](https://docs.astral.sh/uv/) (pour
-contribuer côté cœur — pas nécessaire pour seulement lancer la stack).
+Prérequis : Docker 24+. Pour contribuer : Node 26 et [uv](https://docs.astral.sh/uv/) (voir `CONTRIBUTING.md`).
 
 ```bash
 ./scripts/bootstrap-env.sh   # génère .env avec des secrets forts (no-op si .env existe déjà)
-docker compose up -d         # stack complète — migrations du cœur appliquées automatiquement
+docker compose up -d         # images publiées ghcr.io (aucune compilation) — migrations appliquées automatiquement
 ```
 
 `bootstrap-env.sh` génère aussi `CORE_SECRETS_MASTER_KEY` (clé AES-GCM du

@@ -12,8 +12,8 @@ command -v cosign >/dev/null || { echo "cosign introuvable (https://docs.sigstor
 identity='^https://github.com/tlenenao/geostudio/\.github/workflows/'
 issuer='https://token.actions.githubusercontent.com'
 
-# Les images sont lues dans le fichier de production, pas dupliquées ici.
-images="$(grep -oE 'ghcr\.io/tlenenao/geostudio-[a-z0-9-]+' docker-compose.prod.yml | sort -u)"
+# Les images sont lues dans les compose (base + prod depuis OPS-04), pas dupliquées ici.
+images="$(grep -ohE 'ghcr\.io/tlenenao/geostudio-[a-z0-9-]+' docker-compose.yml docker-compose.prod.yml | sort -u)"
 fail=0
 for img in $images; do
   if cosign verify --certificate-identity-regexp "$identity" \

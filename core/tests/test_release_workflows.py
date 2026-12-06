@@ -12,7 +12,7 @@ import yaml
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from scripts.check_published_images import check_signatures, release_images  # noqa: E402
-from scripts.pin_compose_digests import build_override, load_compose  # noqa: E402
+from scripts.pin_compose_digests import build_override, load_services  # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 WF = REPO / ".github/workflows"
@@ -120,22 +120,20 @@ def test_check_signatures_treats_an_unresolvable_digest_as_unsigned():
     assert bad == ["geostudio-core"]
 
 
-def test_pin_override_pins_every_geostudio_image_of_the_prod_compose():
-    prod = load_compose(REPO / "docker-compose.prod.yml")
-    names = {
-        s["image"].split("/")[-1].split(":")[0]
-        for s in prod["services"].values()
-        if s.get("image", "").startswith("ghcr.io/tlenenao/")
+def test_pin_override_pins_every_geostudio_image_of_base_and_prod():
+    merged = load_services([REPO / "docker-compose.yml", REPO / "docker-compose.prod.yml"])
+    own = {
+        svc: s["image"]
+        for svc, s in merged["services"].items()
+        if (s.get("image") or "").startswith("ghcr.io/tlenenao/")
     }
+    names = {image.split("/")[-1].split(":")[0] for image in own.values()}
     assert names <= set(release_images())  # chaque image du compose est publiée (donc a un digest)
+    assert "geostudio-backup" in names and "geostudio-core" in names
     digests = {n: "sha256:" + n.encode().hex().ljust(64, "0")[:64] for n in names}
-    override = yaml.safe_load(build_override(prod, digests))
+    override = yaml.safe_load(build_override(merged, digests))
     pinned = {svc: s["image"] for svc, s in override["services"].items()}
-    assert set(pinned) == {
-        svc
-        for svc, s in prod["services"].items()
-        if s.get("image", "").startswith("ghcr.io/tlenenao/")
-    }
+    assert set(pinned) == set(own)
     assert all("@sha256:" in image and ":latest" not in image for image in pinned.values())
 
 

@@ -387,6 +387,8 @@ jobs:
           CORE_LLM_PROVIDER=fake
           S3_PUBLIC_ENDPOINT_URL=http://localhost:9000
           CORE_DEFAULT_ROLE=creator
+          GEOSTUDIO_VERSION=dev
+          COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml
           EOF
           docker compose build core shell
           docker compose up -d postgis keycloak core shell
@@ -442,6 +444,8 @@ jobs:
           CORE_EXPORT_TOKEN_SECRET=ci-export-token-secret-0123456789abcdef
           S3_PUBLIC_ENDPOINT_URL=http://localhost:9000
           CORE_LLM_PROVIDER=
+          GEOSTUDIO_VERSION=dev
+          COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml
           EOF
       - name: Build et démarrage (core, worker, cdc-worker, shell, MinIO, PostGIS)
         run: |

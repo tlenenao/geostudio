@@ -1,0 +1,38 @@
+# Surcouche de DÉVELOPPEMENT (OPS-04) : construit les images maison depuis les sources.
+# Le compose de base consomme les images publiées ghcr.io/tlenenao/geostudio-* au tag
+# GEOSTUDIO_VERSION (« Essayer en cinq minutes » sans compilation) ; pour développer,
+# décommenter dans .env :  COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml
+# Tag `:local` : jamais confondu avec une image publiée (et jamais vérifié par cosign).
+# Garde : test_base_and_prod_never_build_and_the_build_overlay_mirrors_base_images.
+services:
+  postgis:
+    image: geostudio-postgis:local
+    build: ./deploy/postgis
+  minio:
+    image: geostudio-minio:local
+    build: ./deploy/minio
+  titiler:
+    image: geostudio-titiler:local
+    build: ./deploy/titiler
+  core:
+    image: geostudio-core:local
+    build: ./core
+  worker:
+    image: geostudio-core:local
+    build: ./core
+  cdc-worker:
+    image: geostudio-core:local
+    build: ./core
+  appexport-runtime-builder:
+    image: geostudio-appexport-runtime-builder:local
+    build:
+      context: .
+      dockerfile: deploy/appexport-runtime-builder/Dockerfile
+  export-worker:
+    image: geostudio-export-worker:local
+    build:
+      context: ./core
+      dockerfile: ../deploy/export-worker/Dockerfile
+  shell:
+    image: geostudio-shell:local
+    build: ./shell

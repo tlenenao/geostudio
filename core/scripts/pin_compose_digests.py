@@ -4,8 +4,9 @@
 (ADR 0014) : `docker compose -f docker-compose.yml -f docker-compose.prod.yml
 -f docker-compose.digests.yml up`. Les digests viennent des fichiers
 `<image>.digest` écrits par `_build-and-push.yml` — jamais écrits à la main.
+Depuis OPS-04 les images vivent dans la base ET la prod : les deux sont lues.
 
-Usage : pin_compose_digests.py <docker-compose.prod.yml> <dossier digests> <sortie.yml>"""
+Usage : pin_compose_digests.py <dossier digests> <sortie.yml> <compose>..."""
 
 import pathlib
 import sys
@@ -26,10 +27,20 @@ def load_compose(path: pathlib.Path) -> dict:
     return yaml.load(path.read_text(), Loader=_ComposeLoader)  # noqa: S506
 
 
+def load_services(paths: list[pathlib.Path]) -> dict:
+    """Services fusionnés clé par clé dans l'ordre des fichiers (comme `-f a -f b`) : pour ce
+    qui compte ici, la dernière `image:` déclarée l'emporte."""
+    merged: dict[str, dict] = {}
+    for path in paths:
+        for name, svc in (load_compose(path).get("services") or {}).items():
+            merged.setdefault(name, {}).update(svc or {})
+    return {"services": merged}
+
+
 def build_override(prod: dict, digests: dict[str, str]) -> str:
     services = {}
     for name, svc in prod["services"].items():
-        image = svc.get("image", "")
+        image = svc.get("image") or ""
         if image.startswith(PREFIX):
             base = image[len(PREFIX) :].split(":")[0]
             # KeyError voulu si un digest manque : jamais de repli silencieux sur le tag.
@@ -38,9 +49,9 @@ def build_override(prod: dict, digests: dict[str, str]) -> str:
 
 
 def main() -> int:
-    compose, digests_dir, out = map(pathlib.Path, sys.argv[1:4])
+    digests_dir, out, *composes = map(pathlib.Path, sys.argv[1:])
     digests = {p.stem: p.read_text().strip() for p in digests_dir.glob("*.digest")}
-    out.write_text(build_override(load_compose(compose), digests))
+    out.write_text(build_override(load_services(composes), digests))
     return 0
 
 

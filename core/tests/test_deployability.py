@@ -83,6 +83,7 @@ POSTGIS_DOCKERFILE = REPO / "deploy" / "postgis" / "Dockerfile"
 POSTGIS_INITDB_SCRIPT = REPO / "deploy" / "postgis" / "10_postgis.sh"
 TITILER_DOCKERFILE = REPO / "deploy" / "titiler" / "Dockerfile"
 MINIO_DOCKERFILE = REPO / "deploy" / "minio" / "Dockerfile"
+BUILD_OVERLAY = REPO / "docker-compose.build.yml"
 
 # Préfixe des images que nous publions nous-mêmes.
 # AUD-112 : plus de repli `:-latest` — la version est exigée (install.sh la pose toujours).
@@ -156,13 +157,6 @@ def build_target(service: dict) -> tuple[str, str] | None:
     if isinstance(build, str):
         return (build, "Dockerfile")
     return (build.get("context", "."), build.get("dockerfile", "Dockerfile"))
-
-
-def build_is_reset(service: dict) -> bool:
-    """Vrai seulement si ce service déclare *explicitement* `build: !reset
-    null` — contrairement à `build_target() is None`, qui est vrai aussi
-    quand la clé est simplement absente."""
-    return service.get("build") is RESET
 
 
 def release_matrix() -> list[dict]:
@@ -358,7 +352,7 @@ def test_every_build_service_has_a_released_image():
     QGIS — ce que l'en-tête de l'overlay prod prétend justement éviter."""
     published = {(e["context"], e["dockerfile"]) for e in release_matrix()}
     missing = {}
-    for path in (BASE, PROD):
+    for path in (BASE, PROD, BUILD_OVERLAY):
         for name, service in services(path).items():
             target = build_target(service)
             if target and target not in published:
@@ -385,43 +379,24 @@ def test_every_referenced_ghcr_image_is_released():
     assert not missing, f"images GHCR référencées mais jamais publiées : {missing}."
 
 
-def test_prod_overlay_substitutes_every_build_with_an_image():
-    """L'overlay de production annonce en en-tête servir des « images depuis
-    GHCR (au lieu de build:) ». La propriété réelle qui compte n'est pas
-    « l'overlay ajoute un `image:` » (la fusion Compose est additive : un
-    `build:` du fichier de base survit tel quel à côté, cf. rapport SP-21
-    Task 2) mais « la configuration résolue ne construit plus rien ».
-    Sous la sémantique de fusion documentée de Compose, cette propriété
-    équivaut exactement à « l'overlay déclare `image:` *et* réinitialise le
-    `build:` hérité (`build: !reset null`) » — vérifié une fois à la main
-    contre `docker compose … config` (cf. rapport), pas à chaque exécution
-    de ce test source-only (contrainte : pas d'appel docker ici)."""
-    base = services(BASE)
-    prod = services(PROD)
-    not_substituted = []
-    not_reset = []
-    for name, service in base.items():
-        if not build_target(service):
-            continue
-        prod_service = prod.get(name) or {}
-        if not prod_service.get("image"):
-            not_substituted.append(name)
-        elif not build_is_reset(prod_service):
-            not_reset.append(name)
-    introduced = [name for name, service in prod.items() if build_target(service)]
-    assert not not_substituted, (
-        "services encore construits depuis les sources en production : "
-        f"{not_substituted}. Ajouter `image: ghcr.io/tlenenao/geostudio-"
-        "<nom>:${GEOSTUDIO_VERSION:-latest}` dans docker-compose.prod.yml."
-    )
-    assert not not_reset, (
-        "services avec une image de production mais dont le `build:` du "
-        f"fichier de base n'est pas réinitialisé : {not_reset}. La fusion "
-        "Compose est additive : ce `build:` hérité survivrait dans la "
-        "configuration résolue. Ajouter `build: !reset null` à côté de "
-        "`image:` dans docker-compose.prod.yml pour ces services."
-    )
-    assert not introduced, f"l'overlay de production introduit lui-même un build: {introduced}."
+def test_base_and_prod_never_build_and_the_build_overlay_mirrors_base_images():
+    """OPS-04 : le compose de base (« Essayer ») et l'overlay de production consomment les
+    images publiées ; seule la surcouche de développement construit. Chaque service construit
+    par la surcouche existe dans la base avec l'image GHCR de même nom, et réciproquement :
+    sinon le `docker compose up` d'un contributeur et celui d'un essai divergent en silence."""
+    for path in (BASE, PROD):
+        builders = [name for name, svc in services(path).items() if build_target(svc)]
+        assert not builders, f"{path.name} construit encore depuis les sources : {builders}"
+    own = {}
+    for name, svc in services(BASE).items():
+        match = OWN_IMAGE_RE.match(svc.get("image") or "")
+        if match:
+            own[name] = match.group(1)
+    overlay = services(BUILD_OVERLAY)
+    assert set(overlay) == set(own), sorted(set(overlay) ^ set(own))
+    for name, svc in overlay.items():
+        assert build_target(svc), f"{name} : la surcouche de dev doit porter un build:"
+        assert svc["image"] == f"{own[name]}:local", (name, svc["image"])
 
 
 # Variables lues par le cœur mais légitimement absentes du compose de ce
@@ -1220,10 +1195,12 @@ def unpinned_reason(image: str) -> str | None:
 
 
 def test_prod_compose_has_no_latest_fallback():
-    """AUD-112 : sans GEOSTUDIO_VERSION, `compose up` doit échouer au lieu de tirer `latest`."""
-    text = PROD.read_text()
+    """AUD-112 : sans GEOSTUDIO_VERSION, `compose up` doit échouer au lieu de tirer `latest`.
+    Depuis OPS-04 les images maison sont déclarées dans la base (9) ; la prod garde `backup`
+    et les GEOSTUDIO_VERSION d'environnement (core, worker, cdc-worker, export-worker)."""
+    text = BASE.read_text() + PROD.read_text()
     assert ":-latest" not in text
-    assert text.count(GEOSTUDIO_VERSION_REQUIRED) >= 10
+    assert text.count(GEOSTUDIO_VERSION_REQUIRED) >= 14
 
 
 def test_images_are_pinned():
