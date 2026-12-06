@@ -102,6 +102,10 @@ ensure_jq
 profile_label() {
   case "$1" in
     observability) echo "Observabilité (Grafana/Loki/Tempo/Prometheus)" ;;
+    raster) echo "Rasters COG hébergés (TiTiler, ~1 Go)" ;;
+    routing) echo "Calcul d'itinéraires (Valhalla, extrait OSM à fournir)" ;;
+    export) echo "Exports PDF/PNG (Chromium, ~1 Go)" ;;
+    appexport) echo "Export d'applications autonomes" ;;
     *) echo "$1" ;;
   esac
 }
@@ -244,15 +248,22 @@ configure_otel_export
 
 configure_capability_flags() {
   # REV-355 : un profil compose démarre le conteneur, pas la capacité — sans
-  # CORE_EXPORT_ENABLED / CORE_APPEXPORT_ENABLED le cœur refuse les exports
-  # (même classe que CORE_ETL_ENABLED, piège n°2). Un flag par profil.
-  local p export_enabled=false appexport_enabled=false
+  # CORE_EXPORT_ENABLED / CORE_APPEXPORT_ENABLED / CORE_RASTER_ENABLED le cœur refuse la
+  # capacité (même classe que CORE_ETL_ENABLED, piège n°2). Un flag par profil.
+  local p export_enabled=false appexport_enabled=false raster_enabled=false routing=false
   for p in "${SELECTED_PROFILES[@]+"${SELECTED_PROFILES[@]}"}"; do
     [ "$p" = "export" ] && export_enabled=true
     [ "$p" = "appexport" ] && appexport_enabled=true
+    [ "$p" = "raster" ] && raster_enabled=true
+    [ "$p" = "routing" ] && routing=true
   done
   set_env_var CORE_EXPORT_ENABLED "$export_enabled"
   set_env_var CORE_APPEXPORT_ENABLED "$appexport_enabled"
+  set_env_var CORE_RASTER_ENABLED "$raster_enabled"
+  # Sans le profil, une URL de routage externe déjà réglée par l'opérateur est conservée.
+  if [ "$routing" = true ]; then
+    set_env_var CORE_ROUTING_URL "http://valhalla:8002"
+  fi
 }
 
 configure_capability_flags

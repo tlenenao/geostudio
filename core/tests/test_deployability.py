@@ -1880,6 +1880,41 @@ def test_raster_capability_is_wired_by_value():
     assert "raster" in shlex.split(worker["command"])[2].split("-q ")[1].split()[0].split(",")
 
 
+# Mode « mini » (OPS § 5) : ce qui tourne sans profil. Le lac (cdc-worker) en fait partie :
+# il alimente les agrégats des widgets (même image que core/worker, ~1 Go borné).
+# L'etl-worker (voie ETL, X1) rejoindra cet ensemble à son arrivée.
+DEFAULT_SERVICES = {
+    "postgis", "pgbouncer", "minio", "core", "worker", "cdc-worker", "keycloak", "shell",
+    "traefik", "csp-dynamic-conf-init", "minio-data-init",
+}
+
+
+def test_default_services_are_the_mini_set():
+    default = {name for name, svc in services(BASE).items() if not svc.get("profiles")}
+    assert default == DEFAULT_SERVICES, sorted(default ^ DEFAULT_SERVICES)
+
+
+def test_titiler_runs_only_with_the_raster_profile_aligned_on_the_flag():
+    """OPS-09 : TiTiler (1 Go) tournait par défaut alors que CORE_RASTER_ENABLED=false.
+    Le profil démarre le conteneur, l'installeur allume la capacité (même patron qu'export)."""
+    assert services(BASE)["titiler"]["profiles"] == ["raster"]
+    install = INSTALL_SH.read_text()
+    assert '[ "$p" = "raster" ] && raster_enabled=true' in install
+    assert 'set_env_var CORE_RASTER_ENABLED "$raster_enabled"' in install
+    assert 'set_env_var CORE_ROUTING_URL "http://valhalla:8002"' in install
+
+
+def test_no_default_service_depends_on_a_profiled_service():
+    """Compose refuse de démarrer un service dont une dépendance dure est sous un profil inactif."""
+    svcs = services(BASE)
+    profiled = {name for name, svc in svcs.items() if svc.get("profiles")}
+    for name, svc in svcs.items():
+        if svc.get("profiles"):
+            continue
+        deps = set(svc.get("depends_on") or [])
+        assert not deps & profiled, f"{name} dépend de {sorted(deps & profiled)} (profil inactif)"
+
+
 def test_prod_traefik_api_entrypoint_is_loopback_only():
     """REV-281g : l'entrypoint `traefik` (:8080, /ping) partage le réseau
     tailscale en prod — il doit écouter sur la boucle locale seulement."""

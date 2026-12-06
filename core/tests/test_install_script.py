@@ -609,3 +609,25 @@ def test_install_reuses_an_existing_mcp_write_scope(install_workdir, fake_bin_pa
     assert result.returncode == 0, result.stderr
     assert "create client-scopes" not in log
     assert "optional-client-scopes/existing-mcp-write-id -r geostudio" in log
+
+
+def test_install_enables_raster_and_routing_with_their_profiles(install_workdir, fake_bin_path):
+    result, log = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={
+            "INSTALL_PROFILES": "raster,routing",
+            "FAKE_COMPOSE_PROFILES": "raster\nrouting",
+        },
+    )
+    assert result.returncode == 0, result.stderr
+    env_lines = (install_workdir / ".env").read_text().splitlines()
+    assert "CORE_RASTER_ENABLED=true" in env_lines
+    assert "CORE_ROUTING_URL=http://valhalla:8002" in env_lines
+    assert "--profile raster --profile routing up -d" in log
+
+
+def test_install_keeps_raster_off_without_its_profile(install_workdir, fake_bin_path):
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "CORE_RASTER_ENABLED=false" in (install_workdir / ".env").read_text().splitlines()

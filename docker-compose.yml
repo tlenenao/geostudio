@@ -124,6 +124,9 @@ services:
       retries: 3
 
   titiler:
+    # OPS-09 : seulement avec la capacité raster (CORE_RASTER_ENABLED, posé par install.sh
+    # quand ce profil est choisi) — 1 Go de moins sur la VM de référence.
+    profiles: ["raster"]
     image: ghcr.io/tlenenao/geostudio-titiler:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
     mem_limit: ${TITILER_MEM_LIMIT:-1g}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
@@ -440,7 +443,7 @@ services:
       # jamais exposé au réseau local, où tout pair RFC 1918 est un « proxy de confiance ».
       - "127.0.0.1:8200:8200"
     networks: [gis-net]
-    depends_on: [pgbouncer, minio, titiler]
+    depends_on: [pgbouncer, minio]
     restart: unless-stopped
     # `start_period` généreux : ce service applique les migrations Alembic
     # avant de servir (cf. `command:`), et rien n'attendait la fin de cette
