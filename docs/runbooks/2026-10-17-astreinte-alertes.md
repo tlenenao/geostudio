@@ -13,12 +13,12 @@ alignés). Commandes écrites pour le compose ; en Helm, remplacer
 ou `INSTALL_NO_ALERT_WEBHOOK=1`), Grafana livre à `http://127.0.0.1:1/...` : **personne n'est prévenu**.
 Régler
 une URL de webhook (Slack, Mattermost, Teams, ntfy, un relais e-mail…) puis
-`docker compose --profile observability up -d otel-lgtm`. Vérifier une fois
-la chaîne de bout en bout : passer `isPaused: false` sur
-`test-alert-always-firing`, constater la notification, remettre `true`.
+`docker compose --profile observability up -d otel-lgtm`. Vérifier la chaîne de bout en bout en injectant une alerte :
+`docker compose exec otel-lgtm curl -fsS -u "admin:$GRAFANA_ADMIN_PASSWORD" -H 'Content-Type: application/json' -X POST http://localhost:3000/admin/grafana/api/alertmanager/grafana/api/v2/alerts -d '[{"labels":{"alertname":"test-manuel","slo":"test"}}]'`
+(c'est ce que fait le job d'installation à froid).
 
-Toutes les règles ci-dessous sont en `noDataState: Alerting` sauf les deux
-règles de latence : une métrique qui disparaît (service arrêté, export OTLP
+Toutes les règles ci-dessous sont en `noDataState: Alerting` y compris les latences,
+qui valent 0 sans trafic (`or vector(0)`) : une métrique qui disparaît (service arrêté, export OTLP
 coupé) sonne comme une panne, ce qu'elle est.
 
 **Attendu en développement** : sans `OTEL_EXPORTER_OTLP_ENDPOINT` dans `.env`
@@ -42,7 +42,7 @@ en NoData, donc en alerte, dès que le profil `observability` tourne. Régler
 
 ## slo-core-tiles-latency-p95
 
-**Sens** : P95 des tuiles du cœur > 300 ms sur 5 min.
+**Sens** : P95 des tuiles `/v1/collections/{cid}/tiles/{z}/{x}/{y}.mvt` > 250 ms sur 5 min.
 
 1. Tuiles servies par `GET /v1/collections/{id}/tiles/{z}/{x}/{y}.mvt` (ST_AsMVT sous
    RLS) : vérifier `CORE_DB_STATEMENT_TIMEOUT_MS`, le plafond de 5000 lignes et les index

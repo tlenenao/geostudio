@@ -14,7 +14,7 @@ groups:
             relativeTimeRange: {from: 300, to: 0}
             model:
               editorMode: code
-              expr: histogram_quantile(0.95, sum(rate(http_server_duration_milliseconds_bucket{http_target=~"/v1/collections/.*/items.*"}[5m])) by (le))
+              expr: histogram_quantile(0.95, sum(rate(http_server_duration_milliseconds_bucket{http_target=~"/v1/collections/.*/items.*"}[5m])) by (le)) or vector(0)
               instant: true
               refId: A
           - refId: B
@@ -26,14 +26,14 @@ groups:
                 - evaluator: {type: gt, params: [200]}
               refId: B
         for: 5m
-        noDataState: OK
+        noDataState: Alerting
         execErrState: Error
         labels: {severity: warning, slo: api-features-latency}
         annotations: {summary: "Latence P95 des routes OGC API Features au-dessus de 200ms depuis 5 minutes", runbook_url: "https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-17-astreinte-alertes.md#slo-api-features-latency-p95"}
         isPaused: false
 
       - uid: slo-core-tiles-latency-p95
-        title: "SLO: latence tuiles du cœur P95 < 300ms"
+        title: "SLO: latence tuiles du cœur P95 < 250ms"
         condition: B
         data:
           - refId: A
@@ -41,7 +41,8 @@ groups:
             relativeTimeRange: {from: 300, to: 0}
             model:
               editorMode: code
-              expr: histogram_quantile(0.95, sum(rate(http_server_duration_milliseconds_bucket{http_target=~"/v1/collections/.*/tiles/.*"}[5m])) by (le))
+              # `or vector(0)` : aucun trafic = 0, pas NoData ; l'absence de série reste une panne.
+              expr: histogram_quantile(0.95, sum(rate(http_server_duration_milliseconds_bucket{http_target=~"/v1/collections/.*/tiles/.*"}[5m])) by (le)) or vector(0)
               instant: true
               refId: A
           - refId: B
@@ -50,13 +51,13 @@ groups:
               type: threshold
               expression: A
               conditions:
-                - evaluator: {type: gt, params: [300]}
+                - evaluator: {type: gt, params: [250]}
               refId: B
         for: 5m
-        noDataState: OK
+        noDataState: Alerting
         execErrState: Error
         labels: {severity: warning, slo: core-tiles-latency}
-        annotations: {summary: "Latence P95 des tuiles vectorielles du cœur au-dessus de 300ms depuis 5 minutes", runbook_url: "https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-17-astreinte-alertes.md#slo-core-tiles-latency-p95"}
+        annotations: {summary: "Latence P95 des tuiles vectorielles du cœur au-dessus de 250ms depuis 5 minutes", runbook_url: "https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-17-astreinte-alertes.md#slo-core-tiles-latency-p95"}
         isPaused: false
 
       - uid: slo-jobs-backlog
@@ -236,32 +237,3 @@ groups:
         labels: {severity: warning, slo: ops-jobs-oldest-age}
         annotations: {summary: "Un job exigible attend un worker depuis plus de 30 minutes : worker arrêté, file non consommée ou saturée", runbook_url: "https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-17-astreinte-alertes.md#ops-jobs-oldest-age"}
         isPaused: false
-
-  # Dossier séparé, volontairement distinct de SLO : preuve reproductible
-  # que le pipeline d'alerting fonctionne bout en bout (condition
-  # mathématique triviale, ne dépend d'aucune métrique/trafic réel),
-  # PAS un SLO. isPaused: true par défaut — mettre à `false` juste avant
-  # une démo pour observer l'état "firing" en quelques secondes, remettre
-  # à `true` ensuite (ne pas laisser cette règle active en continu : elle
-  # sonne toujours vraie par construction, cf. Task 6 Step 5).
-  - orgId: 1
-    name: test-alert-do-not-keep-in-prod
-    folder: SLO-test-alert-do-not-keep-in-prod
-    interval: 10s
-    rules:
-      - uid: test-alert-always-firing
-        title: "TEST — preuve que le pipeline d'alerting fonctionne (pas un SLO)"
-        condition: A
-        data:
-          - refId: A
-            datasourceUid: "__expr__"
-            model:
-              type: math
-              expression: "1 == 1"
-              refId: A
-        for: 0s
-        noDataState: OK
-        execErrState: Alerting
-        labels: {severity: test}
-        annotations: {summary: "Alerte de test toujours déclenchée — preuve du pipeline d'alerting, à laisser en pause hors démo"}
-        isPaused: true

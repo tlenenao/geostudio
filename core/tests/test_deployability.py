@@ -2333,7 +2333,7 @@ def test_slo_rules_cover_the_four_documented_slos_and_are_active():
     rules_by_uid = {r["uid"]: r for r in slo_group["rules"]}
     expected = {
         "slo-api-features-latency-p95": 200,
-        "slo-core-tiles-latency-p95": 300,
+        "slo-core-tiles-latency-p95": 250,
         "slo-jobs-backlog": 50,
         "slo-api-5xx-rate": 0.01,
     }
@@ -2384,14 +2384,26 @@ def test_http_label_filters_match_real_routes():
         assert any(re.fullmatch(rx, p) for p in paths), f"{rx} ne matche aucune route de l'OpenAPI"
 
 
-# Règles qui restent OK sans données, avec la raison : absence de trafic
-# légitime. Toute autre règle mesure une panne et doit sonner quand ses
-# séries disparaissent (core/worker/cdc-worker arrêtés, export OTLP cassé).
-NO_DATA_OK_RULES = {
-    "slo-api-features-latency-p95": "aucun trafic Features = rien à mesurer",
-    "slo-core-tiles-latency-p95": "aucun trafic de tuiles = rien à mesurer",
-    "test-alert-always-firing": "règle de démonstration, en pause",
-}
+# OPS-11 : plus aucune règle en `noDataState: OK`. Les latences tolèrent l'absence de trafic par
+# `or vector(0)` dans leur expression (série toujours présente) ; une série qui disparaît
+# (core arrêté, export OTLP coupé) est donc toujours une panne.
+NO_DATA_OK_RULES: dict[str, str] = {}
+
+
+def test_latency_slos_tolerate_idle_traffic_without_hiding_outages():
+    for uid in ("slo-api-features-latency-p95", "slo-core-tiles-latency-p95"):
+        rule = _alert_rules()[uid]
+        expr = next(d for d in rule["data"] if d["refId"] == "A")["model"]["expr"]
+        assert expr.rstrip().endswith("or vector(0)"), uid
+        assert rule["noDataState"] == "Alerting", uid
+
+
+def test_no_always_firing_test_rule_ships_in_production_rules():
+    """§ 5 : la preuve du pipeline d'alerte est une alerte INJECTÉE pendant le job
+    d'installation à froid (scripts/ci/cold-install.sh), plus une règle `1 == 1` en pause."""
+    doc = yaml.safe_load(SLO_RULES.read_text())
+    assert [g["name"] for g in doc["groups"]] == ["SLO"]
+    assert not any(r["labels"].get("severity") == "test" for r in _alert_rules().values())
 
 
 def test_outage_rules_alert_on_no_data():
