@@ -3191,3 +3191,126 @@ def test_pitr_overlay_keeps_every_base_postgres_flag_and_archives_wal():
         pitr["postgis"]["depends_on"]["pg-wal-archive-init"]["condition"]
         == "service_completed_successfully"
     )
+
+
+PITR_SHIP = REPO / "deploy" / "pitr" / "wal-ship.sh"
+
+
+def _pitr_postgres_args():
+    return shlex.split(services(PITR_OVERLAY)["postgis"]["command"])
+
+
+def test_pitr_archive_command_is_one_atomic_argument_and_timeout_is_tunable():
+    """Revue T8 (I3) : copie .tmp + fsync + mv, un seul argument postgres ; archive_timeout réglable."""
+    args = _pitr_postgres_args()
+    archive = [a for a in args if a.startswith("archive_command=")]
+    assert len(archive) == 1, archive
+    assert "archive_timeout=${PG_ARCHIVE_TIMEOUT:-900}" in args
+    cmd = archive[0].removeprefix("archive_command=")
+    assert ".tmp" in cmd and "sync " in cmd and "mv " in cmd
+
+
+def _run_archive_command(tmp_path, segment_bytes, name="000000010000000000000003"):
+    cmd = next(a for a in _pitr_postgres_args() if a.startswith("archive_command="))
+    cmd = cmd.removeprefix("archive_command=")
+    archive = tmp_path / "wal-archive"
+    archive.mkdir(exist_ok=True)
+    src = tmp_path / "pg_wal" / name
+    src.parent.mkdir(exist_ok=True)
+    src.write_bytes(segment_bytes)
+    cmd = cmd.replace("/wal-archive", str(archive)).replace("%p", str(src)).replace("%f", name)
+    return subprocess.run(["sh", "-c", cmd]).returncode, archive / name
+
+
+def test_pitr_archive_command_survives_a_leftover_tmp_and_a_retried_segment(tmp_path):
+    """Un .tmp résiduel (copie interrompue) ne bloque pas ; un segment déjà archivé à l'identique
+    réussit (relance après crash) ; un segment différent du même nom échoue (doc Postgres)."""
+    (tmp_path / "wal-archive").mkdir()
+    (tmp_path / "wal-archive" / "000000010000000000000003.tmp").write_bytes(b"tronq")
+    rc, archived = _run_archive_command(tmp_path, b"segment")
+    assert rc == 0 and archived.read_bytes() == b"segment"
+    assert not (tmp_path / "wal-archive" / "000000010000000000000003.tmp").exists()
+    assert _run_archive_command(tmp_path, b"segment")[0] == 0
+    assert _run_archive_command(tmp_path, b"autre")[0] != 0
+
+
+def test_pitr_overlay_ships_wal_encrypted_with_the_backup_key():
+    """Revue T8 (I2/I4) : l'image postgis n'a pas `age` (vérifié) ; le service pg-wal-ship (image
+    de sauvegarde) chiffre, mire hors site, borne la rétention et surveille le disque."""
+    pitr = services(PITR_OVERLAY)
+    ship = pitr["pg-wal-ship"]
+    assert ship["image"] == services(PROD)["backup"]["image"]
+    assert ship["user"] == "999:999"  # propriétaire des segments déposés par postgres
+    env = ship["environment"]
+    for var in ("BACKUP_AGE_RECIPIENT", "BACKUP_S3_ENDPOINT", "BACKUP_ALERT_WEBHOOK_URL"):
+        assert env[var] == f"${{{var}:-}}", var
+    assert env["PG_WAL_ARCHIVE_RETENTION_DAYS"] == "${PG_WAL_ARCHIVE_RETENTION_DAYS:-7}"
+    assert env["PG_WAL_ARCHIVE_MAX_USE_PERCENT"] == "${PG_WAL_ARCHIVE_MAX_USE_PERCENT:-80}"
+    assert "pg-wal-archive:/wal-archive" in ship["volumes"]
+    assert "./deploy/pitr/wal-ship.sh:/pitr/wal-ship.sh:ro" in ship["volumes"]
+    assert ship["healthcheck"]["test"] == ["CMD", "bash", "/pitr/wal-ship.sh", "health"]
+    assert ship["mem_limit"]
+    example = (REPO / ".env.example").read_text()
+    assert "#PG_WAL_ARCHIVE_RETENTION_DAYS=7" in example
+    assert "#PG_WAL_ARCHIVE_MAX_USE_PERCENT=80" in example
+
+
+def _wal_ship(tmp_path, *args):
+    fakebin = tmp_path / "bin"
+    fakebin.mkdir(exist_ok=True)
+    (fakebin / "age").write_text("#!/bin/sh\nexec cat\n")  # chiffrement simulé
+    (fakebin / "age").chmod(0o755)
+    env = {
+        **os.environ,
+        "PATH": f"{fakebin}:{os.environ['PATH']}",
+        "PITR_ARCHIVE_DIR": str(tmp_path / "a"),
+        "BACKUP_AGE_RECIPIENT": "age1test",
+        "BACKUP_S3_ENDPOINT": "",
+    }
+    return subprocess.run(["bash", str(PITR_SHIP), *args], env=env, capture_output=True, text=True)
+
+
+def test_wal_ship_encrypts_segments_removes_the_clear_copy_and_skips_tmp(tmp_path):
+    archive = tmp_path / "a"
+    archive.mkdir()
+    (archive / "000000010000000000000003").write_bytes(b"wal")
+    (archive / "000000010000000000000004.tmp").write_bytes(b"en cours")
+    r = _wal_ship(tmp_path, "once")
+    assert r.returncode == 0, r.stderr
+    assert not (archive / "000000010000000000000003").exists()
+    assert (archive / "000000010000000000000004.tmp").exists()
+    import gzip
+
+    assert gzip.decompress((archive / "enc/000000010000000000000003.gz.age").read_bytes()) == b"wal"
+
+
+def test_wal_ship_purge_keeps_the_window_anchor_base_and_the_wal_it_needs(tmp_path):
+    """Rétention (I2) : la dernière base antérieure à la fenêtre est gardée (restauration au début
+    de la fenêtre), les plus anciennes et les WAL antérieurs à son segment de départ sont purgés."""
+    import datetime
+
+    enc = tmp_path / "a" / "enc"
+    enc.mkdir(parents=True)
+    now = datetime.datetime.now(datetime.UTC)
+
+    def stamp(days):
+        return (now - datetime.timedelta(days=days)).strftime("%Y%m%dT%H%M%SZ")
+
+    bases = {
+        20: f"base-{stamp(20)}-000000010000000000000002.tar.gz.age",
+        10: f"base-{stamp(10)}-000000010000000000000005.tar.gz.age",
+        1: f"base-{stamp(1)}-000000020000000000000009.tar.gz.age",
+    }
+    wal = [
+        "000000010000000000000003.gz.age",
+        "000000010000000000000004.00000028.backup.gz.age",
+        "000000010000000000000005.gz.age",
+        "000000020000000000000009.gz.age",
+        "00000002.history.gz.age",
+    ]
+    for n in [*bases.values(), *wal]:
+        (enc / n).write_bytes(b"x")
+    r = _wal_ship(tmp_path, "purge")
+    assert r.returncode == 0, r.stderr
+    left = {p.name for p in enc.iterdir()}
+    assert left == {bases[10], bases[1], *wal[2:]}

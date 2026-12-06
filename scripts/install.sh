@@ -138,6 +138,15 @@ choose_ingress() {
   esac
   INGRESS="$mode"
   COMPOSE_FILES_LIST+=("deploy/ingress/${mode}.yml")
+  # Surcouches ajoutées à la main (PITR deploy/pitr, …) : conservées à la relance.
+  local f extra
+  IFS=: read -ra extra <<<"$(env_value COMPOSE_FILE)"
+  for f in "${extra[@]}"; do
+    case "$f" in
+      ""|docker-compose.yml|docker-compose.prod.yml|deploy/ingress/*) ;;
+      *) COMPOSE_FILES_LIST+=("$f") ;;
+    esac
+  done
   compose_cmd
   echo "✓ Entrée réseau : ${INGRESS}"
 }

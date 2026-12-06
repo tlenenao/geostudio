@@ -1070,3 +1070,21 @@ def test_alert_waiver_is_persisted_for_unattended_reruns(install_workdir, fake_b
         extra_env={"INSTALL_ALERT_WEBHOOK_URL": "", "INSTALL_YES": "1"},
     )
     assert again.returncode == 0, again.stderr
+
+
+def test_install_rerun_keeps_compose_files_it_does_not_manage(install_workdir, fake_bin_path):
+    """Revue T8 (I1) : une relance ne retire pas la surcouche PITR (ni toute surcouche ajoutée à la
+    main) ; l'entrée réseau, elle, reste celle choisie."""
+    _seed_env(
+        install_workdir,
+        COMPOSE_FILE="docker-compose.yml:docker-compose.prod.yml:deploy/ingress/acme.yml"
+        ":deploy/pitr/docker-compose.pitr.yml",
+    )
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    compose_file = [line for line in _env(install_workdir) if line.startswith("COMPOSE_FILE=")]
+    assert compose_file == [
+        "COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:deploy/ingress/tailscale.yml"
+        ":deploy/pitr/docker-compose.pitr.yml"
+    ]
+    assert "-f deploy/pitr/docker-compose.pitr.yml" in log

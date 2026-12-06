@@ -1,8 +1,12 @@
 # D9 : PITR en OPTION (défaut = pg_dump quotidien, RPO 24 h). Archivage continu du WAL vers le
 # volume pg-wal-archive ; procédure : docs/runbooks/2026-12-06-pitr-archivage-wal.md.
-#   COMPOSE_FILE=…:deploy/pitr/docker-compose.pitr.yml   (à ajouter à la valeur de .env)
+#   COMPOSE_FILE=…:deploy/pitr/docker-compose.pitr.yml   (à ajouter à la valeur de .env ;
+#   scripts/install.sh conserve cette entrée à la relance)
 # `command:` remplace celui de la base : il en recopie chaque -c
 # (test_pitr_overlay_keeps_every_base_postgres_flag_and_archives_wal).
+# archive_command : copie .tmp + fsync + mv (jamais de segment tronqué sous son nom final ; un .tmp
+# résiduel est écrasé au nouvel essai) ; segment déjà archivé à l'identique = succès (relance après
+# crash). Le clair ne vit que le temps que pg-wal-ship le chiffre (≤ 1 min).
 volumes:
   pg-wal-archive:
 
@@ -10,7 +14,7 @@ services:
   pg-wal-archive-init:
     image: busybox:1.38.0
     # uid/gid de `postgres` dans l'image postgis (postgres:16-bookworm).
-    command: ["chown", "-R", "999:999", "/wal-archive"]
+    command: ["sh", "-c", "chown -R 999:999 /wal-archive && chmod 700 /wal-archive"]
     volumes:
       - pg-wal-archive:/wal-archive
 
@@ -33,4 +37,40 @@ services:
         -c max_slot_wal_keep_size=${PG_MAX_SLOT_WAL_KEEP_SIZE:-4GB}
         -c archive_mode=on
         -c archive_timeout=${PG_ARCHIVE_TIMEOUT:-900}
-        -c archive_command='test ! -f /wal-archive/%f && cp %p /wal-archive/%f'
+        -c archive_command='if test -f /wal-archive/%f; then cmp -s %p /wal-archive/%f; else cp %p /wal-archive/%f.tmp && sync /wal-archive/%f.tmp && mv /wal-archive/%f.tmp /wal-archive/%f; fi'
+
+  # Chiffre (age, clé de la sauvegarde quotidienne) et expédie hors site le WAL archivé, applique la
+  # rétention après chaque sauvegarde de base (deploy/pitr/base-backup.sh), surveille le disque.
+  # L'image postgis n'embarque pas `age` : d'où ce service, sur l'image de sauvegarde (age, gzip, mc).
+  # Plafond mémoire fixe, hors préréglages : la surcouche est optionnelle (deploy/sizing/presets.env).
+  pg-wal-ship:
+    image: ghcr.io/tlenenao/geostudio-backup:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+    restart: unless-stopped
+    user: "999:999"
+    entrypoint: ["bash", "/pitr/wal-ship.sh"]
+    environment:
+      HOME: /tmp  # configuration de mc ; /home/backup appartient à l'uid 1001
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      BACKUP_S3_ACCESS_KEY: ${BACKUP_S3_ACCESS_KEY:-}
+      BACKUP_S3_SECRET_KEY: ${BACKUP_S3_SECRET_KEY:-}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-geostudio-backups}
+      BACKUP_ALERT_WEBHOOK_URL: ${BACKUP_ALERT_WEBHOOK_URL:-}
+      PG_WAL_ARCHIVE_RETENTION_DAYS: ${PG_WAL_ARCHIVE_RETENTION_DAYS:-7}
+      PG_WAL_ARCHIVE_MAX_USE_PERCENT: ${PG_WAL_ARCHIVE_MAX_USE_PERCENT:-80}
+    volumes:
+      - pg-wal-archive:/wal-archive
+      - ./deploy/pitr/wal-ship.sh:/pitr/wal-ship.sh:ro
+    # Unhealthy si le volume dépasse le seuil, si l'expédition s'arrête, ou sans sauvegarde de base
+    # de moins de PG_WAL_ARCHIVE_RETENTION_DAYS jours ; la boucle alerte aussi par webhook.
+    healthcheck:
+      test: ["CMD", "bash", "/pitr/wal-ship.sh", "health"]
+      interval: 5m
+      timeout: 30s
+      retries: 1
+      start_period: 10m
+    mem_limit: 128m
+    networks: [gis-net]
+    depends_on:
+      pg-wal-archive-init:
+        condition: service_completed_successfully
