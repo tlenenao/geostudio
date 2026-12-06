@@ -631,3 +631,48 @@ def test_install_keeps_raster_off_without_its_profile(install_workdir, fake_bin_
     result, _ = _run_install(install_workdir, fake_bin_path)
     assert result.returncode == 0, result.stderr
     assert "CORE_RASTER_ENABLED=false" in (install_workdir / ".env").read_text().splitlines()
+
+
+def _seed_env(install_workdir, **kv):
+    env = install_workdir / ".env"
+    env.write_text(env.read_text() + "".join(f"\n{k}={v}" for k, v in kv.items()) + "\n")
+
+
+def test_install_rerun_warns_and_adds_raster_profile_instead_of_flipping_the_flag(
+    install_workdir, fake_bin_path
+):
+    _seed_env(install_workdir, CORE_RASTER_ENABLED="true", CORE_TERRAIN3D_ENABLED="true")
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "profil raster ajouté" in result.stderr
+    lines = (install_workdir / ".env").read_text().splitlines()
+    assert "CORE_RASTER_ENABLED=true" in lines
+    assert "CORE_TERRAIN3D_ENABLED=true" in lines
+    assert "--profile raster" in log
+
+
+def test_install_turns_terrain3d_off_without_raster(install_workdir, fake_bin_path):
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    lines = (install_workdir / ".env").read_text().splitlines()
+    assert "CORE_TERRAIN3D_ENABLED=false" in lines
+
+
+def test_install_clears_valhalla_url_when_routing_profile_is_unchecked(
+    install_workdir, fake_bin_path
+):
+    _seed_env(install_workdir, CORE_ROUTING_URL="http://valhalla:8002")
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    lines = (install_workdir / ".env").read_text().splitlines()
+    assert "CORE_ROUTING_URL=" in lines
+    assert "CORE_ROUTING_URL=http://valhalla:8002" not in lines
+
+
+def test_install_keeps_an_external_routing_url(install_workdir, fake_bin_path):
+    _seed_env(install_workdir, CORE_ROUTING_URL="http://routing.example:8002")
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "CORE_ROUTING_URL=http://routing.example:8002" in (
+        (install_workdir / ".env").read_text().splitlines()
+    )

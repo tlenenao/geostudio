@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Upgrade notes
 
+- TiTiler (~1 GB) is now opt-in: it only starts with the compose profile `raster`, which also
+  drives `CORE_RASTER_ENABLED` and `CORE_TERRAIN3D_ENABLED`. `scripts/install.sh` adds the profile
+  (with a warning) when either flag is already `true` in `.env`; otherwise add `raster` to
+  `INSTALL_PROFILES` / `geostudio_profiles`.
+
 - Martin is no longer part of the stack: upgrade with `docker compose up -d --remove-orphans`
   (the runbook and `scripts/install.sh` do it), otherwise the old `martin` container keeps running
   as table owner, outside row-level security.

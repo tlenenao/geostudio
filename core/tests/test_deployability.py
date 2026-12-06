@@ -1902,6 +1902,11 @@ def test_titiler_runs_only_with_the_raster_profile_aligned_on_the_flag():
     assert '[ "$p" = "raster" ] && raster_enabled=true' in install
     assert 'set_env_var CORE_RASTER_ENABLED "$raster_enabled"' in install
     assert 'set_env_var CORE_ROUTING_URL "http://valhalla:8002"' in install
+    # terrain 3D passe par TiTiler : coupé sans le profil, et l'audit active `raster` avec lui
+    assert "set_env_var CORE_TERRAIN3D_ENABLED false" in install
+    flags = (REPO / "scripts/audit/enable-flags.sh").read_text()
+    assert "CORE_TERRAIN3D_ENABLED" in flags
+    assert "COMPOSE_PROFILES export,appexport,observability,raster" in flags
 
 
 def test_no_default_service_depends_on_a_profiled_service():

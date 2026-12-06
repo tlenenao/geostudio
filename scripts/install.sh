@@ -259,10 +259,24 @@ configure_capability_flags() {
   done
   set_env_var CORE_EXPORT_ENABLED "$export_enabled"
   set_env_var CORE_APPEXPORT_ENABLED "$appexport_enabled"
+  # OPS-09 : TiTiler est opt-in. Un .env déjà réglé à la main (raster ou terrain 3D, qui
+  # passe aussi par TiTiler) sans le profil : on avertit et on ajoute le profil, jamais de
+  # coupure silencieuse de la capacité.
+  if [ "$raster_enabled" = false ] \
+    && { [ "$(grep '^CORE_RASTER_ENABLED=' .env | tail -1 | cut -d= -f2-)" = true ] \
+      || [ "$(grep '^CORE_TERRAIN3D_ENABLED=' .env | tail -1 | cut -d= -f2-)" = true ]; }; then
+    echo "⚠ CORE_RASTER_ENABLED/CORE_TERRAIN3D_ENABLED=true sans profil raster : profil raster ajouté (TiTiler)." >&2
+    SELECTED_PROFILES+=("raster")
+    raster_enabled=true
+  fi
   set_env_var CORE_RASTER_ENABLED "$raster_enabled"
-  # Sans le profil, une URL de routage externe déjà réglée par l'opérateur est conservée.
+  # Terrain 3D passe par TiTiler : jamais actif sans le profil (il n'est pas allumé ici, seulement coupé).
+  [ "$raster_enabled" = true ] || set_env_var CORE_TERRAIN3D_ENABLED false
+  # Sans le profil, seule l'URL posée par ce script est vidée ; une URL externe est conservée.
   if [ "$routing" = true ]; then
     set_env_var CORE_ROUTING_URL "http://valhalla:8002"
+  elif [ "$(grep '^CORE_ROUTING_URL=' .env | tail -1 | cut -d= -f2-)" = "http://valhalla:8002" ]; then
+    set_env_var CORE_ROUTING_URL ""
   fi
 }
 
