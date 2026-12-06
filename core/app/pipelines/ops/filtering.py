@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.expr_validation import validate_bounded_expr
-from app.pipelines.ordering import numbered
+from app.pipelines.ordering import STABLE_SRC, numbered, stable_order
 from app.sql_ident import quote_ident_duckdb as _qi
 
 _I = '"__i"'
@@ -60,15 +60,32 @@ def execute_test_filter(conn, *, input_view: str, view_name: str, params: dict) 
 
 
 def compile_sampler(
-    params: dict, *, input_view: str, join_view: str | None = None, input_srid: int | None = None
+    params: dict,
+    *,
+    input_view: str,
+    join_view: str | None = None,
+    input_srid: int | None = None,
+    input_key: str | None = None,
+    join_key: str | None = None,
 ) -> str:
     p = TransformSamplerParams.model_validate(params)
     src = _qi(input_view)
+    # DATA-02 : ORDER BY ... LIMIT = top-N (tas de n lignes), jamais un tri complet.
+    # `random` : hash graine de la clé stable, indépendant de l'ordre d'entrée et du
+    # nombre de threads ; la clé stable départage les collisions. Reproductible pour une
+    # version de DuckDB donnée (`hash` n'est pas garanti stable entre versions).
+    order = stable_order(input_key)
     if p.mode == "first":
-        return f"SELECT * FROM {src} LIMIT {p.value}"
+        return f"SELECT {STABLE_SRC}.* FROM {src} {STABLE_SRC} ORDER BY {order} LIMIT {p.value}"
     if p.mode == "random":
-        return f"SELECT * FROM {src} USING SAMPLE reservoir({p.value} ROWS) REPEATABLE ({p.seed})"
-    return f'SELECT * EXCLUDE ("__i") FROM {numbered(src, _I)} WHERE ("__i" - 1) % {p.value} = 0'
+        return (
+            f"SELECT {STABLE_SRC}.* FROM {src} {STABLE_SRC} "
+            f"ORDER BY hash({order}, {p.seed}), {order} LIMIT {p.value}"
+        )
+    return (
+        f'SELECT * EXCLUDE ("__i") FROM {numbered(src, _I, input_key)} '
+        f'WHERE ("__i" - 1) % {p.value} = 0'
+    )
 
 
 # AUD-078 : sans maxDistance la requête est un produit cartésien — plafond explicite.
@@ -88,7 +105,13 @@ def pre_check_neighbor_finder(conn, *, input_view: str, params: dict) -> None:
 
 
 def compile_neighbor_finder(
-    params: dict, *, input_view: str, join_view: str | None = None, input_srid: int | None = None
+    params: dict,
+    *,
+    input_view: str,
+    join_view: str | None = None,
+    input_srid: int | None = None,
+    input_key: str | None = None,
+    join_key: str | None = None,
 ) -> str:
     p = TransformNeighborFinderParams.model_validate(params)
     near = (
@@ -99,7 +122,7 @@ def compile_neighbor_finder(
     # ponytail: produit croisé O(n²) borné par ST_DWithin quand maxDistance est posé ; index
     # spatial (R-tree) si des entrées de plusieurs dizaines de milliers de lignes l'exigent.
     return (
-        f"WITH b AS {numbered(_qi(input_view), _I)}, "
+        f"WITH b AS {numbered(_qi(input_view), _I, input_key)}, "
         f'pairs AS (SELECT a."__i" AS s, c."__i" AS n, ST_Distance(a.geometry, c.geometry) AS d '
         f'FROM b a JOIN b c ON a."__i" <> c."__i" {near}), '
         f"ranked AS (SELECT s, n, d, row_number() OVER (PARTITION BY s ORDER BY d, n) AS r "

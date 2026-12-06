@@ -97,6 +97,7 @@ from app.pipelines.ops.schemas import (
     WriterExportParams,
     WriterFileParams,
 )
+from app.pipelines.ordering import stable_key
 from app.pipelines.reader_state import ReaderState, apply_incremental
 from app.relations.service import restricting_relation
 from app.roles.guards import require_privilege
@@ -986,6 +987,11 @@ def _execute_transform_chain(
                         join_columns = [
                             d[0] for d in conn.execute(f"DESCRIBE {_qi(join_view)}").fetchall()
                         ]
+                input_key = join_key = None
+                if contract.needs_stable_key:
+                    input_key = stable_key(conn, _qi(input_view))
+                    if join_view is not None:
+                        join_key = stable_key(conn, _qi(join_view))
                 sql = compiler.compile_transform_sql(
                     node.op,
                     node.params,
@@ -994,6 +1000,8 @@ def _execute_transform_chain(
                     input_srid=input_srid,
                     input_columns=input_columns,
                     join_columns=join_columns,
+                    input_key=input_key,
+                    join_key=join_key,
                 )
                 # AUD-078 : en run, matérialiser — une VIEW est ré-évaluée par chaque nœud
                 # aval (coût quadratique en profondeur) et par le comptage. En aperçu, la

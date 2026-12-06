@@ -201,6 +201,7 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
         engine_license="MIT (DuckDB)",
         compile=_compiler._compile_count_within,
         needs_columns=True,
+        needs_stable_key=True,
         output_srid=_compiler._output_srid_reconcile_join,
     ),
     "transform.h3Aggregate": OperationContract(
@@ -522,6 +523,7 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
         engine="duckdb",
         engine_license="MIT (DuckDB)",
         compile=_compiler._compile_merge_children,
+        needs_stable_key=True,
     ),
     "transform.mapSchema": OperationContract(
         op="transform.mapSchema",
@@ -654,6 +656,7 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
         engine="duckdb",
         engine_license="MIT (DuckDB)",
         compile=_filtering.compile_sampler,
+        needs_stable_key=True,
     ),
     "transform.neighborFinder": OperationContract(
         op="transform.neighborFinder",
@@ -662,6 +665,7 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
         engine="duckdb",
         engine_license="MIT (DuckDB)",
         compile=_filtering.compile_neighbor_finder,
+        needs_stable_key=True,
         pre_check=_filtering.pre_check_neighbor_finder,
     ),
     "transform.sqlExecutor": OperationContract(

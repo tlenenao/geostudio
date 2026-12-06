@@ -144,6 +144,8 @@ def compile_spatial_join(
     input_srid: int | None = None,
     input_columns: list[str] | None = None,
     join_columns: list[str] | None = None,
+    input_key: str | None = None,
+    join_key: str | None = None,
 ) -> str:
     p = TransformSpatialJoinParams.model_validate(params)
     assert join_view is not None, "transform.spatialJoin requires join_view"
@@ -173,17 +175,20 @@ def compile_spatial_join(
         if p.match == "largestOverlap"
         else "NULL::DOUBLE"
     )
+    if p.match == "all":  # aucun départage : pas de rang, pas de tri
+        return (
+            f"SELECT t.* EXCLUDE (geometry), {geom} AS geometry{right_sel} "
+            f"FROM {_qi(input_view)} t {join_kw} {_qi(join_view)} o ON {pred}"
+        )
     # DATA-02 : rangs stables des deux côtés — `first` = la première correspondance dans
     # l'ordre stable de la seconde entrée, `largestOverlap` départagé par ce même rang.
     base = (
         f"SELECT t.* EXCLUDE (geometry), {geom} AS geometry{right_sel}, t.{_RID} AS {_RID}, "
         f"o.{oid} AS {oid}, {overlap} AS __gs_overlap "
-        f"FROM {numbered(_qi(input_view), _RID)} t "
-        f"{join_kw} {numbered(_qi(join_view), oid)} o ON {pred}"
+        f"FROM {numbered(_qi(input_view), _RID, input_key)} t "
+        f"{join_kw} {numbered(_qi(join_view), oid, join_key)} o ON {pred}"
     )
     drop = f"{_RID}, {oid}, __gs_overlap"
-    if p.match == "all":
-        return f"SELECT * EXCLUDE ({drop}) FROM ({base})"
     order = f"__gs_overlap DESC NULLS LAST, {oid}" if p.match == "largestOverlap" else oid
     return (
         f"SELECT * EXCLUDE ({drop}) FROM ({base}) "
@@ -221,6 +226,7 @@ CONTRACTS.extend(
             accepts_secondary_input=True,
             needs_columns=True,
             compile=compile_spatial_join,
+            needs_stable_key=True,
             output_srid=_output_srid_reconcile_join,
         ),
     ]

@@ -47,6 +47,9 @@ class OperationContract:
     # DESCRIBE (app.pipelines.runtime) avant d'appeler `compile` — extension chirurgicale,
     # jamais de connexion DuckDB dans ce module lui-même.
     needs_columns: bool = False
+    # DATA-02 : quand True, le runtime résout `input_key`/`join_key` (clé de tri stable,
+    # app.pipelines.ordering.stable_key) et compile_transform_sql les passe à `compile`.
+    needs_stable_key: bool = False
     # Design docs/superpowers/specs/2026-09-20-vague2-transformers-duckdb-design.md §7.2 :
     # mutuellement exclusif avec `compile` — un op "transform" a l'un ou l'autre, jamais les
     # deux, jamais aucun des deux. Signature : (conn, *, input_view, view_name, params) -> None,

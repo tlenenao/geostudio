@@ -294,6 +294,8 @@ def _compile_count_within(
     input_srid: int | None = None,
     input_columns: list[str] | None = None,
     join_columns: list[str] | None = None,
+    input_key: str | None = None,
+    join_key: str | None = None,
 ) -> str:
     p = TransformCountWithinParams.model_validate(params)
     assert join_view is not None, "transform.countWithin requires join_view"
@@ -309,7 +311,7 @@ def _compile_count_within(
     # Regroupement par identifiant de ligne, jamais GROUP BY ALL : deux lignes d'entrée
     # identiques restent deux lignes (AUD-077, patron de transform.spatialRelator).
     return (
-        f"WITH __gs_b AS {numbered(_qi(input_view), _RID)}, "
+        f"WITH __gs_b AS {numbered(_qi(input_view), _RID, input_key)}, "
         f"__gs_c AS (SELECT t.{_RID} AS rid, COUNT(o.geometry) AS n FROM __gs_b t "
         f"LEFT JOIN {_qi(join_view)} o ON {predicate_expr} GROUP BY t.{_RID}) "
         f"SELECT b.* EXCLUDE ({_RID}), c.n AS {_qi(p.countColumn)} "
@@ -845,6 +847,8 @@ def _compile_merge_children(
     input_srid: int | None = None,
     input_columns: list[str] | None = None,
     join_columns: list[str] | None = None,
+    input_key: str | None = None,
+    join_key: str | None = None,
 ) -> str:
     p = TransformMergeChildrenParams.model_validate(params)
     assert join_view is not None, "transform.mergeChildren requires join_view"
@@ -856,13 +860,14 @@ def _compile_merge_children(
     child_cols = [c for c in join_columns if c != p.childOn]
     struct_fields = ", ".join(f"{_qi(c)} := o.{_qi(c)}" for c in child_cols)
     # FILTER + COALESCE(..., []) : un parent sans enfant reçoit [] (pas [{...: NULL}]).
+    # DATA-02 : enfants triés sur leur propre struct (ordre total ; ex-aequo = identiques).
+    kid = f"struct_pack({struct_fields})"
     children_expr = (
-        f"COALESCE(list(struct_pack({struct_fields})) "
-        f"FILTER (WHERE o.{_qi(p.childOn)} IS NOT NULL), [])"
+        f"COALESCE(list({kid} ORDER BY {kid}) FILTER (WHERE o.{_qi(p.childOn)} IS NOT NULL), [])"
     )
     # Regroupement par identifiant de ligne (AUD-077) : deux parents identiques restent deux.
     return (
-        f"WITH __gs_b AS {numbered(_qi(input_view), _RID)}, "
+        f"WITH __gs_b AS {numbered(_qi(input_view), _RID, input_key)}, "
         f"__gs_c AS (SELECT t.{_RID} AS rid, {children_expr} AS kids FROM __gs_b t "
         f"LEFT JOIN {_qi(join_view)} o ON t.{_qi(p.parentOn)} = o.{_qi(p.childOn)} "
         f"GROUP BY t.{_RID}) "
@@ -916,10 +921,12 @@ def _compile_resolve_overlaps(
 ) -> str:
     TransformResolveOverlapsParams.model_validate(params)  # forme seulement, aucun champ
     return (
-        f"WITH agg AS (SELECT list(geometry) AS geoms FROM {_qi(input_view)}), "
+        # DATA-02 : listes triées (WKB) — le noeud/polygonize ne dépend plus du parallélisme.
+        f"WITH agg AS (SELECT list(geometry ORDER BY ST_AsWKB(geometry)) AS geoms "
+        f"FROM {_qi(input_view)}), "
         f"noded AS (SELECT ST_Node(ST_Collect(geoms)) AS n FROM agg), "
         f"edges AS (SELECT UNNEST(ST_Dump(n)).geom AS g FROM noded), "
-        f"edge_list AS (SELECT list(g) AS glist FROM edges) "
+        f"edge_list AS (SELECT list(g ORDER BY ST_AsWKB(g)) AS glist FROM edges) "
         f"SELECT UNNEST(ST_Dump(ST_Polygonize(glist))).geom AS geometry FROM edge_list"
     )
 
@@ -933,6 +940,8 @@ def compile_transform_sql(
     input_srid: int | None = None,
     input_columns: list[str] | None = None,
     join_columns: list[str] | None = None,
+    input_key: str | None = None,
+    join_key: str | None = None,
 ) -> str:
     from app.pipelines.ops.contracts import OPERATIONS
 
@@ -943,6 +952,9 @@ def compile_transform_sql(
     if contract.needs_columns:
         kwargs["input_columns"] = input_columns
         kwargs["join_columns"] = join_columns
+    if contract.needs_stable_key:
+        kwargs["input_key"] = input_key
+        kwargs["join_key"] = join_key
     return contract.compile(params, **kwargs)
 
 

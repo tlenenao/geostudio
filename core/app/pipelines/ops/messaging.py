@@ -128,8 +128,11 @@ def _fetch_rows(
     keep = [c for c in (only or types) if c in types and types[c].id != "geometry"]
     if not keep:
         raise PipelineRuntimeError(f"{op}: no sendable (non-geometry) column in input")
+    # DATA-02 : lignes écrites/envoyées dans un ordre stable (ORDER BY ALL, top-N borné par
+    # le plafond) — sinon octets du fichier, ordre des messages ou dernière mise à jour
+    # gagnante sur clé dupliquée dépendraient de l'ordre physique.
     cur = conn.execute(
-        f"SELECT {', '.join(_qi(c) for c in keep)} FROM {_qi(view)} LIMIT {limit + 1}"
+        f"SELECT {', '.join(_qi(c) for c in keep)} FROM {_qi(view)} ORDER BY ALL LIMIT {limit + 1}"
     )
     rows = [dict(zip(keep, r, strict=True)) for r in cur.fetchall()]
     if len(rows) > limit:

@@ -44,7 +44,13 @@ from app.pipelines.egress import EgressBlockedError, build_guarded_session
 from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.ops.operation_contract import OperationContract
 from app.pipelines.ops.raster import _authorized_asset
-from app.pipelines.ordering import STABLE_ROW_NUMBER, STABLE_SRC, numbered
+from app.pipelines.ordering import (
+    STABLE_ROW_NUMBER,
+    STABLE_SRC,
+    numbered,
+    stable_key,
+    stable_order,
+)
 from app.raster import publish as _publish
 from app.raster.service import open_asset
 from app.sql_ident import quote_ident_duckdb as _qi
@@ -1382,9 +1388,12 @@ def execute_vector_on_raster(
     if p.valueColumn and p.valueColumn not in cols:
         raise PipelineRuntimeError(f"{op}: input has no '{p.valueColumn}' column")
     val = f"TRY_CAST({_qi(p.valueColumn)} AS DOUBLE)" if p.valueColumn else "NULL"
+    # DATA-02 : ordre stable — en rasterisation la dernière géométrie gravée l'emporte.
+    order = stable_order(stable_key(conn, _qi(input_view)))
     rows = conn.execute(
-        f"SELECT ST_AsGeoJSON(geometry), {val} FROM {_qi(input_view)} "
-        f"WHERE geometry IS NOT NULL AND NOT ST_IsEmpty(geometry) LIMIT {MAX_GEOMS + 1}"
+        f"SELECT ST_AsGeoJSON(geometry), {val} FROM {_qi(input_view)} {STABLE_SRC} "
+        f"WHERE geometry IS NOT NULL AND NOT ST_IsEmpty(geometry) "
+        f"ORDER BY {order} LIMIT {MAX_GEOMS + 1}"
     ).fetchall()
     if len(rows) > MAX_GEOMS:
         raise PipelineRuntimeError(f"{op}: more than {MAX_GEOMS} geometries")
