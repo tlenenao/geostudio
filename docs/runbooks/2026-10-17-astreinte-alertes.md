@@ -131,3 +131,14 @@ manquent au lac (recharger les collections concernées après reprise du `cdc-wo
 2. Worker vivant mais bloqué sur un job long : la sonde
    `scripts.healthcheck_worker_stalled` le signale (`docker compose ps`
    → `unhealthy`) ; `docker compose restart worker`.
+
+## ops-service-up
+
+**Sens** : la cible du label `target` ne répond plus depuis 2 min (`up` d'une cible scrapée
+à 0, ou sonde HTTP interne hors 2xx : `http://core:8200/health`, `http://shell:8300/`, MinIO).
+
+1. `docker compose ps` : le conteneur est-il `unhealthy`, en redémarrage, absent ?
+2. `docker compose logs --tail 200 <service>` ; pour `core`, une migration en échec au
+   démarrage ou une base injoignable (`/health` vérifie la base) ?
+3. OOM : `docker inspect <conteneur> --format '{{.State.OOMKilled}}'` → relever le
+   `*_MEM_LIMIT` concerné (guide de déploiement, « Dimensionnement »).

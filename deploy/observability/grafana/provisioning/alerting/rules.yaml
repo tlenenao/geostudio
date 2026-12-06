@@ -237,3 +237,31 @@ groups:
         labels: {severity: warning, slo: ops-jobs-oldest-age}
         annotations: {summary: "Un job exigible attend un worker depuis plus de 30 minutes : worker arrêté, file non consommée ou saturée", runbook_url: "https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-17-astreinte-alertes.md#ops-jobs-oldest-age"}
         isPaused: false
+      - uid: ops-service-up
+        title: "Exploitation: chaque service répond (up == 1, sondes HTTP 2xx)"
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              editorMode: code
+              # Une série par cible : scrapées (postgres-exporter, collecteur) et sondées (core,
+              # shell, MinIO). 0 = injoignable ; la disparition de toutes = NoData = alerte.
+              expr: min by (target) (label_replace(up{job!=""}, "target", "$1", "job", "(.*)")) or min by (target) (label_replace({__name__=~"httpcheck_status(_ratio)?", http_status_class="2xx"}, "target", "$1", "http_url", "(.*)"))
+              instant: true
+              refId: A
+          - refId: B
+            datasourceUid: "__expr__"
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+              refId: B
+        for: 2m
+        noDataState: Alerting
+        execErrState: Error
+        labels: {severity: critical, slo: ops-service-up}
+        annotations: {summary: "Un service ne répond plus depuis 2 minutes (voir le label target)", runbook_url: "https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-17-astreinte-alertes.md#ops-service-up"}
+        isPaused: false

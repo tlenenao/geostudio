@@ -24,6 +24,18 @@ receivers:
           scrape_interval: 15s
           static_configs:
             - targets: ["postgres-exporter:9187"]
+  # OPS-11 : disponibilité vue du réseau interne. core/worker poussent en OTLP (pas de `up`
+  # Prometheus) : une cible injoignable donne httpcheck.status{http.status_class=2xx} = 0.
+  # Vérifié dans otel-lgtm 0.42.0 (otelcol-contrib 0.166) : `httpcheck` est accepté (alias de `http_check`).
+  httpcheck/geostudio:
+    collection_interval: 30s
+    targets:
+      - endpoint: http://core:8200/health
+        method: GET
+      - endpoint: http://shell:8300/
+        method: GET
+      - endpoint: http://minio:9000/minio/health/live
+        method: GET
 
 extensions:
   health_check:
@@ -67,7 +79,7 @@ service:
     metrics:
       # prometheus/geostudio ajouté par SP-10b, à côté de otlp et
       # prometheus/collector déjà présents par défaut.
-      receivers: [otlp, prometheus/collector, prometheus/geostudio]
+      receivers: [otlp, prometheus/collector, prometheus/geostudio, httpcheck/geostudio]
       processors: [batch]
       exporters: [otlp_http/metrics]
     logs:

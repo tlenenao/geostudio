@@ -2444,6 +2444,24 @@ def test_ops_rules_cover_cdc_lag_slot_wal_and_jobs():
         assert "slo" in rules[uid]["labels"], f"{uid} : routage policies.yaml sur le label slo"
 
 
+OTELCOL = REPO / "deploy" / "observability" / "otelcol-config.yaml"
+
+
+def test_availability_rule_covers_scraped_targets_and_http_probes():
+    """OPS-11 : core/worker poussent en OTLP, aucun `up` Prometheus ne les couvre ; le collecteur
+    sonde donc leurs /health (httpcheck) et la règle unit `up` (cibles scrapées) et ces sondes."""
+    rule = _alert_rules()["ops-service-up"]
+    expr = next(d for d in rule["data"] if d["refId"] == "A")["model"]["expr"]
+    assert "up{" in expr and "httpcheck_status" in expr
+    threshold = next(d for d in rule["data"] if d["refId"] == "B")["model"]["conditions"][0]["evaluator"]
+    assert threshold == {"type": "lt", "params": [1]}
+    assert rule["noDataState"] == "Alerting" and rule["isPaused"] is False
+    cfg = yaml.safe_load(OTELCOL.read_text())
+    endpoints = {t["endpoint"] for t in cfg["receivers"]["httpcheck/geostudio"]["targets"]}
+    assert {"http://core:8200/health", "http://shell:8300/", "http://minio:9000/minio/health/live"} <= endpoints
+    assert "httpcheck/geostudio" in cfg["service"]["pipelines"]["metrics"]["receivers"]
+
+
 ASTREINTE_RUNBOOK = REPO / "docs/runbooks/2026-10-17-astreinte-alertes.md"
 
 
