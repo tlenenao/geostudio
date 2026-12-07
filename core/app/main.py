@@ -243,6 +243,11 @@ def _tag_for(path: str) -> str:
     return parts[0] if parts and not parts[0].startswith("{") else "racine"
 
 
+# SQLSTATE de classe 22 produits par une valeur d'entrée : chaîne trop longue, nombre hors
+# plage, date mal formée ou hors plage, caractère invalide, texte non convertible.
+_INPUT_DATA_SQLSTATES = {None, "22001", "22003", "22007", "22008", "22021", "22P02", "22P05"}
+
+
 def create_app() -> FastAPI:
     observability.setup()
     settings = get_settings()  # CORE-06 : lit et valide toute la configuration (échec rapide)
@@ -381,9 +386,14 @@ def create_app() -> FastAPI:
     @app.exception_handler(sqlalchemy.exc.DataError)
     async def _data_error_handler(request: Request, exc: sqlalchemy.exc.DataError):
         # SEC-12 (DAST) : classe SQLSTATE 22 (entier hors bigint, octet NUL, texte non
-        # convertible) = valeur d'entrée que Postgres refuse -> 422, jamais 500.
+        # convertible) = valeur d'entrée que Postgres refuse -> 422, jamais 500. Seulement les
+        # SQLSTATE d'entrée (revue finale sec) : division par zéro, débordement interne d'un
+        # calcul… restent des bogues (500). sqlstate None = refus d'adaptation côté psycopg
+        # (octet NUL dans un paramètre), toujours une entrée.
         import logging
 
+        if getattr(exc.orig, "sqlstate", None) not in _INPUT_DATA_SQLSTATES:
+            return await _unhandled_exception_handler(request, exc)
         logging.getLogger("app.errors").warning(
             "data error on %s: %s", request.url.path, type(exc.orig).__name__
         )

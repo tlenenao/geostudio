@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
@@ -79,3 +80,28 @@ def test_out_of_range_or_nul_query_values_are_422_not_500_sec_12(core_db, monkey
     assert big.json()["code"] == "validation_failed"
     nul = client.get("/v1/items/facets", params={"q": "a\x00b"}, headers=h)
     assert nul.status_code == 422, nul.text
+
+
+@pytest.mark.parametrize(("sqlstate", "status"), [("22012", 500), ("22P02", 422)])
+def test_server_side_data_errors_stay_500(monkeypatch, sqlstate, status):
+    """Revue finale sec (Minor 2) : seuls les SQLSTATE d'entrée deviennent 422 ; une
+    division par zéro produite par le serveur reste un bogue visible (500)."""
+    import sqlalchemy
+
+    monkeypatch.setenv("CORE_AUTH_MODE", "mock")
+    app = create_app()
+
+    class _Orig(Exception):
+        pass
+
+    orig = _Orig("boom")
+    orig.sqlstate = sqlstate
+
+    def _boom():
+        raise sqlalchemy.exc.DataError("SELECT 1/0", {}, orig)
+
+    app.add_api_route("/__data_error", _boom)
+    app.router.routes.insert(0, app.router.routes.pop())  # avant les montages attrape-tout
+
+    response = TestClient(app, raise_server_exceptions=False).get("/__data_error")
+    assert response.status_code == status, response.text
