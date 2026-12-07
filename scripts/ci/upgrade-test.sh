@@ -55,9 +55,10 @@ DSN="postgresql+psycopg://gis:$(grep '^PG_PASSWORD=' .env | cut -d= -f2-)@127.0.
 # ── Montée depuis le checkout cible, même .env, mêmes volumes ──
 cp .env "$WORK/to/.env"
 cd "$WORK/to"
+# COMPOSE_FILE seul (pas de tunnel en CI) : les profils (appexport, raster pour titiler) sont
+# déduits par upgrade.sh, comme sur une vraie instance v0.2/v0.3 (revue finale OPS I1).
 cat >> .env <<EOF2
 COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:deploy/ingress/proxy.yml:${OVERRIDE}
-COMPOSE_PROFILES=appexport
 TRUSTED_PROXY_IPS=127.0.0.1/32
 GEOSTUDIO_HTTP_BIND=127.0.0.1:8080
 EOF2

@@ -18,6 +18,9 @@ case "$*" in
   *"run --rm --no-deps --entrypoint /usr/local/bin/backup.sh backup"*)
     echo "[backup] archive chiffrée: /archives/20261206T100000Z.tar.gz.age"
     exit "${FAKE_BACKUP_RC:-0}" ;;
+  *"ps -a --services"*)
+    echo "ps-profiles=${COMPOSE_PROFILES:-}" >> "$FAKE_BIN_LOG"
+    for svc in ${FAKE_PS_SERVICES:-}; do echo "$svc"; done; exit "${FAKE_PS_RC:-0}" ;;
   *"ps --status running"*) [ "${FAKE_CORE_RUNNING:-0}" = "1" ] && echo core; exit 0 ;;
   *" up -d"*) exit "${FAKE_UP_RC:-0}" ;;
   *"exec -T core python"*) exit "${FAKE_HEALTH_RC:-0}" ;;
@@ -319,3 +322,49 @@ def test_a_fresh_upgrade_discards_a_stale_prev_file(upgrade_workdir):
     result, _, _ = _run(upgrade_workdir, "v0.4.0", FAKE_PULL_RC="1")
     assert result.returncode == 1
     assert (work / "docker-compose.digests.yml").read_text() == "# current\n"
+
+
+def test_upgrade_keeps_the_profiles_of_a_pre_v0_4_instance(upgrade_workdir):
+    """Revue finale OPS I1 : avant v0.4, les profils passaient en --profile sans être persistés, et
+    titiler tournait toujours (profil raster depuis OPS-09). Sans COMPOSE_PROFILES dans .env, ils
+    sont déduits des capacités de .env et des conteneurs présents, puis persistés avant le pull."""
+    work, _ = upgrade_workdir
+    (work / ".env").write_text(
+        "GEOSTUDIO_VERSION=v0.2.0\nCORE_EXPORT_ENABLED=true\nCORE_APPEXPORT_ENABLED=false\n"
+        "OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-lgtm:4318\n"
+    )
+    result, log, env = _run(upgrade_workdir, "v0.4.0", FAKE_PS_SERVICES="core titiler valhalla")
+    assert result.returncode == 0, result.stderr
+    assert "COMPOSE_PROFILES=export,observability,raster,routing" in env
+    assert "ps-profiles=*" in log  # tous les profils actifs pour voir leurs conteneurs
+    assert log.index("ps -a --services") < log.index(" pull")
+
+
+def test_upgrade_falls_back_on_env_flags_when_compose_ps_fails(upgrade_workdir):
+    work, _ = upgrade_workdir
+    (work / ".env").write_text("GEOSTUDIO_VERSION=v0.2.0\nCORE_TERRAIN3D_ENABLED=true\n")
+    result, _, env = _run(upgrade_workdir, "v0.4.0", FAKE_PS_RC="1")
+    assert result.returncode == 0, result.stderr
+    assert "COMPOSE_PROFILES=raster" in env
+
+
+def test_upgrade_does_not_touch_profiles_persisted_by_a_v0_4_install(upgrade_workdir):
+    work, _ = upgrade_workdir
+    (work / ".env").write_text(
+        "GEOSTUDIO_VERSION=v0.4.0\nCOMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml"
+        ":deploy/ingress/acme.yml\nCOMPOSE_PROFILES=\nCORE_EXPORT_ENABLED=true\n"
+    )
+    result, log, env = _run(upgrade_workdir, "v0.5.0", FAKE_PS_SERVICES="titiler")
+    assert result.returncode == 0, result.stderr
+    assert "COMPOSE_PROFILES=" in env and "ps -a --services" not in log
+
+
+def test_legacy_profile_map_covers_every_profiled_service():
+    """La table service → profil de common.sh suit docker-compose.yml."""
+    import yaml
+
+    compose = yaml.safe_load((REPO / "docker-compose.yml").read_text())["services"]
+    profiled = {n: s["profiles"][0] for n, s in compose.items() if s.get("profiles")}
+    text = (REPO / "scripts/lib/common.sh").read_text()
+    for name, profile in profiled.items():
+        assert f"{name}) p={profile} ;;" in text or f'{name}) p="{profile}" ;;' in text, name

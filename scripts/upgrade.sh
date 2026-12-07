@@ -84,6 +84,15 @@ if [ -z "$PREV_COMPOSE_FILE" ]; then
   export COMPOSE_FILE="$PREV_COMPOSE_FILE"
 fi
 
+# Même époque : profils jamais persistés (cf. legacy_compose_profiles), déduits AVANT la sauvegarde
+# tant que les conteneurs existent, écrits avec COMPOSE_FILE.
+WROTE_PROFILES=1
+if ! grep -q '^COMPOSE_PROFILES=' .env; then
+  LEGACY_PROFILES="$(legacy_compose_profiles)"
+  WROTE_PROFILES=0
+  echo "Profils de l'instance (déduits de .env et des conteneurs) : ${LEGACY_PROFILES:-aucun}"
+fi
+
 if [ "$RESUME" = 1 ]; then
   echo "── Reprise de la montée ${CURRENT} → ${TARGET} (sauvegarde d'avant montée conservée : ${BACKUP_NAME}) ──"
 else
@@ -104,6 +113,9 @@ fi
 if [ "$WROTE_COMPOSE" = 0 ]; then
   unset COMPOSE_FILE
   set_env_var COMPOSE_FILE "$PREV_COMPOSE_FILE"
+fi
+if [ "$WROTE_PROFILES" = 0 ]; then
+  set_env_var COMPOSE_PROFILES "$LEGACY_PROFILES"
 fi
 
 echo "── Images de ${TARGET} ──"

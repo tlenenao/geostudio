@@ -89,3 +89,31 @@ wait_core() {
   done
   return 1
 }
+
+# Instance d'avant v0.4 (aucune ligne COMPOSE_PROFILES dans .env) : l'installeur passait les profils
+# en --profile sans les persister, et titiler tournait sans profil (raster depuis OPS-09). Déduits des
+# capacités de .env (posées par l'installeur pour chaque profil) et des conteneurs du projet, tous
+# profils actifs pour les voir ; sortie : liste triée, séparée par des virgules.
+legacy_compose_profiles() {
+  local svc p
+  {
+    [ "$(env_value CORE_EXPORT_ENABLED)" = true ] && echo export
+    [ "$(env_value CORE_APPEXPORT_ENABLED)" = true ] && echo appexport
+    [ "$(env_value CORE_RASTER_ENABLED)" = true ] && echo raster
+    [ "$(env_value CORE_TERRAIN3D_ENABLED)" = true ] && echo raster
+    [ "$(env_value CORE_ROUTING_URL)" = "http://valhalla:8002" ] && echo routing
+    [ -n "$(env_value OTEL_EXPORTER_OTLP_ENDPOINT)" ] && echo observability
+    { COMPOSE_PROFILES='*' docker compose ps -a --services 2>/dev/null || true; } | while read -r svc; do
+      p=""
+      case "$svc" in
+        titiler) p=raster ;;
+        export-worker) p="export" ;;
+        appexport-runtime-builder) p=appexport ;;
+        valhalla) p=routing ;;
+        otel-lgtm) p=observability ;;
+        postgres-exporter) p=observability ;;
+      esac
+      [ -z "$p" ] || echo "$p"
+    done
+  } | sort -u | paste -sd, -
+}

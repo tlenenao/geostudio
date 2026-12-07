@@ -483,6 +483,13 @@ def test_upgrade_test_workflow_is_reusable_and_runs_after_each_edge_publication(
     assert os.access(REPO / "scripts/ci/upgrade-test.sh", os.X_OK)
 
 
+def test_upgrade_test_leaves_the_pre_v0_4_profiles_to_upgrade_sh():
+    """Revue finale OPS I1 : la porte V5 part d'un .env v0.2 sans COMPOSE_PROFILES ; l'écrire ici
+    masquerait la déduction des profils par upgrade.sh (chemin réel des instances existantes)."""
+    script = (REPO / "scripts/ci/upgrade-test.sh").read_text()
+    assert "COMPOSE_PROFILES" not in script
+
+
 def test_upgrade_test_overlay_only_uses_keys_stable_since_v0_2():
     ov = yaml.safe_load((REPO / "deploy/upgrade/docker-compose.upgrade-test.yml").read_text())
     assert ov["services"]["core"]["environment"]["CORE_AUTH_MODE"] == "mock"
