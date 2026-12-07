@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // GEO-17 : copilote de l'éditeur de carte. Surface `map_editor` sans écriture serveur —
 // toute modification passe par des clientOps appliqués au brouillon.
+import { useRef, useState } from "react";
+import { useQueries } from "@tanstack/react-query";
 import { useInstanceInfo, useLayerSources } from "../../api/hooks";
 import { useItemClient } from "../../api/ItemClientProvider";
 import type { CopilotClientOp, MapConfig, MapLayer } from "../../api/types";
@@ -26,6 +28,24 @@ export function MapCopilotPanel({
   const client = useItemClient();
   const sources = useLayerSources({ enabled });
   // Le copilote ne peut pas inventer une collection : seules les sources déjà listées.
+  // Dernier brouillon rendu : les ops du tour s'appliquent dessus (édition manuelle/undo comprise).
+  const latest = useRef(config);
+  latest.current = config;
+  const [domainFailure, setDomainFailure] = useState<string | null>(null);
+  // Schémas des collections déjà sur la carte : valident le champ avant l'op (lecture synchrone).
+  const collectionIds = [
+    ...new Set(
+      config.layers.flatMap((l) => (l.kind === "vector" && l.collectionId ? [l.collectionId] : [])),
+    ),
+  ];
+  const schemas = useQueries({
+    queries: collectionIds.map((id) => ({
+      queryKey: ["collection-schema", id],
+      queryFn: () => client.getCollectionSchema(id),
+      enabled,
+      staleTime: 60_000,
+    })),
+  });
   const makeLayer = (collectionId: string): MapLayer | null => {
     const s = sources.data?.find((x) => x.kind === "vector" && x.collectionId === collectionId);
     return s ? toMapLayer(s) : null;
@@ -54,7 +74,10 @@ export function MapCopilotPanel({
         layers: c.layers.map((l) =>
           l.id === layerId &&
           (l.kind === "vector" || l.kind === "feature") &&
-          l.symbology?.color?.field === field
+          l.symbology?.color?.mode === "categorical" &&
+          l.symbology.color.field === field &&
+          l.symbology.color.domain?.kind === "categorical" &&
+          l.symbology.color.domain.values.length === 0
             ? {
                 ...l,
                 symbology: {
@@ -66,24 +89,40 @@ export function MapCopilotPanel({
         ),
       }));
     } catch {
-      // Domaine vide : l'éditeur de symbologie propose « recalculer ».
+      // Le style est posé sans couleurs : on le dit (l'éditeur de symbologie propose « recalculer »).
+      setDomainFailure(field);
     }
   }
 
-  function onClientOps(ops: CopilotClientOp[]) {
-    let current = config;
+  function applyAll(base: MapConfig, ops: CopilotClientOp[]) {
+    let current = base;
     const results = ops.map((op) => {
+      if (op.op === "setLayerCategoricalStyle") {
+        const layer = current.layers.find((l) => l.id === op.args.layerId);
+        const i = layer?.kind === "vector" ? collectionIds.indexOf(layer.collectionId ?? "") : -1;
+        const fields = i >= 0 ? schemas[i]?.data?.fields : undefined;
+        if (fields && !fields.some((f) => f.name === op.args.field))
+          return t("mapCopilot.unknownField", { field: String(op.args.field) });
+      }
       const next = applyMapClientOp(current, op, makeLayer);
       if (typeof next === "string") return next;
       current = next;
-      if (op.op === "setLayerCategoricalStyle") {
-        const layer = current.layers.find((l) => l.id === op.args.layerId);
-        if (layer?.kind === "vector" && layer.collectionId)
-          void fillDomain(layer.id, String(op.args.field), layer.collectionId);
-      }
-      return true;
+      return true as const;
     });
-    onChange(current);
+    return { current, results };
+  }
+
+  function onClientOps(ops: CopilotClientOp[]) {
+    setDomainFailure(null);
+    const { current, results } = applyAll(latest.current, ops);
+    // Updater fonctionnel : une édition faite pendant l'attente du LLM n'est pas écrasée.
+    onChange((prev) => applyAll(prev, ops).current);
+    ops.forEach((op, i) => {
+      if (op.op !== "setLayerCategoricalStyle" || results[i] !== true) return;
+      const layer = current.layers.find((l) => l.id === op.args.layerId);
+      if (layer?.kind === "vector" && layer.collectionId)
+        void fillDomain(layer.id, String(op.args.field), layer.collectionId);
+    });
     return results;
   }
 
@@ -111,6 +150,11 @@ export function MapCopilotPanel({
         }}
         onClientOps={onClientOps}
       />
+      {domainFailure && (
+        <p role="status" className="text-xs text-danger">
+          {t("mapCopilot.domainFailed", { field: domainFailure })}
+        </p>
+      )}
     </section>
   );
 }

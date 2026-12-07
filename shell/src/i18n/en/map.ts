@@ -12,6 +12,10 @@ export const mapEn: Record<keyof typeof map, string> = {
   "mapCopilot.addLayer": "Layer added",
   "mapCopilot.setView": "View moved",
   "mapCopilot.style": "Style applied",
+  "mapCopilot.unknownOp": "Unknown operation: {op}",
+  "mapCopilot.unknownField": "Unknown field in the collection: {field}",
+  "mapCopilot.domainFailed":
+    'Style applied without colors: values of "{field}" unavailable (recompute in the symbology).',
   "mapEditor.inspectLabel": "Inspect",
 
   "tileset3d.newButton": "New 3D tileset",

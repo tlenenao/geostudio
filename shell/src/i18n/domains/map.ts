@@ -15,6 +15,10 @@ export const map = {
   "mapCopilot.addLayer": "Couche ajoutée",
   "mapCopilot.setView": "Vue déplacée",
   "mapCopilot.style": "Style appliqué",
+  "mapCopilot.unknownOp": "Opération inconnue : {op}",
+  "mapCopilot.unknownField": "Champ inconnu dans la collection : {field}",
+  "mapCopilot.domainFailed":
+    "Style appliqué sans couleurs : valeurs de « {field} » indisponibles (recalculer dans la symbologie).",
   "mapEditor.inspectLabel": "Inspecter",
 
   // RegisterCollectionPanel / Tileset3DUploadButton

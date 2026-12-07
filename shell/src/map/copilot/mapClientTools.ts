@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// i18n-ok-file: descriptions de schémas d'outils envoyées au LLM (invite), pas de l'interface.
 // GEO-17 : outils client du copilote de l'éditeur de carte (exécutés dans le navigateur,
 // sur le brouillon ; rien n'est enregistré sans clic « Enregistrer »).
 import type { CopilotToolSchema } from "../../api/types";

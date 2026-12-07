@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { CopilotClientOp, MapConfig, MapLayer } from "../../api/types";
+import { t } from "../../i18n";
+import "../../i18n/domains/map";
 
 // Renvoie la config suivante, ou un message d'erreur lisible si l'op est refusée.
 // Le style catégoriel part avec un domaine vide (convention de l'éditeur de symbologie,
@@ -51,5 +53,5 @@ export function applyMapClientOp(
       layers: config.layers.map((l) => (l.id === layerId ? { ...layer, symbology } : l)),
     };
   }
-  return `Opération inconnue : ${op.op}`;
+  return t("mapCopilot.unknownOp", { op: op.op });
 }
