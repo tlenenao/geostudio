@@ -55,6 +55,23 @@ leur résultat ne change pas. `roundCoordinates` convertit la grille de façon c
 - **Planifier** (cron) ou déclencher par **webhook entrant** (jeton dédié) ou par
   dépôt de fichier S3. Un run peut être annulé ; les échecs sont repris par nœud.
 
+## Fraîcheur du lac
+
+`reader.collection` (et la seconde collection d'une jointure, intersection ou comptage par
+`withCollectionId`) lit le **lac** analytique, alimenté en continu depuis la base par
+réplication (CDC) : il peut avoir quelques secondes de retard sur la base.
+
+- Le détail d'un run indique, par lecteur, **de quand datent ses données**
+  (`lakeAsOf`, `joinLakeAsOf`) ; les exploitants (`settings.instance.manage`) voient
+  aussi le retard en octets de WAL (`lakeLagBytes`).
+- **Lire un lac à jour** : `waitForLake: true` sur `reader.collection` fait attendre le
+  run, avant la lecture, que le lac ait rattrapé toutes les écritures faites en base
+  jusqu'à cet instant. `maxWaitSeconds` borne l'attente (1 à 900, défaut 120) : à
+  l'échéance, le run **échoue** explicitement (réplication en retard ou arrêtée) au lieu de
+  lire des données périmées. L'attente a lieu **une fois par run** : les lecteurs suivants
+  du même run profitent de la première. Jamais d'attente en **aperçu** ; option
+  indisponible sans base du cœur (exécution desktop).
+
 ## Brancher le reste
 
 - **Alertes** : une règle de seuil notifie (email/webhook) au changement d'état.

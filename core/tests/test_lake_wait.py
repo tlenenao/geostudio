@@ -25,6 +25,10 @@ class _Session:
     Trace les commits et les sommeils pour prouver qu'aucune transaction n'est tenue
     pendant l'attente."""
 
+    new: tuple = ()
+    dirty: tuple = ()
+    deleted: tuple = ()
+
     def __init__(self, reached, log=None):
         self.reached = list(reached)
         self.calls = 0
@@ -90,6 +94,16 @@ def test_run_guard_interruption_is_never_swallowed():
         )
 
 
+def test_refuses_a_session_with_pending_writes():
+    """Revue T20 M5 : l'attente commite — une écriture en attente serait commitée en silence
+    avant la fin du run. Refus explicite avant toute sonde."""
+    s = _Session([True])
+    s.new = (object(),)
+    with pytest.raises(RuntimeError, match="écriture"):
+        wait_for_lake(s, max_wait_s=10, sleep=lambda _: None, clock=lambda: 0.0)
+    assert s.calls == 0
+
+
 class _Reached(Exception):
     """Levée par la résolution du schéma : prouve que le lecteur a continué après l'attente."""
 
@@ -139,6 +153,42 @@ def test_reader_passes_the_run_guard_to_the_wait(monkeypatch):
     finally:
         runtime.RUN_CHECK.reset(token)
     assert calls == [{"max_wait_s": 120, "check": guard}] and exc.type is _Reached
+
+
+def test_reader_without_database_says_so_instead_of_a_timeout(monkeypatch):
+    """Revue T20 M2 : sans session (sidecar desktop), aucune attente n'a lieu — le message
+    ne doit pas prétendre à un dépassement de délai."""
+    calls = []
+    monkeypatch.setattr(runtime, "wait_for_lake", lambda s, **k: calls.append(k) or True)
+    monkeypatch.setattr(runtime, "_require_readable_collection_id", lambda *a, **k: "villes")
+    with pytest.raises(PipelineRuntimeError) as exc:
+        runtime._read_collection(
+            None,
+            session=None,
+            tenant_id="t1",
+            node_id="r1",
+            params={"collectionId": "villes", "waitForLake": True, "maxWaitSeconds": 30},
+            view_name="v",
+            user=object(),
+            base_uri="/nowhere",
+        )
+    assert calls == [] and "30 s" not in str(exc.value) and "base" in str(exc.value)
+
+
+def test_the_lake_target_is_frozen_once_per_run(monkeypatch):
+    """Revue T20 M1 : N lecteurs `waitForLake` d'un même run n'attendent qu'une fois
+    (le slot est global : la 1re cible atteinte vaut pour tous) — plafond par run =
+    `maxWaitSeconds`, pas N × `maxWaitSeconds`. Hors run (pas de mémo), chaque appel attend."""
+    token = runtime.RUN_LAKE_WAIT.set({})
+    try:
+        params = {"collectionId": "villes", "waitForLake": True}
+        first, _ = _call_reader(monkeypatch, wait_result=True, params=params)
+        second, exc = _call_reader(monkeypatch, wait_result=True, params=params)
+    finally:
+        runtime.RUN_LAKE_WAIT.reset(token)
+    assert len(first) == 1 and second == [] and exc.type is _Reached
+    again, _ = _call_reader(monkeypatch, wait_result=True, params=params)
+    assert len(again) == 1
 
 
 def test_reader_does_not_wait_in_preview(monkeypatch):

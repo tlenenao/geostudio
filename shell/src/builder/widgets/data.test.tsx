@@ -652,3 +652,65 @@ test("a sampled collection-backed table pages and sorts on the server with the e
     ),
   );
 });
+
+function renderServerTable(
+  queryDataSourcePage: ReturnType<typeof vi.fn>,
+  qc: QueryClient,
+  layer = "c",
+) {
+  const Table = getWidget("table")!.Component;
+  return render(
+    <QueryClientProvider client={qc}>
+      <ItemClientProvider
+        client={
+          {
+            queryDataSourcePage,
+            getCollectionSchema: vi.fn().mockResolvedValue({ fields: [] }),
+          } as unknown as ItemClient
+        }
+      >
+        <Table
+          props={{ dataSourceId: "d", pageSize: 10 }}
+          ctx={
+            {
+              mode: "runtime",
+              data: state({
+                total: 250,
+                collectionId: layer,
+                records: [{ id: 1, properties: { nom: "Parc 1" } }],
+                resolvedSource: { id: "d", type: "features", service: "core", layer, query: {} },
+              }),
+            } as WidgetContext
+          }
+        />
+      </ItemClientProvider>
+    </QueryClientProvider>,
+  );
+}
+
+test("a server page failure shows a data error instead of an empty table (revue T15 M1)", async () => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  renderServerTable(
+    vi.fn(async () => {
+      throw new Error("500");
+    }),
+    qc,
+  );
+  expect(await screen.findByText("Erreur de données")).toBeInTheDocument();
+});
+
+test("the server page cache key separates two collections behind the same source id (revue T15 M2)", async () => {
+  // staleTime infini : une clé identique servirait le cache au lieu de refaire l'appel.
+  const qc = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  });
+  const fetchPage = vi.fn(async () => ({
+    records: [{ id: 1, properties: { nom: "x" } }],
+    total: 250,
+  }));
+  const first = renderServerTable(fetchPage, qc, "c1");
+  await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(1));
+  first.unmount();
+  renderServerTable(fetchPage, qc, "c2");
+  await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(2));
+});

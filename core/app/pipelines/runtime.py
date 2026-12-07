@@ -319,6 +319,11 @@ def _materialize_reader(
 # Garde du run en cours (`_RunGuard.check`), pour les attentes Python hors DuckDB
 # qu'un `conn.interrupt()` ne couperait pas (attente du lac, DATA-03).
 RUN_CHECK: ContextVar[Callable[[], None] | None] = ContextVar("pipeline_run_check", default=None)
+# Attente du lac déjà satisfaite dans ce run (revue T20 M1) : le slot CDC est global, la
+# 1re cible atteinte vaut pour tous les lecteurs suivants (plafond = maxWaitSeconds par run).
+RUN_LAKE_WAIT: ContextVar[dict[str, bool] | None] = ContextVar(
+    "pipeline_run_lake_wait", default=None
+)
 
 
 def _read_collection(
@@ -354,14 +359,22 @@ def _read_collection(
         # DATA-03 : avant toute lecture du lac, après l'autorisation. Aperçu = jamais
         # d'attente. RUN_CHECK (garde du run) est rappelé à chaque tour : annulation et
         # durée maximale du run coupent l'attente au lieu d'attendre maxWaitSeconds.
-        if session is None or not wait_for_lake(
-            session, max_wait_s=p.maxWaitSeconds, check=RUN_CHECK.get()
-        ):
+        memo = RUN_LAKE_WAIT.get()
+        if session is None:
             raise PipelineRuntimeError(
-                f"reader.collection : le lac n'a pas rattrapé la base en {p.maxWaitSeconds} s "
-                "(réplication CDC en retard ou arrêtée)",
+                "reader.collection : waitForLake exige la base du cœur, indisponible ici "
+                "(aucune attente possible)",
                 node_id=node_id,
             )
+        if not (memo or {}).get("caught_up"):
+            if not wait_for_lake(session, max_wait_s=p.maxWaitSeconds, check=RUN_CHECK.get()):
+                raise PipelineRuntimeError(
+                    f"reader.collection : le lac n'a pas rattrapé la base en {p.maxWaitSeconds} s "
+                    "(réplication CDC en retard ou arrêtée)",
+                    node_id=node_id,
+                )
+            if memo is not None:
+                memo["caught_up"] = True
     table_info = _readable_table_info(
         session, tenant_id=tenant_id, user=user, collection_id=p.collectionId, table_name=table_name
     )
@@ -1913,6 +1926,7 @@ def run_pipeline(
     try:
         with _RunGuard(conn, should_cancel, _run_timeout_s()) as guard:
             check_token = RUN_CHECK.set(guard.check)
+            lake_wait_token = RUN_LAKE_WAIT.set({})
             try:
                 prepared = _prepare(
                     conn,
@@ -1926,6 +1940,7 @@ def run_pipeline(
                     lake_reads=lake_reads,
                 )
             finally:
+                RUN_LAKE_WAIT.reset(lake_wait_token)
                 RUN_CHECK.reset(check_token)
             ordered, view_by_node, srid_by_node, join_srid_by_node = prepared
             guard.check()

@@ -335,7 +335,17 @@ export function registerDataWidgets(): void {
         data.total > data.records.length,
       );
       const serverPage = useQuery({
-        queryKey: ["table-page", resolved?.id, resolved?.query, page, pageSize, sortCol, sortDir],
+        queryKey: [
+          "table-page",
+          resolved?.id,
+          resolved?.layer,
+          resolved?.datasetId,
+          resolved?.query,
+          page,
+          pageSize,
+          sortCol,
+          sortDir,
+        ],
         queryFn: () =>
           client.queryDataSourcePage!(
             serverPageSource(resolved as DataSource, { page, pageSize, sortCol, sortDir }),
@@ -345,7 +355,8 @@ export function registerDataWidgets(): void {
       });
       if (!data && props.dataSourceId) return <SourceMissing />;
       if (!data || data.loading) return <LoadingState />;
-      if (data.error) return <p className="text-xs text-danger">{t("common.dataError")}</p>;
+      if (data.error || (serverMode && serverPage.isError))
+        return <p className="text-xs text-danger">{t("common.dataError")}</p>;
       if (data.records.length === 0)
         return <p className="text-xs text-[var(--gs-color-muted)]">{t("common.noData")}</p>;
       const rawColumns = (props.columns as TableColumn[] | undefined) ?? [];
