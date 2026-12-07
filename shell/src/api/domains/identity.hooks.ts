@@ -94,6 +94,24 @@ export function useEraseUser() {
   });
 }
 
+export function useDisableUser() {
+  const client = useItemClientInternal();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) => client.disableUser(userId),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["users"] }),
+  });
+}
+
+export function useEnableUser() {
+  const client = useItemClientInternal();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) => client.enableUser(userId),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["users"] }),
+  });
+}
+
 export function useRequestTenantPurge() {
   const client = useItemClientInternal();
   return useMutation({

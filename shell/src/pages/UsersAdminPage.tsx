@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useMemo, useState } from "react";
-import { useEraseUser, useRoles, useUpdateUserRole, useUsers } from "../api/hooks";
+import {
+  useDisableUser,
+  useEnableUser,
+  useEraseUser,
+  useRoles,
+  useUpdateUserRole,
+  useUsers,
+} from "../api/hooks";
+import { ApiError } from "../api/ApiError";
+import { useToast } from "../ui/kit/ToastProvider";
 import type { UserSummary } from "../api/types";
 import { Button } from "../ui/kit/Button";
 import { ConfirmDialog } from "../ui/kit/ConfirmDialog";
@@ -21,6 +30,20 @@ import { NativeSelect } from "../ui/kit/NativeSelect";
 
 const PAGE_SIZE = 50;
 
+/** SEC-05 : message distinct par cause d'échec de désactivation/réactivation. */
+function accountErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 404) return t("usersAdmin.accountNotFound");
+    if (error.status === 409) {
+      if (/own account/i.test(error.detail ?? "")) return t("usersAdmin.disableOwnAccount");
+      if (/erased/i.test(error.detail ?? "")) return t("compliance.eraseAlreadyErased");
+      return t("usersAdmin.disableLastAdmin");
+    }
+    if (error.status === 403) return t("compliance.eraseForbidden");
+  }
+  return t("usersAdmin.accountError");
+}
+
 export function UsersAdminPage() {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
@@ -31,6 +54,10 @@ export function UsersAdminPage() {
   const rolesQuery = useRoles();
   const updateUserRole = useUpdateUserRole();
   const eraseUser = useEraseUser();
+  const disableUser = useDisableUser();
+  const enableUser = useEnableUser();
+  const { showToast } = useToast();
+  const [disabling, setDisabling] = useState<UserSummary | null>(null);
   const [erasing, setErasing] = useState<UserSummary | null>(null);
   const [sortKey, setSortKey] = useState<string | undefined>(undefined);
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
@@ -74,6 +101,30 @@ export function UsersAdminPage() {
       setRowError({ userId, message: t("usersAdmin.roleUpdateError") });
     } finally {
       setPendingUserId(null);
+    }
+  }
+
+  async function confirmDisable() {
+    if (!disabling) return;
+    const target = disabling;
+    setRowError((prev) => (prev?.userId === target.id ? null : prev));
+    try {
+      await disableUser.mutateAsync(target.id);
+      showToast(t("usersAdmin.disabledToast", { username: target.username }));
+    } catch (error) {
+      setRowError({ userId: target.id, message: accountErrorMessage(error) });
+    } finally {
+      setDisabling(null);
+    }
+  }
+
+  async function handleEnable(user: UserSummary) {
+    setRowError((prev) => (prev?.userId === user.id ? null : prev));
+    try {
+      await enableUser.mutateAsync(user.id);
+      showToast(t("usersAdmin.enabledToast", { username: user.username }));
+    } catch (error) {
+      setRowError({ userId: user.id, message: accountErrorMessage(error) });
     }
   }
 
@@ -174,14 +225,41 @@ export function UsersAdminPage() {
                         u.erasedAt ? (
                           <span className="text-xs text-ink-2">{t("usersAdmin.erasedBadge")}</span>
                         ) : (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            aria-label={t("usersAdmin.eraseAria", { username: u.username })}
-                            onClick={() => setErasing(u)}
-                          >
-                            {t("usersAdmin.eraseButton")}
-                          </Button>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {u.disabledAt ? (
+                              <>
+                                <span className="text-xs text-ink-2">
+                                  {t("usersAdmin.disabledBadge")}
+                                </span>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  aria-label={t("usersAdmin.enableAria", { username: u.username })}
+                                  disabled={enableUser.isPending}
+                                  onClick={() => void handleEnable(u)}
+                                >
+                                  {t("usersAdmin.enableButton")}
+                                </Button>
+                              </>
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                aria-label={t("usersAdmin.disableAria", { username: u.username })}
+                                onClick={() => setDisabling(u)}
+                              >
+                                {t("usersAdmin.disableButton")}
+                              </Button>
+                            )}
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              aria-label={t("usersAdmin.eraseAria", { username: u.username })}
+                              onClick={() => setErasing(u)}
+                            >
+                              {t("usersAdmin.eraseButton")}
+                            </Button>
+                          </div>
                         ),
                     },
                   ]}
@@ -232,6 +310,17 @@ export function UsersAdminPage() {
             </div>
           ),
         }}
+      />
+      <ConfirmDialog
+        open={!!disabling}
+        title={t("usersAdmin.disableConfirmTitle")}
+        message={
+          disabling ? t("usersAdmin.disableConfirmMessage", { username: disabling.username }) : ""
+        }
+        confirmLabel={t("usersAdmin.disableButton")}
+        pending={disableUser.isPending}
+        onCancel={() => setDisabling(null)}
+        onConfirm={() => void confirmDisable()}
       />
       <ConfirmDialog
         open={!!erasing}

@@ -163,6 +163,8 @@ export type UserSummary = {
   createdAt?: string;
   /** Horodatage ISO de l'anonymisation ; absent/null = compte actif. */
   erasedAt?: string | null;
+  /** SEC-05 : horodatage ISO de la désactivation ; absent/null = compte actif. */
+  disabledAt?: string | null;
 };
 
 export type PurgeReceipt = {
@@ -897,6 +899,8 @@ export interface ItemClient {
   }): Promise<{ users: UserSummary[]; total: number }>;
   updateUserRole(id: string, roleId: string): Promise<UserSummary>;
   eraseUser(userId: string, confirmUsername: string): Promise<void>;
+  disableUser(userId: string): Promise<void>;
+  enableUser(userId: string): Promise<void>;
   requestTenantPurge(tenantId: string, confirmSlug: string): Promise<{ jobId: string }>;
   getPurgeStatus(purgeId: string): Promise<PurgeReceipt | null>;
   listNotifications(params: {

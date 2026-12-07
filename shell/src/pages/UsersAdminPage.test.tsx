@@ -8,6 +8,8 @@ import { http, HttpResponse } from "msw";
 import { server } from "../test/msw/server";
 import { createItemClient } from "../api/itemClient";
 import { ItemClientProvider } from "../api/ItemClientProvider";
+import * as ToastPrimitive from "@radix-ui/react-toast";
+import { ToastProvider } from "../ui/kit/ToastProvider";
 import { UsersAdminPage } from "./UsersAdminPage";
 
 function stubMatchMedia(matches: boolean) {
@@ -31,7 +33,12 @@ function Harness() {
     <MemoryRouter>
       <QueryClientProvider client={queryClient}>
         <ItemClientProvider client={client}>
-          <UsersAdminPage />
+          <ToastPrimitive.Provider>
+            <ToastProvider>
+              <UsersAdminPage />
+            </ToastProvider>
+            <ToastPrimitive.Viewport />
+          </ToastPrimitive.Provider>
         </ItemClientProvider>
       </QueryClientProvider>
     </MemoryRouter>
@@ -288,4 +295,66 @@ test("un compte anonymisé est signalé : sélecteur de rôle désactivé, pas d
   expect(screen.getByLabelText("Rôle de utilisateur-efface-abc")).toBeDisabled();
   expect(screen.getByText("Compte anonymisé")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /^Anonymiser / })).not.toBeInTheDocument();
+});
+
+test("désactiver un compte demande confirmation puis appelle le cœur (SEC-05)", async () => {
+  let called = "";
+  server.use(
+    http.get("https://core.test/v1/roles", () => HttpResponse.json(ROLES)),
+    http.get("https://core.test/v1/users", () =>
+      HttpResponse.json({ users: [{ id: "u2", username: "bob", roleSlug: "reader" }], total: 1 }),
+    ),
+    http.post("https://core.test/v1/compliance/users/u2/disable", () => {
+      called = "disable";
+      return HttpResponse.json({ id: "u2", disabledAt: "2026-12-06T10:00:00" });
+    }),
+  );
+  render(<Harness />);
+  await userEvent.click(await screen.findByRole("button", { name: "Désactiver bob" }));
+  const dialog = await screen.findByRole("alertdialog");
+  await userEvent.click(within(dialog).getByRole("button", { name: "Désactiver" }));
+  await waitFor(() => expect(called).toBe("disable"));
+});
+
+test("un compte désactivé est signalé et peut être réactivé (SEC-05)", async () => {
+  let called = "";
+  server.use(
+    http.get("https://core.test/v1/roles", () => HttpResponse.json(ROLES)),
+    http.get("https://core.test/v1/users", () =>
+      HttpResponse.json({
+        users: [
+          { id: "u2", username: "bob", roleSlug: "reader", disabledAt: "2026-12-06T10:00:00" },
+        ],
+        total: 1,
+      }),
+    ),
+    http.post("https://core.test/v1/compliance/users/u2/enable", () => {
+      called = "enable";
+      return HttpResponse.json({ id: "u2", disabledAt: null });
+    }),
+  );
+  render(<Harness />);
+  expect(await screen.findByText("Compte désactivé")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Réactiver bob" }));
+  await waitFor(() => expect(called).toBe("enable"));
+});
+
+test("un refus 409 sur son propre compte affiche un message dédié (SEC-05)", async () => {
+  server.use(
+    http.get("https://core.test/v1/roles", () => HttpResponse.json(ROLES)),
+    http.get("https://core.test/v1/users", () =>
+      HttpResponse.json({ users: [{ id: "u1", username: "alice", roleSlug: "admin" }], total: 1 }),
+    ),
+    http.post("https://core.test/v1/compliance/users/u1/disable", () =>
+      HttpResponse.json(
+        { title: "Conflict", detail: "cannot disable your own account", status: 409 },
+        { status: 409, headers: { "content-type": "application/problem+json" } },
+      ),
+    ),
+  );
+  render(<Harness />);
+  await userEvent.click(await screen.findByRole("button", { name: "Désactiver alice" }));
+  const dialog = await screen.findByRole("alertdialog");
+  await userEvent.click(within(dialog).getByRole("button", { name: "Désactiver" }));
+  expect(await screen.findByText(/propre compte/)).toBeInTheDocument();
 });
