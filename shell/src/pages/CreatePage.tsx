@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // UX-01/UX-05 : espace Créer — carte, App depuis un des 5 gabarits vedettes (avec données
 // d'exemple), import, copilote ; plus les jeux d'exemple à charger seuls.
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   useCreateMap,
   useInstanceInfo,
@@ -11,6 +11,7 @@ import {
   useSamples,
 } from "../api/hooks";
 import { apiErrorMessage } from "../api/apiErrorMessage";
+import { CreateCopilotDrawer } from "../builder/copilot/CreateCopilotDrawer";
 import { featuredTemplates } from "../builder/templates";
 import { t } from "../i18n";
 import { Button } from "../ui/kit/Button";
@@ -20,6 +21,7 @@ import "../i18n/domains/misc";
 
 export function CreatePage() {
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
   const me = useMe().data;
   const privileges = me?.privileges ?? [];
   const copilotEnabled = useInstanceInfo().data?.copilotEnabled === true;
@@ -66,7 +68,7 @@ export function CreatePage() {
             <Button
               variant="outline"
               data-testid="create-copilot"
-              onClick={() => void navigate("/create?copilot=1")}
+              onClick={() => setParams({ copilot: "1" })}
             >
               {t("createPage.describe")}
             </Button>
@@ -147,6 +149,10 @@ export function CreatePage() {
           </ul>
         </section>
       )}
+      <CreateCopilotDrawer
+        open={copilotEnabled && params.get("copilot") === "1"}
+        onOpenChange={(o) => setParams(o ? { copilot: "1" } : {})}
+      />
       {error && (
         <p role="alert" className="text-sm text-danger">
           {apiErrorMessage(error, t("createPage.failed"))}

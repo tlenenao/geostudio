@@ -24,6 +24,7 @@ import { useIsExportRender } from "../shell/useIsExportRender";
 import { useExportReadiness } from "../shell/exportReady";
 import { AtlasPages } from "../builder/print/AtlasPages";
 import { ExportPanel } from "../builder/print/ExportPanel";
+import { ReaderCopilotDrawer } from "../builder/copilot/ReaderCopilotDrawer";
 import { RuntimeHeader } from "./appRuntime/RuntimeHeader";
 import { t } from "../i18n";
 import { LoadingState } from "../ui/kit/LoadingState";
@@ -73,6 +74,8 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
   const isExportRender = useIsExportRender();
   const instanceQuery = useInstanceInfo();
   const exportEnabled = instanceQuery.data?.exportEnabled === true;
+  const copilotEnabled = instanceQuery.data?.copilotEnabled === true;
+  const [askOpen, setAskOpen] = useState(false);
 
   const extensionsRegistered = useRegisterExtensions();
 
@@ -250,7 +253,10 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
       {isExportRender ? (
         <h1 className="sr-only">{itemQuery.data?.title}</h1>
       ) : (
-        <RuntimeHeader title={itemQuery.data?.title ?? ""} />
+        <RuntimeHeader
+          title={itemQuery.data?.title ?? ""}
+          onAsk={copilotEnabled ? () => setAskOpen(true) : undefined}
+        />
       )}
       {showActionBar && (
         <div className="flex justify-end gap-2 border-b border-rule p-2">
@@ -290,6 +296,14 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
         <PrintOverlays
           layout={query.data.printLayout}
           legend={legendLayers.length > 0 ? <PrintLayerTitles titles={legendLayers} /> : undefined}
+        />
+      )}
+      {copilotEnabled && (
+        <ReaderCopilotDrawer
+          open={askOpen}
+          onOpenChange={setAskOpen}
+          itemId={pk}
+          config={query.data}
         />
       )}
       <Dialog
