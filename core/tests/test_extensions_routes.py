@@ -3,10 +3,12 @@ import uuid
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from app import db
 from app.auth.dependency import get_current_user, get_current_user_optional
 from app.db import init_db, make_engine, make_session_factory, request_scoped_session
+from app.extensions.models import Extension
 from app.main import create_app
 from app.tenants.models import Tenant
 from app.tenants.repository import get_or_create_default_tenant
@@ -22,6 +24,7 @@ GAUGE_BODY = {
     "actions": ["reset"],
     "defaultSize": {"w": 2, "h": 2},
     "permissions": {"collections": "all"},
+    "integrity": "sha384-" + "A" * 64,
 }
 
 
@@ -281,7 +284,7 @@ def test_manifest_v1_defaults_and_round_trip_aud_109_110(env):
     _as(app, admin)
     created = client.post("/v1/extensions", json=GAUGE_BODY).json()
     assert created["sdkVersion"] == 1
-    assert created["integrity"] is None
+    assert created["integrity"] == SRI
     assert created["connectHosts"] == [] and created["imgHosts"] == []
 
     body = {
@@ -324,8 +327,39 @@ def test_patch_updates_v1_fields_and_null_resets_defaults(env):
         json={"integrity": SRI, "connectHosts": ["https://api.example.org"], "sdkVersion": 1},
     ).json()
     assert patched["integrity"] == SRI and patched["connectHosts"] == ["https://api.example.org"]
-    cleared = client.patch(
-        "/v1/extensions/acme.gauge", json={"integrity": None, "connectHosts": None}
-    ).json()
-    assert cleared["integrity"] is None and cleared["connectHosts"] == []
+    cleared = client.patch("/v1/extensions/acme.gauge", json={"connectHosts": None}).json()
+    assert cleared["connectHosts"] == []
     assert client.patch("/v1/extensions/acme.gauge", json={"sdkVersion": 2}).status_code == 422
+
+
+def test_register_without_integrity_is_refused_sec_09(env):
+    app, client, _, admin, _regular = env
+    _as(app, admin)
+    body = {k: v for k, v in GAUGE_BODY.items() if k != "integrity"}
+    response = client.post("/v1/extensions", json=body)
+    assert response.status_code == 422
+    assert "integrity" in response.text
+
+
+def test_patch_cannot_clear_integrity_sec_09(env):
+    app, client, _, admin, _regular = env
+    _as(app, admin)
+    client.post("/v1/extensions", json=GAUGE_BODY)
+    response = client.patch("/v1/extensions/acme.gauge", json={"integrity": None})
+    assert response.status_code == 422
+
+
+def test_legacy_extension_without_integrity_cannot_be_reenabled_sec_09(env):
+    app, client, Session, admin, _regular = env
+    _as(app, admin)
+    client.post("/v1/extensions", json=GAUGE_BODY)
+    with Session() as s:  # extension héritée de la v0.3
+        ext = s.scalars(select(Extension).where(Extension.id == "acme.gauge")).one()
+        ext.integrity = None
+        ext.enabled = False
+        s.commit()
+    response = client.patch("/v1/extensions/acme.gauge", json={"enabled": True})
+    assert response.status_code == 422
+    assert response.json()["code"] == "extension_integrity_required"
+    ok = client.patch("/v1/extensions/acme.gauge", json={"enabled": True, "integrity": SRI})
+    assert ok.status_code == 200

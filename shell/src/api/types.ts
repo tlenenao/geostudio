@@ -1604,7 +1604,7 @@ export type ExtensionCreateInput = {
   actions?: string[] | null;
   permissions?: { collections: string[] | "all" };
   sdkVersion?: number;
-  integrity?: string | null;
+  integrity: string;
   connectHosts?: string[];
   imgHosts?: string[];
 };

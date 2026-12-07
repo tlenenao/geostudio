@@ -307,13 +307,19 @@ test("le formulaire d'enregistrement poste sur /extensions (j08-009)", async () 
   await userEvent.type(screen.getByLabelText("Balise"), "x-widget");
   await userEvent.type(screen.getByLabelText("Étiquette"), "X");
   await userEvent.type(screen.getByLabelText("URL du module (https)"), "https://e.com/x.js");
-  await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  const submit = screen.getByRole("button", { name: "Enregistrer" });
+  // SEC-09 : sans empreinte SRI, l'enregistrement reste désactivé.
+  expect(submit).toBeDisabled();
+  await userEvent.type(screen.getByLabelText("Empreinte SRI (integrity)"), "sha384-abc");
+  expect(submit).toBeEnabled();
+  await userEvent.click(submit);
   await waitFor(() =>
     expect(posted).toEqual({
       id: "acme.x",
       tag: "x-widget",
       label: "X",
       moduleUrl: "https://e.com/x.js",
+      integrity: "sha384-abc",
       defaultSize: { w: 2, h: 2 },
     }),
   );

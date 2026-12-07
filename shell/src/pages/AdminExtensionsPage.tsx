@@ -26,7 +26,7 @@ import "../i18n/domains/admin";
 
 function RegisterForm({ disabled }: { disabled: boolean }) {
   const create = useCreateExtension();
-  const [form, setForm] = useState({ id: "", tag: "", label: "", moduleUrl: "" });
+  const [form, setForm] = useState({ id: "", tag: "", label: "", moduleUrl: "", integrity: "" });
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm({ ...form, [k]: e.target.value });
   const valid = Object.values(form).every((v) => v.trim() !== "");
@@ -37,12 +37,14 @@ function RegisterForm({ disabled }: { disabled: boolean }) {
         e.preventDefault();
         create.mutate(
           { ...form, defaultSize: { w: 2, h: 2 } },
-          { onSuccess: () => setForm({ id: "", tag: "", label: "", moduleUrl: "" }) },
+          {
+            onSuccess: () => setForm({ id: "", tag: "", label: "", moduleUrl: "", integrity: "" }),
+          },
         );
       }}
     >
       <h2 className="text-base font-semibold text-ink">{t("extensions.registerTitle")}</h2>
-      {(["id", "tag", "label", "moduleUrl"] as const).map((k) => (
+      {(["id", "tag", "label", "moduleUrl", "integrity"] as const).map((k) => (
         <label key={k} className="flex flex-col gap-1 text-sm text-ink">
           {t(`extensions.field${k[0].toUpperCase()}${k.slice(1)}` as "extensions.fieldId")}
           <Input value={form[k]} onChange={set(k)} disabled={disabled} />

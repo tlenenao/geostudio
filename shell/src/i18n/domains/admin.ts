@@ -105,6 +105,7 @@ export const admin = {
   "extensions.fieldTag": "Balise",
   "extensions.fieldLabel": "Étiquette",
   "extensions.fieldModuleUrl": "URL du module (https)",
+  "extensions.fieldIntegrity": "Empreinte SRI (integrity)",
   "extensions.registerButton": "Enregistrer",
   "extensions.registerError": "Échec de l'enregistrement de l'extension.",
   "extensions.columnActions": "Actions",

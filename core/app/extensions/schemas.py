@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 # Grammaire des custom elements (tiret obligatoire) ; module chargé via
 # import() dans le shell : https uniquement (j08-008).
@@ -46,7 +46,9 @@ class ExtensionCreate(BaseModel):
     defaultSize: ExtensionSize
     permissions: ExtensionPermissions = ExtensionPermissions()
     sdkVersion: SdkVersion = 1
-    integrity: Integrity | None = None
+    # SEC-09 (v0.4) : SRI obligatoire tant que les widgets tiers ne sont pas isolés
+    # (sandbox iframe, v0.6).
+    integrity: Integrity
     connectHosts: list[Origin] = Field(default_factory=list, max_length=20)
     imgHosts: list[Origin] = Field(default_factory=list, max_length=20)
 
@@ -65,3 +67,11 @@ class ExtensionPatch(BaseModel):
     connectHosts: list[Origin] | None = Field(default=None, max_length=20)
     imgHosts: list[Origin] | None = Field(default=None, max_length=20)
     enabled: bool | None = None
+
+    @field_validator("integrity", mode="before")
+    @classmethod
+    def _integrity_cannot_be_cleared(cls, value: object) -> object:
+        # SEC-09 : `null` explicite retirerait le SRI d'une extension enregistrée.
+        if value is None:
+            raise ValueError("integrity cannot be removed (SEC-09)")
+        return value

@@ -169,6 +169,7 @@ class ErrorCode(StrEnum):
     EXPORT_TOKEN_IS_READ_ONLY = "export_token_is_read_only"
     EXTENSION_ALREADY_REGISTERED = "extension_already_registered"
     EXTENSION_DE_FICHIER_NON_AUTORIS_E = "extension_de_fichier_non_autoris_e"
+    EXTENSION_INTEGRITY_REQUIRED = "extension_integrity_required"
     EXTENSION_NOT_FOUND = "extension_not_found"
     FEATURE_CONFLICTS_WITH_AN_EXISTING_ROW = "feature_conflicts_with_an_existing_row"
     FEATURE_NOT_FOUND = "feature_not_found"

@@ -90,6 +90,7 @@ export const adminEn: Record<keyof typeof admin, string> = {
   "extensions.fieldTag": "Tag",
   "extensions.fieldLabel": "Label",
   "extensions.fieldModuleUrl": "Module URL (https)",
+  "extensions.fieldIntegrity": "SRI hash (integrity)",
   "extensions.registerButton": "Register",
   "extensions.registerError": "Failed to register the extension.",
   "extensions.columnActions": "Actions",

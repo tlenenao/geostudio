@@ -86,6 +86,13 @@ def patch_extension(
     ext = repo.get_extension(session, tenant_id=user.tenant_id, extension_id=extension_id)
     if not ext:
         raise ApiError(404, ErrorCode.EXTENSION_NOT_FOUND, "extension not found")
+    if body.enabled is True and not (body.integrity or ext.integrity):
+        # SEC-09 : une extension héritée sans SRI ne peut pas être réactivée.
+        raise ApiError(
+            422,
+            ErrorCode.EXTENSION_INTEGRITY_REQUIRED,
+            "integrity is required to enable an extension (SEC-09)",
+        )
     fields = body.model_dump(exclude_unset=True)
     if "defaultSize" in fields:
         fields["default_size"] = fields.pop("defaultSize")

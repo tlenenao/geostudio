@@ -139,6 +139,7 @@ def test_extension_schema_validation():
         "tag": "my-widget",
         "label": "L",
         "moduleUrl": "https://x.test/m.js",
+        "integrity": "sha384-" + "A" * 64,
         "defaultSize": {"w": 2, "h": 2},
     }
     ExtensionCreate(**ok)

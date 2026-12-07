@@ -4399,7 +4399,7 @@ export interface components {
             /** Imghosts */
             imgHosts?: string[];
             /** Integrity */
-            integrity?: string | null;
+            integrity: string;
             /** Label */
             label: string;
             /** Moduleurl */

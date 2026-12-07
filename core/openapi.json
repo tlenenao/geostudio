@@ -3466,17 +3466,10 @@
             "type": "array"
           },
           "integrity": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "pattern": "^sha(256|384|512)-[A-Za-z0-9+/]+={0,2}$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Integrity"
+            "maxLength": 200,
+            "pattern": "^sha(256|384|512)-[A-Za-z0-9+/]+={0,2}$",
+            "title": "Integrity",
+            "type": "string"
           },
           "label": {
             "minLength": 1,
@@ -3521,7 +3514,8 @@
           "tag",
           "label",
           "moduleUrl",
-          "defaultSize"
+          "defaultSize",
+          "integrity"
         ],
         "title": "ExtensionCreate",
         "type": "object"

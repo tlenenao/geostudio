@@ -78,6 +78,7 @@ export_job_not_found
 export_token_is_read_only
 extension_already_registered
 extension_de_fichier_non_autoris_e
+extension_integrity_required
 extension_not_found
 extension_permission_denied
 feature_conflicts_with_an_existing_row
