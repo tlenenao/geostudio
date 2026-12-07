@@ -15,6 +15,8 @@ import { ExplorerProvider } from "../ExplorerContext";
 import { expectTokenizedClasses } from "../../ui/kit/testUtils";
 import { t } from "../../i18n";
 
+vi.mock("../../auth/useAuth", () => ({ useAuth: () => ({ username: "tester" }) }));
+
 const flyToSpy = vi.fn();
 const highlightSpy = vi.fn();
 const fitBoundsSpy = vi.fn();
@@ -310,7 +312,7 @@ test("Jenks fonctionne via sampleDataSourceField, résolu depuis dataSource.laye
 // `dataSource.layer`, qui porte l'id de collection dans ce cas.
 test("PropsPanel expose un sélecteur de fond de carte (GAP-52/basemap)", () => {
   const onChange = vi.fn();
-  renderPropsPanel({ props: { dataSourceId: "" }, onChange });
+  renderPropsPanel({ props: { dataSourceId: "", zoom: 5 }, onChange });
   const select = screen.getByRole("combobox", { name: "Fond de carte" });
   fireEvent.change(select, {
     target: { value: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json" },
@@ -332,7 +334,7 @@ test("Component utilise props.basemapStyle s'il est défini (GAP-52/basemap)", a
 
 test("PropsPanel expose le panneau de terrain (GAP-52/terrain)", () => {
   const onChange = vi.fn();
-  renderPropsPanel({ props: { dataSourceId: "" }, onChange });
+  renderPropsPanel({ props: { dataSourceId: "", zoom: 5 }, onChange });
   expect(screen.getByText("Terrain 3D")).toBeInTheDocument();
 });
 
@@ -345,7 +347,7 @@ test("Component transmet props.terrain à MapView (GAP-52/terrain)", async () =>
 
 test("PropsPanel expose les contrôles de caméra (GAP-52/camera)", () => {
   const onChange = vi.fn();
-  renderPropsPanel({ props: { dataSourceId: "" }, onChange });
+  renderPropsPanel({ props: { dataSourceId: "", zoom: 5 }, onChange });
   const pitchSlider = screen.getByRole("slider", { name: /Inclinaison/ });
   fireEvent.change(pitchSlider, { target: { value: "30" } });
   expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ cameraPitch: 30 }));
@@ -1404,7 +1406,7 @@ test("le PropsPanel du widget carte permet d'ajouter une couche raster via Layer
     },
   ]);
   renderPropsPanel({
-    props: { dataSourceId: "ds-1", layers: [] },
+    props: { dataSourceId: "ds-1", layers: [], zoom: 5 },
     onChange,
     dataSources: [
       { id: "ds-1", type: "features", label: "Source", datasetId: "d1", layer: "col-1" },
@@ -1419,4 +1421,48 @@ test("le PropsPanel du widget carte permet d'ajouter une couche raster via Layer
       }),
     ),
   );
+});
+
+test("un widget avec mapItemId rend la carte référencée et superpose la source (D13)", async () => {
+  const Map = getWidget("map")!.Component;
+  const getMapConfig = vi.fn().mockResolvedValue({
+    basemap: { style: "item-style.json" },
+    view: { center: [1, 2], zoom: 7 },
+    layers: [],
+  });
+  const client = { getMapConfig, queryDataSource: vi.fn() } as unknown as ItemClient;
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const ctx = { mode: "runtime", data: state({ url: "/ds", records: [] }) } as WidgetContext;
+  render(
+    <QueryClientProvider client={qc}>
+      <ItemClientProvider client={client}>
+        <Map props={{ dataSourceId: "ds", mapItemId: "m1" }} ctx={ctx} />
+      </ItemClientProvider>
+    </QueryClientProvider>,
+  );
+  await screen.findByTestId("mapview");
+  expect(getMapConfig).toHaveBeenCalledWith("m1");
+  expect(lastMapConfig().basemap.style).toBe("item-style.json");
+  expect(lastMapConfig().layers.map((l) => l.id)).toEqual(["ds-ds"]);
+});
+
+test("un mapItemId illisible affiche un état explicite, pas une carte vide (D13)", async () => {
+  const Map = getWidget("map")!.Component;
+  const client = {
+    getMapConfig: vi.fn().mockRejectedValue(new Error("404")),
+    queryDataSource: vi.fn(),
+  } as unknown as ItemClient;
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={qc}>
+      <ItemClientProvider client={client}>
+        <Map
+          props={{ dataSourceId: "ds", mapItemId: "gone" }}
+          ctx={{ mode: "runtime" } as WidgetContext}
+        />
+      </ItemClientProvider>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText(t("widgetMap.mapItemError"))).toBeTruthy();
+  expect(screen.queryByTestId("mapview")).toBeNull();
 });

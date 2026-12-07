@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAppConfig, useInstanceInfo, useItem } from "../api/hooks";
+import { useQueries } from "@tanstack/react-query";
+import { useItemClient } from "../api/ItemClientProvider";
+import { legendLayersOf } from "../builder/widgets/mapWidgetConfig";
 import { AppRenderer } from "../builder/AppRenderer";
 import { EXTENT_DEBOUNCE_MS, type AnalyticsContextState } from "../builder/AnalyticsContext";
 import { getPageLayout, getPages } from "../builder/pages";
@@ -47,6 +50,25 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
   }, [needsSignIn, signIn]);
   const query = useAppConfig(pk, { enabled: itemQuery.isSuccess, mode: "runtime" });
   const navigate = useNavigate();
+  // D13 : la légende lit les cartes référencées (clé `["map", pk]` = cache du widget).
+  const itemClient = useItemClient();
+  const pageLayoutItems = query.data
+    ? (pageId ? getPageLayout(query.data, pageId) : query.data.layout).items
+    : [];
+  const pageMapIds = [
+    ...new Set(
+      pageLayoutItems
+        .map((i) => i.props.mapItemId)
+        .filter((v): v is string => typeof v === "string" && v !== ""),
+    ),
+  ];
+  const mapQueries = useQueries({
+    queries: pageMapIds.map((pk) => ({
+      queryKey: ["map", pk],
+      queryFn: () => itemClient.getMapConfig(pk),
+    })),
+  });
+  const mapConfigsById = Object.fromEntries(pageMapIds.map((pk, i) => [pk, mapQueries[i]?.data]));
   const isExportRender = useIsExportRender();
   const instanceQuery = useInstanceInfo();
   const exportEnabled = instanceQuery.data?.exportEnabled === true;
@@ -214,10 +236,7 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
   // `query.data.layout` EST déjà la page unique (invariant documenté dans
   // builder/pages.ts).
   const legendLayout = pageId ? getPageLayout(query.data, pageId) : query.data.layout;
-  const legendLayers: MapLayer[] = legendLayout.items
-    .filter((item) => item.widget === "map")
-    .flatMap((item) => (item.props.layers as MapLayer[] | undefined) ?? [])
-    .filter((layer) => layer.visible);
+  const legendLayers: MapLayer[] = legendLayersOf(legendLayout.items, mapConfigsById);
   const exportCtx =
     currentAnalyticsContext.timeRange ||
     currentAnalyticsContext.extent ||
