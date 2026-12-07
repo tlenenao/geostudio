@@ -972,6 +972,12 @@ services:
       start_period: 20s
     environment:
       DATA_SOURCE_NAME: postgresql://gis:${PG_PASSWORD}@pgbouncer:6432/gis?sslmode=disable
+      # Fraîcheur de l'archive PITR (règle ops-pitr-archive). Monté en BASE, pas dans la surcouche
+      # PITR : sans /wal-archive les requêtes rendent 0, alors qu'une série absente serait NoData
+      # → alerte critical à vie sur toute instance observability sans PITR (revue finale OPS, C1).
+      PG_EXPORTER_EXTEND_QUERY_PATH: /pitr/postgres-exporter-queries.yaml
+    volumes:
+      - ./deploy/pitr/postgres-exporter-queries.yaml:/pitr/postgres-exporter-queries.yaml:ro
     networks: [gis-net]
     depends_on:
       pgbouncer:

@@ -43,9 +43,9 @@ health=unhealthy` depuis l'outil de supervision de l'hôte.
    par lui ; une entrée dont le fichier n'existe plus est retirée avec un avertissement.
 2. `BACKUP_AGE_RECIPIENT` doit être défini (l'installeur le génère) : sans lui, `pg-wal-ship`
    refuse de démarrer, le clair s'accumule et `postgis` passe unhealthy (voir le tableau).
-3. `docker compose up -d postgis pg-wal-ship` (redémarrage de Postgres, quelques secondes) ;
-   avec le profil `observability`, aussi `docker compose up -d postgres-exporter` (requête de
-   fraîcheur de la règle `ops-pitr-archive`).
+3. `docker compose up -d postgis pg-wal-ship` (redémarrage de Postgres, quelques secondes). Avec
+   le profil `observability`, `postgres-exporter` porte déjà la requête de fraîcheur de la règle
+   `ops-pitr-archive` (montée par la base : elle rend 0 tant que l'archive n'existe pas).
 4. Vérifier : `docker compose exec postgis psql -U gis -c "SELECT archived_count, failed_count, last_archived_wal FROM pg_stat_archiver"` — `archived_count` croît, `failed_count` reste à 0 ;
    `docker compose exec pg-wal-ship ls /wal-archive/enc` montre des `*.gz.age`.
 5. Première sauvegarde de base, puis cron quotidien de l'hôte :

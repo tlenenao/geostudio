@@ -3592,10 +3592,13 @@ def test_pitr_alerting_does_not_live_only_in_pg_wal_ship():
     pitr = services(PITR_OVERLAY)
     test = pitr["postgis"]["healthcheck"]["test"]
     assert test[0] == "CMD-SHELL" and "pg_isready" in test[1] and "-mmin +10" in test[1]
-    exporter = pitr["postgres-exporter"]
+    # Revue finale C1 : les séries pg_pitr_* viennent de la BASE (pas de la surcouche) — sans
+    # elles, la règle serait NoData → Alerting à vie sur toute instance observability sans PITR.
+    assert "postgres-exporter" not in pitr
+    exporter = services(BASE)["postgres-exporter"]
+    assert exporter["profiles"] == ["observability"]
     path = exporter["environment"]["PG_EXPORTER_EXTEND_QUERY_PATH"]
     assert f"./deploy/pitr/postgres-exporter-queries.yaml:{path}:ro" in exporter["volumes"]
-    assert "profiles" not in exporter  # hérité de la base : observability seulement
     queries = yaml.safe_load((REPO / "deploy/pitr/postgres-exporter-queries.yaml").read_text())
     metrics = {f"{ns}_{m}" for ns, q in queries.items() for d in q["metrics"] for m in d}
     rule = _alert_rules()["ops-pitr-archive"]

@@ -79,11 +79,3 @@ services:
     depends_on:
       pg-wal-archive-init:
         condition: service_completed_successfully
-
-  # Profil observability (hérité de la base) : fraîcheur de l'archive lue par Postgres → règle
-  # Grafana ops-pitr-archive, qui alerte même quand pg-wal-ship est mort.
-  postgres-exporter:
-    environment:
-      PG_EXPORTER_EXTEND_QUERY_PATH: /pitr/postgres-exporter-queries.yaml
-    volumes:
-      - ./deploy/pitr/postgres-exporter-queries.yaml:/pitr/postgres-exporter-queries.yaml:ro
