@@ -482,3 +482,17 @@ def test_item_asset_href_is_served_by_ogc_features(env_repo):
     href = item["assets"]["data"]["href"]
     r = client.get(href.replace("http://testserver", ""))
     assert r.status_code == 200 and r.json()["id"] in (1, "1")
+
+
+def test_item_hrefs_encode_the_feature_id(env_repo):
+    from app.stac import serializers
+
+    doc = serializers.item(
+        base="http://t/v1",
+        collection_id="c",
+        feature={"id": "a b/c", "geometry": None, "properties": {}},
+        datetime_value="2026-01-01T00:00:00Z",
+    )
+    assert doc["assets"]["data"]["href"] == "http://t/v1/collections/c/items/a%20b%2Fc"
+    self_link = next(link for link in doc["links"] if link["rel"] == "self")
+    assert self_link["href"] == "http://t/v1/stac/collections/c/items/a%20b%2Fc"

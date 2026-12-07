@@ -78,6 +78,14 @@ from app.sharing.geo_limits import refuse_if_geo_limited
 
 router = APIRouter()
 
+
+class GeoJSONResponse(JSONResponse):
+    """OGC API Features Part 1 : une entité se sert en `application/geo+json` (celui que
+    l'asset STAC `data` annonce, GEO-10)."""
+
+    media_type = "application/geo+json"
+
+
 _meter = metrics.get_meter(__name__)
 _sql_queries_counter = _meter.create_counter(
     "geostudio.analytics.sql_queries",
@@ -935,7 +943,7 @@ def analytics_sql(
     )
 
 
-@router.get("/collections/{collection_id}/items/{fid}")
+@router.get("/collections/{collection_id}/items/{fid}", response_class=GeoJSONResponse)
 def get_single_feature(
     collection_id: str,
     fid: str,

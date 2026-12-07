@@ -4,6 +4,8 @@ ItemCollection / conformance) à partir de primitives. Zéro I/O, aucune
 dépendance runtime à stac-pydantic (qui reste une dépendance de test). Les
 liens sont construits depuis `base` = racine du serveur sans slash final."""
 
+from urllib.parse import quote
+
 from app.catalog.metadata import resolve_license
 from app.features.conformance import announced
 
@@ -129,6 +131,7 @@ def item(
     end_datetime: str | None = None,
 ) -> dict:
     fid = str(feature["id"])
+    fid_q = quote(fid, safe="")
     geometry = feature.get("geometry")
     properties = dict(feature.get("properties") or {})
     properties["datetime"] = datetime_value  # clé réservée : écrase un homonyme (§2.2)
@@ -146,7 +149,7 @@ def item(
         # GEO-10 : l'entité est servie par OGC API Features (can(), RLS, masquage GAP-22).
         "assets": {
             "data": {
-                "href": f"{base}/collections/{collection_id}/items/{fid}",
+                "href": f"{base}/collections/{collection_id}/items/{fid_q}",
                 "type": "application/geo+json",
                 "roles": ["data"],
                 "title": "Entité (GeoJSON, OGC API Features)",
@@ -156,7 +159,7 @@ def item(
             {
                 "rel": "self",
                 "type": "application/geo+json",
-                "href": f"{base}/stac/collections/{collection_id}/items/{fid}",
+                "href": f"{base}/stac/collections/{collection_id}/items/{fid_q}",
             },
             {
                 "rel": "parent",
