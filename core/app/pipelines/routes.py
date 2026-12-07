@@ -137,7 +137,7 @@ def get_pipeline_next_run(
         raise ApiError(400, ErrorCode.INVALID_CRON_EXPRESSION, f"invalid cron expression: {cron!r}")
     try:
         zone = ZoneInfo(tz)
-    except (ZoneInfoNotFoundError, ValueError) as exc:
+    except (ZoneInfoNotFoundError, ValueError, OSError) as exc:  # OSError : nom trop long
         raise ApiError(
             400, ErrorCode.FUSEAU_HORAIRE_INCONNU, f"fuseau horaire inconnu : {tz!r}"
         ) from exc

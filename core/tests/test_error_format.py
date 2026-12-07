@@ -66,3 +66,16 @@ def test_validation_exception_carries_top_level_errors(core_db, monkeypatch):
     assert isinstance(body["detail"], str)  # jamais un dict désormais
     assert isinstance(body["errors"], list)
     assert body["errors"][0]["field"] == "sql"
+
+
+def test_out_of_range_or_nul_query_values_are_422_not_500_sec_12(core_db, monkeypatch):
+    # DAST (SEC-12) : un entier au-delà de bigint ou un octet NUL atteignaient Postgres
+    # (DataError, classe SQLSTATE 22) et sortaient en 500.
+    monkeypatch.setenv("CORE_AUTH_MODE", "mock")
+    client = TestClient(create_app(), raise_server_exceptions=False)
+    h = {"Authorization": "Bearer dast"}
+    big = client.get("/v1/notifications?page=9223372036854775808&pageSize=20", headers=h)
+    assert big.status_code == 422, big.text
+    assert big.json()["code"] == "validation_failed"
+    nul = client.get("/v1/items/facets", params={"q": "a\x00b"}, headers=h)
+    assert nul.status_code == 422, nul.text

@@ -363,3 +363,14 @@ def test_legacy_extension_without_integrity_cannot_be_reenabled_sec_09(env):
     assert response.json()["code"] == "extension_integrity_required"
     ok = client.patch("/v1/extensions/acme.gauge", json={"enabled": True, "integrity": SRI})
     assert ok.status_code == 200
+
+
+@pytest.mark.parametrize(
+    "field", ["enabled", "tag", "label", "moduleUrl", "props", "defaultSize", "permissions"]
+)
+def test_patch_null_on_required_field_is_422_not_500_sec_12(env, field):
+    app, client, _, admin, _regular = env
+    _as(app, admin)
+    client.post("/v1/extensions", json=GAUGE_BODY)
+    response = client.patch("/v1/extensions/acme.gauge", json={field: None})
+    assert response.status_code == 422, response.text

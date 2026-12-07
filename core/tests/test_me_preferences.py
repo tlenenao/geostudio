@@ -73,3 +73,10 @@ def test_error_is_localized_only_on_request_and_carries_code(env):
     body = fr.json()
     assert body["title"] == "Introuvable" and body["detail"] == "Introuvable"
     assert body["code"] == "not_found"
+
+
+def test_overlong_timezone_is_422_not_500_sec_12(env):
+    # DAST (SEC-12) : ZoneInfo lève OSError (ENAMETOOLONG) sur un nom trop long.
+    client, _ = env
+    response = client.put("/v1/me/preferences", json={"locale": None, "timezone": "a" * 300})
+    assert response.status_code == 422, response.text

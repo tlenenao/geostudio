@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from http import HTTPStatus
 from pathlib import Path
 
+import sqlalchemy.exc
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.encoders import jsonable_encoder
@@ -376,6 +377,17 @@ def create_app() -> FastAPI:
             # AUD-084 : les en-têtes de l'exception (Retry-After, WWW-Authenticate…) survivent.
             headers=getattr(exc, "headers", None),
         )
+
+    @app.exception_handler(sqlalchemy.exc.DataError)
+    async def _data_error_handler(request: Request, exc: sqlalchemy.exc.DataError):
+        # SEC-12 (DAST) : classe SQLSTATE 22 (entier hors bigint, octet NUL, texte non
+        # convertible) = valeur d'entrée que Postgres refuse -> 422, jamais 500.
+        import logging
+
+        logging.getLogger("app.errors").warning(
+            "data error on %s: %s", request.url.path, type(exc.orig).__name__
+        )
+        return problem(422, ErrorCode.VALIDATION_FAILED, "invalid input value")
 
     @app.exception_handler(AggregateBusy)
     async def _aggregate_busy_handler(request: Request, exc: AggregateBusy):

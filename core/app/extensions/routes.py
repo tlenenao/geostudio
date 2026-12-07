@@ -94,6 +94,10 @@ def patch_extension(
             "integrity is required to enable an extension (SEC-09)",
         )
     fields = body.model_dump(exclude_unset=True)
+    # SEC-12 (DAST) : null explicite sur une colonne NOT NULL sans défaut -> 422, pas 500.
+    required = ("tag", "label", "moduleUrl", "props", "defaultSize", "permissions", "enabled")
+    if nulls := [k for k in required if k in fields and fields[k] is None]:
+        raise ApiError(422, ErrorCode.VALIDATION_FAILED, f"null not allowed: {', '.join(nulls)}")
     if "defaultSize" in fields:
         fields["default_size"] = fields.pop("defaultSize")
     if "moduleUrl" in fields:

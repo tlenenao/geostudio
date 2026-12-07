@@ -427,7 +427,7 @@ class PipelineRefreshPolicy(BaseModel):
 
         try:
             ZoneInfo(v)
-        except (ZoneInfoNotFoundError, ValueError) as exc:
+        except (ZoneInfoNotFoundError, ValueError, OSError) as exc:  # OSError : nom trop long
             raise ValueError(f"fuseau horaire inconnu : {v!r}") from exc
         return v
 

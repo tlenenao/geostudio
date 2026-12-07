@@ -149,7 +149,7 @@ def put_preferences(
     if body.timezone is not None:
         try:
             ZoneInfo(body.timezone)
-        except (ZoneInfoNotFoundError, ValueError) as exc:
+        except (ZoneInfoNotFoundError, ValueError, OSError) as exc:  # OSError : nom trop long
             raise ApiError(422, ErrorCode.UNKNOWN_TIMEZONE, "unknown timezone") from exc
     user.locale = body.locale
     user.timezone = body.timezone
