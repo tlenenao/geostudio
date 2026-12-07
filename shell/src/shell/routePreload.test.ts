@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { beforeEach, expect, test, vi } from "vitest";
 
-const loads = vi.hoisted(() => ({ editor: 0, mapView: 0, builder: 0, runtime: 0 }));
+const loads = vi.hoisted(() => ({ item: 0, editor: 0, mapView: 0, builder: 0, runtime: 0 }));
+vi.mock("../pages/ItemDetailPage", () => (loads.item++, { ItemDetailPage: () => null }));
 vi.mock("../pages/MapEditorPage", () => (loads.editor++, { MapEditorPage: () => null }));
 vi.mock("../map/MapView", () => (loads.mapView++, { MapView: () => null }));
 vi.mock("../pages/AppBuilderPage", () => (loads.builder++, { AppBuilderPage: () => null }));
@@ -30,4 +31,10 @@ test("un chemin inconnu ne charge rien", async () => {
   preloadPath("/settings");
   await flush();
   expect(Object.values(loads).every((n) => n === 0)).toBe(true);
+});
+
+test("/items/:pk précharge la fiche item", async () => {
+  preloadPath("/items/abc");
+  await flush();
+  expect(loads.item).toBe(1);
 });

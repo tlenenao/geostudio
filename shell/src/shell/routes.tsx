@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { editorPath } from "./editorPath";
-import { loadMapEditor, loadAppBuilder, loadAppRuntime, loadDatasetEdit } from "./routePreload";
+import {
+  loadMapEditor,
+  loadAppBuilder,
+  loadAppRuntime,
+  loadDatasetEdit,
+  loadItemDetail,
+} from "./routePreload";
 import { lazy, Suspense } from "react";
 import {
   Routes,
@@ -40,9 +46,7 @@ const PublicCatalogPage = lazy(() =>
 const CatalogPage = lazy(() =>
   import("../pages/CatalogPage").then((m) => ({ default: m.CatalogPage })),
 );
-const ItemDetailPage = lazy(() =>
-  import("../pages/ItemDetailPage").then((m) => ({ default: m.ItemDetailPage })),
-);
+const ItemDetailPage = lazy(() => loadItemDetail().then((m) => ({ default: m.ItemDetailPage })));
 const MapEditorPage = lazy(() => loadMapEditor().then((m) => ({ default: m.MapEditorPage })));
 const AppBuilderPage = lazy(() => loadAppBuilder().then((m) => ({ default: m.AppBuilderPage })));
 const AppRuntimePage = lazy(() => loadAppRuntime().then((m) => ({ default: m.AppRuntimePage })));
