@@ -32,9 +32,18 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 - **Blocking DAST of the API in CI** (SEC-12): `scripts/ci/dast.sh` (schemathesis, pinned) runs in the
   `stack-smoke` job against the mock-auth stack and fails on any 5xx; known failures are listed in
   `scripts/ci/dast-known-failures.txt`.
+- Shell: preset ranges (last 7/30 days, month/year to date) in the date-range filter (UX-14).
+- Shell: public accessibility statement at `/accessibilite` (RGAA 4.1 template, "non-compliant" until the manual audit is done) (UX-18).
+- Nightly: LCP p75 measured on `/`, `/public`, a published map and a published app under 4G + CPU x4 (V9).
 
 ### Changed
 
+- Shell: deck.gl and 3D Tiles are loaded only when a map has a `deck` or `tiles3d` layer; 2D maps no longer download them (SHELL-01).
+- Shell: per-chunk bundle budgets and a 5 % initial-load margin now fail CI; initial load is about 607 KB for a 640 KB threshold (SHELL-02, t03-006).
+- Shell: destination chunks are preloaded on hover/focus of an item card (SHELL-03).
+- Shell: data widgets and the catalogue keep previous results while refetching (no spinner after first load); a widget no longer re-renders when another data source changes (SHELL-04/06).
+- Shell: static-export and desktop clients share a single `unsupported` fallback (SHELL-08); `shell/src/ui/{button,card,input}.tsx` removed; SDK example widgets no longer ship in production bundles (SHELL-12/13).
+- Core: every built-in widget's props have a JSON Schema, published under `x-widgetProps` in `GET /v1/schemas/app-config` and in OpenAPI; mistyped props are rejected on write (422), unknown keys are still tolerated until the 1.0 contract (SHELL-10).
 - **`scripts/upgrade.sh` hardens the Keycloak realm** (SEC-05/SEC-08): after the stack is up, it applies
   `sslRequired=external`, the password policy, the admin OTP flow and the `geostudio-identity-sync` client
   (with the `kc-admin-api` scope Keycloak 26.8 requires), and grants the `geostudio-admin` role (OTP
