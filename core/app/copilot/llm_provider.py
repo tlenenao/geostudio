@@ -74,7 +74,10 @@ class OpenAICompatibleLLMProvider:
         http_client: httpx.AsyncClient | None = None,
         temperature: float | None = None,
         max_tokens: int | None = None,
+        instance: bool = False,
     ):
+        # instance : fournisseur d'instance (CORE_LLM_*), seul éligible à l'exception privée.
+        self._instance = instance
         self._api_url = api_url
         self._api_key = api_key
         self._model = model
@@ -112,7 +115,9 @@ class OpenAICompatibleLLMProvider:
         if self._client is not None:
             response = await self._client.post(self._api_url, headers=headers, json=payload)
         else:
-            async with build_guarded_async_client(timeout=LLM_CALL_TIMEOUT_SECONDS) as client:
+            async with build_guarded_async_client(
+                timeout=LLM_CALL_TIMEOUT_SECONDS, instance=self._instance
+            ) as client:
                 response = await client.post(self._api_url, headers=headers, json=payload)
         response.raise_for_status()
         choice = response.json()["choices"][0]["message"]
@@ -144,6 +149,7 @@ class OpenAICompatibleLLMProvider:
             http_client=self._client,
             temperature=temperature,
             max_tokens=max_tokens,
+            instance=self._instance,
         )
 
     def with_model(self, model: str) -> "OpenAICompatibleLLMProvider":
@@ -154,6 +160,7 @@ class OpenAICompatibleLLMProvider:
             http_client=self._client,
             temperature=self._temperature,
             max_tokens=self._max_tokens,
+            instance=self._instance,
         )
 
 
@@ -171,5 +178,6 @@ def get_llm_provider() -> LLMProvider:
             api_url=get_settings().required("core_llm_api_url"),
             api_key=get_settings().core_llm_api_key or "",
             model=get_settings().core_llm_model,
+            instance=True,
         )
     raise ValueError(f"unknown CORE_LLM_PROVIDER: {kind}")

@@ -105,10 +105,10 @@ def test_private_endpoint_needs_explicit_opt_in(monkeypatch):
     monkeypatch.delenv("CORE_LLM_ALLOW_PRIVATE_ENDPOINT", raising=False)
     reset_settings()
     with pytest.raises(egress.EgressBlockedError):
-        egress.assert_egress_allowed(url)
+        egress.assert_egress_allowed(url, instance=True)
     monkeypatch.setenv("CORE_LLM_ALLOW_PRIVATE_ENDPOINT", "true")
     reset_settings()
-    assert egress.assert_egress_allowed(url) == "127.0.0.1"
+    assert egress.assert_egress_allowed(url, instance=True) == "127.0.0.1"
 
 
 def test_private_exception_is_bound_to_the_instance_host(monkeypatch):
@@ -117,7 +117,7 @@ def test_private_exception_is_bound_to_the_instance_host(monkeypatch):
     reset_settings()
     for other in ("http://10.0.0.5/v1/chat/completions", "http://169.254.169.254/latest/meta-data"):
         with pytest.raises(egress.EgressBlockedError):
-            egress.assert_egress_allowed(other)
+            egress.assert_egress_allowed(other, instance=True)
 
 
 def test_link_local_instance_host_stays_blocked(monkeypatch):
@@ -126,4 +126,53 @@ def test_link_local_instance_host_stays_blocked(monkeypatch):
     monkeypatch.setenv("CORE_LLM_ALLOW_PRIVATE_ENDPOINT", "true")
     reset_settings()
     with pytest.raises(egress.EgressBlockedError):
-        egress.assert_egress_allowed(url)
+        egress.assert_egress_allowed(url, instance=True)
+
+
+def _private_instance(monkeypatch):
+    monkeypatch.setenv("CORE_LLM_API_URL", "http://127.0.0.1:8000/v1/chat/completions")
+    monkeypatch.setenv("CORE_LLM_ALLOW_PRIVATE_ENDPOINT", "true")
+    reset_settings()
+
+
+def test_private_exception_is_bound_to_host_and_port(monkeypatch):
+    _private_instance(monkeypatch)
+    for other in (
+        "http://127.0.0.1:9200/_search",
+        "http://127.0.0.1/x",
+    ):
+        with pytest.raises(egress.EgressBlockedError):
+            egress.assert_egress_allowed(other, instance=True)
+    # même hôte, même port, autre chemin : l'exception vaut pour le couple
+    assert egress.assert_egress_allowed("http://127.0.0.1:8000/autre", instance=True)
+
+
+def test_tenant_provider_never_gets_the_private_exception(monkeypatch):
+    _private_instance(monkeypatch)
+    with pytest.raises(egress.EgressBlockedError):
+        egress.assert_egress_allowed("http://127.0.0.1:8000/v1/chat/completions")
+
+
+def test_only_the_instance_provider_is_flagged_private_capable(monkeypatch):
+    monkeypatch.setenv("CORE_LLM_PROVIDER", "openai")
+    monkeypatch.setenv("CORE_LLM_API_URL", "http://vllm:8000/v1/chat/completions")
+    reset_settings()
+    base = get_llm_provider()
+    assert base._instance is True and base.with_model("m")._instance is True
+    tenant = OpenAICompatibleLLMProvider(api_url="http://x/v1", api_key="k", model="m")
+    assert tenant._instance is False
+
+
+@pytest.mark.parametrize(
+    "host", ["[::ffff:169.254.169.254]", "[::ffff:a9fe:a9fe]", "[::ffff:127.0.0.1]"]
+)
+def test_ipv4_mapped_ipv6_is_judged_on_its_ipv4(monkeypatch, host):
+    url = f"http://{host}:8000/v1/chat/completions"
+    monkeypatch.setenv("CORE_LLM_API_URL", url)
+    monkeypatch.setenv("CORE_LLM_ALLOW_PRIVATE_ENDPOINT", "true")
+    reset_settings()
+    if "127" in host:  # loopback mappé : privé, exempté comme son homologue IPv4
+        assert egress.assert_egress_allowed(url, instance=True)
+        return
+    with pytest.raises(egress.EgressBlockedError):
+        egress.assert_egress_allowed(url, instance=True)

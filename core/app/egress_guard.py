@@ -57,7 +57,7 @@ def check_url(
     *,
     allowlist_env: str,
     error: type[Exception],
-    allow_internal_hosts: frozenset[str] = frozenset(),
+    allow_internal_endpoints: frozenset[tuple[str, int]] = frozenset(),
 ) -> ValidatedIp:
     parsed = urlparse(url)
     if parsed.scheme.lower() not in {"http", "https"}:
@@ -75,11 +75,14 @@ def check_url(
         addresses = [ipaddress.ip_address(info[4][0]) for info in infos]
     if not addresses:
         raise error(f"hôte non résoluble : {host!r}")
+    port = parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
     for ip in addresses:
-        # D7b : un hôte nommé explicitement par l'opérateur (fournisseur LLM auto-hébergé) peut
-        # être privé ; jamais link-local (métadonnées cloud), multicast ni réservé.
-        if host in allow_internal_hosts and not (
-            ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified
+        # D7b : le couple (hôte, port) nommé explicitement par l'opérateur (fournisseur LLM
+        # auto-hébergé) peut être privé ; jamais link-local (métadonnées cloud), multicast ni
+        # réservé — y compris quand l'adresse est une IPv4 portée par une IPv6 (::ffff:a.b.c.d).
+        probe = embedded_ipv4(ip) or ip
+        if (host, port) in allow_internal_endpoints and not (
+            probe.is_link_local or probe.is_multicast or probe.is_reserved or probe.is_unspecified
         ):
             continue
         if is_internal(ip):
