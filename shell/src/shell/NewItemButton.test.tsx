@@ -787,3 +787,28 @@ test("SP-42/F-shell-pages-01 : un profil ne portant que maps.manage ne voit que 
   expect(screen.queryByRole("option", { name: "Jeu de données partagé" })).not.toBeInTheDocument();
   expect(screen.getByRole("option", { name: "Carte" })).toBeInTheDocument();
 });
+
+test("un gabarit vedette de kind site transmet son slug à l'instanciation (suivi revue t11)", async () => {
+  const seen: unknown[] = [];
+  server.use(
+    http.post(
+      "https://core.test/v1/templates/portail-de-donnees/instances",
+      async ({ request }) => {
+        seen.push(await request.json());
+        return HttpResponse.json({ itemId: "9", kind: "site" }, { status: 201 });
+      },
+    ),
+  );
+  render(
+    <Harness>
+      <NewItemButton />
+    </Harness>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Nouveau" }));
+  await userEvent.selectOptions(screen.getByLabelText("Modèle"), "portail-de-donnees");
+  await userEvent.type(screen.getByLabelText("Titre"), "Mon Portail");
+  await userEvent.click(screen.getByRole("button", { name: "Créer" }));
+  await waitFor(() =>
+    expect(seen).toEqual([{ title: "Mon Portail", withSample: true, slug: "mon-portail" }]),
+  );
+});

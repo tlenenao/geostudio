@@ -171,6 +171,7 @@ export function NewItemButton() {
           templateId,
           title: clean,
           withSample: true,
+          slug: appKind === "site" ? slug : undefined,
         });
         close();
         void navigate(`/apps/${created.itemId}/edit`);
