@@ -198,18 +198,9 @@ jobs:
   #     service-desc/service-doc (ajoutés, app/stac/serializers.py) et les 4
   #     endpoints GeoJSON répondaient en application/json au lieu
   #     d'application/geo+json (GeoJSONResponse dédiée, app/stac/routes.py).
-  #   - item-search : NON bloquant (continue-on-error) — le premier passage
-  #     réel a trouvé ~25 erreurs de conformité réelles et non triviales,
-  #     pas des faux positifs : validation RFC 3339 de `datetime` bien plus
-  #     laxiste que le spec STAC (accepte des formats invalides, renvoie 500
-  #     au lieu de 400 sur plusieurs entrées malformées), `bbox` n'est pas
-  #     validé (lat1>lat2 accepté), `limit` négatif renvoie 422 (Pydantic)
-  #     au lieu de 400, bbox+intersects combinés ensemble sans rejet. Fermer
-  #     ça est un chantier à part entière (réécriture de _parse_dt/
-  #     _collection_in_datetime/_parse_bbox dans app/stac/routes.py) — hors
-  #     périmètre de ce câblage CI. Le job reste vert (erreurs visibles dans
-  #     les logs, jamais bloquantes) jusqu'à ce chantier ; à repasser en
-  #     bloquant une fois fermé.
+  #   - item-search : bloquant depuis v0.6-I (recherche stricte, tests/test_stac_search_strict.py).
+  #     Étape séparée, après une attente de 60 s : le limiteur « discovery » (120 req/min)
+  #     est partagé, et les 4 classes enchaînées le saturent (429, mesuré 2026-12-07).
   stac-conformance:
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
@@ -268,14 +259,14 @@ jobs:
             -d '{"tableName":"stac_ci_demo","isPublic":true}'
       - name: stac-api-validator — core/collections/features (bloquant)
         run: |
-          uvx --from stac-api-validator stac-api-validator \
+          uvx --from "stac-api-validator==0.6.8" stac-api-validator \
             --root-url http://localhost:8200/v1/stac \
             --conformance core --conformance collections --conformance features \
             --collection stac_ci_demo
-      - name: stac-api-validator — item-search (non bloquant, cf. commentaire du job)
-        continue-on-error: true
+      - name: stac-api-validator — item-search (bloquant)
         run: |
-          uvx --from stac-api-validator stac-api-validator \
+          sleep 60  # fenêtre du limiteur discovery (cf. commentaire du job)
+          uvx --from "stac-api-validator==0.6.8" stac-api-validator \
             --root-url http://localhost:8200/v1/stac \
             --conformance item-search \
             --collection stac_ci_demo

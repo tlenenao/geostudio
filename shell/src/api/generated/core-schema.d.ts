@@ -6185,11 +6185,8 @@ export interface components {
             intersects?: {
                 [key: string]: unknown;
             } | null;
-            /**
-             * Limit
-             * @default 100
-             */
-            limit: number;
+            /** Limit */
+            limit?: number | null;
             /** Token */
             token?: string | null;
         };
@@ -13462,7 +13459,7 @@ export interface operations {
     list_items_v1_stac_collections__collection_id__items_get: {
         parameters: {
             query?: {
-                limit?: number;
+                limit?: string | null;
                 offset?: number;
                 bbox?: string | null;
             };
@@ -13560,7 +13557,7 @@ export interface operations {
                 collections?: string | null;
                 ids?: string | null;
                 intersects?: string | null;
-                limit?: number;
+                limit?: string | null;
                 token?: string | null;
             };
             header?: {

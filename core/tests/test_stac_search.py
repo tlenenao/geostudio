@@ -171,7 +171,7 @@ def test_search_filter_preserved_across_pagination(env):
 def test_search_post_rejects_zero_limit(env):
     app, client = env
     resp = client.post("/v1/stac/search", json={"limit": 0})
-    assert resp.status_code == 422
+    assert resp.status_code == 400
 
 
 def test_search_post_rejects_malformed_bbox(env):

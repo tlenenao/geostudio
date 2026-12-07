@@ -7,12 +7,13 @@ permission existantes (list_visible_collections, get_readable_collection,
 import base64
 import json
 import logging
+import re
 from datetime import UTC, datetime
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
@@ -207,20 +208,40 @@ def get_collection(
     return _collection_doc(request, col, bbox)
 
 
+def _bbox_2d(parts: list[str]) -> str:
+    """bbox 3D (6 valeurs) ramenée à son emprise 2D : minx,miny,maxx,maxy."""
+    return ",".join(parts if len(parts) != 6 else [parts[0], parts[1], parts[3], parts[4]])
+
+
 def _parse_bbox(raw: str | None):
+    if raw is None:
+        return None
     try:
-        return parse_bbox_floats(raw)
+        return parse_bbox_floats(_bbox_2d(raw.split(",")))
     except ValueError:
         raise ApiError(
             400, ErrorCode.BBOX_MUST_BE_MINX_MINY_MAXX_MAXY, "bbox must be minx,miny,maxx,maxy"
         ) from None
 
 
+def _parse_limit(raw: str | int | None) -> int:
+    """STAC API : limit invalide = 400 (jamais le 422 de Pydantic) ; au-delà du plafond, borné."""
+    if raw is None:
+        return DEFAULT_LIMIT
+    try:
+        value = raw if isinstance(raw, int) else int(raw, 10)
+    except ValueError:
+        value = 0
+    if value < 1:
+        raise ApiError(400, ErrorCode.BAD_REQUEST, "limit must be a positive integer")
+    return min(value, MAX_LIMIT)
+
+
 @router.get("/collections/{collection_id}/items", response_class=GeoJSONResponse)
 def list_items(
     collection_id: str,
     request: Request,
-    limit: int = Query(DEFAULT_LIMIT, ge=1),
+    limit: str | None = None,
     offset: int = Query(0, ge=0),
     bbox: str | None = None,
     user=Depends(get_current_user_optional),
@@ -242,7 +263,7 @@ def list_items(
     info = introspect(session, col.table_name)
     if masked:
         info = hide_sensitive_columns(info, col.sensitive_fields)
-    limit = min(limit, MAX_LIMIT)
+    limit = _parse_limit(limit)
     parsed_bbox = _parse_bbox(bbox)
     with rls(session, col.tenant_id, masked=masked):
         page = repo.select_features(
@@ -316,7 +337,7 @@ class SearchBody(BaseModel):
     datetime: str | None = None
     collections: list[str] | None = None
     ids: list[str] | None = None
-    limit: int = Field(DEFAULT_LIMIT, ge=1)
+    limit: int | None = None
     token: str | None = None
 
 
@@ -351,30 +372,41 @@ def _decode_token(token: str | None):
         ) from None
 
 
+# RFC 3339 §5.6 (date-time) : fuseau obligatoire, `T`/`Z` insensibles à la casse.
+_RFC3339 = re.compile(r"^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})$")
+
+
+def _bad_datetime() -> ApiError:
+    return ApiError(
+        400,
+        ErrorCode.DATETIME_MUST_BE_AN_RFC_3339_INSTANT_OR_INTERVAL,
+        "datetime must be an RFC 3339 instant or interval",
+    )
+
+
 def _parse_dt(value: str):
+    if not _RFC3339.match(value):
+        raise _bad_datetime()
     try:
-        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return datetime.fromisoformat(value.upper().replace("Z", "+00:00"))
     except ValueError:
-        raise ApiError(
-            400,
-            ErrorCode.DATETIME_MUST_BE_AN_RFC_3339_INSTANT_OR_INTERVAL,
-            "datetime must be an RFC 3339 instant or interval",
-        ) from None
-    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+        raise _bad_datetime() from None
 
 
 def _parse_datetime_param(datetime_param: str | None):
-    """-> (start, end) ; None = borne ouverte. Lève 400 si invalide."""
+    """-> (start, end) ; None = borne ouverte. 400 si invalide, si les deux bornes sont
+    ouvertes, ou si début > fin."""
     if not datetime_param:
         return None
-    if "/" in datetime_param:
-        start_s, end_s = datetime_param.split("/", 1)
-        return (
-            None if start_s in ("", "..") else _parse_dt(start_s),
-            None if end_s in ("", "..") else _parse_dt(end_s),
-        )
-    instant = _parse_dt(datetime_param)
-    return instant, instant
+    if "/" not in datetime_param:
+        instant = _parse_dt(datetime_param)
+        return instant, instant
+    start_s, end_s = datetime_param.split("/", 1)
+    start = None if start_s in ("", "..") else _parse_dt(start_s)
+    end = None if end_s in ("", "..") else _parse_dt(end_s)
+    if (start is None and end is None) or (start and end and start > end):
+        raise _bad_datetime()
+    return start, end
 
 
 def _collection_in_datetime(col, window) -> bool:
@@ -412,7 +444,6 @@ def _run_search(
     rls,
     masked,
 ):
-    limit = min(limit, MAX_LIMIT)
     cols = _visible_collections(session, user)
     if collections:
         wanted = set(collections)
@@ -498,7 +529,7 @@ def search_get(
     collections: str | None = None,
     ids: str | None = None,
     intersects: str | None = None,
-    limit: int = Query(DEFAULT_LIMIT, ge=1),
+    limit: str | None = None,
     token: str | None = None,
     user=Depends(get_current_user_optional),
     session: Session = Depends(get_session, scope="function"),
@@ -526,7 +557,7 @@ def search_get(
         datetime_param=datetime,
         collections=collections.split(",") if collections else None,
         ids=id_list,
-        limit=limit,
+        limit=_parse_limit(limit),
         token=token,
         introspect=introspect,
         repo=repo,
@@ -547,7 +578,7 @@ def search_post(
     rls=Depends(get_rls_scope),
     masked=Depends(get_masked_for_user),
 ):
-    if body.bbox is not None and len(body.bbox) != 4:
+    if body.bbox is not None and len(body.bbox) not in (4, 6):
         raise ApiError(
             400, ErrorCode.BBOX_MUST_BE_MINX_MINY_MAXX_MAXY, "bbox must be minx,miny,maxx,maxy"
         )
@@ -560,12 +591,12 @@ def search_post(
         request,
         session,
         user,
-        bbox=tuple(body.bbox) if body.bbox else None,
+        bbox=_parse_bbox(",".join(str(v) for v in body.bbox)) if body.bbox else None,
         intersects=parsed_intersects,
         datetime_param=body.datetime,
         collections=body.collections,
         ids=body.ids,
-        limit=body.limit,
+        limit=_parse_limit(body.limit),
         token=body.token,
         introspect=introspect,
         repo=repo,
