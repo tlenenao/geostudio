@@ -31,6 +31,11 @@ down_revision = "0250"
 branch_labels = None
 depends_on = None
 
+# Copie figée de app.ingestion.importer.BLANK_BASEMAP_STYLE : fond de repli d'un widget sans
+# `basemapStyle`. Jamais lu depuis `get_settings()` : le job de migration (Helm) ne reçoit que
+# DATABASE_URL, un déploiement air-gapped recevrait sinon le fond externe.
+BLANK_BASEMAP_STYLE = "/basemaps/blank.json"
+
 # Copie figée de app.configs.map_widgets.INLINE_MAP_KEYS (une migration ne suit pas le code).
 INLINE_KEYS = (
     "basemapStyle",
@@ -179,10 +184,8 @@ def _create_map(conn, *, tenant_id, owner_id, app_id, title, is_public, is_publi
 
 
 def upgrade() -> None:
-    from app.ingestion.importer import default_basemap_style
-
     conn = op.get_bind()
-    fallback_style = default_basemap_style()
+    fallback_style = BLANK_BASEMAP_STYLE
     skipped = converted = 0
     last_id = ""
     while True:  # par lots (clé de pagination = configs.id), jamais toutes les configs en mémoire

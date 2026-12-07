@@ -222,7 +222,8 @@ def test_0251_converts_inline_widgets_and_round_trips(throwaway_database_url):
         "pitch": None,
         "bearing": None,
     }
-    assert pdoc["map"]["basemap"]["style"] == "https://demotiles.maplibre.org/style.json"
+    # Repli figé (style vierge), indépendant de CORE_EXTERNAL_BASEMAPS_ENABLED.
+    assert pdoc["map"]["basemap"]["style"] == "/basemaps/blank.json"
     assert _rows(
         url, "SELECT tenant_id, owner_id, is_published FROM items WHERE id = :i", i=partial_id
     ) == [("t2", "u2", True)]
