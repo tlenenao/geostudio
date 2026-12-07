@@ -198,6 +198,11 @@ team and no commercial support behind this repository today.
 | [`CHANGELOG.md`](CHANGELOG.md) | Version history |
 | [`CLAUDE.md`](CLAUDE.md) | Working guide for development sessions (Claude) |
 
+## Governance
+
+One maintainer, AI agents under public safeguards, human PRs welcome with DCO: see
+[GOVERNANCE.md](GOVERNANCE.md) and [SUPPORT.md](SUPPORT.md).
+
 ## License
 
 [Apache-2.0](LICENSE).

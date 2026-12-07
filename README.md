@@ -196,6 +196,11 @@ n'y a pas d'équipe ni de support commercial derrière ce dépôt aujourd'hui.
 | [`CHANGELOG.md`](CHANGELOG.md) | Historique des versions |
 | [`CLAUDE.md`](CLAUDE.md) | Guide de travail pour les sessions de développement (Claude) |
 
+## Gouvernance
+
+Un mainteneur, des agents IA sous garde-fous publics, PR humaines bienvenues avec DCO : voir
+[GOVERNANCE.md](GOVERNANCE.md) et [SUPPORT.md](SUPPORT.md).
+
 ## Licence
 
 [Apache-2.0](LICENSE).

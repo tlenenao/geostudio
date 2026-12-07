@@ -72,6 +72,15 @@ chore(api): regenerate openapi.json / core-schema.d.ts after Task 1
 Common `type`s: `feat`, `fix`, `test`, `docs`, `chore`, `refactor`. Common
 `scope`s: `shell`, `core`, `e2e`, `api`.
 
+## Developer Certificate of Origin
+
+Every commit in an external pull request must be signed off (DCO 1.1, <https://developercertificate.org>):
+
+    git commit -s -m "feat(shell): …"
+
+This adds `Signed-off-by: Your Name <you@example.org>`, certifying you wrote the change or have the right
+to submit it under Apache-2.0. The `dco` CI check enforces it. See [GOVERNANCE.md](GOVERNANCE.md).
+
 ## Pull request process
 
 1. Branch from `dev` (not `main` — `main` only receives stable, merged states).

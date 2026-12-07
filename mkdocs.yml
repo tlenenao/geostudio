@@ -54,3 +54,4 @@ nav:
       - Expressions CEL: reference/cel.md
       - Outils MCP: guides/mcp-outils.md
   - Décisions (ADR): adr/README.md
+  - Processus de développement: PROCESSUS.md
