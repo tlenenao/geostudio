@@ -8,7 +8,6 @@ plus les DSN et le résolveur aiohttp."""
 import asyncio
 import ipaddress
 import logging
-import os
 import socket
 
 import requests
@@ -17,6 +16,7 @@ from sqlalchemy.engine import make_url
 
 from app.egress_guard import check_url
 from app.net_pin import ValidatedIp, candidate_ips, pinned_adapter
+from app.settings import get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -26,11 +26,11 @@ _ALLOWLIST_ENV = "CORE_PIPELINES_EGRESS_ALLOWLIST"
 
 
 def _connect_timeout_s() -> int:
-    return int(os.environ.get("CORE_PIPELINES_CONNECT_TIMEOUT_S") or 10)
+    return get_settings().core_pipelines_connect_timeout_s
 
 
 def _read_timeout_s() -> int:
-    return int(os.environ.get("CORE_PIPELINES_QUERY_TIMEOUT_S") or 60)
+    return get_settings().core_pipelines_query_timeout_s
 
 
 class EgressBlockedError(Exception):

@@ -11,7 +11,6 @@ multicast et non-spécifiées restent toujours bloquées ; pas de redirection su
 
 import functools
 import ipaddress
-import os
 import socket
 import threading
 import time
@@ -24,6 +23,7 @@ import httpx
 from app.egress_guard import embedded_ipv4
 from app.net_pin import ValidatedIp, send_pinned
 from app.ratelimit.limiter import PgRateLimiter, make_rate_limiter
+from app.settings import get_settings
 
 COSTINGS = ("auto", "bicycle", "pedestrian", "truck", "bus", "motor_scooter")
 MAX_ROUTE_POINTS = 20
@@ -51,7 +51,7 @@ class _EgressBlocked(Exception):
 
 
 def _configured_url() -> str:
-    url = os.environ.get("CORE_ROUTING_URL", "").strip().rstrip("/")
+    url = get_settings().core_routing_url.strip().rstrip("/")
     if not url:
         raise RoutingUnavailable("Routage désactivé sur cette instance (CORE_ROUTING_URL vide).")
     return url
@@ -126,7 +126,7 @@ class _Window:
 
     def check(self, key: str) -> None:
         shared = _shared_limiter(
-            os.environ.get("CORE_RATELIMIT_BACKEND", "memory"), os.environ.get("DATABASE_URL", "")
+            get_settings().core_ratelimit_backend, get_settings().database_url or ""
         )
         if shared is not None:
             if not shared.allow(f"routing:{key}", "routing"):

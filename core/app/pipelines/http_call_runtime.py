@@ -9,7 +9,6 @@ jamais la connexion DuckDB ; les résultats sont rejoints sur `__rn`, donc les c
 dans les fonctions : `contracts.py` importe ce module au chargement."""
 
 import json
-import os
 import threading
 import time
 from collections.abc import Callable
@@ -21,6 +20,7 @@ import requests
 
 from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.ordering import STABLE_ROW_NUMBER, STABLE_SRC
+from app.settings import get_settings
 from app.sql_ident import quote_ident_duckdb as _qi
 
 _RETRYABLE_STATUS = frozenset({429, 500, 502, 503, 504})
@@ -51,19 +51,19 @@ class _Outcome:
 def _max_rows() -> int:
     from app.pipelines import connector_runtime as cr
 
-    return cr._env_int("CORE_PIPELINES_HTTP_CALL_MAX_ROWS", 10_000)
+    return cr._limit("CORE_PIPELINES_HTTP_CALL_MAX_ROWS")
 
 
 def _max_total_bytes() -> int:
     from app.pipelines import connector_runtime as cr
 
-    return cr._env_int("CORE_PIPELINES_HTTP_CALL_MAX_TOTAL_BYTES", 256 * 1024 * 1024)
+    return cr._limit("CORE_PIPELINES_HTTP_CALL_MAX_TOTAL_BYTES")
 
 
 def _preview_timeout_s() -> float:
     # Dupliqué de runtime._preview_timeout_s : runtime importe contracts, qui importe ce module
     # (cycle d'import).
-    return float(os.environ.get("CORE_PIPELINES_PREVIEW_TIMEOUT_S") or 30)
+    return get_settings().core_pipelines_preview_timeout_s
 
 
 class _Budget:
@@ -202,7 +202,7 @@ def _build_request_parts(p, body_raw, mp_vals) -> tuple[dict, dict]:
 def _max_response_bytes() -> int:
     from app.pipelines import connector_runtime as cr
 
-    return cr._env_int("CORE_PIPELINES_HTTP_CALL_MAX_RESPONSE_BYTES", 5 * 1024 * 1024)
+    return cr._limit("CORE_PIPELINES_HTTP_CALL_MAX_RESPONSE_BYTES")
 
 
 def _send_direct(p, url, headers, kwargs, auth, budget, *, follows_redirects: bool) -> _Outcome:

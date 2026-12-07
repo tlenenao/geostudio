@@ -19,6 +19,7 @@ import os
 import zipfile
 
 from app.configs.schemas import BuilderConfig
+from app.settings import get_settings
 
 
 def build_bundle_zip(
@@ -91,7 +92,7 @@ def build_standalone_bundle_zip(config: BuilderConfig, *, snapshot_dir: str) -> 
                 zf.write(full, arcname=f"data/{rel}")
         # Image épinglée à la version du cœur exportateur (j10b-009) ; « latest »
         # seulement hors déploiement versionné (GEOSTUDIO_VERSION absente, dev).
-        tag = os.environ.get("GEOSTUDIO_VERSION") or "latest"
+        tag = get_settings().geostudio_version or "latest"
         zf.writestr("docker-compose.yml", _STANDALONE_COMPOSE.replace("{tag}", tag))
         zf.writestr("README.md", _STANDALONE_README)
     return buf.getvalue()

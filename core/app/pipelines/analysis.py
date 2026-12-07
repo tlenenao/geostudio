@@ -11,7 +11,6 @@ temp, `open_connection`) ; sortie éphémère = `preview_pipeline` (durée born�
 `create_empty_collection` (quotas, `data.manage`) puis `writer.collection` (`can(write)`, validation,
 audit). Aucun nouveau chemin de lecture."""
 
-import os
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -36,6 +35,7 @@ from app.pipelines import compiler
 from app.pipelines.runtime import PipelineRuntimeError, preview_pipeline, run_pipeline
 from app.roles.guards import require_privilege
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.users.models import User
 
 EPHEMERAL_MAX_FEATURES = 5000
@@ -66,7 +66,7 @@ class AnalysisError(Exception):
 
 def max_features() -> int:
     """Plafond d'entités d'une collection analysable (borne de coût, hors timeout DuckDB)."""
-    return int(os.environ.get("CORE_ANALYSIS_MAX_FEATURES") or 100_000)
+    return get_settings().core_analysis_max_features
 
 
 # --- paramètres propres à chaque outil (schéma + aide pour le widget et le MCP) -----------------------

@@ -18,9 +18,9 @@ _PUBLIC_BASE_URL = "https://gis.example.fr"
 
 
 @pytest.fixture()
-def client(monkeypatch):
+def client(core_db, monkeypatch):
     monkeypatch.setenv("PUBLIC_BASE_URL", _PUBLIC_BASE_URL)
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as setup_session:

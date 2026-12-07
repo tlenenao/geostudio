@@ -3,8 +3,13 @@
 compose de production épinglé par digest. Tests statiques des workflows + du script
 de pin ; la vérification réelle exige un run GitHub (jamais exécuté ici)."""
 
+import os
 import pathlib
 import re
+import shlex
+import shutil
+import stat
+import subprocess
 import sys
 
 import yaml
@@ -12,7 +17,8 @@ import yaml
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from scripts.check_published_images import check_signatures, release_images  # noqa: E402
-from scripts.pin_compose_digests import build_override, load_compose  # noqa: E402
+from scripts.pin_compose_digests import build_override, load_services  # noqa: E402
+from scripts.release_notes import section  # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 WF = REPO / ".github/workflows"
@@ -120,22 +126,20 @@ def test_check_signatures_treats_an_unresolvable_digest_as_unsigned():
     assert bad == ["geostudio-core"]
 
 
-def test_pin_override_pins_every_geostudio_image_of_the_prod_compose():
-    prod = load_compose(REPO / "docker-compose.prod.yml")
-    names = {
-        s["image"].split("/")[-1].split(":")[0]
-        for s in prod["services"].values()
-        if s.get("image", "").startswith("ghcr.io/tlenenao/")
+def test_pin_override_pins_every_geostudio_image_of_base_and_prod():
+    merged = load_services([REPO / "docker-compose.yml", REPO / "docker-compose.prod.yml"])
+    own = {
+        svc: s["image"]
+        for svc, s in merged["services"].items()
+        if (s.get("image") or "").startswith("ghcr.io/tlenenao/")
     }
+    names = {image.split("/")[-1].split(":")[0] for image in own.values()}
     assert names <= set(release_images())  # chaque image du compose est publiée (donc a un digest)
+    assert "geostudio-backup" in names and "geostudio-core" in names
     digests = {n: "sha256:" + n.encode().hex().ljust(64, "0")[:64] for n in names}
-    override = yaml.safe_load(build_override(prod, digests))
+    override = yaml.safe_load(build_override(merged, digests))
     pinned = {svc: s["image"] for svc, s in override["services"].items()}
-    assert set(pinned) == {
-        svc
-        for svc, s in prod["services"].items()
-        if s.get("image", "").startswith("ghcr.io/tlenenao/")
-    }
+    assert set(pinned) == set(own)
     assert all("@sha256:" in image and ":latest" not in image for image in pinned.values())
 
 
@@ -206,3 +210,295 @@ def test_trivy_gate_blocks_on_fixable_critical():
     assert gate["with"]["trivyignores"] == ".trivyignore"
     assert "continue-on-error" not in gate
     assert (REPO / ".trivyignore").exists()
+
+
+def _verify_images(tmp_path, *, with_digests, pinned_version="v9.9.9"):
+    shutil.copy(REPO / "scripts/verify-images.sh", tmp_path / "verify-images.sh")
+    for name in ("docker-compose.yml", "docker-compose.prod.yml"):
+        shutil.copy(REPO / name, tmp_path / name)
+    if with_digests:
+        (tmp_path / "docker-compose.digests.yml").write_text(
+            f"# geostudio-version: {pinned_version}\n"
+            "services:\n  core:\n    image: ghcr.io/tlenenao/geostudio-core@sha256:"
+            + "a" * 64
+            + "\n"
+        )
+    log = tmp_path / "cosign.log"
+    cosign = tmp_path / "bin" / "cosign"
+    cosign.parent.mkdir()
+    cosign.write_text(f'#!/bin/sh\necho "$@" >> {log}\n')
+    cosign.chmod(cosign.stat().st_mode | stat.S_IEXEC)
+    env = {**os.environ, "PATH": f"{cosign.parent}:{os.environ['PATH']}"}
+    result = subprocess.run(
+        ["bash", "verify-images.sh", "v9.9.9"],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    return result, log.read_text() if log.exists() else ""
+
+
+def test_verify_images_checks_the_pinned_digests_when_present(tmp_path):
+    result, log = _verify_images(tmp_path, with_digests=True)
+    assert result.returncode == 0, result.stderr
+    assert log.strip().endswith("ghcr.io/tlenenao/geostudio-core@sha256:" + "a" * 64)
+    assert ":v9.9.9" not in log
+
+
+def test_verify_images_falls_back_to_tags_of_base_and_prod(tmp_path):
+    result, log = _verify_images(tmp_path, with_digests=False)
+    assert result.returncode == 0, result.stderr
+    assert "geostudio-backup:v9.9.9" in log and "geostudio-core:v9.9.9" in log
+
+
+def test_pinned_compose_declares_no_service_absent_from_base_and_prod(tmp_path):
+    """Revue T11 (I1) : docker-compose.digests.yml est toujours dans COMPOSE_FILE ; un service qu'il
+    déclare existe donc même sans sa surcouche (pg-wal-ship fantôme sans PITR, image backup avec
+    son ENTRYPOINT de sauvegarde). Il ne lit que base, prod et entrée réseau ; la 1re ligne porte la
+    version (I2)."""
+    step = next(
+        s
+        for s in _load("release.yml")["jobs"]["pin-digests"]["steps"]
+        if "pin_compose" in s.get("run", "")
+    )
+    args = shlex.split(step["run"].split("pin_compose_digests.py", 1)[1])
+    assert (
+        args[:2] == ["$IMAGE_TAG", "../digests"]
+        and step["env"]["IMAGE_TAG"] == "${{ github.ref_name }}"
+    )
+    assert args[3:] == [
+        "../docker-compose.yml",
+        "../docker-compose.prod.yml",
+        "../deploy/ingress/*.yml",
+    ]
+    composes = [
+        REPO / "docker-compose.yml",
+        REPO / "docker-compose.prod.yml",
+        *REPO.glob("deploy/ingress/*.yml"),
+    ]
+    names = {i.split("/")[-1].split(":")[0] for i in _own_images(load_services(composes))}
+    digests = tmp_path / "digests"
+    digests.mkdir()
+    for n in names:
+        (digests / f"{n}.digest").write_text("sha256:" + "c" * 64)
+    out = tmp_path / "docker-compose.digests.yml"
+    subprocess.run(
+        [
+            sys.executable,
+            str(REPO / "core/scripts/pin_compose_digests.py"),
+            "v1.2.3",
+            str(digests),
+            str(out),
+            *map(str, composes),
+        ],
+        check=True,
+    )
+    assert out.read_text().splitlines()[0] == "# geostudio-version: v1.2.3"
+    base_and_prod = set(load_services(composes[:2])["services"])
+    assert set(yaml.safe_load(out.read_text())["services"]) <= base_and_prod
+    assert "backup" in yaml.safe_load(out.read_text())["services"]  # source de pin_pitr_overlay
+
+
+def _own_images(merged):
+    return [
+        s["image"]
+        for s in merged["services"].values()
+        if (s.get("image") or "").startswith("ghcr.io/tlenenao/")
+    ]
+
+
+def test_verify_images_refuses_a_pinned_compose_of_another_version(tmp_path):
+    """Revue T11 (I2) : montée de version en changeant GEOSTUDIO_VERSION seul — l'ancien fichier
+    épinglé surchargerait le nouveau tag, en silence."""
+    result, log = _verify_images(tmp_path, with_digests=True, pinned_version="v9.9.8")
+    assert result.returncode == 2 and "celui de v9.9.8, pas de v9.9.9" in result.stderr
+    assert log == ""
+
+
+def test_verify_images_identity_is_anchored_on_our_publishing_workflows():
+    """Revue T11 (Minor) : n'importe quel workflow du dépôt sur n'importe quelle branche passait."""
+    line = next(
+        x
+        for x in (REPO / "scripts/verify-images.sh").read_text().splitlines()
+        if x.startswith("identity=")
+    )
+    identity = re.compile(line.split("=", 1)[1].strip("'"))
+    wf = "https://github.com/tlenenao/geostudio/.github/workflows/"
+    for ok in (
+        "release.yml@refs/tags/v0.3.0",
+        "_build-and-push.yml@refs/tags/v1.0.0",
+        "publish-edge.yml@refs/heads/main",
+        "_build-and-push.yml@refs/heads/main",
+    ):
+        assert identity.search(wf + ok), ok
+    for ko in (
+        "ci.yml@refs/tags/v0.3.0",
+        "release.yml@refs/heads/feature",
+        "release.yml@refs/tags/x1",
+    ):
+        assert not identity.search(wf + ko), ko
+    assert not identity.search(
+        "https://githubXcom/tlenenao/geostudio/.github/workflows/release.yml@refs/tags/v1"
+    )
+
+
+CHANGELOG_SAMPLE = """# Changelog
+
+## [Unreleased]
+
+- en cours
+
+## [0.4.0] - 2027-01-10
+
+### Ajouté
+- installation à froid
+
+## [0.3.0] - 2026-12-20
+
+- socle juste
+"""
+
+
+def test_release_notes_extract_only_the_tagged_section():
+    notes = section(CHANGELOG_SAMPLE, "v0.4.0")
+    assert notes.startswith("### Ajouté") and "installation à froid" in notes
+    assert "socle juste" not in notes and "en cours" not in notes
+
+
+def test_release_notes_of_a_prerelease_use_its_base_version():
+    assert "installation à froid" in section(CHANGELOG_SAMPLE, "v0.4.0-rc1")
+
+
+def test_release_notes_refuse_an_empty_section():
+    try:
+        section("## [1.0.0] - 2027-01-01\n\n## [0.9.0]\n- x\n", "v1.0.0")
+    except SystemExit as exc:
+        assert "vide" in str(exc)
+        return
+    raise AssertionError("une section vide doit échouer")
+
+
+def test_release_notes_refuse_a_missing_section():
+    try:
+        section(CHANGELOG_SAMPLE, "v9.9.9")
+    except SystemExit as exc:
+        assert "9.9.9" in str(exc)
+        return
+    raise AssertionError("une section absente doit échouer")
+
+
+def _runs(job):
+    return [s.get("run", "") for s in job["steps"]]
+
+
+def test_release_refuses_a_tag_without_a_changelog_section_before_any_publication():
+    """Revue T12 : un tag sans section [X.Y.Z] doit échouer dans verify-tag, que tout build
+    attend, pas dans github-release (après publication des images)."""
+    jobs = _load("release.yml")["jobs"]
+    assert any("release_notes.py CHANGELOG.md" in r for r in _runs(jobs["verify-tag"]))
+    assert jobs["test-gate"]["needs"] == "verify-tag"
+    assert "verify-tag" in jobs["test-gate-arm64"]["needs"]
+
+
+def test_release_publishes_a_github_release_with_digests_sbom_and_chart():
+    jobs = _load("release.yml")["jobs"]
+    rel = jobs["github-release"]
+    assert {"pin-digests", "helm-chart"} <= set(rel["needs"])
+    # actions: write = dispatch de cold-install.yml (I1 revue T17).
+    assert rel["permissions"] == {"contents": "write", "actions": "write"}
+    downloads = [
+        s["with"]
+        for s in rel["steps"]
+        if str(s.get("uses", "")).startswith("actions/download-artifact")
+    ]
+    assert {d.get("pattern") or d.get("name") for d in downloads} == {
+        "docker-compose.digests.yml",
+        "*-sbom.cdx.json",
+        "helm-chart",
+    }
+    assert all(d["path"] == "assets" for d in downloads)
+    steps = rel["steps"]
+    names = [s.get("name", "") for s in steps]
+    check = next(i for i, s in enumerate(steps) if "-sbom.cdx.json" in s.get("run", ""))
+    create = next(i for i, s in enumerate(steps) if "gh release create" in s.get("run", ""))
+    notes = next(i for i, s in enumerate(steps) if "release_notes.py" in s.get("run", ""))
+    last_download = max(
+        i for i, s in enumerate(steps) if str(s.get("uses", "")).startswith("actions/download")
+    )
+    assert last_download < check < create and notes < create, names  # SBOM manquant = échec
+    run = steps[create]["run"]
+    assert "--verify-tag" in run and "--prerelease" in run and "assets/*" in run
+    assert "--notes-file notes.md" in run
+
+
+def test_helm_chart_is_pushed_to_ghcr_as_oci_with_the_tag_version():
+    job = _load("release.yml")["jobs"]["helm-chart"]
+    assert job["permissions"]["packages"] == "write"
+    run = " ".join(s.get("run", "") for s in job["steps"])
+    assert 'helm package deploy/helm/geostudio --version "${GITHUB_REF_NAME#v}"' in run
+    assert "helm push" in run and "oci://ghcr.io/tlenenao/charts" in run
+    assert "--password-stdin" in run
+    assert run.index("helm registry login") < run.index("helm push")  # login → push
+
+
+def test_release_runs_the_upgrade_test_from_v0_2_and_from_the_previous_release():
+    jobs = _load("release.yml")["jobs"]
+    prev = " ".join(s.get("run", "") for s in jobs["prev-tags"]["steps"])
+    assert "v0.2.0" in prev and "--sort=-v:refname" in prev
+    up = jobs["upgrade-test"]
+    assert up["uses"] == "./.github/workflows/upgrade-test.yml"
+    assert up["strategy"]["matrix"]["from"] == "${{ fromJSON(needs.prev-tags.outputs.froms) }}"
+    assert up["with"]["image_tag"] == "${{ github.ref_name }}"
+    rel = jobs["github-release"]
+    assert "upgrade-test" in rel["needs"]
+    cond = rel["if"]  # consultatif par défaut ; bloquant si UPGRADE_GATE_BLOCKING == 'true'
+    assert "!cancelled()" in cond and "UPGRADE_GATE_BLOCKING != 'true'" in cond
+    assert "needs.pin-digests.result == 'success'" in cond
+    assert "needs.helm-chart.result == 'success'" in cond
+    assert "needs.upgrade-test.result == 'failure'" in cond
+    assert "continue-on-error" not in up
+    # Un appelant ne peut pas accorder moins que le job appelé.
+    called = _load("upgrade-test.yml")["jobs"]["upgrade"]["permissions"]
+    for perm, level in called.items():
+        assert up["permissions"][perm] == level, perm
+
+
+def test_upgrade_test_workflow_is_reusable_and_runs_after_each_edge_publication():
+    wf = _load("upgrade-test.yml")
+    on = wf.get("on") or wf.get(True)
+    assert set(on["workflow_call"]["inputs"]) == {"from", "to", "image_tag"}
+    assert on["workflow_run"]["workflows"] == ["Publish edge images"]
+    assert _load("publish-edge.yml")["name"] == "Publish edge images"
+    script = (REPO / "scripts/ci/upgrade-test.sh").read_text()
+    for needle in (
+        "upgrade_snapshot.py snapshot",
+        "upgrade_snapshot.py verify",
+        "scripts/upgrade.sh",
+        "GEOSTUDIO_ALLOW_UNPINNED",
+        "down -v",
+        "stack-smoke.sh",
+    ):
+        assert needle in script, needle
+    assert os.access(REPO / "scripts/ci/upgrade-test.sh", os.X_OK)
+
+
+def test_upgrade_test_leaves_the_pre_v0_4_profiles_to_upgrade_sh():
+    """Revue finale OPS I1 : la porte V5 part d'un .env v0.2 sans COMPOSE_PROFILES ; l'écrire ici
+    masquerait la déduction des profils par upgrade.sh (chemin réel des instances existantes)."""
+    script = (REPO / "scripts/ci/upgrade-test.sh").read_text()
+    assert "COMPOSE_PROFILES" not in script
+
+
+def test_upgrade_test_overlay_only_uses_keys_stable_since_v0_2():
+    ov = yaml.safe_load((REPO / "deploy/upgrade/docker-compose.upgrade-test.yml").read_text())
+    assert ov["services"]["core"]["environment"]["CORE_AUTH_MODE"] == "mock"
+    assert ov["services"]["core"]["environment"]["CORE_ENV"] == "development"
+
+
+def test_release_requires_one_sbom_per_published_image():
+    run = " ".join(
+        s.get("run", "") for s in _load("release.yml")["jobs"]["github-release"]["steps"]
+    )
+    n = len(release_images())
+    assert f"-ge {n}" in run and "sbom.cdx.json" in run

@@ -5,11 +5,11 @@ applicative (hors liste `layers` du contrat import-linter, comme
 d'allowlist (périmètres de confiance distincts) et sa classe d'exception."""
 
 import ipaddress
-import os
 import socket
 from urllib.parse import urlparse
 
 from app.net_pin import ValidatedIp
+from app.settings import get_settings
 
 IP = ipaddress.IPv4Address | ipaddress.IPv6Address
 
@@ -47,7 +47,7 @@ def is_internal(ip: IP) -> bool:
 
 
 def allowlist(env: str, default: str = "") -> set[str]:
-    raw = os.environ.get(env, default)
+    raw = getattr(get_settings(), env.lower()) or default
     return {h.strip() for h in raw.split(",") if h.strip()}
 
 

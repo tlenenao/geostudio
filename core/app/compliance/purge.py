@@ -20,7 +20,6 @@ brutes intactes en base, orphelines du catalogue mais toujours lisibles
 par quiconque connaît le nom de table — inacceptable pour une purge RGPD."""
 
 import logging
-import os
 import uuid
 from datetime import UTC, datetime
 
@@ -66,6 +65,7 @@ from app.reports.models import ReportRun
 from app.roles.models import Role
 from app.saved_queries.models import SavedQuery
 from app.secrets.models import ConnectorSecret
+from app.settings import get_settings
 from app.sharing.models import (
     CollectionGeoLimit,
     CollectionShare,
@@ -134,11 +134,11 @@ def _purge_tenant_s3(s3, tenant_id: str, export_result_keys, appexport_result_ke
     # partitions + snapshots de toutes les collections du tenant).
     total += lake_purge.purge_prefix(
         s3,
-        bucket=os.environ.get("S3_CDC_BUCKET", "geostudio-cdc"),
+        bucket=get_settings().s3_cdc_bucket,
         prefix=lake_purge.lake_prefix(tenant_id),
     )
-    exports_bucket = os.environ.get("S3_EXPORTS_BUCKET", "geostudio-exports")
-    appexports_bucket = os.environ.get("S3_APPEXPORTS_BUCKET", "geostudio-appexports")
+    exports_bucket = get_settings().s3_exports_bucket
+    appexports_bucket = get_settings().s3_appexports_bucket
     # REV-283e : exports de données sous `{tenant}/data-exports/` (préfixe tenant).
     total += _delete_tenant_prefixed_objects(s3, exports_bucket, tenant_id)
     for bucket, keys in (

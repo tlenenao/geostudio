@@ -20,8 +20,8 @@ from app.users.repository import get_or_create_user
 
 
 @pytest.fixture()
-def client():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def client(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
 
@@ -422,7 +422,7 @@ def test_create_config_writes_audit_log(client):
 
 
 @pytest.fixture()
-def client_with_real_auth(monkeypatch):
+def client_with_real_auth(core_db, monkeypatch):
     """Like `client`, but deliberately does NOT override get_current_user, so
     the real dependency (mock-mode resolution, header parsing) runs
     end-to-end through the HTTP request. This is what proves authentication
@@ -430,7 +430,7 @@ def client_with_real_auth(monkeypatch):
     the `client` fixture's override."""
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
 
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
 

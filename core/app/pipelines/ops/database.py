@@ -7,7 +7,6 @@ le nom `input`. Réutilise les primitives AST de la sandbox SQL-analyste ; la vr
 sécurité reste la connexion DuckDB verrouillée du runtime (`enable_external_access=false`), ces
 contrôles rejettent tôt DROP/ATTACH/COPY/INSERT, les tables étrangères et les fonctions-tables."""
 
-import os
 import threading
 from typing import Any
 
@@ -16,13 +15,14 @@ from pydantic import BaseModel, Field
 
 from app.analytics.sql_sandbox import SqlSandboxError, parse_ast, validate_select_only
 from app.pipelines.errors import PipelineRuntimeError
+from app.settings import get_settings
 from app.sql_ident import quote_ident_duckdb as _qi
 
 _INPUT = "input"
 # Durée max de la requête (CTE récursive sans arrêt, produit cartésien). Mémoire (2 Go) et disque
 # temporaire (5 Go) sont déjà bornés par open_connection() sur l'aperçu ET le run ; le temps ne
 # l'est que sur l'aperçu (timer de runtime.preview_pipeline), d'où ce timer propre à l'op.
-_TIMEOUT_S = float(os.environ.get("CORE_SQL_EXECUTOR_TIMEOUT_S") or 60)
+_TIMEOUT_S = get_settings().core_sql_executor_timeout_s
 
 
 class TransformSqlExecutorParams(BaseModel):

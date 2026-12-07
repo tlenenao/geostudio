@@ -30,7 +30,7 @@ class _RecordingSession:
         return SimpleNamespace(first=lambda: (b"\x1a\x02", 1))
 
 
-def _tile_client(monkeypatch):
+def _tile_client(core_db, monkeypatch):
     monkeypatch.setenv("CORE_TILE_AGG_MAX_ZOOM", "0")  # hors sujet ici : pas de sonde
 
     @contextmanager
@@ -72,8 +72,8 @@ _TILE = "/v1/collections/employees/tiles/0/0/0.mvt"
 _AUTH = {"Authorization": "Bearer x"}
 
 
-def test_privileged_tile_of_public_collection_is_private_and_varies(monkeypatch):
-    client, session = _tile_client(monkeypatch)
+def test_privileged_tile_of_public_collection_is_private_and_varies(core_db, monkeypatch):
+    client, session = _tile_client(core_db, monkeypatch)
     r = client.get(_TILE, headers=_AUTH)
     assert r.status_code == 200
     assert '"salary"' in session.calls[1][0]  # colonne sensible projetée dans la tuile
@@ -81,9 +81,9 @@ def test_privileged_tile_of_public_collection_is_private_and_varies(monkeypatch)
     assert r.headers["vary"] == "Authorization"
 
 
-def test_tile_etag_revalidates_to_304(monkeypatch):
+def test_tile_etag_revalidates_to_304(core_db, monkeypatch):
     # REV-283b : une tuile inchangée se revalide sans renvoyer ses octets.
-    client, _session = _tile_client(monkeypatch)
+    client, _session = _tile_client(core_db, monkeypatch)
     etag = client.get(_TILE, headers=_AUTH).headers["etag"]
     assert etag.startswith('"') and len(etag) == 34
     for candidate in (etag, f"W/{etag}", f'"autre", {etag}'):
@@ -94,8 +94,8 @@ def test_tile_etag_revalidates_to_304(monkeypatch):
         assert r.headers["vary"] == "Authorization"  # conservé (c01-007)
 
 
-def test_tile_with_stale_etag_is_served_in_full(monkeypatch):
-    client, _session = _tile_client(monkeypatch)
+def test_tile_with_stale_etag_is_served_in_full(core_db, monkeypatch):
+    client, _session = _tile_client(core_db, monkeypatch)
     r = client.get(_TILE, headers={**_AUTH, "If-None-Match": '"perime"'})
     assert r.status_code == 200
     assert r.content == b"\x1a\x02"

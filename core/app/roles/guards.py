@@ -4,6 +4,8 @@ from collections.abc import Sequence
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.roles.kind_registry import sharing_privileges
 from app.roles.repository import get_role
 from app.users.models import User
@@ -18,7 +20,7 @@ def has_privilege(session: Session, user: User, privilege: str) -> bool:
 
 
 def privilege_required_error(privilege: str) -> HTTPException:
-    return HTTPException(status_code=403, detail=f"privilege '{privilege}' required")
+    return ApiError(403, ErrorCode.PRIVILEGE_REQUIRED, f"privilege '{privilege}' required")
 
 
 def require_privilege(session: Session, user: User, privilege: str) -> None:
@@ -33,7 +35,7 @@ def require_any_privilege(session: Session, user: User, privileges: Sequence[str
     appelant futur croire qu'une liste vide autorise tout le monde)."""
     if not any(has_privilege(session, user, p) for p in privileges):
         joined = " ou ".join(privileges) if privileges else "(aucun privilège listé)"
-        raise HTTPException(status_code=403, detail=f"privilege '{joined}' required")
+        raise ApiError(403, ErrorCode.PRIVILEGE_REQUIRED, f"privilege '{joined}' required")
 
 
 def require_privileges_within_ceiling(
@@ -47,8 +49,10 @@ def require_privileges_within_ceiling(
     held = set(role.privileges) if role is not None else set()
     beyond = sorted(set(privileges) - held)
     if beyond:
-        raise HTTPException(
-            status_code=403, detail=f"cannot grant privileges you do not hold: {beyond}"
+        raise ApiError(
+            403,
+            ErrorCode.CANNOT_GRANT_PRIVILEGES_YOU_DO_NOT_HOLD,
+            f"cannot grant privileges you do not hold: {beyond}",
         )
 
 

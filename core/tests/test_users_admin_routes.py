@@ -16,8 +16,8 @@ from app.users.repository import get_or_create_user, set_user_role
 
 
 @pytest.fixture()
-def env():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def env(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -212,10 +212,10 @@ def test_list_users_filters_by_username(env):
 # page (une requête par ligne) — même patron de garde-fou que
 # tests/test_harvest_layers_no_nplus1.py : le nombre de requêtes SQL ne doit
 # pas croître avec le nombre d'utilisateurs de la page.
-def _build_users(n_users: int):
+def _build_users(core_db, n_users: int):
     from app.roles.repository import ensure_built_in_roles
 
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -271,10 +271,10 @@ def _count_queries(engine, fn):
 
 
 @pytest.mark.parametrize("small,large", [(2, 12)])
-def test_list_users_query_count_does_not_grow_with_page_size(small, large):
+def test_list_users_query_count_does_not_grow_with_page_size(core_db, small, large):
     counts = {}
     for n in (small, large):
-        engine, client = _build_users(n)
+        engine, client = _build_users(core_db, n)
         try:
 
             def call(client=client, n=n):
@@ -346,7 +346,9 @@ def test_list_users_exposes_profile_and_sorts_filters_server_side_j08_018(env):
     assert (zed["email"], zed["firstName"], zed["lastName"]) == ("a@x.org", "Zed", "Z")
     assert zed["createdAt"]
     by_email = client.get("/v1/users?sort=email").json()["users"]
-    assert by_email[-1]["username"] == "zed" or by_email[0]["email"] is None
+    # Postgres : NULL en dernier en ascendant
+    assert [u["username"] for u in by_email][0] == "zed"
+    assert all(u["email"] is None for u in by_email[1:])
     only_admin = client.get(f"/v1/users?roleId={roles['admin']}").json()
     assert only_admin["total"] == 1 and only_admin["users"][0]["username"] == "admin"
     assert client.get("/v1/users?sort=password").status_code == 422

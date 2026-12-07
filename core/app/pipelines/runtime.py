@@ -105,6 +105,7 @@ from app.pipelines.reader_state import ReaderState, apply_incremental
 from app.relations.service import restricting_relation
 from app.roles.guards import has_privilege, require_privilege
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.sharing.authorization import can
 from app.sharing.geo_limits import resolve_geo_limits
 from app.sql_ident import quote_ident_duckdb as _qi
@@ -1291,14 +1292,14 @@ def _decode_connector_geometry(conn, view_name: str, params: dict) -> int | None
 
 
 def _preview_timeout_s() -> float:
-    return float(os.environ.get("CORE_PIPELINES_PREVIEW_TIMEOUT_S") or 30)
+    return get_settings().core_pipelines_preview_timeout_s
 
 
 _GUARD_POLL_S = 5.0
 
 
 def _run_timeout_s() -> float:
-    return float(os.environ.get("CORE_PIPELINES_RUN_TIMEOUT_S") or 21600)
+    return get_settings().core_pipelines_run_timeout_s
 
 
 class _RunGuard:

@@ -33,12 +33,12 @@ def _kvp(**kw):
 
 
 @pytest.fixture()
-def env(pg_engine, monkeypatch):
+def env(core_db, pg_engine, monkeypatch):
     monkeypatch.setenv("CORE_OWS_ENABLED", "true")
-    return _build(pg_engine)
+    return _build(core_db, pg_engine)
 
 
-def _build(pg_engine):
+def _build(core_db, pg_engine):
     Base.metadata.create_all(pg_engine)
     with pg_engine.begin() as conn:
         conn.execute(text("DROP TABLE IF EXISTS demo_ows"))
@@ -118,9 +118,9 @@ def _names(root):
     return [e.text.split(":")[-1] for e in root.iter(f"{{{WFS}}}Name")]
 
 
-def test_flag_off_capability_is_absent(pg_engine, monkeypatch):
+def test_flag_off_capability_is_absent(core_db, pg_engine, monkeypatch):
     monkeypatch.delenv("CORE_OWS_ENABLED", raising=False)
-    c, _login, _admin = _build(pg_engine)
+    c, _login, _admin = _build(core_db, pg_engine)
     assert c.get(BASE, params=_kvp(request="GetCapabilities")).status_code == 404
     assert c.get("/v1/collections/demo_ows/tiles/WebMercatorQuad/0/0/0").status_code == 404
 
@@ -295,9 +295,9 @@ def test_ogc_tile_path_is_matrix_row_col(env):
     assert ogc.status_code == 200 and ogc.content == legacy.content
 
 
-def test_tiles_conformance_absent_when_ows_off(pg_engine, monkeypatch):
+def test_tiles_conformance_absent_when_ows_off(core_db, pg_engine, monkeypatch):
     monkeypatch.delenv("CORE_OWS_ENABLED", raising=False)
-    c, _login, _admin = _build(pg_engine)
+    c, _login, _admin = _build(core_db, pg_engine)
     assert TILES_CORE not in c.get("/v1/conformance").json()["conformsTo"]
 
 

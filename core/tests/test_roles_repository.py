@@ -21,14 +21,14 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _session():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _session(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     return make_session_factory(engine)
 
 
-def test_ensure_built_in_roles_is_idempotent_and_covers_the_four_profiles():
-    Session = _session()
+def test_ensure_built_in_roles_is_idempotent_and_covers_the_four_profiles(core_db):
+    Session = _session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         roles = ensure_built_in_roles(s, tenant_id=tenant.id)
@@ -47,8 +47,8 @@ def test_ensure_built_in_roles_is_idempotent_and_covers_the_four_profiles():
         assert {r.id for r in again.values()} == {r.id for r in roles.values()}
 
 
-def test_ensure_built_in_roles_reconciles_drifted_privileges_on_existing_roles():
-    Session = _session()
+def test_ensure_built_in_roles_reconciles_drifted_privileges_on_existing_roles(core_db):
+    Session = _session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         roles = ensure_built_in_roles(s, tenant_id=tenant.id)
@@ -65,8 +65,8 @@ def test_ensure_built_in_roles_reconciles_drifted_privileges_on_existing_roles()
         assert reconciled["creator"].id == roles["creator"].id
 
 
-def test_create_update_delete_a_custom_role():
-    Session = _session()
+def test_create_update_delete_a_custom_role(core_db):
+    Session = _session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         role = create_role(
@@ -94,8 +94,8 @@ def test_create_update_delete_a_custom_role():
         assert get_role(s, tenant_id=tenant.id, role_id=role.id) is None
 
 
-def test_count_role_holders():
-    Session = _session()
+def test_count_role_holders(core_db):
+    Session = _session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         roles = ensure_built_in_roles(s, tenant_id=tenant.id)
@@ -114,8 +114,8 @@ def test_count_role_holders():
         assert u.role_id == roles["creator"].id
 
 
-def test_count_users_with_privileges_and_orphan_detection():
-    Session = _session()
+def test_count_users_with_privileges_and_orphan_detection(core_db):
+    Session = _session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         roles = ensure_built_in_roles(s, tenant_id=tenant.id)
@@ -157,15 +157,15 @@ def test_privilege_catalog_covers_every_privilege_with_domain_and_label_key():
         assert set(entry) == {"privilege", "domain", "labelKey"}
 
 
-def test_roles_for_ids_empty_list_returns_empty_dict():
-    Session = _session()
+def test_roles_for_ids_empty_list_returns_empty_dict(core_db):
+    Session = _session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         assert roles_for_ids(s, tenant_id=tenant.id, role_ids=[]) == {}
 
 
-def test_roles_for_ids_returns_the_matching_roles_keyed_by_id():
-    Session = _session()
+def test_roles_for_ids_returns_the_matching_roles_keyed_by_id(core_db):
+    Session = _session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         roles = ensure_built_in_roles(s, tenant_id=tenant.id)
@@ -182,8 +182,8 @@ def test_roles_for_ids_returns_the_matching_roles_keyed_by_id():
         )
 
 
-def test_roles_for_ids_filters_by_tenant():
-    Session = _session()
+def test_roles_for_ids_filters_by_tenant(core_db):
+    Session = _session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         other = Tenant(id="other", slug="other", name="Other")
@@ -198,8 +198,8 @@ def test_roles_for_ids_filters_by_tenant():
         assert roles_for_ids(s, tenant_id=tenant.id, role_ids=[roles["admin"].id])
 
 
-def test_roles_for_ids_is_a_single_query():
-    Session = _session()
+def test_roles_for_ids_is_a_single_query(core_db):
+    Session = _session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         roles = ensure_built_in_roles(s, tenant_id=tenant.id)

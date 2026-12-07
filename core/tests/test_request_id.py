@@ -54,10 +54,9 @@ def test_replaces_a_malformed_incoming_id(bad):
     assert r.headers["x-request-id"] != bad and len(r.headers["x-request-id"]) == 32
 
 
-def test_request_id_on_unhandled_500_of_the_real_app(monkeypatch, tmp_path):
+def test_request_id_on_unhandled_500_of_the_real_app(core_db):
     """Le 500 est produit par ServerErrorMiddleware, HORS des middlewares
     applicatifs : c'est la réponse où l'identifiant compte le plus."""
-    monkeypatch.setenv("DATABASE_URL", f"sqlite+pysqlite:///{tmp_path}/x.db")
     from app.main import create_app
 
     app = create_app()
@@ -77,13 +76,13 @@ def test_request_id_on_unhandled_500_of_the_real_app(monkeypatch, tmp_path):
     assert r.json()["requestId"] == "rid-500"
 
 
-def test_span_carries_request_tenant_and_user(tmp_path):
+def test_span_carries_request_tenant_and_user(core_db):
     """Sous-processus neuf : le TracerProvider global ne se pose qu'une fois
     par process (setup() mémoïsé), on y branche un exportateur mémoire."""
     script = textwrap.dedent(
         f"""
         import os
-        os.environ["DATABASE_URL"] = "sqlite+pysqlite:///{tmp_path}/s.db"
+        os.environ["DATABASE_URL"] = "{core_db}"
         os.environ["CORE_AUTH_MODE"] = "mock"
         os.environ["CORE_ENV"] = "development"
         os.environ.setdefault(

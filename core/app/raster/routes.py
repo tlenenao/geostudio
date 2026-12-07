@@ -9,7 +9,6 @@ pas être découpée, un lecteur limité reçoit 403)."""
 
 import functools
 import logging
-import os
 import re
 import uuid
 from collections.abc import Callable
@@ -27,6 +26,8 @@ from app.collections.sensitive import unmask_for_owner
 from app.configs.geo_limits_dep import get_request_geo_limits
 from app.configs.guest_access import GuestActor, can_read_item, get_share_link_actor, read_tenant_id
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.features.routes import get_features_repo, get_masked_for_user, get_rls_scope
 from app.ingestion.routes import get_s3_client
 from app.ingestion.storage import ensure_uploads_bucket, generate_presigned_put_url
@@ -50,6 +51,7 @@ from app.raster.schemas import (
 from app.raster.service import open_asset, polygons_from_geojson, refuse_if_raster_geo_limited
 from app.roles.guards import has_privilege, require_privilege
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.tile_proxy import TileProxyBusyError, fetch_tile
 from app.users.models import User
 
@@ -67,11 +69,11 @@ _RENDER_PARAMS = {
 
 
 def get_raster_bucket() -> str:
-    return os.environ.get("S3_RASTER_BUCKET", "geostudio-raster")
+    return get_settings().s3_raster_bucket
 
 
 def get_titiler_url() -> str:
-    return os.environ.get("TITILER_URL", "http://titiler:8000")
+    return get_settings().titiler_url
 
 
 def get_task_deferrer() -> Callable[[str, str], None]:  # overridden in tests
@@ -114,7 +116,7 @@ def presign_raster_upload(
     from app.raster.jobs import _max_upload_bytes  # import paresseux, comme la tâche
 
     if body.size > _max_upload_bytes():
-        raise HTTPException(status_code=413, detail="file too large")
+        raise ApiError(413, ErrorCode.FILE_TOO_LARGE, "file too large")
     key = f"{user.tenant_id}/{uuid.uuid4().hex}/{body.filename}"
     url = generate_presigned_put_url(
         s3, bucket=bucket, key=key, content_type=body.contentType, content_length=body.size
@@ -137,9 +139,9 @@ def create_raster_upload(
     # appelant ferait écraser puis supprimer l'objet servi par un raster existant.
     key_ok = re.fullmatch(rf"{re.escape(user.tenant_id)}/[0-9a-f]{{32}}/([^/]+)", body.key)
     if key_ok is None or key_ok.group(1) in ("cog.tif", "..") or ".." in key_ok.group(1):
-        raise HTTPException(status_code=400, detail="invalid upload key")
+        raise ApiError(400, ErrorCode.INVALID_UPLOAD_KEY, "invalid upload key")
     if repo.key_in_use(session, tenant_id=user.tenant_id, key=body.key):
-        raise HTTPException(status_code=409, detail="upload key already used")
+        raise ApiError(409, ErrorCode.UPLOAD_KEY_ALREADY_USED, "upload key already used")
     _check_limit_collection(session, user, body.limitCollectionId)
     # Quota de stockage (SP-58) : mesuré sur l'objet déjà téléversé, avant la ligne de job.
     enforce_storage_quota(session, s3, tenant_id=user.tenant_id, bucket=bucket, key=body.key)
@@ -183,7 +185,7 @@ def get_raster_upload_job(
     if job is None or (
         job.created_by != user.id and not has_privilege(session, user, Privilege.DATA_MANAGE.value)
     ):
-        raise HTTPException(status_code=404, detail="job not found")
+        raise ApiError(404, ErrorCode.JOB_NOT_FOUND, "job not found")
     return RasterJobStatus(status=job.status, errorMessage=job.error_message, itemId=job.item_id)
 
 
@@ -195,10 +197,10 @@ def _readable_asset(
 ) -> RasterAsset:
     """404 si l'item est illisible OU n'est pas un raster (indistinguable d'absent)."""
     if not can_read_item(session, user, guest, item_id):
-        raise HTTPException(status_code=404, detail="raster not found")
+        raise ApiError(404, ErrorCode.RASTER_NOT_FOUND, "raster not found")
     asset = repo.get_asset(session, tenant_id=read_tenant_id(session, user, guest), item_id=item_id)
     if asset is None:
-        raise HTTPException(status_code=404, detail="raster not found")
+        raise ApiError(404, ErrorCode.RASTER_NOT_FOUND, "raster not found")
     return asset
 
 
@@ -245,12 +247,12 @@ def read_raster_tile(
     asset = _readable_asset(session, user, guest, item_id)
     refuse_if_raster_geo_limited(session, asset, limits, "raster tiles")
     if not (0 <= z <= _MAX_ZOOM and 0 <= x < 2**z and 0 <= y < 2**z):
-        raise HTTPException(status_code=404, detail="tile not found")
+        raise ApiError(404, ErrorCode.TILE_NOT_FOUND, "tile not found")
     params: dict[str, str] = {"url": f"s3://{bucket}/{asset.source_key}"}
     for name, value in (("rescale", rescale), ("colormap_name", colormap_name), ("bidx", bidx)):
         if value is not None:
             if not _RENDER_PARAMS[name].match(value):
-                raise HTTPException(status_code=422, detail=f"invalid {name}")
+                raise ApiError(422, ErrorCode.INVALID, f"invalid {name}")
             params[name] = value
     # AUD-056 : autorisation faite, on rend la connexion avant l'appel sortant
     # (une rafale vers un TiTiler lent épuisait le pool).
@@ -258,15 +260,20 @@ def read_raster_tile(
     try:
         status, content = fetch_tile(f"{titiler_url.rstrip('/')}/cog/tiles/{z}/{x}/{y}.png", params)
     except TileProxyBusyError as exc:
-        raise HTTPException(
-            status_code=503, detail="raster tile service busy", headers={"Retry-After": "2"}
+        raise ApiError(
+            503,
+            ErrorCode.RASTER_TILE_SERVICE_BUSY,
+            "raster tile service busy",
+            headers={"Retry-After": "2"},
         ) from exc
     except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502, detail="raster tile service unavailable") from exc
+        raise ApiError(
+            502, ErrorCode.RASTER_TILE_SERVICE_UNAVAILABLE, "raster tile service unavailable"
+        ) from exc
     if status == 404:  # hors emprise : cas nominal d'une source raster MapLibre
-        raise HTTPException(status_code=404, detail="tile not found")
+        raise ApiError(404, ErrorCode.TILE_NOT_FOUND, "tile not found")
     if status != 200:
-        raise HTTPException(status_code=502, detail="raster tile service error")
+        raise ApiError(502, ErrorCode.RASTER_TILE_SERVICE_ERROR, "raster tile service error")
     return Response(
         content=content,
         media_type="image/png",
@@ -298,17 +305,19 @@ def read_raster_point(
             timeout=10.0,
         )
     except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502, detail="raster service unavailable") from exc
+        raise ApiError(
+            502, ErrorCode.RASTER_SERVICE_UNAVAILABLE, "raster service unavailable"
+        ) from exc
     if resp.status_code == 404:  # hors emprise
-        raise HTTPException(status_code=404, detail="point outside the raster")
+        raise ApiError(404, ErrorCode.POINT_OUTSIDE_THE_RASTER, "point outside the raster")
     if resp.status_code != 200:
-        raise HTTPException(status_code=502, detail="raster service error")
+        raise ApiError(502, ErrorCode.RASTER_SERVICE_ERROR, "raster service error")
     try:
         data = resp.json()
         values = [None if v is None else float(v) for v in data["values"]]
         names = [str(n) for n in data.get("band_names") or []]
     except (ValueError, KeyError, TypeError) as exc:
-        raise HTTPException(status_code=502, detail="raster service error") from exc
+        raise ApiError(502, ErrorCode.RASTER_SERVICE_ERROR, "raster service error") from exc
     return RasterPointValue(lon=lon, lat=lat, values=values, bandNames=names)
 
 
@@ -331,7 +340,7 @@ def raster_zonal_stats(
         try:
             polys = polygons_from_geojson(body.geojson)
         except ValueError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+            raise ApiError(422, ErrorCode.INVALID_RASTER_REQUEST, str(exc)) from exc
     else:
         # Polygones d'une collection : même porte de lecture, RLS, limites et masquage
         # que GET /collections/{id}/items.
@@ -350,14 +359,16 @@ def raster_zonal_stats(
             if (f.get("geometry") or {}).get("type") in ("Polygon", "MultiPolygon")
         ]
     if len(polys) > zonal.MAX_POLYGONS:
-        raise HTTPException(status_code=422, detail=f"too many polygons (max {zonal.MAX_POLYGONS})")
+        raise ApiError(
+            422, ErrorCode.TOO_MANY_POLYGONS_MAX, f"too many polygons (max {zonal.MAX_POLYGONS})"
+        )
     try:
         with opener(asset) as ds:
             stats = zonal.zonal_stats(ds, [g for _, g in polys], band=body.band, stats=body.stats)
     except zonal.ZonalBusy as exc:  # AUD-157
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        raise ApiError(503, ErrorCode.ZONAL_STATS_BUSY, str(exc)) from exc
     except zonal.ZonalError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise ApiError(422, ErrorCode.ZONAL_STATS_FAILED, str(exc)) from exc
     write_audit(
         session,
         tenant_id=user.tenant_id,

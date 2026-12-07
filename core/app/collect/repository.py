@@ -4,12 +4,13 @@
 import re
 from datetime import UTC, datetime, timedelta
 
-from fastapi import HTTPException
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.collect.models import CollectClientOp
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 
 RETENTION_DAYS = 30
 _KEY_RE = re.compile(r"^[A-Za-z0-9._:-]{8,128}$")
@@ -20,7 +21,7 @@ def parse_key(raw: str | None) -> str | None:
     if raw is None:
         return None
     if not _KEY_RE.match(raw):
-        raise HTTPException(status_code=400, detail="invalid Idempotency-Key")
+        raise ApiError(400, ErrorCode.INVALID_IDEMPOTENCY_KEY, "invalid Idempotency-Key")
     return raw
 
 

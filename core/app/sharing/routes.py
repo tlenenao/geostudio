@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -9,6 +9,8 @@ from sqlalchemy.orm import Session
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.roles.guards import has_privilege, require_privilege, require_sharing_privilege
 from app.roles.privileges import Privilege
 from app.sharing import repository as repo
@@ -119,7 +121,7 @@ def add_member(
         as_admin=_is_group_admin(session, user),
     )
     if not ok:
-        raise HTTPException(status_code=404, detail="group or user not found")
+        raise ApiError(404, ErrorCode.GROUP_OR_USER_NOT_FOUND, "group or user not found")
     write_audit(
         session,
         tenant_id=user.tenant_id,
@@ -142,7 +144,7 @@ def _managed_group(session: Session, user: User, group_id: str):
         as_admin=_is_group_admin(session, user),
     )
     if group is None:
-        raise HTTPException(status_code=404, detail="group not found")
+        raise ApiError(404, ErrorCode.GROUP_NOT_FOUND, "group not found")
     return group
 
 
@@ -168,7 +170,7 @@ def remove_group_member(
 ) -> Response:
     group = _managed_group(session, user, group_id)
     if not repo.remove_member(session, group=group, user_id=member_id):
-        raise HTTPException(status_code=404, detail="member not found")
+        raise ApiError(404, ErrorCode.MEMBER_NOT_FOUND, "member not found")
     write_audit(
         session,
         tenant_id=user.tenant_id,
@@ -270,7 +272,7 @@ def create_claim_mapping(
     _require_mapping_admin(session, user)
     group = session.get(Group, body.groupId)
     if group is None or group.tenant_id != user.tenant_id:
-        raise HTTPException(status_code=404, detail="group not found")
+        raise ApiError(404, ErrorCode.GROUP_NOT_FOUND, "group not found")
     existing = session.scalar(
         select(GroupClaimMapping).where(
             GroupClaimMapping.tenant_id == user.tenant_id,
@@ -279,7 +281,7 @@ def create_claim_mapping(
         )
     )
     if existing is not None:
-        raise HTTPException(status_code=409, detail="mapping already exists")
+        raise ApiError(409, ErrorCode.MAPPING_ALREADY_EXISTS, "mapping already exists")
     m = GroupClaimMapping(
         id=uuid.uuid4().hex,
         tenant_id=user.tenant_id,
@@ -311,7 +313,7 @@ def delete_claim_mapping(
     _require_mapping_admin(session, user)
     m = session.get(GroupClaimMapping, mapping_id)
     if m is None or m.tenant_id != user.tenant_id:
-        raise HTTPException(status_code=404, detail="mapping not found")
+        raise ApiError(404, ErrorCode.MAPPING_NOT_FOUND, "mapping not found")
     session.delete(m)
     session.flush()
     write_audit(

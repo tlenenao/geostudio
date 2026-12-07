@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """REV-299 (b)(c) + proxys IPv6 : limiteur share-link."""
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import _EXPORT_PATH_RE, create_app, trusted_proxy_hosts
 from app.ratelimit.limiter import route_group
+
+pytestmark = pytest.mark.usefixtures("core_db")
 
 
 def _app(monkeypatch, **env):

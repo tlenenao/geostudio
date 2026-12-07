@@ -27,8 +27,8 @@ from app.users.repository import get_or_create_user
 
 
 @pytest.fixture()
-def env():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def env(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -165,7 +165,7 @@ def test_user_export_contains_the_subject_data_and_is_scoped(env):
             export_user_data(s, tenant_id="autre", user_id=alice)
 
 
-def test_export_route_self_vs_other_and_audited(env):
+def test_export_route_self_vs_other_and_audited(core_db, env):
     Session, (tenant_id, admin, alice) = env
     app = create_app()
 

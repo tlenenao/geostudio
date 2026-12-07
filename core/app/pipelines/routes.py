@@ -3,14 +3,13 @@
 CORE_ETL_ENABLED est actif (app.main, à la construction de l'app, jamais
 par requête : cf. design §3.2 et ce plan, Global Constraints)."""
 
-import os
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import croniter
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -23,6 +22,8 @@ from app.collections.routes import get_ddl_applier, get_introspector
 from app.collections.schemas import EmptyCollectionColumn
 from app.configs.schemas import PipelinePayload
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.pipelines import repository as pipelines_repo
 from app.pipelines.ops.contracts import ops_catalog
 from app.pipelines.runtime import (
@@ -43,6 +44,7 @@ from app.pipelines.service import (
 from app.roles.guards import has_privilege, require_privilege
 from app.roles.kind_registry import privilege_for_kind
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.users.models import User
 
 router = APIRouter()
@@ -132,16 +134,20 @@ def get_pipeline_next_run(
         require_pipeline_access(session, user=user, item_id=itemId, action="read")
         suspended = pipelines_repo.schedule_suspended(session, item_id=itemId)
     if len(cron.split()) != 5 or not croniter.croniter.is_valid(cron):
-        raise HTTPException(status_code=400, detail=f"invalid cron expression: {cron!r}")
+        raise ApiError(400, ErrorCode.INVALID_CRON_EXPRESSION, f"invalid cron expression: {cron!r}")
     try:
         zone = ZoneInfo(tz)
     except (ZoneInfoNotFoundError, ValueError) as exc:
-        raise HTTPException(status_code=400, detail=f"fuseau horaire inconnu : {tz!r}") from exc
+        raise ApiError(
+            400, ErrorCode.FUSEAU_HORAIRE_INCONNU, f"fuseau horaire inconnu : {tz!r}"
+        ) from exc
     try:
         next_tick = croniter.croniter(cron, datetime.now(zone)).get_next(datetime)
     except croniter.CroniterBadDateError as exc:
-        raise HTTPException(
-            status_code=400, detail=f"cron expression has no future occurrence: {cron!r}"
+        raise ApiError(
+            400,
+            ErrorCode.CRON_EXPRESSION_HAS_NO_FUTURE_OCCURRENCE,
+            f"cron expression has no future occurrence: {cron!r}",
         ) from exc
     return NextRunResponse(nextRun=next_tick.isoformat(), scheduleSuspended=suspended)
 
@@ -234,16 +240,20 @@ def cancel_pipeline_run_route(
     require_pipeline_access(session, user=user, item_id=item_id, action="write")
     run = pipelines_repo.get_run(session, tenant_id=user.tenant_id, run_id=run_id)
     if run is None or run.pipeline_item_id != item_id:
-        raise HTTPException(status_code=404, detail="run not found")
+        raise ApiError(404, ErrorCode.RUN_NOT_FOUND, "run not found")
     if run.status in ("cancel_requested", "cancelled"):
         # idempotent (REV-275 c) : déjà demandé, pas de nouvel audit
         return _run_status(run, show_lag=_shows_lake_lag(session, user))
     if run.status not in ("queued", "running", "retrying"):
-        raise HTTPException(status_code=409, detail=f"run is {run.status}, cannot be cancelled")
+        raise ApiError(
+            409, ErrorCode.RUN_IS_CANNOT_BE_CANCELLED, f"run is {run.status}, cannot be cancelled"
+        )
     if pipelines_repo.request_cancel(session, run) not in ("cancelled", "cancel_requested"):
         # Le run a fini entre la lecture et l'UPDATE conditionnel : rien annulé, pas d'audit.
         session.rollback()
-        raise HTTPException(status_code=409, detail=f"run is {run.status}, cannot be cancelled")
+        raise ApiError(
+            409, ErrorCode.RUN_IS_CANNOT_BE_CANCELLED, f"run is {run.status}, cannot be cancelled"
+        )
     write_audit(
         session,
         tenant_id=user.tenant_id,
@@ -328,10 +338,10 @@ def _preview_kwargs(session: Session, user: User) -> dict[str, Any]:
         "session": session,
         "tenant_id": user.tenant_id,
         "user": user,
-        "endpoint_url": os.environ.get("S3_ENDPOINT_URL", ""),
-        "access_key": os.environ.get("S3_ACCESS_KEY", ""),
-        "secret_key": os.environ.get("S3_SECRET_KEY", ""),
-        "base_uri": f"s3://{os.environ.get('S3_CDC_BUCKET', 'geostudio-cdc')}/cdc",
+        "endpoint_url": (get_settings().s3_endpoint_url or ""),
+        "access_key": (get_settings().s3_access_key or ""),
+        "secret_key": (get_settings().s3_secret_key or ""),
+        "base_uri": f"s3://{get_settings().s3_cdc_bucket}/cdc",
     }
 
 
@@ -345,7 +355,7 @@ def _run_preview(
     # AUD-087 : une expression refusée par le bac à sable ou un paramètre invalide est un
     # refus métier (400), jamais un 500.
     except (PipelineRuntimeError, SqlSandboxError, ValueError) as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise ApiError(400, ErrorCode.PIPELINE_PREVIEW_FAILED, str(exc)) from exc
 
 
 _DUCKDB_TO_SQL = {
@@ -401,24 +411,26 @@ def create_pipeline_target_collection_route(
     require_privilege(session, user, Privilege.DATA_MANAGE.value)
     pred = next((e.from_ for e in body.pipeline.edges if e.to == body.writerNodeId), None)
     if pred is None:
-        raise HTTPException(status_code=400, detail="le writer n'a pas d'entrée")
+        raise ApiError(400, ErrorCode.LE_WRITER_N_A_PAS_D_ENTR_E, "le writer n'a pas d'entrée")
     try:
         schema = describe_pipeline_output(
             **_preview_kwargs(session, user), payload=body.pipeline, up_to=pred
         )
     except (PipelineRuntimeError, SqlSandboxError, ValueError) as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise ApiError(400, ErrorCode.PIPELINE_PREVIEW_FAILED, str(exc)) from exc
     kinds = {_GEOM_MULTI.get(t) for t in schema.geometry_types}
     if None in kinds or len(kinds) > 1:
-        raise HTTPException(
-            status_code=400,
-            detail=f"géométries hétérogènes en sortie ({', '.join(schema.geometry_types)}) : "
+        raise ApiError(
+            400,
+            ErrorCode.G_OM_TRIES_H_T_ROG_NES_EN_SORTIE_FILTRER_PAR_TYPE_AVANT_D_CRIRE,
+            f"géométries hétérogènes en sortie ({', '.join(schema.geometry_types)}) : "
             "filtrer par type avant d'écrire",
         )
     if not kinds and any(n == "geometry" for n, _ in schema.columns):
-        raise HTTPException(
-            status_code=400,
-            detail="type de géométrie indéterminé : le flux ne produit aucune géométrie non nulle",
+        raise ApiError(
+            400,
+            ErrorCode.TYPE_DE_G_OM_TRIE_IND_TERMIN_LE_FLUX_NE_PRODUIT_AUCUNE_G_OM_TRIE,
+            "type de géométrie indéterminé : le flux ne produit aucune géométrie non nulle",
         )
     try:
         columns = [
@@ -427,7 +439,7 @@ def create_pipeline_target_collection_route(
             if n not in _RESERVED_TARGET_COLUMNS
         ]
     except ValueError as exc:  # nom de colonne trop long ou réservé
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise ApiError(400, ErrorCode.INVALID_COLUMN_NAME, str(exc)) from exc
     geometry_type = kinds.pop() if kinds else None
     target = create_empty_collection(
         session,
@@ -536,7 +548,7 @@ def trigger_pipeline_webhook_route(
     bearer remplace entièrement l'authentification OIDC pour cette route
     précise. GAP-24, SP-53."""
     if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="missing bearer token")
+        raise ApiError(401, ErrorCode.MISSING_BEARER_TOKEN, "missing bearer token")
     raw_token = authorization.removeprefix("Bearer ")
     run_id = trigger_pipeline_by_webhook_service(
         session,

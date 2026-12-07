@@ -4,7 +4,6 @@
 import pytest
 
 from app.i18n_core import (
-    error_code,
     negotiate_locale,
     normalize_locale,
     tr,
@@ -34,12 +33,6 @@ def test_translate_detail_known_pattern_and_unknown_passthrough():
     assert translate_detail("something never catalogued", "fr") == "something never catalogued"
     assert translate_detail("tile not found", "en") == "tile not found"
     assert translate_detail("tile not found", None) == "tile not found"
-
-
-def test_error_code_is_a_stable_slug_of_the_source_detail():
-    assert error_code("tile not found") == "tile_not_found"
-    assert error_code("bbox must be minx,miny,maxx,maxy") == "bbox_must_be_minx_miny_maxx_maxy"
-    assert error_code("") == "error"
 
 
 def test_translate_title_uses_http_phrase():

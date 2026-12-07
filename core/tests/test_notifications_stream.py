@@ -52,6 +52,7 @@ def test_stream_limits_per_user(monkeypatch):
         assert stream.try_acquire(tenant.id, user.id)
     res = client.get("/v1/notifications/stream")
     assert res.status_code == 429
+    assert res.json()["code"] == "too_many_notification_streams"
     assert res.headers["retry-after"] == "10"
     assert stream.try_acquire(tenant.id, other.id)  # un autre utilisateur n'est pas bloqué
 

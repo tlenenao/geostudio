@@ -4,9 +4,10 @@ direct navigateur→bucket (arbitrage A6 — le cœur ne doit pas être sur le
 chemin des octets pour les uploads de données) et lecture par le worker."""
 
 import logging
-import os
 
 from botocore.exceptions import ClientError
+
+from app.settings import get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -84,7 +85,7 @@ def ensure_uploads_bucket(client, bucket: str, *, expire_days: int | None = None
 def require_public_s3_endpoint() -> None:
     """REV-315 : hors CORE_ENV=development, S3_PUBLIC_ENDPOINT_URL vide signerait
     des liens vers http://minio:9000, injoignable du navigateur — échec au démarrage."""
-    if os.environ.get("CORE_ENV") != "development" and not os.environ.get("S3_PUBLIC_ENDPOINT_URL"):
+    if get_settings().core_env != "development" and not get_settings().s3_public_endpoint_url:
         raise RuntimeError(
             "S3_PUBLIC_ENDPOINT_URL est vide : les liens présignés pointeraient sur l'hôte "
             "interne (minio:9000). Renseignez l'URL publique du stockage (cf. .env.example) "
@@ -100,13 +101,13 @@ def _signing_client(client):
     le réécrire après coup. S3_PUBLIC_ENDPOINT_URL absent = comportement
     historique (client passé tel quel). Signer ne fait aucun appel réseau.
     """
-    public = os.environ.get("S3_PUBLIC_ENDPOINT_URL")
+    public = get_settings().s3_public_endpoint_url
     if not public:
         return client
     return make_s3_client(
         endpoint_url=public,
-        access_key=os.environ["S3_ACCESS_KEY"],
-        secret_key=os.environ["S3_SECRET_KEY"],
+        access_key=get_settings().required("s3_access_key"),
+        secret_key=get_settings().required("s3_secret_key"),
     )
 
 
@@ -160,7 +161,7 @@ class ObjectTooLarge(Exception):
 
 
 def max_upload_bytes() -> int:
-    return int(os.environ.get("CORE_UPLOAD_MAX_BYTES") or 512 * 1024 * 1024)
+    return get_settings().core_upload_max_bytes
 
 
 def download_object(client, *, bucket: str, key: str, max_bytes: int | None = None) -> bytes:

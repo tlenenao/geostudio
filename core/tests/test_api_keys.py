@@ -25,10 +25,10 @@ from app.users.repository import get_or_create_user, set_user_role
 
 
 @pytest.fixture()
-def env(monkeypatch):
+def env(core_db, monkeypatch):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")  # jeton non-clé -> mockuser
     monkeypatch.setenv("CORE_ENV", "development")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -321,7 +321,7 @@ def test_scopes_cannot_exceed_creator_privileges(env):
         ("post", "/v1/compliance/tenants/t1/purge"),
     ],
 )
-def test_sensitive_routes_refuse_an_api_key(env, method, path, monkeypatch):
+def test_sensitive_routes_refuse_an_api_key(core_db, env, method, path, monkeypatch):
     # AUD-094 : jumelles de forbid_api_key, même avec une clé admin valide.
     _client, Session, (_, admin_id, _) = env
     from app.main import create_app

@@ -7,17 +7,18 @@ un widget d'extension)."""
 
 import json
 import logging
-import os
 from pathlib import Path
 
-from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.configs.document_validation import document_warnings, widget_nodes
 from app.configs.repository import ConfigRead
 from app.configs.schemas import BuilderConfig
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.extensions.models import Extension
+from app.settings import get_settings
 
 _logger = logging.getLogger(__name__)
 
@@ -34,7 +35,7 @@ def widget_type_errors(session: Session, config: BuilderConfig, *, tenant_id: st
     layouts = ([config.layout] if config.layout else []) + [p.layout for p in config.pages]
     nodes = widget_nodes([lay.model_dump() for lay in layouts])
     known = BUILTIN_WIDGET_TYPES
-    if os.environ.get("CORE_AUTH_MODE", "oidc") == "mock":
+    if get_settings().core_auth_mode == "mock":
         known = known | EXAMPLE_WIDGET_TYPES
     unknown = [n for n in nodes if n["widget"] not in known]
     if not unknown:
@@ -58,7 +59,7 @@ def widget_type_errors(session: Session, config: BuilderConfig, *, tenant_id: st
 def validate_widget_types(session: Session, config: BuilderConfig, *, tenant_id: str) -> None:
     errs = widget_type_errors(session, config, tenant_id=tenant_id)
     if errs:
-        raise HTTPException(status_code=422, detail="; ".join(errs))
+        raise ApiError(422, ErrorCode.INVALID_WIDGET_CONFIG, "; ".join(errs))
 
 
 def with_warnings(session: Session, read: ConfigRead, *, tenant_id: str) -> ConfigRead:

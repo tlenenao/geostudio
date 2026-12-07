@@ -8,13 +8,13 @@ existants (runs, imports, exports…). Toutes les files sont couvertes (`export`
 même si la tâche elle-même tourne sur `etl`."""
 
 import logging
-import os
 
 from procrastinate.jobs import Status
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.jobs import app
+from app.settings import get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +74,7 @@ _PURGE_FINISHED_JOBS_SQL = text(
 
 def jobs_retention_days() -> int:
     """`CORE_JOBS_RETENTION_DAYS` (défaut 30) ; 0 désactive la purge."""
-    return int(os.environ.get("CORE_JOBS_RETENTION_DAYS", "30"))
+    return get_settings().core_jobs_retention_days
 
 
 def purge_finished_jobs(

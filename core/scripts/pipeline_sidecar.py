@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Point d'entrée réel du sidecar desktop-etl (Phase E, design §2/§4).
-Diffère de scripts/pipeline_sidecar_spike.py (spike de gel PyInstaller
-D1, jamais mis à jour pour rester une preuve isolée) : ce script sert
-l'API loopback complète (app.pipelines.sidecar.app), pas un seul appel de
+Successeur du spike PyInstaller (retiré au gel de desktop-etl, v0.4) : ce
+script sert l'API loopback complète (app.pipelines.sidecar.app), pas un seul appel de
 contrôle. Gelé en binaire PyInstaller en Phase F/G, pas ici.
 
 Handshake avec le futur process parent (Tauri, Phase G) : la toute
@@ -49,6 +48,9 @@ def main(argv: list[str] | None = None) -> int:
     # Actif par défaut côté sidecar desktop, jamais côté cœur (design §3) ; posé au niveau du
     # process, pas dans create_sidecar_app (REV-328).
     os.environ["CORE_PIPELINE_FILE_IO_ENABLED"] = "true"
+    from app.settings import reset_settings
+
+    reset_settings()  # le cache a pu être rempli par les imports de app.* (CORE-06)
 
     app = create_sidecar_app(base_uri=base_uri, token=token)
 

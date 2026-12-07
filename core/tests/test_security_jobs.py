@@ -24,8 +24,8 @@ def _csp_directives(header_value: str) -> dict[str, list[str]]:
     return directives
 
 
-def _make_session():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _make_session(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     return make_session_factory(engine)
 
@@ -79,13 +79,13 @@ def test_render_dynamic_conf_empty_allowlist_still_has_self():
     assert "default-src 'self'" in headers["Content-Security-Policy"]
 
 
-def test_refresh_csp_dynamic_conf_task_writes_the_rendered_file(tmp_path, monkeypatch):
+def test_refresh_csp_dynamic_conf_task_writes_the_rendered_file(core_db, tmp_path, monkeypatch):
     """Reprend le patron exact de test_report_sweep.py
     (monkeypatch.setattr(module, "_session_factory", lambda: Session)) —
     pas de marqueur postgis : la tâche ne fait qu'agréger des tables
     relationnelles simples (cf. test_security_service.py) et écrire un
     fichier, aucune fonctionnalité spécifique à PostGIS."""
-    Session = _make_session()
+    Session = _make_session(core_db)
     monkeypatch.setattr(security_jobs, "_session_factory", lambda: Session)
     target = tmp_path / "dynamic-conf.yml"
     monkeypatch.setenv("CORE_CSP_MODE", "enforce")
@@ -98,11 +98,13 @@ def test_refresh_csp_dynamic_conf_task_writes_the_rendered_file(tmp_path, monkey
     assert "Content-Security-Policy" in target.read_text()
 
 
-def test_refresh_csp_dynamic_conf_task_is_a_noop_without_the_traefik_volume(tmp_path, monkeypatch):
+def test_refresh_csp_dynamic_conf_task_is_a_noop_without_the_traefik_volume(
+    core_db, tmp_path, monkeypatch
+):
     """AUD-030 : en Helm il n'y a ni Traefik ni volume /csp-dynamic ; le
     makedirs à la racine d'un conteneur non-root échouait toutes les 5 min,
     soit un job en échec permanent (et l'alerte ops-jobs-failed)."""
-    Session = _make_session()
+    Session = _make_session(core_db)
     monkeypatch.setattr(security_jobs, "_session_factory", lambda: Session)
     target = tmp_path / "absent" / "dynamic-conf.yml"
     monkeypatch.setattr(security_jobs, "CSP_DYNAMIC_CONF_PATH", str(target))
@@ -144,9 +146,9 @@ def test_rendered_conf_is_valid_yaml_with_two_middlewares_and_directives():
     assert any(tok == "https://t.example" for tok in embed.replace(";", " ").split())
 
 
-def test_refresh_writes_atomically(tmp_path, monkeypatch):
+def test_refresh_writes_atomically(core_db, tmp_path, monkeypatch):
     # AUD-089 : Traefik ne doit jamais lire un fichier à moitié écrit.
-    Session = _make_session()
+    Session = _make_session(core_db)
     monkeypatch.setattr(security_jobs, "_session_factory", lambda: Session)
     target = tmp_path / "dynamic-conf.yml"
     monkeypatch.setattr(security_jobs, "CSP_DYNAMIC_CONF_PATH", str(target))

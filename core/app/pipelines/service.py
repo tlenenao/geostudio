@@ -20,6 +20,8 @@ from app.audit.writer import write_audit
 from app.configs import repository as configs_repo
 from app.configs.pipeline_params import PipelineParamError, resolve_params
 from app.configs.repository import ConfigRead
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.items import repository as items_repo
 from app.jobs.common import resolve_owner_user
 from app.jobs.defer import defer_resilient
@@ -36,15 +38,15 @@ from app.users.models import User
 def require_pipeline_access(session: Session, *, user: User, item_id: str, action: str) -> None:
     facts = items_repo.get_access_facts(session, tenant_id=user.tenant_id, item_id=item_id)
     if facts is None or not can(session, user_id=user.id, action="read", item=facts):
-        raise HTTPException(status_code=404, detail="pipeline not found")
+        raise ApiError(404, ErrorCode.PIPELINE_NOT_FOUND, "pipeline not found")
     if action != "read" and not can(session, user_id=user.id, action=action, item=facts):
-        raise HTTPException(status_code=403, detail="not allowed")
+        raise ApiError(403, ErrorCode.NOT_ALLOWED, "not allowed")
 
 
 def require_pipeline_config(session: Session, item_id: str) -> ConfigRead:
     config = configs_repo.get_config_by_item(session, item_id)
     if config is None or config.config.kind != "pipeline":
-        raise HTTPException(status_code=404, detail="pipeline not found")
+        raise ApiError(404, ErrorCode.PIPELINE_NOT_FOUND, "pipeline not found")
     return config
 
 
@@ -115,7 +117,7 @@ def run_pipeline_service(
     try:
         values = resolve_params(payload.parameters, params)
     except PipelineParamError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise ApiError(422, ErrorCode.INVALID_PIPELINE_PARAMS, str(exc)) from exc
     if idempotency_key is not None:
         # AUD-084 : un événement rejoué (même clé) renvoie le run déjà créé, avant le garde 409.
         existing = pipelines_repo.find_run_by_idempotency_key(
@@ -146,9 +148,10 @@ def run_pipeline_service(
         if isinstance(exc, IntegrityError):
             raise
         # REV-310 : REST, MCP (HTTPException -> ValueError) et webhook partagent ce garde.
-        raise HTTPException(
-            status_code=409,
-            detail="Une exécution de ce pipeline est déjà en cours ou en file d'attente.",
+        raise ApiError(
+            409,
+            ErrorCode.UNE_EX_CUTION_DE_CE_PIPELINE_EST_D_J_EN_COURS_OU_EN_FILE_D_ATTEN,
+            "Une exécution de ce pipeline est déjà en cours ou en file d'attente.",
             headers={"Retry-After": "60"},
         ) from None
     write_audit(
@@ -184,24 +187,25 @@ def retry_pipeline_run_service(
     (une 2e reprise concurrente reçoit 409)."""
     run = pipelines_repo.get_run(session, tenant_id=user.tenant_id, run_id=run_id)
     if run is None:
-        raise HTTPException(status_code=404, detail="run not found")
+        raise ApiError(404, ErrorCode.RUN_NOT_FOUND, "run not found")
     item_id = run.pipeline_item_id
     require_pipeline_access(session, user=user, item_id=item_id, action="write")
     config = require_pipeline_config(session, item_id)
     require_data_manage_if_pipeline_writes_dataset(session, user, config)
     if run.status != "failed":
-        raise HTTPException(
-            status_code=409, detail=f"run is {run.status}, only a failed run can be retried"
+        raise ApiError(
+            409,
+            ErrorCode.RUN_IS_ONLY_A_FAILED_RUN_CAN_BE_RETRIED,
+            f"run is {run.status}, only a failed run can be retried",
         )
     appenders = config.config.pipeline.append_writers() if config.config.pipeline else []
     if appenders:
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                f"Reprise/rejeu refusé : le writer {', '.join(appenders)} a un effet externe "
-                "non idempotent (renverrait les messages déjà partis). "
-                "Relancez une exécution complète."
-            ),
+        raise ApiError(
+            409,
+            ErrorCode.REPRISE_REJEU_REFUS_LE_WRITER_A_UN_EFFET_EXTERNE_NON_IDEMPOTENT_,
+            f"Reprise/rejeu refusé : le writer {', '.join(appenders)} a un effet externe "
+            "non idempotent (renverrait les messages déjà partis). "
+            "Relancez une exécution complète.",
         )
     # Les writers sont toujours rejoués (C1) : leurs stats de l'échec ne sont pas reprises.
     nodes = config.config.pipeline.nodes if config.config.pipeline else []
@@ -218,9 +222,10 @@ def retry_pipeline_run_service(
             else {k: v for k, v in (run.node_stats or {}).items() if k not in writer_ids},
         )
     except pipelines_repo.PipelineRunActive:
-        raise HTTPException(
-            status_code=409,
-            detail="Une exécution de ce pipeline est déjà en cours ou en file d'attente.",
+        raise ApiError(
+            409,
+            ErrorCode.UNE_EX_CUTION_DE_CE_PIPELINE_EST_D_J_EN_COURS_OU_EN_FILE_D_ATTEN,
+            "Une exécution de ce pipeline est déjà en cours ou en file d'attente.",
         ) from None
     write_audit(
         session,
@@ -283,7 +288,7 @@ def revoke_webhook_token_service(
     require_pipeline_access(session, user=user, item_id=item_id, action="write")
     token = pipelines_repo.get_webhook_token(session, tenant_id=user.tenant_id, token_id=token_id)
     if token is None or token.pipeline_item_id != item_id:
-        raise HTTPException(status_code=404, detail="webhook token not found")
+        raise ApiError(404, ErrorCode.WEBHOOK_TOKEN_NOT_FOUND, "webhook token not found")
     pipelines_repo.delete_webhook_token(session, token)
     write_audit(
         session,
@@ -317,13 +322,13 @@ def trigger_pipeline_by_webhook_service(
         # 404 dans les deux cas (jeton inconnu OU jeton valide pour un autre
         # pipeline) : ne jamais révéler si le jeton existe mais pour un
         # autre pipeline (spec SP-53 §6.3).
-        raise HTTPException(status_code=404, detail="pipeline not found")
+        raise ApiError(404, ErrorCode.PIPELINE_NOT_FOUND, "pipeline not found")
     try:
         owner = resolve_owner_user(
             session, tenant_id=token.tenant_id, item_id=token.pipeline_item_id
         )
     except LookupError as exc:
-        raise HTTPException(status_code=404, detail="pipeline not found") from exc
+        raise ApiError(404, ErrorCode.PIPELINE_NOT_FOUND, "pipeline not found") from exc
     run_id = run_pipeline_service(
         session,
         user=owner,

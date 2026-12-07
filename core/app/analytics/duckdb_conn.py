@@ -15,12 +15,13 @@ Les valeurs SET ci-dessous viennent de variables d'environnement serveur
 cœur fait déjà confiance à ses propres variables d'environnement (ex.
 CORE_BASE_URL dans app/main.py)."""
 
-import os
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 
 import duckdb
+
+from app.settings import get_settings
 
 
 def open_connection(
@@ -46,13 +47,11 @@ def open_connection(
     )
     # P16.03 : mémoire et débordement disque bornés (valeurs d'environnement
     # serveur, pas d'entrée utilisateur).
-    conn.execute(f"SET memory_limit = '{os.environ.get('CORE_DUCKDB_MEMORY_LIMIT') or '512MB'}'")
-    conn.execute(
-        f"SET max_temp_directory_size = '{os.environ.get('CORE_DUCKDB_MAX_TEMP_SIZE') or '5GB'}'"
-    )
+    conn.execute(f"SET memory_limit = '{get_settings().core_duckdb_memory_limit}'")
+    conn.execute(f"SET max_temp_directory_size = '{get_settings().core_duckdb_max_temp_size}'")
     # P25.01 : threads bornés (comme sql_sandbox) pour qu'une requête HTTP
     # ne monopolise pas tous les coeurs.
-    conn.execute(f"SET threads = {int(os.environ.get('CORE_DUCKDB_THREADS') or 4)}")
+    conn.execute(f"SET threads = {get_settings().core_duckdb_threads}")
     # REV-280g : fuseau fixé à la connexion (TIMESTAMPTZ, DATE_TRUNC, bornes
     # « YYYY-MM-DD ») au lieu de dépendre du fuseau de l'hôte ; aggregate.py le
     # repose par requête, par ceinture.
@@ -61,7 +60,7 @@ def open_connection(
 
 
 def statement_timeout_s() -> float:
-    return float(os.environ.get("CORE_DUCKDB_STATEMENT_TIMEOUT_S") or 30)
+    return get_settings().core_duckdb_statement_timeout_s
 
 
 class StatementTimeout(Exception):

@@ -9,7 +9,6 @@ dans chaque clé), seulement d'un client S3 — même client que app.cdc.main,
 credentials identiques."""
 
 import logging
-import os
 import re
 import time
 from datetime import UTC, datetime
@@ -23,16 +22,17 @@ from app.collections.models import Collection
 from app.db import request_scoped_session
 from app.jobs import app
 from app.jobs.common import session_factory
+from app.settings import get_settings
 
 logger = logging.getLogger(__name__)
 
 
 def _compact(recent_days: int | None) -> None:
-    bucket = os.environ.get("S3_CDC_BUCKET", "geostudio-cdc")
+    bucket = get_settings().s3_cdc_bucket
     client = storage.make_s3_client(
-        endpoint_url=os.environ["S3_ENDPOINT_URL"],
-        access_key=os.environ["S3_ACCESS_KEY"],
-        secret_key=os.environ["S3_SECRET_KEY"],
+        endpoint_url=get_settings().required("s3_endpoint_url"),
+        access_key=get_settings().required("s3_access_key"),
+        secret_key=get_settings().required("s3_secret_key"),
     )
     storage.ensure_cdc_bucket(client, bucket)
     report = compaction.run_compaction_cycle(client, bucket=bucket, recent_days=recent_days)
@@ -48,7 +48,7 @@ def _compact(recent_days: int | None) -> None:
 @app.periodic(cron="*/10 * * * *")
 @app.task(queue="cdc", queueing_lock="run_compaction_cycle_task", lock="cdc_compaction")
 def run_compaction_cycle_task(timestamp: int) -> None:
-    _compact(int(os.environ.get("CORE_CDC_COMPACTION_RECENT_DAYS") or 7))
+    _compact(get_settings().core_cdc_compaction_recent_days)
 
 
 @app.periodic(cron="30 3 1 * *")
@@ -59,7 +59,7 @@ def run_compaction_monthly_task(timestamp: int) -> None:
     éteint par défaut. Sûr sans condition de snapshot : la compaction fusionne des
     fichiers d'une même partition `dt=` sans jamais supprimer de ligne (ni toucher
     `snapshot/`), `_ts` est conservé donc le delta du snapshot est inchangé."""
-    if (os.environ.get("CORE_CDC_COMPACTION_MONTHLY") or "false").lower() not in ("1", "true"):
+    if not get_settings().core_cdc_compaction_monthly:
         return
     _compact(None)
 
@@ -157,13 +157,13 @@ def run_snapshot_cycle_task(timestamp: int) -> None:
     allumé par défaut depuis AUD-013). Tourne dans `worker` (accès base pour lister les
     collections, DuckDB borné par CORE_DUCKDB_*). Pas de notification : tâche
     d'entretien sans propriétaire ; l'échec est journalisé et rejoué au cycle suivant."""
-    if (os.environ.get("CORE_LAKE_SNAPSHOT_ENABLED") or "true").lower() not in ("1", "true"):
+    if not get_settings().core_lake_snapshot_enabled:
         return
-    bucket = os.environ.get("S3_CDC_BUCKET", "geostudio-cdc")
+    bucket = get_settings().s3_cdc_bucket
     endpoint, key, secret = (
-        os.environ["S3_ENDPOINT_URL"],
-        os.environ["S3_ACCESS_KEY"],
-        os.environ["S3_SECRET_KEY"],
+        get_settings().required("s3_endpoint_url"),
+        get_settings().required("s3_access_key"),
+        get_settings().required("s3_secret_key"),
     )
     client = storage.make_s3_client(endpoint_url=endpoint, access_key=key, secret_key=secret)
     with request_scoped_session(session_factory()) as session:
@@ -178,10 +178,10 @@ def run_snapshot_cycle_task(timestamp: int) -> None:
             bucket=bucket,
             collections=collections,
             now_ms=int(time.time() * 1000),
-            min_delta_files=int(os.environ.get("CORE_LAKE_SNAPSHOT_MIN_DELTA_FILES") or 20),
-            keep=max(2, int(os.environ.get("CORE_LAKE_SNAPSHOT_KEEP") or 2)),
-            grace_s=int(os.environ.get("CORE_LAKE_SNAPSHOT_GRACE_S") or 300),
-            max_age_hours=int(os.environ.get("CORE_LAKE_SNAPSHOT_MAX_AGE_HOURS") or 24),
+            min_delta_files=get_settings().core_lake_snapshot_min_delta_files,
+            keep=max(2, get_settings().core_lake_snapshot_keep),
+            grace_s=get_settings().core_lake_snapshot_grace_s,
+            max_age_hours=get_settings().core_lake_snapshot_max_age_hours,
         )
     finally:
         conn.close()

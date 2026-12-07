@@ -10,7 +10,7 @@ from app.main import create_app
 
 
 def test_health_reports_backlog_age_when_worker_is_stopped(
-    monkeypatch, pg_engine_with_procrastinate_schema
+    core_db, monkeypatch, pg_engine_with_procrastinate_schema
 ):
     engine = pg_engine_with_procrastinate_schema
     monkeypatch.setenv("DATABASE_URL", os.environ["CORE_TEST_DATABASE_URL"])
@@ -32,7 +32,7 @@ def test_health_reports_backlog_age_when_worker_is_stopped(
 
 
 def test_health_reports_backlog_age_of_a_job_deferred_without_schedule(
-    monkeypatch, pg_engine_with_procrastinate_schema
+    core_db, monkeypatch, pg_engine_with_procrastinate_schema
 ):
     # Cas réel : un .defer() sans schedule_in laisse scheduled_at NULL — l'âge se lit
     # alors sur l'événement « deferred », sinon un worker arrêté resterait invisible.
@@ -56,7 +56,9 @@ def test_health_reports_backlog_age_of_a_job_deferred_without_schedule(
     assert 590 <= backlog["oldestTodoAgeSeconds"] <= 700
 
 
-def test_health_reports_backlog_per_queue(monkeypatch, pg_engine_with_procrastinate_schema):
+def test_health_reports_backlog_per_queue(
+    core_db, monkeypatch, pg_engine_with_procrastinate_schema
+):
     # REV-317 : un worker arrêté sur UNE file (ex. etl) reste visible quand les
     # workers des autres files tournent — l'âge est ventilé par file.
     engine = pg_engine_with_procrastinate_schema
@@ -83,7 +85,7 @@ def test_health_reports_backlog_per_queue(monkeypatch, pg_engine_with_procrastin
     assert backlog["queues"]["default"]["oldestTodoAgeSeconds"] < 60
 
 
-def test_health_caches_the_backlog_query(monkeypatch):
+def test_health_caches_the_backlog_query(core_db, monkeypatch):
     # /health est anonyme : le COUNT SQL ne doit pas partir à chaque appel.
     calls = []
     monkeypatch.setattr("app.main.jobs_backlog", lambda: calls.append(1) or {"todo": 0})
@@ -93,15 +95,20 @@ def test_health_caches_the_backlog_query(monkeypatch):
     assert len(calls) == 1
 
 
-def test_health_backlog_is_null_when_queue_unreadable(monkeypatch):
-    monkeypatch.setenv("DATABASE_URL", "sqlite+pysqlite:///:memory:")
+def test_health_backlog_is_null_when_queue_unreadable(core_db, monkeypatch):
+    # base joignable mais sans table procrastinate : la base `postgres` du même serveur
+    from sqlalchemy.engine import make_url
+
+    monkeypatch.setenv(
+        "DATABASE_URL", make_url(core_db).set(database="postgres").render_as_string(False)
+    )
     res = TestClient(create_app()).get("/health")
     assert res.status_code == 200
     assert res.json()["status"] == "ok"
     assert res.json()["jobsBacklog"] is None
 
 
-def test_health_reports_unreachable_database_but_stays_alive(monkeypatch):
+def test_health_reports_unreachable_database_but_stays_alive(core_db, monkeypatch):
     # REV-364 g : base morte = `database: "unreachable"`, la liveness reste 200.
     monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://x:y@127.0.0.1:1/none")
     res = TestClient(create_app()).get("/health")

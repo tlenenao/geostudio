@@ -12,7 +12,6 @@ aggregate.metrics values) and transform.join.on column existence are only
 checked at execution time (app.pipelines.expr_validation / runtime) — a bad
 expression fails the run clearly, it never blocks saving the pipeline."""
 
-from fastapi import HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -20,6 +19,8 @@ from app.collections import repository as collections_repo
 from app.configs.pipeline_validation import register_pipeline_node_validator
 from app.configs.schemas import PipelineNode
 from app.configs.secret_usage import assert_secrets_usable, register_secret_usage_checker
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.pipelines.ops.contracts import (
     BINARY_OPS,
     OP_PARAMS,
@@ -48,11 +49,11 @@ _WRITE_OPS = {"writer.collection", "writer.dataset"}
 def _validate_params(node: PipelineNode) -> BaseModel:
     model = OP_PARAMS.get(node.op)
     if model is None:
-        raise HTTPException(status_code=422, detail=f"unknown op '{node.op}'")
+        raise ApiError(422, ErrorCode.UNKNOWN_OP, f"unknown op '{node.op}'")
     try:
         return model.model_validate(node.params)
     except Exception as exc:  # pydantic.ValidationError, reported verbatim
-        raise HTTPException(status_code=422, detail=f"{node.op}: {exc}") from exc
+        raise ApiError(422, ErrorCode.INVALID_PIPELINE_NODE, f"{node.op}: {exc}") from exc
 
 
 def _require_readable_collection(session: Session, *, user: User, collection_id: str) -> None:
@@ -62,7 +63,9 @@ def _require_readable_collection(session: Session, *, user: User, collection_id:
         collection_id=collection_id,
     )
     if collection is None:
-        raise HTTPException(status_code=422, detail=f"collection '{collection_id}' not found")
+        raise ApiError(
+            422, ErrorCode.COLLECTION_NOT_FOUND, f"collection '{collection_id}' not found"
+        )
     readable = can(
         session,
         user_id=user.id,
@@ -73,7 +76,9 @@ def _require_readable_collection(session: Session, *, user: User, collection_id:
     )
     if not readable:
         # Same message as not-found: don't leak collection existence.
-        raise HTTPException(status_code=422, detail=f"collection '{collection_id}' not found")
+        raise ApiError(
+            422, ErrorCode.COLLECTION_NOT_FOUND, f"collection '{collection_id}' not found"
+        )
 
 
 def _require_writable_collection(session: Session, *, user: User, collection_id: str) -> None:
@@ -83,7 +88,9 @@ def _require_writable_collection(session: Session, *, user: User, collection_id:
         collection_id=collection_id,
     )
     if collection is None:
-        raise HTTPException(status_code=422, detail=f"collection '{collection_id}' not found")
+        raise ApiError(
+            422, ErrorCode.COLLECTION_NOT_FOUND, f"collection '{collection_id}' not found"
+        )
     writable = can(
         session,
         user_id=user.id,
@@ -93,7 +100,11 @@ def _require_writable_collection(session: Session, *, user: User, collection_id:
         actor_is_admin=user.acts_as_admin(),
     )
     if not writable or not collection.editable:
-        raise HTTPException(status_code=422, detail=f"collection '{collection_id}' is not writable")
+        raise ApiError(
+            422,
+            ErrorCode.COLLECTION_IS_NOT_WRITABLE,
+            f"collection '{collection_id}' is not writable",
+        )
 
 
 def _secret_names(params: BaseModel) -> list[str | None]:
@@ -116,7 +127,7 @@ register_secret_usage_checker(_secret_usable)
 
 def _validate_node(session: Session, node: PipelineNode, edges: list, user: User) -> None:
     if blocked := blocked_experimental_ops([node.op]):
-        raise HTTPException(status_code=422, detail=experimental_refusal(blocked))
+        raise ApiError(422, ErrorCode.EXPERIMENTAL_OP_DISABLED, experimental_refusal(blocked))
     params = _validate_params(node)
     # REV-331 : l'exécution se fait sous l'identité du propriétaire — l'éditeur qui écrit
     # doit lui-même pouvoir utiliser le secret.
@@ -127,29 +138,33 @@ def _validate_node(session: Session, node: PipelineNode, edges: list, user: User
     if node.op in BINARY_OPS:
         has_primary_edge = any(e.to == node.id and e.role != "secondary" for e in edges)
         if not has_primary_edge:
-            raise HTTPException(
-                status_code=422,
-                detail=f"{node.op}: requires a primary input edge",
+            raise ApiError(
+                422,
+                ErrorCode.REQUIRES_A_PRIMARY_INPUT_EDGE,
+                f"{node.op}: requires a primary input edge",
             )
         collection_id = getattr(params, field)
         if has_secondary_edge and collection_id is not None:
-            raise HTTPException(
-                status_code=422,
-                detail=f"{node.op}: cannot have both '{field}' and a secondary input edge",
+            raise ApiError(
+                422,
+                ErrorCode.CANNOT_HAVE_BOTH_AND_A_SECONDARY_INPUT_EDGE,
+                f"{node.op}: cannot have both '{field}' and a secondary input edge",
             )
         if not has_secondary_edge and collection_id is None:
-            raise HTTPException(
-                status_code=422,
-                detail=f"{node.op}: requires either '{field}' or a secondary input edge",
+            raise ApiError(
+                422,
+                ErrorCode.REQUIRES_EITHER_OR_A_SECONDARY_INPUT_EDGE,
+                f"{node.op}: requires either '{field}' or a secondary input edge",
             )
         if collection_id is not None:
             _require_readable_collection(session, user=user, collection_id=collection_id)
         return
 
     if has_secondary_edge:
-        raise HTTPException(
-            status_code=422,
-            detail=f"{node.op}: does not accept a secondary input edge",
+        raise ApiError(
+            422,
+            ErrorCode.DOES_NOT_ACCEPT_A_SECONDARY_INPUT_EDGE,
+            f"{node.op}: does not accept a secondary input edge",
         )
 
     if field is None:

@@ -8,9 +8,9 @@ on refuse sans rien avoir exécuté. Les downgrades de 0039/0042 gardent en plus
 Registre à compléter par toute migration dont le `downgrade()` détruit des données.
 """
 
-import os
-
 import sqlalchemy as sa
+
+from app.settings import get_settings
 
 ALLOW_ENV = "GEOSTUDIO_ALLOW_DESTRUCTIVE_DOWNGRADE"
 
@@ -103,7 +103,7 @@ DROPPED_COLUMNS: dict[str, tuple[tuple[str, str], ...]] = {
 
 def refuse_destructive_downgrade(connection: sa.Connection, revisions: set[str]) -> None:
     """Lève RuntimeError si le downgrade des `revisions` détruirait des lignes."""
-    if os.environ.get(ALLOW_ENV) == "1":
+    if get_settings().geostudio_allow_destructive_downgrade:
         return
     found: list[str] = []
     for rev in sorted(revisions):

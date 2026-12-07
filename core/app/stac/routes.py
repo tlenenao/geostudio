@@ -10,7 +10,7 @@ import logging
 from datetime import UTC, datetime
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import DBAPIError
@@ -23,6 +23,8 @@ from app.collections.repository import list_visible_collections
 from app.collections.routes import get_introspector, get_readable_collection
 from app.collections.sensitive import unmask_for_owner
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.features.routes import (
     _parse_geom_intersects,
     get_features_repo,
@@ -209,7 +211,9 @@ def _parse_bbox(raw: str | None):
     try:
         return parse_bbox_floats(raw)
     except ValueError:
-        raise HTTPException(status_code=400, detail="bbox must be minx,miny,maxx,maxy") from None
+        raise ApiError(
+            400, ErrorCode.BBOX_MUST_BE_MINX_MINY_MAXX_MAXY, "bbox must be minx,miny,maxx,maxy"
+        ) from None
 
 
 @router.get("/collections/{collection_id}/items", response_class=GeoJSONResponse)
@@ -294,7 +298,7 @@ def get_item(
     with rls(session, col.tenant_id, masked=masked):
         feature = repo.get_feature(session, info, fid=feature_id)
     if feature is None:
-        raise HTTPException(status_code=404, detail="item not found")
+        raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
     return serializers.item(
         base=_base(request),
         collection_id=col.id,
@@ -321,9 +325,13 @@ _SEARCH_PARAMS = {"bbox", "intersects", "datetime", "collections", "ids", "limit
 
 def _check_search(bbox, intersects, ids) -> None:
     if bbox is not None and intersects is not None:
-        raise HTTPException(status_code=400, detail="bbox and intersects are mutually exclusive")
+        raise ApiError(
+            400,
+            ErrorCode.BBOX_AND_INTERSECTS_ARE_MUTUALLY_EXCLUSIVE,
+            "bbox and intersects are mutually exclusive",
+        )
     if ids is not None and len(ids) > MAX_LIMIT:
-        raise HTTPException(status_code=400, detail=f"at most {MAX_LIMIT} ids")
+        raise ApiError(400, ErrorCode.AT_MOST_IDS, f"at most {MAX_LIMIT} ids")
 
 
 def _encode_token(collection_id: str, offset: int) -> str:
@@ -338,15 +346,19 @@ def _decode_token(token: str | None):
         d = json.loads(base64.urlsafe_b64decode(token.encode()))
         return str(d["c"]), int(d["o"])
     except Exception:
-        raise HTTPException(status_code=400, detail="invalid pagination token") from None
+        raise ApiError(
+            400, ErrorCode.INVALID_PAGINATION_TOKEN, "invalid pagination token"
+        ) from None
 
 
 def _parse_dt(value: str):
     try:
         dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
-        raise HTTPException(
-            status_code=400, detail="datetime must be an RFC 3339 instant or interval"
+        raise ApiError(
+            400,
+            ErrorCode.DATETIME_MUST_BE_AN_RFC_3339_INSTANT_OR_INTERVAL,
+            "datetime must be an RFC 3339 instant or interval",
         ) from None
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
@@ -497,8 +509,10 @@ def search_get(
 ):
     unknown = set(request.query_params) - _SEARCH_PARAMS
     if unknown:
-        raise HTTPException(
-            status_code=400, detail=f"unsupported parameter(s): {', '.join(sorted(unknown))}"
+        raise ApiError(
+            400,
+            ErrorCode.UNSUPPORTED_PARAMETER_S,
+            f"unsupported parameter(s): {', '.join(sorted(unknown))}",
         )
     parsed_intersects = _parse_geom_intersects(intersects)
     id_list = ids.split(",") if ids else None
@@ -534,7 +548,9 @@ def search_post(
     masked=Depends(get_masked_for_user),
 ):
     if body.bbox is not None and len(body.bbox) != 4:
-        raise HTTPException(status_code=400, detail="bbox must be minx,miny,maxx,maxy")
+        raise ApiError(
+            400, ErrorCode.BBOX_MUST_BE_MINX_MINY_MAXX_MAXY, "bbox must be minx,miny,maxx,maxy"
+        )
     # même validation GeoJSON que la forme GET (évite une erreur PostGIS en 500)
     parsed_intersects = (
         _parse_geom_intersects(json.dumps(body.intersects)) if body.intersects is not None else None

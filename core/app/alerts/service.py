@@ -23,13 +23,14 @@ séquence avec 3 divergences, fermées ici :
 
 from datetime import UTC, datetime, timedelta
 
-from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.alerts import jobs as alerts_jobs
 from app.alerts import repository as alerts_repo
 from app.alerts.repository import _PENDING_RECLAIM_MINUTES
 from app.configs import repository as configs_repo
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.items import repository as items_repo
 from app.jobs.defer import defer_resilient
 from app.sharing.authorization import can
@@ -39,13 +40,13 @@ from app.users.models import User
 def _require_alert_rule_config(session: Session, item_id: str) -> None:
     config = configs_repo.get_config_by_item(session, item_id)
     if config is None or config.config.kind != "alert":
-        raise HTTPException(status_code=404, detail="alert rule not found")
+        raise ApiError(404, ErrorCode.ALERT_RULE_NOT_FOUND, "alert rule not found")
 
 
 def _require_alert_write_access(session: Session, *, user: User, item_id: str) -> None:
     facts = items_repo.get_access_facts(session, tenant_id=user.tenant_id, item_id=item_id)
     if facts is None or not can(session, user_id=user.id, action="write", item=facts):
-        raise HTTPException(status_code=404, detail="alert rule not found")
+        raise ApiError(404, ErrorCode.ALERT_RULE_NOT_FOUND, "alert rule not found")
 
 
 def evaluate_alert_now_service(session: Session, *, user: User, item_id: str) -> tuple[str, bool]:

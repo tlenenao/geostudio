@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0
-import os
 from functools import lru_cache
 
 import anyio
@@ -8,13 +7,15 @@ from mcp.server.auth.provider import AccessToken, TokenVerifier
 
 from app.jwks import make_jwks_client
 from app.ratelimit.limiter import remember_verified_caller
+from app.settings import get_settings
 
 
 @lru_cache(maxsize=1)
 def _jwks_client() -> jwt.PyJWKClient:
     # Même client borné que app.auth.dependency (app.jwks, SEC-07) ; URL et cache locaux.
-    issuer = os.environ["CORE_OIDC_ISSUER"]
-    jwks_url = os.environ.get("CORE_OIDC_JWKS_URL", f"{issuer}/protocol/openid-connect/certs")
+    s = get_settings()
+    issuer = s.required("core_oidc_issuer")
+    jwks_url = s.core_oidc_jwks_url or f"{issuer}/protocol/openid-connect/certs"
     return make_jwks_client(jwks_url)
 
 
@@ -24,8 +25,9 @@ class KeycloakTokenVerifier(TokenVerifier):
     API is never valid here, and vice versa."""
 
     async def verify_token(self, token: str) -> AccessToken | None:
-        issuer = os.environ["CORE_OIDC_ISSUER"]
-        audience = os.environ.get("CORE_MCP_AUDIENCE", "geostudio-mcp")
+        s = get_settings()
+        issuer = s.required("core_oidc_issuer")
+        audience = s.core_mcp_audience
         try:
             # PyJWKClient fait une requête HTTP synchrone (rafraîchissement JWKS) : hors boucle.
             signing_key = await anyio.to_thread.run_sync(
@@ -67,7 +69,7 @@ class MockTokenVerifier(TokenVerifier):
             # même portée que le copilote réel (GEO-05) : le dev et l'E2E mock écrivent
             scopes=["mcp:write"],
             expires_at=None,
-            resource=os.environ.get("CORE_MCP_AUDIENCE", "geostudio-mcp"),
+            resource=get_settings().core_mcp_audience,
             subject="mock-sub",
             claims={
                 "sub": "mock-sub",
@@ -79,6 +81,6 @@ class MockTokenVerifier(TokenVerifier):
 
 
 def get_token_verifier() -> TokenVerifier:
-    if os.environ.get("CORE_AUTH_MODE", "oidc") == "mock":
+    if get_settings().core_auth_mode == "mock":
         return MockTokenVerifier()
     return KeycloakTokenVerifier()

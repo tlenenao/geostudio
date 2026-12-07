@@ -21,7 +21,7 @@ TILE_PATH = "/v1/collections/demo_incidents/tiles/0/0/0.mvt"
 
 
 @pytest.fixture()
-def pg_app(pg_engine):
+def pg_app(core_db, pg_engine):
     Base.metadata.create_all(pg_engine)
     with pg_engine.begin() as conn:
         conn.execute(text("DROP TABLE IF EXISTS demo_incidents"))
@@ -294,7 +294,7 @@ def test_a_tile_request_disables_jit_transaction_locally(pg_app):
         assert s.execute(sa_text("SHOW jit")).scalar() != "off"
 
 
-def test_tile_omits_sensitive_property_without_privilege(pg_engine):
+def test_tile_omits_sensitive_property_without_privilege(core_db, pg_engine):
     """GAP-22 Task 7 : la propriété marquée sensible ne doit jamais fuiter
     dans le contenu MVT décodé (ici : jamais apparaître comme clé de
     propriété dans le protobuf brut, même patron que
@@ -411,7 +411,7 @@ def test_tile_omits_sensitive_property_without_privilege(pg_engine):
             )
 
 
-def test_a_list_property_appears_as_json_in_the_tile(pg_engine):
+def test_a_list_property_appears_as_json_in_the_tile(core_db, pg_engine):
     """REV-191 §D : ST_AsMVT n'accepte que des propriétés scalaires ; une
     colonne list (text[] introspecté) doit sortir en JSON, pas en array brut
     que ST_AsMVT ne sait pas sérialiser. Table dédiée plutôt que `pg_app`

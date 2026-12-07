@@ -8300,3 +8300,71 @@ intermédiaire v0.6.0 = 1.0-rc) ; plans v0.5 (F, G), v0.6 (H, I, J, K, L) et v1.
   repli silencieux 0.0.0 de `_core_version()` ; test de buckets devenu tautologique ; expiration de
   `security.txt` (2027-12-01) sans rappel ; `type: ignore[attr-defined]` sur `rowcount` (9 sites, cast
   `CursorResult` à généraliser) ; REV-404/405/406 au backlog.
+
+## Couloir OPS — v0.4-C « installation et exploitation » (feuille de route v1.0, 2026-12-06)
+
+Plan `docs/superpowers/plans/2026-12-06-v04-c-installation-exploitation.md`, branche `v1/ops` (worktree),
+20 tâches en subagent-driven-development (base `048b2e43`), revue par tâche puis revue finale de couloir.
+Aucune migration, aucune route du cœur modifiée (régénération OpenAPI/TS sans objet), inventaire de
+fonctionnalités intouché.
+
+- **Livré** : compose de base sur images publiées + surcouche `docker-compose.build.yml` (OPS-04) ;
+  mode mini, TiTiler en profil `raster` (OPS-09) ; plafonds mémoire et préréglages
+  `GEOSTUDIO_SIZE=mini|standard` (OPS-12) ; trois entrées réseau `deploy/ingress/{acme,proxy,tailscale}.yml`,
+  Tailscale optionnel, `COMPOSE_FILE`/`COMPOSE_PROFILES` persistés (OPS-01, D5) ; refus des secrets
+  d'exemple, mot de passe Grafana généré, clé `age` générée, webhook d'alerte obligatoire ou renonciation
+  persistée (OPS-02, OPS-10) ; PITR optionnel chiffré `age`, rétention `PG_WAL_ARCHIVE_RETENTION_DAYS=7`
+  (D9, OPS-08) ; SLO tuiles du cœur, règle test retirée, alerte `ops-service-up` (OPS-11) ; compose
+  épinglé par digest + cosign vérifiés par défaut (OPS-05) ; release GitHub (notes, digests, SBOM, chart
+  Helm OCI) ; `scripts/upgrade.sh` (OPS-07, D14) ; empreintes de données `upgrade_snapshot.py` et job
+  N-1 → N (porte V5) ; installation à froid chronométrée avec login OIDC réel (porte V4, OPS-06) ; drill
+  sur images publiées (OPS-03) ; dédoublonnage de la PR `dev → main` (REV-400), desktop-etl gelé.
+- **Décisions du contrôleur / de Tanguy** : T3 VM 8 Go gardée, ETL 1536 Mo, préréglages mini/standard
+  (Tanguy) ; latences SLO en `noDataState: KeepLast` + `> bool 250` (pas `OK`, panne permanente couverte
+  par `ops-service-up` et 5xx) ; porte `upgrade-test` **consultative** par défaut, bloquante seulement avec
+  `vars.UPGRADE_GATE_BLOCKING=true` après un premier vert ; compose PITR épinglé séparé
+  (`docker-compose.pitr-digests.yml`, pas de `pg-wal-ship` fantôme sans PITR) ; **écart accepté** :
+  l'identité cosign de l'installeur accepte `refs/heads/main` en plus de `refs/tags/v*` (une image déjà
+  signée par `publish-edge` n'est pas re-signée par la release, `sign-image.sh` évitant le 409 Rekor) ;
+  `release: published` ne se déclenche pas pour une Release créée par `GITHUB_TOKEN` → `release.yml`
+  dispatche explicitement `cold-install.yml` ; `dev-push-verdict` reprend le verdict du run push de `dev`.
+- **Défauts trouvés en revue par tâche (corrigés)** : T1 Critical (`drill.sh` sans `GEOSTUDIO_VERSION`
+  ni surcouche de build) + rejeux/remise à zéro sur ghcr au lieu de HEAD ; T2 terrain 3D dépendant de
+  TiTiler hors profil ; T5 relance sans reprise d'état, consommateurs `-f` sans surcouche ; T6 Helm
+  `otel-lgtm` en admin/admin + anonyme Admin ; T7 clé `age` affichée trop tard, test Helm des images cassé
+  par T1 (masqué par le skip faute de `helm` local) ; T8 4 Important (relance retirant la surcouche PITR,
+  aucune purge WAL, archivage non atomique, archive en clair) puis re-revue : `mc mirror --remove`
+  effaçant le hors-site, `pg-wal-ship` mort sans alerte, tests de `base-backup`/`health` absents, purge
+  hors site bloquée au premier échec ; T9 `or vector(0)` masquant NoData ; T10 série 2xx double forme
+  (alerte persistante ~5 min) ; T11 `pg-wal-ship` fantôme, digests périmés après montée ; T12 release
+  échouant après publication sans section de CHANGELOG ; T13 `.prev` supprimés avant le pull, relance
+  post-`up` ressauvegardant la base migrée ; T14 `string_agg` trié (plantage > ~33 M lignes → somme
+  commutative de md5), rôle soumis à RLS (porte V5 vide), `VOLATILE` non calibrée ; T15 porte bloquant
+  toute release sans rodage, rc → final refusé par `sort -V`, `--abandon` effaçant la trace de la
+  sauvegarde ; T17 cold-install jamais déclenché après release.
+- **Clôture (T20)** : commit `fix(ci)` séparé pour les mineurs T18/T19 — PR de fork nommée `dev` ne saute
+  plus la CI (`head.repo.full_name == github.repository`), `gh run list` transitoire réessayé dans la
+  boucle de `dev-push-verdict`, erreurs de `pull` du drill visibles, `DRILL_IMAGE_TAG`/`DRILL_BUILD`
+  documentés au runbook de restauration.
+- **Portes rejouées** : 6 fichiers de tests du couloir (`test_deployability`, `test_install_script`,
+  `test_upgrade_script`, `test_upgrade_snapshot`, `test_release_workflows`, `test_ci_workflows`) 414 passés
+  0 skip ; ruff, lint-imports, actionlint, shellcheck (0 avertissement), `compose config` des 5
+  combinaisons, eslint de `cold-install.spec.ts` verts. Pas de suite complète (règle RAM du couloir).
+- **État des OPS (piège n°12 : un job CI jamais exécuté = partiel)** : OPS-02, OPS-10, OPS-11 fermés
+  (installeur et règles testés ; nom de métrique `httpcheck_status` mesuré) ; OPS-01 (TLS ACME par point
+  d'entrée non rejoué), OPS-03, OPS-04, OPS-05, OPS-06, OPS-07 partiels jusqu'au premier run réel
+  (REV-407) ; OPS-12 partiel (plafonds keycloak/postgres raisonnés, non mesurés) ; REV-400 requalifiée
+  partielle (`dev-push-verdict` jamais exécuté).
+- **Actions propriétaire** (REV-408) : `dev-push-verdict` dans les checks requis de `main` ;
+  `UPGRADE_GATE_BLOCKING=true` après le premier vert ; paquets GHCR `geostudio-*` et `charts/geostudio`
+  publics.
+- **Reliquats** : premier run des trois workflows et hypothèses CI (REV-407) ; mineurs non traités
+  (REV-409) : refus des secrets d'exemple après les questions, `.env` ancien sans
+  `CORE_SECRETS_MASTER_KEY`, garde de version absente d'un `up` direct, `pin_pitr_overlay` sans section
+  `backup:`, regexp large de `sign-image.sh`/`check_published_images.py`, `--extend.query-path`
+  déprécié, `rescue` Ansible sans `unreachable`, `ops-service-up` sans jumelle Helm ni sonde
+  worker/cdc-worker, tests d'échange/annulation md5 et exhaustivité sur schéma réel absents, entrées
+  `edge` de `--allow` non documentées, `retries: 2` Playwright de l'installation à froid, issue commune
+  aux deux jobs d'installation à froid. Sonde Keycloak (port 9000) attendue du couloir sécurité.
+  `CLAUDE.md` § Commandes : la liste des « 11 services par défaut » doit remplacer `titiler` (désormais
+  profil `raster`) par `minio-data-init`.

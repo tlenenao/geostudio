@@ -12,3 +12,6 @@ test-results/
 .audit-results/
 .replay-results/
 .hypothesis/
+docker-compose.digests.yml
+docker-compose.pitr-digests.yml
+.upgrade-in-progress

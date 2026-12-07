@@ -229,7 +229,9 @@ def test_images_are_released_multiarch_images_pinned_to_the_env_version(docs):
     ).group(1)
     chart = yaml.safe_load((CHART / "Chart.yaml").read_text())
     assert chart["appVersion"] == env_version, "Chart.appVersion doit suivre GEOSTUDIO_VERSION"
-    prod = (REPO / "docker-compose.prod.yml").read_text()
+    prod = (REPO / "docker-compose.yml").read_text() + (
+        REPO / "docker-compose.prod.yml"
+    ).read_text()
     for suffix, img in [
         ("core", "core"),
         ("worker", "core"),
@@ -266,6 +268,17 @@ def test_otel_lgtm_data_volume_and_version_wiring():
     vol = _deployment(claimed, "otel-lgtm")["spec"]["template"]["spec"]["volumes"][0]
     assert vol["persistentVolumeClaim"] == {"claimName": "lgtm"}
     assert _rendered_env(render("image.tag=v7.7.7"), "worker")[0]["GEOSTUDIO_VERSION"] == "v7.7.7"
+
+
+def test_otel_lgtm_grafana_is_not_default_admin_nor_anonymous():
+    """Revue T6 : sans env, Grafana restait admin/admin avec accès anonyme Admin."""
+    c = _deployment(render("observability.enabled=true"), "otel-lgtm")["spec"]["template"]["spec"][
+        "containers"
+    ][0]
+    env = {e["name"]: e for e in c["env"]}
+    ref = env["GF_SECURITY_ADMIN_PASSWORD"]["valueFrom"]["secretKeyRef"]
+    assert ref == {"name": "gs-secrets", "key": "GRAFANA_ADMIN_PASSWORD"}
+    assert env["GF_AUTH_ANONYMOUS_ENABLED"]["value"] == "false"
 
 
 def test_cors_allows_the_shell_host_when_core_has_its_own_api_host():
@@ -343,14 +356,19 @@ def test_cdc_worker_replicas_are_safe_thanks_to_leader_election():
     assert d["spec"]["strategy"]["rollingUpdate"]["maxSurge"] == 0
 
 
-def test_core_ha_defaults_two_replicas_with_pdb_and_shared_limiter():
+def test_core_defaults_to_a_single_replica():
+    """CORE-08 (feuille de route v1.0, § 4) : mono-réplica supporté en 1.0 ; l'anti-rejeu de la
+    preuve de travail, les baux SSE et les points de reprise de pipeline sont des états de
+    processus. N réplicas restent possibles par surcharge explicite, hors support."""
     docs = render()
-    assert _deployment(docs, "core")["spec"]["replicas"] == 2
-    (pdb,) = [d for d in docs if d["kind"] == "PodDisruptionBudget"]
+    assert _deployment(docs, "core")["spec"]["replicas"] == 1
+    assert not [d for d in docs if d["kind"] == "PodDisruptionBudget"]
+    ha = render("core.replicas=2")
+    assert _deployment(ha, "core")["spec"]["replicas"] == 2
+    (pdb,) = [d for d in ha if d["kind"] == "PodDisruptionBudget"]
     assert pdb["spec"]["minAvailable"] == 1
-    plain, _ = _rendered_env(docs, "core")
+    plain, _ = _rendered_env(ha, "core")
     assert plain["CORE_RATELIMIT_BACKEND"] == "postgres"
-    assert not [d for d in render("core.replicas=1") if d["kind"] == "PodDisruptionBudget"]
 
 
 def test_ingress_requires_hosts():

@@ -26,8 +26,8 @@ def admin_tools_env(monkeypatch):
 
 
 @pytest.fixture()
-def env():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def env(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     session_factory = make_session_factory(engine)
     with session_factory() as s:
@@ -73,7 +73,7 @@ def env():
     return TestClient(app), use_as, admin_id, member_id, session_factory
 
 
-def test_routes_absent_when_disabled(monkeypatch):
+def test_routes_absent_when_disabled(core_db, monkeypatch):
     monkeypatch.setenv("CORE_ADMIN_TOOLS_ENABLED", "false")
     client = TestClient(create_app())
     response = client.post("/v1/admin-tools/launch/titiler")
@@ -269,7 +269,7 @@ def test_session_redirects_to_gateway_origin_when_configured(env, monkeypatch):
 
 def test_instance_status_requires_privilege_and_degrades_per_probe(env):
     """P17.07 (j09-009) : 403 sans privilège ; sinon chaque sonde échoue seule
-    (SQLite en test : ni pg_replication_slots ni procrastinate_jobs)."""
+    (S3 injoignable en test ; les sondes Postgres répondent sur la base réelle)."""
     client, use_as, admin_id, member_id, _sf = env
     use_as(member_id)
     assert client.get("/v1/instance/status").status_code == 403
@@ -277,8 +277,8 @@ def test_instance_status_requires_privilege_and_degrades_per_probe(env):
     body = client.get("/v1/instance/status").json()
     assert body["postgres"]["ok"] is True
     assert body["s3"]["ok"] is False
-    assert body["cdc"]["ok"] is False
-    assert body["jobs"]["ok"] is False
+    assert body["cdc"]["ok"] is True
+    assert body["jobs"]["ok"] is True
 
 
 def test_instance_status_reports_minio_console_published(env, monkeypatch):

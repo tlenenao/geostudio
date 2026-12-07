@@ -2,7 +2,7 @@
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -27,6 +27,8 @@ from app.auth.dependency import (
     is_tileset3d_enabled,
 )
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.roles.guards import (
     require_privilege,
     require_privileges_within_ceiling,
@@ -148,7 +150,7 @@ def put_preferences(
         try:
             ZoneInfo(body.timezone)
         except (ZoneInfoNotFoundError, ValueError) as exc:
-            raise HTTPException(status_code=422, detail="unknown timezone") from exc
+            raise ApiError(422, ErrorCode.UNKNOWN_TIMEZONE, "unknown timezone") from exc
     user.locale = body.locale
     user.timezone = body.timezone
     session.flush()
@@ -238,12 +240,12 @@ def patch_user(
         select(User).where(User.tenant_id == user.tenant_id, User.id == user_id)
     )
     if target is None:
-        raise HTTPException(status_code=404, detail="user not found")
+        raise ApiError(404, ErrorCode.USER_NOT_FOUND, "user not found")
     if target.erased_at is not None:
-        raise HTTPException(status_code=409, detail="user already erased")
+        raise ApiError(409, ErrorCode.USER_ALREADY_ERASED, "user already erased")
     new_role = get_role(session, tenant_id=user.tenant_id, role_id=body.roleId)
     if new_role is None:
-        raise HTTPException(status_code=400, detail="role not found")
+        raise ApiError(400, ErrorCode.ROLE_NOT_FOUND, "role not found")
     require_privileges_within_ceiling(session, user, new_role.privileges)
     needed = [Privilege.ADMIN_USERS_MANAGE.value, Privilege.ADMIN_ROLES_MANAGE.value]
     current_role = get_role(session, tenant_id=user.tenant_id, role_id=target.role_id)
@@ -262,8 +264,10 @@ def patch_user(
                 )
                 == 1
             ):
-                raise HTTPException(
-                    status_code=409, detail="cannot leave the tenant without an admin"
+                raise ApiError(
+                    409,
+                    ErrorCode.CANNOT_LEAVE_THE_TENANT_WITHOUT_AN_ADMIN,
+                    "cannot leave the tenant without an admin",
                 )
     # REV-366 : les clés d'API suivent le rôle courant de leur créateur ; si le nouveau rôle
     # perd des privilèges, elles sont révoquées (le créateur en recrée sous son nouveau rôle).
@@ -290,5 +294,5 @@ def patch_user(
         select(User).where(User.tenant_id == user.tenant_id, User.id == user_id)
     )
     if target is None:  # pragma: no cover - existence already proven above
-        raise HTTPException(status_code=404, detail="user not found")
+        raise ApiError(404, ErrorCode.USER_NOT_FOUND, "user not found")
     return _user_json(target, new_role.slug)

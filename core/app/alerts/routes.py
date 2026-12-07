@@ -3,7 +3,7 @@
 update/delete of the rule itself are handled entirely by the generic
 /configs routes (app.configs.routes) — nothing bespoke needed there."""
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -12,6 +12,8 @@ from app.alerts.service import evaluate_alert_now_service
 from app.auth.dependency import get_current_user
 from app.configs import repository as configs_repo
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.items import repository as items_repo
 from app.sharing.authorization import can
 from app.users.models import User
@@ -67,7 +69,7 @@ def list_alerts_for_dataset(
 def _require_alert_read_access(session: Session, *, user: User, item_id: str) -> None:
     facts = items_repo.get_access_facts(session, tenant_id=user.tenant_id, item_id=item_id)
     if facts is None or not can(session, user_id=user.id, action="read", item=facts):
-        raise HTTPException(status_code=404, detail="alert rule not found")
+        raise ApiError(404, ErrorCode.ALERT_RULE_NOT_FOUND, "alert rule not found")
 
 
 class EvaluateAlertResponse(BaseModel):

@@ -12,7 +12,6 @@ rendu) plutôt que de faire planter le sweep ou de rendre silencieusement
 avec des droits élevés."""
 
 import logging
-import os
 from datetime import UTC, datetime
 
 from sqlalchemy import select
@@ -39,6 +38,7 @@ from app.jobs.common import notify_best_effort, resolve_owner_user
 from app.jobs.common import session_factory as _session_factory
 from app.reports import repository as reports_repo
 from app.reports.ctx import encode_analytics_context
+from app.settings import get_settings
 from app.sharing.authorization import can
 from app.users.models import User
 from app.users.repository import user_locale, user_timezone
@@ -314,7 +314,7 @@ _NOTIFICATION_URL_TTL_SECONDS = 604_800
 def _presigned_url_for_job(job) -> str | None:
     if job.status != "done" or not job.result_key:
         return None
-    bucket = os.environ.get("S3_EXPORTS_BUCKET", "geostudio-exports")
+    bucket = get_settings().s3_exports_bucket
     return generate_presigned_get_url(
         s3_client_from_env(),
         bucket=bucket,

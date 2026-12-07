@@ -27,7 +27,6 @@ vivante ET s'il a plus de `GRACE` (la ligne est insérée avant/après l'objet
 selon le flux ; le délai couvre les courses et les restaurations)."""
 
 import logging
-import os
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
@@ -44,6 +43,7 @@ from app.items.models import Item
 from app.mapicons.models import MapIcon
 from app.public_submit.models import Submission, SubmissionFile
 from app.raster.models import RasterAsset, RasterJob
+from app.settings import get_settings
 from app.terrain3d.models import Terrain3DJob
 from app.tileset3d.models import Tileset3DJob
 
@@ -199,14 +199,14 @@ def sweep_orphan_job_objects(
     session: Session, s3, *, now: datetime | None = None, limit: int = MAX_DELETIONS_PER_PASS
 ) -> int:
     cutoff = (now or datetime.now(UTC)) - GRACE
-    exports = os.environ.get("S3_EXPORTS_BUCKET", "geostudio-exports")
-    appexports = os.environ.get("S3_APPEXPORTS_BUCKET", "geostudio-appexports")
-    uploads = os.environ.get("S3_UPLOADS_BUCKET", "geostudio-uploads")
-    attachments = os.environ.get("S3_ATTACHMENTS_BUCKET", "geostudio-attachments")
-    mapicons = os.environ.get("S3_MAPICONS_BUCKET", "geostudio-mapicons")
-    tileset3d = os.environ.get("S3_TILESET3D_BUCKET", "geostudio-tileset3d")
-    terrain3d = os.environ.get("S3_TERRAIN3D_BUCKET", "geostudio-terrain3d")
-    raster = os.environ.get("S3_RASTER_BUCKET", "geostudio-raster")
+    exports = get_settings().s3_exports_bucket
+    appexports = get_settings().s3_appexports_bucket
+    uploads = get_settings().s3_uploads_bucket
+    attachments = get_settings().s3_attachments_bucket
+    mapicons = get_settings().s3_mapicons_bucket
+    tileset3d = get_settings().s3_tileset3d_bucket
+    terrain3d = get_settings().s3_terrain3d_bucket
+    raster = get_settings().s3_raster_bucket
     n = 0
     for bucket, prefix, ident, alive, ref_model in (
         (exports, "renders/", lambda k: _job_id(k, "renders/"), _alive_by_id(ExportJob), None),
