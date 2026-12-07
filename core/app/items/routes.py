@@ -79,6 +79,11 @@ def _parse_bbox(raw: str | None) -> tuple[float, float, float, float] | None:
         ) from None
 
 
+def _type_filter(raw: str | None) -> str | tuple[str, ...] | None:
+    # UX-09 : « App » visible = app + dashboard + site ; le repository accepte déjà un tuple.
+    return tuple(t for t in raw.split(",") if t) if raw and "," in raw else raw
+
+
 @router.get("/items", response_model=ItemPage)
 def list_items(
     q: str | None = None,
@@ -104,7 +109,7 @@ def list_items(
         tenant_id=user.tenant_id,
         current_user_id=user.id,
         q=q,
-        resource_type=type,
+        resource_type=_type_filter(type),
         scope=scope,
         page=page,
         page_size=pageSize,
@@ -134,7 +139,7 @@ def get_item_facets(
         tenant_id=user.tenant_id,
         current_user_id=user.id,
         q=q,
-        resource_type=type,
+        resource_type=_type_filter(type),
         scope=scope,
         owner=owner,
         status=status,

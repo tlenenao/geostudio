@@ -2,8 +2,19 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useItemFacets, useItems, useMe } from "../api/hooks";
-import type { ContentStatus, Item, ItemScope, ItemSort, ResourceType } from "../api/types";
-import { RESOURCE_TYPE_LABELS, RESOURCE_TYPE_ORDER } from "../api/resourceTypes";
+import type {
+  ContentStatus,
+  Item,
+  ItemScope,
+  ItemSort,
+  ResourceType,
+  ResourceTypeFilter,
+} from "../api/types";
+import {
+  CATALOG_TYPE_FILTERS,
+  RESOURCE_TYPE_LABELS,
+  RESOURCE_TYPE_ORDER,
+} from "../api/resourceTypes";
 import { ItemCard } from "../ui/kit/ItemCard";
 import { ItemActions } from "../shell/ItemActions";
 import { Input } from "../ui/kit/Input";
@@ -73,14 +84,15 @@ export function CatalogPage({
   const [searchParams, setSearchParams] = useSearchParams();
   const urlType = searchParams.get("type");
   const validUrlType =
-    urlType !== null && (RESOURCE_TYPE_ORDER as readonly string[]).includes(urlType)
-      ? (urlType as ResourceType)
+    urlType !== null &&
+    (urlType === "apps" || (RESOURCE_TYPE_ORDER as readonly string[]).includes(urlType))
+      ? (urlType as ResourceTypeFilter)
       : "";
   // L'URL est la source de vérité (DomainBar navigue en changeant ?type=) :
   // pas de useState local qui figerait la valeur au premier rendu et
   // ignorerait les navigations suivantes vers la même page montée.
   const type = fixedType ?? validUrlType;
-  const setType = (next: ResourceType | "") => {
+  const setType = (next: ResourceTypeFilter | "") => {
     const params = new URLSearchParams(searchParams);
     if (next) {
       params.set("type", next);
@@ -189,12 +201,12 @@ export function CatalogPage({
                   <NativeSelect
                     className="h-9 rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
                     value={type}
-                    onChange={(e) => setType(e.target.value as ResourceType | "")}
+                    onChange={(e) => setType(e.target.value as ResourceTypeFilter | "")}
                   >
                     <option value="">{t("catalog.allOption")}</option>
-                    {RESOURCE_TYPE_ORDER.map((rt) => (
-                      <option key={rt} value={rt}>
-                        {RESOURCE_TYPE_LABELS[rt]}
+                    {CATALOG_TYPE_FILTERS.map((f) => (
+                      <option key={f.value} value={f.value}>
+                        {f.label}
                       </option>
                     ))}
                   </NativeSelect>
@@ -467,7 +479,13 @@ export function CatalogPage({
                 <dt>{t("catalog.searchResultLabel")}</dt>
                 <dd>{q || "—"}</dd>
                 <dt>{t("catalog.typeLabel")}</dt>
-                <dd>{type ? RESOURCE_TYPE_LABELS[type] : t("catalog.allOption")}</dd>
+                <dd>
+                  {type
+                    ? type === "apps"
+                      ? RESOURCE_TYPE_LABELS.app
+                      : RESOURCE_TYPE_LABELS[type]
+                    : t("catalog.allOption")}
+                </dd>
                 <dt>{t("catalog.scopeLabel")}</dt>
                 <dd>{SCOPE_LABELS[scope]}</dd>
                 <dt>{t("catalog.sortByLabel")}</dt>

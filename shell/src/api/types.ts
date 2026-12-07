@@ -17,6 +17,9 @@ export type ResourceType =
   | "terrain3d"
   | "raster";
 
+// "apps" = app + dashboard + site (UX-09), résolu en liste de kinds par listItems.
+export type ResourceTypeFilter = ResourceType | "apps";
+
 export type RasterInfo = {
   itemId: string;
   srid: number;
@@ -437,7 +440,7 @@ export type ItemSort =
 
 export type ListItemsParams = {
   q?: string;
-  type?: ResourceType;
+  type?: ResourceTypeFilter;
   page?: number;
   pageSize?: number;
   scope?: ItemScope;

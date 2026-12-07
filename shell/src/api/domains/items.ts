@@ -17,9 +17,11 @@ import type {
   ListItemsParams,
   MetadataCatalog,
   ResourceType,
+  ResourceTypeFilter,
   Sharing,
   UpdatePatch,
 } from "../types";
+import { APP_KINDS } from "../resourceTypes";
 import type { ItemClientBase } from "../base";
 import { ensureOk, parseErrorResponse } from "../base";
 import { bindDataSources, getTemplate } from "../../builder/templates";
@@ -69,13 +71,15 @@ function toGroup(g: GroupWire): Group {
   return { id: g.id, title: g.name, createdBy: g.createdBy, canManage: g.canManage };
 }
 
+const typeParam = (t: ResourceTypeFilter): string => (t === "apps" ? APP_KINDS.join(",") : t);
+
 export function createItemsMethods(base: ItemClientBase): ItemsMethods {
   const { request, coreUrl, authFetch } = base;
   return {
     async listItems(params: ListItemsParams = {}): Promise<ItemPage> {
       const q = new URLSearchParams();
       if (params.q) q.set("q", params.q);
-      if (params.type) q.set("type", params.type);
+      if (params.type) q.set("type", typeParam(params.type));
       if (params.scope) q.set("scope", params.scope);
       q.set("page", String(params.page ?? 1));
       q.set("pageSize", String(params.pageSize ?? 12));
@@ -92,7 +96,7 @@ export function createItemsMethods(base: ItemClientBase): ItemsMethods {
     ): Promise<ItemFacets> {
       const q = new URLSearchParams();
       if (params.q) q.set("q", params.q);
-      if (params.type) q.set("type", params.type);
+      if (params.type) q.set("type", typeParam(params.type));
       if (params.scope) q.set("scope", params.scope);
       if (params.owner) q.set("owner", params.owner);
       if (params.status) q.set("status", params.status);

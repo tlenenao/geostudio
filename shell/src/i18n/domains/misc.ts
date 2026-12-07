@@ -156,7 +156,7 @@ export const misc = {
   "configHistory.confirmTitle": "Restaurer cette version ?",
   "configHistory.confirmMessage":
     "Restaurer la version {version} ? Les modifications non enregistrées seront perdues.",
-  "resourceType.app": "Application",
+  "resourceType.app": "App",
   "resourceType.dashboard": "Tableau de bord",
   "resourceType.map": "Carte",
   "resourceType.site": "Site",

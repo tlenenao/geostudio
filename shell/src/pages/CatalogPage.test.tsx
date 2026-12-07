@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, vi } from "vitest";
@@ -267,13 +267,31 @@ test("un rectangle tracé au-delà de l'antiméridien est replié dans ±180", a
   await waitFor(() => expect(new URL(lastUrl).searchParams.get("bbox")).toBe("170,0,-170,10"));
 });
 
-test("le filtre Type propose les treize types plus « Tous »", () => {
+test("le filtre Type propose « App » (un seul type) et les dix autres types plus « Tous »", () => {
   render(<CatalogPage onOpenItem={() => {}} />, { wrapper });
 
   const select = screen.getByLabelText("Type");
-  expect(select.querySelectorAll("option")).toHaveLength(14);
+  expect(select.querySelectorAll("option")).toHaveLength(12);
+  expect(Array.from(select.querySelectorAll("option")).map((o) => o.value)).toContain("apps");
   expect(Array.from(select.querySelectorAll("option")).map((o) => o.value)).toContain("dataset");
   expect(Array.from(select.querySelectorAll("option")).map((o) => o.value)).toContain("tileset3d");
+});
+
+test("le type « App » interroge le cœur avec la liste app,dashboard,site", async () => {
+  const urls: string[] = [];
+  server.use(
+    http.get("https://core.test/v1/items", ({ request }) => {
+      urls.push(request.url);
+      return HttpResponse.json({ items: [], total: 0, page: 1, pageSize: 12 });
+    }),
+  );
+  render(<CatalogPage onOpenItem={() => {}} />, { wrapper });
+  fireEvent.change(screen.getByLabelText("Type"), { target: { value: "apps" } });
+  await waitFor(() =>
+    expect(urls.some((u) => new URL(u).searchParams.get("type") === "app,dashboard,site")).toBe(
+      true,
+    ),
+  );
 });
 
 test("fixedType locks the type filter and hides the selector", async () => {
