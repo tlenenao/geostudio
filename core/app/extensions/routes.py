@@ -86,13 +86,14 @@ def patch_extension(
     ext = repo.get_extension(session, tenant_id=user.tenant_id, extension_id=extension_id)
     if not ext:
         raise ApiError(404, ErrorCode.EXTENSION_NOT_FOUND, "extension not found")
-    if body.enabled is True and not (body.integrity or is_valid_integrity(ext.integrity)):
-        # SEC-09 : une extension héritée sans SRI (ou à SRI invalide, revue T14 m5) ne peut pas
-        # être réactivée.
+    loads_new_code = body.enabled is True or "moduleUrl" in body.model_fields_set
+    if loads_new_code and not (body.integrity or is_valid_integrity(ext.integrity)):
+        # SEC-09 : une extension héritée sans SRI (ou à SRI invalide, revue T14 m5) ne peut ni
+        # être réactivée ni changer de module (jumelle, revue finale sec).
         raise ApiError(
             422,
             ErrorCode.EXTENSION_INTEGRITY_REQUIRED,
-            "integrity is required to enable an extension (SEC-09)",
+            "integrity is required to enable an extension or change its module (SEC-09)",
         )
     fields = body.model_dump(exclude_unset=True)
     # SEC-12 (DAST) : null explicite sur une colonne NOT NULL sans défaut -> 422, pas 500.

@@ -365,6 +365,24 @@ def test_legacy_extension_without_integrity_cannot_be_reenabled_sec_09(env):
     assert ok.status_code == 200
 
 
+def test_legacy_active_extension_module_url_cannot_change_without_integrity(env):
+    """Revue finale sec (Minor 1) : jumelle de la réactivation — sur une extension héritée
+    encore active et sans SRI, changer moduleUrl chargerait un code jamais vérifié."""
+    app, client, Session, admin, _regular = env
+    _as(app, admin)
+    client.post("/v1/extensions", json=GAUGE_BODY)
+    with Session() as s:
+        ext = s.scalars(select(Extension).where(Extension.id == "acme.gauge")).one()
+        ext.integrity = None
+        s.commit()
+    url = "https://cdn.example.com/other.js"
+    response = client.patch("/v1/extensions/acme.gauge", json={"moduleUrl": url})
+    assert response.status_code == 422
+    assert response.json()["code"] == "extension_integrity_required"
+    ok = client.patch("/v1/extensions/acme.gauge", json={"moduleUrl": url, "integrity": SRI})
+    assert ok.status_code == 200
+
+
 @pytest.mark.parametrize(
     "field", ["enabled", "tag", "label", "moduleUrl", "props", "defaultSize", "permissions"]
 )
