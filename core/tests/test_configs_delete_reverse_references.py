@@ -125,3 +125,45 @@ def test_delete_config_by_id_refuses_when_an_alert_rule_still_references_it(monk
 
     assert response.status_code == 409
     assert client.get(f"/v1/items/{dataset_item_id}").status_code == 200
+
+
+def test_delete_item_refuses_a_map_still_referenced_by_an_app_widget(monkeypatch, core_db):
+    # D13 : un widget carte à `props.mapItemId` est une référence inverse comme les autres.
+    client, dataset_item_id, _rule_item_id = _setup(monkeypatch, core_db)
+    Session = make_session_factory(make_engine(core_db))
+    with Session() as s:
+        tenant_id = get_or_create_default_tenant(s).id
+        owner_id = items_repo.get_access_facts(
+            s, tenant_id=tenant_id, item_id=dataset_item_id
+        ).owner_id
+        map_item = items_repo.create_item(
+            s, tenant_id=tenant_id, owner_id=owner_id, resource_type="map", title="Carte"
+        )
+        app_item = items_repo.create_item(
+            s, tenant_id=tenant_id, owner_id=owner_id, resource_type="app", title="App"
+        )
+        map_config = BuilderConfig.model_validate(
+            {
+                "kind": "map",
+                "map": {"basemap": {"style": "s"}, "view": {"center": [0, 0], "zoom": 2}},
+            }
+        )
+        configs_repo.create_config(s, map_config, item_id=map_item.id, tenant_id=tenant_id)
+        widget = {"id": "w", "widget": "map", "x": 0, "y": 0, "w": 4, "h": 4}
+        app_config = BuilderConfig.model_validate(
+            {
+                "kind": "app",
+                "layout": {
+                    "type": "grid",
+                    "items": [{**widget, "props": {"mapItemId": map_item.id}}],
+                },
+            }
+        )
+        configs_repo.create_config(s, app_config, item_id=app_item.id, tenant_id=tenant_id)
+        s.commit()
+        map_item_id = map_item.id
+
+    response = client.delete(f"/v1/items/{map_item_id}")
+
+    assert response.status_code == 409
+    assert "une application" in response.json()["detail"]

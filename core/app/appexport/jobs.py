@@ -20,6 +20,7 @@ from app.appexport.models import AppExportJob
 from app.appexport.snapshot import write_snapshot
 from app.auth.dependency import is_appexport_enabled
 from app.configs import repository as configs_repo
+from app.configs.map_widgets import inline_map_widgets, tenant_map_loader
 from app.configs.schemas import BuilderConfig
 from app.db import request_scoped_session
 from app.ingestion.storage import ensure_uploads_bucket, make_s3_client
@@ -150,6 +151,12 @@ def build_app_export_task(job_id: str, tenant_id: str) -> None:
                 raise ValueError("; ".join(guard_result.reasons))
             resolved, _ = resolve_dataset_sources(
                 session, tenant_id=tenant_id, config=config_read.config
+            )
+            # D13 : widgets carte à `mapItemId` réécrits en config inline, pour les trois
+            # modes (le bundle ne dépend d'aucun item carte) ; une carte que le demandeur ne
+            # peut pas lire n'est jamais embarquée.
+            resolved = inline_map_widgets(
+                resolved, tenant_map_loader(session, tenant_id, user_id=user_id or "")
             )
             zip_bytes, export_warnings = _build_zip_bytes(
                 session, tenant_id=tenant_id, mode=mode, config=resolved

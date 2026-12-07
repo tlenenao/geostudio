@@ -208,8 +208,9 @@ def find_referencing_config_kinds(
     orphelinerait silencieusement une AlertRule/un ReportSchedule/un autre
     Dataset. Même patron que GET /datasets/{item_id}/alerts
     (app/alerts/routes.py) : un scan approximatif par kind, pas une vraie FK
-    — les configs sont des documents JSON versionnés. Dédupliqué, ordre
-    stable (alert, report, dataset)."""
+    — les configs sont des documents JSON versionnés. D13 : une app/un tableau
+    de bord/un site dont un widget carte porte `props.mapItemId == item_id`.
+    Dédupliqué, ordre stable (alert, report, dataset, app)."""
     found: list[str] = []
     if item_id is not None:
         for _rule_item_id, config in list_configs_by_kind_and_tenant(
@@ -238,6 +239,19 @@ def find_referencing_config_kinds(
             break
     if dataset_referenced:
         found.append("dataset")
+    if item_id is not None:
+        # D13 : une app/un tableau de bord/un site dont un widget carte référence l'item
+        # (props.mapItemId). Import local : map_widgets importe ce module.
+        from app.configs.map_widgets import map_item_ids
+
+        if any(
+            item_id in map_item_ids(config)
+            for app_kind in ("app", "dashboard", "site")
+            for _app_item_id, config in list_configs_by_kind_and_tenant(
+                session, kind=app_kind, tenant_id=tenant_id
+            )
+        ):
+            found.append("app")
     return found
 
 
@@ -253,6 +267,7 @@ _KIND_LABELS = {
     "alert": "une règle d'alerte",
     "report": "un rapport planifié",
     "dataset": "un jeu de données",
+    "app": "une application",
 }
 
 

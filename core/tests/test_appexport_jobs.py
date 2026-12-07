@@ -492,3 +492,66 @@ def test_dataset_bound_source_is_resolved_before_building_the_zip(core_db, monke
     assert job.status == "done", job.error
     assert seen["sources"][0].layer == col_id
     assert seen["sources"][0].datasetId is None
+
+
+def test_map_item_references_are_inlined_for_every_export_mode(core_db, monkeypatch, tmp_path):
+    # D13 : le bundle ne dépend d'aucun item carte ; une carte que le demandeur ne peut pas
+    # lire n'est jamais embarquée (la référence est retirée, rien n'est inliné).
+    Session, tenant_id, job_id = _setup(core_db, monkeypatch, tmp_path, mode="standalone")
+    monkeypatch.setattr("app.appexport.jobs._session_factory", lambda: Session)
+    monkeypatch.setattr("app.appexport.jobs.s3_client_from_env", _fake_s3)
+    seen = {}
+
+    def _fake_build(session, *, tenant_id, mode, config):
+        seen["props"] = [i.props for i in config.pages[0].layout.items]
+        return b"zip", []
+
+    monkeypatch.setattr("app.appexport.jobs._build_zip_bytes", _fake_build)
+    map_body = {
+        "kind": "map",
+        "map": {
+            "basemap": {"style": "s.json"},
+            "view": {"center": [1.0, 2.0], "zoom": 7},
+            "layers": [{"id": "l", "title": "t", "kind": "vector", "collectionId": "c"}],
+        },
+    }
+    with Session() as s:
+        job = appexport_repo.get_job(s, tenant_id=tenant_id, job_id=job_id)
+        item_id, owner_id = job.item_id, job.user_id
+        stranger = get_or_create_user(
+            s,
+            tenant_id=tenant_id,
+            oidc_sub="z",
+            username="zoe",
+            email=None,
+            first_name="",
+            last_name="",
+        )
+        maps = {}
+        for name, map_owner in (("own", owner_id), ("hidden", stranger.id)):
+            m = create_item(
+                s, tenant_id=tenant_id, owner_id=map_owner, resource_type="map", title=name
+            )
+            configs_repo.create_config(
+                s, BuilderConfig.model_validate(map_body), m.id, tenant_id=tenant_id
+            )
+            maps[name] = m.id
+        current = configs_repo.get_config_by_item(s, item_id)
+        page = current.config.pages[0]
+        items = [
+            LayoutItem(id=f"m-{n}", widget="map", x=0, y=0, w=4, h=4, props={"mapItemId": i})
+            for n, i in maps.items()
+        ]
+        new_cfg = current.config.model_copy(
+            update={"pages": [page.model_copy(update={"layout": Layout(type="grid", items=items)})]}
+        )
+        configs_repo.update_config(s, current.id, new_cfg, tenant_id=tenant_id)
+        s.commit()
+    build_app_export_task(job_id=job_id, tenant_id=tenant_id)
+    with Session() as s:
+        job = appexport_repo.get_job(s, tenant_id=tenant_id, job_id=job_id)
+    assert job.status == "done", job.error
+    own, hidden = seen["props"]
+    assert "mapItemId" not in own and own["basemapStyle"] == "s.json"
+    assert own["layers"][0]["collectionId"] == "c"
+    assert hidden == {}
