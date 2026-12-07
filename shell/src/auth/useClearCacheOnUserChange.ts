@@ -7,7 +7,8 @@ import type { QueryClient } from "@tanstack/react-query";
 export function useClearCacheOnUserChange(queryClient: QueryClient, username: string | null) {
   const prev = useRef(username);
   useEffect(() => {
-    if (prev.current !== username) queryClient.clear();
+    // null -> nom = connexion OIDC en cours de chargement : rien à purger.
+    if (prev.current !== null && prev.current !== username) queryClient.clear();
     prev.current = username;
   }, [queryClient, username]);
 }

@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useEffect } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { ItemClientProvider } from "../api/ItemClientProvider";
 import type { DataSource, ItemClient, WidgetItem } from "../api/types";
@@ -22,9 +23,18 @@ const authState: AuthState = {
   signOut: vi.fn(),
 };
 vi.mock("../auth/useAuth", () => ({ useAuth: () => authState }));
-vi.mock("./EChart", () => ({ EChart: () => <div data-testid="echart" /> }));
+const mounts = { n: 0 };
+vi.mock("./EChart", () => ({
+  EChart: () => {
+    useEffect(() => {
+      mounts.n += 1;
+    }, []);
+    return <div data-testid="echart" />;
+  },
+}));
 
 beforeEach(() => {
+  mounts.n = 0;
   _resetRegistry();
   registerBuiltinWidgets();
 });
@@ -91,4 +101,14 @@ test("indicator : ne présente pas le total de l'ancien contexte pendant le rech
   await waitFor(() => expect(screen.queryByText("1")).toBeNull());
   release();
   await screen.findByText("1");
+});
+
+test("le widget n'est monté qu'une fois à travers stale false -> true -> false", async () => {
+  const release = setup([item("chart", { type: "bar", categoryField: "c", valueFields: ["v"] })]);
+  await screen.findByTestId("echart");
+  await userEvent.click(screen.getByText("filtrer"));
+  await waitFor(() => expect(document.querySelector("[aria-busy='true']")).not.toBeNull());
+  release();
+  await waitFor(() => expect(document.querySelector("[aria-busy='true']")).toBeNull());
+  expect(mounts.n).toBe(1);
 });

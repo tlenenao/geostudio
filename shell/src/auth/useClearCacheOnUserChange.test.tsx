@@ -19,3 +19,13 @@ test("le cache est vidé au changement de compte et à la déconnexion, pas au m
   rerender({ u: null });
   expect(qc.getQueryData(["datasource", "a"])).toBeUndefined();
 });
+
+test("null -> alice (connexion) laisse le cache intact", () => {
+  const qc = new QueryClient();
+  qc.setQueryData(["item", "x"], [1]);
+  const { rerender } = renderHook(({ u }) => useClearCacheOnUserChange(qc, u), {
+    initialProps: { u: null as string | null },
+  });
+  rerender({ u: "alice" });
+  expect(qc.getQueryData(["item", "x"])).toEqual([1]);
+});

@@ -129,15 +129,22 @@ function WidgetBodyImpl({
   );
   // Lignes du contexte précédent gardées pendant le rechargement : signalées, jamais présentées
   // comme courantes.
-  const rendered = data?.stale ? (
-    <div aria-busy="true" data-stale className="relative h-full opacity-60 transition-opacity">
+  // Enveloppe permanente : changer de type d'élément à cette position démonterait le widget
+  // (carte, graphique, tri/saisie de table perdus) à chaque bascule `stale`.
+  const stale = Boolean(data?.stale);
+  const rendered = (
+    <div
+      aria-busy={stale || undefined}
+      data-stale={stale || undefined}
+      className={stale ? "relative h-full opacity-60 transition-opacity" : "relative h-full"}
+    >
       {body}
-      <span role="status" className="sr-only">
-        {t("widgetHost.refreshing")}
-      </span>
+      {stale && (
+        <span role="status" className="sr-only">
+          {t("widgetHost.refreshing")}
+        </span>
+      )}
     </div>
-  ) : (
-    body
   );
   // Sans retard notable le DOM est inchangé : l'enveloppe n'existe que pour porter l'avis.
   if (!notice) return rendered;
