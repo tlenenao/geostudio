@@ -457,3 +457,43 @@ test("édite une extension existante par PATCH (identifiant verrouillé)", async
   expect(patched).toMatchObject({ label: "Jauge v2", sdkVersion: 1 });
   expect(patched).not.toHaveProperty("id");
 });
+
+// --- Revue T13 : extension héritée sans SRI ---------------------------------------------------
+const LEGACY_EXT = { ...FULL_EXT, integrity: null, enabled: false };
+
+test("l'édition JSON d'une extension héritée n'envoie pas integrity: null et demande le SRI", async () => {
+  server.use(
+    http.get("https://core.test/v1/extensions", () =>
+      HttpResponse.json({ extensions: [LEGACY_EXT] }),
+    ),
+  );
+  render(<Harness />);
+  await userEvent.click(await screen.findByRole("button", { name: "Modifier : Jauge" }));
+  const area = (await screen.findByLabelText("Manifeste JSON")) as HTMLTextAreaElement;
+  await waitFor(() => expect(area.value).toContain('"label"'));
+  expect(JSON.parse(area.value)).not.toHaveProperty("integrity");
+  expect(screen.getByRole("note")).toHaveTextContent(/sans empreinte SRI/);
+});
+
+test("le 422 extension_integrity_required à l'activation affiche un message dédié", async () => {
+  server.use(
+    http.get("https://core.test/v1/extensions", () =>
+      HttpResponse.json({ extensions: [LEGACY_EXT] }),
+    ),
+    http.patch("https://core.test/v1/extensions/acme.gauge", () =>
+      HttpResponse.json(
+        {
+          type: "about:blank",
+          title: "Unprocessable",
+          status: 422,
+          detail: "integrity is required to enable an extension (SEC-09)",
+          code: "extension_integrity_required",
+        },
+        { status: 422, headers: { "content-type": "application/problem+json" } },
+      ),
+    ),
+  );
+  render(<Harness />);
+  await userEvent.click(await screen.findByRole("checkbox"));
+  expect(await screen.findByText(/Empreinte SRI obligatoire/)).toBeVisible();
+});

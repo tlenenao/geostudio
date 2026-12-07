@@ -31,7 +31,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Extensions require `integrity`** (SEC-09, partial): the SRI hash is mandatory at registration and can no longer be
   removed by `PATCH`; an extension registered without SRI before v0.4 keeps loading but cannot be re-enabled until
-  an `integrity` is set (422 `extension_integrity_required`). The iframe sandbox is planned for v0.6.
+  an `integrity` is set (422 `extension_integrity_required`). The digest length must match its algorithm
+  (sha256 = 32 bytes, sha384 = 48, sha512 = 64): a truncated value such as `sha384-abc` is refused, since
+  a browser would silently ignore it. The iframe sandbox is planned for v0.6.
+  **Migrating a legacy extension**: compute the hash of the exact module file served at `moduleUrl`,
+  `printf 'sha384-%s\n' "$(curl -fsSL <moduleUrl> | openssl dgst -sha384 -binary | openssl base64 -A)"`,
+  then set it with `PATCH /v1/extensions/{id}` and body `{"integrity": "sha384-…"}`, or from
+  Administration → Extensions → Modifier (add the `integrity` key to the JSON manifest). Re-enable the
+  extension afterwards. Recompute the hash at every new release of the module.
 - **New accounts are Reader by default** (SEC-06, D3). Accounts created at first OIDC login
   (outside `CORE_ADMIN_SUBS`/`CORE_ANALYST_SUBS`) now get the Reader role instead of Creator.
   Set `CORE_DEFAULT_ROLE=creator` (or `analyst`) to keep the previous behaviour; `admin` is

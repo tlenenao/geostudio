@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
+import base64
+import binascii
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AfterValidator, BaseModel, Field, field_validator
 
 # Grammaire des custom elements (tiret obligatoire) ; module chargé via
 # import() dans le shell : https uniquement (j08-008).
@@ -11,8 +13,26 @@ Label = Annotated[str, Field(min_length=1)]
 # AUD-109 : origine https seule (pas de chemin, pas de joker) injectée dans la CSP ;
 # SRI (sha256/384/512 en base64) vérifié par le navigateur avant exécution du module.
 Origin = Annotated[str, Field(max_length=253, pattern=r"^https://[a-z0-9.-]+(:[0-9]{1,5})?$")]
+_SRI_DIGEST_BYTES = {"sha256": 32, "sha384": 48, "sha512": 64}
+
+
+def _check_sri_digest(value: str) -> str:
+    # Revue T13 : un SRI de longueur invalide est ignoré par le navigateur, qui charge alors le
+    # module sans vérification ; l'empreinte décodée doit avoir la taille de son algorithme.
+    algo, _, digest = value.partition("-")
+    try:
+        raw = base64.b64decode(digest, validate=True)
+    except binascii.Error as exc:
+        raise ValueError("integrity digest is not valid base64") from exc
+    if len(raw) != _SRI_DIGEST_BYTES[algo]:
+        raise ValueError(f"integrity digest must be {_SRI_DIGEST_BYTES[algo]} bytes for {algo}")
+    return value
+
+
 Integrity = Annotated[
-    str, Field(max_length=200, pattern=r"^sha(256|384|512)-[A-Za-z0-9+/]+={0,2}$")
+    str,
+    Field(max_length=200, pattern=r"^sha(256|384|512)-[A-Za-z0-9+/]+={0,2}$"),
+    AfterValidator(_check_sri_digest),
 ]
 # AUD-110 : version du contrat DOM du SDK (préversion, D5). Seule la v1 existe ; une
 # valeur supérieure est refusée tant que le shell ne sait pas la servir.

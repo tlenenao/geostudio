@@ -103,6 +103,10 @@ export const adminEn: Record<keyof typeof admin, string> = {
   "extensions.columnIntegrity": "Integrity",
   "extensions.integrityPinned": "Pinned (SRI)",
   "extensions.integrityMissing": "No integrity",
+  "extensions.integrityRequired":
+    "SRI hash required: add “integrity” (sha384-…) before enabling or editing this extension.",
+  "extensions.integrityMissingHint":
+    "Extension without an SRI hash: add “integrity” to the manifest (openssl dgst -sha384 -binary module.js | openssl base64 -A, prefixed with sha384-).",
   "extensions.editButton": "Edit",
   "extensions.editAria": "Edit: {label}",
   "extensions.jsonImportTitle": "Import a manifest (JSON)",

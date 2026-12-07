@@ -5,6 +5,10 @@ import { instanceFlag, stamp } from "../_fixtures/env";
 import { openAs } from "../j06/helpers";
 import { apiFor, makeUser, openAsUser, psql, spaGoto, type Api } from "./helpers";
 
+// SEC-09 : `integrity` obligatoire à l'enregistrement. Le module n'est jamais chargé (URL fictive) :
+// une empreinte sha384 au bon format (48 octets) suffit, le cœur ne télécharge rien.
+const NEVER_LOADED_SRI = "sha384-" + "A".repeat(64);
+
 // SettingsNav, pages Utilisateurs / Rôles / Conformité / Tâches / Extensions (shell + cœur réels).
 test.setTimeout(120_000);
 const tag = stamp("j08");
@@ -270,6 +274,7 @@ test.describe("j08 tâches et extensions — UI", () => {
       label: `Ext ${tag}`,
       moduleUrl: "https://example.org/never-loaded.js",
       defaultSize: { w: 4, h: 3 },
+      integrity: NEVER_LOADED_SRI,
     });
     expect(made.status).toBe(201);
     await admin.send("PATCH", `/v1/extensions/${id}`, { enabled: false });
@@ -305,6 +310,7 @@ test.describe("j08 tâches et extensions — UI", () => {
         label: `Ext del ${tag}`,
         moduleUrl: "https://example.org/never-loaded.js",
         defaultSize: { w: 4, h: 3 },
+        integrity: NEVER_LOADED_SRI,
       });
       expect(made.status).toBe(201);
       await openAs(page, "admin");

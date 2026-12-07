@@ -374,3 +374,40 @@ def test_patch_null_on_required_field_is_422_not_500_sec_12(env, field):
     client.post("/v1/extensions", json=GAUGE_BODY)
     response = client.patch("/v1/extensions/acme.gauge", json={field: None})
     assert response.status_code == 422, response.text
+
+
+@pytest.mark.parametrize(
+    "integrity",
+    [
+        "sha384-abc",  # base64 valide, 2 octets : le navigateur ignorerait l'empreinte
+        "sha384-A",
+        "sha256-" + "A" * 64,  # longueur d'un sha384 sous l'algo sha256
+        "sha512-" + "A" * 64,
+        "sha384-" + "A" * 63 + "!",
+    ],
+)
+def test_integrity_digest_length_must_match_its_algorithm_t13(env, integrity):
+    """Revue T13 : un SRI de longueur invalide est ignoré par le navigateur (module chargé sans
+    vérification) ; l'obligation serait contournable par une valeur bidon."""
+    app, client, _, admin, _regular = env
+    _as(app, admin)
+    assert (
+        client.post("/v1/extensions", json={**GAUGE_BODY, "integrity": integrity}).status_code
+        == 422
+    )
+    client.post("/v1/extensions", json=GAUGE_BODY)
+    patched = client.patch("/v1/extensions/acme.gauge", json={"integrity": integrity})
+    assert patched.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "integrity",
+    ["sha256-" + "A" * 43 + "=", "sha384-" + "A" * 64, "sha512-" + "A" * 86 + "=="],
+)
+def test_integrity_of_the_right_length_is_accepted_t13(env, integrity):
+    app, client, _, admin, _regular = env
+    _as(app, admin)
+    assert (
+        client.post("/v1/extensions", json={**GAUGE_BODY, "integrity": integrity}).status_code
+        == 201
+    )

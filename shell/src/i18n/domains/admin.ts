@@ -118,6 +118,10 @@ export const admin = {
   "extensions.columnIntegrity": "Intégrité",
   "extensions.integrityPinned": "Épinglée (SRI)",
   "extensions.integrityMissing": "Sans intégrité",
+  "extensions.integrityRequired":
+    "Empreinte SRI obligatoire : ajoutez « integrity » (sha384-…) avant d'activer ou de modifier cette extension.",
+  "extensions.integrityMissingHint":
+    "Extension sans empreinte SRI : ajoutez « integrity » au manifeste (openssl dgst -sha384 -binary module.js | openssl base64 -A, préfixé par sha384-).",
   "extensions.editButton": "Modifier",
   "extensions.editAria": "Modifier : {label}",
   "extensions.jsonImportTitle": "Importer un manifeste (JSON)",
