@@ -1235,6 +1235,25 @@
         "title": "BasemapCreate",
         "type": "object"
       },
+      "BasemapGalleryWidgetProps": {
+        "additionalProperties": true,
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Title"
+          }
+        },
+        "title": "BasemapGalleryWidgetProps",
+        "type": "object"
+      },
       "BasemapOut": {
         "properties": {
           "id": {
@@ -1932,6 +1951,181 @@
           "kind"
         ],
         "title": "BuilderConfig",
+        "type": "object"
+      },
+      "ButtonWidgetProps": {
+        "additionalProperties": true,
+        "properties": {
+          "href": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Href"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Label"
+          }
+        },
+        "title": "ButtonWidgetProps",
+        "type": "object"
+      },
+      "ChartWidgetProps": {
+        "additionalProperties": true,
+        "properties": {
+          "advancedOption": {
+            "default": "",
+            "title": "Advancedoption",
+            "type": "string"
+          },
+          "categoryField": {
+            "default": "",
+            "title": "Categoryfield",
+            "type": "string"
+          },
+          "chartType": {
+            "default": "bar",
+            "title": "Charttype",
+            "type": "string"
+          },
+          "compareEnabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": false,
+            "title": "Compareenabled"
+          },
+          "comparePeriod": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Compareperiod"
+          },
+          "dataSourceId": {
+            "default": "",
+            "title": "Datasourceid",
+            "type": "string"
+          },
+          "encodings": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Encodings"
+          },
+          "legend": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": true,
+            "title": "Legend"
+          },
+          "stack": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": false,
+            "title": "Stack"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Title"
+          },
+          "valueField": {
+            "default": "",
+            "title": "Valuefield",
+            "type": "string"
+          },
+          "xAxisType": {
+            "default": "category",
+            "title": "Xaxistype",
+            "type": "string"
+          },
+          "yAxisFormat": {
+            "default": "",
+            "title": "Yaxisformat",
+            "type": "string"
+          },
+          "yAxisType": {
+            "default": "value",
+            "title": "Yaxistype",
+            "type": "string"
+          },
+          "yAxisUnit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Yaxisunit"
+          },
+          "zoom": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": false,
+            "title": "Zoom"
+          }
+        },
+        "title": "ChartWidgetProps",
         "type": "object"
       },
       "ClaimMappingCreate": {
@@ -2802,6 +2996,42 @@
         "title": "DatabricksDsnPayload",
         "type": "object"
       },
+      "DatasetCardWidgetProps": {
+        "additionalProperties": true,
+        "properties": {
+          "dataSourceId": {
+            "default": "",
+            "title": "Datasourceid",
+            "type": "string"
+          },
+          "showDownload": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": true,
+            "title": "Showdownload"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Title"
+          }
+        },
+        "title": "DatasetCardWidgetProps",
+        "type": "object"
+      },
       "DatasetColumnMeta": {
         "properties": {
           "description": {
@@ -3079,6 +3309,25 @@
         "title": "DatasetPayload",
         "type": "object"
       },
+      "DateRangeFilterWidgetProps": {
+        "additionalProperties": true,
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Label"
+          }
+        },
+        "title": "DateRangeFilterWidgetProps",
+        "type": "object"
+      },
       "DeliveryRead": {
         "properties": {
           "attempts": {
@@ -3197,6 +3446,38 @@
         "title": "DependentRead",
         "type": "object"
       },
+      "DrawerWidgetProps": {
+        "additionalProperties": true,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "side": {
+            "default": "right",
+            "title": "Side",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Title"
+          }
+        },
+        "title": "DrawerWidgetProps",
+        "type": "object"
+      },
       "EdgeRead": {
         "properties": {
           "from": {
@@ -3298,6 +3579,13 @@
           "title"
         ],
         "title": "EmptyCollectionCreate",
+        "type": "object"
+      },
+      "EmptyWidgetProps": {
+        "additionalProperties": true,
+        "description": "addressSearch, analysis, directions : aucune prop configurable.",
+        "properties": {},
+        "title": "EmptyWidgetProps",
         "type": "object"
       },
       "EraseRequest": {
@@ -3404,6 +3692,20 @@
           "createdAt"
         ],
         "title": "EvaluationStatus",
+        "type": "object"
+      },
+      "ExprBinding": {
+        "additionalProperties": false,
+        "properties": {
+          "$expr": {
+            "title": "$Expr",
+            "type": "string"
+          }
+        },
+        "required": [
+          "$expr"
+        ],
+        "title": "ExprBinding",
         "type": "object"
       },
       "ExtensionCreate": {
@@ -3770,6 +4072,33 @@
         "title": "ExtensionSize",
         "type": "object"
       },
+      "FeatureReportWidgetProps": {
+        "additionalProperties": true,
+        "properties": {
+          "fields": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "titleTemplate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Titletemplate"
+          }
+        },
+        "title": "FeatureReportWidgetProps",
+        "type": "object"
+      },
       "FieldDomain": {
         "additionalProperties": false,
         "description": "ARC-13 : domaine `list` (valeurs admises) ou `range` (bornes incluses).",
@@ -3931,6 +4260,84 @@
         "title": "FileTriggerRead",
         "type": "object"
       },
+      "FilterWidgetProps": {
+        "additionalProperties": true,
+        "properties": {
+          "field": {
+            "default": "",
+            "title": "Field",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Label"
+          }
+        },
+        "title": "FilterWidgetProps",
+        "type": "object"
+      },
+      "FormWidgetProps": {
+        "additionalProperties": true,
+        "properties": {
+          "dataSourceId": {
+            "default": "",
+            "title": "Datasourceid",
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "geometryType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Geometrytype"
+          },
+          "mobile": {
+            "default": false,
+            "title": "Mobile",
+            "type": "boolean"
+          },
+          "showMyEntries": {
+            "default": false,
+            "title": "Showmyentries",
+            "type": "boolean"
+          },
+          "submitLabel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Submitlabel"
+          }
+        },
+        "title": "FormWidgetProps",
+        "type": "object"
+      },
       "FrequencyCatalogEntry": {
         "properties": {
           "id": {
@@ -3947,6 +4354,47 @@
           "label"
         ],
         "title": "FrequencyCatalogEntry",
+        "type": "object"
+      },
+      "GalleryWidgetProps": {
+        "additionalProperties": true,
+        "properties": {
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": 3,
+            "title": "Columns"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": 12,
+            "title": "Limit"
+          },
+          "tag": {
+            "default": "",
+            "title": "Tag",
+            "type": "string"
+          },
+          "type": {
+            "default": "",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "title": "GalleryWidgetProps",
         "type": "object"
       },
       "GcsCredentialsPayload": {
@@ -4453,6 +4901,78 @@
         "title": "HarvestSourcePatch",
         "type": "object"
       },
+      "HeroWidgetProps": {
+        "additionalProperties": true,
+        "properties": {
+          "align": {
+            "default": "left",
+            "title": "Align",
+            "type": "string"
+          },
+          "backgroundImageUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Backgroundimageurl"
+          },
+          "ctaHref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Ctahref"
+          },
+          "ctaLabel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Ctalabel"
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Subtitle"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Title"
+          }
+        },
+        "title": "HeroWidgetProps",
+        "type": "object"
+      },
       "HistogramBin": {
         "properties": {
           "bucketEnd": {
@@ -4481,6 +5001,37 @@
         "title": "HistogramBin",
         "type": "object"
       },
+      "ImageWidgetProps": {
+        "additionalProperties": true,
+        "properties": {
+          "alt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Alt"
+          },
+          "src": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Src"
+          }
+        },
+        "title": "ImageWidgetProps",
+        "type": "object"
+      },
       "ImpactRead": {
         "properties": {
           "dependents": {
@@ -4504,6 +5055,88 @@
           "hiddenCount"
         ],
         "title": "ImpactRead",
+        "type": "object"
+      },
+      "IndicatorWidgetProps": {
+        "additionalProperties": true,
+        "properties": {
+          "agg": {
+            "default": "count",
+            "title": "Agg",
+            "type": "string"
+          },
+          "criticalWhen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Criticalwhen"
+          },
+          "dataSourceId": {
+            "default": "",
+            "title": "Datasourceid",
+            "type": "string"
+          },
+          "field": {
+            "default": "",
+            "title": "Field",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Label"
+          },
+          "referencePeriod": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Referenceperiod"
+          },
+          "sparkline": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": false,
+            "title": "Sparkline"
+          },
+          "warningWhen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Warningwhen"
+          }
+        },
+        "title": "IndicatorWidgetProps",
         "type": "object"
       },
       "IngestionJobCreate": {
@@ -5489,6 +6122,23 @@
         "title": "LineageRead",
         "type": "object"
       },
+      "ListWidgetProps": {
+        "additionalProperties": true,
+        "properties": {
+          "dataSourceId": {
+            "default": "",
+            "title": "Datasourceid",
+            "type": "string"
+          },
+          "titleField": {
+            "default": "",
+            "title": "Titlefield",
+            "type": "string"
+          }
+        },
+        "title": "ListWidgetProps",
+        "type": "object"
+      },
       "LlmSettingsRead": {
         "properties": {
           "apiUrl": {
@@ -6341,6 +6991,38 @@
         "title": "MetadataCatalog",
         "type": "object"
       },
+      "ModalWidgetProps": {
+        "additionalProperties": true,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Title"
+          },
+          "wide": {
+            "default": false,
+            "title": "Wide",
+            "type": "boolean"
+          }
+        },
+        "title": "ModalWidgetProps",
+        "type": "object"
+      },
       "MongoDbUriPayload": {
         "description": "URI de connexion MongoDB (`mongodb://` ou `mongodb+srv://`, identifiants inclus) pour\n`reader.mongodb`. Le runtime n'en retient que les h\u00f4tes, les identifiants, la base,\n`authSource` et `authMechanism` (SCRAM seulement) : toute autre option (proxy, TLS\nd\u00e9sactiv\u00e9, fichiers de certificat\u2026) est ignor\u00e9e ; TLS est toujours exig\u00e9.",
         "properties": {
@@ -6381,6 +7063,18 @@
           "dsn"
         ],
         "title": "MssqlDsnPayload",
+        "type": "object"
+      },
+      "NavWidgetProps": {
+        "additionalProperties": true,
+        "properties": {
+          "direction": {
+            "default": "horizontal",
+            "title": "Direction",
+            "type": "string"
+          }
+        },
+        "title": "NavWidgetProps",
         "type": "object"
       },
       "NodeRead": {
@@ -7049,6 +7743,35 @@
           }
         },
         "title": "PipelineRetryPolicy",
+        "type": "object"
+      },
+      "PivotWidgetProps": {
+        "additionalProperties": true,
+        "properties": {
+          "dataSourceId": {
+            "default": "",
+            "title": "Datasourceid",
+            "type": "string"
+          },
+          "encodings": {
+            "additionalProperties": true,
+            "title": "Encodings",
+            "type": "object"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Title"
+          }
+        },
+        "title": "PivotWidgetProps",
         "type": "object"
       },
       "Point": {
@@ -8022,6 +8745,25 @@
         "title": "RevisionInfo",
         "type": "object"
       },
+      "RichSectionWidgetProps": {
+        "additionalProperties": true,
+        "properties": {
+          "markdown": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Markdown"
+          }
+        },
+        "title": "RichSectionWidgetProps",
+        "type": "object"
+      },
       "RoleCreate": {
         "properties": {
           "name": {
@@ -8768,6 +9510,35 @@
         "title": "SnowflakeDsnPayload",
         "type": "object"
       },
+      "SourceFilterWidgetProps": {
+        "additionalProperties": true,
+        "properties": {
+          "dataSourceId": {
+            "default": "",
+            "title": "Datasourceid",
+            "type": "string"
+          },
+          "field": {
+            "default": "",
+            "title": "Field",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Label"
+          }
+        },
+        "title": "SourceFilterWidgetProps",
+        "type": "object"
+      },
       "SqlQueryBody": {
         "properties": {
           "sql": {
@@ -8925,6 +9696,111 @@
         "title": "Subtypes",
         "type": "object"
       },
+      "SwipeWidgetProps": {
+        "additionalProperties": true,
+        "properties": {
+          "center": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Center"
+          },
+          "layers": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Layers",
+            "type": "array"
+          },
+          "leftStyle": {
+            "default": "",
+            "title": "Leftstyle",
+            "type": "string"
+          },
+          "rightStyle": {
+            "default": "",
+            "title": "Rightstyle",
+            "type": "string"
+          },
+          "zoom": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Zoom"
+          }
+        },
+        "title": "SwipeWidgetProps",
+        "type": "object"
+      },
+      "TableWidgetProps": {
+        "additionalProperties": true,
+        "properties": {
+          "columns": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "dataSourceId": {
+            "default": "",
+            "title": "Datasourceid",
+            "type": "string"
+          },
+          "pageSize": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Pagesize"
+          }
+        },
+        "title": "TableWidgetProps",
+        "type": "object"
+      },
+      "TabsWidgetProps": {
+        "additionalProperties": true,
+        "properties": {
+          "tabs": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Tabs",
+            "type": "array"
+          }
+        },
+        "title": "TabsWidgetProps",
+        "type": "object"
+      },
       "TenantLimitsBody": {
         "description": "SP-L4 : plafonds propres au tenant ; `null` retombe sur la limite d'instance.",
         "properties": {
@@ -9010,6 +9886,30 @@
         "title": "Terrain3DPayload",
         "type": "object"
       },
+      "TextWidgetProps": {
+        "additionalProperties": true,
+        "properties": {
+          "dataSourceId": {
+            "default": "",
+            "title": "Datasourceid",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Text"
+          }
+        },
+        "title": "TextWidgetProps",
+        "type": "object"
+      },
       "Tileset3DPayload": {
         "properties": {
           "entryCount": {
@@ -9036,6 +9936,73 @@
           "entryCount"
         ],
         "title": "Tileset3DPayload",
+        "type": "object"
+      },
+      "TimePlayerWidgetProps": {
+        "additionalProperties": true,
+        "properties": {
+          "from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "From"
+          },
+          "intervalMs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": 1000,
+            "title": "Intervalms"
+          },
+          "stepDays": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": 1,
+            "title": "Stepdays"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "To"
+          },
+          "windowDays": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": 7,
+            "title": "Windowdays"
+          }
+        },
+        "title": "TimePlayerWidgetProps",
         "type": "object"
       },
       "TokenCreate": {
@@ -9565,6 +10532,30 @@
         "title": "Variable",
         "type": "object"
       },
+      "VariableInputWidgetProps": {
+        "additionalProperties": true,
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Label"
+          },
+          "variableId": {
+            "default": "",
+            "title": "Variableid",
+            "type": "string"
+          }
+        },
+        "title": "VariableInputWidgetProps",
+        "type": "object"
+      },
       "WebhookCreate": {
         "properties": {
           "eventTypes": {
@@ -9702,6 +10693,332 @@
           }
         },
         "title": "WebhookUpdate",
+        "type": "object"
+      },
+      "WidgetPropsCatalog": {
+        "description": "Props de chaque widget natif, par type (SHELL-10).",
+        "properties": {
+          "addressSearch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmptyWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "analysis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmptyWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "basemapGallery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BasemapGalleryWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "button": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ButtonWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "chart": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChartWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "datasetCard": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatasetCardWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "dateRangeFilter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateRangeFilterWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "directions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmptyWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "drawer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DrawerWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "featureReport": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FeatureReportWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "filter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FilterWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "form": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FormWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "gallery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GalleryWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "hero": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HeroWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImageWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "indicator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IndicatorWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "list": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ListWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "modal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModalWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "nav": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NavWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "pivot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PivotWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "richSection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RichSectionWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "selectFilter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceFilterWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "sliderFilter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceFilterWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "swipe": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SwipeWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "table": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TableWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "tabs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TabsWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "text": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TextWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "timePlayer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimePlayerWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "variableInput": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VariableInputWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "title": "WidgetPropsCatalog",
         "type": "object"
       }
     },

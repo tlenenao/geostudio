@@ -49,6 +49,7 @@ from app.collections import routes as collections_routes
 from app.collections.introspection import TableNotFound, UnsupportedTable
 from app.compliance import routes as compliance_routes
 from app.configs import routes as configs_routes
+from app.configs.widget_props import widget_props_openapi_components
 from app.copilot import admin_routes as copilot_admin_routes
 from app.copilot import routes as copilot_routes
 from app.dataexport import routes as dataexport_routes
@@ -326,6 +327,8 @@ def create_app() -> FastAPI:
             for op in ops.values():
                 if isinstance(op, dict) and not op.get("tags"):
                     op["tags"] = [_tag_for(path)]
+        # SHELL-10 : props des widgets publiées comme composants (types TS du shell).
+        schema["components"].setdefault("schemas", {}).update(widget_props_openapi_components())
         app.openapi_schema = schema
         return schema
 

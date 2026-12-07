@@ -829,4 +829,8 @@ def app_config_json_schema() -> dict:
     schema://app-config (mcp/tools/__init__.py). Les deux existaient
     jusqu'ici en deux implémentations parallèles qui rappelaient chacune
     model_json_schema() indépendamment (GAP-38, SP-42)."""
-    return BuilderConfig.model_json_schema()
+    from app.configs.widget_props import widget_props_json_schema
+
+    schema = BuilderConfig.model_json_schema()
+    schema["x-widgetProps"] = widget_props_json_schema()
+    return schema

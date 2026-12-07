@@ -16,6 +16,7 @@ import celpy
 from celpy.celparser import CELParseError
 
 from app.configs.schemas import BuilderConfig, LayoutItem, MapConfig
+from app.configs.widget_props import widget_props_errors
 from app.error_codes import ErrorCode
 from app.errors import ApiError
 
@@ -153,6 +154,9 @@ def _layout_errors(config: BuilderConfig) -> list[str]:
         seen: set[str] = set()
         for item in lay.items:
             errs += _item_errors(item, seen)
+    # SHELL-10 : props typées de chaque widget, imbriqués compris (props.items, onglets).
+    for node in widget_nodes([lay.model_dump() for lay in layouts]):
+        errs += widget_props_errors(node)
     widgets = _widget_ids([lay.model_dump() for lay in layouts])
     targets = widgets | {f"var:{v.id}" for v in config.variables}
     on_enter = [m for p in config.pages for m in p.onEnter]

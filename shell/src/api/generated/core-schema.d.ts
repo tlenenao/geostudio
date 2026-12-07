@@ -3690,6 +3690,16 @@ export interface components {
             /** Style */
             style: string;
         };
+        /** BasemapGalleryWidgetProps */
+        BasemapGalleryWidgetProps: {
+            /**
+             * Title
+             * @default
+             */
+            title: string | components["schemas"]["ExprBinding"];
+        } & {
+            [key: string]: unknown;
+        };
         /** BasemapOut */
         BasemapOut: {
             /** Id */
@@ -3942,6 +3952,108 @@ export interface components {
              * @default 1
              */
             version: number;
+        };
+        /** ButtonWidgetProps */
+        ButtonWidgetProps: {
+            /**
+             * Href
+             * @default
+             */
+            href: string | components["schemas"]["ExprBinding"];
+            /**
+             * Label
+             * @default
+             */
+            label: string | components["schemas"]["ExprBinding"];
+        } & {
+            [key: string]: unknown;
+        };
+        /** ChartWidgetProps */
+        ChartWidgetProps: {
+            /**
+             * Advancedoption
+             * @default
+             */
+            advancedOption: string;
+            /**
+             * Categoryfield
+             * @default
+             */
+            categoryField: string;
+            /**
+             * Charttype
+             * @default bar
+             */
+            chartType: string;
+            /**
+             * Compareenabled
+             * @default false
+             */
+            compareEnabled: boolean | components["schemas"]["ExprBinding"];
+            /**
+             * Compareperiod
+             * @default null
+             */
+            comparePeriod: string | null;
+            /**
+             * Datasourceid
+             * @default
+             */
+            dataSourceId: string;
+            /**
+             * Encodings
+             * @default null
+             */
+            encodings: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Legend
+             * @default true
+             */
+            legend: boolean | components["schemas"]["ExprBinding"];
+            /**
+             * Stack
+             * @default false
+             */
+            stack: boolean | components["schemas"]["ExprBinding"];
+            /**
+             * Title
+             * @default
+             */
+            title: string | components["schemas"]["ExprBinding"];
+            /**
+             * Valuefield
+             * @default
+             */
+            valueField: string;
+            /**
+             * Xaxistype
+             * @default category
+             */
+            xAxisType: string;
+            /**
+             * Yaxisformat
+             * @default
+             */
+            yAxisFormat: string;
+            /**
+             * Yaxistype
+             * @default value
+             */
+            yAxisType: string;
+            /**
+             * Yaxisunit
+             * @default
+             */
+            yAxisUnit: string | components["schemas"]["ExprBinding"];
+            /**
+             * Zoom
+             * @default false
+             */
+            zoom: boolean | components["schemas"]["ExprBinding"];
+        } & {
+            [key: string]: unknown;
         };
         /** ClaimMappingCreate */
         ClaimMappingCreate: {
@@ -4201,6 +4313,26 @@ export interface components {
              */
             kind: "databricks_dsn";
         };
+        /** DatasetCardWidgetProps */
+        DatasetCardWidgetProps: {
+            /**
+             * Datasourceid
+             * @default
+             */
+            dataSourceId: string;
+            /**
+             * Showdownload
+             * @default true
+             */
+            showDownload: boolean | components["schemas"]["ExprBinding"];
+            /**
+             * Title
+             * @default
+             */
+            title: string | components["schemas"]["ExprBinding"];
+        } & {
+            [key: string]: unknown;
+        };
         /** DatasetColumnMeta */
         DatasetColumnMeta: {
             /** Description */
@@ -4292,6 +4424,16 @@ export interface components {
             /** Timefield */
             timeField?: string | null;
         };
+        /** DateRangeFilterWidgetProps */
+        DateRangeFilterWidgetProps: {
+            /**
+             * Label
+             * @default
+             */
+            label: string | components["schemas"]["ExprBinding"];
+        } & {
+            [key: string]: unknown;
+        };
         /** DeliveryRead */
         DeliveryRead: {
             /** Attempts */
@@ -4329,6 +4471,25 @@ export interface components {
              */
             type: "item" | "collection";
         };
+        /** DrawerWidgetProps */
+        DrawerWidgetProps: {
+            /** Items */
+            items?: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Side
+             * @default right
+             */
+            side: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string | components["schemas"]["ExprBinding"];
+        } & {
+            [key: string]: unknown;
+        };
         /** EdgeRead */
         EdgeRead: {
             from: components["schemas"]["NodeRef"];
@@ -4354,6 +4515,13 @@ export interface components {
             srid?: number | null;
             /** Title */
             title: string;
+        };
+        /**
+         * EmptyWidgetProps
+         * @description addressSearch, analysis, directions : aucune prop configurable.
+         */
+        EmptyWidgetProps: {
+            [key: string]: unknown;
         };
         /** EraseRequest */
         EraseRequest: {
@@ -4388,6 +4556,11 @@ export interface components {
             transitioned: boolean;
             /** Value */
             value: number | null;
+        };
+        /** ExprBinding */
+        ExprBinding: {
+            /** $Expr */
+            $expr: string;
         };
         /** ExtensionCreate */
         ExtensionCreate: {
@@ -4484,6 +4657,20 @@ export interface components {
             /** W */
             w: number;
         };
+        /** FeatureReportWidgetProps */
+        FeatureReportWidgetProps: {
+            /** Fields */
+            fields?: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Titletemplate
+             * @default
+             */
+            titleTemplate: string | components["schemas"]["ExprBinding"];
+        } & {
+            [key: string]: unknown;
+        };
         /**
          * FieldDomain
          * @description ARC-13 : domaine `list` (valeurs admises) ou `range` (bornes incluses).
@@ -4531,12 +4718,86 @@ export interface components {
             /** Secretname */
             secretName: string;
         };
+        /** FilterWidgetProps */
+        FilterWidgetProps: {
+            /**
+             * Field
+             * @default
+             */
+            field: string;
+            /**
+             * Label
+             * @default
+             */
+            label: string | components["schemas"]["ExprBinding"];
+        } & {
+            [key: string]: unknown;
+        };
+        /** FormWidgetProps */
+        FormWidgetProps: {
+            /**
+             * Datasourceid
+             * @default
+             */
+            dataSourceId: string;
+            /** Fields */
+            fields?: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Geometrytype
+             * @default null
+             */
+            geometryType: string | null;
+            /**
+             * Mobile
+             * @default false
+             */
+            mobile: boolean;
+            /**
+             * Showmyentries
+             * @default false
+             */
+            showMyEntries: boolean;
+            /**
+             * Submitlabel
+             * @default
+             */
+            submitLabel: string | components["schemas"]["ExprBinding"];
+        } & {
+            [key: string]: unknown;
+        };
         /** FrequencyCatalogEntry */
         FrequencyCatalogEntry: {
             /** Id */
             id: string;
             /** Label */
             label: string;
+        };
+        /** GalleryWidgetProps */
+        GalleryWidgetProps: {
+            /**
+             * Columns
+             * @default 3
+             */
+            columns: number | components["schemas"]["ExprBinding"];
+            /**
+             * Limit
+             * @default 12
+             */
+            limit: number | components["schemas"]["ExprBinding"];
+            /**
+             * Tag
+             * @default
+             */
+            tag: string;
+            /**
+             * Type
+             * @default
+             */
+            type: string;
+        } & {
+            [key: string]: unknown;
         };
         /**
          * GcsCredentialsPayload
@@ -4725,6 +4986,41 @@ export interface components {
             /** Url */
             url?: string | null;
         };
+        /** HeroWidgetProps */
+        HeroWidgetProps: {
+            /**
+             * Align
+             * @default left
+             */
+            align: string;
+            /**
+             * Backgroundimageurl
+             * @default
+             */
+            backgroundImageUrl: string | components["schemas"]["ExprBinding"];
+            /**
+             * Ctahref
+             * @default
+             */
+            ctaHref: string | components["schemas"]["ExprBinding"];
+            /**
+             * Ctalabel
+             * @default
+             */
+            ctaLabel: string | components["schemas"]["ExprBinding"];
+            /**
+             * Subtitle
+             * @default
+             */
+            subtitle: string | components["schemas"]["ExprBinding"];
+            /**
+             * Title
+             * @default
+             */
+            title: string | components["schemas"]["ExprBinding"];
+        } & {
+            [key: string]: unknown;
+        };
         /** HistogramBin */
         HistogramBin: {
             /** Bucketend */
@@ -4736,6 +5032,21 @@ export interface components {
             /** Count */
             count: number;
         };
+        /** ImageWidgetProps */
+        ImageWidgetProps: {
+            /**
+             * Alt
+             * @default
+             */
+            alt: string | components["schemas"]["ExprBinding"];
+            /**
+             * Src
+             * @default
+             */
+            src: string | components["schemas"]["ExprBinding"];
+        } & {
+            [key: string]: unknown;
+        };
         /** ImpactRead */
         ImpactRead: {
             /** Dependents */
@@ -4743,6 +5054,51 @@ export interface components {
             /** Hiddencount */
             hiddenCount: number;
             target: components["schemas"]["NodeRead"];
+        };
+        /** IndicatorWidgetProps */
+        IndicatorWidgetProps: {
+            /**
+             * Agg
+             * @default count
+             */
+            agg: string;
+            /**
+             * Criticalwhen
+             * @default null
+             */
+            criticalWhen: string | null;
+            /**
+             * Datasourceid
+             * @default
+             */
+            dataSourceId: string;
+            /**
+             * Field
+             * @default
+             */
+            field: string;
+            /**
+             * Label
+             * @default
+             */
+            label: string | components["schemas"]["ExprBinding"];
+            /**
+             * Referenceperiod
+             * @default null
+             */
+            referencePeriod: string | null;
+            /**
+             * Sparkline
+             * @default false
+             */
+            sparkline: boolean | components["schemas"]["ExprBinding"];
+            /**
+             * Warningwhen
+             * @default null
+             */
+            warningWhen: string | null;
+        } & {
+            [key: string]: unknown;
         };
         /** IngestionJobCreate */
         IngestionJobCreate: {
@@ -5067,6 +5423,21 @@ export interface components {
             nodes: components["schemas"]["LineageNodeRead"][];
             target: components["schemas"]["NodeRead"];
         };
+        /** ListWidgetProps */
+        ListWidgetProps: {
+            /**
+             * Datasourceid
+             * @default
+             */
+            dataSourceId: string;
+            /**
+             * Titlefield
+             * @default
+             */
+            titleField: string;
+        } & {
+            [key: string]: unknown;
+        };
         /** LlmSettingsRead */
         LlmSettingsRead: {
             /** Apiurl */
@@ -5339,6 +5710,25 @@ export interface components {
             /** Licenses */
             licenses: components["schemas"]["LicenseCatalogEntry"][];
         };
+        /** ModalWidgetProps */
+        ModalWidgetProps: {
+            /** Items */
+            items?: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Title
+             * @default
+             */
+            title: string | components["schemas"]["ExprBinding"];
+            /**
+             * Wide
+             * @default false
+             */
+            wide: boolean;
+        } & {
+            [key: string]: unknown;
+        };
         /**
          * MongoDbUriPayload
          * @description URI de connexion MongoDB (`mongodb://` ou `mongodb+srv://`, identifiants inclus) pour
@@ -5400,6 +5790,16 @@ export interface components {
              * @enum {string}
              */
             kind: "mssql_dsn";
+        };
+        /** NavWidgetProps */
+        NavWidgetProps: {
+            /**
+             * Direction
+             * @default horizontal
+             */
+            direction: string;
+        } & {
+            [key: string]: unknown;
         };
         /** NodeRead */
         NodeRead: {
@@ -5724,6 +6124,25 @@ export interface components {
              * @default 0
              */
             max: number;
+        };
+        /** PivotWidgetProps */
+        PivotWidgetProps: {
+            /**
+             * Datasourceid
+             * @default
+             */
+            dataSourceId: string;
+            /** Encodings */
+            encodings?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Title
+             * @default
+             */
+            title: string | components["schemas"]["ExprBinding"];
+        } & {
+            [key: string]: unknown;
         };
         /** Point */
         Point: {
@@ -6068,6 +6487,16 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** RichSectionWidgetProps */
+        RichSectionWidgetProps: {
+            /**
+             * Markdown
+             * @default
+             */
+            markdown: string | components["schemas"]["ExprBinding"];
+        } & {
+            [key: string]: unknown;
+        };
         /** RoleCreate */
         RoleCreate: {
             /** Name */
@@ -6315,6 +6744,26 @@ export interface components {
              */
             kind: "snowflake_dsn";
         };
+        /** SourceFilterWidgetProps */
+        SourceFilterWidgetProps: {
+            /**
+             * Datasourceid
+             * @default
+             */
+            dataSourceId: string;
+            /**
+             * Field
+             * @default
+             */
+            field: string;
+            /**
+             * Label
+             * @default
+             */
+            label: string | components["schemas"]["ExprBinding"];
+        } & {
+            [key: string]: unknown;
+        };
         /** SqlQueryBody */
         SqlQueryBody: {
             /** Sql */
@@ -6379,6 +6828,63 @@ export interface components {
             /** Items */
             items: components["schemas"]["SubtypeItem"][];
         };
+        /** SwipeWidgetProps */
+        SwipeWidgetProps: {
+            /**
+             * Center
+             * @default null
+             */
+            center: number[] | null;
+            /** Layers */
+            layers?: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Leftstyle
+             * @default
+             */
+            leftStyle: string;
+            /**
+             * Rightstyle
+             * @default
+             */
+            rightStyle: string;
+            /**
+             * Zoom
+             * @default null
+             */
+            zoom: number | components["schemas"]["ExprBinding"] | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** TableWidgetProps */
+        TableWidgetProps: {
+            /** Columns */
+            columns?: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Datasourceid
+             * @default
+             */
+            dataSourceId: string;
+            /**
+             * Pagesize
+             * @default null
+             */
+            pageSize: number | components["schemas"]["ExprBinding"] | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** TabsWidgetProps */
+        TabsWidgetProps: {
+            /** Tabs */
+            tabs?: {
+                [key: string]: unknown;
+            }[];
+        } & {
+            [key: string]: unknown;
+        };
         /**
          * TenantLimitsBody
          * @description SP-L4 : plafonds propres au tenant ; `null` retombe sur la limite d'instance.
@@ -6402,6 +6908,21 @@ export interface components {
             /** Sourcekey */
             sourceKey: string;
         };
+        /** TextWidgetProps */
+        TextWidgetProps: {
+            /**
+             * Datasourceid
+             * @default
+             */
+            dataSourceId: string;
+            /**
+             * Text
+             * @default
+             */
+            text: string | components["schemas"]["ExprBinding"];
+        } & {
+            [key: string]: unknown;
+        };
         /** Tileset3DPayload */
         Tileset3DPayload: {
             /** Entrycount */
@@ -6412,6 +6933,36 @@ export interface components {
             tilesetJsonPath: string;
             /** Totalbytes */
             totalBytes: number;
+        };
+        /** TimePlayerWidgetProps */
+        TimePlayerWidgetProps: {
+            /**
+             * From
+             * @default null
+             */
+            from: string | null;
+            /**
+             * Intervalms
+             * @default 1000
+             */
+            intervalMs: number | components["schemas"]["ExprBinding"];
+            /**
+             * Stepdays
+             * @default 1
+             */
+            stepDays: number | components["schemas"]["ExprBinding"];
+            /**
+             * To
+             * @default null
+             */
+            to: string | null;
+            /**
+             * Windowdays
+             * @default 7
+             */
+            windowDays: number | components["schemas"]["ExprBinding"];
+        } & {
+            [key: string]: unknown;
         };
         /** TokenCreate */
         TokenCreate: {
@@ -6576,6 +7127,21 @@ export interface components {
              */
             type: "string" | "number" | "bool" | "date" | "record" | "list";
         };
+        /** VariableInputWidgetProps */
+        VariableInputWidgetProps: {
+            /**
+             * Label
+             * @default
+             */
+            label: string | components["schemas"]["ExprBinding"];
+            /**
+             * Variableid
+             * @default
+             */
+            variableId: string;
+        } & {
+            [key: string]: unknown;
+        };
         /** WebhookCreate */
         WebhookCreate: {
             /** Eventtypes */
@@ -6610,6 +7176,70 @@ export interface components {
             enabled?: boolean | null;
             /** Eventtypes */
             eventTypes?: ("item.created" | "item.updated" | "pipeline.run.finished" | "submission.pending")[] | null;
+        };
+        /**
+         * WidgetPropsCatalog
+         * @description Props de chaque widget natif, par type (SHELL-10).
+         */
+        WidgetPropsCatalog: {
+            /** @default null */
+            addressSearch: components["schemas"]["EmptyWidgetProps"] | null;
+            /** @default null */
+            analysis: components["schemas"]["EmptyWidgetProps"] | null;
+            /** @default null */
+            basemapGallery: components["schemas"]["BasemapGalleryWidgetProps"] | null;
+            /** @default null */
+            button: components["schemas"]["ButtonWidgetProps"] | null;
+            /** @default null */
+            chart: components["schemas"]["ChartWidgetProps"] | null;
+            /** @default null */
+            datasetCard: components["schemas"]["DatasetCardWidgetProps"] | null;
+            /** @default null */
+            dateRangeFilter: components["schemas"]["DateRangeFilterWidgetProps"] | null;
+            /** @default null */
+            directions: components["schemas"]["EmptyWidgetProps"] | null;
+            /** @default null */
+            drawer: components["schemas"]["DrawerWidgetProps"] | null;
+            /** @default null */
+            featureReport: components["schemas"]["FeatureReportWidgetProps"] | null;
+            /** @default null */
+            filter: components["schemas"]["FilterWidgetProps"] | null;
+            /** @default null */
+            form: components["schemas"]["FormWidgetProps"] | null;
+            /** @default null */
+            gallery: components["schemas"]["GalleryWidgetProps"] | null;
+            /** @default null */
+            hero: components["schemas"]["HeroWidgetProps"] | null;
+            /** @default null */
+            image: components["schemas"]["ImageWidgetProps"] | null;
+            /** @default null */
+            indicator: components["schemas"]["IndicatorWidgetProps"] | null;
+            /** @default null */
+            list: components["schemas"]["ListWidgetProps"] | null;
+            /** @default null */
+            modal: components["schemas"]["ModalWidgetProps"] | null;
+            /** @default null */
+            nav: components["schemas"]["NavWidgetProps"] | null;
+            /** @default null */
+            pivot: components["schemas"]["PivotWidgetProps"] | null;
+            /** @default null */
+            richSection: components["schemas"]["RichSectionWidgetProps"] | null;
+            /** @default null */
+            selectFilter: components["schemas"]["SourceFilterWidgetProps"] | null;
+            /** @default null */
+            sliderFilter: components["schemas"]["SourceFilterWidgetProps"] | null;
+            /** @default null */
+            swipe: components["schemas"]["SwipeWidgetProps"] | null;
+            /** @default null */
+            table: components["schemas"]["TableWidgetProps"] | null;
+            /** @default null */
+            tabs: components["schemas"]["TabsWidgetProps"] | null;
+            /** @default null */
+            text: components["schemas"]["TextWidgetProps"] | null;
+            /** @default null */
+            timePlayer: components["schemas"]["TimePlayerWidgetProps"] | null;
+            /** @default null */
+            variableInput: components["schemas"]["VariableInputWidgetProps"] | null;
         };
     };
     responses: never;

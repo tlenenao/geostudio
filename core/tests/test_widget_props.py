@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: Apache-2.0
+import json
+from pathlib import Path
+
+from app.configs.document_validation import document_warnings
+from app.configs.schemas import BuilderConfig, app_config_json_schema
+from app.configs.widget_props import WIDGET_PROPS, widget_props_errors
+from app.configs.widget_registry import BUILTIN_WIDGET_TYPES
+
+ROOT = Path(__file__).resolve().parents[2]
+UNSCHEMATIZED = {"map"}  # D13 : schéma posé par le couloir v0.5-F
+
+
+def _app(items: list[dict]) -> BuilderConfig:
+    return BuilderConfig.model_validate(
+        {"version": 1, "kind": "app", "layout": {"type": "grid", "items": items}}
+    )
+
+
+def test_every_builtin_widget_has_a_props_schema() -> None:
+    assert set(WIDGET_PROPS) == BUILTIN_WIDGET_TYPES - UNSCHEMATIZED
+
+
+def test_typed_prop_is_rejected_with_widget_and_field() -> None:
+    errs = widget_props_errors({"id": "g1", "widget": "gallery", "props": {"limit": "beaucoup"}})
+    assert errs and "widget 'g1'" in errs[0] and "limit" in errs[0]
+
+
+def test_expression_binding_is_accepted_for_a_scalar() -> None:
+    assert (
+        widget_props_errors({"id": "t", "widget": "text", "props": {"text": {"$expr": "vars.x"}}})
+        == []
+    )
+
+
+def test_unknown_key_is_tolerated_in_v05() -> None:
+    assert widget_props_errors({"id": "t", "widget": "text", "props": {"legacy": 1}}) == []
+
+
+def test_extension_widget_is_not_validated_here() -> None:
+    assert widget_props_errors({"id": "x", "widget": "acme.thing", "props": {"limit": "?"}}) == []
+
+
+def test_nested_widget_in_modal_is_validated() -> None:
+    cfg = _app(
+        [
+            {
+                "id": "m",
+                "widget": "modal",
+                "x": 0,
+                "y": 0,
+                "w": 2,
+                "h": 1,
+                "props": {
+                    "title": "M",
+                    "items": [
+                        {
+                            "id": "g",
+                            "widget": "gallery",
+                            "x": 0,
+                            "y": 0,
+                            "w": 1,
+                            "h": 1,
+                            "props": {"limit": "?"},
+                        }
+                    ],
+                },
+            }
+        ]
+    )
+    assert any("widget 'g'" in e for e in document_warnings(cfg))
+
+
+def test_templates_corpus_validates() -> None:
+    """Gabarits du cœur et du shell : la forme réelle écrite aujourd'hui."""
+    for path in (
+        ROOT / "core/app/configs/builder_templates.json",
+        ROOT / "shell/src/builder/templates.data.json",
+    ):
+        from app.configs.document_validation import widget_nodes
+
+        for node in widget_nodes(json.loads(path.read_text(encoding="utf-8"))):
+            assert widget_props_errors(node) == [], (path.name, node.get("id"))
+
+
+def test_published_in_app_config_schema() -> None:
+    schema = app_config_json_schema()
+    assert "gallery" in schema["x-widgetProps"]["properties"]
