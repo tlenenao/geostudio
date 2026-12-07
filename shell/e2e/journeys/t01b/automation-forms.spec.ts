@@ -16,7 +16,7 @@ test.describe("t01b rapports et alertes : formulaires", () => {
       `/reports/${s.reportId}/edit`,
       `/datasets/${s.datasetId}/edit`,
     ]) {
-      await go(page, r, 2500);
+      await go(page, r);
       expect(await seriousViolations(page), r).toEqual([]);
     }
     await ctx.close();
@@ -29,7 +29,7 @@ test.describe("t01b rapports et alertes : formulaires", () => {
   }) => {
     const s = await getA11ySeed();
     const { ctx, page } = await session(browser, "creator");
-    await go(page, `/reports/${s.reportId}/edit`, 2500);
+    await go(page, `/reports/${s.reportId}/edit`);
     await page.getByRole("checkbox", { name: /planification automatique/i }).check();
     await page.getByRole("combobox", { name: /mode/i }).selectOption("advanced");
     const field = page.getByLabel("Expression cron", { exact: false }).last();

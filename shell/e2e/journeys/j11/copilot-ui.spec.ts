@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- corps JSON du cœur, forme libre */
-import { bug } from "../_fixtures/verify";
 import { test, expect, type Page } from "@playwright/test";
 import { type PersonaName } from "../_fixtures/env";
 import { openAs, spaGoto } from "../j06/helpers";
@@ -129,37 +128,36 @@ test.describe("j11 copilote : builder avec cœur simulé sur /copilot/turn", () 
   // passe alors isLoading=true, RequireAuth rend « Connexion… » et démonte tout le shell.
   // Le brouillon non enregistré, la pile d'annulation, la conversation et la réponse du tour
   // (clientOps) sont perdus ; le mode mock (E2E historiques) contourne ce chemin.
-  bug(
-    "j11-007 : la réponse du copilote est appliquée au brouillon sans perdre le brouillon en cours",
-    async ({ page }) => {
-      const pk = await newApp("creator", "aud-j11-ui-2");
-      await enableCopilot(page);
-      await stubTurn(page, () => ({
-        json: {
-          reply: "Fait.",
-          clientOps: [
-            { op: "addWidget", args: { type: "indicator" } },
-            { op: "save_app_config", args: {} },
-          ],
-        },
-      }));
-      await openBuilder(page, "creator", pk);
-      await page.getByRole("button", { name: "Texte" }).click();
-      await expect(
-        page.getByRole("button", {
-          name: /^Sélectionner (Texte|Table|Bouton|Filtre|Formulaire|Carte|Section riche)/,
-        }),
-      ).toHaveCount(1);
-      await ask(page, "Ajoute un indicateur");
-      await expect(page.getByText("Fait.")).toBeVisible();
-      await expect(
-        page.getByRole("button", {
-          name: /^Sélectionner (Texte|Table|Bouton|Filtre|Formulaire|Carte|Section riche)/,
-        }),
-      ).toHaveCount(2);
-      await expect(page.getByText("Action inconnue ignorée : save_app_config")).toBeVisible();
-    },
-  );
+  test("j11-007 : la réponse du copilote est appliquée au brouillon sans perdre le brouillon en cours", async ({
+    page,
+  }) => {
+    const pk = await newApp("creator", "aud-j11-ui-2");
+    await enableCopilot(page);
+    await stubTurn(page, () => ({
+      json: {
+        reply: "Fait.",
+        clientOps: [
+          { op: "addWidget", args: { type: "indicator" } },
+          { op: "save_app_config", args: {} },
+        ],
+      },
+    }));
+    await openBuilder(page, "creator", pk);
+    await page.getByRole("button", { name: "Texte" }).click();
+    await expect(
+      page.getByRole("button", {
+        name: /^Sélectionner (Texte|Table|Bouton|Filtre|Formulaire|Carte|Section riche)/,
+      }),
+    ).toHaveCount(1);
+    await ask(page, "Ajoute un indicateur");
+    await expect(page.getByText("Fait.")).toBeVisible();
+    await expect(
+      page.getByRole("button", {
+        name: /^Sélectionner (Texte|Table|Bouton|Filtre|Formulaire|Carte|Section riche)/,
+      }),
+    ).toHaveCount(2);
+    await expect(page.getByText("Action inconnue ignorée : save_app_config")).toBeVisible();
+  });
 
   test("l'échange est consigné dans l'historique localStorage même si le panneau est remonté", async ({
     page,

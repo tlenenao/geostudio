@@ -524,3 +524,40 @@ def test_sorted_view_order_survives_projection_filter_and_limit_on_many_rows():
             assert [r[0] for r in c.execute(q).fetchall()] == want, q
     finally:
         c.close()
+
+
+_OUT_CASES = [
+    ("transform.spatialJoin", {"predicate": "intersects", "match": m, "how": h}, True)
+    for m in ("first", "largestOverlap", "all")
+    for h in ("left", "inner")
+] + [
+    ("transform.spatialJoin", {"predicate": "dwithin", "distance": 500, "match": m, "how": h}, True)
+    for m in ("first", "all")
+    for h in ("left", "inner")
+] + [("transform.neighborFinder", {"count": 2, "unit": "native"}, False)]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("op", "params", "binary"), _OUT_CASES, ids=[str(i) for i in range(len(_OUT_CASES))]
+)
+def test_transform_output_never_exposes_internal_columns(op, params, binary):
+    """DATA-02 : `__gs_rid_1` fuyait en sortie de spatialJoin (match != all)."""
+    c = _conn(1)
+    try:
+        sql = compile_transform_sql(
+            op,
+            params,
+            input_view="src",
+            join_view="ref" if binary else None,
+            input_srid=4326,
+            input_columns=["id", "cat", "geometry"],
+            join_columns=["zid", "name", "geometry"] if binary else None,
+            input_order=stable_key(c, "src"),
+            join_order=stable_key(c, "ref") if binary else None,
+        )
+        cols = [d[0] for d in c.execute(f"DESCRIBE {sql}").fetchall()]
+    finally:
+        c.close()
+    assert not [x for x in cols if x.startswith("__gs_")], cols
+    if op == "transform.spatialJoin":
+        assert cols[:3] == ["id", "cat", "geometry"] and len(cols) == 5, cols

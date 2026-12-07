@@ -12,7 +12,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 
-STAGES="preflight up journeys e2e-mock oidc restore-oidc smoke rebuild-images plans measure admin-tools report"
+STAGES="preflight up journeys e2e-mock oidc restore-oidc smoke rebuild-images plans measure measure-pipeline admin-tools report"
 
 if [ "${1:-}" = "--list" ]; then for s in $STAGES; do echo "$s"; done; exit 0; fi
 if [ $# -lt 1 ] || [ "$1" = "--help" ] || [ "$1" = "-h" ]; then
@@ -61,6 +61,15 @@ stage_measure() {
   need scripts/replay/measure_pk_sort.py && need scripts/replay/measure_groupby_memory.py \
     && ( cd core && uv run python ../scripts/replay/measure_pk_sort.py \
          && uv run python ../scripts/replay/measure_groupby_memory.py )
+}
+stage_measure_pipeline() {
+  # Dans un conteneur etl-worker jetable : mêmes bornes (mem_limit, DuckDB, OPENBLAS) que la prod ;
+  # défauts du script = prod (run 0, DuckDB du preset ; --preset mini pour le préréglage mini).
+  # postgis n'a pas de port hôte ; connexion directe (pas pgbouncer : statements préparés).
+  need scripts/replay/measure_pipeline_scale.py && set -a && . ./.env && set +a \
+    && docker compose run --rm --no-deps -v "$PWD/scripts/replay:/replay:ro" -e PYTHONPATH=/app \
+         etl-worker python /replay/measure_pipeline_scale.py \
+         --database-url "postgresql+psycopg://gis:${PG_PASSWORD}@postgis:5432/gis" "$@"
 }
 stage_admin_tools() {
   ( cd shell && AUDIT_AUTH=oidc AUDIT_VERIFY=1 npx playwright test -c playwright.journeys.config.ts e2e/journeys/j09c --workers=1 )

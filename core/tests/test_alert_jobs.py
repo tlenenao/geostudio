@@ -172,7 +172,7 @@ def test_evaluate_alert_task_transitions_ok_to_firing_and_notifies(env, monkeypa
         evaluation_id = evaluation.id
 
     alert_jobs.evaluate_alert_task.defer(evaluation_id=evaluation_id, tenant_id=tenant.id)
-    app.run_worker(wait=False, queues=["etl"])
+    app.run_worker(wait=False, queues=["maintenance"])
 
     with Session() as s:
         latest = alerts_repo.get_latest_evaluation(
@@ -213,7 +213,7 @@ def test_evaluate_alert_task_does_not_renotify_while_state_is_stable(env, monkey
         # relying on that never-before-exercised reuse.
         with alert_jobs.app.replace_connector(testing.InMemoryConnector()) as app:
             alert_jobs.evaluate_alert_task.defer(evaluation_id=evaluation_id, tenant_id=tenant.id)
-            app.run_worker(wait=False, queues=["etl"])
+            app.run_worker(wait=False, queues=["maintenance"])
 
     # Two evaluations, both "firing" (count=3 > 2 both times): only the
     # FIRST should have notified — the second is a stable repeat.
@@ -279,7 +279,7 @@ def test_evaluate_alert_task_marks_error_on_arcgis_sourced_dataset(
     in_memory = testing.InMemoryConnector()
     with alert_jobs.app.replace_connector(in_memory) as app:
         alert_jobs.evaluate_alert_task.defer(evaluation_id=evaluation_id, tenant_id=tenant.id)
-        app.run_worker(wait=False, queues=["etl"])
+        app.run_worker(wait=False, queues=["maintenance"])
 
     with Session() as s:
         latest = alerts_repo.get_latest_evaluation(
@@ -408,7 +408,7 @@ def test_evaluate_alert_task_evaluates_a_measures_declared_rule_without_explicit
     in_memory = testing.InMemoryConnector()
     with alert_jobs.app.replace_connector(in_memory) as app:
         alert_jobs.evaluate_alert_task.defer(evaluation_id=evaluation_id, tenant_id=tenant.id)
-        app.run_worker(wait=False, queues=["etl"])
+        app.run_worker(wait=False, queues=["maintenance"])
 
     with Session() as s:
         latest = alerts_repo.get_latest_evaluation(
@@ -454,7 +454,7 @@ def test_notify_failure_does_not_overwrite_measured_state_or_cause_renotify(env,
         evaluation_id = evaluation.id
 
     alert_jobs.evaluate_alert_task.defer(evaluation_id=evaluation_id, tenant_id=tenant.id)
-    app.run_worker(wait=False, queues=["etl"])
+    app.run_worker(wait=False, queues=["maintenance"])
 
     with Session() as s:
         latest = alerts_repo.get_latest_evaluation(
@@ -487,7 +487,7 @@ def test_notify_failure_does_not_overwrite_measured_state_or_cause_renotify(env,
 
     with alert_jobs.app.replace_connector(testing.InMemoryConnector()) as app2:
         alert_jobs.evaluate_alert_task.defer(evaluation_id=evaluation_id, tenant_id=tenant.id)
-        app2.run_worker(wait=False, queues=["etl"])
+        app2.run_worker(wait=False, queues=["maintenance"])
 
     with Session() as s:
         latest = alerts_repo.get_latest_evaluation(
@@ -526,7 +526,7 @@ def test_evaluate_alert_task_writes_audit_log_on_unexpected_error(env, monkeypat
         evaluation_id = evaluation.id
 
     alert_jobs.evaluate_alert_task.defer(evaluation_id=evaluation_id, tenant_id=tenant.id)
-    app.run_worker(wait=False, queues=["etl"])
+    app.run_worker(wait=False, queues=["maintenance"])
 
     with Session() as s:
         latest = alerts_repo.get_latest_evaluation(
@@ -585,7 +585,7 @@ def test_evaluate_alert_task_reports_an_undefined_aggregate_instead_of_an_intern
         undefined_alert_item_id, evaluation_id = alert_item.id, evaluation.id
 
     alert_jobs.evaluate_alert_task.defer(evaluation_id=evaluation_id, tenant_id=tenant.id)
-    app.run_worker(wait=False, queues=["etl"])
+    app.run_worker(wait=False, queues=["maintenance"])
 
     with Session() as s:
         latest = alerts_repo.get_latest_evaluation(
@@ -782,7 +782,7 @@ def test_evaluate_alert_task_masks_sensitive_column_for_owner_without_privilege(
         in_memory = testing.InMemoryConnector()
         with alert_jobs.app.replace_connector(in_memory) as app:
             alert_jobs.evaluate_alert_task.defer(evaluation_id=evaluation_id, tenant_id=tenant.id)
-            app.run_worker(wait=False, queues=["etl"])
+            app.run_worker(wait=False, queues=["maintenance"])
 
         with Session() as s:
             latest = alerts_repo.get_latest_evaluation(
@@ -836,7 +836,7 @@ def test_evaluate_alert_task_reads_sensitive_column_for_owner_with_privilege(
         in_memory = testing.InMemoryConnector()
         with alert_jobs.app.replace_connector(in_memory) as app:
             alert_jobs.evaluate_alert_task.defer(evaluation_id=evaluation_id, tenant_id=tenant.id)
-            app.run_worker(wait=False, queues=["etl"])
+            app.run_worker(wait=False, queues=["maintenance"])
 
         with Session() as s:
             latest = alerts_repo.get_latest_evaluation(
@@ -858,7 +858,7 @@ def _run_eval(env_tuple, *, fresh_connector=True):
         evaluation_id = evaluation.id
     with alert_jobs.app.replace_connector(testing.InMemoryConnector()) as app:
         alert_jobs.evaluate_alert_task.defer(evaluation_id=evaluation_id, tenant_id=tenant.id)
-        app.run_worker(wait=False, queues=["etl"])
+        app.run_worker(wait=False, queues=["maintenance"])
     with Session() as s:
         return alerts_repo.get_evaluation(s, tenant_id=tenant.id, evaluation_id=evaluation_id)
 

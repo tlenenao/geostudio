@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- corps JSON du cœur, forme libre */
-import { bug } from "../_fixtures/verify";
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -131,22 +130,18 @@ test("pipeline et alerte : un run 'running' / une évaluation 'pending' périmé
     .toBeGreaterThanOrEqual(2);
 });
 
-// Finding j09b-009 : le balayage ne ferme pas la ligne périmée, il en crée une nouvelle : le run
-// zombie reste 'running' (et l'évaluation 'pending') à jamais dans l'historique affiché.
-bug(
-  "j09b-009 : le run 'running' périmé d'un pipeline et l'évaluation 'pending' périmée d'une alerte sont clos en erreur à la reprise",
-  async () => {
-    await expect
-      .poll(() => status("pipeline_runs", ids.pipeRun), { timeout: 420_000, intervals: [10_000] })
-      .toMatch(/^(error|failed)\|/);
-    await expect
-      .poll(() => status("alert_evaluations", ids.evalPending), {
-        timeout: 420_000,
-        intervals: [10_000],
-      })
-      .toMatch(/^error\|/);
-  },
-);
+// j09b-009 (fermé) : reclaim_stuck_runs et list_due_rules closent en erreur la ligne périmée qu'ils reprennent.
+test("j09b-009 : le run 'running' périmé d'un pipeline et l'évaluation 'pending' périmée d'une alerte sont clos en erreur à la reprise", async () => {
+  await expect
+    .poll(() => status("pipeline_runs", ids.pipeRun), { timeout: 420_000, intervals: [10_000] })
+    .toMatch(/^(error|failed)\|/);
+  await expect
+    .poll(() => status("alert_evaluations", ids.evalPending), {
+      timeout: 420_000,
+      intervals: [10_000],
+    })
+    .toMatch(/^error\|/);
+});
 
 test("ingestion_jobs 'running' depuis 2 h : le balayage */15 le passe en erreur et notifie le créateur", async () => {
   await expect

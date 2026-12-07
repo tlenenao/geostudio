@@ -10,7 +10,7 @@ async function seriousViolations(page: Page) {
 async function sweep(page: Page, routes: string[]): Promise<string[]> {
   const bad: string[] = [];
   for (const r of routes) {
-    await go(page, r, 2000);
+    await go(page, r);
     const v = await seriousViolations(page);
     if (v.length) bad.push(`${r}\n${fmt(v)}`);
   }
@@ -52,7 +52,7 @@ test.describe("axe-core : routes du shell en clair (creator)", () => {
   });
 
   test("t01-023 : l'ordre des titres est valide dans l'éditeur d'app", async () => {
-    await go(s.page, `/apps/${seed.appId}/edit`, 3000);
+    await go(s.page, `/apps/${seed.appId}/edit`);
     // Finding t01-023 : « Historique » (h3) sans h2 parent.
     const v = (await axe(s.page, ["heading-order"])).filter((x) => x.id === "heading-order");
     expect(fmt(v)).toBe("");
@@ -132,7 +132,7 @@ test.describe("axe-core : thème sombre", () => {
       `/maps/${seed.mapId}`,
       `/datasets/${seed.datasetId}/edit`,
     ]) {
-      await go(s.page, r, 2500);
+      await go(s.page, r);
       const v = (await axe(s.page, ["color-contrast"])).filter((x) => x.id === "color-contrast");
       if (v.length) bad.push(`${r}: ${v[0].nodes.length} nœuds, ex. ${v[0].nodes[0].target}`);
     }
@@ -141,7 +141,7 @@ test.describe("axe-core : thème sombre", () => {
 
   test("t01-006 : les routes publiques (fiche dataset) sont lisibles en sombre", async () => {
     // Finding t01-006 : hors AppLayout, aucun fond : texte clair (#e7eeec) sur blanc (1,17:1).
-    await go(s.page, `/public/datasets/${seed.collectionId}`, 3000);
+    await go(s.page, `/public/datasets/${seed.collectionId}`);
     const v = (await axe(s.page, ["color-contrast"])).filter((x) => x.id === "color-contrast");
     expect(fmt(v)).toBe("");
   });

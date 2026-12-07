@@ -3,8 +3,8 @@
 via app.pipelines.runtime, met à jour le statut du run. Toute erreur marque
 le run "failed", jamais de run bloqué en queued/running ("zombie", même
 critère d'acceptation que SP-6a/run_ingestion_task). Tourne dans le worker
-partagé (docker-compose.yml, queue dédiée "etl", cf. app.jobs pour la
-raison de import_paths)."""
+dédié `etl-worker` (file `etl`), un sous-processus jetable par run (AUD-029,
+app.pipelines.isolation ; cf. app.jobs pour la raison de import_paths)."""
 
 import logging
 import threading
@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Protocol
 
+import duckdb
 from fastapi import HTTPException
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -26,11 +27,17 @@ from app.job_errors import public_error
 from app.jobs import app
 from app.jobs.common import notify_best_effort, resolve_owner_user
 from app.jobs.common import session_factory as _session_factory
-from app.pipelines import checkpoints
+from app.pipelines import checkpoints, isolation
 from app.pipelines import repository as pipelines_repo
 from app.pipelines.errors import PipelineCancelledError, PipelineTerminatedError
 from app.pipelines.reader_state import ReaderState
-from app.pipelines.runtime import NodeStat, PipelineRuntimeError, access_facts, run_pipeline
+from app.pipelines.runtime import (
+    NodeStat,
+    PipelineRuntimeError,
+    _run_timeout_s,
+    access_facts,
+    run_pipeline,
+)
 from app.quotas.service import QuotaExceededError
 from app.settings import get_settings
 from app.users.models import User
@@ -333,8 +340,7 @@ class PostgresRunTracker:
             return pipelines_repo.is_cancel_requested(session, run_id=self._run_id)
 
 
-@app.task(queue="etl")
-def run_pipeline_task(run_id: str, tenant_id: str) -> None:
+def _run_pipeline_body(run_id: str, tenant_id: str) -> None:
     factory = _session_factory()
     tracker: RunTracker = PostgresRunTracker(factory, run_id=run_id, tenant_id=tenant_id)
     # Toujours lié avant le premier bloc protégé : si get_run/mark_running
@@ -485,6 +491,18 @@ def run_pipeline_task(run_id: str, tenant_id: str) -> None:
             )
         else:
             logger.info("pipeline run %s : notification ignorée (item inconnu)", run_id)
+    except (MemoryError, duckdb.OutOfMemoryException) as exc:
+        # AUD-029 : plafond CORE_ETL_RUN_MEMORY_MB atteint hors DuckDB (pandas, Shapely).
+        # La trace garde les frames (donc les gros objets) vivantes : on la lâche pour que
+        # l'écriture du statut, qui alloue, passe sous le plafond.
+        exc.__traceback__ = None
+        limit = isolation.run_memory_mb()
+        bound = f"limite {limit} Mo" if limit else "limite DuckDB ou du conteneur atteinte"
+        msg = f"mémoire du run épuisée ({bound})"
+        tracker.mark_failed(msg)
+        _flag_resumable(factory, run_id, root_id, tenant_id)
+        if item_id is not None:
+            _notify(factory, tenant_id=tenant_id, item_id=item_id, status="failure", error=msg)
     except Exception as exc:  # toute erreur inattendue finit "failed", jamais zombie
         logger.exception("pipeline run %s : erreur inattendue", run_id)
         # refus de privilège (HTTPException, detail rédigé par le cœur) : lisible
@@ -510,6 +528,87 @@ def run_pipeline_task(run_id: str, tenant_id: str) -> None:
             )
         else:
             logger.info("pipeline run %s : notification ignorée (item inconnu)", run_id)
+
+
+@app.task(queue="etl")
+def run_pipeline_task(run_id: str, tenant_id: str) -> None:
+    """AUD-029 : superviseur. Le run s'exécute dans un sous-processus jetable
+    (app.pipelines.isolation) : échéance dure (CORE_PIPELINES_RUN_TIMEOUT_S +
+    CORE_ETL_KILL_GRACE_S), plafond mémoire (CORE_ETL_RUN_MEMORY_MB), annulation
+    forcée si l'enfant ne s'arrête pas dans le délai de grâce. Un enfant tué ou mort
+    sans statut final est clos ici — jamais de run zombie."""
+    if isolation.isolation_mode() == "inline":
+        _run_pipeline_body(run_id, tenant_id)
+        return
+    factory = _session_factory()
+    tracker = PostgresRunTracker(factory, run_id=run_id, tenant_id=tenant_id)
+    outcome = isolation.run_in_subprocess(
+        _run_pipeline_child,
+        (run_id, tenant_id),
+        timeout_s=_run_timeout_s() + isolation.kill_grace_s(),
+        memory_mb=isolation.run_memory_mb(),
+        should_abort=tracker.is_cancel_requested,
+        abort_grace_s=isolation.kill_grace_s(),
+    )
+    if outcome.reason != "ok":
+        logger.warning(
+            "pipeline run %s : sous-processus %s (code %s)",
+            run_id,
+            outcome.reason,
+            outcome.exitcode,
+        )
+        _close_unfinished_run(factory, tracker, run_id=run_id, tenant_id=tenant_id, outcome=outcome)
+
+
+def _run_pipeline_child(run_id: str, tenant_id: str) -> None:
+    """Point d'entrée de l'enfant `spawn` : ouvre le connecteur procrastinate (les
+    reprises `_schedule_retry` y défèrent) puis exécute le corps du run."""
+    from app.jobs import open_sync_defer
+
+    with open_sync_defer():
+        _run_pipeline_body(run_id, tenant_id)
+
+
+_STILL_ACTIVE = ("pending", "queued", "running", "cancel_requested")
+
+
+def _kill_message(outcome: isolation.Outcome) -> str:
+    if outcome.reason == "timeout":
+        return (
+            f"durée maximale du run dépassée ({_run_timeout_s():.0f} s) : processus du run arrêté"
+        )
+    if outcome.reason == "memory":
+        limit = isolation.run_memory_mb()
+        bound = f"limite {limit} Mo" if limit else "processus tué par le système"
+        return f"mémoire du run épuisée ({bound}) : processus du run arrêté"
+    return f"processus du run terminé anormalement (code {outcome.exitcode})"
+
+
+def _close_unfinished_run(
+    factory, tracker: RunTracker, *, run_id: str, tenant_id: str, outcome: isolation.Outcome
+) -> None:
+    """Clôt un run que l'enfant n'a pas pu clore.
+
+    - timeout : échec définitif, sans retry automatique (sémantique de
+      `PipelineTerminatedError`).
+    - memory/error : échec sans retry automatique, un OOM rejoué sur la même entrée se
+      reproduit ; `resumable` est posé si des points de reprise existent, « Reprendre »
+      repart des nœuds déjà terminés.
+    - aborted (annulation demandée, enfant bloqué) : `cancelled`.
+    """
+    with request_scoped_session(factory) as session:
+        run = pipelines_repo.get_run(session, tenant_id=tenant_id, run_id=run_id)
+        if run is None or run.status not in _STILL_ACTIVE:
+            return  # l'enfant a écrit un statut final (ou planifié une reprise) avant de mourir
+        item_id = run.pipeline_item_id
+        root_id = run.resume_of or run.id
+    if outcome.reason == "aborted":
+        tracker.mark_cancelled()
+        return
+    error = _kill_message(outcome)
+    tracker.mark_failed(error)
+    _flag_resumable(factory, run_id, root_id, tenant_id)
+    _notify(factory, tenant_id=tenant_id, item_id=item_id, status="failure", error=error)
 
 
 @app.periodic(cron="*/5 * * * *")

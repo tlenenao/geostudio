@@ -175,6 +175,43 @@ def test_list_due_rules_reclaims_a_stuck_pending_evaluation(core_db):
         assert (rule_id, tenant.id) in alerts_repo.list_due_rules(s)
 
 
+def _stale_rule(s, *, minutes):
+    tenant = get_or_create_default_tenant(s)
+    user = get_or_create_user(
+        s,
+        tenant_id=tenant.id,
+        oidc_sub="a",
+        username="alice",
+        email=None,
+        first_name="",
+        last_name="",
+    )
+    rule_id = _seed_alert_rule(s, tenant_id=tenant.id, owner_id=user.id)
+    ev = alerts_repo.create_evaluation(s, tenant_id=tenant.id, alert_rule_item_id=rule_id)
+    ev.created_at = datetime.now(UTC) - timedelta(minutes=minutes)
+    s.commit()
+    return tenant, rule_id, ev
+
+
+def test_list_due_rules_closes_the_stale_pending_evaluation_it_reclaims(core_db):
+    with _make_session(core_db)() as s:
+        tenant, rule_id, stale = _stale_rule(s, minutes=120)
+        assert (rule_id, tenant.id) in alerts_repo.list_due_rules(s)
+        s.commit()
+        s.expire_all()
+        closed = s.get(type(stale), stale.id)
+        assert closed.state == "error"
+        assert closed.error == alerts_repo.STALE_EVALUATION_ERROR
+
+
+def test_list_due_rules_leaves_a_recent_pending_evaluation_alone(core_db):
+    with _make_session(core_db)() as s:
+        tenant, rule_id, recent = _stale_rule(s, minutes=1)
+        assert (rule_id, tenant.id) not in alerts_repo.list_due_rules(s)
+        s.expire_all()
+        assert s.get(type(recent), recent.id).state == "pending"
+
+
 def test_list_evaluations_orders_most_recent_first(core_db):
     Session = _make_session(core_db)
     with Session() as s:

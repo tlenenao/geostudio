@@ -8489,3 +8489,99 @@ development (worktree `v1-core`, base `f752808b`), fusion `68998633` dans `dev`.
 - **Reliquats** : porte `fme_coverage_cli --check` absente de la CI (à poser avec le flag
   expérimental) ; garde AST de `scope="function"` ; durée des shards CI ; séquences non
   réinitialisées par le TRUNCATE sélectif (latent) ; en-têtes de dépréciation seulement sur 200.
+
+## Couloir ETL — v0.4-E « ETL isolé, réel en CI » (feuille de route v1.0, 2026-12-07)
+
+Plan `docs/superpowers/plans/2026-12-06-v04-e-etl-isole-reel-ci.md`, branche `v1/etl` (worktree),
+18 tâches en subagent-driven-development (base `f752808b`), revue par tâche (opus sur T1, T2, T5,
+T8 et T17), correctifs de revue confiés à l'agent de la tâche suivante, puis fusion de `dev`
+(`1ccaf92b`, couloirs CORE et DATA) et revue finale de branche. Aucune migration, aucune route,
+aucun outil MCP, aucune route shell (inventaire intouché, diff OpenAPI vide). Variables nouvelles :
+`CORE_ETL_RUN_ISOLATION`, `CORE_ETL_RUN_MEMORY_MB`, `CORE_ETL_KILL_GRACE_S`,
+`CORE_ETL_DUCKDB_MEMORY_LIMIT`, `CORE_ETL_DUCKDB_THREADS`, `CORE_ETL_WORKER_CONCURRENCY`,
+`ETL_WORKER_MEM_LIMIT`/`CPUS`/`PIDS_LIMIT`. La stack compte désormais **12 services par défaut**
+(`etl-worker` en plus).
+
+- **Livré** :
+  - T1-T3 (AUD-029, DATA-05) : `app/pipelines/isolation.py`, chaque run de pipeline dans un
+    sous-processus `spawn` jetable supervisé par la tâche procrastinate (échéance dure
+    `CORE_PIPELINES_RUN_TIMEOUT_S` + `CORE_ETL_KILL_GRACE_S` puis SIGKILL, `PR_SET_PDEATHSIG`,
+    `oom_score_adj=1000` dans l'enfant,
+    issue `timeout`/`memory`/`crash` classée et écrite par le parent), annulation forcée au-delà de
+    la grâce (`cancelled`), run tué jamais rejoué automatiquement mais proposé en reprise s'il a des
+    points de reprise.
+  - T4 : les 18 tâches périodiques passent sur une file `maintenance` (consommée par `worker`) ;
+    `etl` est réservée aux runs de pipeline.
+  - T5-T6 : service `etl-worker` (`-q etl` seul) en compose, overlay prod et Helm (`etlWorker`),
+    `mem_limit` 1536m (mini) / 2560m (standard), `OPENBLAS_NUM_THREADS=1`,
+    `MALLOC_ARENA_MAX=2`, volume `etl-scratch` pour les points de reprise.
+  - T7 (DATA-11) : `scripts/replay/measure_pipeline_scale.py` + stage `run.sh measure-pipeline` ;
+    mesure locale 10^6 entités : 137 s, 735 Mo de RSS.
+  - T8 (D8) : ETL actif par défaut (compose, `.env.example`, Helm, installeur ;
+    `INSTALL_CORE_ETL_ENABLED=0` pour refuser) ; `install.sh`/`upgrade.sh` ajoutent les clés
+    manquantes du préréglage sans écraser l'existant, choix ETL existant conservé.
+  - T9-T13 (QDC-07, SHELL-11) : E2E de PR à `retries: 0`, quarantaine nominative datée
+    (`shell/e2e/quarantine.json`, lint à 14 jours), `analytics-context` vert sous charge (81/81) ;
+    attentes sur signal partagées, `waitForTimeout` ramenés à 19 pour un budget outillé de 20.
+  - T14-T16 (V10) : 14 `bug()` dont le défaut était fermé deviennent `test()` ; j09b-009 corrigé
+    (évaluation d'alerte `pending` périmée close en erreur à la reprise) ; j10-006 (actions d'entrée
+    identifiées par index) et j06-010 (domaine verrouillé focalisable et décrit) corrigés ; j13-009,
+    t03-006 et t03-009 en quarantaine (REV-410/411/412). Bilan : 20 `bug()` au 2026-12-06,
+    17 basculés, 3 en quarantaine, 0 `bug()` restant.
+  - T17 (QDC-05) : workflow nocturne `nightly-journeys` (32 parcours sur stack réelle OIDC,
+    `scripts/ci/nightly-journeys.sh`, `shell/e2e/journeys/nightly.txt`), rapport en artefact, issue
+    ouverte ou commentée en cas d'échec, `notify` sur timeout et annulation.
+- **Décisions** : budget mémoire d'un run tenu par le cgroup du conteneur et non par `RLIMIT_DATA`
+  (mesuré : `RLIMIT_DATA=1024` fait avorter l'enfant au démarrage) → `CORE_ETL_RUN_MEMORY_MB=0`
+  par défaut, sortie `-6` d'un run plafonné classée `memory` ; sous-processus **par run**, pas par
+  nœud (transaction, vues DuckDB et points de reprise partagés) ; threads DuckDB d'`etl-worker` sur
+  une variable entière dédiée (`cpus` accepte une fraction).
+- **Défauts trouvés en revue (corrigés)** : `OutOfMemoryException` DuckDB classée `error` au lieu
+  de `memory` (T1) ; enfant non tué en sortie anormale (T1) ; instance `standard` existante sans
+  clés ETL du préréglage (T5) ; `install.sh` réécrasait `CORE_ETL_ENABLED=false` (T8) ;
+  `CORE_DUCKDB_THREADS=4` pour 2 CPU (T5) ; colonne interne `__gs_rid_1` qui fuyait en sortie de
+  `spatialJoin` (Critical préexistant de DATA-02, 6 variantes rouges avant correctif) ; assertions
+  négatives vacuitées et `allInnerTexts` sans retry (T11) ; vacuité CSV de j03-005 (T12) ;
+  concurrence d'`etl-worker` lue côté Playwright au lieu de l'env (T14) ; `notify` du nocturne
+  ratant timeout et annulation, `down -v` manquant, spec hors dossier PARALLEL/SERIAL ignorée,
+  traces perdues (T17).
+- **Revue finale de branche (corrigée)** : **I1** — le correctif j06-010 cassait le parcours voisin
+  « verrouillé » : l'indice `sr-only` entrait dans le nom accessible (« AutomatisationDésactivé… »,
+  annoncé trois fois avec le `title`) ; indice rendu `hidden` hors de l'entrée et référencé par
+  `aria-describedby`, `title` retiré, j06 ciblé en `exact: true`, test vitest
+  `toHaveAccessibleName("Automatisation")`. **I2** — les tickets `REV-TBD-*` de la quarantaine
+  n'existaient pas (lint rouge au 2026-12-22) : REV-410 (j13-009, décision de modération), REV-411
+  (t03-006, marge de bundle, v0.5 perf shell), REV-412 (t03-009, plafond de 5000 entités par tuile,
+  v0.6 cache de tuiles), REV-413 (course `UniqueViolation` au premier login, contournée par
+  `--retries=1` dans le nocturne). Minors : message « limite 0 Mo » sans plafond par run (test
+  paramétré, falsifié) ; commentaires et docstrings périmés (NavigationPanel, `recovery.py`,
+  `compliance/jobs.py`, Helm) ; `etl-worker` ajouté au runbook d'astreinte ; « Relecture V10 » du
+  backlog corrigée. Constat de la revue réfuté (piège n°12) : m4 affirmait que
+  `CORE_PIPELINE_CHECKPOINT_DIR` n'était posé ni dans compose ni dans Helm ; il l'est (ancre
+  `worker-env` héritée par `etl-worker`, ConfigMap commune Helm) — seul le commentaire Helm a été
+  précisé.
+- **Portes rejouées** : pytest ciblé (jobs, isolation, recovery, deployability, Helm) 330 passés
+  **0 skip** avec `helm` sur le PATH (`GEOSTUDIO_REQUIRE_HELM=1`) ; vitest DomainBar/NavigationPanel,
+  `npm run lint` (quarantaine, budget d'attentes, nocturne), `format:check`, `tsc --noEmit`,
+  `node --test` des scripts E2E, ruff ; revue finale : 577 passés sur la base de relecture.
+- **Reporté** : aperçu de pipeline et widget Analyse (`output=collection`) toujours exécutés dans le
+  process `core` (bornés par `memory_limit` et leur timeout, sans isolation — superviseur côté API à
+  cadrer) ; série de 7 nuits vertes non suivie automatiquement ; mesure DATA-11 réelle à 10^6 à
+  jouer par `scripts/replay/run.sh measure-pipeline`.
+- **Reliquats (mineurs non traités)** : TOCTOU `_close_unfinished_run` (lecture puis `mark_failed`
+  inconditionnel, à durcir en `UPDATE … WHERE status IN …`) ; spans OTel de l'enfant perdus
+  (`os._exit` sans `force_flush`) ; arrêt d'`etl-worker` pendant un run : run `running` jusqu'au
+  balayage de 60 min, sans notification ; `etl-worker` Helm déployé même ETL éteint (pas
+  d'`etlWorker.enabled`) ; overlay de montée sans surcharges pour `etl-worker` (absent en N-1,
+  REV-407) ; `run.sh` : `RC=1` attendu sous `--verify`, stage `measure-pipeline` hors de `all` ;
+  resets serial inutiles du nocturne en `--specs-file` ; duplicata
+  `test_long_running_services_have_resolved_cpu_and_pids_limits` (OPS) ; T2 : test de traceback non
+  discriminant, test OOM dépendant du nombre de cœurs, pool de connexions par run ; T3 : assertion de
+  durée `elapsed<60`, `resumable` testé sur timeout seul ; `0<CORE_ETL_RUN_MEMORY_MB<1280` non
+  interdit ; concurrence > 1 et OOM du voisin ; `sed` d'upgrade-test silencieux ; Helm :
+  `requests.memory` 512Mi pour 2560Mi, budget codé en dur dans le test ; préréglage mini et stage
+  `run.sh` jamais joués ; `GEOSTUDIO_SIZE` édité à la main (valeurs mixtes) ; `since` futur de la
+  quarantaine jamais expiré, `grepInvert` sur le titre seul ; `spaGo` suppose `<main>` ; sondes
+  t03 (bigdata au repos, sondage initial, captures `touch-map`) ; `catch` de t03b-002 qui avale
+  l'échec de `docker inspect` ; focus après suppression (NavigationPanel). Ligne `### Livré` de
+  `CLAUDE.md` et compte de services laissés au contrôleur.

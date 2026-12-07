@@ -60,6 +60,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Upgrade notes
 
+- **New service `etl-worker`** (compose, production overlay, Helm `etlWorker`): `docker compose up -d`
+  starts it. Budget rule: `CORE_ETL_WORKER_CONCURRENCY x 2 x CORE_ETL_DUCKDB_MEMORY_LIMIT + 512 MB <= ETL_WORKER_MEM_LIMIT`
+  (mini: 1536m, standard: 2560m). Hosts tight on memory can set `CORE_ETL_ENABLED=false`.
+  `scripts/install.sh` and `scripts/upgrade.sh` now add the keys missing from the current sizing
+  preset to `.env` (existing values are never overwritten), so an instance installed as `standard`
+  gets the standard `etl-worker` limits.
+- **Periodic maintenance tasks moved from the `etl` queue to a new `maintenance` queue** (consumed by
+  `worker`). Jobs already queued as `etl` for those tasks before the upgrade are executed by `etl-worker`
+  (same code), no action needed. Custom deployments that list worker queues explicitly must add
+  `maintenance` to `worker` and run a dedicated `-q etl` worker.
 - **Network entry is now chosen at install time** (OPS-01, D5): `acme` (DNS + Let's Encrypt),
   `proxy` (behind an existing reverse proxy) or `tailscale` (optional). The Tailscale `tunnel`
   service moved out of `docker-compose.prod.yml` into `deploy/ingress/tailscale.yml`;
@@ -144,6 +154,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Monitoring: `ops-service-up` availability alert (`up == 0` and internal HTTP probes) and
   `ops-pitr-archive` (archive freshness; its queries ship with the base `postgres-exporter` and
   read 0 without PITR).
+- CI: nightly replay of 32 user journeys on a real OIDC stack (`nightly-journeys`), with a
+  report artifact and an issue on failure (QDC-05). E2E suites run with `retries: 0`; a known
+  failure goes to a dated, named quarantine (`shell/e2e/quarantine.json`) that `npm run lint`
+  refuses after 14 days (QDC-07).
 - `dev-push-verdict` CI job: the `dev → main` PR reuses the verdict of the `dev` push run of the
   same SHA instead of re-running the heavy jobs (REV-400).
 
@@ -163,6 +177,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The pipeline engine is now enabled by default** (decision D8): `CORE_ETL_ENABLED=true` in the
+  compose file, `.env.example`, the Helm chart and the installer (`INSTALL_CORE_ETL_ENABLED=0` opts out).
+  Pipeline runs no longer execute in the general `worker`: a new **`etl-worker`** service consumes the
+  `etl` queue alone and runs **each pipeline run in a disposable subprocess** (AUD-029) with a hard
+  deadline (`CORE_PIPELINES_RUN_TIMEOUT_S` + `CORE_ETL_KILL_GRACE_S`, then SIGKILL), a memory budget
+  held by the container limit (`ETL_WORKER_MEM_LIMIT`; the kernel kills the run, never the supervisor)
+  and its own DuckDB budget (`CORE_ETL_DUCKDB_MEMORY_LIMIT`, 512MB mini / 1GB standard). An
+  out-of-memory run fails alone; ingestion, exports and raster jobs are unaffected. This holds for
+  runs of pipeline items only: the pipeline preview and the Analysis widget with
+  `output=collection` still run inside the `core` process (bounded by the DuckDB memory limit and
+  their timeout, not isolated).
+  A cancelled run that does not stop within the grace period is killed and marked `cancelled`.
+  A killed run is never retried automatically; if checkpoints exist it is offered for manual resume.
+  Upgrade note: existing instances keep their choice (the installer reuses the `CORE_ETL_ENABLED` value
+  already in `.env`; installs made before this release have `false`); set `CORE_ETL_ENABLED=true` to
+  enable pipelines once `ETL_WORKER_MEM_LIMIT` fits the host. `CORE_ETL_DUCKDB_THREADS` (whole number,
+  default 2) sets the etl-worker DuckDB threads.
 - Alerting: core tile latency SLO threshold lowered from P95 300 ms to 250 ms and CDC slot WAL
   retention alert from 5 GiB to 3 GiB; latency SLOs keep their last state on missing data instead
   of reporting OK (expect more alerts than before).
@@ -205,7 +236,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `DELETE /extensions/{id}` used a session that outlived the request, which answered 403 on the
   first call of a new account.
 - Pipelines are deterministic: no more `row_number() OVER ()` without ordering; `spatialJoin`
-  `match=first` picks the first match in a stable order; service operations (mcpCall, routing,
+  `match=first` picks the first match in a stable order and no longer leaks the internal
+  `__gs_rid_1` column; service operations (mcpCall, routing,
   zonalStats, raster, httpCall) attach each result to its own row. Node checkpoint fingerprints
   changed: resuming a run that failed before the upgrade recomputes from the start.
 - Indicator widget: `avg`/`min`/`max` on a `features` source no longer display the row count;

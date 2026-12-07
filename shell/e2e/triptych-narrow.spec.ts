@@ -95,17 +95,21 @@ async function expectNoClippedContent(page: Page) {
   const MAX_WAIT_MS = 5000;
 
   const history: number[] = [];
-  let lastOffenders: ClipOffender[];
-  const deadline = Date.now() + MAX_WAIT_MS;
+  let lastOffenders: ClipOffender[] = [];
 
-  for (;;) {
-    lastOffenders = await measureClipOffenders(page);
-    history.push(lastOffenders.length);
-    const tail = history.slice(-SETTLE_STREAK);
-    const settled = tail.length === SETTLE_STREAK && tail.every((n) => n === tail[0]);
-    if (settled || Date.now() >= deadline) break;
-    await page.waitForTimeout(POLL_INTERVAL_MS);
-  }
+  // Échéance atteinte sans stabilisation : l'assertion finale tranche sur la dernière mesure.
+  await expect
+    .poll(
+      async () => {
+        lastOffenders = await measureClipOffenders(page);
+        history.push(lastOffenders.length);
+        const tail = history.slice(-SETTLE_STREAK);
+        return tail.length === SETTLE_STREAK && tail.every((n) => n === tail[0]);
+      },
+      { timeout: MAX_WAIT_MS, intervals: [POLL_INTERVAL_MS] },
+    )
+    .toBe(true)
+    .catch(() => undefined);
 
   expect(lastOffenders, JSON.stringify(lastOffenders)).toHaveLength(0);
 }

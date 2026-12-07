@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Job procrastinate de purge de tenant (SP-58 Tâche 10). Queue "etl" —
-réutilisée par analogie avec reports/alerts/pipelines (même famille de
-jobs longs, rares, non temps-réel) : une queue dédiée "compliance"
+"""Job procrastinate de purge de tenant (SP-58 Tâche 10). Queue "maintenance" —
+celle des balayages et purges consommée par le service `worker` (les runs de
+pipeline ont leur propre file `etl`, sur `etl-worker`) : une queue dédiée "compliance"
 demanderait d'ajouter cette file à la liste `-q ...` du service `worker`
 (docker-compose.yml) — un oubli à cet endroit laisserait le job déféré
 mais jamais consommé par aucun worker (piège CLAUDE.md n°2, classe de
@@ -42,7 +42,7 @@ def _set_receipt_status(factory, purge_id: str, status: str, *, error: str | Non
             session.commit()
 
 
-@app.task(queue="etl")
+@app.task(queue="maintenance")
 def purge_tenant_task(*, purge_id: str, tenant_id: str, requested_by_user_id: str) -> None:
     factory = _session_factory()
     _set_receipt_status(factory, purge_id, "running")
@@ -68,7 +68,7 @@ def purge_tenant_task(*, purge_id: str, tenant_id: str, requested_by_user_id: st
 
 
 @app.periodic(cron="23 3 * * *")
-@app.task(queue="etl", queueing_lock="sweep_orphan_job_objects_task")
+@app.task(queue="maintenance", queueing_lock="sweep_orphan_job_objects_task")
 def sweep_orphan_job_objects_task(timestamp: int) -> None:
     """Supprime les fichiers de résultat d'export/appexport dont le job a
     disparu (suppression d'item en CASCADE) et les objets des buckets
@@ -84,7 +84,7 @@ def sweep_orphan_job_objects_task(timestamp: int) -> None:
 
 
 @app.periodic(cron="41 3 * * *")
-@app.task(queue="etl", queueing_lock="purge_entity_history_task")
+@app.task(queue="maintenance", queueing_lock="purge_entity_history_task")
 def purge_entity_history_task(timestamp: int) -> None:
     """Rétention du journal d'entité (ARC-15, 365 j)."""
     with request_scoped_session(_session_factory()) as session:
@@ -95,7 +95,7 @@ def purge_entity_history_task(timestamp: int) -> None:
 
 
 @app.periodic(cron="53 3 * * *")
-@app.task(queue="etl", queueing_lock="purge_collect_client_ops_task")
+@app.task(queue="maintenance", queueing_lock="purge_collect_client_ops_task")
 def purge_collect_client_ops_task(timestamp: int) -> None:
     """Rétention de 30 j des clés d'idempotence de collecte (L8, AUD-004)."""
     with request_scoped_session(_session_factory()) as session:
@@ -106,7 +106,7 @@ def purge_collect_client_ops_task(timestamp: int) -> None:
 
 
 @app.periodic(cron="17 * * * *")
-@app.task(queue="etl", queueing_lock="retry_pending_s3_purges_task")
+@app.task(queue="maintenance", queueing_lock="retry_pending_s3_purges_task")
 def retry_pending_s3_purges_task(timestamp: int) -> None:
     """Reprend le nettoyage S3 d'une purge de tenant restée `done_with_s3_pending` (AUD-121)."""
     if not get_settings().s3_endpoint_url:
@@ -119,7 +119,7 @@ def retry_pending_s3_purges_task(timestamp: int) -> None:
 
 
 @app.periodic(cron="* * * * *")
-@app.task(queue="etl", queueing_lock="seal_audit_chain_task")
+@app.task(queue="maintenance", queueing_lock="seal_audit_chain_task")
 def seal_audit_chain_task(timestamp: int) -> None:
     """Scelle (chaîne de hachage) les lignes d'audit non scellées, par tenant (AUD-092)."""
     from sqlalchemy import select
@@ -137,7 +137,7 @@ def seal_audit_chain_task(timestamp: int) -> None:
 
 
 @app.periodic(cron="53 3 * * *")
-@app.task(queue="etl", queueing_lock="audit_retention_task")
+@app.task(queue="maintenance", queueing_lock="audit_retention_task")
 def audit_retention_task(timestamp: int) -> None:
     """Archive sur S3 puis supprime l'audit plus vieux que `CORE_AUDIT_RETENTION_DAYS` (AUD-092).
     Sans effet tant que la variable vaut 0 (défaut : conservation illimitée)."""
@@ -153,7 +153,7 @@ def audit_retention_task(timestamp: int) -> None:
 
 
 @app.periodic(cron="57 3 * * *")
-@app.task(queue="etl", queueing_lock="purge_notifications_task")
+@app.task(queue="maintenance", queueing_lock="purge_notifications_task")
 def purge_notifications_task(timestamp: int) -> None:
     """Rétention des notifications in-app : lues 90 j, non lues 365 j (REV-401)."""
     with request_scoped_session(_session_factory()) as session:

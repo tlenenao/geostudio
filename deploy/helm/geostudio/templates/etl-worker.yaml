@@ -1,0 +1,66 @@
+{{- $fn := include "geostudio.fullname" . -}}
+{{- $sel := dict "root" . "component" "etl-worker" -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fn }}-etl-worker
+  labels:
+    {{- include "geostudio.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.etlWorker.replicas }}
+  selector:
+    matchLabels:
+      {{- include "geostudio.selector" $sel | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "geostudio.selector" $sel | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      terminationGracePeriodSeconds: {{ .Values.etlWorker.terminationGracePeriodSeconds }}
+      {{- with .Values.image.pullSecrets }}
+      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: etl-worker
+          image: {{ include "geostudio.image" (dict "root" . "name" "core") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - sh
+            - -c
+            - python -m scripts.ensure_procrastinate_schema && exec python -m procrastinate --app app.jobs.app worker -c {{ .Values.etlWorker.concurrency }} --shutdown-graceful-timeout {{ .Values.etlWorker.gracefulTimeoutSeconds }} -q etl
+          envFrom:
+            - configMapRef: {name: {{ $fn }}-config}
+          env:
+            - {name: OTEL_SERVICE_NAME, value: geostudio-etl-worker}
+            - {name: CORE_DUCKDB_MEMORY_LIMIT, value: {{ .Values.etlWorker.duckdbMemoryLimit | quote }}}
+            - {name: CORE_DUCKDB_THREADS, value: {{ .Values.etlWorker.duckdbThreads | quote }}}
+            - {name: CORE_ETL_RUN_ISOLATION, value: subprocess}
+            - {name: CORE_ETL_RUN_MEMORY_MB, value: {{ .Values.etlWorker.runMemoryMb | quote }}}
+            - {name: CORE_ETL_KILL_GRACE_S, value: {{ .Values.etlWorker.killGraceSeconds | quote }}}
+            - {name: OPENBLAS_NUM_THREADS, value: "1"}
+            - {name: MALLOC_ARENA_MAX, value: "2"}
+            - {name: HEALTHCHECK_QUEUE, value: etl}
+            {{- include "geostudio.secretEnv" (dict "root" . "optional" false "names" (list "DATABASE_URL" "CORE_SECRETS_MASTER_KEY" "S3_ACCESS_KEY" "S3_SECRET_KEY")) | nindent 12 }}
+            {{- include "geostudio.secretEnv" (dict "root" . "optional" true "names" (list "CORE_EMBEDDING_API_KEY")) | nindent 12 }}
+          # compose : mêmes commandes, interval 30s, timeout 10s, retries 3, start_period 60s
+          startupProbe:
+            exec: &probe
+              command: ["sh", "-c", "python -m procrastinate --app app.jobs.app healthchecks && python -m scripts.healthcheck_worker_stalled"]
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 6
+          livenessProbe:
+            exec: *probe
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+          resources: {{ toYaml .Values.etlWorker.resources | nindent 12 }}
+          securityContext:
+            {{- include "geostudio.securityContext" (dict "uid" .Values.etlWorker.podSecurityUid) | nindent 12 }}
+          volumeMounts:
+            - {name: scratch, mountPath: /scratch}
+      volumes:
+        - name: scratch
+          emptyDir: {sizeLimit: {{ .Values.etlWorker.scratchSizeLimit }}}

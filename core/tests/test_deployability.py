@@ -801,6 +801,7 @@ MEM_LIMITS = {
     "postgis": ("PG_MEM_LIMIT", "1280m"),
     "core": ("CORE_MEM_LIMIT", "1024m"),
     "worker": ("WORKER_MEM_LIMIT", "1024m"),
+    "etl-worker": ("ETL_WORKER_MEM_LIMIT", "1536m"),
     "export-worker": ("EXPORT_WORKER_MEM_LIMIT", "1g"),
     "cdc-worker": ("CDC_WORKER_MEM_LIMIT", "640m"),
     "keycloak": ("KEYCLOAK_MEM_LIMIT", "1024m"),
@@ -852,9 +853,6 @@ def test_postgis_bounds_the_wal_a_replication_slot_can_retain():
 
 # Source unique des préréglages (OPS-12/X1-bis) : lue aussi par scripts/install.sh.
 SIZING_PRESETS = REPO / "deploy/sizing/presets.env"
-# Place réservée à `etl-worker` (couloir ETL, pas encore créé) dans chaque préréglage ; à retirer
-# d'ici quand le service existe (il sera alors compté par la boucle, via ETL_WORKER_MEM_LIMIT).
-ETL_RESERVED_MIB = {"mini": 1536, "standard": 2560}
 
 
 def _preset(name: str) -> dict[str, str]:
@@ -886,10 +884,10 @@ def test_mini_preset_is_what_compose_and_env_example_ship():
 
 @pytest.mark.parametrize("size", ["mini", "standard"])
 def test_default_memory_limits_fit_the_reference_vm(size):
-    """OPS-12 : la somme des plafonds du préréglage pour les services lancés SANS profil, plus la
-    place réservée à etl-worker, tient dans la VM du préréglage (mini : 8 Go ; standard : 16 Go)."""
+    """OPS-12 : la somme des plafonds du préréglage pour les services lancés SANS profil (etl-worker
+    compris, X1) tient dans la VM du préréglage (mini : 8 Go ; standard : 16 Go)."""
     preset = _preset(size)
-    total = ETL_RESERVED_MIB[size] * 2**20
+    total = 0
     for name in sorted(DEFAULT_SERVICES & set(MEM_LIMITS)):
         total += _bytes(preset[MEM_LIMITS[name][0]])
     budget = int(preset["BUDGET_MIB"])
@@ -946,7 +944,8 @@ def test_cdc_worker_is_bounded_by_default_and_titiler_concurrency_is_pinned():
         assert var in documented_env_vars(include_commented=False), var
 
 
-PIDS_DEFAULTS = {"postgis": "1024", "core": "1024", "worker": "1024", "export-worker": "2048",
+PIDS_DEFAULTS = {"postgis": "1024", "core": "1024", "worker": "1024", "etl-worker": "1024",
+                 "export-worker": "2048",
                  "cdc-worker": "512", "keycloak": "1024", "minio": "1024", "titiler": "512"}
 
 
@@ -989,7 +988,7 @@ def test_every_otel_process_exports_telemetry():
         prod_env = services(PROD)[name].get("environment") or {}
         assert prod_env.get("GEOSTUDIO_VERSION") == GEOSTUDIO_VERSION_REQUIRED, name
         checked.append(name)
-    assert {"core", "worker", "export-worker", "cdc-worker"} <= set(checked), checked
+    assert {"core", "worker", "etl-worker", "export-worker", "cdc-worker"} <= set(checked), checked
 
 
 def test_otel_lgtm_data_is_persisted():
@@ -1987,9 +1986,9 @@ def test_raster_capability_is_wired_by_value():
 
 # Mode « mini » (OPS § 5) : ce qui tourne sans profil. Le lac (cdc-worker) en fait partie :
 # il alimente les agrégats des widgets (même image que core/worker, ~1 Go borné).
-# L'etl-worker (voie ETL, X1) rejoindra cet ensemble à son arrivée.
+# L'etl-worker (voie ETL, X1 : D8, ETL actif par défaut) en fait partie aussi.
 DEFAULT_SERVICES = {
-    "postgis", "pgbouncer", "minio", "core", "worker", "cdc-worker", "keycloak", "shell",
+    "postgis", "pgbouncer", "minio", "core", "worker", "etl-worker", "cdc-worker", "keycloak", "shell",
     "traefik", "csp-dynamic-conf-init", "minio-data-init",
 }
 
@@ -2675,6 +2674,17 @@ def test_every_declared_queue_is_consumed_by_a_deployed_worker():
     assert not missing, f"files déclarées par une tâche mais sur aucun `-q` du compose : {sorted(missing)}"
 
 
+def test_etl_queue_carries_only_pipeline_runs():
+    """AUD-029 : la file `etl` est consommée par le seul `etl-worker` (runs isolés,
+    mémoire bornée) ; une tâche de maintenance qui s'y glisse partagerait son budget."""
+    offenders = [
+        f"{module.relative_to(CORE_APP)}:{name}"
+        for module, name, kw in _task_decorators()
+        if kw.get("queue") == "etl" and module != CORE_APP / "pipelines/jobs.py"
+    ]
+    assert not offenders, offenders
+
+
 def test_every_task_module_is_registered_in_the_worker_import_paths():
     """c02-004 : `app.compliance.jobs` absent d'`import_paths` — la tâche
     était déférable par l'API mais inconnue du worker."""
@@ -2713,7 +2723,7 @@ def test_worker_runs_jobs_concurrently():
     assert re.search(r"worker\s+(-c|--concurrency)\s+\S+", command), "worker sans `-c`"
 
 
-@pytest.mark.parametrize("name", ["worker", "export-worker"])
+@pytest.mark.parametrize("name", ["worker", "etl-worker", "export-worker"])
 def test_workers_get_a_long_stop_grace_period_and_a_shorter_graceful_timeout(name):
     """AUD-027 : le `stop_grace_period` par défaut de Compose (10 s) SIGKILL un
     job long en plein SIGTERM. Valeur résolue (piège n°2), et le délai de
@@ -3133,6 +3143,7 @@ LIMITS = {
     "postgis": "PG",
     "core": "CORE",
     "worker": "WORKER",
+    "etl-worker": "ETL_WORKER",
     "export-worker": "EXPORT_WORKER",
     "cdc-worker": "CDC_WORKER",
     "keycloak": "KEYCLOAK",
@@ -3701,3 +3712,95 @@ def test_restore_drill_runs_on_published_images_by_default():
     wf = (REPO / ".github/workflows/restore-drill.yml").read_text()
     assert "DRILL_BUILD" not in wf
     assert "DRILL_IMAGE_TAG: edge" in wf
+
+
+def _queues_of(service: dict) -> set[str]:
+    command = service.get("command")
+    command = " ".join(command) if isinstance(command, list) else str(command or "")
+    return {q for m in _WORKER_Q_RE.finditer(command) for q in m.group(1).split(",")}
+
+
+def test_etl_queue_is_consumed_only_by_the_etl_worker():
+    """AUD-029 : un run de pipeline ne tourne jamais dans le worker généraliste
+    (ingestion, export, raster) — un OOM n'y emporte plus que son run."""
+    consumers = {name for name, svc in services(BASE).items() if "etl" in _queues_of(svc)}
+    assert consumers == {"etl-worker"}
+    assert _queues_of(services(BASE)["etl-worker"]) == {"etl"}
+    assert services(BASE)["etl-worker"]["environment"]["HEALTHCHECK_QUEUE"] == "etl"
+
+
+def test_etl_worker_inherits_the_whole_worker_environment():
+    """Parité (RC-2) : le run de pipeline lit les mêmes secrets, egress, S3, géocodage,
+    raster et points de reprise que le worker — par ancre YAML, jamais recopiés."""
+    worker_env = services(BASE)["worker"]["environment"]
+    etl_env = services(BASE)["etl-worker"]["environment"]
+    assert set(worker_env) <= set(etl_env), sorted(set(worker_env) - set(etl_env))
+    assert "&worker-env" in BASE.read_text() and "<<: *worker-env" in BASE.read_text()
+
+
+def _etl_run_budget_mib(run_mb: int, duck: str) -> int:
+    """Mémoire qu'un run peut prendre : le plafond RLIMIT_DATA s'il est posé, sinon (défaut,
+    décision 2026-12-07 : RLIMIT_DATA ne tient pas sous ~1,2 Go) DuckDB × 2 (le reste : pandas,
+    Shapely, Python) — la borne dure est alors la limite mémoire du conteneur."""
+    return run_mb if run_mb > 0 else 2 * _bytes(duck) // 2**20
+
+
+def _assert_etl_budget(conc: int, run_mb: int, duck: str, limit: str) -> None:
+    assert run_mb >= 0
+    if run_mb > 0:
+        assert _bytes(duck) * 2 <= run_mb * 2**20, (duck, run_mb)
+    budget = _etl_run_budget_mib(run_mb, duck)
+    assert (conc * budget + 512) * 2**20 <= _bytes(limit), (conc, budget, limit)
+
+
+def test_etl_worker_runs_isolated_within_a_coherent_memory_budget():
+    """AUD-029/DATA-11 : sous-processus par run, concurrence × budget d'un run + 512 Mo de
+    superviseur ≤ borne du conteneur, DuckDB ≤ moitié du budget d'un run (valeurs RÉSOLUES,
+    piège n°2) ; même règle sur les deux préréglages qu'écrit l'installeur."""
+    svc = services(BASE)["etl-worker"]
+    env = svc["environment"]
+    assert env["CORE_ETL_RUN_ISOLATION"] == "subprocess"
+    assert env["OPENBLAS_NUM_THREADS"] == "1"
+    run_mb = int(_resolve_effective_value(str(env["CORE_ETL_RUN_MEMORY_MB"]), "CORE_ETL_RUN_MEMORY_MB"))
+    duck = _resolve_effective_value(str(env["CORE_DUCKDB_MEMORY_LIMIT"]), "CORE_ETL_DUCKDB_MEMORY_LIMIT")
+    limit = _resolve_effective_value(str(svc["mem_limit"]), "ETL_WORKER_MEM_LIMIT")
+    conc_raw = re.search(r"worker\s+-c\s+(\S+)", str(svc["command"])).group(1)  # type: ignore[union-attr]
+    conc = int(_resolve_effective_value(conc_raw, "CORE_ETL_WORKER_CONCURRENCY"))
+    assert (run_mb, duck, limit, conc) == (0, "512MB", "1536m", 1)
+    _assert_etl_budget(conc, run_mb, duck, limit)
+    for size in ("mini", "standard"):
+        p = _preset(size)
+        _assert_etl_budget(int(p["CORE_ETL_WORKER_CONCURRENCY"]), int(p["CORE_ETL_RUN_MEMORY_MB"]),
+                           p["CORE_ETL_DUCKDB_MEMORY_LIMIT"], p["ETL_WORKER_MEM_LIMIT"])
+    documented = documented_env_vars(include_commented=False)
+    for var in ("CORE_ETL_RUN_MEMORY_MB", "CORE_ETL_DUCKDB_MEMORY_LIMIT", "CORE_ETL_WORKER_CONCURRENCY",
+                "CORE_ETL_KILL_GRACE_S", "ETL_WORKER_MEM_LIMIT"):
+        assert var in documented, var
+
+
+def test_scripts_that_restart_workers_restart_the_etl_worker():
+    """Piège n°14 (jumelles) : un script qui relance `core worker` sans `etl-worker`
+    laisse les runs de pipeline en file pour toujours."""
+    for path in (REPO / "scripts/audit/stack-reset.sh", REPO / ".github/workflows/ci.yml",
+                 REPO / "scripts/replay/ha-failover.sh"):
+        for line in path.read_text().splitlines():
+            if re.search(r"\bcore worker\b", line):
+                assert "etl-worker" in line, f"{path.name}: {line.strip()}"
+
+
+@pytest.mark.parametrize("service", ["core", "worker", "etl-worker"])
+def test_etl_is_enabled_by_default_once_isolated(service):
+    """D8 (2026-12-06) : pipeline actif dans l'installation standard, une fois les runs
+    isolés (AUD-029). Valeur RÉSOLUE sans .env + valeur copiée par bootstrap-env."""
+    raw = services(BASE)[service]["environment"]["CORE_ETL_ENABLED"]
+    assert _resolve_effective_value(str(raw), "CORE_ETL_ENABLED") == "true"
+    env = dict(re.findall(r"^([A-Z0-9_]+)=(.*)$", ENV_EXAMPLE.read_text(), re.MULTILINE))
+    assert env["CORE_ETL_ENABLED"] == "true"
+
+
+def test_etl_worker_duckdb_threads_is_a_whole_number_independent_of_fractional_cpus():
+    """Revue T8 m1 : `cpus` accepte 1.5, `CORE_DUCKDB_THREADS` (PositiveInt) non — ne jamais
+    dériver l'un de l'autre, sinon etl-worker redémarre en boucle."""
+    raw = str(services(BASE)["etl-worker"]["environment"]["CORE_DUCKDB_THREADS"])
+    assert "ETL_WORKER_CPUS" not in raw
+    assert raw.strip().isdigit() or re.fullmatch(r"\$\{CORE_ETL_DUCKDB_THREADS:-\d+\}", raw)

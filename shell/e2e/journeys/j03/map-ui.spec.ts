@@ -1,4 +1,3 @@
-import { bug } from "../_fixtures/verify";
 import { test, expect, type Page } from "@playwright/test";
 import { loginOidc } from "../_fixtures/env";
 import { spaGo } from "../j02/helpers";
@@ -36,7 +35,7 @@ async function asCreator(page: Page) {
 
 async function openMap(page: Page, pk: string) {
   await asCreator(page);
-  await spaGo(page, `/maps/${pk}`, 3500);
+  await spaGo(page, `/maps/${pk}`);
 }
 
 const fieldOptions = (page: Page, label: string) =>
@@ -71,20 +70,17 @@ test.describe("j03 import par le tiroir « Importer un fichier »", () => {
     });
   });
 
-  bug(
-    "j03-002 : importer un GeoJSON par l'UI aboutit à l'ouverture de la carte /maps/{id}",
-    async ({ page }) => {
-      // Bloqué par j03-002 (présigné 500) puis j03-001 (POST /uploads 500) ; sans CORS bucket MinIO le PUT
-      // navigateur échouerait aussi. Attendu : navigation vers /maps/<id>.
-      await asCreator(page);
-      await page.getByRole("button", { name: "Importer un fichier" }).click();
-      const dialog = page.getByRole("dialog");
-      await dialog.getByLabel("Fichier à importer").setInputFiles(join(FX, "points.geojson"));
-      await dialog.getByLabel("Titre de la collection").fill("aud-j03 import ui ok");
-      await dialog.getByRole("button", { name: "Importer", exact: true }).click();
-      await expect(page).toHaveURL(/\/maps\/[0-9a-f]{32}/, { timeout: 60_000 });
-    },
-  );
+  test("j03-002 : importer un GeoJSON par l'UI aboutit à l'ouverture de la carte /maps/{id}", async ({
+    page,
+  }) => {
+    await asCreator(page);
+    await page.getByRole("button", { name: "Importer un fichier" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Fichier à importer").setInputFiles(join(FX, "points.geojson"));
+    await dialog.getByLabel("Titre de la collection").fill("aud-j03 import ui ok");
+    await dialog.getByRole("button", { name: "Importer", exact: true }).click();
+    await expect(page).toHaveURL(/\/maps\/[0-9a-f]{32}/, { timeout: 60_000 });
+  });
 
   test("un CSV sans colonnes lat/lon reconnues propose le choix des colonnes avant l'envoi", async ({
     page,
@@ -107,7 +103,10 @@ test.describe("j03 import par le tiroir « Importer un fichier »", () => {
     await dialog.getByLabel("Fichier à importer").setInputFiles(join(FX, "semi.csv"));
     // « lat »/« lon » sont reconnues seules (séparateur « ; » inclus) : le sélecteur manuel n'est proposé
     // que si l'auto-détection échoue. Dans les deux cas l'en-tête n'est jamais une colonne unique « nom;lat;lon ».
-    await page.waitForTimeout(2000);
+    // Aucun signal DOM quand l'auto-détection réussit (ImportFileButton ne pose csvHeaders qu'en échec) :
+    // le sniff FileReader est asynchrone, on laisse la fenêtre courir avant les assertions négatives.
+    // e2e-wait-ok: sniff asynchrone de l'en-tête CSV sans signal DOM en cas de succès (fenêtre d'absence)
+    await page.waitForTimeout(1000);
     const manual = dialog.getByLabel("Colonne latitude");
     if (await manual.count()) {
       const opts = await dialog
@@ -225,8 +224,8 @@ test.describe("j03 sauvegarde, historique, publication", () => {
       JSON.stringify(before.config.map.layers[0]),
     );
     // Rechargement (navigation client : l'auth OIDC vit en mémoire) pour voir l'historique à jour.
-    await spaGo(page, "/", 1500);
-    await spaGo(page, `/maps/${pub.itemId}`, 3500);
+    await spaGo(page, "/");
+    await spaGo(page, `/maps/${pub.itemId}`);
     await page.getByRole("button", { name: "Restaurer" }).first().click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Restaurer" }).click();
     await expect
@@ -277,8 +276,7 @@ test.describe("j03 sauvegarde, historique, publication", () => {
   }) => {
     await creator.send("PATCH", `/v1/items/${pub.itemId}`, { isPublished: true });
     await loginOidc(page, "reader");
-    await page.waitForTimeout(1000);
-    await spaGo(page, `/maps/${pub.itemId}`, 3500);
+    await spaGo(page, `/maps/${pub.itemId}`);
     await expect(page.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
     await expect(
       page.getByText("Modification réservée aux éditeurs de cet élément."),

@@ -3,7 +3,7 @@
 (SP-48/GAP-72) et écrit le fragment de configuration Traefik (provider
 fichier) qui la porte. Reproduit le patron exact des tâches @app.periodic
 existantes (app/reports/jobs.py::sweep_report_schedules_task) — même
-queue ("etl"), même cadence ("*/5 * * * *"), même app.jobs.common.
+queue ("maintenance"), même cadence ("*/5 * * * *"), même app.jobs.common.
 session_factory().
 
 CSP_DYNAMIC_CONF_PATH est une CONSTANTE, pas un réglage d'environnement
@@ -29,7 +29,7 @@ CSP_DYNAMIC_CONF_PATH = "/csp-dynamic/dynamic-conf.yml"
 
 
 @app.periodic(cron="*/5 * * * *")
-@app.task(queue="etl", queueing_lock="refresh_csp_dynamic_conf_task")
+@app.task(queue="maintenance", queueing_lock="refresh_csp_dynamic_conf_task")
 def refresh_csp_dynamic_conf_task(timestamp: int) -> None:
     # Pas de volume partagé avec Traefik (Helm : la CSP est statique, portée
     # par le snippet nginx du shell) — rien à écrire, et surtout pas un job en

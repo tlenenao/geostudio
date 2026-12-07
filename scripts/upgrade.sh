@@ -172,6 +172,9 @@ if ! verify_signatures "$TARGET"; then
   restore_previous
   exit 1
 fi
+# Clés de préréglage ajoutées depuis l'installation (ex. etl-worker en standard) ; GEOSTUDIO_SIZE
+# absent = instance d'avant les préréglages, laissée à install.sh.
+[ -z "$(env_value GEOSTUDIO_SIZE)" ] || fill_missing_preset_keys "$(env_value GEOSTUDIO_SIZE)"
 docker compose pull || { restore_previous; echo "✗ Téléchargement des images impossible : version ${CURRENT} conservée." >&2; exit 1; }
 
 echo "── Redémarrage (migrations appliquées par core au démarrage) ──"

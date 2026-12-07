@@ -2,14 +2,7 @@ import { execFileSync } from "node:child_process";
 import type { Page } from "@playwright/test";
 import { loginOidc, type PersonaName } from "../_fixtures/env";
 
-// Un rechargement complet perd le chemin demandé après la reconnexion OIDC
-// (défaut j02-004) : on navigue donc dans le routeur SPA sans recharger.
-export async function spaGoto(page: Page, path: string): Promise<void> {
-  await page.evaluate((p) => {
-    history.pushState({}, "", p);
-    dispatchEvent(new PopStateEvent("popstate"));
-  }, path);
-}
+export { spaGo as spaGoto } from "../_fixtures/env";
 
 export async function openAs(page: Page, persona: PersonaName): Promise<void> {
   await loginOidc(page, persona);

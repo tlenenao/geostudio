@@ -79,6 +79,8 @@ def _previous_terminal_evaluation(evaluations, *, current_evaluation_id: str):
             continue
         if evaluation.state not in _TERMINAL_STATES:
             continue
+        if evaluation.error == alerts_repo.STALE_EVALUATION_ERROR:
+            continue
         return evaluation
     return None
 
@@ -366,7 +368,7 @@ def _notify(
     return "delivered", None, channels
 
 
-@app.task(queue="etl")
+@app.task(queue="maintenance")
 def evaluate_alert_task(evaluation_id: str, tenant_id: str) -> None:
     if is_read_only_mode():
         # c02-008 : mode lecture seule/démo — même court-circuit que le balayage.
@@ -626,7 +628,7 @@ def _share_recipients(*, tenant_id: str, item_id: str) -> set[str]:
 
 
 @app.periodic(cron="*/5 * * * *")
-@app.task(queue="etl", queueing_lock="sweep_alert_rules_task")
+@app.task(queue="maintenance", queueing_lock="sweep_alert_rules_task")
 def sweep_alert_rules_task(timestamp: int) -> None:
     if is_read_only_mode():
         logger.info("mode lecture seule : balayage d'alertes ignoré")

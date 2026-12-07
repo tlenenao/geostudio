@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- corps JSON du cœur, forme libre */
-import { bug } from "../_fixtures/verify";
 import { test, expect } from "@playwright/test";
 import {
   anon,
@@ -256,19 +255,17 @@ test.describe("j13 suppression et références", () => {
 });
 
 test.describe("j13 administration et modération", () => {
-  // Finding j13-009 : l'Administrateur ne voit ni ne modère les items privés d'autrui.
-  bug(
-    "j13-009 : l'Administrateur peut dépublier un item publié par un autre utilisateur",
-    async () => {
-      const it = await mkItem(creator, `${TAG}-moderate`);
-      expect(
-        (await creator.send("PATCH", `/v1/items/${it.pk}`, { isPublished: true })).status,
-      ).toBe(200);
-      expect((await admin.send("PATCH", `/v1/items/${it.pk}`, { isPublished: false })).status).toBe(
-        200,
-      );
-    },
-  );
+  // REV-410 (ouvert, en quarantaine) : l'Administrateur ne voit ni ne modère les items
+  // privés d'autrui (décision produit de modération).
+  test("j13-009 : l'Administrateur peut dépublier un item publié par un autre utilisateur", async () => {
+    const it = await mkItem(creator, `${TAG}-moderate`);
+    expect((await creator.send("PATCH", `/v1/items/${it.pk}`, { isPublished: true })).status).toBe(
+      200,
+    );
+    expect((await admin.send("PATCH", `/v1/items/${it.pk}`, { isPublished: false })).status).toBe(
+      200,
+    );
+  });
 
   test("constat j13-009 : Administrateur 403 sur la dépublication, 404 sur un item privé d'autrui", async () => {
     const pub = await mkItem(creator, `${TAG}-moderate-obs`);

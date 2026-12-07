@@ -35,7 +35,7 @@ métrique. Les quatre règles nourries par eux (`slo-jobs-backlog`,
 `slo-api-5xx-rate`, `ops-jobs-failed` et `ops-jobs-oldest-age`) passent alors
 en NoData, donc en alerte, dès que le profil `observability` tourne. Régler
 `OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-lgtm:4318` puis
-`docker compose up -d core worker cdc-worker` pour les faire taire.
+`docker compose up -d core worker etl-worker cdc-worker` pour les faire taire.
 
 ## slo-api-features-latency-p95
 

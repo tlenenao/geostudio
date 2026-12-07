@@ -16,6 +16,10 @@ from app.alerts.models import AlertEvaluation
 from app.configs import repository as configs_repo
 
 _PENDING_RECLAIM_MINUTES = 60
+# j09b-009 : message posé sur une évaluation `pending` périmée que le balayage clôt avant d'en
+# créer une nouvelle. Ignoré par _previous_terminal_evaluation (app.alerts.jobs) : ce n'est pas
+# un état réel de la règle.
+STALE_EVALUATION_ERROR = "évaluation interrompue (worker arrêté), reprise par le balayage"
 
 
 def create_evaluation(
@@ -155,7 +159,9 @@ def list_evaluations(
 def list_due_rules(session: Session) -> list[tuple[str, str]]:
     """Cross-tenant sweep, consumed by sweep_alert_rules_task (app.alerts.jobs,
     Task 9). Never exposed via a route (same discipline as
-    list_due_pipelines): the tuple carries tenant_id in clear."""
+    list_due_pipelines): the tuple carries tenant_id in clear.
+    Clôt en "error" (STALE_EVALUATION_ERROR) l'évaluation pending périmée qu'il reprend ;
+    l'appelant commit."""
     now = datetime.now(UTC)
     due: list[tuple[str, str]] = []
     candidates = [
@@ -178,6 +184,8 @@ def list_due_rules(session: Session) -> list[tuple[str, str]]:
         if latest.state == "pending":
             if (now - created_at) < timedelta(minutes=_PENDING_RECLAIM_MINUTES):
                 continue
+            latest.state = "error"
+            latest.error = STALE_EVALUATION_ERROR
             due.append((item_id, tenant_id))
             continue
         next_tick = croniter.croniter(policy.cron, created_at).get_next(datetime)
