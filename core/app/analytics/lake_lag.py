@@ -26,6 +26,12 @@ def _probe(session: Session, sql: str, params: dict[str, Any]) -> Any:
         return session.execute(text(sql), params).first()
 
 
+class LakeWaitRefusedError(RuntimeError):
+    """La session porte une écriture en attente : l'attente (qui commite) est refusée.
+    Couche la plus basse (`app.analytics`) : l'appelant la traduit dans son canal d'erreur
+    (pipelines : `PipelineRuntimeError` avec le nœud, revue finale m4)."""
+
+
 def lake_lag_bytes(session: Session) -> int | None:
     """Octets de WAL pas encore confirmés par le worker CDC ; None sans slot
     ou si la mesure est impossible (droits, base sans WAL logique)."""
@@ -61,12 +67,14 @@ def wait_for_lake(
     Jamais au-delà de `max_wait_s` (le dernier sommeil est raccourci à l'échéance).
     La transaction de `session` est COMMITÉE avant chaque sommeil (aucune transaction ni
     connexion tenue pendant l'attente) : ne l'appeler que sur une session sans écriture
-    à garder atomique avec la suite — garde : `RuntimeError` si la session porte des objets
+    à garder atomique avec la suite — garde : `LakeWaitRefusedError` si la session porte des objets
     nouveaux/modifiés/supprimés non flushés (une écriture déjà flushée reste invisible à
     cette garde). `check` (garde d'annulation/durée du run) est appelé à chaque tour, hors
     du `try` : son exception n'est jamais avalée."""
     if session.new or session.dirty or session.deleted:
-        raise RuntimeError("attente du lac refusée : la session porte une écriture en attente")
+        raise LakeWaitRefusedError(
+            "attente du lac refusée : la session porte une écriture en attente"
+        )
     deadline = clock() + max_wait_s
     try:
         target = _probe(session, "SELECT pg_current_wal_insert_lsn()::text", {})[0]

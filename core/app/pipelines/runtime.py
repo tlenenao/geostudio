@@ -44,7 +44,7 @@ from sqlalchemy.orm import Session
 
 from app.analytics.aggregate import _dedup_cte, _has_any_file, lake_as_of
 from app.analytics.duckdb_conn import open_connection
-from app.analytics.lake_lag import lake_lag_bytes, wait_for_lake
+from app.analytics.lake_lag import LakeWaitRefusedError, lake_lag_bytes, wait_for_lake
 from app.audit.writer import write_audit
 from app.auth.dependency import is_pipeline_file_io_enabled
 from app.cell_safety import sanitize_cell
@@ -367,7 +367,13 @@ def _read_collection(
                 node_id=node_id,
             )
         if not (memo or {}).get("caught_up"):
-            if not wait_for_lake(session, max_wait_s=p.maxWaitSeconds, check=RUN_CHECK.get()):
+            try:
+                caught_up = wait_for_lake(
+                    session, max_wait_s=p.maxWaitSeconds, check=RUN_CHECK.get()
+                )
+            except LakeWaitRefusedError as exc:
+                raise PipelineRuntimeError(f"reader.collection : {exc}", node_id=node_id) from exc
+            if not caught_up:
                 raise PipelineRuntimeError(
                     f"reader.collection : le lac n'a pas rattrapé la base en {p.maxWaitSeconds} s "
                     "(réplication CDC en retard ou arrêtée)",

@@ -104,6 +104,26 @@ def test_refuses_a_session_with_pending_writes():
     assert s.calls == 0
 
 
+def test_reader_reports_a_refused_wait_as_a_run_error_with_its_node(monkeypatch):
+    """Revue finale m4 : la garde de session remonte en `PipelineRuntimeError` portant le
+    nœud (AUD-087), pas en `RuntimeError` anonyme."""
+    s = _Session([True])
+    s.new = (object(),)
+    monkeypatch.setattr(runtime, "_require_readable_collection_id", lambda *a, **k: "villes")
+    with pytest.raises(PipelineRuntimeError, match="écriture") as exc:
+        runtime._read_collection(
+            None,
+            session=s,
+            tenant_id="t1",
+            node_id="r1",
+            params={"collectionId": "villes", "waitForLake": True},
+            view_name="v",
+            user=object(),
+            base_uri="/nowhere",
+        )
+    assert exc.value.node_id == "r1"
+
+
 class _Reached(Exception):
     """Levée par la résolution du schéma : prouve que le lecteur a continué après l'attente."""
 
