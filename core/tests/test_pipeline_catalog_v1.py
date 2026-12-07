@@ -10,7 +10,7 @@ def test_no_experimental_op_in_1_0():
 
 
 def test_raw_catalog_size_is_measured():
-    # 155 au 2026-12-06 − 16 supprimées (tâches 1-2). Mettre à jour en connaissance de cause.
+    # 150 à la base du couloir − 11 supprimées ; 108 exposées par défaut.
     assert len(contracts.OPERATIONS) == 139
 
 

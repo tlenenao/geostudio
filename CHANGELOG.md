@@ -127,14 +127,14 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 
 ### Removed (breaking) — pipeline operations (v0.6-J)
 
-- **16 pipeline operations removed** (DATA-08): `writer.trello`, `writer.sns`, `writer.kinesis`,
+- **11 pipeline operations removed** (DATA-08): `writer.trello`, `writer.sns`, `writer.kinesis`,
   `reader.kinesis`, `writer.servicebus`, `writer.azurequeue`, `reader.azurequeue`, `reader.cloudfile`,
-  `transform.mcpCall`, `reader.arcgisonline`, `reader.connector.googlesheets`, `writer.slack`, `reader.ckan`,
-  `reader.connector.snowflake`, `reader.connector.bigquery`, `reader.connector.databricks`. None could be
-  replayed against the real service in CI. Stored pipelines using them stay readable but are refused on
-  save and on run, with the suggested replacement. `reader.connector.blob` now reads `s3://` only.
-  Secret kinds `oauth2_client`, `snowflake_dsn`, `bigquery_dsn`, `databricks_dsn`,
-  `azure_blob_credentials`, `gcs_credentials` can no longer be created (existing ones stay readable).
+  `transform.mcpCall`, `reader.arcgisonline`, `reader.connector.googlesheets`. None could be
+  replayed against the real service in CI. These 11 plus the 5 already removed above are refused on
+  save and on run, with the suggested replacement; stored pipelines stay readable.
+  `reader.connector.blob` now reads `s3://` only.
+  Secret kinds `oauth2_client`, `azure_blob_credentials`, `gcs_credentials` can no longer be created
+  (existing ones stay readable; `snowflake_dsn`, `bigquery_dsn` and `databricks_dsn` are covered above).
   A scheduled pipeline that still contains a removed operation fails at every tick until it is fixed.
 
 ### Changed — pipeline operations (v0.6-J)
@@ -143,7 +143,8 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
   `CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED` graduated after replay against real services in CI
   (`connectors-real` workflow): geocode, route, isochrone, blob (S3), SQL Server, Oracle, MongoDB, RabbitMQ,
   email, FTPS, WMS, WCS, WFS, imageFetch, webMapTiler. The flag and the `experimental` /
-  `experimentalOpsEnabled` API fields remain, with an empty set. The catalogue now counts 139 operations.
+  `experimentalOpsEnabled` API fields remain, with an empty set. The raw registry now counts 139 operations (150 before the removals); 108 are exposed by default, 128 with `CORE_RASTER_ENABLED`, all 139 with every flag on.
+- **SMTP exemption limited to development**: sending to `localhost` or without TLS (alerts, `writer.email`, smtp secret validation) is only honoured under `CORE_ENV=development`; a production relay on `localhost` without TLS is now refused.
 - Pipeline builder palette opens on **Essentials** (18 operations), full catalogue one click away.
 
 ### Added — copilot, benchmark, documentation (v0.6-J)
