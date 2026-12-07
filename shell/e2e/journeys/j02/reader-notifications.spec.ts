@@ -7,7 +7,7 @@ test.setTimeout(90_000);
 
 async function openBell(page: Page) {
   await page.getByRole("button", { name: "Notifications" }).first().click();
-  await page.waitForTimeout(800);
+  await expect(page.getByRole("dialog", { name: "Centre de notifications" })).toBeVisible();
 }
 
 test.describe("j02 lecteur — notifications in-app", () => {
@@ -32,9 +32,10 @@ test.describe("j02 lecteur — notifications in-app", () => {
     await loginOidc(page, "reader");
     await openBell(page);
     await page.getByText(`${s.tag}-notif-ok`).click();
-    await page.waitForTimeout(2500);
-    expect((await s.reader.get("/v1/notifications/unread-count")).body.count).toBe(1);
-    expect(page.url()).toContain(`/datasets/${s.sharedDataset}/edit`);
+    await expect(page).toHaveURL(new RegExp(`/datasets/${s.sharedDataset}/edit`));
+    await expect
+      .poll(async () => (await s.reader.get("/v1/notifications/unread-count")).body.count)
+      .toBe(1);
   });
 
   // j02-013 : le déclencheur et le sélecteur de préférence portent le même nom accessible.

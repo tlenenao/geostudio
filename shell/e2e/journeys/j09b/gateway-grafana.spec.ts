@@ -124,7 +124,9 @@ test("j09b-008 : Grafana se charge sans violation de la CSP posée par la passer
     if (/content security policy/i.test(m.text())) violations.push(m.text().slice(0, 160));
   });
   await page.goto("https://localhost/admin/grafana/d/geostudio-core/geostudio-e28094-coeur");
-  await page.waitForTimeout(5_000);
+  await expect(
+    page.locator("[data-testid='data-testid dashboard controls'], .dashboard-container").first(),
+  ).toBeVisible({ timeout: 30_000 });
   await context.close();
   expect(violations).toEqual([]);
 });

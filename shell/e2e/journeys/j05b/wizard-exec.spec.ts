@@ -67,8 +67,11 @@ test.describe("j05b requête visuelle — exécution réelle (ETL allumé)", () 
     await create.click();
     await expect(page.getByRole("alert")).toBeVisible();
     expect(failed).toBe(true);
+    const rerun = page.waitForResponse(
+      (r) => /\/v1\/pipelines\/[^/]+\/run$/.test(new URL(r.url()).pathname) && r.ok(),
+    );
     await create.click();
-    await page.waitForTimeout(3000);
+    await rerun;
     const n = psql_count(
       `SELECT count(*) FROM items WHERE resource_type='pipeline' AND title='Requête — ${title}'`,
     );

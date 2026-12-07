@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { getSeed } from "./seed";
-import { loginOidc, SHELL_URL } from "../_fixtures/env";
+import { loginOidc, SHELL_URL, waitForAppReady } from "../_fixtures/env";
 import { spaGo } from "./helpers";
 
 test.setTimeout(90_000);
@@ -126,7 +126,8 @@ test.describe("j02 lecteur — catalogue, fiches, éditeurs", () => {
     await asReader(page);
     await searchCatalog(page, `${s.tag}-app-auto`);
     await openCard(page, `${s.tag}-app-auto`);
-    await page.waitForTimeout(2500);
+    await expect(page).toHaveURL(/\/apps\//);
+    await waitForAppReady(page);
     expect(page.url()).not.toMatch(/\/edit(\?|$)/);
   });
 
@@ -180,7 +181,8 @@ test.describe("j02 lecteur — liens directs, runtime, bookmarks", () => {
     const ctx = await browser.newContext({ baseURL: SHELL_URL });
     const cold = await ctx.newPage();
     await cold.goto(`/apps/${s.sharedApp}/p1`);
-    await cold.waitForTimeout(4000);
+    // Redirection vers Keycloak : aucun <main> du shell à attendre, l'URL est le signal.
+    await cold.waitForURL(/openid-connect\/auth/).catch(() => undefined);
     const onLogin = /openid-connect\/auth/.test(cold.url());
     await ctx.close();
     expect(onLogin, "lien d'app sans session : redirection vers Keycloak attendue").toBe(true);
@@ -203,7 +205,9 @@ test.describe("j02 lecteur — liens directs, runtime, bookmarks", () => {
     await asReader(page);
     await searchCatalog(page, `${s.tag}-signet-app-privee`);
     await openCard(page, `${s.tag}-signet-app-privee`);
-    await page.waitForTimeout(3000);
+    await expect(page).toHaveURL(/\/apps\//);
+    await expect(page.locator("main, [role=alert]").first()).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: /Chargement/ })).toHaveCount(0);
     // Aucune donnée de l'app privée ne doit s'afficher.
     await expect(page.getByText("Bonjour lecteur")).toHaveCount(0);
     await expect(page.getByText("Alpha")).toHaveCount(0);

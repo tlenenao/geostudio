@@ -107,7 +107,7 @@ test.describe("j05 SQL Lab — UI", () => {
     await spaGo(page, "/analytics/sql");
     await editor(page).click();
     await page.keyboard.type("select cat");
-    await page.waitForTimeout(400);
+    await expect(page.locator(".cm-tooltip-autocomplete")).toBeVisible();
     await page.keyboard.press("Enter");
     await expect(editor(page)).not.toContainText("catalog");
   });

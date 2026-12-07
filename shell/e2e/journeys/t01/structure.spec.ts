@@ -119,7 +119,7 @@ test.describe("structure des pages (creator)", () => {
     await go(s.page, "/");
     const show = s.page.getByRole("button", { name: "Afficher la carte" });
     if (await show.count()) await show.click();
-    await s.page.waitForTimeout(1500);
+    await expect(s.page.getByLabel(/Ouest/)).toBeVisible(); // la carte paresseuse est montée
     const english = await s.page.locator('[aria-label="Map"]').count();
     expect(english).toBe(0);
   });

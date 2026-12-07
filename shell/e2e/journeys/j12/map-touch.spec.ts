@@ -102,7 +102,9 @@ test.describe("j12 carte tactile : popups", () => {
       page,
       `m.jumpTo({ center: m.unproject([m.project(m.getCenter()).x + ${dx}, m.project(m.getCenter()).y]) });`,
     );
-    await page.waitForTimeout(1200);
+    await expect
+      .poll(() => evalMap<boolean>(page, "return !m.isMoving() && m.loaded();"))
+      .toBe(true);
     const edge = await screenOf(page, 2.9, 46.45);
     await page.touchscreen.tap(edge.x, edge.y);
     const dialog = page.getByRole("dialog", { name: "Attributs de l'entité" });
@@ -128,16 +130,14 @@ test.describe("j12 carte tactile : gestes", () => {
         { x: 260, y: 400 },
       ],
     );
-    await page.waitForTimeout(800);
-    expect(await evalMap<number>(page, "return m.getZoom();")).toBeGreaterThan(z0 + 0.5);
+    await expect.poll(() => evalMap<number>(page, "return m.getZoom();")).toBeGreaterThan(z0 + 0.5);
   });
 
   test("le glissement à un doigt déplace la carte", async ({ page }) => {
     await openMap(page);
     const c0 = await evalMap<number>(page, "return m.getCenter().lng;");
     await touchGesture(page, [{ x: 250, y: 450 }], [{ x: 100, y: 450 }]);
-    await page.waitForTimeout(500);
-    expect(await evalMap<number>(page, "return m.getCenter().lng;")).toBeGreaterThan(c0);
+    await expect.poll(() => evalMap<number>(page, "return m.getCenter().lng;")).toBeGreaterThan(c0);
   });
 });
 

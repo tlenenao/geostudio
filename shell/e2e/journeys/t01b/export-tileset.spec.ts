@@ -45,7 +45,9 @@ test.describe("t01b export d'app (appexport allumé)", () => {
     await page.getByRole("button", { name: "Exporter", exact: true }).click();
     await page.getByRole("button", { name: /statique/i }).focus();
     await page.keyboard.press("Enter");
-    await page.waitForTimeout(2500);
+    await expect(
+      page.getByRole("status").filter({ hasText: /Export en cours|État de l'export/ }),
+    ).toBeVisible();
     expect(await focusDesc(page)).not.toBe("body");
     await ctx.close();
   });
