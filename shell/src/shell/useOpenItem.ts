@@ -8,6 +8,7 @@ import { resolvePipelineEditorPath } from "./resolvePipelineEditorPath";
 import type { Item, ResourceType } from "../api/types";
 import { editorPath } from "./editorPath";
 import { recordRecentItem } from "./recentItems";
+import { preloadPath } from "./routePreload";
 
 // Shared by CatalogRoute (general catalog) and BookmarksRoute ("Mes vues"):
 // a bookmark has no editor (SP-14m — no edit flow for this kind), so opening
@@ -82,11 +83,16 @@ export function useOpenItem() {
       void navigate(`/items/${pk}`);
       return;
     }
-    void navigate(editorPath(pk, type, item));
+    const path = editorPath(pk, type, item);
+    preloadPath(path);
+    void navigate(path);
   };
   // Adaptateur synchrone : CatalogPage attend `(pk, type) => void`, pas une
   // Promise (les 3 call sites la passent directement comme handler).
   const onOpenItem = (pk: string, type: ResourceType, item?: Item) =>
     void openItemAsync(pk, type, item);
-  return { onOpenItem, openError };
+  // SHELL-03 : appelé au survol/focus d'une carte d'item (ItemCard.onIntent).
+  const prefetchItem = (pk: string, type: ResourceType, item?: Item) =>
+    preloadPath(editorPath(pk, type, item));
+  return { onOpenItem, prefetchItem, openError };
 }

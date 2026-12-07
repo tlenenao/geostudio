@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: Apache-2.0
+import { beforeEach, expect, test, vi } from "vitest";
+
+const loads = vi.hoisted(() => ({ editor: 0, mapView: 0, builder: 0, runtime: 0 }));
+vi.mock("../pages/MapEditorPage", () => (loads.editor++, { MapEditorPage: () => null }));
+vi.mock("../map/MapView", () => (loads.mapView++, { MapView: () => null }));
+vi.mock("../pages/AppBuilderPage", () => (loads.builder++, { AppBuilderPage: () => null }));
+vi.mock("../pages/AppRuntimePage", () => (loads.runtime++, { AppRuntimePage: () => null }));
+
+const { preloadPath } = await import("./routePreload");
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+beforeEach(() => Object.keys(loads).forEach((k) => (loads[k as keyof typeof loads] = 0)));
+
+test("une carte précharge l'éditeur ET MapView en parallèle (plus de cascade)", async () => {
+  preloadPath("/maps/abc?x=1");
+  await flush();
+  expect(loads.editor).toBe(1);
+  expect(loads.mapView).toBe(1);
+});
+
+test("/apps/:pk/edit précharge le builder, pas le runtime", async () => {
+  preloadPath("/apps/p1/edit");
+  await flush();
+  expect(loads.builder).toBe(1);
+  expect(loads.runtime).toBe(0);
+});
+
+test("un chemin inconnu ne charge rien", async () => {
+  preloadPath("/settings");
+  await flush();
+  expect(Object.values(loads).every((n) => n === 0)).toBe(true);
+});

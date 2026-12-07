@@ -114,20 +114,22 @@ const CollectPage = lazy(() =>
 const EmbedPage = lazy(() => import("../pages/EmbedPage").then((m) => ({ default: m.EmbedPage })));
 
 function CatalogRoute() {
-  const { onOpenItem, openError } = useOpenItem();
+  const { onOpenItem, prefetchItem, openError } = useOpenItem();
   return (
     <CatalogPage
       onOpenItem={onOpenItem}
+      onPrefetchItem={prefetchItem}
       openError={openError ? t("routes.openItemError") : undefined}
     />
   );
 }
 
 function BookmarksRoute() {
-  const { onOpenItem, openError } = useOpenItem();
+  const { onOpenItem, prefetchItem, openError } = useOpenItem();
   return (
     <CatalogPage
       onOpenItem={onOpenItem}
+      onPrefetchItem={prefetchItem}
       fixedType="bookmark"
       openError={openError ? t("routes.openBookmarkError") : undefined}
     />
@@ -219,10 +221,11 @@ function ReportEditRoute() {
 }
 
 function ReportsRoute() {
-  const { onOpenItem, openError } = useOpenItem();
+  const { onOpenItem, prefetchItem, openError } = useOpenItem();
   return (
     <CatalogPage
       onOpenItem={onOpenItem}
+      onPrefetchItem={prefetchItem}
       fixedType="report"
       openError={openError ? t("routes.openReportError") : undefined}
     />
