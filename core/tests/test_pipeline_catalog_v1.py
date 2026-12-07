@@ -20,5 +20,6 @@ def test_essentials_exist_cover_each_kind_and_are_flagged():
     assert kinds == {"reader", "transform", "writer"}
     assert 12 <= len(contracts.ESSENTIAL_OPS) <= 20
     catalog = contracts.ops_catalog()
-    assert all(catalog[op]["essential"] for op in contracts.ESSENTIAL_OPS if op in catalog)
+    assert contracts.ESSENTIAL_OPS <= catalog.keys()
+    assert all(catalog[op]["essential"] for op in contracts.ESSENTIAL_OPS)
     assert catalog["transform.triangulate"]["essential"] is False

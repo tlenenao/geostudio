@@ -186,9 +186,7 @@ export function PipelinePalette({ onAdd }: { onAdd?: (op: string) => void }) {
             aria-controls={allPanelId}
             onClick={() => setShowAll((v) => !v)}
           >
-            {showAll
-              ? t("pipelinePalette.showEssentials")
-              : t("pipelinePalette.showAll", { count: Object.keys(catalog).length })}
+            {t("pipelinePalette.showAll", { count: Object.keys(catalog).length })}
           </button>
         </div>
       )}

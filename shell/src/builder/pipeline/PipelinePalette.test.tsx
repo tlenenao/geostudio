@@ -216,7 +216,9 @@ test("par défaut : Essentiels seulement, bascule vers tout le catalogue", async
   const toggle = screen.getByRole("button", { name: /Toutes les opérations \(4\)/ });
   expect(toggle).toHaveAttribute("aria-expanded", "false");
   fireEvent.click(toggle);
+  // un seul signal : libellé fixe, l'état passe par aria-expanded
   expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(toggle).toHaveTextContent(/Toutes les opérations \(4\)/);
   expect(screen.getByText("writer.collection")).toBeInTheDocument();
 });
 

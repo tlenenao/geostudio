@@ -203,7 +203,6 @@ export const automation = {
   "pipelinePalette.sectionRecent": "Récemment utilisés",
   "pipelinePalette.sectionEssentials": "Essentiels",
   "pipelinePalette.showAll": "Toutes les opérations ({count})",
-  "pipelinePalette.showEssentials": "Essentiels seulement",
   "pipelinePalette.experimental": "Expérimental",
   "pipelinePalette.searchAria": "Rechercher une opération",
   "pipelinePalette.searchPlaceholder": "Rechercher…",

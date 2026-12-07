@@ -22,7 +22,7 @@ exécuté par le moteur DuckDB du cœur, en tâche de fond. Il est activé par
 
 > Toutes les opérations du catalogue sont testées ; celles qui parlent à un service
 > tiers sont rejouées contre le vrai service en CI. La palette du builder s'ouvre sur
-> les « Essentiels » (18 opérations) ; un bouton déplie tout le catalogue.
+> les « Essentiels » ; un bouton déplie tout le catalogue.
 
 ## Unités des distances
 

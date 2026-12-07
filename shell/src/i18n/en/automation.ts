@@ -188,7 +188,6 @@ export const automationEn: Record<keyof typeof automation, string> = {
   "pipelinePalette.sectionRecent": "Recently used",
   "pipelinePalette.sectionEssentials": "Essentials",
   "pipelinePalette.showAll": "All operations ({count})",
-  "pipelinePalette.showEssentials": "Essentials only",
   "pipelinePalette.experimental": "Experimental",
   "pipelinePalette.searchAria": "Search for an operation",
   "pipelinePalette.searchPlaceholder": "Search…",
