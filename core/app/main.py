@@ -119,6 +119,7 @@ _BODY_LIMITS: list[tuple[re.Pattern[str], int, str]] = [
     (_PUBLIC_SUBMIT_PATH_RE, MAX_PUBLIC_SUBMIT_BODY_BYTES, "submission"),
 ]
 _AGGREGATE_PATH_RE = re.compile(r"^/v1/collections/[^/]+/aggregate$")
+_OGC_ITEMS_PATH = re.compile(r"^/v1/collections/[^/]+/items(/[^/]+)?$")
 _EXPORT_PATH_RE = re.compile(
     r"^/v1/(collections/[^/]+|datasets/[^/]+/arcgis)/export(/items)?$"
     r"|^/v1/export$|^/v1/app-exports$"
@@ -361,8 +362,15 @@ def create_app() -> FastAPI:
         detail = "; ".join(
             f"{e['field']}: {e['message']}" if e["field"] else e["message"] for e in errors
         )
+        # OGC /req/core/query-param-invalid : paramètre de requête invalide sur la lecture
+        # des entités = 400 (vérifié par l'ETS Features), 422 partout ailleurs.
+        ogc_query = (
+            request.method == "GET"
+            and _OGC_ITEMS_PATH.match(request.url.path) is not None
+            and all(e.get("loc", ("",))[0] == "query" for e in exc.errors())
+        )
         return problem(
-            422,
+            400 if ogc_query else 422,
             ErrorCode.VALIDATION_FAILED,
             detail or "validation failed",
             errors=jsonable_encoder(errors),

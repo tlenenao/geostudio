@@ -10410,6 +10410,26 @@
         ]
       }
     },
+    "/v1/api": {
+      "get": {
+        "description": "OpenAPI 3.0.3 de l'API Features (sous-ensemble OGC de /openapi.json, ADR 0032).",
+        "operationId": "api_definition_v1_api_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Api Definition",
+        "tags": [
+          "api"
+        ]
+      }
+    },
     "/v1/api-keys": {
       "get": {
         "operationId": "list_keys_v1_api_keys_get",
@@ -11995,6 +12015,7 @@
             "required": false,
             "schema": {
               "default": 100,
+              "maximum": 1000,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"

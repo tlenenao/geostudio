@@ -141,10 +141,12 @@ def test_conformance(env):
     assert not set(served) & REMOVED_CLASSES
 
 
-def test_service_desc_is_typed_openapi_31(env):
+def test_service_desc_is_typed_openapi_30_and_general_doc_stays_31(env):
+    # ADR 0032 (2026-12-07) : service-desc = document 3.0 dédié aux Features ; la 3.1 reste.
     _app, client, *_ = env
     link = next(x for x in client.get("/v1/").json()["links"] if x["rel"] == "service-desc")
-    assert link["type"] == "application/vnd.oai.openapi+json;version=3.1"
+    assert link["type"] == "application/vnd.oai.openapi+json;version=3.0"
+    assert client.get(link["href"]).json()["openapi"] == "3.0.3"
     assert client.get("/openapi.json").json()["openapi"].startswith("3.1")
 
 

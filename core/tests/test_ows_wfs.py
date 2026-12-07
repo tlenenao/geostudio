@@ -385,3 +385,78 @@ def test_getfeature_resourceid(env):
         outputformat="application/json",
     )
     assert c.get(BASE, params=q2).status_code == 400
+
+
+def test_service_desc_is_a_valid_openapi_30_features_document(env):
+    """ADR 0032 : l'ETS Features valide le document `service-desc` en OpenAPI 3.0 (échec T7 :
+    « Value 'null' does not match required pattern » sur le 3.1). Méta-schéma officiel 3.0
+    (tests/fixtures/openapi-3.0-schema.json, OAI, Apache-2.0) ; /openapi.json reste en 3.1."""
+    import json
+    from pathlib import Path
+
+    import jsonschema
+
+    c, _login, _admin = env
+    link = next(x for x in c.get("/v1/").json()["links"] if x["rel"] == "service-desc")
+    assert link["type"] == "application/vnd.oai.openapi+json;version=3.0"
+    r = c.get(link["href"])
+    assert r.status_code == 200 and r.headers["content-type"].startswith(link["type"])
+    doc = r.json()
+    meta = json.loads((Path(__file__).parent / "fixtures/openapi-3.0-schema.json").read_text())
+    jsonschema.Draft4Validator(meta).validate(doc)
+    assert doc["openapi"] == "3.0.3" and doc["servers"][0]["url"].endswith("/v1")
+    assert "null" not in json.dumps(doc).replace('"nullable"', "")  # aucun type null 3.1
+    assert {
+        "/",
+        "/conformance",
+        "/collections",
+        "/collections/{collection_id}/items/{fid}",
+        "/collections/{collection_id}/tiles/{tms}/{tileMatrix}/{tileRow}/{tileCol}",
+    } <= set(doc["paths"])
+    assert "post" in doc["paths"]["/collections/{collection_id}/items"]  # Part 4
+    assert "post" not in doc["paths"]["/collections"]  # registre d'administration exclu
+    assert not any(p.startswith("/v1") or "/sharing" in p for p in doc["paths"])
+    assert c.get("/openapi.json").json()["openapi"].startswith("3.1")
+
+
+def test_features_ets_assertions_hold(env):
+    """Échecs du rejeu réel de l'ETS Features (2026-12-07), un par assertion reproduite."""
+    c, _login, _admin = env
+    doc = c.get("/v1/api").json()
+    items = doc["paths"]["/collections/{collection_id}/items"]["get"]["parameters"]
+    by_name = {p["name"]: p for p in items}
+    # FeaturesLimit/Time/BBox *ParameterDefinition : style form, explode false, maximum publié.
+    for name in ("limit", "bbox", "datetime"):
+        assert (by_name[name]["style"], by_name[name]["explode"]) == ("form", False)
+    assert by_name["limit"]["schema"]["maximum"] == 1000
+    assert (
+        by_name["bbox"]["schema"]["type"] == "array"
+    )  # FeaturesBBox.boundingBoxParameterDefinition
+    assert '{"nullable": true}]' not in __import__("json").dumps(doc)  # null mal converti
+    # FeaturesErrorConditions.validateFeaturesOperation_QueryParamInvalid : 400, pas 422.
+    assert c.get("/v1/collections/demo_ows/items", params={"limit": "unknown"}).status_code == 400
+    assert c.get("/v1/collections", params={"limit": "unknown"}).status_code == 422
+    # Feature*CrsParameterDefault : Content-Crs même sans paramètre crs.
+    crs84 = "<http://www.opengis.net/def/crs/OGC/1.3/CRS84>"
+    page = c.get("/v1/collections/demo_ows/items")
+    assert page.headers["Content-Crs"] == crs84
+    fid = page.json()["features"][0]["id"]
+    one = c.get(f"/v1/collections/demo_ows/items/{fid}")
+    assert one.headers["Content-Crs"] == crs84
+    # Feature.validateFeatureResponse : liens self et collection.
+    rels = {link["rel"]: link for link in one.json()["links"]}
+    assert rels["self"]["type"] == "application/geo+json"
+    assert rels["collection"]["href"].endswith("/v1/collections/demo_ows")
+    # FeatureCollection.validateFeatureCollectionMetadataResponse : même extent dans la liste.
+    listed = next(
+        x for x in c.get("/v1/collections").json()["collections"] if x["id"] == "demo_ows"
+    )
+    detail = c.get("/v1/collections/demo_ows").json()
+    assert detail["extent"] and listed["extent"] == detail["extent"]
+    assert listed["storageCrs"] == detail["storageCrs"]
+    # ETS Tiles ApiDefinition.apiDefinitionOperationIdValidation : operationId « .getTile ».
+    assert any(
+        ".getTile" in (o.get("operationId") or "")
+        for p in doc["paths"].values()
+        for o in p.values()
+    )

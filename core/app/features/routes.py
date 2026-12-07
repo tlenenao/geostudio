@@ -64,6 +64,7 @@ from app.error_codes import ErrorCode
 from app.errors import ApiError, ValidationHTTPException
 from app.features.conformance import announced
 from app.features.etag import feature_etag, if_match_satisfied
+from app.features.oas30 import derive_oas30
 from app.features.repository import CursorError, FilterError, _property_columns
 from app.features.validation import validate_for_write
 from app.filter_values import fold_query_filters
@@ -157,9 +158,10 @@ def landing_page(request: Request):
             {"rel": "data", "type": "application/json", "href": f"{v1}/collections"},
             {
                 "rel": "service-desc",
-                # GEO-24 : le document servi est en OpenAPI 3.1.0.
-                "type": "application/vnd.oai.openapi+json;version=3.1",
-                "href": f"{base}/openapi.json",
+                # ADR 0032 : document 3.0 dédié aux Features (dérivé de l'OpenAPI 3.1 générale,
+                # /openapi.json inchangé) ; les ETS TeamEngine valident du 3.0.
+                "type": OAS30_MEDIA_TYPE,
+                "href": f"{v1}/api",
             },
         ],
     }
@@ -172,6 +174,20 @@ def landing_page(request: Request):
             }
         )
     return body
+
+
+OAS30_MEDIA_TYPE = "application/vnd.oai.openapi+json;version=3.0"
+
+
+@router.get("/api", response_class=JSONResponse)
+def api_definition(request: Request):
+    """OpenAPI 3.0.3 de l'API Features (sous-ensemble OGC de /openapi.json, ADR 0032)."""
+    cache = request.app.state
+    if getattr(cache, "oas30_document", None) is None:  # le 3.1 est figé après le démarrage
+        cache.oas30_document = derive_oas30(request.app.openapi())
+    base = str(request.base_url).rstrip("/")
+    body = {**cache.oas30_document, "servers": [{"url": f"{base}/v1"}]}
+    return JSONResponse(body, media_type=OAS30_MEDIA_TYPE)
 
 
 @router.get("/conformance")
@@ -435,7 +451,9 @@ def _page_links(request: Request, *, limit: int, offset: int, page, cursor=None)
 def list_features(
     collection_id: str,
     request: Request,
-    limit: int = Query(100, ge=1),
+    # Au-delà de MAX_LIMIT : ramené au plafond (pas de 422), plafond publié dans l'OpenAPI
+    # (l'ETS Features pagine au maximum annoncé).
+    limit: int = Query(100, ge=1, json_schema_extra={"maximum": MAX_LIMIT}),
     # AUD-099 : plafond d'offset (au-delà, le curseur keyset est la voie).
     # ponytail: 100 000 ; à ajuster si un client légitime pagine plus loin par offset.
     offset: int = Query(0, ge=0, le=MAX_OFFSET),
@@ -532,8 +550,8 @@ def list_features(
         raise ApiError(
             503, ErrorCode.QUERY_TIMED_OUT_NARROW_THE_FILTER, "query timed out; narrow the filter"
         ) from exc
-    if out_srid is not None:
-        response.headers["Content-Crs"] = f"<{crs_uri(out_srid)}>"
+    # Part 2 (/req/crs/ogc-crs-header) : Content-Crs sur toute réponse, CRS84 par défaut.
+    response.headers["Content-Crs"] = f"<{crs_uri(out_srid or 4326)}>"
     body: dict = {"type": "FeatureCollection", "features": page.features}
     if page.number_matched is not None:
         body["numberMatched"] = page.number_matched
@@ -947,6 +965,7 @@ def analytics_sql(
 def get_single_feature(
     collection_id: str,
     fid: str,
+    request: Request,
     response: Response,
     crs: str | None = None,
     user=Depends(get_current_user_optional),
@@ -974,9 +993,14 @@ def get_single_feature(
         raise ApiError(404, ErrorCode.FEATURE_NOT_FOUND, "feature not found")
     # ETag sur la vue de stockage : If-Match reste valable d'un CRS à l'autre.
     response.headers["ETag"] = feature_etag(feature)
-    if out_srid is not None:
-        response.headers["Content-Crs"] = f"<{crs_uri(out_srid)}>"
-    return projected
+    response.headers["Content-Crs"] = f"<{crs_uri(out_srid or 4326)}>"
+    # /req/core/f-links : self + collection (l'ETS Features les exige).
+    collection_url = str(request.base_url).rstrip("/") + f"/v1/collections/{collection_id}"
+    links = [
+        {"rel": "self", "type": "application/geo+json", "href": str(request.url)},
+        {"rel": "collection", "type": "application/json", "href": collection_url},
+    ]
+    return {**projected, "links": links}
 
 
 def _enforce_if_match(session, repo, view_info, fid, if_match):

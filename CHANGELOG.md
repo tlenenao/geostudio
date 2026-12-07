@@ -32,8 +32,18 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 - **Blocking DAST of the API in CI** (SEC-12): `scripts/ci/dast.sh` (schemathesis, pinned) runs in the
   `stack-smoke` job against the mock-auth stack and fails on any 5xx; known failures are listed in
   `scripts/ci/dast-known-failures.txt`.
+- **OpenAPI 3.0 document for OGC API Features** (GEO-01, ADR 0032): `GET /v1/api` serves the OGC subset
+  of the API (Features Part 1/2/4, queryables, Tiles) converted to OpenAPI 3.0.3; the landing page
+  `service-desc` link now points to it (`application/vnd.oai.openapi+json;version=3.0`) and
+  `/v1/conformance` announces `ogcapi-features-1/1.0/conf/oas30`. `/openapi.json` stays OpenAPI 3.1.
 
 ### Changed
+
+- **OGC API Features responses tightened to the official test suite** (GEO-01): an invalid query parameter
+  on `GET /v1/collections/{id}/items[/{fid}]` is a 400 (was 422); `Content-Crs` is always sent (CRS84 by
+  default); a single feature carries `self` and `collection` links; `GET /v1/collections` returns the same
+  `extent`/`crs`/`storageCrs` as `GET /v1/collections/{id}` (one extent query per page); the `limit`
+  parameter documents its maximum (1000); Tiles routes have OGC operationIds (`collection.vector.getTile`…).
 
 - **`scripts/upgrade.sh` hardens the Keycloak realm** (SEC-05/SEC-08): after the stack is up, it applies
   `sslRequired=external`, the password policy, the admin OTP flow and the `geostudio-identity-sync` client

@@ -37,8 +37,10 @@ class ConformanceClass:
 
 REGISTRY: tuple[ConformanceClass, ...] = (
     # Features Part 1 + Part 2 : ets-ogcapi-features10 1.9 (tests « Core » et « Coordinate
-    # Reference Systems by Reference »). Pas de conf/oas30 : document OpenAPI 3.1 (REV-364 b).
+    # Reference Systems by Reference »). conf/oas30 : le lien service-desc pointe le document
+    # 3.0 dérivé (/v1/api, app/features/oas30.py) que l'ETS valide (ADR 0032, 2026-12-07).
     ConformanceClass(f"{_F1}/core", "features", ETS_FEATURES),
+    ConformanceClass(f"{_F1}/oas30", "features", ETS_FEATURES),
     ConformanceClass(f"{_F1}/geojson", "features", ETS_FEATURES),
     ConformanceClass(f"{_F2}/crs", "features", ETS_FEATURES),
     # Part 4 et Part 3/CQL2 : aucune ETS officielle publiée (ADR 0032).

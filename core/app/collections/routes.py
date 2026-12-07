@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+import contextlib
 import dataclasses
 import logging
 from collections.abc import Callable
@@ -233,29 +234,40 @@ def get_attachments_bucket() -> str:
 def get_extent_provider(geo_limits=Depends(get_request_geo_limits)):
     """Défaut : emprise réelle sous rls_scope. app.collections ne peut pas
     importer app.features (couche supérieure) — le scope RLS vit donc en
-    double minimal ici : les deux SET sont inline (3 lignes), pas d'import."""
+    double minimal ici : les deux SET sont inline (3 lignes), pas d'import.
+    `provider.many` : emprises d'une page de collections en une requête."""
     from sqlalchemy import text as _text
 
-    from app.collections.extent import table_extent
+    from app.collections.extent import table_extent, table_extents
 
-    def provider(session, info, tenant_id):
+    @contextlib.contextmanager
+    def scope(session, tenant_id):
         session.execute(_text("SELECT set_config('app.tenant_id', :tid, true)"), {"tid": tenant_id})
         set_geo_limits_guc(session, geo_limits)  # GAP-27 : l'emprise est celle du visible
         session.execute(_text("SET LOCAL ROLE gis_rls"))
         try:
-            return table_extent(session, info)
+            yield
         finally:
             session.info.pop("geo_limits", None)  # cf. app.features.rls.rls_scope
             try:
                 session.execute(_text("RESET ROLE"))
             except DBAPIError as exc:
-                # Transaction avortée par l'échec de table_extent (25P02) : le
+                # Transaction avortée par l'échec de l'emprise (25P02) : le
                 # RESET échouerait et masquerait l'erreur d'origine ; le
                 # rollback rend le rôle. Tout autre échec remonte (même
                 # discipline que app/features/rls.py).
                 if getattr(exc.orig, "sqlstate", None) != "25P02":
                     raise
 
+    def provider(session, info, tenant_id):
+        with scope(session, tenant_id):
+            return table_extent(session, info)
+
+    def many(session, cols, tenant_id):
+        with scope(session, tenant_id):
+            return table_extents(session, cols)
+
+    provider.many = many
     return provider
 
 
@@ -594,6 +606,7 @@ def list_collections(
     user=Depends(get_current_user_optional),
     session: Session = Depends(get_session, scope="function"),
     geo_limits=Depends(get_request_geo_limits),
+    extent_provider=Depends(get_extent_provider),
 ):
     from app.tenants.repository import get_or_create_default_tenant
     from app.users.models import User
@@ -647,6 +660,7 @@ def list_collections(
             }
         )
     reveal_sensitive = _may_see_sensitive(session, user)
+    extents = _page_extents(session, cols_page, tenant_id, extent_provider)
     collections = []
     for c in cols_page:
         body = _collection_json(
@@ -658,6 +672,11 @@ def list_collections(
         )
         body["itemType"] = "feature"
         body["links"] = _ogc_links(base, c.id, _serves_tiles(c))
+        # Mêmes extent/crs que GET /collections/{id} (OGC /req/core/sfc-md-items, ETS).
+        if c.geometry_column:
+            body.update(collection_crs_fields(c.srid))
+        bbox = extents.get(c.table_name)
+        body["extent"] = {"spatial": {"bbox": [bbox]}} if bbox else None
         collections.append(body)
     return {
         "collections": collections,
@@ -744,19 +763,45 @@ def get_collection(
     # routeur est nesté sous /v1 (SP-57b), l'ajouter explicitement ici.
     base = str(request.base_url).rstrip("/") + "/v1"
     body["links"] = _ogc_links(base, col.id, _serves_tiles(col))
+    body.update(_extent_and_crs(session, col, introspect, extent_provider))
+    return body
+
+
+def _page_extents(session, cols, tenant_id, extent_provider) -> dict:
+    """Emprises de la page en une requête (pas de N+1) ; un provider de test sans `many`
+    est appelé collection par collection. Échec SQL : page servie sans emprise (journal)."""
+    many = getattr(extent_provider, "many", None)
+    try:
+        with session.begin_nested():  # un échec n'avorte pas la transaction de la requête
+            if many is not None:
+                return many(session, cols, tenant_id)
+            return {
+                c.table_name: extent_provider(session, c, tenant_id)
+                for c in cols
+                if c.geometry_column
+            }
+    except DBAPIError as exc:
+        logger.warning("extent lookup failed for collections page: %s", exc)
+        return {}
+
+
+def _extent_and_crs(session, col, introspect, extent_provider) -> dict:
+    """`extent` + `crs`/`storageCrs` d'une collection : mêmes valeurs dans /collections et
+    /collections/{id} (OGC /req/core/sfc-md-items, vérifié par l'ETS Features)."""
+    out: dict = {}
     try:
         info = introspect(session, col.table_name)
         bbox = extent_provider(session, info, col.tenant_id)
         # REV-367 a : OGC Features Part 2, `crs` + `storageCrs` de la collection.
         if info.geometry_column:
-            body.update(collection_crs_fields(info.srid))
+            out.update(collection_crs_fields(info.srid))
     except (TableNotFound, UnsupportedTable, DBAPIError) as exc:
         # Table disparue/mutée ou erreur SQL : la description reste servie
         # sans extent ; un bug de code, lui, doit remonter (pas d'except large).
         logger.warning("extent lookup failed for collection %s: %s", col.id, exc)
         bbox = None
-    body["extent"] = {"spatial": {"bbox": [bbox]}} if bbox else None
-    return body
+    out["extent"] = {"spatial": {"bbox": [bbox]}} if bbox else None
+    return out
 
 
 @router.get("/collections/{collection_id}/schema")

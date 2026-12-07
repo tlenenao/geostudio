@@ -315,7 +315,8 @@ def _tileset(request: Request, col) -> dict:
     }
 
 
-@router.get("/tileMatrixSets")
+# operationId : OGC API Tiles, /req/oas30/operation-id (tableau 11), vérifié par l'ETS Tiles.
+@router.get("/tileMatrixSets", operation_id="getTileMatrixSetsList")
 def list_tile_matrix_sets(request: Request):
     base = f"{str(request.base_url).rstrip('/')}/v1"
     return {
@@ -330,14 +331,14 @@ def list_tile_matrix_sets(request: Request):
     }
 
 
-@router.get("/tileMatrixSets/{tms_id}")
+@router.get("/tileMatrixSets/{tms_id}", operation_id="getTileMatrixSet")
 def get_tile_matrix_set(tms_id: str):
     if tms_id != TMS:
         raise ApiError(404, ErrorCode.UNKNOWN_TILE_MATRIX_SET, "unknown tile matrix set")
     return wms.tile_matrix_set_json()
 
 
-@router.get("/collections/{collection_id}/tiles")
+@router.get("/collections/{collection_id}/tiles", operation_id="collection.vector.getTileSetsList")
 def list_tilesets(
     collection_id: str,
     request: Request,
@@ -349,7 +350,7 @@ def list_tilesets(
     return {"tilesets": [_tileset(request, col)]}
 
 
-@router.get("/collections/{collection_id}/tiles/{tms}")
+@router.get("/collections/{collection_id}/tiles/{tms}", operation_id="collection.vector.getTileSet")
 def get_tileset(
     collection_id: str,
     tms: str,
@@ -371,7 +372,10 @@ def _tiles_collection(session, user, guest, collection_id: str):
         raise ApiError(e.status, ErrorCode.OWS_EXCEPTION, e.message) from e
 
 
-@router.get("/collections/{collection_id}/tiles/{tms}/{tileMatrix}/{tileRow}/{tileCol}")
+@router.get(
+    "/collections/{collection_id}/tiles/{tms}/{tileMatrix}/{tileRow}/{tileCol}",
+    operation_id="collection.vector.getTile",
+)
 def get_ogc_tile(
     collection_id: str,
     tms: str,

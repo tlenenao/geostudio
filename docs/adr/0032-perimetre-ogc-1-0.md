@@ -23,6 +23,16 @@
    S3 présignée courte, émise après `can()` et les limites géographiques (amende ADR 0024 : le client
    reçoit une URL présignée pour le **téléchargement** d'un COG, jamais pour les tuiles).
 6. **Certification OGC payante :** non poursuivie (feuille de route § 4).
+7. **Document OpenAPI 3.0 dérivé (décision du propriétaire, 2026-12-07).** Les ETS valident
+   l'OpenAPI en 3.0 ; le document général `/openapi.json` (source des types TS) reste en 3.1. Le
+   lien `service-desc` de la page d'accueil pointe `GET /v1/api`
+   (`application/vnd.oai.openapi+json;version=3.0`) : sous-ensemble OGC de la 3.1 (Features
+   Part 1/2/4, queryables, Tiles ; chemins relatifs à `/v1`, `servers` = `{hôte}/v1`), converti en
+   3.0.3 par `core/app/features/oas30.py` (`anyOf [X, null]`/`type: [X, "null"]` → `nullable`,
+   `examples` → `example`, `const` → `enum`, bornes exclusives numériques → booléennes ; `style:
+   form`/`explode` explicites sur les paramètres de requête, `bbox` décrit en tableau de 4 à 6
+   nombres), calculé une fois par process. **La conformité `conf/oas30` est servie par ce document
+   dérivé**, validé par le méta-schéma officiel 3.0 en pytest et par l'ETS Features en CI.
 
 ## Conséquences
 
@@ -33,8 +43,8 @@ l'annonce (`CHANGELOG.md`, section non publiée).
 
 | ETS | Image (digest) | Passés | Échecs | Exceptions (ETS) | Classes retirées |
 |---|---|---|---|---|---|
-| ogcapi-features-1.0 | `…a1c1345a` | 3 | 4 | 0 | aucune (échecs imputés au document OpenAPI 3.1 du cœur face à une ETS qui valide du 3.0 ; arbitrage ouvert) |
-| ogcapi-tiles-1.0 | `…af8e8ab4` | 13 | 0 | 0 | aucune (premier passage : 7 passés, 6 échecs, corrigés dans le cœur) |
+| ogcapi-features-1.0 | `…a1c1345a` | 403 | 0 | 0 | aucune (premier passage 3/4 sous OpenAPI 3.1 ; voir ci-dessous) |
+| ogcapi-tiles-1.0 | `…af8e8ab4` | 15 | 0 | 0 | aucune (premier passage : 7 passés, 6 échecs, corrigés dans le cœur) |
 | wms13 (informatif) | `…0ac80eb3` | 127 | 12 | 0 | aucune |
 
 Tiles : le premier passage a trouvé deux défauts réels du cœur, corrigés : lien
@@ -43,5 +53,22 @@ route de tuile nommées `tile_matrix`/`tile_row`/`tile_col` au lieu de `tileMatr
 `tileCol` dans l'OpenAPI. WMS 1.3 : les nombres sont ceux du journal CTL (étapes terminées avec
 résultat 1 = passé, 6 = échec ; 13 étapes avec résultat 5, non élucidées). Les 12 échecs
 (`normative-schema`, `bbox-present`, préconditions GetMap, `invalid-layer`…) restent à analyser,
-rendu « aperçu » : non bloquant. `teamengine_verdict.py` ne lit que les résultats TestNG : sur
-wms13 il affiche toujours « 0 passés », l'avertissement CI est donc systématique.
+rendu « aperçu » : non bloquant. Le journal CTL n'est pas du TestNG : `teamengine_verdict.py` le
+signale « format non TestNG, informatif » (avertissement CI attendu, jamais bloquant).
+
+Features (rejeu du 2026-12-07, document 3.0 dérivé servi) : 1er passage 200 passés / 20 sautés /
+23 échecs, 2e passage 402 / 10 / 1, 3e passage **403 passés, 10 sautés, 0 échec, 0 exception**
+(deux collections ponctuelles servies). Défauts du cœur trouvés et corrigés, chacun reproduit par
+un test pytest (`tests/test_ows_wfs.py`) : `null` 3.1 mal converti (`anyOf [string, {nullable}]`),
+`style`/`explode` implicites, maximum de `limit` non publié (l'ETS pagine au maximum annoncé),
+`bbox` décrit en chaîne, 422 au lieu de 400 sur paramètre de requête invalide (lecture des
+entités), `Content-Crs` absent sans paramètre `crs`, entité sans liens `self`/`collection`,
+`extent`/`crs` absents de `GET /collections` (différents de `GET /collections/{id}`). Les 10 SKIP
+sont légitimes : `FeaturesBBox.validateFeaturesWithBoundingBoxResponse` sur 5 emprises fixes de
+l'ETS qui ne contiennent aucune entité de la donnée de test. Tiles (même rejeu) : le document 3.0
+fait désormais tourner `ApiDefinition`, qui exige des operationId « .getTile » (tableau 11) :
+operationId OGC posés sur les routes de tuiles ; le SKIP restant porte sur la classe
+`dataset-tilesets`, non annoncée.
+
+`teamengine_verdict.py` : rouge sur tout FAIL non excepté, toute méthode de configuration sautée,
+zéro PASS, ou plus de SKIP que de PASS (cas « 3 PASS + 40 SKIP » du premier passage).
