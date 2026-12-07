@@ -199,7 +199,7 @@ def _shows_lake_lag(session: Session, user: User) -> bool:
     return has_privilege(session, user, Privilege.SETTINGS_INSTANCE_MANAGE.value)
 
 
-def _node_stats_for(node_stats: dict | None, show_lag: bool) -> dict | None:
+def _node_stats_for(node_stats: dict, show_lag: bool) -> dict:
     """DATA-03 (revue T19) : `lakeLagBytes` est persisté dans node_stats quand un
     exploitant lance le run ; il n'est rendu qu'à un LECTEUR exploitant
     (`settings.instance.manage`), comme sur /aggregate."""

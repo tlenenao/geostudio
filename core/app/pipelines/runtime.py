@@ -1038,9 +1038,9 @@ class _Orders:
         elif self.frozen(node_id):
             order = Order(tie=f"{STABLE_SRC}.rowid", cols=frozenset({"rowid"}))
         elif pred is not None and contract is not None and contract.preserves_order:
-            base = self.of(pred)
-            if base is not None and base.cols <= self._columns(view):
-                order = base
+            inherited = self.of(pred)
+            if inherited is not None and inherited.cols <= self._columns(view):
+                order = inherited
         if order is None:
             order = self.of_view(view)
         self._by_node[node_id] = order
