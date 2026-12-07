@@ -55,11 +55,10 @@ export const fr = {
 
   // Domaines
   "domain.catalog": "Catalogue",
-  "domain.maps": "Cartes",
+  "domain.home": "Accueil",
+  "domain.create": "Créer",
+  "domain.admin": "Administration",
   "domain.data": "Données",
-  "domain.apps": "Apps & sites",
-  "domain.automation": "Automatisation",
-  "domain.analytics": "Analytique",
   "domain.tasks": "Tâches",
   "domain.settings": "Paramètres",
   "domainBar.label": "Domaines",

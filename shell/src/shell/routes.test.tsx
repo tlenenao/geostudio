@@ -276,7 +276,7 @@ test("exportRender=1 on a protected map route hides AppLayout's header/nav chrom
   expect(await screen.findByText("map-editor-77")).toBeInTheDocument();
   expect(screen.queryByText("GeoStudio")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /déconnexion/i })).not.toBeInTheDocument();
-  expect(screen.queryByRole("link", { name: "Catalogue" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Accueil" })).not.toBeInTheDocument();
 });
 
 test("without exportRender, the same map route still renders AppLayout's header/nav chrome normally", async () => {
@@ -288,7 +288,7 @@ test("without exportRender, the same map route still renders AppLayout's header/
   // ouvrir d'abord — même structure que shell/chrome/AccountMenu.test.tsx.
   await userEvent.click(screen.getByRole("button", { name: /Compte/ }));
   expect(await screen.findByRole("button", { name: "Déconnexion" })).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Catalogue" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Accueil" })).toBeInTheDocument();
 }, 45000);
 
 test("opening an alert navigates to its dataset's edit page, not a generic app editor", async () => {

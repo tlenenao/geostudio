@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { navigableDomains, type Profile } from "../../auth/capabilities";
+import { domainLabelKey, navigableDomains, type Profile } from "../../auth/capabilities";
 import { DOMAIN_PATHS, isDomainActive } from "./domainRoutes";
 import { Popover } from "../../ui/kit/Popover";
 import { t } from "../../i18n";
 
-const FIXED_IDS = ["catalog", "maps", "tasks"] as const;
+const FIXED_IDS = ["home", "create", "data"] as const;
 
 export function BottomNav({ profile }: { profile: Profile }) {
   const navigate = useNavigate();
@@ -34,7 +34,7 @@ export function BottomNav({ profile }: { profile: Profile }) {
                 : "flex min-h-6 flex-1 flex-col items-center justify-center py-2 text-xs text-ink-2 pointer-coarse:min-h-11"
             }
           >
-            {t(domain.labelKey)}
+            {t(domainLabelKey(domain, profile))}
           </button>
         );
       })}
@@ -64,7 +64,7 @@ export function BottomNav({ profile }: { profile: Profile }) {
                 aria-current={isActive ? "page" : undefined}
                 className="px-2 py-1 text-sm pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center"
               >
-                {t(domain.labelKey)}
+                {t(domainLabelKey(domain, profile))}
               </Link>
             );
           })}

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Fragment } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { navigableDomains, type Profile } from "../../auth/capabilities";
+import { domainLabelKey, navigableDomains, type Profile } from "../../auth/capabilities";
 import { DOMAIN_PATHS, isDomainActive } from "./domainRoutes";
 import { t } from "../../i18n";
 
@@ -33,7 +33,7 @@ export function DomainBar({ profile }: { profile: Profile }) {
                 aria-describedby={hintId}
                 className="px-3 py-2 text-sm text-ink-3 opacity-45"
               >
-                {t(domain.labelKey)}
+                {t(domainLabelKey(domain, profile))}
               </span>
               <span id={hintId} hidden>
                 {t("locked.capabilityOff")}
@@ -52,7 +52,7 @@ export function DomainBar({ profile }: { profile: Profile }) {
                 : "px-3 py-2 text-sm text-ink-2 hover:text-ink"
             }
           >
-            {t(domain.labelKey)}
+            {t(domainLabelKey(domain, profile))}
           </Link>
         );
       })}
