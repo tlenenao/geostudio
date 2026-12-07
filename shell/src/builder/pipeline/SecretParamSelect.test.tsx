@@ -337,6 +337,16 @@ test("le type oauth2_client, retiré côté cœur (DATA-08), n'est plus proposé
   expect(types.map((o) => o.textContent)).not.toContain("Client OAuth2 (jeton renouvelé)");
 });
 
+test("les types Azure Blob et GCS, retirés côté cœur (DATA-08), ne sont plus proposés", async () => {
+  renderSelect();
+  await userEvent.click(screen.getByText("Créer un secret"));
+  const labels = within(screen.getByLabelText("Type de secret"))
+    .getAllByRole("option")
+    .map((o) => o.textContent);
+  expect(labels).not.toContain(t("secretParamSelect.kindAzureBlobCredentials"));
+  expect(labels).not.toContain(t("secretParamSelect.kindGcsCredentials"));
+});
+
 test("un secret mongodb_uri créé est immédiatement sélectionné (voie R)", async () => {
   const createSecret = vi.fn().mockResolvedValue({
     id: "s21",

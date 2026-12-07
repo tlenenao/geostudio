@@ -177,8 +177,14 @@ const BUCKET_PLACEHOLDER_KEYS = {
   gcs_credentials: "secretParamSelect.bucketUrlPlaceholderGs",
 } as const;
 
-// Kinds d'entrepôt retirés (CORE-07) : lisibles, jamais créables (422 côté cœur).
-const DEPRECATED_KINDS = ["snowflake_dsn", "bigquery_dsn", "databricks_dsn"];
+// Kinds retirés (CORE-07, DATA-08) : lisibles, jamais créables (422 côté cœur).
+const DEPRECATED_KINDS = [
+  "snowflake_dsn",
+  "bigquery_dsn",
+  "databricks_dsn",
+  "azure_blob_credentials",
+  "gcs_credentials",
+];
 const ALL_KINDS = (Object.keys(KIND_LABELS) as SecretPayload["kind"][]).filter(
   (k) => !DEPRECATED_KINDS.includes(k),
 );
