@@ -53,3 +53,32 @@ def test_devcontainer_runs_setup_and_pins_image():
     cfg = json.loads((REPO / ".devcontainer/devcontainer.json").read_text())
     assert "make setup" in cfg["postCreateCommand"]
     assert "@sha256:" in cfg["image"]
+
+
+def test_missing_base_fails_loudly():
+    r = subprocess.run(
+        ["bash", str(REPO / "scripts/dev/test-changed.sh"), "no-such-base-zzz"],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+    )
+    assert r.returncode != 0 and "introuvable" in r.stderr
+
+
+def test_test_core_unknown_module_fails_instead_of_running_everything():
+    r = subprocess.run(["make", "test-core", "MOD=zzz"], cwd=REPO, capture_output=True, text=True)
+    assert r.returncode != 0 and "aucun" in r.stderr and "pytest" not in r.stdout
+
+
+def test_test_db_probes_tcp_not_unix_socket():
+    mk = (REPO / "Makefile").read_text()
+    assert "pg_isready -h 127.0.0.1" in mk and "docker container rm gs-test-db" in mk
+
+
+def test_dco_exempt_bots_are_exactly_the_known_two():
+    wf = (REPO / ".github/workflows/dco.yml").read_text()
+    assert '["dependabot[bot]","github-actions[bot]"]' in wf
+
+
+def test_lint_runs_mypy_ratchet():
+    assert "mypy_ratchet.py" in _dry("lint")

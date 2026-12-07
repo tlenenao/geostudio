@@ -14,11 +14,21 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-if [ -z "$files" ]; then
-  files=$(git diff --name-only "${base:-origin/dev}"...HEAD; git diff --name-only)
+list=()
+if [ -n "$files" ]; then
+  read -ra list <<<"$files"
+else
+  base=${base:-origin/dev}
+  git rev-parse --verify --quiet "$base^{commit}" >/dev/null ||
+    { echo "Base '$base' introuvable (git fetch ? ou passez une base en argument)." >&2; exit 2; }
+  committed=$(git diff --name-only --diff-filter=d "$base"...HEAD) ||
+    { echo "git diff a échoué contre '$base'." >&2; exit 2; }
+  dirty=$(git diff --name-only --diff-filter=d) || { echo "git diff a échoué." >&2; exit 2; }
+  mapfile -t list < <(printf '%s\n%s\n' "$committed" "$dirty" | sed '/^$/d')
 fi
 core_tests=() shell_files=()
-for f in $files; do
+for f in "${list[@]}"; do
+  [ -e "$f" ] || [ "$dry" = 1 ] || continue # fichier supprimé
   case "$f" in
     core/tests/test_*.py) core_tests+=("${f#core/}") ;;
     core/app/*/*)
@@ -27,13 +37,15 @@ for f in $files; do
     shell/src/*) shell_files+=("${f#shell/}") ;;
   esac
 done
-run() { if [ "$dry" = 1 ]; then echo "$*"; else eval "$*"; fi; }
 if [ ${#core_tests[@]} -eq 0 ] && [ ${#shell_files[@]} -eq 0 ]; then
   echo "Aucun test ciblé pour ces modifications."; exit 0
 fi
 if [ ${#core_tests[@]} -gt 0 ]; then
-  run "(cd core && uv run pytest $(printf '%s\n' "${core_tests[@]}" | sort -u | tr '\n' ' ')-q --no-cov)"
+  mapfile -t uniq < <(printf '%s\n' "${core_tests[@]}" | sort -u)
+  if [ "$dry" = 1 ]; then echo "(cd core && uv run pytest ${uniq[*]} -q --no-cov)"
+  else (cd core && uv run pytest "${uniq[@]}" -q --no-cov); fi
 fi
 if [ ${#shell_files[@]} -gt 0 ]; then
-  run "(cd shell && npx vitest related --run ${shell_files[*]})"
+  if [ "$dry" = 1 ]; then echo "(cd shell && npx vitest related --run ${shell_files[*]})"
+  else (cd shell && npx vitest related --run "${shell_files[@]}"); fi
 fi
