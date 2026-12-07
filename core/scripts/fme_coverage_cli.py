@@ -11,8 +11,8 @@ fois sans avertissement inline.
 
 --check vérifie mécaniquement les 3 règles du design (cf. docs/superpowers/
 specs/2026-09-15-matrice-couverture-fme-design.md) contre le code réel du
-dépôt (`app.pipelines.ops.contracts.ops_catalog`, `app.pipelines.ops.
-qgis_algorithms.QGIS_ALGORITHMS`) — jamais contre une copie déclarée dans le
+dépôt (`app.pipelines.ops.contracts.ops_catalog`, `scripts/qgis_algorithms.json`) — jamais
+contre une copie déclarée dans le
 JSONL lui-même. --write régénère docs/revue/matrice-couverture-fme.md depuis
 le JSONL. Pas de porte CI : --check n'est appelé dans aucun job de ci.yml,
 ce n'est pas une surface produit."""
@@ -28,6 +28,12 @@ from dataclasses import dataclass
 
 JSONL = "docs/revue/matrice-couverture-fme.jsonl"
 RENDERED_MD = "docs/revue/matrice-couverture-fme.md"
+
+# Allowlist gelée des 50 algorithmes QGIS historiquement exposés par transform.qgis (moteur
+# retiré, REV-199 M6) : référentiel FME↔QGIS figé, hors image depuis CORE-17 (ne pas l'éditer).
+QGIS_ALGORITHMS: dict[str, dict] = json.loads(
+    (pathlib.Path(__file__).parent / "qgis_algorithms.json").read_text()
+)
 
 _VALID_STATUSES = {
     "implemented",
@@ -208,7 +214,6 @@ def main(argv: list[str]) -> int:
 
     if arguments.check:
         from app.pipelines.ops.contracts import ops_catalog
-        from app.pipelines.ops.qgis_algorithms import QGIS_ALGORITHMS
 
         errors = check_rows(rows, ops=ops_catalog(), qgis_algorithms=QGIS_ALGORITHMS)
         for error in errors:

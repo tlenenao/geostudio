@@ -88,7 +88,9 @@ class _Run:
             raise PipelineRuntimeError(f"{op}: aucun acteur pour lire le raster")
         self.deadline = time.monotonic() + MAX_SECONDS
         self.stack = ExitStack()
-        self.tmp = self.stack.enter_context(tempfile.TemporaryDirectory(prefix="gs-raster2-"))
+        self.tmp = self.stack.enter_context(
+            tempfile.TemporaryDirectory(prefix="gs-raster-processing-")
+        )
         self.published = 0
         self.keys: list[str] = []
         self._n = 0

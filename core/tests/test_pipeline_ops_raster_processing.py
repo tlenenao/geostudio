@@ -15,7 +15,7 @@ from rasterio.transform import from_origin
 from app.db import init_db, make_engine, make_session_factory
 from app.items import repository as items_repo
 from app.pipelines.errors import PipelineRuntimeError
-from app.pipelines.ops import raster2 as r2
+from app.pipelines.ops import raster_processing as r2
 from app.pipelines.ops.contracts import OPERATIONS, ops_catalog
 from app.pipelines.registries import READERS
 from app.raster import publish

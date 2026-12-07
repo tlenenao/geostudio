@@ -36,13 +36,13 @@ from app.pipelines.ops import (
     attrs,
     cloudfiles,
     dbio,
-    dbio2,
-    geom2,
+    gdal_readers,
+    geometry,
     messaging,
+    mongodb,
     quality,
-    raster2,
-    readers2,
-    reliquats,
+    raster_processing,
+    srid_join_topojson,
 )
 from app.pipelines.ops import database as _database
 from app.pipelines.ops import execute as _execute
@@ -674,13 +674,13 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
 LANE_MODULES: tuple[ModuleType, ...] = (
     attrs,
     dbio,
-    geom2,
+    geometry,
     cloudfiles,
     messaging,
-    raster2,
-    readers2,
-    dbio2,
-    reliquats,
+    raster_processing,
+    gdal_readers,
+    mongodb,
+    srid_join_topojson,
     quality,
 )
 

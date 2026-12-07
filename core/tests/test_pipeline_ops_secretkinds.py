@@ -16,7 +16,7 @@ from app.db import init_db, make_engine, make_session_factory
 from app.pipelines import egress as pipelines_egress
 from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.ops import cloudfiles as cf
-from app.pipelines.ops import dbio2
+from app.pipelines.ops import mongodb as dbio2
 from app.pipelines.ops.contracts import OPERATIONS, ops_catalog
 from app.pipelines.registries import READERS
 from app.secrets import repository as secrets_repo
@@ -697,3 +697,17 @@ def test_mongodb_filter_accepts_extended_json(mongo, conn, session, tenant, user
     got = mongo.instances[0].find_args[2]
     assert got["_id"] == bson.ObjectId("6500aaaaaaaaaaaaaaaaaaaa")
     assert isinstance(got["d"]["$gte"], dt.datetime)
+
+
+def test_lane_modules_have_domain_names():
+    from app.pipelines.ops.contracts import LANE_MODULES
+
+    names = {m.__name__.rsplit(".", 1)[1] for m in LANE_MODULES}
+    assert not names & {"geom2", "raster2", "readers2", "dbio2", "reliquats"}
+    assert {
+        "geometry",
+        "raster_processing",
+        "gdal_readers",
+        "mongodb",
+        "srid_join_topojson",
+    } <= names

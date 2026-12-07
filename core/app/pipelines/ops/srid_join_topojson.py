@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Module de voie S — reliquats FME qui dépendent du modèle de pipeline.
+"""Module de voie S — SRID, jointures, TopoJSON : ops FME qui dépendent du modèle de pipeline.
 Plan : docs/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md.
 
 - `transform.removeSrid` (CoordinateSystemRemover) et `transform.localCoordinateSystem`
@@ -446,7 +446,7 @@ def _topo_geom(g, topo: _Topology, junctions: set) -> dict:
 
 
 def write_topojson(session, conn, *, node, view_by_node, tenant_id, user, **_extra):
-    from app.pipelines.ops.readers2 import _check_path
+    from app.pipelines.ops.gdal_readers import _check_path
     from app.pipelines.runtime import NodeStat
 
     op = "writer.topojson"
