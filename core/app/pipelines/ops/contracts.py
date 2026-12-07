@@ -715,6 +715,31 @@ EXPERIMENTAL_OPS: frozenset[str] = frozenset(
     }
 )
 
+# Palette « Essentiels » du builder (v0.6) : ce qui couvre « fichier → carte/tableau de bord »
+# sans ouvrir les 139 op. Servi par ops_catalog() (clé `essential`) au shell et aux agents MCP.
+ESSENTIAL_OPS: frozenset[str] = frozenset(
+    {
+        "reader.collection",
+        "reader.connector.rest",
+        "reader.connector.postgres",
+        "reader.wfs",
+        "transform.filter",
+        "transform.select",
+        "transform.derive",
+        "transform.join",
+        "transform.spatialJoin",
+        "transform.aggregate",
+        "transform.sort",
+        "transform.buffer",
+        "transform.reproject",
+        "transform.validateGeometry",
+        "transform.geocode",
+        "writer.collection",
+        "writer.export",
+        "writer.email",
+    }
+)
+
 
 def _flag_experimental(operations: dict[str, OperationContract]) -> dict[str, OperationContract]:
     unknown = EXPERIMENTAL_OPS - operations.keys()
@@ -948,5 +973,6 @@ def ops_catalog() -> dict[str, dict]:
             "paramsSchema": schema,
             "acceptsSecondaryInput": op in BINARY_OPS,
             "experimental": contract.experimental,
+            "essential": op in ESSENTIAL_OPS,
         }
     return catalog

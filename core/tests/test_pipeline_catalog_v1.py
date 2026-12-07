@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+"""DATA P6 : catalogue 1.0 sans zone grise ; palette « Essentiels » cohérente."""
+
+from app.pipelines.ops import contracts
+
+
+def test_no_experimental_op_in_1_0():
+    assert contracts.EXPERIMENTAL_OPS == frozenset()
+    assert not [op for op, c in contracts.OPERATIONS.items() if c.experimental]
+
+
+def test_raw_catalog_size_is_measured():
+    # 155 au 2026-12-06 − 16 supprimées (tâches 1-2). Mettre à jour en connaissance de cause.
+    assert len(contracts.OPERATIONS) == 139
+
+
+def test_essentials_exist_cover_each_kind_and_are_flagged():
+    assert contracts.ESSENTIAL_OPS <= contracts.OPERATIONS.keys()
+    kinds = {contracts.OP_KINDS[op] for op in contracts.ESSENTIAL_OPS}
+    assert kinds == {"reader", "transform", "writer"}
+    assert 12 <= len(contracts.ESSENTIAL_OPS) <= 20
+    catalog = contracts.ops_catalog()
+    assert all(catalog[op]["essential"] for op in contracts.ESSENTIAL_OPS if op in catalog)
+    assert catalog["transform.triangulate"]["essential"] is False

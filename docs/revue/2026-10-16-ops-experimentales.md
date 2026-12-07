@@ -1,5 +1,15 @@
 # Op de pipeline expérimentales (lot 9, release v0.2.0)
 
+## Bilan v0.6 (2026-12-06) : 0 op expérimentale
+
+`EXPERIMENTAL_OPS == frozenset()` (porte DATA P6, `core/tests/test_pipeline_catalog_v1.py`). Les 32
+op ci-dessous ont été soit **graduées** (rejeu contre le vrai service : tests
+`core/tests/realservice/test_real_<famille>.py`, job CI `core-*-real`), soit **supprimées**
+(`REMOVED_OPS` dans `contracts.py`, avec l'op de remplacement conseillée). Le registre brut compte
+139 op ; la palette du builder met en avant 18 « Essentiels » (`ESSENTIAL_OPS`). Le mécanisme
+(`CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED`, champs `experimental`) subsiste, hors contrat. La liste
+qui suit est **historique**.
+
 Décision de Tanguy : les vagues ARC/FME sont dans la release grand public, mais les op
 qui parlent à un service tiers sans jamais avoir été rejouées contre le vrai service sont
 **expérimentales** : `experimental: True` sur leur `OperationContract` (posé depuis

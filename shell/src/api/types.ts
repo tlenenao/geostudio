@@ -1924,6 +1924,8 @@ export type PipelineOpEntry = {
   acceptsSecondaryInput?: boolean;
   /** Lot 9 : op jamais rejouée sur service réel (présente seulement flag allumé). */
   experimental?: boolean;
+  /** v0.6 : op de la palette « Essentiels ». */
+  essential?: boolean;
 };
 
 export type PipelineOpsCatalog = Record<string, PipelineOpEntry>;

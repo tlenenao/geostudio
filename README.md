@@ -169,9 +169,7 @@ privilèges, la CI (lint, types, tests, couverture, E2E, scan de
 vulnérabilités) et la release taguée. Ces surfaces ont chacune une suite de
 tests qui les couvre et sont vérifiées à chaque évolution du dépôt.
 
-**Ce qui ne l'est pas encore** : certaines opérations de pipeline parlant à un service
-tiers n'ont jamais été rejouées en réel (elles sont *expérimentales*, masquées par
-défaut) ; la signature des images n'a pas encore été vérifiée sur une release réelle ;
+**Ce qui ne l'est pas encore** : la signature des images n'a pas encore été vérifiée sur une release réelle ;
 des rejeux sur stack réelle restent à faire. La Content-Security-Policy est bloquante
 par défaut en production. Ce dépôt documente ces manques plutôt que de les taire — voir
 le [bilan de fonctionnalités](docs/revue/bilan-fonctionnalites.md) et
