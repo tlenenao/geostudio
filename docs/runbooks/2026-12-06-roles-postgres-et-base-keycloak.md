@@ -50,7 +50,9 @@ fournisseur géré). Il attend, dans le Secret `secrets.existingSecret` :
 - `DATABASE_URL` : `geostudio_app` (NOSUPERUSER NOBYPASSRLS, DML seul, membre de `gis_rls` et
   `gis_rls_masked`) ;
 - `CORE_MIGRATION_DATABASE_URL` : `geostudio_migrator` (propriétaire des tables), lu par le Job de
-  migrations et par le worker, dont `ensure_procrastinate_schema` crée le schéma procrastinate ;
+  migrations et par le worker, dont `ensure_procrastinate_schema` crée le schéma procrastinate.
+  **Obligatoire** dès que `DATABASE_URL` est `geostudio_app` : sans elle, le Job de migrations et le
+  worker échouent (permission denied sur le DDL). Le pod `core` ne la reçoit pas (il ne migre pas) ;
 - `CDC_DATABASE_URL` : `geostudio_cdc` (REPLICATION BYPASSRLS, lecture seule), connexion directe.
 
 Le chart ne déploie ni `postgres-exporter` ni Keycloak : le rôle `geostudio_monitor` (fonction

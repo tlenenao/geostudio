@@ -16,7 +16,9 @@ secrets:
   # Obligatoire si observability.enabled : GRAFANA_ADMIN_PASSWORD (Grafana, accès anonyme désactivé).
   # Optionnelles : CORE_EXPORT_TOKEN_SECRET (obligatoire si export.enabled), CORE_SHARE_LINK_TOKEN_SECRET,
   # CORE_ADMIN_TOOLS_TOKEN_SECRET, CORE_LLM_API_KEY, CORE_EMBEDDING_API_KEY, CORE_MIGRATION_DATABASE_URL
-  # (connexion DIRECTE au primaire pour le verrou des migrations : requis si DATABASE_URL passe par pgbouncer).
+  # (connexion DIRECTE au primaire pour le verrou des migrations : requis si DATABASE_URL passe par pgbouncer ;
+  # OBLIGATOIRE dès que DATABASE_URL = geostudio_app : sans elle le Job de migrations et le worker
+  # (DDL alembic/procrastinate) échouent en permission denied ; jamais montée dans le pod core).
   # SEC-02 (v0.4) : rôles Postgres à moindre privilège attendus sur le Postgres externe (le chart
   # n'en crée aucun ; recette : core/scripts/db_roles.py, exécutable en superutilisateur par
   # `python -m scripts.db_roles bootstrap` avec CORE_DB_SUPERUSER_URL et PG_*_PASSWORD) :

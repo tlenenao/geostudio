@@ -416,7 +416,19 @@ def test_worker_gets_the_optional_migration_url_for_the_procrastinate_schema(doc
     assert ref["name"] and ref.get("optional") is True
 
 
+def test_core_runtime_pod_never_receives_the_migrator_credentials(docs):
+    """Revue T6 : le pod core ne migre pas (Job) ; le migrateur (DDL) n'y a aucune raison d'être."""
+    c = _container(docs, "core")
+    assert "alembic" not in " ".join(c["command"])
+    assert "CORE_MIGRATION_DATABASE_URL" not in {e["name"] for e in c["env"]}
+
+
 def test_values_document_the_least_privilege_database_roles():
     text = (CHART / "values.yaml").read_text()
     for role in ("geostudio_app", "geostudio_migrator", "geostudio_cdc", "NOBYPASSRLS"):
         assert role in text, role
+
+
+def test_values_say_the_migration_url_is_mandatory_with_the_app_role():
+    text = (CHART / "values.yaml").read_text()
+    assert "OBLIGATOIRE dès que DATABASE_URL = geostudio_app" in text
