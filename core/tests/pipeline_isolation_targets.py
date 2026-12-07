@@ -37,3 +37,30 @@ def sleep_then_mark(marker: str, seconds: float) -> None:
 
 def sigkill_self() -> None:
     os.kill(os.getpid(), signal.SIGKILL)
+
+
+def blocking_pipeline_child(run_id: str, tenant_id: str) -> None:
+    """Enfant réel dont `run_pipeline` reste bloqué hors DuckDB (GEOS/GDAL simulé)."""
+    from app.pipelines import jobs
+
+    jobs.run_pipeline = lambda *a, **k: time.sleep(3600)
+    jobs._run_pipeline_child(run_id, tenant_id)
+
+
+def hungry_pipeline_child(run_id: str, tenant_id: str) -> None:
+    """Enfant réel dont `run_pipeline` alloue sans fin (pandas hors memory_limit simulé)."""
+    from app.pipelines import jobs
+
+    def hog(*a, **k):
+        blocks = []
+        while True:
+            blocks.append(bytearray(64 * 1024 * 1024))
+
+    jobs.run_pipeline = hog
+    jobs._run_pipeline_child(run_id, tenant_id)
+
+
+def duckdb_hog() -> None:
+    import duckdb
+
+    duckdb.connect().execute("CREATE TABLE t AS SELECT random() AS x FROM range(300000000)")

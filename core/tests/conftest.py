@@ -59,6 +59,9 @@ os.environ.setdefault("CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED", "true")
 # L8 : preuve de travail de la soumission publique éteinte par défaut dans la suite (le flag est
 # réservé aux tests) ; tests/test_pow.py et test_collect_kit.py la rallument explicitement.
 os.environ.setdefault("CORE_PUBLIC_SUBMIT_POW_DISABLED", "1")
+# AUD-029 : la suite exerce le corps du run en processus (monkeypatch) ; l'isolation réelle
+# est testée explicitement (tests/test_pipeline_isolation.py, test_pipeline_jobs_isolation.py).
+os.environ.setdefault("CORE_ETL_RUN_ISOLATION", "inline")
 
 from app.settings import reset_settings  # noqa: E402
 
