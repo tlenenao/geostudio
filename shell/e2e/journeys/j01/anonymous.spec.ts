@@ -135,7 +135,7 @@ test.describe("j01 visiteur anonyme — shell", () => {
       const onKeycloak = KEYCLOAK_AUTH.test(page.url());
       const hasAlert = await page.getByRole("alert").count();
       expect(onKeycloak || hasAlert > 0).toBeTruthy();
-    }).toPass();
+    }).toPass({ timeout: 15_000 });
   });
 
   test("mobile 360px : page introuvable sans défilement horizontal", async ({ page }) => {

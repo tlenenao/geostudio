@@ -129,6 +129,7 @@ test.describe("dialogues, menus et popovers (creator)", () => {
     const before = await s.page
       .getByRole("button", { name: /^Sélectionner (Table|Section riche)/ })
       .count();
+    expect(before).toBeGreaterThan(0);
     await s.page.locator("select").first().focus();
     await s.page.keyboard.press("Backspace");
     // Handler clavier synchrone (évènement discret React) : rien à attendre après la touche.

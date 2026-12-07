@@ -126,7 +126,7 @@ test.describe("j02 lecteur — catalogue, fiches, éditeurs", () => {
     await asReader(page);
     await searchCatalog(page, `${s.tag}-app-auto`);
     await openCard(page, `${s.tag}-app-auto`);
-    await expect(page).toHaveURL(/\/apps\//);
+    await expect(page).toHaveURL(/\/apps\/[^/?]+(\?|$)/);
     await waitForAppReady(page);
     expect(page.url()).not.toMatch(/\/edit(\?|$)/);
   });

@@ -107,8 +107,10 @@ test.describe("j03 import par le tiroir « Importer un fichier »", () => {
     await dialog.getByLabel("Fichier à importer").setInputFiles(join(FX, "semi.csv"));
     // « lat »/« lon » sont reconnues seules (séparateur « ; » inclus) : le sélecteur manuel n'est proposé
     // que si l'auto-détection échoue. Dans les deux cas l'en-tête n'est jamais une colonne unique « nom;lat;lon ».
-    // Aucun signal DOM quand l'auto-détection réussit : la valeur du champ fichier est le seul témoin.
-    await expect(dialog.getByLabel("Fichier à importer")).toHaveValue(/semi\.csv$/);
+    // Aucun signal DOM quand l'auto-détection réussit (ImportFileButton ne pose csvHeaders qu'en échec) :
+    // le sniff FileReader est asynchrone, on laisse la fenêtre courir avant les assertions négatives.
+    // e2e-wait-ok: sniff asynchrone de l'en-tête CSV sans signal DOM en cas de succès (fenêtre d'absence)
+    await page.waitForTimeout(1000);
     const manual = dialog.getByLabel("Colonne latitude");
     if (await manual.count()) {
       const opts = await dialog
