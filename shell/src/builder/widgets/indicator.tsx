@@ -22,7 +22,7 @@ import { SampleBadge, isSampled } from "./SampleBadge";
 import { exactStatisticsSource, pageAggregate } from "./exactAggregate";
 import { LoadingState } from "../../ui/kit/LoadingState";
 import "../../i18n/domains/widgets";
-import { refreshIntervalMs } from "../DataContext";
+import { refreshIntervalMs, useDatasets } from "../DataContext";
 import { NativeSelect } from "../../ui/kit/NativeSelect";
 
 const EChart = lazy(() => import("../EChart").then((m) => ({ default: m.EChart })));
@@ -377,6 +377,13 @@ export function registerIndicatorWidget(): void {
         refetchInterval: refreshIntervalMs(exactSource ?? undefined), // I2 : suit la source
       });
       const exact = Boolean(exactSource) && !exactQuery.isError;
+      // m3 : un dataset ArcGIS ne renvoie pas de total (`exceededTransferLimit`) — la valeur
+      // calculée sur la page peut être partielle ; le cœur, lui, renvoie toujours numberMatched.
+      const datasets = useDatasets();
+      const totalUnknown =
+        data?.resolvedSource?.type === "features" &&
+        data.total == null &&
+        Boolean(data.datasetId && datasets[data.datasetId]?.source === "arcgis");
 
       if (!data && props.dataSourceId) return <SourceMissing />;
       if (!data || data.loading || comparison.loading || (exact && exactQuery.isLoading))
@@ -431,8 +438,7 @@ export function registerIndicatorWidget(): void {
           <span className="text-xs text-[var(--gs-color-muted)]">{String(props.label ?? "")}</span>
           {badge && <span className="text-xs text-[var(--gs-color-muted)]">{badge}</span>}
           {agg !== "count" && !exact && <SampleBadge data={data} />}
-          {/* m3 : total inconnu (ArcGIS) — la valeur de la page peut être partielle. */}
-          {data.resolvedSource?.type === "features" && data.total == null && (
+          {totalUnknown && (
             <p role="status" className="text-xs text-[var(--gs-color-muted)]">
               {t("widgetData.sampledUnknownTotal", { count: data.records.length })}
             </p>

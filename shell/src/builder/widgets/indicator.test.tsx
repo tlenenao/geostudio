@@ -8,7 +8,8 @@ import { ExplorerProvider } from "../ExplorerContext";
 import { ItemClientProvider } from "../../api/ItemClientProvider";
 import { AnalyticsContextProvider } from "../AnalyticsContext";
 import type { WidgetContext } from "../registry";
-import type { DataSourceState, ItemClient } from "../../api/types";
+import type { DataSourceState, DatasetConfig, ItemClient } from "../../api/types";
+import { DatasetsContext } from "../DataContext";
 import { expectTokenizedClasses } from "../../ui/kit/testUtils";
 
 vi.mock("../EChart", () => ({
@@ -697,12 +698,38 @@ test("agrégat exact : changer la couche de la source relance la requête (clé 
 
 // m3 (revue finale v1/data) : total inconnu (dataset ArcGIS, `exceededTransferLimit`) → la
 // valeur calculée sur la page est signalée partielle, jamais affichée silencieusement.
-test("avg sur une source features au total inconnu : badge « total inconnu »", () => {
-  renderIndicator(
-    { dataSourceId: "s", agg: "avg", field: "v" },
-    { data: state({ records: hundred, total: null, resolvedSource: featSrc }) },
+test("avg sur un dataset ArcGIS au total inconnu : badge « total inconnu »", () => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const Ind = getWidget("indicator")!.Component;
+  const tree = (datasetSource: "arcgis" | "collection") => (
+    <QueryClientProvider client={qc}>
+      <ItemClientProvider client={{ getDatasetConfig: vi.fn() } as unknown as ItemClient}>
+        <DatasetsContext.Provider
+          value={{ ds: { source: datasetSource } as unknown as DatasetConfig }}
+        >
+          <Ind
+            props={{ dataSourceId: "s", agg: "avg", field: "v" }}
+            ctx={
+              {
+                mode: "runtime",
+                data: state({
+                  records: hundred,
+                  total: null,
+                  datasetId: "ds",
+                  resolvedSource: featSrc,
+                }),
+              } as WidgetContext
+            }
+          />
+        </DatasetsContext.Provider>
+      </ItemClientProvider>
+    </QueryClientProvider>
   );
+  const view = render(tree("arcgis"));
   expect(screen.getByText("Échantillon : 100 lignes chargées (total inconnu)")).toBeInTheDocument();
+  // Une collection du cœur sans total (mock, source tierce) n'est pas signalée.
+  view.rerender(tree("collection"));
+  expect(screen.queryByText(/total inconnu/)).toBeNull();
 });
 
 // I2 : l'agrégat exact suit le rafraîchissement planifié de la source (AUD-131).
