@@ -65,6 +65,12 @@ def pg_app(core_db, pg_engine):
 
 
 @pytest.fixture(autouse=True)
+def _no_tile_cache(monkeypatch):
+    # ces tests exigent que le SQL de tuile s'exécute (borne, JIT, audit) : cache coupé
+    monkeypatch.setenv("CORE_TILE_CACHE_BYTES", "0")
+
+
+@pytest.fixture(autouse=True)
 def _no_aggregation_by_default(monkeypatch):
     # Les tests historiques de troncature visent z=0 : agrégation coupée sauf demande.
     monkeypatch.setenv("CORE_TILE_AGG_MAX_ZOOM", "0")
