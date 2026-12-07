@@ -75,7 +75,6 @@ test.describe("j10 builder : mode story et pages", () => {
     await creator.send("PATCH", `/v1/items/${r.body.itemId}`, { isPublished: true });
     await openAs(page, "reader");
     await spaGoto(page, `/apps/${r.body.itemId}/edit`);
-    await page.waitForTimeout(2000);
     await page.getByRole("button", { name: "Ajouter une page" }).click();
     await expect(page.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
     const cfg = (await creator.get(`/v1/configs/by-item/${r.body.itemId}`)).body;

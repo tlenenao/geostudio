@@ -22,7 +22,6 @@ const navLinks = (page: Page) =>
 
 async function go(page: Page, path: string): Promise<void> {
   await spaGoto(page, path);
-  await page.waitForTimeout(800);
 }
 
 test.describe("j08 SettingsNav et droits d'accès", () => {

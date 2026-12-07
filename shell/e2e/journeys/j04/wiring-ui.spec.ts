@@ -50,8 +50,14 @@ test.describe("j04 câblage, variables, actions", () => {
     await wire(page, "Variable : un");
     await wire(page, "Variable : deux");
     await expect(page.getByRole("button", { name: /^Retirer l'action/ })).toHaveCount(2);
+    const putDone = page.waitForResponse(
+      (r) =>
+        /\/v1\/configs(\/by-item)?\/[^/]+$/.test(new URL(r.url()).pathname) &&
+        r.request().method() === "PUT" &&
+        r.ok(),
+    );
     await page.getByRole("button", { name: "Enregistrer" }).click();
-    await page.waitForTimeout(1500);
+    await putDone;
     // Message n'a pas de champ `id` côté cœur : les ids sont perdus à l'enregistrement.
     const saved = await s.creator.get(`/v1/configs/by-item/${id}`);
     await spaGo(page, `/`);
@@ -123,7 +129,7 @@ test.describe("j04 câblage, variables, actions", () => {
     await openBuilder(page, id);
     const editVisible = await page.getByText("Caché").count();
     await page.getByRole("button", { name: "Aperçu" }).click();
-    await page.waitForTimeout(500);
+    await expect(page.getByText("Caché")).toHaveCount(0);
     const previewVisible = await page.getByText("Caché").count();
     // Édition : le créateur doit pouvoir retrouver le widget ; Aperçu : masqué comme au runtime.
     expect({ editVisible: editVisible > 0, previewVisible: previewVisible > 0 }).toEqual({
@@ -158,7 +164,7 @@ test.describe("j04 câblage, variables, actions", () => {
     await openBuilder(page, id);
     const input = page.getByLabel(/^Renommer la variable/);
     await input.fill("modifie");
-    await page.waitForTimeout(600);
+    await expect(input).toHaveValue("modifie");
     await page.getByRole("button", { name: "Annuler", exact: true }).click();
     await expect(input).toHaveValue("origine");
   });
@@ -187,8 +193,14 @@ test.describe("j04 câblage, variables, actions", () => {
     await openBuilder(page, id);
     await page.getByRole("button", { name: /^Retirer la page p2/ }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
+    const putDone = page.waitForResponse(
+      (r) =>
+        /\/v1\/configs(\/by-item)?\/[^/]+$/.test(new URL(r.url()).pathname) &&
+        r.request().method() === "PUT" &&
+        r.ok(),
+    );
     await page.getByRole("button", { name: "Enregistrer" }).click();
-    await page.waitForTimeout(1500);
+    await putDone;
     const saved = await s.creator.get(`/v1/configs/by-item/${id}`);
     expect(saved.body.config.messages).toHaveLength(0);
   });
