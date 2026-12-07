@@ -489,7 +489,7 @@ def insert_feature(session: Session, info: TableInfo, *, properties: dict, geome
 def insert_features(
     session: Session, info: TableInfo, rows: list[tuple[dict, dict | None]]
 ) -> None:
-    """Insertion groupée (executemany, un seul aller-retour par lot) de lignes
+    """Insertion groupée (une instruction multi-lignes par tranche) de lignes
     (properties, geometry) déjà validées. Contrairement à insert_feature, toutes
     les lignes du lot partagent l'union des colonnes présentes (clés absentes →
     NULL, pas le défaut de colonne) : réservé aux producteurs à schéma uniforme
@@ -510,18 +510,23 @@ def insert_features(
         values.append(
             f"CASE WHEN CAST(:__geom AS text) IS NULL THEN NULL ELSE {_geometry_sql(info)} END"
         )
-    params = []
-    for properties, geometry in rows:
-        p = {k: properties.get(n) for k, n in keys.items()}
-        if info.geometry_column:
-            p.update(
-                __geom=json.dumps(geometry) if geometry is not None else None,
-                __srid=info.srid or 4326,
-            )
-        params.append(p)
-    session.execute(
-        text(f"INSERT INTO public.{t} ({', '.join(cols)}) VALUES ({', '.join(values)})"), params
-    )
+    # Une instruction multi-lignes par tranche (et non un executemany) : le trigger de version
+    # (statement-level) journalise une fois par instruction, pas une fois par ligne.
+    row_sql = f"({', '.join(values)})"
+    per_row = len(keys) + 2
+    chunk = max(1, 30000 // per_row)  # borne de paramètres liés
+    for start in range(0, len(rows), chunk):
+        tuples, params = [], {}
+        for r, (properties, geometry) in enumerate(rows[start : start + chunk]):
+            tuples.append(re.sub(r"(?<!:):(p\d+|__geom|__srid)\b", rf":\1_{r}", row_sql))
+            for k, n in keys.items():
+                params[f"{k}_{r}"] = properties.get(n)
+            if info.geometry_column:
+                params[f"__geom_{r}"] = json.dumps(geometry) if geometry is not None else None
+                params[f"__srid_{r}"] = info.srid or 4326
+        session.execute(
+            text(f"INSERT INTO public.{t} ({', '.join(cols)}) VALUES {', '.join(tuples)}"), params
+        )
 
 
 def _straddle_gate(session: Session, info: TableInfo, value, geometry: dict | None) -> str | None:

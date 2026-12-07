@@ -283,3 +283,78 @@ def test_versioning_under_separated_least_privilege_roles(fresh_install):  # noq
             )
         ).scalar()
         assert owner == fresh_install.names.migrator
+
+
+def test_an_append_of_n_rows_writes_one_journal_row(table):
+    from app.collections.introspection_pg import introspect_table
+    from app.features import repository as repo
+
+    factory = make_session_factory(table)
+    with factory() as s:
+        info = introspect_table(s, T)
+        before = _rows(s)
+        with rls_scope(s, "default"):
+            repo.insert_features(
+                s,
+                info,
+                [({"n": i}, {"type": "Point", "coordinates": [i % 90, 10]}) for i in range(50)],
+            )
+        s.commit()
+        assert _rows(s) == before + 1
+        assert s.execute(text(f"SELECT count(*) FROM {T}")).scalar() == 50
+        assert s.execute(text(f"SELECT count(*) FROM {T} WHERE geom IS NOT NULL")).scalar() == 50
+
+
+def test_version_after_forget_and_recreate_never_repeats_an_earlier_one(table):
+    from app.collections import repository as collections_repo
+    from app.collections.ddl import forget_tile_versions
+    from app.tenants.repository import get_or_create_default_tenant
+    from app.users.repository import get_or_create_user
+
+    factory = make_session_factory(table)
+
+    def make_collection(s):
+        tenant = get_or_create_default_tenant(s)
+        owner = get_or_create_user(
+            s,
+            tenant_id=tenant.id,
+            oidc_sub="tv-o",
+            username="tv-o",
+            email=None,
+            first_name="",
+            last_name="",
+            bootstrap_admin=True,
+        )
+        s.flush()
+        collections_repo.create_collection(
+            s,
+            tenant_id=tenant.id,
+            owner_id=owner.id,
+            table_name=T,
+            title="tv",
+            description="",
+            is_public=True,
+            pk_column="id",
+            geometry_column="geom",
+            geometry_type="Point",
+            srid=4326,
+        )
+        s.commit()
+
+    try:
+        with factory() as s:
+            make_collection(s)
+            before = data_version(s, T)
+            s.execute(text("DELETE FROM collections WHERE table_name = :t"), {"t": T})
+            forget_tile_versions(s, [T])
+            s.commit()
+        time.sleep(0.01)
+        with factory() as s:
+            apply_collection_ddl(s, T, tenant_id="default")  # journal repart : somme = 1
+            make_collection(s)
+            assert data_version(s, T) != before
+    finally:
+        with table.begin() as conn:
+            conn.execute(
+                text("TRUNCATE collection_shares, collections, audit_log, users, tenants CASCADE")
+            )

@@ -111,7 +111,19 @@ def data_version(session: Any, table_name: str) -> int | None:
         text("SELECT sum(n)::bigint FROM collection_tile_versions WHERE table_name = :t"),
         {"t": table_name},
     ).scalar()
-    return int(total) if total is not None else None
+    if total is None:
+        return None
+    # Époque = création de la collection : forget_tile_versions remet la somme à 1, une table
+    # recréée au même nom ne doit pas resservir d'anciennes tuiles (m1). Invariante à la
+    # compaction. Table sans collection (tests, DDL nu) : époque 0. Somme < 2^40 écritures.
+    epoch = session.execute(
+        text(
+            "SELECT coalesce(max(extract(epoch FROM created_at) * 1000000), 0)::bigint "
+            "FROM collections WHERE table_name = :t"
+        ),
+        {"t": table_name},
+    ).scalar()
+    return (int(epoch or 0) << 40) + int(total)
 
 
 def get(key: str) -> CachedTile | None:
