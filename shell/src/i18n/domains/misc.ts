@@ -289,6 +289,7 @@ export const misc = {
   "sw.updateReady":
     "Une nouvelle version de GeoStudio est disponible. Terminez votre saisie en cours avant de l'appliquer.",
   "sw.updateAction": "Mettre à jour",
+  "derive.failed": "Impossible de créer le tableau de bord.",
   "derive.button": "Créer un tableau de bord à partir de cette carte",
 } as const;
 

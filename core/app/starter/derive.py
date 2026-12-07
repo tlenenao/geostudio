@@ -57,7 +57,7 @@ def derive_dashboard(
     ):
         raise ApiError(404, ErrorCode.NOT_FOUND, "collection not found")
     info = introspect_table(session, col.table_name)
-    hidden = set(col.sensitive_fields or []) | {info.pk_column}
+    hidden = set(col.sensitive_fields or []) | {info.pk_column, "tenant_id", info.geometry_column}
     columns = [c for c in info.columns if c.name not in hidden]
     numeric = next((c.name for c in columns if c.type in ("number", "integer")), None)
     category = next((c.name for c in columns if c.type == "string"), None)

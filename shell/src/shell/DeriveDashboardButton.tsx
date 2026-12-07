@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // UX-03 : « Créer un tableau de bord à partir de cette carte ».
 import { useNavigate } from "react-router-dom";
-import { useDeriveDashboard } from "../api/hooks";
+import { useDeriveDashboard, useMe } from "../api/hooks";
 import { apiErrorMessage } from "../api/apiErrorMessage";
 import { Button } from "../ui/kit/Button";
 import { t } from "../i18n";
@@ -21,6 +21,9 @@ export function useDeriveAndOpen(mapPk: string) {
 
 export function DeriveDashboardButton({ mapPk }: { mapPk: string }) {
   const { derive, run } = useDeriveAndOpen(mapPk);
+  // Même garde qu'ItemActions : créer une app exige apps.manage.
+  const canCreateApp = useMe().data?.privileges.includes("apps.manage") === true;
+  if (!canCreateApp) return null;
   return (
     <div className="flex flex-col gap-1">
       <Button
@@ -34,7 +37,7 @@ export function DeriveDashboardButton({ mapPk }: { mapPk: string }) {
       </Button>
       {derive.isError && (
         <p role="alert" className="text-xs text-danger">
-          {apiErrorMessage(derive.error, t("derive.button"))}
+          {apiErrorMessage(derive.error, t("derive.failed"))}
         </p>
       )}
     </div>
