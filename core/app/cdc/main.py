@@ -292,6 +292,7 @@ def run() -> None:
         is_flush_due=lambda: bool(buffer.tables_due_for_flush()),
         do_flush=_do_flush,
         should_stop=shutdown.should_stop,
+        has_pending=buffer.has_pending,
     )
     # stream_changes() ne flushe que quand is_flush_due() est vrai PENDANT
     # la boucle — un SIGTERM peut arriver avec des lignes déjà bufferisées
