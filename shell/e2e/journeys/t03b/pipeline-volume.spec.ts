@@ -62,7 +62,9 @@ test.beforeAll(async () => {
 
 // Concurrence réelle de l'etl-worker : la valeur résolue par compose (`.env` compris) est dans la
 // commande du conteneur (`worker -c N`). Même mécanisme que `psql` des parcours : `docker exec`/
-// `docker inspect` sur `geostudio-*-1`. Playwright ne charge pas `.env` : ne jamais lire process.env.
+// `docker inspect` sur `geostudio-*-1`. Playwright ne charge pas `.env` : ne jamais lire la valeur
+// dans process.env. Sans `docker inspect`, repli sur 1 en local ; en CI/nocturne (CI ou NIGHTLY
+// posé), l'échec est levé : un repli silencieux masquerait une stack mal montée.
 function etlWorkerConcurrency(): number {
   try {
     const cmd = execFileSync(
@@ -71,7 +73,8 @@ function etlWorkerConcurrency(): number {
       { encoding: "utf8" },
     );
     return Number(/worker -c (\d+)/.exec(cmd)?.[1] ?? "1");
-  } catch {
+  } catch (e) {
+    if (process.env.CI || process.env.NIGHTLY) throw e;
     return 1;
   }
 }
