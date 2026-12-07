@@ -16,6 +16,15 @@ from app.main import create_app
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
+
+def _no_count():
+    return lambda session, table_name: None
+
+
+def _no_extent():
+    return lambda session, info, tenant_id: None
+
+
 INFO = TableInfo(
     table_name="incidents",
     pk_column="id",
@@ -67,8 +76,8 @@ def make_fake_repo(matched=3):
 
 
 @pytest.fixture()
-def env():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def env(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -100,6 +109,9 @@ def env():
             yield session
 
     app.dependency_overrides[db.get_session] = override_session
+    # PostGIS : la table de l'introspecteur factice n'existe pas (SQLite : None).
+    app.dependency_overrides[collections_routes.get_feature_counter] = _no_count
+    app.dependency_overrides[collections_routes.get_extent_provider] = _no_extent
     app.dependency_overrides[collections_routes.get_introspector] = lambda: fake_introspector
     app.dependency_overrides[collections_routes.get_ddl_applier] = lambda: (
         lambda session, table, tenant_id=None: None
@@ -197,6 +209,9 @@ def test_queryables_404_for_unknown(env):
 
 def test_collections_list_is_ogc_and_paginated(env):
     app, client, admin, _r, _repo = env
+    # PostGIS : la table de l'introspecteur factice n'existe pas (SQLite : None).
+    app.dependency_overrides[collections_routes.get_feature_counter] = _no_count
+    app.dependency_overrides[collections_routes.get_extent_provider] = _no_extent
     app.dependency_overrides[collections_routes.get_introspector] = lambda: (
         lambda session, table: dataclasses.replace(INFO, table_name=table)
     )

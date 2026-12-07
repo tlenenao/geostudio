@@ -19,9 +19,8 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _setup(monkeypatch, tmp_path):
-    db_url = f"sqlite+pysqlite:///{tmp_path / 'configs_delete_reverse_refs.db'}"
-    monkeypatch.setenv("DATABASE_URL", db_url)
+def _setup(monkeypatch, core_db):
+    db_url = core_db
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     app = create_app()
     engine = make_engine(db_url)
@@ -79,8 +78,8 @@ def _setup(monkeypatch, tmp_path):
     return client, dataset_item_id, rule_item_id
 
 
-def test_delete_item_refuses_when_an_alert_rule_still_references_it(monkeypatch, tmp_path):
-    client, dataset_item_id, rule_item_id = _setup(monkeypatch, tmp_path)
+def test_delete_item_refuses_when_an_alert_rule_still_references_it(monkeypatch, core_db):
+    client, dataset_item_id, rule_item_id = _setup(monkeypatch, core_db)
 
     response = client.delete(f"/v1/items/{dataset_item_id}")
 
@@ -98,10 +97,8 @@ def test_delete_item_refuses_when_an_alert_rule_still_references_it(monkeypatch,
     assert still_referenced["config"]["alert"]["datasetItemId"] == dataset_item_id
 
 
-def test_delete_config_by_item_refuses_when_an_alert_rule_still_references_it(
-    monkeypatch, tmp_path
-):
-    client, dataset_item_id, _rule_item_id = _setup(monkeypatch, tmp_path)
+def test_delete_config_by_item_refuses_when_an_alert_rule_still_references_it(monkeypatch, core_db):
+    client, dataset_item_id, _rule_item_id = _setup(monkeypatch, core_db)
 
     response = client.delete(f"/v1/configs/by-item/{dataset_item_id}")
 
@@ -109,19 +106,19 @@ def test_delete_config_by_item_refuses_when_an_alert_rule_still_references_it(
     assert client.get(f"/v1/items/{dataset_item_id}").status_code == 200
 
 
-def test_delete_item_succeeds_once_the_referencing_alert_rule_is_gone(monkeypatch, tmp_path):
+def test_delete_item_succeeds_once_the_referencing_alert_rule_is_gone(monkeypatch, core_db):
     # Contre-épreuve : une fois la seule référence levée, la suppression du
     # Dataset redevient possible (pas un verrou permanent).
-    client, dataset_item_id, rule_item_id = _setup(monkeypatch, tmp_path)
+    client, dataset_item_id, rule_item_id = _setup(monkeypatch, core_db)
     assert client.delete(f"/v1/items/{rule_item_id}").status_code == 204
 
     response = client.delete(f"/v1/items/{dataset_item_id}")
     assert response.status_code == 204
 
 
-def test_delete_config_by_id_refuses_when_an_alert_rule_still_references_it(monkeypatch, tmp_path):
+def test_delete_config_by_id_refuses_when_an_alert_rule_still_references_it(monkeypatch, core_db):
     # P09.02 / c02-002 : la 3e route de suppression portait pas la garde.
-    client, dataset_item_id, _rule_item_id = _setup(monkeypatch, tmp_path)
+    client, dataset_item_id, _rule_item_id = _setup(monkeypatch, core_db)
     config_id = client.get(f"/v1/configs/by-item/{dataset_item_id}").json()["id"]
 
     response = client.delete(f"/v1/configs/{config_id}")

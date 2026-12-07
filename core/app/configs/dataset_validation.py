@@ -9,10 +9,11 @@ app.main wires both imports together at startup.
 
 from collections.abc import Callable
 
-from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.configs.schemas import BuilderConfig
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.items import repository as items_repo
 from app.sharing.authorization import can
 from app.users.models import User
@@ -33,11 +34,11 @@ def _validate_source_pipeline(session: Session, source_pipeline_id: str, *, user
     if facts is None or not can(session, user_id=user.id, action="read", item=facts):
         # Same message for not-found and not-readable: don't leak pipeline
         # existence, same convention as app.configs.alert_validation.
-        raise HTTPException(status_code=422, detail="pipeline not found")
+        raise ApiError(422, ErrorCode.PIPELINE_NOT_FOUND, "pipeline not found")
     target = items_repo.get_item(session, tenant_id=user.tenant_id, item_id=source_pipeline_id)
     assert target is not None  # get_access_facts just confirmed it exists
     if target.resourceType != "pipeline":
-        raise HTTPException(status_code=422, detail="pipeline not found")
+        raise ApiError(422, ErrorCode.PIPELINE_NOT_FOUND, "pipeline not found")
 
 
 def validate_dataset_payload(session: Session, config: BuilderConfig, *, user: User) -> None:

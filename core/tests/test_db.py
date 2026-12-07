@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 from sqlalchemy import inspect
+from sqlalchemy import text as _text
 
 import app.db as db_module
 from app.db import init_db, make_engine, make_session_factory
 from app.tenants.models import Tenant
+from app.tenants.repository import get_or_create_default_tenant
 
 
 def test_make_engine_disables_psycopg_autoprepare_on_postgres(monkeypatch):
@@ -35,11 +37,9 @@ def test_make_engine_disables_psycopg_autoprepare_on_postgres(monkeypatch):
     assert captured["connect_args"] == {"prepare_threshold": None}
 
 
-def test_init_db_creates_all_tables_on_sqlite():
-    """create_all() must still run for the SQLite fast-test/dev path: every
-    other test in the suite relies on init_db() populating the schema on an
-    in-memory SQLite engine."""
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_core_db_schema_is_present_and_usable(core_db):
+    """Le schéma du cœur est posé par `_core_schema` (init_db ne fait plus rien hors SQLite)."""
+    engine = make_engine(core_db)
     try:
         init_db(engine)
 
@@ -82,3 +82,17 @@ def test_init_db_skips_create_all_on_non_sqlite_dialect():
         init_db(engine)
     finally:
         engine.dispose()
+
+
+def test_core_db_starts_empty_each_time_first(core_db):
+    engine = make_engine(core_db)
+    with make_session_factory(engine)() as s:
+        assert s.execute(_text("SELECT count(*) FROM tenants")).scalar_one() == 0
+        get_or_create_default_tenant(s)
+        s.commit()
+
+
+def test_core_db_starts_empty_each_time_second(core_db):
+    engine = make_engine(core_db)
+    with make_session_factory(engine)() as s:
+        assert s.execute(_text("SELECT count(*) FROM tenants")).scalar_one() == 0

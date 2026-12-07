@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Rapports de qualité d'une collection (ARC-14) : déclenchement et lecture."""
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -12,6 +12,8 @@ from app.collections.routes import get_collection_for_read
 from app.collections.sensitive import may_read_sensitive
 from app.configs.geo_limits_dep import get_request_geo_limits
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.jobs.defer import defer_resilient
 from app.quality import repository as repo
 from app.quality.jobs import run_quality_check_task
@@ -63,10 +65,14 @@ def start_quality_check(
         kind="collection",
         actor_is_admin=user.acts_as_admin(),
     ):
-        raise HTTPException(status_code=403, detail="write access required")
+        raise ApiError(403, ErrorCode.WRITE_ACCESS_REQUIRED, "write access required")
     refuse_if_geo_limited(geo_limits, col.table_name, path="quality check")
     if not any(r["kind"] in ("constraint", "batch") for r in col.attribute_rules):
-        raise HTTPException(status_code=409, detail="collection has no constraint/batch rule")
+        raise ApiError(
+            409,
+            ErrorCode.COLLECTION_HAS_NO_CONSTRAINT_BATCH_RULE,
+            "collection has no constraint/batch rule",
+        )
     report = repo.create_report(
         session,
         tenant_id=col.tenant_id,
@@ -125,5 +131,5 @@ def get_quality_check(
         or report.collection_id != col.id
         or (not report.masked and not may_read_sensitive(session, user, col))
     ):
-        raise HTTPException(status_code=404, detail="quality report not found")
+        raise ApiError(404, ErrorCode.QUALITY_REPORT_NOT_FOUND, "quality report not found")
     return _out(report)

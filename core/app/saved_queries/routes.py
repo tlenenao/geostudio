@@ -4,7 +4,7 @@ Le texte n'est jamais exécuté ici : l'exécution repasse par `POST /analytics/
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -13,6 +13,8 @@ from sqlalchemy.orm import Session
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.roles.guards import require_privilege
 from app.roles.privileges import Privilege
 from app.saved_queries.models import SavedQuery
@@ -60,7 +62,7 @@ def _own(session: Session, user: User, query_id: str) -> SavedQuery:
         )
     )
     if q is None:  # d'un autre auteur = indistinguable d'absent
-        raise HTTPException(status_code=404, detail="saved query not found")
+        raise ApiError(404, ErrorCode.SAVED_QUERY_NOT_FOUND, "saved query not found")
     return q
 
 
@@ -104,7 +106,9 @@ def create_saved_query(
         .where(SavedQuery.tenant_id == user.tenant_id, SavedQuery.owner_id == user.id)
     )
     if (count or 0) >= MAX_PER_USER:
-        raise HTTPException(status_code=409, detail=f"at most {MAX_PER_USER} saved queries")
+        raise ApiError(
+            409, ErrorCode.AT_MOST_SAVED_QUERIES, f"at most {MAX_PER_USER} saved queries"
+        )
     q = SavedQuery(
         id=uuid.uuid4().hex,
         tenant_id=user.tenant_id,
@@ -116,7 +120,9 @@ def create_saved_query(
     try:
         session.flush()
     except IntegrityError as exc:
-        raise HTTPException(status_code=409, detail="a saved query has this name") from exc
+        raise ApiError(
+            409, ErrorCode.A_SAVED_QUERY_HAS_THIS_NAME, "a saved query has this name"
+        ) from exc
     _audit(session, user, "saved_query.create", q.id, q.name)
     return _read(q)
 
@@ -135,7 +141,9 @@ def update_saved_query(
     try:
         session.flush()
     except IntegrityError as exc:
-        raise HTTPException(status_code=409, detail="a saved query has this name") from exc
+        raise ApiError(
+            409, ErrorCode.A_SAVED_QUERY_HAS_THIS_NAME, "a saved query has this name"
+        ) from exc
     _audit(session, user, "saved_query.update", q.id, q.name)
     return _read(q)
 

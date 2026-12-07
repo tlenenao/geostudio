@@ -29,7 +29,7 @@ def _feat(titre, x=1.0):
 
 
 @pytest.fixture()
-def client(pg_engine):
+def client(core_db, pg_engine):
     Base.metadata.create_all(pg_engine)
     with pg_engine.begin() as conn:
         conn.execute(text("DROP TABLE IF EXISTS demo_etag"))

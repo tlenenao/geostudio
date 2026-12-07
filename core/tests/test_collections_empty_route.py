@@ -14,7 +14,7 @@ pytestmark = pytest.mark.postgis
 
 
 @pytest.fixture()
-def pg_app(pg_engine):
+def pg_app(core_db, pg_engine):
     Base.metadata.create_all(pg_engine)
     Session = make_session_factory(pg_engine)
     with Session() as s:
@@ -106,7 +106,7 @@ def test_rejects_an_unknown_sql_type_with_422(pg_app):
     assert resp.status_code == 422
 
 
-def test_reader_without_data_manage_cannot_create_an_empty_collection(pg_engine):
+def test_reader_without_data_manage_cannot_create_an_empty_collection(core_db, pg_engine):
     # SP-42, correctif 1 (F-securite-autorisation-01) : cette route exécute du
     # DDL (création de table PostGIS) — réservée à data.manage (Créateur
     # l'a, Lecteur non), même privilège que POST /uploads.

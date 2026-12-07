@@ -209,7 +209,7 @@ def test_mcp_server_is_stateless_for_multi_replica_core(monkeypatch):
     assert server.settings.stateless_http is True
 
 
-def test_stateless_mcp_serves_a_tool_call_without_any_session_id(monkeypatch):
+def test_stateless_mcp_serves_a_tool_call_without_any_session_id(core_db, monkeypatch):
     """Un appel autonome tombant sur l'AUTRE réplica doit réussir : pas d'id de session requis."""
     import json
 
@@ -222,7 +222,7 @@ def test_stateless_mcp_serves_a_tool_call_without_any_session_id(monkeypatch):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.setenv("CORE_MCP_STATELESS", "true")
     monkeypatch.setenv("CORE_BASE_URL", "http://localhost:8200")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     factory = make_session_factory(engine)
     app = create_app()

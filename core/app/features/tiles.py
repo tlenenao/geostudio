@@ -13,11 +13,10 @@ import functools
 import hashlib
 import logging
 import math
-import os
 from collections.abc import Callable
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
@@ -28,7 +27,10 @@ from app.collections.routes import get_collection_for_read, get_introspector
 from app.collections.sensitive import unmask_for_owner
 from app.configs.guest_access import GuestActor, get_share_link_actor
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError, problem
 from app.features.routes import get_masked_for_user, get_rls_scope
+from app.settings import get_settings
 from app.sharing.geo_limits import geo_source
 from app.sql_ident import quote_ident
 
@@ -151,16 +153,8 @@ def agg_cell_size(z: int) -> float:
 
 def tile_agg_max_zoom() -> int:
     """REV-283a : zoom max (inclus) sous lequel une tuile dense est agrégée ; 0 désactive.
-    Valeur invalide (non entière, négative) : 7 + avertissement, jamais un 500."""
-    raw = os.environ.get("CORE_TILE_AGG_MAX_ZOOM", "7")
-    try:
-        value = int(raw)
-        if value >= 0:
-            return value
-    except ValueError:
-        pass
-    logger.warning("CORE_TILE_AGG_MAX_ZOOM=%r invalide, repli sur 7", raw)
-    return 7
+    Valeur invalide (non entière, négative) : refusée au démarrage (Settings)."""
+    return get_settings().core_tile_agg_max_zoom
 
 
 def build_probe_sql(quote: Callable[[str], str], info: TableInfo, src: str | None = None) -> str:
@@ -394,13 +388,15 @@ def get_collection_tile(
     try:
         validate_tile_coords(z, x, y)
     except InvalidTileCoords as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise ApiError(400, ErrorCode.INVALID_TILE_COORDS, str(exc)) from exc
     try:
         info = introspect(session, col.table_name)
     except TableNotFound as exc:
-        raise HTTPException(status_code=404, detail="collection not found") from exc
+        raise ApiError(404, ErrorCode.COLLECTION_NOT_FOUND, "collection not found") from exc
     if info.geometry_column is None:
-        raise HTTPException(status_code=400, detail="collection has no geometry column")
+        raise ApiError(
+            400, ErrorCode.COLLECTION_HAS_NO_GEOMETRY_COLUMN, "collection has no geometry column"
+        )
     if masked:
         info = hide_sensitive_columns(info, col.sensitive_fields)
 
@@ -410,9 +406,10 @@ def get_collection_tile(
             by_name = {c.name: c for c in info.columns}
             col_info = by_name.get(field or "")
             if col_info is None or col_info.type not in BIN_NUMERIC_TYPES:
-                raise HTTPException(
-                    status_code=400,
-                    detail="stat sum/avg requires a numeric 'field' of the collection",
+                raise ApiError(
+                    400,
+                    ErrorCode.STAT_SUM_AVG_REQUIRES_A_NUMERIC_FIELD_OF_THE_COLLECTION,
+                    "stat sum/avg requires a numeric 'field' of the collection",
                 )
             bin_field = col_info.name
 
@@ -460,12 +457,10 @@ def get_collection_tile(
             except DBAPIError as exc:
                 if getattr(exc.orig, "sqlstate", None) != "57014":  # query_canceled
                     raise
-                # Réponse construite ici : le gestionnaire RFC 7807 global ne
-                # relaie pas les en-têtes d'une HTTPException (Retry-After perdu).
-                return Response(
-                    content=b'{"title":"tile aggregation timed out","status":503}',
-                    status_code=503,
-                    media_type="application/problem+json",
+                return problem(
+                    503,
+                    ErrorCode.TILE_AGGREGATION_TIMED_OUT,
+                    "tile aggregation timed out",
                     headers={"Retry-After": "5"},
                 )
             row = (row[0], 0) if row is not None else None

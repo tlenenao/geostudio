@@ -5,12 +5,14 @@ soi-même ; tasks.view_all lève cette restriction."""
 
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.roles.guards import has_privilege, require_any_privilege, require_privilege
 from app.roles.privileges import Privilege
 from app.usage import service
@@ -45,7 +47,11 @@ def list_usage_tasks(
     sees_all = has_privilege(session, user, Privilege.TASKS_VIEW_ALL.value)
     if not sees_all:
         if actorId is not None and actorId != user.id:
-            raise HTTPException(status_code=403, detail="cannot view another actor's tasks")
+            raise ApiError(
+                403,
+                ErrorCode.CANNOT_VIEW_ANOTHER_ACTOR_S_TASKS,
+                "cannot view another actor's tasks",
+            )
         actorId = user.id
     rows, total = service.list_tasks(
         session,
@@ -102,7 +108,9 @@ def get_usage_summary(
     until_dt = _utc(until) if until else datetime.now(UTC)
     since_dt = _utc(since) if since else until_dt - timedelta(days=30)
     if since_dt > until_dt:
-        raise HTTPException(status_code=400, detail="since must not be after until")
+        raise ApiError(
+            400, ErrorCode.SINCE_MUST_NOT_BE_AFTER_UNTIL, "since must not be after until"
+        )
     summary = service.summarize(
         session, tenant_id=user.tenant_id, since=since_dt, until=until_dt, limit=limit
     )

@@ -16,9 +16,8 @@ _MAP = {
 
 
 @pytest.fixture
-def client(monkeypatch, tmp_path):
-    url = f"sqlite+pysqlite:///{tmp_path / 'if_match.db'}"
-    monkeypatch.setenv("DATABASE_URL", url)
+def client(core_db, monkeypatch):
+    url = core_db
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     init_db(make_engine(url))
     c = TestClient(create_app())

@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 import contextlib
-import os
 import re
 import time
 import tomllib
@@ -8,14 +7,14 @@ from collections.abc import Iterator
 from http import HTTPStatus
 from pathlib import Path
 
-from fastapi import APIRouter, FastAPI, HTTPException, Request
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.openapi.utils import get_openapi
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, Response
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -54,7 +53,8 @@ from app.copilot import routes as copilot_routes
 from app.dataexport import routes as dataexport_routes
 from app.db import init_db, make_engine, make_session_factory, request_scoped_session
 from app.dcat import routes as dcat_routes
-from app.errors import ValidationHTTPException
+from app.error_codes import ErrorCode
+from app.errors import ApiError, ValidationHTTPException, code_for_status, problem
 from app.export import routes as export_routes
 from app.extensions import routes as extensions_routes
 from app.features import routes as features_routes
@@ -63,7 +63,7 @@ from app.geocoding import routes as geocoding_routes
 from app.harvest import dataset_validation as harvest_dataset_validation  # noqa: F401
 from app.harvest import routes as harvest_routes
 from app.history import routes as history_routes
-from app.i18n_core import error_code, negotiate_locale, translate_detail, translate_title
+from app.i18n_core import negotiate_locale, translate_detail, translate_title
 from app.ingestion import routes as ingestion_routes
 from app.ingestion.storage import require_public_s3_endpoint
 from app.instance import routes as instance_routes
@@ -84,7 +84,7 @@ from app.public_submit import routes as public_submit_routes
 from app.public_submit import service as submit_service
 from app.quality import routes as quality_routes
 from app.quotas import routes as quotas_routes
-from app.quotas.service import QuotaExceededError, validate_quota_settings
+from app.quotas.service import QuotaExceededError
 from app.raster import routes as raster_routes
 from app.ratelimit.limiter import PgRateLimiter, caller_key, make_rate_limiter, route_group
 from app.records import routes as records_routes
@@ -97,6 +97,7 @@ from app.saved_queries import routes as saved_queries_routes
 from app.schemas_routes import router as schemas_router
 from app.secrets import crypto as secrets_crypto
 from app.secrets import routes as secrets_routes
+from app.settings import get_settings, reject_example_values
 from app.sharing import routes as sharing_routes
 from app.stac import routes as stac_routes
 from app.styles import routes as styles_routes
@@ -168,9 +169,7 @@ _APPEXPORT_CORS_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
 
 
 def trusted_proxy_hosts() -> str:
-    return os.environ.get(
-        "CORE_TRUSTED_PROXIES", "127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
-    )
+    return get_settings().core_trusted_proxies
 
 
 class _ListedOriginsCORS:
@@ -245,13 +244,14 @@ def _tag_for(path: str) -> str:
 
 def create_app() -> FastAPI:
     observability.setup()
+    settings = get_settings()  # CORE-06 : lit et valide toute la configuration (échec rapide)
+    reject_example_values(settings)
     secrets_crypto.load_master_key()  # échec rapide si absente/mal formée (design SP-15e §4/§8)
     reject_mock_outside_development()  # échec rapide si mock hors dev (design SP-26 §3.1)
     require_public_s3_endpoint()  # REV-315 : liens présignés injoignables sinon
     reject_admin_tools_without_secret()  # échec rapide si gate admin sans secret
-    validate_quota_settings()  # AUD-132 : « 10GB » = 500 à l'usage sinon
     default_role_slug()  # SEC-06 : échec rapide si CORE_DEFAULT_ROLE invalide
-    database_url = os.environ.get("DATABASE_URL", "")
+    database_url = settings.database_url or ""
     if not database_url:
         # CORE-04 : échec rapide, comme la clé maîtresse ou le mode mock. L'ancien repli
         # SQLite :memory: démarrait une API vide, perdue au redémarrage, sans aucun signal.
@@ -261,17 +261,15 @@ def create_app() -> FastAPI:
     # CORE-14 : transactions de l'API bornées (le worker garde ses jobs longs).
     engine = make_engine(
         database_url,
-        statement_timeout_ms=int(os.environ.get("CORE_DB_API_STATEMENT_TIMEOUT_MS", "60000")),
-        idle_in_transaction_timeout_ms=int(
-            os.environ.get("CORE_DB_API_IDLE_TX_TIMEOUT_MS", "300000")
-        ),
+        statement_timeout_ms=settings.core_db_api_statement_timeout_ms,
+        idle_in_transaction_timeout_ms=settings.core_db_api_idle_tx_timeout_ms,
     )
     observability.instrument_engine(engine)
     observability.register_jobs_backlog_gauge(engine)
     init_db(engine)
     session_factory = make_session_factory(engine)
 
-    base_url = os.environ.get("CORE_BASE_URL", "http://localhost:8200")
+    base_url = settings.core_base_url
     # Deliberately not memoized process-wide: create_app() is called exactly
     # once in production (module import below), but the test suite calls it
     # repeatedly with different CORE_AUTH_MODE/CORE_OIDC_ISSUER per test —
@@ -287,7 +285,7 @@ def create_app() -> FastAPI:
                 yield
 
     # AUD-132/SHELL-19 : tag déployé, sinon pyproject.toml (source unique, jamais « dev »).
-    version = os.environ.get("GEOSTUDIO_VERSION", "").removeprefix("v") or _core_version()
+    version = (settings.geostudio_version or "").removeprefix("v") or _core_version()
     app = FastAPI(
         title="GeoStudio Builder Service",
         version=version,
@@ -337,16 +335,8 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(ValidationHTTPException)
     async def _validation_exception_handler(request: Request, exc: ValidationHTTPException):
-        return JSONResponse(
-            status_code=exc.status_code,
-            media_type="application/problem+json",
-            content={
-                "type": "about:blank",
-                "title": HTTPStatus(exc.status_code).phrase,
-                "status": exc.status_code,
-                "detail": exc.detail,
-                "errors": exc.errors,
-            },
+        return problem(
+            exc.status_code, ErrorCode.VALIDATION_FAILED, str(exc.detail), errors=exc.errors
         )
 
     @app.exception_handler(RequestValidationError)
@@ -365,35 +355,24 @@ def create_app() -> FastAPI:
         detail = "; ".join(
             f"{e['field']}: {e['message']}" if e["field"] else e["message"] for e in errors
         )
-        return JSONResponse(
-            status_code=422,
-            media_type="application/problem+json",
-            content={
-                "type": "about:blank",
-                "title": HTTPStatus(422).phrase,
-                "status": 422,
-                "detail": detail or "validation failed",
-                "errors": jsonable_encoder(errors),
-            },
+        return problem(
+            422,
+            ErrorCode.VALIDATION_FAILED,
+            detail or "validation failed",
+            errors=jsonable_encoder(errors),
         )
 
     @app.exception_handler(StarletteHTTPException)
     async def _http_exception_handler(request: Request, exc: StarletteHTTPException):
-        # AUD-115 : `code` stable ; title/detail traduits seulement si Accept-Language le demande.
+        # CORE-03 : code catalogué ; title/detail traduits seulement si Accept-Language le demande.
         source = exc.detail if isinstance(exc.detail, str) else "request failed"
         locale = negotiate_locale(request.headers.get("accept-language"))
-        return JSONResponse(
-            status_code=exc.status_code,
-            media_type="application/problem+json",
-            content={
-                "type": "about:blank",
-                "title": translate_title(
-                    exc.status_code, HTTPStatus(exc.status_code).phrase, locale
-                ),
-                "status": exc.status_code,
-                "detail": translate_detail(source, locale),
-                "code": error_code(source),
-            },
+        code = exc.code if isinstance(exc, ApiError) else code_for_status(exc.status_code)
+        return problem(
+            exc.status_code,
+            code,
+            translate_detail(source, locale),
+            title=translate_title(exc.status_code, HTTPStatus(exc.status_code).phrase, locale),
             # AUD-084 : les en-têtes de l'exception (Retry-After, WWW-Authenticate…) survivent.
             headers=getattr(exc, "headers", None),
         )
@@ -401,47 +380,37 @@ def create_app() -> FastAPI:
     @app.exception_handler(AggregateBusy)
     async def _aggregate_busy_handler(request: Request, exc: AggregateBusy):
         # AUD-099 : file d'agrégats du tenant saturée -> 429 réessayable, jamais 500.
-        return JSONResponse(
-            status_code=429,
-            media_type="application/problem+json",
-            content={
-                "type": "about:blank",
-                "title": "Too Many Requests",
-                "status": 429,
-                "detail": "too many concurrent aggregates, retry shortly",
-                "code": "too_many_concurrent_aggregates",
-            },
+        return problem(
+            429,
+            ErrorCode.TOO_MANY_CONCURRENT_AGGREGATES,
+            "too many concurrent aggregates, retry shortly",
             headers={"Retry-After": "5"},
         )
 
     @app.exception_handler(QuotaExceededError)
     async def _quota_exceeded_handler(request: Request, exc: QuotaExceededError):
         # P26.09 : type dédié que le shell traite (message i18n + lien d'usage).
-        return JSONResponse(
-            status_code=exc.status_code,
-            media_type="application/problem+json",
-            content={
-                "type": "quota-exceeded",
-                "title": HTTPStatus(exc.status_code).phrase,
-                "status": exc.status_code,
-                "detail": exc.detail,
-                "quota": exc.quota,
-                "current": exc.current,
-                "limit": exc.limit,
-            },
+        return problem(
+            exc.status_code,
+            ErrorCode.QUOTA_EXCEEDED,
+            str(exc.detail),
+            type_="quota-exceeded",
+            quota=exc.quota,
+            current=exc.current,
+            limit=exc.limit,
         )
 
     @app.exception_handler(TableNotFound)
     async def _table_not_found_handler(request: Request, exc: TableNotFound):
         # j07-009 : table d'une collection disparue -> 404 stable, jamais 500.
         return await _http_exception_handler(
-            request, HTTPException(status_code=404, detail="backing table not found")
+            request, ApiError(404, ErrorCode.BACKING_TABLE_NOT_FOUND, "backing table not found")
         )
 
     @app.exception_handler(UnsupportedTable)
     async def _unsupported_table_handler(request: Request, exc: UnsupportedTable):
         return await _http_exception_handler(
-            request, HTTPException(status_code=409, detail=exc.reason)
+            request, ApiError(409, ErrorCode.UNSUPPORTED_TABLE, exc.reason)
         )
 
     @app.exception_handler(Exception)
@@ -452,17 +421,12 @@ def create_app() -> FastAPI:
         # Rendu par ServerErrorMiddleware, hors de RequestIdMiddleware : l'en-tête
         # est reposé ici, et l'identifiant donné dans le corps pour le support.
         request_id = observability.current_request_id()
-        return JSONResponse(
-            status_code=500,
-            media_type="application/problem+json",
+        return problem(
+            500,
+            ErrorCode.INTERNAL_SERVER_ERROR,
+            "internal server error",
             headers={"X-Request-ID": request_id} if request_id else None,
-            content={
-                "type": "about:blank",
-                "title": HTTPStatus.INTERNAL_SERVER_ERROR.phrase,
-                "status": 500,
-                "detail": "internal server error",
-                "requestId": request_id,
-            },
+            requestId=request_id,
         )
 
     @app.middleware("http")
@@ -475,15 +439,8 @@ def create_app() -> FastAPI:
             and not _AGGREGATE_PATH_RE.match(request.url.path)
             and not _EXPORT_READ_PATH_RE.match(request.url.path)
         ):
-            return JSONResponse(
-                status_code=403,
-                media_type="application/problem+json",
-                content={
-                    "type": "about:blank",
-                    "title": HTTPStatus(403).phrase,
-                    "status": 403,
-                    "detail": "Mode démo : lecture seule, écritures désactivées.",
-                },
+            return problem(
+                403, ErrorCode.READ_ONLY_MODE, "Mode démo : lecture seule, écritures désactivées."
             )
         return await call_next(request)
 
@@ -502,21 +459,12 @@ def create_app() -> FastAPI:
                 continue
             length = request.headers.get("content-length")
             if length is None or not length.isdigit():
-                status, detail = 411, "Content-Length required"
-            elif int(length) > max_bytes:
-                status, detail = 413, f"{label} too large (max {max_bytes} bytes)"
-            else:
-                break
-            return JSONResponse(
-                status_code=status,
-                media_type="application/problem+json",
-                content={
-                    "type": "about:blank",
-                    "title": HTTPStatus(status).phrase,
-                    "status": status,
-                    "detail": detail,
-                },
-            )
+                return problem(411, ErrorCode.LENGTH_REQUIRED, "Content-Length required")
+            if int(length) > max_bytes:
+                return problem(
+                    413, ErrorCode.BODY_TOO_LARGE, f"{label} too large (max {max_bytes} bytes)"
+                )
+            break
         return await call_next(request)
 
     # Deliberately created here, not at module level: create_app() is called
@@ -553,16 +501,11 @@ def create_app() -> FastAPI:
             else:
                 allowed = rate_limiter.allow(caller_key_value, group)
             if not allowed:
-                return JSONResponse(
-                    status_code=429,
-                    media_type="application/problem+json",
+                return problem(
+                    429,
+                    ErrorCode.RATE_LIMITED,
+                    f"rate limit exceeded for {group}",
                     headers={"Retry-After": "60"},
-                    content={
-                        "type": "about:blank",
-                        "title": "Too Many Requests",
-                        "status": 429,
-                        "detail": f"rate limit exceeded for {group}",
-                    },
                 )
         return await call_next(request)
 
@@ -670,10 +613,10 @@ def create_app() -> FastAPI:
         v1_router.include_router(admin_tools_routes.router)
     app.include_router(v1_router)
 
-    s3_endpoint = os.environ.get("S3_ENDPOINT_URL")
-    s3_access_key = os.environ.get("S3_ACCESS_KEY")
-    s3_secret_key = os.environ.get("S3_SECRET_KEY")
-    s3_bucket = os.environ.get("S3_THUMBNAILS_BUCKET", "geostudio-thumbnails")
+    s3_endpoint = settings.s3_endpoint_url
+    s3_access_key = settings.s3_access_key
+    s3_secret_key = settings.s3_secret_key
+    s3_bucket = settings.s3_thumbnails_bucket
     if s3_endpoint and s3_access_key and s3_secret_key:
         from app.items.storage import S3ThumbnailStore
 
@@ -694,8 +637,8 @@ def create_app() -> FastAPI:
         dataexport_routes.default_starter
     )
 
-    s3_uploads_bucket = os.environ.get("S3_UPLOADS_BUCKET", "geostudio-uploads")
-    s3_exports_bucket = os.environ.get("S3_EXPORTS_BUCKET", "geostudio-exports")
+    s3_uploads_bucket = settings.s3_uploads_bucket
+    s3_exports_bucket = settings.s3_exports_bucket
     if s3_endpoint and s3_access_key and s3_secret_key:
         from app.ingestion.storage import make_s3_client
 
@@ -710,17 +653,17 @@ def create_app() -> FastAPI:
         # diffère, donc seul get_exports_bucket a besoin de son propre
         # override ici (revue SP-17a, finding Important task 7, fix round 1).
         app.dependency_overrides[export_routes.get_exports_bucket] = lambda: s3_exports_bucket
-        s3_appexports_bucket = os.environ.get("S3_APPEXPORTS_BUCKET", "geostudio-appexports")
+        s3_appexports_bucket = settings.s3_appexports_bucket
         app.dependency_overrides[appexport_routes.get_appexports_bucket] = lambda: (
             s3_appexports_bucket
         )
-        s3_tileset3d_bucket = os.environ.get("S3_TILESET3D_BUCKET", "geostudio-tileset3d")
+        s3_tileset3d_bucket = settings.s3_tileset3d_bucket
         app.dependency_overrides[tileset3d_routes.get_tileset3d_bucket] = lambda: (
             s3_tileset3d_bucket
         )
-        s3_raster_bucket = os.environ.get("S3_RASTER_BUCKET", "geostudio-raster")
+        s3_raster_bucket = settings.s3_raster_bucket
         app.dependency_overrides[raster_routes.get_raster_bucket] = lambda: s3_raster_bucket
-        s3_terrain3d_bucket = os.environ.get("S3_TERRAIN3D_BUCKET", "geostudio-terrain3d")
+        s3_terrain3d_bucket = settings.s3_terrain3d_bucket
         app.dependency_overrides[terrain3d_routes.get_terrain3d_bucket] = lambda: (
             s3_terrain3d_bucket
         )
@@ -809,9 +752,7 @@ def create_app() -> FastAPI:
     app.add_middleware(observability.RequestIdMiddleware)
     # AUD-132 : démarrage rapide (shell :8300 → cœur :8200 cross-origin).
     # Le plus externe : les erreurs portent aussi les en-têtes CORS.
-    dev_origins = [
-        o.strip() for o in os.environ.get("CORE_CORS_ALLOWED_ORIGINS", "").split(",") if o.strip()
-    ]
+    dev_origins = [o.strip() for o in settings.core_cors_allowed_origins.split(",") if o.strip()]
     if dev_origins:
         app.add_middleware(_ListedOriginsCORS, origins=dev_origins)
 

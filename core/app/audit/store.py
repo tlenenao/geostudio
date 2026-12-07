@@ -7,16 +7,17 @@ Un objet par événement (jamais un fichier réécrit) : pas de course d'ajout, 
 identifiants et des horodatages seulement."""
 
 import json
-import os
 from datetime import UTC, datetime
 
 from botocore.exceptions import ClientError
+
+from app.settings import get_settings
 
 ERASURE_PREFIX = "erasures/"
 
 
 def compliance_bucket() -> str:
-    return os.environ.get("S3_COMPLIANCE_BUCKET", "geostudio-compliance")
+    return get_settings().s3_compliance_bucket
 
 
 def _ensure_bucket(s3, bucket: str) -> None:

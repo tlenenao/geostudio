@@ -8,7 +8,6 @@ couches, `statement_timeout`. Montées seulement si CORE_OWS_WMS_ENABLED ; expos
 par collection via `Collection.ows_enabled` (comme WFS)."""
 
 import json
-import os
 import re
 import threading
 
@@ -32,6 +31,7 @@ from app.ows import render, wms
 from app.ows.routes import _OwsError, _readable
 from app.roles.guards import has_privilege
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.sharing.authorization import can
 from app.styles.model import Style, default_style, kind_of_geometry_type, style_from_symbology
 
@@ -55,7 +55,7 @@ _RENDER_WAIT_S = 5.0
 
 def is_wms_enabled() -> bool:
     """CORE_OWS_WMS_ENABLED — capacité instance-wide (faux : aucune route montée)."""
-    return os.environ.get("CORE_OWS_WMS_ENABLED", "false").lower() == "true"
+    return get_settings().core_ows_wms_enabled
 
 
 def _err(code: str, message: str, status: int = 400) -> _OwsError:

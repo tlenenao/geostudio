@@ -16,17 +16,19 @@ paquet partagent la même signature et les trois points d'appel de
 app.configs.routes les invoquent uniformément.
 """
 
-from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.configs.schemas import BuilderConfig
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.users.models import User
 
 
 def validate_tileset3d_payload(_session: Session, config: BuilderConfig, *, user: User) -> None:  # noqa: ARG001
     if config.kind != "tileset3d":
         return
-    raise HTTPException(
-        status_code=422,
-        detail="tileset3d configs can only be created by the finalize task",
+    raise ApiError(
+        422,
+        ErrorCode.TILESET3D_CONFIGS_CAN_ONLY_BE_CREATED_BY_THE_FINALIZE_TASK,
+        "tileset3d configs can only be created by the finalize task",
     )

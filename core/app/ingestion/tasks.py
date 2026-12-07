@@ -7,7 +7,6 @@ L'instance procrastinate.App vit dans app.jobs (SP-7 Task 1) — partagée avec
 les tâches d'embedding d'app.items/app.collections."""
 
 import logging
-import os
 
 from app.auth.dependency import is_read_only_mode
 from app.db import request_scoped_session
@@ -25,6 +24,7 @@ from app.job_errors import INTERNAL_ERROR_MESSAGE, public_error
 from app.jobs import app
 from app.jobs.common import notify_best_effort, session_factory
 from app.quotas.service import QuotaExceededError
+from app.settings import get_settings
 from app.users.models import User
 
 logger = logging.getLogger(__name__)
@@ -62,14 +62,14 @@ def _notify(
 
 def _make_s3_client_from_env():
     return make_s3_client(
-        endpoint_url=os.environ["S3_ENDPOINT_URL"],
-        access_key=os.environ["S3_ACCESS_KEY"],
-        secret_key=os.environ["S3_SECRET_KEY"],
+        endpoint_url=get_settings().required("s3_endpoint_url"),
+        access_key=get_settings().required("s3_access_key"),
+        secret_key=get_settings().required("s3_secret_key"),
     )
 
 
 def _uploads_bucket() -> str:
-    return os.environ.get("S3_UPLOADS_BUCKET", "geostudio-uploads")
+    return get_settings().s3_uploads_bucket
 
 
 def _delete_source(s3, key: str) -> None:

@@ -356,14 +356,19 @@ def test_cdc_worker_replicas_are_safe_thanks_to_leader_election():
     assert d["spec"]["strategy"]["rollingUpdate"]["maxSurge"] == 0
 
 
-def test_core_ha_defaults_two_replicas_with_pdb_and_shared_limiter():
+def test_core_defaults_to_a_single_replica():
+    """CORE-08 (feuille de route v1.0, § 4) : mono-réplica supporté en 1.0 ; l'anti-rejeu de la
+    preuve de travail, les baux SSE et les points de reprise de pipeline sont des états de
+    processus. N réplicas restent possibles par surcharge explicite, hors support."""
     docs = render()
-    assert _deployment(docs, "core")["spec"]["replicas"] == 2
-    (pdb,) = [d for d in docs if d["kind"] == "PodDisruptionBudget"]
+    assert _deployment(docs, "core")["spec"]["replicas"] == 1
+    assert not [d for d in docs if d["kind"] == "PodDisruptionBudget"]
+    ha = render("core.replicas=2")
+    assert _deployment(ha, "core")["spec"]["replicas"] == 2
+    (pdb,) = [d for d in ha if d["kind"] == "PodDisruptionBudget"]
     assert pdb["spec"]["minAvailable"] == 1
-    plain, _ = _rendered_env(docs, "core")
+    plain, _ = _rendered_env(ha, "core")
     assert plain["CORE_RATELIMIT_BACKEND"] == "postgres"
-    assert not [d for d in render("core.replicas=1") if d["kind"] == "PodDisruptionBudget"]
 
 
 def test_ingress_requires_hosts():

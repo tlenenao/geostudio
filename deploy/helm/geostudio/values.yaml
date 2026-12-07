@@ -161,7 +161,7 @@ migrations:                         # Job hook pré-install/pré-upgrade `alembi
   activeDeadlineSeconds: 1800
 
 core:
-  replicas: 2                      # HA (ARC-32) : limiteur partagé Postgres, `core` sans état
+  replicas: 1                      # CORE-08 : mono-réplica supporté en 1.0 ; N > 1 = préversion HA (ARC-32), hors support
   pdb: {minAvailable: 1}            # PodDisruptionBudget (rendu si replicas > 1)
   resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {memory: 2Gi}}
   podSecurityUid: 1001

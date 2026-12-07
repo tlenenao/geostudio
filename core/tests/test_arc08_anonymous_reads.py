@@ -36,10 +36,10 @@ class _S3:
 
 
 @pytest.fixture()
-def env(monkeypatch, httpserver: HTTPServer):
+def env(core_db, monkeypatch, httpserver: HTTPServer):
     monkeypatch.setenv("CORE_TERRAIN3D_ENABLED", "true")
     monkeypatch.setenv("CORE_TILESET3D_ENABLED", "true")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     ids = {}

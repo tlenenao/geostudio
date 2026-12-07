@@ -3,7 +3,6 @@
 polygones d'une requête GeoJSON. Aucune URL fournie par l'appelant n'est jamais ouverte."""
 
 import json
-import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
@@ -13,25 +12,26 @@ from sqlalchemy.orm import Session
 
 from app.collections.models import Collection
 from app.raster.models import RasterAsset
+from app.settings import get_settings
 from app.sharing.geo_limits import GeoLimitRefused, GeoLimits, refuse_if_geo_limited
 
 MAX_GEOJSON_BYTES = 2_000_000
 
 
 def raster_bucket() -> str:
-    return os.environ.get("S3_RASTER_BUCKET", "geostudio-raster")
+    return get_settings().s3_raster_bucket
 
 
 @contextmanager
 def open_asset(asset: RasterAsset, *, bucket: str | None = None) -> Iterator[Any]:
     """Ouvre le COG du raster via /vsis3/ (GDAL) avec les identifiants S3 du cœur."""
-    endpoint = os.environ["S3_ENDPOINT_URL"]
+    endpoint = get_settings().required("s3_endpoint_url")
     with rasterio.Env(
         AWS_S3_ENDPOINT=endpoint.split("://", 1)[-1].rstrip("/"),
         AWS_HTTPS="YES" if endpoint.startswith("https") else "NO",
         AWS_VIRTUAL_HOSTING="FALSE",
-        AWS_ACCESS_KEY_ID=os.environ["S3_ACCESS_KEY"],
-        AWS_SECRET_ACCESS_KEY=os.environ["S3_SECRET_KEY"],
+        AWS_ACCESS_KEY_ID=get_settings().required("s3_access_key"),
+        AWS_SECRET_ACCESS_KEY=get_settings().required("s3_secret_key"),
         GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
     ):
         with rasterio.open(f"/vsis3/{bucket or raster_bucket()}/{asset.source_key}") as ds:

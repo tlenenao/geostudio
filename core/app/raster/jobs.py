@@ -22,6 +22,7 @@ from app.quotas.service import QuotaExceededError, enforce_storage_quota
 from app.raster import ingest
 from app.raster import repository as repo
 from app.raster.models import RasterAsset
+from app.settings import get_settings
 from app.terrain3d.storage import download_to_file, upload_file
 
 logger = logging.getLogger(__name__)
@@ -32,9 +33,9 @@ _RASTER_SCRATCH_ROOT = "/scratch"
 
 def s3_client_from_env():
     return make_s3_client(
-        endpoint_url=os.environ["S3_ENDPOINT_URL"],
-        access_key=os.environ["S3_ACCESS_KEY"],
-        secret_key=os.environ["S3_SECRET_KEY"],
+        endpoint_url=get_settings().required("s3_endpoint_url"),
+        access_key=get_settings().required("s3_access_key"),
+        secret_key=get_settings().required("s3_secret_key"),
     )
 
 
@@ -43,15 +44,15 @@ def _session_factory():
 
 
 def raster_bucket() -> str:
-    return os.environ.get("S3_RASTER_BUCKET", "geostudio-raster")
+    return get_settings().s3_raster_bucket
 
 
 def _max_upload_bytes() -> int:
-    return int(os.environ.get("CORE_RASTER_MAX_UPLOAD_BYTES", str(2 * 1024 * 1024 * 1024)))
+    return get_settings().core_raster_max_upload_bytes
 
 
 def _conversion_timeout_seconds() -> int:
-    return int(os.environ.get("CORE_RASTER_CONVERSION_TIMEOUT_SECONDS", "900"))
+    return get_settings().core_raster_conversion_timeout_seconds
 
 
 def run_ingest(session_factory, s3, *, job_id: str, tenant_id: str) -> None:

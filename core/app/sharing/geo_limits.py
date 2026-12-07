@@ -18,12 +18,13 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime
 
-from fastapi import HTTPException
 from shapely.geometry import shape
 from sqlalchemy import delete, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.roles.privileges import Privilege
 from app.roles.repository import get_role
 from app.sharing.models import CollectionGeoLimit, GroupMember
@@ -41,24 +42,26 @@ class InvalidGeoLimit(ValueError):
     """Géométrie de limite refusée (→ 422)."""
 
 
-class GeoLimitRefused(HTTPException):
+class GeoLimitRefused(ApiError):
     """Chemin de lecture qui ne sait pas appliquer une limite : refus (fail-closed)."""
 
     def __init__(self, path: str = "this read path"):
         super().__init__(
-            status_code=403,
-            detail=f"geo_limit_unsupported: {path} is not available on a geo-limited collection",
+            403,
+            ErrorCode.GEO_LIMIT_UNSUPPORTED,
+            f"geo_limit_unsupported: {path} is not available on a geo-limited collection",
         )
 
 
-class GeoLimitStraddling(HTTPException):
+class GeoLimitStraddling(ApiError):
     """Modification de la géométrie d'une entité à cheval sur la limite : refusée
     (la version découpée écraserait la partie cachée)."""
 
     def __init__(self):
         super().__init__(
-            status_code=403,
-            detail="geo_limit_straddling: the geometry of an entity crossing your "
+            403,
+            ErrorCode.GEO_LIMIT_STRADDLING,
+            "geo_limit_straddling: the geometry of an entity crossing your "
             "geographic limit cannot be modified (attributes only)",
         )
 

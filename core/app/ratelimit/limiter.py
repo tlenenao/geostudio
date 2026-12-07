@@ -12,13 +12,14 @@ import functools
 import hashlib
 import ipaddress
 import logging
-import os
 import re
 import threading
 import time
 from collections import OrderedDict, defaultdict, deque
 
 from sqlalchemy import Engine, create_engine, text
+
+from app.settings import get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -270,7 +271,7 @@ class RateLimiter:
         # REV-299 (b) : seuil share-link réglable (défaut 60/min).
         self._budgets = {
             **_BUDGETS,
-            "share-link": int(os.environ.get("CORE_RATELIMIT_SHARE_LINK_PER_MIN") or 60),
+            "share-link": get_settings().core_ratelimit_share_link_per_min,
         }
         self._calls_since_sweep = 0
 
@@ -418,15 +419,14 @@ def _shared_engine(backend: str, database_url: str) -> Engine | None:
 def shared_engine() -> Engine | None:
     """Moteur du limiteur Postgres pour un process hors `create_app` (worker, MCP) ; None en
     backend mémoire. Mis en cache par (backend, URL)."""
-    return _shared_engine(
-        os.environ.get("CORE_RATELIMIT_BACKEND", "memory"), os.environ.get("DATABASE_URL", "")
-    )
+    s = get_settings()
+    return _shared_engine(s.core_ratelimit_backend, s.database_url or "")
 
 
 def make_rate_limiter(database_url: str) -> RateLimiter:
     """CORE_RATELIMIT_BACKEND=postgres : budget partagé entre réplicas (ARC-32), sur un
     moteur dédié au pool minuscule (jamais en concurrence avec le pool des requêtes)."""
-    if os.environ.get("CORE_RATELIMIT_BACKEND", "memory") == "postgres" and database_url.startswith(
+    if get_settings().core_ratelimit_backend == "postgres" and database_url.startswith(
         "postgresql"
     ):
         engine = create_engine(

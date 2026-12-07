@@ -3,13 +3,13 @@
 (importable depuis app.items/app.collections sans violer le contrat de couches)."""
 
 import logging
-import os
 from typing import Any
 
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import make_engine, make_session_factory
+from app.settings import get_settings
 
 _engines: dict[str, Engine] = {}
 
@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 def session_factory() -> sessionmaker[Session]:
     """Engine + session factory depuis `DATABASE_URL`. Sans elle : RuntimeError (CORE-04),
     jamais de repli silencieux sur une base en mémoire."""
-    url = os.environ.get("DATABASE_URL", "")
+    url = get_settings().database_url or ""
     if not url:
         raise RuntimeError("DATABASE_URL est requise pour le worker : refus de démarrer sans base")
     return make_session_factory(_engine(url))

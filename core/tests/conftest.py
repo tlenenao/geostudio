@@ -1,18 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Fixtures partagées. Les fixtures SQLite restent locales à chaque fichier
-(pattern existant) ; ce conftest ne porte que l'infra PostGIS optionnelle
-et la clé de test fixe du coffre de secrets (SP-15e, ci-dessous)."""
+"""Fixtures partagées. Les tests du cœur tournent sur PostGIS via `core_db` (CORE-05) ;
+ce conftest porte aussi l'infra PostGIS (`pg_engine`…) et la clé de test fixe du coffre
+de secrets (SP-15e, ci-dessous)."""
 
+import gc
 import os
 import re
+import weakref
 import zlib
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
+from sqlalchemy import Engine, create_engine, event, text
 
-from app.db import make_session_factory
+from app.db import Base, core_table_names, make_session_factory
 from app.tile_proxy import clear_cache as _clear_tile_proxy_cache
 
 
@@ -49,6 +51,34 @@ os.environ.setdefault("CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED", "true")
 # L8 : preuve de travail de la soumission publique éteinte par défaut dans la suite (le flag est
 # réservé aux tests) ; tests/test_pow.py et test_collect_kit.py la rallument explicitement.
 os.environ.setdefault("CORE_PUBLIC_SUBMIT_POW_DISABLED", "1")
+
+from app.settings import reset_settings  # noqa: E402
+
+_original_setenv = pytest.MonkeyPatch.setenv
+_original_delenv = pytest.MonkeyPatch.delenv
+
+
+def _setenv_and_reset(self, name, value, prepend=None):
+    _original_setenv(self, name, value, prepend)
+    reset_settings()
+
+
+def _delenv_and_reset(self, name, raising=True):
+    _original_delenv(self, name, raising)
+    reset_settings()
+
+
+# CORE-06 : get_settings() est mis en cache par processus ; un monkeypatch.setenv/delenv
+# doit être vu immédiatement, comme quand chaque site relisait os.environ.
+pytest.MonkeyPatch.setenv = _setenv_and_reset
+pytest.MonkeyPatch.delenv = _delenv_and_reset
+
+
+@pytest.fixture(autouse=True)
+def _fresh_settings():
+    reset_settings()
+    yield
+    reset_settings()
 
 
 _WRITE_GUARDED = re.compile(r"^(/v1)?/(configs/(?!.*/rollback)[^/]+(/[^/]+)?|items/[^/]+)$")
@@ -236,3 +266,82 @@ def _clear_verified_callers():
     limiter._verified.clear()
     yield
     limiter._verified.clear()
+
+
+@pytest.fixture(scope="session")
+def _core_schema(pg_engine_with_procrastinate_schema):
+    """CORE-05 : schéma du cœur posé une fois par session (create_all, patron des fixtures pg_*
+    existantes ; l'aller-retour des migrations a ses propres tests). Rejouable : create_all ne
+    crée que l'absent. Après une migration qui modifie une table existante, recréer la base
+    (DROP/CREATE DATABASE gs_v1_core) : create_all n'altère jamais une table (piège SP-42)."""
+    engine = pg_engine_with_procrastinate_schema
+    core_table_names()  # enregistre tous les modèles sur Base.metadata
+    Base.metadata.create_all(engine)
+    with engine.connect() as conn:
+        procrastinate = (
+            conn.execute(
+                text(
+                    "SELECT tablename FROM pg_tables WHERE schemaname = 'public' "
+                    "AND tablename LIKE 'procrastinate\\_%'"
+                )
+            )
+            .scalars()
+            .all()
+        )
+    tables = [t.name for t in Base.metadata.sorted_tables] + list(procrastinate)
+    # Un TRUNCATE de ~100 tables coûte ~0,5 s (E/S) : on ne vide que les tables non vides.
+    probe = text(
+        " UNION ALL ".join(f"SELECT '{t}' WHERE EXISTS (SELECT 1 FROM \"{t}\")" for t in tables)
+    )
+    truncate = (probe, tables)
+    return engine, truncate
+
+
+@pytest.fixture()
+def core_db(_core_schema, test_db_url, monkeypatch):
+    """CORE-05 : base PostGIS vierge pour un test (remplace sqlite+pysqlite:///:memory:)."""
+    engine, truncate = _core_schema
+    probe, _ = truncate
+    with engine.begin() as conn:
+        dirty = conn.execute(probe).scalars().all()
+        if dirty:
+            conn.execute(
+                text("TRUNCATE " + ", ".join(f'"{t}"' for t in dirty) + " RESTART IDENTITY CASCADE")
+            )
+    monkeypatch.setenv("DATABASE_URL", test_db_url)
+    opened: weakref.WeakSet[Engine] = weakref.WeakSet()
+
+    def _track(connection):
+        opened.add(connection.engine)
+
+    # Chaque create_app()/make_engine() du test ouvre son propre pool : sans dispose(), des
+    # centaines de tests épuisent max_connections du conteneur de test.
+    pids: set[int] = set()
+
+    def _track_pid(dbapi_connection, _record):
+        pids.add(dbapi_connection.info.backend_pid)
+
+    event.listen(Engine, "engine_connect", _track)
+    event.listen(Engine, "connect", _track_pid)
+    try:
+        yield test_db_url
+    finally:
+        event.remove(Engine, "engine_connect", _track)
+        event.remove(Engine, "connect", _track_pid)
+        gc.collect()  # une Session non fermée rend sa connexion au pool au ramasse-miettes
+        for other in list(opened):
+            if other is not engine:
+                other.dispose()
+        # Une connexion encore « idle in transaction » (session fuitée par le test) bloquerait le
+        # TRUNCATE du test suivant : on ne coupe QUE les connexions ouvertes par ce test, dans ce
+        # processus (jamais celles d'une autre session sur la base partagée).
+        if pids:
+            with engine.begin() as conn:
+                conn.execute(
+                    text(
+                        "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                        "WHERE pid = ANY(:pids) AND datname = current_database() "
+                        "AND state = 'idle in transaction'"
+                    ),
+                    {"pids": list(pids)},
+                )

@@ -75,11 +75,19 @@ mais est écrasé au changement de préréglage. Au-delà de 16 Go, relever d'ab
 ## Après l'installation
 
 - **Santé** : `GET /health` ; `docker compose ps` doit montrer les services `healthy`.
+- **Configuration validée au démarrage** : le cœur et le worker lisent toutes leurs variables une
+  seule fois (`core/app/settings.py`) et refusent de démarrer sur une valeur mal typée (booléen
+  inconnu, entier négatif…) ou, hors `CORE_ENV=development`, sur une valeur d'exemple
+  `ChangezMoi…` de `.env.example`. Le message nomme la variable, jamais sa valeur.
 - **Montée de version** : [runbook](../runbooks/2026-10-17-montee-de-version.md)
   (sauvegarde, nouveau tag, vérification, retour arrière).
 - **Sauvegarde / restauration** : [runbook](../runbooks/2026-07-24-restauration-sauvegardes.md).
 - **Alertes d'exploitation** : [astreinte](../runbooks/2026-10-17-astreinte-alertes.md).
-- **Haute disponibilité** : [runbook](../runbooks/2026-10-12-haute-disponibilite-bornee.md).
+- **Un seul réplica du cœur est supporté en 1.0** (décision CORE-08). Plusieurs réplicas
+  fonctionnent (limiteur partagé, migrations verrouillées, MCP sans état) mais restent une
+  **préversion hors support** : l'anti-rejeu de la preuve de travail, les baux SSE, les points
+  de reprise de pipeline et plusieurs caches sont propres à chaque processus. La HA supportée est
+  post-1.0 ; état actuel : [runbook HA bornée](../runbooks/2026-10-12-haute-disponibilite-bornee.md).
 - **Keycloak existant** : [`deploy/keycloak/README.md`](../../deploy/keycloak/README.md).
 - **Mode démo public** (lecture seule) : `CORE_READ_ONLY_MODE=true`.
 - **Souveraineté** : `CORE_EXTERNAL_BASEMAPS_ENABLED=false` retire les fonds de carte tiers.

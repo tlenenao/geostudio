@@ -556,6 +556,8 @@ services:
       sh -c "python -m scripts.ensure_procrastinate_schema &&
              exec python -m procrastinate --app app.jobs.app worker -c ${CORE_WORKER_CONCURRENCY:-2} --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q ingestion,search,cdc,etl,tileset3d,terrain3d,raster,appexport,harvest,dataexport"
     environment:
+      # CORE-06 : même défaut que `core` — ce process valide Settings au démarrage (valeurs d'exemple).
+      CORE_ENV: ${CORE_ENV:-}
       DATABASE_URL: postgresql+psycopg://gis:${PG_PASSWORD}@pgbouncer:6432/gis
       S3_ENDPOINT_URL: http://minio:9000
       # Hôte public du stockage pour les liens signés remis à un navigateur ou à un
@@ -776,6 +778,8 @@ services:
     cpus: ${EXPORT_WORKER_CPUS:-1}
     pids_limit: ${EXPORT_WORKER_PIDS_LIMIT:-2048}
     environment:
+      # CORE-06 : même défaut que `core` — ce process valide Settings au démarrage (valeurs d'exemple).
+      CORE_ENV: ${CORE_ENV:-}
       DATABASE_URL: postgresql+psycopg://gis:${PG_PASSWORD}@pgbouncer:6432/gis
       S3_ENDPOINT_URL: http://minio:9000
       # Hôte public du stockage pour les liens signés remis à un navigateur ou à un
@@ -842,6 +846,8 @@ services:
     pids_limit: ${CDC_WORKER_PIDS_LIMIT:-512}
     command: python -m app.cdc.main
     environment:
+      # CORE-06 : même défaut que `core` — ce process valide Settings au démarrage (valeurs d'exemple).
+      CORE_ENV: ${CORE_ENV:-}
       CDC_DATABASE_URL: postgresql://gis:${PG_PASSWORD}@postgis:5432/gis
       S3_ENDPOINT_URL: http://minio:9000
       S3_ACCESS_KEY: ${MINIO_USER}

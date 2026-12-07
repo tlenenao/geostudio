@@ -22,9 +22,9 @@ from app.users.repository import get_or_create_user
 
 
 @pytest.fixture()
-def client(monkeypatch):
+def client(core_db, monkeypatch):
     monkeypatch.setenv("CORE_ETL_ENABLED", "true")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:

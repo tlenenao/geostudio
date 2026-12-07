@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user, get_current_user_optional
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.extensions import repository as repo
 from app.extensions.schemas import ExtensionCreate, ExtensionPatch
 from app.roles.guards import has_privilege, require_privilege
@@ -41,7 +43,7 @@ def register_extension(
 ):
     require_privilege(session, user, Privilege.ADMIN_EXTENSIONS_MANAGE.value)
     if repo.get_extension(session, tenant_id=user.tenant_id, extension_id=body.id):
-        raise HTTPException(status_code=409, detail="extension already registered")
+        raise ApiError(409, ErrorCode.EXTENSION_ALREADY_REGISTERED, "extension already registered")
     ext = repo.create_extension(
         session,
         tenant_id=user.tenant_id,
@@ -83,7 +85,7 @@ def patch_extension(
     require_privilege(session, user, Privilege.ADMIN_EXTENSIONS_MANAGE.value)
     ext = repo.get_extension(session, tenant_id=user.tenant_id, extension_id=extension_id)
     if not ext:
-        raise HTTPException(status_code=404, detail="extension not found")
+        raise ApiError(404, ErrorCode.EXTENSION_NOT_FOUND, "extension not found")
     fields = body.model_dump(exclude_unset=True)
     if "defaultSize" in fields:
         fields["default_size"] = fields.pop("defaultSize")
@@ -123,7 +125,7 @@ def delete_extension(
     require_privilege(session, user, Privilege.ADMIN_EXTENSIONS_MANAGE.value)
     ext = repo.get_extension(session, tenant_id=user.tenant_id, extension_id=extension_id)
     if not ext:
-        raise HTTPException(status_code=404, detail="extension not found")
+        raise ApiError(404, ErrorCode.EXTENSION_NOT_FOUND, "extension not found")
     repo.delete_extension(session, ext)
     write_audit(
         session,

@@ -7,7 +7,6 @@ seulement) — mêmes fonctions internes qu'un admin enregistrant une collection
 
 import datetime
 import math
-import os
 import re
 import uuid
 from collections.abc import Callable, Iterator
@@ -56,6 +55,7 @@ from app.ingestion.parsers import (
 from app.items import repository as items_repo
 from app.quotas.service import check_quota_or_raise
 from app.relations.service import check_rows
+from app.settings import get_settings
 from app.sharing.authorization import can
 from app.sharing.geo_limits import resolve_geo_limits
 from app.sql_ident import quote_ident
@@ -535,7 +535,7 @@ def run_import(
     # isHostedCoreUrl() (même fichier) compare cette URL au coreUrl versionné
     # du shell pour décider d'attacher le jeton d'auth (piège SP-24 C1) ;
     # sans /v1 ici, une collection non publique redeviendrait illisible.
-    core_base_url = os.environ.get("CORE_BASE_URL", "http://localhost:8200") + "/v1"
+    core_base_url = get_settings().core_base_url + "/v1"
     item = items_repo.create_item(
         session,
         tenant_id=tenant_id,

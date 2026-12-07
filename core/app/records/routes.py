@@ -3,7 +3,7 @@
 collection. Aucun accès SQL propre : liste/détail passent par les mêmes fonctions que
 /items (authentifié, can()) et /public/items (anonyme : publié seulement)."""
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
@@ -14,6 +14,8 @@ from app.collections.introspection import TableNotFound, UnsupportedTable
 from app.collections.routes import get_introspector, get_readable_collection
 from app.db import get_session
 from app.dcat.routes import _resolve_bbox_degrading, _resolve_tenant, get_bbox_provider
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.features.routes import get_rls_scope
 from app.items import repository as items_repo
 from app.items.service import get_item_service
@@ -34,7 +36,7 @@ def _base(request: Request) -> str:
 
 def _check_catalog(catalog_id: str) -> None:
     if catalog_id != serializers.CATALOG_ID:
-        raise HTTPException(status_code=404, detail="unknown catalog")
+        raise ApiError(404, ErrorCode.UNKNOWN_CATALOG, "unknown catalog")
 
 
 @router.get("/records")
@@ -88,7 +90,7 @@ def list_records(
     try:
         box = parse_bbox_floats(bbox)  # None si absent
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=f"invalid bbox: {exc}") from exc
+        raise ApiError(400, ErrorCode.INVALID_BBOX, f"invalid bbox: {exc}") from exc
     if user is None:
         result = items_repo.list_published_items(
             session,
@@ -147,11 +149,11 @@ def get_record(
             session, item_id=record_id, tenant_id=DEFAULT_TENANT_SLUG
         )
         if item is None or item.contentStatus == "deprecated":
-            raise HTTPException(status_code=404, detail="record not found")
+            raise ApiError(404, ErrorCode.RECORD_NOT_FOUND, "record not found")
     else:
         item = get_item_service(session, item_id=record_id, user=user)
         if item.resourceType not in items_repo.PUBLIC_KINDS:
-            raise HTTPException(status_code=404, detail="record not found")
+            raise ApiError(404, ErrorCode.RECORD_NOT_FOUND, "record not found")
     return JSONResponse(serializers.record(base=_base(request), item=item), media_type=GEOJSON)
 
 

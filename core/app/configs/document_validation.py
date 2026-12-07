@@ -14,9 +14,10 @@ from urllib.parse import urlparse
 
 import celpy
 from celpy.celparser import CELParseError
-from fastapi import HTTPException
 
 from app.configs.schemas import BuilderConfig, LayoutItem, MapConfig
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 
 _CEL_ENV = celpy.Environment()
 
@@ -198,4 +199,4 @@ def document_warnings(config: BuilderConfig) -> list[str]:
 def validate_document(config: BuilderConfig) -> None:
     errs = document_warnings(config)
     if errs:
-        raise HTTPException(status_code=422, detail="; ".join(errs))
+        raise ApiError(422, ErrorCode.INVALID_CONFIG_DOCUMENT, "; ".join(errs))

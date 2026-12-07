@@ -8,9 +8,11 @@ from app.roles.repository import list_roles
 from app.tenants.repository import get_or_create_default_tenant
 
 
-def test_a_fresh_tenant_gets_its_four_built_in_roles_on_first_authenticated_call(monkeypatch):
+def test_a_fresh_tenant_gets_its_four_built_in_roles_on_first_authenticated_call(
+    core_db, monkeypatch
+):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     app = create_app()

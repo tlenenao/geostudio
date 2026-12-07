@@ -11,7 +11,7 @@ from app.main import create_app
 PYPROJECT = Path(__file__).resolve().parent.parent / "pyproject.toml"
 
 
-def test_openapi_contract():
+def test_openapi_contract(core_db):
     schema = TestClient(create_app()).get("/openapi.json").json()
     assert schema["info"]["version"] == tomllib.loads(PYPROJECT.read_text())["project"]["version"]
     assert "Authentification" in schema["info"]["description"]
@@ -27,7 +27,7 @@ def test_openapi_contract():
     assert untagged == []
 
 
-def test_runtime_version_falls_back_to_pyproject_never_dev(monkeypatch):
+def test_runtime_version_falls_back_to_pyproject_never_dev(core_db, monkeypatch):
     """SHELL-19 : la barre d'état affiche /v1/me.version ; sans GEOSTUDIO_VERSION elle
     affichait « vdev »."""
     from app.main import _core_version, create_app

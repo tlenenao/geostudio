@@ -8,13 +8,13 @@ un httpx.AsyncClient brut suffit, pas besoin du SDK client `mcp` (deuxième
 dépendance client pour un seul appelant)."""
 
 import json
-import os
 import uuid
 from typing import Any
 
 import httpx
 
 from app.copilot.tools_allowlist import ALLOWED_MCP_TOOL_NAMES
+from app.settings import get_settings
 
 __all__ = [
     "ALLOWED_MCP_TOOL_NAMES",
@@ -53,10 +53,8 @@ def loopback_base_url() -> str:
     le process lui-même). Repli sur `CORE_BASE_URL` quand elle n'est pas
     définie, pour ne pas casser un dev déjà configuré.
     """
-    internal = os.environ.get("CORE_INTERNAL_BASE_URL")
-    if internal:
-        return internal
-    return os.environ["CORE_BASE_URL"]
+    s = get_settings()
+    return s.core_internal_base_url or s.core_base_url
 
 
 class McpLoopbackSession:
@@ -115,7 +113,7 @@ class McpLoopbackSession:
         # Serveur sans état (CORE_MCP_STATELESS, ARC-32) : pas d'id de session, chaque requête
         # est autonome ; le contrôle d'id ne vaut donc que quand le serveur en émet un.
         self._session_id = response.headers.get("mcp-session-id")
-        if not self._session_id and os.environ.get("CORE_MCP_STATELESS", "false").lower() != "true":
+        if not self._session_id and not get_settings().core_mcp_stateless:
             raise McpLoopbackError("MCP initialize did not return a session id")
         notify = await self._client.post(
             "/mcp",

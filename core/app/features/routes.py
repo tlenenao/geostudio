@@ -5,11 +5,10 @@ un fake et un scope nul ; le vrai chemin est PostGIS-only."""
 
 import functools
 import json
-import os
 from contextlib import contextmanager
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
 from opentelemetry import metrics
 from pydantic import BaseModel
@@ -60,7 +59,8 @@ from app.collections.sensitive import (
 from app.configs.geo_limits_dep import get_request_geo_limits
 from app.configs.guest_access import GuestActor, get_share_link_actor
 from app.db import get_session
-from app.errors import ValidationHTTPException
+from app.error_codes import ErrorCode
+from app.errors import ApiError, ValidationHTTPException
 from app.features.etag import feature_etag, if_match_satisfied
 from app.features.repository import CursorError, FilterError, _property_columns
 from app.features.validation import validate_for_write
@@ -70,6 +70,7 @@ from app.i18n_core import with_default_tz
 from app.ogc_crs import SUPPORTED_EPSG, crs_uri
 from app.roles.guards import has_privilege, require_privilege
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.sharing.authorization import can
 from app.sharing.geo_limits import refuse_if_geo_limited
 
@@ -531,7 +532,9 @@ def list_features(
     except DBAPIError as exc:
         if getattr(exc.orig, "sqlstate", None) != "57014":  # query_canceled
             raise
-        raise HTTPException(status_code=503, detail="query timed out; narrow the filter") from exc
+        raise ApiError(
+            503, ErrorCode.QUERY_TIMED_OUT_NARROW_THE_FILTER, "query timed out; narrow the filter"
+        ) from exc
     if out_srid is not None:
         response.headers["Content-Crs"] = f"<{crs_uri(out_srid)}>"
     body: dict = {"type": "FeatureCollection", "features": page.features}
@@ -550,16 +553,16 @@ def get_duckdb_connection_factory():  # overridé en test
 
     def factory():
         return open_connection(
-            endpoint_url=os.environ["S3_ENDPOINT_URL"],
-            access_key=os.environ["S3_ACCESS_KEY"],
-            secret_key=os.environ["S3_SECRET_KEY"],
+            endpoint_url=get_settings().required("s3_endpoint_url"),
+            access_key=get_settings().required("s3_access_key"),
+            secret_key=get_settings().required("s3_secret_key"),
         )
 
     return factory
 
 
 def get_analytics_base_uri():  # overridé en test (pointe un répertoire tmp_path local)
-    bucket = os.environ.get("S3_CDC_BUCKET", "geostudio-cdc")
+    bucket = get_settings().s3_cdc_bucket
     return f"s3://{bucket}/cdc"
 
 
@@ -730,7 +733,7 @@ EXPORT_FORMATS_ITEMS = {"csv", "xlsx", "geojson", "gpkg"}
 # Export de collection : synchrone jusqu'à CORE_EXPORT_SYNC_MAX, puis job (écriture en
 # flux, analytics/export.py). Ce plafond-ci borne l'export en mémoire du moissonnage
 # (harvest/routes.py l'importe : un seul réglage, REV-283c).
-EXPORT_ITEMS_CAP = int(os.environ.get("CORE_EXPORT_ITEMS_MAX", "100000"))
+EXPORT_ITEMS_CAP = get_settings().core_export_items_max
 
 
 def get_export_job_starter():  # câblé dans main.py (app.dataexport) : pas d'arête vers le haut
@@ -801,8 +804,10 @@ def export_collection_items(
             ) from exc
         if cursor is None and page.number_matched is not None:
             if page.number_matched_lower_bound or page.number_matched > job_max:
-                raise HTTPException(
-                    status_code=413, detail="too many entities matched, refine your filters"
+                raise ApiError(
+                    413,
+                    ErrorCode.TOO_MANY_ENTITIES_MATCHED_REFINE_YOUR_FILTERS,
+                    "too many entities matched, refine your filters",
                 )
             if page.number_matched > sync_max:
                 job_id = start_job(
@@ -825,8 +830,10 @@ def export_collection_items(
                 )
         features.extend(page.features)
         if len(features) > sync_max:
-            raise HTTPException(
-                status_code=413, detail="too many entities matched, refine your filters"
+            raise ApiError(
+                413,
+                ErrorCode.TOO_MANY_ENTITIES_MATCHED_REFINE_YOUR_FILTERS,
+                "too many entities matched, refine your filters",
             )
         cursor = page.next_cursor
         if cursor is None:
@@ -966,7 +973,7 @@ def get_single_feature(
             else feature
         )
     if feature is None or projected is None:
-        raise HTTPException(status_code=404, detail="feature not found")
+        raise ApiError(404, ErrorCode.FEATURE_NOT_FOUND, "feature not found")
     # ETag sur la vue de stockage : If-Match reste valable d'un CRS à l'autre.
     response.headers["ETag"] = feature_etag(feature)
     if out_srid is not None:
@@ -983,10 +990,12 @@ def _enforce_if_match(session, repo, view_info, fid, if_match):
     repo.lock_feature(session, view_info, fid=fid)
     current = repo.get_feature(session, view_info, fid=fid)
     if current is None:
-        raise HTTPException(status_code=404, detail="feature not found")
+        raise ApiError(404, ErrorCode.FEATURE_NOT_FOUND, "feature not found")
     if not if_match_satisfied(if_match, feature_etag(current)):
-        raise HTTPException(
-            status_code=412, detail="precondition failed: the feature changed since it was read"
+        raise ApiError(
+            412,
+            ErrorCode.PRECONDITION_FAILED_THE_FEATURE_CHANGED_SINCE_IT_WAS_READ,
+            "precondition failed: the feature changed since it was read",
         )
 
 
@@ -1000,8 +1009,10 @@ def _raise_if_outside_geo_limit(exc: DBAPIError) -> None:
     """WITH CHECK de la policy `geo_limit` (GAP-27) : SQLSTATE 42501 sur une
     écriture dont la géométrie sort de la limite de l'appelant → 403 explicite."""
     if getattr(exc.orig, "sqlstate", None) == "42501":
-        raise HTTPException(
-            status_code=403, detail="outside_geo_limit: geometry is outside your geographic limit"
+        raise ApiError(
+            403,
+            ErrorCode.OUTSIDE_GEO_LIMIT_GEOMETRY_IS_OUTSIDE_YOUR_GEOGRAPHIC_LIMIT,
+            "outside_geo_limit: geometry is outside your geographic limit",
         ) from exc
 
 
@@ -1015,9 +1026,9 @@ def _get_writable(session, user, collection_id):
         kind="collection",
         actor_is_admin=user.acts_as_admin(),
     ):
-        raise HTTPException(status_code=403, detail="write access required")
+        raise ApiError(403, ErrorCode.WRITE_ACCESS_REQUIRED, "write access required")
     if not col.editable:
-        raise HTTPException(status_code=403, detail="collection is not editable")
+        raise ApiError(403, ErrorCode.COLLECTION_IS_NOT_EDITABLE, "collection is not editable")
     return col
 
 
@@ -1069,7 +1080,11 @@ def create_feature(
         if replay:
             fid = (claimed.result or {}).get("fid")
             if fid is None:  # réservation sans résultat : ne peut pas être committée
-                raise HTTPException(status_code=409, detail="idempotent operation in progress")
+                raise ApiError(
+                    409,
+                    ErrorCode.IDEMPOTENT_OPERATION_IN_PROGRESS,
+                    "idempotent operation in progress",
+                )
             response.status_code = 200
             response.headers["Idempotent-Replay"] = "true"
             response.headers["Location"] = str(
@@ -1089,8 +1104,10 @@ def create_feature(
             _set_etag(response, session, repo, info, fid)
         after = _snapshot(session, repo, info, fid)
     except IntegrityError as exc:
-        raise HTTPException(
-            status_code=409, detail="feature conflicts with an existing row"
+        raise ApiError(
+            409,
+            ErrorCode.FEATURE_CONFLICTS_WITH_AN_EXISTING_ROW,
+            "feature conflicts with an existing row",
         ) from exc
     except DBAPIError as exc:
         _raise_if_outside_geo_limit(exc)
@@ -1220,14 +1237,16 @@ def _replace(
     except IntegrityError as exc:
         # Même réponse qu'à la création : une collision avec une ligne cachée par une
         # limite géographique est indiscernable d'une collision avec une ligne visible.
-        raise HTTPException(
-            status_code=409, detail="feature conflicts with an existing row"
+        raise ApiError(
+            409,
+            ErrorCode.FEATURE_CONFLICTS_WITH_AN_EXISTING_ROW,
+            "feature conflicts with an existing row",
         ) from exc
     except DBAPIError as exc:
         _raise_if_outside_geo_limit(exc)
         raise
     if not ok:
-        raise HTTPException(status_code=404, detail="feature not found")
+        raise ApiError(404, ErrorCode.FEATURE_NOT_FOUND, "feature not found")
     history.record_change(
         session,
         tenant_id=col.tenant_id,
@@ -1277,9 +1296,11 @@ def restore_feature_version(
         session, tenant_id=col.tenant_id, collection_id=col.id, fid=fid, version_id=version_id
     )
     if version is None:
-        raise HTTPException(status_code=404, detail="version not found")
+        raise ApiError(404, ErrorCode.VERSION_NOT_FOUND, "version not found")
     if version.after is None:
-        raise HTTPException(status_code=409, detail="a deletion cannot be restored")
+        raise ApiError(
+            409, ErrorCode.A_DELETION_CANNOT_BE_RESTORED, "a deletion cannot be restored"
+        )
     hidden = (
         frozenset() if not unmask_for_owner(masked, user, col) else frozenset(col.sensitive_fields)
     )
@@ -1336,7 +1357,7 @@ def remove_feature(
     with rls(session, col.tenant_id):
         ok = repo.delete_feature(session, info, fid=fid)
     if not ok:
-        raise HTTPException(status_code=404, detail="feature not found")
+        raise ApiError(404, ErrorCode.FEATURE_NOT_FOUND, "feature not found")
     history.record_change(
         session,
         tenant_id=col.tenant_id,

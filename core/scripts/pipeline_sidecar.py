@@ -48,6 +48,9 @@ def main(argv: list[str] | None = None) -> int:
     # Actif par défaut côté sidecar desktop, jamais côté cœur (design §3) ; posé au niveau du
     # process, pas dans create_sidecar_app (REV-328).
     os.environ["CORE_PIPELINE_FILE_IO_ENABLED"] = "true"
+    from app.settings import reset_settings
+
+    reset_settings()  # le cache a pu être rempli par les imports de app.* (CORE-06)
 
     app = create_sidecar_app(base_uri=base_uri, token=token)
 

@@ -10,7 +10,6 @@ Constraints)."""
 
 import hashlib
 import logging
-import os
 from datetime import UTC, datetime
 
 from sqlalchemy import select
@@ -41,6 +40,7 @@ from app.job_errors import INTERNAL_ERROR_MESSAGE
 from app.jobs import app
 from app.jobs.common import notify_best_effort, resolve_owner_user
 from app.jobs.common import session_factory as _session_factory
+from app.settings import get_settings
 from app.sharing.authorization import can
 from app.sharing.geo_limits import resolve_geo_limits
 from app.sharing.repository import share_recipient_ids
@@ -115,10 +115,10 @@ def _analytics_base_uri() -> str:
     # same fallback) — S3_CDC_BUCKET_BASE_URI is the test seam that points
     # run_collection_aggregate at local-disk GeoParquet fixtures instead of
     # a real S3/MinIO endpoint (see test_alert_jobs.py's `env` fixture).
-    override = os.environ.get("S3_CDC_BUCKET_BASE_URI")  # test seam, local-disk fixtures
+    override = get_settings().s3_cdc_bucket_base_uri  # test seam, local-disk fixtures
     if override:
         return override
-    bucket = os.environ.get("S3_CDC_BUCKET", "geostudio-cdc")
+    bucket = get_settings().s3_cdc_bucket
     return f"s3://{bucket}/cdc"
 
 
@@ -201,9 +201,9 @@ def _measure_value(session, *, user: User, payload: AlertRulePayload) -> float:
     masked_fields = masked_fields_for(session, user, col)
 
     conn = open_connection(
-        endpoint_url=os.environ["S3_ENDPOINT_URL"],
-        access_key=os.environ["S3_ACCESS_KEY"],
-        secret_key=os.environ["S3_SECRET_KEY"],
+        endpoint_url=get_settings().required("s3_endpoint_url"),
+        access_key=get_settings().required("s3_access_key"),
+        secret_key=get_settings().required("s3_secret_key"),
     )
     try:
         try:
@@ -395,9 +395,9 @@ def evaluate_alert_task(evaluation_id: str, tenant_id: str) -> None:
             value = _measure_value(session, user=user, payload=payload)
 
             conn = open_connection(
-                endpoint_url=os.environ["S3_ENDPOINT_URL"],
-                access_key=os.environ["S3_ACCESS_KEY"],
-                secret_key=os.environ["S3_SECRET_KEY"],
+                endpoint_url=get_settings().required("s3_endpoint_url"),
+                access_key=get_settings().required("s3_access_key"),
+                secret_key=get_settings().required("s3_secret_key"),
             )
             try:
                 condition_holds = evaluate_condition(conn, payload.condition.expr, value)

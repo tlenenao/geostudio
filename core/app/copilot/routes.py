@@ -24,6 +24,8 @@ from app.copilot.mcp_loopback import McpLoopbackError, McpLoopbackSession
 from app.copilot.mcp_token import McpTokenError, mcp_token_subject
 from app.copilot.tools_allowlist import ALLOWED_MCP_TOOL_NAMES, COPILOT_WRITE_TOOL_NAMES
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.users.models import User
 
 router = APIRouter()
@@ -251,19 +253,37 @@ def _fence_tool_result(text: str) -> str:
 def _llm_failure(exc: Exception) -> HTTPException:
     """j11-005 : toute panne du fournisseur LLM devient un 502/504 lisible."""
     if isinstance(exc, EgressBlockedError):
-        return HTTPException(502, f"garde d'egress LLM : cible bloquée ({exc})")
+        return ApiError(
+            502,
+            ErrorCode.GARDE_D_EGRESS_LLM_CIBLE_BLOQU_E,
+            f"garde d'egress LLM : cible bloquée ({exc})",
+        )
     if isinstance(exc, httpx.TimeoutException):
-        return HTTPException(504, "Le fournisseur LLM n'a pas répondu à temps.")
+        return ApiError(
+            504,
+            ErrorCode.LE_FOURNISSEUR_LLM_N_A_PAS_R_PONDU_TEMPS,
+            "Le fournisseur LLM n'a pas répondu à temps.",
+        )
     if isinstance(exc, httpx.HTTPStatusError):
         code = exc.response.status_code
         if code == 429:
-            return HTTPException(
-                502, "Le fournisseur LLM limite le débit (429) : réessayez plus tard."
+            return ApiError(
+                502,
+                ErrorCode.LE_FOURNISSEUR_LLM_LIMITE_LE_D_BIT_429_R_ESSAYEZ_PLUS_TARD,
+                "Le fournisseur LLM limite le débit (429) : réessayez plus tard.",
             )
-        return HTTPException(502, f"Le fournisseur LLM a répondu une erreur HTTP {code}.")
+        return ApiError(
+            502,
+            ErrorCode.LE_FOURNISSEUR_LLM_A_R_PONDU_UNE_ERREUR_HTTP,
+            f"Le fournisseur LLM a répondu une erreur HTTP {code}.",
+        )
     if isinstance(exc, httpx.HTTPError):
-        return HTTPException(502, "Le fournisseur LLM est injoignable.")
-    return HTTPException(502, "Réponse du fournisseur LLM illisible.")
+        return ApiError(
+            502, ErrorCode.LE_FOURNISSEUR_LLM_EST_INJOIGNABLE, "Le fournisseur LLM est injoignable."
+        )
+    return ApiError(
+        502, ErrorCode.R_PONSE_DU_FOURNISSEUR_LLM_ILLISIBLE, "Réponse du fournisseur LLM illisible."
+    )
 
 
 async def _run_turn(
@@ -278,7 +298,7 @@ async def _run_turn(
     try:
         server_tools_raw = await mcp_session.list_tools()
     except McpLoopbackError as exc:
-        raise HTTPException(status_code=502, detail=f"MCP loopback failed: {exc}") from exc
+        raise ApiError(502, ErrorCode.MCP_LOOPBACK_FAILED, f"MCP loopback failed: {exc}") from exc
     server_tools = [t for t in server_tools_raw if t["name"] in ALLOWED_MCP_TOOL_NAMES]
     all_tools = server_tools + request.clientTools
 
@@ -299,13 +319,16 @@ async def _run_turn(
                 governance.resolve_provider, session, tenant_id, get_llm_provider
             )
     except governance.LlmQuotaExceeded as exc:
-        raise HTTPException(
-            status_code=429,
-            detail="Quota quotidien de jetons LLM atteint pour cette organisation.",
+        raise ApiError(
+            429,
+            ErrorCode.QUOTA_QUOTIDIEN_DE_JETONS_LLM_ATTEINT_POUR_CETTE_ORGANISATION,
+            "Quota quotidien de jetons LLM atteint pour cette organisation.",
         ) from exc
     except (ValueError, KeyError) as exc:  # D23-11 : fournisseur non/mal configuré
-        raise HTTPException(
-            status_code=503, detail="Le fournisseur LLM n'est pas configuré."
+        raise ApiError(
+            503,
+            ErrorCode.LE_FOURNISSEUR_LLM_N_EST_PAS_CONFIGUR,
+            "Le fournisseur LLM n'est pas configuré.",
         ) from exc
 
     for _ in range(MAX_TOOL_ITERATIONS):
@@ -379,7 +402,9 @@ async def _run_turn(
             try:
                 result = await mcp_session.call_tool(tc.name, tc.arguments)
             except McpLoopbackError as exc:
-                raise HTTPException(status_code=502, detail=f"MCP loopback failed: {exc}") from exc
+                raise ApiError(
+                    502, ErrorCode.MCP_LOOPBACK_FAILED, f"MCP loopback failed: {exc}"
+                ) from exc
             messages.append(
                 {
                     "role": "tool",
@@ -434,16 +459,18 @@ async def _run_confirmed_write(
     confirm: ConfirmWrite, mcp_session: McpLoopbackSession, tools_called: list[str], user_id: str
 ) -> CopilotTurnResponse:
     if confirm.name not in ALLOWED_MCP_TOOL_NAMES or confirm.name not in COPILOT_WRITE_TOOL_NAMES:
-        raise HTTPException(status_code=422, detail="Outil d'écriture non autorisé.")
+        raise ApiError(422, ErrorCode.OUTIL_D_CRITURE_NON_AUTORIS, "Outil d'écriture non autorisé.")
     try:
         verify_confirmation(confirm.confirmToken, user_id, confirm.name, confirm.arguments)
     except ConfirmTokenError as exc:
-        raise HTTPException(status_code=403, detail=f"Confirmation refusée : {exc}.") from exc
+        raise ApiError(
+            403, ErrorCode.CONFIRMATION_REFUS_E, f"Confirmation refusée : {exc}."
+        ) from exc
     tools_called.append(confirm.name)
     try:
         result = await mcp_session.call_tool(confirm.name, confirm.arguments)
     except McpLoopbackError as exc:
-        raise HTTPException(status_code=502, detail=f"MCP loopback failed: {exc}") from exc
+        raise ApiError(502, ErrorCode.MCP_LOOPBACK_FAILED, f"MCP loopback failed: {exc}") from exc
     label = "échec" if result.is_error else "effectué"
     return CopilotTurnResponse(reply=f"{confirm.name} {label} : {result.text}", clientOps=[])
 
@@ -461,11 +488,12 @@ async def copilot_turn(
         # PyJWKClient : requête HTTP synchrone possible -> hors boucle (c02-010).
         token_subject = await anyio.to_thread.run_sync(mcp_token_subject, body.mcpToken)
     except McpTokenError as exc:
-        raise HTTPException(status_code=401, detail="Jeton MCP invalide.") from exc
+        raise ApiError(401, ErrorCode.JETON_MCP_INVALIDE, "Jeton MCP invalide.") from exc
     if token_subject != user.oidc_sub:
-        raise HTTPException(
-            status_code=403,
-            detail="Le jeton MCP ne correspond pas à l'utilisateur authentifié.",
+        raise ApiError(
+            403,
+            ErrorCode.LE_JETON_MCP_NE_CORRESPOND_PAS_L_UTILISATEUR_AUTHENTIFI,
+            "Le jeton MCP ne correspond pas à l'utilisateur authentifié.",
         )
 
     mcp_session = McpLoopbackSession(body.mcpToken)
@@ -489,8 +517,10 @@ async def copilot_turn(
         )
     except TimeoutError as exc:
         outcome = "timeout"
-        raise HTTPException(
-            status_code=504, detail="Le copilote a mis trop de temps à répondre."
+        raise ApiError(
+            504,
+            ErrorCode.LE_COPILOTE_A_MIS_TROP_DE_TEMPS_R_PONDRE,
+            "Le copilote a mis trop de temps à répondre.",
         ) from exc
     except Exception:  # AUD-103 : toute exception (pas seulement HTTPException) est un échec
         outcome = "error"

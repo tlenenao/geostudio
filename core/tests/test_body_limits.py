@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """AUD-153 : le corps d'une soumission publique est refusé AVANT le parsing multipart."""
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+
+pytestmark = pytest.mark.usefixtures("core_db")
 
 
 def _client(monkeypatch):
@@ -24,6 +27,7 @@ def test_oversized_public_submit_is_413_before_parsing(monkeypatch):
     )
     assert resp.status_code == 413
     assert "submission too large" in resp.json()["detail"]
+    assert resp.json()["code"] == "body_too_large"
 
 
 def test_public_submit_without_length_is_411(monkeypatch):
@@ -38,3 +42,4 @@ def test_public_submit_without_length_is_411(monkeypatch):
         headers={"Content-Type": "multipart/form-data; boundary=b"},
     )
     assert resp.status_code == 411
+    assert resp.json()["code"] == "length_required"

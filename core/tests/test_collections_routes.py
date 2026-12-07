@@ -16,6 +16,15 @@ from app.tenants.models import Tenant
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
+
+def _no_count():
+    return lambda session, table_name: None
+
+
+def _no_extent():
+    return lambda session, info, tenant_id: None
+
+
 INCIDENTS = TableInfo(
     table_name="incidents",
     pk_column="id",
@@ -56,8 +65,8 @@ class _FakeS3Client:
 
 
 @pytest.fixture()
-def env():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def env(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -89,6 +98,9 @@ def env():
             yield session
 
     app.dependency_overrides[db.get_session] = override_session
+    # PostGIS : la table de l'introspecteur factice n'existe pas (SQLite : None).
+    app.dependency_overrides[collections_routes.get_feature_counter] = _no_count
+    app.dependency_overrides[collections_routes.get_extent_provider] = _no_extent
     app.dependency_overrides[collections_routes.get_introspector] = lambda: fake_introspector
     ddl_calls: list[str] = []
     app.dependency_overrides[collections_routes.get_ddl_applier] = lambda: (
@@ -140,7 +152,7 @@ def test_register_and_get(env):
     assert r.status_code == 201
     body = r.json()
     assert body["id"] == "incidents" and body["geometryType"] == "Point"
-    assert body["featureCount"] is None  # hors PostgreSQL (SQLite) : pas de vrai COUNT(*)
+    assert body["featureCount"] is None  # compteur neutralisé (table factice)
     assert ddl_calls == ["incidents"]  # la RLS est appliquée à l'enregistrement
     assert client.get("/v1/collections/incidents").status_code == 200
 
@@ -159,6 +171,9 @@ def test_list_collections_is_paginated(env):
             columns=[],
         )
 
+    # PostGIS : la table de l'introspecteur factice n'existe pas (SQLite : None).
+    app.dependency_overrides[collections_routes.get_feature_counter] = _no_count
+    app.dependency_overrides[collections_routes.get_extent_provider] = _no_extent
     app.dependency_overrides[collections_routes.get_introspector] = lambda: introspector_for_many
 
     for i in range(150):
@@ -247,6 +262,9 @@ def test_denylist_short_circuits_before_introspection(env):
         calls.append(table_name)
         raise TableNotFound(table_name)
 
+    # PostGIS : la table de l'introspecteur factice n'existe pas (SQLite : None).
+    app.dependency_overrides[collections_routes.get_feature_counter] = _no_count
+    app.dependency_overrides[collections_routes.get_extent_provider] = _no_extent
     app.dependency_overrides[collections_routes.get_introspector] = lambda: spying_introspector
     r = client.post("/v1/collections", json={"tableName": "items"})
     assert r.status_code == 400
@@ -275,6 +293,9 @@ def test_denylist_postgis_system_tables_short_circuits_before_introspection(env)
         calls.append(table_name)
         raise TableNotFound(table_name)
 
+    # PostGIS : la table de l'introspecteur factice n'existe pas (SQLite : None).
+    app.dependency_overrides[collections_routes.get_feature_counter] = _no_count
+    app.dependency_overrides[collections_routes.get_extent_provider] = _no_extent
     app.dependency_overrides[collections_routes.get_introspector] = lambda: spying_introspector
     for table in ("spatial_ref_sys", "geometry_columns", "geography_columns"):
         r = client.post("/v1/collections", json={"tableName": table})
@@ -479,6 +500,9 @@ def test_schema_endpoint_404_when_backing_table_gone(env):
     def gone_introspector(session, table_name):
         raise TableNotFound(table_name)
 
+    # PostGIS : la table de l'introspecteur factice n'existe pas (SQLite : None).
+    app.dependency_overrides[collections_routes.get_feature_counter] = _no_count
+    app.dependency_overrides[collections_routes.get_extent_provider] = _no_extent
     app.dependency_overrides[collections_routes.get_introspector] = lambda: gone_introspector
     r = client.get("/v1/collections/incidents/schema")
     assert r.status_code == 404
@@ -497,6 +521,9 @@ def test_schema_endpoint_409_when_backing_table_unsupported(env):
     def unsupported_introspector(session, table_name):
         raise UnsupportedTable("no geometry column")
 
+    # PostGIS : la table de l'introspecteur factice n'existe pas (SQLite : None).
+    app.dependency_overrides[collections_routes.get_feature_counter] = _no_count
+    app.dependency_overrides[collections_routes.get_extent_provider] = _no_extent
     app.dependency_overrides[collections_routes.get_introspector] = lambda: unsupported_introspector
     r = client.get("/v1/collections/incidents/schema")
     assert r.status_code == 409
@@ -692,7 +719,7 @@ def test_list_collections_accepts_q_param_without_error(env):
         s.commit()
     resp = client.get("/v1/collections?q=commun")
     assert resp.status_code == 200
-    # SQLite (route de test) : repli ILIKE, "commun" est une sous-chaîne de "Communes".
+    # PostGIS : recherche hybride (trigram + vecteur, RRF) ; "commun" trouve "Communes".
     assert [c["title"] for c in resp.json()["collections"]] == ["Communes"]
 
     # Preuve que `q` est bien câblé jusqu'à list_visible_collections (et pas
@@ -726,6 +753,9 @@ def test_candidates_lists_registrable_and_unsupported_excludes_core_and_register
         raise TableNotFound(table_name)
 
     app.dependency_overrides[collections_routes.get_table_lister] = lambda: fake_lister
+    # PostGIS : la table de l'introspecteur factice n'existe pas (SQLite : None).
+    app.dependency_overrides[collections_routes.get_feature_counter] = _no_count
+    app.dependency_overrides[collections_routes.get_extent_provider] = _no_extent
     app.dependency_overrides[collections_routes.get_introspector] = lambda: fake_introspector_2
 
     r = client.get("/v1/collections/candidates")
@@ -1054,7 +1084,7 @@ def test_sensitive_fields_hidden_from_fiche_and_schema_without_privilege(env):
     assert all(c["sensitiveFields"] == [] for c in listed)
 
 
-def test_get_collection_for_read_lifts_visibility_only_with_the_privilege():
+def test_get_collection_for_read_lifts_visibility_only_with_the_privilege(core_db):
     """REV-185 : porteur de admin.collections.manage = lecture d'une collection
     privée non partagée ; sans le privilège (ou anonyme) = 404 non-fuyant."""
     from fastapi import HTTPException
@@ -1065,7 +1095,7 @@ def test_get_collection_for_read_lifts_visibility_only_with_the_privilege():
     from app.users.models import User
     from app.users.repository import set_user_role
 
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:

@@ -21,6 +21,7 @@ from app.jobs import app
 from app.jobs.common import session_factory as _session_factory
 from app.security.service import compute_csp_allowlist
 from app.security.traefik_render import render_dynamic_conf
+from app.settings import get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +36,7 @@ def refresh_csp_dynamic_conf_task(timestamp: int) -> None:
     # échec toutes les 5 min (AUD-030). En compose, le volume crée le dossier.
     if not os.path.isdir(os.path.dirname(CSP_DYNAMIC_CONF_PATH)):
         return
-    mode = os.environ.get("CORE_CSP_MODE", "report-only")
+    mode = get_settings().core_csp_mode
     factory = _session_factory()
     with request_scoped_session(factory) as session:
         allowlist = compute_csp_allowlist(session)

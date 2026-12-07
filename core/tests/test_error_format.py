@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 
 
-def test_unhandled_exception_returns_problem_json(monkeypatch):
+def test_unhandled_exception_returns_problem_json(core_db, monkeypatch):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     app = create_app()
 
@@ -32,7 +32,7 @@ def test_unhandled_exception_returns_problem_json(monkeypatch):
     assert "kaboom" not in response.text  # jamais fuiter le message interne
 
 
-def test_plain_http_exception_returns_problem_json(monkeypatch):
+def test_plain_http_exception_returns_problem_json(core_db, monkeypatch):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     client = TestClient(create_app())
     response = client.get("/v1/collections/does-not-exist/items/does-not-exist")
@@ -43,7 +43,7 @@ def test_plain_http_exception_returns_problem_json(monkeypatch):
     assert "errors" not in body  # pas de validation structurée sur ce chemin
 
 
-def test_validation_exception_carries_top_level_errors(monkeypatch):
+def test_validation_exception_carries_top_level_errors(core_db, monkeypatch):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     # get_duckdb_connection_factory (non overridé, pas de dependency_overrides
     # ici) exige ces trois variables ; open_connection() ne fait que poser de

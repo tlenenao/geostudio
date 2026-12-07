@@ -7,12 +7,13 @@ utilisateur. Une tuile écrasée sous la même clé S3 reste servie jusqu'à `_T
 ponytail: cache en mémoire par processus, borné en octets ; cache partagé si plusieurs réplicas
 doivent mutualiser."""
 
-import os
 import threading
 import time
 from collections import OrderedDict
 
 import httpx
+
+from app.settings import get_settings
 
 _TTL_S = 60.0
 _LOCK = threading.Lock()
@@ -25,17 +26,10 @@ class TileProxyBusyError(Exception):
     """Trop d'appels TiTiler simultanés : l'appelant répond 503."""
 
 
-def _int_env(name: str, default: int) -> int:
-    try:
-        return int(os.environ.get(name, "") or default)
-    except ValueError:
-        return default
-
-
 def _semaphore() -> threading.BoundedSemaphore:
     global _sem
     if _sem is None:
-        _sem = threading.BoundedSemaphore(max(1, _int_env("CORE_TILE_PROXY_CONCURRENCY", 16)))
+        _sem = threading.BoundedSemaphore(max(1, get_settings().core_tile_proxy_concurrency))
     return _sem
 
 
@@ -50,7 +44,7 @@ def clear_cache() -> None:
 
 def _store(key: tuple, content: bytes) -> None:
     global _cache_bytes
-    budget = _int_env("CORE_TILE_PROXY_CACHE_BYTES", 64 * 1024 * 1024)
+    budget = get_settings().core_tile_proxy_cache_bytes
     if len(content) > budget:
         return
     with _LOCK:

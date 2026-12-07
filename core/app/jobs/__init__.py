@@ -19,13 +19,13 @@ au démarrage du worker (et de `configure_task`) — voir
 `tests/test_jobs.py::test_import_paths_registers_all_domain_tasks`."""
 
 import contextlib
-import os
 from collections.abc import Iterator
 
 import procrastinate
 import psycopg_pool
 
 from app import observability
+from app.settings import get_settings, reject_example_values
 
 # Le worker réel (docker-compose.yml, `python -m procrastinate --app
 # app.jobs.app worker ...`) n'exécute jamais app.main/create_app() — la même
@@ -37,16 +37,18 @@ from app import observability
 # (_configured), donc sans risque même si create_app() l'appelle aussi dans
 # le même process (API + worker co-localisés, tests, etc.).
 observability.setup()
+# CORE-06 : le worker ne passe jamais par create_app() — même validation à l'import.
+reject_example_values(get_settings())
 
 
 def _conninfo() -> str:
-    # .get() avec repli, jamais os.environ[...] : ce module est importé
+    # repli jamais KeyError : ce module est importé
     # transitivement par app.main dans toute la suite de tests, y compris
     # les tests SQLite qui ne définissent jamais DATABASE_URL — un KeyError
     # ici casserait la collecte pytest entière. Le repli n'est jamais
     # utilisé pour de vrai (le worker/cœur déployés reçoivent toujours
     # DATABASE_URL via docker-compose).
-    database_url = os.environ.get("DATABASE_URL", "postgresql://localhost/geostudio_dev")
+    database_url = get_settings().database_url or "postgresql://localhost/geostudio_dev"
     return database_url.replace("postgresql+psycopg://", "postgresql://")
 
 
@@ -118,7 +120,7 @@ def open_sync_defer() -> Iterator[None]:
     # ponytail: pose le pool sur `_pool`/`_pool_args` (privés procrastinate) —
     # `open(pool=...)` marquerait le pool « externe » et `close()` ne le
     # libérerait plus ; à revoir à chaque montée de version de procrastinate."""
-    if not os.environ.get("DATABASE_URL", "").startswith("postgresql"):
+    if not (get_settings().database_url or "").startswith("postgresql"):
         # Process sans base Postgres (tests unitaires SQLite) : ouvrir un pool vers un
         # conninfo inutilisable ferait attendre chaque `defer` 30 s au lieu d'échouer.
         yield

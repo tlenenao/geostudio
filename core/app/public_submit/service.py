@@ -5,7 +5,6 @@ Datetimes naïfs UTC en base (convention du dépôt)."""
 import hashlib
 import hmac
 import logging
-import os
 import secrets
 import time
 import uuid
@@ -21,6 +20,7 @@ from app.notifications import repository as notifications_repo
 from app.outbox.emit import emit
 from app.public_submit.models import Submission, SubmissionFile, SubmissionToken
 from app.ratelimit.limiter import pg_long_hit
+from app.settings import get_settings
 from app.sharing.models import CollectionShare, GroupMember, share_active
 from app.upload_sniff import sniff_content_type  # noqa: F401  (liste blanche partagée, L8)
 
@@ -107,7 +107,7 @@ ip_limiter = HourlyLimiter(100, group="pubsub-ip:long")
 # ponytail: compteurs horaires par process ; le budget par minute partagé entre
 # répliques est celui de PgRateLimiter.
 token_limiter = HourlyLimiter(
-    int(os.environ.get("CORE_PUBLIC_SUBMIT_TOKEN_HOURLY_LIMIT") or 1000), group="pubsub-token:long"
+    get_settings().core_public_submit_token_hourly_limit, group="pubsub-token:long"
 )
 
 

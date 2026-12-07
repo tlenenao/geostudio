@@ -2,7 +2,7 @@
 """Routes REST du coffre de secrets (design SP-15e §6) — admin-only, ne
 retourne jamais une valeur déchiffrée, un ciphertext ou un nonce."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.roles.guards import require_any_privilege
 from app.roles.privileges import Privilege
 from app.secrets import crypto
@@ -51,7 +53,7 @@ def create_secret_route(
         [Privilege.ADMIN_SECRETS_MANAGE.value, Privilege.AUTOMATION_SECRETS_MANAGE.value],
     )
     if repo.get_secret_by_name(session, tenant_id=user.tenant_id, name=body.name):
-        raise HTTPException(status_code=409, detail="Un secret porte déjà ce nom.")
+        raise ApiError(409, ErrorCode.UN_SECRET_PORTE_D_J_CE_NOM, "Un secret porte déjà ce nom.")
     ciphertext, nonce = crypto.encrypt(body.payload.model_dump())
     try:
         secret = repo.create_secret(
@@ -76,7 +78,9 @@ def create_secret_route(
         # ciphertext ou un nonce", a promise chaining would risk breaking
         # the moment this exception reaches a traceback-capturing sink
         # (logs, Sentry/OTel) rather than just the HTTP response.
-        raise HTTPException(status_code=409, detail="Un secret porte déjà ce nom.") from None
+        raise ApiError(
+            409, ErrorCode.UN_SECRET_PORTE_D_J_CE_NOM, "Un secret porte déjà ce nom."
+        ) from None
     write_audit(
         session,
         tenant_id=user.tenant_id,
@@ -120,12 +124,12 @@ def delete_secret_route(
         session, tenant_id=user.tenant_id, secret_id=secret_id, user=user
     )
     if secret is None:
-        raise HTTPException(status_code=404, detail="secret not found")
+        raise ApiError(404, ErrorCode.SECRET_NOT_FOUND, "secret not found")
     name, kind = secret.name, secret.kind
     try:
         repo.delete_secret_unless_used(session, secret, user=user)
     except repo.SecretInUseError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from None
+        raise ApiError(409, ErrorCode.SECRET_IN_USE, str(exc)) from None
     write_audit(
         session,
         tenant_id=user.tenant_id,
@@ -156,9 +160,9 @@ def update_secret_route(
         session, tenant_id=user.tenant_id, secret_id=secret_id, user=user
     )
     if secret is None:
-        raise HTTPException(status_code=404, detail="secret not found")
+        raise ApiError(404, ErrorCode.SECRET_NOT_FOUND, "secret not found")
     if body.payload.kind != secret.kind:
-        raise HTTPException(status_code=422, detail="secret kind cannot change")
+        raise ApiError(422, ErrorCode.SECRET_KIND_CANNOT_CHANGE, "secret kind cannot change")
     secret.ciphertext, secret.nonce = crypto.encrypt(body.payload.model_dump())
     session.flush()
     session.refresh(secret)

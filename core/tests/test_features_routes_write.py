@@ -17,6 +17,15 @@ from app.main import create_app
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
+
+def _no_count():
+    return lambda session, table_name: None
+
+
+def _no_extent():
+    return lambda session, info, tenant_id: None
+
+
 INFO = TableInfo(
     table_name="incidents",
     pk_column="id",
@@ -91,8 +100,8 @@ class _FakeS3Client:
 
 
 @pytest.fixture()
-def env():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def env(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -124,6 +133,9 @@ def env():
             yield session
 
     app.dependency_overrides[db.get_session] = override_session
+    # PostGIS : la table de l'introspecteur factice n'existe pas (SQLite : None).
+    app.dependency_overrides[collections_routes.get_feature_counter] = _no_count
+    app.dependency_overrides[collections_routes.get_extent_provider] = _no_extent
     app.dependency_overrides[collections_routes.get_introspector] = lambda: fake_introspector
     app.dependency_overrides[collections_routes.get_ddl_applier] = lambda: (
         lambda session, table, tenant_id=None: None
@@ -133,7 +145,7 @@ def env():
     )
     fake_repo = make_fake_write_repo()
     app.dependency_overrides[features_routes.get_features_repo] = lambda: fake_repo
-    # SQLite ne connaît ni SET LOCAL ROLE ni set_config : neutraliser le scope.
+    # Dépôt factice : neutraliser le scope RLS (SET LOCAL ROLE, set_config).
     app.dependency_overrides[features_routes.get_rls_scope] = lambda: features_routes.null_rls_scope
     # remove_feature dépend de get_s3_client (cascade de suppression des
     # pièces jointes, Tâche 7 SP-40) — override par défaut pour tous les
