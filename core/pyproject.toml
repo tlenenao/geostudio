@@ -159,6 +159,7 @@ markers = [
     "playwright: nécessite le binaire Chromium (playwright install --with-deps chromium) ; skippé sinon",
     "strict_if_match: désactive l'injection implicite de `If-Match: *` du conftest (REV-383)",
     "docker: nécessite un démon Docker réel (build local de l'image, jamais un pull) ; skippé sinon",
+    "realservice: rejoue une op contre un vrai service conteneurisé (CORE_TEST_<NOM>_URL, scripts/ci/real-services.sh) ; skippé sinon, obligatoire sous CORE_REQUIRE_REAL_SERVICES=1",
 ]
 
 [tool.ruff]
