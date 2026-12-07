@@ -6,13 +6,17 @@ export const CORE_URL = process.env.CORE_URL ?? "http://localhost:8200";
 // Personas de rôle : créées par scripts/audit/seed-personas.sh (mode oidc).
 // En mode mock, il n'existe qu'un utilisateur admin implicite (`mockuser`).
 export const PERSONAS = {
-  admin: { username: "audit-admin", password: "Demo1234!" },
-  creator: { username: "audit-creator", password: "Demo1234!" },
-  analyst: { username: "audit-analyst", password: "Demo1234!" },
-  reader: { username: "audit-reader", password: "Demo1234!" },
+  admin: { username: "audit-admin", password: "Demo1234!Audit" },
+  creator: { username: "audit-creator", password: "Demo1234!Audit" },
+  analyst: { username: "audit-analyst", password: "Demo1234!Audit" },
+  reader: { username: "audit-reader", password: "Demo1234!Audit" },
 } as const;
 
 export type PersonaName = keyof typeof PERSONAS;
+
+// Client public des parcours API (grant password) : créé par scripts/audit/seed-personas.sh
+// sur la stack d'audit seulement. Le realm livré n'a ROPC sur aucun client (SEC-08).
+export const E2E_CLIENT_ID = "geostudio-e2e";
 
 export async function loginOidc(page: Page, persona: PersonaName): Promise<void> {
   const { username, password } = PERSONAS[persona];

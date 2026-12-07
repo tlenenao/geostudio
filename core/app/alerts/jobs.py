@@ -31,7 +31,12 @@ from app.collections.introspection_pg import introspect_table
 from app.collections.sensitive import masked_fields_for
 from app.configs import repository as configs_repo
 from app.configs.alert_condition import evaluate_condition
-from app.configs.schemas import AlertChannelEmail, AlertChannelWebhook, AlertRulePayload
+from app.configs.schemas import (
+    AlertChannelEmail,
+    AlertChannelWebhook,
+    AlertRulePayload,
+    render_message_template,
+)
 from app.db import request_scoped_session
 from app.i18n_core import format_local, tr, with_default_tz
 from app.items import repository as items_repo
@@ -268,13 +273,16 @@ def _measure_value(session, *, user: User, payload: AlertRulePayload) -> float:
 
 
 def _render_message(payload: AlertRulePayload, *, rule_name: str, value: float, state: str) -> str:
-    # Keyword shape (ruleName/value/state/datasetName) must stay in sync
-    # with AlertRulePayload._require_valid_message_template's save-time
-    # `.format(...)` probe in app.configs.schemas — that validator can't
-    # import this function (app.configs sits below app.alerts in the
-    # layers contract), so it re-derives the same call shape by hand.
-    return payload.messageTemplate.format(
-        ruleName=rule_name, value=value, state=state, datasetName=payload.datasetItemId
+    # REV-444 : même fonction que la sonde de validation ; un gabarit ancien
+    # refusé lève ValueError sans allocation (filet de _notify plus bas).
+    return render_message_template(
+        payload.messageTemplate,
+        {
+            "ruleName": rule_name,
+            "value": value,
+            "state": state,
+            "datasetName": payload.datasetItemId,
+        },
     )
 
 
@@ -555,7 +563,7 @@ def evaluate_alert_task(evaluation_id: str, tenant_id: str) -> None:
             except Exception:
                 # _notify itself already catches NotifyError per-channel and
                 # audits per-channel; this is the backstop for anything else
-                # (e.g. _render_message's `.format()` on a malformed
+                # (e.g. _render_message on a malformed
                 # template — save-time validation in
                 # AlertRulePayload._require_valid_message_template makes this
                 # unreachable for new rules, but pre-existing rules saved

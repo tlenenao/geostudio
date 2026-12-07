@@ -15,6 +15,8 @@
 # sonde de fraîcheur périmée) ou si DRILL_RTO_MAX_S (optionnel) est dépassé.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+# shellcheck source=scripts/lib/common.sh
+. scripts/lib/common.sh
 
 PROJECT="${DRILL_PROJECT:-arc1-drill}"
 OFF="${DRILL_PORT_OFFSET:-0}"
@@ -45,6 +47,7 @@ PG_PASSWORD=$PG_PASSWORD
 MINIO_USER=$MINIO_USER
 MINIO_PASSWORD=$MINIO_PASSWORD
 KC_PASSWORD=$KC_PASSWORD
+$(role_password_lines)
 DOMAIN=localhost
 CORE_AUTH_MODE=oidc
 CORE_ENV=
@@ -154,6 +157,7 @@ bk --user "$(id -u):$(id -g)" -v "$ARCHIVES:/backup/archives:ro" -v "$KEY:/key.t
   tar -xzf /tmp/restored.tar.gz -C /out'
 TS="$(ls -1 "$RESTORE_ROOT" | sort | tail -n 1)"
 [ -s "$RESTORE_ROOT/$TS/postgres.dump" ] || fail "archive sans postgres.dump"
+[ -s "$RESTORE_ROOT/$TS/keycloak.dump" ] || fail "archive sans keycloak.dump"
 # jq absent de l'hôte : on l'exécute dans l'image backup (qui l'embarque, backup.sh en dépend).
 bk -v "$RESTORE_ROOT/$TS:/r:ro" --entrypoint jq "$BK_IMAGE" -e '.realm == "geostudio"' /r/keycloak-realm.json >/dev/null 2>&1 \
   || fail "archive sans export du realm geostudio"

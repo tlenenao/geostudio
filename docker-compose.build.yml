@@ -17,6 +17,12 @@ services:
   core:
     image: geostudio-core:local
     build: ./core
+  db-init:
+    image: geostudio-core:local
+    build: ./core
+  keycloak-db-check:
+    image: geostudio-core:local
+    build: ./core
   worker:
     image: geostudio-core:local
     build: ./core

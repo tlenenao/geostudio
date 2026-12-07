@@ -25,6 +25,7 @@ exit 0
 
 _FAKE_PSQL = """#!/bin/sh
 echo "psql $*" >> "$FAKE_BIN_LOG"
+case "$*" in *pg_database*) echo 1; exit 0 ;; esac
 case "$*" in *-At*) printf '%s' "${FAKE_REFS:-}" ;; esac
 exit 0
 """
@@ -223,3 +224,31 @@ def test_restore_sh_ignores_jobs_whose_source_is_purged_by_design(tmp_path, fake
     assert "'pending','running','cancel_requested'" in sql
     assert "interval '7 days'" in sql
     assert "<> 'done'" not in sql
+
+
+def test_restore_sh_restores_keycloak_into_its_own_database_as_its_role(tmp_path, fake_bin_path):
+    """SEC-02/OPS-15 : keycloak.dump va dans la base `keycloak`, propriété du rôle `keycloak`."""
+    restore_dir = tmp_path / "archive"
+    restore_dir.mkdir()
+    (restore_dir / "postgres.dump").write_bytes(b"fake-dump")
+    (restore_dir / "keycloak.dump").write_bytes(b"fake-kc-dump")
+
+    result, log = _run_restore(tmp_path, fake_bin_path, restore_dir)
+
+    assert result.returncode == 0, result.stderr
+    line = next(
+        ln for ln in log.splitlines() if "keycloak.dump" in ln and ln.startswith("pg_restore")
+    )
+    assert "-d keycloak" in line and "--role=keycloak" in line
+
+
+def test_restore_sh_accepts_a_v02_archive_without_keycloak_dump(tmp_path, fake_bin_path):
+    restore_dir = tmp_path / "archive"
+    restore_dir.mkdir()
+    (restore_dir / "postgres.dump").write_bytes(b"fake-dump")
+
+    result, log = _run_restore(tmp_path, fake_bin_path, restore_dir)
+
+    assert result.returncode == 0, result.stderr
+    assert "-d keycloak" not in log
+    assert "keycloak-move-db.sh" in result.stdout

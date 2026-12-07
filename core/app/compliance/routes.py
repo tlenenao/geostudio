@@ -20,6 +20,12 @@ from app.audit.models import AuditLog
 from app.audit.retention import row_to_dict
 from app.audit.writer import write_audit
 from app.auth.dependency import forbid_api_key, get_current_user
+from app.compliance.accounts import (
+    AccountErasedError,
+    AccountLockoutError,
+    disable_user,
+    enable_user,
+)
 from app.compliance.export import export_user_data
 from app.compliance.models import PurgeReceipt
 from app.compliance.service import (
@@ -85,6 +91,63 @@ def erase_user(
         raise ApiError(409, ErrorCode.USER_ALREADY_ERASED, "user already erased") from exc
     except AnonymizationLockoutError as exc:
         raise ApiError(409, ErrorCode.ANONYMIZATION_LOCKOUT, str(exc)) from exc
+
+
+def _account_state(target: User) -> dict[str, str | None]:
+    return {
+        "id": target.id,
+        "disabledAt": target.disabled_at.isoformat() if target.disabled_at else None,
+    }
+
+
+@router.post("/users/{user_id}/disable", dependencies=[Depends(forbid_api_key)])
+def disable_account(
+    user_id: str,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session, scope="function"),
+) -> dict[str, str | None]:
+    """SEC-05 : désactive un compte et révoque clés d'API, liens, jetons et webhooks."""
+    require_privilege(session, user, Privilege.ADMIN_USERS_MANAGE.value)
+    if user_id == user.id:
+        raise ApiError(
+            409, ErrorCode.CANNOT_DISABLE_YOUR_OWN_ACCOUNT, "cannot disable your own account"
+        )
+    try:
+        target = disable_user(
+            session, tenant_id=user.tenant_id, user_id=user_id, actor_id=user.id, source="admin"
+        )
+    except LookupError as exc:
+        raise ApiError(
+            404, ErrorCode.USER_NOT_FOUND_IN_THIS_TENANT, "user not found in this tenant"
+        ) from exc
+    except AccountLockoutError as exc:
+        raise ApiError(409, ErrorCode.CANNOT_LEAVE_THE_TENANT_WITHOUT_AN_ADMIN, str(exc)) from exc
+    except AccountErasedError as exc:
+        raise ApiError(409, ErrorCode.USER_ALREADY_ERASED, "user already erased") from exc
+    session.commit()
+    return _account_state(target)
+
+
+@router.post("/users/{user_id}/enable", dependencies=[Depends(forbid_api_key)])
+def enable_account(
+    user_id: str,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session, scope="function"),
+) -> dict[str, str | None]:
+    """SEC-05 : lève la désactivation ; aucun identifiant révoqué n'est restauré."""
+    require_privilege(session, user, Privilege.ADMIN_USERS_MANAGE.value)
+    try:
+        target = enable_user(
+            session, tenant_id=user.tenant_id, user_id=user_id, actor_id=user.id, source="admin"
+        )
+    except LookupError as exc:
+        raise ApiError(
+            404, ErrorCode.USER_NOT_FOUND_IN_THIS_TENANT, "user not found in this tenant"
+        ) from exc
+    except AccountErasedError as exc:
+        raise ApiError(409, ErrorCode.USER_ALREADY_ERASED, "user already erased") from exc
+    session.commit()
+    return _account_state(target)
 
 
 class PurgeConfirmRequest(BaseModel):

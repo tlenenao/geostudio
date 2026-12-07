@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.test_install_script import _FAKE_JQ
+
 REPO = Path(__file__).resolve().parents[2]
 
 _FAKE_DOCKER = r"""#!/bin/sh
@@ -18,6 +20,7 @@ case "$*" in
   *"run --rm --no-deps --entrypoint /usr/local/bin/backup.sh backup"*)
     echo "[backup] archive chiffrée: /archives/20261206T100000Z.tar.gz.age"
     exit "${FAKE_BACKUP_RC:-0}" ;;
+  *"run --rm keycloak-db-check"*) exit "${FAKE_KC_CHECK_RC:-0}" ;;
   *"ps -a --services"*)
     echo "ps-profiles=${COMPOSE_PROFILES:-}" >> "$FAKE_BIN_LOG"
     for svc in ${FAKE_PS_SERVICES:-}; do echo "$svc"; done; exit "${FAKE_PS_RC:-0}" ;;
@@ -25,6 +28,22 @@ case "$*" in
   *" up -d"*) exit "${FAKE_UP_RC:-0}" ;;
   *"exec -T core python"*) exit "${FAKE_HEALTH_RC:-0}" ;;
   *" pull"*) exit "${FAKE_PULL_RC:-0}" ;;
+  *"exec -T keycloak"*)
+    cat > /dev/null 2>&1 < /dev/null
+    if [ -n "${FAKE_KC_FAIL_ON:-}" ]; then
+      case "$*" in *"$FAKE_KC_FAIL_ON"*) echo "${FAKE_KC_FAIL_MSG:-boom}" >&2; exit 1 ;; esac
+    fi
+    case "$*" in
+      *"get client-scopes"*) echo '[{"id":"kc-admin-api-id","name":"kc-admin-api"}]' ;;
+      *"get clients"*) echo '[{"id":"sync-client-id"}]' ;;
+      *"/executions -r"*)
+        cfg='"authenticationConfig":"cfg-id"'
+        [ "${FAKE_KC_OTP_INCOMPLETE:-0}" = "1" ] && cfg='"authenticationConfig":null'
+        echo "[{\"displayName\":\"geostudio admin OTP\",\"requirement\":\"CONDITIONAL\"},{\"displayName\":\"Condition - user role\",\"requirement\":\"REQUIRED\",${cfg}},{\"displayName\":\"OTP Form\",\"requirement\":\"REQUIRED\"}]" ;;
+      *"get authentication/flows"*) echo '[{"alias":"geostudio browser"}]' ;;
+    esac
+    exit "${FAKE_KC_RC:-0}" ;;
+  *"psql -U gis -d gis -Atc"*) echo "${FAKE_GIS_REALM:-0}"; exit 0 ;;
   *"alembic current"*)
     if [ "${FAKE_ALEMBIC_BEHIND:-0}" = "1" ]; then echo "0210"; else echo "0219 (head)"; fi
     exit 0 ;;
@@ -65,6 +84,8 @@ def upgrade_workdir(tmp_path):
     ):
         (work / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO / rel, work / rel)
+    mover = work / "scripts/keycloak-move-db.sh"
+    mover.write_text('#!/bin/sh\necho "keycloak-move-db $*" >> "$FAKE_BIN_LOG"\n')
     (work / ".env").write_text("GEOSTUDIO_VERSION=v0.2.0\nPG_PASSWORD=x\n")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -73,6 +94,7 @@ def upgrade_workdir(tmp_path):
         ("curl", _FAKE_CURL),
         ("cosign", _FAKE_COSIGN),
         ("sleep", "#!/bin/sh\nexit 0\n"),
+        ("jq", _FAKE_JQ),
     ):
         path = bin_dir / name
         path.write_text(body)
@@ -233,6 +255,7 @@ def test_upgrade_rerun_after_a_failure_after_up_keeps_the_pre_upgrade_backup(upg
         "GEOSTUDIO_VERSION=v0.2.0" in result.stderr
         and "20261206T100000Z.tar.gz.age" in result.stderr
     )
+    assert "git checkout v0.2.0" in result.stderr and "--abandon" in result.stderr
     assert "GEOSTUDIO_VERSION=v0.4.0" in env
     # Réussite de la relance : marqueur levé.
     result, log, _ = _run(upgrade_workdir, "v0.4.0")
@@ -395,3 +418,150 @@ def test_legacy_profile_map_covers_every_profiled_service():
     text = (REPO / "scripts/lib/common.sh").read_text()
     for name, profile in profiled.items():
         assert f"{name}) p={profile} ;;" in text or f'{name}) p="{profile}" ;;' in text, name
+
+
+def test_upgrade_moves_legacy_keycloak_data_before_the_stack_restarts(upgrade_workdir):
+    result, log, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_CHECK_RC="3")
+    assert result.returncode == 0, result.stderr
+    assert "keycloak-move-db --yes" in log
+    assert log.index(" pull") < log.index("keycloak-move-db") < log.index("up -d --remove-orphans")
+
+
+def test_upgrade_does_not_move_keycloak_data_on_a_v04_instance(upgrade_workdir):
+    result, log, _ = _run(upgrade_workdir, "v0.4.0")
+    assert result.returncode == 0, result.stderr
+    assert "keycloak-move-db" not in log
+
+
+def test_upgrade_generates_the_role_passwords_a_pre_v04_env_lacks(upgrade_workdir):
+    work, _ = upgrade_workdir
+    (work / ".env").write_text(
+        "GEOSTUDIO_VERSION=v0.2.0\nPG_PASSWORD=x\nPG_APP_PASSWORD=ChangezMoiApp0\nKC_DB_PASSWORD=keep-me\n"
+    )
+    result, log, env = _run(upgrade_workdir, "v0.4.0")
+    assert result.returncode == 0, result.stderr
+    values = dict(line.split("=", 1) for line in env if "=" in line)
+    for var in (
+        "PG_APP_PASSWORD",
+        "PG_MIGRATOR_PASSWORD",
+        "PG_CDC_PASSWORD",
+        "PG_MONITOR_PASSWORD",
+    ):
+        assert len(values[var]) >= 32 and values[var].isalnum(), var
+    assert values["KC_DB_PASSWORD"] == "keep-me"
+
+
+@pytest.mark.parametrize(
+    ("afrom", "gis_realm", "dropped"),
+    [
+        ("v0.2.0", "1", True),
+        ("v0.4.0", "1", False),
+        ("v0.2.0", "0", False),
+        ("v0.2.0", "", False),  # sortie vide : jamais de DROP
+        ("v0.2.0", "ERROR: boom", False),  # sortie non numérique : jamais de DROP
+    ],
+)
+def test_upgrade_abandon_drops_the_keycloak_db_only_when_gis_still_has_the_realm(
+    upgrade_workdir, afrom, gis_realm, dropped
+):
+    work, _ = upgrade_workdir
+    (work / ".upgrade-in-progress").write_text(f"from={afrom}\ntarget=v0.5.0\nbackup=x\n")
+    result, log, _ = _run(upgrade_workdir, "--abandon", FAKE_GIS_REALM=gis_realm)
+    assert result.returncode == 0, result.stderr
+    assert ("DROP DATABASE IF EXISTS keycloak" in log) is dropped
+    if afrom.startswith("v0.2") and not dropped:
+        assert "base 'keycloak' conservée" in result.stderr
+
+
+def test_upgrade_hardens_the_realm_after_the_stack_is_up(upgrade_workdir):
+    result, log, _ = _run(upgrade_workdir, "v0.4.0")
+    assert result.returncode == 0, result.stderr
+    for step in (
+        "update realms/geostudio -s sslRequired=external",
+        "create roles -r geostudio -s name=geostudio-admin",
+        "update realms/geostudio -s browserFlow=geostudio browser",
+        "clients/sync-client-id/default-client-scopes/kc-admin-api-id",
+    ):
+        assert step in log, step
+    assert log.index("alembic current") < log.index("sslRequired=external")
+
+
+def test_upgrade_fails_and_keeps_the_marker_when_the_realm_hardening_fails(upgrade_workdir):
+    work, _ = upgrade_workdir
+    result, _, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_RC="1")
+    assert result.returncode == 1
+    assert "Durcissement du realm Keycloak en échec" in result.stderr
+    assert (work / ".upgrade-in-progress").exists()
+
+
+@pytest.mark.parametrize(
+    "failing_step",
+    [
+        "update realms/geostudio -s sslRequired",  # 1re étape de sync_realm_hardening
+        "get authentication/flows -r",  # étape intermédiaire d'ensure_admin_mfa_flow
+        "update clients/sync-client-id -r",  # rotation du secret du client de synchro
+    ],
+)
+def test_upgrade_fails_when_an_intermediate_realm_step_fails(upgrade_workdir, failing_step):
+    """Revue T10 I1 : dans un `if !`/`&&`, bash ignore `set -e` dans les fonctions ; une étape
+    intermédiaire en échec doit quand même faire échouer la montée."""
+    work, _ = upgrade_workdir
+    result, _, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_FAIL_ON=failing_step)
+    assert result.returncode == 1, result.stdout
+    assert "Realm Keycloak durci" not in result.stdout
+    assert (work / ".upgrade-in-progress").exists()
+
+
+def test_upgrade_tolerates_only_an_existing_admin_role(upgrade_workdir):
+    ok, _, _ = _run(
+        upgrade_workdir,
+        "v0.4.0",
+        FAKE_KC_FAIL_ON="create roles",
+        FAKE_KC_FAIL_MSG="Role with name geostudio-admin already exists [Conflict]",
+    )
+    assert ok.returncode == 0, ok.stderr
+    ko, _, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_FAIL_ON="create roles")
+    assert ko.returncode == 1
+
+
+def test_upgrade_rerun_fails_on_a_half_created_admin_otp_flow(upgrade_workdir):
+    """Re-revue T10-12 I1 : relance après un passage interrompu (sous-flux créé, condition non
+    configurée) : rc 1, marqueur conservé, jamais « durci »."""
+    work, _ = upgrade_workdir
+    result, log, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_OTP_INCOMPLETE="1")
+    assert result.returncode == 1, result.stdout
+    assert "Sous-flux OTP admin incomplet" in result.stderr
+    assert "Realm Keycloak durci" not in result.stdout
+    assert "browserFlow=geostudio browser" not in log
+    assert (work / ".upgrade-in-progress").exists()
+
+
+def test_upgrade_tolerates_only_an_already_granted_view_users_role(upgrade_workdir):
+    ok, _, _ = _run(
+        upgrade_workdir,
+        "v0.4.0",
+        FAKE_KC_FAIL_ON="--rolename view-users",
+        FAKE_KC_FAIL_MSG="already exists [Conflict]",
+    )
+    assert ok.returncode == 0, ok.stderr
+    ko, _, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_FAIL_ON="--rolename view-users")
+    assert ko.returncode == 1
+
+
+def test_upgrade_does_not_tolerate_a_mere_conflict_on_the_admin_role(upgrade_workdir):
+    """Re-revue T10-12 m1 : seul « already exists » est toléré."""
+    ko, _, _ = _run(
+        upgrade_workdir, "v0.4.0", FAKE_KC_FAIL_ON="create roles", FAKE_KC_FAIL_MSG="Duplicate key"
+    )
+    assert ko.returncode == 1
+
+
+def test_upgrade_grants_the_admin_otp_role_to_core_admin_subs(upgrade_workdir):
+    """Revue T10 m4 : sans le rôle, l'OTP admin reste inerte sur une instance montée."""
+    work, _ = upgrade_workdir
+    with (work / ".env").open("a") as env:
+        env.write("CORE_ADMIN_SUBS=sub-a, sub-b\n")
+    result, log, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_FAIL_ON="--uid sub-b")
+    assert result.returncode == 0, result.stderr
+    assert "add-roles -r geostudio --uid sub-a --rolename geostudio-admin" in log
+    assert "Rôle geostudio-admin non attribué à sub-b" in result.stderr

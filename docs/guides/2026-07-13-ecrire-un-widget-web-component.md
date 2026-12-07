@@ -56,8 +56,11 @@ point de départ.
   vers une collection hors de cette liste est rejetée, HTTP 400). Ce n'est
   **pas** une sandbox, voir « Le contrat de confiance ».
 - `sdkVersion` : version du contrat DOM (défaut et seule valeur acceptée : `1`).
-- `integrity` (facultatif, recommandé) : condensat SRI de votre module
-  (`sha256-`, `sha384-` ou `sha512-` + base64). Le navigateur refuse
+- `integrity` (**obligatoire** depuis la v0.4, SEC-09) : condensat SRI de votre module
+  (`sha256-`, `sha384-` ou `sha512-` + base64 ; le condensat décodé doit faire 32, 48 ou
+  64 octets selon l'algorithme, sinon l'enregistrement est refusé). Une extension
+  enregistrée sans `integrity` avant la v0.4 continue de se charger mais ne peut plus
+  être réactivée ni modifiée sans en recevoir un (voir le `CHANGELOG`). Le navigateur refuse
   d'exécuter un fichier dont le condensat diffère : un fichier remplacé chez
   votre hébergeur ne s'exécute plus. Calcul :
   `openssl dgst -sha384 -binary widget.js | openssl base64 -A`. Le serveur doit
@@ -136,9 +139,9 @@ span.style.color = "var(--gs-color-text, #0f172a)";
 
 ## Hébergement et CORS
 
-Sans `integrity`, votre module JS est chargé par un `import()` dynamique **cross-origin**
-(avec `integrity` : balise `<script type="module" crossorigin>`, mêmes règles CORS)
-(votre domaine, pas celui du shell). Le navigateur applique les règles CORS
+Votre module JS est chargé par une balise `<script type="module" crossorigin>` munie de son
+`integrity` (une extension héritée sans `integrity` l'est encore par un `import()` dynamique),
+toujours **cross-origin** (votre domaine, pas celui du shell). Le navigateur applique les règles CORS
 à ce chargement : votre serveur doit répondre avec un en-tête
 `Access-Control-Allow-Origin` qui autorise l'origine du shell (`*` convient
 pour un widget public). Sans cet en-tête, le chargement échoue silencieusement

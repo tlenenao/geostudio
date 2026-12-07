@@ -1,3 +1,4 @@
+# ruff: noqa: E501  (faux `docker` en shell : lignes longues)
 # SPDX-License-Identifier: Apache-2.0
 """Comportement de scripts/install.sh (spec 2026-09-14, volet C.1).
 
@@ -33,6 +34,9 @@ if [ "$1" = "compose" ]; then
   while [ "$1" = "-f" ] || [ "$1" = "--profile" ]; do shift; shift; done
   case "$1" in
     run)
+      if printf '%s' "$*" | grep -q "keycloak-db-check"; then
+        [ "${FAKE_KC_LEGACY:-0}" = "1" ] && exit 3
+      fi
       if printf '%s' "$*" | grep -q "age-keygen"; then
         echo "# created: 2026-12-06T00:00:00Z"
         echo "# public key: age1fakepublickey0123456789"
@@ -55,6 +59,9 @@ if [ "$1" = "compose" ]; then
       service="$1"
       shift
       if [ "$service" = "keycloak" ]; then
+        if [ -n "${FAKE_KC_FAIL_ON:-}" ]; then
+          case "$*" in *"$FAKE_KC_FAIL_ON"*) echo "boom" >&2; exit 1 ;; esac
+        fi
         # Authentification kcadm via `sh -c` (Keycloak 26 : mot de passe lu
         # sur stdin par le shell du conteneur, passé par KC_CLI_PASSWORD).
         if [ "$1" = "sh" ]; then
@@ -69,7 +76,9 @@ if [ "$1" = "compose" ]; then
             ;;
           get)
             resource="$3"
-            if [ "$resource" = "clients" ]; then
+            if printf '%s' "$*" | grep -q "clientId=geostudio-identity-sync"; then
+              { [ "${FAKE_KC_SYNC_CLIENT_EXISTS:-0}" = "1" ] || grep -q "kcadm.sh create clients" "$FAKE_BIN_LOG" 2>/dev/null; } && echo '[{"id":"sync-client-id"}]' || echo "[]"
+            elif [ "$resource" = "clients" ]; then
               if [ "${FAKE_KC_SHELL_CLIENT_MISSING:-0}" = "1" ]; then
                 echo "[]"
               else
@@ -77,10 +86,24 @@ if [ "$1" = "compose" ]; then
               fi
             elif [ "$resource" = "client-scopes" ]; then
               if [ "${FAKE_KC_MCP_WRITE_EXISTS:-0}" = "1" ]; then
-                echo '[{"id":"existing-mcp-write-id","name":"mcp:write"}]'
+                echo '[{"id":"existing-mcp-write-id","name":"mcp:write"},{"id":"kc-admin-api-id","name":"kc-admin-api"}]'
               else
-                echo "[]"
+                echo '[{"id":"kc-admin-api-id","name":"kc-admin-api"}]'
               fi
+            elif [ "$resource" = "authentication/flows" ]; then
+              if [ "${FAKE_KC_FLOW_EXISTS:-0}" = "1" ]; then
+                echo '[{"alias":"geostudio browser"}]'
+              else
+                echo '[{"alias":"browser"}]'
+              fi
+            elif printf '%s' "$resource" | grep -q "^authentication/flows/.*/executions$"; then
+              if [ "${FAKE_KC_FLOW_EXISTS:-0}" = "1" ]; then
+                cfg='"authenticationConfig":"cfg-id"'
+                [ "${FAKE_KC_OTP_INCOMPLETE:-0}" = "1" ] && cfg='"authenticationConfig":null'
+                echo "[{\"id\":\"exec-admin\",\"displayName\":\"geostudio admin OTP\",\"requirement\":\"CONDITIONAL\"},{\"displayName\":\"Condition - user role\",\"requirement\":\"REQUIRED\",${cfg}},{\"displayName\":\"OTP Form\",\"requirement\":\"REQUIRED\"}]"
+                exit 0
+              fi
+              echo '[{"id":"exec-forms","displayName":"geostudio browser forms"},{"id":"exec-user-otp","displayName":"geostudio browser Browser - Conditional OTP"}]'
             elif printf '%s' "$*" | grep -q "username=alice"; then
               echo "[{\"id\":\"alice-fake-id\"}]"
             elif printf '%s' "$*" | grep -q "username=bob"; then
@@ -108,7 +131,15 @@ if [ "$1" = "compose" ]; then
             if printf '%s' "$*" | grep -q "client-scopes"; then
               cat >/dev/null
               echo "mcp-write-fake-id"
+              exit 0
             fi
+            prev=""
+            for a in "$@"; do
+              if [ "$prev" = "-f" ] && [ "$a" = "-" ]; then
+                echo "STDIN_BODY: $(cat)" >> "$FAKE_BIN_LOG"
+              fi
+              prev="$a"
+            done
             exit 0
             ;;
           *)
@@ -164,6 +195,29 @@ elif filt == ".Self.DNSName // empty":
     print(value if value else "")
 elif filt == '.[] | select(.name == "mcp:write") | .id':
     print("\\n".join(s["id"] for s in data if s.get("name") == "mcp:write"))
+elif filt == '.[] | select(.name == "kc-admin-api") | .id':
+    print("\\n".join(s["id"] for s in data if s.get("name") == "kc-admin-api"))
+elif filt == '[.[].alias] | index("geostudio browser") != null':
+    print("true" if any(f.get("alias") == "geostudio browser" for f in data) else "false")
+elif filt == '[.[].displayName] | index("geostudio admin OTP") != null':
+    print("true" if any(f.get("displayName") == "geostudio admin OTP" for f in data) else "false")
+elif filt == 'any(.[]; .displayName == "geostudio admin OTP" and .requirement == "CONDITIONAL")':
+    ok = any(e.get("displayName") == "geostudio admin OTP" and e.get("requirement") == "CONDITIONAL" for e in data)
+    print("true" if ok else "false")
+elif filt == 'any(.[]; .displayName == "Condition - user role" and .requirement == "REQUIRED" and (.authenticationConfig // "") != "")':
+    ok = any(
+        e.get("displayName") == "Condition - user role"
+        and e.get("requirement") == "REQUIRED"
+        and e.get("authenticationConfig")
+        for e in data
+    )
+    print("true" if ok else "false")
+elif filt == 'any(.[]; .displayName == "OTP Form" and .requirement == "REQUIRED")':
+    ok = any(e.get("displayName") == "OTP Form" and e.get("requirement") == "REQUIRED" for e in data)
+    print("true" if ok else "false")
+elif filt == ".[] | select(.displayName == $n) | .id":
+    n = args[args.index("--arg") + 2]
+    print("\\n".join(e["id"] for e in data if e["displayName"] == n))
 else:
     sys.exit(f"fake jq: unsupported filter {filt!r}")
 """
@@ -197,11 +251,20 @@ def install_workdir(tmp_path):
     (work / "scripts/lib").mkdir()
     shutil.copy(REPO / "scripts/lib/common.sh", work / "scripts/lib/common.sh")
     shutil.copy(REPO / "scripts/verify-images.sh", work / "scripts/verify-images.sh")
+    mover = work / "scripts/keycloak-move-db.sh"
+    mover.write_text('#!/bin/sh\necho "keycloak-move-db $*" >> "$FAKE_BIN_LOG"\n')
     for name in ("docker-compose.yml", "docker-compose.prod.yml"):
         shutil.copy(REPO / name, work / name)
     text = ENV_EXAMPLE.read_text()
     for var in ("PG_PASSWORD", "MINIO_PASSWORD", "KC_PASSWORD"):
         text = re.sub(rf"^{var}=.*$", f"{var}=fixture-{var.lower()}-0123456789", text, flags=re.M)
+    # Un .env d'avant la v0.4 n'a pas les mots de passe des rôles Postgres séparés (SEC-02).
+    text = re.sub(
+        r"^(PG_APP|PG_MIGRATOR|PG_CDC|PG_MONITOR)_PASSWORD=.*\n|^KC_DB_PASSWORD=.*\n",
+        "",
+        text,
+        flags=re.M,
+    )
     (work / ".env").write_text(text)
     (work / "deploy/sizing").mkdir(parents=True)
     shutil.copy(REPO / "deploy/sizing/presets.env", work / "deploy/sizing/presets.env")
@@ -1365,3 +1428,123 @@ def test_fetch_digests_says_curl_is_missing(tmp_path):
         text=True,
     )
     assert result.returncode == 1 and "curl introuvable" in result.stderr
+
+
+def test_install_generates_the_database_role_passwords(install_workdir, fake_bin_path):
+    """SEC-02 : un .env antérieur à la v0.4 n'a pas les mots de passe des rôles séparés."""
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    values = dict(
+        line.split("=", 1)
+        for line in (install_workdir / ".env").read_text().splitlines()
+        if "=" in line
+    )
+    for var in (
+        "PG_APP_PASSWORD",
+        "PG_MIGRATOR_PASSWORD",
+        "PG_CDC_PASSWORD",
+        "PG_MONITOR_PASSWORD",
+        "KC_DB_PASSWORD",
+    ):
+        assert len(values[var]) >= 32 and values[var].isalnum(), var
+
+
+def test_install_moves_legacy_keycloak_data_before_starting_keycloak(
+    install_workdir, fake_bin_path
+):
+    result, log = _run_install(install_workdir, fake_bin_path, extra_env={"FAKE_KC_LEGACY": "1"})
+    assert result.returncode == 0, result.stderr
+    assert "keycloak-move-db --yes" in log
+    assert log.index("keycloak-move-db") < log.index("up -d postgis pgbouncer minio keycloak")
+
+
+def test_install_skips_the_move_on_a_fresh_instance(install_workdir, fake_bin_path):
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "keycloak-move-db" not in log
+
+
+def test_install_resyncs_realm_hardening_every_run(install_workdir, fake_bin_path):
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "update realms/geostudio -s sslRequired=external" in log
+    assert "passwordPolicy=length(12)" in log
+    assert "create roles -r geostudio -s name=geostudio-admin" in log
+    assert "add-roles -r geostudio --uid created-fake-id --rolename geostudio-admin" in log
+
+
+def test_install_creates_the_admin_otp_flow_once(install_workdir, fake_bin_path):
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert (
+        "create authentication/flows/browser/copy -r geostudio -s newName=geostudio browser" in log
+    )
+    assert "provider=conditional-user-role" in log and "condUserRole" in log
+    assert "-s browserFlow=geostudio browser" in log
+    fake_bin_path[1].write_text("")
+    _, log2 = _run_install(install_workdir, fake_bin_path, extra_env={"FAKE_KC_FLOW_EXISTS": "1"})
+    assert "flows/browser/copy" not in log2
+    assert "-s browserFlow=geostudio browser" in log2
+
+
+def test_install_refuses_a_half_created_admin_otp_flow(install_workdir, fake_bin_path):
+    """Re-revue T10-12 I1 : sous-flux présent mais condition sans configuration (passage
+    interrompu) : la relance échoue au lieu d'annoncer un realm durci."""
+    result, log = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"FAKE_KC_FLOW_EXISTS": "1", "FAKE_KC_OTP_INCOMPLETE": "1"},
+    )
+    assert result.returncode != 0
+    assert "Sous-flux OTP admin incomplet" in result.stderr
+    assert "-s browserFlow=geostudio browser" not in log
+
+
+def test_install_tolerates_only_an_already_granted_view_users_role(install_workdir, fake_bin_path):
+    """Re-revue T10-12 m5 : `add-roles … view-users` ne doit plus avaler un échec réel."""
+    ko, _ = _run_install(
+        install_workdir, fake_bin_path, extra_env={"FAKE_KC_FAIL_ON": "--rolename view-users"}
+    )
+    assert ko.returncode != 0
+
+
+def test_install_provisions_the_identity_sync_client_without_leaking_its_secret(
+    install_workdir, fake_bin_path
+):
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    values = dict(
+        line.split("=", 1)
+        for line in (install_workdir / ".env").read_text().splitlines()
+        if "=" in line
+    )
+    secret = values["CORE_IDENTITY_SYNC_CLIENT_SECRET"]
+    assert len(secret) >= 32
+    assert "create clients -r geostudio -f -" in log
+    assert "STDIN_BODY:" in log and secret in log.split("STDIN_BODY:", 1)[1]
+    assert not any(secret in line for line in log.splitlines() if line.startswith("docker "))
+    assert "--cclientid realm-management --rolename view-users" in log
+    # Keycloak 26.8 : sans la portée kc-admin-api, le jeton client_credentials reçoit 401.
+    assert "update clients/sync-client-id/default-client-scopes/kc-admin-api-id -r geostudio" in log
+
+
+def test_install_temporary_admin_password_satisfies_the_policy(install_workdir, fake_bin_path):
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    password = result.stdout.split("mot de passe temporaire : ", 1)[1].split()[0]
+    assert len(password) >= 12
+    assert any(c.isupper() for c in password) and any(c.islower() for c in password)
+    assert any(c.isdigit() for c in password)
+
+
+def test_install_fails_when_the_sync_client_secret_rotation_fails(install_workdir, fake_bin_path):
+    """Revue T10 I1 : `ensure_identity_sync_client … || exit 1` neutralisait `set -e` ; une
+    rotation du secret en échec laissait `.env` et Keycloak désaccordés."""
+    result, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={
+            "FAKE_KC_SYNC_CLIENT_EXISTS": "1",
+            "FAKE_KC_FAIL_ON": "update clients/sync-client-id -r",
+        },
+    )
+    assert result.returncode != 0

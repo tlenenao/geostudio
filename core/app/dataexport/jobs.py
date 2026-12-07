@@ -64,7 +64,7 @@ def _build_file(factory, job, scratch: Path) -> tuple[Path | bytes, str, str]:
     # ExitStack : `sink` est fermé même si la boucle de pages lève.
     with request_scoped_session(factory) as session, ExitStack() as stack:
         user = session.get(User, job.requested_by)
-        if user is None:
+        if user is None or not user.is_active:  # SEC-05
             raise LookupError("requesting user not found")
         col = collections_repo.get_collection(
             session, tenant_id=job.tenant_id, collection_id=job.collection_id

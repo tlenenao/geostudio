@@ -14,6 +14,8 @@
 # Ne lit ni ne modifie ./.env. Sortie : .replay-results/ha/result.json.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+# shellcheck source=scripts/lib/common.sh
+. scripts/lib/common.sh
 
 PROJECT="${HA_PROJECT:-arc1-ha}"
 OFF="${HA_PORT_OFFSET:-0}"
@@ -30,6 +32,7 @@ PG_PASSWORD=$(openssl rand -hex 12)
 MINIO_USER=ha-$(openssl rand -hex 4)
 MINIO_PASSWORD=$(openssl rand -hex 12)
 KC_PASSWORD=$(openssl rand -hex 12)
+$(role_password_lines)
 DOMAIN=localhost
 ACME_EMAIL=ha-test@example.org
 CORE_AUTH_MODE=mock

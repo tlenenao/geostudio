@@ -239,6 +239,8 @@ services:
       # .env.prod si l'allowlist calculée s'avère avoir un faux positif
       # imprévu.
       CORE_CSP_MODE: ${CORE_CSP_MODE:-enforce}
+      # SEC-05 : synchro Keycloak (realm servi sous /auth en production).
+      CORE_OIDC_JWKS_URL: http://keycloak:8080/auth/realms/geostudio/protocol/openid-connect/certs
       # P11.03 (j10b-009) : le compose des bundles autoportés épingle l'image
       # du mini-serveur à la version du cœur qui exporte (app/appexport/bundler.py).
       GEOSTUDIO_VERSION: ${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}

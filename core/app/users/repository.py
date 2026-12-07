@@ -106,6 +106,8 @@ def get_or_create_user(
             if user is None:
                 raise
     if not just_created:
+        if user.disabled_at is not None:  # SEC-05 : aussi l'identité MCP (même fonction)
+            raise ApiError(403, ErrorCode.THIS_ACCOUNT_IS_DISABLED, "this account is disabled")
         user.username = username
         user.email = email
         user.first_name = first_name
@@ -155,6 +157,7 @@ def search_directory(session: Session, *, tenant_id: str, q: str, limit: int = 2
             .where(
                 User.tenant_id == tenant_id,
                 User.erased_at.is_(None),
+                User.disabled_at.is_(None),  # SEC-05
                 or_(
                     User.username.ilike(like, escape="\\"),
                     User.email.ilike(like, escape="\\"),

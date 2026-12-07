@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Montée de version GeoStudio (OPS-07, porte V5). Lancer DEPUIS LE CHECKOUT DE LA VERSION CIBLE :
 #   git fetch --tags && git checkout vX.Y.Z && ./scripts/upgrade.sh vX.Y.Z
-# Sauvegarde forcée → compose épinglé + signatures → pull → up → migrations à la tête → fumée.
+# Sauvegarde forcée → compose épinglé + signatures → pull → up → migrations à la tête → fumée
+# → durcissement du realm Keycloak (exige jq).
 # Version sans Release GitHub (edge) : GEOSTUDIO_ALLOW_UNPINNED=1 (images tirées par tag).
 # Rétrogradation refusée sauf GEOSTUDIO_ALLOW_DOWNGRADE=1. Délai d'attente du cœur :
 # GEOSTUDIO_WAIT_TRIES (60 essais de 5 s). Une montée interrompue laisse .upgrade-in-progress :
@@ -24,7 +25,29 @@ if [ "${1:-}" = "--abandon" ]; then
   fi
   echo "Marqueur levé — sauvegarde à avoir restaurée :"
   grep -E '^(backup|from|target)=' .upgrade-in-progress | sed 's/^/  /' || true
+  afrom="$(sed -n 's/^from=//p' .upgrade-in-progress)"
   rm -f .upgrade-in-progress
+  # Retour vers une v0.2/v0.3 : la base `keycloak` créée par la montée est périmée dès que la
+  # restauration remet Keycloak dans `gis`. La garder ferait repartir la montée suivante sur des
+  # comptes obsolètes (check-keycloak la croirait migrée). Au mieux : postgis doit tourner.
+  case "$afrom" in
+    v0.2.*|v0.3.*)
+      # Garde : ne supprimer que si `gis` porte encore le realm (la restauration v0.2 a bien remis
+      # Keycloak dans `gis`). Sinon la base `keycloak` est peut-être la SEULE copie des comptes.
+      gis_realm="$(docker compose exec -T postgis psql -U gis -d gis -Atc \
+        "SELECT count(*) FROM realm WHERE name = 'geostudio'" 2>/dev/null || true)"
+      # Fail-closed : seule une valeur entière >= 1 autorise le DROP (sortie vide ou non numérique : non).
+      if ! [[ "$gis_realm" =~ ^[0-9]+$ ]] || [ "$gis_realm" -lt 1 ]; then
+        echo "  ✗ base 'keycloak' conservée : 'gis' ne contient pas le realm geostudio (restauration v0.2 non faite ou postgis arrêté) ; elle peut être la seule copie des comptes." >&2
+      elif docker compose exec -T postgis psql -U gis -d postgres -v ON_ERROR_STOP=1 -qc \
+        'DROP DATABASE IF EXISTS keycloak WITH (FORCE)' >/dev/null 2>&1; then
+        echo "  base 'keycloak' supprimée (Keycloak est de nouveau dans 'gis')"
+      else
+        echo "  ⚠ base 'keycloak' non supprimée : la supprimer avant la prochaine montée (runbook montee-de-version § 4)." >&2
+      fi
+      here="$(git describe --tags --exact-match 2>/dev/null || true)"
+      [ "$here" = "$afrom" ] || echo "  ⚠ checkout actuel (${here:-hors tag}) ≠ ${afrom} : le compose de la montée lancerait db-init sur une image ${afrom} qui n'a pas db_roles.py." >&2 ;;
+  esac
   for f in docker-compose.digests.yml.prev docker-compose.pitr-digests.yml.prev; do
     if [ -f "$f" ]; then rm -f "$f"; echo "  retiré : $f"; fi
   done
@@ -34,6 +57,9 @@ fi
 TARGET="${1:-}"
 [ -n "$TARGET" ] || { echo "usage : scripts/upgrade.sh <vX.Y.Z|edge>  (edge : GEOSTUDIO_ALLOW_UNPINNED=1)" >&2; exit 2; }
 [ -f .env ] || { echo "✗ .env absent : ce dépôt n'est pas une instance installée (scripts/install.sh)." >&2; exit 1; }
+command -v jq >/dev/null 2>&1 || { echo "✗ jq est requis (durcissement du realm Keycloak en fin de montée) : l'installer puis relancer." >&2; exit 1; }
+# SEC-02 : mots de passe des rôles Postgres absents d'un .env pré-v0.4 (db-init refuse de démarrer sans).
+ensure_generated_secrets
 CURRENT="$(env_value GEOSTUDIO_VERSION)"
 MARKER=.upgrade-in-progress
 BACKUP_NAME=inconnue
@@ -178,7 +204,18 @@ fi
 docker compose pull || { restore_previous; echo "✗ Téléchargement des images impossible : version ${CURRENT} conservée." >&2; exit 1; }
 
 echo "── Redémarrage (migrations appliquées par core au démarrage) ──"
-reprise="  Reprise : relancer scripts/upgrade.sh ${TARGET}, ou restaurer la sauvegarde d'avant montée ${BACKUP_NAME} (docs/runbooks/2026-07-24-restauration-sauvegardes.md) avec GEOSTUDIO_VERSION=${CURRENT}."
+reprise="  Reprise : relancer scripts/upgrade.sh ${TARGET}, ou revenir en arrière : git checkout ${CURRENT} (son compose, sinon db-init échoue sur une image sans db_roles.py), restaurer la sauvegarde d'avant montée ${BACKUP_NAME} (docs/runbooks/2026-07-24-restauration-sauvegardes.md) avec GEOSTUDIO_VERSION=${CURRENT}, puis depuis le checkout de la montée : scripts/upgrade.sh --abandon (docs/runbooks/2026-10-17-montee-de-version.md § 4)."
+# SEC-02/OPS-15 : montée depuis une v0.2/v0.3, Keycloak a ses données dans `gis`. Les déplacer
+# AVANT que Keycloak démarre sur sa base dédiée (sortie 3 de keycloak-db-check ; cf. install.sh).
+kc_check=0
+docker compose run --rm keycloak-db-check || kc_check=$?
+if [ "$kc_check" = "3" ]; then
+  bash scripts/keycloak-move-db.sh --yes || { echo "✗ Déplacement des données Keycloak en échec." >&2; echo "$reprise" >&2; exit 1; }
+elif [ "$kc_check" != "0" ]; then
+  echo "✗ Vérification de la base Keycloak en échec (code ${kc_check})." >&2
+  echo "$reprise" >&2
+  exit 1
+fi
 docker compose up -d --remove-orphans || { echo "✗ docker compose up en échec." >&2; echo "$reprise" >&2; exit 1; }
 if ! wait_core; then
   if docker compose ps --status running --services 2>/dev/null | grep -qx core; then
@@ -194,5 +231,28 @@ if ! docker compose exec -T core alembic current 2>/dev/null | grep -q "(head)";
   echo "$reprise" >&2
   exit 1
 fi
+# SEC-05/SEC-08 : l'import du realm ne rejoue jamais sur un realm existant ; une instance
+# v0.2/v0.3 reçoit ici TLS exigé, politique de mot de passe, OTP admin et client de synchro.
+kc="/opt/keycloak/bin/kcadm.sh"
+COMPOSE="docker compose"
+# Sous-shell hors de tout `if`/`&&` : `set -e` y reste actif dans les fonctions, une étape
+# intermédiaire en échec arrête donc le durcissement (dans un `if !`, bash l'ignorerait).
+set +e
+(
+  set -e
+  kc_login "$kc"
+  sync_realm_hardening "$kc"
+  ensure_admin_mfa_flow "$kc"
+  ensure_identity_sync_client "$kc"
+  ensure_admin_role "$kc"
+)
+realm_rc=$?
+set -e
+if [ "$realm_rc" -ne 0 ]; then
+  echo "✗ Durcissement du realm Keycloak en échec (idempotent : relancer scripts/upgrade.sh ${TARGET}, ou scripts/install.sh)." >&2
+  echo "$reprise" >&2
+  exit 1
+fi
+echo "✓ Realm Keycloak durci (TLS, mots de passe, OTP admin, client de synchro)."
 rm -f docker-compose.digests.yml.prev docker-compose.pitr-digests.yml.prev "$MARKER"
 echo "✓ Montée ${CURRENT} → ${TARGET} vérifiée (cœur joignable, migrations à la tête)."

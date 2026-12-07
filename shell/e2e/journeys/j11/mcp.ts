@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- corps JSON-RPC/REST du cœur, forme libre */
-import { CORE_URL, PERSONAS, stamp, type PersonaName } from "../_fixtures/env";
+import { CORE_URL, PERSONAS, stamp, type PersonaName, E2E_CLIENT_ID } from "../_fixtures/env";
 import { apiFor, type Api } from "../j03/api";
 import { psql } from "../j02/helpers";
 
@@ -17,7 +17,7 @@ export async function mcpToken(persona: PersonaName, scope = "openid geostudio-m
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       grant_type: "password",
-      client_id: "geostudio-shell",
+      client_id: E2E_CLIENT_ID,
       username,
       password,
       scope,

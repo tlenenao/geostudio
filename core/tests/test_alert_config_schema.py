@@ -124,3 +124,44 @@ def test_alert_channel_missing_kind_is_rejected_not_silently_coerced():
                 ]
             )
         )
+
+
+# REV-444 : gabarit utilisateur jamais passé à str.format. Spécification de
+# format, conversion, accès d'attribut ou d'index refusés à la validation ET au
+# rendu, avant toute allocation (`{value:>300000000}` allouait ~300 Mo).
+@pytest.mark.parametrize(
+    "template",
+    [
+        "{value:300000000}",
+        "{value:>300000000}",
+        "{ruleName!r}",
+        "{ruleName.__class__}",
+        "{ruleName[0]}",
+        "{}",
+        "{value:{state}}",
+    ],
+)
+def test_alert_message_template_rejects_format_specs_without_allocating(template):
+    import tracemalloc
+
+    tracemalloc.start()
+    try:
+        with pytest.raises(ValidationError):
+            BuilderConfig.model_validate(_base_alert(messageTemplate=template))
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert peak < 5_000_000
+
+
+def test_render_message_template_substitutes_simple_fields_only():
+    from app.configs.schemas import render_message_template
+
+    values = {"ruleName": "r", "value": 1.5, "state": "firing", "datasetName": "d"}
+    assert (
+        render_message_template("{{x}} {ruleName}={value} ({state}) {datasetName}", values)
+        == "{x} r=1.5 (firing) d"
+    )
+    for bad in ("{value:300000000}", "{value!s}", "{ruleName.upper}", "{ruleName[0]}", "{x}"):
+        with pytest.raises(ValueError):
+            render_message_template(bad, values)

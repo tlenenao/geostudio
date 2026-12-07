@@ -207,6 +207,23 @@ def test_erased_owner_is_never_scheduled(core_db, monkeypatch):
         assert pipelines_repo.list_due_pipelines(s) == []
 
 
+def test_disabled_owner_is_never_scheduled(core_db, monkeypatch):
+    """SEC-05 : jumelle de l'effacement, le balayage ignore un propriétaire désactivé."""
+    from app.users.models import User
+
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
+    item_id = _seed_webhook_pipeline(client)
+    _schedule(client, item_id)
+    _add_runs(client, item_id, ["succeeded"])
+    with client.session_factory() as s:
+        assert [i for i, _ in pipelines_repo.list_due_pipelines(s)] == [item_id]
+        owner = s.get(User, client.user.id)
+        owner.disabled_at = datetime.now(UTC).replace(tzinfo=None)
+        owner.disabled_source = "admin"  # ck_users_disabled_consistent (PostGIS seul l'appliquait)
+        s.commit()
+        assert pipelines_repo.list_due_pipelines(s) == []
+
+
 def test_cron_is_evaluated_in_the_policy_timezone(core_db, monkeypatch):
     """« 0 6 * * * » à Paris (UTC+2 en été) tombe à 04:00 UTC, pas à 06:00 UTC."""
     client = _make_app(core_db, monkeypatch, etl_enabled=True)

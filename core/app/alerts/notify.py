@@ -40,7 +40,7 @@ def _owner_user(session: Session, *, tenant_id: str, item_id: str) -> User | Non
         select(Item.owner_id).where(Item.id == item_id, Item.tenant_id == tenant_id)
     )
     user = session.get(User, owner_id) if owner_id else None
-    return user if user is not None and user.erased_at is None else None  # AUD-094
+    return user if user is not None and user.is_active else None  # AUD-094, SEC-05
 
 
 def send_webhook(

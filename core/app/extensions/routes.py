@@ -8,7 +8,7 @@ from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.extensions import repository as repo
-from app.extensions.schemas import ExtensionCreate, ExtensionPatch
+from app.extensions.schemas import ExtensionCreate, ExtensionPatch, is_valid_integrity
 from app.roles.guards import has_privilege, require_privilege
 from app.roles.privileges import Privilege
 from app.tenants.repository import get_or_create_default_tenant
@@ -86,7 +86,20 @@ def patch_extension(
     ext = repo.get_extension(session, tenant_id=user.tenant_id, extension_id=extension_id)
     if not ext:
         raise ApiError(404, ErrorCode.EXTENSION_NOT_FOUND, "extension not found")
+    loads_new_code = body.enabled is True or "moduleUrl" in body.model_fields_set
+    if loads_new_code and not (body.integrity or is_valid_integrity(ext.integrity)):
+        # SEC-09 : une extension héritée sans SRI (ou à SRI invalide, revue T14 m5) ne peut ni
+        # être réactivée ni changer de module (jumelle, revue finale sec).
+        raise ApiError(
+            422,
+            ErrorCode.EXTENSION_INTEGRITY_REQUIRED,
+            "integrity is required to enable an extension or change its module (SEC-09)",
+        )
     fields = body.model_dump(exclude_unset=True)
+    # SEC-12 (DAST) : null explicite sur une colonne NOT NULL sans défaut -> 422, pas 500.
+    required = ("tag", "label", "moduleUrl", "props", "defaultSize", "permissions", "enabled")
+    if nulls := [k for k in required if k in fields and fields[k] is None]:
+        raise ApiError(422, ErrorCode.VALIDATION_FAILED, f"null not allowed: {', '.join(nulls)}")
     if "defaultSize" in fields:
         fields["default_size"] = fields.pop("defaultSize")
     if "moduleUrl" in fields:

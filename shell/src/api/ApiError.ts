@@ -17,6 +17,9 @@ export class ApiError extends Error {
   readonly quota?: { kind: string; current: number; limit: number };
   // P22.04 : membre `errors[]` du problem+json (P21 : `{field, code, message}`).
   readonly errors?: { field: string; code: string; message: string }[];
+  // CORE-03 : membre `code` du problem+json (`ErrorCode` du cœur), stable quelle que soit la
+  // langue du `detail` (traduit selon Accept-Language) : seul critère fiable pour un message.
+  readonly code?: string;
 
   constructor(
     status: number,
@@ -27,6 +30,7 @@ export class ApiError extends Error {
       problemType?: string;
       quota?: { kind: string; current: number; limit: number };
       errors?: { field: string; code: string; message: string }[];
+      code?: string;
     },
   ) {
     super(options?.detail ?? `Erreur HTTP ${status}`);
@@ -38,6 +42,7 @@ export class ApiError extends Error {
     this.problemType = options?.problemType;
     this.quota = options?.quota;
     this.errors = options?.errors;
+    this.code = options?.code;
   }
 }
 

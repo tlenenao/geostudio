@@ -95,7 +95,9 @@ def ensure_schema(conninfo: str) -> list[str]:
 
 
 def main() -> None:
-    database_url = os.environ["DATABASE_URL"].replace("postgresql+psycopg://", "postgresql://")
+    # SEC-02 : le schéma procrastinate appartient au migrateur (le runtime n'a que le DML).
+    raw = os.environ.get("CORE_MIGRATION_DATABASE_URL") or os.environ["DATABASE_URL"]
+    database_url = raw.replace("postgresql+psycopg://", "postgresql://")
     applied = ensure_schema(database_url)
     print(f"procrastinate: schéma à jour ({len(applied)} migration(s) appliquée(s)).")
 

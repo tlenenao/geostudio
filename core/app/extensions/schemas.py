@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
+import base64
+import binascii
+import re
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field, field_validator
 
 # Grammaire des custom elements (tiret obligatoire) ; module chargé via
 # import() dans le shell : https uniquement (j08-008).
@@ -11,8 +14,43 @@ Label = Annotated[str, Field(min_length=1)]
 # AUD-109 : origine https seule (pas de chemin, pas de joker) injectée dans la CSP ;
 # SRI (sha256/384/512 en base64) vérifié par le navigateur avant exécution du module.
 Origin = Annotated[str, Field(max_length=253, pattern=r"^https://[a-z0-9.-]+(:[0-9]{1,5})?$")]
+_SRI_DIGEST_BYTES = {"sha256": 32, "sha384": 48, "sha512": 64}
+_SRI_PATTERN = r"^sha(256|384|512)-[A-Za-z0-9+/]+={0,2}$"
+
+
+def _check_sri_digest(value: str) -> str:
+    # Revue T13 : un SRI de longueur invalide est ignoré par le navigateur, qui charge alors le
+    # module sans vérification ; l'empreinte décodée doit avoir la taille de son algorithme.
+    algo, _, digest = value.partition("-")
+    if len(digest) % 4:
+        # Revue T14 m6 : la valeur est transmise telle quelle au navigateur ; on refuse plutôt
+        # que de normaliser une forme dont l'acceptation par tous les navigateurs n'est pas prouvée.
+        raise ValueError("integrity digest must be padded base64 ('=' padding expected)")
+    try:
+        raw = base64.b64decode(digest, validate=True)
+    except binascii.Error as exc:
+        raise ValueError("integrity digest is not valid base64") from exc
+    if len(raw) != _SRI_DIGEST_BYTES[algo]:
+        raise ValueError(f"integrity digest must be {_SRI_DIGEST_BYTES[algo]} bytes for {algo}")
+    return value
+
+
+def is_valid_integrity(value: str | None) -> bool:
+    """Revue T14 m5 : une valeur héritée (enregistrée avant la vérification de longueur) peut être
+    invalide ; le navigateur l'ignore et charge le module sans vérification."""
+    if not value or not re.fullmatch(_SRI_PATTERN, value):
+        return False
+    try:
+        _check_sri_digest(value)
+    except ValueError:
+        return False
+    return True
+
+
 Integrity = Annotated[
-    str, Field(max_length=200, pattern=r"^sha(256|384|512)-[A-Za-z0-9+/]+={0,2}$")
+    str,
+    Field(max_length=200, pattern=_SRI_PATTERN),
+    AfterValidator(_check_sri_digest),
 ]
 # AUD-110 : version du contrat DOM du SDK (préversion, D5). Seule la v1 existe ; une
 # valeur supérieure est refusée tant que le shell ne sait pas la servir.
@@ -46,7 +84,9 @@ class ExtensionCreate(BaseModel):
     defaultSize: ExtensionSize
     permissions: ExtensionPermissions = ExtensionPermissions()
     sdkVersion: SdkVersion = 1
-    integrity: Integrity | None = None
+    # SEC-09 (v0.4) : SRI obligatoire tant que les widgets tiers ne sont pas isolés
+    # (sandbox iframe, v0.6).
+    integrity: Integrity
     connectHosts: list[Origin] = Field(default_factory=list, max_length=20)
     imgHosts: list[Origin] = Field(default_factory=list, max_length=20)
 
@@ -65,3 +105,11 @@ class ExtensionPatch(BaseModel):
     connectHosts: list[Origin] | None = Field(default=None, max_length=20)
     imgHosts: list[Origin] | None = Field(default=None, max_length=20)
     enabled: bool | None = None
+
+    @field_validator("integrity", mode="before")
+    @classmethod
+    def _integrity_cannot_be_cleared(cls, value: object) -> object:
+        # SEC-09 : `null` explicite retirerait le SRI d'une extension enregistrée.
+        if value is None:
+            raise ValueError("integrity cannot be removed (SEC-09)")
+        return value

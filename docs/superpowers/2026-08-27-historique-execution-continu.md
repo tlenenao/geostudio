@@ -8585,3 +8585,113 @@ aucun outil MCP, aucune route shell (inventaire intouché, diff OpenAPI vide). V
   t03 (bigdata au repos, sondage initial, captures `touch-map`) ; `catch` de t03b-002 qui avale
   l'échec de `docker inspect` ; focus après suppression (NavigationPanel). Ligne `### Livré` de
   `CLAUDE.md` et compte de services laissés au contrôleur.
+
+## Couloir SEC — v0.4-D « sécurité et identité » (feuille de route v1.0, 2026-12-07)
+
+Plan `docs/superpowers/plans/2026-12-06-v04-d-securite-identite.md`, branche `v1/sec` (worktree),
+16 tâches en subagent-driven-development (base `f752808b`), revue par tâche (opus pour T1, T2, T4,
+T5, T7, T8, T10, T11, T14 et T15), correctifs de revue confiés à l'agent de la tâche suivante, puis
+fusion de `dev` (`b4bfee03`, couloirs CORE, ETL et DATA) et revue finale de branche (NOT READY :
+0 Critical, 3 Important, tous corrigés en T16). Migration **0230** (`users.disabled_at`/
+`disabled_source`, CHECK de cohérence, `down_revision` 0200). Routes nouvelles :
+`POST /v1/compliance/users/{user_id}/disable` et `/enable` (inventoriées) ; aucun outil MCP ni route
+shell nouvelle. Variables nouvelles : `PG_APP_PASSWORD`, `PG_MIGRATOR_PASSWORD`, `PG_CDC_PASSWORD`,
+`PG_MONITOR_PASSWORD`, `KC_DB_PASSWORD`, `CORE_IDENTITY_SYNC_CLIENT_SECRET`,
+`CORE_MIGRATION_DATABASE_URL` (déjà lue par Alembic, désormais câblée). Service nouveau : `db-init`
+(ponctuel) et `keycloak-db-check` (ponctuel, montée).
+
+- **Livré** :
+  - T1-T3 (SEC-02, OPS-15) : `core/scripts/db_roles.py` — rôles `geostudio_app` (runtime via
+    PgBouncer, DML seul sur les tables de plateforme, propriétaire des collections, ni superutilisateur
+    ni BYPASSRLS), `geostudio_migrator` (propriétaire des tables de plateforme, fonctions et types
+    procrastinate, garde d'`audit_log`), `geostudio_cdc` (réplication logique, BYPASSRLS),
+    `geostudio_monitor`, base et rôle `keycloak` ; privilèges par défaut ; transfert de propriété
+    d'une instance v0.2 ; mots de passe hachés SCRAM côté client (jamais en clair dans le SQL émis,
+    prouvé par un espion) ; preuve d'intégration : toutes les migrations appliquées en rôle
+    migrateur, RLS par tenant et garde d'audit vérifiées sous le rôle runtime.
+  - T4-T6 : câblage compose (`db-init`, chaque service sur son rôle, vérifié par valeur), sauvegarde et
+    restauration des deux bases, `keycloak-move-db.sh` (export/import des données Keycloak de `gis`
+    vers `keycloak`, lancé par `install.sh` et `upgrade.sh` sur la sortie 3 de `keycloak-db-check`),
+    Helm : rôles documentés (Postgres externe), migrateur pour le schéma procrastinate des workers et
+    le Job de migrations, jamais pour le pod `core`.
+  - T7-T8 (SEC-08) : realm durci (`sslRequired=external`, politique de mot de passe, ROPC coupé sur
+    `geostudio-shell`), `alice`/`bob` déplacés dans `geostudio-users-0.json` (dev seulement),
+    `install.sh`/`upgrade.sh` resynchronisent le durcissement, le flux OTP du rôle `geostudio-admin`
+    et le client de service `geostudio-identity-sync` (portée `kc-admin-api` exigée par Keycloak
+    26.8, trouvée en revue T8).
+  - T9-T12 (SEC-05) : état désactivé refusé à tous les points d'entrée (OIDC/MCP, clés d'API, jetons
+    d'export, liens de partage et embed, planifications, moissonnage, alertes, webhooks sortants,
+    déclencheurs, passerelle admin, export et ajout en file), anti-lockout sur les seuls comptes
+    actifs avec verrou consultatif ; désactivation/réactivation avec révocation commune à
+    l'effacement RGPD ; synchronisation Keycloak chaque minute (file `maintenance`) avec priorité de
+    la décision admin ; page Utilisateurs (désactiver/réactiver, erreurs choisies sur le `code`).
+  - T13 (SEC-09 partiel) : `integrity` obligatoire à l'enregistrement d'une extension, longueur de
+    l'empreinte vérifiée par algorithme, padding exigé, extension héritée sans SRI non réactivable.
+  - T14-T15 (SEC-12) : DAST bloquant (schemathesis épinglé) dans `stack-smoke`, modèle de menace
+    STRIDE, posture « instance dédiée » et « sécurité auto-évaluée » (README, `SECURITY.md`,
+    CHANGELOG), matrice OWASP ASVS 5.0 niveau 2 (253 exigences, preuves vérifiées par
+    `test_security_docs.py`).
+- **Défauts exploitables trouvés et corrigés** : **REV-444** — le `messageTemplate` d'une alerte
+  passait par `str.format` à la validation du corps (avant la garde de privilège, donc pour tout
+  compte connecté) et au rendu dans le worker : `{value:>300000000}` allouait des centaines de Mo,
+  `{x.__class__}` lisait des attributs. Une seule fonction `render_message_template`
+  (`string.Formatter().parse`) sert à la sonde et au rendu : noms de champs simples connus seulement
+  (`f7177c48`). **REV-450** — bombe de décompression : la garde de taille déclarée ne valait que pour
+  `.zip` ; un KMZ ou un XLSX se décompressait sans borne, y compris de façon synchrone dans l'API
+  (`/uploads/inspect`). `_check_zip_archive` lit le répertoire central et refuse plus de 10 000
+  membres, plus de 2 Gio décompressés ou un ratio supérieur à 200 au-delà de 16 Mio (`b79e9931`).
+  Les deux ont été trouvés par la matrice ASVS (T15) et confirmés exploitables par sa revue.
+- **Défauts trouvés en revue par tâche (corrigés)** : mot de passe de rôle émis en clair et
+  `CONNECT` sur la base `postgres` (T1) ; test SCRAM vacuitaire remplacé par un espion (T3) ;
+  `upgrade.sh` qui ne générait pas les 5 mots de passe ni ne déplaçait Keycloak, exporter sans
+  `pg_stat_file`, drills sans les nouvelles clés (T4) ; `check_keycloak` qui testait la table et non
+  la ligne du realm, retour arrière v0.2 cassé, runbook de restauration périmé (T5) ; migrateur
+  donné au pod `core` Helm (T6) ; realm sans utilisateurs en boucle, `--abandon` non gardé, mots de
+  passe non conformes à la politique (T7) ; 401 du client de synchro (portée manquante), OTP de
+  l'admin bloquant l'installation à froid, montée sans durcissement (T8) ; garde de lien de partage
+  manquante, test vacuitaire, `geocode` MCP sans acteur (T9) ; `set -e` avalé dans `&&`/`if !` (T10) ;
+  source `idp` conservée sur une désactivation admin (T11) ; message d'erreur choisi par regex sur un
+  détail traduit (T12, puis sa jumelle `eraseErrorMessage`) ; `integrity: null` en 500, E2E j08 sans
+  SRI, SRI de longueur invalide accepté (T13) ; sous-flux OTP interrompu jamais complété à la relance
+  (re-revue T10-12) ; `SECURITY.md` renvoyant à des notes de version inexistantes (T14) ; DAST local :
+  entier hors bigint, octet NUL, nom de fuseau trop long et `null` explicite en 500 → 422 (T14).
+- **Revue finale de branche (corrigée)** : **I1** — croisement SEC × ETL/QDC-05 : ROPC coupé sur
+  `geostudio-shell` alors que les helpers des parcours API (j02, j03, j04, j08, j11) prenaient leur
+  jeton par `grant_type=password` sur ce client : tout le nocturne OIDC serait tombé en
+  `unauthorized_client`. Client public dédié `geostudio-e2e` (même audience `geostudio-core`, mêmes
+  scopes MCP optionnels, sans flux navigateur) créé par `scripts/audit/seed-personas.sh` seulement,
+  vérifié sur un Keycloak 26.8.2 jetable (`aud` = `geostudio-core` + `geostudio-mcp` avec le scope) ;
+  `test_ropc_never_reaches_a_production_realm` interdit ROPC dans le realm livré (sauf `admin-cli`,
+  REV-421) et tout autre créateur du client (`16a2b31f`). **I2** — `CORE_MIGRATION_DATABASE_URL`
+  (propriétaire d'`audit_log`) restait dans l'environnement d'uvicorn, de procrastinate et des
+  sous-processus ETL ; lancement par `exec env -u CORE_MIGRATION_DATABASE_URL …` dans compose (core,
+  worker, etl-worker) et Helm (worker, etl-worker), vérifié sur l'image (variable absente, PID 1) et
+  par `docker compose config` ; règles `test_deployability` et `test_helm_chart` (`b4ddbed9`).
+  **I3** — trois gardes de compte désactivé sans test (passerelle admin, export en file, ajout en
+  file) : un test par garde, contrôle positif puis négatif, chacun falsifié (`070705df`). Minors
+  corrigés : PATCH `moduleUrl` sur une extension héritée sans SRI (`994a1a0d`), `DataError` restreinte
+  aux SQLSTATE d'entrée (une division par zéro reste un 500, `2ae175e9`), annuaire de partage sans
+  les comptes désactivés (`88f7b77c`). Piège rencontré : le test d'export committait un compte
+  désactivé de sub `a` et cassait `test_ingestion_tasks.py` joué ensuite sur la même base (sub dédié).
+- **Renumérotation et croisements de fusion** : les entrées SEC ouvertes en REV-410 à REV-449 sur la
+  branche entraient en collision avec les REV-410 à REV-413 d'ETL ; renumérotées REV-414 à REV-453
+  (ordre conservé) dans le backlog, le code, les tests, `SECURITY.md`, `modele-de-menace.md` et
+  `asvs-l2.md` (contrôlé par sondage en revue finale). Croisements résolus à la fusion : synchro
+  Keycloak déplacée de la file `etl` à `maintenance` (worker seul), secret de synchro vidé dans
+  `etl-worker`, `etl-worker` dépendant de `db-init` et recevant le migrateur pour
+  `ensure_procrastinate_schema` (puis retiré avant l'exec, I2), tests T13 passés de la fixture SQLite
+  à `core_db` (CORE-05). Le croisement ROPC × parcours nocturnes (I1) n'a été vu qu'en revue finale
+  (piège n°4).
+- **Hypothèses tierces vérifiées** : `kcadm create clients -f -` honore `defaultClientScopes`,
+  `optionalClientScopes` et `protocolMappers` (Keycloak 26.8.2 jetable) ; `env -u` présent dans
+  l'image du cœur ; OTP de l'admin rejoué sur Keycloak 26.8.2 réel (revue T14) ; noms d'options
+  schemathesis 4.35.0.
+- **Reporté** : SEC-03/SEC-04 (RLS des tables de plateforme, multi-tenant réel, post-1.0 par D1,
+  REV-455) ; SEC-09 sandbox iframe (v0.6) ; SEC-13 à SEC-27 ; OTP du realm `master` (REV-414) ; DCR
+  anonyme (REV-415) ; DAST hors OIDC (REV-457) ; rien n'a été joué sur une stack réelle ni sur un
+  runner (REV-407, REV-417).
+- **Reliquats** : REV-454 à REV-463 (récupération de l'OTP admin, RLS des tables de plateforme,
+  suppression Keycloak bornée aux détenteurs d'accès, DAST hors OIDC, `keycloak-move-db.sh` en root,
+  session ouverte pendant la synchro, DML du runtime sur `alembic_version`, CDC sur toutes les tables
+  de plateforme, secret de synchro regénéré, mineurs groupés). Ligne `### Livré` de `CLAUDE.md` et
+  bilan de fonctionnalités laissés au contrôleur.

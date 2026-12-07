@@ -617,6 +617,12 @@ export function createDesktopItemClient(connection: {
     async eraseUser(..._args: unknown[]) {
       return unsupported();
     },
+    async disableUser(..._args: unknown[]) {
+      return unsupported();
+    },
+    async enableUser(..._args: unknown[]) {
+      return unsupported();
+    },
     async requestTenantPurge(..._args: unknown[]) {
       return unsupported();
     },

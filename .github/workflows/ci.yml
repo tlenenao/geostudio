@@ -366,6 +366,11 @@ jobs:
         run: |
           cat > .env <<EOF
           PG_PASSWORD=ci-postgres-password
+          PG_APP_PASSWORD=ciapppassword
+          PG_MIGRATOR_PASSWORD=cimigratorpassword
+          PG_CDC_PASSWORD=cicdcpassword
+          PG_MONITOR_PASSWORD=cimonitorpassword
+          KC_DB_PASSWORD=cikeycloakdbpassword
           MINIO_USER=ci-minio-user
           MINIO_PASSWORD=ci-minio-password
           KC_PASSWORD=ci-keycloak-password
@@ -414,6 +419,8 @@ jobs:
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/docker-mirror
@@ -424,6 +431,11 @@ jobs:
         run: |
           cat > .env <<EOF
           PG_PASSWORD=ci-postgres-password
+          PG_APP_PASSWORD=ciapppassword
+          PG_MIGRATOR_PASSWORD=cimigratorpassword
+          PG_CDC_PASSWORD=cicdcpassword
+          PG_MONITOR_PASSWORD=cimonitorpassword
+          KC_DB_PASSWORD=cikeycloakdbpassword
           MINIO_USER=ci-minio-user
           MINIO_PASSWORD=ci-minio-password
           KC_PASSWORD=ci-keycloak-password
@@ -445,8 +457,11 @@ jobs:
           docker compose up -d core worker etl-worker cdc-worker shell
       - name: Runtime d'export d'app (one-shot, profil appexport)
         run: docker compose --profile appexport run --rm appexport-runtime-builder
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - name: Fumée de bout en bout
         run: scripts/ci/stack-smoke.sh
+      - name: DAST de l'API (schemathesis, SEC-12)
+        run: scripts/ci/dast.sh
       - name: Journaux des services en cas d'échec
         if: failure()
         run: docker compose ps -a && docker compose logs --tail=200 core worker etl-worker cdc-worker shell minio

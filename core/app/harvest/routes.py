@@ -347,6 +347,9 @@ def patch_source(
     if source is None:
         raise ApiError(404, ErrorCode.HARVEST_SOURCE_NOT_FOUND, "harvest source not found")
     fields = body.model_dump(exclude_unset=True)
+    # Revue T14 m3 : null explicite sur une colonne NOT NULL -> 422, pas 409 « already exists ».
+    if nulls := [k for k in ("url", "mode", "enabled") if k in fields and fields[k] is None]:
+        raise ApiError(422, ErrorCode.VALIDATION_FAILED, f"null not allowed: {', '.join(nulls)}")
     if "intervalMinutes" in fields:
         fields["interval_minutes"] = fields.pop("intervalMinutes")
     if fields.get("mode") == "copy":

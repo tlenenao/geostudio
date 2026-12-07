@@ -427,3 +427,52 @@ def test_append_job_reports_rejected_rows(env, monkeypatch):
         fetched = ingestion_repo.get_job(s, tenant_id=tenant.id, job_id=job_id)
         assert fetched.status == "done" and fetched.collection_id == cid
         assert fetched.report["inserted"] == 1 and fetched.report["rejectedCount"] == 1
+
+
+def test_append_job_of_a_disabled_author_is_refused(env, monkeypatch):
+    """SEC-05 (revue finale sec, I3) : un ajout déjà en file n'écrit plus rien une fois
+    son auteur désactivé. Même run : auteur actif (contrôle positif) et auteur désactivé."""
+    from datetime import UTC, datetime
+
+    from app.ingestion.importer import run_import
+
+    app, Session, tenant, user = env
+    with Session() as s:
+        res = run_import(
+            s, tenant_id=tenant.id, created_by=user.id, filename="seed.csv",
+            content=b"nom,lat,lon\nPont,48.8,2.3\n", collection_title="Ponts",
+            lat_field=None, lon_field=None,
+        )  # fmt: skip
+        bob = get_or_create_user(
+            s, tenant_id=tenant.id, oidc_sub="b", username="bob", email=None,
+            first_name="", last_name="",
+        )  # fmt: skip
+        bob.disabled_at = datetime.now(UTC).replace(tzinfo=None)
+        bob.disabled_source = "admin"
+        jobs = {
+            author.id: ingestion_repo.create_job(
+                s, tenant_id=tenant.id, created_by=author.id, source_key="k",
+                filename="more.csv", collection_title="Ponts", lat_field=None,
+                lon_field=None, target_collection_id=res.collection_id,
+            ).id
+            for author in (user, bob)
+        }  # fmt: skip
+        s.commit()
+    appended: list[str] = []
+
+    def _append(session, *, user, **kw):
+        appended.append(user.id)
+        return {"inserted": 0, "rejectedCount": 0}
+
+    monkeypatch.setattr(ingestion_tasks, "run_append", _append)
+    monkeypatch.setattr(
+        ingestion_tasks, "_make_s3_client_from_env", lambda: _FakeS3Client({"k": b"nom\nA\n"})
+    )
+    for job_id in jobs.values():
+        ingestion_tasks.run_ingestion_task.defer(job_id=job_id, tenant_id=tenant.id)
+    app.run_worker(wait=False, queues=["ingestion"])
+    with Session() as s:
+        status = {a: ingestion_repo.get_job(s, tenant_id=tenant.id, job_id=j).status
+                  for a, j in jobs.items()}  # fmt: skip
+    assert status == {user.id: "done", bob.id: "error"}
+    assert appended == [user.id]

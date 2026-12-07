@@ -17,6 +17,7 @@ import logging
 from typing import Any
 
 import anyio
+from fastapi import HTTPException
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.fastmcp import FastMCP
 from mcp.server.lowlevel.server import request_ctx
@@ -129,6 +130,16 @@ class _InstrumentedServer:
                     except McpToolError:
                         _audit(self._session_factory, fn.__name__, kw, "denied", turn_id)
                         raise
+                    # SEC-05 : une seule résolution d'identité pour tous les outils (geocode n'en
+                    # fait aucune) ; un compte désactivé ou effacé n'agit plus par un jeton valide.
+                    token = get_access_token()
+                    if token is not None and self._session_factory is not None:
+                        try:
+                            with request_scoped_session(self._session_factory) as session:
+                                resolve_actor(session, token)
+                        except HTTPException as exc:
+                            # Pas d'audit : _audit résoudrait la même identité et échouerait.
+                            raise McpToolError(exc.status_code, str(exc.detail)) from None
                     # AUD-103 : toute ligne d'audit écrite par l'outil (item.create,
                     # config.update…) porte l'origine et le tour copilote.
                     audit_extra.set({"origin": origin, **({"turnId": turn_id} if turn_id else {})})

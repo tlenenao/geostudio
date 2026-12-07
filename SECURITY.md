@@ -15,6 +15,21 @@ This covers the code in this repository: the `core/` (Python/FastAPI) and
 services referenced by the stack (Keycloak, MinIO, Traefik, PostGIS, etc.)
 — report issues in those upstream.
 
+## Modèle de déploiement et posture de sécurité
+
+- **Une instance dédiée par organisation.** GeoStudio 1.0 ne promet pas d'isolation entre
+  organisations hébergées sur la même instance : les tables de plateforme n'ont pas de sécurité
+  au niveau ligne (RLS). Un hébergement mutualisé est hors du périmètre 1.0.
+- **Sécurité auto-évaluée** (pas d'audit externe) : modèle de menace
+  (`docs/securite/modele-de-menace.md`), DAST bloquant en CI (`scripts/ci/dast.sh`), matrice OWASP
+  ASVS niveau 2 (`docs/securite/asvs-l2.md`). Les notes de version reprennent cette mention.
+- Matrice ASVS 5.0.0 niveau 2 (253 exigences, 2026-12-07) : 108 conformes, 92 partielles,
+  21 non conformes, 32 non applicables ; chaque écart est suivi au backlog (REV-418 à REV-453).
+- En base, le cœur tourne sous un rôle sans superutilisateur ni contournement de RLS ; Keycloak a
+  sa propre base ; le realm livré impose TLS hors réseau local, une politique de mot de passe et
+  l'OTP pour les administrateurs ; un compte désactivé dans Keycloak perd en une minute ses clés
+  d'API, liens de partage, jetons et webhooks.
+
 ## Reporting a vulnerability
 
 **Do not open a public GitHub issue for a security vulnerability.**

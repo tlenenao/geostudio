@@ -3466,17 +3466,10 @@
             "type": "array"
           },
           "integrity": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "pattern": "^sha(256|384|512)-[A-Za-z0-9+/]+={0,2}$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Integrity"
+            "maxLength": 200,
+            "pattern": "^sha(256|384|512)-[A-Za-z0-9+/]+={0,2}$",
+            "title": "Integrity",
+            "type": "string"
           },
           "label": {
             "minLength": 1,
@@ -3521,7 +3514,8 @@
           "tag",
           "label",
           "moduleUrl",
-          "defaultSize"
+          "defaultSize",
+          "integrity"
         ],
         "title": "ExtensionCreate",
         "type": "object"
@@ -15013,6 +15007,134 @@
           }
         },
         "summary": "Request Tenant Purge",
+        "tags": [
+          "compliance"
+        ]
+      }
+    },
+    "/v1/compliance/users/{user_id}/disable": {
+      "post": {
+        "description": "SEC-05 : d\u00e9sactive un compte et r\u00e9voque cl\u00e9s d'API, liens, jetons et webhooks.",
+        "operationId": "disable_account_v1_compliance_users__user_id__disable_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "title": "Response Disable Account V1 Compliance Users  User Id  Disable Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Disable Account",
+        "tags": [
+          "compliance"
+        ]
+      }
+    },
+    "/v1/compliance/users/{user_id}/enable": {
+      "post": {
+        "description": "SEC-05 : l\u00e8ve la d\u00e9sactivation ; aucun identifiant r\u00e9voqu\u00e9 n'est restaur\u00e9.",
+        "operationId": "enable_account_v1_compliance_users__user_id__enable_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "title": "Response Enable Account V1 Compliance Users  User Id  Enable Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Enable Account",
         "tags": [
           "compliance"
         ]

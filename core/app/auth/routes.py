@@ -149,7 +149,7 @@ def put_preferences(
     if body.timezone is not None:
         try:
             ZoneInfo(body.timezone)
-        except (ZoneInfoNotFoundError, ValueError) as exc:
+        except (ZoneInfoNotFoundError, ValueError, OSError) as exc:  # OSError : nom trop long
             raise ApiError(422, ErrorCode.UNKNOWN_TIMEZONE, "unknown timezone") from exc
     user.locale = body.locale
     user.timezone = body.timezone
@@ -171,6 +171,7 @@ def _user_json(user: User, role_slug: str) -> dict[str, Any]:
         "lastName": user.last_name,
         "createdAt": user.created_at.isoformat(),
         "erasedAt": user.erased_at.isoformat() if user.erased_at else None,
+        "disabledAt": user.disabled_at.isoformat() if user.disabled_at else None,
     }
 
 
@@ -254,7 +255,7 @@ def patch_user(
     # inerte dès qu'ils vivent sur deux rôles distincts (cas normal avec des
     # rôles sur mesure granulaires). Chaque privilège anti-lockout est donc
     # protégé indépendamment, quel que soit le rôle qui le porte.
-    if current_role is not None:
+    if current_role is not None and target.is_active:  # un inactif ne compte pas (revue T10 m1)
         for privilege in needed:
             if (
                 privilege in current_role.privileges

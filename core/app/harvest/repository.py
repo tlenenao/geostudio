@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.harvest.models import HarvestRecord, HarvestSource
 from app.harvest.schemas import normalize_source_url
 from app.items.models import Item
+from app.users.models import User
 
 
 def _now() -> datetime:
@@ -346,6 +347,10 @@ def list_due_sources(session: Session) -> list[HarvestSource]:
         select(HarvestSource).where(
             HarvestSource.enabled.is_(True),
             HarvestSource.interval_minutes.is_not(None),
+            # SEC-05 : propriétaire anonymisé ou désactivé = plus de moissonnage planifié.
+            HarvestSource.owner_id.in_(
+                select(User.id).where(User.erased_at.is_(None), User.disabled_at.is_(None))
+            ),
         )
     ).all()
     due = []

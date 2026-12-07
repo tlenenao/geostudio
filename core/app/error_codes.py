@@ -107,6 +107,7 @@ class ErrorCode(StrEnum):
     BUCKET_SPLIT_BINS_ARE_NOT_SUPPORTED_FOR_ARCGIS_SOURCED_DATASETS = (
         "bucket_split_bins_are_not_supported_for_arcgis_sourced_datasets"
     )
+    CANNOT_DISABLE_YOUR_OWN_ACCOUNT = "cannot_disable_your_own_account"
     CANNOT_GRANT_PRIVILEGES_YOU_DO_NOT_HOLD = "cannot_grant_privileges_you_do_not_hold"
     CANNOT_HAVE_BOTH_AND_A_SECONDARY_INPUT_EDGE = "cannot_have_both_and_a_secondary_input_edge"
     CANNOT_LEAVE_THE_TENANT_WITHOUT_AN_ADMIN = "cannot_leave_the_tenant_without_an_admin"
@@ -168,6 +169,7 @@ class ErrorCode(StrEnum):
     EXPORT_TOKEN_IS_READ_ONLY = "export_token_is_read_only"
     EXTENSION_ALREADY_REGISTERED = "extension_already_registered"
     EXTENSION_DE_FICHIER_NON_AUTORIS_E = "extension_de_fichier_non_autoris_e"
+    EXTENSION_INTEGRITY_REQUIRED = "extension_integrity_required"
     EXTENSION_NOT_FOUND = "extension_not_found"
     FEATURE_CONFLICTS_WITH_AN_EXISTING_ROW = "feature_conflicts_with_an_existing_row"
     FEATURE_NOT_FOUND = "feature_not_found"
@@ -374,6 +376,7 @@ class ErrorCode(StrEnum):
     TERRAIN_TILE_SERVICE_ERROR = "terrain_tile_service_error"
     TERRAIN_TILE_SERVICE_UNAVAILABLE = "terrain_tile_service_unavailable"
     THIS_ACCOUNT_HAS_BEEN_ERASED = "this_account_has_been_erased"
+    THIS_ACCOUNT_IS_DISABLED = "this_account_is_disabled"
     THIS_COLLECTION_DOES_NOT_ACCEPT_ATTACHMENTS = "this_collection_does_not_accept_attachments"
     THUMBNAIL_TOO_LARGE = "thumbnail_too_large"
     TILESET3D_CONFIGS_CAN_ONLY_BE_CREATED_BY_THE_FINALIZE_TASK = (

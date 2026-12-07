@@ -1751,6 +1751,36 @@ def test_keycloak_realm_enables_brute_force_protection():
     )
 
 
+def test_ropc_never_reaches_a_production_realm():
+    """SEC-08 + revue finale sec (I1) : le grant password (ROPC) contourne le flux
+    navigateur (OTP, PKCE). Le realm livré ne l'ouvre sur aucun client applicatif ;
+    `admin-cli` est le client intégré de Keycloak (jetons sans audience
+    `geostudio-core`, refusés par le cœur). Les parcours API des tests utilisent un
+    client dédié `geostudio-e2e`, créé seulement par `scripts/audit/seed-personas.sh`
+    (stack d'audit/dev) : aucun autre fichier de déploiement ne doit le créer ni
+    rouvrir ROPC."""
+    realm = json.loads(KEYCLOAK_REALM_JSON.read_text())
+    ropc = {c["clientId"] for c in realm["clients"] if c.get("directAccessGrantsEnabled")}
+    assert ropc <= {"admin-cli"}, ropc
+    assert "geostudio-e2e" not in {c["clientId"] for c in realm["clients"]}
+    install = (REPO / "scripts/install.sh").read_text()
+    assert "-s directAccessGrantsEnabled=false" in install
+    allowed = {REPO / "scripts/audit/seed-personas.sh", KEYCLOAK_REALM_JSON}  # realm : vérifié ci-dessus
+    roots = [REPO / "scripts", REPO / "deploy", REPO / ".github"]
+    files = [p for r in roots for p in r.rglob("*") if p.is_file()]
+    files += list(REPO.glob("docker-compose*.yml"))
+    offenders = []
+    for path in files:
+        if path in allowed or path.suffix not in {".sh", ".json", ".yml", ".yaml", ".tpl", ".py"}:
+            continue
+        text = path.read_text(errors="ignore")
+        if "geostudio-e2e" in text or re.search(r"directAccessGrantsEnabled\"?\s*[=:]\s*true", text):
+            offenders.append(str(path.relative_to(REPO)))
+    assert offenders == [], offenders
+    seed = (REPO / "scripts/audit/seed-personas.sh").read_text()
+    assert '"clientId":"geostudio-e2e"' in seed and '"standardFlowEnabled":false' in seed
+
+
 def test_traefik_has_a_restart_policy():
     """GAP-79 : traefik (point d'entrée public unique) était le seul
     service durablement actif sans restart:, dans docker-compose.yml comme
@@ -1989,7 +2019,7 @@ def test_raster_capability_is_wired_by_value():
 # L'etl-worker (voie ETL, X1 : D8, ETL actif par défaut) en fait partie aussi.
 DEFAULT_SERVICES = {
     "postgis", "pgbouncer", "minio", "core", "worker", "etl-worker", "cdc-worker", "keycloak", "shell",
-    "traefik", "csp-dynamic-conf-init", "minio-data-init",
+    "traefik", "csp-dynamic-conf-init", "minio-data-init", "db-init", "keycloak-db-check",
 }
 
 
@@ -2751,9 +2781,38 @@ def test_sh_c_worker_commands_exec_procrastinate_so_sigterm_reaches_it():
                 continue
             argv = shlex.split(cmd)
             if argv[:2] == ["sh", "-c"] and "python -m procrastinate" in argv[2]:
-                if "exec python -m procrastinate" not in argv[2]:
+                if not re.search(r"exec (env -u \S+ )*python -m procrastinate", argv[2]):
                     offenders.append(f"{compose.name}:{name}")
     assert not offenders, offenders
+
+
+MIGRATOR_ENV = "CORE_MIGRATION_DATABASE_URL"
+
+
+def _drops_migrator_before_exec(cmd: object) -> bool:
+    """Le processus long est lancé par `exec env -u CORE_MIGRATION_DATABASE_URL …` (toutes
+    les occurrences de `exec`, au moins une) : seule l'étape de démarrage voit le DSN."""
+    text = " ".join(cmd) if isinstance(cmd, list) else str(cmd or "")
+    execs = re.findall(r"\bexec\s+(\S+(?:\s+\S+){0,2})", text)
+    return bool(execs) and all(e == f"env -u {MIGRATOR_ENV}" for e in execs)
+
+
+def test_long_running_processes_drop_the_migrator_credentials():
+    """Revue finale sec (I2) : `geostudio_migrator` possède audit_log (DISABLE TRIGGER, DROP).
+    core (alembic), worker et etl-worker (ensure_procrastinate_schema) n'en ont besoin qu'au
+    démarrage ; uvicorn, procrastinate et les sous-processus ETL ne doivent pas en hériter."""
+    base, prod = services(BASE), services(PROD)
+    offenders, holders = [], []
+    for name in base.keys() | prod.keys():
+        env = {**_env_of(base.get(name, {})), **_env_of(prod.get(name, {}))}
+        if not env.get(MIGRATOR_ENV):
+            continue
+        holders.append(name)
+        cmd = prod.get(name, {}).get("command") or base.get(name, {}).get("command")
+        if not _drops_migrator_before_exec(cmd):
+            offenders.append(name)
+    assert {"core", "worker", "etl-worker"} <= set(holders), holders
+    assert offenders == [], offenders
 
 
 def test_periodic_tasks_carry_a_queueing_lock():
@@ -2792,6 +2851,11 @@ def test_every_empty_default_secret_is_generated_by_bootstrap_env():
         "CORE_SHARE_LINK_TOKEN_SECRET",
         "CORE_ADMIN_TOOLS_TOKEN_SECRET",
     } <= empty_default
+    # SEC-05 : vide = synchro Keycloak coupée, état voulu hors install.sh. Ce secret n'a de sens
+    # qu'avec le client `geostudio-identity-sync`, créé par install.sh/upgrade.sh
+    # (scripts/lib/common.sh), qui le génère alors ; bootstrap-env.sh ne crée pas ce client.
+    empty_default -= {"CORE_IDENTITY_SYNC_CLIENT_SECRET"}
+    assert "CORE_IDENTITY_SYNC_CLIENT_SECRET" in (REPO / "scripts/lib/common.sh").read_text()
     bootstrap = BOOTSTRAP_ENV_SH.read_text()
     missing = sorted(v for v in empty_default if v not in bootstrap)
     assert not missing, f"secrets à défaut vide non générés par bootstrap-env.sh : {missing}"
@@ -2803,7 +2867,7 @@ def test_grafana_admin_password_is_generated_and_wired():
     env = services(BASE)["otel-lgtm"]["environment"]
     assert env["GF_SECURITY_ADMIN_PASSWORD"] == "${GRAFANA_ADMIN_PASSWORD:-}"
     assert "GRAFANA_ADMIN_PASSWORD" in BOOTSTRAP_ENV_SH.read_text()
-    assert "GRAFANA_ADMIN_PASSWORD" in INSTALL_SH.read_text()
+    assert "GRAFANA_ADMIN_PASSWORD" in (REPO / "scripts/lib/common.sh").read_text()
     assert "GRAFANA_ADMIN_PASSWORD" in documented_env_vars(include_commented=False)
 
 
@@ -2920,6 +2984,8 @@ LONG_LIVED_EXEMPTIONS = {
     "appexport-runtime-builder": "one-shot (build du runtime, aucun restart voulu)",
     "csp-dynamic-conf-init": "one-shot (init de propriété du volume)",
     "minio-data-init": "one-shot (chown du volume minio-data, AUD-179)",
+    "db-init": "one-shot (rôles Postgres à moindre privilège, SEC-02)",
+    "keycloak-db-check": "one-shot (garde de migration de la base Keycloak, SEC-02)",
     "docker-socket-proxy": "image sans shell ni wget : sonde impossible (restart seul)",
 }
 
@@ -3712,6 +3778,195 @@ def test_restore_drill_runs_on_published_images_by_default():
     wf = (REPO / ".github/workflows/restore-drill.yml").read_text()
     assert "DRILL_BUILD" not in wf
     assert "DRILL_IMAGE_TAG: edge" in wf
+
+
+# ─── SEC-02 : moindre privilège en base (v0.4, couloir D) ───────────────────────
+
+SUPERUSER_CLIENTS = {"postgis", "db-init", "keycloak-db-check", "backup"}
+DB_CONSUMERS = ("core", "worker", "etl-worker", "export-worker", "cdc-worker", "pgbouncer", "keycloak")
+ROLE_PASSWORD_VARS = (
+    "PG_APP_PASSWORD",
+    "PG_MIGRATOR_PASSWORD",
+    "PG_CDC_PASSWORD",
+    "PG_MONITOR_PASSWORD",
+    "KC_DB_PASSWORD",
+)
+
+
+def _env(service: dict) -> dict:
+    env = service.get("environment") or {}
+    if isinstance(env, list):
+        env = dict(item.split("=", 1) for item in env)
+    return {k: str(v) for k, v in env.items()}
+
+
+def test_only_bootstrap_services_connect_as_the_postgres_superuser():
+    """SEC-02 : le superutilisateur `gis` (POSTGRES_USER) ne sert plus qu'à l'initialisation."""
+    offenders = []
+    for path in (BASE, PROD):
+        for name, svc in services(path).items():
+            if name in SUPERUSER_CLIENTS:
+                continue
+            for key, value in _env(svc).items():
+                if "://gis:" in value or (key in ("KC_DB_USERNAME", "DB_USER") and value == "gis"):
+                    offenders.append(f"{path.name}:{name}.{key}")
+    assert offenders == [], offenders
+
+
+def test_runtime_services_use_the_least_privilege_roles():
+    s = services(BASE)
+    for name in ("core", "worker", "etl-worker", "export-worker"):
+        assert "://geostudio_app:${PG_APP_PASSWORD}@pgbouncer:6432/gis" in _env(s[name])["DATABASE_URL"], name
+    for name in ("core", "worker", "etl-worker"):
+        assert "://geostudio_migrator:${PG_MIGRATOR_PASSWORD}@postgis:5432/gis" in _env(s[name])[
+            "CORE_MIGRATION_DATABASE_URL"
+        ], name
+    assert _env(s["cdc-worker"])["CDC_DATABASE_URL"].startswith(
+        "postgresql://geostudio_cdc:${PG_CDC_PASSWORD}@postgis:5432/gis"
+    )
+    assert _env(s["pgbouncer"])["DB_USER"] == "geostudio_app"
+    assert "geostudio_monitor" in _env(s["postgres-exporter"])["DATA_SOURCE_NAME"]
+
+
+def test_keycloak_has_its_own_database_and_role():
+    env = _env(services(BASE)["keycloak"])
+    assert env["KC_DB_URL"] == "jdbc:postgresql://postgis:5432/keycloak"
+    assert env["KC_DB_USERNAME"] == "keycloak"
+    assert env["KC_DB_PASSWORD"] == "${KC_DB_PASSWORD}"
+
+
+def test_db_consumers_wait_for_db_init():
+    s = services(BASE)
+    for name in DB_CONSUMERS:
+        deps = s[name].get("depends_on") or {}
+        assert isinstance(deps, dict), f"{name}: depends_on doit être un mapping"
+        target = "keycloak-db-check" if name == "keycloak" else "db-init"
+        assert deps.get(target, {}).get("condition") == "service_completed_successfully", name
+    assert (s["keycloak-db-check"].get("depends_on") or {}).get("db-init", {}).get(
+        "condition"
+    ) == "service_completed_successfully"
+
+
+def test_db_init_services_are_one_shot_and_run_the_roles_script():
+    s = services(BASE)
+    for name, sub in (("db-init", "bootstrap"), ("keycloak-db-check", "check-keycloak")):
+        assert s[name].get("restart") in (None, "no"), name
+        assert s[name]["command"] == ["python", "-m", "scripts.db_roles", sub], name
+        assert _env(s[name])["CORE_DB_SUPERUSER_URL"] == "postgresql://gis:${PG_PASSWORD}@postgis:5432/gis"
+    for var in ROLE_PASSWORD_VARS:
+        assert _env(s["db-init"])[var] == "${" + var + "}", var
+    assert "scripts/db_roles.py" in (REPO / "core/Dockerfile").read_text()
+
+
+def test_role_passwords_are_generated_by_every_script_that_writes_an_env():
+    """SEC-02 : install.sh et upgrade.sh (via common.sh), bootstrap-env.sh, et les .env de drills."""
+    bootstrap_sh = BOOTSTRAP_ENV_SH.read_text()
+    common_sh = (REPO / "scripts/lib/common.sh").read_text()
+    for var in ROLE_PASSWORD_VARS:
+        assert var in bootstrap_sh, f"bootstrap-env.sh ne génère pas {var}"
+        assert var in common_sh, f"common.sh ne génère pas {var}"
+    for name in ("install.sh", "upgrade.sh"):
+        text = (REPO / "scripts" / name).read_text()
+        assert re.search(r"^\s*ensure_generated_secrets$", text, flags=re.M), name
+    for name in ("drill.sh", "ha-failover.sh"):
+        assert "$(role_password_lines)" in (REPO / "scripts/replay" / name).read_text(), name
+
+
+def test_prod_keycloak_never_runs_start_dev():
+    """§ 5 du rapport 02 : `start-dev` reste dans le compose de dev, jamais en production."""
+    command = " ".join(services(PROD)["keycloak"]["command"])
+    assert "kc.sh start " in command and "start-dev" not in command
+
+
+def test_stack_smoke_env_defines_the_role_passwords():
+    ci = (REPO / ".github/workflows/ci.yml").read_text()
+    for var in ROLE_PASSWORD_VARS:
+        assert f"{var}=" in ci, var
+
+
+def test_backup_dumps_both_databases():
+    text = BACKUP_SH.read_text()
+    assert re.search(r"pg_dump [^\n]*-d gis", text)
+    assert re.search(r"pg_dump [^\n]*-d keycloak", text) and "keycloak.dump" in text
+
+
+def test_restore_restores_keycloak_into_its_own_database_as_its_role():
+    text = RESTORE_SH.read_text()
+    assert re.search(r"pg_restore [^\n]*-d keycloak", text)
+    assert "--role=keycloak" in text
+
+
+def test_keycloak_move_script_exports_with_users_and_never_passes_a_password_as_an_argument():
+    text = (REPO / "scripts/keycloak-move-db.sh").read_text()
+    assert "export --dir" in text and "--users realm_file" in text
+    assert "import --dir" in text
+    # Le mot de passe passe par l'environnement du conteneur (`-e KC_DB_PASSWORD` sans valeur).
+    assert re.search(r"-e KC_DB_PASSWORD( |$)", text, flags=re.M)
+    assert not re.search(r"KC_DB_PASSWORD=\S*\$", text.replace('KC_DB_PASSWORD="$PG_PASSWORD" $COMPOSE', ""))
+
+
+KEYCLOAK_USERS_JSON = REPO / "deploy/keycloak/geostudio-users-0.json"
+
+
+def _realm() -> dict:
+    return json.loads(KEYCLOAK_REALM_JSON.read_text())
+
+
+def test_shipped_realm_is_hardened():
+    realm = _realm()
+    assert realm["sslRequired"] == "external"
+    policy = realm.get("passwordPolicy", "")
+    for rule in ("length(12)", "notUsername", "notEmail", "passwordHistory"):
+        assert rule in policy, rule
+    assert "users" not in realm, "comptes de démonstration dans le realm livré"
+    shell = next(c for c in realm["clients"] if c["clientId"] == "geostudio-shell")
+    assert shell["directAccessGrantsEnabled"] is False
+
+
+def test_admins_must_pass_an_otp():
+    realm = _realm()
+    flows = {f["alias"]: f for f in realm["authenticationFlows"]}
+    assert realm["browserFlow"] == "geostudio browser"
+    assert any(r["name"] == "geostudio-admin" for r in realm["roles"]["realm"])
+    admin_otp = flows["geostudio admin OTP"]
+    by_auth = {e.get("authenticator"): e for e in admin_otp["authenticationExecutions"]}
+    assert by_auth["conditional-user-role"]["requirement"] == "REQUIRED"
+    assert by_auth["auth-otp-form"]["requirement"] == "REQUIRED"
+    configs = {c["alias"]: c["config"] for c in realm["authenticatorConfig"]}
+    assert configs[by_auth["conditional-user-role"]["authenticatorConfig"]] == {
+        "condUserRole": "geostudio-admin",
+        "negate": "false",
+    }
+    reachable = {
+        e.get("flowAlias")
+        for alias in ("geostudio browser", "geostudio browser forms")
+        for e in flows[alias]["authenticationExecutions"]
+    }
+    assert {"geostudio browser forms", "geostudio admin OTP"} <= reachable
+    ids = [f["id"] for f in realm["authenticationFlows"] if f.get("id")]
+    assert len(set(ids)) == len(ids), "identifiants de flux dupliqués"
+
+
+def test_demo_users_are_mounted_in_dev_only():
+    users = json.loads(KEYCLOAK_USERS_JSON.read_text())
+    assert users["realm"] == "geostudio"
+    assert {u["username"] for u in users["users"]} == {"alice", "bob"}
+    assert all("geostudio-admin" not in (u.get("realmRoles") or []) for u in users["users"])
+    base_volumes = " ".join(services(BASE)["keycloak"]["volumes"])
+    prod_volumes = " ".join(services(PROD)["keycloak"]["volumes"])
+    assert "geostudio-users-0.json" in base_volumes
+    assert "geostudio-users-0.json" not in prod_volumes
+
+
+def test_identity_sync_is_wired_to_the_worker():
+    """SEC-05 : la synchro Keycloak tourne dans le worker (app.compliance.identity_sync)."""
+    env = _env(services(BASE)["worker"])
+    assert env["CORE_IDENTITY_SYNC_CLIENT_SECRET"] == "${CORE_IDENTITY_SYNC_CLIENT_SECRET:-}"
+    assert "/protocol/openid-connect/certs" in env["CORE_OIDC_JWKS_URL"]
+    # Fusion CORE+ETL+SEC : l'ancre `worker-env` le propage à etl-worker, qui le vide.
+    assert _env(services(BASE)["etl-worker"])["CORE_IDENTITY_SYNC_CLIENT_SECRET"] == ""
+    prod = _env(services(PROD)["worker"])
+    assert prod["CORE_OIDC_JWKS_URL"] == "http://keycloak:8080/auth/realms/geostudio/protocol/openid-connect/certs"
 
 
 def _queues_of(service: dict) -> set[str]:

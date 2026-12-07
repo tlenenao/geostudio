@@ -53,6 +53,27 @@ describe("createBase — ApiError RFC 7807 (SP-B5)", () => {
     });
   });
 
+  it("porte le `code` du problem+json (CORE-03, indépendant de la langue du detail)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            title: "Conflit",
+            detail: "Utilisateur déjà anonymisé",
+            code: "user_already_erased",
+          }),
+          { status: 409, headers: { "content-type": "application/problem+json" } },
+        ),
+      ),
+    );
+    const base = createBase({ coreUrl: "http://core.test", getToken: () => undefined });
+    await expect(base.request("POST", "/x")).rejects.toMatchObject({
+      status: 409,
+      code: "user_already_erased",
+    });
+  });
+
   it("jette une ApiError sans title/detail si le corps n'est pas parsable", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 500 })));
     const base = createBase({ coreUrl: "http://core.test", getToken: () => undefined });

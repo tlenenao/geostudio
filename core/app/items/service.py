@@ -51,6 +51,9 @@ def link_creator_can_still_share(
     """c01-005 : un lien de partage ne vaut que tant que son créateur peut
     encore partager l'item racine (même recoupement que
     configs.guest_access.resolve_guest_scope)."""
+    creator = session.get(User, created_by)  # SEC-05 : le lien meurt avec le compte qui l'a créé
+    if creator is None or not creator.is_active:
+        return False
     return can(session, user_id=created_by, action="share", item=facts)
 
 

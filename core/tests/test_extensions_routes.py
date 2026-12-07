@@ -3,10 +3,12 @@ import uuid
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from app import db
 from app.auth.dependency import get_current_user, get_current_user_optional
 from app.db import init_db, make_engine, make_session_factory, request_scoped_session
+from app.extensions.models import Extension
 from app.main import create_app
 from app.tenants.models import Tenant
 from app.tenants.repository import get_or_create_default_tenant
@@ -22,6 +24,7 @@ GAUGE_BODY = {
     "actions": ["reset"],
     "defaultSize": {"w": 2, "h": 2},
     "permissions": {"collections": "all"},
+    "integrity": "sha384-" + "A" * 64,
 }
 
 
@@ -281,7 +284,7 @@ def test_manifest_v1_defaults_and_round_trip_aud_109_110(env):
     _as(app, admin)
     created = client.post("/v1/extensions", json=GAUGE_BODY).json()
     assert created["sdkVersion"] == 1
-    assert created["integrity"] is None
+    assert created["integrity"] == SRI
     assert created["connectHosts"] == [] and created["imgHosts"] == []
 
     body = {
@@ -324,8 +327,133 @@ def test_patch_updates_v1_fields_and_null_resets_defaults(env):
         json={"integrity": SRI, "connectHosts": ["https://api.example.org"], "sdkVersion": 1},
     ).json()
     assert patched["integrity"] == SRI and patched["connectHosts"] == ["https://api.example.org"]
-    cleared = client.patch(
-        "/v1/extensions/acme.gauge", json={"integrity": None, "connectHosts": None}
-    ).json()
-    assert cleared["integrity"] is None and cleared["connectHosts"] == []
+    cleared = client.patch("/v1/extensions/acme.gauge", json={"connectHosts": None}).json()
+    assert cleared["connectHosts"] == []
     assert client.patch("/v1/extensions/acme.gauge", json={"sdkVersion": 2}).status_code == 422
+
+
+def test_register_without_integrity_is_refused_sec_09(env):
+    app, client, _, admin, _regular = env
+    _as(app, admin)
+    body = {k: v for k, v in GAUGE_BODY.items() if k != "integrity"}
+    response = client.post("/v1/extensions", json=body)
+    assert response.status_code == 422
+    assert "integrity" in response.text
+
+
+def test_patch_cannot_clear_integrity_sec_09(env):
+    app, client, _, admin, _regular = env
+    _as(app, admin)
+    client.post("/v1/extensions", json=GAUGE_BODY)
+    response = client.patch("/v1/extensions/acme.gauge", json={"integrity": None})
+    assert response.status_code == 422
+
+
+def test_legacy_extension_without_integrity_cannot_be_reenabled_sec_09(env):
+    app, client, Session, admin, _regular = env
+    _as(app, admin)
+    client.post("/v1/extensions", json=GAUGE_BODY)
+    with Session() as s:  # extension héritée de la v0.3
+        ext = s.scalars(select(Extension).where(Extension.id == "acme.gauge")).one()
+        ext.integrity = None
+        ext.enabled = False
+        s.commit()
+    response = client.patch("/v1/extensions/acme.gauge", json={"enabled": True})
+    assert response.status_code == 422
+    assert response.json()["code"] == "extension_integrity_required"
+    ok = client.patch("/v1/extensions/acme.gauge", json={"enabled": True, "integrity": SRI})
+    assert ok.status_code == 200
+
+
+def test_legacy_active_extension_module_url_cannot_change_without_integrity(env):
+    """Revue finale sec (Minor 1) : jumelle de la réactivation — sur une extension héritée
+    encore active et sans SRI, changer moduleUrl chargerait un code jamais vérifié."""
+    app, client, Session, admin, _regular = env
+    _as(app, admin)
+    client.post("/v1/extensions", json=GAUGE_BODY)
+    with Session() as s:
+        ext = s.scalars(select(Extension).where(Extension.id == "acme.gauge")).one()
+        ext.integrity = None
+        s.commit()
+    url = "https://cdn.example.com/other.js"
+    response = client.patch("/v1/extensions/acme.gauge", json={"moduleUrl": url})
+    assert response.status_code == 422
+    assert response.json()["code"] == "extension_integrity_required"
+    ok = client.patch("/v1/extensions/acme.gauge", json={"moduleUrl": url, "integrity": SRI})
+    assert ok.status_code == 200
+
+
+@pytest.mark.parametrize(
+    "field", ["enabled", "tag", "label", "moduleUrl", "props", "defaultSize", "permissions"]
+)
+def test_patch_null_on_required_field_is_422_not_500_sec_12(env, field):
+    app, client, _, admin, _regular = env
+    _as(app, admin)
+    client.post("/v1/extensions", json=GAUGE_BODY)
+    response = client.patch("/v1/extensions/acme.gauge", json={field: None})
+    assert response.status_code == 422, response.text
+
+
+@pytest.mark.parametrize(
+    "integrity",
+    [
+        "sha384-abc",  # base64 valide, 2 octets : le navigateur ignorerait l'empreinte
+        "sha384-A",
+        "sha256-" + "A" * 64,  # longueur d'un sha384 sous l'algo sha256
+        "sha512-" + "A" * 64,
+        "sha384-" + "A" * 63 + "!",
+    ],
+)
+def test_integrity_digest_length_must_match_its_algorithm_t13(env, integrity):
+    """Revue T13 : un SRI de longueur invalide est ignoré par le navigateur (module chargé sans
+    vérification) ; l'obligation serait contournable par une valeur bidon."""
+    app, client, _, admin, _regular = env
+    _as(app, admin)
+    assert (
+        client.post("/v1/extensions", json={**GAUGE_BODY, "integrity": integrity}).status_code
+        == 422
+    )
+    client.post("/v1/extensions", json=GAUGE_BODY)
+    patched = client.patch("/v1/extensions/acme.gauge", json={"integrity": integrity})
+    assert patched.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "integrity",
+    ["sha256-" + "A" * 43 + "=", "sha384-" + "A" * 64, "sha512-" + "A" * 86 + "=="],
+)
+def test_integrity_of_the_right_length_is_accepted_t13(env, integrity):
+    app, client, _, admin, _regular = env
+    _as(app, admin)
+    assert (
+        client.post("/v1/extensions", json={**GAUGE_BODY, "integrity": integrity}).status_code
+        == 201
+    )
+
+
+@pytest.mark.parametrize("legacy", ["sha384-abc", "sha256-" + "A" * 64])
+def test_legacy_extension_with_invalid_integrity_cannot_be_reenabled_t14_m5(env, legacy):
+    """Revue T14 m5 : un SRI hérité de longueur invalide est ignoré par le navigateur ; la
+    réactivation est refusée comme pour un SRI absent."""
+    app, client, Session, admin, _regular = env
+    _as(app, admin)
+    client.post("/v1/extensions", json=GAUGE_BODY)
+    with Session() as s:  # SRI enregistré avant la vérification de longueur (motif seul)
+        ext = s.scalars(select(Extension).where(Extension.id == "acme.gauge")).one()
+        ext.integrity = legacy
+        ext.enabled = False
+        s.commit()
+    response = client.patch("/v1/extensions/acme.gauge", json={"enabled": True})
+    assert response.status_code == 422
+    assert response.json()["code"] == "extension_integrity_required"
+    ok = client.patch("/v1/extensions/acme.gauge", json={"enabled": True, "integrity": SRI})
+    assert ok.status_code == 200
+
+
+@pytest.mark.parametrize("integrity", ["sha256-" + "A" * 43, "sha512-" + "A" * 86])
+def test_unpadded_integrity_is_refused_with_an_exact_message_t14_m6(env, integrity):
+    app, client, _, admin, _regular = env
+    _as(app, admin)
+    response = client.post("/v1/extensions", json={**GAUGE_BODY, "integrity": integrity})
+    assert response.status_code == 422
+    assert "padding" in response.text

@@ -81,6 +81,7 @@ export async function parseErrorResponse(res: Response): Promise<ApiError> {
   let errors: FieldError[] | undefined;
   let problemType: string | undefined;
   let quota: { kind: string; current: number; limit: number } | undefined;
+  let code: string | undefined;
   try {
     const problem = (await res.clone().json()) as {
       title?: unknown;
@@ -90,6 +91,7 @@ export async function parseErrorResponse(res: Response): Promise<ApiError> {
       quota?: unknown;
       current?: unknown;
       limit?: unknown;
+      code?: unknown;
     };
     if (problem.type === "quota-exceeded") {
       problemType = problem.type;
@@ -102,6 +104,7 @@ export async function parseErrorResponse(res: Response): Promise<ApiError> {
     if (typeof problem.title === "string") title = problem.title;
     if (typeof problem.detail === "string") detail = problem.detail;
     if (Array.isArray(problem.errors)) errors = problem.errors as FieldError[];
+    if (typeof problem.code === "string") code = problem.code;
   } catch {
     // Corps absent ou non-JSON (ex. 500 sans body) : ApiError retombe sur
     // son message générique plutôt que de faire échouer la gestion d'erreur.
@@ -111,7 +114,15 @@ export async function parseErrorResponse(res: Response): Promise<ApiError> {
     res.status === 429 && retryAfterHeader !== null && !Number.isNaN(Number(retryAfterHeader))
       ? Number(retryAfterHeader)
       : undefined;
-  return new ApiError(res.status, { title, detail, retryAfter, errors, problemType, quota });
+  return new ApiError(res.status, {
+    title,
+    detail,
+    retryAfter,
+    errors,
+    problemType,
+    quota,
+    code,
+  });
 }
 
 // P22.04 : garde `!res.ok` unique des sites qui font leur propre fetch (via

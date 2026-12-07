@@ -39,7 +39,9 @@ ALLOWED_DIFF = {
     "EXPORT_CORE_INTERNAL_URL": "calculé : service core du release",
     "VITE_AUTH_MODE": "idem CORE_AUTH_MODE",
     "CORE_CORS_ALLOWED_ORIGINS": "compose : shell :8300 du démarrage rapide ; cluster : même hôte",
+    "CORE_MIGRATION_DATABASE_URL": "compose : core lance alembic au démarrage ; chart : Job de migration dédié (be449f45)",
     "CORE_DUCKDB_MEMORY_LIMIT": "chart = préréglage standard (1GB) ; défaut compose = mini (512MB)",
+    "CORE_IDENTITY_SYNC_CLIENT_SECRET": "worker seul (synchro Keycloak, file maintenance) ; vidé dans etl-worker",
     "GEOSTUDIO_VERSION": "calculé : tag d'image du release (compose : variable d'opérateur)",
 }
 # compose service -> (workload suffixe, valeurs --set pour l'activer)
@@ -112,6 +114,8 @@ def test_every_compose_env_var_has_its_rendered_counterpart(docs, service):
     suffix = WORKLOADS[service][0]
     plain, refs = _rendered_env(docs, suffix)
     for name, raw in COMPOSE[service].get("environment", {}).items():
+        if name in ALLOWED_DIFF and name not in plain and name not in refs:
+            continue  # écart justifié et absent du chart (ex. migrateur : Job de migration)
         if SECRET_NAME.search(name):
             assert name in refs, f"{service}: secret {name} absent du chart (secretKeyRef)"
             assert refs[name]["key"] == name and refs[name]["name"] == "gs-secrets"
@@ -175,7 +179,7 @@ def test_commands_match_the_compose(docs):
     assert " ".join(_container(docs, "cdc-worker")["command"]) == COMPOSE["cdc-worker"]["command"]
     # Compose : alembic puis uvicorn ; chart : uvicorn seul, alembic dans le Job hook (AUD-033).
     assert COMPOSE["core"]["command"].endswith(
-        'alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8200"'
+        'alembic upgrade head && exec env -u CORE_MIGRATION_DATABASE_URL uvicorn app.main:app --host 0.0.0.0 --port 8200"'
     )
     core_cmd = _container(docs, "core")["command"]
     assert core_cmd == ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8200"]
@@ -410,7 +414,62 @@ def test_workers_render_a_termination_grace_period_above_the_graceful_timeout(do
 def test_worker_sh_c_execs_procrastinate_so_sigterm_reaches_it(docs):
     """AUD-027 : `sh -c "a && python -m procrastinate …"` laisse sh en PID 1 (SIGTERM ignoré)."""
     cmd = _container(docs, "worker")["command"]
-    assert cmd[:2] == ["sh", "-c"] and "&& exec python -m procrastinate" in cmd[2]
+    assert cmd[:2] == ["sh", "-c"]
+    assert re.search(r"&& exec (env -u \S+ )*python -m procrastinate", cmd[2])
+
+
+@pytest.mark.parametrize("workload", ["worker", "etl-worker"])
+def test_worker_gets_the_optional_migration_url_for_the_procrastinate_schema(docs, workload):
+    """SEC-02 : le schéma procrastinate appartient au migrateur ; le runtime n'a que le DML.
+    Les deux workers lancent ensure_procrastinate_schema (fusion CORE+ETL+SEC)."""
+    env = {e["name"]: e for e in _container(docs, workload)["env"]}
+    ref = env["CORE_MIGRATION_DATABASE_URL"]["valueFrom"]["secretKeyRef"]
+    assert ref["name"] and ref.get("optional") is True
+
+
+def test_long_running_pods_drop_the_migrator_credentials_before_exec(docs):
+    """Revue finale sec (I2) : un conteneur durable qui reçoit CORE_MIGRATION_DATABASE_URL
+    (schéma procrastinate au démarrage) la retire avant l'exec du processus long. Le Job
+    de migrations, éphémère, est la seule exception."""
+    holders, offenders = [], []
+    for d in docs:
+        if d["kind"] not in {"Deployment", "StatefulSet", "DaemonSet"}:
+            continue
+        for c in d["spec"]["template"]["spec"]["containers"]:
+            if "CORE_MIGRATION_DATABASE_URL" not in {e["name"] for e in c.get("env", [])}:
+                continue
+            holders.append(c["name"])
+            text = " ".join(c.get("command", []))
+            execs = re.findall(r"\bexec\s+(\S+(?:\s+\S+){0,2})", text)
+            if not execs or any(e != "env -u CORE_MIGRATION_DATABASE_URL" for e in execs):
+                offenders.append(c["name"])
+    assert {"worker", "etl-worker"} <= set(holders), holders
+    assert offenders == [], offenders
+
+
+def test_core_runtime_pod_never_receives_the_migrator_credentials(docs):
+    """Revue T6 : le pod core ne migre pas (Job) ; le migrateur (DDL) n'y a aucune raison d'être."""
+    c = _container(docs, "core")
+    assert "alembic" not in " ".join(c["command"])
+    assert "CORE_MIGRATION_DATABASE_URL" not in {e["name"] for e in c["env"]}
+
+
+def test_values_document_the_least_privilege_database_roles():
+    text = (CHART / "values.yaml").read_text()
+    for role in ("geostudio_app", "geostudio_migrator", "geostudio_cdc", "NOBYPASSRLS"):
+        assert role in text, role
+
+
+def test_values_say_the_migration_url_is_mandatory_with_the_app_role():
+    text = (CHART / "values.yaml").read_text()
+    assert "OBLIGATOIRE dès que DATABASE_URL = geostudio_app" in text
+
+
+def test_worker_gets_the_optional_identity_sync_secret(docs):
+    """SEC-05 : synchro Keycloak dans le worker ; secret absent = synchro coupée."""
+    env = {e["name"]: e for e in _container(docs, "worker")["env"]}
+    ref = env["CORE_IDENTITY_SYNC_CLIENT_SECRET"]["valueFrom"]["secretKeyRef"]
+    assert ref["name"] and ref.get("optional") is True
 
 
 def test_etl_worker_consumes_only_etl_and_worker_no_longer_does(docs):

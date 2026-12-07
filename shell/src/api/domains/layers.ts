@@ -196,6 +196,9 @@ export function createLayersMethods(base: ItemClientBase): LayersMethods {
           detail: e.errors?.[0]?.message ?? e.detail,
           retryAfter: e.retryAfter,
           errors: e.errors,
+          code: e.code,
+          problemType: e.problemType,
+          quota: e.quota,
         });
       }
       return (await res.json()) as MapIconOut;

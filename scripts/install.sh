@@ -269,19 +269,7 @@ persist_compose_settings() {
 
 persist_compose_settings
 
-ensure_hmac_secrets() {
-  # Secrets HMAC des jetons (export, lien de partage, passerelle admin) : un
-  # .env antérieur à bootstrap-env.sh les a vides (défaut compose `:-`) ;
-  # les générer ici sans toucher à une valeur déjà posée (P08.06).
-  local var
-  for var in CORE_EXPORT_TOKEN_SECRET CORE_SHARE_LINK_TOKEN_SECRET CORE_ADMIN_TOOLS_TOKEN_SECRET GRAFANA_ADMIN_PASSWORD; do
-    if ! grep -Eq "^${var}=.+" .env; then
-      set_env_var "$var" "$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 40)"
-    fi
-  done
-}
-
-ensure_hmac_secrets
+ensure_generated_secrets
 
 ensure_image_version() {
   # Le tag d'images et la révision du dépôt doivent être solidaires (P08.01) :
@@ -734,6 +722,17 @@ prompt_admin() {
   fi
 
   echo "Démarrage de Keycloak/cœur pour créer le compte admin..."
+  # SEC-02/OPS-15 : une instance v0.2 a ses données Keycloak dans la base `gis`. Les déplacer
+  # AVANT le premier démarrage de Keycloak sur sa base dédiée (sinon réimport à neuf du realm :
+  # nouveaux `sub`, comptes du cœur orphelins). Sortie 3 = données héritées à déplacer.
+  local kc_check=0
+  $COMPOSE run --rm keycloak-db-check || kc_check=$?
+  if [ "$kc_check" = "3" ]; then
+    bash scripts/keycloak-move-db.sh --yes
+  elif [ "$kc_check" != "0" ]; then
+    echo "✗ Vérification de la base Keycloak en échec (code ${kc_check})." >&2
+    exit 1
+  fi
   $COMPOSE up -d postgis pgbouncer minio keycloak
 
   # L'image quay.io/keycloak/keycloak ne fournit ni curl ni wget (vérifié
@@ -742,30 +741,9 @@ prompt_admin() {
   # que Keycloak n'est pas prêt à répondre, donc la boucle ci-dessous fait
   # à la fois l'attente ET l'authentification.
   local kc="/opt/keycloak/bin/kcadm.sh"
-  # KC_PASSWORD n'est pas exporté dans l'environnement du script (le script
-  # ne fait jamais `source .env` — .env reste une donnée, jamais du code
-  # exécuté, même précaution que set_env_var) : on lit la ligne exacte.
-  local kc_password
-  kc_password="$(grep '^KC_PASSWORD=' .env | cut -d= -f2-)"
 
   echo "Attente de Keycloak et authentification à l'API Admin..."
-  local authenticated=false
-  for _ in $(seq 1 30); do
-    # Mot de passe sur stdin, jamais en argument de `docker compose exec`,
-    # donc absent de `ps` et de l'historique d'audit Docker (P08.04).
-    # Keycloak 26 : kcadm ne lit plus stdin sans console (« Console is not
-    # active, but password is required », vérifié contre 26.8.2 en V7) ; un
-    # `sh` du conteneur lit la ligne et la passe par KC_CLI_PASSWORD.
-    # shellcheck disable=SC2016 # variables développées dans le conteneur
-    if printf '%s\n' "$kc_password" | $COMPOSE exec -T keycloak sh -c \
-        'IFS= read -r KC_CLI_PASSWORD; export KC_CLI_PASSWORD; exec "$0" config credentials --server http://localhost:8080/auth --realm master --user admin --client admin-cli' \
-        "$kc" >/dev/null 2>&1; then
-      authenticated=true
-      break
-    fi
-    sleep 2
-  done
-  if [ "$authenticated" != true ]; then
+  if ! kc_login "$kc"; then
     echo "✗ Échec d'authentification à l'API Admin Keycloak (délai dépassé)." >&2
     exit 1
   fi
@@ -817,6 +795,11 @@ prompt_admin() {
     | $COMPOSE exec -T keycloak "$kc" update "clients/${shell_client_id}" -r geostudio -f - \
     >/dev/null
 
+  echo "Durcissement du realm (TLS, politique de mot de passe, OTP admin, client de synchro)..."
+  sync_realm_hardening "$kc"
+  ensure_admin_mfa_flow "$kc"
+  ensure_identity_sync_client "$kc"
+
   # GEO-05 : scope `mcp:write` (écriture via /mcp). Le realm n'est importé qu'au premier
   # démarrage : une instance existante ne l'a pas, et le copilote perdrait l'écriture.
   # Créé s'il manque, puis rattaché au client du shell et aux scopes optionnels par
@@ -843,7 +826,7 @@ prompt_admin() {
   echo "✓ Scope OAuth « mcp:write » présent et rattaché."
 
   local admin_temp_password
-  admin_temp_password="$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 24)"
+  admin_temp_password="$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 21)Aa1"
 
   # Idempotent : si l'utilisateur existe déjà (relance de l'installeur),
   # récupérer son id plutôt que d'échouer sur un doublon.
@@ -864,6 +847,8 @@ prompt_admin() {
     echo "✓ Compte admin créé : ${ADMIN_EMAIL} / mot de passe temporaire : ${admin_temp_password}"
     echo "  (à changer à la première connexion — non stocké par ce script au-delà de cet affichage)"
   fi
+
+  $COMPOSE exec -T keycloak "$kc" add-roles -r geostudio --uid "$ADMIN_SUB" --rolename geostudio-admin >/dev/null
 
   set_env_var CORE_ADMIN_SUBS "$ADMIN_SUB"
 }
