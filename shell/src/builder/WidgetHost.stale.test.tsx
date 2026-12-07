@@ -112,3 +112,35 @@ test("le widget n'est monté qu'une fois à travers stale false -> true -> false
   await waitFor(() => expect(document.querySelector("[aria-busy='true']")).toBeNull());
   expect(mounts.n).toBe(1);
 });
+
+test("le widget n'est monté qu'une fois quand l'avis de retard du lac apparaît", async () => {
+  const client = {
+    queryDataSourcePage: vi.fn(async (s: DataSource) => ({
+      records: [{ id: 1, properties: { v: 1, c: "k" } }],
+      total: 1,
+      lake: s.query.q ? { pending: true } : undefined,
+    })),
+    queryDataSource: vi.fn(),
+    featuresUrl: vi.fn().mockReturnValue("https://fs/x"),
+  } as unknown as ItemClient;
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={qc}>
+      <ItemClientProvider client={client}>
+        <DataProvider sources={sources}>
+          <WidgetHost
+            item={item("chart", { type: "bar", categoryField: "c", valueFields: ["v"] })}
+            mode="runtime"
+            navigate={() => {}}
+          />
+          <FilterA />
+        </DataProvider>
+      </ItemClientProvider>
+    </QueryClientProvider>,
+  );
+  await screen.findByTestId("echart");
+  expect(document.querySelector("[data-lake-notice]")).toBeNull();
+  await userEvent.click(screen.getByText("filtrer"));
+  await waitFor(() => expect(document.querySelector("[data-lake-notice]")).not.toBeNull());
+  expect(mounts.n).toBe(1);
+});

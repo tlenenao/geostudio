@@ -132,28 +132,28 @@ function WidgetBodyImpl({
   // Enveloppe permanente : changer de type d'élément à cette position démonterait le widget
   // (carte, graphique, tri/saisie de table perdus) à chaque bascule `stale`.
   const stale = Boolean(data?.stale);
-  const rendered = (
-    <div
-      aria-busy={stale || undefined}
-      data-stale={stale || undefined}
-      className={stale ? "relative h-full opacity-60 transition-opacity" : "relative h-full"}
-    >
-      {body}
-      {stale && (
-        <span role="status" className="sr-only">
-          {t("widgetHost.refreshing")}
-        </span>
-      )}
-    </div>
-  );
-  // Sans retard notable le DOM est inchangé : l'enveloppe n'existe que pour porter l'avis.
-  if (!notice) return rendered;
+  // Même règle pour l'avis de retard du lac : structure permanente, seul le contenu est conditionnel.
   return (
     <div className="flex h-full flex-col">
-      <div className="min-h-0 flex-1">{rendered}</div>
-      <p role="status" data-lake-notice className="shrink-0 text-xs text-warn">
-        {notice}
-      </p>
+      <div className="min-h-0 flex-1">
+        <div
+          aria-busy={stale || undefined}
+          data-stale={stale || undefined}
+          className={stale ? "relative h-full opacity-60 transition-opacity" : "relative h-full"}
+        >
+          {body}
+          {stale && (
+            <span role="status" className="sr-only">
+              {t("widgetHost.refreshing")}
+            </span>
+          )}
+        </div>
+      </div>
+      {notice && (
+        <p role="status" data-lake-notice className="shrink-0 text-xs text-warn">
+          {notice}
+        </p>
+      )}
     </div>
   );
 }
