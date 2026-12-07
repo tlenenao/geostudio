@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { psql } from "../j02/helpers";
-import { CORE_URL, PERSONAS, type PersonaName } from "../_fixtures/env";
+import { CORE_URL, PERSONAS, type PersonaName, E2E_CLIENT_ID } from "../_fixtures/env";
 
 const KC = process.env.KC_URL ?? "http://localhost:8180";
 export const FX = join(process.cwd(), "e2e/journeys/j03/fixtures");
@@ -15,7 +15,7 @@ export async function token(persona: PersonaName): Promise<string> {
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       grant_type: "password",
-      client_id: "geostudio-shell",
+      client_id: E2E_CLIENT_ID,
       username,
       password,
     }),

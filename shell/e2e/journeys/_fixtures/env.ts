@@ -14,6 +14,10 @@ export const PERSONAS = {
 
 export type PersonaName = keyof typeof PERSONAS;
 
+// Client public des parcours API (grant password) : créé par scripts/audit/seed-personas.sh
+// sur la stack d'audit seulement. Le realm livré n'a ROPC sur aucun client (SEC-08).
+export const E2E_CLIENT_ID = "geostudio-e2e";
+
 export async function loginOidc(page: Page, persona: PersonaName): Promise<void> {
   const { username, password } = PERSONAS[persona];
   await page.goto("/");

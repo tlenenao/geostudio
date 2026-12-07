@@ -1751,6 +1751,36 @@ def test_keycloak_realm_enables_brute_force_protection():
     )
 
 
+def test_ropc_never_reaches_a_production_realm():
+    """SEC-08 + revue finale sec (I1) : le grant password (ROPC) contourne le flux
+    navigateur (OTP, PKCE). Le realm livré ne l'ouvre sur aucun client applicatif ;
+    `admin-cli` est le client intégré de Keycloak (jetons sans audience
+    `geostudio-core`, refusés par le cœur). Les parcours API des tests utilisent un
+    client dédié `geostudio-e2e`, créé seulement par `scripts/audit/seed-personas.sh`
+    (stack d'audit/dev) : aucun autre fichier de déploiement ne doit le créer ni
+    rouvrir ROPC."""
+    realm = json.loads(KEYCLOAK_REALM_JSON.read_text())
+    ropc = {c["clientId"] for c in realm["clients"] if c.get("directAccessGrantsEnabled")}
+    assert ropc <= {"admin-cli"}, ropc
+    assert "geostudio-e2e" not in {c["clientId"] for c in realm["clients"]}
+    install = (REPO / "scripts/install.sh").read_text()
+    assert "-s directAccessGrantsEnabled=false" in install
+    allowed = {REPO / "scripts/audit/seed-personas.sh", KEYCLOAK_REALM_JSON}  # realm : vérifié ci-dessus
+    roots = [REPO / "scripts", REPO / "deploy", REPO / ".github"]
+    files = [p for r in roots for p in r.rglob("*") if p.is_file()]
+    files += list(REPO.glob("docker-compose*.yml"))
+    offenders = []
+    for path in files:
+        if path in allowed or path.suffix not in {".sh", ".json", ".yml", ".yaml", ".tpl", ".py"}:
+            continue
+        text = path.read_text(errors="ignore")
+        if "geostudio-e2e" in text or re.search(r"directAccessGrantsEnabled\"?\s*[=:]\s*true", text):
+            offenders.append(str(path.relative_to(REPO)))
+    assert offenders == [], offenders
+    seed = (REPO / "scripts/audit/seed-personas.sh").read_text()
+    assert '"clientId":"geostudio-e2e"' in seed and '"standardFlowEnabled":false' in seed
+
+
 def test_traefik_has_a_restart_policy():
     """GAP-79 : traefik (point d'entrée public unique) était le seul
     service durablement actif sans restart:, dans docker-compose.yml comme

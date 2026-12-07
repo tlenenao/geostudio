@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { CORE_URL, SHELL_URL } from "../_fixtures/env";
+import { CORE_URL, SHELL_URL, E2E_CLIENT_ID } from "../_fixtures/env";
 import { psql } from "../j02/helpers";
 import type { Api } from "../j03/api";
 
@@ -58,7 +58,7 @@ export async function tokenFor(username: string): Promise<string> {
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       grant_type: "password",
-      client_id: "geostudio-shell",
+      client_id: E2E_CLIENT_ID,
       username,
       password: PASSWORD,
     }),
