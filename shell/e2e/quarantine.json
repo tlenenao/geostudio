@@ -9,14 +9,6 @@
       "reason": "décision produit de modération attendue"
     },
     {
-      "file": "e2e/journeys/t03/bundle.spec.ts",
-      "title": "t03-006 : la charge initiale garde 5 % de marge sous le seuil",
-      "owner": "tanguy",
-      "since": "2026-12-07",
-      "ticket": "REV-411",
-      "reason": "635,4 Ko mesurés, 608 Ko exigés"
-    },
-    {
       "file": "e2e/journeys/t03/bigdata.spec.ts",
       "title": "t03-009 : la densité rendue à z5 distingue 50k de 500k entités",
       "owner": "tanguy",

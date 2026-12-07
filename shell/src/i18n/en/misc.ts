@@ -200,11 +200,6 @@ export const miscEn: Record<keyof typeof misc, string> = {
   "outbox.abandonMessage": "It will never be sent and its files will be deleted from this device.",
   "outbox.syncNow": "Sync now",
   "outbox.pausedAuth": "Your session expired: sending is paused, your entries are kept.",
-  "outbox.resume": "Resume",
-  "outbox.pillOne": "{count} entry to send",
-  "outbox.pillMany": "{count} entries to send",
-  "outbox.conflictOne": "{count} entry to fix",
-  "outbox.conflictMany": "{count} entries to fix",
   "outbox.queuedNotice":
     "Offline: entry saved on this device, it will be sent when the network returns.",
   "outbox.limitEntries":
@@ -213,8 +208,4 @@ export const miscEn: Record<keyof typeof misc, string> = {
   "outbox.limitPhotos": "Too many files for one entry (5 max).",
   "outbox.storageError":
     "Cannot save on this device (storage full or denied). Your entry stays open.",
-  "outbox.offlineBanner": "Offline mode: your entries will be sent when the network returns.",
-  "sw.updateReady":
-    "A new version of GeoStudio is available. Finish your current entry before applying it.",
-  "sw.updateAction": "Update",
 };

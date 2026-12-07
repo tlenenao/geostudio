@@ -240,11 +240,6 @@ export const misc = {
   "outbox.syncNow": "Synchroniser maintenant",
   "outbox.pausedAuth":
     "Votre session a expiré : l'envoi est suspendu, vos saisies sont conservées.",
-  "outbox.resume": "Reprendre",
-  "outbox.pillOne": "{count} saisie à envoyer",
-  "outbox.pillMany": "{count} saisies à envoyer",
-  "outbox.conflictOne": "{count} saisie à corriger",
-  "outbox.conflictMany": "{count} saisies à corriger",
   "outbox.queuedNotice":
     "Hors-ligne : saisie enregistrée sur cet appareil, elle sera envoyée au retour du réseau.",
   "outbox.limitEntries":
@@ -254,10 +249,6 @@ export const misc = {
   "outbox.limitPhotos": "Trop de fichiers pour une saisie (5 au plus).",
   "outbox.storageError":
     "Impossible d'enregistrer sur cet appareil (stockage plein ou refusé). Votre saisie reste ouverte.",
-  "outbox.offlineBanner": "Mode hors-ligne : vos saisies seront envoyées au retour du réseau.",
-  "sw.updateReady":
-    "Une nouvelle version de GeoStudio est disponible. Terminez votre saisie en cours avant de l'appliquer.",
-  "sw.updateAction": "Mettre à jour",
 } as const;
 
 registerMessages(misc);

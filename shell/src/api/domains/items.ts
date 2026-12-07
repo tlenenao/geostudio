@@ -22,7 +22,6 @@ import type {
 } from "../types";
 import type { ItemClientBase } from "../base";
 import { ensureOk, parseErrorResponse } from "../base";
-import { bindDataSources, getTemplate } from "../../builder/templates";
 import { ApiError } from "../ApiError";
 import { OWNER_PERMISSIONS } from "../../auth/permissions";
 import { t } from "../../i18n";
@@ -138,6 +137,8 @@ export function createItemsMethods(base: ItemClientBase): ItemsMethods {
       slug?: string;
       bindings?: Record<string, string>;
     }): Promise<Item> {
+      // t03-006 : gabarits chargés à la création seulement (hors charge initiale).
+      const { bindDataSources, getTemplate } = await import("../../builder/templates");
       const template = input.templateId ? getTemplate(input.templateId) : undefined;
       const firstPageLayout = template?.pages?.[0]?.layout;
       const config = {

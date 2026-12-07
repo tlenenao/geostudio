@@ -40,6 +40,14 @@ export function chunkBudgetViolations(manifest, sizeOf, budgets) {
   return out;
 }
 
+// t03-006 / SHELL-02 : le seuil n'est pas une cible. Sous 5 % de marge, le prochain ajout
+// casse la CI ou fait relever le seuil : on déplace du code vers un import dynamique avant.
+export function marginViolation(totalKb, thresholdKb, minMargin = 0.05) {
+  const margin = thresholdKb - totalKb;
+  if (margin >= thresholdKb * minMargin) return null;
+  return `marge ${margin.toFixed(1)} Ko < ${minMargin * 100} % (${(thresholdKb * minMargin).toFixed(1)} Ko) — déplacer du code vers un import dynamique plutôt que relever le seuil`;
+}
+
 function main(manifestPath, thresholdPath, budgetsPath) {
   const manifest = JSON.parse(readFileSync(manifestPath, "utf-8"));
   const distDir = dirname(dirname(manifestPath)); // dist/.vite/manifest.json -> dist/
@@ -83,10 +91,10 @@ function main(manifestPath, thresholdPath, budgetsPath) {
     .slice(0, 5)
     .map(([f, b]) => `${(b / 1024).toFixed(1)} Ko ${f}`);
   console.log(`Plus gros contributeurs :\n  ${top.join("\n  ")}`);
-  if (totalKb <= thresholdKb && thresholdKb - totalKb < thresholdKb * 0.03) {
-    console.warn(
-      `AVERTISSEMENT : marge de ${(thresholdKb - totalKb).toFixed(1)} Ko (< 3 %) — déplacer du code vers un import dynamique plutôt que relever le seuil.`,
-    );
+  const margin = marginViolation(totalKb, thresholdKb);
+  if (totalKb <= thresholdKb && margin) {
+    console.error(`ÉCHEC : ${margin}`);
+    process.exit(1);
   }
   if (totalKb > thresholdKb) {
     console.error(`ÉCHEC : charge initiale ${totalKb.toFixed(1)} Ko > seuil ${thresholdKb} Ko`);

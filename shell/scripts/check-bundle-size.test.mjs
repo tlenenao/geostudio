@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chunkBudgetViolations, initialChunkFiles } from "./check-bundle-size.mjs";
+import { chunkBudgetViolations, initialChunkFiles, marginViolation } from "./check-bundle-size.mjs";
 
 const manifest = {
   "index.html": {
@@ -38,4 +38,11 @@ test("un budget qui ne désigne aucun chunk est une erreur (budget orphelin)", (
 });
 test("la clé du manifeste est acceptée en plus du nom", () => {
   assert.deepEqual(chunkBudgetViolations(manifest, sizeOf, { "src/map/MapView.tsx": 320 }), []);
+});
+
+test("t03-006 : moins de 5 % de marge sous le seuil est une erreur", () => {
+  assert.match(marginViolation(635.4, 640), /marge 4\.6 Ko < 5 % \(32\.0 Ko\)/);
+});
+test("5 % de marge ou plus passe", () => {
+  assert.equal(marginViolation(600, 640), null);
 });
