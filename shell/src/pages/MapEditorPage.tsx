@@ -33,6 +33,7 @@ import { useIsExportRender } from "../shell/useIsExportRender";
 import { markExportReady } from "../shell/exportReady";
 import { useDirtyGuard } from "../lib/useDirtyGuard";
 import { useUrlSyncedState } from "../lib/useUrlSyncedState";
+import { DeriveDashboardButton } from "../shell/DeriveDashboardButton";
 import { t } from "../i18n";
 import { LoadingState } from "../ui/kit/LoadingState";
 import { QueryErrorState } from "../ui/kit/QueryErrorState";
@@ -316,6 +317,7 @@ export function MapEditorPage({ pk }: { pk: string }) {
               >
                 {t("mapEditor.fitToDataButton")}
               </Button>
+              <DeriveDashboardButton mapPk={pk} />
               <PrintLayoutPanel value={draft.printLayout ?? null} onChange={setPrintLayout} />
               <ConfigHistoryPanel
                 pk={pk}

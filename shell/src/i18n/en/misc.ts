@@ -248,4 +248,5 @@ export const miscEn: Record<keyof typeof misc, string> = {
   "sw.updateReady":
     "A new version of GeoStudio is available. Finish your current entry before applying it.",
   "sw.updateAction": "Update",
+  "derive.button": "Create a dashboard from this map",
 };

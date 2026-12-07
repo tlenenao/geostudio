@@ -1906,6 +1906,23 @@ export interface paths {
         patch: operations["update_item_v1_items__item_id__patch"];
         trace?: never;
     };
+    "/v1/items/{item_id}/derived-dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Derived Dashboard */
+        post: operations["post_derived_dashboard_v1_items__item_id__derived_dashboard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/items/{item_id}/impact": {
         parameters: {
             query?: never;
@@ -4386,6 +4403,11 @@ export interface components {
              * @enum {string}
              */
             type: "item" | "collection";
+        };
+        /** DerivedDashboardRequest */
+        DerivedDashboardRequest: {
+            /** Title */
+            title?: string | null;
         };
         /** EdgeRead */
         EdgeRead: {
@@ -11480,6 +11502,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_derived_dashboard_v1_items__item_id__derived_dashboard_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DerivedDashboardRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedItem"];
                 };
             };
             /** @description Validation Error */

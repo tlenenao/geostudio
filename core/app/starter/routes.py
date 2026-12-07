@@ -6,8 +6,15 @@ from sqlalchemy.orm import Session
 
 from app.auth.dependency import get_current_user
 from app.db import get_session
+from app.starter.derive import derive_dashboard
 from app.starter.samples import list_samples, load_sample
-from app.starter.schemas import CreatedItem, LoadedSample, SampleInfo, TemplateInstanceRequest
+from app.starter.schemas import (
+    CreatedItem,
+    DerivedDashboardRequest,
+    LoadedSample,
+    SampleInfo,
+    TemplateInstanceRequest,
+)
 from app.starter.templates import instantiate_template
 from app.users.models import User
 
@@ -46,3 +53,13 @@ def post_template_instance(
         with_sample=body.withSample,
         slug=body.slug,
     )
+
+
+@router.post("/items/{item_id}/derived-dashboard", response_model=CreatedItem, status_code=201)
+def post_derived_dashboard(
+    item_id: str,
+    body: DerivedDashboardRequest,
+    session: Session = Depends(get_session, scope="function"),
+    user: User = Depends(get_current_user),
+) -> CreatedItem:
+    return derive_dashboard(session, user=user, map_item_id=item_id, title=body.title)
