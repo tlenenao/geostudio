@@ -20,6 +20,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
+import duckdb
+
 from app.settings import get_settings
 
 EXIT_OUT_OF_MEMORY = 86
@@ -71,7 +73,8 @@ def _child_main(target: Callable[..., None], args: tuple, memory_mb: int) -> Non
         resource.setrlimit(resource.RLIMIT_DATA, (limit, limit))
     try:
         target(*args)
-    except MemoryError:
+    except (MemoryError, duckdb.OutOfMemoryException):
+        # sous RLIMIT_DATA, DuckDB lève OutOfMemoryException (OperationalError), pas MemoryError
         os._exit(EXIT_OUT_OF_MEMORY)
 
 
@@ -99,19 +102,26 @@ def run_in_subprocess(
     proc.start()
     abort_since: float | None = None
     killed: Reason | None = None
-    while True:
-        proc.join(poll_s)
-        if proc.exitcode is not None:
-            break
-        now = time.monotonic()
-        if now - started >= timeout_s:
-            killed = "timeout"
-            break
-        if should_abort is not None and _safe(should_abort):
-            abort_since = abort_since if abort_since is not None else now
-            if now - abort_since >= abort_grace_s:
-                killed = "aborted"
+    try:
+        while True:
+            proc.join(poll_s)
+            if proc.exitcode is not None:
                 break
+            now = time.monotonic()
+            if now - started >= timeout_s:
+                killed = "timeout"
+                break
+            if should_abort is not None and _safe(should_abort):
+                abort_since = abort_since if abort_since is not None else now
+                if now - abort_since >= abort_grace_s:
+                    killed = "aborted"
+                    break
+    finally:
+        if (
+            proc.is_alive()
+        ):  # sortie anormale du parent (KeyboardInterrupt…) : jamais d'enfant laissé
+            proc.kill()
+            proc.join()
     if killed is not None:
         proc.kill()
         proc.join()

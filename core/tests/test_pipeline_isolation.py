@@ -81,3 +81,9 @@ def test_settings_defaults(monkeypatch):
     assert isolation.isolation_mode() == "subprocess"
     assert isolation.run_memory_mb() == 0
     assert isolation.kill_grace_s() == 30.0
+
+
+def test_duckdb_out_of_memory_is_reported_as_memory():
+    """Sous RLIMIT_DATA, DuckDB lève OutOfMemoryException (pas MemoryError)."""
+    out = isolation.run_in_subprocess(targets.duckdb_hog, (), timeout_s=120, memory_mb=512)
+    assert out.reason == "memory"
