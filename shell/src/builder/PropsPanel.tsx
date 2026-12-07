@@ -81,6 +81,7 @@ export function PropsPanel({
         props={item.props}
         variables={variables ?? []}
         generateItemId={generateItemId}
+        defaults={def?.defaultProps}
         onChange={onChange}
       />
       <Panel

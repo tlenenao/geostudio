@@ -36,6 +36,7 @@ const ROUTE_TITLES: [path: string, key: MessageKey][] = [
   ["/embed/:token", "docTitle.embed"],
   ["/collect/:token", "docTitle.collect"],
   ["/sites/:slug", "docTitle.site"],
+  ["/accessibilite", "docTitle.accessibility"],
   ["/public", "docTitle.publicCatalog"],
   ["/public/items/:pk", "docTitle.publicItem"],
   ["/public/datasets/:collectionId", "docTitle.publicDataset"],

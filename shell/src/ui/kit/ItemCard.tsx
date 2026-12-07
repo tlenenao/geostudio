@@ -10,10 +10,12 @@ import "../../i18n/domains/misc";
 export function ItemCard({
   item,
   onOpen,
+  onIntent,
   actions,
 }: {
   item: Item;
   onOpen: (pk: string, type: ResourceType, item?: Item) => void;
+  onIntent?: (pk: string, type: ResourceType, item?: Item) => void;
   actions?: React.ReactNode;
 }) {
   return (
@@ -47,6 +49,8 @@ export function ItemCard({
         size="sm"
         className="mt-2 w-fit"
         aria-label={t("itemCard.openFor", { title: item.title })}
+        onPointerEnter={() => onIntent?.(item.pk, item.resourceType, item)}
+        onFocus={() => onIntent?.(item.pk, item.resourceType, item)}
         onClick={() => onOpen(item.pk, item.resourceType, item)}
       >
         {t("itemCard.open")}

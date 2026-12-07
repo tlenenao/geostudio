@@ -6,6 +6,7 @@
 // côté cœur (document_validation._time_player_errors).
 import { useEffect, useState } from "react";
 import { registerWidget } from "../registry";
+import type { WidgetPropsOf } from "../widgetProps";
 import { useSetTimeRange } from "../AnalyticsContext";
 import { t } from "../../i18n";
 import "../../i18n/domains/widgets";
@@ -40,7 +41,7 @@ export function windowAt(
 }
 
 export function registerTimePlayerWidget(): void {
-  registerWidget({
+  registerWidget<Partial<WidgetPropsOf<"timePlayer">>>({
     type: "timePlayer",
     label: t("widgetTimePlayer.paletteLabel"),
     defaultProps: { stepDays: 1, windowDays: 7, intervalMs: 1000 },
@@ -81,7 +82,7 @@ export function registerTimePlayerWidget(): void {
               onChange={(e) =>
                 onChange({
                   ...props,
-                  [f.key]: e.target.value === "" ? undefined : Number(e.target.value),
+                  [f.key]: e.target.value === "" ? undefined : Math.round(Number(e.target.value)),
                 })
               }
             />
@@ -94,11 +95,11 @@ export function registerTimePlayerWidget(): void {
       const [index, setIndex] = useState(0);
       const [playing, setPlaying] = useState(false);
       const [speed, setSpeed] = useState(1);
-      const from = String(props.from ?? "");
-      const to = String(props.to ?? "");
-      const stepDays = Number(props.stepDays) || 1;
-      const windowDays = Number(props.windowDays) || 7;
-      const intervalMs = Number(props.intervalMs) || 1000;
+      const from = props.from ?? "";
+      const to = props.to ?? "";
+      const stepDays = props.stepDays || 1;
+      const windowDays = props.windowDays || 7;
+      const intervalMs = props.intervalMs || 1000;
 
       // Un pas par intervalle ; nettoyé à la pause, au changement de vitesse
       // et au démontage.

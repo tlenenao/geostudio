@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from "vitest";
 import { createStaticItemClient } from "./StaticItemClient";
+import { ITEM_CLIENT_METHODS } from "../api/partialItemClient";
 import type { AppConfig } from "../api/types";
 
 function config(): AppConfig {
@@ -110,7 +111,10 @@ describe("StaticItemClient", () => {
 
   it("every other ItemClient method rejects with the same explicit unsupported error", async () => {
     const client = createStaticItemClient(config());
-    const remaining = Object.entries(client).filter(([name]) => !REAL_BEHAVIOR_METHODS.has(name));
+    // Le client est un Proxy (partialItemClient) : on énumère les noms de l'interface.
+    const remaining = Object.entries(ITEM_CLIENT_METHODS)
+      .filter(([name, kind]) => kind === "method" && !REAL_BEHAVIOR_METHODS.has(name))
+      .map(([name]) => [name, (client as unknown as Record<string, unknown>)[name]] as const);
     expect(remaining.length).toBeGreaterThan(50);
     for (const [name, method] of remaining) {
       expect(typeof method, `${name} should be a function`).toBe("function");

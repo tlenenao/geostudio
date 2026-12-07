@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-function initialChunkFiles(manifest, entryKey) {
+export function initialChunkFiles(manifest, entryKey) {
   const seen = new Set();
   const files = new Set();
   function walk(key) {
@@ -21,7 +22,33 @@ function initialChunkFiles(manifest, entryKey) {
   return files;
 }
 
-function main(manifestPath, thresholdPath) {
+// SHELL-02 : budget brut par chunk (nom Rollup ou clé du manifeste). Un budget orphelin est
+// une erreur : un renommage de chunk ne doit pas désarmer le filet en silence.
+export function chunkBudgetViolations(manifest, sizeOf, budgets) {
+  const out = [];
+  for (const [name, budgetKb] of Object.entries(budgets)) {
+    const files = Object.entries(manifest)
+      .filter(([key, e]) => (key === name || e.name === name) && e.file.endsWith(".js"))
+      .map(([, e]) => e.file);
+    if (files.length === 0) {
+      out.push(`${name} : aucun chunk de ce nom dans le manifeste (budget orphelin)`);
+      continue;
+    }
+    const kb = Math.max(...files.map((f) => sizeOf(f) / 1024));
+    if (kb > budgetKb) out.push(`${name} : ${kb.toFixed(1)} Ko > budget ${budgetKb} Ko`);
+  }
+  return out;
+}
+
+// t03-006 / SHELL-02 : le seuil n'est pas une cible. Sous 5 % de marge, le prochain ajout
+// casse la CI ou fait relever le seuil : on déplace du code vers un import dynamique avant.
+export function marginViolation(totalKb, thresholdKb, minMargin = 0.05) {
+  const margin = thresholdKb - totalKb;
+  if (margin >= thresholdKb * minMargin) return null;
+  return `marge ${margin.toFixed(1)} Ko < ${minMargin * 100} % (${(thresholdKb * minMargin).toFixed(1)} Ko) — déplacer du code vers un import dynamique plutôt que relever le seuil`;
+}
+
+function main(manifestPath, thresholdPath, budgetsPath) {
   const manifest = JSON.parse(readFileSync(manifestPath, "utf-8"));
   const distDir = dirname(dirname(manifestPath)); // dist/.vite/manifest.json -> dist/
   const entryKey = Object.keys(manifest).find((k) => manifest[k].isEntry);
@@ -64,15 +91,30 @@ function main(manifestPath, thresholdPath) {
     .slice(0, 5)
     .map(([f, b]) => `${(b / 1024).toFixed(1)} Ko ${f}`);
   console.log(`Plus gros contributeurs :\n  ${top.join("\n  ")}`);
-  if (totalKb <= thresholdKb && thresholdKb - totalKb < thresholdKb * 0.03) {
-    console.warn(
-      `AVERTISSEMENT : marge de ${(thresholdKb - totalKb).toFixed(1)} Ko (< 3 %) — déplacer du code vers un import dynamique plutôt que relever le seuil.`,
-    );
+  const margin = marginViolation(totalKb, thresholdKb);
+  if (totalKb <= thresholdKb && margin) {
+    console.error(`ÉCHEC : ${margin}`);
+    process.exit(1);
   }
   if (totalKb > thresholdKb) {
     console.error(`ÉCHEC : charge initiale ${totalKb.toFixed(1)} Ko > seuil ${thresholdKb} Ko`);
     process.exit(1);
   }
+  if (budgetsPath) {
+    const budgets = JSON.parse(readFileSync(budgetsPath, "utf-8"));
+    const violations = chunkBudgetViolations(
+      manifest,
+      (f) => readFileSync(join(distDir, f)).length,
+      budgets,
+    );
+    if (violations.length) {
+      console.error(`ÉCHEC : budgets par chunk dépassés :\n  ${violations.join("\n  ")}`);
+      process.exit(1);
+    }
+    console.log(`Budgets par chunk : ${Object.keys(budgets).length} vérifiés`);
+  }
 }
 
-main(process.argv[2], process.argv[3]);
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  main(process.argv[2], process.argv[3], process.argv[4]);
+}

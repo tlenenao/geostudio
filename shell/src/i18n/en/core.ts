@@ -268,8 +268,22 @@ export const coreEn: Record<keyof typeof fr, string> = {
   "jobStatus.retrying": "Retry scheduled",
   "jobStatus.unknown": "Unknown",
   "docTitle.publicCatalog": "Public catalog",
+  "docTitle.accessibility": "Accessibility",
+  "statusBar.accessibility": "Accessibility: {status}",
+  "a11yStatus.nonConforme": "non-compliant",
+  "a11yStatus.partiellementConforme": "partially compliant",
+  "a11yStatus.totalementConforme": "fully compliant",
   "settings.apiKeyReadOnly": "Read-only",
   "compliance.eraseConfirmMismatch":
     "The username entered does not match the account to anonymize.",
   "compliance.confirmUsernameLabel": "Account username (confirmation)",
+  "outboxPill.resume": "Resume",
+  "outboxPill.offlineBanner": "Offline mode: your entries will be sent when the network returns.",
+  "sw.updateReady":
+    "A new version of GeoStudio is available. Finish your current entry before applying it.",
+  "sw.updateAction": "Update",
+  "outboxPill.one": "{count} entry to send",
+  "outboxPill.many": "{count} entries to send",
+  "outboxPill.conflictOne": "{count} entry to fix",
+  "outboxPill.conflictMany": "{count} entries to fix",
 };

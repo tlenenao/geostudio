@@ -273,6 +273,7 @@ export const mapEn: Record<keyof typeof map, string> = {
   "mapView.localeMapFeedback": "Report a map problem",
   "mapView.localeLogoTitle": "MapLibre logo",
   "mapView.styleErrorLog": "MapView: MapLibre reported an error",
+  "mapView.deckLoadErrorLog": "MapView: the deck.gl module could not be loaded",
 
   "popupEditor.unclosedExpressionError": "Unclosed expression",
   "popupEditor.invalidExpressionError": "Invalid expression: {err}",

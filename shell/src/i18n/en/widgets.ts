@@ -166,6 +166,11 @@ export const widgetsEn: Record<keyof typeof widgets, string> = {
   "widgetDateRangeFilter.labelAria": "Date range label",
   "widgetDateRangeFilter.startDate": "Start date",
   "widgetDateRangeFilter.endDate": "End date",
+  "widgetDateRangeFilter.presetsAria": "Preset ranges",
+  "widgetDateRangeFilter.presetLast7": "Last 7 days",
+  "widgetDateRangeFilter.presetLast30": "Last 30 days",
+  "widgetDateRangeFilter.presetMonthToDate": "Month to date",
+  "widgetDateRangeFilter.presetYearToDate": "Year to date",
   "widgetDateRangeFilter.periodDefault": "Period",
   "widgetAddressSearch.paletteLabel": "Address search",
   "widgetAddressSearch.propsHint":
@@ -742,6 +747,7 @@ export const widgetsEn: Record<keyof typeof widgets, string> = {
   "printLayout.dpiLabel": "Export resolution",
   "widgetHost.lakePending":
     "Replication in progress: aggregates for this collection are not up to date yet.",
+  "widgetHost.refreshing": "Updating…",
   "widgetHost.lakeStale": "Aggregates as of {date} (replication lagging).",
   "widgetForm.geometryPoints": "{count} point(s) entered",
   "widgetForm.geometryAddMyPosition": "Add my location",

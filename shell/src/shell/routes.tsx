@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { editorPath } from "./editorPath";
+import {
+  loadMapEditor,
+  loadAppBuilder,
+  loadAppRuntime,
+  loadDatasetEdit,
+  loadItemDetail,
+} from "./routePreload";
 import { lazy, Suspense } from "react";
 import {
   Routes,
@@ -23,8 +30,6 @@ import { useItemClient } from "../api/ItemClientProvider";
 import { AppErrorFallback } from "../AppErrorBoundary";
 import { RouteTitle } from "./RouteTitle";
 import { LoadingState } from "../ui/kit/LoadingState";
-// Statique (REV-267) : /public est la page d'atterrissage non authentifiée ; un chunk lazy y ajoute un aller-retour réseau avant le premier contenu.
-import { PublicCatalogPage } from "../pages/PublicCatalogPage";
 
 // Découpage par route (Task 8, SP-60/GAP-68) : chaque page lourde part dans
 // son propre chunk, chargé seulement quand sa route est visitée — le chunk
@@ -35,21 +40,21 @@ import { PublicCatalogPage } from "../pages/PublicCatalogPage";
 // protégées) et un second autour du retour de AppRoutes() pour les 4 routes
 // hors layout protégé (cf. plus bas) : React affiche le fallback pour
 // n'importe quel enfant suspendu, pas seulement le premier rendu.
+const AccessibilityStatementPage = lazy(() =>
+  import("../pages/AccessibilityStatementPage").then((m) => ({
+    default: m.AccessibilityStatementPage,
+  })),
+);
+const PublicCatalogPage = lazy(() =>
+  import("../pages/PublicCatalogPage").then((m) => ({ default: m.PublicCatalogPage })),
+);
 const CatalogPage = lazy(() =>
   import("../pages/CatalogPage").then((m) => ({ default: m.CatalogPage })),
 );
-const ItemDetailPage = lazy(() =>
-  import("../pages/ItemDetailPage").then((m) => ({ default: m.ItemDetailPage })),
-);
-const MapEditorPage = lazy(() =>
-  import("../pages/MapEditorPage").then((m) => ({ default: m.MapEditorPage })),
-);
-const AppBuilderPage = lazy(() =>
-  import("../pages/AppBuilderPage").then((m) => ({ default: m.AppBuilderPage })),
-);
-const AppRuntimePage = lazy(() =>
-  import("../pages/AppRuntimePage").then((m) => ({ default: m.AppRuntimePage })),
-);
+const ItemDetailPage = lazy(() => loadItemDetail().then((m) => ({ default: m.ItemDetailPage })));
+const MapEditorPage = lazy(() => loadMapEditor().then((m) => ({ default: m.MapEditorPage })));
+const AppBuilderPage = lazy(() => loadAppBuilder().then((m) => ({ default: m.AppBuilderPage })));
+const AppRuntimePage = lazy(() => loadAppRuntime().then((m) => ({ default: m.AppRuntimePage })));
 const SitePublicPage = lazy(() =>
   import("../pages/SitePublicPage").then((m) => ({ default: m.SitePublicPage })),
 );
@@ -59,9 +64,7 @@ const PublicItemPage = lazy(() =>
 const DatasetPage = lazy(() =>
   import("../pages/DatasetPage").then((m) => ({ default: m.DatasetPage })),
 );
-const DatasetEditPage = lazy(() =>
-  import("../pages/DatasetEditPage").then((m) => ({ default: m.DatasetEditPage })),
-);
+const DatasetEditPage = lazy(() => loadDatasetEdit().then((m) => ({ default: m.DatasetEditPage })));
 const PipelineBuilderPage = lazy(() =>
   import("../pages/PipelineBuilderPage").then((m) => ({ default: m.PipelineBuilderPage })),
 );
@@ -113,20 +116,22 @@ const CollectPage = lazy(() =>
 const EmbedPage = lazy(() => import("../pages/EmbedPage").then((m) => ({ default: m.EmbedPage })));
 
 function CatalogRoute() {
-  const { onOpenItem, openError } = useOpenItem();
+  const { onOpenItem, prefetchItem, openError } = useOpenItem();
   return (
     <CatalogPage
       onOpenItem={onOpenItem}
+      onPrefetchItem={prefetchItem}
       openError={openError ? t("routes.openItemError") : undefined}
     />
   );
 }
 
 function BookmarksRoute() {
-  const { onOpenItem, openError } = useOpenItem();
+  const { onOpenItem, prefetchItem, openError } = useOpenItem();
   return (
     <CatalogPage
       onOpenItem={onOpenItem}
+      onPrefetchItem={prefetchItem}
       fixedType="bookmark"
       openError={openError ? t("routes.openBookmarkError") : undefined}
     />
@@ -218,10 +223,11 @@ function ReportEditRoute() {
 }
 
 function ReportsRoute() {
-  const { onOpenItem, openError } = useOpenItem();
+  const { onOpenItem, prefetchItem, openError } = useOpenItem();
   return (
     <CatalogPage
       onOpenItem={onOpenItem}
+      onPrefetchItem={prefetchItem}
       fixedType="report"
       openError={openError ? t("routes.openReportError") : undefined}
     />
@@ -402,6 +408,7 @@ function routeElements() {
       <Route path="/embed/:token" element={<EmbedRoute />} />
       <Route path="/collect/:token" element={<CollectRoute />} />
       <Route path="/sites/:slug" element={<SitePublicRoute />} />
+      <Route path="/accessibilite" element={<AccessibilityStatementPage />} />
       <Route path="/public" element={<PublicCatalogPage />} />
       <Route path="/public/items/:pk" element={<PublicItemRoute />} />
       <Route path="/public/datasets/:collectionId" element={<DatasetRoute />} />

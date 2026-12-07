@@ -92,6 +92,11 @@ test("exporter un widget table en CSV depuis une app en mode runtime", async ({ 
   await page.goto("/apps/9");
   await expect(page.getByRole("cell", { name: "Nord" })).toBeVisible();
 
+  // UX-14 : cible du menu ⋮ du widget ≥ 24 × 24 px (WCAG 2.5.8).
+  const box = await page.getByRole("button", { name: "Explorer" }).first().boundingBox();
+  expect(box!.width).toBeGreaterThanOrEqual(24);
+  expect(box!.height).toBeGreaterThanOrEqual(24);
+
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Explorer" }).click();
   await page.getByRole("button", { name: "Exporter en CSV" }).click();

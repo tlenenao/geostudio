@@ -50,7 +50,10 @@ const EXCLUSIONS: Exclusion[] = [];
 
 async function runAxeAudit(page: Page, pageName: string) {
   const results = await new AxeBuilder({ page }).analyze();
-  const relevant = results.violations.filter(
+  // UX-14 / WCAG 2.5.8 : la règle target-size (24 px) est désactivée par défaut dans axe-core,
+  // elle est jouée explicitement sur chaque page de l'échantillon.
+  const targets = await new AxeBuilder({ page }).withRules(["target-size"]).analyze();
+  const relevant = [...results.violations, ...targets.violations].filter(
     (v) => v.impact === "critical" || v.impact === "serious",
   );
   const unexcluded = relevant.filter((v) => {
@@ -716,6 +719,15 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     await page.goto("/public/items/8");
     await expect(page.getByText("Detail de l'article")).toBeVisible();
     await runAxeAudit(page, "PublicItemRoute");
+  });
+
+  test("AccessibilityStatementPage (déclaration RGAA, consultation anonyme)", async ({ page }) => {
+    await mockCore(page);
+    await page.goto("/accessibilite");
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Déclaration d'accessibilité" }),
+    ).toBeVisible();
+    await runAxeAudit(page, "AccessibilityStatementPage");
   });
 
   test("PublicCatalogPage (catalogue public, consultation anonyme)", async ({ page }) => {

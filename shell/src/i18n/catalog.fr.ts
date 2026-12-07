@@ -312,4 +312,18 @@ export const fr = {
   "jobStatus.retrying": "Nouvelle tentative planifiée",
   "jobStatus.unknown": "Inconnu",
   "docTitle.publicCatalog": "Catalogue public",
+  "docTitle.accessibility": "Accessibilité",
+  "statusBar.accessibility": "Accessibilité : {status}",
+  "a11yStatus.nonConforme": "non conforme",
+  "a11yStatus.partiellementConforme": "partiellement conforme",
+  "a11yStatus.totalementConforme": "totalement conforme",
+  "outboxPill.resume": "Reprendre",
+  "outboxPill.offlineBanner": "Mode hors-ligne : vos saisies seront envoyées au retour du réseau.",
+  "sw.updateReady":
+    "Une nouvelle version de GeoStudio est disponible. Terminez votre saisie en cours avant de l'appliquer.",
+  "sw.updateAction": "Mettre à jour",
+  "outboxPill.one": "{count} saisie à envoyer",
+  "outboxPill.many": "{count} saisies à envoyer",
+  "outboxPill.conflictOne": "{count} saisie à corriger",
+  "outboxPill.conflictMany": "{count} saisies à corriger",
 } as const;

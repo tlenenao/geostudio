@@ -60,10 +60,12 @@ const SORT_ORDER: ItemSort[] = [
 
 export function CatalogPage({
   onOpenItem,
+  onPrefetchItem,
   fixedType,
   openError,
 }: {
   onOpenItem: (pk: string, type: ResourceType, item?: Item) => void;
+  onPrefetchItem?: (pk: string, type: ResourceType, item?: Item) => void;
   fixedType?: ResourceType;
   openError?: string;
 }) {
@@ -434,6 +436,7 @@ export function CatalogPage({
                         key={item.pk}
                         item={item}
                         onOpen={onOpenItem}
+                        onIntent={onPrefetchItem}
                         actions={<ItemActions item={item} />}
                       />
                     ))}

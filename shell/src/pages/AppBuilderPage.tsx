@@ -57,7 +57,7 @@ import "../i18n/domains/misc";
 import "../i18n/domains/widgets";
 
 registerBuiltinWidgets();
-registerExampleWidgets();
+await registerExampleWidgets();
 
 const BREAKPOINT_KEY = {
   sm: "appBuilder.breakpointSm",

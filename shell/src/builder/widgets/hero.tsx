@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { registerWidget } from "../registry";
+import type { WidgetPropsOf } from "../widgetProps";
 import { t } from "../../i18n";
 import "../../i18n/domains/widgets";
 
@@ -21,7 +22,7 @@ export function isSafeHref(href: string): boolean {
 }
 
 export function registerHeroWidget(): void {
-  registerWidget({
+  registerWidget<WidgetPropsOf<"hero">>({
     type: "hero",
     label: t("widgetHero.paletteLabel"),
     defaultProps: {
@@ -55,7 +56,7 @@ export function registerHeroWidget(): void {
             {t("widgetHero.titleBanner")}
             <input
               className={inputCls}
-              value={String(props.title ?? "")}
+              value={props.title ?? ""}
               onChange={(e) => set({ title: e.target.value })}
             />
           </label>
@@ -63,7 +64,7 @@ export function registerHeroWidget(): void {
             {t("widgetHero.subtitleConfig")}
             <input
               className={inputCls}
-              value={String(props.subtitle ?? "")}
+              value={props.subtitle ?? ""}
               onChange={(e) => set({ subtitle: e.target.value })}
             />
           </label>
@@ -71,7 +72,7 @@ export function registerHeroWidget(): void {
             {t("widgetHero.bgImageLabel")}
             <input
               className={inputCls}
-              value={String(props.backgroundImageUrl ?? "")}
+              value={props.backgroundImageUrl ?? ""}
               onChange={(e) => set({ backgroundImageUrl: e.target.value })}
             />
           </label>
@@ -79,7 +80,7 @@ export function registerHeroWidget(): void {
             {t("widgetHero.ctaLabelText")}
             <input
               className={inputCls}
-              value={String(props.ctaLabel ?? "")}
+              value={props.ctaLabel ?? ""}
               onChange={(e) => set({ ctaLabel: e.target.value })}
             />
           </label>
@@ -87,7 +88,7 @@ export function registerHeroWidget(): void {
             {t("widgetHero.ctaHrefText")}
             <input
               className={inputCls}
-              value={String(props.ctaHref ?? "")}
+              value={props.ctaHref ?? ""}
               onChange={(e) => set({ ctaHref: e.target.value })}
             />
           </label>
@@ -95,7 +96,7 @@ export function registerHeroWidget(): void {
             {t("widgetHero.alignConfig")}
             <select
               className={inputCls}
-              value={String(props.align ?? "left")}
+              value={props.align ?? "left"}
               onChange={(e) => set({ align: e.target.value })}
             >
               <option value="left">{t("widgetHero.alignLeft")}</option>
@@ -107,7 +108,7 @@ export function registerHeroWidget(): void {
     },
     Component: ({ props, ctx }) => {
       const align = props.align === "center" ? "items-center text-center" : "items-start text-left";
-      const backgroundImageUrl = props.backgroundImageUrl ? String(props.backgroundImageUrl) : "";
+      const backgroundImageUrl = props.backgroundImageUrl || "";
       return (
         // gs-raw-color-ok (SP-B12c grounding) : text-white reste ici volontairement — le fond
         // est soit une image fournie par l'auteur, soit la couleur "primary"
@@ -125,8 +126,8 @@ export function registerHeroWidget(): void {
               : { backgroundColor: "var(--gs-color-primary)" }
           }
         >
-          <h1 className="text-3xl font-bold">{String(props.title ?? "")}</h1>
-          {props.subtitle ? <p className="text-lg">{String(props.subtitle)}</p> : null}
+          <h1 className="text-3xl font-bold">{props.title ?? ""}</h1>
+          {props.subtitle ? <p className="text-lg">{props.subtitle}</p> : null}
           {props.ctaLabel ? (
             // gs-raw-color-ok (SP-B12c grounding) : bg-white reste ici volontairement — contraste
             // fixe pour un bouton lu sur le même fond variable que ci-dessus.
@@ -135,11 +136,11 @@ export function registerHeroWidget(): void {
               className="mt-2 w-fit rounded-[var(--gs-radius)] bg-white px-4 py-2 text-sm font-medium text-[var(--gs-color-primary)]" // gs-raw-color-ok: cf. commentaire ci-dessus
               onClick={() => {
                 ctx.bus?.emit(ctx.widgetId ?? "", "cta", { widgetId: ctx.widgetId });
-                const href = String(props.ctaHref ?? "");
+                const href = props.ctaHref ?? "";
                 if (href && isSafeHref(href)) window.open(href, "_blank", "noopener");
               }}
             >
-              {String(props.ctaLabel)}
+              {props.ctaLabel}
             </button>
           ) : null}
         </div>

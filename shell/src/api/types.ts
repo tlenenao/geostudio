@@ -82,7 +82,7 @@ export type Item = {
   updatedAt?: string;
   configId: string | null;
   isPublished: boolean;
-  slug?: string;
+  slug?: string | null;
   keywords?: string[];
   license: string;
   language: string;
@@ -744,9 +744,9 @@ export type CollectionProfile = {
   sampled: boolean;
   truncatedColumns: boolean;
   columns: CollectionColumnProfile[];
-  geometry: {
+  geometry?: {
     column: string;
-    bbox: number[] | null;
+    bbox?: number[] | null;
     types: { type: string; count: number }[];
   } | null;
   asOf?: string | null;
@@ -1552,7 +1552,7 @@ export type BookmarkCrossFilterEntry = {
   value: BookmarkCrossFilterValue;
   originSourceId: string;
   // AUD-060 : géométrie GeoJSON du cross-filter spatial.
-  geometry?: unknown;
+  geometry?: Record<string, unknown> | null;
 };
 
 export type BookmarkPayload = {
@@ -1755,6 +1755,8 @@ export type DataSourceState = {
   collectionId?: string;
   resolvedSource?: DataSource;
   hasGeometry?: boolean;
+  // Lignes d'un contexte précédent gardées pendant le rechargement : pas définitives.
+  stale?: boolean;
 };
 
 export type ActionMessage = {

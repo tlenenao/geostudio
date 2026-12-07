@@ -66,7 +66,7 @@ export function OutboxList({
         <p role="alert" className="text-xs text-danger">
           {t("outbox.pausedAuth")}{" "}
           <button type="button" className="underline" onClick={api.resume}>
-            {t("outbox.resume")}
+            {t("outboxPill.resume")}
           </button>
         </p>
       )}

@@ -337,7 +337,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run format:check
-      - run: node --test scripts/check-e2e-quarantine.test.mjs scripts/check-e2e-waits.test.mjs scripts/check-nightly-journeys.test.mjs
+      - run: node --test scripts/check-e2e-quarantine.test.mjs scripts/check-e2e-waits.test.mjs scripts/check-nightly-journeys.test.mjs scripts/check-bundle-size.test.mjs scripts/check-dto-parity.test.mjs
       - run: npm run test -- --coverage
       - run: node scripts/check-coverage.mjs coverage/coverage-summary.json .coverage-threshold
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -348,7 +348,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
       - run: npm run build
-      - run: node scripts/check-bundle-size.mjs dist/.vite/manifest.json .bundle-size-threshold
+      - run: node scripts/check-bundle-size.mjs dist/.vite/manifest.json .bundle-size-threshold .bundle-chunk-budgets.json
 
   shell-e2e-oidc:
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}

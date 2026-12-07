@@ -16,7 +16,7 @@
     "gen:lucide-icons": "node scripts/gen-lucide-icons.mjs",
     "build:export-runtime": "vite build --config vite.export.config.ts",
     "build:desktop-runtime": "vite build --config vite.desktop.config.ts",
-    "lint": "eslint . && npm run lint:i18n && npm run lint:i18n-unused && npm run lint:colors && npm run lint:no-window-confirm && npm run lint:arbitrary-text-size && npm run lint:e2e-quarantine && npm run lint:e2e-waits && node scripts/check-nightly-journeys.mjs",
+    "lint": "eslint . && npm run lint:i18n && npm run lint:i18n-unused && npm run lint:colors && npm run lint:no-window-confirm && npm run lint:arbitrary-text-size && npm run lint:e2e-quarantine && npm run lint:e2e-waits && node scripts/check-nightly-journeys.mjs && node scripts/check-dto-parity.mjs",
     "lint:e2e-quarantine": "node scripts/check-e2e-quarantine.mjs",
     "lint:e2e-waits": "node scripts/check-e2e-waits.mjs",
     "lint:i18n": "node scripts/check-i18n-coverage.mjs src/pages src/shell src/builder src/map src/ui src/api src/auth src/staticExport src/desktop",

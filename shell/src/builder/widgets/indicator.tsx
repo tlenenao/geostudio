@@ -386,7 +386,14 @@ export function registerIndicatorWidget(): void {
         Boolean(data.datasetId && datasets[data.datasetId]?.source === "arcgis");
 
       if (!data && props.dataSourceId) return <SourceMissing />;
-      if (!data || data.loading || comparison.loading || (exact && exactQuery.isLoading))
+      // Lignes/total d'un contexte précédent (placeholder) : jamais présentés comme définitifs.
+      if (
+        !data ||
+        data.loading ||
+        data.stale ||
+        comparison.loading ||
+        (exact && exactQuery.isLoading)
+      )
         return <LoadingState />;
       if (data.error) return <p className="text-xs text-danger">{t("widgetIndicator.error")}</p>;
 

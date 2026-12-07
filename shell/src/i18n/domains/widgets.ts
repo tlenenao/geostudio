@@ -182,6 +182,11 @@ export const widgets = {
   "widgetDateRangeFilter.labelAria": "Libellé de la plage de dates",
   "widgetDateRangeFilter.startDate": "Date de début",
   "widgetDateRangeFilter.endDate": "Date de fin",
+  "widgetDateRangeFilter.presetsAria": "Plages prédéfinies",
+  "widgetDateRangeFilter.presetLast7": "7 derniers jours",
+  "widgetDateRangeFilter.presetLast30": "30 derniers jours",
+  "widgetDateRangeFilter.presetMonthToDate": "Mois en cours",
+  "widgetDateRangeFilter.presetYearToDate": "Année en cours",
   // Idem : valeur initiale du libellé (defaultProps/configSchema.default),
   // détectée par le vérificateur — reste un défaut renommable, pas figé.
   "widgetDateRangeFilter.periodDefault": "Période",
@@ -755,6 +760,7 @@ export const widgets = {
   "widgetHost.crashedFallback": "Erreur du widget",
   "widgetHost.lakePending":
     "Réplication en cours : les agrégats de cette collection ne sont pas encore à jour.",
+  "widgetHost.refreshing": "Mise à jour…",
   "widgetHost.lakeStale": "Agrégats à jour au {date} (réplication en retard).",
   "widgetHost.unknownWidget": "Widget inconnu : {widget}",
   "chartCompare.offsetLabel": "{unit} {n}",
