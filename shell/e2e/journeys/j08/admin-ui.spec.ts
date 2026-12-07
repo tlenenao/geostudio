@@ -15,10 +15,7 @@ test.beforeAll(async () => {
 });
 
 const navLinks = (page: Page) =>
-  page
-    .getByRole("navigation", { name: "Navigation des paramètres" })
-    .getByRole("link")
-    .allInnerTexts();
+  page.getByRole("navigation", { name: "Navigation des paramètres" }).getByRole("link");
 
 async function go(page: Page, path: string): Promise<void> {
   await spaGoto(page, path);
@@ -30,7 +27,7 @@ test.describe("j08 SettingsNav et droits d'accès", () => {
   }) => {
     await openAs(page, "admin");
     await go(page, "/settings");
-    expect(await navLinks(page)).toEqual([
+    await expect(navLinks(page)).toHaveText([
       "Général →",
       "Extensions →",
       "Outils d'infrastructure →",
@@ -56,7 +53,7 @@ test.describe("j08 SettingsNav et droits d'accès", () => {
   }) => {
     await openAs(page, "admin");
     await go(page, "/settings");
-    expect(await navLinks(page)).toContain("Conformité (RGPD) →");
+    await expect(navLinks(page).filter({ hasText: "Conformité (RGPD) →" })).toHaveCount(1);
   });
 
   test("lecteur : navigation réduite à Général, pages d'administration et tâches refusées", async ({
@@ -64,7 +61,7 @@ test.describe("j08 SettingsNav et droits d'accès", () => {
   }) => {
     await openAs(page, "reader");
     await go(page, "/settings");
-    expect(await navLinks(page)).toEqual(["Général →"]);
+    await expect(navLinks(page)).toHaveText(["Général →"]);
     const denied: Record<string, string> = {
       "/admin/users": "Accès réservé à la gestion des utilisateurs.",
       "/admin/roles": "Accès réservé à la gestion des rôles.",

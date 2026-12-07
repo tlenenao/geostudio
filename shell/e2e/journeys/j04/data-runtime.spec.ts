@@ -48,6 +48,9 @@ test.describe("j04 sources de données et widgets de données au runtime", () =>
       }),
     );
     await openRuntime(page, `/apps/${id}`);
+    await expect(
+      page.getByText("Erreur de données").or(page.getByText("Aucune donnée")),
+    ).toBeVisible();
     await expect(page.getByText(/Chargement/)).toHaveCount(0);
   });
 
@@ -63,6 +66,7 @@ test.describe("j04 sources de données et widgets de données au runtime", () =>
       }),
     );
     await openRuntime(page, `/apps/${id}`);
+    await expect(page.getByText("Source de données introuvable")).toBeVisible();
     await expect(page.getByText(/Chargement/)).toHaveCount(0);
   });
 
@@ -88,7 +92,7 @@ test.describe("j04 sources de données et widgets de données au runtime", () =>
       const hasWarning = (await page.getByRole("alert").count()) > 0;
       const bound = await page.getByLabel("Source de données").first().inputValue();
       expect(hasWarning || bound === "").toBe(true);
-    }).toPass();
+    }).toPass({ timeout: 10_000 });
   });
 
   test("Filtre câblé sur une Table (setFilter) restreint les lignes au runtime", async ({
@@ -153,6 +157,10 @@ test.describe("j04 sources de données et widgets de données au runtime", () =>
     });
     expect(sh.status).toBe(204);
     await openRuntime(page, `/apps/${id}`, "reader");
+    // Signal positif : le widget a atteint son état final (refus ou vide) avant de nier la fuite.
+    await expect(
+      page.getByText("Erreur de données").or(page.getByText("Aucune donnée")),
+    ).toBeVisible();
     await expect(page.getByText("Alpha")).toHaveCount(0);
   });
 });
