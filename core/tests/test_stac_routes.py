@@ -473,3 +473,12 @@ def test_stac_conformance_comes_from_the_registry(env):
     _app, client, *_ = env
     assert client.get("/v1/stac/conformance").json()["conformsTo"] == announced("stac")
     assert client.get("/v1/stac").json()["conformsTo"] == announced("stac")
+
+
+def test_item_asset_href_is_served_by_ogc_features(env_repo):
+    app, client, admin, _repo = env_repo
+    _register(app, client, admin)
+    item = client.get("/v1/stac/collections/incidents/items/1").json()
+    href = item["assets"]["data"]["href"]
+    r = client.get(href.replace("http://testserver", ""))
+    assert r.status_code == 200 and r.json()["id"] in (1, "1")

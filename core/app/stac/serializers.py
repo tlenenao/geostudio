@@ -140,7 +140,15 @@ def item(
         "geometry": geometry,
         "bbox": _geojson_bbox(geometry),
         "properties": properties,
-        "assets": {},
+        # GEO-10 : l'entité est servie par OGC API Features (can(), RLS, masquage GAP-22).
+        "assets": {
+            "data": {
+                "href": f"{base}/collections/{collection_id}/items/{fid}",
+                "type": "application/geo+json",
+                "roles": ["data"],
+                "title": "Entité (GeoJSON, OGC API Features)",
+            }
+        },
         "links": [
             {
                 "rel": "self",
