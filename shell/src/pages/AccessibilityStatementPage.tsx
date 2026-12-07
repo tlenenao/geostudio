@@ -52,7 +52,9 @@ export function AccessibilityStatementPage() {
       <h2 className="text-lg font-semibold">{t("a11yStatement.establishedHeading")}</h2>
       <p>{t("a11yStatement.environmentIntro")}</p>
       {list(
-        d.environment.map((k) => t(k as Parameters<typeof t>[0])),
+        d.environment.map((k) =>
+          t(k === "Automated" ? "a11yStatement.envAutomated" : "a11yStatement.envNoManual"),
+        ),
         t("a11yStatement.none"),
       )}
       <p>{t("a11yStatement.toolsIntro")}</p>

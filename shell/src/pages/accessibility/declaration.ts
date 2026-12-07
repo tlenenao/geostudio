@@ -33,8 +33,8 @@ export const DECLARATION = {
   nonConformities: [] as string[],
   derogations: [] as string[],
   // Seuls environnements réellement exercés : aucun lecteur d'écran ni appareil réel.
-  // Clés i18n (la page les traduit).
-  environment: ["a11yStatement.envAutomated", "a11yStatement.envNoManual"],
+  // Identifiants traduits par la page (`a11yStatement.env<Id>`).
+  environment: ["Automated", "NoManual"] as ("Automated" | "NoManual")[],
   tools: ["axe-core 4.14 (e2e/a11y-audit.spec.ts, target-size rule)"],
   // Contact d'accessibilité : à renseigner par l'exploitant de l'instance (URL ou mailto:).
   contactUrl: null as string | null,
