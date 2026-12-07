@@ -8416,7 +8416,7 @@ aucune route shell (inventaire intouché, diff OpenAPI vide à la clôture), auc
   ciblés verts ; ruff, mypy strict, lint-imports, eslint/prettier, tsc verts.
 - **Reliquats (mineurs non traités)** : stratégies d'oracle sans flottants/multi-`groupBy`/
   `countDistinct`-`median`-`percentile`-`stddev`, égalité exacte sur flottants, `-0.0`/`0.0` ;
-  `sum`/`avg` DOUBLE non bit-déterministes ; types liste acceptés comme clé stable ; lint
+  `sum`/`avg` DOUBLE non bit-déterministes ; lint
   `ROWS` sans `ORDER BY` et faux positif `FILTER … OVER` ; 12 sites `STABLE_ROW_NUMBER` convertibles
   en `stable_key` ; `sampler random` hache la ligne entière (sensible à l'ajout de colonne), vue
   `execute` triée sur ligne entière ; ordre des enfants de `mergeChildren` hors test de déterminisme ;
@@ -8426,8 +8426,7 @@ aucune route shell (inventaire intouché, diff OpenAPI vide à la clôture), auc
   `maxDistance` = 2 `ST_Transform` par paire ; bruit d'aller-retour 1e-10° sur les sommets conservés
   (`simplify`) et rayon fixe 1e-9° de `snap` ; fenêtre en degrés à factoriser ; `keep_untouched` hache
   la géométrie ; revue T12 M2/M4 ; `_rewrite` de 0200 charge toutes les révisions en mémoire ;
-  arguments du widget Analyse persistés dans l'AppConfig non migrés par 0200 ; antiméridien non
-  replié ; `bbox` hors bornes WGS84 → 400 sur `/items` (ignorée avant) ; en-tête de tri sans
+  antiméridien non replié côté unités (`ponytail:` posé) ; en-tête de tri sans
   `<button>` ; mesure CDC hors `do_flush`/`_on_message`, forte variance, rejeu 10^5 non fait
   (REV-368 partielle) ; docstring DATA-03 sans la règle de saut sur COMMIT ; convergence positive de
   `waitForLake` (cible `pg_current_wal_insert_lsn()`) jamais prouvée contre un consommateur réel
@@ -8435,3 +8434,24 @@ aucune route shell (inventaire intouché, diff OpenAPI vide à la clôture), auc
   jumelles sans fraîcheur (export CSV/XLSX, alertes, export autoporté, MCP `generate_sql_query`) ;
   oracles `postgis` skippés sans base, `literal_eval` bruyant du bilan. Régénération du bilan
   (`--write`) et ligne `### Livré` laissées au contrôleur.
+- **Revue finale de branche (corrigée)** : **I1** — l'emprise publiée par la carte
+  (`map.getBounds()` non replié) atteignait `/items` hors bornes WGS84 → 400, et le widget carte
+  remplacé par « erreur de données » ne permettait plus de rezoomer ; normalisation en un point
+  unique (`normalizeWgs84Bbox`, appliquée dans `datasets.ts` à la page, au total, à l'agrégat exact,
+  à l'export et à ArcGIS) : largeur ≥ 360° → longitudes [-180, 180] (latitudes gardées, plutôt
+  qu'aucun bbox : un bbox de config en bande de latitude reste filtré), longitudes repliées,
+  ouest > est à l'antiméridien (découpe en deux enveloppes côté `/items`, REV-364 a), latitudes
+  bornées ±90, `bbox-crs` projeté intact. Jumelles : rectangle du catalogue tracé sur une copie du
+  monde replié ; agrégat DuckDB à cheval sur l'antiméridien découpé en deux enveloppes (il renvoyait
+  le complément, résultat faux) ; enveloppe ArcGIS ouest > est envoyée sans filtre longitude
+  (sur-ensemble, forme non garantie côté service). **I2** — page serveur du tableau et agrégat exact
+  de l'indicateur suivent `refreshSeconds` de la source (`refreshIntervalMs` partagé). **m1** page
+  serveur bornée à la dernière page valide quand le total passe sous l'offset ; **m2** `LoadingState`
+  pendant la 1re page serveur ; **m3** badge « total inconnu » sur un indicateur de dataset ArcGIS
+  (réservé à ArcGIS : un total absent ailleurs, mock E2E compris, n'est pas un échantillon) ;
+  **m4** refus d'attente du lac remonté en `PipelineRuntimeError` avec le nœud
+  (`LakeWaitRefusedError`, `app.analytics` reste sans dépendance vers `pipelines`) ; **m5** un oracle
+  ne compte que les tests collectés par pytest (fonctions de module, méthodes de classes `Test*`).
+  Tri des reliquats : « types liste acceptés comme clé stable » retiré (faux, `_KEY_TYPES` exclut
+  LIST/STRUCT) ; « arguments du widget Analyse non migrés » retiré (sans objet : état React non
+  persisté).
