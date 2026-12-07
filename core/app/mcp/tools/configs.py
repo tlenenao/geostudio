@@ -34,6 +34,7 @@ from app.configs.extension_permissions import (
     ExtensionPermissionError,
     validate_extension_permissions,
 )
+from app.configs.map_widgets import validate_map_references
 from app.configs.pipeline_validation import validate_pipeline_payload as _validate_pipeline_payload
 from app.configs.report_validation import validate_report_payload as _validate_report_payload
 from app.configs.repository import ConfigRead
@@ -119,6 +120,7 @@ def _validate_payload_by_kind(session, config: BuilderConfig, *, user: User) -> 
     try:
         validate_document(config)
         validate_widget_types(session, config, tenant_id=user.tenant_id)
+        validate_map_references(session, config, user_id=user.id, tenant_id=user.tenant_id)
         _validate_dataset_payload(session, config, user=user)
         _validate_bookmark_payload(session, config, user=user)
         _validate_pipeline_payload(session, config, user=user)

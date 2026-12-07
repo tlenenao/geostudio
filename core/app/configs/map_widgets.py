@@ -14,6 +14,8 @@ from sqlalchemy.orm import Session
 from app.configs import repository as configs_repo
 from app.configs.document_validation import widget_nodes
 from app.configs.schemas import BuilderConfig, MapConfig
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.items import repository as items_repo
 from app.sharing.authorization import can
 
@@ -93,3 +95,23 @@ def tenant_map_loader(
         return load_readable_map(session, tenant_id=tenant_id, user_id=user_id, item_id=item_id)
 
     return load
+
+
+def validate_map_references(
+    session: Session, config: BuilderConfig, *, user_id: str, tenant_id: str
+) -> None:
+    """Écriture d'une config : chaque `mapItemId` désigne un item `map` du tenant que l'auteur
+    peut lire (sinon n'importe quel auteur d'app bloquerait la suppression d'un item qu'il ne
+    voit pas, cf. `find_referencing_config_kinds`). 422 sinon."""
+    for ref in map_item_ids(config):
+        facts = items_repo.get_access_facts(session, tenant_id=tenant_id, item_id=ref)
+        if (
+            facts is None
+            or facts.resource_type != "map"
+            or not can(session, user_id=user_id, action="read", item=facts)
+        ):
+            raise ApiError(
+                422,
+                ErrorCode.INVALID_WIDGET_CONFIG,
+                f"map widget: mapItemId '{ref}' is not a readable map of this tenant",
+            )

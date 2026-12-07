@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
 
 from app.configs.bbox import recompute_item_bbox
@@ -239,20 +239,42 @@ def find_referencing_config_kinds(
             break
     if dataset_referenced:
         found.append("dataset")
-    if item_id is not None:
-        # D13 : une app/un tableau de bord/un site dont un widget carte référence l'item
-        # (props.mapItemId). Import local : map_widgets importe ce module.
-        from app.configs.map_widgets import map_item_ids
-
-        if any(
-            item_id in map_item_ids(config)
-            for app_kind in ("app", "dashboard", "site")
-            for _app_item_id, config in list_configs_by_kind_and_tenant(
-                session, kind=app_kind, tenant_id=tenant_id
-            )
-        ):
-            found.append("app")
+    if (
+        item_id is not None
+        and _is_map_item(session, item_id)
+        and _map_referenced(session, tenant_id=tenant_id, map_item_id=item_id)
+    ):
+        found.append("app")
     return found
+
+
+def _is_map_item(session: Session, item_id: str) -> bool:
+    item = session.get(Item, item_id)
+    return item is not None and item.resource_type == "map"
+
+
+# D13 : widget carte (pages et widgets imbriqués compris) qui référence la carte $id.
+_MAP_REFERENCE_PATH = '$.** ? (@.widget == "map" && @.props.mapItemId == $id)'
+
+
+def _map_referenced(session: Session, *, tenant_id: str, map_item_id: str) -> bool:
+    """Une app/un tableau de bord/un site du tenant (dernière révision, hors la carte elle-même)
+    dont un widget carte porte `props.mapItemId == map_item_id` — requête SQL, sans charger ni
+    valider les configs."""
+    return bool(
+        session.execute(
+            text(
+                "SELECT 1 FROM configs c JOIN LATERAL (SELECT data FROM config_revisions"
+                "   WHERE config_id = c.id ORDER BY version DESC LIMIT 1) r ON true"
+                " WHERE c.tenant_id = :t AND c.kind IN ('app', 'dashboard', 'site')"
+                " AND c.item_id <> :id"
+                " AND jsonb_path_exists(r.data::jsonb, CAST(:path AS jsonpath),"
+                "   jsonb_build_object('id', CAST(:id AS text)))"
+                " LIMIT 1"
+            ),
+            {"t": tenant_id, "id": map_item_id, "path": _MAP_REFERENCE_PATH},
+        ).first()
+    )
 
 
 class StaleConfigVersion(Exception):

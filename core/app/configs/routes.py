@@ -12,6 +12,7 @@ from app.configs.bookmark_validation import validate_bookmark_payload as _valida
 from app.configs.dataset_validation import validate_dataset_payload as _validate_dataset_payload
 from app.configs.document_validation import validate_document
 from app.configs.guest_access import GuestActor, authorize_guest_item_read, get_share_link_actor
+from app.configs.map_widgets import validate_map_references
 from app.configs.pipeline_validation import validate_pipeline_payload as _validate_pipeline_payload
 from app.configs.report_validation import validate_report_payload as _validate_report_payload
 from app.configs.repository import ConfigRead, RevisionInfo
@@ -239,6 +240,7 @@ def update_config(
     _require_export_enabled_for_report(config)
     validate_document(config)
     validate_widget_types(session, config, tenant_id=user.tenant_id)
+    validate_map_references(session, config, user_id=user.id, tenant_id=user.tenant_id)
     _validate_extension_scope(session, config, tenant_id=user.tenant_id)
     _validate_dataset_payload(session, config, user=user)
     _validate_bookmark_payload(session, config, user=user)
@@ -329,6 +331,7 @@ def rollback_config(
         _require_export_enabled_for_report(candidate)
         validate_document(candidate)
         validate_widget_types(session, candidate, tenant_id=user.tenant_id)
+        validate_map_references(session, candidate, user_id=user.id, tenant_id=user.tenant_id)
         _validate_extension_scope(session, candidate, tenant_id=user.tenant_id)
         _validate_dataset_payload(session, candidate, user=user)
         _validate_bookmark_payload(session, candidate, user=user)
@@ -470,6 +473,7 @@ def update_config_by_item(
     _require_export_enabled_for_report(config)
     validate_document(config)
     validate_widget_types(session, config, tenant_id=user.tenant_id)
+    validate_map_references(session, config, user_id=user.id, tenant_id=user.tenant_id)
     _validate_extension_scope(session, config, tenant_id=user.tenant_id)
     _validate_dataset_payload(session, config, user=user)
     _validate_bookmark_payload(session, config, user=user)
