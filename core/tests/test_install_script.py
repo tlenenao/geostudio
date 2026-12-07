@@ -97,7 +97,12 @@ if [ "$1" = "compose" ]; then
                 echo '[{"alias":"browser"}]'
               fi
             elif printf '%s' "$resource" | grep -q "^authentication/flows/.*/executions$"; then
-              [ "${FAKE_KC_FLOW_EXISTS:-0}" = "1" ] && echo '[{"id":"exec-admin","displayName":"geostudio admin OTP"}]' && exit 0
+              if [ "${FAKE_KC_FLOW_EXISTS:-0}" = "1" ]; then
+                cfg='"authenticationConfig":"cfg-id"'
+                [ "${FAKE_KC_OTP_INCOMPLETE:-0}" = "1" ] && cfg='"authenticationConfig":null'
+                echo "[{\"id\":\"exec-admin\",\"displayName\":\"geostudio admin OTP\",\"requirement\":\"CONDITIONAL\"},{\"displayName\":\"Condition - user role\",\"requirement\":\"REQUIRED\",${cfg}},{\"displayName\":\"OTP Form\",\"requirement\":\"REQUIRED\"}]"
+                exit 0
+              fi
               echo '[{"id":"exec-forms","displayName":"geostudio browser forms"},{"id":"exec-user-otp","displayName":"geostudio browser Browser - Conditional OTP"}]'
             elif printf '%s' "$*" | grep -q "username=alice"; then
               echo "[{\"id\":\"alice-fake-id\"}]"
@@ -196,6 +201,20 @@ elif filt == '[.[].alias] | index("geostudio browser") != null':
     print("true" if any(f.get("alias") == "geostudio browser" for f in data) else "false")
 elif filt == '[.[].displayName] | index("geostudio admin OTP") != null':
     print("true" if any(f.get("displayName") == "geostudio admin OTP" for f in data) else "false")
+elif filt == 'any(.[]; .displayName == "geostudio admin OTP" and .requirement == "CONDITIONAL")':
+    ok = any(e.get("displayName") == "geostudio admin OTP" and e.get("requirement") == "CONDITIONAL" for e in data)
+    print("true" if ok else "false")
+elif filt == 'any(.[]; .displayName == "Condition - user role" and .requirement == "REQUIRED" and (.authenticationConfig // "") != "")':
+    ok = any(
+        e.get("displayName") == "Condition - user role"
+        and e.get("requirement") == "REQUIRED"
+        and e.get("authenticationConfig")
+        for e in data
+    )
+    print("true" if ok else "false")
+elif filt == 'any(.[]; .displayName == "OTP Form" and .requirement == "REQUIRED")':
+    ok = any(e.get("displayName") == "OTP Form" and e.get("requirement") == "REQUIRED" for e in data)
+    print("true" if ok else "false")
 elif filt == ".[] | select(.displayName == $n) | .id":
     n = args[args.index("--arg") + 2]
     print("\\n".join(e["id"] for e in data if e["displayName"] == n))
@@ -1426,6 +1445,27 @@ def test_install_creates_the_admin_otp_flow_once(install_workdir, fake_bin_path)
     _, log2 = _run_install(install_workdir, fake_bin_path, extra_env={"FAKE_KC_FLOW_EXISTS": "1"})
     assert "flows/browser/copy" not in log2
     assert "-s browserFlow=geostudio browser" in log2
+
+
+def test_install_refuses_a_half_created_admin_otp_flow(install_workdir, fake_bin_path):
+    """Re-revue T10-12 I1 : sous-flux présent mais condition sans configuration (passage
+    interrompu) : la relance échoue au lieu d'annoncer un realm durci."""
+    result, log = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"FAKE_KC_FLOW_EXISTS": "1", "FAKE_KC_OTP_INCOMPLETE": "1"},
+    )
+    assert result.returncode != 0
+    assert "Sous-flux OTP admin incomplet" in result.stderr
+    assert "-s browserFlow=geostudio browser" not in log
+
+
+def test_install_tolerates_only_an_already_granted_view_users_role(install_workdir, fake_bin_path):
+    """Re-revue T10-12 m5 : `add-roles … view-users` ne doit plus avaler un échec réel."""
+    ko, _ = _run_install(
+        install_workdir, fake_bin_path, extra_env={"FAKE_KC_FAIL_ON": "--rolename view-users"}
+    )
+    assert ko.returncode != 0
 
 
 def test_install_provisions_the_identity_sync_client_without_leaking_its_secret(

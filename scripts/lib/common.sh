@@ -181,7 +181,7 @@ sync_realm_hardening() { # SEC-08 : --import-realm n'écrase jamais un realm exi
   out="$($COMPOSE exec -T keycloak "$kc" create roles -r geostudio -s name=geostudio-admin \
     -s "description=Administrateur GeoStudio : second facteur (OTP) obligatoire" 2>&1)" || {
     case "$out" in
-      *"exists"*|*"onflict"*|*"Duplicate"*) ;;
+      *"already exists"*) ;; # texte réel de Keycloak 26.8.2 : « Role with name … already exists [Conflict] »
       *) echo "$out" >&2; return 1 ;;
     esac
   }
@@ -202,6 +202,20 @@ kc_flow_path() { printf '%s' "$1" | sed 's/ /%20/g'; }
 kc_execution_id() { # kc_execution_id <kc> <flux> <nom affiché> -> id d'exécution
   $COMPOSE exec -T keycloak "$1" get "authentication/flows/$(kc_flow_path "$2")/executions" \
     -r geostudio | jq -r --arg n "$3" '.[] | select(.displayName == $n) | .id'
+}
+
+# État final attendu du durcissement OTP (re-revue T10-12 I1) : une relance après un passage
+# interrompu ne doit jamais annoncer « durci » sur un sous-flux incomplet (Keycloak traite un
+# sous-flux CONDITIONAL sans condition configurée comme désactivé).
+KC_ADMIN_SUBFLOW_OK='any(.[]; .displayName == "geostudio admin OTP" and .requirement == "CONDITIONAL")'
+KC_ROLE_CONDITION_OK='any(.[]; .displayName == "Condition - user role" and .requirement == "REQUIRED" and (.authenticationConfig // "") != "")'
+KC_OTP_FORM_OK='any(.[]; .displayName == "OTP Form" and .requirement == "REQUIRED")'
+
+kc_flow_has() { # kc_flow_has <kc> <flux> <filtre jq> -> 0 si le filtre est vrai sur ses exécutions
+  local ok
+  ok="$($COMPOSE exec -T keycloak "$1" get "authentication/flows/$(kc_flow_path "$2")/executions" \
+    -r geostudio | jq -r "$3")"
+  [ "$ok" = "true" ]
 }
 
 ensure_admin_mfa_flow() { # SEC-08 : OTP obligatoire pour geostudio-admin (mêmes noms que le realm livré).
@@ -248,6 +262,14 @@ ensure_admin_mfa_flow() { # SEC-08 : OTP obligatoire pour geostudio-admin (même
       | $COMPOSE exec -T keycloak "$kc" create "authentication/executions/${neg_exec}/config" -r geostudio -f - >/dev/null
     echo "{\"id\":\"${neg_exec}\",\"requirement\":\"REQUIRED\"}" | $COMPOSE exec -T keycloak "$kc" \
       update "authentication/flows/$(kc_flow_path "$user_otp")/executions" -r geostudio -f - >/dev/null
+  elif ! { kc_flow_has "$kc" "geostudio browser" "$KC_ADMIN_SUBFLOW_OK" \
+      && kc_flow_has "$kc" "geostudio admin OTP" "$KC_ROLE_CONDITION_OK" \
+      && kc_flow_has "$kc" "geostudio admin OTP" "$KC_OTP_FORM_OK" \
+      && kc_flow_has "$kc" "$user_otp" "$KC_ROLE_CONDITION_OK"; }; then
+    echo "✗ Sous-flux OTP admin incomplet dans le realm geostudio (passage précédent interrompu) :" >&2
+    echo "  supprimer le sous-flux « geostudio admin OTP » et la condition « Condition - user role »" >&2
+    echo "  de « ${user_otp} » (console Keycloak, Authentication > geostudio browser), puis relancer." >&2
+    return 1
   fi
   $COMPOSE exec -T keycloak "$kc" update realms/geostudio -s "browserFlow=geostudio browser" >/dev/null
 }
@@ -265,8 +287,16 @@ ensure_identity_sync_client() { # SEC-05 : lecture de l'état des comptes par le
     printf '{"secret":"%s"}' "$secret" \
       | $COMPOSE exec -T keycloak "$kc" update "clients/${client_id}" -r geostudio -f - >/dev/null
   fi
-  $COMPOSE exec -T keycloak "$kc" add-roles -r geostudio --uusername service-account-geostudio-identity-sync \
-    --cclientid realm-management --rolename view-users >/dev/null 2>&1 || true
+  local out
+  # Re-revue T10-12 m5 : seul le doublon est toléré ; un rattachement en échec laisserait le
+  # worker sur des 403 silencieux.
+  out="$($COMPOSE exec -T keycloak "$kc" add-roles -r geostudio --uusername service-account-geostudio-identity-sync \
+    --cclientid realm-management --rolename view-users 2>&1)" || {
+    case "$out" in
+      *"already exists"*) ;;
+      *) echo "$out" >&2; return 1 ;;
+    esac
+  }
   # Keycloak 26.8 exige l'audience de l'API d'administration (portée intégrée `kc-admin-api`,
   # rattachée seulement aux clients d'administration) : sans elle, le jeton client_credentials,
   # même muni de view-users, reçoit 401 sur /admin/realms (reproduit sur 26.8.2). Le PUT de

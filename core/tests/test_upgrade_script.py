@@ -36,7 +36,10 @@ case "$*" in
     case "$*" in
       *"get client-scopes"*) echo '[{"id":"kc-admin-api-id","name":"kc-admin-api"}]' ;;
       *"get clients"*) echo '[{"id":"sync-client-id"}]' ;;
-      *"authentication/flows/geostudio%20browser/executions"*) echo '[{"displayName":"geostudio admin OTP"}]' ;;
+      *"/executions -r"*)
+        cfg='"authenticationConfig":"cfg-id"'
+        [ "${FAKE_KC_OTP_INCOMPLETE:-0}" = "1" ] && cfg='"authenticationConfig":null'
+        echo "[{\"displayName\":\"geostudio admin OTP\",\"requirement\":\"CONDITIONAL\"},{\"displayName\":\"Condition - user role\",\"requirement\":\"REQUIRED\",${cfg}},{\"displayName\":\"OTP Form\",\"requirement\":\"REQUIRED\"}]" ;;
       *"get authentication/flows"*) echo '[{"alias":"geostudio browser"}]' ;;
     esac
     exit "${FAKE_KC_RC:-0}" ;;
@@ -491,6 +494,38 @@ def test_upgrade_tolerates_only_an_existing_admin_role(upgrade_workdir):
     )
     assert ok.returncode == 0, ok.stderr
     ko, _, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_FAIL_ON="create roles")
+    assert ko.returncode == 1
+
+
+def test_upgrade_rerun_fails_on_a_half_created_admin_otp_flow(upgrade_workdir):
+    """Re-revue T10-12 I1 : relance après un passage interrompu (sous-flux créé, condition non
+    configurée) : rc 1, marqueur conservé, jamais « durci »."""
+    work, _ = upgrade_workdir
+    result, log, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_OTP_INCOMPLETE="1")
+    assert result.returncode == 1, result.stdout
+    assert "Sous-flux OTP admin incomplet" in result.stderr
+    assert "Realm Keycloak durci" not in result.stdout
+    assert "browserFlow=geostudio browser" not in log
+    assert (work / ".upgrade-in-progress").exists()
+
+
+def test_upgrade_tolerates_only_an_already_granted_view_users_role(upgrade_workdir):
+    ok, _, _ = _run(
+        upgrade_workdir,
+        "v0.4.0",
+        FAKE_KC_FAIL_ON="--rolename view-users",
+        FAKE_KC_FAIL_MSG="already exists [Conflict]",
+    )
+    assert ok.returncode == 0, ok.stderr
+    ko, _, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_FAIL_ON="--rolename view-users")
+    assert ko.returncode == 1
+
+
+def test_upgrade_does_not_tolerate_a_mere_conflict_on_the_admin_role(upgrade_workdir):
+    """Re-revue T10-12 m1 : seul « already exists » est toléré."""
+    ko, _, _ = _run(
+        upgrade_workdir, "v0.4.0", FAKE_KC_FAIL_ON="create roles", FAKE_KC_FAIL_MSG="Duplicate key"
+    )
     assert ko.returncode == 1
 
 
