@@ -438,6 +438,16 @@ def test_confirm_write_rejects_another_users_token(client, monkeypatch):  # noqa
     assert r.status_code == 403
 
 
+@pytest.mark.parametrize("surface", ["reader", "map_editor"])
+def test_confirm_write_refused_on_read_only_surface(client, surface):  # noqa: F811
+    r = _turn(
+        client,
+        surface=surface,
+        confirmWrite={"name": "create_item", "arguments": {"kind": "app"}, "confirmToken": "1.x"},
+    )
+    assert r.status_code == 403 and "hors de la surface" in r.json()["detail"]
+
+
 def test_confirmation_token_expires():
     from app.copilot.confirm_token import (
         ConfirmTokenError,

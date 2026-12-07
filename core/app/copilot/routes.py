@@ -497,10 +497,20 @@ def _write_turn_audit(
 
 
 async def _run_confirmed_write(
-    confirm: ConfirmWrite, mcp_session: McpLoopbackSession, tools_called: list[str], user_id: str
+    confirm: ConfirmWrite,
+    mcp_session: McpLoopbackSession,
+    tools_called: list[str],
+    user_id: str,
+    surface: str,
 ) -> CopilotTurnResponse:
     if confirm.name not in ALLOWED_MCP_TOOL_NAMES or confirm.name not in COPILOT_WRITE_TOOL_NAMES:
         raise ApiError(422, ErrorCode.OUTIL_D_CRITURE_NON_AUTORIS, "Outil d'écriture non autorisé.")
+    # Défense en profondeur : une surface sans écriture (reader, map_editor) refuse
+    # une confirmation même si le jeton est valide.
+    if confirm.name not in _SURFACE_SERVER_TOOLS.get(surface, ALLOWED_MCP_TOOL_NAMES):
+        raise ApiError(
+            403, ErrorCode.CONFIRMATION_REFUS_E, "Confirmation refusée : outil hors de la surface."
+        )
     try:
         verify_confirmation(confirm.confirmToken, user_id, confirm.name, confirm.arguments)
     except ConfirmTokenError as exc:
@@ -564,7 +574,9 @@ async def copilot_turn(
     outcome = "ok"
     try:
         if body.confirmWrite is not None:
-            return await _run_confirmed_write(body.confirmWrite, mcp_session, tools_called, user.id)
+            return await _run_confirmed_write(
+                body.confirmWrite, mcp_session, tools_called, user.id, body.surface
+            )
         return await asyncio.wait_for(
             _run_turn(
                 request=body,
