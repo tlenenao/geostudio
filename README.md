@@ -1,5 +1,7 @@
 # GeoStudio
 
+[English](README.en.md)
+
 **Plateforme d'applications géospatiales open-source** : cataloguer des
 données, cartographier, construire des apps/dashboards/sites **sans code**,
 et automatiser leur mise à jour — avec un cœur pensé pour être piloté par un

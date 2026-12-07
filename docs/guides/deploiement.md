@@ -84,7 +84,7 @@ mais est écrasé au changement de préréglage. Au-delà de 16 Go, relever d'ab
   `--build-arg CORE_EXTRAS=connectors`. Sans pilote, le run échoue avant toute exécution avec un
   message qui nomme l'op. Snowflake, BigQuery, Databricks, Azure Blob, GCS, Slack et CKAN (op)
   ont été supprimés ; `reader.connector.blob` ne lit plus que `s3://`.
-- **Montée de version** : [runbook](https://github.com/tlenenao/geostudio/blob/dev/docs/runbooks/2026-10-17-montee-de-version.md)
+- **Montée de version** : [guide](montee-de-version.md)
   (sauvegarde, nouveau tag, vérification, retour arrière).
 - **Sauvegarde / restauration** : [runbook](https://github.com/tlenenao/geostudio/blob/dev/docs/runbooks/2026-07-24-restauration-sauvegardes.md).
 - **Alertes d'exploitation** : [astreinte](https://github.com/tlenenao/geostudio/blob/dev/docs/runbooks/2026-10-17-astreinte-alertes.md).

@@ -39,6 +39,7 @@ nav:
   - Guides:
       - Démarrer: guides/demarrage.md
       - Déployer: guides/deploiement.md
+      - Monter de version: guides/montee-de-version.md
       - Importer et cartographier: guides/importer-et-cartographier.md
       - Applications no-code: guides/applications-no-code.md
       - Pipelines: guides/pipelines.md
