@@ -88,15 +88,13 @@ dependencies = [
 [project.optional-dependencies]
 # CORE-07 : pilotes des op expérimentales (lot 9), hors image par défaut. Image « connecteurs » :
 # docker build --build-arg CORE_EXTRAS=connectors core/
-# (snowflake, bigquery, databricks : op supprimées, plus de pilote.)
+# (snowflake, bigquery, databricks, azure, gcs : retirés, DATA-08.)
 connectors = [
     "pymssql>=2.3,<3",
     "oracledb>=2.0,<27",
     "pymongo>=4.10",
     "pika>=1.4.4",
     "s3fs>=2024.10,<2027",
-    "adlfs>=2024.7,<2027",
-    "gcsfs>=2024.10,<2027",
 ]
 # Rendu Chromium de l'export-worker (deploy/export-worker/Dockerfile, --extra export).
 export = ["playwright>=1.45"]
@@ -109,8 +107,6 @@ dev = [
     "pymongo>=4.10",
     "pika>=1.4.4",
     "s3fs>=2024.10,<2027",
-    "adlfs>=2024.7,<2027",
-    "gcsfs>=2024.10,<2027",
     "playwright>=1.45",
     "pytest>=8.2",
     "xmlschema>=3.0",  # ARC-28 : validation XSD des SLD exportés (schémas OGC vendus hors-ligne), dep de test
@@ -163,6 +159,7 @@ markers = [
     "playwright: nécessite le binaire Chromium (playwright install --with-deps chromium) ; skippé sinon",
     "strict_if_match: désactive l'injection implicite de `If-Match: *` du conftest (REV-383)",
     "docker: nécessite un démon Docker réel (build local de l'image, jamais un pull) ; skippé sinon",
+    "realservice: rejoue une op contre un vrai service conteneurisé (CORE_TEST_<NOM>_URL, scripts/ci/real-services.sh) ; skippé sinon, obligatoire sous CORE_REQUIRE_REAL_SERVICES=1",
 ]
 
 [tool.ruff]

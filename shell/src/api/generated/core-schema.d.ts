@@ -3659,8 +3659,9 @@ export interface components {
          *     (`azure_storage_account_name`/`azure_storage_account_key`, vérifié par
          *     introspection du paquet `dlt` installé) : ce module construit un
          *     `AzureCredentialsWithoutDefaults(...)` à partir de ces 2 champs — c'est
-         *     cette classe qui produit ensuite les kwargs adlfs réels
-         *     (`.to_adlfs_credentials()` → `account_name`/`account_key`).
+         *     cette classe qui produisait les kwargs adlfs.
+         *     Kind RETIRÉ (DATA-08) : `reader.connector.blob` est restreint à s3:// ; la création est
+         *     refusée (422 `retired_secret_kind`), la classe subsiste pour lire les secrets existants.
          *
          *     `bucketUrl` lie le secret à un bucket/préfixe : `params.path` d'un
          *     `reader.connector.blob` doit en porter le préfixe (REV-197).
@@ -6733,8 +6734,9 @@ export interface components {
         /**
          * SnowflakeDsnPayload
          * @description DSN SQLAlchemy complet vers un entrepôt Snowflake (GAP-16), forme
-         *     `snowflake://user:password@account/database/schema?warehouse=...&role=...`
-         *     (vérifiée contre le README du dépôt snowflake-sqlalchemy, design §2.2).
+         *     `snowflake://user:password@account/database/schema?warehouse=...&role=...`.
+         *     Kind RETIRÉ (DATA-08) : le pilote n'est plus livré et la création est refusée
+         *     (422 `retired_secret_kind`) ; la classe subsiste pour lire/lister les secrets existants.
          *     Comme postgres_dsn : le cœur ne parse ni ne valide ce DSN, il le passe
          *     tel quel à sa.create_engine().
          *     AUD-081 : aucune session en lecture seule n'est imposée côté pilote pour ce

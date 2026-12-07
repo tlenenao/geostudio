@@ -8714,3 +8714,36 @@ shell nouvelle. Variables nouvelles : `PG_APP_PASSWORD`, `PG_MIGRATOR_PASSWORD`,
   large, repli `unsupported()` de `DesktopItemClient`, lien RGAA absent de `/sites`/`/embed`/`/collect`) ;
   REV-464 (100 types hors parité) ; REV-466 (audit RGAA manuel, action du propriétaire).
 - **Fusion** : OpenAPI + types TS : diff vide ; aucune surface nouvelle à inventorier ; aucune migration.
+
+## Couloir J (v0.6) op graduées, banc agentique, docs — 2026-12-08
+
+- **Périmètre** : 20 tâches (base `48062329`, branche `v1/bench`), plan
+  `docs/superpowers/plans/2026-12-06-v06-j-op-banc-docs.md`. Aucune migration, aucune route ni surface
+  nouvelle (OpenAPI et types TS régénérés : diff vide).
+- **Op** : 11 op retirées du registre (150 → 139 ; `REMOVED_OPS` refuse 16 op dont 5 déjà supprimées en v0.3 ; 16 op graduées ; 108 exposées par défaut) (`REMOVED_OPS`, refus 422 `removed_op` à l'écriture REST/MCP,
+  `PipelineRuntimeError` dans `_prepare` à l'exécution, lecture inchangée), kinds de secret retirés
+  masqués au shell et refusés à la création ; `reader.connector.blob` restreint à `s3://` ; socle
+  `core/tests/realservice/` (conteneurs réels, saute en local, échoue en CI via `CORE_REQUIRE_REAL_SERVICES`)
+  et workflow `connectors-real` (familles geo, sql, ogc, nosql-mq, mail-ftp + `core-s3-real`) ;
+  `EXPERIMENTAL_OPS == frozenset()` (mécanisme conservé, hors contrat). Catalogue : 139 op brutes (108 exposées),
+  18 essentielles (palette). Un bug de production trouvé par le rejeu réel : lecture raster S3 (rasterio).
+- **Sécurité (revues de tâche)** : exemption SMTP locale = SSRF en production (T8, fermée en T9) ; exception
+  d'egress privée du fournisseur vLLM sans port ni borne au fournisseur d'instance (T11, fermée en T12) ;
+  exemption `[bot]` contournable dans `check-dco.sh` (T18, fermée en T19).
+- **Banc agentique** : 40 tâches MCP, rejeu scripté à 100 % en CI, mode réel (`agentic-bench.yml`) jamais
+  mesuré (REV-484) ; revue T12 : le banc ignorait `is_error`, `TRUNCATE`/`DROP` sans garde de nom de base,
+  corrigés en T13. Signal couloir H : aucun outil MCP de suppression, pages implicites non exposées par
+  `get_app_config`.
+- **Docs** : références générées (`gen_reference_docs.py --check`), site MkDocs `--strict` (FR/EN, `docs/securite/`
+  exclu), README/démarrage/déploiement/montée en EN, GOVERNANCE/SUPPORT bilingues, DCO, `make test`,
+  dev container ; revues T19 : 3 Important (base `origin/dev` absente = faux vert, `make test-core MOD=zzz`
+  lançait toute la suite, sonde `pg_isready` sur socket Unix) corrigés en clôture.
+- **Clôture (T20)** : portes ruff/format/lint-imports/cliquet mypy (323 erreurs, aucune régression)/
+  `fme_coverage_cli --check`/`gen_reference_docs --check`/actionlint/shellcheck/`scripts/docs/build.sh` vertes ;
+  501 tests passés, 24 sautés (tests réels sans service) ; vitest palette 16/16, E2E palette et badge 3/3.
+  shellcheck : SC2337 corrigé dans `check-dco.sh`.
+- **Reliquats** : REV-476 à REV-489 (numérotation à partir de 476 ; collision possible avec les couloirs
+  G/F à la fusion, renuméroter alors). Actions Tanguy : mesure réelle du banc (secrets `BENCH_*`, vLLM),
+  GitHub Pages, check `dco` requis. Ligne `### Livré` de `CLAUDE.md` posée ; bilan de fonctionnalités et
+  inventaire inchangés (aucune surface nouvelle).
+

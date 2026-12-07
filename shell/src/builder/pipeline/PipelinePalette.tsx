@@ -44,6 +44,11 @@ export function PipelinePalette({ onAdd }: { onAdd?: (op: string) => void }) {
     if (normalizedQuery && !op.toLowerCase().includes(normalizedQuery)) continue;
     byKind[entry.kind].push(op);
   }
+  const essentials = Object.keys(catalog).filter((op) => catalog[op].essential);
+  const [showAll, setShowAll] = useState(false);
+  const allPanelId = `${idPrefix}-all`;
+  // Repli : cœur sans `essential`, ou recherche en cours → tout le catalogue.
+  const fullView = showAll || !!normalizedQuery || essentials.length === 0;
   const recentOps = recent.filter((op) => catalog[op]);
   const noResult = !!normalizedQuery && Object.values(byKind).every((l) => l.length === 0);
 
@@ -53,9 +58,11 @@ export function PipelinePalette({ onAdd }: { onAdd?: (op: string) => void }) {
   const firstKey = recentOps.length > 0 ? `recent:${recentOps[0]}` : null;
   const keys = [
     ...recentOps.map((op) => `recent:${op}`),
-    ...(["reader", "transform", "writer"] as const).flatMap((k) =>
-      byKind[k].map((op) => `${k}:${op}`),
-    ),
+    ...(fullView
+      ? (["reader", "transform", "writer"] as const).flatMap((k) =>
+          byKind[k].map((op) => `${k}:${op}`),
+        )
+      : essentials.map((op) => `essential:${op}`)),
   ];
   const tabKey = activeKey && keys.includes(activeKey) ? activeKey : (firstKey ?? keys[0]);
 
@@ -160,14 +167,40 @@ export function PipelinePalette({ onAdd }: { onAdd?: (op: string) => void }) {
           </ul>
         </div>
       )}
-      {(["reader", "transform", "writer"] as const).map((kind) => (
-        <div key={kind}>
-          <h3 className="mb-1 font-semibold text-ink-2">{SECTION_LABEL[kind]}</h3>
-          <ul className="flex flex-col gap-1">
-            {byKind[kind].map((op) => item(`${kind}:${op}`, kind, op))}
-          </ul>
+      {!normalizedQuery && essentials.length > 0 && (
+        <div>
+          {!fullView && (
+            <>
+              <h3 className="mb-1 font-semibold text-ink-2">
+                {t("pipelinePalette.sectionEssentials")}
+              </h3>
+              <ul className="flex flex-col gap-1">
+                {essentials.map((op) => item(`essential:${op}`, catalog[op].kind, op))}
+              </ul>
+            </>
+          )}
+          <button
+            type="button"
+            className="mt-2 text-left text-ink-2 underline"
+            aria-expanded={showAll}
+            aria-controls={allPanelId}
+            onClick={() => setShowAll((v) => !v)}
+          >
+            {t("pipelinePalette.showAll", { count: Object.keys(catalog).length })}
+          </button>
         </div>
-      ))}
+      )}
+      <div id={allPanelId} hidden={!fullView}>
+        {fullView &&
+          (["reader", "transform", "writer"] as const).map((kind) => (
+            <div key={kind}>
+              <h3 className="mb-1 font-semibold text-ink-2">{SECTION_LABEL[kind]}</h3>
+              <ul className="flex flex-col gap-1">
+                {byKind[kind].map((op) => item(`${kind}:${op}`, kind, op))}
+              </ul>
+            </div>
+          ))}
+      </div>
     </div>
   );
 }

@@ -134,6 +134,39 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
   (backup active by default, RPO 24 h) and verifies the release's digest-pinned compose and cosign
   signatures by default (`GEOSTUDIO_VERIFY_SIGNATURES=0` to opt out, persisted).
 
+### Removed (breaking) — pipeline operations (v0.6-J)
+
+- **11 pipeline operations removed** (DATA-08): `writer.trello`, `writer.sns`, `writer.kinesis`,
+  `reader.kinesis`, `writer.servicebus`, `writer.azurequeue`, `reader.azurequeue`, `reader.cloudfile`,
+  `transform.mcpCall`, `reader.arcgisonline`, `reader.connector.googlesheets`. None could be
+  replayed against the real service in CI. These 11 plus the 5 already removed above are refused on
+  save and on run, with the suggested replacement; stored pipelines stay readable.
+  `reader.connector.blob` now reads `s3://` only.
+  Secret kinds `oauth2_client`, `azure_blob_credentials`, `gcs_credentials` can no longer be created
+  (existing ones stay readable; `snowflake_dsn`, `bigquery_dsn` and `databricks_dsn` are covered above).
+  A scheduled pipeline that still contains a removed operation fails at every tick until it is fixed.
+
+### Changed — pipeline operations (v0.6-J)
+
+- **No experimental pipeline operation left** (DATA P6): the operations that used to sit behind
+  `CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED` graduated after replay against real services in CI
+  (`connectors-real` workflow): geocode, route, isochrone, blob (S3), SQL Server, Oracle, MongoDB, RabbitMQ,
+  email, FTPS, WMS, WCS, WFS, imageFetch, webMapTiler. The flag and the `experimental` /
+  `experimentalOpsEnabled` API fields remain, with an empty set. The raw registry now counts 139 operations (150 before the removals); 108 are exposed by default, 128 with `CORE_RASTER_ENABLED`, all 139 with every flag on.
+- **SMTP exemption limited to development**: sending to `localhost` or without TLS (alerts, `writer.email`, smtp secret validation) is only honoured under `CORE_ENV=development`; a production relay on `localhost` without TLS is now refused.
+- Pipeline builder palette opens on **Essentials** (18 operations), full catalogue one click away.
+
+### Added — copilot, benchmark, documentation (v0.6-J)
+
+- Self-hosted **vLLM** copilot provider (D7b): `CORE_LLM_ALLOW_PRIVATE_ENDPOINT` (instance provider only),
+  optional API key.
+- **Agentic benchmark** (GEO-13): 40 end-to-end MCP tasks, scripted replay gated at 100 % in CI, live
+  measurement on two providers (`agentic-bench` workflow; no live measurement published yet).
+- **Documentation 1.0**: generated references (environment variables, pipeline operations, CEL, MCP
+  catalogue), versioned MkDocs site (FR/EN), README/getting started/deployment/upgrade in English,
+  GOVERNANCE, SUPPORT (no support commitment, D11), DCO for external pull requests (D12), `make test`
+  and a dev container.
+
 ### Upgrade notes
 
 - **New service `etl-worker`** (compose, production overlay, Helm `etlWorker`): `docker compose up -d`
@@ -186,7 +219,7 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
   fixed list (`core/tests/fixtures/error_codes.txt`). Codes previously derived from a literal
   message keep their value; codes derived from messages with an interpolated identifier change to
   a stable value; the rate-limit, read-only, body-size and notification-stream responses gain a
-  `code`. New code `secret_kind_deprecated` (HTTP 422) is returned when creating a secret of kind
+  `code`. New code `retired_secret_kind` (HTTP 422) is returned when creating a secret of kind
   `snowflake_dsn`, `bigquery_dsn` or `databricks_dsn` (existing secrets stay readable).
 - **Connector drivers are no longer in the default image** (CORE-07): the Snowflake, BigQuery and
   Databricks drivers are removed with their ops; SQL Server, Oracle, MongoDB, RabbitMQ and cloud-blob drivers move to the

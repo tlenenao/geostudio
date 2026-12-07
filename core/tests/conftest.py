@@ -326,7 +326,10 @@ def core_db(_core_schema, test_db_url, monkeypatch):
     pids: set[int] = set()
 
     def _track_pid(dbapi_connection, _record):
-        pids.add(dbapi_connection.info.backend_pid)
+        # Les tests réels ouvrent aussi des moteurs non-Postgres (pymssql, oracledb) : pas d'`info`.
+        info = getattr(dbapi_connection, "info", None)
+        if info is not None:
+            pids.add(info.backend_pid)
 
     event.listen(Engine, "engine_connect", _track)
     event.listen(Engine, "connect", _track_pid)

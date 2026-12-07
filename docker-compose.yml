@@ -294,6 +294,7 @@ services:
       # module tourne uniquement dans `core` (jamais `worker`), pas besoin
       # de la répéter là-bas.
       CORE_LLM_EGRESS_ALLOWLIST: ${CORE_LLM_EGRESS_ALLOWLIST:-}
+      CORE_LLM_ALLOW_PRIVATE_ENDPOINT: ${CORE_LLM_ALLOW_PRIVATE_ENDPOINT:-false}
       CORE_READ_ONLY_MODE: ${CORE_READ_ONLY_MODE:-false}
       CORE_ADMIN_SUBS: ${CORE_ADMIN_SUBS:-}
       CORE_DEFAULT_ROLE: ${CORE_DEFAULT_ROLE:-reader}

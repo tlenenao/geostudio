@@ -17,7 +17,6 @@ from app.settings import get_settings
 os.environ.setdefault("RUNTIME__DLTHUB_TELEMETRY", "false")
 
 import io
-import json
 import re
 import shutil
 import tempfile
@@ -30,11 +29,7 @@ from urllib.parse import unquote, urlsplit
 import dlt
 import duckdb
 import sqlalchemy as sa
-from dlt.common.configuration.specs import (
-    AwsCredentials,
-    AzureCredentialsWithoutDefaults,
-    GcpServiceAccountCredentials,
-)
+from dlt.common.configuration.specs import AwsCredentials
 from dlt.sources.filesystem import filesystem, read_csv, read_jsonl, read_parquet
 from dlt.sources.helpers.rest_client import RESTClient
 from dlt.sources.helpers.rest_client.auth import (
@@ -74,17 +69,8 @@ from app.users.models import User
 
 _REST_SECRET_KINDS = {"api_key", "bearer_token", "basic_auth", "oauth2_client_credentials"}
 
-# reader.connector.blob (Task 15) : fournisseur résolu depuis le schéma d'URL
-# de `params.path` — "az" et "gs" sont les protocoles fsspec canoniques
-# enregistrés respectivement par adlfs/gcsfs (vérifié par introspection de
-# `fsspec.registry.known_implementations`, piège CLAUDE.md n°3 : adlfs
-# s'enregistre aussi sous "abfs"/"abfss"/"adl", non couverts ici par choix,
-# un seul alias par fournisseur).
-_BLOB_SCHEME_KINDS = {
-    "s3": "s3_credentials",
-    "az": "azure_blob_credentials",
-    "gs": "gcs_credentials",
-}
+# reader.connector.blob : s3:// seul (DATA-08 : Azure Blob et GCS retirés, jamais rejoués).
+_BLOB_SCHEME_KINDS = {"s3": "s3_credentials"}
 _BLOB_READERS = {"csv": read_csv, "jsonl": read_jsonl, "parquet": read_parquet}
 
 
@@ -265,20 +251,13 @@ def _blob_resource(files, reader, *, seekable: bool = False):
 
 
 def _blob_fs_kwargs(payload) -> dict:
-    """Délais réseau fsspec par fournisseur (P16.03, REV-273b) : s3fs
-    `config_kwargs` → botocore Config ; adlfs `connection_timeout`/`read_timeout` ;
-    gcsfs `requests_timeout`."""
-    t, q = _connect_timeout_s(), _query_timeout_s()
-    if payload.kind == "s3_credentials":
-        cfg: dict = {"connect_timeout": t, "read_timeout": q}
-        if payload.endpointUrl:  # cible réseau libre : épingler la résolution (REV-273d)
-            from app.pipelines.egress_aio import PinnedAioResolver  # CORE-07 : aiohttp optionnel
+    """Délais réseau s3fs (P16.03, REV-273b) : `config_kwargs` → botocore Config."""
+    cfg: dict = {"connect_timeout": _connect_timeout_s(), "read_timeout": _query_timeout_s()}
+    if payload.endpointUrl:  # cible réseau libre : épingler la résolution (REV-273d)
+        from app.pipelines.egress_aio import PinnedAioResolver  # CORE-07 : aiohttp optionnel
 
-            cfg["connector_args"] = {"resolver": PinnedAioResolver()}
-        return {"kwargs": {"config_kwargs": cfg}}
-    if payload.kind == "azure_blob_credentials":
-        return {"kwargs": {"connection_timeout": t, "read_timeout": q}}
-    return {"kwargs": {"requests_timeout": q}}
+        cfg["connector_args"] = {"resolver": PinnedAioResolver()}
+    return {"kwargs": {"config_kwargs": cfg}}
 
 
 _REDSHIFT_HOST = re.compile(r"\.redshift(-serverless)?\.amazonaws\.com(\.cn)?$", re.IGNORECASE)
@@ -657,12 +636,11 @@ def materialize_mssql_connector(
     params: ReaderConnectorMssqlParams,
     view_name: str,
 ) -> None:
-    # Pendant exact de materialize_postgres_connector/
-    # materialize_snowflake_connector (Vague 2 §6.1) — même heuristique
+    # Pendant exact de materialize_postgres_connector (Vague 2 §6.1) — même heuristique
     # SELECT-only, même défense en profondeur documentée : `params.query`
     # cible Microsoft SQL Server (T-SQL) mais est parsée avec le dialecte
     # SQL de DuckDB, pas le T-SQL réel (même limite documentée, dans
-    # l'autre sens que Snowflake, cf. ReaderConnectorMssqlParams).
+    # cf. ReaderConnectorMssqlParams).
     try:
         validate_external_select(parse_ast(conn, params.query))
     except SqlSandboxError as exc:
@@ -677,15 +655,12 @@ def materialize_mssql_connector(
 
     @dlt.resource(name="records", write_disposition="replace")
     def _records():
-        # Aucun import de pymssql ici : contrairement à
-        # snowflake-sqlalchemy/sqlalchemy-bigquery (dialectes tiers
-        # enregistrés via leurs propres entry points), le dialecte
+        # Aucun import de pymssql ici : le dialecte
         # "mssql+pymssql" est intégré à SQLAlchemy elle-même
         # (sqlalchemy/dialects/mssql/pymssql.py, vérifié contre le code
         # source réel) — sa.create_engine() se charge d'importer pymssql en
         # interne (`MSDialect_pymssql.import_dbapi`), le paquet n'a besoin
-        # que d'être installé. Comme postgres/snowflake (et contrairement à
-        # bigquery) : sa.create_engine() reste paresseux pour ce dialecte,
+        # que d'être installé. Comme postgres : sa.create_engine() reste paresseux pour ce dialecte,
         # aucun appel réseau avant .connect() (vérifié empiriquement, cf.
         # MssqlDsnPayload).
         yield from _stream_sql(payload.dsn, params.query, expected_backend="mssql")
@@ -701,8 +676,8 @@ def materialize_oracle_connector(
     params: ReaderConnectorOracleParams,
     view_name: str,
 ) -> None:
-    # Pendant exact de materialize_postgres_connector/materialize_snowflake_connector/
-    # materialize_mssql_connector (Vague 2 §6.1) — même heuristique
+    # Pendant exact de materialize_postgres_connector/materialize_mssql_connector
+    # (Vague 2 §6.1) — même heuristique
     # SELECT-only, même défense en profondeur documentée : `params.query`
     # cible Oracle Database (PL/SQL) mais est parsée avec le dialecte SQL de
     # DuckDB, pas le vrai SQL Oracle (cf. ReaderConnectorOracleParams).
@@ -727,8 +702,8 @@ def materialize_oracle_connector(
         # oracledb en interne (`OracleDialect_oracledb.import_dbapi`), le
         # paquet n'a besoin que d'être installé. Mode thin (pur Python) par
         # défaut, aucune initialisation supplémentaire requise (cf.
-        # OracleDsnPayload, vérifié empiriquement). Comme postgres/snowflake/
-        # mssql (et contrairement à bigquery) : sa.create_engine() reste
+        # OracleDsnPayload, vérifié empiriquement). Comme postgres/mssql :
+        # sa.create_engine() reste
         # paresseux pour ce dialecte, aucun appel réseau avant .connect()
         # (vérifié empiriquement).
         yield from _stream_sql(payload.dsn, params.query, expected_backend="oracle")
@@ -809,27 +784,13 @@ def materialize_blob_connector(
         # moindre plafond ; un `**` sur un gros bucket est non borné.
         raise ConnectorRuntimeError("file_glob : le joker récursif '**' est refusé")
 
-    if payload.kind == "s3_credentials":
-        if payload.endpointUrl:  # endpoint S3 compatible = cible réseau libre (P16.02)
-            assert_egress_allowed(payload.endpointUrl)
-        credentials = AwsCredentials(
-            aws_access_key_id=payload.awsAccessKeyId,
-            aws_secret_access_key=payload.awsSecretAccessKey,
-            endpoint_url=payload.endpointUrl,
-        )
-    elif payload.kind == "azure_blob_credentials":
-        credentials = AzureCredentialsWithoutDefaults(
-            azure_storage_account_name=payload.accountName,
-            azure_storage_account_key=payload.accountKey,
-        )
-    else:
-        credentials = GcpServiceAccountCredentials()
-        # parse_native_representation accepte une chaîne JSON de compte de
-        # service et ignore silencieusement les champs qu'elle ne reprend
-        # pas dans son dataclass — vérifié empiriquement (cf. docstring de
-        # GcsCredentialsPayload), donc un JSON collé tel quel depuis la
-        # console GCP fonctionne sans filtrage manuel côté cœur.
-        credentials.parse_native_representation(json.dumps(payload.serviceAccountInfo))
+    if payload.endpointUrl:  # endpoint S3 compatible = cible réseau libre (P16.02)
+        assert_egress_allowed(payload.endpointUrl)
+    credentials = AwsCredentials(
+        aws_access_key_id=payload.awsAccessKeyId,
+        aws_secret_access_key=payload.awsSecretAccessKey,
+        endpoint_url=payload.endpointUrl,
+    )
 
     bucket_url = f"{parsed.scheme}://{parsed.netloc}"
     file_glob = parsed.path.lstrip("/")
