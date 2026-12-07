@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """GEO-01 : verdict d'un run TeamEngine à partir de ses résultats TestNG (GET …/run, Accept
-application/xml). Rouge si : une méthode FAIL (configuration comprise) non exceptée, ou aucune
-méthode PASS (préconditions en échec = rien n'a été vérifié). Stdlib seule.
+application/xml). Rouge si : une méthode FAIL (configuration comprise) non exceptée, une méthode
+de configuration non PASS (précondition sautée), aucune méthode PASS, ou plus de SKIP que de PASS
+(une précondition en échec saute presque toute la suite sans FAIL : « 3 PASS + 40 SKIP » ne vérifie
+rien). Les attributs racine `passed`/`failed` ne sont pas lus : seules les méthodes comptent.
+Un résultat non TestNG (ETS CTL, ex. wms13) est signalé comme tel, sans compte. Stdlib seule.
 
 Exceptions (`--exceptions`) : lignes `<ets-code> <Classe>.<méthode>  # justification + issue amont`.
 Réservées aux défauts de l'ETS elle-même (ADR 0032) ; jamais pour masquer un défaut du cœur."""
@@ -25,21 +28,32 @@ def _exceptions(path: str | None) -> set[str]:
 
 def verdict(xml_text: str, suite: str, exceptions: set[str]) -> tuple[bool, list[str]]:
     root = ET.fromstring(xml_text)
-    passed, failures, excepted = 0, [], []
+    if root.tag != "testng-results":
+        return False, [f"{suite} : format non TestNG ({root.tag}), informatif, aucun compte"]
+    passed, skipped, failures, excepted = 0, 0, [], []
     for cls in root.iter("class"):
         short = cls.get("name", "").rsplit(".", 1)[-1]
         for m in cls.iter("test-method"):
-            status = m.get("status")
-            if status == "PASS" and m.get("is-config") != "true":
+            status, config = m.get("status"), m.get("is-config") == "true"
+            ident = f"{short}.{m.get('name')}"
+            if status == "PASS" and not config:
                 passed += 1
+            elif status == "SKIP" and config:
+                failures.append(f"{ident} : configuration sautée")
+            elif status == "SKIP":
+                skipped += 1
             elif status == "FAIL":
-                ident = f"{short}.{m.get('name')}"
                 msg = (m.findtext("exception/message") or "").strip().splitlines()[:1]
                 line = f"{ident} : {msg[0] if msg else 'échec'}"
                 (excepted if f"{suite} {ident}" in exceptions else failures).append(line)
-    lines = [f"{suite} : {passed} passés, {len(failures)} échecs, {len(excepted)} exceptions"]
+    lines = [
+        f"{suite} : {passed} passés, {skipped} sautés, {len(failures)} échecs, "
+        f"{len(excepted)} exceptions"
+    ]
     lines += [f"  FAIL {x}" for x in failures] + [f"  exception {x}" for x in excepted]
-    return (not failures and passed > 0), lines
+    if skipped > passed:
+        lines.append(f"  ROUGE : plus de tests sautés ({skipped}) que passés ({passed})")
+    return (not failures and passed > 0 and skipped <= passed), lines
 
 
 def main() -> int:

@@ -43,3 +43,37 @@ def test_failed_config_method_is_red():
     )
     ok, _ = tev.verdict(xml, "s", set())
     assert not ok
+
+
+def _methods(*statuses: tuple[str, str]) -> str:
+    body = "".join(
+        f'<test-method status="{s}" name="m{i}"{c}/>' for i, (s, c) in enumerate(statuses)
+    )
+    return (
+        '<testng-results><suite name="s"><test name="t"><class name="a.B">'
+        f"{body}</class></test></suite></testng-results>"
+    )
+
+
+def test_massive_skip_is_red():
+    # Cas réel T7 : la précondition « modèle d'API » échoue, presque tout est SKIP ; une fois
+    # le FAIL excepté, 3 PASS ne doivent pas suffire.
+    xml = _methods(*[("PASS", "")] * 3, *[("SKIP", "")] * 40)
+    ok, lines = tev.verdict(xml, "s", set())
+    assert not ok and any("40 sautés" in x for x in lines)
+
+
+def test_few_skips_are_tolerated():
+    ok, _ = tev.verdict(_methods(*[("PASS", "")] * 13, ("SKIP", "")), "s", set())
+    assert ok
+
+
+def test_skipped_config_method_is_red():
+    xml = _methods(("SKIP", ' is-config="true"'), *[("PASS", "")] * 5)
+    ok, lines = tev.verdict(xml, "s", set())
+    assert not ok and any("configuration sautée" in x for x in lines)
+
+
+def test_non_testng_result_says_so():
+    ok, lines = tev.verdict("<execution><log/></execution>", "wms13", set())
+    assert not ok and "format non TestNG" in lines[0]

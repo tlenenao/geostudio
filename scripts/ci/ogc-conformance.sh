@@ -61,14 +61,18 @@ run_ets() {
       sleep 2
     done
   fi
+  # Un curl en échec (timeout, ETS injoignable) ne coupe pas le script via `set -e` : il suit le
+  # même chemin que le verdict (bloquant ou avertissement selon $blocking).
+  local fetched=1
   run curl -sS --max-time 1800 -u ogctest:ogctest -H "Accept: application/xml" -o "$OUT/$code.xml" \
-    "http://localhost:8080/teamengine/rest/suites/$code/run?$(query "$@")"
-  run docker stop "ets-$code"
+    "http://localhost:8080/teamengine/rest/suites/$code/run?$(query "$@")" || fetched=0
+  run docker stop "ets-$code" || true
   [ -n "$DRY" ] && return 0
-  if python3 scripts/ci/teamengine_verdict.py "$OUT/$code.xml" --suite "$code" \
+  if [ "$fetched" = 1 ] && python3 scripts/ci/teamengine_verdict.py "$OUT/$code.xml" --suite "$code" \
        --exceptions scripts/ci/teamengine-exceptions.txt | tee "$OUT/$code.txt"; then
     return 0
   fi
+  [ "$fetched" = 1 ] || echo "$code : résultats non récupérés (curl en échec)" | tee "$OUT/$code.txt"
   if [ "$blocking" = 1 ]; then return 1; fi
   echo "::warning::$code en échec (non bloquant), voir l'artefact conformance-results"
 }
