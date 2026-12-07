@@ -8,7 +8,7 @@
 # produit le répertoire monté ici en lecture seule.
 #
 # Invocation (patron backup.sh, image `backup` déjà publiée) :
-#   docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm \
+#   docker compose run --rm \
 #     -v "$(pwd)/<horodatage>:/backup/restore:ro" \
 #     --entrypoint /usr/local/bin/restore.sh backup <horodatage>
 #

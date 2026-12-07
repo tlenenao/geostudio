@@ -70,6 +70,13 @@ def main(compose_args: list[str]) -> int:
             missing.append(name)
         else:
             images[name] = created
+    if not images and not missing:
+        print(
+            "aucun service avec `build:` : ajouter -f docker-compose.build.yml "
+            "(ou COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml), "
+            "sinon la stack sert les images publiées, pas HEAD."
+        )
+        return 1
     stale = stale_services(images, contexts)
     for name in stale:
         print(f"périmée : {name} (image antérieure au dernier commit de son contexte)")

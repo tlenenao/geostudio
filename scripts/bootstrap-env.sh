@@ -18,7 +18,7 @@ gen() {
 # sans génération ici, export d'app, liens de partage et passerelle admin
 # sont inutilisables (P08.06).
 for var in PG_PASSWORD MINIO_PASSWORD KC_PASSWORD CORE_EXPORT_TOKEN_SECRET \
-  CORE_SHARE_LINK_TOKEN_SECRET CORE_ADMIN_TOOLS_TOKEN_SECRET; do
+  CORE_SHARE_LINK_TOKEN_SECRET CORE_ADMIN_TOOLS_TOKEN_SECRET GRAFANA_ADMIN_PASSWORD; do
   value="$(gen)"
   sed -i.bak "s|^${var}=.*|${var}=${value}|" .env
 done

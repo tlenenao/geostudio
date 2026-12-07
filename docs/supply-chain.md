@@ -6,7 +6,7 @@
 - Images `ghcr.io/tlenenao/geostudio-*` construites par `_build-and-push.yml`, **signées
   par cosign en mode keyless** (identité = les workflows de ce dépôt) ; releases :
   SBOM SPDX + attestation, scan Trivy (informatif, déposé dans l'onglet *Security*).
-- `docker-compose.digests.yml` (artefact de release) épingle chaque image par digest.
+- Chaque **Release GitHub** joint `docker-compose.digests.yml` (images épinglées par digest), les SBOM CycloneDX de chaque image et le chart Helm ; le chart est aussi publié en OCI (`helm pull oci://ghcr.io/tlenenao/charts/geostudio --version X.Y.Z`).
 - Dépendances Python figées par `core/uv.lock` — **toutes** les images Python, export-worker
   compris — et auditées par `pip-audit --strict` ; npm par `npm audit` (seuil *high*).
 - **Licences** : `core/scripts/check_licenses.py` et `shell/scripts/check-licenses.mjs`
@@ -21,29 +21,34 @@
 
 ```bash
 ./scripts/verify-images.sh vX.Y.Z      # exige cosign ; chaque image du compose de production
-# ou, à l'installation :
-INSTALL_VERIFY_SIGNATURES=1 ./scripts/install.sh
+# `install.sh` le fait par défaut : il télécharge le docker-compose.digests.yml de la Release,
+# l'ajoute à COMPOSE_FILE et vérifie chaque image par digest avant tout démarrage.
+# Échappatoires explicites : GEOSTUDIO_ALLOW_UNPINNED=1 (version sans Release, images par tag),
+# GEOSTUDIO_VERIFY_SIGNATURES=0 (alias historique : INSTALL_VERIFY_SIGNATURES=0), persisté dans
+# .env. Le fichier porte sa version en 1re ligne : verify-images.sh refuse un fichier d'une autre
+# version que celle vérifiée. Avec la surcouche PITR, install.sh dérive
+# docker-compose.pitr-digests.yml (pg-wal-ship = image backup, même digest).
+# Limite : le fichier lui-même n'est pas signé (HTTPS GitHub) ; un fichier remplacé par
+# d'anciens digests signés (rétrogradation) passerait la vérification.
 ```
 
 Équivalent manuel pour une image :
 
 ```bash
 cosign verify \
-  --certificate-identity-regexp '^https://github.com/tlenenao/geostudio/\.github/workflows/' \
+  --certificate-identity-regexp '^https://github\.com/tlenenao/geostudio/\.github/workflows/(release|_build-and-push|publish-edge)\.yml@refs/(tags/v.+|heads/main)$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   ghcr.io/tlenenao/geostudio-core:vX.Y.Z
 ```
 
-Pour épingler par digest : `docker compose -f docker-compose.yml -f docker-compose.prod.yml
--f docker-compose.digests.yml up -d` avec le fichier joint à la release. Le SBOM d'une
+Pour épingler par digest : `COMPOSE_FILE="$(grep ^COMPOSE_FILE= .env | cut -d= -f2-):docker-compose.digests.yml"
+docker compose up -d` avec le fichier joint à la Release GitHub (l'installeur le fait seul ; jamais `-f` : il ferait ignorer
+l'overlay d'entrée réseau de `COMPOSE_FILE`). Le SBOM d'une
 image se vérifie avec `gh attestation verify oci://ghcr.io/tlenenao/geostudio-core:vX.Y.Z
 --repo tlenenao/geostudio`.
 
 ## Limites connues (décisions assumées)
 
-- **Jamais rejoué sur une release réelle** (AUD-177) : la signature, l'attestation et
-  `verify-images.sh` sont testés avec des doublures ; la première release signée est
-  leur première exécution réelle — la rejouer et corriger ici au besoin.
 - **Images de base sans digest** (`python:3.12-slim`, `node:22-slim`, `nginx`, `debian`…) : tags
   flottants au sein d'une branche mineure ; l'épinglage par digest sera fait avec Dependabot
   Docker une fois la cadence de mises à jour acceptée. Les images GeoStudio **publiées** sont,

@@ -83,6 +83,9 @@ POSTGIS_DOCKERFILE = REPO / "deploy" / "postgis" / "Dockerfile"
 POSTGIS_INITDB_SCRIPT = REPO / "deploy" / "postgis" / "10_postgis.sh"
 TITILER_DOCKERFILE = REPO / "deploy" / "titiler" / "Dockerfile"
 MINIO_DOCKERFILE = REPO / "deploy" / "minio" / "Dockerfile"
+BUILD_OVERLAY = REPO / "docker-compose.build.yml"
+PITR_OVERLAY = REPO / "deploy" / "pitr" / "docker-compose.pitr.yml"
+INGRESS = {mode: REPO / "deploy" / "ingress" / f"{mode}.yml" for mode in ("acme", "proxy", "tailscale")}
 
 # Préfixe des images que nous publions nous-mêmes.
 # AUD-112 : plus de repli `:-latest` — la version est exigée (install.sh la pose toujours).
@@ -156,13 +159,6 @@ def build_target(service: dict) -> tuple[str, str] | None:
     if isinstance(build, str):
         return (build, "Dockerfile")
     return (build.get("context", "."), build.get("dockerfile", "Dockerfile"))
-
-
-def build_is_reset(service: dict) -> bool:
-    """Vrai seulement si ce service déclare *explicitement* `build: !reset
-    null` — contrairement à `build_target() is None`, qui est vrai aussi
-    quand la clé est simplement absente."""
-    return service.get("build") is RESET
 
 
 def release_matrix() -> list[dict]:
@@ -358,7 +354,7 @@ def test_every_build_service_has_a_released_image():
     QGIS — ce que l'en-tête de l'overlay prod prétend justement éviter."""
     published = {(e["context"], e["dockerfile"]) for e in release_matrix()}
     missing = {}
-    for path in (BASE, PROD):
+    for path in (BASE, PROD, BUILD_OVERLAY):
         for name, service in services(path).items():
             target = build_target(service)
             if target and target not in published:
@@ -385,43 +381,24 @@ def test_every_referenced_ghcr_image_is_released():
     assert not missing, f"images GHCR référencées mais jamais publiées : {missing}."
 
 
-def test_prod_overlay_substitutes_every_build_with_an_image():
-    """L'overlay de production annonce en en-tête servir des « images depuis
-    GHCR (au lieu de build:) ». La propriété réelle qui compte n'est pas
-    « l'overlay ajoute un `image:` » (la fusion Compose est additive : un
-    `build:` du fichier de base survit tel quel à côté, cf. rapport SP-21
-    Task 2) mais « la configuration résolue ne construit plus rien ».
-    Sous la sémantique de fusion documentée de Compose, cette propriété
-    équivaut exactement à « l'overlay déclare `image:` *et* réinitialise le
-    `build:` hérité (`build: !reset null`) » — vérifié une fois à la main
-    contre `docker compose … config` (cf. rapport), pas à chaque exécution
-    de ce test source-only (contrainte : pas d'appel docker ici)."""
-    base = services(BASE)
-    prod = services(PROD)
-    not_substituted = []
-    not_reset = []
-    for name, service in base.items():
-        if not build_target(service):
-            continue
-        prod_service = prod.get(name) or {}
-        if not prod_service.get("image"):
-            not_substituted.append(name)
-        elif not build_is_reset(prod_service):
-            not_reset.append(name)
-    introduced = [name for name, service in prod.items() if build_target(service)]
-    assert not not_substituted, (
-        "services encore construits depuis les sources en production : "
-        f"{not_substituted}. Ajouter `image: ghcr.io/tlenenao/geostudio-"
-        "<nom>:${GEOSTUDIO_VERSION:-latest}` dans docker-compose.prod.yml."
-    )
-    assert not not_reset, (
-        "services avec une image de production mais dont le `build:` du "
-        f"fichier de base n'est pas réinitialisé : {not_reset}. La fusion "
-        "Compose est additive : ce `build:` hérité survivrait dans la "
-        "configuration résolue. Ajouter `build: !reset null` à côté de "
-        "`image:` dans docker-compose.prod.yml pour ces services."
-    )
-    assert not introduced, f"l'overlay de production introduit lui-même un build: {introduced}."
+def test_base_and_prod_never_build_and_the_build_overlay_mirrors_base_images():
+    """OPS-04 : le compose de base (« Essayer ») et l'overlay de production consomment les
+    images publiées ; seule la surcouche de développement construit. Chaque service construit
+    par la surcouche existe dans la base avec l'image GHCR de même nom, et réciproquement :
+    sinon le `docker compose up` d'un contributeur et celui d'un essai divergent en silence."""
+    for path in (BASE, PROD):
+        builders = [name for name, svc in services(path).items() if build_target(svc)]
+        assert not builders, f"{path.name} construit encore depuis les sources : {builders}"
+    own = {}
+    for name, svc in services(BASE).items():
+        match = OWN_IMAGE_RE.match(svc.get("image") or "")
+        if match:
+            own[name] = match.group(1)
+    overlay = services(BUILD_OVERLAY)
+    assert set(overlay) == set(own), sorted(set(overlay) ^ set(own))
+    for name, svc in overlay.items():
+        assert build_target(svc), f"{name} : la surcouche de dev doit porter un build:"
+        assert svc["image"] == f"{own[name]}:local", (name, svc["image"])
 
 
 # Variables lues par le cœur mais légitimement absentes du compose de ce
@@ -537,7 +514,7 @@ def core_env_vars() -> set[str]:
 
 def _wired_env_vars() -> set[str]:
     wired = set()
-    for path in (BASE, PROD):
+    for path in (BASE, PROD, *INGRESS.values(), PITR_OVERLAY):
         for service in services(path).values():
             env = service.get("environment") or {}
             if isinstance(env, dict):
@@ -580,7 +557,7 @@ def compose_substitutions() -> set[str]:
     """Tout nom apparaissant dans une substitution `${VAR}` du compose de
     base ou de l'overlay de production."""
     substitutions = set()
-    for path in (BASE, PROD):
+    for path in (BASE, PROD, *INGRESS.values()):
         substitutions |= set(re.findall(r"\$\{([A-Z0-9_]+)", path.read_text()))
     return substitutions
 
@@ -620,7 +597,9 @@ def test_every_compose_substitution_is_documented():
 # secret partagé aurait été redondante. Le mécanisme reste déclaré, pas
 # retiré : point d'extension pour une future dérive de même classe (nom
 # documenté, jamais consommé).
-DOCUMENTED_BUT_UNWIRED_EXEMPTIONS: set[str] = set()
+# GEOSTUDIO_SIZE (OPS-12) : lue par scripts/install.sh, qui écrit les plafonds du préréglage ;
+# aucun service compose ne la consomme.
+DOCUMENTED_BUT_UNWIRED_EXEMPTIONS: set[str] = {"GEOSTUDIO_SIZE"}
 
 
 def test_every_documented_env_var_is_wired_or_declared_inert():
@@ -770,19 +749,19 @@ def test_worker_has_a_resolved_memory_limit():
     est documenté pour l'opérateur."""
     raw = services(BASE)["worker"].get("mem_limit")
     assert raw is not None, "service `worker` sans mem_limit"
-    assert _resolve_effective_value(str(raw), "WORKER_MEM_LIMIT") == "2g"
+    assert _resolve_effective_value(str(raw), "WORKER_MEM_LIMIT") == "1024m"
     assert "WORKER_MEM_LIMIT" in documented_env_vars(include_commented=False)
 
 
-# AUD-031/184 : bornes par défaut taillées pour la VM de référence (8 Go).
+# AUD-031/184 puis OPS-12 : bornes par défaut taillées pour la VM de référence (8 Go / 40 Go).
 MEM_LIMITS = {
-    "postgis": ("PG_MEM_LIMIT", "2g"),
-    "core": ("CORE_MEM_LIMIT", "1536m"),
-    "worker": ("WORKER_MEM_LIMIT", "2g"),
+    "postgis": ("PG_MEM_LIMIT", "1280m"),
+    "core": ("CORE_MEM_LIMIT", "1024m"),
+    "worker": ("WORKER_MEM_LIMIT", "1024m"),
     "export-worker": ("EXPORT_WORKER_MEM_LIMIT", "1g"),
-    "cdc-worker": ("CDC_WORKER_MEM_LIMIT", "2g"),  # AUD-184 : plafond par défaut
-    "keycloak": ("KEYCLOAK_MEM_LIMIT", "1536m"),
-    "minio": ("MINIO_MEM_LIMIT", "512m"),
+    "cdc-worker": ("CDC_WORKER_MEM_LIMIT", "640m"),
+    "keycloak": ("KEYCLOAK_MEM_LIMIT", "1024m"),
+    "minio": ("MINIO_MEM_LIMIT", "384m"),
     "titiler": ("TITILER_MEM_LIMIT", "1g"),
 }
 
@@ -812,7 +791,7 @@ def test_postgis_memory_settings_are_tunable_and_fit_its_limit():
     ):
         assert f"-c {flag}=${{{var}:-" in cmd, flag
         assert var in documented_env_vars(include_commented=False), var
-    assert "${PG_SHARED_BUFFERS:-512MB}" in cmd
+    assert "${PG_SHARED_BUFFERS:-384MB}" in cmd
     # Revue finale SP-L3 (I3) : 64MB × 4 parallèles sous une borne de 2g.
     assert "${PG_WORK_MEM:-16MB}" in cmd
     assert "${PG_MAX_PARALLEL_WORKERS_PER_GATHER:-2}" in cmd
@@ -824,8 +803,66 @@ def test_postgis_bounds_the_wal_a_replication_slot_can_retain():
     cmd = str(services(BASE)["postgis"]["command"])
     match = re.search(r"-c max_slot_wal_keep_size=(\S+)", cmd)
     assert match, "postgis sans max_slot_wal_keep_size"
-    assert _resolve_effective_value(match.group(1), "PG_MAX_SLOT_WAL_KEEP_SIZE") == "10GB"
+    assert _resolve_effective_value(match.group(1), "PG_MAX_SLOT_WAL_KEEP_SIZE") == "4GB"
     assert "PG_MAX_SLOT_WAL_KEEP_SIZE" in documented_env_vars(include_commented=False)
+
+
+# Source unique des préréglages (OPS-12/X1-bis) : lue aussi par scripts/install.sh.
+SIZING_PRESETS = REPO / "deploy/sizing/presets.env"
+# Place réservée à `etl-worker` (couloir ETL, pas encore créé) dans chaque préréglage ; à retirer
+# d'ici quand le service existe (il sera alors compté par la boucle, via ETL_WORKER_MEM_LIMIT).
+ETL_RESERVED_MIB = {"mini": 1536, "standard": 2560}
+
+
+def _preset(name: str) -> dict[str, str]:
+    out = {}
+    for line in SIZING_PRESETS.read_text().splitlines():
+        if line.startswith(f"{name}."):
+            key, value = line[len(name) + 1 :].split("=", 1)
+            out[key] = value
+    return out
+
+
+def test_mini_preset_is_what_compose_and_env_example_ship():
+    """Le préréglage par défaut (mini) = défauts du compose = valeurs de .env.example (copié par
+    bootstrap-env.sh) : trois lieux, une seule table."""
+    env = dict(re.findall(r"^([A-Z0-9_]+)=(.*)$", ENV_EXAMPLE.read_text(), re.MULTILINE))
+    assert env["GEOSTUDIO_SIZE"] == "mini"
+    for key, value in _preset("mini").items():
+        if key != "BUDGET_MIB" and not key.endswith("_CPUS"):  # CPUS : lignes commentées
+            assert env.get(key) == value, f".env.example {key}={env.get(key)} ≠ mini {value}"
+    for name, svc in services(BASE).items():
+        cpus = str(svc.get("cpus", ""))
+        var = re.search(r"\$\{(\w+_CPUS):-", cpus)
+        if var and var.group(1) in _preset("mini"):
+            assert _resolve_effective_value(cpus, var.group(1)) == _preset("mini")[var.group(1)]
+    for name, (var, default) in MEM_LIMITS.items():
+        if name in DEFAULT_SERVICES:
+            assert _preset("mini")[var] == default, var
+
+
+@pytest.mark.parametrize("size", ["mini", "standard"])
+def test_default_memory_limits_fit_the_reference_vm(size):
+    """OPS-12 : la somme des plafonds du préréglage pour les services lancés SANS profil, plus la
+    place réservée à etl-worker, tient dans la VM du préréglage (mini : 8 Go ; standard : 16 Go)."""
+    preset = _preset(size)
+    total = ETL_RESERVED_MIB[size] * 2**20
+    for name in sorted(DEFAULT_SERVICES & set(MEM_LIMITS)):
+        total += _bytes(preset[MEM_LIMITS[name][0]])
+    budget = int(preset["BUDGET_MIB"])
+    assert total <= budget * 2**20, f"{size}: {total / 2**20:.0f} Mio > budget {budget}"
+
+
+def test_cdc_wal_alert_fires_before_the_slot_is_invalidated():
+    """OPS-12 : à 4 Go retenus, Postgres invalide le slot (le lac perd des changements) ;
+    l'alerte doit sonner avant ce plafond."""
+    cmd = str(services(BASE)["postgis"]["command"])
+    cap = _bytes(_resolve_effective_value(
+        re.search(r"-c max_slot_wal_keep_size=(\S+)", cmd).group(1), "PG_MAX_SLOT_WAL_KEEP_SIZE"))
+    rule = _alert_rules()["ops-cdc-slot-wal"]
+    threshold = next(d for d in rule["data"] if d["refId"] == "B")["model"]["conditions"][0][
+        "evaluator"]["params"][0]
+    assert threshold < cap, (threshold, cap)
 
 
 _UNITS = {"k": 2**10, "kb": 2**10, "m": 2**20, "mb": 2**20, "g": 2**30, "gb": 2**30}
@@ -854,11 +891,11 @@ def test_duckdb_memory_limit_is_well_below_the_container_limit(service):
 
 
 def test_cdc_worker_is_bounded_by_default_and_titiler_concurrency_is_pinned():
-    """Revue finale SP-L3 (C1/I1) puis AUD-184. cdc-worker : plafond par défaut 2g
+    """Revue finale SP-L3 (C1/I1) puis AUD-184. cdc-worker : plafond par défaut 640m
     (wal2json v2 : une ligne par message, backfill en flux). titiler : gunicorn = 1 worker par cœur de l'hôte sans WEB_CONCURRENCY."""
     assert _resolve_effective_value(
         str(services(BASE)["cdc-worker"]["mem_limit"]), "CDC_WORKER_MEM_LIMIT"
-    ) == "2g"
+    ) == "640m"
     env = services(BASE)["titiler"]["environment"]
     assert _resolve_effective_value(str(env["WEB_CONCURRENCY"]), "TITILER_WEB_CONCURRENCY") == "2"
     assert "GDAL_CACHEMAX" in env
@@ -1220,10 +1257,12 @@ def unpinned_reason(image: str) -> str | None:
 
 
 def test_prod_compose_has_no_latest_fallback():
-    """AUD-112 : sans GEOSTUDIO_VERSION, `compose up` doit échouer au lieu de tirer `latest`."""
-    text = PROD.read_text()
+    """AUD-112 : sans GEOSTUDIO_VERSION, `compose up` doit échouer au lieu de tirer `latest`.
+    Depuis OPS-04 les images maison sont déclarées dans la base (9) ; la prod garde `backup`
+    et les GEOSTUDIO_VERSION d'environnement (core, worker, cdc-worker, export-worker)."""
+    text = BASE.read_text() + PROD.read_text()
     assert ":-latest" not in text
-    assert text.count(GEOSTUDIO_VERSION_REQUIRED) >= 10
+    assert text.count(GEOSTUDIO_VERSION_REQUIRED) >= 14
 
 
 def test_images_are_pinned():
@@ -1237,7 +1276,7 @@ def test_images_are_pinned():
     que par ce fichier — une image tierce derrière une substitution reste un
     tag fourni par l'opérateur, invérifiable ici, et donc signalée."""
     unpinned = {}
-    for path in (BASE, PROD):
+    for path in (BASE, PROD, *INGRESS.values()):
         for name, service in services(path).items():
             image = service.get("image")
             if not image:
@@ -1903,6 +1942,46 @@ def test_raster_capability_is_wired_by_value():
     assert "raster" in shlex.split(worker["command"])[2].split("-q ")[1].split()[0].split(",")
 
 
+# Mode « mini » (OPS § 5) : ce qui tourne sans profil. Le lac (cdc-worker) en fait partie :
+# il alimente les agrégats des widgets (même image que core/worker, ~1 Go borné).
+# L'etl-worker (voie ETL, X1) rejoindra cet ensemble à son arrivée.
+DEFAULT_SERVICES = {
+    "postgis", "pgbouncer", "minio", "core", "worker", "cdc-worker", "keycloak", "shell",
+    "traefik", "csp-dynamic-conf-init", "minio-data-init",
+}
+
+
+def test_default_services_are_the_mini_set():
+    default = {name for name, svc in services(BASE).items() if not svc.get("profiles")}
+    assert default == DEFAULT_SERVICES, sorted(default ^ DEFAULT_SERVICES)
+
+
+def test_titiler_runs_only_with_the_raster_profile_aligned_on_the_flag():
+    """OPS-09 : TiTiler (1 Go) tournait par défaut alors que CORE_RASTER_ENABLED=false.
+    Le profil démarre le conteneur, l'installeur allume la capacité (même patron qu'export)."""
+    assert services(BASE)["titiler"]["profiles"] == ["raster"]
+    install = INSTALL_SH.read_text()
+    assert '[ "$p" = "raster" ] && raster_enabled=true' in install
+    assert 'set_env_var CORE_RASTER_ENABLED "$raster_enabled"' in install
+    assert 'set_env_var CORE_ROUTING_URL "http://valhalla:8002"' in install
+    # terrain 3D passe par TiTiler : coupé sans le profil, et l'audit active `raster` avec lui
+    assert "set_env_var CORE_TERRAIN3D_ENABLED false" in install
+    flags = (REPO / "scripts/audit/enable-flags.sh").read_text()
+    assert "CORE_TERRAIN3D_ENABLED" in flags
+    assert "COMPOSE_PROFILES export,appexport,observability,raster" in flags
+
+
+def test_no_default_service_depends_on_a_profiled_service():
+    """Compose refuse de démarrer un service dont une dépendance dure est sous un profil inactif."""
+    svcs = services(BASE)
+    profiled = {name for name, svc in svcs.items() if svc.get("profiles")}
+    for name, svc in svcs.items():
+        if svc.get("profiles"):
+            continue
+        deps = set(svc.get("depends_on") or [])
+        assert not deps & profiled, f"{name} dépend de {sorted(deps & profiled)} (profil inactif)"
+
+
 def test_prod_traefik_api_entrypoint_is_loopback_only():
     """REV-281g : l'entrypoint `traefik` (:8080, /ping) partage le réseau
     tailscale en prod — il doit écouter sur la boucle locale seulement."""
@@ -2191,11 +2270,10 @@ def test_proxmox_playbook_provisions_and_deploys_geostudio():
     doc = yaml.safe_load(PROXMOX_PLAYBOOK.read_text())
     play = doc[0]
     assert play["hosts"] == "geostudio"
-    task_names = [t["name"] for t in play["tasks"]]
+    tasks = [s for t in play["tasks"] for s in t.get("block", [t])]
+    task_names = [t["name"] for t in tasks if "name" in t]
     install_tasks = [
-        t
-        for t in play["tasks"]
-        if t.get("ansible.builtin.command", {}).get("cmd") == "./scripts/install.sh"
+        t for t in tasks if t.get("ansible.builtin.command", {}).get("cmd") == "./scripts/install.sh"
     ]
     assert len(install_tasks) == 2, (
         f"le playbook doit lancer scripts/install.sh en deux passes (avant/"
@@ -2205,6 +2283,21 @@ def test_proxmox_playbook_provisions_and_deploys_geostudio():
         t.get("ansible.builtin.git", {}).get("repo") == "{{ geostudio_repo_url }}"
         for t in play["tasks"]
     )
+
+
+def test_playbook_shows_the_installer_output_when_a_pass_fails():
+    """Revue T9 : les passes sont en `no_log` ; sans `rescue`, un échec après la génération de la
+    clé age la cache (perdue : une relance dit « déjà configurée »)."""
+    play = yaml.safe_load(PROXMOX_PLAYBOOK.read_text())[0]
+    block = next(t for t in play["tasks"] if "block" in t)
+    assert [t.get("register") for t in block["block"] if t.get("register")] == [
+        "install_pass1",
+        "install_pass2",
+    ]
+    shown = str(block["rescue"][0]["ansible.builtin.debug"]["msg"])
+    for var in ("install_pass1.stdout_lines", "install_pass2.stdout_lines"):
+        assert var in shown, var
+    assert "ansible.builtin.fail" in block["rescue"][-1]
 
 
 def test_backup_dockerfile_creates_and_chowns_backup_dir_before_switching_user():
@@ -2254,7 +2347,7 @@ def test_slo_rules_cover_the_four_documented_slos_and_are_active():
     rules_by_uid = {r["uid"]: r for r in slo_group["rules"]}
     expected = {
         "slo-api-features-latency-p95": 200,
-        "slo-core-tiles-latency-p95": 300,
+        "slo-core-tiles-latency-p95": 250,
         "slo-jobs-backlog": 50,
         "slo-api-5xx-rate": 0.01,
     }
@@ -2265,7 +2358,11 @@ def test_slo_rules_cover_the_four_documented_slos_and_are_active():
         assert "slo" in rule["labels"], f"{uid} doit porter un label slo (routage policies.yaml)"
         threshold_expr = next(d for d in rule["data"] if d["refId"] == "B")
         params = threshold_expr["model"]["conditions"][0]["evaluator"]["params"]
-        assert params == [threshold], f"{uid}: seuil attendu {threshold}, trouvé {params}"
+        expr = next(d for d in rule["data"] if d["refId"] == "A")["model"]["expr"]
+        if "histogram_quantile" in expr:  # seuil porté par `> bool` (NaN déterministe)
+            assert expr.endswith(f"> bool {threshold}") and params == [0], f"{uid}: {expr} / {params}"
+        else:
+            assert params == [threshold], f"{uid}: seuil attendu {threshold}, trouvé {params}"
 
 
 OPENAPI = REPO / "core" / "openapi.json"
@@ -2305,20 +2402,42 @@ def test_http_label_filters_match_real_routes():
         assert any(re.fullmatch(rx, p) for p in paths), f"{rx} ne matche aucune route de l'OpenAPI"
 
 
-# Règles qui restent OK sans données, avec la raison : absence de trafic
-# légitime. Toute autre règle mesure une panne et doit sonner quand ses
-# séries disparaissent (core/worker/cdc-worker arrêtés, export OTLP cassé).
-NO_DATA_OK_RULES = {
-    "slo-api-features-latency-p95": "aucun trafic Features = rien à mesurer",
-    "slo-core-tiles-latency-p95": "aucun trafic de tuiles = rien à mesurer",
-    "test-alert-always-firing": "règle de démonstration, en pause",
-}
+# OPS-11 : plus aucune règle en `noDataState: OK`. Exception (décision du contrôleur, re-revue
+# T9) : les latences sont en KeepLast — leur série naît au premier appel de la route, donc
+# disparaît à CHAQUE redémarrage de core ; en Alerting elles sonnaient après chaque montée de
+# version. La panne de core reste couverte par ops-service-up et slo-api-5xx-rate (Alerting).
+NO_DATA_KEEP_LAST_RULES = {"slo-api-features-latency-p95", "slo-core-tiles-latency-p95"}
+
+
+def test_latency_slos_never_mask_a_missing_series():
+    """Revue T9 : `histogram_quantile(...) or vector(0)` répond 0 quand la série disparaît. Re-revue :
+    trafic nul = NaN ; `> bool` le rend 0 quel que soit le traitement des NaN par Grafana (pas de
+    `dropNN`, qui ferait de NaN un NoData). Pas d'évaluateur PromQL local : test structurel."""
+    latency = {
+        uid: next(d for d in rule["data"] if d["refId"] == "A")["model"]["expr"]
+        for uid, rule in _alert_rules().items()
+        if "histogram_quantile" in str(rule["data"])
+    }
+    assert set(latency) == NO_DATA_KEEP_LAST_RULES
+    for uid, expr in latency.items():
+        assert "or vector(" not in expr, uid
+        assert re.search(r"\) > bool \d+$", expr), uid
+        assert "dropNN" not in str(_alert_rules()[uid]), uid
+
+
+def test_no_always_firing_test_rule_ships_in_production_rules():
+    """§ 5 : la preuve du pipeline d'alerte est une alerte INJECTÉE pendant le job
+    d'installation à froid (scripts/ci/cold-install.sh, Task 16 du plan v0.4-C, à venir), plus une
+    règle `1 == 1` en pause."""
+    doc = yaml.safe_load(SLO_RULES.read_text())
+    assert [g["name"] for g in doc["groups"]] == ["SLO"]
+    assert not any(r["labels"].get("severity") == "test" for r in _alert_rules().values())
 
 
 def test_outage_rules_alert_on_no_data():
-    """AUD-018 : 5 règles en `noDataState: OK` = core arrêté, aucune alerte."""
+    """AUD-018 : 5 règles en `noDataState: OK` = core arrêté, aucune alerte. Aucune en OK."""
     for uid, rule in _alert_rules().items():
-        expected = "OK" if uid in NO_DATA_OK_RULES else "Alerting"
+        expected = "KeepLast" if uid in NO_DATA_KEEP_LAST_RULES else "Alerting"
         assert rule["noDataState"] == expected, f"{uid}: noDataState={rule['noDataState']}"
 
 
@@ -2329,6 +2448,28 @@ def test_ops_rules_cover_cdc_lag_slot_wal_and_jobs():
         assert uid in rules, uid
         assert rules[uid]["isPaused"] is False, uid
         assert "slo" in rules[uid]["labels"], f"{uid} : routage policies.yaml sur le label slo"
+
+
+OTELCOL = REPO / "deploy" / "observability" / "otelcol-config.yaml"
+
+
+def test_availability_rule_covers_scraped_targets_and_http_probes():
+    """OPS-11 : core/worker poussent en OTLP, aucun `up` Prometheus ne les couvre ; le collecteur
+    sonde donc leurs /health (httpcheck) et la règle unit `up` (cibles scrapées) et ces sondes."""
+    rule = _alert_rules()["ops-service-up"]
+    expr = next(d for d in rule["data"] if d["refId"] == "A")["model"]["expr"]
+    assert "up{" in expr
+    # Revue T10 : nom et label mesurés (otel-lgtm 0.42.0, pas de `_ratio`) ; fenêtre bornée, sinon
+    # la série 2xx de la panne (sans http_status_code) restait à 0 cinq minutes après le retour.
+    assert 'last_over_time(httpcheck_status{http_status_class="2xx"}[1m])' in expr
+    assert "_ratio" not in expr and "__name__" not in expr
+    threshold = next(d for d in rule["data"] if d["refId"] == "B")["model"]["conditions"][0]["evaluator"]
+    assert threshold == {"type": "lt", "params": [1]}
+    assert rule["noDataState"] == "Alerting" and rule["isPaused"] is False
+    cfg = yaml.safe_load(OTELCOL.read_text())
+    endpoints = {t["endpoint"] for t in cfg["receivers"]["httpcheck/geostudio"]["targets"]}
+    assert {"http://core:8200/health", "http://shell:8300/", "http://minio:9000/minio/health/live"} <= endpoints
+    assert "httpcheck/geostudio" in cfg["service"]["pipelines"]["metrics"]["receivers"]
 
 
 ASTREINTE_RUNBOOK = REPO / "docs/runbooks/2026-10-17-astreinte-alertes.md"
@@ -2603,6 +2744,16 @@ def test_every_empty_default_secret_is_generated_by_bootstrap_env():
     assert not missing, f"secrets à défaut vide non générés par bootstrap-env.sh : {missing}"
 
 
+def test_grafana_admin_password_is_generated_and_wired():
+    """L'image otel-lgtm garde admin/admin sans GF_SECURITY_ADMIN_PASSWORD (joignable derrière la
+    passerelle /admin/grafana) ; l'API d'alerting (alerte injectée de la CI) en a besoin."""
+    env = services(BASE)["otel-lgtm"]["environment"]
+    assert env["GF_SECURITY_ADMIN_PASSWORD"] == "${GRAFANA_ADMIN_PASSWORD:-}"
+    assert "GRAFANA_ADMIN_PASSWORD" in BOOTSTRAP_ENV_SH.read_text()
+    assert "GRAFANA_ADMIN_PASSWORD" in INSTALL_SH.read_text()
+    assert "GRAFANA_ADMIN_PASSWORD" in documented_env_vars(include_commented=False)
+
+
 def test_release_tag_images_and_deployed_revision_move_together():
     """P08.01 : le playbook clone le tag `geostudio_version` (pas `main`), le
     passe à l'installeur, les group_vars suivent GEOSTUDIO_VERSION de
@@ -2816,6 +2967,15 @@ def test_playbook_forwards_the_public_s3_host_to_the_installer():
         assert "geostudio_s3_public_host:" in vars_, target
 
 
+def test_playbook_forwards_the_ingress_mode_and_keeps_tailscale_for_existing_targets():
+    """OPS-01 : Proxmox/OCI étaient installés en Tailscale ; le mode est explicite et conservé."""
+    playbook = (REPO / "deploy/ansible/playbook.yml").read_text()
+    assert 'INSTALL_INGRESS: "{{ geostudio_ingress }}"' in playbook
+    for target in ("proxmox", "oci"):
+        gv = yaml.safe_load((REPO / f"deploy/{target}/ansible/group_vars/all.yml").read_text())
+        assert gv["geostudio_ingress"] == "tailscale", target
+
+
 def test_routing_is_wired_by_value_and_valhalla_is_profile_gated_and_unpublished():
     """ARC-34 : CORE_ROUTING_URL dans core ET worker (transform.isochrone/route s'exécutent
     dans le worker), vide par défaut ; Valhalla derrière le profil `routing`, jamais publié."""
@@ -3002,3 +3162,480 @@ def test_realm_declares_mcp_write_as_an_optional_consented_scope():
     assert "mcp:write" not in realm["defaultDefaultClientScopes"]
     shell = next(c for c in realm["clients"] if c["clientId"] == "geostudio-shell")
     assert "mcp:write" in shell["optionalClientScopes"]
+
+
+def _prod_traefik_flags() -> list[str]:
+    return list(services(PROD)["traefik"]["command"])
+
+
+@pytest.mark.parametrize("mode", ["acme", "proxy"])
+def test_ingress_traefik_command_keeps_every_prod_flag(mode):
+    """`command:` est remplacé en entier par la fusion Compose : une surcouche d'entrée qui
+    oublierait le provider Docker par le proxy de socket ou le provider fichier (CSP) casserait
+    tout le routage en silence (piège n°2). Seule l'adresse de `web` peut changer (ACME : :443)."""
+    cmd = services(INGRESS[mode])["traefik"]["command"]
+    for flag in _prod_traefik_flags():
+        if mode == "acme" and flag == "--entrypoints.web.address=:80":
+            continue
+        assert flag in cmd, f"{mode}: {flag} manquant"
+
+
+def test_acme_overlay_terminates_tls_on_the_web_entrypoint():
+    """OPS-01/SEC-23 : tous les routeurs de l'overlay prod sont sur `web` ; en ACME, `web`
+    écoute :443 avec le résolveur Let's Encrypt par défaut et :80 redirige vers HTTPS."""
+    traefik = services(INGRESS["acme"])["traefik"]
+    cmd = traefik["command"]
+    for flag in (
+        "--entrypoints.web.address=:443",
+        "--entrypoints.web.http.tls.certresolver=letsencrypt",
+        "--entrypoints.http.address=:80",
+        "--entrypoints.http.http.redirections.entrypoint.to=web",
+        "--entrypoints.http.http.redirections.entrypoint.scheme=https",
+        "--certificatesresolvers.letsencrypt.acme.tlschallenge=true",
+    ):
+        assert flag in cmd, flag
+    assert any(f.startswith("--certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL:?") for f in cmd)
+    assert traefik["ports"] == ["80:80", "443:443"]
+    assert "traefik-certs:/certs" in traefik["volumes"]
+
+
+def test_proxy_overlay_trusts_only_declared_upstreams_on_a_loopback_default():
+    """D5 : derrière un proxy existant, X-Forwarded-Proto n'est cru que depuis les IP déclarées
+    (sinon Keycloak reconstruit des URL http://) ; écoute par défaut sur la boucle locale."""
+    traefik = services(INGRESS["proxy"])["traefik"]
+    cmd = traefik["command"]
+    assert any(
+        f.startswith("--entrypoints.web.forwardedHeaders.trustedIPs=${TRUSTED_PROXY_IPS:?") for f in cmd
+    )
+    assert not any("insecure=true" in f for f in cmd)
+    assert traefik["ports"] == ["${GEOSTUDIO_HTTP_BIND:-127.0.0.1:8080}:80"]
+
+
+def test_tunnel_lives_only_in_the_tailscale_overlay():
+    """D5 : Tailscale devient optionnel — le tunnel n'est plus dans l'overlay prod."""
+    assert "tunnel" not in services(PROD)
+    tunnel = services(INGRESS["tailscale"])["tunnel"]
+    assert tunnel["network_mode"] == "service:traefik"
+    assert tunnel["environment"]["TS_AUTHKEY"] == "${TS_AUTHKEY:?TS_AUTHKEY requis en mode tailscale}"
+
+
+def test_trusted_proxy_ips_default_is_not_the_whole_lan():
+    """OPS-01 (I1) : le défaut de TRUSTED_PROXY_IPS ne cède pas X-Forwarded-* à tout le LAN."""
+    line = next(l for l in (REPO / ".env.example").read_text().splitlines() if l.startswith("TRUSTED_PROXY_IPS="))
+    assert "10.0.0.0/8" not in line and "192.168.0.0/16" not in line
+
+
+def test_pitr_overlay_keeps_every_base_postgres_flag_and_archives_wal():
+    """D9 : option PITR. `command:` est remplacé en entier par la fusion : la surcouche recopie
+    chaque `-c` de la base (sinon wal_level=logical disparaîtrait et le CDC s'arrêterait)."""
+    base_flags = re.findall(r"-c (\S+)", str(services(BASE)["postgis"]["command"]))
+    pitr = services(PITR_OVERLAY)
+    cmd = str(pitr["postgis"]["command"])
+    for flag in base_flags:
+        assert f"-c {flag}" in cmd, flag
+    assert "-c archive_mode=on" in cmd and "/wal-archive/%f" in cmd
+    assert "pg-wal-archive:/wal-archive" in pitr["postgis"]["volumes"]
+    init = pitr["pg-wal-archive-init"]
+    assert init["image"] == "busybox:1.38.0"
+    assert (
+        pitr["postgis"]["depends_on"]["pg-wal-archive-init"]["condition"]
+        == "service_completed_successfully"
+    )
+
+
+PITR_SHIP = REPO / "deploy" / "pitr" / "wal-ship.sh"
+
+
+def _pitr_postgres_args():
+    return shlex.split(services(PITR_OVERLAY)["postgis"]["command"])
+
+
+def test_pitr_archive_command_is_one_atomic_argument_and_timeout_is_tunable():
+    """Revue T8 (I3) : copie .tmp + fsync + mv, un seul argument postgres ; archive_timeout réglable."""
+    args = _pitr_postgres_args()
+    archive = [a for a in args if a.startswith("archive_command=")]
+    assert len(archive) == 1, archive
+    assert "archive_timeout=${PG_ARCHIVE_TIMEOUT:-900}" in args
+    cmd = archive[0].removeprefix("archive_command=")
+    assert ".tmp" in cmd and "sync " in cmd and "mv " in cmd
+
+
+def _run_archive_command(tmp_path, segment_bytes, name="000000010000000000000003"):
+    cmd = next(a for a in _pitr_postgres_args() if a.startswith("archive_command="))
+    cmd = cmd.removeprefix("archive_command=")
+    archive = tmp_path / "wal-archive"
+    archive.mkdir(exist_ok=True)
+    src = tmp_path / "pg_wal" / name
+    src.parent.mkdir(exist_ok=True)
+    src.write_bytes(segment_bytes)
+    cmd = cmd.replace("/wal-archive", str(archive)).replace("%p", str(src)).replace("%f", name)
+    return subprocess.run(["sh", "-c", cmd]).returncode, archive / name
+
+
+def test_pitr_archive_command_survives_a_leftover_tmp_and_a_retried_segment(tmp_path):
+    """Un .tmp résiduel (copie interrompue) ne bloque pas ; un segment déjà archivé à l'identique
+    réussit (relance après crash) ; un segment différent du même nom échoue (doc Postgres)."""
+    (tmp_path / "wal-archive").mkdir()
+    (tmp_path / "wal-archive" / "000000010000000000000003.tmp").write_bytes(b"tronq")
+    rc, archived = _run_archive_command(tmp_path, b"segment")
+    assert rc == 0 and archived.read_bytes() == b"segment"
+    assert not (tmp_path / "wal-archive" / "000000010000000000000003.tmp").exists()
+    assert _run_archive_command(tmp_path, b"segment")[0] == 0
+    assert _run_archive_command(tmp_path, b"autre")[0] != 0
+
+
+def test_pitr_overlay_ships_wal_encrypted_with_the_backup_key():
+    """Revue T8 (I2/I4) : l'image postgis n'a pas `age` (vérifié) ; le service pg-wal-ship (image
+    de sauvegarde) chiffre, mire hors site, borne la rétention et surveille le disque."""
+    pitr = services(PITR_OVERLAY)
+    ship = pitr["pg-wal-ship"]
+    assert ship["image"] == services(PROD)["backup"]["image"]
+    assert ship["user"] == "999:999"  # propriétaire des segments déposés par postgres
+    env = ship["environment"]
+    for var in ("BACKUP_AGE_RECIPIENT", "BACKUP_S3_ENDPOINT", "BACKUP_ALERT_WEBHOOK_URL"):
+        assert env[var] == f"${{{var}:-}}", var
+    assert env["PG_WAL_ARCHIVE_RETENTION_DAYS"] == "${PG_WAL_ARCHIVE_RETENTION_DAYS:-7}"
+    assert env["PG_WAL_ARCHIVE_MAX_USE_PERCENT"] == "${PG_WAL_ARCHIVE_MAX_USE_PERCENT:-80}"
+    assert "pg-wal-archive:/wal-archive" in ship["volumes"]
+    assert "./deploy/pitr/wal-ship.sh:/pitr/wal-ship.sh:ro" in ship["volumes"]
+    assert ship["healthcheck"]["test"] == ["CMD", "bash", "/pitr/wal-ship.sh", "health"]
+    assert ship["mem_limit"]
+    example = (REPO / ".env.example").read_text()
+    assert "#PG_WAL_ARCHIVE_RETENTION_DAYS=7" in example
+    assert "#PG_WAL_ARCHIVE_MAX_USE_PERCENT=80" in example
+
+
+def _fake(fakebin, name, body):
+    fakebin.mkdir(exist_ok=True)
+    (fakebin / name).write_text("#!/bin/bash\n" + body)
+    (fakebin / name).chmod(0o755)
+
+
+def _wal_ship(tmp_path, *args, stdin=None, **env_over):
+    fakebin = tmp_path / "bin"
+    _fake(fakebin, "age", "exec cat\n")  # chiffrement simulé
+    env = {
+        **os.environ,
+        "PATH": f"{fakebin}:{os.environ['PATH']}",
+        "PITR_ARCHIVE_DIR": str(tmp_path / "a"),
+        "BACKUP_AGE_RECIPIENT": "age1test",
+        "BACKUP_S3_ENDPOINT": "",
+        "WAL_SHIP_REVOKED_SOURCE": str(tmp_path / "absent"),
+        **env_over,
+    }
+    return subprocess.run(
+        ["bash", str(PITR_SHIP), *args], env=env, capture_output=True, text=True, input=stdin, timeout=60
+    )
+
+
+def test_wal_ship_encrypts_segments_removes_the_clear_copy_and_skips_tmp(tmp_path):
+    archive = tmp_path / "a"
+    archive.mkdir()
+    (archive / "000000010000000000000003").write_bytes(b"wal")
+    (archive / "000000010000000000000004.tmp").write_bytes(b"en cours")
+    r = _wal_ship(tmp_path, "once")
+    assert r.returncode == 0, r.stderr
+    assert not (archive / "000000010000000000000003").exists()
+    assert (archive / "000000010000000000000004.tmp").exists()
+    import gzip
+
+    assert gzip.decompress((archive / "enc/000000010000000000000003.gz.age").read_bytes()) == b"wal"
+
+
+def test_wal_ship_purge_keeps_the_window_anchor_base_and_the_wal_it_needs(tmp_path):
+    """Rétention (I2) : la dernière base antérieure à la fenêtre est gardée (restauration au début
+    de la fenêtre), les plus anciennes et les WAL antérieurs à son segment de départ sont purgés."""
+    import datetime
+
+    enc = tmp_path / "a" / "enc"
+    enc.mkdir(parents=True)
+    now = datetime.datetime.now(datetime.UTC)
+
+    def stamp(days):
+        return (now - datetime.timedelta(days=days)).strftime("%Y%m%dT%H%M%SZ")
+
+    bases = {
+        20: f"base-{stamp(20)}-000000010000000000000002.tar.gz.age",
+        10: f"base-{stamp(10)}-000000010000000000000005.tar.gz.age",
+        1: f"base-{stamp(1)}-000000020000000000000009.tar.gz.age",
+    }
+    wal = [
+        "000000010000000000000003.gz.age",
+        "000000010000000000000004.00000028.backup.gz.age",
+        "000000010000000000000005.gz.age",
+        "000000020000000000000009.gz.age",
+        "00000002.history.gz.age",
+    ]
+    for n in [*bases.values(), *wal]:
+        (enc / n).write_bytes(b"x")
+    r = _wal_ship(tmp_path, "purge")
+    assert r.returncode == 0, r.stderr
+    left = {p.name for p in enc.iterdir()} - {".since"}
+    assert left == {bases[10], bases[1], *wal[2:]}
+
+
+def _age(path, minutes):
+    t = path.stat().st_mtime - minutes * 60
+    os.utime(path, (t, t))
+
+
+def _healthy_archive(tmp_path):
+    enc = tmp_path / "a" / "enc"
+    enc.mkdir(parents=True)
+    for n in (".since", ".ship_ok", "base-20261206T000000Z-000000010000000000000002.tar.gz.age"):
+        (enc / n).write_bytes(b"")
+    return enc
+
+
+def test_wal_ship_health_flags_disk_stalled_shipping_and_missing_base(tmp_path):
+    """Re-revue T8 (I3) : les trois branches de la sonde, et la grâce avant la première base."""
+    enc = _healthy_archive(tmp_path)
+    assert _wal_ship(tmp_path, "health").returncode == 0
+    r = _wal_ship(tmp_path, "health", PG_WAL_ARCHIVE_MAX_USE_PERCENT="0")
+    assert r.returncode == 1 and "rempli au-delà de 0%" in r.stdout
+    _age(enc / ".ship_ok", 11)
+    r = _wal_ship(tmp_path, "health")
+    assert r.returncode == 1 and "expédition" in r.stdout
+    (enc / ".ship_ok").touch()
+    base = next(enc.glob("base-*"))
+    _age(base, 27 * 60)
+    r = _wal_ship(tmp_path, "health")
+    assert r.returncode == 1 and "base de moins de 26 h" in r.stdout, r.stdout
+    # Sans aucune base : grâce de 26 h depuis la mise en service (.since), puis alerte.
+    base.unlink()
+    assert _wal_ship(tmp_path, "health").returncode == 0
+    _age(enc / ".since", 27 * 60)
+    assert _wal_ship(tmp_path, "health").returncode == 1
+
+
+def test_wal_ship_store_then_commit_base_applies_retention(tmp_path):
+    enc = _healthy_archive(tmp_path)
+    name = "base-20261206T020000Z-000000010000000000000009"
+    assert _wal_ship(tmp_path, "store-base", name, stdin="tar").returncode == 0
+    assert (enc / f"{name}.tar.gz.age.tmp").exists() and not (enc / f"{name}.tar.gz.age").exists()
+    (enc / "base-20261205T020000Z-000000010000000000000008.tar.gz.age.tmp").write_bytes(b"interrompue")
+    assert _wal_ship(tmp_path, "commit-base", name).returncode == 0
+    import gzip
+
+    assert gzip.decompress((enc / f"{name}.tar.gz.age").read_bytes()) == b"tar"
+    assert not list(enc.glob("*.tmp"))
+    assert _wal_ship(tmp_path, "store-base", "../evil", stdin="x").returncode == 2
+
+
+def test_base_backup_commits_only_when_the_whole_pipeline_succeeded(tmp_path):
+    """Re-revue T8 (I3) : base-backup.sh réel, faux `docker` ; un maillon du pipe en échec ⇒ pas de
+    commit-base (donc ni base tronquée ni purge)."""
+    repo = tmp_path / "repo"
+    (repo / "deploy" / "pitr").mkdir(parents=True)
+    shutil.copy(REPO / "deploy/pitr/base-backup.sh", repo / "deploy/pitr/base-backup.sh")
+    log = tmp_path / "docker.log"
+    _fake(
+        tmp_path / "bin",
+        "docker",
+        f'echo "$*" >>{log}\n'
+        'case "$*" in\n'
+        '  *psql*) echo 000000010000000000000007 ;;\n'
+        '  *pg_basebackup*) [ -z "$FAIL_BASEBACKUP" ] || exit 1; echo tar ;;\n'
+        '  *store-base*) cat >/dev/null; [ -z "$FAIL_STORE" ] || exit 1 ;;\n'
+        "esac\n",
+    )
+    run = lambda **e: subprocess.run(  # noqa: E731
+        ["bash", str(repo / "deploy/pitr/base-backup.sh")],
+        env={**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", **e},
+        capture_output=True,
+        text=True,
+    )
+    r = run()
+    assert r.returncode == 0, r.stderr
+    calls = log.read_text()
+    assert re.search(r"store-base base-\d{8}T\d{6}Z-000000010000000000000007\n", calls)
+    assert "commit-base base-" in calls
+    for failing in ("FAIL_BASEBACKUP", "FAIL_STORE"):
+        log.write_text("")
+        assert run(**{failing: "1"}).returncode != 0, failing
+        assert "commit-base" not in log.read_text(), failing
+
+
+def _fake_mc(tmp_path, fail=""):
+    log = tmp_path / "mc.log"
+    _fake(tmp_path / "bin", "mc", f'echo "$*" >>{log}\ncase "$1" in {fail or "__none__"}) exit 1 ;; esac\n')
+    return log
+
+
+S3 = {"BACKUP_S3_ENDPOINT": "https://s3.test", "BACKUP_S3_ACCESS_KEY": "k", "BACKUP_S3_SECRET_KEY": "s"}
+
+
+def test_wal_ship_offsite_copy_never_deletes_remotely_and_failure_is_not_success(tmp_path):
+    """Re-revue T8 (I1) : `mc mirror` sans --remove (un volume local vidé effaçait le bucket) ;
+    (Minor 3) .ship_ok n'est touché que si la copie hors site a réussi."""
+    enc = tmp_path / "a" / "enc"
+    log = _fake_mc(tmp_path)
+    assert _wal_ship(tmp_path, "once", **S3).returncode == 0
+    mirror = next(l for l in log.read_text().splitlines() if l.startswith("mirror"))
+    assert "--remove" not in mirror and mirror.endswith("offsite/geostudio-backups/pitr")
+    (enc / ".ship_ok").unlink()
+    _fake_mc(tmp_path, fail="mirror")
+    assert _wal_ship(tmp_path, "once", **S3).returncode != 0
+    assert not (enc / ".ship_ok").exists()
+
+
+def test_wal_ship_purge_removes_offsite_only_what_it_purged_locally(tmp_path):
+    enc = tmp_path / "a" / "enc"
+    enc.mkdir(parents=True)
+    old, new = (
+        "base-20200101T000000Z-000000010000000000000002.tar.gz.age",
+        "base-20200102T000000Z-000000010000000000000005.tar.gz.age",
+    )
+    for n in (old, new, "000000010000000000000003.gz.age", "000000010000000000000005.gz.age"):
+        (enc / n).write_bytes(b"x")
+    log = _fake_mc(tmp_path)
+    assert _wal_ship(tmp_path, "purge", **S3).returncode == 0
+    removed = sorted(l.split()[-1] for l in log.read_text().splitlines() if l.startswith("rm"))
+    p = "offsite/geostudio-backups/pitr/"
+    assert removed == [p + "000000010000000000000003.gz.age", p + old]
+
+
+def test_wal_ship_offsite_purge_continues_after_a_failure_and_retries_next_pass(tmp_path):
+    """Revue groupée (I1) : le 1er `rm` hors site en échec n'abandonne pas les suivants, et le
+    nom non purgé est retenté au passage suivant ; un objet jamais expédié (ls vide) est soldé."""
+    enc = tmp_path / "a" / "enc"
+    enc.mkdir(parents=True)
+    old, new = (
+        "base-20200101T000000Z-000000010000000000000002.tar.gz.age",
+        "base-20200102T000000Z-000000010000000000000005.tar.gz.age",
+    )
+    seg3, seg4 = "000000010000000000000003.gz.age", "000000010000000000000004.gz.age"
+    for n in (old, new, seg3, seg4, "000000010000000000000005.gz.age"):
+        (enc / n).write_bytes(b"x")
+    log, state = tmp_path / "mc.log", tmp_path / "rm-fails"
+    state.write_text("1")
+    _fake(
+        tmp_path / "bin",
+        "mc",
+        f'echo "$*" >>{log}\n'
+        f'if [ "$1" = rm ] && [ -f {state} ] && [[ "$*" == *{seg3}* ]]; then exit 1; fi\n'
+        f'if [ "$1" = ls ] && [[ "$*" == *{seg3}* ]]; then echo "[2026] 1B {seg3}"; fi\n'
+        f'if [ "$1" = rm ] && [[ "$*" == *{old}* ]]; then exit 1; fi\n'  # jamais expédié
+        "exit 0\n",
+    )
+    assert _wal_ship(tmp_path, "purge", **S3).returncode == 0
+    rms = [l.split()[-1].rsplit("/", 1)[1] for l in log.read_text().splitlines() if l.startswith("rm")]
+    assert set(rms) == {old, seg3, seg4}  # seg4 tenté malgré l'échec de l'ancien
+    assert (enc / ".offsite-purge").read_text().split() == [seg3]  # old : ls vide = soldé
+    state.unlink()
+    assert _wal_ship(tmp_path, "purge", **S3).returncode == 0
+    assert (enc / ".offsite-purge").read_text() == ""
+
+
+def test_wal_ship_offsite_purge_keeps_the_name_queued_when_rm_and_ls_both_fail(tmp_path):
+    enc = tmp_path / "a" / "enc"
+    enc.mkdir(parents=True)
+    seg = "000000010000000000000003.gz.age"
+    (enc / ".offsite-purge").write_text(seg + "\n")
+    _fake_mc(tmp_path, fail="rm|ls")
+    assert _wal_ship(tmp_path, "purge", **S3).returncode == 0
+    assert (enc / ".offsite-purge").read_text().split() == [seg]
+
+
+def _run_loop(tmp_path, iterations, on_sleep="", **env):
+    """Boucle `run` réelle : un faux `sleep` arrête le script au N-ième tour (set -e)."""
+    count = tmp_path / "sleeps"
+    _fake(
+        tmp_path / "bin",
+        "sleep",
+        f'n=$(( $(cat {count} 2>/dev/null || echo 0) + 1 )); echo $n >{count}\n{on_sleep}\n[ $n -lt {iterations} ]\n',
+    )
+    hooks = tmp_path / "hooks.log"
+    _fake(tmp_path / "bin", "curl", f'printf "%s\\n" "$*" >>{hooks}\n')
+    r = _wal_ship(tmp_path, BACKUP_ALERT_WEBHOOK_URL="https://hook.test", **env)
+    return r, (hooks.read_text().splitlines() if hooks.exists() else [])
+
+
+def test_wal_ship_loop_refuses_to_ship_without_a_recipient(tmp_path):
+    r, hooks = _run_loop(tmp_path, 3, BACKUP_AGE_RECIPIENT="")
+    assert r.returncode == 1 and "BACKUP_AGE_RECIPIENT non défini" in r.stderr and hooks == []
+
+
+def test_wal_ship_refuses_every_key_revoked_in_backup_sh(tmp_path):
+    """Minor 2 : la garde lit REVOKED_AGE_RECIPIENTS dans backup.sh (source unique). Les clés sont
+    extraites ici en évaluant la ligne en bash, indépendamment du `sed` de wal-ship.sh : si le format
+    de backup.sh change, l'une des deux extractions casse et ce test échoue."""
+    line = next(l for l in BACKUP_SH.read_text().splitlines() if l.startswith("REVOKED_AGE_RECIPIENTS="))
+    keys = subprocess.run(
+        ["bash", "-c", f'{line}\nprintf "%s\\n" "${{REVOKED_AGE_RECIPIENTS[@]}}"'],
+        capture_output=True, text=True, check=True,
+    ).stdout.split()
+    assert keys, "aucune clé révoquée lue dans backup.sh"
+    for key in keys:
+        r, _ = _run_loop(tmp_path, 3, BACKUP_AGE_RECIPIENT=key, WAL_SHIP_REVOKED_SOURCE=str(BACKUP_SH))
+        assert r.returncode == 1 and "clé révoquée" in r.stderr, key
+
+
+def test_wal_ship_loop_alerts_once_per_cause_and_again_after_recovery(tmp_path):
+    """Une alerte par cause (pas une par minute), une nouvelle quand la cause change ou revient."""
+    enc = _healthy_archive(tmp_path)
+    base = next(enc.glob("base-*"))
+    _age(base, 27 * 60)  # tours 1-2 : base trop vieille
+    on_sleep = (
+        f'[ $n -eq 2 ] && touch {base}\n'  # tour 3 : rétabli
+        f'[ $n -eq 3 ] && touch -d "-2 days" {base}\n'  # tour 4 : la même cause revient
+        "true"
+    )
+    r, hooks = _run_loop(tmp_path, 4, on_sleep=on_sleep)
+    assert r.returncode == 1, r.stderr  # arrêt par le faux sleep
+    assert len(hooks) == 2 and all("base de moins de 26 h" in h for h in hooks), hooks
+
+
+def test_pitr_alerting_does_not_live_only_in_pg_wal_ship():
+    """Re-revue T8 (I2) : pg-wal-ship arrêté/en boucle/OOM est vu de l'extérieur — healthcheck de
+    postgis (segment en clair > 10 min) et requête postgres-exporter → règle ops-pitr-archive."""
+    pitr = services(PITR_OVERLAY)
+    test = pitr["postgis"]["healthcheck"]["test"]
+    assert test[0] == "CMD-SHELL" and "pg_isready" in test[1] and "-mmin +10" in test[1]
+    # Revue finale C1 : les séries pg_pitr_* viennent de la BASE (pas de la surcouche) — sans
+    # elles, la règle serait NoData → Alerting à vie sur toute instance observability sans PITR.
+    assert "postgres-exporter" not in pitr
+    exporter = services(BASE)["postgres-exporter"]
+    assert exporter["profiles"] == ["observability"]
+    path = exporter["environment"]["PG_EXPORTER_EXTEND_QUERY_PATH"]
+    assert f"./deploy/pitr/postgres-exporter-queries.yaml:{path}:ro" in exporter["volumes"]
+    queries = yaml.safe_load((REPO / "deploy/pitr/postgres-exporter-queries.yaml").read_text())
+    metrics = {f"{ns}_{m}" for ns, q in queries.items() for d in q["metrics"] for m in d}
+    rule = _alert_rules()["ops-pitr-archive"]
+    expr = next(d for d in rule["data"] if d["refId"] == "A")["model"]["expr"]
+    assert metrics == {"pg_pitr_ship_age", "pg_pitr_base_age"} and all(m in expr for m in metrics)
+    assert "pg_stat_archiver_failed_count" in expr
+    assert rule["noDataState"] == "Alerting" and rule["isPaused"] is False
+
+
+def test_pitr_postgis_healthcheck_flags_only_a_stale_clear_segment(tmp_path):
+    cmd = services(PITR_OVERLAY)["postgis"]["healthcheck"]["test"][1]
+    cmd = cmd.split("&&", 1)[1].replace("$$", "$").replace("/wal-archive", str(tmp_path))
+    run = lambda: subprocess.run(["sh", "-c", cmd]).returncode  # noqa: E731
+    (tmp_path / "enc").mkdir()
+    (tmp_path / "000000010000000000000003").write_bytes(b"")
+    (tmp_path / "000000010000000000000004.tmp").write_bytes(b"")
+    _age(tmp_path / "000000010000000000000004.tmp", 30)
+    assert run() == 0
+    _age(tmp_path / "000000010000000000000003", 11)
+    assert run() == 1
+
+
+DRILL_SH = REPO / "scripts" / "replay" / "drill.sh"
+
+
+def test_restore_drill_runs_on_published_images_by_default():
+    """OPS-03 : le drill hebdomadaire prouve la restauration DES IMAGES LIVRÉES ; construire depuis
+    les sources n'est qu'un mode développeur explicite (DRILL_BUILD=1)."""
+    text = DRILL_SH.read_text()
+    assert 'DRILL_IMAGE_TAG="${DRILL_IMAGE_TAG:-edge}"' in text
+    assert '"${DC[@]}" pull' in text
+    assert "ghcr.io/tlenenao/geostudio-backup:${DRILL_IMAGE_TAG}" in text
+    build_lines = [ln for ln in text.splitlines() if " build " in ln and not ln.lstrip().startswith("#")]
+    assert build_lines
+    assert all("docker build" in ln or '"${DC[@]}" build' in ln for ln in build_lines)
+    assert '[ "${DRILL_BUILD:-0}" = "1" ] && DC+=(-f docker-compose.build.yml)' in text
+    assert '"images"' in text
+    wf = (REPO / ".github/workflows/restore-drill.yml").read_text()
+    assert "DRILL_BUILD" not in wf
+    assert "DRILL_IMAGE_TAG: edge" in wf

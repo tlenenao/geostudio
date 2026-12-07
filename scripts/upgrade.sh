@@ -1,0 +1,195 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Montée de version GeoStudio (OPS-07, porte V5). Lancer DEPUIS LE CHECKOUT DE LA VERSION CIBLE :
+#   git fetch --tags && git checkout vX.Y.Z && ./scripts/upgrade.sh vX.Y.Z
+# Sauvegarde forcée → compose épinglé + signatures → pull → up → migrations à la tête → fumée.
+# Version sans Release GitHub (edge) : GEOSTUDIO_ALLOW_UNPINNED=1 (images tirées par tag).
+# Rétrogradation refusée sauf GEOSTUDIO_ALLOW_DOWNGRADE=1. Délai d'attente du cœur :
+# GEOSTUDIO_WAIT_TRIES (60 essais de 5 s). Une montée interrompue laisse .upgrade-in-progress :
+# relancer la même commande reprend sans nouvelle sauvegarde ;
+# après une restauration manuelle : scripts/upgrade.sh --abandon.
+# Montée supportée depuis v0.2.0 (D14). Aucun retour arrière automatique après le redémarrage :
+# une migration appliquée ne se défait pas sans restauration
+# (docs/runbooks/2026-07-24-restauration-sauvegardes.md).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+# shellcheck source=scripts/lib/common.sh
+. scripts/lib/common.sh
+
+if [ "${1:-}" = "--abandon" ]; then
+  # À utiliser APRÈS une restauration manuelle (runbook) : lève le marqueur et les .prev périmés.
+  if [ ! -f .upgrade-in-progress ]; then
+    echo "Aucune montée en cours (pas de .upgrade-in-progress) : rien à abandonner."
+    exit 0
+  fi
+  echo "Marqueur levé — sauvegarde à avoir restaurée :"
+  grep -E '^(backup|from|target)=' .upgrade-in-progress | sed 's/^/  /' || true
+  rm -f .upgrade-in-progress
+  for f in docker-compose.digests.yml.prev docker-compose.pitr-digests.yml.prev; do
+    if [ -f "$f" ]; then rm -f "$f"; echo "  retiré : $f"; fi
+  done
+  echo "✓ Montée abandonnée (l'état doit avoir été restauré à la main)."
+  exit 0
+fi
+TARGET="${1:-}"
+[ -n "$TARGET" ] || { echo "usage : scripts/upgrade.sh <vX.Y.Z|edge>  (edge : GEOSTUDIO_ALLOW_UNPINNED=1)" >&2; exit 2; }
+[ -f .env ] || { echo "✗ .env absent : ce dépôt n'est pas une instance installée (scripts/install.sh)." >&2; exit 1; }
+CURRENT="$(env_value GEOSTUDIO_VERSION)"
+MARKER=.upgrade-in-progress
+BACKUP_NAME=inconnue
+RESUME=0
+if [ -f "$MARKER" ]; then
+  mtarget="$(sed -n 's/^target=//p' "$MARKER")"
+  if [ "$mtarget" != "$TARGET" ]; then
+    echo "✗ Une montée vers ${mtarget} est en cours (${MARKER}) : la relancer (scripts/upgrade.sh ${mtarget}) ou, après restauration manuelle, lever le marqueur : scripts/upgrade.sh --abandon." >&2
+    exit 1
+  fi
+  CURRENT="$(sed -n 's/^from=//p' "$MARKER")"
+  BACKUP_NAME="$(sed -n 's/^backup=//p' "$MARKER")"
+  RESUME=1
+fi
+case "$CURRENT" in
+  ""|latest|v0.0.*|v0.1.*)
+    echo "✗ Montée supportée depuis v0.2.0 (D14) ; version actuelle : ${CURRENT:-inconnue}." >&2
+    exit 1 ;;
+esac
+# Rétrogradation : une migration appliquée ne se défait pas (comparaison seulement entre vX.Y.Z,
+# semver : la version finale est postérieure à ses pré-releases, rc1 < rc2 < final).
+semver_lt() { # $1 < $2 ?
+  local a="${1#v}" b="${2#v}" ca cb
+  ca="${a%%-*}"; cb="${b%%-*}"
+  if [ "$ca" != "$cb" ]; then
+    [ "$(printf '%s\n%s\n' "$ca" "$cb" | sort -V | head -n 1)" = "$ca" ]
+    return
+  fi
+  [ "$a" = "$b" ] && return 1
+  [ "$a" != "$ca" ] || return 1                    # a final, b pré-release : a > b
+  [ "$b" = "$cb" ] && return 0                     # a pré-release, b final : a < b
+  [ "$(printf '%s\n%s\n' "$a" "$b" | sort -V | head -n 1)" = "$a" ]  # rc1 / rc2
+}
+if [ "$RESUME" = 0 ] && [[ "$TARGET" =~ ^v[0-9] && "$CURRENT" =~ ^v[0-9] ]] \
+   && semver_lt "$TARGET" "$CURRENT" \
+   && [ "${GEOSTUDIO_ALLOW_DOWNGRADE:-0}" != 1 ]; then
+  echo "✗ Rétrogradation ${CURRENT} → ${TARGET} refusée (les migrations ne se défont pas) ; GEOSTUDIO_ALLOW_DOWNGRADE=1 pour la forcer." >&2
+  exit 1
+fi
+
+# Avant v0.4, l'installeur n'écrivait pas COMPOSE_FILE et Tailscale était le seul mode.
+# Écrit dans .env seulement après la sauvegarde ; exporté d'ici là pour que `compose run` voie la prod.
+PREV_COMPOSE_FILE="$(env_value COMPOSE_FILE)"
+WROTE_COMPOSE=1
+if [ -z "$PREV_COMPOSE_FILE" ]; then
+  PREV_COMPOSE_FILE="docker-compose.yml:docker-compose.prod.yml:deploy/ingress/tailscale.yml"
+  WROTE_COMPOSE=0
+  export COMPOSE_FILE="$PREV_COMPOSE_FILE"
+fi
+
+# Même époque : profils jamais persistés (cf. legacy_compose_profiles), déduits AVANT la sauvegarde
+# tant que les conteneurs existent, écrits avec COMPOSE_FILE.
+WROTE_PROFILES=1
+if ! grep -q '^COMPOSE_PROFILES=' .env; then
+  LEGACY_PROFILES="$(legacy_compose_profiles)"
+  WROTE_PROFILES=0
+  echo "Profils de l'instance (déduits de .env et des conteneurs) : ${LEGACY_PROFILES:-aucun}"
+fi
+
+if [ "$RESUME" = 1 ]; then
+  echo "── Reprise de la montée ${CURRENT} → ${TARGET} (sauvegarde d'avant montée conservée : ${BACKUP_NAME}) ──"
+else
+  echo "── Sauvegarde avant montée ──"
+  rc=0
+  backup_out="$(mktemp)"
+  docker compose run --rm --no-deps --entrypoint /usr/local/bin/backup.sh backup | tee "$backup_out" || rc=${PIPESTATUS[0]}
+  BACKUP_NAME="$(sed -n 's|.*archive chiffrée: .*/||p' "$backup_out" | tail -n 1)"
+  rm -f "$backup_out"
+  : "${BACKUP_NAME:=inconnue}"
+  case "$rc" in
+    0) echo "✓ Sauvegarde faite." ;;
+    75) echo "⚠ Archive locale écrite, envoi distant différé (relancé par le service backup)." ;;
+    *) echo "✗ Sauvegarde en échec (code ${rc}) : montée annulée, rien n'a changé." >&2; exit 1 ;;
+  esac
+  printf 'from=%s\ntarget=%s\nbackup=%s\n' "$CURRENT" "$TARGET" "$BACKUP_NAME" >"$MARKER"
+fi
+if [ "$WROTE_COMPOSE" = 0 ]; then
+  unset COMPOSE_FILE
+  set_env_var COMPOSE_FILE "$PREV_COMPOSE_FILE"
+fi
+if [ "$WROTE_PROFILES" = 0 ]; then
+  set_env_var COMPOSE_PROFILES "$LEGACY_PROFILES"
+fi
+
+echo "── Images de ${TARGET} ──"
+# fetch_digests efface les fichiers épinglés en cas d'échec : on garde l'état précédent.
+# Les .prev ne sont supprimés qu'après un `up` sain : un `pull` en échec doit tout restaurer.
+for f in docker-compose.digests.yml docker-compose.pitr-digests.yml; do
+  # Montée neuve (pas une reprise) : un .prev ancien serait celui d'une montée abandonnée.
+  if [ "$RESUME" = 0 ]; then rm -f "$f.prev"; fi
+  if [ -f "$f" ] && [ ! -f "$f.prev" ]; then cp "$f" "$f.prev"; fi
+done
+restore_previous() {
+  # En reprise, la base est déjà migrée : revenir aux anciennes images serait pire.
+  if [ "$RESUME" = 1 ]; then return 0; fi
+  rm -f "$MARKER"
+  set_env_var GEOSTUDIO_VERSION "$CURRENT"
+  set_env_var COMPOSE_FILE "$PREV_COMPOSE_FILE"
+  local f
+  for f in docker-compose.digests.yml docker-compose.pitr-digests.yml; do
+    if [ -f "$f.prev" ]; then mv -f "$f.prev" "$f"; fi
+  done
+}
+
+# Retire/ajoute une entrée dans COMPOSE_FILE (liste séparée par « : »).
+compose_without() { printf '%s' ":$(env_value COMPOSE_FILE):" | sed "s|:$1:|:|g; s|^:||; s|:\$||"; }
+compose_with() { local c; c="$(compose_without "$1")"; printf '%s:%s' "$c" "$1"; }
+
+rc=0
+fetch_digests "$TARGET" || rc=$?
+if [ "$rc" = 1 ]; then restore_previous; exit 1; fi
+if [ "$rc" = 0 ]; then
+  set_env_var COMPOSE_FILE "$(compose_with docker-compose.digests.yml)"
+  case ":$(env_value COMPOSE_FILE):" in
+    *:deploy/pitr/docker-compose.pitr.yml:*)
+      pin_pitr_overlay "$TARGET" || { restore_previous; exit 1; }
+      set_env_var COMPOSE_FILE "$(compose_with docker-compose.pitr-digests.yml)" ;;
+  esac
+else
+  # Version sans Release (GEOSTUDIO_ALLOW_UNPINNED=1) : plus de fichier épinglé à référencer.
+  set_env_var COMPOSE_FILE "$(compose_without docker-compose.digests.yml)"
+  set_env_var COMPOSE_FILE "$(compose_without docker-compose.pitr-digests.yml)"
+fi
+if [ "$rc" = 0 ]; then
+  # Garde de version, indépendante de l'opt-out cosign : un digests d'une autre version
+  # laisserait les anciennes images en place sans erreur.
+  pinned="$(sed -n '1s/^# geostudio-version: //p' docker-compose.digests.yml)"
+  if [ "$pinned" != "$TARGET" ]; then
+    echo "✗ docker-compose.digests.yml est celui de ${pinned:-<version inconnue>}, pas de ${TARGET}." >&2
+    restore_previous
+    exit 1
+  fi
+fi
+set_env_var GEOSTUDIO_VERSION "$TARGET"
+if ! verify_signatures "$TARGET"; then
+  restore_previous
+  exit 1
+fi
+docker compose pull || { restore_previous; echo "✗ Téléchargement des images impossible : version ${CURRENT} conservée." >&2; exit 1; }
+
+echo "── Redémarrage (migrations appliquées par core au démarrage) ──"
+reprise="  Reprise : relancer scripts/upgrade.sh ${TARGET}, ou restaurer la sauvegarde d'avant montée ${BACKUP_NAME} (docs/runbooks/2026-07-24-restauration-sauvegardes.md) avec GEOSTUDIO_VERSION=${CURRENT}."
+docker compose up -d --remove-orphans || { echo "✗ docker compose up en échec." >&2; echo "$reprise" >&2; exit 1; }
+if ! wait_core; then
+  if docker compose ps --status running --services 2>/dev/null | grep -qx core; then
+    echo "✗ Le cœur est encore en démarrage ou en migration : patienter puis relancer scripts/upgrade.sh ${TARGET} (ou augmenter GEOSTUDIO_WAIT_TRIES, 60 essais de 5 s)." >&2
+  else
+    echo "✗ Le cœur n'est pas démarré après la montée (docker compose logs core)." >&2
+  fi
+  echo "$reprise" >&2
+  exit 1
+fi
+if ! docker compose exec -T core alembic current 2>/dev/null | grep -q "(head)"; then
+  echo "✗ Les migrations ne sont pas à la tête (docker compose exec core alembic current)." >&2
+  echo "$reprise" >&2
+  exit 1
+fi
+rm -f docker-compose.digests.yml.prev docker-compose.pitr-digests.yml.prev "$MARKER"
+echo "✓ Montée ${CURRENT} → ${TARGET} vérifiée (cœur joignable, migrations à la tête)."

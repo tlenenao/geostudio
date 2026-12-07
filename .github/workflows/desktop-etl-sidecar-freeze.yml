@@ -1,15 +1,8 @@
 name: desktop-etl sidecar freeze (real entrypoint)
 
+# Gelé (feuille de route v1.0) : desktop-etl hors périmètre v1, rejouable à la main seulement.
 on:
-  workflow_dispatch: {}
-  push:
-    paths:
-      - "core/scripts/pipeline_sidecar.py"
-      - "core/scripts/pipeline_sidecar.pyinstaller-args.txt"
-      - "core/scripts/pyinstaller_hooks/**"
-      - "core/scripts/pipeline_sidecar_freeze_smoke.py"
-      - "core/app/pipelines/**"
-      - ".github/workflows/desktop-etl-sidecar-freeze.yml"
+  workflow_dispatch:
 
 jobs:
   freeze-windows:

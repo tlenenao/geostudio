@@ -21,8 +21,8 @@ services:
   # ─── Base de données ───────────────────────────────────
 
   postgis:
-    build: ./deploy/postgis
-    mem_limit: ${PG_MEM_LIMIT:-2g}
+    image: ghcr.io/tlenenao/geostudio-postgis:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+    mem_limit: ${PG_MEM_LIMIT:-1280m}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
     cpus: ${PG_CPUS:-2}
     pids_limit: ${PG_PIDS_LIMIT:-1024}
@@ -41,15 +41,15 @@ services:
       retries: 5
     command: >
       postgres
-        -c shared_buffers=${PG_SHARED_BUFFERS:-512MB}
-        -c effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-2GB}
+        -c shared_buffers=${PG_SHARED_BUFFERS:-384MB}
+        -c effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-768MB}
         -c work_mem=${PG_WORK_MEM:-16MB}
         -c max_connections=${PG_MAX_CONNECTIONS:-200}
         -c random_page_cost=1.1
         -c max_parallel_workers_per_gather=${PG_MAX_PARALLEL_WORKERS_PER_GATHER:-2}
         -c wal_level=logical
         -c output_plugin_libraries=wal2json,pgoutput,test_decoding
-        -c max_slot_wal_keep_size=${PG_MAX_SLOT_WAL_KEEP_SIZE:-10GB}
+        -c max_slot_wal_keep_size=${PG_MAX_SLOT_WAL_KEEP_SIZE:-4GB}
 
   pgbouncer:
     image: edoburu/pgbouncer:v1.26.1-p0
@@ -97,8 +97,8 @@ services:
     # registre public ne sert cette image. Reconstruite depuis les
     # sources AGPL-3.0 officielles (github.com/minio/minio) — voir
     # deploy/minio/Dockerfile.
-    build: ./deploy/minio
-    mem_limit: ${MINIO_MEM_LIMIT:-512m}
+    image: ghcr.io/tlenenao/geostudio-minio:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+    mem_limit: ${MINIO_MEM_LIMIT:-384m}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
     cpus: ${MINIO_CPUS:-1}
     pids_limit: ${MINIO_PIDS_LIMIT:-1024}
@@ -124,7 +124,10 @@ services:
       retries: 3
 
   titiler:
-    build: ./deploy/titiler
+    # OPS-09 : seulement avec la capacité raster (CORE_RASTER_ENABLED, posé par install.sh
+    # quand ce profil est choisi) — 1 Go de moins sur la VM de référence.
+    profiles: ["raster"]
+    image: ghcr.io/tlenenao/geostudio-titiler:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
     mem_limit: ${TITILER_MEM_LIMIT:-1g}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
     cpus: ${TITILER_CPUS:-2}
@@ -192,8 +195,8 @@ services:
 
   # Cœur GeoStudio (ex builder-service, renommé — arbitrage A14 de la feuille de route).
   core:
-    build: ./core
-    mem_limit: ${CORE_MEM_LIMIT:-1536m}
+    image: ghcr.io/tlenenao/geostudio-core:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+    mem_limit: ${CORE_MEM_LIMIT:-1024m}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
     cpus: ${CORE_CPUS:-2}
     pids_limit: ${CORE_PIDS_LIMIT:-1024}
@@ -440,7 +443,7 @@ services:
       # jamais exposé au réseau local, où tout pair RFC 1918 est un « proxy de confiance ».
       - "127.0.0.1:8200:8200"
     networks: [gis-net]
-    depends_on: [pgbouncer, minio, titiler]
+    depends_on: [pgbouncer, minio]
     restart: unless-stopped
     # `start_period` généreux : ce service applique les migrations Alembic
     # avant de servir (cf. `command:`), et rien n'attendait la fin de cette
@@ -529,11 +532,11 @@ services:
   # Worker d'ingestion (SP-6a) — même image que le cœur, process séparé
   # (procrastinate worker, file Postgres, pas de broker — arbitrage A5).
   worker:
-    build: ./core
+    image: ghcr.io/tlenenao/geostudio-core:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
     # REV-275 (d) : borne mémoire du process (DuckDB, pandas, geopandas des
     # runs de pipeline) — sans elle un run lourd peut faire OOM-killer l'hôte.
     # À dimensionner avec CORE_WORKER_CONCURRENCY (~1 job lourd par unité).
-    mem_limit: ${WORKER_MEM_LIMIT:-2g}
+    mem_limit: ${WORKER_MEM_LIMIT:-1024m}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
     cpus: ${WORKER_CPUS:-2}
     pids_limit: ${WORKER_PIDS_LIMIT:-1024}
@@ -551,7 +554,7 @@ services:
     # export-worker (j05b-006, test_sh_c_commands_have_no_orphan_option_line).
     command: >
       sh -c "python -m scripts.ensure_procrastinate_schema &&
-             exec python -m procrastinate --app app.jobs.app worker -c ${CORE_WORKER_CONCURRENCY:-4} --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q ingestion,search,cdc,etl,tileset3d,terrain3d,raster,appexport,harvest,dataexport"
+             exec python -m procrastinate --app app.jobs.app worker -c ${CORE_WORKER_CONCURRENCY:-2} --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q ingestion,search,cdc,etl,tileset3d,terrain3d,raster,appexport,harvest,dataexport"
     environment:
       DATABASE_URL: postgresql+psycopg://gis:${PG_PASSWORD}@pgbouncer:6432/gis
       S3_ENDPOINT_URL: http://minio:9000
@@ -750,9 +753,7 @@ services:
   # simplement vide et `build_app_export_task` échoue proprement avec un
   # message `FileNotFoundError` explicite (comportement existant, Task 6).
   appexport-runtime-builder:
-    build:
-      context: .
-      dockerfile: deploy/appexport-runtime-builder/Dockerfile
+    image: ghcr.io/tlenenao/geostudio-appexport-runtime-builder:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
     profiles: ["appexport"]
     volumes:
       - appexport-runtime:/export-runtime
@@ -765,9 +766,7 @@ services:
   # partagé requis : le rendu (screenshot/PDF) reste en mémoire, upload S3
   # direct — pas d'intermédiaire disque comme etl-scratch.
   export-worker:
-    build:
-      context: ./core
-      dockerfile: ../deploy/export-worker/Dockerfile
+    image: ghcr.io/tlenenao/geostudio-export-worker:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
     profiles: ["export"]
     # AUD-027 : SIGTERM = fin gracieuse (jobs en cours menés à terme) avant SIGKILL.
     stop_grace_period: ${CORE_WORKER_STOP_GRACE:-300}s
@@ -833,11 +832,11 @@ services:
   # réplication logique. Service métier essentiel dès que SP-11 est livré,
   # pas un outil d'exploitation optionnel — pas de profil, comme core/worker.
   cdc-worker:
-    build: ./core
+    image: ghcr.io/tlenenao/geostudio-core:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
     # wal2json format-version 2 (AUD-012) : un message par ligne, plus de transaction
     # entière en mémoire. Le backfill de démarrage charge encore une table entière
-    # (AUD-099, lot L7) : plafond par défaut 2g (AUD-184), relevable par CDC_WORKER_MEM_LIMIT.
-    mem_limit: ${CDC_WORKER_MEM_LIMIT:-2g}
+    # (AUD-099, lot L7) : plafond par défaut 640m (OPS-12), relevable par CDC_WORKER_MEM_LIMIT.
+    mem_limit: ${CDC_WORKER_MEM_LIMIT:-640m}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
     cpus: ${CDC_WORKER_CPUS:-1}
     pids_limit: ${CDC_WORKER_PIDS_LIMIT:-512}
@@ -937,6 +936,8 @@ services:
       # (P17.01, j09b-007). Viewer = lecture seule des dashboards provisionnés.
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      # Sans lui, l'image garde admin/admin (formulaire de connexion derrière /admin/grafana).
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
     ports:
       - "127.0.0.1:${GRAFANA_HOST_PORT:-3001}:3000"
       - "127.0.0.1:4317:4317"
@@ -971,6 +972,12 @@ services:
       start_period: 20s
     environment:
       DATA_SOURCE_NAME: postgresql://gis:${PG_PASSWORD}@pgbouncer:6432/gis?sslmode=disable
+      # Fraîcheur de l'archive PITR (règle ops-pitr-archive). Monté en BASE, pas dans la surcouche
+      # PITR : sans /wal-archive les requêtes rendent 0, alors qu'une série absente serait NoData
+      # → alerte critical à vie sur toute instance observability sans PITR (revue finale OPS, C1).
+      PG_EXPORTER_EXTEND_QUERY_PATH: /pitr/postgres-exporter-queries.yaml
+    volumes:
+      - ./deploy/pitr/postgres-exporter-queries.yaml:/pitr/postgres-exporter-queries.yaml:ro
     networks: [gis-net]
     depends_on:
       pgbouncer:
@@ -1008,7 +1015,7 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.2
-    mem_limit: ${KEYCLOAK_MEM_LIMIT:-1536m}
+    mem_limit: ${KEYCLOAK_MEM_LIMIT:-1024m}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
     cpus: ${KEYCLOAK_CPUS:-1}
     pids_limit: ${KEYCLOAK_PIDS_LIMIT:-1024}
@@ -1042,7 +1049,7 @@ services:
       start_period: 30s
 
   shell:
-    build: ./shell
+    image: ghcr.io/tlenenao/geostudio-shell:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
     environment:
       # No-op par défaut : même valeur que l'ARG de build de shell/Dockerfile
       # (http://localhost:8200), injectée au runtime via
