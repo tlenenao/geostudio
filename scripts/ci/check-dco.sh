@@ -10,7 +10,7 @@ head=${2:?head}
 bad=0
 while read -r sha; do
   author=$(git log -1 --format='%an <%ae>' "$sha")
-  if ! git log -1 --format='%B' "$sha" | tr -d '\r' | grep -Fqx "Signed-off-by: $author"; then
+  if ! git log -1 --format='%B' "$sha" | tr -d '\r' | grep -Fx "Signed-off-by: $author" >/dev/null; then
     echo "x $sha ($author) : ligne « Signed-off-by: $author » absente (git commit -s)"
     bad=1
   fi
