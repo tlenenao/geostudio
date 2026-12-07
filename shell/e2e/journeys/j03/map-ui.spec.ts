@@ -1,4 +1,3 @@
-import { bug } from "../_fixtures/verify";
 import { test, expect, type Page } from "@playwright/test";
 import { loginOidc } from "../_fixtures/env";
 import { spaGo } from "../j02/helpers";
@@ -71,20 +70,17 @@ test.describe("j03 import par le tiroir « Importer un fichier »", () => {
     });
   });
 
-  bug(
-    "j03-002 : importer un GeoJSON par l'UI aboutit à l'ouverture de la carte /maps/{id}",
-    async ({ page }) => {
-      // Bloqué par j03-002 (présigné 500) puis j03-001 (POST /uploads 500) ; sans CORS bucket MinIO le PUT
-      // navigateur échouerait aussi. Attendu : navigation vers /maps/<id>.
-      await asCreator(page);
-      await page.getByRole("button", { name: "Importer un fichier" }).click();
-      const dialog = page.getByRole("dialog");
-      await dialog.getByLabel("Fichier à importer").setInputFiles(join(FX, "points.geojson"));
-      await dialog.getByLabel("Titre de la collection").fill("aud-j03 import ui ok");
-      await dialog.getByRole("button", { name: "Importer", exact: true }).click();
-      await expect(page).toHaveURL(/\/maps\/[0-9a-f]{32}/, { timeout: 60_000 });
-    },
-  );
+  test("j03-002 : importer un GeoJSON par l'UI aboutit à l'ouverture de la carte /maps/{id}", async ({
+    page,
+  }) => {
+    await asCreator(page);
+    await page.getByRole("button", { name: "Importer un fichier" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Fichier à importer").setInputFiles(join(FX, "points.geojson"));
+    await dialog.getByLabel("Titre de la collection").fill("aud-j03 import ui ok");
+    await dialog.getByRole("button", { name: "Importer", exact: true }).click();
+    await expect(page).toHaveURL(/\/maps\/[0-9a-f]{32}/, { timeout: 60_000 });
+  });
 
   test("un CSV sans colonnes lat/lon reconnues propose le choix des colonnes avant l'envoi", async ({
     page,

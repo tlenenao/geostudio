@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- corps JSON du cœur, forme libre */
 import { test, expect } from "@playwright/test";
-import { bug } from "../_fixtures/verify";
 import {
   apiFor,
   createPipeline,
@@ -191,32 +190,33 @@ test.describe("t03b exécution de pipeline sur gros volumes (ETL allumé)", () =
     expect(runMs(r.run)).toBeLessThan(60_000);
   });
 
-  bug(
-    "t03b-002 : un export de 50k lignes n'attend pas la fin d'un writer.collection de 50k lignes (worker à concurrence 1)",
-    async () => {
-      test.setTimeout(240_000);
-      const out = await outCollection("hol");
-      const slow = await createPipeline(
-        creator,
-        `${tag}-hol-slow`,
-        [reader(p50k.id), collWriter(out)],
-        [edge("r", "c")],
-      );
-      const fast = await createPipeline(
-        creator,
-        `${tag}-hol-fast`,
-        [reader(p50k.id), exportWriter(`t03b/${tag}-hol.csv`)],
-        [edge("r", "w")],
-      );
-      const rs = await runPipeline(creator, slow.itemId!);
-      await new Promise((r) => setTimeout(r, 4000));
-      const rf = await runPipeline(creator, fast.itemId!);
-      const fastRun = await waitRun(creator, fast.itemId!, rf.runId!, 180_000);
-      const slowRun = await waitRun(creator, slow.itemId!, rs.runId!, 180_000);
-      const startedFast = Date.parse(fastRun.startedAt);
-      const finishedSlow = Date.parse(slowRun.finishedAt);
-      console.log("T03B headOfLine fast start", fastRun.startedAt, "slow end", slowRun.finishedAt);
-      expect(startedFast).toBeLessThan(finishedSlow - 5000);
-    },
-  );
+  test("t03b-002 : un export de 50k lignes n'attend pas la fin d'un writer.collection de 50k lignes (etl-worker à concurrence ≥ 2)", async () => {
+    test.skip(
+      Number(process.env.CORE_ETL_WORKER_CONCURRENCY ?? "1") < 2,
+      "etl-worker à concurrence 1 : les runs sont sérialisés par construction (tâche 5)",
+    );
+    test.setTimeout(240_000);
+    const out = await outCollection("hol");
+    const slow = await createPipeline(
+      creator,
+      `${tag}-hol-slow`,
+      [reader(p50k.id), collWriter(out)],
+      [edge("r", "c")],
+    );
+    const fast = await createPipeline(
+      creator,
+      `${tag}-hol-fast`,
+      [reader(p50k.id), exportWriter(`t03b/${tag}-hol.csv`)],
+      [edge("r", "w")],
+    );
+    const rs = await runPipeline(creator, slow.itemId!);
+    await new Promise((r) => setTimeout(r, 4000));
+    const rf = await runPipeline(creator, fast.itemId!);
+    const fastRun = await waitRun(creator, fast.itemId!, rf.runId!, 180_000);
+    const slowRun = await waitRun(creator, slow.itemId!, rs.runId!, 180_000);
+    const startedFast = Date.parse(fastRun.startedAt);
+    const finishedSlow = Date.parse(slowRun.finishedAt);
+    console.log("T03B headOfLine fast start", fastRun.startedAt, "slow end", slowRun.finishedAt);
+    expect(startedFast).toBeLessThan(finishedSlow - 5000);
+  });
 });

@@ -1,4 +1,3 @@
-import { bug } from "../_fixtures/verify";
 import { test, expect, type Page } from "@playwright/test";
 import {
   apiFor,
@@ -73,18 +72,17 @@ test.describe("j13 panneau de partage (propriétaire)", () => {
   });
 
   // Finding j13-007 : « Public (visible par tous) » ne vaut que pour le tenant.
-  bug(
-    "j13-007 : la case de partage public précise qu'elle ne publie pas hors de l'organisation",
-    async ({ page }) => {
-      const it = await mkItem(creator, `${TAG}-ui-publabel`);
-      await openAs(page, "creator");
-      await go(page, `/items/${it.pk}?panel=share`);
-      // Locator précis (le motif large /organisation|…/ trouvait 2 éléments, strict mode).
-      await expect(
-        page.getByRole("checkbox", { name: "Visible par tous les membres de l'organisation" }),
-      ).toBeVisible();
-    },
-  );
+  test("j13-007 : la case de partage public précise qu'elle ne publie pas hors de l'organisation", async ({
+    page,
+  }) => {
+    const it = await mkItem(creator, `${TAG}-ui-publabel`);
+    await openAs(page, "creator");
+    await go(page, `/items/${it.pk}?panel=share`);
+    // Locator précis (le motif large /organisation|…/ trouvait 2 éléments, strict mode).
+    await expect(
+      page.getByRole("checkbox", { name: "Visible par tous les membres de l'organisation" }),
+    ).toBeVisible();
+  });
 });
 
 test.describe("j13 masquage UI selon le rôle de partage", () => {
@@ -132,14 +130,13 @@ test.describe("j13 masquage UI selon le rôle de partage", () => {
 
 test.describe("j13 identifiants et accès direct par URL", () => {
   // Finding j13-005 : l'identifiant exigé par « Ajouter un membre » n'est affiché nulle part.
-  bug(
-    "j13-005 : la page Paramètres affiche l'identifiant de l'utilisateur (requis pour l'ajout à un groupe)",
-    async ({ page }) => {
-      await openAs(page, "analyst");
-      await go(page, "/settings");
-      await expect(page.getByText(await meId(analyst))).toBeVisible();
-    },
-  );
+  test("j13-005 : la page Paramètres affiche l'identifiant de l'utilisateur (requis pour l'ajout à un groupe)", async ({
+    page,
+  }) => {
+    await openAs(page, "analyst");
+    await go(page, "/settings");
+    await expect(page.getByText(await meId(analyst))).toBeVisible();
+  });
 
   test("accès direct par URL à des objets privés d'autrui : messages « introuvable », aucune donnée", async ({
     page,
