@@ -24,10 +24,11 @@ def test_geocode_finds_a_monaco_address(duck, loopback_egress, monkeypatch):
         "CREATE TABLE inp AS SELECT * FROM (VALUES (1, 'Place du Casino, Monaco')) t(id, adresse)"
     )
     execute_geocode(duck, input_view="inp", view_name="out", params={"addressColumns": ["adresse"]})
-    status, lon, lat = duck.execute(
-        "SELECT geocode_status, ST_X(geometry), ST_Y(geometry) FROM out"
+    status, lon, lat, label = duck.execute(
+        "SELECT geocode_status, ST_X(geometry), ST_Y(geometry), geocode_label FROM out"
     ).fetchone()
     assert status == "trouvé"
+    assert label and "Monaco" in label
     assert 7.40 < lon < 7.44 and 43.72 < lat < 43.76
 
 
@@ -59,5 +60,8 @@ def test_route_and_isochrone_against_valhalla(duck, monkeypatch, rs_session, rs_
         secret_resolver=actor,
         input_srid=4326,
     )
-    (n,) = duck.execute("SELECT count(*) FROM i WHERE contour_minutes = 5").fetchone()
-    assert n == 1
+    n, gtype, area = duck.execute(
+        "SELECT count(*), any_value(ST_GeometryType(geometry)), sum(ST_Area(geometry)) "
+        "FROM i WHERE contour_minutes = 5"
+    ).fetchone()
+    assert n == 1 and gtype in ("POLYGON", "MULTIPOLYGON") and area > 0
