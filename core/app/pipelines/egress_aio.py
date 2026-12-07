@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Résolveur aiohttp épinglé (REV-273d), séparé d'app.pipelines.egress : aiohttp n'arrive
-qu'avec l'extra `connectors` (s3fs/adlfs/gcsfs, CORE-07) ; ce module n'est importé que par le
+qu'avec l'extra `connectors` (s3fs, CORE-07) ; ce module n'est importé que par le
 lecteur blob, au moment de construire sa configuration fsspec."""
 
 import asyncio

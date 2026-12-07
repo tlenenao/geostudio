@@ -79,11 +79,12 @@ mais est écrasé au changement de préréglage. Au-delà de 16 Go, relever d'ab
   seule fois (`core/app/settings.py`) et refusent de démarrer sur une valeur mal typée (booléen
   inconnu, entier négatif…) ou, hors `CORE_ENV=development`, sur une valeur d'exemple
   `ChangezMoi…` de `.env.example`. Le message nomme la variable, jamais sa valeur.
-- **Connecteurs propriétaires** (SQL Server, Oracle, MongoDB, RabbitMQ, stockage blob S3/GCS/Azure) :
+- **Connecteurs propriétaires** (SQL Server, Oracle, MongoDB, RabbitMQ et stockage S3) :
   leurs pilotes ne sont plus dans l'image par défaut (CORE-07). Ces op sont expérimentales
   (`CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED`) ; pour les utiliser, construire l'image avec
   `--build-arg CORE_EXTRAS=connectors`. Sans pilote, le run échoue avant toute exécution avec un
-  message qui nomme l'op. Snowflake, BigQuery, Databricks, Slack et CKAN (op) ont été supprimés.
+  message qui nomme l'op. Snowflake, BigQuery, Databricks, Azure Blob, GCS, Slack et CKAN (op)
+  ont été supprimés ; `reader.connector.blob` ne lit plus que `s3://`.
 - **Montée de version** : [runbook](../runbooks/2026-10-17-montee-de-version.md)
   (sauvegarde, nouveau tag, vérification, retour arrière).
 - **Sauvegarde / restauration** : [runbook](../runbooks/2026-07-24-restauration-sauvegardes.md).

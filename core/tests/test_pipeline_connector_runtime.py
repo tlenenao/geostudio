@@ -749,11 +749,7 @@ def test_postgres_secret_resolver_get_does_not_mask_backend_failure_as_not_found
     assert "CORE_SECRETS_MASTER_KEY" in message
 
 
-from dlt.common.configuration.specs import (  # noqa: E402
-    AwsCredentials,
-    AzureCredentialsWithoutDefaults,
-    GcpServiceAccountCredentials,
-)
+from dlt.common.configuration.specs import AwsCredentials  # noqa: E402
 
 from app.pipelines.ops.schemas import ReaderConnectorBlobParams  # noqa: E402
 
@@ -946,94 +942,30 @@ def test_materialize_blob_connector_blocks_internal_s3_endpoint(
         )
 
 
-def test_materialize_blob_connector_builds_azure_credentials(
-    monkeypatch, conn, session, tenant, user
-):
+def test_blob_refuses_azure_and_gcs_paths(conn, session, tenant, user):
     _create_secret(
         session,
         tenant,
         user,
-        name="azure-secret",
-        kind="azure_blob_credentials",
+        name="s3-secret",
+        kind="s3_credentials",
         payload={
-            "kind": "azure_blob_credentials",
-            "accountName": "myaccount",
-            "accountKey": "base64key==",
-            "bucketUrl": "az://container",
+            "kind": "s3_credentials",
+            "awsAccessKeyId": "AKIA",
+            "awsSecretAccessKey": "secret",
         },
     )
-    captured: dict = {}
-    _patch_blob_internals(monkeypatch, captured)
-
-    params = ReaderConnectorBlobParams(
-        secretName="azure-secret", path="az://container/nested/data.jsonl", format="jsonl"
-    )
-    connector_runtime.materialize_blob_connector(
-        conn,
-        secret_resolver=connector_runtime.PostgresSecretResolver(session, tenant.id, user),
-        node_id="b4",
-        params=params,
-        view_name="node_b4",
-    )
-
-    assert captured["bucket_url"] == "az://container"
-    assert captured["file_glob"] == "nested/data.jsonl"
-    assert captured["reader"] == "jsonl"
-    creds = captured["credentials"]
-    assert isinstance(creds, AzureCredentialsWithoutDefaults)
-    assert creds.azure_storage_account_name == "myaccount"
-    assert creds.azure_storage_account_key == "base64key=="
-
-
-def test_materialize_blob_connector_builds_gcs_credentials(
-    monkeypatch, conn, session, tenant, user
-):
-    service_account_info = {
-        "type": "service_account",
-        "project_id": "proj1",
-        "private_key_id": "kid1",
-        "private_key": "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----\n",
-        "client_email": "x@proj1.iam.gserviceaccount.com",
-        "token_uri": "https://oauth2.googleapis.com/token",
-        "auth_uri": "https://accounts.google.com/o/oauth2/auth",
-        # champ hors dataclass GcpServiceAccountCredentials, présent dans un
-        # vrai JSON de compte de service GCP — doit être ignoré sans erreur
-        # (vérifié empiriquement, cf. GcsCredentialsPayload).
-        "universe_domain": "googleapis.com",
-    }
-    _create_secret(
-        session,
-        tenant,
-        user,
-        name="gcs-secret",
-        kind="gcs_credentials",
-        payload={
-            "kind": "gcs_credentials",
-            "serviceAccountInfo": service_account_info,
-            "bucketUrl": "gs://bucket",
-        },
-    )
-    captured: dict = {}
-    _patch_blob_internals(monkeypatch, captured)
-
-    params = ReaderConnectorBlobParams(
-        secretName="gcs-secret", path="gs://bucket/data.parquet", format="parquet"
-    )
-    connector_runtime.materialize_blob_connector(
-        conn,
-        secret_resolver=connector_runtime.PostgresSecretResolver(session, tenant.id, user),
-        node_id="b5",
-        params=params,
-        view_name="node_b5",
-    )
-
-    assert captured["bucket_url"] == "gs://bucket"
-    assert captured["file_glob"] == "data.parquet"
-    assert captured["reader"] == "parquet"
-    creds = captured["credentials"]
-    assert isinstance(creds, GcpServiceAccountCredentials)
-    assert creds.project_id == "proj1"
-    assert creds.client_email == "x@proj1.iam.gserviceaccount.com"
+    for path in ("az://bucket/file.csv", "gs://bucket/file.csv"):
+        with pytest.raises(
+            connector_runtime.ConnectorRuntimeError, match=r"unsupported path scheme.*\['s3://'\]"
+        ):
+            connector_runtime.materialize_blob_connector(
+                conn,
+                secret_resolver=connector_runtime.PostgresSecretResolver(session, tenant.id, user),
+                node_id="b1",
+                params=ReaderConnectorBlobParams(secretName="s3-secret", path=path, format="csv"),
+                view_name="node_b1",
+            )
 
 
 def _blob_s3_secret(session, tenant, user, **extra):
@@ -1706,12 +1638,6 @@ def test_blob_format_parquet_requests_a_seekable_stream():
     import inspect
 
     assert "seekable=" in inspect.getsource(connector_runtime.materialize_blob_connector)
-
-
-# --- REV-110 : Databricks ---------------------------------------------------
-
-
-_DBX_DSN = "databricks://token:dapi1@adb-1.azuredatabricks.net?http_path=/sql/1.0/warehouses/a"
 
 
 # --- REV-110 : Redshift (délai d'attente) -----------------------------------

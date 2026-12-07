@@ -65,3 +65,36 @@ def test_refusal_lists_ops_sorted():
         "writer.slack",
         "writer.trello",
     ]
+
+
+REMOVED_T2 = {
+    "reader.connector.snowflake",
+    "reader.connector.bigquery",
+    "reader.connector.databricks",
+}
+
+
+def test_proprietary_warehouses_are_removed():
+    assert not REMOVED_T2 & contracts.OPERATIONS.keys()
+    assert REMOVED_T2 <= contracts.REMOVED_OPS.keys()
+    assert not REMOVED_T2 & contracts.OPTIONAL_DRIVERS.keys()
+
+
+def test_blob_only_reads_s3():
+    from app.pipelines import connector_runtime
+
+    assert connector_runtime._BLOB_SCHEME_KINDS == {"s3": "s3_credentials"}
+    assert contracts.OPTIONAL_DRIVERS["reader.connector.blob"] == ("s3fs", "aiohttp")
+
+
+def test_retired_secret_kinds_cover_removed_backends():
+    from app.secrets.schemas import RETIRED_SECRET_KINDS
+
+    assert {
+        "oauth2_client",
+        "snowflake_dsn",
+        "bigquery_dsn",
+        "databricks_dsn",
+        "azure_blob_credentials",
+        "gcs_credentials",
+    } == RETIRED_SECRET_KINDS

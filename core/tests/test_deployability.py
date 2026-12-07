@@ -3284,7 +3284,7 @@ def test_realm_declares_mcp_write_as_an_optional_consented_scope():
     assert "mcp:write" in shell["optionalClientScopes"]
 
 
-DRIVER_DISTRIBUTIONS = {"pymssql", "oracledb", "pymongo", "pika", "s3fs", "adlfs", "gcsfs", "playwright"}
+DRIVER_DISTRIBUTIONS = {"pymssql", "oracledb", "pymongo", "pika", "s3fs", "playwright"}
 
 
 def _dist_names(requirements: list[str]) -> set[str]:

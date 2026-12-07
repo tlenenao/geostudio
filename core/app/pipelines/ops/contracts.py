@@ -277,7 +277,7 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
         params_schema=ReaderConnectorBlobParams,
         # Écart au brief de Task 15 (même écart, même rationale que Task
         # 12/13/14) : aucun des 6 autres readers déjà livrés
-        # (rest/postgres/snowflake/bigquery/mssql/oracle) ne pose
+        # (rest/postgres/mssql/oracle) ne pose
         # `engine`/`engine_license` sur son OperationContract — ces deux
         # champs ne sont utilisés que par les transforms DuckDB dans ce
         # registre (vérifié par grep sur ce module, aucune autre occurrence
@@ -898,6 +898,12 @@ REMOVED_OPS: dict[str, str] = {
     "reader.arcgisonline": "reader.wfs, ou le moissonnage ArcGIS (app.harvest)",
     "reader.connector.googlesheets": "reader.connector.rest (export CSV publié)",
     "reader.ckan": "le moissonnage CKAN (app.harvest), ou reader.connector.rest",
+    "reader.connector.snowflake": (
+        "reader.connector.postgres (entrepôt compatible), "
+        "ou un export Parquet vers s3:// lu par reader.connector.blob"
+    ),
+    "reader.connector.bigquery": "un export Parquet vers s3:// lu par reader.connector.blob",
+    "reader.connector.databricks": "un export Parquet vers s3:// lu par reader.connector.blob",
 }
 
 
@@ -919,7 +925,7 @@ def removed_refusal(removed: list[str]) -> str:
 OPTIONAL_DRIVERS: dict[str, tuple[str, ...]] = {
     "reader.connector.mssql": ("pymssql",),
     "reader.connector.oracle": ("oracledb",),
-    "reader.connector.blob": ("s3fs", "adlfs", "gcsfs", "aiohttp"),
+    "reader.connector.blob": ("s3fs", "aiohttp"),
     "reader.mongodb": ("pymongo",),
     "writer.rabbitmq": ("pika",),
 }

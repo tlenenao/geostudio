@@ -491,7 +491,7 @@ def test_rev273e_post_smtp_without_tls_remote_is_422_and_does_not_echo_password(
 
 
 def test_deprecated_warehouse_kind_is_refused_at_creation_but_stays_readable(env):
-    """CORE-07 : snowflake/bigquery/databricks_dsn retirés ; un secret déjà stocké reste lisible."""
+    """DATA-08 : snowflake/bigquery/databricks_dsn retirés ; un secret déjà stocké reste lisible."""
     from app.secrets import crypto
     from app.secrets import repository as repo
 
@@ -500,7 +500,7 @@ def test_deprecated_warehouse_kind_is_refused_at_creation_but_stays_readable(env
     body = {"name": "wh", "payload": {"kind": "snowflake_dsn", "dsn": "snowflake://u:p@acct/db"}}
     r = client.post("/v1/secrets", json=body)
     assert r.status_code == 422
-    assert r.json()["code"] == "secret_kind_deprecated"
+    assert r.json()["code"] == "retired_secret_kind"
 
     ct, nonce = crypto.encrypt(body["payload"])
     with Session() as s:

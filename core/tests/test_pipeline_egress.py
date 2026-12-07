@@ -325,7 +325,6 @@ def test_pin_dsn_host_leaves_other_dsns_untouched():
         "postgresql+psycopg2://u:p@db.example.com/app",  # hostaddr s'en charge
         "mssql+pymssql://u:p@93.184.216.34/app",  # littéral déjà validé
         "oracle+oracledb://u:p@/?dsn=x",  # pas d'hôte
-        "snowflake://u:p@acct/db",  # hors périmètre (NO_HOST_BACKENDS)
     ):
         assert pin_dsn_host(dsn) == dsn
 

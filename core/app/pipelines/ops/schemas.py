@@ -278,14 +278,12 @@ class ReaderConnectorMssqlParams(_IncrementalReader):
     """Lecture d'une requête SQL libre (SELECT uniquement) sur un Microsoft
     SQL Server distant, via un secret de connexion dédié (mssql_dsn).
 
-    Vague 2 §6.1, pendant de ReaderConnectorPostgresParams/
-    ReaderConnectorSnowflakeParams/ReaderConnectorBigQueryParams.
+    Vague 2 §6.1, pendant de ReaderConnectorPostgresParams.
     `secretName` référence toujours un secret mssql_dsn — même contrat (pas
     de notion de DSN non authentifié). `query` n'est validée SELECT-only
     qu'à l'exécution (app.pipelines.connector_runtime), jamais ici (forme
     seulement) ni à la sauvegarde (design §6) — même heuristique dialecte
-    DuckDB que Postgres/Snowflake/BigQuery, avec une limite documentée dans
-    l'autre sens que Snowflake : `TOP n` n'est pas reconnu par le parseur
+    DuckDB que Postgres, avec une limite documentée : `TOP n` n'est pas reconnu par le parseur
     DuckDB et est donc rejeté ici bien que valide sur un vrai SQL Server ;
     un identifiant entre crochets `[col]` (T-SQL) passe si sans espace
     (`[id]` accepté, `[my column]` rejeté) ; à l'inverse `LIMIT n` est
@@ -301,13 +299,12 @@ class ReaderConnectorOracleParams(_IncrementalReader):
     Oracle Database distante, via un secret de connexion dédié (oracle_dsn).
 
     Vague 2 §6.1, pendant de ReaderConnectorPostgresParams/
-    ReaderConnectorSnowflakeParams/ReaderConnectorBigQueryParams/
     ReaderConnectorMssqlParams. `secretName` référence toujours un secret
     oracle_dsn — même contrat (pas de notion de DSN non authentifié).
     `query` n'est validée SELECT-only qu'à l'exécution
     (app.pipelines.connector_runtime), jamais ici (forme seulement) ni à la
     sauvegarde (design §6) — même heuristique dialecte DuckDB que
-    Postgres/Snowflake/BigQuery/MSSQL : le SQL Oracle (PL/SQL) diverge du SQL
+    Postgres/MSSQL : le SQL Oracle (PL/SQL) diverge du SQL
     standard sur plusieurs points (`ROWNUM`, séquences `NEXTVAL`, jointure
     `(+)`) qu'un texte accepté ici peut malgré tout faire échouer côté Oracle
     avec une erreur explicite."""
@@ -318,16 +315,15 @@ class ReaderConnectorOracleParams(_IncrementalReader):
 
 class ReaderConnectorBlobParams(_IncrementalReader):
     """Lecture d'un fichier tabulaire unique (CSV/JSONL/Parquet) depuis un
-    objet de stockage cloud (S3, Azure Blob, GCS), résolu par un secret de
+    objet de stockage S3 (ou compatible), résolu par un secret de
     connexion lié à un bucket (champ `bucketUrl` du secret, REV-197) — jamais
     un upload ni une URL arbitraire : `path` doit être sous ce `bucketUrl`,
     sinon `ConnectorRuntimeError` à l'exécution (Task 15, Vague 2 §6.1). Diffère des autres
     `reader.connector.*` : pas de requête SQL, la source dlt `filesystem`
     (fsspec) fournie par le paquet `dlt` de base.
 
-    Le fournisseur est résolu depuis le préfixe de `path` (`s3://`, `az://`,
-    `gs://`) : `secretName` doit référencer un secret du kind correspondant
-    (`s3_credentials`/`azure_blob_credentials`/`gcs_credentials`), sinon
+    `path` doit commencer par `s3://` (Azure Blob et GCS retirés, DATA-08) :
+    `secretName` doit référencer un secret `s3_credentials`, sinon
     `materialize_blob_connector` rejette avant toute extraction.
     Un secret créé avant REV-197 (sans `bucketUrl`) reste lisible mais
     l'exécution échoue avec un message demandant de le renseigner.

@@ -466,7 +466,7 @@ def _read_connector_mssql(
     base_uri: str,
 ) -> int:
     """reader.connector.mssql (registre READERS) — pendant de
-    _read_connector_bigquery/_read_connector_snowflake, même rationale
+    _read_connector_postgres, même rationale
     (Vague 2 §6.1)."""
     p = ReaderConnectorMssqlParams.model_validate(params)
     resolver = connector_runtime.PostgresSecretResolver(session, tenant_id, user)
@@ -495,8 +495,7 @@ def _read_connector_oracle(
     base_uri: str,
 ) -> int:
     """reader.connector.oracle (registre READERS) — pendant de
-    _read_connector_mssql/_read_connector_bigquery/_read_connector_snowflake,
-    même rationale (Vague 2 §6.1)."""
+    _read_connector_mssql, même rationale (Vague 2 §6.1)."""
     p = ReaderConnectorOracleParams.model_validate(params)
     resolver = connector_runtime.PostgresSecretResolver(session, tenant_id, user)
     try:
@@ -524,8 +523,7 @@ def _read_connector_blob(
     base_uri: str,
 ) -> int:
     """reader.connector.blob (registre READERS) — pendant de
-    _read_connector_oracle/_read_connector_mssql/_read_connector_bigquery/
-    _read_connector_snowflake, même rationale (Vague 2 §6.1, Task 15)."""
+    _read_connector_oracle/_read_connector_mssql, même rationale (Vague 2 §6.1, Task 15)."""
     p = ReaderConnectorBlobParams.model_validate(params)
     resolver = connector_runtime.PostgresSecretResolver(session, tenant_id, user)
     try:

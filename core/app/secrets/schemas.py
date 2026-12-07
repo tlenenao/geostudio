@@ -507,7 +507,16 @@ SECRET_PAYLOAD_ADAPTER: TypeAdapter[
 
 # DATA-08 (v0.6) : kinds dont plus aucune op ne se sert. Un secret existant reste lisible et
 # supprimable (aucune donnée perdue) ; la création est refusée (422 `retired_secret_kind`).
-RETIRED_SECRET_KINDS: frozenset[str] = frozenset({"oauth2_client"})
+RETIRED_SECRET_KINDS: frozenset[str] = frozenset(
+    {
+        "oauth2_client",
+        "snowflake_dsn",
+        "bigquery_dsn",
+        "databricks_dsn",
+        "azure_blob_credentials",
+        "gcs_credentials",
+    }
+)
 
 
 def _require_bucket_url(payload: Any) -> Any:
