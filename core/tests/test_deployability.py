@@ -3776,3 +3776,11 @@ def test_etl_is_enabled_by_default_once_isolated(service):
     assert _resolve_effective_value(str(raw), "CORE_ETL_ENABLED") == "true"
     env = dict(re.findall(r"^([A-Z0-9_]+)=(.*)$", ENV_EXAMPLE.read_text(), re.MULTILINE))
     assert env["CORE_ETL_ENABLED"] == "true"
+
+
+def test_etl_worker_duckdb_threads_is_a_whole_number_independent_of_fractional_cpus():
+    """Revue T8 m1 : `cpus` accepte 1.5, `CORE_DUCKDB_THREADS` (PositiveInt) non — ne jamais
+    dériver l'un de l'autre, sinon etl-worker redémarre en boucle."""
+    raw = str(services(BASE)["etl-worker"]["environment"]["CORE_DUCKDB_THREADS"])
+    assert "ETL_WORKER_CPUS" not in raw
+    assert raw.strip().isdigit() or re.fullmatch(r"\$\{CORE_ETL_DUCKDB_THREADS:-\d+\}", raw)

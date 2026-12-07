@@ -355,6 +355,29 @@ def test_install_enables_the_core_etl_engine_by_default_when_unset(install_workd
     assert "CORE_ETL_ENABLED=true" in env_lines
 
 
+def test_install_keeps_an_existing_core_etl_choice_in_non_interactive_mode(
+    install_workdir, fake_bin_path
+):
+    # revue T8 I1 : relancer l'installeur ne réactive jamais un moteur coupé à la main
+    env_file = install_workdir / ".env"
+    env_file.write_text(
+        re.sub(r"^CORE_ETL_ENABLED=.*$", "CORE_ETL_ENABLED=false", env_file.read_text(), flags=re.M)
+    )
+    result, _ = _run_install(install_workdir, fake_bin_path, unset_env={"INSTALL_CORE_ETL_ENABLED"})
+
+    assert result.returncode == 0, result.stderr
+    assert "CORE_ETL_ENABLED=false" in env_file.read_text().splitlines()
+
+
+def test_install_prompt_defaults_to_the_existing_core_etl_choice():
+    # Mode interactif : Entrée garde la valeur courante (la question pose l'inverse du défaut).
+    text = INSTALL_SH.read_text()
+    body = text[text.index("prompt_etl_engine() {") : text.index("prompt_etl_engine\n")]
+    assert 'etl_enabled="$(env_value CORE_ETL_ENABLED)"' in body
+    assert 'elif [ "$etl_enabled" = false ]; then' in body
+    assert 'confirm "Moteur de pipelines no-code désactivé' in body
+
+
 def test_install_refreshes_the_shell_client_redirect_uris_every_run(install_workdir, fake_bin_path):
     """§1.5 de la spec 2026-09-19 : le realm Keycloak n'est importé qu'une
     seule fois par Keycloak lui-même (`--import-realm` n'écrase jamais un

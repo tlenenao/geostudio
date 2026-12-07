@@ -141,6 +141,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   out-of-memory run fails alone; ingestion, exports and raster jobs are unaffected.
   A cancelled run that does not stop within the grace period is killed and marked `cancelled`.
   A killed run is never retried automatically; if checkpoints exist it is offered for manual resume.
+  Upgrade note: existing instances keep their choice (the installer reuses the `CORE_ETL_ENABLED` value
+  already in `.env`; installs made before this release have `false`); set `CORE_ETL_ENABLED=true` to
+  enable pipelines once `ETL_WORKER_MEM_LIMIT` fits the host. `CORE_ETL_DUCKDB_THREADS` (whole number,
+  default 2) sets the etl-worker DuckDB threads.
 - Alerting: core tile latency SLO threshold lowered from P95 300 ms to 250 ms and CDC slot WAL
   retention alert from 5 GiB to 3 GiB; latency SLOs keep their last state on missing data instead
   of reporting OK (expect more alerts than before).

@@ -772,8 +772,8 @@ services:
       # il déborde sur disque dans .tmp du cwd du conteneur (/app/.tmp, CORE_DUCKDB_MAX_TEMP_SIZE),
       # pas dans etl-scratch.
       CORE_DUCKDB_MEMORY_LIMIT: ${CORE_ETL_DUCKDB_MEMORY_LIMIT:-512MB}
-      # Threads DuckDB alignés sur les cpus du service (M5).
-      CORE_DUCKDB_THREADS: ${ETL_WORKER_CPUS:-2}
+      # Threads DuckDB : variable ENTIÈRE dédiée (cpus accepte une fraction, pas CORE_DUCKDB_THREADS).
+      CORE_DUCKDB_THREADS: ${CORE_ETL_DUCKDB_THREADS:-2}
       CORE_ETL_RUN_ISOLATION: subprocess
       # 0 = pas de plafond RLIMIT_DATA par run (borne : mem_limit du conteneur).
       CORE_ETL_RUN_MEMORY_MB: ${CORE_ETL_RUN_MEMORY_MB:-0}
