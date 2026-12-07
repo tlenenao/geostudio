@@ -282,3 +282,52 @@ def test_put_config_refuses_map_item_id_not_a_readable_map(monkeypatch, core_db)
         assert "mapItemId" in response.json()["detail"]
     # Une app (migrée ou non) qui référence une carte lisible reste ré-enregistrable.
     assert put(own_map).status_code == 200
+
+
+def test_put_config_keeps_an_already_referenced_unreadable_map(monkeypatch, core_db):
+    # Suivi revue T9 : une référence déjà présente n'exige plus `can(read)` (co-éditeur dont le
+    # partage de la carte a expiré) ; une référence NOUVELLE illisible, ou une non-carte, reste
+    # refusée.
+    client, dataset_item_id, _rule = _setup(monkeypatch, core_db)
+    Session = make_session_factory(make_engine(core_db))
+    with Session() as s:
+        tenant_id, owner_id = _owner(s, dataset_item_id)
+        stranger = get_or_create_user(
+            s,
+            tenant_id=tenant_id,
+            oidc_sub="other-sub",
+            username="other",
+            email=None,
+            first_name="O",
+            last_name="O",
+        )
+        kept_map = _map_item(s, tenant_id=tenant_id, owner_id=stranger.id)
+        new_map = _map_item(s, tenant_id=tenant_id, owner_id=stranger.id)
+        app_id = _app_with_map_ref(s, tenant_id=tenant_id, owner_id=owner_id, ref=kept_map)
+        bad_app = _app_with_map_ref(s, tenant_id=tenant_id, owner_id=owner_id, ref=dataset_item_id)
+        s.commit()
+
+    def put(item_id, *refs):
+        items = [
+            {
+                "id": f"w{i}",
+                "widget": "map",
+                "x": 0,
+                "y": 0,
+                "w": 4,
+                "h": 4,
+                "props": {"mapItemId": ref},
+            }
+            for i, ref in enumerate(refs)
+        ]
+        return client.put(
+            f"/v1/configs/by-item/{item_id}",
+            json={"kind": "app", "layout": {"type": "grid", "items": items}},
+            headers={"If-Match": "*"},
+        )
+
+    assert put(app_id, kept_map).status_code == 200
+    added = put(app_id, kept_map, new_map)
+    assert added.status_code == 422, added.text
+    assert new_map in added.json()["detail"]
+    assert put(bad_app, dataset_item_id).status_code == 422

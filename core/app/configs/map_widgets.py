@@ -7,7 +7,7 @@ Une référence n'est jamais une autorisation : chaque consommateur recoupe la c
 `can(read)` de l'acteur concerné (créateur du lien, demandeur de l'export) et le cloisonnement
 tenant (`get_access_facts` filtre par tenant)."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Set
 
 from sqlalchemy.orm import Session
 
@@ -98,17 +98,27 @@ def tenant_map_loader(
 
 
 def validate_map_references(
-    session: Session, config: BuilderConfig, *, user_id: str, tenant_id: str
+    session: Session,
+    config: BuilderConfig,
+    *,
+    user_id: str,
+    tenant_id: str,
+    previous: Set[str] = frozenset(),
 ) -> None:
-    """Écriture d'une config : chaque `mapItemId` désigne un item `map` du tenant que l'auteur
-    peut lire (sinon n'importe quel auteur d'app bloquerait la suppression d'un item qu'il ne
-    voit pas, cf. `find_referencing_config_kinds`). 422 sinon."""
+    """Écriture d'une config : chaque `mapItemId` désigne un item `map` du tenant ; une référence
+    NOUVELLE (absente de `previous`, les ids de la version précédente) doit en plus être lisible
+    par l'auteur (sinon n'importe quel auteur d'app bloquerait la suppression d'un item qu'il ne
+    voit pas, cf. `find_referencing_config_kinds`). Une référence déjà présente n'exige pas
+    `can(read)` : un co-éditeur qui ne lit pas une carte posée par un autre (partage expiré…)
+    doit pouvoir ré-enregistrer l'app. 422 sinon."""
     for ref in map_item_ids(config):
         facts = items_repo.get_access_facts(session, tenant_id=tenant_id, item_id=ref)
         if (
             facts is None
             or facts.resource_type != "map"
-            or not can(session, user_id=user_id, action="read", item=facts)
+            or (
+                ref not in previous and not can(session, user_id=user_id, action="read", item=facts)
+            )
         ):
             raise ApiError(
                 422,
