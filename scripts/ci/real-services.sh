@@ -60,7 +60,18 @@ up_geo() {
   wait_for "Valhalla" 600 curl -fs "http://localhost:8002/status"
 }
 # shellcheck disable=SC2329
-up_sql() { echo "famille sql : remplie par la tâche 6" >&2; return 1; }
+up_sql() {
+  # SQL Server et Oracle Free (~2 Go chacun) : lancés l'un après l'autre en local si la machine
+  # est juste. Tags exacts vérifiés au registre le 2026-12-07.
+  docker run -d --name "$PREFIX-sql-mssql" -p 1433:1433 -e ACCEPT_EULA=Y \
+    -e MSSQL_SA_PASSWORD='GsReal_Test-2026' -e MSSQL_PID=Developer \
+    mcr.microsoft.com/mssql/server:2022-CU27-ubuntu-22.04 >/dev/null
+  wait_for "SQL Server" 180 docker exec "$PREFIX-sql-mssql" /opt/mssql-tools18/bin/sqlcmd \
+    -C -S localhost -U sa -P 'GsReal_Test-2026' -Q "SELECT 1"
+  docker run -d --name "$PREFIX-sql-oracle" -p 1521:1521 -e ORACLE_PASSWORD=gs \
+    -e APP_USER=gs -e APP_USER_PASSWORD=gs gvenzl/oracle-free:23.26.4-slim-faststart >/dev/null
+  wait_for "Oracle Free" 900 docker exec "$PREFIX-sql-oracle" healthcheck.sh
+}
 # shellcheck disable=SC2329
 up_nosql_mq() { echo "famille nosql-mq : remplie par la tâche 7" >&2; return 1; }
 # shellcheck disable=SC2329
@@ -71,7 +82,7 @@ up_ogc() { echo "famille ogc : remplie par la tâche 9" >&2; return 1; }
 env_of() {
   case "$1" in
     geo) echo "export CORE_TEST_NOMINATIM_URL=http://localhost:8088 CORE_TEST_VALHALLA_URL=http://localhost:8002" ;;
-    sql) ;;
+    sql) echo "export CORE_TEST_MSSQL_URL='mssql+pymssql://sa:GsReal_Test-2026@localhost:1433/master' CORE_TEST_ORACLE_URL='oracle+oracledb://gs:gs@localhost:1521/?service_name=FREEPDB1'" ;;
     nosql-mq) ;;
     mail-ftp) ;;
     ogc) ;;
