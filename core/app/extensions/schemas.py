@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import base64
 import binascii
+import re
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field, field_validator
@@ -14,12 +15,17 @@ Label = Annotated[str, Field(min_length=1)]
 # SRI (sha256/384/512 en base64) vérifié par le navigateur avant exécution du module.
 Origin = Annotated[str, Field(max_length=253, pattern=r"^https://[a-z0-9.-]+(:[0-9]{1,5})?$")]
 _SRI_DIGEST_BYTES = {"sha256": 32, "sha384": 48, "sha512": 64}
+_SRI_PATTERN = r"^sha(256|384|512)-[A-Za-z0-9+/]+={0,2}$"
 
 
 def _check_sri_digest(value: str) -> str:
     # Revue T13 : un SRI de longueur invalide est ignoré par le navigateur, qui charge alors le
     # module sans vérification ; l'empreinte décodée doit avoir la taille de son algorithme.
     algo, _, digest = value.partition("-")
+    if len(digest) % 4:
+        # Revue T14 m6 : la valeur est transmise telle quelle au navigateur ; on refuse plutôt
+        # que de normaliser une forme dont l'acceptation par tous les navigateurs n'est pas prouvée.
+        raise ValueError("integrity digest must be padded base64 ('=' padding expected)")
     try:
         raw = base64.b64decode(digest, validate=True)
     except binascii.Error as exc:
@@ -29,9 +35,21 @@ def _check_sri_digest(value: str) -> str:
     return value
 
 
+def is_valid_integrity(value: str | None) -> bool:
+    """Revue T14 m5 : une valeur héritée (enregistrée avant la vérification de longueur) peut être
+    invalide ; le navigateur l'ignore et charge le module sans vérification."""
+    if not value or not re.fullmatch(_SRI_PATTERN, value):
+        return False
+    try:
+        _check_sri_digest(value)
+    except ValueError:
+        return False
+    return True
+
+
 Integrity = Annotated[
     str,
-    Field(max_length=200, pattern=r"^sha(256|384|512)-[A-Za-z0-9+/]+={0,2}$"),
+    Field(max_length=200, pattern=_SRI_PATTERN),
     AfterValidator(_check_sri_digest),
 ]
 # AUD-110 : version du contrat DOM du SDK (préversion, D5). Seule la v1 existe ; une

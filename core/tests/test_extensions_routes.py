@@ -411,3 +411,31 @@ def test_integrity_of_the_right_length_is_accepted_t13(env, integrity):
         client.post("/v1/extensions", json={**GAUGE_BODY, "integrity": integrity}).status_code
         == 201
     )
+
+
+@pytest.mark.parametrize("legacy", ["sha384-abc", "sha256-" + "A" * 64])
+def test_legacy_extension_with_invalid_integrity_cannot_be_reenabled_t14_m5(env, legacy):
+    """Revue T14 m5 : un SRI hérité de longueur invalide est ignoré par le navigateur ; la
+    réactivation est refusée comme pour un SRI absent."""
+    app, client, Session, admin, _regular = env
+    _as(app, admin)
+    client.post("/v1/extensions", json=GAUGE_BODY)
+    with Session() as s:  # SRI enregistré avant la vérification de longueur (motif seul)
+        ext = s.scalars(select(Extension).where(Extension.id == "acme.gauge")).one()
+        ext.integrity = legacy
+        ext.enabled = False
+        s.commit()
+    response = client.patch("/v1/extensions/acme.gauge", json={"enabled": True})
+    assert response.status_code == 422
+    assert response.json()["code"] == "extension_integrity_required"
+    ok = client.patch("/v1/extensions/acme.gauge", json={"enabled": True, "integrity": SRI})
+    assert ok.status_code == 200
+
+
+@pytest.mark.parametrize("integrity", ["sha256-" + "A" * 43, "sha512-" + "A" * 86])
+def test_unpadded_integrity_is_refused_with_an_exact_message_t14_m6(env, integrity):
+    app, client, _, admin, _regular = env
+    _as(app, admin)
+    response = client.post("/v1/extensions", json={**GAUGE_BODY, "integrity": integrity})
+    assert response.status_code == 422
+    assert "padding" in response.text

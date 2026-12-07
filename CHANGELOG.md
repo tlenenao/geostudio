@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**Security posture: self-assessed** (no external audit or third-party penetration test) — STRIDE
+threat model (`docs/securite/modele-de-menace.md`), blocking DAST in CI (`scripts/ci/dast.sh`) and an
+OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instance per organisation.
+
 ### Added
 
 - **Disabled account state** (SEC-05, migration 0230): `users.disabled_at`/`disabled_source` and
@@ -33,7 +37,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   removed by `PATCH`; an extension registered without SRI before v0.4 keeps loading but cannot be re-enabled until
   an `integrity` is set (422 `extension_integrity_required`). The digest length must match its algorithm
   (sha256 = 32 bytes, sha384 = 48, sha512 = 64): a truncated value such as `sha384-abc` is refused, since
-  a browser would silently ignore it. The iframe sandbox is planned for v0.6.
+  a browser would silently ignore it; unpadded base64 is refused (`=` padding expected). A legacy
+  extension whose stored SRI has an invalid length cannot be re-enabled either. The iframe sandbox is
+  planned for v0.6.
   **Migrating a legacy extension**: compute the hash of the exact module file served at `moduleUrl`,
   `printf 'sha384-%s\n' "$(curl -fsSL <moduleUrl> | openssl dgst -sha384 -binary | openssl base64 -A)"`,
   then set it with `PATCH /v1/extensions/{id}` and body `{"integrity": "sha384-…"}`, or from

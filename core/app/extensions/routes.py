@@ -8,7 +8,7 @@ from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.extensions import repository as repo
-from app.extensions.schemas import ExtensionCreate, ExtensionPatch
+from app.extensions.schemas import ExtensionCreate, ExtensionPatch, is_valid_integrity
 from app.roles.guards import has_privilege, require_privilege
 from app.roles.privileges import Privilege
 from app.tenants.repository import get_or_create_default_tenant
@@ -86,8 +86,9 @@ def patch_extension(
     ext = repo.get_extension(session, tenant_id=user.tenant_id, extension_id=extension_id)
     if not ext:
         raise ApiError(404, ErrorCode.EXTENSION_NOT_FOUND, "extension not found")
-    if body.enabled is True and not (body.integrity or ext.integrity):
-        # SEC-09 : une extension héritée sans SRI ne peut pas être réactivée.
+    if body.enabled is True and not (body.integrity or is_valid_integrity(ext.integrity)):
+        # SEC-09 : une extension héritée sans SRI (ou à SRI invalide, revue T14 m5) ne peut pas
+        # être réactivée.
         raise ApiError(
             422,
             ErrorCode.EXTENSION_INTEGRITY_REQUIRED,

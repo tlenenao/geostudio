@@ -20,8 +20,10 @@ done < "$KNOWN"
 
 # Chemins exclus (pas des défauts, donc pas de REV) :
 #   /v1/compliance/ : purge de tenant et effacement RGPD, destructifs pour le reste du run ;
-#   /v1/routing/, /v1/geocode{,/batch,/reverse} : 503/502 RFC 7807 documentés quand l'amont
-#   (Valhalla, géocodeur) est absent ou injoignable, ce qui est le cas de la stack de fumée.
+#   /v1/routing/ : 503 RFC 7807 documenté, Valhalla est absent de la stack de fumée ;
+#   /v1/geocode{,/batch,/reverse} : appellent en direct un service tiers public (BAN), joignable
+#   depuis le runner : ne pas le solliciter depuis la CI. POST /v1/geocode/jobs reste testé (le
+#   worker appelle alors la BAN pour les quelques jobs créés).
 # Auth : en CORE_AUTH_MODE=mock, tout Bearer est accepté (utilisateur de dev administrateur).
 cmd=(uvx "schemathesis==${VERSION}" run "${BASE_URL}/openapi.json"
   --url "$BASE_URL"
