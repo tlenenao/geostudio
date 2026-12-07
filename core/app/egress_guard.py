@@ -52,7 +52,13 @@ def allowlist(env: str) -> set[str]:
     return {h.strip() for h in raw.split(",") if h.strip()}
 
 
-def check_url(url: str, *, allowlist_env: str, error: type[Exception]) -> ValidatedIp:
+def check_url(
+    url: str,
+    *,
+    allowlist_env: str,
+    error: type[Exception],
+    allow_internal_hosts: frozenset[str] = frozenset(),
+) -> ValidatedIp:
     parsed = urlparse(url)
     if parsed.scheme.lower() not in {"http", "https"}:
         raise error(f"schéma d'egress interdit : {parsed.scheme!r}")
@@ -70,6 +76,12 @@ def check_url(url: str, *, allowlist_env: str, error: type[Exception]) -> Valida
     if not addresses:
         raise error(f"hôte non résoluble : {host!r}")
     for ip in addresses:
+        # D7b : un hôte nommé explicitement par l'opérateur (fournisseur LLM auto-hébergé) peut
+        # être privé ; jamais link-local (métadonnées cloud), multicast ni réservé.
+        if host in allow_internal_hosts and not (
+            ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified
+        ):
+            continue
         if is_internal(ip):
             raise error(f"cible réseau interne bloquée : {host!r}")
     allowed = allowlist(allowlist_env)

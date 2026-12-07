@@ -27,11 +27,13 @@ DNS-rebinding TOCTOU fermé par REV-273d (comme `app.harvest.egress`) : le
 transport connecte sur l'IP validée (`app.net_pin.send_pinned_async`)."""
 
 import logging
+from urllib.parse import urlparse
 
 import httpx
 
 from app.egress_guard import check_url
 from app.net_pin import ValidatedIp, send_pinned_async
+from app.settings import get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -43,9 +45,24 @@ class EgressBlockedError(Exception):
     """Cible réseau interdite (plage interne ou hors allowlist)."""
 
 
+def _private_llm_hosts() -> frozenset[str]:
+    """D7b : l'hôte exact de CORE_LLM_API_URL, si l'opérateur a opté pour un point d'accès
+    privé (vLLM auto-hébergé). Aucun autre hôte n'en bénéficie."""
+    settings = get_settings()
+    if not settings.core_llm_allow_private_endpoint:
+        return frozenset()
+    host = urlparse(settings.core_llm_api_url or "").hostname
+    return frozenset({host}) if host else frozenset()
+
+
 def assert_egress_allowed(url: str) -> ValidatedIp:
     # AUD-124 : logique commune dans app.egress_guard ; seule l'allowlist est propre au domaine.
-    return check_url(url, allowlist_env=_ALLOWLIST_ENV, error=EgressBlockedError)
+    return check_url(
+        url,
+        allowlist_env=_ALLOWLIST_ENV,
+        error=EgressBlockedError,
+        allow_internal_hosts=_private_llm_hosts(),
+    )
 
 
 class _GuardedAsyncTransport(httpx.AsyncBaseTransport):

@@ -108,7 +108,7 @@ class OpenAICompatibleLLMProvider:
             payload["temperature"] = self._temperature
         if self._max_tokens is not None:
             payload["max_tokens"] = self._max_tokens
-        headers = {"Authorization": f"Bearer {self._api_key}"}
+        headers = {"Authorization": f"Bearer {self._api_key}"} if self._api_key else {}
         if self._client is not None:
             response = await self._client.post(self._api_url, headers=headers, json=payload)
         else:
@@ -169,7 +169,7 @@ def get_llm_provider() -> LLMProvider:
     if kind == "openai":
         return OpenAICompatibleLLMProvider(
             api_url=get_settings().required("core_llm_api_url"),
-            api_key=get_settings().required("core_llm_api_key"),
+            api_key=get_settings().core_llm_api_key or "",
             model=get_settings().core_llm_model,
         )
     raise ValueError(f"unknown CORE_LLM_PROVIDER: {kind}")
