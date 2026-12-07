@@ -117,7 +117,7 @@ export function ExplorerMenu({
       <button
         type="button"
         aria-label={t("explorerMenu.trigger")}
-        className="rounded px-1 text-xs text-[var(--gs-color-muted)] hover:bg-[var(--gs-color-surface)]"
+        className="inline-flex min-h-6 min-w-6 items-center justify-center rounded text-xs text-[var(--gs-color-muted)] hover:bg-[var(--gs-color-surface)]"
         {...menu.triggerProps}
         onClick={() => (menuOpen ? closeMenu() : setMenuOpen(true))}
       >
@@ -131,7 +131,7 @@ export function ExplorerMenu({
           <button
             type="button"
             aria-label={t("explorerMenu.viewRecords")}
-            className="block w-full px-2 py-1 text-left text-xs text-[var(--gs-color-text)] hover:bg-[var(--gs-color-surface)]"
+            className="block min-h-6 w-full px-2 py-1 text-left text-xs text-[var(--gs-color-text)] hover:bg-[var(--gs-color-surface)]"
             onClick={() => {
               closeMenu();
               open({ datasetId, dataSourceId });
@@ -144,7 +144,7 @@ export function ExplorerMenu({
               key={format}
               type="button"
               aria-label={t("explorerMenu.exportFormat", { format: format.toUpperCase() })}
-              className="block w-full px-2 py-1 text-left text-xs text-[var(--gs-color-text)] hover:bg-[var(--gs-color-surface)]"
+              className="block min-h-6 w-full px-2 py-1 text-left text-xs text-[var(--gs-color-text)] hover:bg-[var(--gs-color-surface)]"
               onClick={() => void handleExport(format)}
             >
               {t("explorerMenu.exportFormat", { format: format.toUpperCase() })}
@@ -155,7 +155,7 @@ export function ExplorerMenu({
       {exportJob && (
         <button
           type="button"
-          className="mt-1 block whitespace-nowrap rounded border border-[var(--gs-color-border)] bg-[var(--gs-color-background)] px-2 py-1 text-xs text-[var(--gs-color-text)] shadow-sm"
+          className="mt-1 block min-h-6 whitespace-nowrap rounded border border-[var(--gs-color-border)] bg-[var(--gs-color-background)] px-2 py-1 text-xs text-[var(--gs-color-text)] shadow-sm"
           onClick={() => void cancelExport()}
         >
           {t("explorerMenu.cancelExport")}

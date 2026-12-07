@@ -50,7 +50,10 @@ const EXCLUSIONS: Exclusion[] = [];
 
 async function runAxeAudit(page: Page, pageName: string) {
   const results = await new AxeBuilder({ page }).analyze();
-  const relevant = results.violations.filter(
+  // UX-14 / WCAG 2.5.8 : la règle target-size (24 px) est désactivée par défaut dans axe-core,
+  // elle est jouée explicitement sur chaque page de l'échantillon.
+  const targets = await new AxeBuilder({ page }).withRules(["target-size"]).analyze();
+  const relevant = [...results.violations, ...targets.violations].filter(
     (v) => v.impact === "critical" || v.impact === "serious",
   );
   const unexcluded = relevant.filter((v) => {
