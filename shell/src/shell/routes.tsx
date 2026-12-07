@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { editorPath } from "./editorPath";
+import { loadMapEditor, loadAppBuilder, loadAppRuntime, loadDatasetEdit } from "./routePreload";
 import { lazy, Suspense } from "react";
 import {
   Routes,
@@ -42,15 +43,9 @@ const CatalogPage = lazy(() =>
 const ItemDetailPage = lazy(() =>
   import("../pages/ItemDetailPage").then((m) => ({ default: m.ItemDetailPage })),
 );
-const MapEditorPage = lazy(() =>
-  import("../pages/MapEditorPage").then((m) => ({ default: m.MapEditorPage })),
-);
-const AppBuilderPage = lazy(() =>
-  import("../pages/AppBuilderPage").then((m) => ({ default: m.AppBuilderPage })),
-);
-const AppRuntimePage = lazy(() =>
-  import("../pages/AppRuntimePage").then((m) => ({ default: m.AppRuntimePage })),
-);
+const MapEditorPage = lazy(() => loadMapEditor().then((m) => ({ default: m.MapEditorPage })));
+const AppBuilderPage = lazy(() => loadAppBuilder().then((m) => ({ default: m.AppBuilderPage })));
+const AppRuntimePage = lazy(() => loadAppRuntime().then((m) => ({ default: m.AppRuntimePage })));
 const SitePublicPage = lazy(() =>
   import("../pages/SitePublicPage").then((m) => ({ default: m.SitePublicPage })),
 );
@@ -60,9 +55,7 @@ const PublicItemPage = lazy(() =>
 const DatasetPage = lazy(() =>
   import("../pages/DatasetPage").then((m) => ({ default: m.DatasetPage })),
 );
-const DatasetEditPage = lazy(() =>
-  import("../pages/DatasetEditPage").then((m) => ({ default: m.DatasetEditPage })),
-);
+const DatasetEditPage = lazy(() => loadDatasetEdit().then((m) => ({ default: m.DatasetEditPage })));
 const PipelineBuilderPage = lazy(() =>
   import("../pages/PipelineBuilderPage").then((m) => ({ default: m.PipelineBuilderPage })),
 );

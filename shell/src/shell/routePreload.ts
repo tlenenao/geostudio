@@ -5,12 +5,23 @@
 // télécharge qu'une fois ; un échec réseau n'est pas mémorisé (nouvel essai au prochain appel).
 type Loader = () => Promise<unknown>;
 
+// Un seul site import() par page : routes.tsx réutilise ces chargeurs dans ses lazy(). Le résultat
+// est mémorisé (survol, focus, clic et lazy() partagent une seule promesse) ; un échec ne l'est pas.
+const once = <T>(load: () => Promise<T>) => {
+  let p: Promise<T> | undefined;
+  return () => (p ??= load().catch((e) => ((p = undefined), Promise.reject(e))));
+};
+export const loadMapEditor = once(() => import("../pages/MapEditorPage"));
+export const loadAppBuilder = once(() => import("../pages/AppBuilderPage"));
+export const loadAppRuntime = once(() => import("../pages/AppRuntimePage"));
+export const loadDatasetEdit = once(() => import("../pages/DatasetEditPage"));
+const loadMapView = once(() => import("../map/MapView"));
+
 export const ROUTE_PRELOADS: ReadonlyArray<readonly [RegExp, ReadonlyArray<Loader>]> = [
-  [/^\/maps\/[^/]+$/, [() => import("../pages/MapEditorPage"), () => import("../map/MapView")]],
-  [/^\/apps\/[^/]+\/edit$/, [() => import("../pages/AppBuilderPage")]],
-  [/^\/apps\/[^/]+(\/[^/]+)?$/, [() => import("../pages/AppRuntimePage")]],
-  [/^\/datasets\/[^/]+\/edit$/, [() => import("../pages/DatasetEditPage")]],
-  [/^\/items\/[^/]+$/, [() => import("../pages/ItemDetailPage")]],
+  [/^\/maps\/[^/]+$/, [loadMapEditor, loadMapView]],
+  [/^\/apps\/[^/]+\/edit$/, [loadAppBuilder]],
+  [/^\/apps\/[^/]+(\/[^/]+)?$/, [loadAppRuntime]],
+  [/^\/datasets\/[^/]+\/edit$/, [loadDatasetEdit]],
 ];
 
 export function preloadPath(path: string): void {
