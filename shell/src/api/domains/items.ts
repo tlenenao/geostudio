@@ -120,10 +120,10 @@ export function createItemsMethods(base: ItemClientBase): ItemsMethods {
     },
 
     async listPublicItems(
-      params: { type?: ResourceType; tag?: string; page?: number; pageSize?: number } = {},
+      params: { type?: ResourceTypeFilter; tag?: string; page?: number; pageSize?: number } = {},
     ): Promise<ItemPage> {
       const q = new URLSearchParams();
-      if (params.type) q.set("type", params.type);
+      if (params.type) q.set("type", typeParam(params.type));
       if (params.tag) q.set("tag", params.tag);
       q.set("page", String(params.page ?? 1));
       q.set("pageSize", String(params.pageSize ?? 12));

@@ -2,8 +2,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useItemClient } from "../api/ItemClientProvider";
-import { RESOURCE_TYPE_LABELS } from "../api/resourceTypes";
-import type { Item, ResourceType } from "../api/types";
+import { CATALOG_TYPE_FILTERS } from "../api/resourceTypes";
+import type { Item, ResourceType, ResourceTypeFilter } from "../api/types";
 import { t } from "../i18n";
 import { publicThumbnailSrc } from "../lib/publicThumbnail";
 import { useDocumentMeta } from "../shell/useDocumentMeta";
@@ -17,8 +17,10 @@ import { PageTitle } from "../ui/kit/PageTitle";
 import "../i18n/domains/misc";
 import { NativeSelect } from "../ui/kit/NativeSelect";
 
-// Types servis par GET /public/items (core/app/items/repository.py::PUBLIC_KINDS).
-const PUBLIC_TYPES: ResourceType[] = ["site", "app", "dashboard", "map", "dataset"];
+// Types servis par GET /public/items (PUBLIC_KINDS), présentés comme le catalogue privé :
+// « App » (= app + dashboard + site, UX-09), carte, jeu de données.
+const PUBLIC_TYPES: ResourceTypeFilter[] = ["apps", "map", "dataset"];
+const PUBLIC_OPTIONS = CATALOG_TYPE_FILTERS.filter((f) => PUBLIC_TYPES.includes(f.value));
 const PAGE_SIZE = 12;
 
 /** Catalogue consultable sans connexion (P35.01) : items publiés, filtre
@@ -83,9 +85,9 @@ export function PublicCatalogPage() {
             onChange={(e) => setParam("type", e.target.value)}
           >
             <option value="">{t("publicCatalog.allTypes")}</option>
-            {PUBLIC_TYPES.map((p) => (
-              <option key={p} value={p}>
-                {RESOURCE_TYPE_LABELS[p]}
+            {PUBLIC_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
               </option>
             ))}
           </NativeSelect>

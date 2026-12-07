@@ -13,7 +13,7 @@ from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.items import repository as items_repo
-from app.items.routes import get_thumbnail_store
+from app.items.routes import _type_filter, get_thumbnail_store
 from app.items.schemas import ItemPage, ItemRead
 from app.items.storage import ThumbnailStore
 from app.settings import get_settings
@@ -104,7 +104,7 @@ def list_public_items(
 ) -> ItemPage:
     return items_repo.list_published_items(
         session,
-        resource_type=type,
+        resource_type=_type_filter(type),
         tag=tag,
         page=page,
         page_size=pageSize,

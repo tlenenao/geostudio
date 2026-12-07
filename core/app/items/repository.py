@@ -572,7 +572,7 @@ def get_facets(
     tenant_id: str,
     current_user_id: str,
     q: str | None,
-    resource_type: str | None,
+    resource_type: str | tuple[str, ...] | None,
     scope: str,
     owner: str | None = None,
     status: str | None = None,
@@ -652,7 +652,7 @@ def list_published_items(
     session: Session,
     *,
     tenant_id: str = DEFAULT_TENANT_SLUG,
-    resource_type: str | None = None,
+    resource_type: str | tuple[str, ...] | None = None,
     tag: str | None = None,
     page: int = 1,
     page_size: int = 12,
@@ -673,7 +673,9 @@ def list_published_items(
             Item.resource_type.in_(PUBLIC_KINDS),
         )
     )
-    if resource_type:
+    if isinstance(resource_type, tuple):
+        query = query.where(Item.resource_type.in_(resource_type))
+    elif resource_type:
         query = query.where(Item.resource_type == resource_type)
     if q:
         # Records (AUD-048) : plein texte simple, sans recherche vectorielle (route anonyme,

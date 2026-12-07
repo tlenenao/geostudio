@@ -14,7 +14,6 @@ import "../i18n/domains/misc";
 // (SP-18a).
 // UX-09 (§ 6 « UX ») : un seul type visible « App » ; dashboard et site restent des kinds
 // internes (API, MCP), distingués seulement par leur gabarit.
-// Glossaire arrêté (P34.18) : Application / Tableau de bord / Carte / Jeu de données.
 export const RESOURCE_TYPE_LABELS: Record<ResourceType, string> = {
   app: t("resourceType.app"),
   dashboard: t("resourceType.app"),

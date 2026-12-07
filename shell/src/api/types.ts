@@ -884,7 +884,7 @@ export interface ItemClient {
   // Lecture anonyme d'un item publié (GET /public/items/{id}, AUD-075).
   getPublicItem(pk: string): Promise<Item>;
   listPublicItems(params?: {
-    type?: ResourceType;
+    type?: ResourceTypeFilter;
     tag?: string;
     page?: number;
     pageSize?: number;
