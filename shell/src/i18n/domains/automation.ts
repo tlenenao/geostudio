@@ -373,8 +373,6 @@ export const automation = {
   "secretParamSelect.bucketUrlHelp":
     "Le secret n'ouvre que ce bucket (et ce préfixe) : le chemin d'un lecteur blob doit en faire partie.",
   "secretParamSelect.bucketUrlPlaceholderS3": "s3://mon-bucket/prefixe",
-  "secretParamSelect.bucketUrlPlaceholderAz": "az://mon-conteneur/prefixe",
-  "secretParamSelect.bucketUrlPlaceholderGs": "gs://mon-bucket/prefixe",
   "secretParamSelect.accountNameLabel": "Nom du compte",
   "secretParamSelect.accountNamePlaceholder": "moncompte",
   "secretParamSelect.accountKeyLabel": "Clé du compte",

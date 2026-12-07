@@ -351,6 +351,13 @@ class ReaderConnectorBlobParams(_IncrementalReader):
     path: str
     format: Literal["csv", "jsonl", "parquet"]
 
+    @field_validator("path")
+    @classmethod
+    def _s3_only(cls, v: str) -> str:
+        if not v.startswith("s3://"):
+            raise ValueError("path doit commencer par s3:// (Azure Blob et GCS retirés, DATA-08)")
+        return v
+
 
 class TransformScaleGeometryParams(BaseModel):
     """Mise à l'échelle de la géométrie autour de l'origine (0, 0) — PAS

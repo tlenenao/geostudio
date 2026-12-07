@@ -786,7 +786,7 @@ def test_materialize_blob_connector_unsupported_scheme_raises(conn, session, ten
             "awsSecretAccessKey": "secret",
         },
     )
-    params = ReaderConnectorBlobParams(
+    params = ReaderConnectorBlobParams.model_construct(
         secretName="s3-secret", path="ftp://host/data.csv", format="csv"
     )
     with pytest.raises(connector_runtime.ConnectorRuntimeError, match="unsupported path scheme"):
@@ -963,9 +963,21 @@ def test_blob_refuses_azure_and_gcs_paths(conn, session, tenant, user):
                 conn,
                 secret_resolver=connector_runtime.PostgresSecretResolver(session, tenant.id, user),
                 node_id="b1",
-                params=ReaderConnectorBlobParams(secretName="s3-secret", path=path, format="csv"),
+                params=ReaderConnectorBlobParams.model_construct(
+                    secretName="s3-secret", path=path, format="csv"
+                ),
                 view_name="node_b1",
             )
+
+
+def test_blob_params_reject_non_s3_path_at_write():
+    # le runtime garde son refus (défense en profondeur), mais l'écriture échoue déjà (422)
+    from pydantic import ValidationError
+
+    for path in ("az://bucket/file.csv", "gs://bucket/file.csv", "https://h/f.csv"):
+        with pytest.raises(ValidationError, match="s3://"):
+            ReaderConnectorBlobParams(secretName="s", path=path, format="csv")
+    ReaderConnectorBlobParams(secretName="s", path="s3://bucket/f.csv", format="csv")
 
 
 def _blob_s3_secret(session, tenant, user, **extra):

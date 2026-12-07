@@ -129,55 +129,6 @@ test("un secret s3_credentials créé est immédiatement sélectionné (Vague 2,
   });
 });
 
-test("un secret azure_blob_credentials porte son bucketUrl (REV-197)", async () => {
-  const createSecret = vi.fn().mockResolvedValue({
-    id: "s12",
-    name: "az-prod",
-    kind: "azure_blob_credentials",
-    createdAt: "",
-    updatedAt: "",
-  });
-  renderSelect({ kindFilter: "azure_blob_credentials" }, { createSecret });
-  await userEvent.click(screen.getByText("Créer un secret"));
-  await userEvent.type(screen.getByLabelText("Nom"), "az-prod");
-  await userEvent.type(screen.getByLabelText("Nom du compte"), "moncompte");
-  await userEvent.type(screen.getByLabelText("Clé du compte"), "k==");
-  await userEvent.type(screen.getByLabelText("Bucket et préfixe"), "az://conteneur");
-  await userEvent.click(screen.getByText("Créer"));
-
-  await waitFor(() => expect(createSecret).toHaveBeenCalled());
-  expect(createSecret.mock.calls[0][0].payload).toEqual({
-    kind: "azure_blob_credentials",
-    accountName: "moncompte",
-    accountKey: "k==",
-    bucketUrl: "az://conteneur",
-  });
-});
-
-test("un secret gcs_credentials porte son bucketUrl (REV-197)", async () => {
-  const createSecret = vi.fn().mockResolvedValue({
-    id: "s13",
-    name: "gcs-prod",
-    kind: "gcs_credentials",
-    createdAt: "",
-    updatedAt: "",
-  });
-  renderSelect({ kindFilter: "gcs_credentials" }, { createSecret });
-  await userEvent.click(screen.getByText("Créer un secret"));
-  await userEvent.type(screen.getByLabelText("Nom"), "gcs-prod");
-  await userEvent.click(screen.getByLabelText("JSON du compte de service"));
-  await userEvent.paste('{"type":"service_account"}');
-  await userEvent.type(screen.getByLabelText("Bucket et préfixe"), "gs://mon-bucket");
-  await userEvent.click(screen.getByText("Créer"));
-
-  await waitFor(() => expect(createSecret).toHaveBeenCalled());
-  expect(createSecret.mock.calls[0][0].payload).toEqual({
-    kind: "gcs_credentials",
-    serviceAccountInfo: { type: "service_account" },
-    bucketUrl: "gs://mon-bucket",
-  });
-});
-
 test("supprime un secret après confirmation (D05)", async () => {
   const remaining: SecretSummary[] = [...SECRETS];
   const deleteSecret = vi.fn((id: string) => {

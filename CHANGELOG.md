@@ -177,7 +177,7 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
   fixed list (`core/tests/fixtures/error_codes.txt`). Codes previously derived from a literal
   message keep their value; codes derived from messages with an interpolated identifier change to
   a stable value; the rate-limit, read-only, body-size and notification-stream responses gain a
-  `code`. New code `secret_kind_deprecated` (HTTP 422) is returned when creating a secret of kind
+  `code`. New code `retired_secret_kind` (HTTP 422) is returned when creating a secret of kind
   `snowflake_dsn`, `bigquery_dsn` or `databricks_dsn` (existing secrets stay readable).
 - **Connector drivers are no longer in the default image** (CORE-07): the Snowflake, BigQuery and
   Databricks drivers are removed with their ops; SQL Server, Oracle, MongoDB, RabbitMQ and cloud-blob drivers move to the

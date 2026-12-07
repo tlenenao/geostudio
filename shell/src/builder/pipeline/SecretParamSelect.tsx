@@ -173,8 +173,6 @@ const KIND_LABELS: Record<SecretPayload["kind"], string> = {
 
 const BUCKET_PLACEHOLDER_KEYS = {
   s3_credentials: "secretParamSelect.bucketUrlPlaceholderS3",
-  azure_blob_credentials: "secretParamSelect.bucketUrlPlaceholderAz",
-  gcs_credentials: "secretParamSelect.bucketUrlPlaceholderGs",
 } as const;
 
 // Kinds retirés (CORE-07, DATA-08) : lisibles, jamais créables (422 côté cœur).
@@ -559,9 +557,7 @@ function SecretCreateForm({
           />
         </label>
       )}
-      {(kind === "s3_credentials" ||
-        kind === "azure_blob_credentials" ||
-        kind === "gcs_credentials") && (
+      {kind === "s3_credentials" && (
         <div className="flex flex-col gap-1 text-xs">
           <label className="flex flex-col gap-1">
             {t("secretParamSelect.bucketUrlLabel")}

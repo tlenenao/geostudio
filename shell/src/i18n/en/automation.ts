@@ -335,8 +335,6 @@ export const automationEn: Record<keyof typeof automation, string> = {
   "secretParamSelect.bucketUrlHelp":
     "The secret only opens this bucket (and this prefix): a blob reader's path must be within it.",
   "secretParamSelect.bucketUrlPlaceholderS3": "s3://my-bucket/prefix",
-  "secretParamSelect.bucketUrlPlaceholderAz": "az://my-container/prefix",
-  "secretParamSelect.bucketUrlPlaceholderGs": "gs://my-bucket/prefix",
   "secretParamSelect.accountNameLabel": "Account name",
   "secretParamSelect.accountNamePlaceholder": "myaccount",
   "secretParamSelect.accountKeyLabel": "Account key",
