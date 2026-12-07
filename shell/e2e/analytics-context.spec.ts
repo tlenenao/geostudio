@@ -1614,7 +1614,7 @@ test("indicator and chart behave exactly as before without the new SP-14e props,
   await page.getByLabel("Date de début").fill("2026-01-01");
   await page.getByLabel("Date de fin").fill("2026-02-01");
 
-  await expect(page.getByText("2")).toBeVisible();
+  await expect(page.getByText("2", { exact: true })).toBeVisible();
   await expect(page.getByTestId("echart")).toHaveAttribute("data-chart-series", "1");
 });
 

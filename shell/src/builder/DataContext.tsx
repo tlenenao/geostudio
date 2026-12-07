@@ -1,8 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useQueries, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useItemClient } from "../api/ItemClientProvider";
-import type { DataSource, DataSourceState, DatasetConfig } from "../api/types";
+import type { DataRecord, DataSource, DataSourceState, DatasetConfig } from "../api/types";
 import { useAnalyticsContext } from "./AnalyticsContext";
 import { derivePatch } from "../lib/analyticsPatch";
 
@@ -15,6 +23,20 @@ function lastDataOf(qc: QueryClient, sourceId: string) {
       best = { at: q.state.dataUpdatedAt, data: q.state.data };
   }
   return best?.data as never;
+}
+
+const EMPTY_RECORDS: DataRecord[] = [];
+
+/** SHELL-06 : deux états de source équivalents gardent la même identité (memo des widgets).
+ * Itère sur l'union des clés : un champ ajouté plus tard à DataSourceState est comparé d'office. */
+export function sameDataSourceState(a: DataSourceState, b: DataSourceState): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof DataSourceState>;
+  for (const k of keys) {
+    if (k === "resolvedSource") {
+      if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) return false;
+    } else if (!Object.is(a[k], b[k])) return false;
+  }
+  return true;
 }
 
 export const DatasetsContext = createContext<Record<string, DatasetConfig>>({});
@@ -120,6 +142,7 @@ export function DataProvider({
     }),
   });
 
+  const prevStates = useRef<Record<string, DataSourceState>>({});
   const states: Record<string, DataSourceState> = {};
   sources.forEach((s, i) => {
     const r = results[i];
@@ -136,10 +159,10 @@ export function DataProvider({
         ? true
         : (hasGeometryByCollection[dataset.collectionId] ?? false)
       : false;
-    states[s.id] = {
+    const next: DataSourceState = {
       loading: r.isLoading,
       error: r.isError,
-      records: r.data?.records ?? [],
+      records: r.data?.records ?? EMPTY_RECORDS,
       total: r.data?.total ?? null,
       ...(r.data?.lake ? { lake: r.data.lake } : {}),
       layer: s.layer,
@@ -150,6 +173,11 @@ export function DataProvider({
       resolvedSource: merged,
       hasGeometry,
     };
+    const prev = prevStates.current[s.id];
+    states[s.id] = prev && sameDataSourceState(prev, next) ? prev : next;
+  });
+  useEffect(() => {
+    prevStates.current = states;
   });
 
   return (

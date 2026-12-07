@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-import { Component, type ReactNode } from "react";
-import type { LakeFreshness, Page, RenderMode, Theme, WidgetItem } from "../api/types";
+import { Component, memo, useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
+import type {
+  DataSourceState,
+  LakeFreshness,
+  Page,
+  RenderMode,
+  Theme,
+  WidgetItem,
+} from "../api/types";
 import { formatDateTime } from "../lib/format";
 import type { Breakpoint } from "./grid";
 import { getWidget } from "./registry";
@@ -46,13 +53,14 @@ export function lakeNotice(lake: LakeFreshness | undefined, now = Date.now()): s
   return null;
 }
 
-export function WidgetHost({
+function WidgetBodyImpl({
   item,
   mode,
   pages = [],
   navigate,
   breakpoint,
   theme,
+  data,
 }: {
   item: WidgetItem;
   mode: RenderMode;
@@ -60,17 +68,15 @@ export function WidgetHost({
   navigate?: (pageId: string) => void;
   breakpoint?: Breakpoint;
   theme?: Theme;
+  data: DataSourceState | undefined;
 }) {
-  const states = useDataStates();
   const bus = useActionBus();
   const variables = useVariables();
   const setVariable = useSetVariable();
   const setFilter = useSetFilter();
   const { username } = useAuth();
   const analyticsCtx = useAnalyticsContext();
-  const user = { name: username ?? "" };
-  const dsId = item.props.dataSourceId as string | undefined;
-  const data = dsId ? states[dsId] : undefined;
+  const user = useMemo(() => ({ name: username ?? "" }), [username]);
   const def = getWidget(item.widget);
   if (!def) {
     return (
@@ -130,5 +136,33 @@ export function WidgetHost({
         {notice}
       </p>
     </div>
+  );
+}
+
+// SHELL-06 : le corps n'est re-rendu que si SA source, son item ou un contexte qu'il lit change.
+const WidgetBody = memo(WidgetBodyImpl);
+
+export function WidgetHost(props: {
+  item: WidgetItem;
+  mode: RenderMode;
+  pages?: Page[];
+  navigate?: (pageId: string) => void;
+  breakpoint?: Breakpoint;
+  theme?: Theme;
+}) {
+  const states = useDataStates();
+  const dsId = props.item.props.dataSourceId as string | undefined;
+  // handleNavigate d'AppRenderer change d'identité à chaque rendu : référence stable ici.
+  const navRef = useRef(props.navigate);
+  useEffect(() => {
+    navRef.current = props.navigate;
+  });
+  const stableNavigate = useCallback((pageId: string) => navRef.current?.(pageId), []);
+  return (
+    <WidgetBody
+      {...props}
+      navigate={props.navigate ? stableNavigate : undefined}
+      data={dsId ? states[dsId] : undefined}
+    />
   );
 }
