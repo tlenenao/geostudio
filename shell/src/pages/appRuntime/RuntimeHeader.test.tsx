@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { AuthState } from "../../auth/useAuth";
 import { RuntimeHeader } from "./RuntimeHeader";
@@ -46,4 +46,17 @@ test("sans session : titre et retour seulement", () => {
   expect(screen.queryByRole("button", { name: "Notifications" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Compte" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Poser une question" })).toBeNull();
+});
+
+test("retour : première entrée de session (lien externe) → catalogue, pas navigate(-1)", async () => {
+  render(
+    <MemoryRouter initialEntries={["/apps/1"]}>
+      <Routes>
+        <Route path="/" element={<p>catalogue</p>} />
+        <Route path="/apps/1" element={<RuntimeHeader title="App" />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Retour" }));
+  expect(screen.getByText("catalogue")).toBeVisible();
 });

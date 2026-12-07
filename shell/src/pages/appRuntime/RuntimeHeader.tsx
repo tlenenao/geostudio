@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // UX-06 : la page d'une app est hors AppLayout ; elle porte son propre en-tête minimal.
 import { ArrowLeft } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
 import { AccountMenu } from "../../shell/chrome/AccountMenu";
 import { NotificationBell } from "../../shell/chrome/NotificationBell";
@@ -11,9 +11,12 @@ import "../../i18n/domains/widgets";
 
 export function RuntimeHeader({ title, onAsk }: { title: string; onAsk?: () => void }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { isAuthenticated } = useAuth();
   function back() {
-    if (window.history.length > 1) void navigate(-1);
+    // key "default" = première entrée de la session (onglet ouvert depuis un lien externe) :
+    // `navigate(-1)` quitterait l'application.
+    if (location.key !== "default") void navigate(-1);
     else void navigate(isAuthenticated ? "/" : "/public");
   }
   return (

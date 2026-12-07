@@ -201,3 +201,43 @@ def test_dependency_of_another_tenant_is_never_read_nor_touched(env):
     assert {"type": "item", "id": foreign_id, "reason": "not_found"} in report["skipped"]
     assert all("foreign-col" not in (s["id"]) for s in report["skipped"])
     assert foreign_id not in {t["id"] for t in report["shared"]}
+
+
+def test_non_manager_on_dependencies_gets_not_shareable_without_patches(env):
+    """Gardes réelles, sans patch : propriétaire de l'app seulement, rien d'écrit en dépendance."""
+    from sqlalchemy import text
+
+    client, factory, loaded = env
+    g1 = _mk_group(client, "Équipe")
+    app_id = _app(client, loaded)
+    _share_item(client, app_id, [g1])
+    with factory() as s:
+        alice = get_or_create_user(
+            s,
+            tenant_id=get_or_create_default_tenant(s).id,
+            oidc_sub="a",
+            username="alice",
+            email=None,
+            first_name="",
+            last_name="",
+        )
+        bob = get_or_create_user(
+            s,
+            tenant_id=alice.tenant_id,
+            oidc_sub="b",
+            username="bob",
+            email=None,
+            first_name="",
+            last_name="",
+        )
+        s.execute(text("UPDATE items SET owner_id = :b WHERE id = :i"), {"b": bob.id, "i": app_id})
+        s.commit()
+    client.app.dependency_overrides[get_current_user] = lambda: bob
+    report = client.post(f"/v1/items/{app_id}/sharing/propagate").json()
+    assert report["shared"] == []
+    assert {(x["type"], x["reason"]) for x in report["skipped"]} == {
+        ("item", "not_shareable"),
+        ("collection", "not_shareable"),
+    }
+    client.app.dependency_overrides[get_current_user] = lambda: alice
+    assert client.get(f"/v1/items/{loaded['mapItemId']}/sharing").json()["groups"] == []
