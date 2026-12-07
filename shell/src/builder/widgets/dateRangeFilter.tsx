@@ -7,6 +7,13 @@ import { t } from "../../i18n";
 import { DATE_PRESETS, presetRange } from "./datePresets";
 import "../../i18n/domains/widgets";
 
+const PRESET_KEY = {
+  last7: "widgetDateRangeFilter.presetLast7",
+  last30: "widgetDateRangeFilter.presetLast30",
+  monthToDate: "widgetDateRangeFilter.presetMonthToDate",
+  yearToDate: "widgetDateRangeFilter.presetYearToDate",
+} as const;
+
 export function registerDateRangeFilterWidget(): void {
   registerWidget<WidgetPropsOf<"dateRangeFilter">>({
     type: "dateRangeFilter",
@@ -71,7 +78,7 @@ export function registerDateRangeFilterWidget(): void {
                   update(r.from, r.to);
                 }}
               >
-                {t(`widgetDateRangeFilter.preset.${p}`)}
+                {t(PRESET_KEY[p])}
               </button>
             ))}
           </div>
