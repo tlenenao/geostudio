@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dtoParityViolations } from "./check-dto-parity.mjs";
+import { dtoParityViolations, verifiedTypes } from "./check-dto-parity.mjs";
 
 const base = {
   typeNames: ["Item", "RenderMode", "Job"],
@@ -27,4 +27,13 @@ test("une raison vide pour un type local est refusée", () => {
 test("une entrée qui ne correspond à aucun type est obsolète", () => {
   const [v] = dtoParityViolations({ ...base, pending: ["Job", "Disparu"] });
   assert.match(v, /Disparu : absent de api\/types\.ts/);
+});
+test("un import sans Received<X,/Sent<X, n'est pas une preuve de parité", () => {
+  const src = `import type { A, B } from "./types";\nexport type _A = Received<A, G["A"]>;\nexport type _B = Sent<\n  Other,\n  G["B"]\n>;`;
+  assert.deepEqual(verifiedTypes(src), ["A"]);
+});
+test("le plafond maxPending interdit d'allonger pending", () => {
+  const [v] = dtoParityViolations({ ...base, maxPending: 0 });
+  assert.match(v, /maxPending 0/);
+  assert.deepEqual(dtoParityViolations({ ...base, maxPending: 1 }), []);
 });

@@ -113,5 +113,6 @@
     "VariableType",
     "XlsFormImportResult",
     "XlsFormReportItem"
-  ]
+  ],
+  "maxPending": 100
 }
