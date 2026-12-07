@@ -61,8 +61,32 @@ def _dependencies(session: Session, tenant_id: str, item_id: str) -> tuple[list[
     return items, collections
 
 
-def propagate_sharing(session: Session, *, user: User, item_id: str) -> PropagationReport:
+def propagate_sharing(
+    session: Session,
+    *,
+    user: User,
+    item_id: str,
+    dry_run: bool = False,
+    proposed: Sharing | None = None,
+) -> PropagationReport:
+    """`dry_run` : même calcul, mêmes écritures, puis rollback de toute la transaction — le
+    rapport est exactement celui d'un vrai appel (aperçu du formulaire de partage, une seule
+    source de vérité). `proposed` (dry run seulement) : partage pas encore enregistré de l'app."""
+    if not dry_run:
+        return _propagate(session, user=user, item_id=item_id, proposed=None)
+    try:
+        return _propagate(session, user=user, item_id=item_id, proposed=proposed)
+    finally:
+        # Abandonne aussi les callbacks after-commit enregistrés (jobs/after_commit.py).
+        session.rollback()
+
+
+def _propagate(
+    session: Session, *, user: User, item_id: str, proposed: Sharing | None
+) -> PropagationReport:
     source = get_sharing_service(session, item_id=item_id, user=user)  # lecture + partage exigés
+    if proposed is not None:
+        source = proposed
     can_publish = has_privilege(session, user, Privilege.ITEMS_PUBLISH.value)
     wanted = [g.groupId for g in source.groups]
     items, collections = _dependencies(session, user.tenant_id, item_id)

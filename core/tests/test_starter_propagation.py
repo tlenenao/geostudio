@@ -241,3 +241,37 @@ def test_non_manager_on_dependencies_gets_not_shareable_without_patches(env):
     }
     client.app.dependency_overrides[get_current_user] = lambda: alice
     assert client.get(f"/v1/items/{loaded['mapItemId']}/sharing").json()["groups"] == []
+
+
+# Re-revue finale v0.5-F (I-B) : l'aperçu du formulaire de partage demande au cœur le
+# rapport exact (même fonction), sans rien écrire, pour un partage pas encore enregistré.
+def _audit_count(factory) -> int:
+    from sqlalchemy import func, select
+
+    from app.audit.models import AuditLog
+
+    with factory() as s:
+        return s.scalar(select(func.count()).select_from(AuditLog)) or 0
+
+
+def test_dry_run_reports_exactly_and_writes_nothing(env):
+    client, factory, loaded = env
+    g1 = _mk_group(client, "Équipe")
+    app_id = _app(client, loaded)
+    map_url = f"/v1/items/{loaded['mapItemId']}/sharing"
+    col_url = f"/v1/collections/{loaded['collectionId']}/sharing"
+    before = (client.get(map_url).json(), client.get(col_url).json(), _audit_count(factory))
+
+    proposed = {"public": False, "groups": [{"groupId": g1, "role": "viewer"}]}
+    dry = client.post(f"/v1/items/{app_id}/sharing/propagate?dryRun=true", json=proposed)
+
+    assert dry.status_code == 200, dry.text
+    assert (client.get(map_url).json(), client.get(col_url).json(), _audit_count(factory)) == before
+    assert client.get(f"/v1/items/{app_id}/sharing").json()["groups"] == []
+    _share_item(client, app_id, [g1])
+    real = client.post(f"/v1/items/{app_id}/sharing/propagate").json()
+    assert dry.json() == real
+    assert {(t["type"], t["id"]) for t in real["shared"]} >= {
+        ("item", loaded["mapItemId"]),
+        ("collection", loaded["collectionId"]),
+    }

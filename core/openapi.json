@@ -19376,6 +19376,16 @@
             }
           },
           {
+            "in": "query",
+            "name": "dryRun",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Dryrun",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "header",
             "name": "authorization",
             "required": false,
@@ -19386,6 +19396,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Sharing"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Proposed"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {

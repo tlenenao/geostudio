@@ -11844,7 +11844,9 @@ export interface operations {
     };
     post_propagate_sharing_v1_items__item_id__sharing_propagate_post: {
         parameters: {
-            query?: never;
+            query?: {
+                dryRun?: boolean;
+            };
             header?: {
                 authorization?: string;
             };
@@ -11853,7 +11855,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Sharing"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
