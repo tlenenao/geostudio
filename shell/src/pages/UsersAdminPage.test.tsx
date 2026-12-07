@@ -239,10 +239,17 @@ test("anonymiser un compte depuis sa ligne, après confirmation (j08-006)", asyn
 
 test.each([
   [404, { detail: "user not found in this tenant" }, "Utilisateur introuvable dans ce tenant."],
-  [409, { detail: "user already erased" }, "Ce compte est déjà anonymisé."],
   [
     409,
-    { detail: "cannot erase the last holder of 'admin.users.manage' in this tenant" },
+    { detail: "Utilisateur déjà anonymisé", code: "user_already_erased" },
+    "Ce compte est déjà anonymisé.",
+  ],
+  [
+    409,
+    {
+      detail: "cannot erase the last holder of 'admin.users.manage' in this tenant",
+      code: "anonymization_lockout",
+    },
     "Impossible : ce compte est le dernier titulaire d'un privilège de gestion des utilisateurs ou des rôles.",
   ],
   [

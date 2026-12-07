@@ -2,6 +2,7 @@
 import { Blob as NodeBlob } from "node:buffer";
 import { http, HttpResponse } from "msw";
 import { server } from "../test/msw/server";
+import { ApiError } from "./ApiError";
 import {
   createItemClient,
   FeatureValidationError,
@@ -5205,4 +5206,37 @@ test("getDatasetConfig lit metrics et queryDataSource résout une mesure {metric
     query: { measures: [{ metric: "rec" }] },
   });
   expect(posted!.measures).toEqual([{ field: "montant", agg: "sum", label: "rec" }]);
+});
+
+// Re-revue T10-12 m4 : les jumelles qui reconstruisent ou relaient l'ApiError gardent `code`/quota.
+test.each([
+  ["uploadMapIcon", "https://core.test/v1/map-icons"],
+  ["importXlsForm", "https://core.test/v1/xlsform/import"],
+])("%s keeps the problem+json code and quota", async (method, url) => {
+  server.use(
+    http.post(url, () =>
+      HttpResponse.json(
+        {
+          type: "quota-exceeded",
+          title: "Quota",
+          status: 413,
+          detail: "quota dépassé",
+          code: "quota_exceeded",
+          quota: "storage",
+          current: 2,
+          limit: 1,
+        },
+        { status: 413, headers: { "Content-Type": "application/problem+json" } },
+      ),
+    ),
+  );
+  const client = makeClient("abc") as unknown as Record<
+    string,
+    (...a: unknown[]) => Promise<unknown>
+  >;
+  const file = new File(["x"], "f.png", { type: "image/png" });
+  const error = await client[method](file, "Logo", "generic").catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(ApiError);
+  expect((error as ApiError).code).toBe("quota_exceeded");
+  expect((error as ApiError).quota).toEqual({ kind: "storage", current: 2, limit: 1 });
 });

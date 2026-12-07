@@ -12,7 +12,6 @@ import type {
   XlsFormImportResult,
 } from "../types";
 import type { ItemClientBase } from "../base";
-import { ApiError } from "../ApiError";
 import { FeatureValidationError, parseErrorResponse } from "../base";
 
 async function requestFeatureWrite<T>(
@@ -167,8 +166,7 @@ export function createFeaturesMethods(base: ItemClientBase): FeaturesMethods {
       form.append("file", file);
       const res = await authFetch(`${coreUrl}/xlsform/import`, { method: "POST", body: form });
       if (!res.ok) {
-        const e = await parseErrorResponse(res);
-        throw new ApiError(e.status, { title: e.title, detail: e.detail, errors: e.errors });
+        throw await parseErrorResponse(res); // code/quota conservés (re-revue T10-12 m4)
       }
       return (await res.json()) as XlsFormImportResult;
     },
