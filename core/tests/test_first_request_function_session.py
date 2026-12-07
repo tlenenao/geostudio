@@ -57,6 +57,7 @@ def test_delete_extension_on_the_first_request_of_a_new_admin(client, core_db):
         "tag": "gauge-extension-widget",
         "label": "Jauge",
         "moduleUrl": "https://example.com/gauge.js",
+        "integrity": "sha384-" + "A" * 64,
         "props": [],
         "defaultSize": {"w": 2, "h": 2},
     }
