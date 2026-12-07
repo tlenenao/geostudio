@@ -3,7 +3,7 @@
 
 import pytest
 
-from app.db import init_db, make_engine, make_session_factory
+from app.db import make_engine, make_session_factory
 from app.main import create_app
 from app.roles.repository import get_role
 from app.tenants.repository import get_or_create_default_tenant
@@ -11,9 +11,8 @@ from app.users.repository import default_role_slug, get_or_create_user
 
 
 @pytest.fixture()
-def session():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
-    init_db(engine)
+def session(core_db):
+    engine = make_engine(core_db)
     with make_session_factory(engine)() as s:
         yield s
     engine.dispose()

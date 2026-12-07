@@ -15,9 +15,9 @@ from app.users.models import User
 from app.users.repository import get_or_create_user, set_user_role
 
 
-def _make_app(monkeypatch, *, etl_enabled: bool):
+def _make_app(core_db, monkeypatch, *, etl_enabled: bool):
     monkeypatch.setenv("CORE_ETL_ENABLED", "true" if etl_enabled else "false")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -48,8 +48,8 @@ def _make_app(monkeypatch, *, etl_enabled: bool):
     return client
 
 
-def test_pipelines_routes_absent_when_disabled(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=False)
+def test_pipelines_routes_absent_when_disabled(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=False)
     assert client.get("/v1/pipelines/ops").status_code == 404
     assert client.post("/v1/pipelines/does-not-exist/run").status_code == 404
     # GAP-24, SP-53 : le routeur entier (y compris /trigger, sans
@@ -59,8 +59,8 @@ def test_pipelines_routes_absent_when_disabled(monkeypatch):
     assert client.get("/v1/pipelines/does-not-exist/webhook-tokens").status_code == 404
 
 
-def test_get_pipelines_ops_returns_all_exposed_ops(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_get_pipelines_ops_returns_all_exposed_ops(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     response = client.get("/v1/pipelines/ops")
     assert response.status_code == 200
     body = response.json()
@@ -80,7 +80,7 @@ def test_get_pipelines_ops_returns_all_exposed_ops(monkeypatch):
     # dédiée — décision tranchée en Task 27 (cf. CHANGELOG.md, section Removed).
     # (reader.file/writer.file restent hors catalogue tant que
     # CORE_PIPELINE_FILE_IO_ENABLED est éteint, reader.raster/transform.zonalStats tant que
-    # CORE_RASTER_ENABLED est éteint : registre socle à 71, route à 67). Ops des modules
+    # CORE_RASTER_ENABLED est éteint : registre socle à 68, route à 64). Ops des modules
     # de voie FME (LANE_OPS) : testées par voie, hors de cette liste figée.
     from app.pipelines.ops.contracts import LANE_OPS
 
@@ -101,12 +101,9 @@ def test_get_pipelines_ops_returns_all_exposed_ops(monkeypatch):
         "writer.dataset",
         "reader.connector.rest",
         "reader.connector.postgres",
-        "reader.connector.snowflake",
-        "reader.connector.bigquery",
         "reader.connector.mssql",
         "reader.connector.blob",
         "reader.connector.oracle",
-        "reader.connector.databricks",
         "transform.merge",
         "transform.swapCoordinates",
         "transform.translateGeometry",
@@ -166,7 +163,7 @@ def test_get_pipelines_ops_returns_all_exposed_ops(monkeypatch):
     assert body["reader.collection"]["acceptsSecondaryInput"] is False
 
 
-def test_run_route_refuses_a_writer_dataset_pipeline_without_data_manage(monkeypatch):
+def test_run_route_refuses_a_writer_dataset_pipeline_without_data_manage(core_db, monkeypatch):
     # SP-42, revue des lots de correctifs 2/3bis (point 2, Important) :
     # POST /pipelines/{id}/run n'exigeait que `write` sur l'item pipeline —
     # jamais data.manage — alors qu'un nœud writer.dataset (runtime.py)
@@ -181,7 +178,7 @@ def test_run_route_refuses_a_writer_dataset_pipeline_without_data_manage(monkeyp
     # La config est créée directement via le repository (pas via
     # POST /configs, qui refuserait déjà la création elle-même : ce test
     # cible /run, pas la création).
-    client = _make_app(monkeypatch, etl_enabled=True)
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     tenant = client.tenant
     Session = client.session_factory  # type: ignore[attr-defined]
 
@@ -276,8 +273,8 @@ def test_run_route_refuses_a_writer_dataset_pipeline_without_data_manage(monkeyp
     assert response.status_code == 403, response.text
 
 
-def test_run_route_defers_job_and_returns_run_id(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_run_route_defers_job_and_returns_run_id(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     deferred = {}
 
     def fake_deferrer(run_id, tenant_id):
@@ -327,8 +324,8 @@ def test_run_route_defers_job_and_returns_run_id(monkeypatch):
     assert response.status_code == 404
 
 
-def test_preview_route_rejects_unknown_pipeline(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_preview_route_rejects_unknown_pipeline(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     response = client.post("/v1/pipelines/does-not-exist/preview?upTo=r1")
     assert response.status_code == 404
 
@@ -377,8 +374,8 @@ def _seed_preview_pipeline(client):
         return item.id
 
 
-def test_preview_route_uses_the_persisted_config_when_no_body_is_sent(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_preview_route_uses_the_persisted_config_when_no_body_is_sent(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_preview_pipeline(client)
     captured = {}
 
@@ -392,8 +389,8 @@ def test_preview_route_uses_the_persisted_config_when_no_body_is_sent(monkeypatc
     assert captured["collectionId"] == "x"
 
 
-def test_preview_route_uses_the_request_body_pipeline_when_provided(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_preview_route_uses_the_request_body_pipeline_when_provided(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_preview_pipeline(client)
     captured = {}
 
@@ -424,7 +421,7 @@ def test_preview_route_uses_the_request_body_pipeline_when_provided(monkeypatch)
     assert captured["collectionId"] == "y"
 
 
-def test_preview_route_forbidden_for_read_only_shared_user(monkeypatch):
+def test_preview_route_forbidden_for_read_only_shared_user(core_db, monkeypatch):
     # I1, final review: preview requires action="write" (not "read") because
     # the route accepts an arbitrary draft graph body and connector secrets
     # are tenant-scoped, not pipeline-scoped — a read-only-shared user must
@@ -432,7 +429,7 @@ def test_preview_route_forbidden_for_read_only_shared_user(monkeypatch):
     # test_items_routes.py::test_patch_item_by_group_viewer_returns_403.
     from app.sharing.models import Group, GroupMember, ItemShare
 
-    client = _make_app(monkeypatch, etl_enabled=True)
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_preview_pipeline(client)
     with client.session_factory() as session:
         bob = get_or_create_user(
@@ -565,19 +562,19 @@ def _demote_owner_to_reader(client):
     client.app.dependency_overrides[get_current_user_optional] = lambda: demoted
 
 
-def test_post_webhook_tokens_requires_automation_secrets_manage_privilege(monkeypatch):
+def test_post_webhook_tokens_requires_automation_secrets_manage_privilege(core_db, monkeypatch):
     # SP-47 (déjà fusionné sur dev) a donné automation.secrets.manage au
     # rôle Créateur (défaut de _make_app) — reader (zéro privilège) est
     # désormais le témoin correct pour « ne porte pas ce privilège ».
-    client = _make_app(monkeypatch, etl_enabled=True)
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     _demote_owner_to_reader(client)
     response = client.post(f"/v1/pipelines/{item_id}/webhook-tokens")
     assert response.status_code == 403
 
 
-def test_post_webhook_tokens_returns_cleartext_token_once(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_post_webhook_tokens_returns_cleartext_token_once(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     _promote_owner_to_admin(client)
 
@@ -588,8 +585,8 @@ def test_post_webhook_tokens_returns_cleartext_token_once(monkeypatch):
     assert "id" in body and "createdAt" in body
 
 
-def test_get_webhook_tokens_never_returns_token_or_hash(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_get_webhook_tokens_never_returns_token_or_hash(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     _promote_owner_to_admin(client)
     client.post(f"/v1/pipelines/{item_id}/webhook-tokens")
@@ -604,8 +601,8 @@ def test_get_webhook_tokens_never_returns_token_or_hash(monkeypatch):
         assert set(row) == {"id", "createdAt", "lastUsedAt"}
 
 
-def test_delete_webhook_token_route_revokes_it(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_delete_webhook_token_route_revokes_it(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     _promote_owner_to_admin(client)
     created = client.post(f"/v1/pipelines/{item_id}/webhook-tokens").json()
@@ -617,17 +614,17 @@ def test_delete_webhook_token_route_revokes_it(monkeypatch):
     assert list_response.json() == []
 
 
-def test_trigger_route_has_no_get_current_user_dependency(monkeypatch):
+def test_trigger_route_has_no_get_current_user_dependency(core_db, monkeypatch):
     # Sans en-tête Authorization du tout : 401, jamais une redirection OIDC
     # (cette route est la seule du dépôt sans Depends(get_current_user)).
-    client = _make_app(monkeypatch, etl_enabled=True)
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     response = client.post(f"/v1/pipelines/{item_id}/trigger")
     assert response.status_code == 401
 
 
-def test_trigger_route_runs_the_pipeline_with_a_valid_token(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_trigger_route_runs_the_pipeline_with_a_valid_token(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     _promote_owner_to_admin(client)
     raw_token = client.post(f"/v1/pipelines/{item_id}/webhook-tokens").json()["token"]
@@ -650,8 +647,8 @@ def test_trigger_route_runs_the_pipeline_with_a_valid_token(monkeypatch):
     assert deferred["run_id"] == response.json()["runId"]
 
 
-def test_trigger_route_rejects_a_revoked_token(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_trigger_route_rejects_a_revoked_token(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     _promote_owner_to_admin(client)
     created = client.post(f"/v1/pipelines/{item_id}/webhook-tokens").json()
@@ -663,8 +660,8 @@ def test_trigger_route_rejects_a_revoked_token(monkeypatch):
     assert response.status_code == 404
 
 
-def test_trigger_route_rejects_a_token_scoped_to_a_different_pipeline(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_trigger_route_rejects_a_token_scoped_to_a_different_pipeline(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     other_item_id = _seed_webhook_pipeline(client)
     _promote_owner_to_admin(client)
@@ -676,16 +673,16 @@ def test_trigger_route_rejects_a_token_scoped_to_a_different_pipeline(monkeypatc
     assert response.status_code == 404
 
 
-def test_list_runs_route_rejects_unknown_pipeline(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_list_runs_route_rejects_unknown_pipeline(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     response = client.get("/v1/pipelines/does-not-exist/runs")
     assert response.status_code == 404
 
 
-def test_list_pipeline_runs_accepts_limit_and_offset(monkeypatch):
+def test_list_pipeline_runs_accepts_limit_and_offset(core_db, monkeypatch):
     from app.pipelines import repository as pipelines_repo
 
-    client = _make_app(monkeypatch, etl_enabled=True)
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     Session = client.session_factory  # type: ignore[attr-defined]
     tenant = client.tenant  # type: ignore[attr-defined]
@@ -702,8 +699,8 @@ def test_list_pipeline_runs_accepts_limit_and_offset(monkeypatch):
     assert len(resp2.json()) == 1
 
 
-def test_next_run_route_computes_the_next_occurrence(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_next_run_route_computes_the_next_occurrence(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     response = client.get("/v1/pipelines/next-run?cron=0+2+*+*+*")
     assert response.status_code == 200
     body = response.json()
@@ -714,37 +711,37 @@ def test_next_run_route_computes_the_next_occurrence(monkeypatch):
     assert next_run > datetime.now(UTC)
 
 
-def test_next_run_route_rejects_an_invalid_cron_expression(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_next_run_route_rejects_an_invalid_cron_expression(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     response = client.get("/v1/pipelines/next-run?cron=not-a-cron")
     assert response.status_code == 400
 
 
-def test_next_run_route_rejects_a_syntactically_valid_but_unreachable_cron(monkeypatch):
+def test_next_run_route_rejects_a_syntactically_valid_but_unreachable_cron(core_db, monkeypatch):
     # "0 0 30 2 *" (Feb 30th) passes croniter.is_valid() but has no future
     # occurrence: get_next() raises CroniterBadDateError, which must not
     # surface as an unhandled 500 (I4, final review).
-    client = _make_app(monkeypatch, etl_enabled=True)
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     response = client.get("/v1/pipelines/next-run?cron=0+0+30+2+*")
     assert response.status_code == 400
 
 
-def test_next_run_route_absent_when_etl_disabled(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=False)
+def test_next_run_route_absent_when_etl_disabled(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=False)
     assert client.get("/v1/pipelines/next-run?cron=0+2+*+*+*").status_code == 404
 
 
-def test_next_run_route_rejects_a_six_field_cron(monkeypatch):
+def test_next_run_route_rejects_a_six_field_cron(core_db, monkeypatch):
     # j06b-012 : même règle que l'enregistrement (5 champs exactement).
-    client = _make_app(monkeypatch, etl_enabled=True)
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     assert client.get("/v1/pipelines/next-run?cron=*+*+*+*+*+*").status_code == 400
 
 
-def test_cancel_run_route_queued_then_conflict_when_terminal(monkeypatch):
+def test_cancel_run_route_queued_then_conflict_when_terminal(core_db, monkeypatch):
     # t03b-009
     from app.pipelines import repository as pipelines_repo
 
-    client = _make_app(monkeypatch, etl_enabled=True)
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     Session = client.session_factory  # type: ignore[attr-defined]
     with Session() as s:
@@ -781,7 +778,7 @@ def test_cancel_run_route_queued_then_conflict_when_terminal(monkeypatch):
     assert client.post(f"/v1/pipelines/{item_id}/runs/nope/cancel").status_code == 404
 
 
-def test_cancel_run_route_409_without_audit_when_run_finishes_during_cancel(monkeypatch):
+def test_cancel_run_route_409_without_audit_when_run_finishes_during_cancel(core_db, monkeypatch):
     # Course : le run passe succeeded entre la lecture et l'UPDATE conditionnel
     # de request_cancel -> 409 et aucune entrée d'audit « pipeline.run.cancel ».
     from sqlalchemy import select
@@ -789,7 +786,7 @@ def test_cancel_run_route_409_without_audit_when_run_finishes_during_cancel(monk
     from app.audit.models import AuditLog
     from app.pipelines import repository as pipelines_repo
 
-    client = _make_app(monkeypatch, etl_enabled=True)
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     Session = client.session_factory  # type: ignore[attr-defined]
     with Session() as s:
@@ -819,14 +816,14 @@ def test_cancel_run_route_409_without_audit_when_run_finishes_during_cancel(monk
         assert audits == []
 
 
-def test_preview_route_maps_degenerate_op_input_to_400(monkeypatch):
+def test_preview_route_maps_degenerate_op_input_to_400(core_db, monkeypatch):
     # REV-196 : une op `execute` qui reçoit une entrée inadaptée (polygone passé à
     # `transform.triangulate`) lève PipelineRuntimeError -> 400 explicite, plus de 500.
     import duckdb
 
     from app.pipelines.ops.execute import _execute_triangulate
 
-    client = _make_app(monkeypatch, etl_enabled=True)
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_preview_pipeline(client)
 
     def fake_preview_pipeline(**kwargs):
@@ -855,11 +852,11 @@ def _defer_collector(client):
     return deferred
 
 
-def test_second_run_while_one_is_active_is_409_then_allowed_once_terminal(monkeypatch):
+def test_second_run_while_one_is_active_is_409_then_allowed_once_terminal(core_db, monkeypatch):
     """REV-310 : pas de second run tant qu'un run queued/running existe."""
     from app.pipelines import repository as pipelines_repo
 
-    client = _make_app(monkeypatch, etl_enabled=True)
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     deferred = _defer_collector(client)
 
@@ -882,13 +879,13 @@ def test_second_run_while_one_is_active_is_409_then_allowed_once_terminal(monkey
     assert client.post(f"/v1/pipelines/{item_id}/run").status_code == 202
 
 
-def test_stale_active_run_does_not_block_a_new_run(monkeypatch):
+def test_stale_active_run_does_not_block_a_new_run(core_db, monkeypatch):
     """REV-310 : un run périmé (planté, plus vieux que le seuil de reprise) est ignoré."""
     from datetime import UTC, datetime, timedelta
 
     from app.pipelines import repository as pipelines_repo
 
-    client = _make_app(monkeypatch, etl_enabled=True)
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     _defer_collector(client)
     Session = client.session_factory  # type: ignore[attr-defined]
@@ -903,9 +900,9 @@ def test_stale_active_run_does_not_block_a_new_run(monkeypatch):
     assert client.post(f"/v1/pipelines/{item_id}/run").status_code == 202
 
 
-def test_webhook_trigger_is_409_while_a_run_is_active(monkeypatch):
+def test_webhook_trigger_is_409_while_a_run_is_active(core_db, monkeypatch):
     """REV-310 (jumelle) : /trigger passe par le même service que /run."""
-    client = _make_app(monkeypatch, etl_enabled=True)
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     _promote_owner_to_admin(client)
     raw_token = client.post(f"/v1/pipelines/{item_id}/webhook-tokens").json()["token"]
@@ -916,12 +913,12 @@ def test_webhook_trigger_is_409_while_a_run_is_active(monkeypatch):
     assert client.post(f"/v1/pipelines/{item_id}/run").status_code == 409
 
 
-def test_run_history_hides_lake_lag_from_non_operators(monkeypatch):
+def test_run_history_hides_lake_lag_from_non_operators(core_db, monkeypatch):
     """DATA-03 (revue T19) : un run lancé par un exploitant persiste `lakeLagBytes` ;
     la lecture ne le rend qu'à un lecteur `settings.instance.manage`."""
     from app.pipelines import repository as pipelines_repo
 
-    client = _make_app(monkeypatch, etl_enabled=True)
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     Session = client.session_factory  # type: ignore[attr-defined]
     tenant = client.tenant  # type: ignore[attr-defined]

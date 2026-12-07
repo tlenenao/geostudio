@@ -14,8 +14,8 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _make_session():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _make_session(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     return make_session_factory(engine)
 
@@ -46,8 +46,8 @@ def _seed_due_rule(session, *, tenant_id, owner_id):
     return item.id
 
 
-def test_sweep_defers_evaluate_alert_task_for_a_due_rule(monkeypatch):
-    Session = _make_session()
+def test_sweep_defers_evaluate_alert_task_for_a_due_rule(core_db, monkeypatch):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -80,8 +80,8 @@ def test_sweep_defers_evaluate_alert_task_for_a_due_rule(monkeypatch):
         assert evaluation.id == deferred[0]["evaluation_id"]
 
 
-def test_sweep_defers_nothing_when_no_rule_is_due(monkeypatch):
-    Session = _make_session()
+def test_sweep_defers_nothing_when_no_rule_is_due(core_db, monkeypatch):
+    Session = _make_session(core_db)
     deferred = []
     monkeypatch.setattr(alert_jobs.evaluate_alert_task, "defer", lambda **kw: deferred.append(kw))
     monkeypatch.setattr(alert_jobs, "_session_factory", lambda: Session)
@@ -92,8 +92,8 @@ def test_sweep_defers_nothing_when_no_rule_is_due(monkeypatch):
     assert deferred == []
 
 
-def test_sweep_short_circuits_in_read_only_mode(monkeypatch):
-    Session = _make_session()
+def test_sweep_short_circuits_in_read_only_mode(core_db, monkeypatch):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -118,10 +118,10 @@ def test_sweep_short_circuits_in_read_only_mode(monkeypatch):
     assert deferred == []
 
 
-def test_sweep_commits_evaluation_before_deferring(monkeypatch, tmp_path):
+def test_sweep_commits_evaluation_before_deferring(core_db, monkeypatch):
     # Same rationale as test_pipeline_sweep.py::test_sweep_commits_run_before_deferring —
-    # two distinct sqlite file-backed engines for real transactional isolation.
-    db_url = f"sqlite+pysqlite:///{tmp_path / 'alert_sweep.db'}"
+    # two distinct engines on the same database for real transactional isolation.
+    db_url = core_db
     main_engine = make_engine(db_url)
     init_db(main_engine)
     Session = make_session_factory(main_engine)
@@ -161,7 +161,7 @@ def test_sweep_commits_evaluation_before_deferring(monkeypatch, tmp_path):
     assert seen_from_separate_session == [True]
 
 
-def test_previous_terminal_state_skips_stuck_pending_rows_after_reclaim():
+def test_previous_terminal_state_skips_stuck_pending_rows_after_reclaim(core_db):
     # Regression for SP-16b Task 9's remaining bug: list_due_rules reclaims a
     # "pending" evaluation stuck for > _PENDING_RECLAIM_MINUTES (worker crash,
     # restart loop) and creates a fresh one. evaluate_alert_task's history
@@ -172,7 +172,7 @@ def test_previous_terminal_state_skips_stuck_pending_rows_after_reclaim():
     # re-notification even though the rule's real state (firing) never
     # changed. _previous_terminal_state must walk past BOTH pending rows and
     # land on the real "firing" evaluation underneath.
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(

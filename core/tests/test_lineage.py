@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """ARC4-F15 : lineage et vue d'impact — graphe dérivé des configs, filtré par visibilité.
-Base sqlite en mémoire (config insérées brutes : le parcours est sur le JSON stocké)."""
+Base PostGIS de test (core_db) (config insérées brutes : le parcours est sur le JSON stocké)."""
 
 import json
 import uuid
@@ -24,8 +24,8 @@ from app.users.repository import get_or_create_user, set_user_role
 
 
 @pytest.fixture()
-def world():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def world(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:

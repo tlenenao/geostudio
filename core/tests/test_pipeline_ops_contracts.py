@@ -65,11 +65,8 @@ def test_operations_registry_has_exactly_the_known_ops():
         "writer.dataset",
         "reader.connector.rest",
         "reader.connector.postgres",
-        "reader.connector.snowflake",
-        "reader.connector.bigquery",
         "reader.connector.mssql",
         "reader.connector.oracle",
-        "reader.connector.databricks",
         "reader.connector.blob",
         "transform.merge",
         "transform.swapCoordinates",
@@ -130,11 +127,8 @@ def test_connector_and_writer_ops_are_not_classified_by_engine():
         "reader.collection",
         "reader.connector.rest",
         "reader.connector.postgres",
-        "reader.connector.snowflake",
-        "reader.connector.bigquery",
         "reader.connector.mssql",
         "reader.connector.oracle",
-        "reader.connector.databricks",
         "reader.connector.blob",
         "writer.collection",
         "writer.export",
@@ -175,11 +169,11 @@ def test_ops_catalog_never_exposes_the_exchange_field():
         assert set(entry) == {"kind", "paramsSchema", "acceptsSecondaryInput", "experimental"}, op
 
 
-def test_operations_registry_has_71_base_entries_plus_lane_contracts():
+def test_operations_registry_has_68_base_entries_plus_lane_contracts():
     from app.pipelines.ops.contracts import _BASE_OPERATIONS, LANE_MODULES, OPERATIONS
 
-    assert len(_BASE_OPERATIONS) == 71
-    assert len(OPERATIONS) == 71 + sum(len(lane.CONTRACTS) for lane in LANE_MODULES)
+    assert len(_BASE_OPERATIONS) == 68
+    assert len(OPERATIONS) == 68 + sum(len(lane.CONTRACTS) for lane in LANE_MODULES)
 
 
 def test_lane_aggregation_refuses_a_duplicate_op():

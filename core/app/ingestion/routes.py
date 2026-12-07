@@ -92,7 +92,7 @@ def _check_upload_key(user: User, key: str) -> None:
 def presign_upload(
     body: PresignRequest,
     user: User = Depends(get_current_user),
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_session, scope="function"),
     s3=Depends(get_s3_client),
     bucket: str = Depends(get_uploads_bucket),
 ) -> PresignResponse:
@@ -111,7 +111,7 @@ def presign_upload(
 def inspect_upload(
     body: InspectRequest,
     user: User = Depends(get_current_user),
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_session, scope="function"),
     s3=Depends(get_s3_client),
     bucket: str = Depends(get_uploads_bucket),
 ) -> InspectResponse:

@@ -31,8 +31,8 @@ def _user(s, tenant_id, sub, **kw):
 
 
 @pytest.fixture()
-def env():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def env(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     factory = make_session_factory(engine)
     with factory() as s:

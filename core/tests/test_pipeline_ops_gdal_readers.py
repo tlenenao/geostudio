@@ -20,11 +20,11 @@ from app.configs.schemas import PipelinePayload
 from app.pipelines import egress as pipelines_egress
 from app.pipelines import runtime
 from app.pipelines.errors import PipelineRuntimeError
-from app.pipelines.ops import readers2 as r2
+from app.pipelines.ops import gdal_readers as r2
 from app.pipelines.ops.contracts import OPERATIONS, ops_catalog
-from tests.test_pipeline_ops_raster2 import env  # noqa: F401
-from tests.test_pipeline_ops_raster2 import rows as rrows
-from tests.test_pipeline_ops_raster2 import run as rrun
+from tests.test_pipeline_ops_raster_processing import env  # noqa: F401
+from tests.test_pipeline_ops_raster_processing import rows as rrows
+from tests.test_pipeline_ops_raster_processing import run as rrun
 
 LANE_OPS = {
     "reader.netcdf", "reader.erdasImagine", "reader.jpeg2000", "reader.grib",

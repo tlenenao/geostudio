@@ -61,7 +61,6 @@ class Submission(Base):
             "client_op_id",
             unique=True,
             postgresql_where=text("client_op_id IS NOT NULL"),
-            sqlite_where=text("client_op_id IS NOT NULL"),
         ),
     )
 

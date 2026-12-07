@@ -32,9 +32,8 @@ from sqlalchemy.orm import Session
 
 
 def quote_ident(session: Session, identifier: str) -> str:
-    """Quote un identifiant pour le dialecte réel de `session` (PostgreSQL en
-    production, SQLite en test) via le preparer SQLAlchemy — ne quote que si
-    le dialecte l'exige."""
+    """Quote un identifiant PostgreSQL via le preparer SQLAlchemy de `session` —
+    ne quote que si nécessaire."""
     return session.get_bind().dialect.identifier_preparer.quote(identifier)
 
 

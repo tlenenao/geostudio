@@ -32,7 +32,6 @@ class PipelineRun(Base):
             "idempotency_key",
             unique=True,
             postgresql_where=sa.text("idempotency_key IS NOT NULL"),
-            sqlite_where=sa.text("idempotency_key IS NOT NULL"),
         ),
     )
 

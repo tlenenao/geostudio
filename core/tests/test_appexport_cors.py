@@ -1,7 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+
+
+@pytest.fixture(autouse=True)
+def _db(core_db):
+    """CORE-05 : create_app() exige une base PostgreSQL."""
 
 
 def test_cors_header_present_on_matched_path_when_enabled(monkeypatch):

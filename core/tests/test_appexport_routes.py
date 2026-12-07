@@ -31,9 +31,9 @@ def _fake_deferrer():
 
 
 @pytest.fixture()
-def env(monkeypatch):
+def env(core_db, monkeypatch):
     monkeypatch.setenv("CORE_APPEXPORT_ENABLED", "true")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:

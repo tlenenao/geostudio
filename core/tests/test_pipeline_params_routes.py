@@ -54,8 +54,8 @@ def _seed(client, parameters):
 _PARAMS = [{"name": "suffix", "type": "string", "required": True}]
 
 
-def test_run_with_missing_required_param_is_422_and_defers_nothing(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_run_with_missing_required_param_is_422_and_defers_nothing(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed(client, _PARAMS)
     client.app.dependency_overrides[pipelines_routes.get_task_deferrer] = lambda: (
         lambda *_: (_ for _ in ()).throw(AssertionError("deferred"))
@@ -69,8 +69,8 @@ def test_run_with_missing_required_param_is_422_and_defers_nothing(monkeypatch):
     assert r.status_code == 422  # non déclaré
 
 
-def test_run_historizes_params(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_run_historizes_params(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed(client, _PARAMS)
     client.app.dependency_overrides[pipelines_routes.get_task_deferrer] = lambda: lambda *_: None
     r = client.post(f"/v1/pipelines/{item_id}/run", json={"params": {"suffix": "a'b"}})
@@ -79,8 +79,8 @@ def test_run_historizes_params(monkeypatch):
     assert runs[0]["params"] == {"suffix": "a'b"}
 
 
-def test_trigger_webhook_accepts_params(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_trigger_webhook_accepts_params(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed(client, _PARAMS)
     _promote_owner_to_admin(client)
     token = client.post(f"/v1/pipelines/{item_id}/webhook-tokens").json()["token"]
@@ -92,10 +92,10 @@ def test_trigger_webhook_accepts_params(monkeypatch):
     assert client.get(f"/v1/pipelines/{item_id}/runs").json()[0]["params"] == {"suffix": "z"}
 
 
-def test_reader_state_routes_list_and_reset(monkeypatch):
+def test_reader_state_routes_list_and_reset(core_db, monkeypatch):
     from app.pipelines import repository as pipelines_repo
 
-    client = _make_app(monkeypatch, etl_enabled=True)
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed(client, _PARAMS)
     with client.session_factory() as s:
         pipelines_repo.upsert_reader_states(
@@ -116,10 +116,10 @@ def test_reader_state_routes_list_and_reset(monkeypatch):
     assert client.get(f"/v1/pipelines/{item_id}/reader-state").json() == []
 
 
-def test_retry_route_404_unknown_409_not_failed_and_202_failed(monkeypatch):
+def test_retry_route_404_unknown_409_not_failed_and_202_failed(core_db, monkeypatch):
     from app.pipelines import repository as pipelines_repo
 
-    client = _make_app(monkeypatch, etl_enabled=True)
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed(client, _PARAMS)
     deferred = []
     client.app.dependency_overrides[pipelines_routes.get_task_deferrer] = lambda: (

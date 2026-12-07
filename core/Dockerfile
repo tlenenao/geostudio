@@ -47,7 +47,10 @@ COPY pyproject.toml uv.lock ./
 # premier import manquant) — une seule source de vérité désormais.
 # P01.02 : versions figées par uv.lock (la CI teste ce même lockfile) — sans lui
 # l'image résolvait la dernière version de chaque dépendance (j03-018).
-RUN uv export --frozen --no-dev --no-hashes --no-emit-project -o /tmp/requirements.txt \
+# CORE-07 : pilotes des op expérimentales hors image par défaut. Image « connecteurs » :
+# docker build --build-arg CORE_EXTRAS=connectors core/
+ARG CORE_EXTRAS=""
+RUN uv export --frozen --no-dev --no-hashes --no-emit-project ${CORE_EXTRAS:+--extra $CORE_EXTRAS} -o /tmp/requirements.txt \
   && uv pip install --system --no-cache -r /tmp/requirements.txt
 
 # Pré-installe les extensions DuckDB httpfs/spatial (SP-11b, module

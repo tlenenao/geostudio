@@ -40,14 +40,14 @@ def seen(monkeypatch):
 
 
 @pytest.fixture()
-def actor(tmp_path):
+def actor(core_db, tmp_path):
     """Résolveur adossé à une vraie base : l'acteur du run (rôle par défaut, analytics.view)."""
     from app.db import init_db, make_engine, make_session_factory
     from app.pipelines.connector_runtime import PostgresSecretResolver
     from app.tenants.repository import get_or_create_default_tenant
     from app.users.repository import get_or_create_user
 
-    engine = make_engine(f"sqlite+pysqlite:///{tmp_path / 'ops.db'}")
+    engine = make_engine(core_db)
     init_db(engine)
     session = make_session_factory(engine)()
     tenant = get_or_create_default_tenant(session)

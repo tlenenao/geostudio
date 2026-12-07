@@ -40,8 +40,7 @@ SessionFactory = sessionmaker[Session]
 def session_factory() -> SessionFactory:
     """Identique aux 5 `_session_factory()` d'origine (reports/pipelines/
     appexport/export/alerts jobs.py) : engine + session factory depuis
-    `DATABASE_URL`, repli SQLite mémoire pour ne jamais casser la collecte
-    pytest sur un process qui n'a jamais défini cette variable."""
+    `DATABASE_URL` (RuntimeError si absente, jamais de repli)."""
     return _engine_session_factory()
 
 

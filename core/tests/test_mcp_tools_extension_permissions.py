@@ -11,14 +11,12 @@ from tests.test_mcp_tools_create import call_tool, call_tool_expecting_error  # 
 
 
 @pytest.fixture()
-def app_client(monkeypatch, tmp_path):
+def app_client(core_db, monkeypatch, tmp_path):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.setenv("CORE_BASE_URL", "http://localhost:8200")
-    # Same rationale as test_mcp_tools_configs.py's app_client: the MCP tools
-    # close over create_app()'s own engine, so the fixture and the app must
-    # share the same on-disk sqlite file rather than two disconnected
-    # ":memory:" databases.
-    db_url = f"sqlite+pysqlite:///{tmp_path / 'test.db'}"
+    # create_app() construit son propre moteur depuis DATABASE_URL : la fixture et
+    # l'app partagent la même base de test (core_db).
+    db_url = core_db
     monkeypatch.setenv("DATABASE_URL", db_url)
     engine = make_engine(db_url)
     init_db(engine)

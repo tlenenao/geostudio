@@ -12,13 +12,13 @@ from botocore.exceptions import HTTPClientError
 
 from app.pipelines.egress import (
     EgressBlockedError,
-    PinnedAioResolver,
     assert_dsn_egress_allowed,
     assert_egress_allowed,
     build_guarded_session,
     dsn_pin_connect_args,
     pin_dsn_host,
 )
+from app.pipelines.egress_aio import PinnedAioResolver
 
 
 @pytest.mark.parametrize(

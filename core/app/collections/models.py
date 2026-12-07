@@ -49,13 +49,10 @@ class Collection(Base):
     # [{"key": str, "label": str}] — champs `attachment` déclarés (chantier
     # 4.12) ; pas de colonne SQL réelle par champ, cf.
     # docs/superpowers/specs/2026-09-04-sp40-pieces-jointes-design.md §3.1.
-    # server_default="[]" en chaîne nue (comme la migration 0032) : un
-    # sa.text() casté ("'[]'::json") évite bien le piège de comparaison
-    # décrit dans test_model_alembic_parity.py mais casse le DDL
-    # CREATE TABLE émis sur SQLite par les tests unitaires du reste du
-    # dépôt (le cast "::json" n'existe pas en SQL SQLite). Le contournement
-    # du piège vit désormais uniquement côté test (comparateur JSON dédié),
-    # pas ici — cf. _compare_server_default dans
+    # server_default="[]" en chaîne nue (comme la migration 0032). Le
+    # contournement du piège de comparaison décrit dans
+    # test_model_alembic_parity.py vit uniquement côté test (comparateur JSON
+    # dédié), pas ici — cf. _compare_server_default dans
     # tests/test_model_alembic_parity.py.
     attachment_fields: Mapped[list] = mapped_column(
         JSON, default=list, nullable=False, server_default="[]"

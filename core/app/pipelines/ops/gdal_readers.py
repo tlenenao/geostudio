@@ -248,7 +248,7 @@ def _read_raster_file(path: str, driver: str, open_path: str | None, bands, max_
             return _raster_frame(ds, bands, max_cells), _srid_of(ds, srid)
 
 
-MAX_ITEM_PIXELS = 4_000_000  # = raster2.MAX_PIXELS (plafond des ops raster F1)
+MAX_ITEM_PIXELS = 4_000_000  # = raster_processing.MAX_PIXELS (plafond des ops raster F1)
 MAX_ITEM_BANDS = 16
 
 
@@ -297,7 +297,7 @@ def _read_raster_item(
         raise PipelineRuntimeError(f"{op}: aucun acteur pour publier le raster")
     if not publish.can_publish(session, user):
         raise PipelineRuntimeError(f"{op}: privilege 'catalog.manage' required")
-    with tempfile.TemporaryDirectory(prefix="gs-readers2-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="gs-gdal-readers-") as tmp:
         tif = os.path.join(tmp, "src.tif")
         fn, args = build or (_to_geotiff, (real, driver, open_path, p.srid))
         w, h, n, srid = _bounded(op, fn, *args, tif)
@@ -334,7 +334,7 @@ def _materialize_item(conn, view_name, item_id, w, h, n, srid, metadata=None) ->
 
 
 def _materialize(conn, frame: pd.DataFrame, view_name: str, geom: Literal["xy", "wkb"]) -> None:
-    conn.register("_readers2_tmp", frame)
+    conn.register("_gdal_readers_tmp", frame)
     try:
         if geom == "xy":
             sel = "*, ST_Point(x, y) AS geometry"
@@ -343,9 +343,9 @@ def _materialize(conn, frame: pd.DataFrame, view_name: str, geom: Literal["xy", 
                 "ST_GeomFromWKB(CAST(geometry AS BLOB)) AS geometry" if c == "geometry" else _qi(c)
                 for c in frame.columns
             )
-        conn.execute(f"CREATE TEMP TABLE {_qi(view_name)} AS SELECT {sel} FROM _readers2_tmp")
+        conn.execute(f"CREATE TEMP TABLE {_qi(view_name)} AS SELECT {sel} FROM _gdal_readers_tmp")
     finally:
-        conn.unregister("_readers2_tmp")
+        conn.unregister("_gdal_readers_tmp")
 
 
 class _FileRasterParams(BaseModel):

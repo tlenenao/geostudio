@@ -30,8 +30,8 @@ def _body(retry: dict | None) -> dict:
     return {"kind": "report", "report": report}
 
 
-def test_failed_render_is_retried_after_the_delay_until_attempts_run_out():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_failed_render_is_retried_after_the_delay_until_attempts_run_out(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     with make_session_factory(engine)() as s:
         tenant = get_or_create_default_tenant(s)

@@ -21,14 +21,17 @@ from app.users.repository import get_or_create_user, set_user_role
 KEY_B64 = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
 
 
-def _client(monkeypatch, *, admin: bool):
+def _client(core_db, monkeypatch, *, admin: bool):
     monkeypatch.setenv("CORE_SECRETS_MASTER_KEY", KEY_B64)
-    monkeypatch.setattr(
-        socket,
-        "getaddrinfo",
-        lambda host, *a, **k: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))],
-    )
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    real_getaddrinfo = socket.getaddrinfo
+
+    def fake_getaddrinfo(host, *a, **k):
+        if host in ("localhost", "127.0.0.1"):  # la base PostGIS de test reste joignable
+            return real_getaddrinfo(host, *a, **k)
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -91,25 +94,25 @@ def _client(monkeypatch, *, admin: bool):
 _BODY = {"url": "https://hook.example.test/in", "eventTypes": ["item.created"], "secretName": "sig"}
 
 
-def test_requires_automation_privilege(monkeypatch):
-    client = _client(monkeypatch, admin=False)
+def test_requires_automation_privilege(core_db, monkeypatch):
+    client = _client(core_db, monkeypatch, admin=False)
     assert client.get("/v1/webhooks").status_code == 403
     assert client.post("/v1/webhooks", json=_BODY).status_code == 403
     assert client.get("/v1/file-triggers").status_code == 403
 
 
-def test_private_url_is_rejected_at_creation(monkeypatch):
-    client = _client(monkeypatch, admin=True)
+def test_private_url_is_rejected_at_creation(core_db, monkeypatch):
+    client = _client(core_db, monkeypatch, admin=True)
     for url in ("http://127.0.0.1/hook", "http://192.168.1.10/hook", "http://10.0.0.5/hook"):
         r = client.post("/v1/webhooks", json={**_BODY, "url": url})
         assert r.status_code == 422, url
 
 
-def test_webhooks_are_capped_per_tenant(monkeypatch):
+def test_webhooks_are_capped_per_tenant(core_db, monkeypatch):
     from app.webhooks import routes as webhook_routes
 
     monkeypatch.setattr(webhook_routes, "MAX_WEBHOOKS_PER_TENANT", 2, raising=False)
-    client = _client(monkeypatch, admin=True)
+    client = _client(core_db, monkeypatch, admin=True)
     assert [client.post("/v1/webhooks", json=_BODY).status_code for _ in range(3)] == [
         201,
         201,
@@ -117,13 +120,13 @@ def test_webhooks_are_capped_per_tenant(monkeypatch):
     ]
 
 
-def test_unknown_secret_is_rejected(monkeypatch):
-    client = _client(monkeypatch, admin=True)
+def test_unknown_secret_is_rejected(core_db, monkeypatch):
+    client = _client(core_db, monkeypatch, admin=True)
     assert client.post("/v1/webhooks", json={**_BODY, "secretName": "nope"}).status_code == 422
 
 
-def test_crud_and_replay_never_expose_the_secret(monkeypatch):
-    client = _client(monkeypatch, admin=True)
+def test_crud_and_replay_never_expose_the_secret(core_db, monkeypatch):
+    client = _client(core_db, monkeypatch, admin=True)
     r = client.post("/v1/webhooks", json=_BODY)
     assert r.status_code == 201
     hook = r.json()

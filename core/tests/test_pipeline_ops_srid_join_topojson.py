@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Voie S FME : reliquats dépendant du modèle de pipeline (module ops/reliquats.py + compléments
-de readers2/raster2). Fixtures générées par code (< 100 Ko)."""
+"""Voie S FME : ops dépendant du modèle de pipeline (module ops/srid_join_topojson.py +
+compléments de gdal_readers/raster_processing). Fixtures générées par code (< 100 Ko)."""
 
 import json
 import os
@@ -14,11 +14,11 @@ from app.configs.schemas import PipelineNode, PipelinePayload
 from app.pipelines import compiler, runtime
 from app.pipelines import egress as pipelines_egress
 from app.pipelines.errors import PipelineRuntimeError
-from app.pipelines.ops import reliquats
+from app.pipelines.ops import srid_join_topojson as reliquats
 from app.pipelines.ops.contracts import OPERATIONS, ops_catalog
 from app.pipelines.registries import READERS, WRITERS
-from tests.test_pipeline_ops_raster2 import env  # noqa: F401
-from tests.test_pipeline_ops_raster2 import run as rrun
+from tests.test_pipeline_ops_raster_processing import env  # noqa: F401
+from tests.test_pipeline_ops_raster_processing import run as rrun
 
 LANE_OPS = {
     "transform.removeSrid", "transform.localCoordinateSystem", "transform.databaseJoin",
@@ -475,7 +475,7 @@ def test_drape_lines_and_polygons_in_3d(renv, conn):
 
 
 def test_drape_geometry_reprojects_and_caps(renv, conn, monkeypatch):
-    from app.pipelines.ops import raster2
+    from app.pipelines.ops import raster_processing as raster2
 
     a = _dem(renv)
     conn.execute("CREATE TABLE src (n INT, geometry GEOMETRY)")
@@ -518,8 +518,8 @@ def _read(fn, conn, **params):
 
 
 def test_cityjson_solid3d_keeps_z_lod_attributes(tmp_path, conn):
-    from app.pipelines.ops import readers2 as r2
-    from tests.test_pipeline_ops_readers2 import _city_doc, _cityjson
+    from app.pipelines.ops import gdal_readers as r2
+    from tests.test_pipeline_ops_gdal_readers import _city_doc, _cityjson
 
     p = _cityjson(tmp_path / "c.city.json")
     assert _read(r2.read_cityjson, conn, path=p, geometry="solid3d") == 2154
@@ -592,7 +592,7 @@ def _s2_product(tmp_path, mtd=True):
 
 
 def test_sentinel2_multiband_reflectance_scl_mask_metadata(tmp_path, conn):
-    from app.pipelines.ops import readers2 as r2
+    from app.pipelines.ops import gdal_readers as r2
 
     root = _s2_product(tmp_path)
     opts = {"reflectance": True, "maskScl": [9], "includeQuality": True, "includeMetadata": True}
@@ -621,7 +621,7 @@ def test_sentinel2_multiband_reflectance_scl_mask_metadata(tmp_path, conn):
 
 
 def test_sentinel2_degenerate_inputs(tmp_path, conn, monkeypatch):
-    from app.pipelines.ops import readers2 as r2
+    from app.pipelines.ops import gdal_readers as r2
 
     root = _s2_product(tmp_path, mtd=False)
     with pytest.raises(PipelineRuntimeError, match="quantification"):
@@ -695,7 +695,7 @@ def _l8_product(tmp_path, mtl=True):
 
 
 def test_landsat8_multiband_toa_reflectance_qa_mask(tmp_path, conn):
-    from app.pipelines.ops import readers2 as r2
+    from app.pipelines.ops import gdal_readers as r2
 
     root = _l8_product(tmp_path)
     _read(r2.read_landsat8, conn, path=root, bands=[4, 5], reflectance=True, maskQa=["cloud"],
@@ -719,7 +719,7 @@ def test_landsat8_multiband_toa_reflectance_qa_mask(tmp_path, conn):
 
 
 def test_landsat8_reflectance_without_mtl_and_qa_missing(tmp_path, conn):
-    from app.pipelines.ops import readers2 as r2
+    from app.pipelines.ops import gdal_readers as r2
 
     root = _l8_product(tmp_path, mtl=False)
     with pytest.raises(PipelineRuntimeError, match="MTL absent"):
@@ -732,7 +732,7 @@ def test_landsat8_reflectance_without_mtl_and_qa_missing(tmp_path, conn):
 def test_sentinel2_raster_item_multiband(renv, tmp_path):
     import rasterio
 
-    from app.pipelines.ops import readers2 as r2
+    from app.pipelines.ops import gdal_readers as r2
     from app.raster.models import RasterAsset
 
     root = _s2_product(tmp_path)

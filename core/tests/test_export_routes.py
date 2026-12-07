@@ -28,9 +28,8 @@ def _fake_deferrer():
     # Même patron que
     # core/tests/test_pipeline_routes.py::test_run_route_defers_job_and_returns_run_id
     # (client.app.dependency_overrides[routes.get_task_deferrer] = ...) — sans
-    # cet override, POST /export appellerait le vrai render_export_task.defer(...)
-    # contre le connecteur procrastinate réel (DATABASE_URL non défini dans ces
-    # tests sqlite), et échouerait pour une raison sans rapport avec ce qui est testé.
+    # cet override, POST /export appellerait le vrai render_export_task.defer(...) :
+    # le test observe ici l'appel lui-même (arguments), pas la file procrastinate.
     calls = []
 
     def deferrer(job_id, tenant_id):
@@ -40,9 +39,9 @@ def _fake_deferrer():
 
 
 @pytest.fixture()
-def env(monkeypatch):
+def env(core_db, monkeypatch):
     monkeypatch.setenv("CORE_EXPORT_ENABLED", "true")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:

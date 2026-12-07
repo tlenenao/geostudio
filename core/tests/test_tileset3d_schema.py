@@ -10,8 +10,8 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _make_client(*, username: str, oidc_sub: str, bootstrap_admin: bool = False):
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _make_client(core_db, *, username: str, oidc_sub: str, bootstrap_admin: bool = False):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as setup_session:
@@ -41,13 +41,13 @@ def _make_client(*, username: str, oidc_sub: str, bootstrap_admin: bool = False)
 
 
 @pytest.fixture()
-def client():
-    return _make_client(username="alice", oidc_sub="sub-1")[0]
+def client(core_db):
+    return _make_client(core_db, username="alice", oidc_sub="sub-1")[0]
 
 
 @pytest.fixture()
-def client_env():
-    return _make_client(username="alice", oidc_sub="sub-1")
+def client_env(core_db):
+    return _make_client(core_db, username="alice", oidc_sub="sub-1")
 
 
 def test_tileset3d_config_round_trips(client_env):

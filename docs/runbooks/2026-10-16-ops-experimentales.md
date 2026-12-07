@@ -10,7 +10,7 @@ défaut. Liste, critère et preuves : [`docs/revue/2026-10-16-ops-experimentales
    `config.CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED: "true"` dans les `values` du chart Helm.
 2. Recréer **`core` et `worker`** (le premier filtre le catalogue et valide l'écriture, le second
    refuse l'exécution) : `docker compose up -d core worker`.
-3. Vérifier : `GET /v1/pipelines/ops` expose par exemple `writer.slack` avec `"experimental": true`,
+3. Vérifier : `GET /v1/pipelines/ops` expose par exemple `writer.email` avec `"experimental": true`,
    et la palette du builder affiche le badge « Expérimental ».
 
 `scripts/install.sh` ne propose pas ce flag : l'activer est un choix explicite, jamais un défaut.

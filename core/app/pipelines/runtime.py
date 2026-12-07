@@ -78,18 +78,17 @@ from app.pipelines.ops.contracts import (
     OP_PARAMS,
     blocked_experimental_ops,
     experimental_refusal,
+    missing_drivers,
+    missing_drivers_refusal,
 )
 from app.pipelines.ops.operation_contract import IN_PREVIEW
 from app.pipelines.ops.schemas import (
     ReaderCollectionParams,
-    ReaderConnectorBigQueryParams,
     ReaderConnectorBlobParams,
-    ReaderConnectorDatabricksParams,
     ReaderConnectorMssqlParams,
     ReaderConnectorOracleParams,
     ReaderConnectorPostgresParams,
     ReaderConnectorRestParams,
-    ReaderConnectorSnowflakeParams,
     ReaderFileParams,
     TransformAggregateParams,
     TransformDeriveParams,
@@ -453,62 +452,6 @@ def _read_connector_postgres(
     return 4326
 
 
-def _read_connector_snowflake(
-    conn,
-    *,
-    session: Session,
-    tenant_id: str,
-    node_id: str,
-    params: dict,
-    view_name: str,
-    user: User,
-    base_uri: str,
-) -> int:
-    """reader.connector.snowflake (registre READERS) — pendant de
-    _read_connector_postgres, même rationale (GAP-16)."""
-    p = ReaderConnectorSnowflakeParams.model_validate(params)
-    resolver = connector_runtime.PostgresSecretResolver(session, tenant_id, user)
-    try:
-        connector_runtime.materialize_snowflake_connector(
-            conn,
-            secret_resolver=resolver,
-            node_id=node_id,
-            params=p,
-            view_name=view_name,
-        )
-    except connector_runtime.ConnectorRuntimeError as exc:
-        raise PipelineRuntimeError(str(exc)) from exc
-    return 4326
-
-
-def _read_connector_bigquery(
-    conn,
-    *,
-    session: Session,
-    tenant_id: str,
-    node_id: str,
-    params: dict,
-    view_name: str,
-    user: User,
-    base_uri: str,
-) -> int:
-    """reader.connector.bigquery (registre READERS) — pendant de
-    _read_connector_snowflake, même rationale (Vague 2 §6.1)."""
-    p = ReaderConnectorBigQueryParams.model_validate(params)
-    resolver = connector_runtime.PostgresSecretResolver(session, tenant_id, user)
-    try:
-        connector_runtime.materialize_bigquery_connector(
-            conn,
-            secret_resolver=resolver,
-            node_id=node_id,
-            params=p,
-            view_name=view_name,
-        )
-    except connector_runtime.ConnectorRuntimeError as exc:
-        raise PipelineRuntimeError(str(exc)) from exc
-    return 4326
-
-
 def _read_connector_mssql(
     conn,
     *,
@@ -556,35 +499,6 @@ def _read_connector_oracle(
     resolver = connector_runtime.PostgresSecretResolver(session, tenant_id, user)
     try:
         connector_runtime.materialize_oracle_connector(
-            conn,
-            secret_resolver=resolver,
-            node_id=node_id,
-            params=p,
-            view_name=view_name,
-        )
-    except connector_runtime.ConnectorRuntimeError as exc:
-        raise PipelineRuntimeError(str(exc)) from exc
-    return 4326
-
-
-def _read_connector_databricks(
-    conn,
-    *,
-    session: Session,
-    tenant_id: str,
-    node_id: str,
-    params: dict,
-    view_name: str,
-    user: User,
-    base_uri: str,
-) -> int:
-    """reader.connector.databricks (registre READERS) — pendant de
-    _read_connector_mssql/_read_connector_bigquery/_read_connector_snowflake,
-    même rationale (Vague 2 §6.1)."""
-    p = ReaderConnectorDatabricksParams.model_validate(params)
-    resolver = connector_runtime.PostgresSecretResolver(session, tenant_id, user)
-    try:
-        connector_runtime.materialize_databricks_connector(
             conn,
             secret_resolver=resolver,
             node_id=node_id,
@@ -767,6 +681,8 @@ def _prepare(
     # webhook — échec lisible (PipelineRuntimeError), jamais une exécution partielle.
     if blocked := blocked_experimental_ops(n.op for n in payload.nodes):
         raise PipelineRuntimeError(experimental_refusal(blocked))
+    if missing := missing_drivers(n.op for n in payload.nodes):
+        raise PipelineRuntimeError(missing_drivers_refusal(missing))
 
     ordered = compiler.topological_order(payload.nodes, payload.edges)
     view_by_node: dict[str, str] = {}
@@ -1877,9 +1793,9 @@ def _write_file(conn, *, node: PipelineNode, view_by_node: dict, srid: int) -> N
     keep = [c for c in cols if c.lower() not in ("fid", "ogc_fid")]
     select_list = ", ".join(_qi(c) for c in keep)
     # Le répertoire cible de writer.file peut ne pas exister (contrairement à
-    # un scratch dir toujours pré-créé par l'appelant) : GDAL/sqlite ne crée
+    # un scratch dir toujours pré-créé par l'appelant) : GDAL ne crée
     # jamais les répertoires intermédiaires manquants et échoue avec
-    # "sqlite3_open ... unable to open database file".
+    # « unable to open database file ».
     if parent := os.path.dirname(p.path):
         os.makedirs(parent, exist_ok=True)
     # SRID 0 (« non défini », voie S FME) : fichier écrit sans système de coordonnées.
