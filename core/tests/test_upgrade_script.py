@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.test_install_script import _FAKE_JQ
+
 REPO = Path(__file__).resolve().parents[2]
 
 _FAKE_DOCKER = r"""#!/bin/sh
@@ -26,6 +28,15 @@ case "$*" in
   *" up -d"*) exit "${FAKE_UP_RC:-0}" ;;
   *"exec -T core python"*) exit "${FAKE_HEALTH_RC:-0}" ;;
   *" pull"*) exit "${FAKE_PULL_RC:-0}" ;;
+  *"exec -T keycloak"*)
+    cat > /dev/null 2>&1 < /dev/null
+    case "$*" in
+      *"get client-scopes"*) echo '[{"id":"kc-admin-api-id","name":"kc-admin-api"}]' ;;
+      *"get clients"*) echo '[{"id":"sync-client-id"}]' ;;
+      *"authentication/flows/geostudio%20browser/executions"*) echo '[{"displayName":"geostudio admin OTP"}]' ;;
+      *"get authentication/flows"*) echo '[{"alias":"geostudio browser"}]' ;;
+    esac
+    exit "${FAKE_KC_RC:-0}" ;;
   *"psql -U gis -d gis -Atc"*) echo "${FAKE_GIS_REALM:-0}"; exit 0 ;;
   *"alembic current"*)
     if [ "${FAKE_ALEMBIC_BEHIND:-0}" = "1" ]; then echo "0210"; else echo "0219 (head)"; fi
@@ -75,6 +86,7 @@ def upgrade_workdir(tmp_path):
         ("curl", _FAKE_CURL),
         ("cosign", _FAKE_COSIGN),
         ("sleep", "#!/bin/sh\nexit 0\n"),
+        ("jq", _FAKE_JQ),
     ):
         path = bin_dir / name
         path.write_text(body)
@@ -408,7 +420,13 @@ def test_upgrade_generates_the_role_passwords_a_pre_v04_env_lacks(upgrade_workdi
 
 @pytest.mark.parametrize(
     ("afrom", "gis_realm", "dropped"),
-    [("v0.2.0", "1", True), ("v0.4.0", "1", False), ("v0.2.0", "0", False)],
+    [
+        ("v0.2.0", "1", True),
+        ("v0.4.0", "1", False),
+        ("v0.2.0", "0", False),
+        ("v0.2.0", "", False),  # sortie vide : jamais de DROP
+        ("v0.2.0", "ERROR: boom", False),  # sortie non numérique : jamais de DROP
+    ],
 )
 def test_upgrade_abandon_drops_the_keycloak_db_only_when_gis_still_has_the_realm(
     upgrade_workdir, afrom, gis_realm, dropped
@@ -420,3 +438,24 @@ def test_upgrade_abandon_drops_the_keycloak_db_only_when_gis_still_has_the_realm
     assert ("DROP DATABASE IF EXISTS keycloak" in log) is dropped
     if afrom.startswith("v0.2") and not dropped:
         assert "base 'keycloak' conservée" in result.stderr
+
+
+def test_upgrade_hardens_the_realm_after_the_stack_is_up(upgrade_workdir):
+    result, log, _ = _run(upgrade_workdir, "v0.4.0")
+    assert result.returncode == 0, result.stderr
+    for step in (
+        "update realms/geostudio -s sslRequired=external",
+        "create roles -r geostudio -s name=geostudio-admin",
+        "update realms/geostudio -s browserFlow=geostudio browser",
+        "clients/sync-client-id/default-client-scopes/kc-admin-api-id",
+    ):
+        assert step in log, step
+    assert log.index("alembic current") < log.index("sslRequired=external")
+
+
+def test_upgrade_fails_and_keeps_the_marker_when_the_realm_hardening_fails(upgrade_workdir):
+    work, _ = upgrade_workdir
+    result, _, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_RC="1")
+    assert result.returncode == 1
+    assert "Durcissement du realm Keycloak en échec" in result.stderr
+    assert (work / ".upgrade-in-progress").exists()

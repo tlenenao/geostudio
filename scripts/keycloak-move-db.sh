@@ -19,7 +19,7 @@ PG_PASSWORD="$(grep '^PG_PASSWORD=' .env | cut -d= -f2-)"
 
 count_users() { # count_users <base> -> nombre d'utilisateurs du realm geostudio
   $COMPOSE exec -T postgis psql -U gis -d "$1" -Atc \
-    "SELECT count(*) FROM user_entity WHERE realm_id = (SELECT id FROM realm WHERE name = 'geostudio')"
+    "SELECT count(*) FROM user_entity WHERE service_account_client_link IS NULL AND realm_id = (SELECT id FROM realm WHERE name = 'geostudio')"
 }
 
 # Le volume d'export (condensats de mots de passe, secrets, clés du realm) ne survit à aucune sortie.

@@ -700,88 +700,6 @@ prompt_backup_target
 prompt_alert_webhook
 ensure_backup_key
 
-REALM_PASSWORD_POLICY="length(12) and upperCase(1) and lowerCase(1) and digits(1) and notUsername(undefined) and notEmail(undefined) and passwordHistory(3)"
-
-sync_realm_hardening() { # SEC-08 : --import-realm n'écrase jamais un realm existant.
-  local kc="$1"
-  $COMPOSE exec -T keycloak "$kc" update realms/geostudio -s sslRequired=external \
-    -s "passwordPolicy=${REALM_PASSWORD_POLICY}" >/dev/null
-  $COMPOSE exec -T keycloak "$kc" create roles -r geostudio -s name=geostudio-admin \
-    -s "description=Administrateur GeoStudio : second facteur (OTP) obligatoire" >/dev/null 2>&1 || true
-}
-
-kc_flow_path() { printf '%s' "$1" | sed 's/ /%20/g'; }
-
-kc_execution_id() { # kc_execution_id <kc> <flux> <nom affiché> -> id d'exécution
-  $COMPOSE exec -T keycloak "$1" get "authentication/flows/$(kc_flow_path "$2")/executions" \
-    -r geostudio | jq -r --arg n "$3" '.[] | select(.displayName == $n) | .id'
-}
-
-ensure_admin_mfa_flow() { # SEC-08 : OTP obligatoire pour geostudio-admin (mêmes noms que le realm livré).
-  # Noms des sous-flux produits par la copie de `browser` (vérifiés sur Keycloak 26.8.2 : la copie
-  # porte aussi un sous-flux « geostudio browser Organization », d'où des noms fixes et non un
-  # filtre sur le niveau).
-  local forms="geostudio browser forms" user_otp="geostudio browser Browser - Conditional OTP"
-  local kc="$1" has_flow has_admin admin_exec cond_exec otp_exec neg_exec id
-  # `get authentication/flows` ne liste que les flux de premier niveau (vérifié) : le sous-flux
-  # « geostudio admin OTP » se cherche donc dans les exécutions de « geostudio browser ».
-  # Deux gardes séparées : une exécution interrompue à mi-chemin reprend au lieu d'échouer.
-  has_flow="$($COMPOSE exec -T keycloak "$kc" get authentication/flows -r geostudio \
-    | jq -r '[.[].alias] | index("geostudio browser") != null')"
-  if [ "$has_flow" != "true" ]; then
-    $COMPOSE exec -T keycloak "$kc" create authentication/flows/browser/copy -r geostudio \
-      -s "newName=geostudio browser" >/dev/null
-  fi
-  has_admin="$($COMPOSE exec -T keycloak "$kc" get "authentication/flows/geostudio%20browser/executions" -r geostudio \
-    | jq -r '[.[].displayName] | index("geostudio admin OTP") != null')"
-  if [ "$has_admin" != "true" ]; then
-    $COMPOSE exec -T keycloak "$kc" create "authentication/flows/$(kc_flow_path "$forms")/executions/flow" \
-      -r geostudio -s "alias=geostudio admin OTP" -s type=basic-flow -s provider=basic-flow >/dev/null
-    admin_exec="$(kc_execution_id "$kc" "$forms" "geostudio admin OTP")"
-    echo "{\"id\":\"${admin_exec}\",\"requirement\":\"CONDITIONAL\"}" | $COMPOSE exec -T keycloak "$kc" \
-      update "authentication/flows/$(kc_flow_path "$forms")/executions" -r geostudio -f - >/dev/null
-    $COMPOSE exec -T keycloak "$kc" create "authentication/flows/geostudio%20admin%20OTP/executions/execution" \
-      -r geostudio -s provider=conditional-user-role >/dev/null
-    $COMPOSE exec -T keycloak "$kc" create "authentication/flows/geostudio%20admin%20OTP/executions/execution" \
-      -r geostudio -s provider=auth-otp-form >/dev/null
-    cond_exec="$(kc_execution_id "$kc" "geostudio admin OTP" "Condition - user role")"
-    otp_exec="$(kc_execution_id "$kc" "geostudio admin OTP" "OTP Form")"
-    echo '{"alias":"geostudio-admin-role","config":{"condUserRole":"geostudio-admin","negate":"false"}}' \
-      | $COMPOSE exec -T keycloak "$kc" create "authentication/executions/${cond_exec}/config" -r geostudio -f - >/dev/null
-    for id in "$cond_exec" "$otp_exec"; do
-      echo "{\"id\":\"${id}\",\"requirement\":\"REQUIRED\"}" | $COMPOSE exec -T keycloak "$kc" \
-        update "authentication/flows/geostudio%20admin%20OTP/executions" -r geostudio -f - >/dev/null
-    done
-    # Un admin qui a déjà configuré l'OTP ne doit pas le saisir deux fois : le sous-flux OTP
-    # « utilisateur » est réservé aux non-admins.
-    $COMPOSE exec -T keycloak "$kc" create "authentication/flows/$(kc_flow_path "$user_otp")/executions/execution" \
-      -r geostudio -s provider=conditional-user-role >/dev/null
-    neg_exec="$(kc_execution_id "$kc" "$user_otp" "Condition - user role")"
-    echo '{"alias":"geostudio-not-admin-role","config":{"condUserRole":"geostudio-admin","negate":"true"}}' \
-      | $COMPOSE exec -T keycloak "$kc" create "authentication/executions/${neg_exec}/config" -r geostudio -f - >/dev/null
-    echo "{\"id\":\"${neg_exec}\",\"requirement\":\"REQUIRED\"}" | $COMPOSE exec -T keycloak "$kc" \
-      update "authentication/flows/$(kc_flow_path "$user_otp")/executions" -r geostudio -f - >/dev/null
-  fi
-  $COMPOSE exec -T keycloak "$kc" update realms/geostudio -s "browserFlow=geostudio browser" >/dev/null
-}
-
-ensure_identity_sync_client() { # SEC-05 : lecture de l'état des comptes par le cœur (view-users seul).
-  local kc="$1" secret client_id
-  secret="$(grep '^CORE_IDENTITY_SYNC_CLIENT_SECRET=' .env | cut -d= -f2-)"
-  client_id="$($COMPOSE exec -T keycloak "$kc" get clients -r geostudio -q clientId=geostudio-identity-sync \
-    --fields id 2>/dev/null | jq -r '.[0].id // empty')"
-  if [ -z "$client_id" ]; then
-    # Secret dans le corps (stdin), jamais en argument (P08.04).
-    printf '{"clientId":"geostudio-identity-sync","enabled":true,"publicClient":false,"serviceAccountsEnabled":true,"standardFlowEnabled":false,"directAccessGrantsEnabled":false,"secret":"%s"}' "$secret" \
-      | $COMPOSE exec -T keycloak "$kc" create clients -r geostudio -f - >/dev/null
-  else
-    printf '{"secret":"%s"}' "$secret" \
-      | $COMPOSE exec -T keycloak "$kc" update "clients/${client_id}" -r geostudio -f - >/dev/null
-  fi
-  $COMPOSE exec -T keycloak "$kc" add-roles -r geostudio --uusername service-account-geostudio-identity-sync \
-    --cclientid realm-management --rolename view-users >/dev/null 2>&1 || true
-}
-
 prompt_admin() {
   echo ""
   if [ -n "${INSTALL_ADMIN_EMAIL:-}" ]; then
@@ -811,30 +729,9 @@ prompt_admin() {
   # que Keycloak n'est pas prêt à répondre, donc la boucle ci-dessous fait
   # à la fois l'attente ET l'authentification.
   local kc="/opt/keycloak/bin/kcadm.sh"
-  # KC_PASSWORD n'est pas exporté dans l'environnement du script (le script
-  # ne fait jamais `source .env` — .env reste une donnée, jamais du code
-  # exécuté, même précaution que set_env_var) : on lit la ligne exacte.
-  local kc_password
-  kc_password="$(grep '^KC_PASSWORD=' .env | cut -d= -f2-)"
 
   echo "Attente de Keycloak et authentification à l'API Admin..."
-  local authenticated=false
-  for _ in $(seq 1 30); do
-    # Mot de passe sur stdin, jamais en argument de `docker compose exec`,
-    # donc absent de `ps` et de l'historique d'audit Docker (P08.04).
-    # Keycloak 26 : kcadm ne lit plus stdin sans console (« Console is not
-    # active, but password is required », vérifié contre 26.8.2 en V7) ; un
-    # `sh` du conteneur lit la ligne et la passe par KC_CLI_PASSWORD.
-    # shellcheck disable=SC2016 # variables développées dans le conteneur
-    if printf '%s\n' "$kc_password" | $COMPOSE exec -T keycloak sh -c \
-        'IFS= read -r KC_CLI_PASSWORD; export KC_CLI_PASSWORD; exec "$0" config credentials --server http://localhost:8080/auth --realm master --user admin --client admin-cli' \
-        "$kc" >/dev/null 2>&1; then
-      authenticated=true
-      break
-    fi
-    sleep 2
-  done
-  if [ "$authenticated" != true ]; then
+  if ! kc_login "$kc"; then
     echo "✗ Échec d'authentification à l'API Admin Keycloak (délai dépassé)." >&2
     exit 1
   fi
@@ -888,8 +785,8 @@ prompt_admin() {
 
   echo "Durcissement du realm (TLS, politique de mot de passe, OTP admin, client de synchro)..."
   sync_realm_hardening "$kc"
-ensure_admin_mfa_flow "$kc"
-  ensure_identity_sync_client "$kc"
+  ensure_admin_mfa_flow "$kc"
+  ensure_identity_sync_client "$kc" || exit 1
 
   # GEO-05 : scope `mcp:write` (écriture via /mcp). Le realm n'est importé qu'au premier
   # démarrage : une instance existante ne l'a pas, et le copilote perdrait l'écriture.

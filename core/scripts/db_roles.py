@@ -276,7 +276,9 @@ def _realm_state(conn: psycopg.Connection) -> tuple[bool, int]:
     users = 0
     if row[1] is not None:
         users = conn.execute(
-            "SELECT count(*) FROM user_entity WHERE realm_id = %s", (realm[0],)
+            "SELECT count(*) FROM user_entity "
+            "WHERE service_account_client_link IS NULL AND realm_id = %s",
+            (realm[0],),
         ).fetchone()[0]
     return True, users
 

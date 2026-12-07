@@ -35,7 +35,8 @@ if [ "${1:-}" = "--abandon" ]; then
       # Keycloak dans `gis`). Sinon la base `keycloak` est peut-être la SEULE copie des comptes.
       gis_realm="$(docker compose exec -T postgis psql -U gis -d gis -Atc \
         "SELECT count(*) FROM realm WHERE name = 'geostudio'" 2>/dev/null || true)"
-      if [ "${gis_realm:-0}" -lt 1 ] 2>/dev/null; then
+      # Fail-closed : seule une valeur entière >= 1 autorise le DROP (sortie vide ou non numérique : non).
+      if ! [[ "$gis_realm" =~ ^[0-9]+$ ]] || [ "$gis_realm" -lt 1 ]; then
         echo "  ✗ base 'keycloak' conservée : 'gis' ne contient pas le realm geostudio (restauration v0.2 non faite ou postgis arrêté) ; elle peut être la seule copie des comptes." >&2
       elif docker compose exec -T postgis psql -U gis -d postgres -v ON_ERROR_STOP=1 -qc \
         'DROP DATABASE IF EXISTS keycloak WITH (FORCE)' >/dev/null 2>&1; then
@@ -55,6 +56,7 @@ fi
 TARGET="${1:-}"
 [ -n "$TARGET" ] || { echo "usage : scripts/upgrade.sh <vX.Y.Z|edge>  (edge : GEOSTUDIO_ALLOW_UNPINNED=1)" >&2; exit 2; }
 [ -f .env ] || { echo "✗ .env absent : ce dépôt n'est pas une instance installée (scripts/install.sh)." >&2; exit 1; }
+command -v jq >/dev/null 2>&1 || { echo "✗ jq est requis (durcissement du realm Keycloak en fin de montée) : l'installer puis relancer." >&2; exit 1; }
 # SEC-02 : mots de passe des rôles Postgres absents d'un .env pré-v0.4 (db-init refuse de démarrer sans).
 ensure_generated_secrets
 CURRENT="$(env_value GEOSTUDIO_VERSION)"
@@ -225,5 +227,16 @@ if ! docker compose exec -T core alembic current 2>/dev/null | grep -q "(head)";
   echo "$reprise" >&2
   exit 1
 fi
+# SEC-05/SEC-08 : l'import du realm ne rejoue jamais sur un realm existant ; une instance
+# v0.2/v0.3 reçoit ici TLS exigé, politique de mot de passe, OTP admin et client de synchro.
+kc="/opt/keycloak/bin/kcadm.sh"
+COMPOSE="docker compose"
+if ! { kc_login "$kc" && sync_realm_hardening "$kc" && ensure_admin_mfa_flow "$kc" \
+    && ensure_identity_sync_client "$kc"; }; then
+  echo "✗ Durcissement du realm Keycloak en échec (idempotent : relancer scripts/upgrade.sh ${TARGET}, ou scripts/install.sh)." >&2
+  echo "$reprise" >&2
+  exit 1
+fi
+echo "✓ Realm Keycloak durci (TLS, mots de passe, OTP admin, client de synchro)."
 rm -f docker-compose.digests.yml.prev docker-compose.pitr-digests.yml.prev "$MARKER"
 echo "✓ Montée ${CURRENT} → ${TARGET} vérifiée (cœur joignable, migrations à la tête)."

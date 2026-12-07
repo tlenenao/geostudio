@@ -74,7 +74,7 @@ if [ "$1" = "compose" ]; then
           get)
             resource="$3"
             if printf '%s' "$*" | grep -q "clientId=geostudio-identity-sync"; then
-              [ "${FAKE_KC_SYNC_CLIENT_EXISTS:-0}" = "1" ] && echo '[{"id":"sync-client-id"}]' || echo "[]"
+              { [ "${FAKE_KC_SYNC_CLIENT_EXISTS:-0}" = "1" ] || grep -q "kcadm.sh create clients" "$FAKE_BIN_LOG" 2>/dev/null; } && echo '[{"id":"sync-client-id"}]' || echo "[]"
             elif [ "$resource" = "clients" ]; then
               if [ "${FAKE_KC_SHELL_CLIENT_MISSING:-0}" = "1" ]; then
                 echo "[]"
@@ -83,9 +83,9 @@ if [ "$1" = "compose" ]; then
               fi
             elif [ "$resource" = "client-scopes" ]; then
               if [ "${FAKE_KC_MCP_WRITE_EXISTS:-0}" = "1" ]; then
-                echo '[{"id":"existing-mcp-write-id","name":"mcp:write"}]'
+                echo '[{"id":"existing-mcp-write-id","name":"mcp:write"},{"id":"kc-admin-api-id","name":"kc-admin-api"}]'
               else
-                echo "[]"
+                echo '[{"id":"kc-admin-api-id","name":"kc-admin-api"}]'
               fi
             elif [ "$resource" = "authentication/flows" ]; then
               if [ "${FAKE_KC_FLOW_EXISTS:-0}" = "1" ]; then
@@ -187,6 +187,8 @@ elif filt == ".Self.DNSName // empty":
     print(value if value else "")
 elif filt == '.[] | select(.name == "mcp:write") | .id':
     print("\\n".join(s["id"] for s in data if s.get("name") == "mcp:write"))
+elif filt == '.[] | select(.name == "kc-admin-api") | .id':
+    print("\\n".join(s["id"] for s in data if s.get("name") == "kc-admin-api"))
 elif filt == '[.[].alias] | index("geostudio browser") != null':
     print("true" if any(f.get("alias") == "geostudio browser" for f in data) else "false")
 elif filt == '[.[].displayName] | index("geostudio admin OTP") != null':
@@ -1439,6 +1441,8 @@ def test_install_provisions_the_identity_sync_client_without_leaking_its_secret(
     assert "STDIN_BODY:" in log and secret in log.split("STDIN_BODY:", 1)[1]
     assert not any(secret in line for line in log.splitlines() if line.startswith("docker "))
     assert "--cclientid realm-management --rolename view-users" in log
+    # Keycloak 26.8 : sans la portée kc-admin-api, le jeton client_credentials reçoit 401.
+    assert "update clients/sync-client-id/default-client-scopes/kc-admin-api-id -r geostudio" in log
 
 
 def test_install_temporary_admin_password_satisfies_the_policy(install_workdir, fake_bin_path):
