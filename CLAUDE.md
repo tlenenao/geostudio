@@ -223,13 +223,14 @@ python3 scripts/check_claude_md_size.py CLAUDE.md .claude-md-size-threshold
 
 # stack
 docker compose up -d # nécessite .env (cf. .env.example) ; 11 services par
-                     # défaut (postgis, pgbouncer, minio, titiler,
+                     # défaut (postgis, pgbouncer, minio, minio-data-init,
                      # core, worker, cdc-worker, csp-dynamic-conf-init,
-                     # keycloak, shell, traefik) + 4 derrière un profil :
+                     # keycloak, shell, traefik) + 5 derrière un profil :
                      # export (export-worker), appexport
                      # (appexport-runtime-builder), observability
-                     # (otel-lgtm, postgres-exporter) — le profil `etl` a
-                     # disparu avec le sidecar qgis-worker, son seul membre
+                     # (otel-lgtm, postgres-exporter), raster (titiler).
+                     # Base sur images publiées (GEOSTUDIO_VERSION) ; depuis
+                     # les sources : COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml
 ```
 
 ## Feuille de route (état d'avancement)
@@ -708,6 +709,7 @@ débloqué par SP-44 (cf. `### Livré` ci-dessus, `REV-095` clos).
 - **V11-3 signature v2 des webhooks sortants** — `X-GeoStudio-Timestamp` + `X-GeoStudio-Signature-V2` (HMAC de `timestamp.corps`) en parallèle de la v1 inchangée, sur outbox/alertes/rapports (`app/webhook_signing.py`) ; guide récepteur `docs/guides/webhooks-signature.md` (fenêtre 5 min).
 - **V7 images tierces** — Keycloak 26.8.2 (santé sur :9000, `KC_CLI_PASSWORD`, `KC_BOOTSTRAP_ADMIN_*`), Martin 1.16.1 (`base_path` en config), otel-lgtm 0.42.0 (exportateurs renommés), pgbouncer v1.26.1-p0, Node 26, golang 1.26 ; rejeu stack réelle vert, défaut de redirection d'export corrigé, alertes Dependabot soldées (`docs/revue/2026-12-05-v7-relecture-images.md`).
 - **Couloir URG (v0.2.1, feuille de route v1.0)** — 19 tâches : clé `age` exposée révoquée dans `backup.sh`, gitleaks sur tout l'historique, Martin retiré (contournait RLS/masquage ; `up -d --remove-orphans`), scope `mcp:write`, purge des jobs finis, bornes de transaction API, JWKS borné, limiteur clé sur l'appelant vérifié, rôle Lecteur par défaut (`CORE_DEFAULT_ROLE`), galerie du kit hors prod, version unique vérifiée (`scripts/check_versions.py`), drill sur liste de buckets unique + issue d'échec, Trivy bloquant, récits § 7 corrigés ; aucune migration, aucun tag (exécution continue jusqu'à 1.0). Détail dans l'archive.
+- **Couloir C (v0.4) installation et exploitation** — 20 tâches : compose de base sur images publiées (surcouche `docker-compose.build.yml`), préréglages `GEOSTUDIO_SIZE=mini|standard`, entrées réseau ACME/proxy/Tailscale optionnel, `scripts/upgrade.sh` (sauvegarde, digests, cosign, `--abandon`, profils déduits pour pré-v0.4), PITR en option, release avec notes/SBOM/chart Helm, CI d'installation à froid, de montée N-1→N (consultative sauf `UPGRADE_GATE_BLOCKING`) et drill sur images publiées, `dev-push-verdict` (REV-400 partielle) ; revue finale : 1 Critical + 3 Important corrigés ; workflows jamais joués sur runner (REV-407). Détail dans l'archive.
 
 ### Conventions tranchées (2026-09-01)
 
