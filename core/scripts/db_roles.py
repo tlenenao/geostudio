@@ -27,6 +27,7 @@ import sys
 from dataclasses import dataclass
 
 import psycopg
+import psycopg.conninfo
 from psycopg import sql
 
 RLS_ROLES = ("gis_rls", "gis_rls_masked")
@@ -146,6 +147,110 @@ def bootstrap(conn: psycopg.Connection, names: RoleNames, passwords: dict[str, s
         _exec(cur, "GRANT ALL ON DATABASE {} TO {}", names.keycloak_db, names.keycloak)
 
 
+_EXTENSION_MEMBER = "EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = {oid} AND d.deptype = 'e')"
+
+
+def classify_tables(
+    cur: psycopg.Cursor, names: RoleNames
+) -> tuple[dict[str, str], set[str], set[str], list[str]]:
+    from app.db import core_table_names  # import tardif : le script se lance sans DATABASE_URL
+
+    cur.execute(
+        "SELECT c.relname, pg_get_userbyid(c.relowner) FROM pg_class c "
+        "JOIN pg_namespace n ON n.oid = c.relnamespace "
+        "WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT "
+        + _EXTENSION_MEMBER.format(oid="c.oid")
+    )
+    owners = dict(cur.fetchall())
+    known = set(core_table_names()) | {"alembic_version", "gs_procrastinate_migrations"}
+    platform = {t for t in owners if t in known or t.startswith("procrastinate_")}
+    collections: set[str] = set()
+    if "collections" in owners:
+        cur.execute("SELECT table_name FROM collections")
+        for (table,) in cur.fetchall():
+            collections |= {table, f"{table}__rejected"[:63]}
+    collections = (collections & set(owners)) - platform
+    foreign = sorted(set(owners) - platform - collections)
+    return owners, platform, collections, foreign
+
+
+def transfer_ownership(conn: psycopg.Connection, names: RoleNames) -> list[str]:
+    """Idempotent. Privilèges posés table par table : une table étrangère (Keycloak hérité)
+    n'est jamais grantée au runtime."""
+    moved: list[str] = []
+    with conn.cursor() as cur:
+        owners, platform, collections, _ = classify_tables(cur, names)
+        for table in sorted(platform):
+            if owners[table] != names.migrator:
+                _exec(cur, "ALTER TABLE public.{} OWNER TO {}", table, names.migrator)
+                moved.append(table)
+            _exec(cur, "GRANT SELECT, INSERT, UPDATE, DELETE ON public.{} TO {}", table, names.app)
+            _exec(cur, "GRANT SELECT ON public.{} TO {}", table, names.cdc)
+        for table in sorted(collections):
+            if owners[table] != names.app:
+                _exec(cur, "ALTER TABLE public.{} OWNER TO {}", table, names.app)
+                moved.append(table)
+            _exec(cur, "GRANT SELECT ON public.{} TO {}", table, names.cdc)
+        cur.execute(
+            "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname = 'public' AND c.relkind = 'S' AND pg_get_userbyid(c.relowner) = %s",
+            (names.migrator,),
+        )
+        for (sequence,) in cur.fetchall():
+            _exec(cur, "GRANT USAGE, SELECT ON SEQUENCE public.{} TO {}", sequence, names.app)
+        cur.execute(
+            "SELECT p.oid::regprocedure::text FROM pg_proc p "
+            "JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' "
+            "AND (p.proname LIKE 'procrastinate%%' OR p.proname = 'audit_log_guard') "
+            "AND pg_get_userbyid(p.proowner) <> %s AND NOT "
+            + _EXTENSION_MEMBER.format(oid="p.oid"),
+            (names.migrator,),
+        )
+        for (signature,) in cur.fetchall():
+            # `regprocedure::text` est déjà quoté par Postgres (catalogue, jamais une entrée).
+            cur.execute(
+                sql.SQL("ALTER FUNCTION " + signature + " OWNER TO {}").format(_id(names.migrator))
+            )
+        cur.execute(
+            "SELECT t.typname FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace "
+            "LEFT JOIN pg_class c ON c.oid = t.typrelid WHERE n.nspname = 'public' "
+            "AND t.typname LIKE 'procrastinate%%' AND (t.typtype = 'e' OR c.relkind = 'c') "
+            "AND pg_get_userbyid(t.typowner) <> %s",
+            (names.migrator,),
+        )
+        for (type_name,) in cur.fetchall():
+            _exec(cur, "ALTER TYPE public.{} OWNER TO {}", type_name, names.migrator)
+    return moved
+
+
+def list_foreign_tables(conn: psycopg.Connection, names: RoleNames) -> list[str]:
+    with conn.cursor() as cur:
+        return classify_tables(cur, names)[3]
+
+
+def check_keycloak(conn: psycopg.Connection, superuser_url: str, names: RoleNames) -> int:
+    """EXIT_LEGACY_KEYCLOAK si les données Keycloak v0.2 sont encore dans la base applicative et
+    que la base `keycloak` est vide : démarrer Keycloak réimporterait le realm à neuf avec de
+    NOUVEAUX identifiants d'utilisateurs (= nouveaux `sub` OIDC, comptes du cœur orphelins)."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT to_regclass('public.realm') IS NOT NULL")
+        legacy = cur.fetchone()[0]
+    if not legacy:
+        return 0
+    kc_url = psycopg.conninfo.make_conninfo(superuser_url, dbname=names.keycloak_db)
+    with psycopg.connect(kc_url) as kc:
+        migrated = kc.execute("SELECT to_regclass('public.realm') IS NOT NULL").fetchone()[0]
+    if migrated:
+        return 0
+    print(
+        "Données Keycloak v0.2 trouvées dans la base applicative et base `keycloak` vide : "
+        "lancer scripts/keycloak-move-db.sh avant de démarrer Keycloak "
+        "(docs/runbooks/2026-12-06-roles-postgres-et-base-keycloak.md).",
+        file=sys.stderr,
+    )
+    return EXIT_LEGACY_KEYCLOAK
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     command = argv[0] if argv else "bootstrap"
@@ -160,7 +265,19 @@ def main(argv: list[str] | None = None) -> int:
     with psycopg.connect(url, autocommit=True) as conn:
         if command == "bootstrap":
             bootstrap(conn, names, passwords)
-            print("db-init : rôles à jour.")
+            moved = transfer_ownership(conn, names)
+            foreign = list_foreign_tables(conn, names)
+            print(f"db-init : rôles à jour, {len(moved)} table(s) transférée(s).")
+            if foreign:
+                print("db-init : tables non classées (jamais grantées) : " + ", ".join(foreign))
+            return 0
+        if command == "check-keycloak":
+            return check_keycloak(conn, url, names)
+        if command == "list-foreign":
+            for table in list_foreign_tables(conn, names):
+                print(
+                    f'DROP TABLE IF EXISTS public."{table}" CASCADE;' if "--sql" in argv else table
+                )
             return 0
     print(
         "usage : python -m scripts.db_roles [bootstrap|check-keycloak|list-foreign [--sql]]",

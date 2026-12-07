@@ -15,8 +15,11 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy.engine import make_url
 
+from alembic import command
 from scripts import db_roles
 from scripts.db_roles import RoleNames
+from scripts.ensure_procrastinate_schema import ensure_schema
+from tests.test_migrations_p09 import _cfg, _seed_base
 
 pytestmark = pytest.mark.postgis
 
@@ -185,3 +188,119 @@ def test_attribute_fragments_never_grant_superuser_powers_to_the_runtime():
         and "NOBYPASSRLS" in db_roles.ATTRIBUTES["migrator"]
     )
     assert not re.search(r"(?<!NO)SUPERUSER", " ".join(db_roles.ATTRIBUTES.values()))
+
+
+@pytest.fixture()
+def legacy_v02_instance(role_sandbox, monkeypatch):
+    """Instance v0.2 simulée : tout appartient au superutilisateur, Keycloak dans la même base."""
+    superuser = role_sandbox.url_for(make_url(role_sandbox.admin_url).username)
+    monkeypatch.setenv("CORE_MIGRATION_DATABASE_URL", superuser)
+    monkeypatch.setenv("DATABASE_URL", superuser)
+    with psycopg.connect(role_sandbox.admin_url, autocommit=True) as conn:
+        for ext in db_roles.EXTENSIONS:
+            conn.execute(f"CREATE EXTENSION IF NOT EXISTS {ext}")
+    command.upgrade(_cfg(), "head")
+    ensure_schema(role_sandbox.admin_url)
+    eng = sa.create_engine(superuser)
+    with eng.begin() as conn:
+        _seed_base(conn)
+        conn.execute(
+            sa.text("CREATE TABLE legacy_coll (id serial PRIMARY KEY, tenant_id text NOT NULL)")
+        )
+        conn.execute(
+            sa.text(
+                "INSERT INTO collections (id, tenant_id, owner_id, table_name, title, pk_column, "
+                "created_at, updated_at) "
+                "VALUES ('legacy_coll', 't1', 'u1', 'legacy_coll', 'L', 'id', now(), now())"
+            )
+        )
+        conn.execute(sa.text("CREATE TABLE realm (id varchar(36) PRIMARY KEY, name varchar(255))"))
+        conn.execute(sa.text("CREATE TABLE databasechangelog (id varchar(255))"))
+    eng.dispose()
+    return role_sandbox
+
+
+def _owner(url: str, table: str) -> str:
+    return _scalar(
+        url, "SELECT tableowner FROM pg_tables WHERE schemaname='public' AND tablename=%s", (table,)
+    )
+
+
+def test_transfer_moves_platform_to_migrator_and_collections_to_runtime(legacy_v02_instance):
+    sb = legacy_v02_instance
+    _bootstrap(sb)
+    with psycopg.connect(sb.admin_url, autocommit=True) as conn:
+        moved = db_roles.transfer_ownership(conn, sb.names)
+    assert {"items", "audit_log", "procrastinate_jobs", "alembic_version", "legacy_coll"} <= set(
+        moved
+    )
+    assert _owner(sb.admin_url, "items") == sb.names.migrator
+    assert _owner(sb.admin_url, "procrastinate_jobs") == sb.names.migrator
+    assert _owner(sb.admin_url, "legacy_coll") == sb.names.app
+    assert (
+        _scalar(
+            sb.admin_url,
+            "SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE proname = 'audit_log_guard'",
+        )
+        == sb.names.migrator
+    )
+    assert (
+        _scalar(
+            sb.admin_url,
+            "SELECT pg_get_userbyid(typowner) FROM pg_type "
+            "WHERE typname = 'procrastinate_job_status'",
+        )
+        == sb.names.migrator
+    )
+
+
+def test_transfer_never_grants_the_runtime_on_foreign_tables(legacy_v02_instance):
+    sb = legacy_v02_instance
+    _bootstrap(sb)
+    with psycopg.connect(sb.admin_url, autocommit=True) as conn:
+        db_roles.transfer_ownership(conn, sb.names)
+        assert db_roles.list_foreign_tables(conn, sb.names) == ["databasechangelog", "realm"]
+    assert _owner(sb.admin_url, "realm") != sb.names.migrator
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        _scalar(sb.url_for(sb.names.app), "SELECT count(*) FROM realm")
+
+
+def test_runtime_can_write_platform_tables_after_transfer(legacy_v02_instance):
+    sb = legacy_v02_instance
+    _bootstrap(sb)
+    with psycopg.connect(sb.admin_url, autocommit=True) as conn:
+        db_roles.transfer_ownership(conn, sb.names)
+    with psycopg.connect(_plain(sb.url_for(sb.names.app))) as conn:
+        conn.execute("UPDATE users SET first_name = 'x' WHERE id = 'u1'")
+        conn.execute(
+            "INSERT INTO procrastinate_jobs (queue_name, task_name) VALUES ('etl', 'sec.test')"
+        )
+        assert conn.execute("SELECT count(*) FROM legacy_coll").fetchone()[0] == 0
+
+
+def test_transfer_is_idempotent(legacy_v02_instance):
+    sb = legacy_v02_instance
+    _bootstrap(sb)
+    with psycopg.connect(sb.admin_url, autocommit=True) as conn:
+        db_roles.transfer_ownership(conn, sb.names)
+        assert db_roles.transfer_ownership(conn, sb.names) == []
+
+
+def test_check_keycloak_blocks_when_legacy_tables_exist_and_target_is_empty(legacy_v02_instance):
+    sb = legacy_v02_instance
+    _bootstrap(sb)
+    with psycopg.connect(sb.admin_url, autocommit=True) as conn:
+        assert (
+            db_roles.check_keycloak(conn, sb.admin_url, sb.names) == db_roles.EXIT_LEGACY_KEYCLOAK
+        )
+    kc_url = _plain(sb.url_for(sb.names.keycloak, sb.names.keycloak_db))
+    with psycopg.connect(kc_url, autocommit=True) as kc:
+        kc.execute("CREATE TABLE realm (id varchar(36) PRIMARY KEY)")
+    with psycopg.connect(sb.admin_url, autocommit=True) as conn:
+        assert db_roles.check_keycloak(conn, sb.admin_url, sb.names) == 0
+
+
+def test_check_keycloak_passes_on_a_fresh_install(role_sandbox):
+    _bootstrap(role_sandbox)
+    with psycopg.connect(role_sandbox.admin_url, autocommit=True) as conn:
+        assert db_roles.check_keycloak(conn, role_sandbox.admin_url, role_sandbox.names) == 0
