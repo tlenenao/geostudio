@@ -13,7 +13,6 @@ from typing import Any, Protocol
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
@@ -30,6 +29,7 @@ from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.features.routes import (
+    GeoJSONResponse,
     _parse_geom_intersects,
     get_features_repo,
     get_masked_for_user,
@@ -44,15 +44,6 @@ from app.stac.serializers import RASTER_COLLECTION_ID
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/stac", tags=["stac"])
-
-
-class GeoJSONResponse(JSONResponse):
-    """stac-api-validator (REV-098/GAP-04) exige application/geo+json — pas le
-    application/json que FastAPI applique par défaut à un dict — sur toute
-    réponse FeatureCollection/Feature (Features + Item Search conformance
-    classes)."""
-
-    media_type = "application/geo+json"
 
 
 class RasterCatalog(Protocol):

@@ -431,7 +431,7 @@ def _page_links(request: Request, *, limit: int, offset: int, page, cursor=None)
     return links
 
 
-@router.get("/collections/{collection_id}/items")
+@router.get("/collections/{collection_id}/items", response_class=GeoJSONResponse)
 def list_features(
     collection_id: str,
     request: Request,

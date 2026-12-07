@@ -152,6 +152,7 @@ def test_items_returns_feature_collection_with_links(env):
     _register(app, client, admin)
     r = client.get("/v1/collections/incidents/items?limit=1&offset=1")
     assert r.status_code == 200
+    assert r.headers["content-type"].startswith("application/geo+json")
     body = r.json()
     assert body["type"] == "FeatureCollection"
     assert body["numberMatched"] == 3 and body["numberReturned"] == 1
