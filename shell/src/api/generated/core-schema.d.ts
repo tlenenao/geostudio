@@ -2742,6 +2742,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Samples */
+        get: operations["get_samples_v1_samples_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/samples/{sample_id}/load": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Sample Load */
+        post: operations["post_sample_load_v1_samples__sample_id__load_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/schemas/app-config": {
         parameters: {
             query?: never;
@@ -5094,6 +5128,15 @@ export interface components {
             /** Model */
             model?: string | null;
         };
+        /** LoadedSample */
+        LoadedSample: {
+            /** Collectionid */
+            collectionId: string;
+            /** Mapitemid */
+            mapItemId: string | null;
+            /** Sampleid */
+            sampleId: string;
+        };
         /** MapConfig */
         MapConfig: {
             basemap: components["schemas"]["BaseMap"];
@@ -6150,6 +6193,21 @@ export interface components {
              * @enum {string}
              */
             kind: "s3_credentials";
+        };
+        /** SampleInfo */
+        SampleInfo: {
+            /** Description */
+            description: string;
+            /** Featurecount */
+            featureCount: number;
+            /** Geometrytype */
+            geometryType: string;
+            /** Id */
+            id: string;
+            /** Loaded */
+            loaded: boolean;
+            /** Title */
+            title: string;
         };
         /** SavedQueryBody */
         SavedQueryBody: {
@@ -13159,6 +13217,70 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_samples_v1_samples_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SampleInfo"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_sample_load_v1_samples__sample_id__load_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                sample_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoadedSample"];
                 };
             };
             /** @description Validation Error */

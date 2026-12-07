@@ -73,6 +73,21 @@ export function createStaticItemClient(config: AppConfig): ItemClient {
     async listSavedSqlQueries(..._args: unknown[]) {
       return unsupported();
     },
+    async listSamples(..._args: unknown[]) {
+      return unsupported();
+    },
+    async loadSample(..._args: unknown[]) {
+      return unsupported();
+    },
+    async instantiateTemplate(..._args: unknown[]) {
+      return unsupported();
+    },
+    async deriveDashboard(..._args: unknown[]) {
+      return unsupported();
+    },
+    async propagateSharing(..._args: unknown[]) {
+      return unsupported();
+    },
     async createSavedSqlQuery(..._args: unknown[]) {
       return unsupported();
     },

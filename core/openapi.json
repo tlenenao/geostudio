@@ -5594,6 +5594,36 @@
         "title": "LlmSettingsWrite",
         "type": "object"
       },
+      "LoadedSample": {
+        "properties": {
+          "collectionId": {
+            "title": "Collectionid",
+            "type": "string"
+          },
+          "mapItemId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mapitemid"
+          },
+          "sampleId": {
+            "title": "Sampleid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sampleId",
+          "collectionId",
+          "mapItemId"
+        ],
+        "title": "LoadedSample",
+        "type": "object"
+      },
       "MapConfig": {
         "properties": {
           "basemap": {
@@ -8221,6 +8251,44 @@
           "awsSecretAccessKey"
         ],
         "title": "S3CredentialsPayload",
+        "type": "object"
+      },
+      "SampleInfo": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "featureCount": {
+            "title": "Featurecount",
+            "type": "integer"
+          },
+          "geometryType": {
+            "title": "Geometrytype",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "loaded": {
+            "title": "Loaded",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "geometryType",
+          "featureCount",
+          "loaded"
+        ],
+        "title": "SampleInfo",
         "type": "object"
       },
       "SavedQueryBody": {
@@ -21368,6 +21436,105 @@
         "summary": "Service Area",
         "tags": [
           "routing"
+        ]
+      }
+    },
+    "/v1/samples": {
+      "get": {
+        "operationId": "get_samples_v1_samples_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SampleInfo"
+                  },
+                  "title": "Response Get Samples V1 Samples Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Samples",
+        "tags": [
+          "samples"
+        ]
+      }
+    },
+    "/v1/samples/{sample_id}/load": {
+      "post": {
+        "operationId": "post_sample_load_v1_samples__sample_id__load_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sample_id",
+            "required": true,
+            "schema": {
+              "title": "Sample Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoadedSample"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Sample Load",
+        "tags": [
+          "samples"
         ]
       }
     },

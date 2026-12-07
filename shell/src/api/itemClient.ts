@@ -24,6 +24,7 @@ import { createApiKeysMethods } from "./domains/apiKeys";
 import { createLlmGovernanceMethods } from "./domains/llmGovernance";
 import { createNotificationsMethods } from "./domains/notifications";
 import { createSavedQueriesMethods } from "./domains/savedQueries";
+import { createStarterMethods } from "./domains/starter";
 import { createPipelinesMethods } from "./domains/pipelines";
 import { createQuotaUsageMethods } from "./domains/quotaUsage";
 import { createReportsMethods } from "./domains/reports";
@@ -51,6 +52,7 @@ export function createItemClient(opts: {
     ...createLlmGovernanceMethods(base),
     ...createNotificationsMethods(base),
     ...createSavedQueriesMethods(base),
+    ...createStarterMethods(base),
     ...createItemsMethods(base),
     ...createCollectionsAdminMethods(base),
     ...createImpactMethods(base),

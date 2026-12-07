@@ -189,6 +189,22 @@ export type SavedSqlQuery = {
   updatedAt: string;
 };
 
+// v0.5-F (UX-05) : parcours de démarrage, routes app.starter du cœur.
+export type SampleInfo = {
+  id: string;
+  title: string;
+  description: string;
+  geometryType: string;
+  featureCount: number;
+  loaded: boolean;
+};
+export type LoadedSample = { sampleId: string; collectionId: string; mapItemId: string | null };
+export type CreatedItemRef = { itemId: string; kind: ResourceType };
+export type PropagationReport = {
+  shared: { type: "item" | "collection"; id: string; title: string }[];
+  skipped: { type: "item" | "collection"; id: string; reason: string }[];
+};
+
 export type NotificationSummary = {
   id: string;
   kind:
@@ -1287,6 +1303,15 @@ export interface ItemClient {
   createSavedSqlQuery(body: { name: string; sql: string }): Promise<SavedSqlQuery>;
   updateSavedSqlQuery(id: string, body: { name: string; sql: string }): Promise<SavedSqlQuery>;
   deleteSavedSqlQuery(id: string): Promise<void>;
+  // v0.5-F : parcours de démarrage (jeux d'exemple, gabarits avec données, dérivation, partage).
+  listSamples(): Promise<SampleInfo[]>;
+  loadSample(sampleId: string): Promise<LoadedSample>;
+  instantiateTemplate(
+    templateId: string,
+    body: { title: string; withSample: boolean; slug?: string },
+  ): Promise<CreatedItemRef>;
+  deriveDashboard(mapPk: string, body: { title?: string }): Promise<CreatedItemRef>;
+  propagateSharing(pk: string): Promise<PropagationReport>;
   // ARC-26/30 : `entityId` = fiche d'une entité, `atlas` = une page par entité.
   createExport(
     itemId: string,
