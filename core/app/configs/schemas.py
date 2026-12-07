@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 import json
 import re
+import string
+from collections.abc import Mapping
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel as _PydanticBaseModel
@@ -594,6 +596,27 @@ AlertChannel = Annotated[
 ]
 
 
+ALERT_TEMPLATE_FIELDS = frozenset({"ruleName", "value", "state", "datasetName"})
+
+
+def render_message_template(template: str, values: Mapping[str, object]) -> str:
+    """REV-440 : substitution des seuls champs nommés `{nom}` d'un gabarit utilisateur.
+
+    Jamais `str.format` : une spécification de format (`{value:>300000000}`) alloue sans
+    borne, et `{x.attr}`/`{x[0]}` lisent des attributs. Spécification, conversion, accès
+    d'attribut ou d'index et nom inconnu lèvent ValueError avant toute allocation. Sert à
+    la validation (sonde) comme au rendu (gabarit ancien déjà en base)."""
+    parts: list[str] = []
+    for literal, field, spec, conversion in string.Formatter().parse(template):
+        parts.append(literal)
+        if field is None:
+            continue
+        if spec or conversion is not None or field not in values:
+            raise ValueError(f"placeholder not allowed: {{{field}}}")
+        parts.append(str(values[field]))
+    return "".join(parts)
+
+
 class AlertRulePayload(BaseModel):
     datasetItemId: str
     query: AggregateRequestBody
@@ -610,18 +633,12 @@ class AlertRulePayload(BaseModel):
 
     @model_validator(mode="after")
     def _require_valid_message_template(self) -> "AlertRulePayload":
-        # Must call .format(...) with the exact same keyword shape as
-        # app.alerts.jobs._render_message (ruleName/value/state/
-        # datasetName) — app.configs sits BELOW app.alerts in the layers
-        # contract, so this can't import _render_message to guarantee
-        # agreement; keep the two in sync by hand if either one's
-        # placeholder set changes. Rejecting an unknown placeholder or a
-        # malformed brace here (422 at save time) is what stops a rule from
-        # being saved successfully but then failing every single
-        # notification attempt forever.
+        # Même fonction que le rendu (app.alerts.jobs._render_message) : un
+        # champ inconnu, une accolade mal formée ou une spécification de
+        # format (REV-440) est refusé ici en 422 à l'enregistrement.
         try:
-            self.messageTemplate.format(ruleName="x", value=1.0, state="firing", datasetName="y")
-        except (KeyError, IndexError, ValueError) as exc:
+            render_message_template(self.messageTemplate, dict.fromkeys(ALERT_TEMPLATE_FIELDS, ""))
+        except ValueError as exc:
             raise ValueError(f"invalid messageTemplate: {exc}") from exc
         return self
 
