@@ -262,6 +262,12 @@ def run_analyst_sql(
         fired.set()
         conn.interrupt()
 
+    def _check_budget() -> None:
+        # Une interruption tombée hors requête DuckDB (ou avalée par lake_as_of, qui rend
+        # None) est perdue : sans ce test, la suite tournerait sans borne (revue T18).
+        if fired.is_set():
+            raise SqlSandboxError("query exceeded the time limit")
+
     timer = threading.Timer(STATEMENT_TIMEOUT_S, _fire)
     timer.start()
     masked_by_collection = masked_fields_by_collection or {}
@@ -279,11 +285,9 @@ def run_analyst_sql(
             if as_of_out is not None:
                 # DATA-03 : fraîcheur lue tant que l'accès fichier est ouvert (avant _lock_down).
                 as_of_out[name] = lake_as_of(conn, base_uri, tenant_id, name)
-        if fired.is_set():
-            # lake_as_of avale une interruption (rend None) : le budget global épuisé
-            # pendant sa lecture ne doit pas laisser la requête finale partir sans borne.
-            raise SqlSandboxError("query exceeded the time limit")
+            _check_budget()
         _lock_down(conn)
+        _check_budget()
         return _execute(conn, sql)
     except duckdb.InterruptException as exc:
         raise SqlSandboxError("query exceeded the time limit") from exc
