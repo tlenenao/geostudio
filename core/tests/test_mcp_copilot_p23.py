@@ -182,6 +182,14 @@ PARITY: dict[str, tuple[str, object]] = {
     ),
     "routing": (MCP, ["route", "isochrone", "service_area", "travel_matrix"]),
     "harvest": ("excluded", "sources de moissonnage externes : humain uniquement (SSRF)"),
+    "samples": (
+        "excluded",
+        "jeux d'exemple fictifs du parcours de démarrage : action de l'interface (écart 7 du plan)",
+    ),
+    "templates": (
+        "excluded",
+        "gabarits vedettes du parcours de démarrage : action de l'interface (écart 7 du plan)",
+    ),
     "analysis": ("excluded", "catalogue d'outils du widget Analyse, exécuté par l'UI (ARC-25)"),
     "relations": ("excluded", "modèle de données : administration humaine (ARC-21, ADR 0021)"),
     "styles": ("excluded", "conversion de style SLD pour l'UI (ARC-28)"),
@@ -533,3 +541,12 @@ def test_oversized_confirm_arguments_and_client_tool_are_rejected(client):  # no
     body = {"name": "create_item", "arguments": big, "confirmToken": "x"}
     assert _turn(client, confirmWrite=body).status_code == 422
     assert _turn(client, clientTools=[{"name": "t", "x": "a" * 20_000}]).status_code == 422
+
+
+def test_confirmed_create_returns_open_created_item(client, monkeypatch):  # noqa: F811
+    args = _proposal(client, monkeypatch)
+    r = _turn(client, confirmWrite=args)
+    assert r.status_code == 200
+    ops = r.json()["clientOps"]
+    assert [o["op"] for o in ops] == ["openCreatedItem"]
+    assert ops[0]["args"]["itemId"] and ops[0]["args"]["resourceType"] == "app"

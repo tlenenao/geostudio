@@ -1050,3 +1050,78 @@ def test_turn_is_refused_with_429_once_the_daily_token_quota_is_reached(client, 
     )
     assert resp.status_code == 429
     assert "Quota" in resp.json()["detail"]
+
+
+@pytest.mark.parametrize("surface", ["create", "map_editor", "reader"])
+def test_new_surfaces_have_an_intro(surface):
+    from app.copilot.routes import _SURFACE_INTROS
+
+    assert _SURFACE_INTROS[surface]
+
+
+def _offered_tools(client, monkeypatch, surface):
+    captured = {}
+
+    class _Provider:
+        async def chat(self, messages, tools):
+            captured["names"] = {t["name"] for t in tools}
+            return LLMTurn(text="ok")
+
+    monkeypatch.setattr("app.copilot.routes.get_llm_provider", lambda: _Provider())
+    r = client.post(
+        "/v1/copilot/turn",
+        json={
+            "message": "x",
+            "history": [],
+            "mcpToken": "x",
+            "currentConfig": {},
+            "clientTools": [],
+            "surface": surface,
+        },
+    )
+    assert r.status_code == 200, r.text
+    return captured["names"]
+
+
+@pytest.mark.parametrize("surface", ["reader", "map_editor"])
+def test_read_only_surfaces_never_offer_write_tools(client, monkeypatch, surface):
+    from app.copilot.routes import _READER_TOOLS
+    from app.copilot.tools_allowlist import COPILOT_WRITE_TOOL_NAMES
+
+    offered = _offered_tools(client, monkeypatch, surface)
+    assert offered and offered <= _READER_TOOLS
+    assert not offered & COPILOT_WRITE_TOOL_NAMES
+
+
+def test_create_surface_offers_creation_tools(client, monkeypatch):
+    offered = _offered_tools(client, monkeypatch, "create")
+    assert {"create_item", "create_form_app"} <= offered
+    assert "generate_sql_query" not in offered
+
+
+def test_reader_surface_never_executes_a_write_tool_the_llm_hallucinates(client, monkeypatch):
+    monkeypatch.setattr(
+        "app.copilot.routes.get_llm_provider",
+        lambda: FakeLLMProvider(
+            responses=[
+                LLMTurn(
+                    text="",
+                    tool_calls=[ToolCall(id="1", name="create_item", arguments={"kind": "app"})],
+                )
+            ]
+        ),
+    )
+    r = client.post(
+        "/v1/copilot/turn",
+        json={
+            "message": "x",
+            "history": [],
+            "mcpToken": "x",
+            "currentConfig": {},
+            "clientTools": [],
+            "surface": "reader",
+        },
+    )
+    ops = r.json()["clientOps"]
+    # traité comme un nom inconnu : renvoyé au shell, jamais confirmWrite ni exécuté
+    assert [o["op"] for o in ops] == ["create_item"]

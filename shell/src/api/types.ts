@@ -391,7 +391,10 @@ export type CopilotSurface =
   | "visible_when"
   | "computed_column"
   | "action_condition"
-  | "binding";
+  | "binding"
+  | "create"
+  | "map_editor"
+  | "reader";
 
 // REV-102 : un résultat de GET /v1/geocode.
 export type GeocodeResult = { label: string; lon: number; lat: number };
