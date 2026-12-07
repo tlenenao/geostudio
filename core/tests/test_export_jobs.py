@@ -34,10 +34,8 @@ def export_env(monkeypatch):
 
 
 @pytest.fixture()
-def db_session(monkeypatch, tmp_path):
-    db_path = tmp_path / "export_jobs.sqlite3"
-    monkeypatch.setenv("DATABASE_URL", f"sqlite+pysqlite:///{db_path}")
-    engine = make_engine(f"sqlite+pysqlite:///{db_path}")
+def db_session(core_db, monkeypatch, tmp_path):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     session = Session()

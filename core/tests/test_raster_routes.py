@@ -51,9 +51,9 @@ def _box(w, s, e, n):
 
 
 @pytest.fixture()
-def env(monkeypatch, httpserver: HTTPServer, tmp_path):
+def env(core_db, monkeypatch, httpserver: HTTPServer, tmp_path):
     monkeypatch.setenv("CORE_RASTER_ENABLED", "true")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     tif = str(tmp_path / "a.tif")

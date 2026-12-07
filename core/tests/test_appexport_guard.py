@@ -7,8 +7,8 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _session():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _session(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     return make_session_factory(engine)
 
@@ -83,8 +83,8 @@ def _private_collection(s):
     return tenant.id, col
 
 
-def test_no_data_sources_and_only_builtin_widgets_is_allowed():
-    Session = _session()
+def test_no_data_sources_and_only_builtin_widgets_is_allowed(core_db):
+    Session = _session(core_db)
     with Session() as s:
         result = check_export_guard(
             s, tenant_id="t1", config=_app_config(data_sources=[]), mode="static"
@@ -93,8 +93,8 @@ def test_no_data_sources_and_only_builtin_widgets_is_allowed():
     assert result.reasons == []
 
 
-def test_static_source_needs_no_check():
-    Session = _session()
+def test_static_source_needs_no_check(core_db):
+    Session = _session(core_db)
     with Session() as s:
         config = _app_config(
             data_sources=[
@@ -105,8 +105,8 @@ def test_static_source_needs_no_check():
     assert result.allowed is True
 
 
-def test_features_source_on_non_public_collection_is_blocked():
-    Session = _session()
+def test_features_source_on_non_public_collection_is_blocked(core_db):
+    Session = _session(core_db)
     with Session() as s:
         tenant_id, col = _private_collection(s)
         config = _app_config(
@@ -119,8 +119,8 @@ def test_features_source_on_non_public_collection_is_blocked():
     assert any(col.id in r and "publique" in r for r in result.reasons)
 
 
-def test_features_source_on_public_collection_is_allowed():
-    Session = _session()
+def test_features_source_on_public_collection_is_allowed(core_db):
+    Session = _session(core_db)
     with Session() as s:
         tenant_id, col = _public_collection(s)
         config = _app_config(
@@ -132,8 +132,8 @@ def test_features_source_on_public_collection_is_allowed():
     assert result.allowed is True
 
 
-def test_features_source_on_missing_collection_is_blocked():
-    Session = _session()
+def test_features_source_on_missing_collection_is_blocked(core_db):
+    Session = _session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         config = _app_config(
@@ -146,8 +146,8 @@ def test_features_source_on_missing_collection_is_blocked():
     assert any("introuvable" in r for r in result.reasons)
 
 
-def test_statistics_source_is_blocked_in_static_mode():
-    Session = _session()
+def test_statistics_source_is_blocked_in_static_mode(core_db):
+    Session = _session(core_db)
     with Session() as s:
         config = _app_config(
             data_sources=[
@@ -159,8 +159,8 @@ def test_statistics_source_is_blocked_in_static_mode():
     assert any("agrégat" in r for r in result.reasons)
 
 
-def test_unsupported_widget_type_is_blocked_in_static_mode():
-    Session = _session()
+def test_unsupported_widget_type_is_blocked_in_static_mode(core_db):
+    Session = _session(core_db)
     with Session() as s:
         config = _app_config(data_sources=[], widget_types=("text", "acme-widget"))
         result = check_export_guard(s, tenant_id="t1", config=config, mode="static")
@@ -168,8 +168,8 @@ def test_unsupported_widget_type_is_blocked_in_static_mode():
     assert any("acme-widget" in r for r in result.reasons)
 
 
-def test_unsupported_widget_in_top_level_layout_is_blocked_in_static_mode():
-    Session = _session()
+def test_unsupported_widget_in_top_level_layout_is_blocked_in_static_mode(core_db):
+    Session = _session(core_db)
     with Session() as s:
         config = BuilderConfig(
             kind="app",
@@ -190,8 +190,8 @@ def test_unsupported_widget_in_top_level_layout_is_blocked_in_static_mode():
 # --- Connecté (SP-18b) : mêmes cas, comportement différent sur deux axes ---
 
 
-def test_statistics_source_on_public_collection_is_allowed_in_connected_mode():
-    Session = _session()
+def test_statistics_source_on_public_collection_is_allowed_in_connected_mode(core_db):
+    Session = _session(core_db)
     with Session() as s:
         tenant_id, col = _public_collection(s)
         config = _app_config(
@@ -203,8 +203,8 @@ def test_statistics_source_on_public_collection_is_allowed_in_connected_mode():
     assert result.allowed is True
 
 
-def test_statistics_source_on_non_public_collection_is_blocked_in_connected_mode():
-    Session = _session()
+def test_statistics_source_on_non_public_collection_is_blocked_in_connected_mode(core_db):
+    Session = _session(core_db)
     with Session() as s:
         tenant_id, col = _private_collection(s)
         config = _app_config(
@@ -217,8 +217,8 @@ def test_statistics_source_on_non_public_collection_is_blocked_in_connected_mode
     assert any(col.id in r and "publique" in r for r in result.reasons)
 
 
-def test_features_source_on_non_public_collection_is_still_blocked_in_connected_mode():
-    Session = _session()
+def test_features_source_on_non_public_collection_is_still_blocked_in_connected_mode(core_db):
+    Session = _session(core_db)
     with Session() as s:
         tenant_id, col = _private_collection(s)
         config = _app_config(
@@ -230,8 +230,8 @@ def test_features_source_on_non_public_collection_is_still_blocked_in_connected_
     assert result.allowed is False
 
 
-def test_third_party_widget_is_allowed_in_connected_mode():
-    Session = _session()
+def test_third_party_widget_is_allowed_in_connected_mode(core_db):
+    Session = _session(core_db)
     with Session() as s:
         config = _app_config(data_sources=[], widget_types=("text", "acme-widget"))
         result = check_export_guard(s, tenant_id="t1", config=config, mode="connected")
@@ -242,8 +242,8 @@ def test_third_party_widget_is_allowed_in_connected_mode():
 # --- Autoporté (SP-18c) : leniency d'is_public de "connected", allowlist de widgets de "static" ---
 
 
-def test_statistics_source_on_public_collection_is_allowed_in_standalone_mode():
-    Session = _session()
+def test_statistics_source_on_public_collection_is_allowed_in_standalone_mode(core_db):
+    Session = _session(core_db)
     with Session() as s:
         tenant_id, col = _public_collection(s)
         config = _app_config(
@@ -255,8 +255,8 @@ def test_statistics_source_on_public_collection_is_allowed_in_standalone_mode():
     assert result.allowed is True
 
 
-def test_statistics_source_on_non_public_collection_is_blocked_in_standalone_mode():
-    Session = _session()
+def test_statistics_source_on_non_public_collection_is_blocked_in_standalone_mode(core_db):
+    Session = _session(core_db)
     with Session() as s:
         tenant_id, col = _private_collection(s)
         config = _app_config(
@@ -269,8 +269,8 @@ def test_statistics_source_on_non_public_collection_is_blocked_in_standalone_mod
     assert any(col.id in r and "publique" in r for r in result.reasons)
 
 
-def test_features_source_on_non_public_collection_is_still_blocked_in_standalone_mode():
-    Session = _session()
+def test_features_source_on_non_public_collection_is_still_blocked_in_standalone_mode(core_db):
+    Session = _session(core_db)
     with Session() as s:
         tenant_id, col = _private_collection(s)
         config = _app_config(
@@ -282,8 +282,8 @@ def test_features_source_on_non_public_collection_is_still_blocked_in_standalone
     assert result.allowed is False
 
 
-def test_unsupported_widget_type_is_blocked_in_standalone_mode():
-    Session = _session()
+def test_unsupported_widget_type_is_blocked_in_standalone_mode(core_db):
+    Session = _session(core_db)
     with Session() as s:
         config = _app_config(data_sources=[], widget_types=("text", "acme-widget"))
         result = check_export_guard(s, tenant_id="t1", config=config, mode="standalone")
@@ -291,17 +291,17 @@ def test_unsupported_widget_type_is_blocked_in_standalone_mode():
     assert any("acme-widget" in r for r in result.reasons)
 
 
-def test_builtin_widgets_only_is_allowed_in_standalone_mode():
-    Session = _session()
+def test_builtin_widgets_only_is_allowed_in_standalone_mode(core_db):
+    Session = _session(core_db)
     with Session() as s:
         config = _app_config(data_sources=[], widget_types=("text", "table", "map"))
         result = check_export_guard(s, tenant_id="t1", config=config, mode="standalone")
     assert result.allowed is True
 
 
-def test_non_app_kind_is_blocked():
+def test_non_app_kind_is_blocked(core_db):
     # j10b-007 : la tâche refuse aussi un kind non exportable (garde = dernier rempart).
-    Session = _session()
+    Session = _session(core_db)
     with Session() as s:
         config = _app_config(data_sources=[]).model_copy(update={"kind": "site"})
         result = check_export_guard(s, tenant_id="t1", config=config, mode="static")
@@ -356,14 +356,14 @@ def _nested_config(widget: str, props: dict) -> BuilderConfig:
     )
 
 
-def test_third_party_widget_nested_in_container_is_blocked():
+def test_third_party_widget_nested_in_container_is_blocked(core_db):
     inner = {"id": "i", "widget": "acme-gauge", "x": 0, "y": 0, "w": 2, "h": 2, "props": {}}
     cases = {
         "tabs": {"tabs": [{"id": "t", "label": "T", "items": [inner]}]},
         "modal": {"title": "M", "items": [inner]},
         "drawer": {"items": [inner]},
     }
-    Session = _session()
+    Session = _session(core_db)
     with Session() as s:
         for widget, props in cases.items():
             for mode in ("static", "standalone"):
@@ -374,9 +374,9 @@ def test_third_party_widget_nested_in_container_is_blocked():
                 assert any("acme-gauge" in r for r in result.reasons)
 
 
-def test_address_search_widget_is_refused_in_static_and_standalone():
+def test_address_search_widget_is_refused_in_static_and_standalone(core_db):
     """REV-102 : addressSearch appelle GET /v1/geocode (authentifie) - pas bundlable hors ligne."""
-    Session = _session()
+    Session = _session(core_db)
     for mode in ("static", "standalone"):
         with Session() as s:
             config = _app_config(data_sources=[], widget_types=("addressSearch",))
@@ -385,10 +385,10 @@ def test_address_search_widget_is_refused_in_static_and_standalone():
         assert any("addressSearch" in r for r in result.reasons)
 
 
-def test_address_search_is_blocked_in_connected_mode():
+def test_address_search_is_blocked_in_connected_mode(core_db):
     # GET /v1/geocode exige un utilisateur authentifié : un export connecté
     # anonyme obtiendrait 401 (REV-102).
-    Session = _session()
+    Session = _session(core_db)
     with Session() as s:
         config = _app_config(data_sources=[], widget_types=("text", "addressSearch"))
         result = check_export_guard(s, tenant_id="t1", config=config, mode="connected")
@@ -396,11 +396,11 @@ def test_address_search_is_blocked_in_connected_mode():
     assert any("addressSearch" in r for r in result.reasons)
 
 
-def test_dataset_bound_source_on_public_collection_is_allowed_in_every_mode():
+def test_dataset_bound_source_on_public_collection_is_allowed_in_every_mode(core_db):
     from app.configs import repository as configs_repo
     from app.items import repository as items_repo
 
-    Session = _session()
+    Session = _session(core_db)
     with Session() as s:
         tenant_id, col = _public_collection(s)
         owner = get_or_create_user(

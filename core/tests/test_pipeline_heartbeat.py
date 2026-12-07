@@ -17,16 +17,16 @@ def _running_run(session, tenant, item, *, heartbeat_age_h):
     return run
 
 
-def test_run_with_fresh_heartbeat_is_not_reclaimed():
-    session, tenant, _, item = _env()
+def test_run_with_fresh_heartbeat_is_not_reclaimed(core_db):
+    session, tenant, _, item = _env(core_db)
     run = _running_run(session, tenant, item, heartbeat_age_h=0)
     assert pipelines_repo.reclaim_stuck_runs(session) == 0
     session.refresh(run)
     assert run.status == "running"
 
 
-def test_run_with_stale_heartbeat_is_reclaimed():
-    session, tenant, _, item = _env()
+def test_run_with_stale_heartbeat_is_reclaimed(core_db):
+    session, tenant, _, item = _env(core_db)
     run = _running_run(session, tenant, item, heartbeat_age_h=2)
     assert pipelines_repo.reclaim_stuck_runs(session) == 1
     session.commit()
@@ -34,8 +34,8 @@ def test_run_with_stale_heartbeat_is_reclaimed():
     assert run.status == "failed"
 
 
-def test_touch_heartbeat_updates_running_run_only():
-    session, tenant, _, item = _env()
+def test_touch_heartbeat_updates_running_run_only(core_db):
+    session, tenant, _, item = _env(core_db)
     run = _running_run(session, tenant, item, heartbeat_age_h=2)
     pipelines_repo.touch_heartbeat(session, run_id=run.id)
     session.commit()
@@ -60,17 +60,17 @@ def _running(session, tenant, item):
     return run
 
 
-def test_mark_failed_if_queued_never_overwrites_a_running_run():
+def test_mark_failed_if_queued_never_overwrites_a_running_run(core_db):
     """AUD-025 (I3)."""
-    session, tenant, _, item = _env()
+    session, tenant, _, item = _env(core_db)
     run = _running(session, tenant, item)
     assert not pipelines_repo.mark_failed_if_queued(session, run_id=run.id, error="x")
     session.refresh(run)
     assert run.status == "running" and run.error is None
 
 
-def test_mark_failed_if_queued_fails_a_queued_run():
-    session, tenant, _, item = _env()
+def test_mark_failed_if_queued_fails_a_queued_run(core_db):
+    session, tenant, _, item = _env(core_db)
     run = pipelines_repo.create_run(session, tenant_id=tenant.id, pipeline_item_id=item.id)
     session.commit()
     assert pipelines_repo.mark_failed_if_queued(session, run_id=run.id, error="x")
@@ -79,9 +79,9 @@ def test_mark_failed_if_queued_fails_a_queued_run():
     assert run.status == "failed" and run.error == "x" and run.finished_at is not None
 
 
-def test_mark_running_after_retrying_resets_the_heartbeat():
+def test_mark_running_after_retrying_resets_the_heartbeat(core_db):
     """AUD-026 (I1) : pas de battement périmé hérité de la tentative précédente."""
-    session, tenant, _, item = _env()
+    session, tenant, _, item = _env(core_db)
     run = _running(session, tenant, item)
     run.heartbeat_at = pipelines_repo._now() - timedelta(hours=3)
     run.status = "retrying"

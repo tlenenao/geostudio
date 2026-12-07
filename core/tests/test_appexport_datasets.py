@@ -8,8 +8,8 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _env():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _env(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     return make_session_factory(engine)
 
@@ -51,8 +51,8 @@ def _app(dataset_id: str) -> BuilderConfig:
     )
 
 
-def test_collection_dataset_is_resolved_to_its_layer():
-    with _env()() as s:
+def test_collection_dataset_is_resolved_to_its_layer(core_db):
+    with _env(core_db)() as s:
         tenant, owner = _owner(s)
         ds = _dataset(s, tenant, owner, {"source": "collection", "collectionId": "col-1"})
         cfg, reasons = resolve_dataset_sources(s, tenant_id=tenant.id, config=_app(ds))
@@ -61,23 +61,23 @@ def test_collection_dataset_is_resolved_to_its_layer():
     assert cfg.dataSources[0].datasetId is None
 
 
-def test_arcgis_dataset_is_refused_with_explicit_reason():
-    with _env()() as s:
+def test_arcgis_dataset_is_refused_with_explicit_reason(core_db):
+    with _env(core_db)() as s:
         tenant, owner = _owner(s)
         ds = _dataset(s, tenant, owner, {"source": "arcgis", "arcgisItemId": "x"})
         _, reasons = resolve_dataset_sources(s, tenant_id=tenant.id, config=_app(ds))
     assert len(reasons) == 1 and "s1" in reasons[0] and "collection" in reasons[0]
 
 
-def test_unknown_or_other_tenant_dataset_is_refused():
-    with _env()() as s:
+def test_unknown_or_other_tenant_dataset_is_refused(core_db):
+    with _env(core_db)() as s:
         tenant, _ = _owner(s)
         _, reasons = resolve_dataset_sources(s, tenant_id=tenant.id, config=_app("nope"))
     assert len(reasons) == 1 and "introuvable" in reasons[0]
 
 
-def test_named_metric_measure_is_refused_with_explicit_reason():
-    with _env()() as s:
+def test_named_metric_measure_is_refused_with_explicit_reason(core_db):
+    with _env(core_db)() as s:
         tenant, owner = _owner(s)
         ds = _dataset(s, tenant, owner, {"source": "collection", "collectionId": "col-1"})
         app = _app(ds)
