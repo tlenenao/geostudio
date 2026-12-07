@@ -4,6 +4,7 @@
 import pathlib
 import re
 import subprocess
+from collections import Counter
 
 import yaml
 
@@ -71,7 +72,7 @@ def test_every_known_dast_failure_is_tracked_in_the_backlog():
         op, _, comment = line.partition("#")
         rev = re.search(r"REV-\d+", comment)
         assert op.strip() and rev, line
-        assert rev.group(0) in backlog, rev.group(0)
+        assert _in_backlog(rev.group(0), backlog), rev.group(0)
 
 
 def test_dast_dry_run_excludes_known_failures_and_destructive_paths(tmp_path):
@@ -105,6 +106,11 @@ def test_security_posture_is_written_for_buyers():
     )
 
 
+def _in_backlog(ref: str, backlog: str) -> bool:
+    # Motif exact sur l'en-tête d'entrée : « REV-44 » ne doit pas trouver « REV-448 ».
+    return re.search(rf"^### {re.escape(ref)}\b(?!\d)", backlog, re.M) is not None
+
+
 ASVS = REPO / "docs/securite/asvs-l2.md"
 ASVS_IDS = REPO / "docs/securite/asvs-5.0.0-l2-ids.txt"
 ROW = re.compile(
@@ -130,26 +136,54 @@ def test_asvs_matrix_covers_every_l2_requirement_exactly_once():
         if line.strip() and not line.startswith("#")
     ]
     ids = [r[0] for r in _asvs_rows()]
+    assert len(expected) == 253, "liste ASVS 5.0.0 L2 tronquée ou vide"
     assert len(ids) == len(set(ids)), "exigence en double"
     assert set(ids) == set(expected)
 
 
-def test_asvs_evidence_points_to_existing_files():
-    for req, status, evidence in _asvs_rows():
+EVIDENCE = re.compile(r"`([\w./-]+)(?::(\d+)(?:-(\d+))?)?`")
+
+
+def test_asvs_evidence_points_to_existing_files_and_lines():
+    rows = _asvs_rows()
+    assert rows
+    for req, status, evidence in rows:
+        refs = EVIDENCE.findall(evidence)
         if status in ("conforme", "partiel"):
-            paths = re.findall(r"`([\w./-]+\.[\w]+)(?::\d+(?:-\d+)?)?`", evidence)
-            assert paths, f"{req} : aucune preuve `chemin`"
-            for path in paths:
-                assert (REPO / path).exists(), f"{req} : {path} introuvable"
+            assert refs, f"{req} : aucune preuve `chemin`"
+        for path, start, end in refs:
+            target = REPO / path
+            assert target.exists(), f"{req} : {path} introuvable"
+            for line in (start, end):
+                if line:
+                    count = len(target.read_text().splitlines())
+                    assert 1 <= int(line) <= count, f"{req} : {path}:{line} hors du fichier"
 
 
 def test_asvs_gaps_are_planned():
     backlog = (REPO / "docs/revue/2026-09-04-backlog.md").read_text()
-    for req, status, evidence in _asvs_rows():
+    rows = _asvs_rows()
+    assert rows
+    for req, status, evidence in rows:
+        for ref in re.findall(r"REV-\d+", evidence):
+            assert _in_backlog(ref, backlog), f"{req} : {ref} absent du backlog"
         if status in ("non conforme", "partiel"):
-            ref = re.search(r"REV-\d+|v0\.[5-9]|post-1\.0", evidence)
-            assert ref, f"{req} : écart sans REV ni jalon"
-            if ref.group(0).startswith("REV-"):
-                assert ref.group(0) in backlog, f"{req} : {ref.group(0)} absent du backlog"
+            assert re.search(r"REV-\d+|v0\.[5-9]|post-1\.0", evidence), (
+                f"{req} : écart sans REV ni jalon"
+            )
         if status == "non applicable":
             assert len(evidence) > 15, f"{req} : justification de non-applicabilité trop courte"
+
+
+def test_asvs_tally_matches_footer_and_security_md():
+    counts = Counter(status for _, status, _ in _asvs_rows())
+    text = ASVS.read_text()
+    for status in ("conforme", "partiel", "non conforme", "non applicable"):
+        assert re.search(rf"^\| {status} \| {counts[status]} \|$", text, re.M), status
+    assert re.search(rf"^\| total \| {sum(counts.values())} \|$", text, re.M)
+    security = " ".join((REPO / "SECURITY.md").read_text().split())
+    assert (
+        f"({sum(counts.values())} exigences, 2026-12-07) : {counts['conforme']} conformes, "
+        f"{counts['partiel']} partielles, {counts['non conforme']} non conformes, "
+        f"{counts['non applicable']} non applicables"
+    ) in security
