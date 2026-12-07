@@ -86,6 +86,8 @@ class CollectionProfileResponse(BaseModel):
     geometry: GeometryProfile | None = None
     asOf: str | None = None
     pending: bool = False
+    # REV-280f / DATA-03 : retard slot-global, exploitants seulement.
+    lagBytes: int | None = None
 
 
 _ISO = "'%Y-%m-%dT%H:%M:%SZ'"

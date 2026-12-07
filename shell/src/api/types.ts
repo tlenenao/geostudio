@@ -1267,9 +1267,14 @@ export interface ItemClient {
   }>;
   // D6 : pending -> cancelled ; running -> cancel_requested ; 409 si terminé.
   cancelIngestionJob(jobId: string): Promise<{ status: string }>;
-  runAnalyticsSql(
-    sql: string,
-  ): Promise<{ columns: string[]; rows: unknown[][]; truncated: boolean }>;
+  runAnalyticsSql(sql: string): Promise<{
+    columns: string[];
+    rows: unknown[][];
+    truncated: boolean;
+    // DATA-03 : dernier flush CDC par collection lue (null = pas encore répliquée).
+    asOf?: Record<string, string | null>;
+    lagBytes?: number | null;
+  }>;
   // AUD-062 : requêtes SQL Lab enregistrées, privées à leur auteur.
   listSavedSqlQueries(): Promise<SavedSqlQuery[]>;
   createSavedSqlQuery(body: { name: string; sql: string }): Promise<SavedSqlQuery>;

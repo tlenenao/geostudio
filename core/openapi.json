@@ -2411,6 +2411,17 @@
               }
             ]
           },
+          "lagBytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lagbytes"
+          },
           "pending": {
             "default": false,
             "title": "Pending",
@@ -8776,6 +8787,63 @@
         "title": "SqlQueryBody",
         "type": "object"
       },
+      "SqlQueryResponse": {
+        "description": "DATA-03 : `asOf` = par collection lue, dernier flush CDC pr\u00e9sent dans le lac (None :\npas encore r\u00e9pliqu\u00e9e) ; `lagBytes` = retard slot-global en octets de WAL, expos\u00e9 aux\nseuls exploitants (settings.instance.manage).",
+        "properties": {
+          "asOf": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "default": {},
+            "title": "Asof",
+            "type": "object"
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "lagBytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lagbytes"
+          },
+          "rows": {
+            "items": {
+              "items": {},
+              "type": "array"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "columns",
+          "rows",
+          "truncated"
+        ],
+        "title": "SqlQueryResponse",
+        "type": "object"
+      },
       "StatusFacet": {
         "properties": {
           "count": {
@@ -10126,7 +10194,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/SqlQueryResponse"
+                }
               }
             },
             "description": "Successful Response"

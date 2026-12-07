@@ -21,7 +21,7 @@ from typing import Any
 
 import duckdb
 
-from app.analytics.aggregate import _EXCLUDED_PROPERTIES, _dedup_cte, _has_any_file
+from app.analytics.aggregate import _EXCLUDED_PROPERTIES, _dedup_cte, _has_any_file, lake_as_of
 from app.collections.introspection import TableInfo
 from app.sql_ident import quote_ident_duckdb as _qi
 
@@ -236,6 +236,7 @@ def run_analyst_sql(
     base_uri: str,
     tenant_id: str,
     masked_fields_by_collection: dict[str, frozenset[str]] | None = None,
+    as_of_out: dict[str, str | None] | None = None,
 ) -> tuple[list[str], list[list[object]], bool]:
     """Exécute le SQL de l'analyste confiné aux vues autorisées. `allowed` :
     {collection_id: TableInfo}. Retourne (columns, rows, truncated). L'ordre est
@@ -246,13 +247,22 @@ def run_analyst_sql(
     matérialisation et couvre tout le corps de la fonction (REV-028) : une
     collection lente/volumineuse à matérialiser (dedup CTE coûteuse) pouvait
     auparavant épuiser un worker sans jamais être interrompue, le timer ne
-    couvrant que la requête finale — contournable pour épuiser un worker."""
+    couvrant que la requête finale — contournable pour épuiser un worker.
+
+    `as_of_out` (facultatif) reçoit, par collection lue, l'horodatage du dernier
+    flush CDC présent dans le lac (None = pas encore répliquée)."""
     ast = parse_ast(conn, sql)
     validate_select_only(ast)
     refs = collect_table_refs(ast)
     needed = collect_column_refs(ast)
     _apply_limits(conn)
-    timer = threading.Timer(STATEMENT_TIMEOUT_S, conn.interrupt)
+    fired = threading.Event()
+
+    def _fire() -> None:
+        fired.set()
+        conn.interrupt()
+
+    timer = threading.Timer(STATEMENT_TIMEOUT_S, _fire)
     timer.start()
     masked_by_collection = masked_fields_by_collection or {}
     try:
@@ -266,6 +276,13 @@ def run_analyst_sql(
                 masked_fields=masked_by_collection.get(name, frozenset()),
                 needed=needed,
             )
+            if as_of_out is not None:
+                # DATA-03 : fraîcheur lue tant que l'accès fichier est ouvert (avant _lock_down).
+                as_of_out[name] = lake_as_of(conn, base_uri, tenant_id, name)
+        if fired.is_set():
+            # lake_as_of avale une interruption (rend None) : le budget global épuisé
+            # pendant sa lecture ne doit pas laisser la requête finale partir sans borne.
+            raise SqlSandboxError("query exceeded the time limit")
         _lock_down(conn)
         return _execute(conn, sql)
     except duckdb.InterruptException as exc:

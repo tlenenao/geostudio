@@ -66,6 +66,8 @@ export const automationEn: Record<keyof typeof automation, string> = {
   "sqlLab.keyboardHint": "Press Esc then Tab to leave the editor.",
   "sqlLab.runButton": "Run",
   "sqlLab.truncatedMessage": "Result truncated to the first {n} rows.",
+  "sqlLab.lakeAsOf": "Lake data as of {date}",
+  "sqlLab.lakePending": "not replicated yet: {collections}",
   "sqlLab.nullCell": "NULL",
   "sqlLab.historyLabel": "History",
   "sqlLab.emptyHistory": "No query run yet.",

@@ -275,6 +275,48 @@ def test_materialization_is_bounded_by_the_statement_timeout(tmp_path, monkeypat
         conn.close()
 
 
+def test_time_budget_swallowed_by_freshness_read_still_stops_the_query(tmp_path, monkeypatch):
+    """DATA-03 : lake_as_of avale l'interruption DuckDB (rend None). Si le budget
+    global s'épuise pendant cette lecture, la requête finale ne doit pas partir."""
+    _write(
+        tmp_path,
+        [
+            {
+                "id": 1,
+                "region": "Nord",
+                "pop": 10,
+                "_op": "insert",
+                "_lsn": 1,
+                "_ts": 1.0,
+                "geometry": Point(0, 0),
+            }
+        ],
+    )
+    conn = _spatial_conn()
+    monkeypatch.setattr("app.analytics.sql_sandbox.STATEMENT_TIMEOUT_S", 0.2)
+
+    def _slow_as_of(conn, base_uri, tenant_id, collection_id):
+        try:
+            conn.execute("SELECT count(*) FROM range(100000000000) t1, range(100000) t2")
+        except duckdb.Error:
+            return None
+        return None
+
+    monkeypatch.setattr("app.analytics.sql_sandbox.lake_as_of", _slow_as_of)
+    try:
+        with pytest.raises(SqlSandboxError, match="time limit"):
+            run_analyst_sql(
+                conn,
+                sql="SELECT * FROM villes",
+                allowed={"villes": INFO},
+                base_uri=str(tmp_path),
+                tenant_id="default",
+                as_of_out={},
+            )
+    finally:
+        conn.close()
+
+
 INFO_WITH_SALARY = TableInfo(
     table_name="villes",
     pk_column="id",

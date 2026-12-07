@@ -74,6 +74,8 @@ export const automation = {
   "sqlLab.keyboardHint": "Échap puis Tab pour quitter l'éditeur.",
   "sqlLab.runButton": "Exécuter",
   "sqlLab.truncatedMessage": "Résultat tronqué aux {n} premières lignes.",
+  "sqlLab.lakeAsOf": "Données du lac à jour au {date}",
+  "sqlLab.lakePending": "pas encore répliquée : {collections}",
   "sqlLab.nullCell": "NULL",
   "sqlLab.historyLabel": "Historique",
   "sqlLab.emptyHistory": "Aucune requête exécutée pour l'instant.",
