@@ -135,7 +135,7 @@ test.describe("j02 lecteur — catalogue, fiches, éditeurs", () => {
   }) => {
     const s = await getSeed();
     await asReader(page);
-    await spaGo(page, `/maps/${s.sharedMap}`, 3000);
+    await spaGo(page, `/maps/${s.sharedMap}`);
     const save = page.getByRole("button", { name: /Enregistrer/ }).first();
     await expect(save).toBeDisabled();
     await expect(
@@ -148,7 +148,7 @@ test.describe("j02 lecteur — catalogue, fiches, éditeurs", () => {
     const s = await getSeed();
     await page.setViewportSize({ width: 1280, height: 720 });
     await asReader(page);
-    await spaGo(page, `/maps/${s.sharedMap}`, 3000);
+    await spaGo(page, `/maps/${s.sharedMap}`);
     const box = await page.locator("canvas.maplibregl-canvas").first().boundingBox();
     expect(box).not.toBeNull();
     expect(box!.height).toBeLessThanOrEqual(720);
@@ -172,7 +172,7 @@ test.describe("j02 lecteur — liens directs, runtime, bookmarks", () => {
   }) => {
     const s = await getSeed();
     await asReader(page);
-    await spaGo(page, `/apps/${s.sharedApp}/p1`, 3000);
+    await spaGo(page, `/apps/${s.sharedApp}/p1`);
     await expect(page.getByText("Bonjour lecteur")).toBeVisible();
     await page.reload();
     await expect(page.getByText("Bonjour lecteur")).toBeVisible({ timeout: 15_000 });
@@ -216,7 +216,7 @@ test.describe("j02 lecteur — liens directs, runtime, bookmarks", () => {
   }) => {
     const s = await getSeed();
     await asReader(page);
-    await spaGo(page, `/apps/${s.autoApp}/p1`, 3000);
+    await spaGo(page, `/apps/${s.autoApp}/p1`);
     await expect(page.getByText("Bonjour lecteur")).toBeVisible();
     await expect(page.getByRole("button", { name: /Enregistrer la vue/ })).toHaveCount(1);
   });

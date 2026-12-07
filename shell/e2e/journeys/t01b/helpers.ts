@@ -25,7 +25,6 @@ export async function session(
   const page = await ctx.newPage();
   page.setDefaultTimeout(8000);
   await loginOidc(page, persona);
-  await page.waitForTimeout(800);
   return { ctx, page };
 }
 

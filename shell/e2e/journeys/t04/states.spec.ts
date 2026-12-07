@@ -123,7 +123,7 @@ test.describe("accès refusé (reader)", () => {
     browser,
   }) => {
     const s = await newSession(browser, "reader");
-    await go(s.page, "/admin/users", 2000);
+    await go(s.page, "/admin/users");
     const text = await s.page.locator("body").innerText();
     expect(text).toContain("Accès réservé à la gestion des utilisateurs.");
     expect(text).not.toMatch(/forbidden|403|privilege/i);

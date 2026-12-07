@@ -19,7 +19,7 @@ test.describe("structure des pages (creator)", () => {
   test.afterAll(async () => s?.ctx.close());
 
   test("la page déclare lang=fr et une navigation nommée", async () => {
-    await go(s.page, "/", 1500);
+    await go(s.page, "/");
     expect(await s.page.locator("html").getAttribute("lang")).toBe("fr");
     await expect(s.page.getByRole("navigation", { name: "Domaines" })).toBeVisible();
     await expect(s.page.getByRole("banner")).toBeVisible();
@@ -27,13 +27,13 @@ test.describe("structure des pages (creator)", () => {
 
   test("t01-001 : chaque page porte un repère <main>", async () => {
     // Finding t01-001 : AppLayout rend un <div> ; seul l'éditeur d'app a un <main>.
-    await go(s.page, "/", 1500);
+    await go(s.page, "/");
     expect(await s.page.locator("main, [role=main]").count()).toBeGreaterThan(0);
   });
 
   test("t01-002 : un lien d'évitement mène au contenu principal", async () => {
     // Finding t01-002 : 1er arrêt de tabulation = « Rechercher ⌘K », puis 11 contrôles de chrome.
-    await go(s.page, "/", 1500);
+    await go(s.page, "/");
     await s.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await s.page.keyboard.press("Tab");
     const href = await s.page.evaluate(() => {
@@ -56,7 +56,7 @@ test.describe("structure des pages (creator)", () => {
       "/pipelines/new",
       "/reports",
     ]) {
-      await go(s.page, r, 2000);
+      await go(s.page, r);
       if ((await s.page.locator("h1").count()) === 0) missing.push(r);
     }
     expect(missing).toEqual([]);
@@ -66,7 +66,7 @@ test.describe("structure des pages (creator)", () => {
     // Finding t01-004 : document.title reste « GeoStudio » partout (WCAG 2.4.2).
     const titles = new Set<string>();
     for (const r of ["/", "/bookmarks", "/settings", "/tasks"]) {
-      await go(s.page, r, 1500);
+      await go(s.page, r);
       titles.add(await s.page.title());
     }
     expect(titles.size).toBe(4);
@@ -74,7 +74,7 @@ test.describe("structure des pages (creator)", () => {
 
   test("t01-013 : les boutons d'une carte du catalogue ont un nom unique", async () => {
     // Finding t01-013 : N boutons « Ouvrir » et N boutons « Actions » de même nom accessible.
-    await go(s.page, "/", 2500);
+    await go(s.page, "/");
     const names = await s.page.evaluate(() =>
       Array.from(document.querySelectorAll<HTMLElement>("button"))
         .filter((b) =>
@@ -88,7 +88,7 @@ test.describe("structure des pages (creator)", () => {
 
   test("t01-019 : le nombre de résultats / l'état vide du catalogue est annoncé", async () => {
     // Finding t01-019 : aucune région aria-live/role=status ; « Aucun élément… » muet.
-    await go(s.page, "/", 2000);
+    await go(s.page, "/");
     await s.page.getByRole("textbox", { name: "Rechercher" }).fill("zqxjkwzqxjkwzqxjkw");
     await expect(s.page.getByText("Aucun élément ne correspond")).toBeVisible();
     const live = await s.page
@@ -100,7 +100,7 @@ test.describe("structure des pages (creator)", () => {
 
   test("t01-016 : le filtre spatial du catalogue a une alternative clavier", async () => {
     // Finding t01-016 : le rectangle ne se dessine qu'à la souris (mousedown/mouseup).
-    await go(s.page, "/", 2000);
+    await go(s.page, "/");
     // La carte (et ses champs d'emprise en degrés) n'est montée qu'à la demande.
     await s.page.getByRole("button", { name: "Afficher la carte" }).click();
     await expect(s.page.getByLabel(/Ouest/)).toBeVisible(); // chargement paresseux de la carte
@@ -116,7 +116,7 @@ test.describe("structure des pages (creator)", () => {
 
   test("t01-020 : la carte du filtre spatial porte un libellé français", async () => {
     // Finding t01-020 : MapLibre pose aria-label="Map" sur son canevas/région.
-    await go(s.page, "/", 2000);
+    await go(s.page, "/");
     const show = s.page.getByRole("button", { name: "Afficher la carte" });
     if (await show.count()) await show.click();
     await s.page.waitForTimeout(1500);
@@ -129,7 +129,7 @@ test.describe("contrastes (jetons)", () => {
   async function tokens(browser: import("@playwright/test").Browser, scheme: "light" | "dark") {
     const s = await newSession(browser, "creator", scheme);
     try {
-      await go(s.page, "/settings", 1500);
+      await go(s.page, "/settings");
       return await s.page.evaluate(() => {
         const cs = getComputedStyle(document.documentElement);
         const v = (n: string) => cs.getPropertyValue(`--gs-${n}`).trim();
@@ -197,7 +197,7 @@ test.describe("contrastes (jetons)", () => {
     for (const scheme of ["light", "dark"] as const) {
       const s = await newSession(browser, "creator", scheme);
       try {
-        await go(s.page, "/", 2000);
+        await go(s.page, "/");
         const c = await s.page.getByRole("textbox", { name: "Rechercher" }).evaluate((e) => {
           const cs = getComputedStyle(e);
           return { border: cs.borderTopColor, bg: cs.backgroundColor };
@@ -218,7 +218,7 @@ test.describe("focus visible", () => {
   }) => {
     const s = await newSession(browser, "creator");
     try {
-      await go(s.page, "/", 2500);
+      await go(s.page, "/");
       const bad: string[] = [];
       for (let i = 0; i < 22; i++) {
         await s.page.keyboard.press("Tab");

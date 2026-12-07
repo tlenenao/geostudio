@@ -15,7 +15,7 @@ test("t02 UI : la session survit à l'expiration du jeton d'accès (5 min) grâc
     }
   });
   await s.page.waitForTimeout(345_000);
-  await go(s.page, "/bookmarks", 3000);
+  await go(s.page, "/bookmarks");
   const late = statuses.filter((x) => x.t > 300);
   expect(late.length).toBeGreaterThan(0);
   expect(late.filter((x) => x.status === 401)).toEqual([]);
@@ -87,7 +87,7 @@ test.describe("t02 UI : import de fichier sous file de jobs à l'arrêt ou insta
   }) => {
     test.setTimeout(90_000);
     const s = await newSession(browser, "creator");
-    await go(s.page, "/", 1500);
+    await go(s.page, "/");
     await stubUploadPipeline(s.page, () => "pending");
     await startImport(s.page);
     await expect(s.page.getByRole("button", { name: "Import en cours…" })).toBeVisible();
@@ -105,7 +105,7 @@ test.describe("t02 UI : import de fichier sous file de jobs à l'arrêt ou insta
   }) => {
     test.setTimeout(120_000);
     const s = await newSession(browser, "creator");
-    await go(s.page, "/", 1500);
+    await go(s.page, "/");
     await stubUploadPipeline(s.page, () => "pending");
     await startImport(s.page);
     await s.page.waitForTimeout(60_000);
@@ -125,7 +125,7 @@ test.describe("t02 UI : import de fichier sous file de jobs à l'arrêt ou insta
   }) => {
     test.setTimeout(60_000);
     const s = await newSession(browser, "creator");
-    await go(s.page, "/", 1500);
+    await go(s.page, "/");
     await stubUploadPipeline(s.page, (n) => (n === 2 ? "abort" : n >= 4 ? "done" : "running"));
     await startImport(s.page);
     await s.page.waitForTimeout(6000);

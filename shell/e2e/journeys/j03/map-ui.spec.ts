@@ -36,7 +36,7 @@ async function asCreator(page: Page) {
 
 async function openMap(page: Page, pk: string) {
   await asCreator(page);
-  await spaGo(page, `/maps/${pk}`, 3500);
+  await spaGo(page, `/maps/${pk}`);
 }
 
 const fieldOptions = (page: Page, label: string) =>
@@ -225,8 +225,8 @@ test.describe("j03 sauvegarde, historique, publication", () => {
       JSON.stringify(before.config.map.layers[0]),
     );
     // Rechargement (navigation client : l'auth OIDC vit en mémoire) pour voir l'historique à jour.
-    await spaGo(page, "/", 1500);
-    await spaGo(page, `/maps/${pub.itemId}`, 3500);
+    await spaGo(page, "/");
+    await spaGo(page, `/maps/${pub.itemId}`);
     await page.getByRole("button", { name: "Restaurer" }).first().click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Restaurer" }).click();
     await expect
@@ -277,8 +277,7 @@ test.describe("j03 sauvegarde, historique, publication", () => {
   }) => {
     await creator.send("PATCH", `/v1/items/${pub.itemId}`, { isPublished: true });
     await loginOidc(page, "reader");
-    await page.waitForTimeout(1000);
-    await spaGo(page, `/maps/${pub.itemId}`, 3500);
+    await spaGo(page, `/maps/${pub.itemId}`);
     await expect(page.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
     await expect(
       page.getByText("Modification réservée aux éditeurs de cet élément."),

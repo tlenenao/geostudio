@@ -52,7 +52,7 @@ test.describe("t02 : worker arrêté", () => {
         create.body?.jobId ??
         psql(`SELECT id FROM ingestion_jobs WHERE source_key='${key}'`).trim();
       expect(jobId).toBeTruthy();
-      await go(s.page, "/", 2000);
+      await go(s.page, "/");
       const catalog = await creator.get("/v1/items");
       const health = await fetch(`${CORE_URL}/health`);
       await new Promise((r) => setTimeout(r, 12_000));

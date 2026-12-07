@@ -17,7 +17,6 @@ test.describe("j02 lecteur — notifications in-app", () => {
     const s = await getSeed();
     seedNotifications(s.readerId, s.sharedDataset, s.sharedApp, s.tag);
     await loginOidc(page, "reader");
-    await page.waitForTimeout(1500);
     expect((await s.reader.get("/v1/notifications/unread-count")).body.count).toBe(2);
     await expect(page.getByRole("button", { name: "Notifications" }).first()).toContainText("2");
     await openBell(page);
@@ -31,7 +30,6 @@ test.describe("j02 lecteur — notifications in-app", () => {
     const s = await getSeed();
     seedNotifications(s.readerId, s.sharedDataset, s.sharedApp, s.tag);
     await loginOidc(page, "reader");
-    await page.waitForTimeout(1500);
     await openBell(page);
     await page.getByText(`${s.tag}-notif-ok`).click();
     await page.waitForTimeout(2500);
@@ -44,7 +42,6 @@ test.describe("j02 lecteur — notifications in-app", () => {
     page,
   }) => {
     await loginOidc(page, "reader");
-    await page.waitForTimeout(1500);
     await openBell(page);
     await expect(page.getByLabel("Notifications", { exact: true })).toHaveCount(1);
   });
@@ -61,7 +58,6 @@ test.describe("j02 lecteur — notifications in-app", () => {
     );
     await s.reader.send("POST", `/v1/notifications/${ok.id}/read`);
     await loginOidc(page, "reader");
-    await page.waitForTimeout(1500);
     await openBell(page);
     const attrs = async (title: string) =>
       page

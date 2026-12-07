@@ -21,7 +21,6 @@ test.describe("j05b requête visuelle — exécution réelle (ETL allumé)", () 
     test.setTimeout(240_000);
     const title = stamp("j05b");
     await loginOidc(page, "creator");
-    await page.waitForTimeout(800);
     await fillWizard(page, {
       title,
       base: seed.ventes,
@@ -63,7 +62,6 @@ test.describe("j05b requête visuelle — exécution réelle (ETL allumé)", () 
       return route.continue();
     });
     await loginOidc(page, "creator");
-    await page.waitForTimeout(800);
     await fillWizard(page, { title, base: seed.ventes });
     const create = page.getByRole("button", { name: "Créer", exact: true });
     await create.click();
@@ -80,7 +78,6 @@ test.describe("j05b requête visuelle — exécution réelle (ETL allumé)", () 
   test("Jointure interne puis gauche : lignes et colonnes de sortie", async ({ page }) => {
     test.setTimeout(240_000);
     await loginOidc(page, "creator");
-    await page.waitForTimeout(800);
     const inner = stamp("j05b");
     await fillWizard(page, {
       title: inner,
@@ -106,7 +103,6 @@ test.describe("j05b requête visuelle — exécution réelle (ETL allumé)", () 
     test.setTimeout(240_000);
     const title = stamp("j05b");
     await loginOidc(page, "creator");
-    await page.waitForTimeout(800);
     await fillWizard(page, { title, base: seed.zonesRef });
     const a = await submitWizard(page, title);
     expect(a.run.status).toBe("succeeded");

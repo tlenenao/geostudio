@@ -10,7 +10,7 @@ test.describe("dialogues, menus et popovers (creator)", () => {
   });
   test.afterAll(async () => s?.ctx.close());
   test.beforeEach(async () => {
-    await go(s.page, "/", 2000);
+    await go(s.page, "/");
   });
 
   test("Drawer « Nouveau » : focus dans le dialogue, piégé, Échap ferme et rend le focus", async () => {
@@ -116,7 +116,7 @@ test.describe("dialogues, menus et popovers (creator)", () => {
   });
 
   test("éditeur d'app : Entrée sur « Sélectionner widget » sélectionne et expose ses commandes", async () => {
-    await go(s.page, `/apps/${seed.appId}/edit`, 3000);
+    await go(s.page, `/apps/${seed.appId}/edit`);
     const sel = s.page.getByRole("button", { name: "Sélectionner Section riche" });
     await sel.focus();
     await s.page.keyboard.press("Enter");
@@ -124,7 +124,7 @@ test.describe("dialogues, menus et popovers (creator)", () => {
   });
 
   test("t01-014 : Retour arrière dans une liste déroulante ne supprime pas le widget", async () => {
-    await go(s.page, `/apps/${seed.appId}/edit`, 3000);
+    await go(s.page, `/apps/${seed.appId}/edit`);
     await s.page.getByRole("button", { name: "Sélectionner Section riche" }).click();
     const before = await s.page
       .getByRole("button", { name: /^Sélectionner (Table|Section riche)/ })
@@ -144,7 +144,7 @@ test.describe("SQL Lab (analyst)", () => {
   }) => {
     const s = await newSession(browser, "analyst");
     try {
-      await go(s.page, "/analytics/sql", 3000);
+      await go(s.page, "/analytics/sql");
       await s.page.locator(".cm-content").first().click();
       await s.page.keyboard.type("select 1");
       await s.page.keyboard.press("Tab");
@@ -162,7 +162,7 @@ test.describe("SQL Lab (analyst)", () => {
     // Finding t01-015 : Tab insère une indentation (WCAG 2.1.2) ; la sortie par Échap n'est dite nulle part.
     const s = await newSession(browser, "analyst");
     try {
-      await go(s.page, "/analytics/sql", 3000);
+      await go(s.page, "/analytics/sql");
       await s.page.locator(".cm-content").first().click();
       await s.page.keyboard.press("Tab");
       const stillInEditor = await s.page.evaluate(

@@ -9,7 +9,7 @@ async function openMap(page: Page, persona: "creator" | "reader" = "creator"): P
   const m = await getMapSeed();
   await stubBasemap(page);
   await openAs(page, persona);
-  await go(page, `/maps/${m.pk}`, 5000);
+  await go(page, `/maps/${m.pk}`);
   await expect
     .poll(() => evalMap<boolean>(page, "return m.loaded();"), { timeout: 20_000 })
     .toBe(true);
@@ -42,7 +42,7 @@ test.describe("j12 carte : rendu et worker", () => {
     const m = await getMapSeed();
     await stubBasemap(page);
     await openAs(page, "creator");
-    await go(page, `/maps/${m.pk}`, 8000);
+    await go(page, `/maps/${m.pk}`);
     const n = await evalMap<number>(
       page,
       "return m.queryRenderedFeatures({layers:['j12-pts']}).length;",

@@ -11,12 +11,7 @@ import { getSeed } from "../j03/seed";
 
 export { getSeed };
 
-export async function spaGoto(page: Page, path: string): Promise<void> {
-  await page.evaluate((p) => {
-    history.pushState({}, "", p);
-    dispatchEvent(new PopStateEvent("popstate"));
-  }, path);
-}
+export { spaGo as spaGoto } from "../_fixtures/env";
 
 export async function openAs(page: Page, persona: PersonaName): Promise<void> {
   await loginOidc(page, persona);

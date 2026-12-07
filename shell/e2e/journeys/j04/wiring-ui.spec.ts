@@ -54,8 +54,8 @@ test.describe("j04 câblage, variables, actions", () => {
     await page.waitForTimeout(1500);
     // Message n'a pas de champ `id` côté cœur : les ids sont perdus à l'enregistrement.
     const saved = await s.creator.get(`/v1/configs/by-item/${id}`);
-    await spaGo(page, `/`, 1500);
-    await spaGo(page, `/apps/${id}/edit`, 2500);
+    await spaGo(page, `/`);
+    await spaGo(page, `/apps/${id}/edit`);
     await expect(page.getByRole("button", { name: /^Retirer l'action/ })).toHaveCount(2);
     await page
       .getByRole("button", { name: /^Retirer l'action/ })
