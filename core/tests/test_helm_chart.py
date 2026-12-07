@@ -39,6 +39,7 @@ ALLOWED_DIFF = {
     "EXPORT_CORE_INTERNAL_URL": "calculé : service core du release",
     "VITE_AUTH_MODE": "idem CORE_AUTH_MODE",
     "CORE_CORS_ALLOWED_ORIGINS": "compose : shell :8300 du démarrage rapide ; cluster : même hôte",
+    "CORE_MIGRATION_DATABASE_URL": "compose : core lance alembic au démarrage ; chart : Job de migration dédié (be449f45)",
     "GEOSTUDIO_VERSION": "calculé : tag d'image du release (compose : variable d'opérateur)",
 }
 # compose service -> (workload suffixe, valeurs --set pour l'activer)
@@ -110,6 +111,8 @@ def test_every_compose_env_var_has_its_rendered_counterpart(docs, service):
     suffix = WORKLOADS[service][0]
     plain, refs = _rendered_env(docs, suffix)
     for name, raw in COMPOSE[service].get("environment", {}).items():
+        if name in ALLOWED_DIFF and name not in plain and name not in refs:
+            continue  # écart justifié et absent du chart (ex. migrateur : Job de migration)
         if SECRET_NAME.search(name):
             assert name in refs, f"{service}: secret {name} absent du chart (secretKeyRef)"
             assert refs[name]["key"] == name and refs[name]["name"] == "gs-secrets"
