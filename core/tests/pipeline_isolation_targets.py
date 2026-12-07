@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Cibles de `app.pipelines.isolation.run_in_subprocess` pour les tests : fonctions de
+module, importables par un enfant `spawn` (une lambda ou une fonction locale ne se
+sérialise pas). Aucune fixture pytest ici."""
+
+import os
+import signal
+import time
+from pathlib import Path
+
+
+def noop() -> None:
+    return None
+
+
+def boom() -> None:
+    raise RuntimeError("échec volontaire")
+
+
+def write_pid_then_block(pid_file: str) -> None:
+    """Nœud « bloqué » : ignore SIGTERM (seul SIGKILL l'arrête) puis dort."""
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    Path(pid_file).write_text(str(os.getpid()))
+    time.sleep(3600)
+
+
+def hog_memory() -> None:
+    blocks = []
+    while True:
+        blocks.append(bytearray(32 * 1024 * 1024))
+
+
+def sleep_then_mark(marker: str, seconds: float) -> None:
+    time.sleep(seconds)
+    Path(marker).write_text("done")
+
+
+def sigkill_self() -> None:
+    os.kill(os.getpid(), signal.SIGKILL)

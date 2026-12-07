@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: Apache-2.0
+"""AUD-029/DATA-05 : un run de pipeline vit dans un sous-processus jetable — tué net à
+l'échéance, borné en mémoire, sans entraîner ses voisins."""
+
+import os
+import threading
+import time
+
+import pytest
+
+from app.pipelines import isolation
+from tests import pipeline_isolation_targets as targets
+
+
+def test_child_success_is_ok():
+    out = isolation.run_in_subprocess(targets.noop, (), timeout_s=60)
+    assert (out.reason, out.exitcode) == ("ok", 0)
+
+
+def test_child_exception_is_error():
+    out = isolation.run_in_subprocess(targets.boom, (), timeout_s=60)
+    assert out.reason == "error"
+    assert out.exitcode == 1
+
+
+def test_blocked_child_is_killed_within_timeout_plus_30s(tmp_path):
+    pid_file = tmp_path / "pid"
+    started = time.monotonic()
+    out = isolation.run_in_subprocess(
+        targets.write_pid_then_block, (str(pid_file),), timeout_s=2, poll_s=0.2
+    )
+    assert out.reason == "timeout"
+    assert time.monotonic() - started < 2 + 30
+    with pytest.raises(ProcessLookupError):
+        os.kill(int(pid_file.read_text()), 0)
+
+
+def test_memory_hog_fails_alone_while_a_sibling_run_succeeds(tmp_path):
+    marker = tmp_path / "sibling"
+    results: dict[str, isolation.Outcome] = {}
+
+    def run(name, target, args):
+        results[name] = isolation.run_in_subprocess(target, args, timeout_s=60, memory_mb=256)
+
+    threads = [
+        threading.Thread(target=run, args=("hog", targets.hog_memory, ())),
+        threading.Thread(target=run, args=("sibling", targets.sleep_then_mark, (str(marker), 2.0))),
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert results["hog"].reason == "memory"
+    assert results["hog"].exitcode == isolation.EXIT_OUT_OF_MEMORY
+    assert results["sibling"].reason == "ok"
+    assert marker.read_text() == "done"
+
+
+def test_sigkilled_child_is_reported_as_memory():
+    """SIGKILL hors échéance = OOM-killer du noyau (oom_score_adj=1000 désigne l'enfant)."""
+    out = isolation.run_in_subprocess(targets.sigkill_self, (), timeout_s=60)
+    assert out.reason == "memory"
+
+
+def test_abort_kills_a_child_that_does_not_stop_within_grace(tmp_path):
+    out = isolation.run_in_subprocess(
+        targets.write_pid_then_block,
+        (str(tmp_path / "pid"),),
+        timeout_s=60,
+        should_abort=lambda: True,
+        abort_grace_s=1,
+        poll_s=0.2,
+    )
+    assert out.reason == "aborted"
+    assert out.elapsed_s < 15
+
+
+def test_settings_defaults(monkeypatch):
+    for var in ("CORE_ETL_RUN_ISOLATION", "CORE_ETL_RUN_MEMORY_MB", "CORE_ETL_KILL_GRACE_S"):
+        monkeypatch.delenv(var, raising=False)
+    assert isolation.isolation_mode() == "subprocess"
+    assert isolation.run_memory_mb() == 0
+    assert isolation.kill_grace_s() == 30.0

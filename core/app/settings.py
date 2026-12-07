@@ -109,6 +109,10 @@ class Settings(BaseSettings):
 
     # --- capacités optionnelles ---
     core_etl_enabled: bool = False
+    # AUD-029 : un run de pipeline dans un sous-processus jetable (`pipelines/isolation.py`).
+    core_etl_run_isolation: str = "subprocess"
+    core_etl_run_memory_mb: int = 0  # 0 = sans plafond (RLIMIT_DATA)
+    core_etl_kill_grace_s: float = 30.0
     core_pipeline_file_io_enabled: bool = False
     core_pipeline_experimental_ops_enabled: bool = False
     core_export_enabled: bool = False

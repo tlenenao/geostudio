@@ -593,6 +593,9 @@ services:
       # (file `etl`). Une valeur divergente entre les deux services produit
       # une capacité à moitié allumée — précédent SP-17a.
       CORE_ETL_ENABLED: ${CORE_ETL_ENABLED:-false}
+      CORE_ETL_RUN_ISOLATION: ${CORE_ETL_RUN_ISOLATION:-subprocess}
+      CORE_ETL_RUN_MEMORY_MB: ${CORE_ETL_RUN_MEMORY_MB:-0}
+      CORE_ETL_KILL_GRACE_S: ${CORE_ETL_KILL_GRACE_S:-30}
       # Quotas (P26.03, RC-12) : le worker crée items/collections (import,
       # pipelines, moissonnage, 3D) — mêmes limites que le service `core`.
       CORE_AUDIT_RETENTION_DAYS: ${CORE_AUDIT_RETENTION_DAYS:-0}
