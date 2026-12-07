@@ -13,7 +13,7 @@ export { spaGoto } from "../j06/helpers";
 export type { Api };
 
 const KC = process.env.KC_URL ?? "http://localhost:8180";
-export const PASSWORD = "Demo1234!";
+export const PASSWORD = "Demo1234!Audit"; // politique du realm : 12 caractères min.
 
 function kcAdminPassword(): string {
   if (process.env.KC_PASSWORD) return process.env.KC_PASSWORD;

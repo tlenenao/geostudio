@@ -37,8 +37,19 @@ KC_DB_PASSWORD="$PG_PASSWORD" $COMPOSE run --rm --no-deps -u 0 --entrypoint "$KC
   -v "$VOLUME:$DIR" keycloak export --dir "$DIR" --realm geostudio --users realm_file
 
 # 2. Import dans la base dédiée (variables KC_DB_* du service = base `keycloak`).
+# `--override false` ignore un realm déjà présent : si la base `keycloak` porte le realm mais 0
+# utilisateur (réimport à neuf du realm livré) alors que l'ancienne en avait, il faut écraser.
+override=false
+if [ "$($COMPOSE exec -T postgis psql -U gis -d keycloak -Atc \
+  "SELECT to_regclass('public.realm') IS NOT NULL")" = "t" ] \
+  && [ "$($COMPOSE exec -T postgis psql -U gis -d keycloak -Atc \
+    "SELECT count(*) FROM realm WHERE name = 'geostudio'")" -ge 1 ] \
+  && [ "$(count_users keycloak)" = "0" ] && [ "$before" -gt 0 ]; then
+  override=true
+  echo "[keycloak-move] realm présent sans utilisateur dans 'keycloak' : import avec --override true."
+fi
 $COMPOSE run --rm --no-deps -u 0 --entrypoint "$KC" -v "$VOLUME:$DIR" keycloak \
-  import --dir "$DIR" --override false
+  import --dir "$DIR" --override "$override"
 
 after="$(count_users keycloak)"
 if [ "$before" != "$after" ]; then

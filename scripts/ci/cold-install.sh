@@ -46,7 +46,8 @@ if [ -n "$unpinned" ]; then
 fi
 
 # Mot de passe admin définitif (l'installeur crée un mot de passe temporaire).
-ADMIN_PW="$(openssl rand -hex 16)"
+# Politique du realm : 12 caractères, majuscule, minuscule, chiffre (SEC-08) : suffixe fixe.
+ADMIN_PW="$(openssl rand -hex 16)Aa1"
 # shellcheck disable=SC2016 # variables développées dans le conteneur
 printf '%s\n%s\n' "$(grep '^KC_PASSWORD=' .env | cut -d= -f2-)" "$ADMIN_PW" | docker compose exec -T keycloak sh -c \
   'IFS= read -r KC_CLI_PASSWORD; IFS= read -r NEW; export KC_CLI_PASSWORD

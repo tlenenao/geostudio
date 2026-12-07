@@ -26,6 +26,7 @@ case "$*" in
   *" up -d"*) exit "${FAKE_UP_RC:-0}" ;;
   *"exec -T core python"*) exit "${FAKE_HEALTH_RC:-0}" ;;
   *" pull"*) exit "${FAKE_PULL_RC:-0}" ;;
+  *"psql -U gis -d gis -Atc"*) echo "${FAKE_GIS_REALM:-0}"; exit 0 ;;
   *"alembic current"*)
     if [ "${FAKE_ALEMBIC_BEHIND:-0}" = "1" ]; then echo "0210"; else echo "0219 (head)"; fi
     exit 0 ;;
@@ -403,3 +404,19 @@ def test_upgrade_generates_the_role_passwords_a_pre_v04_env_lacks(upgrade_workdi
     ):
         assert len(values[var]) >= 32 and values[var].isalnum(), var
     assert values["KC_DB_PASSWORD"] == "keep-me"
+
+
+@pytest.mark.parametrize(
+    ("afrom", "gis_realm", "dropped"),
+    [("v0.2.0", "1", True), ("v0.4.0", "1", False), ("v0.2.0", "0", False)],
+)
+def test_upgrade_abandon_drops_the_keycloak_db_only_when_gis_still_has_the_realm(
+    upgrade_workdir, afrom, gis_realm, dropped
+):
+    work, _ = upgrade_workdir
+    (work / ".upgrade-in-progress").write_text(f"from={afrom}\ntarget=v0.5.0\nbackup=x\n")
+    result, log, _ = _run(upgrade_workdir, "--abandon", FAKE_GIS_REALM=gis_realm)
+    assert result.returncode == 0, result.stderr
+    assert ("DROP DATABASE IF EXISTS keycloak" in log) is dropped
+    if afrom.startswith("v0.2") and not dropped:
+        assert "base 'keycloak' conservée" in result.stderr

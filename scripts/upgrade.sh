@@ -31,7 +31,13 @@ if [ "${1:-}" = "--abandon" ]; then
   # comptes obsolètes (check-keycloak la croirait migrée). Au mieux : postgis doit tourner.
   case "$afrom" in
     v0.2.*|v0.3.*)
-      if docker compose exec -T postgis psql -U gis -d postgres -v ON_ERROR_STOP=1 -qc \
+      # Garde : ne supprimer que si `gis` porte encore le realm (la restauration v0.2 a bien remis
+      # Keycloak dans `gis`). Sinon la base `keycloak` est peut-être la SEULE copie des comptes.
+      gis_realm="$(docker compose exec -T postgis psql -U gis -d gis -Atc \
+        "SELECT count(*) FROM realm WHERE name = 'geostudio'" 2>/dev/null || true)"
+      if [ "${gis_realm:-0}" -lt 1 ] 2>/dev/null; then
+        echo "  ✗ base 'keycloak' conservée : 'gis' ne contient pas le realm geostudio (restauration v0.2 non faite ou postgis arrêté) ; elle peut être la seule copie des comptes." >&2
+      elif docker compose exec -T postgis psql -U gis -d postgres -v ON_ERROR_STOP=1 -qc \
         'DROP DATABASE IF EXISTS keycloak WITH (FORCE)' >/dev/null 2>&1; then
         echo "  base 'keycloak' supprimée (Keycloak est de nouveau dans 'gis')"
       else

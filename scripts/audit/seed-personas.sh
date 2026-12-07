@@ -64,7 +64,7 @@ for u in audit-admin audit-creator audit-analyst audit-reader; do
     $K create users -r geostudio -s "username=$u" -s enabled=true \
       -s "email=$u@audit.local" -s emailVerified=true -s firstName=Audit -s "lastName=$u"
   fi
-  $K set-password -r geostudio --username "$u" --new-password 'Demo1234!'
+  $K set-password -r geostudio --username "$u" --new-password 'Demo1234!Audit'  # politique du realm : 12 caractères min.
 done
 
 ADMIN_SUB=$(sub_of audit-admin); ANALYST_SUB=$(sub_of audit-analyst)
