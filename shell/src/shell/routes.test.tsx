@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { configure, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, RouterProvider } from "react-router-dom";
+import { MemoryRouter, RouterProvider, useLocation } from "react-router-dom";
 import type { ReactNode } from "react";
 import { beforeEach, vi } from "vitest";
 import { http, HttpResponse } from "msw";
@@ -65,7 +65,14 @@ vi.mock("../pages/PipelineBuilderPage", () => ({
 }));
 
 vi.mock("../pages/VisualQueryWizardPage", () => ({
-  VisualQueryWizardPage: () => <div>visual-query-wizard</div>,
+  VisualQueryWizardPage: ({ pipelinePk }: { pipelinePk?: string | null }) => (
+    <>
+      <div>visual-query-wizard</div>
+      <span data-testid="wizard-probe">
+        {String(pipelinePk ?? null)}|{useLocation().pathname}
+      </span>
+    </>
+  ),
 }));
 
 vi.mock("../pages/ReportEditPage", () => ({
@@ -678,4 +685,12 @@ test("anciennes URL de la requête visuelle redirigent vers le mode visuel du pi
   meWith(["automation.manage", "data.manage"]);
   wrap(<AppRoutes />, "/datasets/visual-query/new");
   expect(await screen.findByText("visual-query-wizard")).toBeInTheDocument();
+  expect(screen.getByTestId("wizard-probe")).toHaveTextContent("null|/pipelines/new/visual");
+});
+
+test("l'ancienne URL d'édition de la requête visuelle conserve l'identifiant du pipeline (UX-22)", async () => {
+  meWith(["automation.manage", "data.manage"]);
+  wrap(<AppRoutes />, "/datasets/visual-query/pl%2F7/edit");
+  expect(await screen.findByText("visual-query-wizard")).toBeInTheDocument();
+  expect(screen.getByTestId("wizard-probe")).toHaveTextContent("pl/7|/pipelines/pl%2F7/visual");
 });
