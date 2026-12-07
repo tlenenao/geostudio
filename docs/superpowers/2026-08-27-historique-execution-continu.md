@@ -8455,3 +8455,37 @@ aucune route shell (inventaire intouché, diff OpenAPI vide à la clôture), auc
   Tri des reliquats : « types liste acceptés comme clé stable » retiré (faux, `_KEY_TYPES` exclut
   LIST/STRUCT) ; « arguments du widget Analyse non migrés » retiré (sans objet : état React non
   persisté).
+
+## Couloir CORE — v0.3-B « socle du cœur » (feuille de route v1.0, 2026-12-07)
+
+Plan `docs/superpowers/plans/2026-12-06-v03-b-socle-coeur.md`, 18 tâches en subagent-driven
+development (worktree `v1-core`, base `f752808b`), fusion `68998633` dans `dev`.
+
+- **Configuration typée (T1-T6)** : toutes les lectures d'environnement de `core/app` passent par
+  `Settings` (`get_settings()`), validées au démarrage de `core`/`worker`/`cdc-worker` ; garde AST
+  « pas d'`os.environ` hors Settings » avec cliquet par compte. Les 15 interrupteurs de capacité
+  (`_TRUE_ONLY`) ne s'allument qu'avec `true` ; `_KEEP_EMPTY` garde la chaîne vide comme valeur
+  (`CORE_LLM_PROVIDER=""` = non configuré, 503 ; `CORE_EMBEDDING_PROVIDER=""` refusé). Helm à 1
+  réplica (décision mono-réplica).
+- **Codes d'erreur (T7-T8)** : catalogue `ErrorCode` (~330 codes, `core/tests/fixtures/error_codes.txt`
+  figé), `ApiError`/`problem()`, codemod de 69 fichiers + 45 sites manuels, gardes AST.
+- **Tests sur PostGIS (T9-T14)** : fixture `core_db`, 5 lots migrés, SQLite retiré du code de
+  production et des tests (URL par défaut du conftest sur un port mort) ; tout `Depends(get_session)`
+  en `scope="function"`. Défauts de production trouvés : transaction ouverte pendant l'appel LLM du
+  copilote (504 au premier tour), sessions survivant à la requête sur `/geocode/jobs`, ingestion
+  presign/inspect et `DELETE /extensions/{id}` (403 au premier appel d'un compte neuf).
+- **Pilotes et modules (T15-T17)** : 5 op supprimées (décision QCM : `writer.slack`, `reader.ckan`,
+  `reader.connector.snowflake/bigquery/databricks`), `secret_kind_deprecated` (422) ; extras
+  `connectors`/`export` ; renommages `geom2→geometry`, `raster2→raster_processing`,
+  `readers2→gdal_readers`, `dbio2→mongodb`, `reliquats→srid_join_topojson` ; référentiel QGIS dans
+  `core/scripts/` ; `/geocode/batch` déprécié (en-têtes `Deprecation`/`Sunset`).
+- **Revue finale (NOT READY → corrigée dans le commit de fusion `3e3f0bff`)** : **C1** `writer.slack`
+  ajouté par DATA à `ORDER_NEEDING_OPS` et supprimé par CORE → `ValueError` à l'import de toute
+  l'application, sans conflit git (croisement de couloirs, piège n°4) ; **I1** un test DATA appelait
+  `_make_app` sans `core_db` ; **I2** trois formulations fausses du CHANGELOG (booléens génériques vs
+  interrupteurs, fournisseur vide, pilotes supprimés vs déplacés). À la fusion dans `dev`, `mypy
+  --strict` échouait sur `bbox_intersects_sql` (annotations manquantes, commit DATA `bbe969b9`) :
+  corrigé.
+- **Reliquats** : porte `fme_coverage_cli --check` absente de la CI (à poser avec le flag
+  expérimental) ; garde AST de `scope="function"` ; durée des shards CI ; séquences non
+  réinitialisées par le TRUNCATE sélectif (latent) ; en-têtes de dépréciation seulement sur 200.
