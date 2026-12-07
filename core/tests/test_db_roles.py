@@ -219,6 +219,11 @@ def legacy_v02_instance(role_sandbox, monkeypatch):
             )
         )
         conn.execute(sa.text("CREATE TABLE realm (id varchar(36) PRIMARY KEY, name varchar(255))"))
+        conn.execute(sa.text("INSERT INTO realm VALUES ('r1', 'geostudio')"))
+        conn.execute(
+            sa.text("CREATE TABLE user_entity (id varchar(36) PRIMARY KEY, realm_id varchar(36))")
+        )
+        conn.execute(sa.text("INSERT INTO user_entity VALUES ('k1', 'r1')"))
         conn.execute(sa.text("CREATE TABLE databasechangelog (id varchar(255))"))
     eng.dispose()
     return role_sandbox
@@ -263,7 +268,11 @@ def test_transfer_never_grants_the_runtime_on_foreign_tables(legacy_v02_instance
     _bootstrap(sb)
     with psycopg.connect(sb.admin_url, autocommit=True) as conn:
         db_roles.transfer_ownership(conn, sb.names)
-        assert db_roles.list_foreign_tables(conn, sb.names) == ["databasechangelog", "realm"]
+        assert db_roles.list_foreign_tables(conn, sb.names) == [
+            "databasechangelog",
+            "realm",
+            "user_entity",
+        ]
     assert _owner(sb.admin_url, "realm") != sb.names.migrator
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         _scalar(sb.url_for(sb.names.app), "SELECT count(*) FROM realm")
@@ -299,7 +308,22 @@ def test_check_keycloak_blocks_when_legacy_tables_exist_and_target_is_empty(lega
         )
     kc_url = _plain(sb.url_for(sb.names.keycloak, sb.names.keycloak_db))
     with psycopg.connect(kc_url, autocommit=True) as kc:
-        kc.execute("CREATE TABLE realm (id varchar(36) PRIMARY KEY)")
+        kc.execute("CREATE TABLE realm (id varchar(36) PRIMARY KEY, name varchar(255))")
+        kc.execute("CREATE TABLE user_entity (id varchar(36) PRIMARY KEY, realm_id varchar(36))")
+    # Table `realm` créée par Liquibase mais realm `geostudio` pas (ou pas encore) importé.
+    with psycopg.connect(sb.admin_url, autocommit=True) as conn:
+        assert (
+            db_roles.check_keycloak(conn, sb.admin_url, sb.names) == db_roles.EXIT_LEGACY_KEYCLOAK
+        )
+    with psycopg.connect(kc_url, autocommit=True) as kc:
+        kc.execute("INSERT INTO realm VALUES ('r1', 'geostudio')")
+    # Realm présent mais sans utilisateur alors que l'ancienne base en avait.
+    with psycopg.connect(sb.admin_url, autocommit=True) as conn:
+        assert (
+            db_roles.check_keycloak(conn, sb.admin_url, sb.names) == db_roles.EXIT_LEGACY_KEYCLOAK
+        )
+    with psycopg.connect(kc_url, autocommit=True) as kc:
+        kc.execute("INSERT INTO user_entity VALUES ('k1', 'r1')")
     with psycopg.connect(sb.admin_url, autocommit=True) as conn:
         assert db_roles.check_keycloak(conn, sb.admin_url, sb.names) == 0
 

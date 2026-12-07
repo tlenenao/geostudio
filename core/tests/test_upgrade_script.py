@@ -234,6 +234,7 @@ def test_upgrade_rerun_after_a_failure_after_up_keeps_the_pre_upgrade_backup(upg
         "GEOSTUDIO_VERSION=v0.2.0" in result.stderr
         and "20261206T100000Z.tar.gz.age" in result.stderr
     )
+    assert "git checkout v0.2.0" in result.stderr and "--abandon" in result.stderr
     assert "GEOSTUDIO_VERSION=v0.4.0" in env
     # Réussite de la relance : marqueur levé.
     result, log, _ = _run(upgrade_workdir, "v0.4.0")

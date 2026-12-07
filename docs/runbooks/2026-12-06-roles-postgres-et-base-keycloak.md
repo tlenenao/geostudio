@@ -82,5 +82,9 @@ Elle doit appartenir à `geostudio_app` : en superutilisateur,
 
 ## Retour arrière
 
-Restaurer la sauvegarde faite avant la montée (étape 1), cf.
-`docs/runbooks/2026-10-17-montee-de-version.md`.
+Restaurer la sauvegarde faite avant la montée (étape 1) **avec le checkout de l'ancienne version**, puis
+`scripts/upgrade.sh --abandon` (supprime la base `keycloak`), cf.
+`docs/runbooks/2026-10-17-montee-de-version.md` § 4.
+
+Le contrôle `keycloak-db-check` teste la ligne du realm `geostudio` (et ses utilisateurs), pas la table :
+une base `keycloak` à moitié importée sort en 3 et `keycloak-move-db.sh` se rejoue sans risque.

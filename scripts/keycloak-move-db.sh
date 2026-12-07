@@ -22,6 +22,9 @@ count_users() { # count_users <base> -> nombre d'utilisateurs du realm geostudio
     "SELECT count(*) FROM user_entity WHERE realm_id = (SELECT id FROM realm WHERE name = 'geostudio')"
 }
 
+# Le volume d'export (condensats de mots de passe, secrets, clés du realm) ne survit à aucune sortie.
+trap 'docker volume rm -f "$VOLUME" >/dev/null 2>&1 || true' EXIT
+
 $COMPOSE stop keycloak >/dev/null 2>&1 || true
 $COMPOSE up -d postgis
 $COMPOSE run --rm db-init
@@ -42,8 +45,6 @@ if [ "$before" != "$after" ]; then
   echo "[keycloak-move] ÉCHEC : ${after} utilisateur(s) importé(s) sur ${before}. Rien n'est supprimé." >&2
   exit 1
 fi
-# Le volume d'export contient les condensats de mots de passe : supprimé dès la vérification.
-docker volume rm "$VOLUME" >/dev/null
 echo "[keycloak-move] ${after} utilisateur(s) migré(s). Tables héritées laissées dans 'gis' (jamais grantées)."
 echo "[keycloak-move] Pour les supprimer après vérification d'une connexion :"
 echo "  $COMPOSE run --rm db-init python -m scripts.db_roles list-foreign --sql"

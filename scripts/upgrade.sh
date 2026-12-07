@@ -24,7 +24,22 @@ if [ "${1:-}" = "--abandon" ]; then
   fi
   echo "Marqueur levé — sauvegarde à avoir restaurée :"
   grep -E '^(backup|from|target)=' .upgrade-in-progress | sed 's/^/  /' || true
+  afrom="$(sed -n 's/^from=//p' .upgrade-in-progress)"
   rm -f .upgrade-in-progress
+  # Retour vers une v0.2/v0.3 : la base `keycloak` créée par la montée est périmée dès que la
+  # restauration remet Keycloak dans `gis`. La garder ferait repartir la montée suivante sur des
+  # comptes obsolètes (check-keycloak la croirait migrée). Au mieux : postgis doit tourner.
+  case "$afrom" in
+    v0.2.*|v0.3.*)
+      if docker compose exec -T postgis psql -U gis -d postgres -v ON_ERROR_STOP=1 -qc \
+        'DROP DATABASE IF EXISTS keycloak WITH (FORCE)' >/dev/null 2>&1; then
+        echo "  base 'keycloak' supprimée (Keycloak est de nouveau dans 'gis')"
+      else
+        echo "  ⚠ base 'keycloak' non supprimée : la supprimer avant la prochaine montée (runbook montee-de-version § 4)." >&2
+      fi
+      here="$(git describe --tags --exact-match 2>/dev/null || true)"
+      [ "$here" = "$afrom" ] || echo "  ⚠ checkout actuel (${here:-hors tag}) ≠ ${afrom} : le compose de la montée lancerait db-init sur une image ${afrom} qui n'a pas db_roles.py." >&2 ;;
+  esac
   for f in docker-compose.digests.yml.prev docker-compose.pitr-digests.yml.prev; do
     if [ -f "$f" ]; then rm -f "$f"; echo "  retiré : $f"; fi
   done
@@ -177,7 +192,7 @@ fi
 docker compose pull || { restore_previous; echo "✗ Téléchargement des images impossible : version ${CURRENT} conservée." >&2; exit 1; }
 
 echo "── Redémarrage (migrations appliquées par core au démarrage) ──"
-reprise="  Reprise : relancer scripts/upgrade.sh ${TARGET}, ou restaurer la sauvegarde d'avant montée ${BACKUP_NAME} (docs/runbooks/2026-07-24-restauration-sauvegardes.md) avec GEOSTUDIO_VERSION=${CURRENT}."
+reprise="  Reprise : relancer scripts/upgrade.sh ${TARGET}, ou revenir en arrière : git checkout ${CURRENT} (son compose, sinon db-init échoue sur une image sans db_roles.py), restaurer la sauvegarde d'avant montée ${BACKUP_NAME} (docs/runbooks/2026-07-24-restauration-sauvegardes.md) avec GEOSTUDIO_VERSION=${CURRENT}, puis depuis le checkout de la montée : scripts/upgrade.sh --abandon (docs/runbooks/2026-10-17-montee-de-version.md § 4)."
 # SEC-02/OPS-15 : montée depuis une v0.2/v0.3, Keycloak a ses données dans `gis`. Les déplacer
 # AVANT que Keycloak démarre sur sa base dédiée (sortie 3 de keycloak-db-check ; cf. install.sh).
 kc_check=0

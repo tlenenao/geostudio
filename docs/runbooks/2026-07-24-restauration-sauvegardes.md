@@ -60,8 +60,9 @@ mais chacune retombe silencieusement sur un défaut de démo/dev sinon :
 
 ## Périmètre de la sauvegarde (ce qui revient, et ce qui ne revient pas)
 
-**Restauré** : la base Postgres complète (donc aussi les comptes Keycloak,
-même base `gis`), et huit buckets MinIO — `thumbnails`, `uploads`, `cdc`,
+**Restauré** : la base Postgres applicative `gis` et, depuis la v0.4, la base `keycloak`
+(`keycloak.dump`, donc les comptes ; une archive v0.2 n'a pas ce fichier : Keycloak est alors dans
+`postgres.dump`), et huit buckets MinIO — `thumbnails`, `uploads`, `cdc`,
 `tileset3d`, `terrain3d`, `raster`, `mapicons`, `attachments`. **Correction SP-59** :
 cette section n'en listait que cinq jusqu'ici (`mapicons`/`attachments`
 ajoutés à `deploy/backup/backup.sh` après SP-33/SP-40, jamais reportés ici
@@ -108,7 +109,9 @@ docker compose ps postgis minio
 # attendre "healthy" avant de continuer
 ```
 
-## 3. Restaurer Postgres (restaure aussi Keycloak — même base `gis`)
+## 3. Restaurer Postgres (bases `gis` et `keycloak`)
+
+Prérequis v0.4 : la base `keycloak` doit exister (`docker compose run --rm db-init`).
 
 **Chemin recommandé (SP-59)** : les étapes 3 et 4 ci-dessous sont désormais
 scriptées ensemble par `deploy/backup/restore.sh`, embarqué dans l'image
@@ -131,14 +134,15 @@ de dépannage documenté, étape par étape :
 ```bash
 docker compose run --rm \
   -v "$(pwd)/<horodatage>:/backup/restore:ro" --no-deps --entrypoint sh backup \
-  -c "PGPASSWORD=\$PG_PASSWORD pg_restore -h postgis -U gis -d gis --clean --if-exists --no-owner /backup/restore/postgres.dump"
+  -c "PGPASSWORD=\$PG_PASSWORD pg_restore -h postgis -U gis -d gis --clean --if-exists --no-owner /backup/restore/postgres.dump &&
+      if [ -f /backup/restore/keycloak.dump ]; then PGPASSWORD=\$PG_PASSWORD pg_restore -h postgis -U gis -d keycloak --clean --if-exists --no-owner --role=keycloak /backup/restore/keycloak.dump; fi"
 ```
 
-**Note :** Keycloak stocke ses realms/utilisateurs dans la même base `gis`
-(`KC_DB_URL: jdbc:postgresql://postgis:5432/gis`, `docker-compose.yml`) —
-cette seule commande restaure donc **déjà** tous les comptes utilisateurs.
-L'export `keycloak-realm.json` de l'archive est un filet redondant (portable,
-lisible), pas requis pour cette étape.
+**Note :** depuis la v0.4, Keycloak a sa base dédiée `keycloak` (`keycloak.dump`, restaurée ci-dessus). Sans
+elle, Keycloak démarrerait sur une base vide et réimporterait le realm à neuf (nouveaux `sub`, comptes du
+cœur orphelins). Une archive v0.2 n'a pas `keycloak.dump` (données dans `postgres.dump`) : voir
+`2026-12-06-roles-postgres-et-base-keycloak.md`. L'export `keycloak-realm.json` de l'archive est un filet
+redondant, pas requis.
 
 **Note d'invocation :** l'image `backup` définit `ENTRYPOINT
 ["/usr/local/bin/entrypoint.sh"]` (la boucle de planification quotidienne) —
@@ -229,7 +233,7 @@ docker compose up -d
 ```
 
 Keycloak redémarre avec `--import-realm` : le realm `geostudio` existe déjà
-(restauré à l'étape 3). **Confirmé empiriquement (Task 2, Step 2)** :
+(base `keycloak` restaurée à l'étape 3). **Confirmé empiriquement (Task 2, Step 2)** :
 `--import-realm` utilise la stratégie `IGNORE_EXISTING` par défaut — au
 démarrage, Keycloak détecte que le realm `geostudio` existe déjà en base et
 n'importe rien (pas de doublon, pas d'écrasement des données restaurées),

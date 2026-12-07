@@ -79,10 +79,16 @@ Les images se rétrogradent, **le schéma de base non** : `core` a déjà appliq
 les migrations de la version cible et l'ancienne image ne connaît pas ces
 révisions.
 
-- **Chemin sûr** : remettre l'ancien `GEOSTUDIO_VERSION` dans `.env`, puis
-  restaurer la sauvegarde prise par `upgrade.sh` selon
+- **Chemin sûr** : (1) `git checkout <ancien tag>` : le compose doit correspondre aux images,
+  sinon (compose v0.4 sur une image v0.2) `db-init` échoue (pas de `scripts/db_roles.py`) et
+  l'instance reste arrêtée ; (2) remettre l'ancien `GEOSTUDIO_VERSION` dans `.env` ; (3) restaurer la
+  sauvegarde prise par `upgrade.sh` selon
   [`2026-07-24-restauration-sauvegardes.md`](2026-07-24-restauration-sauvegardes.md)
-  (perte des écritures faites depuis la montée).
+  (perte des écritures faites depuis la montée) ; (4) depuis le checkout de la montée,
+  `./scripts/upgrade.sh --abandon` : il lève le marqueur et, pour un retour vers v0.2/v0.3,
+  **supprime la base `keycloak`** (sinon la montée suivante la croirait migrée et démarrerait Keycloak
+  sur des comptes périmés ; à faire à la main si postgis ne tournait pas :
+  `docker compose exec postgis psql -U gis -d postgres -c 'DROP DATABASE keycloak WITH (FORCE)'`).
 - **Sans restauration** (seulement si toutes les migrations ajoutées ont un
   `downgrade()` et qu'aucune donnée n'a été écrite dans les nouvelles
   colonnes) : avant de changer l'image, avec la NOUVELLE image encore en place,

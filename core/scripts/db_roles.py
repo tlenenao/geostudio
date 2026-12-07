@@ -261,22 +261,50 @@ def list_foreign_tables(conn: psycopg.Connection, names: RoleNames) -> list[str]
         return classify_tables(cur, names)[3]
 
 
+def _realm_state(conn: psycopg.Connection) -> tuple[bool, int]:
+    """(realm `geostudio` présent, nombre de ses utilisateurs). L'import d'un realm étant
+    transactionnel, la LIGNE du realm prouve que l'import est allé au bout (la table seule,
+    créée par Liquibase avant l'import, ne le prouve pas)."""
+    row = conn.execute(
+        "SELECT to_regclass('public.realm'), to_regclass('public.user_entity')"
+    ).fetchone()
+    if row[0] is None:
+        return False, 0
+    realm = conn.execute("SELECT id FROM realm WHERE name = 'geostudio'").fetchone()
+    if realm is None:
+        return False, 0
+    users = 0
+    if row[1] is not None:
+        users = conn.execute(
+            "SELECT count(*) FROM user_entity WHERE realm_id = %s", (realm[0],)
+        ).fetchone()[0]
+    return True, users
+
+
 def check_keycloak(conn: psycopg.Connection, superuser_url: str, names: RoleNames) -> int:
-    """EXIT_LEGACY_KEYCLOAK si les données Keycloak v0.2 sont encore dans la base applicative et
-    que la base `keycloak` est vide : démarrer Keycloak réimporterait le realm à neuf avec de
-    NOUVEAUX identifiants d'utilisateurs (= nouveaux `sub` OIDC, comptes du cœur orphelins)."""
-    with conn.cursor() as cur:
-        cur.execute("SELECT to_regclass('public.realm') IS NOT NULL")
-        legacy = cur.fetchone()[0]
+    """EXIT_LEGACY_KEYCLOAK si le realm `geostudio` v0.2 est dans la base applicative et qu'il
+    n'est pas (complètement) dans la base `keycloak` : démarrer Keycloak réimporterait le realm
+    à neuf avec de NOUVEAUX identifiants d'utilisateurs (= nouveaux `sub` OIDC, comptes du cœur
+    orphelins). Une base `keycloak` non vide mais sans le realm (import interrompu, retour
+    arrière) est signalée explicitement ; le déplacement reste rejouable (`--override false`
+    n'ignore rien tant que le realm est absent)."""
+    legacy, legacy_users = _realm_state(conn)
     if not legacy:
         return 0
     kc_url = psycopg.conninfo.make_conninfo(superuser_url, dbname=names.keycloak_db)
     with psycopg.connect(kc_url) as kc:
-        migrated = kc.execute("SELECT to_regclass('public.realm') IS NOT NULL").fetchone()[0]
-    if migrated:
+        migrated, kc_users = _realm_state(kc)
+        partial = kc.execute("SELECT to_regclass('public.realm') IS NOT NULL").fetchone()[0]
+    if migrated and (kc_users > 0 or legacy_users == 0):
         return 0
+    if migrated:
+        reason = "realm présent mais sans utilisateur alors que l'ancienne base en avait"
+    elif partial:
+        reason = "base `keycloak` non vide mais sans le realm `geostudio` (import interrompu ?)"
+    else:
+        reason = "base `keycloak` vide"
     print(
-        "Données Keycloak v0.2 trouvées dans la base applicative et base `keycloak` vide : "
+        f"Données Keycloak v0.2 trouvées dans la base applicative et {reason} : "
         "lancer scripts/keycloak-move-db.sh avant de démarrer Keycloak "
         "(docs/runbooks/2026-12-06-roles-postgres-et-base-keycloak.md).",
         file=sys.stderr,
