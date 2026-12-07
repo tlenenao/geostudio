@@ -157,6 +157,7 @@ def search_directory(session: Session, *, tenant_id: str, q: str, limit: int = 2
             .where(
                 User.tenant_id == tenant_id,
                 User.erased_at.is_(None),
+                User.disabled_at.is_(None),  # SEC-05
                 or_(
                     User.username.ilike(like, escape="\\"),
                     User.email.ilike(like, escape="\\"),

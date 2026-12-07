@@ -305,3 +305,16 @@ def test_queued_data_export_of_a_disabled_requester_is_refused(s, core_db, tmp_p
     with pytest.raises(LookupError, match="requesting user not found"):
         _build_file(factory, job, tmp_path)
     engine.dispose()
+
+
+def test_directory_no_longer_offers_a_disabled_account(s):
+    """Revue finale sec (Minor 10) : l'annuaire d'ajout de membre ne propose que des comptes
+    actifs (docstring de search_directory), désactivés compris."""
+    from app.users.repository import search_directory
+
+    u = _user(s, "annuaire-a")
+    s.flush()
+    assert [x.id for x in search_directory(s, tenant_id=s.tenant_id, q="annuaire")] == [u.id]
+    _disable(u)
+    s.flush()
+    assert search_directory(s, tenant_id=s.tenant_id, q="annuaire") == []
