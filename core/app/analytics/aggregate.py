@@ -374,7 +374,6 @@ def _build_where(request: AggregateRequestBody, table_info: TableInfo) -> tuple[
             clauses.append(f"{_qi(name)} = ?")
             params.append(value)
     if request.bbox is not None:
-        minx, miny, maxx, maxy = request.bbox
         # _validate_fields refuse déjà bbox sans colonne géométrie (appelé
         # avant _build_where par le seul appelant, run_collection_aggregate)
         # — narrowing explicite, pas une nouvelle règle.
@@ -383,17 +382,9 @@ def _build_where(request: AggregateRequestBody, table_info: TableInfo) -> tuple[
         # lue par DuckDB comme un type GEOMETRY (spike Task 1, vérifié
         # contre MinIO réel) — pas de ST_GeomFromWKB(...) ici.
         geom = _qi(table_info.geometry_column)
-        if minx > maxx:
-            # I1 : ouest > est = à cheval sur l'antiméridien (même sémantique que /items,
-            # REV-364 a) ; DuckDB réordonnerait sinon l'enveloppe en [est, ouest].
-            clauses.append(
-                f"(ST_Intersects({geom}, ST_MakeEnvelope(?, ?, 180, ?))"
-                f" OR ST_Intersects({geom}, ST_MakeEnvelope(-180, ?, ?, ?)))"
-            )
-            params.extend([minx, miny, maxy, miny, maxx, maxy])
-        else:
-            clauses.append(f"ST_Intersects({geom}, ST_MakeEnvelope(?, ?, ?, ?))")
-            params.extend([minx, miny, maxx, maxy])
+        sql, bparams = bbox_intersects_sql(geom, request.bbox)
+        clauses.append(sql)
+        params.extend(bparams)
     if request.geomIntersects is not None:
         # Même invariant que ci-dessus, pour geomIntersects.
         assert table_info.geometry_column is not None
@@ -404,6 +395,20 @@ def _build_where(request: AggregateRequestBody, table_info: TableInfo) -> tuple[
         clauses.append(f"ST_Intersects({_qi(table_info.geometry_column)}, ST_GeomFromGeoJSON(?))")
         params.append(json.dumps(request.geomIntersects))
     return (f"WHERE {' AND '.join(clauses)}" if clauses else ""), params
+
+
+def bbox_intersects_sql(geom: str, bbox) -> tuple[str, list]:
+    """Clause DuckDB `ST_Intersects` pour un bbox 4326. Ouest > est = à cheval sur
+    l'antiméridien (REV-364 a, même sémantique que /items) : deux enveloppes, car
+    DuckDB réordonnerait sinon l'enveloppe en [est, ouest]. Partagée avec le mini-serveur."""
+    minx, miny, maxx, maxy = bbox
+    if minx > maxx:
+        return (
+            f"(ST_Intersects({geom}, ST_MakeEnvelope(?, ?, 180, ?))"
+            f" OR ST_Intersects({geom}, ST_MakeEnvelope(-180, ?, ?, ?)))",
+            [minx, miny, maxy, miny, maxx, maxy],
+        )
+    return f"ST_Intersects({geom}, ST_MakeEnvelope(?, ?, ?, ?))", [minx, miny, maxx, maxy]
 
 
 def _top_n_sql(

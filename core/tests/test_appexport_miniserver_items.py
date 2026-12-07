@@ -267,3 +267,49 @@ def test_select_features_geom_intersects_on_non_spatial_raises_error(tmp_path):
             )
     finally:
         conn.close()
+
+
+def test_select_features_bbox_across_antimeridian(tmp_path):
+    # n1 : ouest > est = deux enveloppes ; sinon DuckDB renvoie le complément.
+    rows = [
+        ChangeRow(
+            op="insert",
+            lsn=0,
+            ts=0.0,
+            pk_column="id",
+            pk_value=i,
+            columns={"name": n},
+            geometry_column="geom",
+            geometry_wkb_hex=shapely_wkb.dumps(Point(x, 0.0), hex=True),
+        )
+        for i, n, x in [(1, "east", 179.0), (2, "west", -179.0), (3, "paris", 2.0)]
+    ]
+    part = tmp_path / "tenant_id=t1" / "collection_id=col1" / "dt=snapshot"
+    part.mkdir(parents=True)
+    write_geoparquet(rows, srid=4326, path=str(part / "data.parquet"))
+    info = TableInfo(
+        table_name="t_x",
+        pk_column="id",
+        geometry_column="geom",
+        geometry_type="Point",
+        srid=4326,
+        columns=[
+            ColumnInfo(name="id", type="integer", required=True),
+            ColumnInfo(name="name", type="string", required=False),
+        ],
+    )
+    conn = open_local_connection()
+    try:
+        page = select_features(
+            conn,
+            base_uri=str(tmp_path),
+            tenant_id="t1",
+            collection_id="col1",
+            table_info=info,
+            limit=10,
+            offset=0,
+            bbox=(170.0, -10.0, -170.0, 10.0),
+        )
+    finally:
+        conn.close()
+    assert sorted(f["properties"]["name"] for f in page.features) == ["east", "west"]
