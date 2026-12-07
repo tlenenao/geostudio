@@ -14,9 +14,15 @@ de servir. Une mise à jour sans interruption n'est pas outillée (AUD-033).
 COMPOSE="docker compose"   # COMPOSE_FILE et COMPOSE_PROFILES viennent de .env (écrits par install.sh)
 ```
 
-**Instance installée avant v0.4** : `.env` n'a pas de `COMPOSE_FILE` ; `upgrade.sh` l'écrit en mode
-Tailscale (seul mode de l'époque). Pour changer d'entrée réseau ensuite, relancer
-`scripts/install.sh` avec le mode voulu (`--remove-orphans` retire l'ancien tunnel).
+**Instance installée avant v0.4** : même procédure (§ 2), `upgrade.sh` seul — jamais un
+`docker compose up -d` nu, qui recréerait Traefik sans ports. `.env` n'a ni `COMPOSE_FILE` ni
+`COMPOSE_PROFILES` : `upgrade.sh` écrit le premier en mode Tailscale (seul mode de l'époque) et
+déduit le second des capacités de `.env` (`CORE_EXPORT_ENABLED`, `CORE_APPEXPORT_ENABLED`,
+`CORE_RASTER_ENABLED`/`CORE_TERRAIN3D_ENABLED`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `CORE_ROUTING_URL`
+sur valhalla) et des conteneurs à profil présents (TiTiler, qui tournait toujours, → `raster`).
+Ensuite seulement, relancer `scripts/install.sh` pour changer d'entrée réseau
+(`--remove-orphans` retire l'ancien tunnel) ou resynchroniser le realm : il conserve les
+plafonds mémoire d'un `.env` sans `GEOSTUDIO_SIZE` (seules les clés absentes reçoivent `mini`).
 
 ## 1. Avant
 
@@ -26,7 +32,8 @@ Tailscale (seul mode de l'époque). Pour changer d'entrée réseau ensuite, rela
    et `GET /api/v1/me`).
 3. **Mémoire** : les plafonds viennent du préréglage `GEOSTUDIO_SIZE` (`mini` = VM 8 Go, défaut ;
    `standard` = VM 16 Go), tables dans `deploy/sizing/presets.env`. Pour changer de préréglage,
-   relancer `./scripts/install.sh` ; un réglage manuel survit à une relance du même préréglage.
+   relancer `GEOSTUDIO_SIZE=<préréglage> ./scripts/install.sh` ; un réglage manuel survit à une
+   relance du même préréglage, et un `.env` d'avant v0.4 (sans `GEOSTUDIO_SIZE`) garde ses plafonds.
 
 ## 2. Monter (depuis v0.2.0, D14)
 
