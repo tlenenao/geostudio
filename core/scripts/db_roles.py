@@ -74,6 +74,11 @@ def _exec(cur: psycopg.Cursor, template: str, *names: str) -> None:
 def _ensure_login_role(cur: psycopg.Cursor, name: str, password: str, attributes: str) -> None:
     cur.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (name,))
     verb = "ALTER" if cur.fetchone() else "CREATE"
+    # Verifier SCRAM calculé côté client : le clair ne transite jamais dans le SQL (journaux
+    # d'erreur, log_statement, pg_stat_activity lisible par geostudio_monitor).
+    password = cur.connection.pgconn.encrypt_password(
+        password.encode(), name.encode(), b"scram-sha-256"
+    ).decode()
     cur.execute(
         sql.SQL(verb + " ROLE {} WITH LOGIN " + attributes + " PASSWORD {}").format(
             _id(name), sql.Literal(password)
@@ -107,6 +112,11 @@ def bootstrap(conn: psycopg.Connection, names: RoleNames, passwords: dict[str, s
         _exec(cur, "GRANT {} TO {}", names.app, names.migrator)
         _exec(cur, "GRANT pg_monitor TO {}", names.monitor)
         _exec(cur, "REVOKE ALL ON DATABASE {} FROM PUBLIC", db)
+        # `postgres` : CONNECT de PUBLIC retiré (runtime et Keycloak n'en ont pas besoin) ; le
+        # superutilisateur garde l'accès (propriétaire), le monitor (postgres-exporter se connecte
+        # à `postgres` par défaut) est regranté explicitement.
+        _exec(cur, "REVOKE CONNECT ON DATABASE postgres FROM PUBLIC")
+        _exec(cur, "GRANT CONNECT ON DATABASE postgres TO {}", names.monitor)
         _exec(
             cur,
             "GRANT CONNECT, CREATE, TEMPORARY ON DATABASE {} TO {}, {}",

@@ -67,6 +67,10 @@ def role_sandbox(test_db_url):
         with admin.connect() as conn:
             for database in (db, names.keycloak_db):
                 conn.execute(sa.text(f'DROP DATABASE IF EXISTS "{database}"'))
+            if conn.execute(
+                sa.text("SELECT 1 FROM pg_roles WHERE rolname = :r"), {"r": names.monitor}
+            ).first():  # sinon DROP ROLE échoue (privilège sur la base postgres)
+                conn.execute(sa.text(f'REVOKE ALL ON DATABASE postgres FROM "{names.monitor}"'))
             for role in (names.app, names.migrator, names.cdc, names.monitor, names.keycloak):
                 conn.execute(sa.text(f'DROP ROLE IF EXISTS "{role}"'))
         admin.dispose()
@@ -304,3 +308,23 @@ def test_check_keycloak_passes_on_a_fresh_install(role_sandbox):
     _bootstrap(role_sandbox)
     with psycopg.connect(role_sandbox.admin_url, autocommit=True) as conn:
         assert db_roles.check_keycloak(conn, role_sandbox.admin_url, role_sandbox.names) == 0
+
+
+def test_passwords_are_scram_verifiers_and_login_works(role_sandbox):
+    _bootstrap(role_sandbox)
+    n = role_sandbox.names
+    stored = _scalar(
+        role_sandbox.admin_url, "SELECT passwd FROM pg_shadow WHERE usename = %s", (n.app,)
+    )
+    assert stored.startswith("SCRAM-SHA-256$")
+    assert role_sandbox.passwords["app"] not in stored
+    assert _scalar(role_sandbox.url_for(n.app), "SELECT current_user") == n.app
+
+
+def test_runtime_and_keycloak_cannot_connect_to_postgres_db(role_sandbox):
+    _bootstrap(role_sandbox)
+    n = role_sandbox.names
+    for role in (n.app, n.keycloak):
+        with pytest.raises(psycopg.OperationalError, match="CONNECT privilege"):
+            _scalar(role_sandbox.url_for(role, "postgres"), "SELECT 1")
+    assert _scalar(role_sandbox.url_for(n.monitor, "postgres"), "SELECT 1") == 1
