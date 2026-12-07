@@ -22,9 +22,10 @@ async function shareThenReadOnMobile(
   await step(page.getByRole("button", { name: /^Actions/ }).first());
   await step(page.getByRole("menuitem", { name: "Partager" }));
   await step(page.getByRole("checkbox", { name: /Équipe terrain/ }));
-  await expect(
+  // I3 (à valider par Tanguy) : propagation décochée par défaut, opt-in explicite.
+  await step(
     page.getByRole("checkbox", { name: "Partager aussi les cartes et données utilisées" }),
-  ).toBeChecked();
+  );
   await step(page.getByRole("button", { name: "Enregistrer" }));
   await expect.poll(() => shared.value).toBe(true);
   // Propagation effectivement appelée, rapport affiché (collection non partageable), puis fermeture.

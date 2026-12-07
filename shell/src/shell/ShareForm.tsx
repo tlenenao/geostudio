@@ -24,7 +24,9 @@ import { Button } from "../ui/kit/Button";
 import { ConfirmDialog } from "../ui/kit/ConfirmDialog";
 import { usePanelTrigger } from "../ui/kit/usePanelTrigger";
 import { plural, t, type MessageKey } from "../i18n";
-import { useReferencedCollectionIds } from "./referencedCollections";
+import { useReferencedCollectionIds, useReferencedMapIds } from "./referencedCollections";
+import { useQueries } from "@tanstack/react-query";
+import { useItemClient } from "../api/ItemClientProvider";
 import { LoadingState } from "../ui/kit/LoadingState";
 import { formatDateTime } from "../lib/format";
 import "../i18n/domains/admin";
@@ -444,6 +446,53 @@ function UnsharedSource({
   );
 }
 
+// I3 (revue finale v0.5-F, à valider par Tanguy) : avant confirmation, la
+// propagation nomme les cartes et collections qu'elle partagerait — et rendrait
+// publiques si l'élément l'est (core/app/starter/propagation.py).
+function PropagationPreview({
+  item,
+  collectionIds,
+  isPublic,
+}: {
+  item: Item;
+  collectionIds: string[];
+  isPublic: boolean;
+}) {
+  const client = useItemClient();
+  const mapIds = useReferencedMapIds(item);
+  const maps = useQueries({
+    queries: mapIds.map((pk) => ({
+      queryKey: ["propagation-preview-item", pk],
+      queryFn: () => client.getItem(pk),
+    })),
+  });
+  const collections = useQueries({
+    queries: collectionIds.map((id) => ({
+      queryKey: ["propagation-preview-collection", id],
+      queryFn: () => client.getCollection(id),
+    })),
+  });
+  const names = [
+    ...mapIds.map((pk, i) => ({ key: `map:${pk}`, title: maps[i]?.data?.title ?? pk })),
+    ...collectionIds.map((id, i) => ({
+      key: `collection:${id}`,
+      title: collections[i]?.data?.title ?? id,
+    })),
+  ];
+  if (names.length === 0) return null;
+  const label = t(isPublic ? "share.propagatePreviewPublic" : "share.propagatePreview");
+  return (
+    <div className="text-xs text-ink-2">
+      <p>{label}</p>
+      <ul aria-label={label} className="list-disc pl-5">
+        {names.map((n) => (
+          <li key={n.key}>{n.title}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) {
   const sharingQuery = useSharing(item.pk);
   const gs = useGroupSearch(sharingQuery.data?.groups);
@@ -453,7 +502,8 @@ export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) 
   const propagateSharing = usePropagateSharing(item.pk);
   // UX-03 : action explicite (le partage reste strict, D13), additive, rapportée.
   const showPropagate = ["app", "dashboard", "site"].includes(item.resourceType);
-  const [propagate, setPropagate] = useState(true);
+  // I3 : décochée par défaut (opt-in explicite ; à valider par Tanguy).
+  const [propagate, setPropagate] = useState(false);
   const [report, setReport] = useState<PropagationReport | null>(null);
 
   const [isPublic, setIsPublic] = useState(false);
@@ -625,6 +675,13 @@ export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) 
               />
               {t("share.propagate")}
             </label>
+          )}
+          {showPropagate && propagate && (
+            <PropagationPreview
+              item={item}
+              collectionIds={referencedCollections}
+              isPublic={isPublic}
+            />
           )}
 
           {(setSharing.isError || propagateSharing.isError) && (

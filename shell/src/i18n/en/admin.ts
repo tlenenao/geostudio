@@ -396,6 +396,8 @@ export const adminEn: Record<keyof typeof admin, string> = {
   "share.propagate": "Also share the maps and data it uses",
   "share.propagateFailed": "The app is shared, but its maps and data could not be.",
   "share.propagateSkipped": "{title} not shared: {reason}",
+  "share.propagatePreview": "Will also be shared with the selected groups:",
+  "share.propagatePreviewPublic": "Will also be shared with the selected groups, and made public:",
   "share.skipNotShareable": "you cannot share it",
   "share.skipPublishRights": "publishing requires publish rights",
   "share.skipNotFound": "not found",

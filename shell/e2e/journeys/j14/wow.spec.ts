@@ -55,9 +55,10 @@ test("j14 : app dérivée d'un exemple, partagée, lue sur mobile en 15 clics au
   await step(page.getByRole("button", { name: /^Actions de .*tableau de bord/ }).first());
   await step(page.getByRole("menuitem", { name: "Partager" }));
   await step(page.getByRole("checkbox", { name: `Groupe ${groupName}` }));
-  await expect(
+  // I3 (à valider par Tanguy) : propagation décochée par défaut, opt-in explicite.
+  await step(
     page.getByRole("checkbox", { name: "Partager aussi les cartes et données utilisées" }),
-  ).toBeChecked();
+  );
   await step(page.getByRole("button", { name: "Enregistrer" }));
   await expect(page.getByRole("heading", { name: "Partager l'élément" })).toHaveCount(0);
   expect(clicks).toBeLessThanOrEqual(15);

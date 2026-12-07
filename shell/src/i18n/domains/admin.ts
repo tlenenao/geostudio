@@ -430,6 +430,9 @@ export const admin = {
   "share.propagateFailed":
     "Le partage de l'app est enregistré, mais pas celui de ses cartes et données.",
   "share.propagateSkipped": "{title} non partagé : {reason}",
+  "share.propagatePreview": "Seront aussi partagés avec les groupes choisis :",
+  "share.propagatePreviewPublic":
+    "Seront aussi partagés avec les groupes choisis, et rendus publics :",
   "share.skipNotShareable": "vous ne pouvez pas le partager",
   "share.skipPublishRights": "publication réservée aux éditeurs autorisés",
   "share.skipNotFound": "introuvable",
