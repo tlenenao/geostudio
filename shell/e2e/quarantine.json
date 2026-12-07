@@ -5,7 +5,7 @@
       "title": "j13-009 : l'Administrateur peut dépublier un item publié par un autre utilisateur",
       "owner": "tanguy",
       "since": "2026-12-07",
-      "ticket": "REV-TBD-j13-009",
+      "ticket": "REV-410",
       "reason": "décision produit de modération attendue"
     },
     {
@@ -13,7 +13,7 @@
       "title": "t03-006 : la charge initiale garde 5 % de marge sous le seuil",
       "owner": "tanguy",
       "since": "2026-12-07",
-      "ticket": "REV-TBD-t03-006",
+      "ticket": "REV-411",
       "reason": "635,4 Ko mesurés, 608 Ko exigés"
     },
     {
@@ -21,7 +21,7 @@
       "title": "t03-009 : la densité rendue à z5 distingue 50k de 500k entités",
       "owner": "tanguy",
       "since": "2026-12-07",
-      "ticket": "REV-TBD-t03-009",
+      "ticket": "REV-412",
       "reason": "plafond MAX_TILE_FEATURES sans tuile agrégée"
     }
   ]

@@ -255,7 +255,7 @@ test.describe("j13 suppression et références", () => {
 });
 
 test.describe("j13 administration et modération", () => {
-  // REV-TBD-j13-009 (ouvert, en quarantaine) : l'Administrateur ne voit ni ne modère les items
+  // REV-410 (ouvert, en quarantaine) : l'Administrateur ne voit ni ne modère les items
   // privés d'autrui (décision produit de modération).
   test("j13-009 : l'Administrateur peut dépublier un item publié par un autre utilisateur", async () => {
     const it = await mkItem(creator, `${TAG}-moderate`);

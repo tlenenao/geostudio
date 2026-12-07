@@ -54,7 +54,7 @@ run scripts/audit/seed-personas.sh
 run scripts/audit/stack-reset.sh snapshot
 run scripts/audit/stack-reset.sh reset --auth oidc
 # Première connexion de chaque persona (crée les lignes users), puis rôles et nouveau snapshot.
-# --retries=1 : course connue du premier login (UniqueViolation, cf. seed-personas.sh).
+# --retries=1 : course connue du premier login (UniqueViolation, REV-413, cf. seed-personas.sh).
 run sh -c "cd shell && AUDIT_AUTH=oidc npx playwright test -c playwright.journeys.config.ts e2e/journeys/_witness/personas.spec.ts --workers=1 --retries=1"
 run scripts/audit/seed-personas.sh --set-roles
 run scripts/audit/stack-reset.sh snapshot

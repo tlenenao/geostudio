@@ -40,7 +40,7 @@ test.describe("t03 bundle et livraison statique", () => {
     expect(raw / 1024).toBeLessThanOrEqual(threshold);
   });
 
-  // REV-TBD-t03-006 (ouvert, en quarantaine) : seuil 640 Ko, mesuré 635,4 Ko ; 5 % de marge = 608 Ko.
+  // REV-411 (ouvert, en quarantaine) : seuil 640 Ko, mesuré 635,4 Ko ; 5 % de marge = 608 Ko.
   test("t03-006 : la charge initiale garde 5 % de marge sous le seuil", async ({ request }) => {
     const { files } = await initialFiles(request);
     let raw = 0;
