@@ -382,10 +382,18 @@ def _build_where(request: AggregateRequestBody, table_info: TableInfo) -> tuple[
         # Native GEOMETRY : la colonne géométrie du GeoParquet CDC est déjà
         # lue par DuckDB comme un type GEOMETRY (spike Task 1, vérifié
         # contre MinIO réel) — pas de ST_GeomFromWKB(...) ici.
-        clauses.append(
-            f"ST_Intersects({_qi(table_info.geometry_column)}, ST_MakeEnvelope(?, ?, ?, ?))"
-        )
-        params.extend([minx, miny, maxx, maxy])
+        geom = _qi(table_info.geometry_column)
+        if minx > maxx:
+            # I1 : ouest > est = à cheval sur l'antiméridien (même sémantique que /items,
+            # REV-364 a) ; DuckDB réordonnerait sinon l'enveloppe en [est, ouest].
+            clauses.append(
+                f"(ST_Intersects({geom}, ST_MakeEnvelope(?, ?, 180, ?))"
+                f" OR ST_Intersects({geom}, ST_MakeEnvelope(-180, ?, ?, ?)))"
+            )
+            params.extend([minx, miny, maxy, miny, maxx, maxy])
+        else:
+            clauses.append(f"ST_Intersects({geom}, ST_MakeEnvelope(?, ?, ?, ?))")
+            params.extend([minx, miny, maxx, maxy])
     if request.geomIntersects is not None:
         # Même invariant que ci-dessus, pour geomIntersects.
         assert table_info.geometry_column is not None

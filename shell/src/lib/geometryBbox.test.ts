@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test } from "vitest";
-import { bboxFromFeatureCollection, bboxFromGeometry } from "./geometryBbox";
+import { bboxFromFeatureCollection, bboxFromGeometry, normalizeWgs84Bbox } from "./geometryBbox";
 
 test("returns a degenerate bbox for a Point", () => {
   expect(bboxFromGeometry({ type: "Point", coordinates: [2.4, 46.6] })).toEqual([
@@ -70,4 +70,25 @@ test("bboxFromFeatureCollection returns null when no feature has a geometry", ()
     { type: "Feature", properties: {}, geometry: null as unknown as GeoJSON.Geometry },
   ];
   expect(bboxFromFeatureCollection(features)).toBeNull();
+});
+
+// I1 (revue finale v1/data) : emprise de carte non repliée → 400 du cœur (`core/app/bbox.py`).
+test.each([
+  ["in-bounds bbox unchanged", [4, 45, 5, 46], [4, 45, 5, 46]],
+  [
+    "zoomed-out world view (>= 360°) → full longitude range, latitudes kept",
+    [-212, -60, 212, 80],
+    [-180, -60, 180, 80],
+  ],
+  ["exactly 360° wide shifted", [0, -85, 360, 85], [-180, -85, 180, 85]],
+  ["wider than 360°", [-180.5, -85, 180, 85], [-180, -85, 180, 85]],
+  ["crossing the antimeridian eastward → west > east", [170, 0, 190, 10], [170, 0, -170, 10]],
+  ["crossing the antimeridian westward → west > east", [-190, 0, -170, 10], [170, 0, -170, 10]],
+  ["whole view shifted by one world", [190, 0, 200, 10], [-170, 0, -160, 10]],
+  ["east edge exactly 180 kept", [170, 0, 180, 10], [170, 0, 180, 10]],
+  ["latitudes clamped to ±90", [4, -95, 5, 91], [4, -90, 5, 90]],
+  ["legit configured antimeridian bbox kept", [170, 0, -170, 10], [170, 0, -170, 10]],
+  ["non-finite → no bbox", [NaN, 0, 1, 1], null],
+])("normalizeWgs84Bbox: %s", (_label, input, expected) => {
+  expect(normalizeWgs84Bbox(input as [number, number, number, number])).toEqual(expected);
 });

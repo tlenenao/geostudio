@@ -16,6 +16,7 @@ import type { ItemClientBase } from "../base";
 import { requestBlob, type ExportedFile, type ExportJobHandler } from "../base";
 import { OWNER_PERMISSIONS } from "../../auth/permissions";
 import { resolveMetricMeasures } from "../../lib/datasetMetrics";
+import { normalizeWgs84Bbox } from "../../lib/geometryBbox";
 
 // Statistics config keys carried in DataSource.query; excluded from the fetch
 // URL (they configure aggregation, not the feature request).
@@ -39,11 +40,18 @@ export const STAT_KEYS: ReadonlySet<string> = new Set([
   "p",
 ]);
 
-function parseBboxQueryValue(value: unknown): [number, number, number, number] | undefined {
+function parseBboxQueryValue(
+  query: Record<string, unknown>,
+): [number, number, number, number] | undefined {
+  const value = query.bbox;
   if (typeof value !== "string" || !value) return undefined;
   const parts = value.split(",").map(Number);
   if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n))) return undefined;
-  return parts as [number, number, number, number];
+  // `bbox-crs` (projeté) : coordonnées hors degrés, transmises telles quelles.
+  if (query["bbox-crs"]) return parts as [number, number, number, number];
+  // I1 : point unique (page, total, agrégat exact, export, ArcGIS) — jamais de bbox hors
+  // bornes WGS84 envoyé au cœur (400 sur /items), cf. normalizeWgs84Bbox.
+  return normalizeWgs84Bbox(parts as [number, number, number, number]) ?? undefined;
 }
 
 function buildAggregateBody(query: Record<string, unknown>): Record<string, unknown> {
@@ -68,7 +76,7 @@ function buildAggregateBody(query: Record<string, unknown>): Record<string, unkn
       p: m.p !== undefined ? m.p : undefined,
     }));
   }
-  const bbox = parseBboxQueryValue(query.bbox);
+  const bbox = parseBboxQueryValue(query);
   if (bbox) body.bbox = bbox;
   if (query.geomIntersects && typeof query.geomIntersects === "object") {
     body.geomIntersects = query.geomIntersects;
@@ -105,7 +113,7 @@ function _queryParams(query: Record<string, unknown>): string {
   // DATA-06 : `bbox` (emprise, cross-filter spatial) est dans STAT_KEYS pour l'agrégat
   // (corps JSON) — il doit AUSSI filtrer les lectures GET (/items, ArcGIS, export/items),
   // sinon la page, l'export et le total ignorent l'emprise que l'agrégat applique.
-  const bbox = parseBboxQueryValue(query.bbox);
+  const bbox = parseBboxQueryValue(query);
   if (bbox) params.set("bbox", bbox.join(","));
   params.sort();
   return params.toString();

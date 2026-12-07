@@ -1695,6 +1695,54 @@ test("an indicator's page and its exact aggregate receive the same bbox", async 
   expect(aggBody.filters).toEqual({ commune: "Lyon" });
 });
 
+// I1 (revue finale v1/data) : l'emprise d'une carte dézoomée ou à cheval sur l'antiméridien
+// (`map.getBounds()` non replié) est normalisée au point unique partagé par la page, le total,
+// l'agrégat exact et l'export — jamais de longitude hors ±180 envoyée au cœur (400).
+test("an unwrapped map extent is normalized for /items and the exact aggregate", async () => {
+  const pageBboxes: string[] = [];
+  const aggBboxes: unknown[] = [];
+  server.use(
+    http.get("https://core.test/v1/collections/gros/items", ({ request }) => {
+      pageBboxes.push(new URL(request.url).searchParams.get("bbox") ?? "");
+      return HttpResponse.json({ numberMatched: 0, features: [] });
+    }),
+    http.post("https://core.test/v1/collections/gros/aggregate", async ({ request }) => {
+      aggBboxes.push(((await request.json()) as Record<string, unknown>).bbox);
+      return HttpResponse.json({ categoryKey: "group", rows: [{ group: "Total", value: 1 }] });
+    }),
+  );
+  const client = makeClient();
+  for (const bbox of ["-212,-60,212,80", "170,0,190,10"]) {
+    const source: DataSource = {
+      id: "s1",
+      type: "features",
+      service: "core",
+      layer: "gros",
+      query: { bbox },
+    };
+    await client.queryDataSourcePage!(source);
+    await client.queryDataSource(exactStatisticsSource(source, "sum", "pop")!);
+    expect(client.featuresUrl(source)).not.toMatch(/bbox=[^&]*(212|190)/);
+  }
+  expect(pageBboxes).toEqual(["-180,-60,180,80", "170,0,-170,10"]);
+  expect(aggBboxes).toEqual([
+    [-180, -60, 180, 80],
+    [170, 0, -170, 10],
+  ]);
+  // Un bbox projeté (`bbox-crs`) n'est pas en degrés : jamais replié.
+  await client.queryDataSourcePage!({
+    id: "s2",
+    type: "features",
+    service: "core",
+    layer: "gros",
+    query: {
+      bbox: "650000,6800000,660000,6810000",
+      "bbox-crs": "http://www.opengis.net/def/crs/EPSG/0/2154",
+    },
+  });
+  expect(pageBboxes.at(-1)).toBe("650000,6800000,660000,6810000");
+});
+
 test("featuresUrl routes an arcgis-sourced dataset to /datasets/{datasetItemId}/arcgis/items", async () => {
   server.use(
     http.get("https://core.test/v1/configs/by-item/ds-arcgis-1", () =>
