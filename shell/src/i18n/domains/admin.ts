@@ -396,6 +396,7 @@ export const admin = {
   "usersAdmin.disableOwnAccount": "Vous ne pouvez pas désactiver votre propre compte.",
   "usersAdmin.disableLastAdmin": "Impossible : ce compte est le dernier administrateur.",
   "usersAdmin.accountError": "L'opération sur le compte a échoué.",
+  "usersAdmin.accountForbidden": "Droits insuffisants pour désactiver ou réactiver ce compte.",
   "usersAdmin.eraseButton": "Anonymiser",
   "usersAdmin.eraseAria": "Anonymiser {username}",
   "usersAdmin.erasedBadge": "Compte anonymisé",

@@ -34,12 +34,13 @@ const PAGE_SIZE = 50;
 function accountErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 404) return t("usersAdmin.accountNotFound");
-    if (error.status === 409) {
-      if (/own account/i.test(error.detail ?? "")) return t("usersAdmin.disableOwnAccount");
-      if (/erased/i.test(error.detail ?? "")) return t("compliance.eraseAlreadyErased");
+    // Sur le `code` du problem+json, jamais sur le `detail` (traduit par le cœur).
+    if (error.code === "cannot_disable_your_own_account") return t("usersAdmin.disableOwnAccount");
+    if (error.code === "user_already_erased") return t("compliance.eraseAlreadyErased");
+    if (error.code === "cannot_leave_the_tenant_without_an_admin") {
       return t("usersAdmin.disableLastAdmin");
     }
-    if (error.status === 403) return t("compliance.eraseForbidden");
+    if (error.status === 403) return t("usersAdmin.accountForbidden");
   }
   return t("usersAdmin.accountError");
 }

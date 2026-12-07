@@ -339,22 +339,63 @@ test("un compte désactivé est signalé et peut être réactivé (SEC-05)", asy
   await waitFor(() => expect(called).toBe("enable"));
 });
 
-test("un refus 409 sur son propre compte affiche un message dédié (SEC-05)", async () => {
+// Le cœur traduit `detail` (Accept-Language) : le message se choisit sur `code` (revue T12).
+test.each([
+  [409, "cannot_disable_your_own_account", "Conflit", /propre compte/],
+  [409, "user_already_erased", "Utilisateur déjà anonymisé", /déjà anonymisé/],
+  [409, "cannot_leave_the_tenant_without_an_admin", "Dernier admin", /dernier administrateur/],
+  [409, "code_inconnu", "Autre conflit", /opération sur le compte a échoué/],
+  [403, "insufficient_privilege", "Interdit", /désactiver ou réactiver ce compte/],
+])(
+  "désactiver : %i %s affiche le message propre au code (SEC-05)",
+  async (status, code, detail, message) => {
+    server.use(
+      http.get("https://core.test/v1/roles", () => HttpResponse.json(ROLES)),
+      http.get("https://core.test/v1/users", () =>
+        HttpResponse.json({
+          users: [{ id: "u1", username: "alice", roleSlug: "admin" }],
+          total: 1,
+        }),
+      ),
+      http.post("https://core.test/v1/compliance/users/u1/disable", () =>
+        HttpResponse.json(
+          { title: "Erreur", detail, status, code },
+          { status, headers: { "content-type": "application/problem+json" } },
+        ),
+      ),
+    );
+    render(<Harness />);
+    await userEvent.click(await screen.findByRole("button", { name: "Désactiver alice" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Désactiver" }));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+  },
+);
+
+test("un échec de réactivation affiche un message sur la ligne (SEC-05)", async () => {
   server.use(
     http.get("https://core.test/v1/roles", () => HttpResponse.json(ROLES)),
     http.get("https://core.test/v1/users", () =>
-      HttpResponse.json({ users: [{ id: "u1", username: "alice", roleSlug: "admin" }], total: 1 }),
+      HttpResponse.json({
+        users: [
+          { id: "u2", username: "bob", roleSlug: "reader", disabledAt: "2026-12-06T10:00:00" },
+        ],
+        total: 1,
+      }),
     ),
-    http.post("https://core.test/v1/compliance/users/u1/disable", () =>
+    http.post("https://core.test/v1/compliance/users/u2/enable", () =>
       HttpResponse.json(
-        { title: "Conflict", detail: "cannot disable your own account", status: 409 },
+        {
+          title: "Erreur",
+          detail: "Utilisateur déjà anonymisé",
+          status: 409,
+          code: "user_already_erased",
+        },
         { status: 409, headers: { "content-type": "application/problem+json" } },
       ),
     ),
   );
   render(<Harness />);
-  await userEvent.click(await screen.findByRole("button", { name: "Désactiver alice" }));
-  const dialog = await screen.findByRole("alertdialog");
-  await userEvent.click(within(dialog).getByRole("button", { name: "Désactiver" }));
-  expect(await screen.findByText(/propre compte/)).toBeInTheDocument();
+  await userEvent.click(await screen.findByRole("button", { name: "Réactiver bob" }));
+  expect(await screen.findByText(/déjà anonymisé/)).toBeInTheDocument();
 });

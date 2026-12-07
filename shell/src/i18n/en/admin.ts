@@ -365,6 +365,7 @@ export const adminEn: Record<keyof typeof admin, string> = {
   "usersAdmin.disableOwnAccount": "You cannot disable your own account.",
   "usersAdmin.disableLastAdmin": "Not possible: this account is the last administrator.",
   "usersAdmin.accountError": "The account operation failed.",
+  "usersAdmin.accountForbidden": "Insufficient permissions to disable or enable this account.",
   "usersAdmin.eraseButton": "Anonymize",
   "usersAdmin.eraseAria": "Anonymize {username}",
   "usersAdmin.erasedBadge": "Anonymized account",
