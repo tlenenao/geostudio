@@ -50,6 +50,8 @@ export const widgets = {
   // AppRuntimePage
   "appRuntime.accessDenied": "Accès refusé.",
   "appRuntime.notFound": "Application introuvable.",
+  "appRuntime.back": "Retour",
+  "appRuntime.ask": "Poser une question",
   "appRuntime.saveView": "Enregistrer la vue",
   "appRuntime.viewNameLabel": "Nom de la vue",
 

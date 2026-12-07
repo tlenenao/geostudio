@@ -24,6 +24,7 @@ import { useIsExportRender } from "../shell/useIsExportRender";
 import { useExportReadiness } from "../shell/exportReady";
 import { AtlasPages } from "../builder/print/AtlasPages";
 import { ExportPanel } from "../builder/print/ExportPanel";
+import { RuntimeHeader } from "./appRuntime/RuntimeHeader";
 import { t } from "../i18n";
 import { LoadingState } from "../ui/kit/LoadingState";
 import { PrintLayerTitles, PrintOverlays } from "../builder/print/PrintOverlays";
@@ -246,7 +247,11 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
   return (
     <main className="relative flex h-full w-full flex-col">
       {/* REV-284 : repère <main> + h1 pour les lecteurs d'écran (route hors AppLayout). */}
-      <h1 className="sr-only">{itemQuery.data?.title}</h1>
+      {isExportRender ? (
+        <h1 className="sr-only">{itemQuery.data?.title}</h1>
+      ) : (
+        <RuntimeHeader title={itemQuery.data?.title ?? ""} />
+      )}
       {showActionBar && (
         <div className="flex justify-end gap-2 border-b border-rule p-2">
           {exportEnabled && <ExportPanel itemId={pk} ctx={exportCtx} />}

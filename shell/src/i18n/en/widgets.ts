@@ -45,6 +45,8 @@ export const widgetsEn: Record<keyof typeof widgets, string> = {
 
   "appRuntime.accessDenied": "Access denied.",
   "appRuntime.notFound": "Application not found.",
+  "appRuntime.back": "Back",
+  "appRuntime.ask": "Ask a question",
   "appRuntime.saveView": "Save view",
   "appRuntime.viewNameLabel": "View name",
 
