@@ -32,7 +32,7 @@
  "app/ingestion/importer.py": 2,
  "app/ingestion/parsers.py": 2,
  "app/ingestion/tasks.py": 2,
- "app/items/repository.py": 5,
+ "app/items/repository.py": 4,
  "app/items/service.py": 1,
  "app/jobs/__init__.py": 1,
  "app/jobs/common.py": 1,
@@ -48,7 +48,7 @@
  "app/pipelines/analysis.py": 2,
  "app/pipelines/collection_writer.py": 4,
  "app/pipelines/config_validation.py": 1,
- "app/pipelines/connector_runtime.py": 193,
+ "app/pipelines/connector_runtime.py": 187,
  "app/pipelines/http_call_runtime.py": 13,
  "app/pipelines/ops/attrs.py": 1,
  "app/pipelines/ops/cloudfiles.py": 4,
@@ -69,13 +69,11 @@
  "app/raster/schemas.py": 1,
  "app/raster/service.py": 1,
  "app/relations/routes.py": 1,
- "app/relations/service.py": 2,
  "app/reports/repository.py": 4,
  "app/sharing/geo_limits.py": 2,
  "app/stac/serializers.py": 1,
  "app/terrain3d/jobs.py": 2,
  "app/usage/routes.py": 2,
  "app/users/repository.py": 1,
- "app/webhooks/triggers.py": 1,
- "app/xlsform/parser.py": 5
+ "app/webhooks/triggers.py": 1
 }
