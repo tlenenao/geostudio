@@ -125,6 +125,38 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
   (backup active by default, RPO 24 h) and verifies the release's digest-pinned compose and cosign
   signatures by default (`GEOSTUDIO_VERIFY_SIGNATURES=0` to opt out, persisted).
 
+### Removed (breaking) — pipeline operations (v0.6-J)
+
+- **16 pipeline operations removed** (DATA-08): `writer.trello`, `writer.sns`, `writer.kinesis`,
+  `reader.kinesis`, `writer.servicebus`, `writer.azurequeue`, `reader.azurequeue`, `reader.cloudfile`,
+  `transform.mcpCall`, `reader.arcgisonline`, `reader.connector.googlesheets`, `writer.slack`, `reader.ckan`,
+  `reader.connector.snowflake`, `reader.connector.bigquery`, `reader.connector.databricks`. None could be
+  replayed against the real service in CI. Stored pipelines using them stay readable but are refused on
+  save and on run, with the suggested replacement. `reader.connector.blob` now reads `s3://` only.
+  Secret kinds `oauth2_client`, `snowflake_dsn`, `bigquery_dsn`, `databricks_dsn`,
+  `azure_blob_credentials`, `gcs_credentials` can no longer be created (existing ones stay readable).
+  A scheduled pipeline that still contains a removed operation fails at every tick until it is fixed.
+
+### Changed — pipeline operations (v0.6-J)
+
+- **No experimental pipeline operation left** (DATA P6): the operations that used to sit behind
+  `CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED` graduated after replay against real services in CI
+  (`connectors-real` workflow): geocode, route, isochrone, blob (S3), SQL Server, Oracle, MongoDB, RabbitMQ,
+  email, FTPS, WMS, WCS, WFS, imageFetch, webMapTiler. The flag and the `experimental` /
+  `experimentalOpsEnabled` API fields remain, with an empty set. The catalogue now counts 139 operations.
+- Pipeline builder palette opens on **Essentials** (18 operations), full catalogue one click away.
+
+### Added — copilot, benchmark, documentation (v0.6-J)
+
+- Self-hosted **vLLM** copilot provider (D7b): `CORE_LLM_ALLOW_PRIVATE_ENDPOINT` (instance provider only),
+  optional API key.
+- **Agentic benchmark** (GEO-13): 40 end-to-end MCP tasks, scripted replay gated at 100 % in CI, live
+  measurement on two providers (`agentic-bench` workflow; no live measurement published yet).
+- **Documentation 1.0**: generated references (environment variables, pipeline operations, CEL, MCP
+  catalogue), versioned MkDocs site (FR/EN), README/getting started/deployment/upgrade in English,
+  GOVERNANCE, SUPPORT (no support commitment, D11), DCO for external pull requests (D12), `make test`
+  and a dev container.
+
 ### Upgrade notes
 
 - **New service `etl-worker`** (compose, production overlay, Helm `etlWorker`): `docker compose up -d`
