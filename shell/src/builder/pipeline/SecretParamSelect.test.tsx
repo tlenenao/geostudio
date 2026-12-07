@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import type { ItemClient, SecretSummary } from "../../api/types";
@@ -330,56 +330,11 @@ test("un secret REST sans baseUrl est refusé avec une erreur de champ accessibl
   expect(createSecret.mock.calls[0][0].payload.baseUrl).toBe("https://api.example.test/v1");
 });
 
-test("un secret oauth2_client refresh_token envoie le jeton de rafraîchissement et la portée (voie R)", async () => {
-  const createSecret = vi.fn().mockResolvedValue({
-    id: "s20",
-    name: "dropbox",
-    kind: "oauth2_client",
-    createdAt: "",
-    updatedAt: "",
-  });
-  const { onChange } = renderSelect({ kindFilter: "oauth2_client" }, { createSecret });
+test("le type oauth2_client, retiré côté cœur (DATA-08), n'est plus proposé à la création", async () => {
+  renderSelect();
   await userEvent.click(screen.getByText("Créer un secret"));
-  await userEvent.type(screen.getByLabelText("Nom"), "dropbox");
-  await userEvent.selectOptions(screen.getByLabelText("Type d'autorisation"), "refresh_token");
-  await userEvent.type(
-    screen.getByLabelText("URL du jeton"),
-    "https://api.dropbox.com/oauth2/token",
-  );
-  await userEvent.type(screen.getByLabelText("Client ID"), "cid");
-  await userEvent.type(screen.getByLabelText("Client Secret"), "cs");
-  await userEvent.type(screen.getByLabelText("Jeton de rafraîchissement"), "rt");
-  await userEvent.type(screen.getByLabelText(/Portée/), "files.content.read");
-  await userEvent.type(
-    screen.getByLabelText("URL de base de l'API"),
-    "https://content.dropboxapi.com",
-  );
-  await userEvent.click(screen.getByText("Créer"));
-
-  await waitFor(() => expect(onChange).toHaveBeenCalledWith("dropbox"));
-  expect(createSecret).toHaveBeenCalledWith({
-    name: "dropbox",
-    payload: {
-      kind: "oauth2_client",
-      grantType: "refresh_token",
-      tokenUrl: "https://api.dropbox.com/oauth2/token",
-      clientId: "cid",
-      clientSecret: "cs",
-      refreshToken: "rt",
-      scope: "files.content.read",
-      baseUrl: "https://content.dropboxapi.com",
-    },
-  });
-});
-
-test("un secret oauth2_client sans URL de base est refusé côté formulaire (REV-294)", async () => {
-  const createSecret = vi.fn();
-  renderSelect({ kindFilter: "oauth2_client" }, { createSecret });
-  await userEvent.click(screen.getByText("Créer un secret"));
-  await userEvent.type(screen.getByLabelText("Nom"), "x");
-  expect(screen.queryByLabelText("Jeton de rafraîchissement")).toBeNull(); // client_credentials
-  await userEvent.click(screen.getByText("Créer"));
-  expect(createSecret).not.toHaveBeenCalled();
+  const types = within(screen.getByLabelText("Type de secret")).getAllByRole("option");
+  expect(types.map((o) => o.textContent)).not.toContain("Client OAuth2 (jeton renouvelé)");
 });
 
 test("un secret mongodb_uri créé est immédiatement sélectionné (voie R)", async () => {
