@@ -51,7 +51,7 @@ config:
   CORE_EMBEDDING_MODEL: "text-embedding-3-small"
   CORE_EMBEDDING_PROVIDER: "fake"
   CORE_ENV: ""
-  CORE_ETL_ENABLED: "false"
+  CORE_ETL_ENABLED: "true"
   CORE_EXPORT_EGRESS_ALLOWLIST: ""    # hôtes publics joignables par le Chromium d'export (vide = tous)
   CORE_EXPORT_ENABLED: "false"
   CORE_EXPORT_ITEMS_MAX: "100000"
@@ -181,6 +181,7 @@ etlWorker:                          # AUD-029 : runs de pipeline isolés (file e
   concurrency: 1                    # CORE_ETL_WORKER_CONCURRENCY
   runMemoryMb: 0                    # CORE_ETL_RUN_MEMORY_MB : 0 = pas de RLIMIT_DATA, le cgroup tient le budget
   duckdbMemoryLimit: "1GB"          # préréglage compose « standard » (mini : 512MB) ; ≤ moitié du budget
+  duckdbThreads: 2                  # CORE_DUCKDB_THREADS = cpus du compose etl-worker (ETL_WORKER_CPUS)
   killGraceSeconds: 30              # CORE_ETL_KILL_GRACE_S
   terminationGracePeriodSeconds: 300
   gracefulTimeoutSeconds: 270

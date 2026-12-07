@@ -56,6 +56,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Upgrade notes
 
+- **New service `etl-worker`** (compose, production overlay, Helm `etlWorker`): `docker compose up -d`
+  starts it. Budget rule: `CORE_ETL_WORKER_CONCURRENCY x 2 x CORE_ETL_DUCKDB_MEMORY_LIMIT + 512 MB <= ETL_WORKER_MEM_LIMIT`
+  (mini: 1536m, standard: 2560m). Hosts tight on memory can set `CORE_ETL_ENABLED=false`.
+  `scripts/install.sh` and `scripts/upgrade.sh` now add the keys missing from the current sizing
+  preset to `.env` (existing values are never overwritten), so an instance installed as `standard`
+  gets the standard `etl-worker` limits.
+- **Periodic maintenance tasks moved from the `etl` queue to a new `maintenance` queue** (consumed by
+  `worker`). Jobs already queued as `etl` for those tasks before the upgrade are executed by `etl-worker`
+  (same code), no action needed. Custom deployments that list worker queues explicitly must add
+  `maintenance` to `worker` and run a dedicated `-q etl` worker.
 - **Network entry is now chosen at install time** (OPS-01, D5): `acme` (DNS + Let's Encrypt),
   `proxy` (behind an existing reverse proxy) or `tailscale` (optional). The Tailscale `tunnel`
   service moved out of `docker-compose.prod.yml` into `deploy/ingress/tailscale.yml`;
@@ -121,6 +131,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The pipeline engine is now enabled by default** (decision D8): `CORE_ETL_ENABLED=true` in the
+  compose file, `.env.example`, the Helm chart and the installer (`INSTALL_CORE_ETL_ENABLED=0` opts out).
+  Pipeline runs no longer execute in the general `worker`: a new **`etl-worker`** service consumes the
+  `etl` queue alone and runs **each pipeline run in a disposable subprocess** (AUD-029) with a hard
+  deadline (`CORE_PIPELINES_RUN_TIMEOUT_S` + `CORE_ETL_KILL_GRACE_S`, then SIGKILL), a memory budget
+  held by the container limit (`ETL_WORKER_MEM_LIMIT`; the kernel kills the run, never the supervisor)
+  and its own DuckDB budget (`CORE_ETL_DUCKDB_MEMORY_LIMIT`, 512MB mini / 1GB standard). An
+  out-of-memory run fails alone; ingestion, exports and raster jobs are unaffected.
+  A cancelled run that does not stop within the grace period is killed and marked `cancelled`.
+  A killed run is never retried automatically; if checkpoints exist it is offered for manual resume.
 - Alerting: core tile latency SLO threshold lowered from P95 300 ms to 250 ms and CDC slot WAL
   retention alert from 5 GiB to 3 GiB; latency SLOs keep their last state on missing data instead
   of reporting OK (expect more alerts than before).

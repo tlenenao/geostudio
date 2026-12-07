@@ -369,6 +369,7 @@ apply_sizing_preset() {
     fi
   else
     echo "✓ Dimensionnement : préréglage ${wanted} (inchangé)."
+    fill_missing_preset_keys "$wanted"
   fi
 }
 
@@ -431,14 +432,13 @@ configure_capability_flags
 
 prompt_etl_engine() {
   echo ""
-  local etl_enabled=false
+  # D8 : activé par défaut (runs isolés dans etl-worker) ; INSTALL_CORE_ETL_ENABLED=0 le coupe.
+  local etl_enabled=true
   if [ -n "${INSTALL_CORE_ETL_ENABLED+x}" ]; then
-    if [ "$INSTALL_CORE_ETL_ENABLED" = "1" ]; then
-      etl_enabled=true
-    fi
+    [ "$INSTALL_CORE_ETL_ENABLED" = "1" ] || etl_enabled=false
     echo "INSTALL_CORE_ETL_ENABLED=${INSTALL_CORE_ETL_ENABLED} — moteur de pipelines $([ "$etl_enabled" = true ] && echo activé || echo désactivé)."
-  elif [ "${INSTALL_YES:-0}" != "1" ] && confirm "Activer le moteur de pipelines no-code (CORE_ETL_ENABLED — reader.connector, DuckDB) ?"; then
-    etl_enabled=true
+  elif [ "${INSTALL_YES:-0}" != "1" ] && confirm "Désactiver le moteur de pipelines no-code (CORE_ETL_ENABLED) ?"; then
+    etl_enabled=false
   fi
   set_env_var CORE_ETL_ENABLED "$etl_enabled"
 }

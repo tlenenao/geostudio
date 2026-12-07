@@ -3766,3 +3766,13 @@ def test_scripts_that_restart_workers_restart_the_etl_worker():
         for line in path.read_text().splitlines():
             if re.search(r"\bcore worker\b", line):
                 assert "etl-worker" in line, f"{path.name}: {line.strip()}"
+
+
+@pytest.mark.parametrize("service", ["core", "worker", "etl-worker"])
+def test_etl_is_enabled_by_default_once_isolated(service):
+    """D8 (2026-12-06) : pipeline actif dans l'installation standard, une fois les runs
+    isolés (AUD-029). Valeur RÉSOLUE sans .env + valeur copiée par bootstrap-env."""
+    raw = services(BASE)[service]["environment"]["CORE_ETL_ENABLED"]
+    assert _resolve_effective_value(str(raw), "CORE_ETL_ENABLED") == "true"
+    env = dict(re.findall(r"^([A-Z0-9_]+)=(.*)$", ENV_EXAMPLE.read_text(), re.MULTILINE))
+    assert env["CORE_ETL_ENABLED"] == "true"

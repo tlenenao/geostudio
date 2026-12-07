@@ -430,3 +430,8 @@ def test_etl_worker_memory_budget_is_coherent(docs):
     assert run_mb + 512 <= int(limit[:-2])
     assert plain["CORE_DUCKDB_MEMORY_LIMIT"] == "1GB"
     assert 2 * 1024 + 512 <= int(limit[:-2])  # concurrence 1 x 2 x DuckDB + 512 Mo
+
+
+def test_etl_enabled_by_default(docs):
+    plain, _ = _rendered_env(docs, "core")
+    assert plain["CORE_ETL_ENABLED"] == "true"

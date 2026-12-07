@@ -270,7 +270,7 @@ services:
       # inatteignable en stack packagée, sans le moindre signal. Doit valoir
       # la même chose ici et sur `worker` (qui consomme la file `etl`) —
       # même exigence que CORE_EXPORT_ENABLED entre core et export-worker.
-      CORE_ETL_ENABLED: ${CORE_ETL_ENABLED:-false}
+      CORE_ETL_ENABLED: ${CORE_ETL_ENABLED:-true}
       # Fournisseur d'embeddings de la recherche sémantique (SP-7). Non
       # câblé jusqu'ici : le cœur retombait silencieusement sur son défaut.
       # Défauts `fake`/`text-embedding-3-small` ici, pas une substitution à
@@ -593,7 +593,7 @@ services:
       # Miroir de `core` : le worker défère des runs (déclencheurs fichier, file
       # `maintenance`) ; l'exécution est dans `etl-worker`. Une valeur divergente entre
       # les services produit une capacité à moitié allumée — précédent SP-17a.
-      CORE_ETL_ENABLED: ${CORE_ETL_ENABLED:-false}
+      CORE_ETL_ENABLED: ${CORE_ETL_ENABLED:-true}
       # Quotas (P26.03, RC-12) : le worker crée items/collections (import,
       # pipelines, moissonnage, 3D) — mêmes limites que le service `core`.
       CORE_AUDIT_RETENTION_DAYS: ${CORE_AUDIT_RETENTION_DAYS:-0}
@@ -769,8 +769,11 @@ services:
       <<: *worker-env
       OTEL_SERVICE_NAME: geostudio-etl-worker
       # DATA-11 : DuckDB ≤ moitié du budget d'un run (le reste : pandas, Shapely) ; au-delà
-      # il déborde sur disque (CORE_DUCKDB_MAX_TEMP_SIZE, etl-scratch).
+      # il déborde sur disque dans .tmp du cwd du conteneur (/app/.tmp, CORE_DUCKDB_MAX_TEMP_SIZE),
+      # pas dans etl-scratch.
       CORE_DUCKDB_MEMORY_LIMIT: ${CORE_ETL_DUCKDB_MEMORY_LIMIT:-512MB}
+      # Threads DuckDB alignés sur les cpus du service (M5).
+      CORE_DUCKDB_THREADS: ${ETL_WORKER_CPUS:-2}
       CORE_ETL_RUN_ISOLATION: subprocess
       # 0 = pas de plafond RLIMIT_DATA par run (borne : mem_limit du conteneur).
       CORE_ETL_RUN_MEMORY_MB: ${CORE_ETL_RUN_MEMORY_MB:-0}
