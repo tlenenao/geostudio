@@ -28,7 +28,7 @@ import "../i18n/domains/misc";
 import "../i18n/domains/widgets";
 
 registerBuiltinWidgets();
-registerExampleWidgets();
+await registerExampleWidgets();
 
 export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) {
   // P07.03 : la route /apps/:pk est hors RequireAuth (lecture publique

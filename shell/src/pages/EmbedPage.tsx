@@ -16,7 +16,7 @@ import { LoadingState } from "../ui/kit/LoadingState";
 import "../i18n/domains/widgets";
 
 registerBuiltinWidgets();
-registerExampleWidgets();
+await registerExampleWidgets();
 
 // EmbedPage est monté hors `<ProtectedLayout>` (route publique `/embed/:token`,
 // cf. shell/src/shell/routes.tsx) : ce module n'a donc jamais accès à
