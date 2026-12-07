@@ -4,15 +4,9 @@
 # la règle reste en noDataState: Alerting (NoData = exporter ou Postgres injoignable).
 # Vérifié contre postgres-exporter v0.20.1 + geostudio-postgis (docker run, revue T8).
 pg_pitr:
-  query: |
-    SELECT extract(epoch FROM now() - coalesce(
-             (pg_stat_file('/wal-archive/enc/.ship_ok', true)).modification,
-             (pg_stat_file('/wal-archive/enc/.since', true)).modification, now())) AS ship_age,
-           extract(epoch FROM now() - coalesce(
-             (SELECT max((pg_stat_file('/wal-archive/enc/' || f)).modification)
-                FROM pg_ls_dir('/wal-archive/enc', true, false) AS f
-               WHERE f ~ '^base-.*\.tar\.gz\.age$'),
-             (pg_stat_file('/wal-archive/enc/.since', true)).modification, now())) AS base_age
+  # geostudio_monitor n'a pas le droit d'appeler pg_stat_file/pg_ls_dir (superutilisateur seul) :
+  # fonction SECURITY DEFINER créée par db-init (core/scripts/db_roles.py).
+  query: SELECT ship_age, base_age FROM public.geostudio_pitr_ages()
   metrics:
     - ship_age:
         usage: GAUGE

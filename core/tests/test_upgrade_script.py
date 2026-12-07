@@ -384,3 +384,21 @@ def test_upgrade_does_not_move_keycloak_data_on_a_v04_instance(upgrade_workdir):
     result, log, _ = _run(upgrade_workdir, "v0.4.0")
     assert result.returncode == 0, result.stderr
     assert "keycloak-move-db" not in log
+
+
+def test_upgrade_generates_the_role_passwords_a_pre_v04_env_lacks(upgrade_workdir):
+    work, _ = upgrade_workdir
+    (work / ".env").write_text(
+        "GEOSTUDIO_VERSION=v0.2.0\nPG_PASSWORD=x\nPG_APP_PASSWORD=ChangezMoiApp0\nKC_DB_PASSWORD=keep-me\n"
+    )
+    result, log, env = _run(upgrade_workdir, "v0.4.0")
+    assert result.returncode == 0, result.stderr
+    values = dict(line.split("=", 1) for line in env if "=" in line)
+    for var in (
+        "PG_APP_PASSWORD",
+        "PG_MIGRATOR_PASSWORD",
+        "PG_CDC_PASSWORD",
+        "PG_MONITOR_PASSWORD",
+    ):
+        assert len(values[var]) >= 32 and values[var].isalnum(), var
+    assert values["KC_DB_PASSWORD"] == "keep-me"

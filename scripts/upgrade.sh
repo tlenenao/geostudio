@@ -34,6 +34,8 @@ fi
 TARGET="${1:-}"
 [ -n "$TARGET" ] || { echo "usage : scripts/upgrade.sh <vX.Y.Z|edge>  (edge : GEOSTUDIO_ALLOW_UNPINNED=1)" >&2; exit 2; }
 [ -f .env ] || { echo "✗ .env absent : ce dépôt n'est pas une instance installée (scripts/install.sh)." >&2; exit 1; }
+# SEC-02 : mots de passe des rôles Postgres absents d'un .env pré-v0.4 (db-init refuse de démarrer sans).
+ensure_generated_secrets
 CURRENT="$(env_value GEOSTUDIO_VERSION)"
 MARKER=.upgrade-in-progress
 BACKUP_NAME=inconnue

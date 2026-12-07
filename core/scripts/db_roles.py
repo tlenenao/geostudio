@@ -53,6 +53,26 @@ _PASSWORD_ENV = {
 }
 
 
+# `pg_stat_file`/`pg_ls_dir` sont réservées aux superutilisateurs (PG 16) et `pg_monitor` ne les
+# couvre pas : le monitor (postgres-exporter) lit la fraîcheur de l'archive PITR par cette fonction,
+# propriété du superutilisateur qui lance db-init. Sans /wal-archive (pas de PITR) : âge de `now()`
+# lui-même, soit 0 — jamais NULL, pour que la série existe (cf. postgres-exporter-queries.yaml).
+_PITR_AGES_FUNCTION = r"""
+CREATE OR REPLACE FUNCTION public.geostudio_pitr_ages(OUT ship_age double precision,
+                                                      OUT base_age double precision)
+LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $f$
+  SELECT extract(epoch FROM now() - coalesce(
+           (pg_stat_file('/wal-archive/enc/.ship_ok', true)).modification,
+           (pg_stat_file('/wal-archive/enc/.since', true)).modification, now()))::float8,
+         extract(epoch FROM now() - coalesce(
+           (SELECT max((pg_stat_file('/wal-archive/enc/' || f)).modification)
+              FROM pg_ls_dir('/wal-archive/enc', true, false) AS f
+             WHERE f ~ '^base-.*\.tar\.gz\.age$'),
+           (pg_stat_file('/wal-archive/enc/.since', true)).modification, now()))::float8
+$f$
+"""
+
+
 @dataclass(frozen=True)
 class RoleNames:
     app: str = "geostudio_app"
@@ -127,6 +147,9 @@ def bootstrap(conn: psycopg.Connection, names: RoleNames, passwords: dict[str, s
         _exec(cur, "GRANT CONNECT ON DATABASE {} TO {}, {}", db, names.cdc, names.monitor)
         _exec(cur, "GRANT USAGE, CREATE ON SCHEMA public TO {}, {}", names.migrator, names.app)
         _exec(cur, "GRANT USAGE ON SCHEMA public TO {}, {}", names.cdc, names.monitor)
+        cur.execute(_PITR_AGES_FUNCTION)
+        _exec(cur, "REVOKE ALL ON FUNCTION public.geostudio_pitr_ages() FROM PUBLIC")
+        _exec(cur, "GRANT EXECUTE ON FUNCTION public.geostudio_pitr_ages() TO {}", names.monitor)
         for ext in EXTENSIONS:  # avant Alembic : 0012 fait CREATE EXTENSION IF NOT EXISTS
             _exec(cur, "CREATE EXTENSION IF NOT EXISTS {}", ext)
         defaults = (

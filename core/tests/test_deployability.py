@@ -2792,7 +2792,7 @@ def test_grafana_admin_password_is_generated_and_wired():
     env = services(BASE)["otel-lgtm"]["environment"]
     assert env["GF_SECURITY_ADMIN_PASSWORD"] == "${GRAFANA_ADMIN_PASSWORD:-}"
     assert "GRAFANA_ADMIN_PASSWORD" in BOOTSTRAP_ENV_SH.read_text()
-    assert "GRAFANA_ADMIN_PASSWORD" in INSTALL_SH.read_text()
+    assert "GRAFANA_ADMIN_PASSWORD" in (REPO / "scripts/lib/common.sh").read_text()
     assert "GRAFANA_ADMIN_PASSWORD" in documented_env_vars(include_commented=False)
 
 
@@ -3763,12 +3763,18 @@ def test_db_init_services_are_one_shot_and_run_the_roles_script():
     assert "scripts/db_roles.py" in (REPO / "core/Dockerfile").read_text()
 
 
-def test_role_passwords_are_generated_by_both_installers():
+def test_role_passwords_are_generated_by_every_script_that_writes_an_env():
+    """SEC-02 : install.sh et upgrade.sh (via common.sh), bootstrap-env.sh, et les .env de drills."""
     bootstrap_sh = BOOTSTRAP_ENV_SH.read_text()
-    install_sh = INSTALL_SH.read_text()
+    common_sh = (REPO / "scripts/lib/common.sh").read_text()
     for var in ROLE_PASSWORD_VARS:
         assert var in bootstrap_sh, f"bootstrap-env.sh ne génère pas {var}"
-        assert var in install_sh, f"install.sh ne génère pas {var}"
+        assert var in common_sh, f"common.sh ne génère pas {var}"
+    for name in ("install.sh", "upgrade.sh"):
+        text = (REPO / "scripts" / name).read_text()
+        assert re.search(r"^\s*ensure_generated_secrets$", text, flags=re.M), name
+    for name in ("drill.sh", "ha-failover.sh"):
+        assert "$(role_password_lines)" in (REPO / "scripts/replay" / name).read_text(), name
 
 
 def test_prod_keycloak_never_runs_start_dev():

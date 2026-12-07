@@ -15,6 +15,8 @@
 # sonde de fraîcheur périmée) ou si DRILL_RTO_MAX_S (optionnel) est dépassé.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+# shellcheck source=scripts/lib/common.sh
+. scripts/lib/common.sh
 
 PROJECT="${DRILL_PROJECT:-arc1-drill}"
 OFF="${DRILL_PORT_OFFSET:-0}"
@@ -45,6 +47,7 @@ PG_PASSWORD=$PG_PASSWORD
 MINIO_USER=$MINIO_USER
 MINIO_PASSWORD=$MINIO_PASSWORD
 KC_PASSWORD=$KC_PASSWORD
+$(role_password_lines)
 DOMAIN=localhost
 CORE_AUTH_MODE=oidc
 CORE_ENV=

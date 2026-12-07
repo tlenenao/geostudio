@@ -117,3 +117,31 @@ legacy_compose_profiles() {
     done
   } | sort -u | paste -sd, -
 }
+
+# SEC-02 : mots de passe des rôles Postgres séparés (alphanumériques, insérés dans des URL).
+ROLE_PASSWORD_VARS="PG_APP_PASSWORD PG_MIGRATOR_PASSWORD PG_CDC_PASSWORD PG_MONITOR_PASSWORD KC_DB_PASSWORD"
+
+random_secret() { openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 40; }
+
+# `VAR=valeur` pour chacun des mots de passe de rôle : .env de drills (drill.sh, ha-failover.sh).
+role_password_lines() {
+  local var
+  for var in $ROLE_PASSWORD_VARS; do printf '%s=%s\n' "$var" "$(random_secret)"; done
+}
+
+# Génère les secrets absents de .env, sans toucher à une valeur déjà posée (install.sh ET
+# upgrade.sh : une instance antérieure à la v0.4 n'a pas les mots de passe des rôles, et db-init
+# sort en erreur sans eux). Secrets HMAC des jetons : un .env antérieur à bootstrap-env.sh les a
+# vides (P08.06). Les mots de passe de rôle recopiés de .env.example (`ChangezMoi…`) sont
+# regénérés : db-init resynchronise le rôle à chaque démarrage, aucune donnée n'en dépend.
+ensure_generated_secrets() {
+  local var value
+  for var in CORE_EXPORT_TOKEN_SECRET CORE_SHARE_LINK_TOKEN_SECRET CORE_ADMIN_TOOLS_TOKEN_SECRET \
+    GRAFANA_ADMIN_PASSWORD $ROLE_PASSWORD_VARS; do
+    value="$(env_value "$var")"
+    case "$ROLE_PASSWORD_VARS" in *"$var"*) case "${value,,}" in *changezmoi*) value="" ;; esac ;; esac
+    if [ -z "$value" ]; then
+      set_env_var "$var" "$(random_secret)"
+    fi
+  done
+}

@@ -346,3 +346,20 @@ def test_clear_password_never_appears_in_the_sql_sent_by_bootstrap(role_sandbox,
     assert any("PASSWORD" in s for s in sent)
     for clear in role_sandbox.passwords.values():
         assert not [s for s in sent if clear in s]
+
+
+def test_monitor_reads_the_pitr_ages_through_a_definer_function_only(role_sandbox):
+    """Revue T4 (I2) : `pg_stat_file`/`pg_ls_dir` sont réservées aux superutilisateurs ; le monitor
+    n'a que `pg_monitor`. Sans la fonction SECURITY DEFINER, `ops-pitr-archive` alerterait à vie."""
+    _bootstrap(role_sandbox)
+    url = role_sandbox.url_for(role_sandbox.names.monitor)
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        _scalar(url, "SELECT (pg_stat_file('/nonexistent/.since', true)).modification")
+    # Sans PITR (aucun /wal-archive) : des âges, jamais NULL ni erreur (la série reste présente).
+    with psycopg.connect(_plain(url)) as conn:
+        ship_age, base_age = conn.execute(
+            "SELECT ship_age, base_age FROM public.geostudio_pitr_ages()"
+        ).fetchone()
+    assert ship_age is not None and base_age is not None
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        _scalar(role_sandbox.url_for(role_sandbox.names.app), "SELECT * FROM geostudio_pitr_ages()")
