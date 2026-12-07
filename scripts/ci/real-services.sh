@@ -14,7 +14,7 @@ mkdir -p "$DIR"
 PREFIX=gs-rs
 
 certs() {
-  [ -f "$DIR/server.pem" ] && return 0
+  openssl x509 -checkend 3600 -noout -in "$DIR/server.pem" >/dev/null 2>&1 && return 0
   openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=geostudio-test-ca" \
     -keyout "$DIR/ca.key" -out "$DIR/ca.pem" >/dev/null 2>&1
   openssl req -newkey rsa:2048 -nodes -subj "/CN=localhost" \

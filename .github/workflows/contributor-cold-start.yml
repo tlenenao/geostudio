@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 # Démarrage à froid du contributeur (QDC-12, porte P5/V12) : setup + base de test + tests d'un module,
 # chronométrés. Hebdomadaire et manuel ; ne bloque aucune PR.
 name: contributor-cold-start

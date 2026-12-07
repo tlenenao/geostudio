@@ -82,3 +82,8 @@ def test_dco_exempt_bots_are_exactly_the_known_two():
 
 def test_lint_runs_mypy_ratchet():
     assert "mypy_ratchet.py" in _dry("lint")
+
+
+def test_makefile_does_not_shadow_the_app_core_env_variable():
+    # une variable Make homonyme serait réexportée aux recettes si CORE_ENV est dans l'environnement
+    assert "CORE_ENV" not in (REPO / "Makefile").read_text()

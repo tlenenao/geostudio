@@ -3,7 +3,7 @@
 SHELL := /bin/bash
 DB_URL ?= postgresql+psycopg://gis:gis@localhost:5433/gis_test
 # CORE_REQUIRE_DB=1 : sans base réelle, les tests postgis échouent au lieu de sauter en silence.
-CORE_ENV := CORE_TEST_DATABASE_URL=$(DB_URL) CORE_REQUIRE_DB=1
+TEST_ENV := CORE_TEST_DATABASE_URL=$(DB_URL) CORE_REQUIRE_DB=1
 .PHONY: help setup test-db test test-core test-shell lint docs stack
 
 help:
@@ -24,11 +24,11 @@ test-db: ## PostGIS de test sur le port 5433 (idempotent)
 	@echo "CORE_TEST_DATABASE_URL=$(DB_URL)"
 
 test: ## Tests des fichiers modifiés par rapport à origin/dev
-	$(CORE_ENV) scripts/dev/test-changed.sh
+	$(TEST_ENV) scripts/dev/test-changed.sh
 
 test-core: ## Tests d'un paquet du cœur : make test-core MOD=items
 	@[ -n "$(MOD)" ] && ls core/tests/test_$(MOD)*.py >/dev/null 2>&1 || { echo "MOD=$(MOD) : aucun core/tests/test_$(MOD)*.py" >&2; exit 1; }
-	cd core && $(CORE_ENV) uv run pytest $$(ls tests/test_$(MOD)*.py) -q --no-cov
+	cd core && $(TEST_ENV) uv run pytest $$(ls tests/test_$(MOD)*.py) -q --no-cov
 
 test-shell: ## Vitest complet du shell
 	cd shell && npm run test

@@ -7,7 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       family:
-        description: "Famille (geo, sql, nosql-mq, mail-ftp, ogc) ou all"
+        description: "Famille à rejouer"
+        type: choice
+        options: [all, geo, sql, nosql-mq, mail-ftp, ogc]
         default: all
   schedule:
     - cron: "17 3 * * 1"
@@ -16,6 +18,9 @@ on:
       - core/app/pipelines/**
       - core/app/geocoding/**
       - core/app/routing/**
+      - core/app/raster/**
+      - core/app/secrets/**
+      - core/app/egress_guard.py
       - core/tests/realservice/**
       - scripts/ci/real-services.sh
       - .github/workflows/connectors-real.yml
@@ -77,7 +82,9 @@ jobs:
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - run: uv sync
       - name: Start ${{ matrix.family }} services
-        run: ../scripts/ci/real-services.sh up ${{ matrix.family }}
+        env:
+          FAMILY: ${{ matrix.family }}
+        run: ../scripts/ci/real-services.sh up "$FAMILY"
       - name: Run real-service tests
         env:
           FAMILY: ${{ matrix.family }}
