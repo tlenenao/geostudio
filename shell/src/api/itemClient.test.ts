@@ -1625,6 +1625,45 @@ test("queryDataSourcePage reports total null when the page is keyset (no numberM
   expect(page.total).toBeNull();
 });
 
+test("queryDataSourcePage flags a capped total as a lower bound (numberMatchedLowerBound)", async () => {
+  server.use(
+    http.get("https://core.test/v1/collections/gros/items", () =>
+      HttpResponse.json({
+        numberMatched: 100000,
+        numberMatchedLowerBound: true,
+        features: [{ id: 1, properties: { nom: "A" } }],
+      }),
+    ),
+  );
+  const page = await makeClient().queryDataSourcePage!({
+    id: "s1",
+    type: "features",
+    service: "core",
+    layer: "gros",
+    query: {},
+  });
+  expect(page.total).toBe(100000);
+  expect(page.totalIsLowerBound).toBe(true);
+});
+
+test("a features source forwards its bbox (extent / spatial cross-filter) to /items", async () => {
+  let seen = "";
+  server.use(
+    http.get("https://core.test/v1/collections/gros/items", ({ request }) => {
+      seen = new URL(request.url).searchParams.get("bbox") ?? "";
+      return HttpResponse.json({ numberMatched: 0, features: [] });
+    }),
+  );
+  await makeClient().queryDataSourcePage!({
+    id: "s1",
+    type: "features",
+    service: "core",
+    layer: "gros",
+    query: { bbox: "4,45,5,46", limit: 10, offset: 20, sortby: "-nom" },
+  });
+  expect(seen).toBe("4,45,5,46");
+});
+
 test("featuresUrl routes an arcgis-sourced dataset to /datasets/{datasetItemId}/arcgis/items", async () => {
   server.use(
     http.get("https://core.test/v1/configs/by-item/ds-arcgis-1", () =>
@@ -3917,6 +3956,8 @@ test("exportDataSource GETs the items-export route for a non-statistics source",
     http.get("https://core.test/v1/collections/parcs/export/items", ({ request }) => {
       const url = new URL(request.url);
       expect(url.searchParams.get("format")).toBe("geojson");
+      // DATA-06 (jumelle de /items) : l'export porte l'emprise de la source.
+      expect(url.searchParams.get("bbox")).toBe("4,45,5,46");
       return new HttpResponse('{"type":"FeatureCollection","features":[]}', {
         headers: {
           "Content-Type": "application/geo+json",
@@ -3930,7 +3971,7 @@ test("exportDataSource GETs the items-export route for a non-statistics source",
     type: "features",
     service: "core",
     layer: "parcs",
-    query: {},
+    query: { bbox: "4,45,5,46" },
   };
   const { filename } = await makeClient("tok").exportDataSource(source, "geojson");
   expect(filename).toBe("parcs.geojson");
@@ -3978,7 +4019,7 @@ test("exportDataSource falls back to a generic filename when Content-Disposition
     type: "features",
     service: "core",
     layer: "parcs",
-    query: {},
+    query: { bbox: "4,45,5,46" },
   };
   const { filename } = await makeClient("tok").exportDataSource(source, "geojson");
   expect(filename).toBe("export");

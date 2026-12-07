@@ -102,6 +102,12 @@ function _queryParams(query: Record<string, unknown>): string {
       params.set(k, String(v));
     }
   }
+  // DATA-06 : `bbox` (emprise, cross-filter spatial) est dans STAT_KEYS pour l'agrégat
+  // (corps JSON) — il doit AUSSI filtrer les lectures GET (/items, ArcGIS, export/items),
+  // sinon la page, l'export et le total ignorent l'emprise que l'agrégat applique.
+  const bbox = parseBboxQueryValue(query.bbox);
+  if (bbox) params.set("bbox", bbox.join(","));
+  params.sort();
   return params.toString();
 }
 
@@ -149,9 +155,12 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
     fetchGeoJsonPage,
   } = base;
   // P29.05 : une seule logique de lecture ; `total` = numberMatched du cœur.
-  async function queryPage(
-    source: DataSource,
-  ): Promise<{ records: DataRecord[]; total: number | null; lake?: LakeFreshness }> {
+  async function queryPage(source: DataSource): Promise<{
+    records: DataRecord[];
+    total: number | null;
+    lake?: LakeFreshness;
+    totalIsLowerBound?: boolean;
+  }> {
     const asPage = (records: DataRecord[]) => ({ records, total: null });
     const cachedDataset = source.datasetId ? await resolveDataset(source.datasetId) : null;
     if (cachedDataset?.source === "arcgis" && source.datasetId) {

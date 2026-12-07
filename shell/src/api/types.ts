@@ -1124,9 +1124,13 @@ export interface ItemClient {
   // P29.05 : comme queryDataSource, avec le total réel (`numberMatched`) quand
   // le cœur le donne — pour annoncer « N sur M » au lieu d'une troncature muette.
   // Optionnel : les clients sans cœur (export statique, desktop) ne l'ont pas.
-  queryDataSourcePage?(
-    source: DataSource,
-  ): Promise<{ records: DataRecord[]; total: number | null; lake?: LakeFreshness }>;
+  queryDataSourcePage?(source: DataSource): Promise<{
+    records: DataRecord[];
+    total: number | null;
+    lake?: LakeFreshness;
+    // SHELL-05 : `total` est un plancher (comptage plafonné côté cœur à 100 000).
+    totalIsLowerBound?: boolean;
+  }>;
   // Symétrique de sampleCollectionField, mais pour un hôte qui n'a qu'un
   // DataSource (pas déjà un collectionId résolu) : la couche `feature` du
   // widget carte de l'App Builder (Jenks, GAP-52 4/4). Résout collectionId

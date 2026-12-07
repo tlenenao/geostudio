@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { lazy, Suspense, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { registerWidget } from "../registry";
 import { DataSourceSelect } from "../DataSourceSelect";
 import { useBusAction } from "../ActionBusContext";
@@ -8,7 +9,9 @@ import { useSetCrossFilter } from "../AnalyticsContext";
 import { evaluateExpression } from "../expr";
 import { formatFieldValue } from "../fieldFormat";
 import { useCollectionSchema } from "../../api/domains/datasets.hooks";
-import type { CollectionFieldType, DataRecord } from "../../api/types";
+import { useItemClient } from "../../api/ItemClientProvider";
+import type { CollectionFieldType, DataRecord, DataSource } from "../../api/types";
+import { formatNumber } from "../../lib/format";
 import type { WidgetContext } from "../registry";
 import { ExplorerMenu } from "./ExplorerMenu";
 import { DataTable } from "../../ui/kit/DataTable";
@@ -21,6 +24,23 @@ import "../../i18n/domains/widgets";
 const CelGenerator = lazy(() =>
   import("../copilot/VisibleWhenGenerator").then((m) => ({ default: m.CelGenerator })),
 );
+
+// SHELL-05 / AUD-002 (B) : une page de 100 lignes triée côté client ne trie que la page.
+// Dès que la source est un échantillon d'une collection du cœur, le tableau demande au
+// cœur la page voulue, triée sur toute la collection, avec le total exact.
+export function serverPageSource(
+  source: DataSource,
+  o: { page: number; pageSize: number; sortCol: string | null; sortDir: "asc" | "desc" },
+): DataSource {
+  const query: Record<string, unknown> = {
+    ...source.query,
+    limit: o.pageSize,
+    offset: o.page * o.pageSize,
+  };
+  delete query.sortby;
+  if (o.sortCol) query.sortby = `${o.sortDir === "desc" ? "-" : "+"}${o.sortCol}`;
+  return { ...source, query };
+}
 
 type CalculatedColumn = { label: string; expr: string };
 type TableColumn = string | CalculatedColumn;
@@ -304,6 +324,25 @@ export function registerDataWidgets(): void {
       const fieldTypes = new Map(
         (schemaQuery.data?.fields ?? []).map((f) => [f.name, f.type] as const),
       );
+      const client = useItemClient();
+      const pageSize = Number(props.pageSize) || 10;
+      const resolved = data?.resolvedSource;
+      const serverMode = Boolean(
+        resolved?.type === "features" &&
+        data?.collectionId &&
+        client.queryDataSourcePage &&
+        data.total != null &&
+        data.total > data.records.length,
+      );
+      const serverPage = useQuery({
+        queryKey: ["table-page", resolved?.id, resolved?.query, page, pageSize, sortCol, sortDir],
+        queryFn: () =>
+          client.queryDataSourcePage!(
+            serverPageSource(resolved as DataSource, { page, pageSize, sortCol, sortDir }),
+          ),
+        enabled: serverMode,
+        placeholderData: keepPreviousData,
+      });
       if (!data && props.dataSourceId) return <SourceMissing />;
       if (!data || data.loading) return <LoadingState />;
       if (data.error) return <p className="text-xs text-danger">{t("common.dataError")}</p>;
@@ -318,20 +357,31 @@ export function registerDataWidgets(): void {
       // non calculée portait un onClick vers toggleSort.
       const sortableKeys = new Set(columns.filter((c): c is string => !isCalculatedColumn(c)));
 
-      const sorted = [...data.records];
-      if (sortCol) {
-        const dir = sortDir === "asc" ? 1 : -1;
-        sorted.sort((a, b) => {
-          const av = a.properties[sortCol];
-          const bv = b.properties[sortCol];
-          if (typeof av === "number" && typeof bv === "number") return (av - bv) * dir;
-          return String(av ?? "").localeCompare(String(bv ?? "")) * dir;
-        });
+      let shown: DataRecord[];
+      let pageCount: number;
+      let current: number;
+      if (serverMode) {
+        const total = serverPage.data?.total ?? data.total ?? 0;
+        pageCount = Math.max(1, Math.ceil(total / pageSize));
+        current = Math.min(page, pageCount - 1);
+        shown = serverPage.data?.records ?? [];
+      } else {
+        const sorted = [...data.records];
+        if (sortCol) {
+          const dir = sortDir === "asc" ? 1 : -1;
+          sorted.sort((a, b) => {
+            const av = a.properties[sortCol];
+            const bv = b.properties[sortCol];
+            if (typeof av === "number" && typeof bv === "number") return (av - bv) * dir;
+            return String(av ?? "").localeCompare(String(bv ?? "")) * dir;
+          });
+        }
+        pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));
+        current = Math.min(page, pageCount - 1);
+        shown = sorted.slice(current * pageSize, current * pageSize + pageSize);
       }
-      const pageSize = Number(props.pageSize) || 10;
-      const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));
-      const current = Math.min(page, pageCount - 1);
-      const shown = sorted.slice(current * pageSize, current * pageSize + pageSize);
+      const serverTotal = serverPage.data?.total ?? data.total ?? 0;
+      const lowerBound = Boolean(serverPage.data?.totalIsLowerBound);
 
       function toggleSort(c: string) {
         if (!sortableKeys.has(c)) return;
@@ -374,10 +424,19 @@ export function registerDataWidgets(): void {
             onSortChange={toggleSort}
             onRowClick={selectRecord}
           />
-          {data.total != null && data.total > data.records.length && (
+          {serverMode ? (
             <p role="status" className="pt-1 text-xs text-[var(--gs-color-muted)]">
-              {t("widgetData.truncated", { count: data.records.length, total: data.total })}
+              {t(lowerBound ? "widgetData.serverTotalLowerBound" : "widgetData.serverTotal", {
+                count: formatNumber(serverTotal, 0),
+              })}
             </p>
+          ) : (
+            data.total != null &&
+            data.total > data.records.length && (
+              <p role="status" className="pt-1 text-xs text-[var(--gs-color-muted)]">
+                {t("widgetData.truncated", { count: data.records.length, total: data.total })}
+              </p>
+            )
           )}
           {pageCount > 1 && (
             <div className="mt-auto flex items-center justify-between pt-1 text-xs text-[var(--gs-color-muted)]">

@@ -155,6 +155,8 @@ export const widgets = {
   "widgetData.sampled": "Échantillon : {count} sur {total}",
   "widgetData.next": "Suivant",
   "widgetData.pageOf": "Page {page} / {totalPages}",
+  "widgetData.serverTotal": "{count} lignes au total",
+  "widgetData.serverTotalLowerBound": "Au moins {count} lignes",
   // Valeur initiale d'une colonne calculée nouvellement ajoutée — littéral de
   // code source (pas du contenu d'app déjà enregistré), détecté par le
   // vérificateur de couverture i18n : migré pour cette seule raison, la

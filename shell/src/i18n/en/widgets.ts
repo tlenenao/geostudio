@@ -145,6 +145,8 @@ export const widgetsEn: Record<keyof typeof widgets, string> = {
   "widgetData.sampled": "Sample: {count} of {total}",
   "widgetData.next": "Next",
   "widgetData.pageOf": "Page {page} / {totalPages}",
+  "widgetData.serverTotal": "{count} rows in total",
+  "widgetData.serverTotalLowerBound": "At least {count} rows",
   "widgetData.newColumnDefault": "New column",
 
   "widgetDatasetCard.paletteLabel": "Dataset card",

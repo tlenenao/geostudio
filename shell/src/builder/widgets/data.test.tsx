@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, expect, test, vi } from "vitest";
 import { _resetRegistry, getWidget } from "../registry";
 import { registerBuiltinWidgets } from "./index";
+import { serverPageSource } from "./data";
 import { ActionBus } from "../ActionBus";
 import { DataProvider, useDataStates } from "../DataContext";
 import { ItemClientProvider } from "../../api/ItemClientProvider";
@@ -565,4 +566,89 @@ test("table PropsPanel has no generator without generateItemId", () => {
     />,
   );
   expect(screen.queryByText("Générer")).toBeNull();
+});
+
+test("serverPageSource adds limit/offset/sortby to the source query", () => {
+  const src: DataSource = {
+    id: "s",
+    type: "features",
+    service: "core",
+    layer: "c",
+    query: { a: "1" },
+  };
+  expect(
+    serverPageSource(src, { page: 2, pageSize: 10, sortCol: "nom", sortDir: "desc" }).query,
+  ).toEqual({
+    a: "1",
+    limit: 10,
+    offset: 20,
+    sortby: "-nom",
+  });
+  expect(
+    serverPageSource(src, { page: 0, pageSize: 5, sortCol: null, sortDir: "asc" }).query,
+  ).toEqual({
+    a: "1",
+    limit: 5,
+    offset: 0,
+  });
+});
+
+test("a sampled collection-backed table pages and sorts on the server with the exact total", async () => {
+  const page = (offset: number) => ({
+    records: Array.from({ length: 10 }, (_, i) => ({
+      id: offset + i + 1,
+      properties: { nom: `Parc ${offset + i + 1}` },
+    })),
+    total: 250,
+  });
+  const queryDataSourcePage = vi.fn(async (s: DataSource) => page(Number(s.query.offset)));
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const Table = getWidget("table")!.Component;
+  render(
+    <QueryClientProvider client={qc}>
+      <ItemClientProvider
+        client={
+          {
+            queryDataSourcePage,
+            getCollectionSchema: vi.fn().mockResolvedValue({ fields: [] }),
+          } as unknown as ItemClient
+        }
+      >
+        <Table
+          props={{ dataSourceId: "d", pageSize: 10 }}
+          ctx={
+            {
+              mode: "runtime",
+              data: state({
+                total: 250,
+                collectionId: "c",
+                records: page(0).records,
+                resolvedSource: {
+                  id: "d",
+                  type: "features",
+                  service: "core",
+                  layer: "c",
+                  query: {},
+                },
+              }),
+            } as WidgetContext
+          }
+        />
+      </ItemClientProvider>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText("Page 1 / 25")).toBeInTheDocument();
+  expect(screen.getByText("250 lignes au total")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Suivant" }));
+  expect(await screen.findByText("Parc 11")).toBeInTheDocument();
+  expect(queryDataSourcePage).toHaveBeenLastCalledWith(
+    expect.objectContaining({ query: expect.objectContaining({ limit: 10, offset: 10 }) }),
+  );
+  // En-tête triable de DataTable = <th> (columnheader), pas un bouton.
+  await userEvent.click(screen.getByRole("columnheader", { name: "nom" }));
+  await waitFor(() =>
+    expect(queryDataSourcePage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ query: expect.objectContaining({ offset: 0, sortby: "+nom" }) }),
+    ),
+  );
 });
