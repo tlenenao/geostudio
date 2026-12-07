@@ -20,29 +20,20 @@ que ce garde-fou existant empêche déjà par ailleurs."""
 
 from datetime import UTC, datetime
 
-from sqlalchemy import and_, delete, or_, select, update
+from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.orm import Session
 
-from app.apikeys.service import revoke_all_for_user
 from app.audit.chain import audit_maintenance
 from app.audit.models import AuditLog
 from app.audit.writer import write_audit
+from app.compliance.accounts import last_anti_lockout_privilege, revoke_user_credentials
 from app.compliance.journal import schedule_erasure_journal
 from app.history.service import erase_actor
 from app.notifications.models import Notification
-from app.outbox.models import FileTrigger, OutboundWebhook
-from app.pipelines.models import PipelineWebhookToken
-from app.roles.repository import count_users_with_privileges, get_role
 from app.saved_queries.models import SavedQuery
-from app.sharing.models import GroupMember, ShareLink
-from app.sharing.models import _now as _share_link_now
+from app.sharing.models import GroupMember
 from app.users.models import User
 from app.users.repository import erased_sub
-
-# Même liste que app/auth/routes.py::patch_user (PATCH /users/{id}) — pas
-# importée de là (module de routes, pas une source de vérité partagée) ;
-# dupliquée sciemment, comme ce fichier le fait déjà pour lui-même.
-_ANTI_LOCKOUT_PRIVILEGES = ["admin.users.manage", "admin.roles.manage"]
 
 # AUD-092 : clés de payload d'audit portant du texte saisi (nom de fichier, de groupe, de
 # rôle…) — retirées des lignes de l'acteur effacé. Action, horodatage et pseudonyme (id)
@@ -93,16 +84,11 @@ def anonymize_user(
     if user.erased_at is not None:
         raise UserAlreadyErasedError(user_id)
 
-    role = get_role(session, tenant_id=tenant_id, role_id=user.role_id)
-    if role is not None:
-        for privilege in _ANTI_LOCKOUT_PRIVILEGES:
-            if privilege in role.privileges and (
-                count_users_with_privileges(session, tenant_id=tenant_id, privileges=[privilege])
-                == 1
-            ):
-                raise AnonymizationLockoutError(
-                    f"cannot erase the last holder of '{privilege}' in this tenant"
-                )
+    privilege = last_anti_lockout_privilege(session, tenant_id=tenant_id, user=user)
+    if privilege is not None:
+        raise AnonymizationLockoutError(
+            f"cannot erase the last holder of '{privilege}' in this tenant"
+        )
 
     user.username = f"utilisateur-efface-{user_id[:8]}"
     user.email = None
@@ -111,36 +97,12 @@ def anonymize_user(
     user.oidc_sub = erased_sub(user.oidc_sub)
     user.erased_at = datetime.now(UTC)
 
-    revoke_all_for_user(session, tenant_id=tenant_id, user_id=user_id)
     session.execute(delete(Notification).where(Notification.recipient_user_id == user_id))
     session.execute(delete(GroupMember).where(GroupMember.user_id == user_id))
     session.execute(delete(SavedQuery).where(SavedQuery.owner_id == user_id))  # AUD-062
-    # AUD-094 : ni jeton webhook ni lien de partage ne survivent au compte.
-    session.execute(
-        delete(PipelineWebhookToken).where(
-            PipelineWebhookToken.tenant_id == tenant_id,
-            PipelineWebhookToken.created_by == user_id,
-        )
-    )
-    session.execute(
-        update(ShareLink)
-        .where(
-            ShareLink.tenant_id == tenant_id,
-            ShareLink.created_by == user_id,
-            ShareLink.revoked_at.is_(None),
-        )
-        .values(revoked_at=_share_link_now())
-    )
-    # Revue SP-L2 I3 : ni webhook sortant ni déclencheur fichier n'agit encore en son nom.
-    session.execute(
-        update(OutboundWebhook)
-        .where(OutboundWebhook.tenant_id == tenant_id, OutboundWebhook.created_by == user_id)
-        .values(enabled=False, disabled_reason="compte créateur effacé")
-    )
-    session.execute(
-        update(FileTrigger)
-        .where(FileTrigger.tenant_id == tenant_id, FileTrigger.created_by == user_id)
-        .values(enabled=False, last_error="compte créateur effacé")
+    # AUD-094 / revue SP-L2 I3 : plus rien n'agit au nom du compte effacé.
+    revoke_user_credentials(
+        session, tenant_id=tenant_id, user_id=user_id, reason="compte créateur effacé"
     )
     erase_actor(session, tenant_id=tenant_id, user_id=user_id)  # ARC-15 : journal d'entité
     _scrub_audit_payloads(session, tenant_id=tenant_id, user_id=user_id)  # AUD-092

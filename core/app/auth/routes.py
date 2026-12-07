@@ -171,6 +171,7 @@ def _user_json(user: User, role_slug: str) -> dict[str, Any]:
         "lastName": user.last_name,
         "createdAt": user.created_at.isoformat(),
         "erasedAt": user.erased_at.isoformat() if user.erased_at else None,
+        "disabledAt": user.disabled_at.isoformat() if user.disabled_at else None,
     }
 
 

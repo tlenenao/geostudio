@@ -107,6 +107,7 @@ class ErrorCode(StrEnum):
     BUCKET_SPLIT_BINS_ARE_NOT_SUPPORTED_FOR_ARCGIS_SOURCED_DATASETS = (
         "bucket_split_bins_are_not_supported_for_arcgis_sourced_datasets"
     )
+    CANNOT_DISABLE_YOUR_OWN_ACCOUNT = "cannot_disable_your_own_account"
     CANNOT_GRANT_PRIVILEGES_YOU_DO_NOT_HOLD = "cannot_grant_privileges_you_do_not_hold"
     CANNOT_HAVE_BOTH_AND_A_SECONDARY_INPUT_EDGE = "cannot_have_both_and_a_secondary_input_edge"
     CANNOT_LEAVE_THE_TENANT_WITHOUT_AN_ADMIN = "cannot_leave_the_tenant_without_an_admin"

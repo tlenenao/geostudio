@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `User.is_active`. A disabled account is refused by OIDC/MCP login (403 `this_account_is_disabled`),
   API keys, export tokens, share links it created, scheduled runs, outbound webhooks/triggers and alerts,
   and no longer counts for the last-administrator guard.
+- **Disable / re-enable an account** (SEC-05): `POST /v1/compliance/users/{user_id}/disable` and `/enable`
+  (`admin.users.manage`, interactive session only) revoke API keys, share links, webhook and public-submission
+  tokens, outbound webhooks and file triggers; `GET /v1/users` exposes `disabledAt`. New error code
+  `cannot_disable_your_own_account`. Re-enabling restores no revoked credential.
 
 ### Breaking changes
 
