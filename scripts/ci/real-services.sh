@@ -73,7 +73,31 @@ up_sql() {
   wait_for "Oracle Free" 900 docker exec "$PREFIX-sql-oracle" healthcheck.sh
 }
 # shellcheck disable=SC2329
-up_nosql_mq() { echo "famille nosql-mq : remplie par la tâche 7" >&2; return 1; }
+up_nosql_mq() {
+  # MongoDB et RabbitMQ exigent TLS (le reader et le writer refusent le clair) : certificat de test
+  # monté en lecture seule. Tags exacts vérifiés au registre le 2026-12-07.
+  docker run -d --name "$PREFIX-nosql-mq-mongo" -p 27017:27017 -v "$DIR:/certs:ro" \
+    -e MONGO_INITDB_ROOT_USERNAME=gs -e MONGO_INITDB_ROOT_PASSWORD=gs \
+    mongo:8.3.17 --tlsMode requireTLS --tlsCertificateKeyFile /certs/server-combined.pem \
+    --tlsCAFile /certs/ca.pem --tlsAllowConnectionsWithoutCertificates >/dev/null
+  cat >"$DIR/rabbitmq.conf" <<'EOF'
+listeners.ssl.default = 5671
+ssl_options.cacertfile = /certs/ca.pem
+ssl_options.certfile = /certs/server.pem
+ssl_options.keyfile = /certs/server.key
+ssl_options.verify = verify_none
+ssl_options.fail_if_no_peer_cert = false
+default_user = gs
+default_pass = gs
+EOF
+  docker run -d --name "$PREFIX-nosql-mq-rabbit" -p 5671:5671 \
+    -v "$DIR:/certs:ro" -v "$DIR/rabbitmq.conf:/etc/rabbitmq/conf.d/90-gs.conf:ro" \
+    rabbitmq:4.1.8 >/dev/null
+  wait_for "MongoDB" 90 docker exec "$PREFIX-nosql-mq-mongo" mongosh --quiet --tls \
+    --tlsCAFile /certs/ca.pem --host localhost -u gs -p gs --authenticationDatabase admin \
+    --eval "db.runCommand({ping:1})"
+  wait_for "RabbitMQ" 120 docker exec "$PREFIX-nosql-mq-rabbit" rabbitmq-diagnostics -q check_port_connectivity
+}
 # shellcheck disable=SC2329
 up_mail_ftp() { echo "famille mail-ftp : remplie par la tâche 8" >&2; return 1; }
 # shellcheck disable=SC2329
@@ -83,7 +107,7 @@ env_of() {
   case "$1" in
     geo) echo "export CORE_TEST_NOMINATIM_URL=http://localhost:8088 CORE_TEST_VALHALLA_URL=http://localhost:8002" ;;
     sql) echo "export CORE_TEST_MSSQL_URL='mssql+pymssql://sa:GsReal_Test-2026@localhost:1433/master' CORE_TEST_ORACLE_URL='oracle+oracledb://gs:gs@localhost:1521/?service_name=FREEPDB1'" ;;
-    nosql-mq) ;;
+    nosql-mq) echo "export CORE_TEST_MONGODB_URL='mongodb://gs:gs@localhost:27017/?authSource=admin' CORE_TEST_RABBITMQ_URL='amqps://gs:gs@localhost:5671/'" ;;
     mail-ftp) ;;
     ogc) ;;
     *) echo "famille inconnue : $1" >&2; return 2 ;;

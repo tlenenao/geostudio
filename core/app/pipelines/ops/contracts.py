@@ -711,14 +711,11 @@ def _aggregate(
 # elles sont masquées du catalogue et refusées à l'écriture et à l'exécution.
 EXPERIMENTAL_OPS: frozenset[str] = frozenset(
     {
-        # messagerie (doubles uniquement)
+        # messagerie (doubles uniquement) ; RabbitMQ gradué (DATA-08)
         "writer.email",
-        "writer.rabbitmq",
         # FTP
         "reader.ftp",
         "writer.ftp",
-        # entrepôts et bases externes
-        "reader.mongodb",
         # services géospatiaux tiers (OGC, STAC, tuiles) ; routage/géocodage gradués (DATA-07)
         "reader.wms",
         "reader.wcs",
