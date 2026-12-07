@@ -26,7 +26,7 @@ type StatMeasure = { field?: string; agg: string; label?: string; p?: number; me
 // supprimée par cette migration (groupBy/split/agg/field/measures), plus
 // toute autre clé de query non reconnue traitée comme un filtre attributaire
 // (même convention que buildFeaturesUrl pour une source "features").
-const STAT_KEYS = new Set([
+export const STAT_KEYS: ReadonlySet<string> = new Set([
   "groupBy",
   "split",
   "agg",

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { STAT_KEYS } from "../../api/domains/datasets";
 import type { DataRecord, DataSource } from "../../api/types";
 
 // AUD-002 (décision B) / DATA-06 : agrégats qu'une source `features` peut demander au
@@ -21,6 +22,7 @@ const UNTRANSLATABLE = new Set([
   "geom_intersects",
   "geomIntersects",
 ]);
+const STAT_PASSTHROUGH = new Set(["bbox", "agg", "field"]);
 // Pagination/tri/format : sans effet sur un agrégat, retirés.
 const PAGING = new Set(["limit", "offset", "sortby", "cursor", "f", "format"]);
 
@@ -32,6 +34,10 @@ export function exactStatisticsSource(
   if (!source || source.type !== "features" || !EXACT_AGGS.has(agg) || !field) return null;
   const entries = Object.entries(source.query ?? {});
   if (entries.some(([k]) => UNTRANSLATABLE.has(k))) return null;
+  // Revue T14 (I1) : toute clé « statistiques » résiduelle (groupBy, measures, bucket…)
+  // structurerait l'agrégat (plusieurs lignes) ; seules bbox (filtre appliqué aussi à la
+  // page, DATA-06) et agg/field (écrasées ci-dessous) sont compatibles.
+  if (entries.some(([k]) => STAT_KEYS.has(k) && !STAT_PASSTHROUGH.has(k))) return null;
   const filters = Object.fromEntries(entries.filter(([k]) => !PAGING.has(k)));
   return {
     ...source,

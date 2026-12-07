@@ -653,3 +653,44 @@ test("page échantillonnée non traduisible (filtre CQL) : valeur de la page + b
   expect(screen.getByText("10")).toBeInTheDocument();
   expect(screen.getByText(/Échantillon : 1 sur 5/)).toBeInTheDocument();
 });
+
+// Revue T14 (M3) : changer la couche (ou le dataset) d'une source ne doit pas resservir
+// l'agrégat exact mis en cache pour l'ancienne couche.
+test("agrégat exact : changer la couche de la source relance la requête (clé de cache)", async () => {
+  const queryDataSource = vi
+    .fn()
+    .mockImplementation(async (s: { layer: string }) => [
+      { id: "Total", properties: { value: s.layer === "c" ? 1 : 2 } },
+    ]);
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = { queryDataSource, getDatasetConfig: vi.fn() } as unknown as ItemClient;
+  const Ind = getWidget("indicator")!.Component;
+  const tree = (layer: string) => (
+    <QueryClientProvider client={qc}>
+      <ItemClientProvider client={client}>
+        <AnalyticsContextProvider
+          interactions="auto"
+          initialState={{ timeRange: null, extent: null, crossFilter: {} }}
+        >
+          <Ind
+            props={{ dataSourceId: "d", label: "Somme", agg: "sum", field: "pop" }}
+            ctx={
+              {
+                mode: "runtime",
+                data: state({
+                  total: 5000,
+                  records: [{ id: 1, properties: { pop: 10 } }],
+                  resolvedSource: { id: "d", type: "features", service: "core", layer, query: {} },
+                }),
+              } as WidgetContext
+            }
+          />
+        </AnalyticsContextProvider>
+      </ItemClientProvider>
+    </QueryClientProvider>
+  );
+  const { rerender } = render(tree("c"));
+  expect(await screen.findByText("1")).toBeInTheDocument();
+  rerender(tree("c2"));
+  expect(await screen.findByText("2")).toBeInTheDocument();
+});

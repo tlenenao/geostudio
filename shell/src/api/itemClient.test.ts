@@ -11,6 +11,7 @@ import {
 } from "./itemClient";
 import type { DataSource } from "./types";
 import { OWNER_PERMISSIONS } from "../auth/permissions";
+import { exactStatisticsSource } from "../builder/widgets/exactAggregate";
 
 // Les tests qui stubbent `fetch` (copilotTurn…) ne doivent pas fuir sur les suivants.
 afterEach(() => vi.unstubAllGlobals());
@@ -1662,6 +1663,36 @@ test("a features source forwards its bbox (extent / spatial cross-filter) to /it
     query: { bbox: "4,45,5,46", limit: 10, offset: 20, sortby: "-nom" },
   });
   expect(seen).toBe("4,45,5,46");
+});
+
+// Revue T14 (I2) : la page features (et son total) et l'agrégat exact de l'indicateur
+// appliquent la même emprise — sinon la valeur « exacte » ne porte pas le filtre de la page.
+test("an indicator's page and its exact aggregate receive the same bbox", async () => {
+  let pageBbox = "";
+  let aggBody: Record<string, unknown> = {};
+  server.use(
+    http.get("https://core.test/v1/collections/gros/items", ({ request }) => {
+      pageBbox = new URL(request.url).searchParams.get("bbox") ?? "";
+      return HttpResponse.json({ numberMatched: 5000, features: [] });
+    }),
+    http.post("https://core.test/v1/collections/gros/aggregate", async ({ request }) => {
+      aggBody = (await request.json()) as Record<string, unknown>;
+      return HttpResponse.json({ categoryKey: "group", rows: [{ group: "Total", value: 1 }] });
+    }),
+  );
+  const source: DataSource = {
+    id: "s1",
+    type: "features",
+    service: "core",
+    layer: "gros",
+    query: { bbox: "4,45,5,46", commune: "Lyon" },
+  };
+  const client = makeClient();
+  await client.queryDataSourcePage!(source);
+  await client.queryDataSource(exactStatisticsSource(source, "sum", "pop")!);
+  expect(pageBbox).toBe("4,45,5,46");
+  expect(aggBody.bbox).toEqual([4, 45, 5, 46]);
+  expect(aggBody.filters).toEqual({ commune: "Lyon" });
 });
 
 test("featuresUrl routes an arcgis-sourced dataset to /datasets/{datasetItemId}/arcgis/items", async () => {

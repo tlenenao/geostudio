@@ -31,6 +31,27 @@ test("exactStatisticsSource refuses what the aggregate cannot translate", () => 
   expect(exactStatisticsSource(undefined, "avg", "surface")).toBeNull();
 });
 
+// Revue T14 (M4) : clés OGC non traduisibles ajoutées par l'écart 1 — chacune bloque.
+test.each(["datetime_field", "geom_intersects", "geomIntersects"])(
+  "exactStatisticsSource refuses a source carrying %s",
+  (key) => {
+    expect(
+      exactStatisticsSource({ ...features, query: { [key]: "x" } }, "avg", "surface"),
+    ).toBeNull();
+  },
+);
+
+// Revue T14 (I1) : un résidu de clé « statistiques » (source convertie depuis statistics)
+// ferait un agrégat groupé dont rows[0] passerait pour la valeur exacte.
+test.each(["groupBy", "split", "measures", "bucket", "bins", "sample", "p"])(
+  "exactStatisticsSource refuses a source carrying the statistics key %s",
+  (key) => {
+    expect(
+      exactStatisticsSource({ ...features, query: { [key]: "commune" } }, "avg", "surface"),
+    ).toBeNull();
+  },
+);
+
 test("pageAggregate computes sum/avg/min/max on the page, ignoring non-numeric values", () => {
   const rows = [
     { id: 1, properties: { v: 4 } },

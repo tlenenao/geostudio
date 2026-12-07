@@ -364,7 +364,13 @@ export function registerIndicatorWidget(): void {
           ? exactStatisticsSource(data.resolvedSource, agg, field)
           : null;
       const exactQuery = useQuery({
-        queryKey: ["indicator-exact", exactSource?.id, exactSource?.query],
+        queryKey: [
+          "indicator-exact",
+          exactSource?.id,
+          exactSource?.layer,
+          exactSource?.datasetId,
+          exactSource?.query,
+        ],
         queryFn: () => client.queryDataSource(exactSource as DataSource),
         enabled: Boolean(exactSource),
       });
