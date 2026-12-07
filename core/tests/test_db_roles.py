@@ -328,3 +328,21 @@ def test_runtime_and_keycloak_cannot_connect_to_postgres_db(role_sandbox):
         with pytest.raises(psycopg.OperationalError, match="CONNECT privilege"):
             _scalar(role_sandbox.url_for(role, "postgres"), "SELECT 1")
     assert _scalar(role_sandbox.url_for(n.monitor, "postgres"), "SELECT 1") == 1
+
+
+def test_clear_password_never_appears_in_the_sql_sent_by_bootstrap(role_sandbox, monkeypatch):
+    """Revue T1 (I2) : le serveur hache lui-même un `PASSWORD` en clair, donc lire `pg_shadow` ne
+    prouve rien ; on espionne le SQL émis (il finit dans les journaux et `pg_stat_activity`)."""
+    sent: list[str] = []
+    original = psycopg.Cursor.execute
+
+    def spy(self, query, params=None, **kwargs):
+        text = query.as_string(self.connection) if hasattr(query, "as_string") else str(query)
+        sent.append(text + " " + repr(params))
+        return original(self, query, params, **kwargs)
+
+    monkeypatch.setattr(psycopg.Cursor, "execute", spy)
+    _bootstrap(role_sandbox)
+    assert any("PASSWORD" in s for s in sent)
+    for clear in role_sandbox.passwords.values():
+        assert not [s for s in sent if clear in s]
