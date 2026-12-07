@@ -240,7 +240,9 @@ services:
     # (`schema --apply && …`). `alembic upgrade head`, pas `uv run alembic
     # upgrade head` : cette image n'est pas gérée en mode projet uv (cf.
     # commentaire du service `worker`).
-    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8200"
+    # SEC-02 (revue finale sec, I2) : le migrateur ne sert qu'à alembic ; retiré de
+    # l'environnement d'uvicorn (exec : uvicorn devient PID 1).
+    command: sh -c "alembic upgrade head && exec env -u CORE_MIGRATION_DATABASE_URL uvicorn app.main:app --host 0.0.0.0 --port 8200"
     environment:
       DATABASE_URL: postgresql+psycopg://geostudio_app:${PG_APP_PASSWORD}@pgbouncer:6432/gis
       # Verrou des migrations (ARC-32) : connexion DIRECTE (un verrou de session ne survit pas à pgbouncer en mode transaction)
@@ -594,7 +596,7 @@ services:
     # export-worker (j05b-006, test_sh_c_commands_have_no_orphan_option_line).
     command: >
       sh -c "python -m scripts.ensure_procrastinate_schema &&
-             exec python -m procrastinate --app app.jobs.app worker -c ${CORE_WORKER_CONCURRENCY:-2} --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q ingestion,search,cdc,maintenance,tileset3d,terrain3d,raster,appexport,harvest,dataexport"
+             exec env -u CORE_MIGRATION_DATABASE_URL python -m procrastinate --app app.jobs.app worker -c ${CORE_WORKER_CONCURRENCY:-2} --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q ingestion,search,cdc,maintenance,tileset3d,terrain3d,raster,appexport,harvest,dataexport"
     # Ancre réutilisée par `etl-worker` (parité d'environnement, RC-2) : toute variable ajoutée
     # ici lui parvient sans recopie.
     environment: &worker-env
@@ -602,6 +604,8 @@ services:
       CORE_ENV: ${CORE_ENV:-}
       DATABASE_URL: postgresql+psycopg://geostudio_app:${PG_APP_PASSWORD}@pgbouncer:6432/gis
       # Schéma procrastinate appliqué en rôle migrateur, connexion directe (SEC-02) ; même valeur que `core`.
+      # Lu par ensure_procrastinate_schema seulement : `env -u` le retire avant l'exec du worker
+      # (ni le processus long ni les sous-processus ETL ne gardent le DSN du propriétaire des tables).
       CORE_MIGRATION_DATABASE_URL: postgresql+psycopg://geostudio_migrator:${PG_MIGRATOR_PASSWORD}@postgis:5432/gis
       S3_ENDPOINT_URL: http://minio:9000
       # Hôte public du stockage pour les liens signés remis à un navigateur ou à un
@@ -811,7 +815,7 @@ services:
     # le lancer en même temps.
     command: >
       sh -c "python -m scripts.ensure_procrastinate_schema &&
-             exec python -m procrastinate --app app.jobs.app worker -c ${CORE_ETL_WORKER_CONCURRENCY:-1} --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q etl"
+             exec env -u CORE_MIGRATION_DATABASE_URL python -m procrastinate --app app.jobs.app worker -c ${CORE_ETL_WORKER_CONCURRENCY:-1} --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q etl"
     environment:
       <<: *worker-env
       OTEL_SERVICE_NAME: geostudio-etl-worker

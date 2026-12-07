@@ -179,7 +179,7 @@ def test_commands_match_the_compose(docs):
     assert " ".join(_container(docs, "cdc-worker")["command"]) == COMPOSE["cdc-worker"]["command"]
     # Compose : alembic puis uvicorn ; chart : uvicorn seul, alembic dans le Job hook (AUD-033).
     assert COMPOSE["core"]["command"].endswith(
-        'alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8200"'
+        'alembic upgrade head && exec env -u CORE_MIGRATION_DATABASE_URL uvicorn app.main:app --host 0.0.0.0 --port 8200"'
     )
     core_cmd = _container(docs, "core")["command"]
     assert core_cmd == ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8200"]
@@ -414,7 +414,8 @@ def test_workers_render_a_termination_grace_period_above_the_graceful_timeout(do
 def test_worker_sh_c_execs_procrastinate_so_sigterm_reaches_it(docs):
     """AUD-027 : `sh -c "a && python -m procrastinate …"` laisse sh en PID 1 (SIGTERM ignoré)."""
     cmd = _container(docs, "worker")["command"]
-    assert cmd[:2] == ["sh", "-c"] and "&& exec python -m procrastinate" in cmd[2]
+    assert cmd[:2] == ["sh", "-c"]
+    assert re.search(r"&& exec (env -u \S+ )*python -m procrastinate", cmd[2])
 
 
 @pytest.mark.parametrize("workload", ["worker", "etl-worker"])
@@ -424,6 +425,26 @@ def test_worker_gets_the_optional_migration_url_for_the_procrastinate_schema(doc
     env = {e["name"]: e for e in _container(docs, workload)["env"]}
     ref = env["CORE_MIGRATION_DATABASE_URL"]["valueFrom"]["secretKeyRef"]
     assert ref["name"] and ref.get("optional") is True
+
+
+def test_long_running_pods_drop_the_migrator_credentials_before_exec(docs):
+    """Revue finale sec (I2) : un conteneur durable qui reçoit CORE_MIGRATION_DATABASE_URL
+    (schéma procrastinate au démarrage) la retire avant l'exec du processus long. Le Job
+    de migrations, éphémère, est la seule exception."""
+    holders, offenders = [], []
+    for d in docs:
+        if d["kind"] not in {"Deployment", "StatefulSet", "DaemonSet"}:
+            continue
+        for c in d["spec"]["template"]["spec"]["containers"]:
+            if "CORE_MIGRATION_DATABASE_URL" not in {e["name"] for e in c.get("env", [])}:
+                continue
+            holders.append(c["name"])
+            text = " ".join(c.get("command", []))
+            execs = re.findall(r"\bexec\s+(\S+(?:\s+\S+){0,2})", text)
+            if not execs or any(e != "env -u CORE_MIGRATION_DATABASE_URL" for e in execs):
+                offenders.append(c["name"])
+    assert {"worker", "etl-worker"} <= set(holders), holders
+    assert offenders == [], offenders
 
 
 def test_core_runtime_pod_never_receives_the_migrator_credentials(docs):

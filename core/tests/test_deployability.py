@@ -2781,9 +2781,38 @@ def test_sh_c_worker_commands_exec_procrastinate_so_sigterm_reaches_it():
                 continue
             argv = shlex.split(cmd)
             if argv[:2] == ["sh", "-c"] and "python -m procrastinate" in argv[2]:
-                if "exec python -m procrastinate" not in argv[2]:
+                if not re.search(r"exec (env -u \S+ )*python -m procrastinate", argv[2]):
                     offenders.append(f"{compose.name}:{name}")
     assert not offenders, offenders
+
+
+MIGRATOR_ENV = "CORE_MIGRATION_DATABASE_URL"
+
+
+def _drops_migrator_before_exec(cmd: object) -> bool:
+    """Le processus long est lancé par `exec env -u CORE_MIGRATION_DATABASE_URL …` (toutes
+    les occurrences de `exec`, au moins une) : seule l'étape de démarrage voit le DSN."""
+    text = " ".join(cmd) if isinstance(cmd, list) else str(cmd or "")
+    execs = re.findall(r"\bexec\s+(\S+(?:\s+\S+){0,2})", text)
+    return bool(execs) and all(e == f"env -u {MIGRATOR_ENV}" for e in execs)
+
+
+def test_long_running_processes_drop_the_migrator_credentials():
+    """Revue finale sec (I2) : `geostudio_migrator` possède audit_log (DISABLE TRIGGER, DROP).
+    core (alembic), worker et etl-worker (ensure_procrastinate_schema) n'en ont besoin qu'au
+    démarrage ; uvicorn, procrastinate et les sous-processus ETL ne doivent pas en hériter."""
+    base, prod = services(BASE), services(PROD)
+    offenders, holders = [], []
+    for name in base.keys() | prod.keys():
+        env = {**_env_of(base.get(name, {})), **_env_of(prod.get(name, {}))}
+        if not env.get(MIGRATOR_ENV):
+            continue
+        holders.append(name)
+        cmd = prod.get(name, {}).get("command") or base.get(name, {}).get("command")
+        if not _drops_migrator_before_exec(cmd):
+            offenders.append(name)
+    assert {"core", "worker", "etl-worker"} <= set(holders), holders
+    assert offenders == [], offenders
 
 
 def test_periodic_tasks_carry_a_queueing_lock():
