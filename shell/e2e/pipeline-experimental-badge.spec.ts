@@ -15,7 +15,7 @@ const STABLE = {
   },
 };
 const EXPERIMENTAL = {
-  "writer.slack": {
+  "writer.email": {
     kind: "writer",
     paramsSchema: { properties: {}, required: [] },
     experimental: true,
@@ -35,9 +35,9 @@ async function openBuilder(page: import("@playwright/test").Page, catalog: objec
 
 test("flag allumé : l'op expérimentale porte le badge Expérimental", async ({ page }) => {
   await openBuilder(page, { ...STABLE, ...EXPERIMENTAL });
-  const slack = page.getByRole("button", { name: "writer.slack" });
-  await expect(slack).toBeVisible();
-  await expect(slack.getByText("Expérimental")).toBeVisible();
+  const email = page.getByRole("button", { name: "writer.email" });
+  await expect(email).toBeVisible();
+  await expect(email.getByText("Expérimental")).toBeVisible();
   await expect(
     page.getByRole("button", { name: "reader.collection" }).getByText("Expérimental"),
   ).toHaveCount(0);
@@ -46,6 +46,6 @@ test("flag allumé : l'op expérimentale porte le badge Expérimental", async ({
 test("flag éteint : aucune op expérimentale dans la palette", async ({ page }) => {
   await openBuilder(page, STABLE);
   await expect(page.getByRole("button", { name: "reader.collection" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "writer.slack" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "writer.email" })).toHaveCount(0);
   await expect(page.getByText("Expérimental")).toHaveCount(0);
 });

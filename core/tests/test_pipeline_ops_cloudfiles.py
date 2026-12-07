@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Voie D FME : stockage fichier & SaaS (reader.cloudfile, reader.arcgisonline, reader.ckan,
+"""Voie D FME : stockage fichier & SaaS (reader.cloudfile, reader.arcgisonline,
 reader.ftp / writer.ftp)."""
 
 import ftplib
@@ -358,9 +358,6 @@ def test_arcgis_max_features_and_service_error(httpserver, conn, session, tenant
         _read(cf.read_arcgisonline, conn, session, tenant, user, layerUrl=url)
     with pytest.raises(ValidationError):
         cf.ReaderArcgisOnlineParams(layerUrl="https://x.example/L?token=leak")
-
-
-# ------------------------------------------------------------------ reader.ckan
 
 
 # ------------------------------------------------------------------ FTPS

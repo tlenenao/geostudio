@@ -464,7 +464,7 @@ def _parse(body: bytes, fmt: str, op: str) -> pd.DataFrame:
 # --------------------------------------------------------------------------- reader.cloudfile
 
 Provider = Literal["dropbox", "box", "googledrive", "onedrive", "sharepoint", "azurefiles", "hdfs"]
-# Hôtes d'API (surchargés par les tests) ; azurefiles/hdfs/arcgis/ckan portent leur hôte en param.
+# Hôtes d'API (surchargés par les tests) ; azurefiles/hdfs/arcgis portent leur hôte en param.
 _API: dict[str, str] = {
     "dropbox": "https://content.dropboxapi.com",
     "box": "https://api.box.com",

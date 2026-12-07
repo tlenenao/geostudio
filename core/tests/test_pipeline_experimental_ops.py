@@ -54,7 +54,31 @@ def _payload(op: str) -> PipelinePayload:
     )
 
 
+def _reader_payload(op: str) -> PipelinePayload:
+    return PipelinePayload.model_validate(
+        {
+            "nodes": [
+                {"id": "r1", "kind": "reader", "op": op, "params": {}},
+                {"id": "w1", "kind": "writer", "op": "writer.export", "params": {}},
+            ],
+            "edges": [{"id": "e1", "from": "r1", "to": "w1"}],
+        }
+    )
+
+
 def test_execution_refuses_stored_experimental_node_when_flag_off(monkeypatch):
     monkeypatch.setenv(FLAG, "false")
     with pytest.raises(PipelineRuntimeError, match="Opération expérimentale désactivée"):
         _prepare(None, None, _payload("writer.trello"), tenant_id="t", user=None, base_uri="")  # type: ignore[arg-type]
+
+
+def test_prepare_refuses_op_whose_driver_is_missing(monkeypatch):
+    """CORE-07 : pilote absent de l'image -> refus explicite nommant l'op, pas d'ImportError."""
+    from app.pipelines.ops import contracts
+
+    monkeypatch.setenv(FLAG, "true")
+    monkeypatch.setattr(contracts, "_importable", lambda module: module != "pymongo")
+    with pytest.raises(PipelineRuntimeError, match=r"reader\.mongodb.*connectors"):
+        _prepare(
+            None, None, _reader_payload("reader.mongodb"), tenant_id="t", user=None, base_uri=""
+        )  # type: ignore[arg-type]

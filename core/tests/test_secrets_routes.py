@@ -488,3 +488,34 @@ def test_rev273e_post_smtp_without_tls_remote_is_422_and_does_not_echo_password(
         json={"name": "smtp-local", "payload": {**smtp, "host": "localhost"}},
     )
     assert ok.status_code == 201
+
+
+def test_deprecated_warehouse_kind_is_refused_at_creation_but_stays_readable(env):
+    """CORE-07 : snowflake/bigquery/databricks_dsn retirés ; un secret déjà stocké reste lisible."""
+    from app.secrets import crypto
+    from app.secrets import repository as repo
+
+    app, client, Session, admin, _regular = env
+    _as(app, admin)
+    body = {"name": "wh", "payload": {"kind": "snowflake_dsn", "dsn": "snowflake://u:p@acct/db"}}
+    r = client.post("/v1/secrets", json=body)
+    assert r.status_code == 422
+    assert r.json()["code"] == "secret_kind_deprecated"
+
+    ct, nonce = crypto.encrypt(body["payload"])
+    with Session() as s:
+        repo.create_secret(
+            s,
+            tenant_id=admin.tenant_id,
+            created_by=admin.id,
+            name="old-wh",
+            kind="snowflake_dsn",
+            ciphertext=ct,
+            nonce=nonce,
+        )
+        s.commit()
+    listed = client.get("/v1/secrets").json()
+    assert any(x["name"] == "old-wh" and x["kind"] == "snowflake_dsn" for x in listed)
+    with Session() as s:
+        payload = repo.get_secret_payload(s, tenant_id=admin.tenant_id, name="old-wh", user=admin)
+    assert payload is not None and payload.kind == "snowflake_dsn"
