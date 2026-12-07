@@ -83,8 +83,8 @@ def test_authorize_guest_collection_read_false_when_guest_is_none():
 
 
 @pytest.fixture()
-def session_factory():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def session_factory(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     yield make_session_factory(engine)
     engine.dispose()

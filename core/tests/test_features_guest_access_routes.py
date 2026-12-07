@@ -18,6 +18,15 @@ from app.main import create_app
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
+
+def _no_count():
+    return lambda session, table_name: None
+
+
+def _no_extent():
+    return lambda session, info, tenant_id: None
+
+
 _SECRET = "test-features-guest-access-secret-pad"
 
 FEAT = {"type": "Feature", "id": 1, "geometry": None, "properties": {"titre": "a"}}
@@ -83,8 +92,8 @@ def share_link_secret(monkeypatch):
 
 
 @pytest.fixture()
-def env(tmp_path):
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def env(core_db, tmp_path):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -113,6 +122,9 @@ def env(tmp_path):
         return conn
 
     app.dependency_overrides[db.get_session] = override_session
+    # PostGIS : la table de l'introspecteur factice n'existe pas (SQLite : None).
+    app.dependency_overrides[collections_routes.get_feature_counter] = _no_count
+    app.dependency_overrides[collections_routes.get_extent_provider] = _no_extent
     app.dependency_overrides[collections_routes.get_introspector] = lambda: fake_introspector
     app.dependency_overrides[collections_routes.get_ddl_applier] = lambda: (
         lambda session, table, tenant_id=None: None

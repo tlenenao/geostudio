@@ -123,7 +123,7 @@ def test_sql_caps_the_number_of_features_read_per_tile():
     assert "row_number" not in sql.lower()
 
 
-def test_the_tile_route_is_mounted_unconditionally():
+def test_the_tile_route_is_mounted_unconditionally(core_db):
     from app.main import create_app
 
     # FastAPI >=0.130 n'expose plus les routes incluses comme des APIRoute
@@ -135,7 +135,7 @@ def test_the_tile_route_is_mounted_unconditionally():
     assert "/v1/collections/{collection_id}/tiles/{z}/{x}/{y}.mvt" in paths
 
 
-def _client(monkeypatch, info: TableInfo | None = None, collection=None):
+def _client(core_db, monkeypatch, info: TableInfo | None = None, collection=None):
     """App réelle, session et collection substituées : ces cas-là échouent
     AVANT tout SQL, donc aucune base n'est nécessaire."""
     from types import SimpleNamespace
@@ -167,26 +167,28 @@ def _client(monkeypatch, info: TableInfo | None = None, collection=None):
     return TestClient(app)
 
 
-def test_zoom_out_of_range_is_a_400(monkeypatch):
-    r = _client(monkeypatch, _info()).get("/v1/collections/demo_incidents/tiles/99/0/0.mvt")
+def test_zoom_out_of_range_is_a_400(core_db, monkeypatch):
+    r = _client(core_db, monkeypatch, _info()).get(
+        "/v1/collections/demo_incidents/tiles/99/0/0.mvt"
+    )
     assert r.status_code == 400
     assert "z must be within" in r.json()["detail"]
 
 
-def test_x_out_of_range_for_the_zoom_is_a_400(monkeypatch):
-    r = _client(monkeypatch, _info()).get("/v1/collections/demo_incidents/tiles/1/9/0.mvt")
+def test_x_out_of_range_for_the_zoom_is_a_400(core_db, monkeypatch):
+    r = _client(core_db, monkeypatch, _info()).get("/v1/collections/demo_incidents/tiles/1/9/0.mvt")
     assert r.status_code == 400
 
 
-def test_collection_without_geometry_is_a_400(monkeypatch):
+def test_collection_without_geometry_is_a_400(core_db, monkeypatch):
     info = _info(geometry_column=None, geometry_type=None, srid=None)
-    r = _client(monkeypatch, info).get("/v1/collections/demo_incidents/tiles/0/0/0.mvt")
+    r = _client(core_db, monkeypatch, info).get("/v1/collections/demo_incidents/tiles/0/0/0.mvt")
     assert r.status_code == 400
     assert "geometry" in r.json()["detail"]
 
 
-def test_unknown_table_is_a_404(monkeypatch):
-    r = _client(monkeypatch, None).get("/v1/collections/demo_incidents/tiles/0/0/0.mvt")
+def test_unknown_table_is_a_404(core_db, monkeypatch):
+    r = _client(core_db, monkeypatch, None).get("/v1/collections/demo_incidents/tiles/0/0/0.mvt")
     assert r.status_code == 404
 
 
@@ -208,7 +210,7 @@ class _RecordingSession:
         return SimpleNamespace(first=lambda: (b"\x1a\x02", 1))
 
 
-def _recording_client(monkeypatch):
+def _recording_client(core_db, monkeypatch):
     monkeypatch.setenv("CORE_TILE_AGG_MAX_ZOOM", "0")  # ni sonde ni agrégation par défaut
     from contextlib import contextmanager
     from types import SimpleNamespace
@@ -244,8 +246,8 @@ def _recording_client(monkeypatch):
     return TestClient(app), session
 
 
-def test_the_tile_query_runs_under_a_statement_timeout(monkeypatch):
-    client, session = _recording_client(monkeypatch)
+def test_the_tile_query_runs_under_a_statement_timeout(core_db, monkeypatch):
+    client, session = _recording_client(core_db, monkeypatch)
     assert client.get("/v1/collections/demo_incidents/tiles/0/0/0.mvt").status_code == 200
     timeout_sql, timeout_params = session.calls[0]
     # Posé AVANT la requête de tuile, et transaction-local (set_config(...,
@@ -255,8 +257,8 @@ def test_the_tile_query_runs_under_a_statement_timeout(monkeypatch):
     assert "ST_AsMVT(" in session.calls[1][0]
 
 
-def test_the_tile_query_binds_the_feature_cap(monkeypatch):
-    client, session = _recording_client(monkeypatch)
+def test_the_tile_query_binds_the_feature_cap(core_db, monkeypatch):
+    client, session = _recording_client(core_db, monkeypatch)
     assert client.get("/v1/collections/demo_incidents/tiles/0/0/0.mvt").status_code == 200
     tile_sql, tile_params = session.calls[1]
     assert "LIMIT :max_features" in tile_sql
@@ -300,10 +302,10 @@ def test_tile_agg_zoom_invalid_is_refused_at_startup(monkeypatch, raw):
             get_settings()
 
 
-def _dense_recording(monkeypatch, *, fail_agg=False):
+def _dense_recording(core_db, monkeypatch, *, fail_agg=False):
     from types import SimpleNamespace
 
-    client, session = _recording_client(monkeypatch)
+    client, session = _recording_client(core_db, monkeypatch)
     monkeypatch.setenv("CORE_TILE_AGG_MAX_ZOOM", "7")
 
     def execute(statement, params=None):
@@ -321,10 +323,10 @@ def _dense_recording(monkeypatch, *, fail_agg=False):
     return client, session
 
 
-def test_dense_tile_runs_the_aggregation_only_with_its_own_shorter_timeout(monkeypatch):
+def test_dense_tile_runs_the_aggregation_only_with_its_own_shorter_timeout(core_db, monkeypatch):
     from app.features.tiles import TILE_AGG_STATEMENT_TIMEOUT_MS
 
-    client, session = _dense_recording(monkeypatch)
+    client, session = _dense_recording(core_db, monkeypatch)
     r = client.get("/v1/collections/demo_incidents/tiles/0/0/0.mvt")
     assert r.status_code == 200 and r.headers["X-Tile-Aggregated"] == "true"
     sqls = [c[0] for c in session.calls]
@@ -335,8 +337,8 @@ def test_dense_tile_runs_the_aggregation_only_with_its_own_shorter_timeout(monke
     assert timeouts == [str(TILE_STATEMENT_TIMEOUT_MS), str(TILE_AGG_STATEMENT_TIMEOUT_MS)]
 
 
-def test_aggregation_timeout_is_a_503(monkeypatch):
-    client, _ = _dense_recording(monkeypatch, fail_agg=True)
+def test_aggregation_timeout_is_a_503(core_db, monkeypatch):
+    client, _ = _dense_recording(core_db, monkeypatch, fail_agg=True)
     r = client.get("/v1/collections/demo_incidents/tiles/0/0/0.mvt")
     assert r.status_code == 503
     assert r.json()["code"] == "tile_aggregation_timed_out"

@@ -30,7 +30,7 @@ class _FakeS3Client:
 
 
 @pytest.fixture()
-def pg_app(pg_engine):
+def pg_app(core_db, pg_engine):
     Base.metadata.create_all(pg_engine)
     with pg_engine.begin() as conn:
         conn.execute(text("DROP TABLE IF EXISTS demo_incidents"))
@@ -113,7 +113,7 @@ def test_full_crud_roundtrip(pg_app):
     assert client.get("/v1/collections/demo_incidents").json()["featureCount"] == 0
 
 
-def test_list_features_masks_sensitive_column_under_real_grant_revoke(pg_engine):
+def test_list_features_masks_sensitive_column_under_real_grant_revoke(core_db, pg_engine):
     """GAP-22 (correctif dirigé par le contrôleur, cross-tâche Task 6/Task 8) :
     sync_masked_role_grants (Task 3) REVOKE la colonne sensible au niveau
     colonne, jamais table — sous le rôle gis_rls_masked, un SELECT qui NOMME
