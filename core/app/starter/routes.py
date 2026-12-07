@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session
 from app.auth.dependency import get_current_user
 from app.db import get_session
 from app.starter.samples import list_samples, load_sample
-from app.starter.schemas import LoadedSample, SampleInfo
+from app.starter.schemas import CreatedItem, LoadedSample, SampleInfo, TemplateInstanceRequest
+from app.starter.templates import instantiate_template
 from app.users.models import User
 
 router = APIRouter()
@@ -28,3 +29,20 @@ def post_sample_load(
     user: User = Depends(get_current_user),
 ) -> LoadedSample:
     return load_sample(session, user=user, sample_id=sample_id)
+
+
+@router.post("/templates/{template_id}/instances", response_model=CreatedItem, status_code=201)
+def post_template_instance(
+    template_id: str,
+    body: TemplateInstanceRequest,
+    session: Session = Depends(get_session, scope="function"),
+    user: User = Depends(get_current_user),
+) -> CreatedItem:
+    return instantiate_template(
+        session,
+        user=user,
+        template_id=template_id,
+        title=body.title,
+        with_sample=body.withSample,
+        slug=body.slug,
+    )

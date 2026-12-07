@@ -2724,6 +2724,24 @@
         "title": "CreateShareLinkRequest",
         "type": "object"
       },
+      "CreatedItem": {
+        "properties": {
+          "itemId": {
+            "title": "Itemid",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "itemId",
+          "kind"
+        ],
+        "title": "CreatedItem",
+        "type": "object"
+      },
       "DataSource": {
         "properties": {
           "datasetId": {
@@ -8991,6 +9009,38 @@
           "items"
         ],
         "title": "Subtypes",
+        "type": "object"
+      },
+      "TemplateInstanceRequest": {
+        "properties": {
+          "slug": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "withSample": {
+            "default": false,
+            "title": "Withsample",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "TemplateInstanceRequest",
         "type": "object"
       },
       "TenantLimitsBody": {
@@ -22467,6 +22517,68 @@
         "summary": "Export Sld",
         "tags": [
           "styles"
+        ]
+      }
+    },
+    "/v1/templates/{template_id}/instances": {
+      "post": {
+        "operationId": "post_template_instance_v1_templates__template_id__instances_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "title": "Template Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateInstanceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Template Instance",
+        "tags": [
+          "templates"
         ]
       }
     },

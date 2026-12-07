@@ -2994,6 +2994,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/templates/{template_id}/instances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Template Instance */
+        post: operations["post_template_instance_v1_templates__template_id__instances_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/uploads": {
         parameters: {
             query?: never;
@@ -4192,6 +4209,13 @@ export interface components {
         CreateShareLinkRequest: {
             /** Ttldays */
             ttlDays: number;
+        };
+        /** CreatedItem */
+        CreatedItem: {
+            /** Itemid */
+            itemId: string;
+            /** Kind */
+            kind: string;
         };
         /** DataSource */
         DataSource: {
@@ -6436,6 +6460,18 @@ export interface components {
             field: string;
             /** Items */
             items: components["schemas"]["SubtypeItem"][];
+        };
+        /** TemplateInstanceRequest */
+        TemplateInstanceRequest: {
+            /** Slug */
+            slug?: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Withsample
+             * @default false
+             */
+            withSample: boolean;
         };
         /**
          * TenantLimitsBody
@@ -13772,6 +13808,43 @@ export interface operations {
                 };
                 content: {
                     "application/vnd.ogc.sld+xml": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_template_instance_v1_templates__template_id__instances_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateInstanceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedItem"];
                 };
             };
             /** @description Validation Error */

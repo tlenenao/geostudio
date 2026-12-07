@@ -8,6 +8,7 @@ obtient en choisissant le gabarit dans le catalogue du builder."""
 import json
 from pathlib import Path
 
+from app.configs.document_validation import widget_nodes
 from app.configs.schemas import BuilderConfig
 
 _TEMPLATES: dict[str, dict] = {
@@ -43,8 +44,32 @@ def template_data_sources(template_id: str) -> list[str]:
     return found
 
 
+def template_sample(template_id: str) -> dict | None:
+    """Bloc `sample` d'un gabarit vedette (UX-05), None pour les autres."""
+    tpl = _template(template_id)
+    return tpl.get("sample") if tpl.get("featured") else None
+
+
+def _apply_sample_props(raw: dict, props_by_widget: dict, sample_maps: dict[str, str]) -> None:
+    def resolve(value):
+        if isinstance(value, str) and value.startswith("$map:"):
+            return sample_maps[value.removeprefix("$map:")]
+        return value
+
+    for node in widget_nodes(raw):
+        extra = props_by_widget.get(node.get("id"))
+        if extra:
+            node["props"] = {
+                **(node.get("props") or {}),
+                **{k: resolve(v) for k, v in extra.items()},
+            }
+
+
 def build_config_from_template(
-    template_id: str, bindings: dict[str, str] | None = None
+    template_id: str,
+    bindings: dict[str, str] | None = None,
+    *,
+    sample_maps: dict[str, str] | None = None,
 ) -> BuilderConfig:
     """Config complète du gabarit. ValueError si l'id est inconnu. Reproduit ce
     que fait `createConfigItem` côté shell (page 1 d'un gabarit à pages).
@@ -74,4 +99,7 @@ def build_config_from_template(
     }
     if tpl.get("printLayout"):
         raw["printLayout"] = tpl["printLayout"]
+    if sample_maps is not None and (sample := template_sample(template_id)):
+        raw = json.loads(json.dumps(raw))  # copie profonde : _TEMPLATES reste intact
+        _apply_sample_props(raw, sample.get("props") or {}, sample_maps)
     return BuilderConfig.model_validate(raw)
