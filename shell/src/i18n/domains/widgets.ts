@@ -182,6 +182,11 @@ export const widgets = {
   "widgetDateRangeFilter.labelAria": "Libellé de la plage de dates",
   "widgetDateRangeFilter.startDate": "Date de début",
   "widgetDateRangeFilter.endDate": "Date de fin",
+  "widgetDateRangeFilter.presetsAria": "Plages prédéfinies",
+  "widgetDateRangeFilter.preset.last7": "7 derniers jours",
+  "widgetDateRangeFilter.preset.last30": "30 derniers jours",
+  "widgetDateRangeFilter.preset.monthToDate": "Mois en cours",
+  "widgetDateRangeFilter.preset.yearToDate": "Année en cours",
   // Idem : valeur initiale du libellé (defaultProps/configSchema.default),
   // détectée par le vérificateur — reste un défaut renommable, pas figé.
   "widgetDateRangeFilter.periodDefault": "Période",

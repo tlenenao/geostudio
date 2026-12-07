@@ -3323,6 +3323,27 @@
             ],
             "default": "",
             "title": "Label"
+          },
+          "presets": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "last7",
+                    "last30",
+                    "monthToDate",
+                    "yearToDate"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Presets"
           }
         },
         "title": "DateRangeFilterWidgetProps",

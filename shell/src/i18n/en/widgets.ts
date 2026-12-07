@@ -166,6 +166,11 @@ export const widgetsEn: Record<keyof typeof widgets, string> = {
   "widgetDateRangeFilter.labelAria": "Date range label",
   "widgetDateRangeFilter.startDate": "Start date",
   "widgetDateRangeFilter.endDate": "End date",
+  "widgetDateRangeFilter.presetsAria": "Preset ranges",
+  "widgetDateRangeFilter.preset.last7": "Last 7 days",
+  "widgetDateRangeFilter.preset.last30": "Last 30 days",
+  "widgetDateRangeFilter.preset.monthToDate": "Month to date",
+  "widgetDateRangeFilter.preset.yearToDate": "Year to date",
   "widgetDateRangeFilter.periodDefault": "Period",
   "widgetAddressSearch.paletteLabel": "Address search",
   "widgetAddressSearch.propsHint":

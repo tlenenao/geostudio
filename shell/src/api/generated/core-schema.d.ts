@@ -4431,6 +4431,11 @@ export interface components {
              * @default
              */
             label: string | components["schemas"]["ExprBinding"];
+            /**
+             * Presets
+             * @default null
+             */
+            presets: ("last7" | "last30" | "monthToDate" | "yearToDate")[] | null;
         } & {
             [key: string]: unknown;
         };

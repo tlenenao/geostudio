@@ -92,3 +92,10 @@ def test_table_accepts_plain_string_columns() -> None:
     # suivi revue t11 : le shell écrit TableColumn = string | colonne calculée.
     ok = {"id": "t", "widget": "table", "props": {"columns": ["nom", {"label": "x", "expr": "1"}]}}
     assert widget_props_errors(ok) == []
+
+
+def test_date_range_presets_are_typed() -> None:
+    ok = {"id": "d1", "widget": "dateRangeFilter", "props": {"presets": ["last7"]}}
+    bad = {"id": "d1", "widget": "dateRangeFilter", "props": {"presets": ["lastCentury"]}}
+    assert widget_props_errors(ok) == []
+    assert widget_props_errors(bad)

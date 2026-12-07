@@ -4,13 +4,14 @@ import { registerWidget } from "../registry";
 import type { WidgetPropsOf } from "../widgetProps";
 import { useAnalyticsContext, useSetTimeRange } from "../AnalyticsContext";
 import { t } from "../../i18n";
+import { DATE_PRESETS, presetRange } from "./datePresets";
 import "../../i18n/domains/widgets";
 
 export function registerDateRangeFilterWidget(): void {
   registerWidget<WidgetPropsOf<"dateRangeFilter">>({
     type: "dateRangeFilter",
     label: t("widgetDateRangeFilter.paletteLabel"),
-    defaultProps: { label: t("widgetDateRangeFilter.periodDefault") },
+    defaultProps: { label: t("widgetDateRangeFilter.periodDefault"), presets: null },
     defaultSize: { w: 4, h: 1 },
     configSchema: [
       {
@@ -55,6 +56,25 @@ export function registerDateRangeFilterWidget(): void {
       return (
         <div className="flex flex-col gap-1 text-sm text-[var(--gs-color-text)]">
           <span>{props.label ?? t("widgetDateRangeFilter.periodDefault")}</span>
+          <div
+            role="group"
+            aria-label={t("widgetDateRangeFilter.presetsAria")}
+            className="flex flex-wrap gap-1"
+          >
+            {(props.presets ?? DATE_PRESETS).map((p) => (
+              <button
+                key={p}
+                type="button"
+                className="min-h-6 rounded-md border border-[var(--gs-color-border)] px-2 text-xs hover:bg-[var(--gs-color-surface)]"
+                onClick={() => {
+                  const r = presetRange(p, new Date());
+                  update(r.from, r.to);
+                }}
+              >
+                {t(`widgetDateRangeFilter.preset.${p}`)}
+              </button>
+            ))}
+          </div>
           <div className="flex gap-2">
             <input
               type="date"

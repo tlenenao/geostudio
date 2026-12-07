@@ -8,7 +8,7 @@ publié dans /schemas/app-config (x-widgetProps) et dans l'OpenAPI (types TS du 
 `map` est absent : D13 (le widget carte référence un item map), couloir v0.5-F.
 """
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
@@ -105,6 +105,7 @@ class SourceFilterWidgetProps(WidgetProps):
 
 class DateRangeFilterWidgetProps(WidgetProps):
     label: BStr = ""
+    presets: list[Literal["last7", "last30", "monthToDate", "yearToDate"]] | None = None
 
 
 class TimePlayerWidgetProps(WidgetProps):

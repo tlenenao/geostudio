@@ -83,3 +83,15 @@ test("AUD-059 : affiche la plage restaurée du contexte, la conserve si on vide 
   await userEvent.type(screen.getByLabelText("Date de fin"), "2025-12-01");
   expect(screen.getByText("timeRange:2026-01-01..2026-02-01")).toBeInTheDocument();
 });
+
+test("UX-14 : une plage prédéfinie applique le contexte en un clic", async () => {
+  const DateRangeFilter = getWidget("dateRangeFilter")!.Component;
+  render(
+    <AnalyticsContextProvider interactions="auto">
+      <DateRangeFilter props={{ label: "Période" }} ctx={{ mode: "runtime" } as WidgetContext} />
+      <TimeRangeProbe />
+    </AnalyticsContextProvider>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Mois en cours" }));
+  expect(screen.getByText(/timeRange:\d{4}-\d{2}-01\.\.\d{4}-\d{2}-\d{2}/)).toBeInTheDocument();
+});
