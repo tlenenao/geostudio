@@ -4,7 +4,7 @@ Un widget GeoStudio peut être écrit sans toucher au dépôt du shell : un
 custom element standard (Web Component) + un manifeste JSON, hébergés où
 vous voulez, activés par un administrateur de la plateforme depuis
 `/admin/extensions`. Cette page prend pour exemple
-[`examples/external-widget/`](../../examples/external-widget/), le widget de
+[`examples/external-widget/`](https://github.com/tlenenao/geostudio/blob/dev/examples/external-widget/), le widget de
 référence utilisé par les tests de bout en bout du projet — copiez-le comme
 point de départ.
 
@@ -34,7 +34,7 @@ point de départ.
 > versionné (`sdkVersion`), mais il peut encore évoluer entre versions mineures de GeoStudio
 > tant que la v1 n'est pas déclarée stable. Un manifeste qui demande une `sdkVersion` que
 > l'instance ne connaît pas est refusé (422). Types TypeScript du contrat :
-> [`examples/external-widget/sdk.d.ts`](../../examples/external-widget/sdk.d.ts).
+> [`examples/external-widget/sdk.d.ts`](https://github.com/tlenenao/geostudio/blob/dev/examples/external-widget/sdk.d.ts).
 
 - `id` : identifiant unique de votre widget côté tenant (ex. `acme.gauge`) —
   c'est aussi le `widget` référencé dans les configs qui l'utilisent.

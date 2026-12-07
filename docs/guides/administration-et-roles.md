@@ -44,7 +44,7 @@ OIDC), **publication** pour un accès anonyme, **lien de partage** avec échéan
   résume l'activité.
 - **Quotas** par tenant (items, collections, stockage, utilisateurs).
 - **Sauvegardes** chiffrées planifiées et restauration scriptée :
-  [runbooks](../runbooks/).
+  [runbooks](https://github.com/tlenenao/geostudio/blob/dev/docs/runbooks/).
 - **Conformité (RGPD)** : anonymisation d'un utilisateur, export de ses données,
   purge complète d'un tenant — réservées à `compliance.manage`.
 - **Paramètres** : profil, langue (fr/en), préférence de notifications.
