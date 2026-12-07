@@ -1,12 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useItemClient } from "../api/ItemClientProvider";
 import type { DataSource, DataSourceState, DatasetConfig } from "../api/types";
 import { useAnalyticsContext } from "./AnalyticsContext";
 import { derivePatch } from "../lib/analyticsPatch";
 
 type SetFilter = (sourceId: string, query: Record<string, unknown>) => void;
+
+function lastDataOf(qc: QueryClient, sourceId: string) {
+  let best: { at: number; data: unknown } | undefined;
+  for (const q of qc.getQueryCache().findAll({ queryKey: ["datasource", sourceId] })) {
+    if (q.state.data !== undefined && (!best || q.state.dataUpdatedAt > best.at))
+      best = { at: q.state.dataUpdatedAt, data: q.state.data };
+  }
+  return best?.data as never;
+}
 
 export const DatasetsContext = createContext<Record<string, DatasetConfig>>({});
 const DataStatesContext = createContext<Record<string, DataSourceState>>({});
@@ -20,6 +29,7 @@ export function DataProvider({
   children: ReactNode;
 }) {
   const client = useItemClient();
+  const queryClient = useQueryClient();
   const analyticsCtx = useAnalyticsContext();
   const [filters, setFilters] = useState<Record<string, Record<string, unknown>>>({});
   const setFilter = useCallback<SetFilter>((sourceId, query) => {
@@ -94,6 +104,11 @@ export function DataProvider({
       const merged = mergedQueryFor(s);
       return {
         queryKey: ["datasource", s.id, merged.query],
+        // SHELL-04 : un filtre/cross-filter change la clé ; les lignes précédentes restent
+        // affichées pendant le rechargement (isLoading reste faux, aucun spinner).
+        // useQueries crée un observateur neuf par clé : `keepPreviousData` n'a rien à reprendre,
+        // on relit donc la dernière réponse en cache de cette source.
+        placeholderData: () => lastDataOf(queryClient, s.id),
         // AUD-131 (D7) : rafraîchissement planifié par source, sans flux. react-query le met en
         // pause onglet masqué (refetchIntervalInBackground = false par défaut) ; borné à 5 s.
         refetchInterval: refreshIntervalMs(s),
