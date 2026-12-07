@@ -1,13 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
 """UX-03 : partager une app propage le partage à ses cartes et données (additif, explicite)."""
 
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
 from app import db
 from app.auth.dependency import get_current_user
+from app.configs import repository as configs_repo
+from app.configs.schemas import BuilderConfig
 from app.db import make_engine, make_session_factory, request_scoped_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
+from app.items import repository as items_repo
 from app.main import create_app
+from app.tenants.models import Tenant
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
@@ -97,3 +105,99 @@ def test_public_app_without_publish_right_skips_public(env, monkeypatch):
 def test_propagation_requires_share_access_on_the_app(env):
     client, _factory, loaded = env
     assert client.post("/v1/items/nope/sharing/propagate").status_code == 404
+
+
+def test_role_is_never_elevated_nor_removed(env):
+    client, _factory, loaded = env
+    g1 = _mk_group(client, "Équipe")
+    app_id = _app(client, loaded)
+    res = client.put(
+        f"/v1/items/{loaded['mapItemId']}/sharing",
+        json={"public": False, "groups": [{"groupId": g1, "role": "editor"}]},
+    )
+    assert res.status_code == 204, res.text
+    _share_item(client, app_id, [g1])
+    client.post(f"/v1/items/{app_id}/sharing/propagate")
+    groups = client.get(f"/v1/items/{loaded['mapItemId']}/sharing").json()["groups"]
+    assert [(g["groupId"], g["role"]) for g in groups] == [(g1, "editor")]
+
+
+def refuse_for(app_id, refuse):
+    """Refuse get_sharing_service sauf pour l'app source (dont la lecture est exigée)."""
+    from app.items.service import get_sharing_service as real
+
+    def inner(session, *, item_id, user):
+        return real(session, item_id=item_id, user=user) if item_id == app_id else refuse()
+
+    return inner
+
+
+def test_unshareable_dependencies_are_skipped_and_untouched(env, monkeypatch):
+    client, _factory, loaded = env
+    g1 = _mk_group(client, "Équipe")
+    app_id = _app(client, loaded)
+    _share_item(client, app_id, [g1])
+
+    def refuse(*_a, **_k):
+        raise ApiError(403, ErrorCode.NOT_ALLOWED_TO_SHARE_THIS_ITEM, "no")
+
+    monkeypatch.setattr("app.starter.propagation.get_sharing_service", refuse_for(app_id, refuse))
+    monkeypatch.setattr("app.starter.propagation.can", lambda *_a, **_k: False)
+    report = client.post(f"/v1/items/{app_id}/sharing/propagate").json()
+    assert report["shared"] == []
+    assert {(s["type"], s["reason"]) for s in report["skipped"]} == {
+        ("item", "not_shareable"),
+        ("collection", "not_shareable"),
+    }
+    assert client.get(f"/v1/items/{loaded['mapItemId']}/sharing").json()["groups"] == []
+    assert client.get(f"/v1/collections/{loaded['collectionId']}/sharing").json()["groups"] == []
+
+
+def test_collection_failure_is_skipped_not_a_500(env, monkeypatch):
+    client, _factory, loaded = env
+    g1 = _mk_group(client, "Équipe")
+    app_id = _app(client, loaded)
+    _share_item(client, app_id, [g1])
+    monkeypatch.setattr(
+        "app.starter.propagation.collections_repo.set_collection_sharing", lambda *_a, **_k: False
+    )
+    res = client.post(f"/v1/items/{app_id}/sharing/propagate")
+    assert res.status_code == 200
+    report = res.json()
+    assert ("collection", "not_shareable") in {(s["type"], s["reason"]) for s in report["skipped"]}
+    assert ("item", loaded["mapItemId"]) in {(t["type"], t["id"]) for t in report["shared"]}
+
+
+def test_dependency_of_another_tenant_is_never_read_nor_touched(env):
+    client, factory, loaded = env
+    app_id = _app(client, loaded)
+    with factory() as s:
+        rec = configs_repo.get_config_by_item(s, loaded["mapItemId"])
+        raw = rec.config.model_dump_json(by_alias=True)
+        map_cfg = json.loads(raw.replace(loaded["collectionId"], "foreign-col"))
+        s.add(Tenant(id="other", slug="other", name="Other"))
+        s.flush()
+        bob = get_or_create_user(
+            s, tenant_id="other", oidc_sub="b", username="bob", email=None,
+            first_name="", last_name="",
+        )  # fmt: skip
+        foreign = items_repo.create_item(
+            s, tenant_id="other", owner_id=bob.id, resource_type="map", title="Étrangère"
+        )
+        configs_repo.create_config(
+            s, BuilderConfig.model_validate(map_cfg), item_id=foreign.id, tenant_id="other"
+        )
+        s.commit()
+        foreign_id = foreign.id
+    with factory() as s:
+        rec = configs_repo.get_config_by_item(s, app_id)
+        app_cfg = json.loads(rec.config.model_dump_json(by_alias=True))
+        app_cfg["layout"]["items"][0].setdefault("props", {})["datasetId"] = foreign_id
+        configs_repo.update_config(
+            s, rec.id, BuilderConfig.model_validate(app_cfg), tenant_id="default"
+        )
+        s.commit()
+    report = client.post(f"/v1/items/{app_id}/sharing/propagate").json()
+    assert {"type": "item", "id": foreign_id, "reason": "not_found"} in report["skipped"]
+    assert all("foreign-col" not in (s["id"]) for s in report["skipped"])
+    assert foreign_id not in {t["id"] for t in report["shared"]}

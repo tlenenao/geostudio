@@ -195,6 +195,7 @@ def set_sharing_service(
     user: User,
     sharing: Sharing,
     actor_kind: str = "user",
+    extra_payload: dict[str, object] | None = None,
 ) -> None:
     """Extrait de PUT /items/{id}/sharing (app/items/routes.py::set_sharing).
     `actor_kind` distingue seulement l'auteur de la ligne d'audit ("user"
@@ -234,5 +235,6 @@ def set_sharing_service(
         payload={
             "public": sharing.public,
             "groups": [g.model_dump(exclude={"name"}) for g in sharing.groups],
+            **(extra_payload or {}),
         },
     )

@@ -4,6 +4,9 @@ l'utilisateur (D13 : le partage reste strict, aucune lecture transitive) : addit
 retrait ; le public exige `items.publish` ; ce que l'acteur ne peut pas partager est sauté ;
 chaque dépendance dans son savepoint, auditée."""
 
+from datetime import datetime
+
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
@@ -23,7 +26,7 @@ from app.starter.schemas import PropagatedTarget, PropagationReport, SkippedTarg
 from app.users.models import User
 
 
-def _dependencies(session: Session, item_id: str) -> tuple[list[str], list[str]]:
+def _dependencies(session: Session, tenant_id: str, item_id: str) -> tuple[list[str], list[str]]:
     """(items `map`/`dataset` référencés, collections référencées), ordre stable, sans doublon."""
     record = configs_repo.get_config_by_item(session, item_id)
     if record is None:
@@ -43,6 +46,9 @@ def _dependencies(session: Session, item_id: str) -> tuple[list[str], list[str]]
     for node in widget_nodes(raw):
         add(items, (node.get("props") or {}).get("datasetId"))
     for dep in list(items):
+        # Pas de lecture de config hors tenant : un id étranger resterait « not_found ».
+        if items_repo.get_access_facts(session, tenant_id=tenant_id, item_id=dep) is None:
+            continue
         dep_record = configs_repo.get_config_by_item(session, dep)
         if dep_record is None:
             continue
@@ -59,7 +65,7 @@ def propagate_sharing(session: Session, *, user: User, item_id: str) -> Propagat
     source = get_sharing_service(session, item_id=item_id, user=user)  # lecture + partage exigés
     can_publish = has_privilege(session, user, Privilege.ITEMS_PUBLISH.value)
     wanted = [g.groupId for g in source.groups]
-    items, collections = _dependencies(session, item_id)
+    items, collections = _dependencies(session, user.tenant_id, item_id)
     shared: list[PropagatedTarget] = []
     skipped: list[SkippedTarget] = []
 
@@ -88,6 +94,7 @@ def propagate_sharing(session: Session, *, user: User, item_id: str) -> Propagat
                     sharing=Sharing(
                         public=current.public or (publish and can_publish), groups=groups
                     ),
+                    extra_payload={"propagatedFrom": item_id},
                 )
         except ApiError:
             skipped.append(SkippedTarget(type="item", id=dep, reason="not_shareable"))
@@ -119,27 +126,35 @@ def propagate_sharing(session: Session, *, user: User, item_id: str) -> Propagat
             session, tenant_id=user.tenant_id, collection_id=cid
         )
         have = {s.group_id for s in existing}
-        groups = [(s.group_id, s.role, s.expires_at) for s in existing] + [
-            (g, "viewer", None) for g in wanted if g not in have
-        ]
-        with session.begin_nested():
-            collections_repo.set_collection_sharing(
-                session, tenant_id=user.tenant_id, collection_id=cid, groups=groups
-            )
-            col.is_public = col.is_public or (publish and can_publish)
-            write_audit(
-                session,
-                tenant_id=user.tenant_id,
-                actor_id=user.id,
-                actor_kind="user",
-                action="collection.share",
-                object_type="collection",
-                object_id=cid,
-                payload={
-                    "public": col.is_public,
-                    "groups": [{"groupId": g, "role": r} for g, r, _e in groups],
-                    "propagatedFrom": item_id,
-                },
-            )
+        col_groups: list[tuple[str, str, datetime | None]] = [
+            (s.group_id, s.role, s.expires_at) for s in existing
+        ] + [(g, "viewer", None) for g in wanted if g not in have]
+        try:
+            with session.begin_nested():
+                if not collections_repo.set_collection_sharing(
+                    session, tenant_id=user.tenant_id, collection_id=cid, groups=col_groups
+                ):
+                    raise ApiError(404, ErrorCode.NOT_FOUND, "group not found")
+                col.is_public = col.is_public or (publish and can_publish)
+                write_audit(
+                    session,
+                    tenant_id=user.tenant_id,
+                    actor_id=user.id,
+                    actor_kind="user",
+                    action="collection.share",
+                    object_type="collection",
+                    object_id=cid,
+                    payload={
+                        "public": col.is_public,
+                        "groups": [
+                            {"groupId": g, "role": r, "expiresAt": e.isoformat() if e else None}
+                            for g, r, e in col_groups
+                        ],
+                        "propagatedFrom": item_id,
+                    },
+                )
+        except (ApiError, SQLAlchemyError):
+            skipped.append(SkippedTarget(type="collection", id=cid, reason="not_shareable"))
+            continue
         shared.append(PropagatedTarget(type="collection", id=cid, title=col.title))
     return PropagationReport(shared=shared, skipped=skipped)
