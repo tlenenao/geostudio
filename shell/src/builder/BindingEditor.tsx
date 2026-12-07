@@ -24,11 +24,14 @@ export function BindingEditor({
   props,
   variables,
   generateItemId,
+  defaults,
   onChange,
 }: {
   props: Record<string, unknown>;
   variables: Variable[];
   generateItemId?: string;
+  /** defaultProps du widget : « Délier » y restaure la valeur (ou retire la clé). */
+  defaults?: Record<string, unknown>;
   onChange: (props: Record<string, unknown>) => void;
 }) {
   // Propriétés scalaires ou déjà liées ; les objets/tableaux se lient en JSON avancé.
@@ -91,7 +94,12 @@ export function BindingEditor({
               variant="outline"
               className="w-fit"
               onClick={() => {
-                onChange({ ...props, [selected]: "" });
+                const { [selected]: _bound, ...rest } = props;
+                onChange(
+                  selected in (defaults ?? {})
+                    ? { ...rest, [selected]: defaults?.[selected] }
+                    : rest,
+                );
                 setExpr(null);
               }}
             >
