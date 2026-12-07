@@ -8368,3 +8368,70 @@ fonctionnalités intouché.
   aux deux jobs d'installation à froid. Sonde Keycloak (port 9000) attendue du couloir sécurité.
   `CLAUDE.md` § Commandes : la liste des « 11 services par défaut » doit remplacer `titiler` (désormais
   profil `raster`) par `minio-data-init`.
+
+## Couloir DATA — v0.3-A « justesse des données » (feuille de route v1.0, 2026-12-07)
+
+Plan `docs/superpowers/plans/2026-12-06-v03-a-justesse-donnees.md`, branche `v1/data` (worktree),
+22 tâches en subagent-driven-development (base `048b2e43`), revue par tâche, quatre correctifs
+transverses (T7/T8/T10/T12) re-revus, puis clôture (T22) après fusion de `dev` (couloirs OPS et
+CORE T1-T10). Une migration (`0200`, chaînée sur `0163`, tête unique), aucune route, aucun outil MCP,
+aucune route shell (inventaire intouché, diff OpenAPI vide à la clôture), aucune variable d'env.
+
+- **Livré** : oracles indépendants `hypothesis` (MPL-2.0) — agrégats du lac avec ex-aequo de `_lsn`
+  et clés NULL, buckets temporels par fuseau IANA, géodésie (mesures, tampons), reprojection, tuiles
+  MVT contre PostGIS, parité des filtres lac/PostGIS (DATA-09) ; pipelines déterministes : plus de
+  `row_number() OVER ()` sans tri, ordre hérité le long du DAG (`preserves_order`), Hilbert figé,
+  writers sur vue triée, `sampler` reproductible, `spatialJoin match=first` stable (DATA-02) ; unité
+  explicite `meters`/`native` sur toutes les distances d'op, repère métrique local, garde d'emprise
+  1 000 km de rayon (+0,41 %) et antiméridien, migration 0200 figeant les pipelines existants en
+  `native` (DATA-01, D14) ; indicateur exact côté serveur sur page échantillonnée, défaut
+  `avg/min/max` = comptage corrigé (UX-04, AUD-002 décision B) ; tableau paginé/trié serveur avec
+  total exact et « Au moins N », `bbox` transmis à `/items` (SHELL-05) ; mesure CDC wal2json v2
+  (bulk ~41 800 msg/s, individuel ~2 600 msg/s) et acquittement à vide du slot (DATA-03, REV-368
+  partielle) ; fraîcheur du lac sur SQL Lab, profil et runs de pipeline (`asOf`, `lagBytes`,
+  `lakeAsOf`, `lakeLagBytes` filtré aux exploitants), `waitForLake`/`maxWaitSeconds` (DATA-03) ;
+  sous-score `oracle` du bilan et plancher `oracle_requis`, colonne `tests` renommée `couverture`
+  (QDC-04).
+- **Décisions** : T17 réduite — drain borné du CDC (DATA-04) **abandonné**, réfuté par la mesure T16
+  (hypothèse « ~20 msg/s » fausse) ; seul l'acquittement à vide est livré (le CHANGELOG ne mentionne
+  donc pas de drain par lots). Borne du repère métrique unique relevée de 500 à 1 000 km (mesure :
+  0,413 % d'aire, 0,411 % de distance). `lagBytes` non exposé au MCP.
+- **Défauts trouvés en revue (corrigés)** : ordre utilisateur écrasé par le tri stable (sampler
+  `first`, `everyNth`, writers) ; ordre Hilbert transmis à travers une op réécrivant la géométrie ;
+  `writer.collection` upsert et `writer.export` non triés ; `spatialJoin dwithin` en mètres tombé en
+  `BLOCKWISE_NL_JOIN` (15 s à 5k×5k, garde EXPLAIN posée) ; aperçu ≠ run en aval d'une op gelée ;
+  accrochage `snap` cassant la coïncidence exacte ; `TopologyException` du nettoyage en mètres ;
+  liste noire `STAT_KEYS` incomplète (agrégat groupé affiché exact) ; borne de temps SQL Lab annulée
+  par `lake_as_of` sous minuterie ; `lakeLagBytes` relu sans garde par la liste des runs.
+- **Clôture (T22)** : fusion de `dev` sans adaptation de code nécessaire (aucune lecture
+  d'`os.environ` ni `HTTPException` ajoutée par le couloir ; `test_settings`, `test_error_codes`,
+  `test_deployability` verts) ; commit `fix` séparé : un fichier ne compte comme oracle que s'il porte
+  au moins une fonction `test_*` non skippée inconditionnellement avec `assert` (revue T21) ;
+  `waitForLake` attend une fois par run (`RUN_LAKE_WAIT`), message dédié sans base, refus sur session
+  à écriture en attente (revue T20 M1/M2/M5) ; erreur de données du tableau serveur et clé de cache
+  avec `layer`/`datasetId` (revue T15 M1/M2) ; guide pipelines (fraîcheur du lac). Cliquet mypy des
+  pipelines ramené à la base (2 erreurs introduites par le couloir).
+- **Portes rejouées** : 19 fichiers ciblés du brief 274 passés **0 skip** (dont les fichiers
+  `postgis`), 9 autres fichiers modifiés par le couloir verts un par un, vitest (6 fichiers) et 2 E2E
+  ciblés verts ; ruff, mypy strict, lint-imports, eslint/prettier, tsc verts.
+- **Reliquats (mineurs non traités)** : stratégies d'oracle sans flottants/multi-`groupBy`/
+  `countDistinct`-`median`-`percentile`-`stddev`, égalité exacte sur flottants, `-0.0`/`0.0` ;
+  `sum`/`avg` DOUBLE non bit-déterministes ; types liste acceptés comme clé stable ; lint
+  `ROWS` sans `ORDER BY` et faux positif `FILTER … OVER` ; 12 sites `STABLE_ROW_NUMBER` convertibles
+  en `stable_key` ; `sampler random` hache la ligne entière (sensible à l'ajout de colonne), vue
+  `execute` triée sur ligne entière ; ordre des enfants de `mergeChildren` hors test de déterminisme ;
+  pas de test grande échelle de l'ordre par `rowid` (CTAS → rowid, à poser avant une montée de
+  DuckDB) ; matérialisation d'aperçu sans consommateur d'ordre (bornée 30 s) ; `spatialJoin
+  match=first` OOM à 10^6 polygones / 768 Mo (préexistant) ; `neighborFinder` en mètres sans
+  `maxDistance` = 2 `ST_Transform` par paire ; bruit d'aller-retour 1e-10° sur les sommets conservés
+  (`simplify`) et rayon fixe 1e-9° de `snap` ; fenêtre en degrés à factoriser ; `keep_untouched` hache
+  la géométrie ; revue T12 M2/M4 ; `_rewrite` de 0200 charge toutes les révisions en mémoire ;
+  arguments du widget Analyse persistés dans l'AppConfig non migrés par 0200 ; antiméridien non
+  replié ; `bbox` hors bornes WGS84 → 400 sur `/items` (ignorée avant) ; en-tête de tri sans
+  `<button>` ; mesure CDC hors `do_flush`/`_on_message`, forte variance, rejeu 10^5 non fait
+  (REV-368 partielle) ; docstring DATA-03 sans la règle de saut sur COMMIT ; convergence positive de
+  `waitForLake` (cible `pg_current_wal_insert_lsn()`) jamais prouvée contre un consommateur réel
+  (revue T20 M4) ; la garde d'écriture de `wait_for_lake` ne voit pas une écriture déjà flushée ;
+  jumelles sans fraîcheur (export CSV/XLSX, alertes, export autoporté, MCP `generate_sql_query`) ;
+  oracles `postgis` skippés sans base, `literal_eval` bruyant du bilan. Régénération du bilan
+  (`--write`) et ligne `### Livré` laissées au contrôleur.

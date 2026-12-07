@@ -105,6 +105,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `dev-push-verdict` CI job: the `dev → main` PR reuses the verdict of the `dev` push run of the
   same SHA instead of re-running the heavy jobs (REV-400).
 
+- Correctness oracles (hypothesis, MPL-2.0 test dependency) for lake aggregates, time buckets
+  and time zones, geodesic measures and buffers, reprojection, MVT tiles and filter parity
+  between the DuckDB lake and PostGIS.
+- `asOf` (per queried collection) and `lagBytes` on `POST /analytics/sql`; `lagBytes` on
+  `GET /collections/{id}/profile`; `lakeAsOf`/`joinLakeAsOf`/`lakeLagBytes` in pipeline run node
+  stats (`lagBytes`/`lakeLagBytes` only for `settings.instance.manage`); SQL Lab and the run
+  panel show lake freshness.
+- `reader.collection` `waitForLake` / `maxWaitSeconds`: bounded wait until the lake has caught up
+  with the database before reading (once per run; run fails explicitly on timeout; skipped in
+  preview).
+- Feature health report: non-weighted `oracle` indicator and an `oracle_requis` CI floor (an
+  oracle file must hold at least one non-skipped test with an assertion); the `tests` column is
+  renamed `couverture` (it measures coverage, not correctness).
+
 ### Changed
 
 - Alerting: core tile latency SLO threshold lowered from P95 300 ms to 250 ms and CDC slot WAL
@@ -137,6 +151,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - One version everywhere, checked by CI and by the release gate.
 - The restore drill, backup and restore share one bucket list; a failed drill opens (or comments on)
   a `restore-drill` issue.
+- Pipelines are deterministic: no more `row_number() OVER ()` without ordering; `spatialJoin`
+  `match=first` picks the first match in a stable order; service operations (mcpCall, routing,
+  zonalStats, raster, httpCall) attach each result to its own row. Node checkpoint fingerprints
+  changed: resuming a run that failed before the upgrade recomputes from the start.
+- Indicator widget: `avg`/`min`/`max` on a `features` source no longer display the row count;
+  a sampled page switches to the exact server aggregate (sample badge otherwise).
+- Table widget on a large core collection pages and sorts server-side with the exact total
+  ("at least N" beyond the 100,000 count cap) and shows a data error when a page fails; `bbox`
+  (extent / spatial cross-filter) is now sent to `/items` by `features` sources.
+- CDC consumer acknowledges the WAL position when nothing is buffered (lake lag no longer grows
+  forever on a quiet instance).
 
 ## [0.2.0] - 2026-12-05
 
