@@ -8,7 +8,7 @@ le tenant, pour l'anonyme ; référence indisponible) et les corriger sur confir
 de l'utilisateur**, chaque écriture auditée ; proposer les mêmes correctifs dans le dialogue de partage.
 
 **Architecture :** aucun second graphe : `app/lineage/service.py` gagne les arêtes manquantes (source
-`features` d'app, couches par URL hébergée), les drapeaux d'accès des nœuds, les références sans objet
+`features` d'app, couches par URL hébergée), les drapeaux d'accès des nœuds, les références vérifiables
 et une borne de profondeur. Un module `app/lineage/dependencies.py` calcule l'analyse (fonctions pures
 sur le graphe + 6-8 requêtes groupées) et applique les correctifs en réutilisant les services d'écriture
 existants (`set_sharing_service`, `update_item_service`, un `set_collection_sharing_service` et un
@@ -43,7 +43,19 @@ TanStack Query, Radix (kit `ui/kit`), Vitest, Playwright + axe-core.
   retrait de partage. Plafond : **100** `fixIds` par appel.
 - Confidentialité (spec § 7) : un objet illisible n'apparaît que par l'id brut déjà présent dans une
   config lisible ; sortie identique qu'il existe ou non ; jamais de descente à travers un illisible ;
-  audiences visibles seulement avec `can(share)` sur la racine.
+  audiences visibles seulement avec `can(share)` **et le privilège de kind** sur la racine (comme
+  `get_sharing_service`). Une référence n'est signalée (C4) que selon sa **clé** (`DANGLING_KEYS`)
+  et le **kind de son consommateur** (`DANGLING_SOURCES`), jamais selon l'existence de sa cible :
+  une référence de pipeline, un `sourcePipelineId`/`pipelineId`, une URL de couche ne sont jamais
+  signalés, que la cible existe ou non (relecture B1).
+- Droits d'un correctif = ceux de la route qu'il réutilise : `share` + privilège de kind
+  (`privilege_for_kind`) pour un item, + `items.publish` hors groupe ; `write` + privilège de kind
+  pour un retrait de référence. Un privilège de kind manquant réutilise `share_required` /
+  `write_required` (aucune raison nouvelle).
+- Élargissement (décision contrôleur 2026-12-08, à valider par Tanguy, spec § 10 Q15) : dans
+  `ShareSuggestions`, seuls les `grant` de **groupe** sont pré-cochés ; `tenant`, `anonymous` et
+  `broader` sont proposés **décochés**. Côté MCP, `fix_item_dependencies` saute un correctif
+  `broader` (`broader_not_allowed`) sauf `allowBroader: true`.
 - Erreurs : `ApiError(status, ErrorCode.X, detail)` avec des codes **déjà catalogués** uniquement
   (`NOT_FOUND`, `ITEM_NOT_FOUND`, `GROUP_NOT_FOUND`, `SHARE_ACCESS_REQUIRED`) :
   `tests/fixtures/error_codes.txt` ne change pas.
@@ -79,7 +91,7 @@ DEPS après H ou rebaser avec soin), `core/app/collections/routes.py` (`put_shar
 
 | Fichier | Rôle | Tâches |
 |---|---|---|
-| `core/app/lineage/service.py` | graphe : `iter_refs`, arêtes `layer`/URL, `flags`, `dangling`, `_walk(max_depth, allowed)` | 1 |
+| `core/app/lineage/service.py` | graphe : `iter_refs`, arêtes `layer`/URL, `flags`, `checked_refs`, `_walk(max_depth, allowed)` | 1 |
 | `core/app/lineage/dependencies.py` (créé) | analyse C1-C4, correctifs, `apply_fixes` | 2, 3, 5 |
 | `core/app/collections/sharing.py` (créé) | `set_collection_sharing_service` | 4 |
 | `core/app/collections/routes.py` | `put_sharing` délègue au service | 4 |
@@ -87,6 +99,8 @@ DEPS après H ou rebaser avec soin), `core/app/collections/routes.py` (`put_shar
 | `core/app/configs/routes.py` | `save_config_by_item` extrait de `PUT /configs/by-item` | 4 |
 | `core/app/lineage/routes.py` | `GET …/dependencies`, `POST …/dependencies/fixes` | 6 |
 | `core/app/mcp/tools/lineage.py` | `get_item_dependencies`, `fix_item_dependencies` | 7 |
+| `core/app/mcp/tools/write_tools.py`, `core/tests/test_mcp_read_only_mode.py` | `DESTRUCTIVE_TOOL_NAMES`, inventaire littéral des outils d'écriture | 7 |
+| `shell/src/api/dtoParity.types.ts` | parité DTO des 5 types `Dependency*` (SHELL-09) | 8 |
 | `core/tests/test_lineage.py`, `core/tests/test_dependencies.py` (créé), `core/tests/test_dependencies_fixes.py` (créé), `core/tests/test_mcp_tools_lineage.py` | tests cœur | 1-7 |
 | `shell/src/api/{types.ts,partialItemClient.ts,domains/impact.ts,domains/impact.hooks.ts}` | client | 8 |
 | `shell/src/shell/dependencies/{issueText.ts,DependenciesPanel.tsx,DependencyGraph.tsx,ShareSuggestions.tsx}` (créés) | UI | 9, 10, 11 |
@@ -108,7 +122,11 @@ DEPS après H ou rebaser avec soin), `core/app/collections/routes.py` (`put_shar
 - Produit : `iter_refs(node: Any) -> Iterator[tuple[str, str]]` (clé, valeur) ;
   `extract_refs` inchangé en signature ; `Graph.flags: dict[NodeKey, tuple[str, bool, bool]]`
   (`owner_id`, `is_public`, `is_published` — `False` pour une collection) ;
-  `Graph.dangling: dict[NodeKey, set[str]]` ; `DANGLING_KEYS`, `DANGLING_SOURCES` ;
+  `Graph.checked_refs: dict[NodeKey, set[str]]` — **toutes** les références (résolues ou non) d'un
+  consommateur de `DANGLING_SOURCES` sous une clé de `DANGLING_KEYS` : la base de C4, indépendante
+  de l'existence de la cible (relecture B1 : un `dangling` limité aux références sans objet,
+  confronté à des arêtes illisibles signalées pour toute clé, était un oracle d'existence) ;
+  `DANGLING_KEYS`, `DANGLING_SOURCES` ;
   `_walk(adj, start, max_depth: int | None = None, allowed: set[NodeKey] | None = None) -> dict[NodeKey, int]`.
 - Consommé par : tâches 2, 3, 5.
 
@@ -140,13 +158,32 @@ def test_features_source_layer_is_an_edge_but_not_a_static_one(world):
             "Statique",
             {
                 "kind": "app",
-                "dataSources": [{"id": "d", "type": "static", "service": "", "layer": "parcelles"}],
+                # service "core" exprès : seul `type == "static"` doit l'exclure (falsification).
+                "dataSources": [{"id": "d", "type": "static", "service": "core", "layer": "parcelles"}],
+            },
+        )
+        # Source externe (WMS) dont le nom de couche coïncide avec un id de collection : le shell ne
+        # lit une collection que pour service == "core" (DataContext.tsx, templates.ts).
+        external = _add_item(
+            s,
+            world,
+            "app",
+            "Externe",
+            {
+                "kind": "app",
+                "dataSources": [
+                    {"id": "d", "type": "features", "service": "wms", "layer": "parcelles"},
+                    {"id": "e", "type": "features", "service": "arcgis", "layer": "inconnue"},
+                ],
             },
         )
         s.commit()
         graph = service.build_graph(s, tenant_id=world["tenant"])
     assert ("collection", "parcelles") in graph.uses[("item", live)]
+    assert graph.checked_refs[("item", live)] == {"parcelles"}
     assert ("item", static) not in graph.uses
+    assert ("item", external) not in graph.uses
+    assert ("item", external) not in graph.checked_refs
 
 
 def test_hosted_url_layer_is_an_edge_and_external_url_is_ignored(world):
@@ -170,10 +207,10 @@ def test_hosted_url_layer_is_an_edge_and_external_url_is_ignored(world):
         s.commit()
         graph = service.build_graph(s, tenant_id=world["tenant"])
     assert graph.uses[("item", hosted)] == {("item", raster)}
-    assert ("item", hosted) not in graph.dangling  # une URL n'est jamais « cassée »
+    assert ("item", hosted) not in graph.checked_refs  # une URL n'est jamais vérifiée (C4)
 
 
-def test_dangling_refs_are_recorded_for_consumers_but_not_for_pipelines(world):
+def test_checked_refs_are_recorded_for_consumers_but_not_for_pipelines(world):
     with world["Session"]() as s:
         broken = _add_item(s, world, "map", "Carte cassée", _map("disparue"))
         pipe = _add_item(
@@ -192,8 +229,8 @@ def test_dangling_refs_are_recorded_for_consumers_but_not_for_pipelines(world):
         )
         s.commit()
         graph = service.build_graph(s, tenant_id=world["tenant"])
-    assert graph.dangling[("item", broken)] == {"disparue"}
-    assert ("item", pipe) not in graph.dangling
+    assert graph.checked_refs[("item", broken)] == {"disparue"}
+    assert ("item", pipe) not in graph.checked_refs
 
 
 def test_graph_carries_access_flags(world):
@@ -218,7 +255,7 @@ def test_walk_honours_max_depth_and_allowed():
 - [ ] **Step 2 : constater l'échec**
 
 Run : `cd core && CORE_TEST_DATABASE_URL=postgresql+psycopg://gis:gis@localhost:5433/gs_v1_deps uv run pytest tests/test_lineage.py -q --basetemp=$SCRATCH/pt-deps`
-Attendu : 5 échecs (`AttributeError: 'Graph' object has no attribute 'dangling'`, `TypeError: _walk() got an unexpected keyword argument 'max_depth'`, `KeyError` sur l'arête `layer`/URL).
+Attendu : 5 échecs (`AttributeError: 'Graph' object has no attribute 'checked_refs'`, `TypeError: _walk() got an unexpected keyword argument 'max_depth'`, `KeyError` sur l'arête `layer`/URL).
 
 - [ ] **Step 3 : implémentation** — dans `core/app/lineage/service.py` :
 
@@ -235,9 +272,11 @@ from typing import Any
 2. Après `NodeKey = …`, ajouter :
 
 ```python
-# DEPS (C4) : clés dont une valeur sans objet du tenant est une référence indisponible. Pas les
-# clés d'identité (`itemId` = l'item lui-même) ni les pipelines (un writer peut viser une
-# collection pas encore créée).
+# DEPS (C4) : clés dont la valeur est VÉRIFIÉE (indisponible si elle ne désigne aucun objet lisible
+# par l'acteur). Pas les clés d'identité (`itemId` = l'item lui-même), ni `sourcePipelineId`/
+# `pipelineItemId`/`pipelineId`, ni les pipelines (un writer peut viser une collection pas encore
+# créée), ni les URL. Le critère ne dépend QUE de la clé et du kind du consommateur, jamais de
+# l'existence de la cible : sinon « existe mais illisible » et « absent » divergent (spec § 7).
 DANGLING_KEYS = frozenset(
     {
         "collectionId",
@@ -273,8 +312,8 @@ class Graph:
     used_by: dict[NodeKey, set[NodeKey]]  # B -> {A}
     # (owner_id, is_public, is_published) ; is_published vaut False pour une collection.
     flags: dict[NodeKey, tuple[str, bool, bool]] = field(default_factory=dict)
-    # Références (DANGLING_KEYS) d'un consommateur (DANGLING_SOURCES) vers aucun objet du tenant.
-    dangling: dict[NodeKey, set[str]] = field(default_factory=dict)
+    # Toutes les références (DANGLING_KEYS) d'un consommateur (DANGLING_SOURCES), résolues ou non.
+    checked_refs: dict[NodeKey, set[str]] = field(default_factory=dict)
 ```
 
 4. Remplacer `extract_refs` par :
@@ -282,14 +321,15 @@ class Graph:
 ```python
 def iter_refs(node: Any) -> Iterator[tuple[str, str]]:
     """(clé, identifiant) de chaque référence du JSON `node` : valeurs des REF_KEYS, `layer` d'une
-    source de données d'app qui lit une collection (ni `static` ni `datasetId`), id d'une URL de
-    couche servie par le cœur (clé rapportée : "url")."""
+    source de données d'app qui lit une collection du cœur (`service == "core"`, ni `static` ni
+    `datasetId` : une source externe WMS/WFS/ArcGIS porte un nom de couche, pas un id), id d'une
+    URL de couche servie par le cœur (clé rapportée : "url")."""
     if isinstance(node, dict):
         layer = node.get("layer")
         if (
             isinstance(layer, str)
             and layer
-            and "service" in node
+            and node.get("service") == "core"
             and node.get("type") != "static"
             and not node.get("datasetId")
         ):
@@ -340,7 +380,7 @@ def extract_refs(node: Any, out: set[str] | None = None) -> set[str]:
 
     uses: dict[NodeKey, set[NodeKey]] = {}
     used_by: dict[NodeKey, set[NodeKey]] = {}
-    dangling: dict[NodeKey, set[str]] = {}
+    checked_refs: dict[NodeKey, set[str]] = {}
     rows = session.execute(
         select(Config.item_id, ConfigRevision.data)
         .join(
@@ -355,16 +395,14 @@ def extract_refs(node: Any, out: set[str] | None = None) -> set[str]:
     for item_id, data in rows:
         src: NodeKey = ("item", item_id)
         for key, ref in iter_refs(data):
-            hit = False
             for dst in (("item", ref), ("collection", ref)):
-                if dst in titles:
-                    hit = True
-                    if dst != src:
-                        uses.setdefault(src, set()).add(dst)
-                        used_by.setdefault(dst, set()).add(src)
-            if not hit and key in DANGLING_KEYS and kinds.get(src) in DANGLING_SOURCES:
-                dangling.setdefault(src, set()).add(ref)
-    return Graph(titles, kinds, uses, used_by, flags, dangling)
+                if dst in titles and dst != src:
+                    uses.setdefault(src, set()).add(dst)
+                    used_by.setdefault(dst, set()).add(src)
+            # Résolue ou non : la décision C4 se prend plus tard contre `readable` (tâche 2).
+            if key in DANGLING_KEYS and kinds.get(src) in DANGLING_SOURCES:
+                checked_refs.setdefault(src, set()).add(ref)
+    return Graph(titles, kinds, uses, used_by, flags, checked_refs)
 ```
 
 6. Remplacer `_walk` :
@@ -393,8 +431,9 @@ def _walk(
 ```
 
 Mettre à jour la docstring du module : ajouter après le 2e paragraphe « DEPS (v0.6-M) : les
-références sans objet sont gardées dans `Graph.dangling` (consommateurs de `DANGLING_SOURCES`
-seulement) et les drapeaux d'accès dans `Graph.flags`, pour `app.lineage.dependencies`. »
+références vérifiables (clé de `DANGLING_KEYS`, consommateur de `DANGLING_SOURCES`, résolues ou
+non) sont gardées dans `Graph.checked_refs` et les drapeaux d'accès dans `Graph.flags`, pour
+`app.lineage.dependencies`. »
 
 - [ ] **Step 4 : tests verts** — même commande qu'au Step 2. Attendu : tout vert, y compris
 `test_graph_of_5000_items_uses_a_constant_number_of_queries` (aucune requête ajoutée) et
@@ -403,12 +442,14 @@ seulement) et les drapeaux d'accès dans `Graph.flags`, pour `app.lineage.depend
 
 - [ ] **Step 5 : falsification** — remplacer temporairement `and node.get("type") != "static"` par
 `and True` : `test_features_source_layer_is_an_edge_but_not_a_static_one` doit échouer. Restaurer.
+Puis remplacer `node.get("service") == "core"` par `"service" in node` : le même test doit échouer
+(source WMS). Restaurer.
 
 - [ ] **Step 6 : commit**
 
 ```bash
 git add core/app/lineage/service.py core/tests/test_lineage.py
-git commit -m "feat(core): graphe de dépendances complété (sources features, couches par URL, références sans objet)
+git commit -m "feat(core): graphe complété : sources features, couches par URL, références vérifiables (deps)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ```
@@ -426,7 +467,9 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Consomme : `build_graph`, `_walk`, `_node`, `visible_nodes`, `Graph`, `NodeKey` (`app.lineage.service`).
 - Produit : `RENDER_CONSUMERS`, `RENDERED`, `MAX_DEPTH = 5` ;
   `dependency_report(session: Session, user: User, root: NodeKey, *, graph: Graph | None = None) -> dict`
-  renvoyant `{"target", "nodes", "edges", "hiddenCount", "sharingChecked", "issues"}` ;
+  renvoyant `{"target", "nodes", "edges", "hiddenCount", "sharingChecked", "truncated", "issues"}`
+  (`truncated` : l'analyse s'est arrêtée à `MAX_DEPTH` alors qu'un objet lisible restait à
+  parcourir — jamais confondu avec une référence indisponible) ;
   issue = `{"id", "code", "consumer": {"type","id"}, "dependency": dict | None, "ref": str | None,
   "audience": dict | None, "ownerName": str | None, "fix": dict | None}`.
 - Consommé par : tâches 3, 5, 6, 7.
@@ -577,18 +620,56 @@ def test_unavailable_reference_for_a_missing_collection(world):
     assert rep["issues"][0]["dependency"] is None and rep["issues"][0]["fix"] is None
 
 
-def test_missing_and_unreadable_references_are_indistinguishable(world):
-    """Confidentialité (spec § 7) : seule change l'id brut, déjà lisible dans la config."""
+# Racine (kind, config(ref)) et objet de Carol illisible par alice que `ref` désigne. Les 3 premiers
+# cas ne sont jamais signalés (clé hors DANGLING_KEYS / pipeline / URL), le 4e l'est : dans tous les
+# cas la sortie doit être la même que la cible existe (illisible) ou non (relecture B1).
+HIDDEN_CASES = {
+    "pipeline_collection": (
+        "pipeline",
+        lambda ref: {"kind": "pipeline", "pipeline": {"nodes": [
+            {"id": "w", "op": "writer.collection", "params": {"collectionId": ref}}]}},
+        lambda s, w: collection(s, w, "secrete", owner="carol"),
+    ),
+    "dataset_source_pipeline": (
+        "dataset",
+        lambda ref: {"kind": "dataset", "dataset": {"sourcePipelineId": ref}},
+        lambda s, w: item(s, w, "pipeline", "Pipeline de Carol", {"kind": "pipeline"}, owner="carol"),
+    ),
+    "map_url_layer": (
+        "map",
+        lambda ref: {"kind": "map", "map": {"layers": [
+            {"id": "r", "url": f"https://h.test/api/v1/raster/{ref}/tiles/{{z}}/{{x}}/{{y}}"}]}},
+        lambda s, w: item(s, w, "raster", "MNT de Carol", {"kind": "raster"}, owner="carol"),
+    ),
+    "app_map_widget": (
+        "app",
+        app_config,
+        lambda s, w: item(s, w, "map", "Carte de Carol", map_config(), owner="carol"),
+    ),
+}
+
+
+@pytest.mark.parametrize("case", sorted(HIDDEN_CASES))
+def test_full_report_is_identical_for_absent_and_unreadable_targets(world, case):
+    """Confidentialité (spec § 7) : le rapport ENTIER (nodes, edges, hiddenCount, sharingChecked,
+    truncated, issues) est identique octet pour octet, aux ids près, qu'une référence désigne un
+    objet existant illisible ou rien du tout."""
+    kind, config, make_hidden = HIDDEN_CASES[case]
     with world["Session"]() as s:
-        secret = item(s, world, "map", "Carte secrète de Carol", map_config(), owner="carol")
-        a1 = item(s, world, "app", "App 1", app_config(secret))
-        a2 = item(s, world, "app", "App 2", app_config("inexistante"))
+        hidden = make_hidden(s, world)
+        r_hidden = item(s, world, kind, "Racine", config(hidden))
+        r_absent = item(s, world, kind, "Racine", config("absente"))
         s.commit()
-    r1 = json.dumps(report(world, "alice", a1)["issues"]).replace(secret, "X").replace(a1, "A")
-    r2 = json.dumps(report(world, "alice", a2)["issues"]).replace("inexistante", "X").replace(a2, "A")
-    assert r1 == r2
-    full = json.dumps(report(world, "alice", a1))
-    assert "Carte secrète de Carol" not in full and '"map"' not in full.split('"issues"')[1]
+
+    def normalized(root, ref):
+        out = json.dumps(report(world, "alice", root), sort_keys=True)
+        return out.replace(root, "R").replace(ref, "X")
+
+    seen = normalized(r_hidden, hidden)
+    assert seen == normalized(r_absent, "absente")
+    assert "de Carol" not in seen
+    signalled = case == "app_map_widget"
+    assert ('"unavailable_reference"' in seen) is signalled
 
 
 def test_never_descends_through_an_unreadable_consumer(world):
@@ -623,6 +704,31 @@ def test_alert_root_reports_its_unreadable_dataset(world):
         al = item(s, world, "alert", "Alerte", {"kind": "alert", "alert": {"datasetItemId": ds}})
         s.commit()
     assert codes(report(world, "alice", al)) == [("unavailable_reference", al, ds)]
+
+
+def _dataset_chain(s, w, n):
+    """n jeux chaînés par crossFilterLinks (arête de rendu dataset -> dataset) ; ids[-1] = tête,
+    ids[0] = queue, à la profondeur n - 1 de la tête."""
+    ids = [item(s, w, "dataset", "J0", {"kind": "dataset"})]
+    for i in range(1, n):
+        ids.append(
+            item(s, w, "dataset", f"J{i}", {"kind": "dataset", "dataset": {
+                "crossFilterLinks": [{"targetDatasetId": ids[-1]}]}})
+        )
+    return ids
+
+
+def test_depth_limit_is_truncated_never_a_false_unavailable_reference(world):
+    """Les objets de profondeur MAX_DEPTH ont leurs références vérifiées contre des cibles de
+    profondeur MAX_DEPTH + 1 : lisibles, elles ne sont pas « introuvables » ; l'arrêt est signalé
+    par `truncated` (relecture, tâche 2)."""
+    with world["Session"]() as s:
+        ids = _dataset_chain(s, world, dependencies.MAX_DEPTH + 2)  # queue à la profondeur 6
+        s.commit()
+    deep = report(world, "alice", ids[-1])
+    assert codes(deep) == [] and deep["truncated"] is True
+    shallow = report(world, "alice", ids[-2])  # queue à la profondeur 5 : tout est parcouru
+    assert codes(shallow) == [] and shallow["truncated"] is False
 
 
 def test_report_uses_a_constant_number_of_queries(world):
@@ -711,39 +817,46 @@ def _is_render_edge(graph: Graph, consumer: NodeKey, dep: NodeKey) -> bool:
 
 def _reach(
     graph: Graph, root: NodeKey, readable: set[NodeKey]
-) -> tuple[list[NodeKey], dict[NodeKey, NodeKey]]:
-    """Objets lisibles atteints par des arêtes de rendu (racine en tête, ordre de parcours) et,
-    pour chaque dépendance atteinte, son premier consommateur."""
+) -> tuple[list[NodeKey], dict[NodeKey, NodeKey], bool]:
+    """Objets lisibles atteints par des arêtes de rendu (racine en tête, ordre de parcours), pour
+    chaque dépendance atteinte son premier consommateur, et `truncated` : un objet de profondeur
+    MAX_DEPTH a encore une dépendance de rendu lisible non parcourue."""
     visited = [root]
     via: dict[NodeKey, NodeKey] = {}
     depth = {root: 0}
+    truncated = False
     i = 0
     while i < len(visited):
         cur = visited[i]
         i += 1
+        deps = [
+            d
+            for d in sorted(graph.uses.get(cur, ()))
+            if d in readable and _is_render_edge(graph, cur, d) and d not in depth
+        ]
         if depth[cur] >= MAX_DEPTH:
+            truncated = truncated or bool(deps)
             continue
-        for dep in sorted(graph.uses.get(cur, ())):
-            if dep in depth or dep not in readable or not _is_render_edge(graph, cur, dep):
-                continue
+        for dep in deps:
             depth[dep] = depth[cur] + 1
             via[dep] = cur
             visited.append(dep)
-    return visited, via
+    return visited, via, truncated
 
 
 def _unavailable(
-    graph: Graph, root: NodeKey, visited: list[NodeKey], readable: set[NodeKey]
+    graph: Graph, visited: list[NodeKey], readable: set[NodeKey]
 ) -> list[dict[str, Any]]:
-    """C4. Racine : toutes ses références ; objets atteints : leurs références de rendu."""
+    """C4 : références vérifiables (`Graph.checked_refs` : clé de DANGLING_KEYS, consommateur de
+    DANGLING_SOURCES) de la racine et des objets atteints qui ne désignent aucun objet lisible.
+    Le critère ne regarde jamais si la cible existe : absent et illisible sont identiques (§ 7)."""
     issues: list[dict[str, Any]] = []
     for consumer in visited:
         refs = {
-            dep[1]
-            for dep in graph.uses.get(consumer, ())
-            if dep not in readable and (consumer == root or _is_render_edge(graph, consumer, dep))
+            ref
+            for ref in graph.checked_refs.get(consumer, ())
+            if ("item", ref) not in readable and ("collection", ref) not in readable
         }
-        refs |= graph.dangling.get(consumer, set())
         for ref in sorted(refs):
             issues.append(
                 {
@@ -765,7 +878,9 @@ def dependency_report(
 ) -> dict[str, Any]:
     """Analyse de `root` (que l'appelant a vérifié lisible : 404 sinon, cf. routes)."""
     graph = graph or build_graph(session, tenant_id=user.tenant_id)
-    up = _walk(graph.uses, root, MAX_DEPTH)
+    # MAX_DEPTH + 1 : la lisibilité des dépendances des objets de profondeur MAX_DEPTH doit être
+    # connue, sinon leurs références lisibles passeraient pour « introuvables ».
+    up = _walk(graph.uses, root, MAX_DEPTH + 1)
     down = _walk(graph.used_by, root, MAX_DEPTH)
     readable = visible_nodes(session, user, set(up) | set(down)) | {root}
     upstream = _walk(graph.uses, root, MAX_DEPTH, allowed=readable)
@@ -773,8 +888,8 @@ def dependency_report(
     nodes.update({k: "downstream" for k in down if k in readable})
     members = {root, *nodes}
     edges = sorted((a, b) for a in members for b in graph.uses.get(a, ()) if b in members)
-    visited, _via = _reach(graph, root, readable)
-    issues = _unavailable(graph, root, visited, readable)
+    visited, _via, truncated = _reach(graph, root, readable)
+    issues = _unavailable(graph, visited, readable)
     return {
         "target": _node(graph, root),
         "nodes": [_node(graph, k, direction=d) for k, d in nodes.items()],
@@ -783,14 +898,21 @@ def dependency_report(
         # Une dépendance amont illisible est une incohérence C4, jamais un compte (spec § 7).
         "hiddenCount": sum(1 for k in down if k not in readable),
         "sharingChecked": False,
+        "truncated": truncated,
         "issues": issues,
     }
 ```
 
-- [ ] **Step 4 : tests verts** — même commande. Attendu : 6 passed.
+- [ ] **Step 4 : tests verts** — même commande. Attendu : 10 passed (dont 4 cas paramétrés).
 
-- [ ] **Step 5 : falsification** — dans `_reach`, retirer temporairement `or dep not in readable` :
-`test_never_descends_through_an_unreadable_consumer` doit échouer (« disparue » apparaît). Restaurer.
+- [ ] **Step 5 : falsification** — (a) dans `_reach`, retirer temporairement `d in readable and` :
+`test_never_descends_through_an_unreadable_consumer` doit échouer (« disparue » apparaît). (b) Dans
+`_unavailable`, réintroduire l'ancienne règle « toute arête vers un illisible est signalée »
+(`refs |= {dep[1] for dep in graph.uses.get(consumer, ()) if dep not in readable}`) :
+`test_full_report_is_identical_for_absent_and_unreadable_targets` doit échouer sur les cas
+`pipeline_collection`, `dataset_source_pipeline` et `map_url_layer`. (c) Remplacer `MAX_DEPTH + 1`
+par `MAX_DEPTH` dans `dependency_report` : `test_depth_limit_…` doit échouer (fausse
+`unavailable_reference`). Restaurer après chaque essai.
 
 - [ ] **Step 6 : commit**
 
@@ -889,13 +1011,49 @@ def test_fix_not_allowed_without_share_right_on_the_dependency(world):
     assert rep["issues"][0]["ownerName"] == "carol"
 
 
+def custom_role(w, who, *privileges):
+    """Rôle sur mesure : isole un privilège (le Lecteur n'a ni apps.manage ni maps.manage, ce qui
+    masquerait le privilège testé derrière le contrôle de kind)."""
+    with w["Session"]() as s:
+        role = create_role(
+            s, tenant_id=w["tenant"], name=f"r-{uuid.uuid4().hex[:6]}", privileges=list(privileges)
+        )
+        set_user_role(s, tenant_id=w["tenant"], user_id=w[who], role_id=role.id, role_slug=role.slug)
+        s.commit()
+
+
 def test_publish_fix_requires_items_publish(world):
     with world["Session"]() as s:
         m = item(s, world, "map", "Carte", map_config(), owner="bob")
         a = item(s, world, "app", "App de Bob", app_config(m), owner="bob", published=True)
         s.commit()
-    # bob (Lecteur) possède les deux mais n'a pas items.publish
+    # bob possède les deux et détient les privilèges de kind, mais pas items.publish
+    custom_role(world, "bob", "maps.manage", "apps.manage")
     assert access(report(world, "bob", a)) == [(m, "anonymous", False, "publish_rights_required")]
+
+
+def test_grant_requires_the_kind_privilege_of_the_dependency(world):
+    """Comme set_sharing_service (require_kind_privilege) : partager une carte exige maps.manage,
+    sinon le correctif serait `allowed` puis finirait `rejected` (403 avalé)."""
+    with world["Session"]() as s:
+        m = item(s, world, "map", "Carte", map_config(), owner="bob")
+        a = item(s, world, "app", "App de Bob", app_config(m), owner="bob")
+        share_item(s, world, a)
+        s.commit()
+    custom_role(world, "bob", "apps.manage", "items.publish")
+    assert access(report(world, "bob", a)) == [(m, "group", False, "share_required")]
+
+
+def test_audiences_hidden_without_the_kind_privilege_on_root(world):
+    """GET /sharing exige le privilège de kind de la racine : sans lui, pas d'audiences."""
+    with world["Session"]() as s:
+        m = item(s, world, "map", "Carte", map_config(), owner="bob")
+        a = item(s, world, "app", "App de Bob", app_config(m), owner="bob")
+        share_item(s, world, a)
+        s.commit()
+    rep = report(world, "bob", a)  # bob Lecteur : propriétaire mais sans apps.manage
+    assert rep["sharingChecked"] is False and access(rep) == []
+    assert "terrain" not in json.dumps(rep)
 
 
 def test_audiences_hidden_without_share_right_on_root(world):
@@ -904,12 +1062,17 @@ def test_audiences_hidden_without_share_right_on_root(world):
         a = item(s, world, "app", "App", app_config(m))
         share_item(s, world, a)  # bob lit l'app (viewer) sans pouvoir la partager
         share_item(s, world, m)
-        g_secret = sharing_repo.create_group(s, tenant_id=world["tenant"], name="direction", created_by=world["alice"])
+        # Nom distinctif : jamais un mot qui est aussi une clé du schéma (« direction » l'est,
+        # sur chaque nœud du lignage).
+        g_secret = sharing_repo.create_group(
+            s, tenant_id=world["tenant"], name="Comité secret Zéphyr", created_by=world["alice"]
+        )
         s.add(ItemShare(item_id=a, group_id=g_secret.id, tenant_id=world["tenant"], role="viewer"))
         s.commit()
     rep = report(world, "bob", a)
     assert rep["sharingChecked"] is False and access(rep) == []
-    assert "direction" not in json.dumps(rep)
+    dumped = json.dumps(rep, ensure_ascii=False)
+    assert "Comité secret Zéphyr" not in dumped and g_secret.id not in dumped
 
 
 def test_pipeline_alert_report_edges_never_raise_access_issues(world):
@@ -922,12 +1085,18 @@ def test_pipeline_alert_report_edges_never_raise_access_issues(world):
     assert access(report(world, "alice", al)) == []
 ```
 
+Imports à compléter en tête du fichier : `from app.roles.repository import create_role,
+ensure_built_in_roles` (remplace l'import d'`ensure_built_in_roles` seul).
+
 Et étendre `test_report_uses_a_constant_number_of_queries` : avant `s.commit()` de la boucle, ajouter
 `share_item(s, world, root)` et `s.get(Item, root).is_published = True` (l'analyse des audiences entre
-dans la mesure ; le plafond de 25 tient).
+dans la mesure) ; relever son plafond à `< 30` (privilèges de kind : une requête au plus par
+privilège distinct ; la propriété testée reste « constant »).
 
-- [ ] **Step 2 : constater l'échec** — même commande. Attendu : les 7 nouveaux tests échouent
-(`sharingChecked` faux, `access(...) == []`).
+- [ ] **Step 2 : constater l'échec** — même commande. Attendu : les nouveaux tests échouent
+(`sharingChecked` faux, `access(...) == []`), sauf `test_audiences_hidden_*` déjà verts tant que
+`sharingChecked` vaut toujours `False` (ils ne deviennent probants qu'avec l'implémentation : voir
+la falsification).
 
 - [ ] **Step 3 : implémentation** — dans `core/app/lineage/dependencies.py` :
 
@@ -938,6 +1107,7 @@ from sqlalchemy import select
 
 from app.items import repository as items_repo
 from app.roles.guards import has_privilege
+from app.roles.kind_registry import privilege_for_kind
 from app.roles.privileges import Privilege
 from app.sharing import repository as sharing_repo
 from app.sharing.authorization import can, decide
@@ -953,6 +1123,10 @@ def _audiences(session: Session, user: User, root_id: str) -> list[dict[str, Any
     peut pas en gérer le partage : il ne voit pas ses groupes ailleurs (GET /sharing exige share)."""
     facts = items_repo.get_access_facts(session, tenant_id=user.tenant_id, item_id=root_id)
     if facts is None or not can(session, user_id=user.id, action="share", item=facts):
+        return None
+    # Même garde que get_sharing_service (require_kind_privilege) : sans le privilège du kind de
+    # la racine, l'acteur ne voit pas ses groupes ailleurs.
+    if not has_privilege(session, user, privilege_for_kind(facts.resource_type or "")):
         return None
     shares = sharing_repo.list_shares(session, item_id=root_id)
     names = sharing_repo.group_names(
@@ -1013,9 +1187,19 @@ def _reads(
     return audience["type"] == "group" and (dep, audience["id"]) in grants
 
 
+def _kinds_held(session: Session, user: User, kinds: set[str]) -> set[str]:
+    """Kinds dont l'acteur détient le privilège (`privilege_for_kind`) : un appel par privilège
+    distinct, pas par objet."""
+    held = {p for p in {privilege_for_kind(k) for k in kinds} if has_privilege(session, user, p)}
+    return {k for k in kinds if privilege_for_kind(k) in held}
+
+
 def _shareable(session: Session, user: User, graph: Graph, deps: list[NodeKey]) -> set[NodeKey]:
-    """Dépendances dont l'acteur peut gérer le partage (decide, une requête de rôles par type)."""
+    """Dépendances dont l'acteur peut gérer le partage : decide(share) (une requête de rôles par
+    type) ET, pour un item, le privilège de son kind — les gardes de set_sharing_service /
+    update_item_service. Une collection n'en exige pas (PUT /collections/{id}/sharing)."""
     item_ids = [i for t, i in deps if t == "item"]
+    kinds_ok = _kinds_held(session, user, {graph.kinds[d] for d in deps if d[0] == "item"})
     col_ids = [i for t, i in deps if t == "collection"]
     roles_i = roles_for_items(session, tenant_id=user.tenant_id, user_id=user.id, item_ids=item_ids)
     roles_c = roles_for_collections(
@@ -1034,7 +1218,7 @@ def _shareable(session: Session, user: User, graph: Graph, deps: list[NodeKey]) 
             is_published=published,
             roles=(roles_c if is_col else roles_i).get(dep[1], frozenset()),
             actor_is_admin=admin and is_col,
-        ):
+        ) and (is_col or graph.kinds[dep] in kinds_ok):
             out.add(dep)
     return out
 
@@ -1098,22 +1282,25 @@ def _missing_access(
     ]
 ```
 
-Dans `dependency_report`, remplacer `visited, _via = …` jusqu'au `return` exclu par :
+Dans `dependency_report`, remplacer `visited, _via, truncated = …` jusqu'au `return` exclu par :
 
 ```python
-    visited, via = _reach(graph, root, readable)
+    visited, via, truncated = _reach(graph, root, readable)
     audiences = _audiences(session, user, root[1]) if root[0] == "item" else None
     issues = _missing_access(session, user, graph, via, audiences) if audiences else []
-    issues += _unavailable(graph, root, visited, readable)
+    issues += _unavailable(graph, visited, readable)
 ```
 
 et `"sharingChecked": False` par `"sharingChecked": audiences is not None`.
 
 - [ ] **Step 4 : tests verts** — `… uv run pytest tests/test_dependencies.py tests/test_lineage.py -q --basetemp=$SCRATCH/pt-deps`. Attendu : tout vert.
 
-- [ ] **Step 5 : falsification** — dans `_reads`, remplacer `and audience["type"] != "anonymous"` par
-`and True` : `test_tenant_and_anonymous_audiences` doit échouer (la carte publique ne remonte plus pour
-l'anonyme). Restaurer.
+- [ ] **Step 5 : falsification** — (a) dans `_reads`, remplacer `and audience["type"] != "anonymous"`
+par `and True` : `test_tenant_and_anonymous_audiences` doit échouer (la carte publique ne remonte plus
+pour l'anonyme). (b) Retirer `and (is_col or graph.kinds[dep] in kinds_ok)` de `_shareable` :
+`test_grant_requires_the_kind_privilege_of_the_dependency` doit échouer. (c) Retirer la garde de
+privilège de kind de `_audiences` : `test_audiences_hidden_without_the_kind_privilege_on_root` doit
+échouer. Restaurer après chaque essai.
 
 - [ ] **Step 6 : commit**
 
@@ -1372,7 +1559,12 @@ def put_sharing(
 ```
 
 (`model_dump(mode="json")` remplace `model_dump()` dans l'audit : `expiresAt` devient une chaîne ISO,
-sérialisable en JSONB ; vérifier que `tests/test_collections_sharing*.py` restent verts.)
+sérialisable en JSONB ; vérifier que `tests/test_collections_sharing*.py` restent verts.) Aucun test
+existant n'asserte la réponse ni ce passage : ajouter à `tests/test_collections_sharing_routes.py` un
+test de non-régression REST — `PUT /v1/collections/{id}/sharing` avec un groupe à échéance
+(`expiresAt`) → 200, corps exactement `{"public": …, "groups": [{"groupId": …, "role": …}]}`, et
+dernier audit `collection.share` dont `payload["groups"][0]["expiresAt"]` est une `str` ISO (reprendre
+la fixture/client du fichier).
 
 - [ ] **Step 4 : `extra_payload` de publication** — dans `core/app/items/service.py`,
 `update_item_service` : ajouter le paramètre `extra_payload: dict[str, object] | None = None` après
@@ -1419,6 +1611,10 @@ def update_config_by_item(
 
 (Le `...` ci-dessus désigne un **déplacement** de lignes existantes, pas du code à écrire : relire le
 corps réel après la fusion d'UX et de H, qui y ajoute peut-être une migration `schemaVersion`.)
+Emplacement : `save_config_by_item` reste dans `configs/routes.py` à côté des helpers qu'il appelle
+(`_require_access`, `_validate_*`, `_update_guarded`, tous privés à ce module) ; les déplacer dans
+`app/configs/service.py` élargirait le diff et le conflit avec H. Si H a déjà déplacé ces helpers
+dans `service.py`, y placer `save_config_by_item` aussi (et l'importer de là en tâche 5).
 
 - [ ] **Step 6 : tests verts** —
 `… uv run pytest tests/test_write_services_deps.py tests/test_configs_if_match.py tests/test_configs_privilege_guard.py tests/test_configs_rollback_validation.py tests/test_sharing_routes.py tests/test_collections_sharing_routes.py tests/test_p14_sharing_guards.py -q --basetemp=$SCRATCH/pt-deps`. Attendu : tout vert. Si le style `/styles/vierge.json` est refusé par la validation
@@ -1451,9 +1647,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Consomme : `set_sharing_service(…, extra_payload=…)`, `get_sharing_service` (`app.items.service`, UX) ;
   `update_item_service(…, extra_payload=…)`, `set_collection_sharing_service`, `save_config_by_item`
   (tâche 4) ; `map_item_ids` (`app.configs.map_widgets`, UX) ; `widget_nodes`.
-- Produit : `apply_fixes(session: Session, user: User, root_id: str, fix_ids: list[str], *, actor_kind: str = "user", graph: Graph | None = None) -> dict`
+- Produit : `apply_fixes(session: Session, user: User, root_id: str, fix_ids: list[str], *, actor_kind: str = "user", graph: Graph | None = None, allow_broader: bool = True) -> dict`
   → `{"applied": list[str], "skipped": list[{"fixId": str, "reason": str}]}`,
-  `reason ∈ {"not_offered", "share_required", "publish_rights_required", "write_required", "rejected"}` ;
+  `reason ∈ {"not_offered", "share_required", "publish_rights_required", "write_required", "broader_not_allowed", "rejected"}`
+  (`broader_not_allowed` : seulement si `allow_broader=False`, cas du MCP sans `allowBroader`) ;
   fix `remove_reference` : `{"id": "unref:<consumer>:<ref>", "kind": "remove_reference", "broader": False, "allowed": bool, "reason": "write_required" | None}`.
 - Consommé par : tâches 6, 7, 11.
 
@@ -1612,10 +1809,58 @@ def test_remove_fix_needs_write_and_is_absent_for_data_sources(world):
         s.commit()
     assert report(world, "bob", m)["issues"][0]["fix"]["reason"] == "write_required"
     assert [i["fix"] for i in report(world, "alice", a)["issues"]] == [None]
+    # propriétaire mais sans maps.manage (Lecteur) : save_config_by_item le refuserait
+    with world["Session"]() as s:
+        own = item(s, world, "map", "Carte de Bob", valid_map("disparue"), owner="bob")
+        s.commit()
+    assert report(world, "bob", own)["issues"][0]["fix"]["reason"] == "write_required"
+
+
+@pytest.mark.parametrize("breakage", ["validation", "integrity"])
+def test_non_api_errors_reject_one_fix_and_keep_the_others(world, monkeypatch, breakage):
+    """Une config stockée antérieure au schéma strict (ValidationError) ou une course d'écriture
+    (IntegrityError) rejette CE correctif, sans 500 ni perte des correctifs déjà appliqués."""
+    with world["Session"]() as s:
+        m = item(s, world, "map", "Carte", map_config())
+        a = item(s, world, "app", "App", {
+            "kind": "app", "layout": {"type": "grid", "items": [
+                {"id": "w1", "widget": "map", "x": 0, "y": 0, "w": 1, "h": 1, "props": {"mapItemId": m}},
+                {"id": "w2", "widget": "map", "x": 1, "y": 0, "w": 1, "h": 1,
+                 "props": {"mapItemId": "disparue"}},
+            ]}})
+        share_item(s, world, a)
+        s.commit()
+    if breakage == "validation":
+        monkeypatch.setattr(dependencies, "_strip", lambda kind, data, ref: {"kind": "app", "layout": "x"})
+    else:
+        def boom(*args, **kwargs):
+            raise IntegrityError("UPDATE configs", {}, Exception("course"))
+
+        monkeypatch.setattr(dependencies, "save_config_by_item", boom)
+    grant, unref = f"grant:item:{m}:group:{world['group']}", f"unref:{a}:disparue"
+    assert apply(world, "alice", a, [grant, unref]) == {
+        "applied": [grant],
+        "skipped": [{"fixId": unref, "reason": "rejected"}],
+    }
+    assert group_ids(world, m) == {(world["group"], "viewer")}
+
+
+def test_broader_fix_is_skipped_unless_explicitly_allowed(world):
+    with world["Session"]() as s:
+        collection(s, world, "parcelles")
+        m = item(s, world, "map", "Carte", map_config("parcelles"), public=True)
+        s.commit()
+    fix = "grant:collection:parcelles:tenant"
+    with world["Session"]() as s:
+        res = dependencies.apply_fixes(s, s.get(User, world["alice"]), m, [fix], allow_broader=False)
+        s.commit()
+    assert res == {"applied": [], "skipped": [{"fixId": fix, "reason": "broader_not_allowed"}]}
+    with world["Session"]() as s:
+        assert s.get(Collection, "parcelles").is_public is False
 ```
 
 Compléter les imports en tête du fichier : `from sqlalchemy import event, select` (remplace
-`from sqlalchemy import event`). Dans `test_unavailable_reference_for_a_missing_collection`
+`from sqlalchemy import event`) et `from sqlalchemy.exc import IntegrityError`. Dans `test_unavailable_reference_for_a_missing_collection`
 (tâche 2), la carte d'alice est désormais corrigeable : remplacer
 `and rep["issues"][0]["fix"] is None` par `and rep["issues"][0]["fix"]["kind"] == "remove_reference"`.
 
@@ -1627,7 +1872,9 @@ Attendu : `AttributeError: module 'app.lineage.dependencies' has no attribute 'a
 ```python
 import copy
 
+from pydantic import ValidationError
 from sqlalchemy import and_
+from sqlalchemy.exc import IntegrityError
 
 from app.collections import repository as collections_repo
 from app.collections.sharing import set_collection_sharing_service
@@ -1672,11 +1919,14 @@ def _strip(kind: str, data: dict[str, Any], ref: str) -> dict[str, Any]:
 
 
 def _writable(session: Session, user: User, graph: Graph, item_ids: list[str]) -> set[str]:
+    """write (decide) ET privilège du kind : les gardes de save_config_by_item
+    (`_require_privilege_for_kind`)."""
     roles = roles_for_items(session, tenant_id=user.tenant_id, user_id=user.id, item_ids=item_ids)
+    kinds_ok = _kinds_held(session, user, {graph.kinds[("item", i)] for i in item_ids})
     out: set[str] = set()
     for iid in item_ids:
         owner, public, published = graph.flags[("item", iid)]
-        if decide(
+        if graph.kinds[("item", iid)] in kinds_ok and decide(
             action="write",
             kind="item",
             is_owner=owner == user.id,
@@ -1812,10 +2062,12 @@ def apply_fixes(
     *,
     actor_kind: str = "user",
     graph: Graph | None = None,
+    allow_broader: bool = True,
 ) -> dict[str, Any]:
     """Applique les correctifs ENCORE proposés à l'acteur (l'analyse est recalculée : un id forgé
     ou périmé est `not_offered`). Un savepoint par correctif ; chaque écriture passe par le service
-    de sa route (mêmes gardes, audit + `fixedFrom`). Jamais de retrait de partage."""
+    de sa route (mêmes gardes, audit + `fixedFrom`). Jamais de retrait de partage.
+    `allow_broader=False` (MCP sans `allowBroader`) saute les correctifs `broader`."""
     rep = dependency_report(session, user, ("item", root_id), graph=graph)
     offered = {i["fix"]["id"]: i for i in rep["issues"] if i["fix"] is not None}
     applied: list[str] = []
@@ -1828,29 +2080,37 @@ def apply_fixes(
         if not issue["fix"]["allowed"]:
             skipped.append({"fixId": fix_id, "reason": issue["fix"]["reason"]})
             continue
+        if issue["fix"]["broader"] and not allow_broader:
+            skipped.append({"fixId": fix_id, "reason": "broader_not_allowed"})
+            continue
         try:
             with session.begin_nested():
                 if issue["fix"]["kind"] == "grant":
                     _apply_grant(session, user, root_id, issue, actor_kind)
                 else:
                     _apply_remove(session, user, root_id, issue, actor_kind)
-        except ApiError:
+        except (ApiError, ValidationError, IntegrityError):
+            # ValidationError : config stockée antérieure au schéma strict (« stricte à l'écriture
+            # seulement ») ; IntegrityError : course d'écriture. Le savepoint annule CE correctif,
+            # les autres restent appliqués (jamais de 500 qui défait tout le lot).
             skipped.append({"fixId": fix_id, "reason": "rejected"})
             continue
         applied.append(fix_id)
     return {"applied": applied, "skipped": skipped}
 ```
 
-Relever le plafond de `test_report_uses_a_constant_number_of_queries` à `< 30` (2 requêtes de plus pour
-les correctifs de retrait ; la propriété testée reste « constant », pas la valeur exacte) et la phrase
-correspondante de la spec § 9.
+Le plafond de `test_report_uses_a_constant_number_of_queries` (déjà `< 30` depuis la tâche 3) doit
+tenir avec les 2 requêtes des correctifs de retrait ; s'il est dépassé, chercher la requête par objet
+(N+1) plutôt que relever le plafond. La spec § 9 dit déjà « < 30 ».
 
 - [ ] **Step 4 : tests verts** — `… uv run pytest tests/test_dependencies.py tests/test_write_services_deps.py tests/test_lineage.py -q --basetemp=$SCRATCH/pt-deps`. Attendu : tout vert.
 
 - [ ] **Step 5 : falsification** — dans `apply_fixes`, remplacer `offered.get(fix_id)` par un
 recalcul qui accepte tout id `grant:` forgé (`issue = offered.get(fix_id) or {"fix": {"kind": "grant", "allowed": True}, …}`) :
 `test_forged_and_not_allowed_fix_ids_are_skipped` doit échouer. Retirer aussi temporairement
-`with session.begin_nested():` : `test_each_fix_runs_in_its_own_savepoint` doit échouer. Restaurer.
+`with session.begin_nested():` : `test_each_fix_runs_in_its_own_savepoint` doit échouer. Réduire
+l'`except` à `ApiError` : `test_non_api_errors_…` doit échouer (2 cas). Retirer la garde
+`allow_broader` : `test_broader_fix_is_skipped_unless_explicitly_allowed` doit échouer. Restaurer.
 
 - [ ] **Step 6 : contrat de couches** — `cd core && uv run lint-imports` : `app.lineage` importe
 `app.collections`, `app.configs`, `app.items`, `app.sharing` (tous en dessous dans le contrat) ; attendu : vert.
@@ -1858,7 +2118,7 @@ recalcul qui accepte tout id `grant:` forgé (`issue = offered.get(fix_id) or {"
 - [ ] **Step 7 : commit**
 
 ```bash
-git add core/app/lineage/dependencies.py core/tests/test_dependencies.py docs/superpowers/specs/2026-12-07-v06-m-moteur-dependances-design.md
+git add core/app/lineage/dependencies.py core/tests/test_dependencies.py
 git commit -m "feat(core): correctifs de dépendances appliqués sous les droits de l'acteur, audités (deps)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -1956,7 +2216,7 @@ def client(w, who):
 
 def test_get_dependencies_reports_issue_and_lineage(w):
     body = client(w, "alice").get(f"/v1/items/{w['map']}/dependencies").json()
-    assert body["sharingChecked"] is True
+    assert body["sharingChecked"] is True and body["truncated"] is False
     assert [n["id"] for n in body["nodes"]] == ["parcelles"]
     (issue,) = body["issues"]
     assert issue["code"] == "missing_access" and issue["audience"]["type"] == "tenant"
@@ -2025,6 +2285,7 @@ class IssueRead(BaseModel):
 
 class DependencyReportRead(LineageRead):
     sharingChecked: bool  # faux : l'acteur ne gère pas le partage, audiences non calculées
+    truncated: bool  # analyse arrêtée à la profondeur 5 (≠ référence indisponible)
     issues: list[IssueRead]
 
 
@@ -2035,7 +2296,12 @@ class FixRequest(BaseModel):
 class SkippedFixRead(BaseModel):
     fixId: str
     reason: Literal[
-        "not_offered", "share_required", "publish_rights_required", "write_required", "rejected"
+        "not_offered",
+        "share_required",
+        "publish_rights_required",
+        "write_required",
+        "broader_not_allowed",  # MCP sans allowBroader seulement ; jamais émis par REST
+        "rejected",
     ]
 
 
@@ -2123,13 +2389,23 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 **Constats :** spec § 8.2 ; règle CLAUDE.md « MCP = module du cœur, permissions de l'utilisateur, audité ».
 
 **Files :**
-- Modify : `core/app/mcp/tools/lineage.py`, `docs/guides/mcp-outils.md` (régénéré), `docs/revue/inventaire-fonctionnalites.jsonl` (champ `mcp` de la ligne de la tâche 6)
-- Test : `core/tests/test_mcp_tools_lineage.py` (ajouts ; fixture `app_client` et `call_tool*` existants)
+- Modify : `core/app/mcp/tools/lineage.py`, `core/app/mcp/tools/write_tools.py`
+  (`DESTRUCTIVE_TOOL_NAMES` : + `fix_item_dependencies`, qui réécrit une config en retirant une
+  référence), `docs/guides/mcp-outils.md` (régénéré), `docs/revue/inventaire-fonctionnalites.jsonl`
+  (champ `mcp` de la ligne de la tâche 6)
+- Test : `core/tests/test_mcp_tools_lineage.py` (ajouts ; fixture `app_client` et `call_tool*` existants) ;
+  `core/tests/test_mcp_read_only_mode.py` (relecture B3 :
+  `test_read_only_tools_constant_matches_the_eleven_write_tools` compare `READ_ONLY_TOOLS` à un
+  ensemble **littéral exact** — y ajouter `"fix_item_dependencies"` dans le même geste, plus un test
+  de refus en lecture seule) ; `core/tests/test_mcp_annotations.py` (aucune modification : il vérifie
+  `readOnlyHint`/`destructiveHint` contre le registre, à relancer)
 
 **Interfaces :**
 - Consomme : `dependency_report`, `apply_fixes` ; `write_tool`, `resolve_actor`, `is_read_only_mode`.
 - Produit : outils `get_item_dependencies(itemId: str) -> str` (JSON) et
-  `fix_item_dependencies(itemId: str, fixIds: list[str]) -> str` (JSON `{applied, skipped}`), `actor_kind="agent"`.
+  `fix_item_dependencies(itemId: str, fixIds: list[str], allowBroader: bool = False) -> str` (JSON
+  `{applied, skipped}`), `actor_kind="agent"` ; sans `allowBroader: true`, un correctif `broader` est
+  sauté (`broader_not_allowed`, décision contrôleur 2026-12-08, spec § 10 Q15).
 
 - [ ] **Step 1 : tests rouges** — ajouter à `core/tests/test_mcp_tools_lineage.py` (la fixture crée
 `col1` privée et une carte `Carte` privée de `mockuser` qui la lit ; on rend la carte publique) :
@@ -2168,13 +2444,18 @@ def test_fix_item_dependencies_applies_and_is_a_write_tool(app_client):
     assert "fix_item_dependencies" in READ_ONLY_TOOLS  # registre des outils d'écriture
     assert "get_item_dependencies" not in READ_ONLY_TOOLS
     _make_map_public(app_client)
+    fix = "grant:collection:col1:tenant"  # broader : une collection publique l'est pour l'anonyme
     with app_client:
+        refused = call_tool(
+            app_client, "fix_item_dependencies", {"itemId": app_client.map_id, "fixIds": [fix]}
+        )
+        assert refused == {"applied": [], "skipped": [{"fixId": fix, "reason": "broader_not_allowed"}]}
         result = call_tool(
             app_client,
             "fix_item_dependencies",
-            {"itemId": app_client.map_id, "fixIds": ["grant:collection:col1:tenant"]},
+            {"itemId": app_client.map_id, "fixIds": [fix], "allowBroader": True},
         )
-        assert result == {"applied": ["grant:collection:col1:tenant"], "skipped": []}
+        assert result == {"applied": [fix], "skipped": []}
         again = call_tool(app_client, "get_item_dependencies", {"itemId": app_client.map_id})
     assert again["issues"] == []
 
@@ -2190,6 +2471,21 @@ def test_dependency_tools_refuse_an_unknown_item(app_client):
 ```
 
 Dans la fixture `app_client`, après `client.map_id = item_id`, ajouter `client.app_db_url = db_url  # type: ignore[attr-defined]`.
+
+Dans `core/tests/test_mcp_read_only_mode.py` : ajouter `"fix_item_dependencies",` à l'ensemble
+littéral de `test_read_only_tools_constant_matches_the_eleven_write_tools` (compléter son commentaire
+d'une ligne « DEPS : fix_item_dependencies ajouté dans le même geste que son garde ») et, sur le
+patron de `test_save_app_config_refuses_in_read_only_mode` :
+
+```python
+def test_fix_item_dependencies_refuses_in_read_only_mode(app_client, monkeypatch):
+    monkeypatch.setenv("CORE_READ_ONLY_MODE", "true")
+    with app_client:
+        error_text = call_tool_expecting_error(
+            app_client, "fix_item_dependencies", {"itemId": "does-not-exist", "fixIds": ["x"]}
+        )
+    assert READ_ONLY_MESSAGE in error_text
+```
 (`READ_ONLY_TOOLS` est, malgré son nom, l'alias de `WRITE_TOOL_NAMES` — cf. `app/mcp/tools/__init__.py`.)
 
 - [ ] **Step 2 : constater l'échec** — `… uv run pytest tests/test_mcp_tools_lineage.py -q --basetemp=$SCRATCH/pt-deps`. Attendu : `Unknown tool: get_item_dependencies`.
@@ -2257,13 +2553,17 @@ def register(server: FastMCP, session_factory) -> None:
 
     @server.tool(structured_output=False)
     @write_tool
-    async def fix_item_dependencies(ctx: Context, itemId: str, fixIds: list[str]) -> str:
+    async def fix_item_dependencies(
+        ctx: Context, itemId: str, fixIds: list[str], allowBroader: bool = False
+    ) -> str:
         """Apply fixes proposed by get_item_dependencies (by `fix.id`, 1 to 100), under the
         caller's own rights: grant read access to a dependency (viewer share to a group, make it
         public, publish it) or remove an unavailable reference from a map layer or a map widget.
         Never removes a share. The analysis is recomputed first: an id no longer proposed is
-        skipped with reason `not_offered`. Confirm with the user before calling (a `broader` fix
-        opens a collection to anonymous visitors). Returns {applied, skipped}."""
+        skipped with reason `not_offered`. Confirm with the user before calling. A `broader` fix
+        (it opens a collection to anonymous visitors) is skipped with reason
+        `broader_not_allowed` unless allowBroader=true, which you may only pass after the user
+        explicitly accepted that exposure. Returns {applied, skipped}."""
         if is_read_only_mode():
             raise ValueError("Mode démo : lecture seule, écritures désactivées.")
         if not 1 <= len(fixIds) <= 100:
@@ -2274,7 +2574,13 @@ def register(server: FastMCP, session_factory) -> None:
             graph = _readable_graph(session, user, ("item", itemId))
             return json.dumps(
                 dependencies.apply_fixes(
-                    session, user, itemId, fixIds, actor_kind="agent", graph=graph
+                    session,
+                    user,
+                    itemId,
+                    fixIds,
+                    actor_kind="agent",
+                    graph=graph,
+                    allow_broader=allowBroader,
                 )
             )
 ```
@@ -2282,11 +2588,15 @@ def register(server: FastMCP, session_factory) -> None:
 Vérifier l'ordre réel des décorateurs `@server.tool` / `@write_tool` dans
 `core/app/mcp/tools/sharing.py` et l'imiter (ici : `@server.tool(...)` puis `@write_tool`).
 
-- [ ] **Step 4 : tests verts** — `… uv run pytest tests/test_mcp_tools_lineage.py tests/test_mcp_write_scope.py -q --basetemp=$SCRATCH/pt-deps`.
+Dans `core/app/mcp/tools/write_tools.py`, ajouter `"fix_item_dependencies"` à
+`DESTRUCTIVE_TOOL_NAMES` (il remplace une config existante, comme `save_app_config`).
+
+- [ ] **Step 4 : tests verts** — `… uv run pytest tests/test_mcp_tools_lineage.py tests/test_mcp_write_scope.py tests/test_mcp_read_only_mode.py tests/test_mcp_annotations.py -q --basetemp=$SCRATCH/pt-deps`.
 
 - [ ] **Step 5 : catalogue MCP et inventaire** —
-`cd core && PYTHONPATH=. uv run python scripts/gen_mcp_catalog.py` (vérifier l'invocation dans l'en-tête
-du script ; il régénère `docs/guides/mcp-outils.md`), puis dans la ligne
+`cd core && PYTHONPATH=. uv run python scripts/gen_mcp_catalog.py ../docs/guides/mcp-outils.md`
+(sans argument, le script écrit sur la sortie standard ; invocation de référence :
+`tests/test_mcp_catalog_doc.py`), puis dans la ligne
 `catalogue-dependances-incoherences-et-correctifs` de l'inventaire :
 `"mcp": ["fix_item_dependencies", "get_item_dependencies"]` et ajouter
 `"core/app/mcp/tools/lineage.py"` à `preuve`. Relancer `tests/test_feature_inventory.py` et le test du
@@ -2295,8 +2605,8 @@ catalogue MCP (`grep -rln "mcp-outils" core/tests`).
 - [ ] **Step 6 : commit**
 
 ```bash
-git add core/app/mcp/tools/lineage.py core/tests/test_mcp_tools_lineage.py docs/guides/mcp-outils.md \
-  docs/revue/inventaire-fonctionnalites.jsonl
+git add core/app/mcp/tools/lineage.py core/app/mcp/tools/write_tools.py core/tests/test_mcp_tools_lineage.py \
+  core/tests/test_mcp_read_only_mode.py docs/guides/mcp-outils.md docs/revue/inventaire-fonctionnalites.jsonl
 git commit -m "feat(core): outils MCP d'analyse et de correction des dépendances (deps)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -2311,7 +2621,9 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 **Files :**
 - Modify : `shell/src/api/types.ts` (types après `Lineage`, ~l.69 ; interface `ItemClient` après `getLineage`, ~l.1032),
   `shell/src/api/partialItemClient.ts` (`ITEM_CLIENT_METHODS`, après `getLineage`),
-  `shell/src/api/domains/impact.ts`, `shell/src/api/domains/impact.hooks.ts`
+  `shell/src/api/domains/impact.ts`, `shell/src/api/domains/impact.hooks.ts`,
+  `shell/src/api/dtoParity.types.ts` (relecture B4 : `scripts/check-dto-parity.mjs`, lancé par
+  `npm run lint`, refuse tout type exporté de `types.ts` sans assertion de parité ni classement)
 - Test : `shell/src/api/domains/impact.test.ts` (créé)
 
 **Interfaces :**
@@ -2324,7 +2636,12 @@ export type DependencyFix = { id: string; kind: "grant" | "remove_reference"; br
 export type DependencyIssue = { id: string; code: "missing_access" | "unavailable_reference"; consumer: ImpactTarget;
   dependency: Impact["target"] | null; ref: string | null; audience: DependencyAudience | null;
   ownerName: string | null; fix: DependencyFix | null };
-export type DependencyReport = Lineage & { sharingChecked: boolean; issues: DependencyIssue[] };
+export type DependencyReport = Lineage & {
+  sharingChecked: boolean;
+  /** Analyse arrêtée à la profondeur 5 : à ne jamais confondre avec une référence indisponible. */
+  truncated: boolean;
+  issues: DependencyIssue[];
+};
 export type DependencyFixResult = { applied: string[]; skipped: { fixId: string; reason: string }[] };
 // ItemClient
 getDependencies(itemId: string): Promise<DependencyReport>;
@@ -2354,7 +2671,7 @@ test("DEPS : getDependencies lit GET /v1/items/{id}/dependencies", async () => {
         nodes: [],
         edges: [],
         hiddenCount: 0,
-        sharingChecked: true,
+        sharingChecked: true, truncated: false,
         issues: [],
       }),
     ),
@@ -2410,7 +2727,12 @@ export type DependencyIssue = {
   ownerName: string | null;
   fix: DependencyFix | null;
 };
-export type DependencyReport = Lineage & { sharingChecked: boolean; issues: DependencyIssue[] };
+export type DependencyReport = Lineage & {
+  sharingChecked: boolean;
+  /** Analyse arrêtée à la profondeur 5 : à ne jamais confondre avec une référence indisponible. */
+  truncated: boolean;
+  issues: DependencyIssue[];
+};
 export type DependencyFixResult = { applied: string[]; skipped: { fixId: string; reason: string }[] };
 ```
 
@@ -2508,11 +2830,29 @@ export function useApplyDependencyFixes(itemId: string) {
 `grep -rn 'queryKey: \["' shell/src/api/domains/*.hooks.ts | cut -d'"' -f2 | sort -u` ; ajuster la liste.
 Si le cliquet de clés du couloir L est fusionné, passer par sa fabrique.)
 
+`shell/src/api/dtoParity.types.ts` (types de l'OpenAPI régénérée en tâche 6) : ajouter
+`DependencyAudience`, `DependencyFix`, `DependencyFixResult`, `DependencyIssue`, `DependencyReport` à
+l'`import type { … } from "./types"` (ordre alphabétique) et, après `_LineageNode` :
+
+```ts
+// DEPS (v0.6-M) : core/app/lineage/routes.py
+export type _DependencyAudience = Received<DependencyAudience, G["AudienceRead"]>;
+export type _DependencyFix = Received<DependencyFix, G["FixRead"]>;
+export type _DependencyIssue = Received<DependencyIssue, G["IssueRead"]>;
+export type _DependencyReport = Received<DependencyReport, G["DependencyReportRead"]>;
+export type _DependencyFixResult = Received<DependencyFixResult, G["FixResultRead"]>;
+```
+
+(Si `tsc` refuse une assertion, c'est un vrai écart de forme : corriger le type TS, jamais classer
+le type en `pending` dans `scripts/dto-parity.json`.)
+
 Dans `shell/src/api/domains/items.hooks.ts`, le `onSuccess` de `useSetSharing` invalide déjà
 `["sharing"]` : y ajouter `void queryClient.invalidateQueries({ queryKey: ["dependencies"] });` (un
 partage change les incohérences — utilisé par la tâche 11).
 
-- [ ] **Step 4 : tests verts** — `npx vitest run src/api/domains/impact.test.ts src/api/partialItemClient.test.ts` ; `npx tsc --noEmit`.
+- [ ] **Step 4 : tests verts** — `npx vitest run src/api/domains/impact.test.ts src/api/partialItemClient.test.ts` ; `npx tsc --noEmit` ;
+`node scripts/check-dto-parity.mjs` (vert ; falsification : retirer la ligne `_DependencyFix` → la
+porte doit nommer `DependencyFix`, restaurer).
 Si `tsc` signale des stubs de `ItemClient` incomplets (clients partiels, mocks de tests typés
 `ItemClient`), ajouter les deux méthodes là où le compilateur l'exige (piège n°13 : aucune
 réorganisation de paquet).
@@ -2521,7 +2861,8 @@ réorganisation de paquet).
 
 ```bash
 git add shell/src/api/types.ts shell/src/api/partialItemClient.ts shell/src/api/domains/impact.ts \
-  shell/src/api/domains/impact.hooks.ts shell/src/api/domains/items.hooks.ts shell/src/api/domains/impact.test.ts
+  shell/src/api/domains/impact.hooks.ts shell/src/api/domains/items.hooks.ts shell/src/api/domains/impact.test.ts \
+  shell/src/api/dtoParity.types.ts
 git commit -m "feat(shell): ItemClient lit l'analyse des dépendances et applique ses correctifs (deps)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -2589,6 +2930,8 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
   "deps.uses": "Utilise",
   "deps.usedBy": "Utilisé par",
   "deps.flagged": "Incohérence signalée.",
+  "deps.truncated":
+    "Analyse limitée à 5 niveaux de dépendances : les éléments plus profonds ne sont pas vérifiés.",
 ```
 
 et dans `shell/src/i18n/en/automation.ts`, les mêmes clés :
@@ -2626,6 +2969,7 @@ et dans `shell/src/i18n/en/automation.ts`, les mêmes clés :
   "deps.uses": "Uses",
   "deps.usedBy": "Used by",
   "deps.flagged": "Inconsistency flagged.",
+  "deps.truncated": "Analysis limited to 5 dependency levels: deeper items are not checked.",
 ```
 
 (Vérifier le libellé réel du privilège `items.publish` dans `roles.privilege.itemsPublish` et le
@@ -2663,7 +3007,7 @@ const COL_ISSUE: DependencyIssue = {
   fix: { id: "grant:collection:c1:tenant", kind: "grant", broader: true, allowed: true, reason: null },
 };
 
-function report(issues: DependencyIssue[], sharingChecked = true): DependencyReport {
+function report(issues: DependencyIssue[], sharingChecked = true, truncated = false): DependencyReport {
   return {
     target: { type: "item", id: "a1", title: "App", resourceType: "app" },
     nodes: [
@@ -2673,6 +3017,7 @@ function report(issues: DependencyIssue[], sharingChecked = true): DependencyRep
     edges: [],
     hiddenCount: 2,
     sharingChecked,
+    truncated,
     issues,
   };
 }
@@ -2728,12 +3073,13 @@ describe("DependenciesPanel (DEPS)", () => {
   });
 
   it("liste amont/aval, compte les masqués et signale l'audience non vérifiée", async () => {
-    renderPanel({ getDependencies: vi.fn().mockResolvedValue(report([], false)) });
+    renderPanel({ getDependencies: vi.fn().mockResolvedValue(report([], false, true)) });
     const uses = await screen.findByRole("list", { name: "Utilise" });
     expect(within(uses).getByRole("link", { name: "Carte" })).toHaveAttribute("href", "/items/m1");
     expect(within(screen.getByRole("list", { name: "Utilisé par" })).getByText("Vue")).toBeInTheDocument();
     expect(screen.getByText(/2 éléments masqués/)).toBeInTheDocument();
     expect(screen.getByText(/n'est vérifié que pour les personnes/)).toBeInTheDocument();
+    expect(screen.getByText(/Analyse limitée à 5 niveaux/)).toBeInTheDocument();
   });
 });
 ```
@@ -2937,6 +3283,7 @@ export function DependenciesPanel({ itemId }: { itemId: string }) {
         {!report.sharingChecked && (
           <p className="text-xs text-ink-2">{t("deps.sharingNotChecked")}</p>
         )}
+        {report.truncated && <p className="text-xs text-ink-2">{t("deps.truncated")}</p>}
         {result && (
           <p role="status" className="text-xs text-ink-2">
             {resultText(result)}
@@ -3083,7 +3430,7 @@ const REPORT: DependencyReport = {
     { from: { type: "item", id: "b1" }, to: { type: "item", id: "a1" } },
   ],
   hiddenCount: 0,
-  sharingChecked: true,
+  sharingChecked: true, truncated: false,
   issues: [],
 };
 
@@ -3108,10 +3455,13 @@ describe("DependencyGraph (DEPS)", () => {
     );
     const user = userEvent.setup();
     await user.tab();
-    expect(screen.getByText("Parcelles")).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Parcelles" })).toHaveFocus();
     await user.tab();
-    expect(screen.getByText("Carte")).toHaveFocus();
-    expect(screen.getByText("Carte")).toHaveAccessibleDescription("Utilise : Parcelles. Utilisé par : App.");
+    const root = screen.getByRole("button", { name: "Carte" });
+    expect(root).toHaveFocus();
+    expect(root).toHaveAccessibleDescription("Utilise : Parcelles. Utilisé par : App.");
+    await user.keyboard("{Enter}"); // un bouton épingle le surlignage de ses arêtes
+    expect(root).toHaveAttribute("aria-pressed", "true");
     await user.tab();
     const app = screen.getByRole("link", { name: "App" });
     expect(app).toHaveFocus();
@@ -3144,9 +3494,11 @@ describe("DependencyGraph (DEPS)", () => {
 ```tsx
 // SPDX-License-Identifier: Apache-2.0
 // DEPS : graphe des dépendances en colonnes de profondeur (amont à gauche, item au centre, aval à
-// droite). Nœuds = liens (items) ou éléments focalisables (collections, item courant) natifs : Tab
-// les parcourt colonne par colonne, Entrée ouvre un item ; au focus, les arêtes du nœud sont
-// surlignées et aria-describedby énonce ses voisins. Arêtes en SVG décoratif (aria-hidden) : la
+// droite). Nœuds = contrôles natifs : liens (items) ou boutons (collections, item courant ; un
+// bouton épingle le surlignage de ses arêtes, aria-pressed) — jamais d'élément non interactif rendu
+// focalisable (jsx-a11y/no-noninteractive-tabindex, ruleset recommandé actif). Tab les parcourt
+// colonne par colonne, Entrée ouvre un item ; au focus, les arêtes du nœud sont surlignées et
+// aria-describedby énonce ses voisins. Arêtes en SVG décoratif (aria-hidden) : la
 // vue liste reste l'alternative textuelle complète. Pas de bibliothèque de graphe (spec § 10 Q11).
 import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -3217,6 +3569,7 @@ export function DependencyGraph({
   const box = useRef<HTMLDivElement>(null);
   const [lines, setLines] = useState<Line[]>([]);
   const [focused, setFocused] = useState<string | null>(null);
+  const [pinned, setPinned] = useState<string | null>(null);
   const titles = new Map<string, string>([[nodeKey(report.target), report.target.title]]);
   for (const n of report.nodes) titles.set(nodeKey(n), n.title);
   const types = new Map<string, string>([[nodeKey(report.target), report.target.type]]);
@@ -3272,7 +3625,7 @@ export function DependencyGraph({
     <div ref={box} className="relative overflow-x-auto py-2">
       <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full">
         {lines.map((l) => {
-          const hot = focused !== null && (l.from === focused || l.to === focused);
+          const hot = [focused, pinned].some((k) => k !== null && (l.from === k || l.to === k));
           return (
             <line
               key={`${l.from}>${l.to}`}
@@ -3314,16 +3667,18 @@ export function DependencyGraph({
                         {titles.get(k)}
                       </Link>
                     ) : (
-                      <span
-                        tabIndex={0}
+                      <button
+                        type="button"
                         data-node={k}
                         aria-describedby={descId}
+                        aria-pressed={pinned === k}
+                        onClick={() => setPinned((p) => (p === k ? null : k))}
                         onFocus={() => setFocused(k)}
                         onBlur={() => setFocused(null)}
                         className={chip(k)}
                       >
                         {titles.get(k)}
-                      </span>
+                      </button>
                     )}
                     <span id={descId} className="sr-only">
                       {description(k)}
@@ -3348,19 +3703,15 @@ export function DependencyGraph({
 (Le test attend `keys` triées : `["item:a1", "item:h1"]` — `keys.sort()` ordonne par clé, stable et
 déterministe ; l'ordre visuel par titre n'est pas exigé.)
 
-- [ ] **Step 5 : sélecteur Liste/Graphe** — dans `DependenciesPanel.tsx` : importer `useSearchParams`
-(`react-router-dom`), `Segmented` (`../../ui/kit/Segmented`) et `DependencyGraph`. Au début du
-composant (avant tout `return`, règle des hooks) :
+- [ ] **Step 5 : sélecteur Liste/Graphe** — dans `DependenciesPanel.tsx` : importer
+`useUrlSyncedState` (`../../lib/useUrlSyncedState` — SP-B9 ; il préserve `location.state`, AUD-088,
+ce qu'un `useSearchParams` direct perdrait), `Segmented` (`../../ui/kit/Segmented`) et
+`DependencyGraph`. Au début du composant (avant tout `return`, règle des hooks) :
 
 ```tsx
-  const [params, setParams] = useSearchParams();
-  const view = params.get("deps") === "graph" ? "graph" : "list";
-  const setView = (next: string) => {
-    const p = new URLSearchParams(params);
-    if (next === "graph") p.set("deps", "graph");
-    else p.delete("deps");
-    setParams(p, { replace: true });
-  };
+  const [deps, setDeps] = useUrlSyncedState<"graph">("deps", null);
+  const view = deps === "graph" ? "graph" : "list";
+  const setView = (next: string) => setDeps(next === "graph" ? "graph" : null);
 ```
 
 et remplacer les deux `<NodeList …/>` par :
@@ -3404,7 +3755,9 @@ Ajouter à `DependenciesPanel.test.tsx` :
   });
 ```
 
-- [ ] **Step 6 : tests verts** — `npx vitest run src/shell/dependencies/` ; `npx tsc --noEmit` ; `npm run lint -- src/shell/dependencies`.
+- [ ] **Step 6 : tests verts** — `npx vitest run src/shell/dependencies/` ; `npx tsc --noEmit` ;
+`npx eslint src/shell/dependencies` (pas `npm run lint -- …` : les arguments iraient à la dernière
+commande de la chaîne `lint`, pas à ESLint) — doit être vert, `jsx-a11y` compris.
 
 - [ ] **Step 7 : falsification** — retirer `aria-describedby={descId}` du `<Link>` : le test clavier
 doit échouer sur `toHaveAccessibleDescription` ; restaurer.
@@ -3434,7 +3787,8 @@ cartes et données utilisées ») et `UnsharedSource` (j13-008). `PublishDialog`
   i18n fr/en (`automation` pour `deps.suggest*` ; retrait de `share.propagate*`, `shareForm.unsharedSource`,
   `shareForm.shareSourceButton`, `shareForm.shareSourceFailed` dans leurs domaines réels — `grep -rn` les clés),
   `shell/e2e/mocks.ts` (`mockWowStarter`, l.1091-1170), `shell/e2e/wow-parcours.spec.ts` (l.18-35),
-  `shell/e2e/journeys/j14/wow.spec.ts` (si la case y est cochée)
+  `shell/e2e/journeys/j14/wow.spec.ts` (**à adapter** : il coche la case de propagation, l.59-61 sur
+  v1/ux)
 - Delete : `core/app/starter/propagation.py`, `core/tests/test_starter_propagation.py`, la route
   `post_propagate_sharing` (`core/app/starter/routes.py` l.70-76) et le schéma `PropagationReport`
   (`core/app/starter/schemas.py`), `propagateSharing` (`shell/src/api/domains/starter.ts`, type
@@ -3484,13 +3838,23 @@ const GRANT: DependencyIssue = {
   ref: null, audience: { type: "group", id: "g1", name: "Terrain" }, ownerName: "alice",
   fix: { id: "grant:item:m1:group:g1", kind: "grant", broader: false, allowed: true, reason: null },
 };
+const TENANT: DependencyIssue = {
+  ...GRANT, id: "missing_access:collection:c1:tenant",
+  dependency: { type: "collection", id: "c1", title: "Parcelles", resourceType: "collection" },
+  audience: { type: "tenant" },
+  fix: { id: "grant:collection:c1:tenant", kind: "grant", broader: true, allowed: true, reason: null },
+};
+const PUBLISH: DependencyIssue = {
+  ...GRANT, id: "missing_access:item:m1:anonymous", audience: { type: "anonymous" },
+  fix: { id: "grant:item:m1:anonymous", kind: "grant", broader: false, allowed: true, reason: null },
+};
 const REMOVE: DependencyIssue = {
   ...GRANT, id: "unavailable_reference:a1:x", code: "unavailable_reference", dependency: null, ref: "x",
   audience: null, fix: { id: "unref:item:a1:x", kind: "remove_reference", broader: false, allowed: true, reason: null },
 };
 const rep = (issues: DependencyIssue[]): DependencyReport => ({
   target: { type: "item", id: "a1", title: "App", resourceType: "app" },
-  nodes: [], edges: [], hiddenCount: 0, sharingChecked: true, issues,
+  nodes: [], edges: [], hiddenCount: 0, sharingChecked: true, truncated: false, issues,
 });
 
 function renderIt(client: object, onDone = vi.fn()) {
@@ -3520,6 +3884,26 @@ it("ne propose que les partages (jamais un retrait de référence), cochés par 
   expect(onDone).toHaveBeenCalled();
 });
 
+it("n'élargit jamais l'audience par défaut : tenant, anonyme et broader proposés décochés", async () => {
+  const client = {
+    getDependencies: vi.fn().mockResolvedValue(rep([GRANT, TENANT, PUBLISH])),
+    applyDependencyFixes: vi.fn().mockResolvedValue({ applied: [], skipped: [] }),
+  };
+  renderIt(client);
+  expect(
+    await screen.findByRole("checkbox", { name: /Partager « Carte » en lecture avec le groupe/ }),
+  ).toBeChecked();
+  const tenant = screen.getByRole("checkbox", { name: /Rendre « Parcelles » visible de tous/ });
+  expect(tenant).not.toBeChecked();
+  expect(screen.getByRole("checkbox", { name: /Publier « Carte »/ })).not.toBeChecked();
+  await userEvent.click(tenant); // élargissement délibéré, case par case
+  await userEvent.click(screen.getByRole("button", { name: "Appliquer (2)" }));
+  expect(client.applyDependencyFixes).toHaveBeenCalledWith("a1", [
+    "grant:item:m1:group:g1",
+    "grant:collection:c1:tenant",
+  ]);
+});
+
 it("ferme directement s'il n'y a rien à proposer", async () => {
   const onDone = renderIt({ getDependencies: vi.fn().mockResolvedValue(rep([REMOVE])) });
   await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
@@ -3542,15 +3926,21 @@ it("Ignorer ferme sans rien appliquer", async () => {
 // SPDX-License-Identifier: Apache-2.0
 // DEPS (D13b) : après l'enregistrement d'un partage, propose les partages des dépendances que la
 // nouvelle audience ne lit pas. Partage strict : rien n'est accordé sans clic. Seuls les correctifs
-// `grant` autorisés sont proposés ici ; un retrait de référence reste sur la page d'item.
+// `grant` autorisés sont proposés ici ; un retrait de référence reste sur la page d'item. Seuls les
+// partages de GROUPE sont pré-cochés : tout élargissement (tenant, anonyme, `broader`) doit être
+// coché délibérément (décision 2026-12-08, spec § 10 Q15, à valider par Tanguy).
 import { useEffect, useMemo, useState } from "react";
 import { useApplyDependencyFixes, useDependencies } from "../../api/hooks";
 import { Button } from "../../ui/kit/Button";
 import { Checkbox } from "../../ui/kit/Checkbox";
 import { LoadingState } from "../../ui/kit/LoadingState";
 import { t } from "../../i18n";
+import type { DependencyIssue } from "../../api/types";
 import { fixLabel, titleIndex } from "./issueText";
 import "../../i18n/domains/automation";
+
+/** Pré-coché : partage en lecture à un groupe nommé, sans effet `broader`. */
+const checkedByDefault = (i: DependencyIssue) => i.audience?.type === "group" && !i.fix?.broader;
 
 export function ShareSuggestions({ itemId, onDone }: { itemId: string; onDone: () => void }) {
   const q = useDependencies(itemId);
@@ -3562,13 +3952,15 @@ export function ShareSuggestions({ itemId, onDone }: { itemId: string; onDone: (
     () => (ready ? q.data.issues.filter((i) => i.fix?.kind === "grant" && i.fix.allowed) : []),
     [ready, q.data],
   );
-  const [unchecked, setUnchecked] = useState<Set<string>>(new Set());
+  // Cases dont l'utilisateur a inversé l'état par défaut (checkedByDefault).
+  const [toggled, setToggled] = useState<Set<string>>(new Set());
+  const isChecked = (i: DependencyIssue) => checkedByDefault(i) !== toggled.has(i.id);
   useEffect(() => {
     if (q.isError || (ready && offers.length === 0)) onDone();
   }, [q.isError, ready, offers.length, onDone]);
   if (!ready || offers.length === 0) return <LoadingState label={t("deps.loading")} />;
   const titles = titleIndex(q.data);
-  const chosen = offers.filter((i) => !unchecked.has(i.id));
+  const chosen = offers.filter(isChecked);
 
   async function submit() {
     try {
@@ -3590,11 +3982,11 @@ export function ShareSuggestions({ itemId, onDone }: { itemId: string; onDone: (
           <li key={i.id} className="flex items-start gap-2 text-sm">
             <Checkbox
               id={`sugg-${i.id}`}
-              checked={!unchecked.has(i.id)}
-              onCheckedChange={(v) =>
-                setUnchecked((prev) => {
+              checked={isChecked(i)}
+              onCheckedChange={() =>
+                setToggled((prev) => {
                   const next = new Set(prev);
-                  if (v === true) next.delete(i.id);
+                  if (next.has(i.id)) next.delete(i.id);
                   else next.add(i.id);
                   return next;
                 })
@@ -3653,7 +4045,7 @@ reste utilisé par `PublishDialog`).
 
 `ShareForm.test.tsx` : supprimer `propagateUrl`, son handler par défaut et les tests « app: propagates
 … » / « app: no propagation … » et ceux de `UnsharedSource` (`grep -n "unsharedSource\|Partager la source" `) ;
-ajouter un handler par défaut `http.get("https://core.test/v1/items/:pk/dependencies", () => HttpResponse.json({ target: { type: "item", id: "1", title: "x", resourceType: "app" }, nodes: [], edges: [], hiddenCount: 0, sharingChecked: true, issues: [] }))`
+ajouter un handler par défaut `http.get("https://core.test/v1/items/:pk/dependencies", () => HttpResponse.json({ target: { type: "item", id: "1", title: "x", resourceType: "app" }, nodes: [], edges: [], hiddenCount: 0, sharingChecked: true, truncated: false, issues: [] }))`
 (rien à proposer ⇒ `onDone` est appelé, les tests existants qui attendent `onDone` restent verts), et :
 
 ```tsx
@@ -3662,7 +4054,7 @@ test("DEPS : après Enregistrer, propose de partager une dépendance illisible p
     http.get("https://core.test/v1/items/:pk/dependencies", () =>
       HttpResponse.json({
         target: { type: "item", id: "1", title: "App", resourceType: "app" }, nodes: [], edges: [],
-        hiddenCount: 0, sharingChecked: true,
+        hiddenCount: 0, sharingChecked: true, truncated: false,
         issues: [{ id: "i1", code: "missing_access", consumer: { type: "item", id: "1" },
           dependency: { type: "item", id: "m1", title: "Carte", resourceType: "map" }, ref: null,
           audience: { type: "group", id: "g1", name: "Terrain" }, ownerName: "alice",
@@ -3700,7 +4092,7 @@ Retirer la ligne `demarrage-partage-propage` de l'inventaire.
     r.fulfill({
       json: {
         target: { type: "item", id: "dash-wow", title: "Chantiers — tableau de bord", resourceType: "dashboard" },
-        nodes: [], edges: [], hiddenCount: 0, sharingChecked: true,
+        nodes: [], edges: [], hiddenCount: 0, sharingChecked: true, truncated: false,
         issues: opts.propagated && opts.propagated.count > 0 ? [] : [
           { id: "i-map", code: "missing_access", consumer: { type: "item", id: "dash-wow" },
             dependency: { type: "item", id: "map-chantiers", title: "Chantiers", resourceType: "map" },
@@ -3725,14 +4117,17 @@ remplacer le bloc propagation/rapport/« Fermer » par :
   await expect.poll(() => propagated.count).toBe(1);
 ```
 
-Même nombre de clics qu'avant (« Fermer » devient « Appliquer (1) ») : le budget ne bouge pas.
-Adapter `journeys/j14/wow.spec.ts` de la même façon s'il référence la case.
+Un clic de moins qu'avant (la case de propagation disparaît, « Fermer » devient « Appliquer (1) ») :
+le budget « 15 au plus » tient toujours ; ajuster le décompte attendu si le test l'asserte exactement.
+`journeys/j14/wow.spec.ts` **est** à adapter de la même façon (il coche la case, l.59-61 sur v1/ux).
 
 - [ ] **Step 8 : tests verts** —
 
 ```bash
 cd shell && npx vitest run src/shell/dependencies src/shell/ShareForm.test.tsx src/api && npx tsc --noEmit
-npx playwright test e2e/wow-parcours.spec.ts e2e/sharing*.spec.ts --retries=0
+npx playwright test e2e/wow-parcours.spec.ts --retries=0
+# journeys/ est exclu de la config par défaut (testIgnore) : config dédiée
+npx playwright test --config playwright.journeys.config.ts e2e/journeys/j14/wow.spec.ts e2e/journeys/j13/sharing-ui.spec.ts --retries=0
 cd ../core && uv run pytest tests/test_starter*.py tests/test_feature_inventory.py -q
 ```
 
@@ -3807,7 +4202,7 @@ async function mockDependencies(page: Page, initial: object[]) {
           { from: { type: "item", id: "m1" }, to: { type: "collection", id: "chantiers" } },
         ],
         hiddenCount: 0,
-        sharingChecked: true,
+        sharingChecked: true, truncated: false,
         issues: state.issues,
       },
     }),
@@ -3823,7 +4218,8 @@ async function mockDependencies(page: Page, initial: object[]) {
 
 test.beforeEach(async ({ page }) => {
   await mockCore(page);
-  await mockItemDetail(page);
+  // Signature réelle : mockItemDetail(page, pk, overrides) — défauts resourceType "dataset", title "".
+  await mockItemDetail(page, "1", { resourceType: "app", title: "Alpha" });
 });
 
 test("corrige toutes les incohérences après confirmation", async ({ page }) => {
@@ -3838,7 +4234,9 @@ test("corrige toutes les incohérences après confirmation", async ({ page }) =>
   await dialog.getByRole("button", { name: "Appliquer" }).click();
   await expect(panel.getByText("Aucune incohérence de dépendances.")).toBeVisible();
   expect(state.posted).toEqual([["grant:item:m1:anonymous", "unref:item:1:zz"]]);
-  const axe = await new AxeBuilder({ page }).include("main").analyze();
+  // Audit borné au panneau : les violations connues du chrome sont gérées par les exclusions de
+  // a11y-audit.spec.ts, pas ici.
+  const axe = await new AxeBuilder({ page }).include('section[aria-labelledby="deps-title"]').analyze();
   expect(axe.violations).toEqual([]);
 });
 
@@ -3858,6 +4256,7 @@ test("propose le partage des dépendances après l'enregistrement d'un partage",
     fix: { ...PUBLISH_MAP.fix, id: "grant:item:m1:group:g1" },
   };
   const state = await mockDependencies(page, [grant]);
+  await mockSharing(page); // GET/PUT …/items/1/sharing + groupes : ni mockCore ni mockItemDetail ne les servent
   await page.goto("/items/1?panel=share");
   await page.getByRole("button", { name: "Enregistrer" }).click();
   const box = page.getByRole("checkbox", { name: "Partager « Carte chantiers » en lecture avec le groupe « Terrain »" });
@@ -3867,8 +4266,12 @@ test("propose le partage des dépendances après l'enregistrement d'un partage",
 });
 ```
 
-Vérifier dans `mocks.ts` : la route `PUT …/items/1/sharing` (mock de `mockItemDetail` ou de
-`mockCore`) et l'ouverture du partage par `?panel=share` (`grep -n "panel=share\|useUrlSyncedState" shell/src/pages/ItemDetailPage.tsx`) ;
+`mockSharing(page)` est un helper local de la spec à écrire : `GET https://core.test/v1/items/1/sharing`
+→ `{ public: false, groups: [] }`, `PUT` même URL → 204, et la liste des groupes consommée par
+`ShareForm` (`listGroups`, `shell/src/api/domains/items.ts:212` ; reprendre l'URL exacte et la forme
+d'un `Group` dans `e2e/journeys/j13/sharing-ui.spec.ts`) → un groupe `{ id: "g1", name: "Terrain" }`
+à cocher avant « Enregistrer » si le formulaire l'exige. Vérifier aussi l'ouverture du partage par
+`?panel=share` (`grep -n "panel=share\|useUrlSyncedState" shell/src/pages/ItemDetailPage.tsx`) ;
 si le panneau s'ouvre autrement, passer par le menu « Actions » → « Partager » comme
 `wow-parcours.spec.ts`. Si `mockItemDetail` fournit déjà une route `…/dependencies` générique,
 déclarer `mockDependencies` après (Playwright : la dernière route déclarée gagne).
@@ -3900,9 +4303,13 @@ couloir n'est pas fusionné dans `dev` (le contrôleur de fusion l'ajoute, une l
 
 ```bash
 cd core && uv run ruff check . && uv run ruff format --check . && uv run lint-imports
-uv run mypy --strict app/lineage   # + le cliquet .mypy-baseline.json s'il existe : ne pas le dégrader
+# app/lineage n'est pas dans le périmètre --strict de la CI : la porte réelle est le cliquet par
+# fichier (ci.yml, AUD-125). dependencies.py et collections/sharing.py sont neufs : toute erreur y est
+# une régression — les typer complètement.
+(uv run mypy app/ || true) | uv run python scripts/mypy_ratchet.py .mypy-baseline.json
 uv run pytest tests/test_lineage.py tests/test_dependencies.py tests/test_write_services_deps.py \
   tests/test_dependencies_routes.py tests/test_mcp_tools_lineage.py tests/test_feature_inventory.py \
+  tests/test_mcp_read_only_mode.py tests/test_mcp_annotations.py tests/test_mcp_catalog_doc.py \
   tests/test_configs_if_match.py tests/test_sharing_routes.py tests/test_collections_sharing_routes.py -q
 PYTHONPATH=. uv run python scripts/feature_health_cli.py --repo .. --write
 cd ../shell && npm run lint && npm run format:check && npx tsc --noEmit
@@ -3956,6 +4363,15 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 par conception (lecture de l'app via le jeton) ; la garde de suppression d'une carte référencée par
 une app (v1/ux) couvre la création de références cassées par suppression — DEPS ne détecte que celles
 qui existent déjà ou viennent d'un retrait de partage.
+
+**Choix de la relecture du 2026-12-08 (`.superpowers/sdd/v1-deps-plan-review.md`) :**
+- doublons « groupe » + « tenant » sur une même dépendance (racine publique ET partagée à un groupe) :
+  **conservés** — le correctif tenant n'étant plus pré-coché (Q15), le partage au groupe reste
+  l'option étroite proposée par défaut ;
+- ordre des incohérences : `missing_access` (ordre de parcours, puis audience) puis
+  `unavailable_reference` (ordre de parcours, puis id) — stable ; la spec § 8.1 est alignée (pas de
+  tri par titre) ;
+- `save_config_by_item` reste dans `configs/routes.py` (helpers privés au module ; cf. tâche 4).
 
 **Reportés (REV ouvertes en tâche 13) :** contrôle avant publication dans `PublishDialog` ;
 alignement des échéances de partage ; pages de détail de collection (le shell n'en a pas : nœuds
