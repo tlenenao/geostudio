@@ -45,6 +45,7 @@ export const fr = {
   "docTitle.adminCopilot": "IA et consommation",
   "docTitle.kitGallery": "Galerie du kit",
   "docTitle.activity": "Activité",
+  "docTitle.data": "Données",
   "docTitle.settings": "Paramètres",
   "docTitle.app": "Application",
   "docTitle.embed": "Contenu intégré",
@@ -245,6 +246,7 @@ export const fr = {
   // routes.tsx — messages d'accès refusé (RequirePrivilege) et d'échec
   // d'ouverture d'item (distinct de locked.* : garde de route entière, pas
   // une action sur un item déjà ouvert)
+  "routes.dataOnly": "Réservé aux comptes qui consultent les données.",
   "routes.analystOnly": "Accès réservé aux analystes.",
   "routes.automationOnly": "Accès réservé à l'automatisation (privilège automation.manage requis).",
   "routes.visualQueryOnly":

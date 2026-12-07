@@ -38,6 +38,7 @@ import { PublicCatalogPage } from "../pages/PublicCatalogPage";
 // protégées) et un second autour du retour de AppRoutes() pour les 4 routes
 // hors layout protégé (cf. plus bas) : React affiche le fallback pour
 // n'importe quel enfant suspendu, pas seulement le premier rendu.
+const DataPage = lazy(() => import("../pages/DataPage").then((m) => ({ default: m.DataPage })));
 const CatalogPage = lazy(() =>
   import("../pages/CatalogPage").then((m) => ({ default: m.CatalogPage })),
 );
@@ -273,6 +274,14 @@ function routeElements() {
     <>
       <Route element={<ProtectedLayout />}>
         <Route path="/" element={<CatalogRoute />} />
+        <Route
+          path="/data"
+          element={
+            <RequirePrivilege privilege="data.view" deniedMessage={t("routes.dataOnly")}>
+              <DataPage />
+            </RequirePrivilege>
+          }
+        />
         <Route path="/items/:pk" element={<ItemDetailRoute />} />
         <Route path="/bookmarks" element={<Navigate to="/?tab=views" replace />} />
         <Route path="/reports" element={<Navigate to="/?tab=reports" replace />} />

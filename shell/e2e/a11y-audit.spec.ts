@@ -210,6 +210,13 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     await runAxeAudit(page, "SqlLabPage");
   });
 
+  test("DataPage (espace Données)", async ({ page }) => {
+    await mockCore(page);
+    await page.goto("/data");
+    await expect(page.getByRole("heading", { level: 1, name: "Données" })).toBeVisible();
+    await runAxeAudit(page, "DataPage");
+  });
+
   test("SitePublicPage (page publique, hors authentification)", async ({ page }) => {
     await mockCore(page);
     // Consultation publique directe — pas de flux création+publication

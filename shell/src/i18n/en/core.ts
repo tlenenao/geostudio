@@ -36,6 +36,7 @@ export const coreEn: Record<keyof typeof fr, string> = {
   "docTitle.adminCopilot": "AI and usage",
   "docTitle.kitGallery": "Kit gallery",
   "docTitle.activity": "Activity",
+  "docTitle.data": "Data",
   "docTitle.settings": "Settings",
   "docTitle.app": "App",
   "docTitle.embed": "Embedded content",
@@ -207,6 +208,7 @@ export const coreEn: Record<keyof typeof fr, string> = {
   "compliance.purgeFailed": "The purge failed: {error}. The tenant data is intact; you can retry.",
   "errors.retryAfter": "Try again in {seconds} s.",
 
+  "routes.dataOnly": "Reserved to accounts that can view data.",
   "routes.analystOnly": "Access restricted to analysts.",
   "routes.automationOnly":
     "Access restricted to automation (automation.manage privilege required).",

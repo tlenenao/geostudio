@@ -74,11 +74,14 @@ export function CatalogPage({
   fixedType,
   openError,
   tabs,
+  hideHeading,
 }: {
   onOpenItem: (pk: string, type: ResourceType, item?: Item) => void;
   fixedType?: ResourceType;
   openError?: string;
   tabs?: ReactNode;
+  /** La page hôte porte son propre h1. */
+  hideHeading?: boolean;
 }) {
   const [q, setQ] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
@@ -342,7 +345,7 @@ export function CatalogPage({
           content: (
             <div className="flex h-full flex-col gap-4 overflow-y-auto p-6">
               {tabs}
-              <h1 className="sr-only">{t(viewHeadingKey)}</h1>
+              {!hideHeading && <h1 className="sr-only">{t(viewHeadingKey)}</h1>}
               {/* P33.17 : nombre de résultats / état vide annoncé à chaque
                   changement de filtre (région polie, hors écran). */}
               <p role="status" className="sr-only">

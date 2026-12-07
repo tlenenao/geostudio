@@ -8,6 +8,7 @@ import { t, type MessageKey } from "../i18n";
 // avant la route publique `/apps/:pk/:pageId?`).
 const ROUTE_TITLES: [path: string, key: MessageKey][] = [
   ["/", "docTitle.catalog"],
+  ["/data", "docTitle.data"],
   ["/items/:pk", "docTitle.item"],
   ["/bookmarks", "docTitle.bookmarks"],
   ["/maps/:pk", "docTitle.map"],
