@@ -52,6 +52,28 @@ import type {
   UsageResourceStat,
   UsageSummary,
   UsageTask,
+  ActionMessage,
+  AppLayout,
+  AtlasConfig,
+  AttachmentSummary,
+  BookmarkPayload,
+  ClusterConfig,
+  CollectionColumnProfile,
+  CollectionProfile,
+  CollectionRelation,
+  DatasetColumnMeta,
+  HarvestSourceCreateInput,
+  HarvestSourcePatchInput,
+  MapTerrainConfig,
+  MapTimePlayerConfig,
+  MapViewport,
+  Page,
+  PipelineNode,
+  PopupConfig,
+  PopupField,
+  SecretSummary,
+  TenantBasemapOut,
+  WidgetItem,
 } from "./types";
 
 type G = components["schemas"];
@@ -107,3 +129,36 @@ export type _PipelineEdge = Received<PipelineEdge, G["PipelineEdge"]>;
 export type _PipelineParameter = Received<PipelineParameter, G["PipelineParameter"]>;
 export type _PipelineRefreshPolicy = Received<PipelineRefreshPolicy, G["PipelineRefreshPolicy"]>;
 export type _PipelineRetryPolicy = Received<PipelineRetryPolicy, G["PipelineRetryPolicy"]>;
+// Lot 2 (données, automatisation, documents de config)
+export type _CollectionProfile = Received<CollectionProfile, G["CollectionProfileResponse"]>;
+export type _CollectionColumnProfile = Received<CollectionColumnProfile, G["ColumnProfile"]>;
+export type _CollectionRelation = Received<CollectionRelation, G["RelationOut"]>;
+export type _AttachmentSummary = Received<AttachmentSummary, G["AttachmentRead"]>;
+export type _TenantBasemapOut = Received<TenantBasemapOut, G["BasemapOut"]>;
+export type _SecretSummary = Received<SecretSummary, G["ConnectorSecretOut"]>;
+export type _HarvestSourceCreateInput = Sent<HarvestSourceCreateInput, G["HarvestSourceCreate"]>;
+export type _HarvestSourcePatchInput = Sent<HarvestSourcePatchInput, G["HarvestSourcePatch"]>;
+export type _PipelineNode = Sent<PipelineNode, G["PipelineNode"]>;
+export type _BookmarkPayload = Sent<BookmarkPayload, G["BookmarkPayload"]>;
+export type _DatasetColumnMeta = Sent<DatasetColumnMeta, G["DatasetColumnMeta"]>;
+export type _PopupConfig = Sent<PopupConfig, G["PopupConfig"]>;
+export type _PopupField = Sent<PopupField, G["PopupField"]>;
+export type _ClusterConfig = Sent<ClusterConfig, G["ClusterConfig"]>;
+export type _AtlasConfig = Sent<AtlasConfig, G["AtlasConfig"]>;
+export type _MapTerrainConfig = Sent<MapTerrainConfig, G["MapTerrain"]>;
+export type _MapTimePlayerConfig = Sent<MapTimePlayerConfig, G["MapTimePlayer"]>;
+export type _MapViewport = Sent<MapViewport, G["MapView"]>;
+export type _Page = Sent<Page, G["Page"]>;
+export type _AppLayout = Sent<AppLayout, G["Layout"]>;
+export type _WidgetItem = Sent<WidgetItem, G["LayoutItem"]>;
+export type _ActionMessage = Sent<ActionMessage, G["Message"]>;
+export type _AlertConditionSent = Sent<AlertCondition, G["AlertCondition"]>;
+export type _PipelineEdgeSent = Sent<PipelineEdge, G["PipelineEdge"]>;
+export type _PipelineCanvasNoteSent = Sent<PipelineCanvasNote, G["PipelineCanvasNote"]>;
+export type _BookmarkCrossFilterEntrySent = Sent<
+  BookmarkCrossFilterEntry,
+  G["BookmarkCrossFilterEntry"]
+>;
+export type _DatasetMetricSent = Sent<DatasetMetric, G["DatasetMetric"]>;
+export type _LayerFilterClauseSent = Sent<LayerFilterClause, G["LayerFilterClause"]>;
+export type _BaseMapSent = Sent<BaseMap, G["BaseMap"]>;

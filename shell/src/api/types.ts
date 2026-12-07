@@ -744,9 +744,9 @@ export type CollectionProfile = {
   sampled: boolean;
   truncatedColumns: boolean;
   columns: CollectionColumnProfile[];
-  geometry: {
+  geometry?: {
     column: string;
-    bbox: number[] | null;
+    bbox?: number[] | null;
     types: { type: string; count: number }[];
   } | null;
   asOf?: string | null;
@@ -1552,7 +1552,7 @@ export type BookmarkCrossFilterEntry = {
   value: BookmarkCrossFilterValue;
   originSourceId: string;
   // AUD-060 : géométrie GeoJSON du cross-filter spatial.
-  geometry?: unknown;
+  geometry?: Record<string, unknown> | null;
 };
 
 export type BookmarkPayload = {
