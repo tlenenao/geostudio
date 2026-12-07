@@ -6860,9 +6860,9 @@ export interface components {
         /** TableWidgetProps */
         TableWidgetProps: {
             /** Columns */
-            columns?: {
+            columns?: (string | {
                 [key: string]: unknown;
-            }[];
+            })[];
             /**
              * Datasourceid
              * @default

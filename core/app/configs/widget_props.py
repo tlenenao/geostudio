@@ -23,6 +23,7 @@ BNum = float | ExprBinding
 BInt = int | ExprBinding
 BBool = bool | ExprBinding
 Objs = list[dict[str, Any]]
+TableColumns = list[str | dict[str, Any]]  # shell: TableColumn = string | CalculatedColumn
 
 
 class WidgetProps(BaseModel):
@@ -51,7 +52,7 @@ class ListWidgetProps(WidgetProps):
 
 class TableWidgetProps(WidgetProps):
     dataSourceId: str = ""
-    columns: Objs = Field(default_factory=list)
+    columns: TableColumns = Field(default_factory=list)
     pageSize: BInt | None = None
 
 

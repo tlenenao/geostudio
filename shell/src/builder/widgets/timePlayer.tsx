@@ -81,7 +81,7 @@ export function registerTimePlayerWidget(): void {
               onChange={(e) =>
                 onChange({
                   ...props,
-                  [f.key]: e.target.value === "" ? undefined : Number(e.target.value),
+                  [f.key]: e.target.value === "" ? undefined : Math.round(Number(e.target.value)),
                 })
               }
             />

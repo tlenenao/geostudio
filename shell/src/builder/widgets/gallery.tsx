@@ -63,7 +63,7 @@ export function registerGalleryWidget(): void {
               type="number"
               className={inputCls}
               value={String(props.limit ?? 12)}
-              onChange={(e) => set({ limit: Number(e.target.value) })}
+              onChange={(e) => set({ limit: Math.round(Number(e.target.value)) })}
             />
           </label>
           <label className={labelCls}>
@@ -72,7 +72,7 @@ export function registerGalleryWidget(): void {
               type="number"
               className={inputCls}
               value={String(props.columns ?? 3)}
-              onChange={(e) => set({ columns: Number(e.target.value) })}
+              onChange={(e) => set({ columns: Math.round(Number(e.target.value)) })}
             />
           </label>
         </div>

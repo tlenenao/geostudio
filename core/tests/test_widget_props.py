@@ -86,3 +86,9 @@ def test_templates_corpus_validates() -> None:
 def test_published_in_app_config_schema() -> None:
     schema = app_config_json_schema()
     assert "gallery" in schema["x-widgetProps"]["properties"]
+
+
+def test_table_accepts_plain_string_columns() -> None:
+    # suivi revue t11 : le shell écrit TableColumn = string | colonne calculée.
+    ok = {"id": "t", "widget": "table", "props": {"columns": ["nom", {"label": "x", "expr": "1"}]}}
+    assert widget_props_errors(ok) == []

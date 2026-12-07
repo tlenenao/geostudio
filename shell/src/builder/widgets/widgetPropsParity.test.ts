@@ -59,3 +59,13 @@ test("toute lecture `props.x` d'un fichier de widget est déclarée dans un sch�
   }
   expect([...new Set(undeclared)]).toEqual([]);
 });
+
+// Classe « type plus étroit que le shell » : `TableColumn = string | CalculatedColumn` (data.tsx)
+// exige que le schéma accepte les colonnes chaîne ; la parité de noms seule ne le voit pas.
+test("table.columns accepte les colonnes chaîne et les colonnes calculées", () => {
+  const items = (
+    comps.TableWidgetProps.properties as Record<string, { items?: { anyOf?: { type?: string }[] } }>
+  ).columns.items;
+  const kinds = (items?.anyOf ?? []).map((s) => s.type);
+  expect(kinds).toEqual(expect.arrayContaining(["string", "object"]));
+});
