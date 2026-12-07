@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: Apache-2.0
+# GEO-13 / D7b : banc agentique contre 2 fournisseurs réels (hébergé + vLLM). Manuel et
+# hebdomadaire ; sans secrets configurés, s'arrête en notice (jamais en échec).
+name: agentic-bench
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 4 * * 0"
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      BENCH_DATABASE_URL: postgresql+psycopg://gis:gis@localhost:5432/gis_bench
+      DATABASE_URL: postgresql+psycopg://gis:gis@localhost:5432/gis_bench
+      OUT_DIR: /tmp/agentic-bench
+    steps:
+      - name: Secrets présents ?
+        id: gate
+        env:
+          A_URL: ${{ secrets.BENCH_A_API_URL }}
+          A_MODEL: ${{ secrets.BENCH_A_MODEL }}
+          V_URL: ${{ secrets.BENCH_VLLM_API_URL }}
+          V_MODEL: ${{ secrets.BENCH_VLLM_MODEL }}
+        run: |
+          if [ -z "$A_URL" ] || [ -z "$A_MODEL" ] || [ -z "$V_URL" ] || [ -z "$V_MODEL" ]; then
+            echo "::notice::Banc réel non joué : BENCH_A_API_URL/MODEL et BENCH_VLLM_API_URL/MODEL requis (action propriétaire)."
+            echo "run=false" >>"$GITHUB_OUTPUT"
+          else
+            echo "run=true" >>"$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.gate.outputs.run == 'true'
+      - uses: ./.github/actions/docker-mirror
+        if: steps.gate.outputs.run == 'true'
+        with:
+          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
+          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build et démarrage PostGIS
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          docker build -t geostudio-postgis-ci:latest deploy/postgis
+          docker run -d --name ci-postgres -e POSTGRES_USER=gis -e POSTGRES_PASSWORD=gis \
+            -e POSTGRES_DB=gis_bench -p 5432:5432 geostudio-postgis-ci:latest
+          for _ in $(seq 1 30); do docker exec ci-postgres pg_isready -U gis && break; sleep 2; done
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        if: steps.gate.outputs.run == 'true'
+      - name: Migrer la base
+        if: steps.gate.outputs.run == 'true'
+        working-directory: core
+        run: uv sync && uv run alembic upgrade head
+      - name: Fournisseur hébergé
+        if: steps.gate.outputs.run == 'true'
+        env:
+          BENCH_LLM_API_URL: ${{ secrets.BENCH_A_API_URL }}
+          BENCH_LLM_MODEL: ${{ secrets.BENCH_A_MODEL }}
+          BENCH_LLM_API_KEY: ${{ secrets.BENCH_A_API_KEY }}
+        run: scripts/ci/agentic-bench.sh hosted
+      - name: vLLM
+        if: steps.gate.outputs.run == 'true'
+        env:
+          BENCH_LLM_API_URL: ${{ secrets.BENCH_VLLM_API_URL }}
+          BENCH_LLM_MODEL: ${{ secrets.BENCH_VLLM_MODEL }}
+          BENCH_LLM_API_KEY: ${{ secrets.BENCH_VLLM_API_KEY }}
+          BENCH_LLM_ALLOW_PRIVATE: ${{ vars.BENCH_VLLM_ALLOW_PRIVATE }}
+        run: scripts/ci/agentic-bench.sh vllm
+      - name: Porte ≥ 85 % sur 2 fournisseurs
+        if: steps.gate.outputs.run == 'true'
+        working-directory: core
+        run: PYTHONPATH=. uv run python scripts/agentic_bench.py report "$OUT_DIR/hosted.json" "$OUT_DIR/vllm.json" --floor 0.85 | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.gate.outputs.run == 'true'
+        with:
+          name: agentic-bench
+          path: /tmp/agentic-bench

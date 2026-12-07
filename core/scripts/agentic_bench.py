@@ -6,7 +6,8 @@ droits d'un utilisateur, puis l'état de la base est vérifié.
   #   tests/test_agentic_bench.py
   # mode réel, sur une base préparée par `alembic upgrade head` :
   BENCH_DATABASE_URL=postgresql+psycopg://… BENCH_LLM_API_URL=http://…/v1/chat/completions \\
-  BENCH_LLM_MODEL=… [BENCH_LLM_API_KEY=…] PYTHONPATH=. uv run python scripts/agentic_bench.py \\
+  BENCH_LLM_MODEL=… [BENCH_LLM_API_KEY=…] [BENCH_LLM_ALLOW_PRIVATE=1 : vLLM privé] \\
+  PYTHONPATH=. uv run python scripts/agentic_bench.py \\
       --label vllm-qwen --json $SCRATCH/bench-vllm.json --floor 0.85
   # comparaison de deux runs (porte « ≥ 85 % sur 2 fournisseurs ») :
   PYTHONPATH=. uv run python scripts/agentic_bench.py report a.json b.json --floor 0.85"""
@@ -26,6 +27,7 @@ from typing import Any
 import httpx
 from sqlalchemy import select, text
 
+from app.copilot.egress import build_guarded_async_client
 from app.copilot.llm_provider import LLMProvider, LLMTurn, OpenAICompatibleLLMProvider, ToolCall
 from app.copilot.mcp_loopback import McpLoopbackSession
 from scripts import agentic_checks
@@ -41,6 +43,8 @@ _ENV_KEYS = (
     "CORE_BASE_URL",
     "CORE_ETL_ENABLED",
     "CORE_SECRETS_MASTER_KEY",
+    "CORE_LLM_API_URL",
+    "CORE_LLM_ALLOW_PRIVATE_ENDPOINT",
 )
 SYSTEM = (
     "Tu es un agent qui opère la plateforme GeoStudio par des outils MCP, avec les droits de "
@@ -254,7 +258,11 @@ async def run_task(
 
 
 async def run_bench(
-    tasks: list[dict], provider_factory: Callable[[dict, dict], LLMProvider], *, database_url: str
+    tasks: list[dict],
+    provider_factory: Callable[[dict, dict], LLMProvider],
+    *,
+    database_url: str,
+    extra_env: dict[str, str] | None = None,
 ) -> list[TaskResult]:
     assert_disposable_database(database_url)
     saved = {k: os.environ.get(k) for k in _ENV_KEYS}
@@ -265,6 +273,7 @@ async def run_bench(
             "CORE_ENV": "development",
             "CORE_BASE_URL": "http://localhost:8200",
             "CORE_ETL_ENABLED": "true",
+            **(extra_env or {}),
         }
     )
     os.environ.setdefault("CORE_SECRETS_MASTER_KEY", "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=")
@@ -333,13 +342,26 @@ async def run_bench(
     return results
 
 
+def live_env() -> dict[str, str]:
+    """D7b : l'appel au fournisseur passe par la garde d'egress du copilote, en fournisseur
+    d'instance. Un point d'accès privé (vLLM) n'est joignable que sur opt-in explicite
+    (`BENCH_LLM_ALLOW_PRIVATE=1`) et seul le couple (hôte, port) de l'URL est admis."""
+    private = os.environ.get("BENCH_LLM_ALLOW_PRIVATE", "") in ("1", "true")
+    return {
+        "CORE_LLM_API_URL": os.environ["BENCH_LLM_API_URL"],
+        "CORE_LLM_ALLOW_PRIVATE_ENDPOINT": "true" if private else "false",
+    }
+
+
 def _live_factory() -> Callable[[dict, dict], LLMProvider]:
+    timeout = float(os.environ.get("BENCH_LLM_TIMEOUT", "180"))
     provider = OpenAICompatibleLLMProvider(
         api_url=os.environ["BENCH_LLM_API_URL"],
         api_key=os.environ.get("BENCH_LLM_API_KEY", ""),
         model=os.environ["BENCH_LLM_MODEL"],
         temperature=0.0,
-        http_client=httpx.AsyncClient(timeout=float(os.environ.get("BENCH_LLM_TIMEOUT", "180"))),
+        http_client=build_guarded_async_client(timeout, instance=True),
+        instance=True,
     )
     return lambda task, seeds: provider
 
@@ -385,7 +407,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     tasks = [t for t in load_tasks() if not args.only or t["id"] in args.only]
     results = asyncio.run(
-        run_bench(tasks, _live_factory(), database_url=os.environ["BENCH_DATABASE_URL"])
+        run_bench(
+            tasks,
+            _live_factory(),
+            database_url=os.environ["BENCH_DATABASE_URL"],
+            extra_env=live_env(),
+        )
     )
     for r in results:
         print(f"{'OK  ' if r.ok else 'FAIL'} {r.id} ({r.turns} tours, {r.seconds}s) : {r.detail}")
