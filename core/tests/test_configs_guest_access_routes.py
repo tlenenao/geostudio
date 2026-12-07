@@ -264,3 +264,52 @@ def test_authenticated_user_unaffected_by_guest_wiring(env):
     response = client.get(f"/v1/configs/by-item/{item_id}")
     assert response.status_code == 200
     assert response.json()["itemId"] == item_id
+
+
+# C1 (revue finale v0.5-F) : un widget carte à `mapItemId` sur une app/un site
+# public lit l'item `map` par cette route, sans session ni jeton invité. Seule
+# porte : can(user anonyme, "read", carte) — aucune lecture transitive via l'app
+# (D13) ; élargissement restreint à kind="map".
+
+
+def _create_config(client, kind: str) -> str:
+    bodies = {
+        "map": {
+            "kind": "map",
+            "map": {"basemap": {"style": "s"}, "view": {"center": [0, 0], "zoom": 2}},
+        },
+        "app": {"kind": "app", "dataSources": [], "layout": {"type": "grid", "items": []}},
+    }
+    created = client.post("/v1/configs", json={"title": kind, "config": bodies[kind]})
+    assert created.status_code in (200, 201), created.text
+    return created.json()["itemId"]
+
+
+def _publish(client, item_id: str) -> None:
+    from app.items.models import Item
+
+    with client.session_factory() as s:
+        s.get(Item, item_id).is_published = True
+        s.commit()
+
+
+@pytest.mark.parametrize(
+    ("kind", "published", "expected"),
+    [
+        ("map", True, 200),
+        ("map", False, 404),
+        ("app", True, 404),
+    ],
+)
+def test_anonymous_reads_only_a_published_map(env, kind, published, expected):
+    app, client = env
+    item_id = _create_config(client, kind)
+    if published:
+        _publish(client, item_id)
+    app.dependency_overrides.pop(get_current_user)
+
+    response = client.get(f"/v1/configs/by-item/{item_id}")
+
+    assert response.status_code == expected
+    if expected == 200:
+        assert response.json()["config"]["kind"] == "map"
