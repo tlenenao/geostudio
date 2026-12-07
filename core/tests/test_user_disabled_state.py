@@ -256,3 +256,52 @@ def test_disabled_creator_neither_signs_nor_triggers(hooks_db):
             triggers.poll_trigger(s, t, defer_task=lambda r, tn: None, lister=_lister(files)) == 0
         )
         assert s.scalars(select(PipelineRun)).all() == []
+
+
+def test_admin_gateway_session_dies_with_its_disabled_admin(s, monkeypatch):
+    """Revue finale sec (I3) : le forwardAuth de Grafana/TiTiler relit le compte à chaque
+    sous-requête ; un cookie encore valide d'un admin désactivé est refusé."""
+    from app.admin_tools.routes import verify_admin_tool_session
+    from app.admin_tools.tokens import mint_session_token
+    from app.settings import get_settings
+
+    monkeypatch.setenv("CORE_ADMIN_TOOLS_TOKEN_SECRET", "s" * 32)
+    get_settings.cache_clear()
+    u = _user(s, "a", admin=True)
+    s.flush()
+    cookie = mint_session_token(sub=u.id)
+    resp = verify_admin_tool_session(gs_admin_session=cookie, session=s)
+    assert resp.status_code == 200  # contrôle positif
+    _disable(u)
+    s.flush()
+    with pytest.raises(HTTPException) as exc:
+        verify_admin_tool_session(gs_admin_session=cookie, session=s)
+    assert exc.value.status_code == 403
+    assert "revoked" in exc.value.detail
+
+
+def test_queued_data_export_of_a_disabled_requester_is_refused(s, core_db, tmp_path):
+    """Revue finale sec (I3) : un export déjà en file ne lit plus rien une fois son
+    demandeur désactivé (la collection absente sert de contrôle positif : l'actif passe
+    la garde et échoue plus loin)."""
+    from types import SimpleNamespace
+
+    from app.dataexport.jobs import _build_file
+
+    # Sub dédié : ce test COMMITTE un compte désactivé (core_db ne vide qu'en début de test,
+    # un « a » désactivé casserait les fichiers suivants sur pg_engine).
+    u = _user(s, "export-requester-disabled", admin=True)
+    s.commit()
+    engine = make_engine(core_db)
+    factory = make_session_factory(engine)
+    job = SimpleNamespace(
+        requested_by=u.id, tenant_id=s.tenant_id, collection_id="absente", format="csv",
+        query={}, masked=False,
+    )  # fmt: skip
+    with pytest.raises(LookupError, match="collection not found"):  # contrôle positif
+        _build_file(factory, job, tmp_path)
+    _disable(u)
+    s.commit()
+    with pytest.raises(LookupError, match="requesting user not found"):
+        _build_file(factory, job, tmp_path)
+    engine.dispose()
