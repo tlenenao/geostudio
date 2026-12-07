@@ -277,6 +277,7 @@ terrain_tile_service_busy
 terrain_tile_service_error
 terrain_tile_service_unavailable
 this_account_has_been_erased
+this_account_is_disabled
 this_collection_does_not_accept_attachments
 thumbnail_too_large
 tile_aggregation_timed_out

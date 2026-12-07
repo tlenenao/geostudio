@@ -111,6 +111,8 @@ def get_or_create_user(
             if user is None:
                 raise
     if not just_created:
+        if user.disabled_at is not None:  # SEC-05 : aussi l'identité MCP (même fonction)
+            raise ApiError(403, ErrorCode.THIS_ACCOUNT_IS_DISABLED, "this account is disabled")
         user.username = username
         user.email = email
         user.first_name = first_name

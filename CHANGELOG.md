@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Disabled account state** (SEC-05, migration 0230): `users.disabled_at`/`disabled_source` and
+  `User.is_active`. A disabled account is refused by OIDC/MCP login (403 `this_account_is_disabled`),
+  API keys, export tokens, share links it created, scheduled runs, outbound webhooks/triggers and alerts,
+  and no longer counts for the last-administrator guard.
+
 ### Breaking changes
 
 - **New accounts are Reader by default** (SEC-06, D3). Accounts created at first OIDC login

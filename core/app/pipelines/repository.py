@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import croniter
-from sqlalchemy import case, delete, func, select, update
+from sqlalchemy import case, delete, func, or_, select, update
 from sqlalchemy.orm import Session, aliased
 
 from app.audit.models import AuditLog
@@ -521,12 +521,15 @@ def list_due_pipelines(session: Session, *, now: datetime | None = None) -> list
         and config.pipeline.refreshPolicy.enabled
     ]
     if candidates:
-        # AUD-084 : un propriétaire anonymisé (RGPD) ne fait plus tourner de run planifié.
+        # AUD-084, SEC-05 : propriétaire anonymisé (RGPD) ou désactivé = plus de run planifié.
         erased = set(
             session.scalars(
                 select(Item.id)
                 .join(User, User.id == Item.owner_id)
-                .where(Item.id.in_([c[0] for c in candidates]), User.erased_at.is_not(None))
+                .where(
+                    Item.id.in_([c[0] for c in candidates]),
+                    or_(User.erased_at.is_not(None), User.disabled_at.is_not(None)),
+                )
             )
         )
         candidates = [c for c in candidates if c[0] not in erased]

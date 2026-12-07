@@ -155,7 +155,7 @@ def authenticate(session: Session, *, token: str, tenant_id: str) -> User | None
     if key.tenant_id != tenant_id or key.revoked_at is not None or key.expires_at <= now:
         return None
     user = session.get(User, key.created_by)
-    if user is None or user.erased_at is not None:
+    if user is None or not user.is_active:  # AUD-094, SEC-05
         return None
     if key.last_used_at is None or now - key.last_used_at >= USE_AUDIT_INTERVAL:
         _record_use(

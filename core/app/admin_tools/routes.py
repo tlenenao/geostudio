@@ -105,6 +105,10 @@ def verify_admin_tool_session(
     # l'utilisateur à chaque appel, exactement comme le fait toute autre
     # route gardée par require_privilege/has_privilege dans ce dépôt.
     user = session.get(User, claims.sub)
-    if user is None or not has_privilege(session, user, Privilege.SETTINGS_INSTANCE_MANAGE.value):
+    if (
+        user is None
+        or not user.is_active
+        or not has_privilege(session, user, Privilege.SETTINGS_INSTANCE_MANAGE.value)
+    ):
         raise ApiError(403, ErrorCode.ADMIN_SESSION_REVOKED, "admin session revoked")
     return Response(status_code=200)

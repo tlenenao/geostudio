@@ -46,6 +46,7 @@ from app.sharing.share_links import (
     ShareLinkTokenError,
     decode_share_link_token,
 )
+from app.users.models import User
 
 
 @dataclass(frozen=True)
@@ -71,6 +72,9 @@ def resolve_guest_scope(
 ) -> GuestActor | None:
     facts = items_repo.get_access_facts(session, tenant_id=claims.tenant_id, item_id=claims.item_id)
     if facts is None:
+        return None
+    creator = session.get(User, created_by)  # SEC-05 : le lien meurt avec le compte qui l'a créé
+    if creator is None or not creator.is_active:
         return None
     # c01-005 : la délégation ne survit pas à la perte de droits du créateur
     # du lien sur l'item racine (retrait du partage, rétrogradation).

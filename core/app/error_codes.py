@@ -373,6 +373,7 @@ class ErrorCode(StrEnum):
     TERRAIN_TILE_SERVICE_ERROR = "terrain_tile_service_error"
     TERRAIN_TILE_SERVICE_UNAVAILABLE = "terrain_tile_service_unavailable"
     THIS_ACCOUNT_HAS_BEEN_ERASED = "this_account_has_been_erased"
+    THIS_ACCOUNT_IS_DISABLED = "this_account_is_disabled"
     THIS_COLLECTION_DOES_NOT_ACCEPT_ATTACHMENTS = "this_collection_does_not_accept_attachments"
     THUMBNAIL_TOO_LARGE = "thumbnail_too_large"
     TILESET3D_CONFIGS_CAN_ONLY_BE_CREATED_BY_THE_FINALIZE_TASK = (

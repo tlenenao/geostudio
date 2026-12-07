@@ -42,6 +42,10 @@ class User(Base):
     # sur ce user_id est un échec explicite, pas une double écriture
     # silencieuse) et à l'affichage admin ("compte effacé le …").
     erased_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # SEC-05 (migration 0230) : compte désactivé (route admin ou synchro Keycloak). Un compte
+    # désactivé n'agit plus par aucun canal ; `disabled_source` : admin | idp | idp_deleted.
+    disabled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    disabled_source: Mapped[str | None] = mapped_column(String(16), nullable=True)
     # AUD-115 (migration 0180) : langue (`fr`|`en`) et fuseau IANA ; NULL = défaut d'instance / UTC.
     locale: Mapped[str | None] = mapped_column(String(8), nullable=True)
     timezone: Mapped[str | None] = mapped_column(String(64), nullable=True)
@@ -51,6 +55,12 @@ class User(Base):
     # par l'instance de la session de la requête et lu par has_privilege.
     api_key_scopes = cast("frozenset[str] | None", None)
     api_key_read_only = False
+
+    @property
+    def is_active(self) -> bool:
+        """Faux pour un compte effacé (RGPD) ou désactivé (SEC-05) : seule source pour décider
+        si un compte peut encore agir."""
+        return self.erased_at is None and self.disabled_at is None
 
     def acts_as_admin(self) -> bool:
         """`is_admin` plafonné par la portée d'une clé d'API (revue SP-L2, I1) :

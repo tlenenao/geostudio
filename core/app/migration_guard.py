@@ -69,6 +69,12 @@ SEEDED_FILTER: dict[str, str] = {
 
 # révision -> (libellé, SQL de comptage) : colonnes saisies par un humain (valeur ≠ défaut).
 DROPPED_COLUMNS: dict[str, tuple[tuple[str, str], ...]] = {
+    "0230": (
+        (
+            "comptes désactivés (le downgrade les réactiverait)",
+            "SELECT count(*) FROM users WHERE disabled_at IS NOT NULL",
+        ),
+    ),
     "0033": (
         (
             "métadonnées de collection (licence, producteur, contact, généalogie)",

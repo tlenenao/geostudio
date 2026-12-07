@@ -142,7 +142,7 @@ def run_ingestion_task(job_id: str, tenant_id: str) -> None:
         if target_collection_id is not None:  # ARC-13 : ajout + rapport de rejet
             with request_scoped_session(factory) as session:
                 author = session.get(User, created_by)
-                if author is None:
+                if author is None or not author.is_active:  # SEC-05
                     raise IngestionParseError("auteur de l'import introuvable")
                 report = run_append(
                     session,

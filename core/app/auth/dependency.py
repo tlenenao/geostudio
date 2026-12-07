@@ -297,7 +297,7 @@ def _resolve_current_user(authorization: str, session: Session, *, is_read: bool
         if not is_read:
             raise ApiError(403, ErrorCode.EXPORT_TOKEN_IS_READ_ONLY, "export token is read-only")
         user = session.get(User, claims.user_id)
-        if user is None or user.erased_at is not None:  # AUD-094
+        if user is None or not user.is_active:  # AUD-094, SEC-05
             raise ApiError(401, ErrorCode.INVALID_EXPORT_TOKEN, "invalid export token")
         return user
 
