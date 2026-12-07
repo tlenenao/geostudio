@@ -426,6 +426,14 @@ export const admin = {
   "sharePanel.roleViewer": "Lecteur",
   "sharePanel.roleEditor": "Éditeur",
   "sharePanel.loadError": "Erreur de chargement.",
+  "share.propagate": "Partager aussi les cartes et données utilisées",
+  "share.propagateFailed":
+    "Le partage de l'app est enregistré, mais pas celui de ses cartes et données.",
+  "share.propagateSkipped": "{title} non partagé : {reason}",
+  "share.skipNotShareable": "vous ne pouvez pas le partager",
+  "share.skipPublishRights": "publication réservée aux éditeurs autorisés",
+  "share.skipNotFound": "introuvable",
+  "share.close": "Fermer",
   "sharePanel.shareFailed": "Échec du partage.",
   "sharePanel.roleManager": "Gestionnaire (modifie et gère le partage)",
 

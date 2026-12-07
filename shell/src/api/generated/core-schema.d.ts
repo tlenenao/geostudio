@@ -2010,6 +2010,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/items/{item_id}/sharing/propagate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Propagate Sharing */
+        post: operations["post_propagate_sharing_v1_items__item_id__sharing_propagate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/items/{item_id}/thumbnail": {
         parameters: {
             query?: never;
@@ -5935,6 +5952,22 @@ export interface components {
             /** Privilege */
             privilege: string;
         };
+        /** PropagatedTarget */
+        PropagatedTarget: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Type */
+            type: string;
+        };
+        /** PropagationReport */
+        PropagationReport: {
+            /** Shared */
+            shared: components["schemas"]["PropagatedTarget"][];
+            /** Skipped */
+            skipped: components["schemas"]["SkippedTarget"][];
+        };
         /** PurgeConfirmRequest */
         PurgeConfirmRequest: {
             /** Confirmslug */
@@ -6349,6 +6382,15 @@ export interface components {
             groups: components["schemas"]["GroupShare"][];
             /** Public */
             public: boolean;
+        };
+        /** SkippedTarget */
+        SkippedTarget: {
+            /** Id */
+            id: string;
+            /** Reason */
+            reason: string;
+            /** Type */
+            type: string;
         };
         /** SldExportBody */
         SldExportBody: {
@@ -11776,6 +11818,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_propagate_sharing_v1_items__item_id__sharing_propagate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PropagationReport"];
+                };
             };
             /** @description Validation Error */
             422: {

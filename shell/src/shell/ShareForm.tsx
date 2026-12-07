@@ -11,6 +11,7 @@ import {
   useGroupMembers,
   useRemoveGroupMember,
   useRenameGroup,
+  usePropagateSharing,
   useRevokeShareLink,
   useSetCollectionSharing,
   useSetSharing,
@@ -18,11 +19,11 @@ import {
   useSharing,
   useUserDirectory,
 } from "../api/hooks";
-import type { Group, Item, ShareLinkInfo, ShareRole } from "../api/types";
+import type { Group, Item, PropagationReport, ShareLinkInfo, ShareRole } from "../api/types";
 import { Button } from "../ui/kit/Button";
 import { ConfirmDialog } from "../ui/kit/ConfirmDialog";
 import { usePanelTrigger } from "../ui/kit/usePanelTrigger";
-import { plural, t } from "../i18n";
+import { plural, t, type MessageKey } from "../i18n";
 import { useReferencedCollectionIds } from "./referencedCollections";
 import { LoadingState } from "../ui/kit/LoadingState";
 import { formatDateTime } from "../lib/format";
@@ -31,6 +32,12 @@ import "../i18n/domains/misc";
 import { NativeSelect } from "../ui/kit/NativeSelect";
 
 const MAX_SHARE_LINK_TTL_DAYS = 30;
+
+const SKIP_REASON_KEYS: Record<string, MessageKey> = {
+  not_shareable: "share.skipNotShareable",
+  publish_rights_required: "share.skipPublishRights",
+  not_found: "share.skipNotFound",
+};
 
 // D52 : copie dans le presse-papiers pour le lien de partage et le snippet
 // embed. `navigator.clipboard.writeText` requiert un contexte sécurisé
@@ -443,6 +450,11 @@ export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) 
   const groupsQuery = gs.defaults;
   const setSharing = useSetSharing(item.pk);
   const createGroup = useCreateGroup();
+  const propagateSharing = usePropagateSharing(item.pk);
+  // UX-03 : action explicite (le partage reste strict, D13), additive, rapportée.
+  const showPropagate = ["app", "dashboard", "site"].includes(item.resourceType);
+  const [propagate, setPropagate] = useState(true);
+  const [report, setReport] = useState<PropagationReport | null>(null);
 
   const [isPublic, setIsPublic] = useState(false);
   const [roles, setRoles] = useState<Record<string, ShareRole | undefined>>({});
@@ -461,14 +473,22 @@ export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) 
 
   async function submit() {
     setSharing.reset();
+    propagateSharing.reset();
     const groups = Object.entries(roles)
       .filter(([, role]) => role)
       .map(([groupId, role]) => ({ groupId, role: role as ShareRole }));
     try {
       await setSharing.mutateAsync({ public: isPublic, groups });
+      if (showPropagate && propagate) {
+        const result = await propagateSharing.mutateAsync();
+        if (result.skipped.length > 0) {
+          setReport(result);
+          return; // le rapport reste affiché ; « Fermer » appelle onDone()
+        }
+      }
       onDone();
     } catch {
-      /* surfaced via setSharing.isError */
+      /* surfaced via setSharing.isError / propagateSharing.isError */
     }
   }
 
@@ -596,10 +616,39 @@ export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) 
 
           <ShareLinksPanel itemId={item.pk} />
 
-          {setSharing.isError && (
+          {showPropagate && (
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={propagate}
+                onChange={(e) => setPropagate(e.target.checked)}
+              />
+              {t("share.propagate")}
+            </label>
+          )}
+
+          {(setSharing.isError || propagateSharing.isError) && (
             <p role="alert" className="text-sm text-danger">
-              {t("sharePanel.shareFailed")}
+              {t(setSharing.isError ? "sharePanel.shareFailed" : "share.propagateFailed")}
             </p>
+          )}
+
+          {report && (
+            <div role="status" className="space-y-1 text-sm">
+              <ul className="list-disc pl-5">
+                {report.skipped.map((s) => (
+                  <li key={`${s.type}:${s.id}`}>
+                    {t("share.propagateSkipped", {
+                      title: s.id,
+                      reason: t(SKIP_REASON_KEYS[s.reason] ?? "share.skipNotShareable"),
+                    })}
+                  </li>
+                ))}
+              </ul>
+              <Button type="button" size="sm" onClick={onDone}>
+                {t("share.close")}
+              </Button>
+            </div>
           )}
 
           <div className="flex justify-end gap-2">

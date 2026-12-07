@@ -42,6 +42,12 @@ function Harness({ children }: { children: ReactNode }) {
   );
 }
 
+const propagateUrl = "https://core.test/v1/items/:pk/sharing/propagate";
+const emptyReport = { shared: [], skipped: [] };
+beforeEach(() => {
+  server.use(http.post(propagateUrl, () => HttpResponse.json(emptyReport)));
+});
+
 test("saves the sharing payload for a checked group", async () => {
   let body: any = null;
   server.use(
@@ -383,5 +389,90 @@ test("annuler appelle onDone sans enregistrer", async () => {
   );
   await screen.findByRole("checkbox", { name: "Groupe Équipe B" });
   await userEvent.click(screen.getByRole("button", { name: "Annuler" }));
+  expect(onDone).toHaveBeenCalled();
+});
+
+const putOk = () =>
+  http.put("https://core.test/v1/items/:pk/sharing", () => new HttpResponse(null, { status: 204 }));
+
+test("app: propagates after the PUT when the box is checked", async () => {
+  const calls: string[] = [];
+  server.use(
+    http.put("https://core.test/v1/items/:pk/sharing", () => {
+      calls.push("put");
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.post(propagateUrl, () => {
+      calls.push("propagate");
+      return HttpResponse.json(emptyReport);
+    }),
+  );
+  const onDone = vi.fn();
+  render(
+    <Harness>
+      <ShareForm item={item} onDone={onDone} />
+    </Harness>,
+  );
+  await screen.findByRole("checkbox", { name: "Groupe Équipe B" });
+  await userEvent.click(screen.getByRole("button", { name: /enregistrer/i }));
+  await waitFor(() => expect(onDone).toHaveBeenCalled());
+  expect(calls).toEqual(["put", "propagate"]);
+});
+
+test("app: no propagation when the box is unchecked", async () => {
+  let propagated = false;
+  server.use(
+    putOk(),
+    http.post(propagateUrl, () => {
+      propagated = true;
+      return HttpResponse.json(emptyReport);
+    }),
+  );
+  const onDone = vi.fn();
+  render(
+    <Harness>
+      <ShareForm item={item} onDone={onDone} />
+    </Harness>,
+  );
+  await userEvent.click(
+    await screen.findByRole("checkbox", { name: /partager aussi les cartes/i }),
+  );
+  await userEvent.click(screen.getByRole("button", { name: /enregistrer/i }));
+  await waitFor(() => expect(onDone).toHaveBeenCalled());
+  expect(propagated).toBe(false);
+});
+
+test("map: the propagation box is absent", async () => {
+  render(
+    <Harness>
+      <ShareForm item={{ ...item, resourceType: "map" }} onDone={vi.fn()} />
+    </Harness>,
+  );
+  await screen.findByRole("checkbox", { name: "Groupe Équipe B" });
+  expect(screen.queryByRole("checkbox", { name: /partager aussi les cartes/i })).toBeNull();
+});
+
+test("app: a skipped dependency is reported and onDone waits for Fermer", async () => {
+  server.use(
+    putOk(),
+    http.post(propagateUrl, () =>
+      HttpResponse.json({
+        shared: [],
+        skipped: [{ type: "item", id: "m1", reason: "not_shareable" }],
+      }),
+    ),
+  );
+  const onDone = vi.fn();
+  render(
+    <Harness>
+      <ShareForm item={item} onDone={onDone} />
+    </Harness>,
+  );
+  await userEvent.click(await screen.findByRole("button", { name: /enregistrer/i }));
+  expect(
+    await screen.findByText(/m1 non partagé : vous ne pouvez pas le partager/),
+  ).toBeInTheDocument();
+  expect(onDone).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "Fermer" }));
   expect(onDone).toHaveBeenCalled();
 });
