@@ -13,6 +13,11 @@ export const mapEn: Record<keyof typeof map, string> = {
   "mapCopilot.setView": "View moved",
   "mapCopilot.style": "Style applied",
   "mapCopilot.unknownOp": "Unknown operation: {op}",
+  "mapCopilot.unknownCollection": "Unknown collection: {id}",
+  "mapCopilot.invalidView": "Invalid view",
+  "mapCopilot.unknownLayer": "Unknown layer: {id}",
+  "mapCopilot.layerNotStylable": "Layer cannot be styled: {id}",
+  "mapCopilot.missingField": "Missing field",
   "mapCopilot.unknownField": "Unknown field in the collection: {field}",
   "mapCopilot.domainFailed":
     'Style applied without colors: values of "{field}" unavailable (recompute in the symbology).',

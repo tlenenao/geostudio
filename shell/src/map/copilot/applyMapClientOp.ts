@@ -16,7 +16,9 @@ export function applyMapClientOp(
     const id = String(args.collectionId ?? "");
     if (config.layers.some((l) => "collectionId" in l && l.collectionId === id)) return config;
     const layer = makeLayer(id);
-    return layer ? { ...config, layers: [...config.layers, layer] } : `Collection inconnue : ${id}`;
+    return layer
+      ? { ...config, layers: [...config.layers, layer] }
+      : t("mapCopilot.unknownCollection", { id });
   }
   if (op.op === "setMapView") {
     const center = args.center as unknown;
@@ -27,17 +29,17 @@ export function applyMapClientOp(
       !center.every((n) => typeof n === "number" && Number.isFinite(n)) ||
       !Number.isFinite(zoom)
     )
-      return "Vue invalide";
+      return t("mapCopilot.invalidView");
     return { ...config, view: { ...config.view, center: center as [number, number], zoom } };
   }
   if (op.op === "setLayerCategoricalStyle") {
     const layerId = String(args.layerId ?? "");
     const field = String(args.field ?? "");
     const layer = config.layers.find((l) => l.id === layerId);
-    if (!layer) return `Couche inconnue : ${layerId}`;
+    if (!layer) return t("mapCopilot.unknownLayer", { id: layerId });
     if (layer.kind !== "vector" && layer.kind !== "feature")
-      return `Couche non stylable : ${layerId}`;
-    if (!field) return "Champ manquant";
+      return t("mapCopilot.layerNotStylable", { id: layerId });
+    if (!field) return t("mapCopilot.missingField");
     const symbology = {
       ...layer.symbology,
       color: {
