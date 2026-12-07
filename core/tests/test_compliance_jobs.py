@@ -30,13 +30,11 @@ class _FakeS3Client:
 
 
 @pytest.fixture()
-def env(monkeypatch, tmp_path):
+def env(core_db, monkeypatch):
     monkeypatch.setenv("S3_ENDPOINT_URL", "http://minio.test")
     monkeypatch.setenv("S3_ACCESS_KEY", "test")
     monkeypatch.setenv("S3_SECRET_KEY", "test")
-    db_path = tmp_path / "compliance_jobs.sqlite3"
-    monkeypatch.setenv("DATABASE_URL", f"sqlite+pysqlite:///{db_path}")
-    engine = make_engine(f"sqlite+pysqlite:///{db_path}")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:

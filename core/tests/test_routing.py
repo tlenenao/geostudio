@@ -103,8 +103,8 @@ def _valhalla(handler, throttle=None) -> Valhalla:
 
 
 @pytest.fixture
-def api(monkeypatch, tmp_path):
-    url = f"sqlite+pysqlite:///{tmp_path / 'routing.db'}"
+def api(core_db, monkeypatch):
+    url = core_db
     monkeypatch.setenv("DATABASE_URL", url)
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.setenv("CORE_ROUTING_URL", "http://valhalla:8002")

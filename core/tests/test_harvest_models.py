@@ -7,16 +7,16 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def test_harvest_tables_are_created_by_init_db():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_harvest_tables_are_created_by_init_db(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     table_names = set(inspect(engine).get_table_names())
     assert {"harvest_sources", "harvest_records"} <= table_names
     engine.dispose()
 
 
-def test_harvest_source_and_record_round_trip():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_harvest_source_and_record_round_trip(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:

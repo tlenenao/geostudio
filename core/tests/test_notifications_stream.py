@@ -26,9 +26,9 @@ def _notify(s, tenant, user):
     )
 
 
-def test_stream_pushes_initial_unread_count_then_ends(monkeypatch):
+def test_stream_pushes_initial_unread_count_then_ends(core_db, monkeypatch):
     _fast(monkeypatch)
-    client, Session, tenant, user, other = _make_client()
+    client, Session, tenant, user, other = _make_client(core_db)
     with Session() as s:
         _notify(s, tenant, user)
         _notify(s, tenant, other)
@@ -44,10 +44,10 @@ def test_stream_requires_auth():
     assert TestClient(create_app()).get("/v1/notifications/stream").status_code in (401, 403)
 
 
-def test_stream_limits_per_user(monkeypatch):
+def test_stream_limits_per_user(core_db, monkeypatch):
     _fast(monkeypatch)
     monkeypatch.setattr(stream, "STREAM_LIFETIME_S", 60.0)
-    client, _, tenant, user, other = _make_client()
+    client, _, tenant, user, other = _make_client(core_db)
     for _ in range(stream.MAX_STREAMS_PER_USER):
         assert stream.try_acquire(tenant.id, user.id)
     res = client.get("/v1/notifications/stream")
