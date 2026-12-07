@@ -11,6 +11,7 @@ from typing import Any
 
 from sqlalchemy import func, select
 
+from app.configs import repository as configs_repo
 from app.copilot.mcp_loopback import McpLoopbackSession
 from app.items.models import Item
 from app.sharing.models import Group, ItemShare
@@ -74,6 +75,26 @@ async def item_exists(check: dict, ctx: CheckContext) -> tuple[bool, str]:
     with ctx.session_factory() as s:
         ok = _item_by_title(s, ctx, check["title"], check.get("kind")) is not None
     return ok, "ok" if ok else f"élément {check.get('kind')} {check['title']!r} absent"
+
+
+def _config_text(s, item_id: str) -> str:
+    """Config de l'item en JSON compact à clés triées (`"clé":valeur`, sans espace)."""
+    cfg = configs_repo.get_config_by_item(s, item_id)
+    if cfg is None:
+        return ""
+    dump = cfg.config.model_dump(mode="json", by_alias=True, exclude_none=True)
+    return json.dumps(dump, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+async def config_contains(check: dict, ctx: CheckContext) -> tuple[bool, str]:
+    """Le **contenu** écrit (config de l'item) contient chaque fragment JSON compact."""
+    with ctx.session_factory() as s:
+        item = _item(s, ctx, check)
+        text = _config_text(s, item.id) if item else ""
+    if not text:
+        return False, "élément ou configuration absent"
+    missing = [v for v in check["contains"] if _seed(ctx, v) not in text]
+    return not missing, "ok" if not missing else f"config sans {missing} : {text[:600]}"
 
 
 async def item_field(check: dict, ctx: CheckContext) -> tuple[bool, str]:
@@ -161,6 +182,7 @@ CHECKS: dict[str, Callable[[dict, CheckContext], Awaitable[tuple[bool, str]]]] =
     "answer_matches": answer_matches,
     "group_exists": group_exists,
     "item_exists": item_exists,
+    "config_contains": config_contains,
     "item_field": item_field,
     "item_public": item_public,
     "item_shared": item_shared,

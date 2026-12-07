@@ -14,6 +14,10 @@ disponible lors de la livraison). Ne reporter aucun chiffre qui ne vienne pas d'
 | en attente d'exécution | hébergé | — | — | action propriétaire |
 | en attente d'exécution | vLLM | — | — | action propriétaire |
 
+**Limite assumée** : le banc appelle `/mcp` directement. Le circuit de confirmation d'écriture du
+copilote (jetons HMAC de confirmation) n'est donc **pas** exercé ; il reste couvert par les tests du
+copilote, pas par ce banc.
+
 ## Procédure (propriétaire)
 
 1. **vLLM** (GPU, joignable depuis GitHub), par ex. :
@@ -31,6 +35,6 @@ disponible lors de la livraison). Ne reporter aucun chiffre qui ne vienne pas d'
 
 ## Rejouer en local
 
-Base jetable migrée (nom contenant « bench » ou « test »), puis, par fournisseur :
+Base jetable migrée (nom avec un segment « bench » ou « test » délimité par `_`), puis, par fournisseur :
 `BENCH_DATABASE_URL=… BENCH_LLM_API_URL=… BENCH_LLM_MODEL=… OUT_DIR=$SCRATCH scripts/ci/agentic-bench.sh vllm`,
 et `agentic_bench.py report a.json b.json --floor 0.85` (détails en tête du script).

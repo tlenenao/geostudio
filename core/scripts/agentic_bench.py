@@ -126,10 +126,10 @@ class TaskResult:
 def assert_disposable_database(url: str) -> None:
     """Le banc TRUNCATE tout le cœur et DROP des tables : jamais hors d'une base jetable."""
     name = url.rsplit("/", 1)[-1].split("?")[0].lower()
-    if "bench" not in name and "test" not in name:
+    if not re.search(r"(^|_)(test|bench)(_|$)", name):
         raise SystemExit(
             f"Refus : la base {name!r} n'est pas jetable "
-            "(son nom doit contenir « bench » ou « test »)."
+            "(son nom doit contenir un segment « bench » ou « test » délimité par _)."
         )
 
 
@@ -290,10 +290,14 @@ async def run_bench(
     from app.db import init_db, make_engine, make_session_factory, request_scoped_session
     from app.main import create_app
 
-    engine = make_engine(database_url)
-    init_db(engine)
-    session_factory = make_session_factory(engine)
-    app = create_app()
+    try:  # une panne avant le `try` principal ne doit pas laisser les budgets levés
+        engine = make_engine(database_url)
+        init_db(engine)
+        session_factory = make_session_factory(engine)
+        app = create_app()
+    except BaseException:
+        limiter._BUDGETS.update(saved_budgets)
+        raise
 
     def override_session():
         with request_scoped_session(session_factory) as session:

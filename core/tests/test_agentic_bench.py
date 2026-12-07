@@ -4,6 +4,7 @@ tâche réussit contre le vrai serveur MCP (porte de régression de la surface M
 trajectoire vide échoue (le checker n'est pas complaisant)."""
 
 import asyncio
+import json
 
 import pytest
 
@@ -87,7 +88,18 @@ def test_a_missing_write_step_fails_the_state_check(core_db):
 def test_bench_refuses_a_non_disposable_database_and_restores_env(core_db):
     with pytest.raises(SystemExit):
         bench.assert_disposable_database("postgresql+psycopg://u:p@h:5432/geostudio")
+    with pytest.raises(SystemExit):  # « latest » contient « test » sans être un segment
+        bench.assert_disposable_database("postgresql+psycopg://u:p@h:5432/geostudio_latest")
     bench.assert_disposable_database("postgresql+psycopg://u:p@h:5432/gs_v1_bench?x=1")
     before = dict(__import__("os").environ)
     _run(core_db, [bench.load_tasks()[0]], _scripted([0]))
     assert dict(__import__("os").environ) == before
+
+
+def test_a_write_with_wrong_content_fails_the_content_check(core_db):
+    """Falsification : l'élément existe mais son contenu (paramètre d'op) est faux."""
+    task = next(t for t in bench.load_tasks() if t["id"] == "W10")
+    script = json.loads(json.dumps(task["script"]))
+    script[0]["args"]["nodes"][1]["params"]["distance"] = 5
+    results = _run(core_db, [task], _scripted([task], script=script))
+    assert not results[0].ok and "distance" in results[0].detail
