@@ -55,7 +55,8 @@ def test_broken_table_does_not_cost_the_other_extents(tables, pg_session_factory
     with pg_session_factory() as s:
         out = table_extents(s, [_info("ext_a"), _info("ext_missing"), _info("ext_l93", 2154)])
         assert out["ext_a"] == [2.0, 3.0, 2.0, 3.0]
-        assert out["ext_missing"] == WORLD
+        assert "ext_missing" not in out  # erreur SQL hors délai : pas d'emprise (pas le monde)
+        assert bounded_table_extent(s, _info("ext_missing")) is None
         assert "ext_l93" in out
         assert s.scalar(text("SELECT 1")) == 1  # transaction saine
 
@@ -80,3 +81,34 @@ def test_timeout_falls_back_to_world_and_restores_the_delay(
         assert table_extents(s, [_info("ext_slow")]) == {"ext_slow": WORLD}
         assert s.scalar(text("SELECT 1")) == 1
         assert s.scalar(text("SELECT current_setting('statement_timeout')")) == before
+
+
+@pytest.mark.postgis
+def test_page_budget_is_shared_not_per_table(tables, pg_session_factory, monkeypatch):
+    """Horloge factice (+1 s par lecture, budget 3 s) : la requête groupée échoue (table
+    cassée), le repli consomme le reste du budget, les tables suivantes reçoivent le monde
+    sans requête supplémentaire."""
+    clock = iter(range(100))
+    monkeypatch.setattr(extent.time, "monotonic", lambda: float(next(clock)))
+    with pg_session_factory() as s:
+        out = table_extents(s, [_info("ext_missing"), _info("ext_a"), _info("ext_l93", 2154)])
+    assert out == {"ext_a": WORLD, "ext_l93": WORLD}
+
+
+def test_detail_extent_and_crs_use_the_same_srid():
+    """Détail : la bbox est calculée avec `Collection.srid`, celui du storageCrs annoncé (liste
+    idem), pas avec le SRID introspecté."""
+    from types import SimpleNamespace
+
+    from app.collections.routes import _extent_and_crs
+
+    seen = {}
+
+    def provider(session, info, tenant_id):
+        seen["srid"] = info.srid
+        return [0.0, 0.0, 1.0, 1.0]
+
+    col = SimpleNamespace(id="c", table_name="t", tenant_id="t1", geometry_column="geom", srid=2154)
+    out = _extent_and_crs(None, col, lambda s, t: _info(t, 4326), provider)
+    assert seen["srid"] == 2154
+    assert "2154" in out["storageCrs"]

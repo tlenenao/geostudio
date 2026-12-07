@@ -17,10 +17,15 @@ from app.sharing.geo_limits import geo_source
 from app.sql_ident import quote_ident
 
 # AUD-095 (jumelle de stac/extent.py) : GET /collections est lisible en anonyme et calcule un
-# ST_Extent par collection ; dépassement ou table cassée = repli sur l'emprise monde.
+# ST_Extent par collection. Délai dépassé = emprise monde (on ne sait pas, la donnée existe) ;
+# autre erreur SQL (table cassée) = pas d'emprise. Budget de délai PARTAGÉ par toute la page.
 EXTENT_STATEMENT_TIMEOUT_MS = 3_000
-EXTENT_PAGE_BUDGET_S = 10.0  # budget total du repli table par table d'une page
 WORLD = [-180.0, -90.0, 180.0, 90.0]
+_QUERY_CANCELED = "57014"
+
+
+def _timed_out(exc: DBAPIError) -> bool:
+    return getattr(exc.orig, "sqlstate", None) == _QUERY_CANCELED
 
 
 def _box_cols(srid: int | None) -> str:
@@ -31,14 +36,15 @@ def _box_cols(srid: int | None) -> str:
     return f"ST_XMin({g}), ST_YMin({g}), ST_XMax({g}), ST_YMax({g})"
 
 
-def _bounded[T](session: Session, fn: Callable[[], T]) -> T:
-    """`fn` dans un SAVEPOINT avec statement_timeout local ; lève DBAPIError (la transaction
-    reste saine, le délai d'origine est restitué)."""
+def _bounded[T](session: Session, fn: Callable[[], T], ms: int | None = None) -> T:
+    """`fn` dans un SAVEPOINT avec statement_timeout local (`ms`, défaut
+    EXTENT_STATEMENT_TIMEOUT_MS) ; lève DBAPIError (la transaction reste saine, le délai
+    d'origine est restitué)."""
     with session.begin_nested():
         previous = session.scalar(text("SELECT current_setting('statement_timeout')"))
         session.execute(
             text("SELECT set_config('statement_timeout', :ms, true)"),
-            {"ms": str(EXTENT_STATEMENT_TIMEOUT_MS)},
+            {"ms": str(max(1, ms if ms is not None else EXTENT_STATEMENT_TIMEOUT_MS))},
         )
         out = fn()
         session.execute(text("SELECT set_config('statement_timeout', :v, true)"), {"v": previous})
@@ -60,36 +66,42 @@ def table_extent(session: Session, info: TableInfo) -> list[float] | None:
     return [box[0], box[1], box[2], box[3]] if box else None
 
 
-def bounded_table_extent(session: Session, info: TableInfo) -> list[float] | None:
-    """`table_extent` borné dans le temps ; délai ou erreur SQL : emprise monde."""
+def bounded_table_extent(
+    session: Session, info: TableInfo, ms: int | None = None
+) -> list[float] | None:
+    """`table_extent` borné dans le temps ; délai : emprise monde ; autre erreur SQL : None."""
     if info.geometry_column is None:
         return None
     try:
-        return _bounded(session, lambda: table_extent(session, info))
-    except DBAPIError:
-        return WORLD
+        return _bounded(session, lambda: table_extent(session, info), ms)
+    except DBAPIError as exc:
+        return WORLD if _timed_out(exc) else None
 
 
 def table_extents(session: Session, infos) -> dict[str, list[float]]:
-    """Emprises de plusieurs tables (liste /collections : pas de N+1), en CRS84, bornées dans
-    le temps. `infos` : objets portant `table_name`, `geometry_column`, `srid`. Une seule
-    requête ; si elle échoue (délai, table cassée), repli table par table : la table fautive
-    reçoit l'emprise monde sans faire perdre celles des autres. Même calcul que `table_extent`
-    (géométrie découpée sous limite géographique)."""
+    """Emprises de plusieurs tables (liste /collections : pas de N+1), en CRS84. `infos` :
+    objets portant `table_name`, `geometry_column`, `srid`. Une seule requête ; si elle échoue
+    sur une erreur (table cassée), repli table par table : la fautive n'a pas d'emprise sans
+    faire perdre celles des autres. Pire cas borné pour toute la page : EXTENT_STATEMENT_TIMEOUT_MS
+    partagés entre la requête groupée et le repli ; budget épuisé = emprise monde. Même calcul
+    que `table_extent` (géométrie découpée sous limite géographique)."""
     infos = [i for i in infos if i.geometry_column]
     if not infos:
         return {}
+    deadline = time.monotonic() + EXTENT_STATEMENT_TIMEOUT_MS / 1000
+
+    def remaining_ms() -> int:
+        return int((deadline - time.monotonic()) * 1000)
+
     try:
-        return _bounded(session, lambda: _union(session, infos))
-    except DBAPIError:
-        pass
+        return _bounded(session, lambda: _union(session, infos), remaining_ms())
+    except DBAPIError as exc:
+        if _timed_out(exc):
+            return {i.table_name: WORLD for i in infos}
     out: dict[str, list[float]] = {}
-    deadline = time.monotonic() + EXTENT_PAGE_BUDGET_S
     for info in infos:
-        if time.monotonic() > deadline:
-            out[info.table_name] = WORLD
-            continue
-        box = bounded_table_extent(session, info)
+        left = remaining_ms()
+        box = WORLD if left <= 0 else bounded_table_extent(session, info, left)
         if box:
             out[info.table_name] = box
     return out

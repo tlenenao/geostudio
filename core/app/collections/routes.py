@@ -790,7 +790,9 @@ def _extent_and_crs(session, col, introspect, extent_provider) -> dict:
     /collections/{id} (OGC /req/core/sfc-md-items, vérifié par l'ETS Features)."""
     out: dict = {}
     try:
-        info = introspect(session, col.table_name)
+        # Emprise et crs du même SRID (`Collection.srid`, comme la liste) : la bbox CRS84 et le
+        # storageCrs annoncé ne peuvent pas diverger.
+        info = dataclasses.replace(introspect(session, col.table_name), srid=col.srid)
         bbox = extent_provider(session, info, col.tenant_id)
         # REV-367 a : OGC Features Part 2, `crs` + `storageCrs` de la collection.
         # Même source que la liste (`Collection.srid`) : les deux descriptions concordent.
