@@ -79,6 +79,8 @@ def _previous_terminal_evaluation(evaluations, *, current_evaluation_id: str):
             continue
         if evaluation.state not in _TERMINAL_STATES:
             continue
+        if evaluation.error == alerts_repo.STALE_EVALUATION_ERROR:
+            continue
         return evaluation
     return None
 

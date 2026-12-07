@@ -210,3 +210,26 @@ def test_previous_terminal_state_skips_stuck_pending_rows_after_reclaim():
         # across the reclaim must NOT count as a transition.
         transitioned = previous_state is None or previous_state != "firing"
         assert transitioned is False
+
+
+def test_previous_terminal_state_skips_an_evaluation_closed_as_stale():
+    # j09b-009 : la ligne périmée close en `error` par list_due_rules n'est pas un état
+    # réel de la règle ; firing -> (périmée) -> firing ne doit pas compter comme transition.
+    from types import SimpleNamespace
+
+    history = [
+        SimpleNamespace(id="cur", state="pending", error=None),
+        SimpleNamespace(id="old", state="error", error=alerts_repo.STALE_EVALUATION_ERROR),
+        SimpleNamespace(id="real", state="firing", error=None),
+    ]
+    assert alert_jobs._previous_terminal_state(history, current_evaluation_id="cur") == "firing"
+
+
+def test_previous_terminal_state_keeps_a_real_error():
+    from types import SimpleNamespace
+
+    history = [
+        SimpleNamespace(id="cur", state="pending", error=None),
+        SimpleNamespace(id="old", state="error", error="dataset introuvable"),
+    ]
+    assert alert_jobs._previous_terminal_state(history, current_evaluation_id="cur") == "error"
