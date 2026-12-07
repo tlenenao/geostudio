@@ -64,3 +64,18 @@ def duckdb_hog() -> None:
     import duckdb
 
     duckdb.connect().execute("CREATE TABLE t AS SELECT random() AS x FROM range(300000000)")
+
+
+def checkpoint_then_block(run_id: str, tenant_id: str) -> None:
+    """Enfant réel : un nœud terminé a laissé son point de reprise (manifest), le
+    suivant reste bloqué hors DuckDB."""
+    from app.pipelines import checkpoints, jobs
+
+    def run_then_block(*a, **k):
+        run_dir = checkpoints._run_dir(tenant_id, run_id)
+        os.makedirs(run_dir, exist_ok=True)
+        Path(run_dir, "manifest.json").write_text("{}")
+        time.sleep(3600)
+
+    jobs.run_pipeline = run_then_block
+    jobs._run_pipeline_child(run_id, tenant_id)

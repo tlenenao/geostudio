@@ -2,6 +2,7 @@
 """AUD-029 : run_pipeline_task supervise un enfant jetable ; le superviseur clôt
 un run que l'enfant n'a pas pu clore (tué, OOM, crash) — jamais de zombie."""
 
+import threading
 import time
 
 import pytest
@@ -232,3 +233,54 @@ def test_supervisor_never_overwrites_a_final_status(real_env, monkeypatch):
     pipeline_jobs.run_pipeline_task.defer(run_id=run_id, tenant_id=tenant.id)
     app.run_worker(wait=False, queues=["etl"])
     assert _run(Session, tenant, run_id).status == "succeeded"
+
+
+def _set_retry(Session, tenant, max_retries: int):
+    with Session() as s:
+        cfg = configs_repo.get_config_by_item(s, "item-1")
+        data = cfg.config.model_dump(by_alias=True)
+        data["pipeline"]["retry"] = {"max": max_retries, "backoff": "fixed", "delaySeconds": 1}
+        configs_repo.update_config(
+            s, cfg.id, BuilderConfig.model_validate(data), tenant_id=tenant.id
+        )
+        s.commit()
+
+
+def test_cancel_of_a_blocked_run_kills_it_after_grace(real_env, monkeypatch):
+    app, Session, tenant = real_env
+    _setenv(monkeypatch, "CORE_ETL_KILL_GRACE_S", "1")
+    monkeypatch.setattr(pipeline_jobs, "_run_pipeline_child", targets.blocking_pipeline_child)
+    run_id = _new_run(Session, tenant)
+
+    def cancel_once_running():
+        for _ in range(100):
+            time.sleep(0.3)
+            with Session() as s:
+                run = pipelines_repo.get_run(s, tenant_id=tenant.id, run_id=run_id)
+                if run.status == "running":
+                    pipelines_repo.request_cancel(s, run)
+                    s.commit()
+                    return
+
+    canceller = threading.Thread(target=cancel_once_running)
+    canceller.start()
+    pipeline_jobs.run_pipeline_task.defer(run_id=run_id, tenant_id=tenant.id)
+    started = time.monotonic()
+    app.run_worker(wait=False, queues=["etl"])
+    canceller.join()
+    assert _run(Session, tenant, run_id).status == "cancelled"
+    assert time.monotonic() - started < 60
+
+
+def test_killed_run_with_checkpoints_is_resumable_and_never_auto_retried(real_env, monkeypatch):
+    app, Session, tenant = real_env
+    _set_retry(Session, tenant, max_retries=2)
+    monkeypatch.setenv("CORE_PIPELINES_RUN_TIMEOUT_S", "2")
+    _setenv(monkeypatch, "CORE_ETL_KILL_GRACE_S", "1")
+    monkeypatch.setattr(pipeline_jobs, "_run_pipeline_child", targets.checkpoint_then_block)
+    run_id = _new_run(Session, tenant)
+    pipeline_jobs.run_pipeline_task.defer(run_id=run_id, tenant_id=tenant.id)
+    app.run_worker(wait=False, queues=["etl"])
+    run = _run(Session, tenant, run_id)
+    assert run.status == "failed"  # jamais "retrying" après un processus tué
+    assert run.resumable is True

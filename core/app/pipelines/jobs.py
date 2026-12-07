@@ -585,6 +585,15 @@ def _kill_message(outcome: isolation.Outcome) -> str:
 def _close_unfinished_run(
     factory, tracker: RunTracker, *, run_id: str, tenant_id: str, outcome: isolation.Outcome
 ) -> None:
+    """Clôt un run que l'enfant n'a pas pu clore.
+
+    - timeout : échec définitif, sans retry automatique (sémantique de
+      `PipelineTerminatedError`).
+    - memory/error : échec sans retry automatique, un OOM rejoué sur la même entrée se
+      reproduit ; `resumable` est posé si des points de reprise existent, « Reprendre »
+      repart des nœuds déjà terminés.
+    - aborted (annulation demandée, enfant bloqué) : `cancelled`.
+    """
     with request_scoped_session(factory) as session:
         run = pipelines_repo.get_run(session, tenant_id=tenant_id, run_id=run_id)
         if run is None or run.status not in _STILL_ACTIVE:
