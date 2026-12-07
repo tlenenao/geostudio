@@ -1,13 +1,28 @@
 # SPDX-License-Identifier: Apache-2.0
 """Lot 9 : op expérimentales (flag CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED)."""
 
+from dataclasses import replace
+
 import pytest
 
 from app.configs.schemas import PipelinePayload
+from app.pipelines.ops import contracts
 from app.pipelines.ops.contracts import EXPERIMENTAL_OPS, OPERATIONS, ops_catalog
 from app.pipelines.runtime import PipelineRuntimeError, _prepare
 
 FLAG = "CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED"
+
+
+@pytest.fixture()
+def email_is_experimental(monkeypatch):
+    """Plus aucune op n'est expérimentale en 1.0 (DATA P6) : le mécanisme reste testé sur une
+    op stable rendue expérimentale le temps du test."""
+    op = "writer.email"
+    monkeypatch.setattr(contracts, "EXPERIMENTAL_OPS", frozenset({op}))
+    monkeypatch.setitem(
+        contracts.OPERATIONS, op, replace(contracts.OPERATIONS[op], experimental=True)
+    )
+    return op
 
 
 def test_contract_flag_matches_registry():
@@ -25,16 +40,16 @@ def test_catalog_hides_experimental_ops_by_default(monkeypatch):
     assert catalog["transform.filter"]["experimental"] is False
 
 
-def test_catalog_exposes_experimental_ops_when_enabled(monkeypatch):
+def test_catalog_exposes_experimental_ops_when_enabled(monkeypatch, email_is_experimental):
     monkeypatch.setenv(FLAG, "true")
     catalog = ops_catalog()
-    assert catalog["writer.trello"]["experimental"] is True
+    assert catalog[email_is_experimental]["experimental"] is True
     assert catalog["transform.filter"]["experimental"] is False
 
 
-def test_flag_defaults_to_false_when_unset(monkeypatch):
+def test_flag_defaults_to_false_when_unset(monkeypatch, email_is_experimental):
     monkeypatch.delenv(FLAG, raising=False)
-    assert "writer.trello" not in ops_catalog()
+    assert email_is_experimental not in ops_catalog()
 
 
 def _payload(op: str) -> PipelinePayload:
@@ -66,10 +81,12 @@ def _reader_payload(op: str) -> PipelinePayload:
     )
 
 
-def test_execution_refuses_stored_experimental_node_when_flag_off(monkeypatch):
+def test_execution_refuses_stored_experimental_node_when_flag_off(
+    monkeypatch, email_is_experimental
+):
     monkeypatch.setenv(FLAG, "false")
     with pytest.raises(PipelineRuntimeError, match="Opération expérimentale désactivée"):
-        _prepare(None, None, _payload("writer.trello"), tenant_id="t", user=None, base_uri="")  # type: ignore[arg-type]
+        _prepare(None, None, _payload(email_is_experimental), tenant_id="t", user=None, base_uri="")  # type: ignore[arg-type]
 
 
 def test_prepare_refuses_op_whose_driver_is_missing(monkeypatch):

@@ -505,6 +505,10 @@ SECRET_PAYLOAD_ADAPTER: TypeAdapter[
     | MongoDbUriPayload
 ] = TypeAdapter(SecretPayload)
 
+# DATA-08 (v0.6) : kinds dont plus aucune op ne se sert. Un secret existant reste lisible et
+# supprimable (aucune donnée perdue) ; la création est refusée (422 `retired_secret_kind`).
+RETIRED_SECRET_KINDS: frozenset[str] = frozenset({"oauth2_client"})
+
 
 def _require_bucket_url(payload: Any) -> Any:
     if payload.kind in _BLOB_KIND_SCHEME and payload.bucketUrl is None:

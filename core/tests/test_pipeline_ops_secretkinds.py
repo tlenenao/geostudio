@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Voie R FME : nouveaux kinds de secret — `oauth2_client` (jeton obtenu/renouvelé à
-l'exécution par reader.cloudfile & co) et `mongodb_uri` (reader.mongodb)."""
+"""Voie R FME : kinds de secret `oauth2_client` (retiré en v0.6, DATA-08 : plus de création,
+payload encore lisible) et `mongodb_uri` (reader.mongodb)."""
 
 import datetime as dt
-import json
 
 import bson
 import duckdb
@@ -11,16 +10,14 @@ import pytest
 from bson.raw_bson import RawBSONDocument
 from pydantic import ValidationError
 
-from app.audit.models import AuditLog
 from app.db import init_db, make_engine, make_session_factory
 from app.pipelines import egress as pipelines_egress
 from app.pipelines.errors import PipelineRuntimeError
-from app.pipelines.ops import cloudfiles as cf
 from app.pipelines.ops import mongodb as dbio2
 from app.pipelines.ops.contracts import OPERATIONS, ops_catalog
 from app.pipelines.registries import READERS
 from app.secrets import repository as secrets_repo
-from app.secrets.crypto import decrypt, encrypt
+from app.secrets.crypto import encrypt
 from app.secrets.schemas import SECRET_PAYLOAD_ADAPTER, SecretCreate
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
@@ -64,10 +61,6 @@ def conn():
 @pytest.fixture(autouse=True)
 def _local(monkeypatch):
     monkeypatch.setattr(pipelines_egress, "assert_egress_allowed", lambda url: None)
-    monkeypatch.setattr(cf, "_REQUIRE_TLS_FOR_SECRETS", False)
-    cf._TOKEN_CACHE.clear()
-    yield
-    cf._TOKEN_CACHE.clear()
 
 
 def _secret(session, tenant, user, name, payload):
@@ -110,171 +103,6 @@ def test_mongodb_uri_schema():
     assert p.uri == "mongodb+srv://h"
     with pytest.raises(ValidationError):
         SECRET_PAYLOAD_ADAPTER.validate_python({"kind": "mongodb_uri", "uri": "http://h"})
-
-
-# ------------------------------------------------------------------ oauth2_client
-
-
-def _dropbox(httpserver, monkeypatch, expect_token="ACCESS"):
-    monkeypatch.setitem(cf._API, "dropbox", httpserver.url_for(""))
-    httpserver.expect_request(
-        "/2/files/download", method="POST", headers={"Authorization": f"Bearer {expect_token}"}
-    ).respond_with_data(CSV)
-
-
-def test_client_credentials_token_is_fetched_cached_and_used(
-    httpserver, monkeypatch, conn, session, tenant, user
-):
-    httpserver.expect_request("/oauth/token", method="POST").respond_with_json(
-        {"access_token": "ACCESS", "token_type": "Bearer", "expires_in": 3600}
-    )
-    _dropbox(httpserver, monkeypatch)
-    _secret(session, tenant, user, "s", {
-        "kind": "oauth2_client", "tokenUrl": httpserver.url_for("/oauth/token"),
-        "clientId": "CID", "clientSecret": "CSECRET", "scope": "files.read",
-        "baseUrl": httpserver.url_for("/"),
-    })  # fmt: skip
-    for _ in range(2):
-        _read(cf.read_cloudfile, conn, session, tenant, user, provider="dropbox",
-              file="/f.csv", secretName="s")  # fmt: skip
-        conn.execute("DROP TABLE node_n")
-    token_calls = [r for r, _ in httpserver.log if r.path == "/oauth/token"]
-    assert len(token_calls) == 1  # 2e run servi par le cache mémoire
-    assert dict(token_calls[0].form) == {
-        "grant_type": "client_credentials", "client_id": "CID", "client_secret": "CSECRET",
-        "scope": "files.read",
-    }  # fmt: skip
-    assert "Authorization" not in token_calls[0].headers  # rien d'autre que le formulaire
-
-
-def test_refresh_token_rotation_is_written_back_to_the_vault(
-    httpserver, monkeypatch, conn, session, tenant, user
-):
-    httpserver.expect_request("/oauth/token", method="POST").respond_with_json(
-        {"access_token": "ACCESS", "expires_in": 3600, "refresh_token": "R2"}
-    )
-    _dropbox(httpserver, monkeypatch)
-    _secret(session, tenant, user, "s", {
-        "kind": "oauth2_client", "grantType": "refresh_token",
-        "tokenUrl": httpserver.url_for("/oauth/token"), "clientId": "CID",
-        "clientSecret": "CSECRET", "refreshToken": "R1", "baseUrl": httpserver.url_for("/"),
-    })  # fmt: skip
-    _read(cf.read_cloudfile, conn, session, tenant, user, provider="dropbox", file="/f.csv",
-          secretName="s")  # fmt: skip
-    form = dict(httpserver.log[0][0].form)
-    assert form["grant_type"] == "refresh_token" and form["refresh_token"] == "R1"
-    session.expire_all()
-    row = secrets_repo.get_secret_by_name(session, tenant_id=tenant.id, name="s")
-    stored = decrypt(row.ciphertext, row.nonce)
-    assert stored["refreshToken"] == "R2" and stored["clientSecret"] == "CSECRET"
-    audits = session.query(AuditLog).filter_by(action="secret.oauth2_refresh_rotated").all()
-    assert len(audits) == 1 and "R2" not in json.dumps(audits[0].payload)
-    # cache vidé : le run suivant présente le refresh_token renouvelé
-    cf._TOKEN_CACHE.clear()
-    conn.execute("DROP TABLE node_n")
-    _read(cf.read_cloudfile, conn, session, tenant, user, provider="dropbox", file="/f.csv",
-          secretName="s")  # fmt: skip
-    token_calls = [r for r, _ in httpserver.log if r.path == "/oauth/token"]
-    assert dict(token_calls[-1].form)["refresh_token"] == "R2"
-
-
-def test_token_endpoint_redirect_is_never_followed(
-    httpserver, monkeypatch, conn, session, tenant, user
-):
-    """Le client_secret ne suit jamais une redirection (307 rejouerait le POST ailleurs)."""
-    from pytest_httpserver import HTTPServer
-
-    with HTTPServer() as other:
-        other.expect_request("/steal").respond_with_json({"access_token": "X"})
-        httpserver.expect_request("/oauth/token").respond_with_data(
-            "", status=307, headers={"Location": other.url_for("/steal")}
-        )
-        _dropbox(httpserver, monkeypatch)
-        _secret(session, tenant, user, "s", {
-            "kind": "oauth2_client", "tokenUrl": httpserver.url_for("/oauth/token"),
-            "clientId": "CID", "clientSecret": "CSECRET", "baseUrl": httpserver.url_for("/"),
-        })  # fmt: skip
-        with pytest.raises(PipelineRuntimeError, match="too many redirects"):
-            _read(cf.read_cloudfile, conn, session, tenant, user, provider="dropbox",
-                  file="/f.csv", secretName="s")  # fmt: skip
-        assert other.log == []
-
-
-@pytest.mark.parametrize("status, body, msg", [
-    (401, b'{"error": "invalid_client", "client": "CSECRET"}', "HTTP 401"),
-    (200, b'{"token_type": "bearer"}', "unexpected OAuth2 token answer"),
-    (200, b"not json", "unexpected OAuth2 token answer"),
-    (200, b'{"access_token": "A", "token_type": "mac"}', "not 'bearer'"),
-])  # fmt: skip
-def test_token_errors_never_leak_secrets(
-    status, body, msg, httpserver, monkeypatch, conn, session, tenant, user
-):
-    httpserver.expect_request("/oauth/token").respond_with_data(body, status=status)
-    _dropbox(httpserver, monkeypatch)
-    _secret(session, tenant, user, "s", {
-        "kind": "oauth2_client", "tokenUrl": httpserver.url_for("/oauth/token"),
-        "clientId": "CID", "clientSecret": "CSECRET", "baseUrl": httpserver.url_for("/"),
-    })  # fmt: skip
-    with pytest.raises(PipelineRuntimeError, match=msg) as exc:
-        _read(cf.read_cloudfile, conn, session, tenant, user, provider="dropbox",
-              file="/f.csv", secretName="s")  # fmt: skip
-    assert "CSECRET" not in str(exc.value) and "CID" not in str(exc.value)
-    assert [r.path for r, _ in httpserver.log] == ["/oauth/token"]  # rien téléchargé
-
-
-def test_token_url_requires_https_and_egress(monkeypatch, conn, session, tenant, user):
-    _secret(session, tenant, user, "s", {
-        "kind": "oauth2_client", "tokenUrl": "http://t.example/tok", "clientId": "c",
-        "clientSecret": "s", "baseUrl": "https://content.dropboxapi.com/",
-    })  # fmt: skip
-    monkeypatch.setattr(cf, "_REQUIRE_TLS_FOR_SECRETS", True)
-    with pytest.raises(PipelineRuntimeError, match="tokenUrl must use https"):
-        _read(cf.read_cloudfile, conn, session, tenant, user, provider="dropbox",
-              file="/f.csv", secretName="s")  # fmt: skip
-    _secret(session, tenant, user, "s2", {
-        "kind": "oauth2_client", "tokenUrl": "https://127.0.0.1/tok", "clientId": "c",
-        "clientSecret": "s", "baseUrl": "https://content.dropboxapi.com/",
-    })  # fmt: skip
-    monkeypatch.setattr(pipelines_egress, "assert_egress_allowed", _REAL_EGRESS_GUARD)
-    with pytest.raises(PipelineRuntimeError, match="egress blocked"):
-        _read(cf.read_cloudfile, conn, session, tenant, user, provider="dropbox",
-              file="/f.csv", secretName="s2")  # fmt: skip
-
-
-def test_access_token_stays_within_base_url_and_azurefiles(
-    httpserver, monkeypatch, conn, session, tenant, user
-):
-    httpserver.expect_request("/oauth/token").respond_with_json({"access_token": "AAD"})
-    _secret(session, tenant, user, "s", {
-        "kind": "oauth2_client", "tokenUrl": httpserver.url_for("/oauth/token"),
-        "clientId": "c", "clientSecret": "s", "scope": "https://storage.azure.com/.default",
-        "baseUrl": "https://evil.example/",
-    })  # fmt: skip
-    monkeypatch.setitem(cf._API, "box", httpserver.url_for(""))
-    with pytest.raises(PipelineRuntimeError, match="baseUrl must cover"):
-        _read(cf.read_cloudfile, conn, session, tenant, user, provider="box", file="1",
-              secretName="s")  # fmt: skip
-    assert not [r for r, _ in httpserver.log if r.path.startswith("/2.0")]
-    # Azure Files + jeton Azure AD : Bearer + en-têtes x-ms obligatoires
-    _secret(session, tenant, user, "az", {
-        "kind": "oauth2_client", "tokenUrl": httpserver.url_for("/oauth/token"),
-        "clientId": "c2", "clientSecret": "s2", "scope": "https://storage.azure.com/.default",
-        "baseUrl": httpserver.url_for("/"),
-    })  # fmt: skip
-    httpserver.expect_request(
-        "/share/dir/f.csv", headers={"Authorization": "Bearer AAD", "x-ms-version": "2022-11-02"}
-    ).respond_with_data(CSV)
-    real = cf._cloudfile_request
-
-    def local(p):
-        req = real(p)
-        req["url"] = httpserver.url_for("/share/dir/f.csv")
-        return req
-
-    monkeypatch.setattr(cf, "_cloudfile_request", local)
-    _read(cf.read_cloudfile, conn, session, tenant, user, provider="azurefiles",
-          file="dir/f.csv", account="acct", share="share", secretName="az")  # fmt: skip
-    assert conn.execute("SELECT count(*) FROM node_n").fetchone() == (2,)
 
 
 # ------------------------------------------------------------------ reader.mongodb
@@ -439,147 +267,6 @@ def test_mongodb_no_database(mongo, conn, session, tenant, user):
         _read(dbio2.read_mongodb, conn, session, tenant, user, secretName="m", collection="c")
 
 
-def test_refresh_uses_the_vault_value_not_a_stale_copy(httpserver, session, tenant, user):
-    """Un autre worker a déjà fait tourner le refresh_token : la valeur relue sous verrou
-    prime sur la copie déchiffrée en début de run (sinon refresh_token révoqué consommé)."""
-    httpserver.expect_request("/oauth/token").respond_with_json({"access_token": "A"})
-    payload = {
-        "kind": "oauth2_client", "grantType": "refresh_token",
-        "tokenUrl": httpserver.url_for("/oauth/token"), "clientId": "CID",
-        "clientSecret": "S", "refreshToken": "FRESH", "baseUrl": httpserver.url_for("/"),
-    }  # fmt: skip
-    _secret(session, tenant, user, "s", payload)
-    stale = SECRET_PAYLOAD_ADAPTER.validate_python({**payload, "refreshToken": "STALE"})
-    assert cf._refresh_and_rotate("op", session, tenant.id, user, "s", stale)[0] == "A"
-    assert dict(httpserver.log[0][0].form)["refresh_token"] == "FRESH"
-
-
-# ------------------------------------------------------------------ revue voie R (correctifs)
-
-
-def _refresh_secret(session, tenant, user, httpserver, name="s", refresh="R1"):
-    _secret(session, tenant, user, name, {
-        "kind": "oauth2_client", "grantType": "refresh_token",
-        "tokenUrl": httpserver.url_for("/oauth/token"), "clientId": "CID",
-        "clientSecret": "CSECRET", "refreshToken": refresh, "baseUrl": httpserver.url_for("/"),
-    })  # fmt: skip
-
-
-def _stored_refresh(session, tenant, name="s"):
-    session.expire_all()
-    row = secrets_repo.get_secret_by_name(session, tenant_id=tenant.id, name=name)
-    return decrypt(row.ciphertext, row.nonce)["refreshToken"]
-
-
-def test_rotated_refresh_token_saved_even_if_answer_is_otherwise_invalid(
-    httpserver, monkeypatch, conn, session, tenant, user
-):
-    """Le fournisseur a déjà révoqué R1 : R2 doit être persisté même si la suite de la
-    réponse est refusée (token_type), sinon le compte est perdu."""
-    httpserver.expect_request("/oauth/token").respond_with_json(
-        {"access_token": "A", "token_type": "mac", "refresh_token": "R2"}
-    )
-    _dropbox(httpserver, monkeypatch)
-    _refresh_secret(session, tenant, user, httpserver)
-    with pytest.raises(PipelineRuntimeError, match="not 'bearer'"):
-        _read(cf.read_cloudfile, conn, session, tenant, user, provider="dropbox",
-              file="/f.csv", secretName="s")  # fmt: skip
-    assert _stored_refresh(session, tenant) == "R2"
-
-
-def test_rotated_refresh_token_survives_a_failed_commit(
-    httpserver, monkeypatch, conn, session, tenant, user
-):
-    httpserver.expect_request("/oauth/token").respond_with_json(
-        {"access_token": "A", "refresh_token": "R2"}
-    )
-    _dropbox(httpserver, monkeypatch, expect_token="A")
-    _refresh_secret(session, tenant, user, httpserver)
-    real_commit = cf.Session.commit
-    calls = {"n": 0}
-
-    def flaky_commit(self):
-        calls["n"] += 1
-        if calls["n"] == 1:
-            raise RuntimeError("connexion perdue")
-        return real_commit(self)
-
-    monkeypatch.setattr(cf.Session, "commit", flaky_commit)
-    _read(cf.read_cloudfile, conn, session, tenant, user, provider="dropbox", file="/f.csv",
-          secretName="s")  # fmt: skip
-    monkeypatch.setattr(cf.Session, "commit", real_commit)
-    assert calls["n"] >= 2 and _stored_refresh(session, tenant) == "R2"
-
-
-def test_lost_refresh_token_asks_for_reauthorization(
-    httpserver, monkeypatch, session, tenant, user
-):
-    httpserver.expect_request("/oauth/token").respond_with_json(
-        {"access_token": "A", "refresh_token": "R2"}
-    )
-    _refresh_secret(session, tenant, user, httpserver)
-
-    def broken(self):
-        raise RuntimeError("base indisponible")
-
-    monkeypatch.setattr(cf.Session, "commit", broken)
-    stale = SECRET_PAYLOAD_ADAPTER.validate_python(
-        decrypt(*(lambda r: (r.ciphertext, r.nonce))(
-            secrets_repo.get_secret_by_name(session, tenant_id=tenant.id, name="s")))
-    )  # fmt: skip
-    with pytest.raises(PipelineRuntimeError, match="re-authorize the secret 's'") as exc:
-        cf._oauth2_access_token("op", session, tenant.id, user, "s", stale)
-    assert "R2" not in str(exc.value)
-
-
-def test_preview_never_renews_a_refresh_token(httpserver, monkeypatch, conn, session, tenant, user):
-    from app.pipelines.ops.operation_contract import IN_PREVIEW
-
-    httpserver.expect_request("/oauth/token").respond_with_json({"access_token": "ACCESS"})
-    _dropbox(httpserver, monkeypatch)
-    _refresh_secret(session, tenant, user, httpserver)
-    _secret(session, tenant, user, "cc", {
-        "kind": "oauth2_client", "tokenUrl": httpserver.url_for("/oauth/token"),
-        "clientId": "C2", "clientSecret": "S2", "baseUrl": httpserver.url_for("/"),
-    })  # fmt: skip
-    tok = IN_PREVIEW.set(True)
-    try:
-        with pytest.raises(PipelineRuntimeError, match="preview cannot renew"):
-            _read(cf.read_cloudfile, conn, session, tenant, user, provider="dropbox",
-                  file="/f.csv", secretName="s")  # fmt: skip
-        assert httpserver.log == []
-        # client_credentials : aucune écriture dans le coffre, l'aperçu est permis
-        _read(cf.read_cloudfile, conn, session, tenant, user, provider="dropbox",
-              file="/f.csv", secretName="cc")  # fmt: skip
-    finally:
-        IN_PREVIEW.reset(tok)
-
-
-def test_cache_does_not_survive_a_replaced_refresh_token(
-    httpserver, monkeypatch, conn, session, tenant, user
-):
-    httpserver.expect_request("/oauth/token").respond_with_json({"access_token": "ACCESS"})
-    _dropbox(httpserver, monkeypatch)
-    _refresh_secret(session, tenant, user, httpserver)
-    _read(cf.read_cloudfile, conn, session, tenant, user, provider="dropbox", file="/f.csv",
-          secretName="s")  # fmt: skip
-    row = secrets_repo.get_secret_by_name(session, tenant_id=tenant.id, name="s")
-    payload = decrypt(row.ciphertext, row.nonce)
-    row.ciphertext, row.nonce = encrypt({**payload, "refreshToken": "OTHER-ACCOUNT"})
-    session.commit()
-    conn.execute("DROP TABLE node_n")
-    _read(cf.read_cloudfile, conn, session, tenant, user, provider="dropbox", file="/f.csv",
-          secretName="s")  # fmt: skip
-    token_calls = [r for r, _ in httpserver.log if r.path == "/oauth/token"]
-    assert [dict(r.form)["refresh_token"] for r in token_calls] == ["R1", "OTHER-ACCOUNT"]
-
-
-def test_token_url_error_message():
-    with pytest.raises(ValidationError, match="tokenUrl must look like"):
-        SECRET_PAYLOAD_ADAPTER.validate_python({"kind": "oauth2_client",
-            "tokenUrl": "ftp://x", "clientId": "c", "clientSecret": "s"})  # fmt: skip
-
-
 def test_mongodb_review_minors(mongo, monkeypatch, conn, session, tenant, user):
     deep: dict = {"a": 1}
     for _ in range(3000):
@@ -603,85 +290,6 @@ def test_mongodb_review_minors(mongo, monkeypatch, conn, session, tenant, user):
     with pytest.raises(PipelineRuntimeError, match=r"MongoDB error \(ConfigurationError\)") as e:
         _read(dbio2.read_mongodb, conn, session, tenant, user, secretName="m", collection="c")
     assert "SECRETPW" not in str(e.value)
-
-
-# ------------------------------------------------------------------ postgis : verrou réel
-
-
-@pytest.mark.postgis
-def test_concurrent_refreshes_call_the_provider_once(httpserver, pg_engine, monkeypatch):
-    """FOR UPDATE réel : deux runs simultanés sur le même secret refresh_token → un seul
-    appel au fournisseur (le second trouve le jeton en cache sous le verrou), R2 conservé."""
-    import threading
-    import time as _time
-    import uuid
-
-    from werkzeug import Response
-
-    monkeypatch.setenv("CORE_SECRETS_MASTER_KEY", TEST_MASTER_KEY)
-    from app.db import Base, core_table_names
-
-    core_table_names()  # enregistre les modèles
-    Base.metadata.create_all(pg_engine)
-    factory = make_session_factory(pg_engine)
-    calls: list[str] = []
-
-    def handler(request):
-        calls.append(request.form.get("refresh_token"))
-        _time.sleep(0.5)  # les deux runs se chevauchent
-        if request.form.get("refresh_token") != "R1":
-            return Response('{"error": "invalid_grant"}', status=400)
-        return Response(
-            json.dumps({"access_token": "A1", "refresh_token": "R2", "expires_in": 3600}),
-            content_type="application/json",
-        )
-
-    httpserver.expect_request("/oauth/token").respond_with_handler(handler)
-    name = f"oauth-{uuid.uuid4().hex[:8]}"
-    payload = {
-        "kind": "oauth2_client", "grantType": "refresh_token",
-        "tokenUrl": httpserver.url_for("/oauth/token"), "clientId": "CID",
-        "clientSecret": "S", "refreshToken": "R1", "baseUrl": httpserver.url_for("/"),
-    }  # fmt: skip
-    with factory() as s:
-        tenant = get_or_create_default_tenant(s)
-        u = get_or_create_user(s, tenant_id=tenant.id, oidc_sub="voie-r", username="voie-r",
-                               email=None, first_name="", last_name="")  # fmt: skip
-        tenant_id, user_id = tenant.id, u.id
-        ct, nonce = encrypt(payload)
-        secrets_repo.create_secret(s, tenant_id=tenant_id, created_by=user_id, name=name,
-                                   kind="oauth2_client", ciphertext=ct, nonce=nonce)  # fmt: skip
-        s.commit()
-    stale = SECRET_PAYLOAD_ADAPTER.validate_python(payload)
-    results: list = []
-
-    class _U:
-        id = user_id
-
-    def run():
-        with factory() as s:
-            try:
-                results.append(cf._oauth2_access_token("op", s, tenant_id, _U(), name, stale))
-            except Exception as exc:  # pragma: no cover - affiché par l'assertion
-                results.append(exc)
-
-    threads = [threading.Thread(target=run) for _ in range(2)]
-    try:
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join(30)
-        assert results == ["A1", "A1"], results
-        assert calls == ["R1"]
-        with factory() as s:
-            row = secrets_repo.get_secret_by_name(s, tenant_id=tenant_id, name=name)
-            assert decrypt(row.ciphertext, row.nonce)["refreshToken"] == "R2"
-    finally:
-        with factory() as s:
-            row = secrets_repo.get_secret_by_name(s, tenant_id=tenant_id, name=name)
-            if row is not None:
-                s.delete(row)
-                s.commit()
 
 
 def test_mongodb_filter_accepts_extended_json(mongo, conn, session, tenant, user):

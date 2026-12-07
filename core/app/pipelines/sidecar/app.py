@@ -46,7 +46,6 @@ _RUNS_MAX_LIMIT = 1000
 _SIDECAR_EGRESS_OPS = frozenset(
     {
         "transform.httpCall",
-        "transform.mcpCall",
         "transform.geocode",
         "transform.route",
         "transform.isochrone",

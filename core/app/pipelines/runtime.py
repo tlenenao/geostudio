@@ -80,6 +80,8 @@ from app.pipelines.ops.contracts import (
     experimental_refusal,
     missing_drivers,
     missing_drivers_refusal,
+    removed_ops,
+    removed_refusal,
 )
 from app.pipelines.ops.operation_contract import IN_PREVIEW
 from app.pipelines.ops.schemas import (
@@ -679,6 +681,8 @@ def _prepare(
 
     # Lot 9 : config enregistrée avant l'extinction du flag, planifiée ou déclenchée par
     # webhook — échec lisible (PipelineRuntimeError), jamais une exécution partielle.
+    if removed := removed_ops(n.op for n in payload.nodes):
+        raise PipelineRuntimeError(removed_refusal(removed))
     if blocked := blocked_experimental_ops(n.op for n in payload.nodes):
         raise PipelineRuntimeError(experimental_refusal(blocked))
     if missing := missing_drivers(n.op for n in payload.nodes):

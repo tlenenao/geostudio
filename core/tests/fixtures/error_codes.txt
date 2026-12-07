@@ -232,10 +232,12 @@ record_not_found
 referenced_by_other_items
 relation_cascade_too_deep
 relation_not_found
+removed_op
 report_schedule_not_found
 reprise_rejeu_refus_le_writer_a_un_effet_externe_non_idempotent_
 requires_a_primary_input_edge
 requires_either_or_a_secondary_input_edge
+retired_secret_kind
 role_not_found
 routing_failed
 routing_unavailable

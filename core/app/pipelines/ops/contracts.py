@@ -711,23 +711,12 @@ def _aggregate(
 # elles sont masquées du catalogue et refusées à l'écriture et à l'exécution.
 EXPERIMENTAL_OPS: frozenset[str] = frozenset(
     {
-        # messagerie et notifications (doubles uniquement)
+        # messagerie (doubles uniquement)
         "writer.email",
-        "writer.trello",
-        "writer.servicebus",
-        "writer.azurequeue",
-        "reader.azurequeue",
-        "writer.sns",
-        "writer.kinesis",
-        "reader.kinesis",
         "writer.rabbitmq",
-        "transform.mcpCall",
-        # fichiers cloud / portails / FTP
-        "reader.cloudfile",
-        "reader.arcgisonline",
+        # FTP
         "reader.ftp",
         "writer.ftp",
-        "reader.connector.googlesheets",
         # entrepôts et bases externes
         "reader.connector.mssql",
         "reader.connector.oracle",
@@ -817,11 +806,6 @@ ORDER_NEEDING_OPS: frozenset[str] = frozenset(
         "writer.connector.postgres.update",
         "writer.connector.postgres.delete",
         "writer.email",
-        "writer.trello",
-        "writer.servicebus",
-        "writer.azurequeue",
-        "writer.sns",
-        "writer.kinesis",
         "writer.rabbitmq",
     }
 )
@@ -894,6 +878,39 @@ def experimental_refusal(blocked: list[str]) -> str:
         f"Opération expérimentale désactivée : {', '.join(blocked)}. Elle n'a jamais été "
         "rejouée contre le service réel ; un administrateur peut l'activer avec "
         "CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED=true."
+    )
+
+
+# DATA-08 (v0.6) : op supprimées faute de rejeu possible contre le vrai service. Une config
+# stockée qui en contient une reste lisible, mais est refusée à l'écriture et à l'exécution
+# avec ce remplacement conseillé (docs/revue/2026-10-16-ops-experimentales.md).
+REMOVED_OPS: dict[str, str] = {
+    "writer.slack": "transform.httpCall vers un webhook entrant, ou writer.email",
+    "writer.trello": "transform.httpCall vers l'API REST du service",
+    "writer.sns": "transform.httpCall, ou writer.rabbitmq",
+    "writer.kinesis": "writer.rabbitmq",
+    "reader.kinesis": "reader.connector.rest",
+    "writer.servicebus": "writer.rabbitmq",
+    "writer.azurequeue": "writer.rabbitmq",
+    "reader.azurequeue": "reader.connector.rest",
+    "reader.cloudfile": "reader.ftp, ou reader.connector.blob (s3://)",
+    "transform.mcpCall": "transform.httpCall",
+    "reader.arcgisonline": "reader.wfs, ou le moissonnage ArcGIS (app.harvest)",
+    "reader.connector.googlesheets": "reader.connector.rest (export CSV publié)",
+    "reader.ckan": "le moissonnage CKAN (app.harvest), ou reader.connector.rest",
+}
+
+
+def removed_ops(ops: Iterable[str]) -> list[str]:
+    """Op supprimées parmi `ops`, triées."""
+    return sorted({op for op in ops if op in REMOVED_OPS})
+
+
+def removed_refusal(removed: list[str]) -> str:
+    hints = " ; ".join(f"{op} → {REMOVED_OPS[op]}" for op in removed)
+    return (
+        f"Opération supprimée en v0.6 (jamais rejouable contre le vrai service) : "
+        f"{', '.join(removed)}. Remplacement : {hints}."
     )
 
 

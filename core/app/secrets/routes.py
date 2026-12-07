@@ -17,7 +17,7 @@ from app.roles.privileges import Privilege
 from app.secrets import crypto
 from app.secrets import repository as repo
 from app.secrets.models import ConnectorSecret
-from app.secrets.schemas import SecretCreate, SecretUpdate
+from app.secrets.schemas import RETIRED_SECRET_KINDS, SecretCreate, SecretUpdate
 from app.users.models import User
 
 # Connecteurs entrepôt retirés (CORE-07) : secrets existants lisibles, création refusée.
@@ -57,6 +57,13 @@ def create_secret_route(
     )
     if body.payload.kind in DEPRECATED_SECRET_KINDS:
         raise ApiError(422, ErrorCode.SECRET_KIND_DEPRECATED, "secret kind is no longer creatable")
+    if body.payload.kind in RETIRED_SECRET_KINDS:
+        raise ApiError(
+            422,
+            ErrorCode.RETIRED_SECRET_KIND,
+            f"Type de secret retiré en v0.6 : {body.payload.kind} "
+            "(plus aucune opération ne l'utilise).",
+        )
     if repo.get_secret_by_name(session, tenant_id=user.tenant_id, name=body.name):
         raise ApiError(409, ErrorCode.UN_SECRET_PORTE_D_J_CE_NOM, "Un secret porte déjà ce nom.")
     ciphertext, nonce = crypto.encrypt(body.payload.model_dump())
