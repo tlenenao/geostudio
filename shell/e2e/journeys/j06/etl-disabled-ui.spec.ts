@@ -17,14 +17,12 @@ test.describe("j06 ETL désactivé — shell (créateur)", () => {
     await openAs(page, "creator");
   });
 
-  test("le domaine Automatisation est visible mais verrouillé (lien désactivé, sans href)", async ({
-    page,
-  }) => {
+  // UX-01 : plus aucun espace n'est verrouillé par la capacité ETL ; l'indisponibilité se lit
+  // à la création (ci-dessous). Si une navigation signalant l'ETL éteint revient, la tester ici.
+  test("aucun espace de la barre n'est verrouillé quand l'ETL est éteint", async ({ page }) => {
     const nav = page.getByRole("navigation", { name: "Domaines" });
-    const item = nav.getByRole("link", { name: "Automatisation", exact: true });
-    await expect(item).toBeVisible();
-    await expect(item).toHaveAttribute("aria-disabled", "true");
-    await expect(item).not.toHaveAttribute("href");
+    await expect(nav.getByRole("link", { name: "Créer" })).toBeVisible();
+    await expect(nav.locator("[aria-disabled=true]")).toHaveCount(0);
   });
 
   test("/pipelines/new affiche l'indisponibilité, sans canevas ni palette", async ({ page }) => {
@@ -72,25 +70,6 @@ test.describe("j06 ETL désactivé — shell (créateur)", () => {
     await expect(page.getByRole("status")).toContainText("Fonction indisponible");
     await expect(page.getByRole("status")).not.toContainText("CORE_ETL_ENABLED");
   });
-
-  // j06-010 (fermé) : entrée verrouillée focalisable, décrite par aria-describedby.
-  test("j06-010 : l'entrée verrouillée est atteignable au clavier et décrite", async ({ page }) => {
-    const item = page.getByRole("navigation", { name: "Domaines" }).getByText("Automatisation");
-    const focusable = await item.evaluate((e) => (e as HTMLElement).tabIndex >= 0);
-    const described = await item.evaluate(
-      (e) => e.hasAttribute("aria-describedby") || e.hasAttribute("aria-label"),
-    );
-    expect(focusable && described).toBe(true);
-  });
-
-  // Finding j06-011 : la palette ⌘K propose le domaine verrouillé et y navigue.
-  test("j06-011 : la palette de commandes n'offre pas le domaine verrouillé", async ({ page }) => {
-    await page.keyboard.press("Control+k");
-    await expect(page.getByRole("dialog", { name: "Palette de commandes" })).toBeVisible();
-    await expect(
-      page.getByRole("dialog", { name: "Palette de commandes" }).getByText("Automatisation"),
-    ).toHaveCount(0);
-  });
 });
 
 test.describe("j06 ETL désactivé — shell (lecteur)", () => {
@@ -98,11 +77,9 @@ test.describe("j06 ETL désactivé — shell (lecteur)", () => {
     await openAs(page, "reader");
   });
 
-  test("le domaine Automatisation est absent de la navigation (privilège manquant)", async ({
-    page,
-  }) => {
+  test("l'espace Créer est absent de la navigation (privilège manquant)", async ({ page }) => {
     await expect(
-      page.getByRole("navigation", { name: "Domaines" }).getByText("Automatisation"),
+      page.getByRole("navigation", { name: "Domaines" }).getByText("Créer", { exact: true }),
     ).toHaveCount(0);
   });
 
