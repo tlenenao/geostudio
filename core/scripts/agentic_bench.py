@@ -34,6 +34,14 @@ ROOT = Path(__file__).resolve().parents[1] / "evals" / "agentic"
 TASKS = ROOT / "tasks.jsonl"
 FIXTURE = ROOT / "fixture.sql"
 MAX_TURNS = 12
+_ENV_KEYS = (
+    "DATABASE_URL",
+    "CORE_AUTH_MODE",
+    "CORE_ENV",
+    "CORE_BASE_URL",
+    "CORE_ETL_ENABLED",
+    "CORE_SECRETS_MASTER_KEY",
+)
 SYSTEM = (
     "Tu es un agent qui opère la plateforme GeoStudio par des outils MCP, avec les droits de "
     "l'utilisateur. Utilise les outils pour accomplir la demande ; n'invente jamais un "
@@ -108,6 +116,32 @@ class TaskResult:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     seconds: float = 0.0
+    outputs: list[str] = field(default_factory=list)  # sorties d'outils réelles, dans l'ordre
+
+
+def assert_disposable_database(url: str) -> None:
+    """Le banc TRUNCATE tout le cœur et DROP des tables : jamais hors d'une base jetable."""
+    name = url.rsplit("/", 1)[-1].split("?")[0].lower()
+    if "bench" not in name and "test" not in name:
+        raise SystemExit(
+            f"Refus : la base {name!r} n'est pas jetable "
+            "(son nom doit contenir « bench » ou « test »)."
+        )
+
+
+def check_tool_outputs(task: dict, result: TaskResult) -> str | None:
+    """`expect` : [{"tool", "contains": [...]}] vérifié sur les sorties **réelles** des outils
+    (mode scripté seulement : un agent réel peut atteindre l'état par une autre trajectoire)."""
+    for exp in task.get("expect", []):
+        outs = [
+            o for t, o in zip(result.tool_calls, result.outputs, strict=True) if t == exp["tool"]
+        ]
+        if not outs:
+            return f"outil {exp['tool']} jamais appelé"
+        for needle in exp["contains"]:
+            if not any(needle.casefold() in o.casefold() for o in outs):
+                return f"sortie de {exp['tool']} sans {needle!r}"
+    return None
 
 
 def reset_and_seed(session_factory) -> dict[str, str]:
@@ -162,6 +196,7 @@ async def run_task(
     http: httpx.AsyncClient,
     session_factory,
     seeds: dict[str, str],
+    verify_outputs: bool = False,
 ) -> TaskResult:
     started = time.monotonic()
     mcp = McpLoopbackSession("bench", http_client=http)
@@ -197,6 +232,9 @@ async def run_task(
         for tc in turn.tool_calls:
             result.tool_calls.append(tc.name)
             out = await mcp.call_tool(tc.name, tc.arguments)
+            result.outputs.append(out.text)
+            if out.is_error and not task.get("expect_error") and not result.detail:
+                result.detail = f"outil {tc.name} en erreur : {out.text[:200]}"
             messages.append(
                 {
                     "role": "tool",
@@ -206,6 +244,8 @@ async def run_task(
             )
     else:
         result.detail = f"pas de réponse finale en {MAX_TURNS} tours"
+    if not result.detail and verify_outputs:
+        result.detail = check_tool_outputs(task, result) or ""
     if not result.detail:
         ctx = agentic_checks.CheckContext(session_factory, seeds["tenant"], seeds, answer, mcp)
         result.ok, result.detail = await agentic_checks.evaluate(task["check"], ctx)
@@ -216,6 +256,8 @@ async def run_task(
 async def run_bench(
     tasks: list[dict], provider_factory: Callable[[dict, dict], LLMProvider], *, database_url: str
 ) -> list[TaskResult]:
+    assert_disposable_database(database_url)
+    saved = {k: os.environ.get(k) for k in _ENV_KEYS}
     os.environ.update(
         {
             "DATABASE_URL": database_url,
@@ -227,7 +269,13 @@ async def run_bench(
     )
     os.environ.setdefault("CORE_SECRETS_MASTER_KEY", "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=")
     from app import db
+    from app.ratelimit import limiter
     from app.settings import reset_settings
+
+    # Le banc est un client loopback unique : le limiteur par minute (non testé ici) ne doit pas
+    # transformer 40 tâches en 429. Les budgets sont lus à la construction de l'app.
+    saved_budgets = dict(limiter._BUDGETS)
+    limiter._BUDGETS.update({k: 10**9 for k in saved_budgets})
 
     reset_settings()  # Settings : une lecture par process, relire l'environnement posé ci-dessus
     from app.db import init_db, make_engine, make_session_factory, request_scoped_session
@@ -247,18 +295,24 @@ async def run_bench(
     try:
         async with app.router.lifespan_context(app):
             async with httpx.AsyncClient(
-                transport=httpx.ASGITransport(app=app), base_url="http://localhost:8200", timeout=60
+                # loopback strict : transport ASGI vers l'app de test, aucun réseau (donc
+                # aucun contournement de la garde d'egress : rien ne sort du process)
+                transport=httpx.ASGITransport(app=app),
+                base_url="http://localhost:8200",
+                timeout=60,
             ) as http:
                 for task in tasks:
                     seeds = await asyncio.to_thread(reset_and_seed, session_factory)
+                    provider = provider_factory(task, seeds)
                     try:
                         results.append(
                             await run_task(
                                 task,
-                                provider_factory(task, seeds),
+                                provider,
                                 http=http,
                                 session_factory=session_factory,
                                 seeds=seeds,
+                                verify_outputs=isinstance(provider, ScriptedProvider),
                             )
                         )
                     except Exception as exc:  # une tâche qui plante échoue, le banc continue
@@ -269,6 +323,13 @@ async def run_bench(
                         )
     finally:
         engine.dispose()
+        limiter._BUDGETS.update(saved_budgets)
+        for k, v in saved.items():  # n'hérite pas l'environnement du banc
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        reset_settings()
     return results
 
 
