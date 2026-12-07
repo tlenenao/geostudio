@@ -27,7 +27,10 @@ def test_resolve_refs_and_seeds():
 def test_tasks_file_is_well_formed():
     tasks = bench.load_tasks()
     ids = [t["id"] for t in tasks]
-    assert len(ids) == len(set(ids)) and len(tasks) >= 15
+    assert len(ids) == len(set(ids))
+    assert len(tasks) >= 40
+    assert sum(t["id"].startswith("C") for t in tasks) >= 10
+    assert sum(t["check"]["type"] != "answer_contains" for t in tasks) >= 25  # l'état, pas le récit
     for t in tasks:
         assert t["prompt"] and t["check"]["type"] in bench.agentic_checks.CHECKS
 
@@ -51,3 +54,40 @@ def test_an_empty_trajectory_fails_the_checks(core_db):
         core_db, tasks, lambda t, seeds: bench.ScriptedProvider([], "je ne sais pas", seeds)
     )
     assert [r.ok for r in results] == [False, False]
+
+
+def _scripted(tasks, **override):
+    def factory(t, seeds):
+        return bench.ScriptedProvider(override.get("script", t["script"]), t["answer"], seeds)
+
+    return factory
+
+
+def test_tool_errors_and_wrong_tool_outputs_fail_the_run(core_db):
+    by_id = {t["id"]: t for t in bench.load_tasks()}
+    unknown = dict(by_id["R05"], script=[{"tool": "outil_inexistant", "args": {}}])
+    wrong_expect = dict(by_id["R01"], expect=[{"tool": "whoami", "contains": ["zzz-absent"]}])
+    never_called = dict(by_id["R01"], script=[{"tool": "list_groups", "args": {}}])
+    seen = {t["id"]: t for t in (unknown, wrong_expect, never_called)}
+    results = []
+    for t in (unknown, wrong_expect, never_called):
+        results += _run(core_db, [t], _scripted([t], script=t["script"]))
+    assert [r.ok for r in results] == [False, False, False], [r.detail for r in results]
+    assert "erreur" in results[0].detail or "inexistant" in results[0].detail
+    assert "zzz-absent" in results[1].detail and "jamais appelé" in results[2].detail
+    assert seen
+
+
+def test_a_missing_write_step_fails_the_state_check(core_db):
+    c01 = next(t for t in bench.load_tasks() if t["id"] == "C01")
+    results = _run(core_db, [c01], _scripted([c01], script=c01["script"][:1]))
+    assert not results[0].ok and "partage editor absent" in results[0].detail
+
+
+def test_bench_refuses_a_non_disposable_database_and_restores_env(core_db):
+    with pytest.raises(SystemExit):
+        bench.assert_disposable_database("postgresql+psycopg://u:p@h:5432/geostudio")
+    bench.assert_disposable_database("postgresql+psycopg://u:p@h:5432/gs_v1_bench?x=1")
+    before = dict(__import__("os").environ)
+    _run(core_db, [bench.load_tasks()[0]], _scripted([0]))
+    assert dict(__import__("os").environ) == before
