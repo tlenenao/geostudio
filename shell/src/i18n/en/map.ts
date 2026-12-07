@@ -8,6 +8,10 @@ export const mapEn: Record<keyof typeof map, string> = {
   "mapEditor.notFound": "Map not found.",
   "mapEditor.layersLabel": "Layers",
   "mapEditor.mapLabel": "Map",
+  "mapCopilot.label": "Map copilot",
+  "mapCopilot.addLayer": "Layer added",
+  "mapCopilot.setView": "View moved",
+  "mapCopilot.style": "Style applied",
   "mapEditor.inspectLabel": "Inspect",
 
   "tileset3d.newButton": "New 3D tileset",

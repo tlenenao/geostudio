@@ -11,6 +11,10 @@ export const map = {
   "mapEditor.notFound": "Carte introuvable.",
   "mapEditor.layersLabel": "Couches",
   "mapEditor.mapLabel": "Carte",
+  "mapCopilot.label": "Copilote de la carte",
+  "mapCopilot.addLayer": "Couche ajoutée",
+  "mapCopilot.setView": "Vue déplacée",
+  "mapCopilot.style": "Style appliqué",
   "mapEditor.inspectLabel": "Inspecter",
 
   // RegisterCollectionPanel / Tileset3DUploadButton
