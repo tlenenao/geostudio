@@ -55,6 +55,7 @@ _KEEP_EMPTY = frozenset(
         "core_geocoding_url",
         "core_llm_provider",
         "core_geocoding_egress_allowlist",
+        "core_embedding_provider",
     }
 )
 
@@ -64,7 +65,8 @@ class _KeepEmptySource(EnvSettingsSource):
     `CORE_TRUSTED_PROXIES=""` = aucun proxy de confiance (le défaut RFC 1918 permettrait de
     forger X-Forwarded-For) ; `CORE_GEOCODING_URL=""` = géocodage désactivé ;
     `CORE_LLM_PROVIDER=""` = non configuré (503, pas le faux fournisseur) ;
-    `CORE_GEOCODING_EGRESS_ALLOWLIST=""` = seules les plages internes bloquées."""
+    `CORE_GEOCODING_EGRESS_ALLOWLIST=""` = seules les plages internes bloquées ;
+    `CORE_EMBEDDING_PROVIDER=""` = fournisseur inconnu (erreur, pas les embeddings factices)."""
 
     def __call__(self) -> dict[str, Any]:
         return {k: v for k, v in super().__call__().items() if k in _KEEP_EMPTY}

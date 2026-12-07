@@ -404,6 +404,7 @@ KEEP_EMPTY_EXPECTED = {
     "core_geocoding_url": "vide = géocodage désactivé",
     "core_llm_provider": "vide = non configuré (503 lisible, pas le faux fournisseur)",
     "core_geocoding_egress_allowlist": "vide = seules les plages internes bloquées",
+    "core_embedding_provider": "vide = fournisseur inconnu (erreur), pas les embeddings factices",
 }
 
 
@@ -417,6 +418,14 @@ def test_keep_empty_list_is_pinned():
 def test_keep_empty_field_stays_empty(monkeypatch, field):
     monkeypatch.setenv(field.upper(), "")
     assert getattr(get_settings(), field) == ""
+
+
+def test_empty_embedding_provider_is_refused_not_the_fake_provider(monkeypatch):
+    from app.search.providers import get_embedding_provider
+
+    monkeypatch.setenv("CORE_EMBEDDING_PROVIDER", "")
+    with pytest.raises(ValueError, match="unknown CORE_EMBEDDING_PROVIDER"):
+        get_embedding_provider()
 
 
 def test_empty_llm_provider_is_not_the_fake_provider(monkeypatch):
