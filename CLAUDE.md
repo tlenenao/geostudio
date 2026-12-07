@@ -91,7 +91,7 @@ Fork de `gis-project` créé le 2026-07-05 pour exécuter l'« option C »
   `YYYY-MM-DD-spX…`.
 - **TDD systématique** ; chaque feature visible a sa spec E2E Playwright. La
   suite E2E complète est le filet de la migration : elle est **entièrement
-  verte** depuis le 2026-09-06 (166 passed / 4 skipped / **0 failed** à cette date ; depuis, `analytics-context.spec.ts` échoue sur la base du 2026-10-17 (voir l'archive),
+  verte** depuis le 2026-09-06 (166 passed / 4 skipped / **0 failed** à cette date ; `analytics-context.spec.ts`, signalé rouge le 2026-10-17, repasse 54/54 à `retries: 0` le 2026-12-06 (couloir ETL v0.4),
   commit `a320c317`). L'échec longtemps réputé « préexistant, cause non
   investiguée » (`e2e/pipeline-builder.spec.ts`, timeout sur le bouton
   « Exécuter ») est diagnostiqué et corrigé : le test ne mockait jamais
