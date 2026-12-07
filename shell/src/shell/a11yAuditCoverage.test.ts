@@ -26,6 +26,10 @@ const ALLOWLIST: Record<string, string> = {
   "/bookmarks": "redirection vers /?tab=views (v0.5-F), auditée via l'Accueil",
   "/reports": "redirection vers /?tab=reports (v0.5-F), auditée via l'Accueil",
   "/tasks": "redirection vers /activity (v0.5-F), auditée via /activity",
+  "/datasets/visual-query/new":
+    "redirection vers /pipelines/new/visual (v0.5-F), auditée via cette route",
+  "/datasets/visual-query/:pipelinePk/edit":
+    "redirection vers /pipelines/:pk/visual (v0.5-F), auditée via /pipelines/new/visual",
 };
 
 function extractDeclaredRoutePaths(): string[] {
