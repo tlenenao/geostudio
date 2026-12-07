@@ -117,6 +117,9 @@ sous [`docs/runbooks/`](docs/runbooks/) — dont la
 [montée de version](docs/runbooks/2026-10-17-montee-de-version.md)
 (sauvegarde, `GEOSTUDIO_VERSION`, vérification, retour arrière).
 
+**Modèle de déploiement** : une instance dédiée par organisation (pas d'hébergement mutualisé
+en 1.0), voir [`SECURITY.md`](SECURITY.md).
+
 ## Architecture en bref
 
 Un **shell React** (TypeScript, Vite, MapLibre GL + deck.gl, ECharts) parle
