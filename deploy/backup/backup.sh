@@ -68,6 +68,10 @@ echo "[backup] ${DATE} — début"
 PGPASSWORD="$PG_PASSWORD" pg_dump -h "$PG_HOST" -p "$PG_PORT" -U gis -d gis \
   --format=custom --file="${WORKDIR}/postgres.dump"
 echo "[backup] postgres.dump: $(du -h "${WORKDIR}/postgres.dump" | cut -f1)"
+# SEC-02/OPS-15 : Keycloak a sa propre base depuis la v0.4 ; dump séparé (restauration par composant).
+PGPASSWORD="$PG_PASSWORD" pg_dump -h "$PG_HOST" -p "$PG_PORT" -U gis -d keycloak \
+  --format=custom --file="${WORKDIR}/keycloak.dump"
+echo "[backup] keycloak.dump: $(du -h "${WORKDIR}/keycloak.dump" | cut -f1)"
 
 # ── 2. MinIO (miroir des buckets de données) ──
 #
@@ -98,9 +102,8 @@ for bucket in $BACKUP_BUCKETS; do
   fi
 done
 
-# ── 3. Keycloak (export du realm — filet de sécurité redondant, cf. §4.1
-#    du plan : Keycloak persiste déjà dans `gis`, donc déjà couvert par le
-#    pg_dump ci-dessus ; ce JSON est un secours portable/lisible en plus) ──
+# ── 3. Keycloak (export du realm — filet de sécurité : la base `keycloak` est déjà couverte par
+#    keycloak.dump ci-dessus ; ce JSON reste un secours portable et lisible) ──
 # Préfixe /auth = overlay prod (KC_HTTP_RELATIVE_PATH) ; la stack de rejeu (compose seul) sert Keycloak
 # à la racine : KEYCLOAK_BASE_URL=http://keycloak:8080 (scripts/replay/restore-oidc.sh).
 KC_BASE="${KEYCLOAK_BASE_URL:-http://keycloak:8080/auth}"

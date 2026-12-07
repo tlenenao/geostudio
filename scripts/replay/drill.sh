@@ -154,6 +154,7 @@ bk --user "$(id -u):$(id -g)" -v "$ARCHIVES:/backup/archives:ro" -v "$KEY:/key.t
   tar -xzf /tmp/restored.tar.gz -C /out'
 TS="$(ls -1 "$RESTORE_ROOT" | sort | tail -n 1)"
 [ -s "$RESTORE_ROOT/$TS/postgres.dump" ] || fail "archive sans postgres.dump"
+[ -s "$RESTORE_ROOT/$TS/keycloak.dump" ] || fail "archive sans keycloak.dump"
 # jq absent de l'hôte : on l'exécute dans l'image backup (qui l'embarque, backup.sh en dépend).
 bk -v "$RESTORE_ROOT/$TS:/r:ro" --entrypoint jq "$BK_IMAGE" -e '.realm == "geostudio"' /r/keycloak-realm.json >/dev/null 2>&1 \
   || fail "archive sans export du realm geostudio"

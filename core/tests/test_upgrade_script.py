@@ -18,6 +18,7 @@ case "$*" in
   *"run --rm --no-deps --entrypoint /usr/local/bin/backup.sh backup"*)
     echo "[backup] archive chiffrée: /archives/20261206T100000Z.tar.gz.age"
     exit "${FAKE_BACKUP_RC:-0}" ;;
+  *"run --rm keycloak-db-check"*) exit "${FAKE_KC_CHECK_RC:-0}" ;;
   *"ps -a --services"*)
     echo "ps-profiles=${COMPOSE_PROFILES:-}" >> "$FAKE_BIN_LOG"
     for svc in ${FAKE_PS_SERVICES:-}; do echo "$svc"; done; exit "${FAKE_PS_RC:-0}" ;;
@@ -63,6 +64,8 @@ def upgrade_workdir(tmp_path):
         "docker-compose.prod.yml",
     ):
         shutil.copy(REPO / rel, work / rel)
+    mover = work / "scripts/keycloak-move-db.sh"
+    mover.write_text('#!/bin/sh\necho "keycloak-move-db $*" >> "$FAKE_BIN_LOG"\n')
     (work / ".env").write_text("GEOSTUDIO_VERSION=v0.2.0\nPG_PASSWORD=x\n")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -368,3 +371,16 @@ def test_legacy_profile_map_covers_every_profiled_service():
     text = (REPO / "scripts/lib/common.sh").read_text()
     for name, profile in profiled.items():
         assert f"{name}) p={profile} ;;" in text or f'{name}) p="{profile}" ;;' in text, name
+
+
+def test_upgrade_moves_legacy_keycloak_data_before_the_stack_restarts(upgrade_workdir):
+    result, log, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_CHECK_RC="3")
+    assert result.returncode == 0, result.stderr
+    assert "keycloak-move-db --yes" in log
+    assert log.index(" pull") < log.index("keycloak-move-db") < log.index("up -d --remove-orphans")
+
+
+def test_upgrade_does_not_move_keycloak_data_on_a_v04_instance(upgrade_workdir):
+    result, log, _ = _run(upgrade_workdir, "v0.4.0")
+    assert result.returncode == 0, result.stderr
+    assert "keycloak-move-db" not in log

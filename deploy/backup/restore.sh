@@ -28,7 +28,7 @@ MINIO_URL="${BACKUP_MINIO_URL:-http://minio:9000}"
 
 echo "[restore] ${TS} — début"
 
-# --- Postgres (restaure aussi Keycloak, même base `gis`) ---
+# --- Postgres : base applicative ---
 # Les rôles gis_rls/gis_rls_masked sont globaux au cluster : absents du dump
 # (migrations 0008/0042) et du volume neuf d'un sinistre, ils font échouer
 # tous les GRANT du dump (REV-164). Recréés ici, comme le font les migrations.
@@ -39,6 +39,21 @@ done
 PGPASSWORD="$PG_PASSWORD" pg_restore -h "$PG_HOST" -p "$PG_PORT" -U gis -d gis \
   --clean --if-exists --no-owner "${RESTORE_DIR}/postgres.dump"
 echo "[restore] postgres.dump restauré."
+
+# --- Keycloak : base dédiée depuis la v0.4 (absente d'une archive v0.2 : Keycloak était dans postgres.dump).
+# Objets restaurés propriété de `gis` (--no-owner) côté base applicative : le service db-init
+# (core/scripts/db_roles.py) rend leur propriété au migrateur au prochain `docker compose up`. ---
+if [ -f "${RESTORE_DIR}/keycloak.dump" ]; then
+  PGPASSWORD="$PG_PASSWORD" psql -h "$PG_HOST" -p "$PG_PORT" -U gis -d postgres -v ON_ERROR_STOP=1 -Atc \
+    "SELECT 1 FROM pg_database WHERE datname = 'keycloak'" | grep -q 1 \
+    || { echo "[restore] base 'keycloak' absente : lancer d'abord 'docker compose run --rm db-init'." >&2; exit 1; }
+  PGPASSWORD="$PG_PASSWORD" pg_restore -h "$PG_HOST" -p "$PG_PORT" -U gis -d keycloak \
+    --clean --if-exists --no-owner --role=keycloak "${RESTORE_DIR}/keycloak.dump"
+  echo "[restore] keycloak.dump restauré."
+else
+  echo "[restore] archive sans keycloak.dump (v0.2) : les données Keycloak sont dans postgres.dump (base gis)."
+  echo "[restore] Les déplacer ensuite avec scripts/keycloak-move-db.sh avant de démarrer keycloak."
+fi
 
 # --- MinIO : liste partagée (buckets.sh), sourcée avant la boucle. ---
 mc alias set local "$MINIO_URL" "$MINIO_USER" "$MINIO_PASSWORD" >/dev/null

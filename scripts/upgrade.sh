@@ -176,6 +176,17 @@ docker compose pull || { restore_previous; echo "✗ Téléchargement des images
 
 echo "── Redémarrage (migrations appliquées par core au démarrage) ──"
 reprise="  Reprise : relancer scripts/upgrade.sh ${TARGET}, ou restaurer la sauvegarde d'avant montée ${BACKUP_NAME} (docs/runbooks/2026-07-24-restauration-sauvegardes.md) avec GEOSTUDIO_VERSION=${CURRENT}."
+# SEC-02/OPS-15 : montée depuis une v0.2/v0.3, Keycloak a ses données dans `gis`. Les déplacer
+# AVANT que Keycloak démarre sur sa base dédiée (sortie 3 de keycloak-db-check ; cf. install.sh).
+kc_check=0
+docker compose run --rm keycloak-db-check || kc_check=$?
+if [ "$kc_check" = "3" ]; then
+  bash scripts/keycloak-move-db.sh --yes || { echo "✗ Déplacement des données Keycloak en échec." >&2; echo "$reprise" >&2; exit 1; }
+elif [ "$kc_check" != "0" ]; then
+  echo "✗ Vérification de la base Keycloak en échec (code ${kc_check})." >&2
+  echo "$reprise" >&2
+  exit 1
+fi
 docker compose up -d --remove-orphans || { echo "✗ docker compose up en échec." >&2; echo "$reprise" >&2; exit 1; }
 if ! wait_core; then
   if docker compose ps --status running --services 2>/dev/null | grep -qx core; then

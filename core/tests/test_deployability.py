@@ -3781,3 +3781,24 @@ def test_stack_smoke_env_defines_the_role_passwords():
     ci = (REPO / ".github/workflows/ci.yml").read_text()
     for var in ROLE_PASSWORD_VARS:
         assert f"{var}=" in ci, var
+
+
+def test_backup_dumps_both_databases():
+    text = BACKUP_SH.read_text()
+    assert re.search(r"pg_dump [^\n]*-d gis", text)
+    assert re.search(r"pg_dump [^\n]*-d keycloak", text) and "keycloak.dump" in text
+
+
+def test_restore_restores_keycloak_into_its_own_database_as_its_role():
+    text = RESTORE_SH.read_text()
+    assert re.search(r"pg_restore [^\n]*-d keycloak", text)
+    assert "--role=keycloak" in text
+
+
+def test_keycloak_move_script_exports_with_users_and_never_passes_a_password_as_an_argument():
+    text = (REPO / "scripts/keycloak-move-db.sh").read_text()
+    assert "export --dir" in text and "--users realm_file" in text
+    assert "import --dir" in text
+    # Le mot de passe passe par l'environnement du conteneur (`-e KC_DB_PASSWORD` sans valeur).
+    assert re.search(r"-e KC_DB_PASSWORD( |$)", text, flags=re.M)
+    assert not re.search(r"KC_DB_PASSWORD=\S*\$", text.replace('KC_DB_PASSWORD="$PG_PASSWORD" $COMPOSE', ""))

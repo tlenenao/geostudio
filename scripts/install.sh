@@ -724,6 +724,17 @@ prompt_admin() {
   fi
 
   echo "Démarrage de Keycloak/cœur pour créer le compte admin..."
+  # SEC-02/OPS-15 : une instance v0.2 a ses données Keycloak dans la base `gis`. Les déplacer
+  # AVANT le premier démarrage de Keycloak sur sa base dédiée (sinon réimport à neuf du realm :
+  # nouveaux `sub`, comptes du cœur orphelins). Sortie 3 = données héritées à déplacer.
+  local kc_check=0
+  $COMPOSE run --rm keycloak-db-check || kc_check=$?
+  if [ "$kc_check" = "3" ]; then
+    bash scripts/keycloak-move-db.sh --yes
+  elif [ "$kc_check" != "0" ]; then
+    echo "✗ Vérification de la base Keycloak en échec (code ${kc_check})." >&2
+    exit 1
+  fi
   $COMPOSE up -d postgis pgbouncer minio keycloak
 
   # L'image quay.io/keycloak/keycloak ne fournit ni curl ni wget (vérifié

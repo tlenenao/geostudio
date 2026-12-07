@@ -33,6 +33,9 @@ if [ "$1" = "compose" ]; then
   while [ "$1" = "-f" ] || [ "$1" = "--profile" ]; do shift; shift; done
   case "$1" in
     run)
+      if printf '%s' "$*" | grep -q "keycloak-db-check"; then
+        [ "${FAKE_KC_LEGACY:-0}" = "1" ] && exit 3
+      fi
       if printf '%s' "$*" | grep -q "age-keygen"; then
         echo "# created: 2026-12-06T00:00:00Z"
         echo "# public key: age1fakepublickey0123456789"
@@ -197,6 +200,8 @@ def install_workdir(tmp_path):
     (work / "scripts/lib").mkdir()
     shutil.copy(REPO / "scripts/lib/common.sh", work / "scripts/lib/common.sh")
     shutil.copy(REPO / "scripts/verify-images.sh", work / "scripts/verify-images.sh")
+    mover = work / "scripts/keycloak-move-db.sh"
+    mover.write_text('#!/bin/sh\necho "keycloak-move-db $*" >> "$FAKE_BIN_LOG"\n')
     for name in ("docker-compose.yml", "docker-compose.prod.yml"):
         shutil.copy(REPO / name, work / name)
     text = ENV_EXAMPLE.read_text()
@@ -1351,3 +1356,18 @@ def test_install_generates_the_database_role_passwords(install_workdir, fake_bin
         "KC_DB_PASSWORD",
     ):
         assert len(values[var]) >= 32 and values[var].isalnum(), var
+
+
+def test_install_moves_legacy_keycloak_data_before_starting_keycloak(
+    install_workdir, fake_bin_path
+):
+    result, log = _run_install(install_workdir, fake_bin_path, extra_env={"FAKE_KC_LEGACY": "1"})
+    assert result.returncode == 0, result.stderr
+    assert "keycloak-move-db --yes" in log
+    assert log.index("keycloak-move-db") < log.index("up -d postgis pgbouncer minio keycloak")
+
+
+def test_install_skips_the_move_on_a_fresh_instance(install_workdir, fake_bin_path):
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "keycloak-move-db" not in log

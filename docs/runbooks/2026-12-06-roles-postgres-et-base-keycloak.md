@@ -1,0 +1,62 @@
+# Rôles Postgres et base Keycloak dédiée (v0.4)
+
+Constats SEC-02 et OPS-15. Code : `core/scripts/db_roles.py`, service `db-init`, `scripts/keycloak-move-db.sh`.
+
+## Ce qui change en v0.4
+
+Le superutilisateur `gis` (`POSTGRES_USER`) n'est plus utilisé que par `postgis`, `db-init`,
+`keycloak-db-check` et `backup`. Les services applicatifs se connectent par des rôles à moindre privilège,
+créés et resynchronisés à chaque démarrage par `db-init` (idempotent) :
+
+| Rôle | Mot de passe | Droits |
+|---|---|---|
+| `geostudio_migrator` | `PG_MIGRATOR_PASSWORD` | propriétaire des tables de plateforme (Alembic, schéma procrastinate) ; membre de `geostudio_app`, administrateur de `gis_rls`/`gis_rls_masked` |
+| `geostudio_app` | `PG_APP_PASSWORD` | runtime de `core`/`worker`/`export-worker` : NOSUPERUSER NOBYPASSRLS, DML seul sur les tables de plateforme, propriétaire des tables de collection qu'il crée et de la publication CDC |
+| `geostudio_cdc` | `PG_CDC_PASSWORD` | réplication logique + lecture, BYPASSRLS (le lac matérialise tous les tenants) |
+| `geostudio_monitor` | `PG_MONITOR_PASSWORD` | `pg_monitor` (postgres-exporter) |
+| `keycloak` | `KC_DB_PASSWORD` | propriétaire de la base `keycloak`, aucun droit sur la base applicative |
+
+Keycloak quitte la base `gis` pour la base `keycloak`. `scripts/install.sh` génère les cinq mots de passe.
+
+## Montée de version depuis v0.2
+
+1. Sauvegarde : `docker compose run --rm --no-deps --entrypoint /usr/local/bin/backup.sh backup`
+   (`scripts/upgrade.sh` le fait déjà).
+2. `scripts/install.sh` : génère les mots de passe manquants, lance `db-init`, détecte les données Keycloak
+   restées dans `gis` (`keycloak-db-check`, sortie 3) et exécute `scripts/keycloak-move-db.sh --yes`
+   avant le premier démarrage de Keycloak. Le script exporte le realm `geostudio` avec ses utilisateurs
+   (`kc.sh export --users realm_file`), l'importe dans la base `keycloak` (`import --override false`),
+   compare le nombre d'utilisateurs avant/après (échec sans rien supprimer si différent), puis supprime
+   le volume d'export (il contient les condensats de mots de passe). Les identifiants d'utilisateur (`sub`
+   OIDC) sont conservés : les comptes du cœur restent rattachés.
+   Les comptes du realm `master` (console Keycloak) ne sont pas migrés : le compte `admin` est recréé
+   avec `KC_PASSWORD`.
+3. Vérifier une connexion réelle (shell, compte existant).
+4. Facultatif : supprimer les tables Keycloak laissées dans `gis` (jamais grantées à un rôle applicatif) :
+   `docker compose run --rm db-init python -m scripts.db_roles list-foreign --sql`, relire, puis exécuter
+   les `DROP` en superutilisateur : `docker compose exec postgis psql -U gis -d gis`.
+
+## Montée de version sans install.sh
+
+À la main, avec les cinq mots de passe ajoutés au `.env` : `docker compose run --rm db-init`, puis
+`docker compose run --rm keycloak-db-check` ; si le code de sortie est 3 : `scripts/keycloak-move-db.sh`
+(demande confirmation ; `--yes` pour l'éviter) ; puis `docker compose up -d`.
+
+## Restauration
+
+La sauvegarde contient `postgres.dump` (base `gis`) et `keycloak.dump` (base `keycloak`). Avant
+`restore.sh`, la base `keycloak` et ses rôles doivent exister : `docker compose run --rm db-init`
+(`restore.sh` refuse sinon). `keycloak.dump` est restauré sous le rôle `keycloak` (`--role=keycloak`).
+Une archive v0.2 n'a pas `keycloak.dump` : ses données Keycloak sont dans `postgres.dump` ; lancer
+`scripts/keycloak-move-db.sh` après la restauration. Les objets restaurés sans propriétaire
+(`--no-owner`) reviennent au migrateur au prochain `docker compose up` (`db-init`).
+
+## Enregistrer une table préexistante comme collection
+
+Elle doit appartenir à `geostudio_app` : en superutilisateur,
+`ALTER TABLE public.<t> OWNER TO geostudio_app;`.
+
+## Retour arrière
+
+Restaurer la sauvegarde faite avant la montée (étape 1), cf.
+`docs/runbooks/2026-10-17-montee-de-version.md`.
