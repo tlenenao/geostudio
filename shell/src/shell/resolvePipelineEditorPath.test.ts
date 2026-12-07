@@ -25,7 +25,7 @@ test("route vers le wizard quand la forme du pipeline est reconnaissable", async
     edges: [{ id: "e1", from: "r1", to: "w1" }],
   };
   const path = await resolvePipelineEditorPath(fakeClient(wizardShaped), "pl-1");
-  expect(path).toBe("/datasets/visual-query/pl-1/edit");
+  expect(path).toBe("/pipelines/pl-1/visual");
 });
 
 test("route vers le DAG complet quand la forme n'est pas reconnaissable par le wizard", async () => {

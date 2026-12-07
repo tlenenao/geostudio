@@ -661,14 +661,20 @@ test("/pipelines/new opens the editor with automation.manage", async () => {
   expect(await screen.findByText("pipeline-builder-")).toBeInTheDocument();
 });
 
-test("/datasets/visual-query/new needs automation.manage and data.manage (j05b-009)", async () => {
+test("/pipelines/new/visual needs automation.manage and data.manage (j05b-009)", async () => {
   meWith(["automation.manage"]);
-  wrap(<AppRoutes />, "/datasets/visual-query/new");
+  wrap(<AppRoutes />, "/pipelines/new/visual");
   expect(await screen.findByRole("alert")).toHaveTextContent(/data\.manage/);
   expect(screen.queryByText("visual-query-wizard")).not.toBeInTheDocument();
 });
 
-test("/datasets/visual-query/new opens the wizard with both privileges", async () => {
+test("/pipelines/new/visual opens the wizard with both privileges", async () => {
+  meWith(["automation.manage", "data.manage"]);
+  wrap(<AppRoutes />, "/pipelines/new/visual");
+  expect(await screen.findByText("visual-query-wizard")).toBeInTheDocument();
+});
+
+test("anciennes URL de la requête visuelle redirigent vers le mode visuel du pipeline (UX-22)", async () => {
   meWith(["automation.manage", "data.manage"]);
   wrap(<AppRoutes />, "/datasets/visual-query/new");
   expect(await screen.findByText("visual-query-wizard")).toBeInTheDocument();

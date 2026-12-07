@@ -215,6 +215,16 @@ function VisualQueryWizardEditRoute() {
   return <VisualQueryWizardPage pipelinePk={pipelinePk!} />;
 }
 
+function RedirectPreservingState({ to }: { to: string }) {
+  const location = useLocation();
+  return <Navigate to={to} replace state={location.state} />;
+}
+
+function VisualQueryLegacyRedirect() {
+  const { pipelinePk = "" } = useParams();
+  return <Navigate to={`/pipelines/${encodeURIComponent(pipelinePk)}/visual`} replace />;
+}
+
 function ReportNewRoute() {
   const location = useLocation();
   const bookmarkItemId = (location.state as { bookmarkItemId?: string } | null)?.bookmarkItemId;
@@ -304,11 +314,16 @@ function routeElements() {
         <Route path="/apps/:pk/edit" element={<AppBuilderRoute />} />
         <Route path="/datasets/:pk/edit" element={<DatasetEditRoute />} />
         <Route path="/pipelines/new" element={<PipelineNewRoute />} />
+        <Route path="/pipelines/new/visual" element={<VisualQueryWizardNewRoute />} />
         <Route path="/pipelines/:pk/edit" element={<PipelineEditRoute />} />
-        <Route path="/datasets/visual-query/new" element={<VisualQueryWizardNewRoute />} />
+        <Route path="/pipelines/:pipelinePk/visual" element={<VisualQueryWizardEditRoute />} />
+        <Route
+          path="/datasets/visual-query/new"
+          element={<RedirectPreservingState to="/pipelines/new/visual" />}
+        />
         <Route
           path="/datasets/visual-query/:pipelinePk/edit"
-          element={<VisualQueryWizardEditRoute />}
+          element={<VisualQueryLegacyRedirect />}
         />
         <Route path="/reports/new" element={<ReportNewRoute />} />
         <Route path="/reports/:pk/edit" element={<ReportEditRoute />} />

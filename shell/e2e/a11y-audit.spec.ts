@@ -408,7 +408,7 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     await page.route("https://core.test/v1/instance", async (route) => {
       await route.fulfill({ json: { readOnly: false, etlEnabled: true } });
     });
-    await page.goto("/datasets/visual-query/new");
+    await page.goto("/pipelines/new/visual");
     await expect(page.getByRole("heading", { name: "Nouvelle requête visuelle" })).toBeVisible();
     await runAxeAudit(page, "VisualQueryWizardPage");
   });
@@ -919,7 +919,7 @@ test.describe("audit d'accessibilité (axe-core)", () => {
         },
       });
     });
-    await page.goto("/datasets/visual-query/pipe-vq-1/edit");
+    await page.goto("/pipelines/pipe-vq-1/visual");
     await expect(page.getByRole("heading", { name: "Modifier la requête" })).toBeVisible();
     await runAxeAudit(page, "VisualQueryWizardEditPage");
   });

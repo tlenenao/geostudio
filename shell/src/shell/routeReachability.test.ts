@@ -30,8 +30,10 @@ const DEEP_LINK_ONLY_ROUTES = new Set<string>([
   "/datasets/:pk/edit",
   "/apps/:pk/edit",
   "/pipelines/new",
+  "/pipelines/new/visual",
   "/pipelines/:pk/edit",
-  "/datasets/visual-query/new",
+  "/pipelines/:pipelinePk/visual",
+  "/datasets/visual-query/new", // redirections d'anciennes URL (UX-22)
   "/datasets/visual-query/:pipelinePk/edit",
   "/reports/new",
   "/reports/:pk/edit",

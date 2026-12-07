@@ -488,4 +488,8 @@ export const automationEn: Record<keyof typeof automation, string> = {
   "lineage.none": "None",
   "lineage.hiddenOne": "{n} item hidden (insufficient permissions)",
   "lineage.hiddenMany": "{n} items hidden (insufficient permissions)",
+  "pipelineMode.label": "Editing mode",
+  "pipelineMode.graph": "Graph",
+  "pipelineMode.visual": "Visual mode",
+  "pipelineMode.visualUnavailable": "This pipeline is too complex for visual mode.",
 };

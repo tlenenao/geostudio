@@ -529,6 +529,10 @@ export const automation = {
   "lineage.none": "Aucun",
   "lineage.hiddenOne": "{n} élément masqué (droits insuffisants)",
   "lineage.hiddenMany": "{n} éléments masqués (droits insuffisants)",
+  "pipelineMode.label": "Mode d'édition",
+  "pipelineMode.graph": "Graphe",
+  "pipelineMode.visual": "Mode visuel",
+  "pipelineMode.visualUnavailable": "Ce pipeline est trop complexe pour le mode visuel.",
 } as const;
 
 registerMessages(automation);

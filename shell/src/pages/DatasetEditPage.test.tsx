@@ -94,7 +94,7 @@ function renderPage(client: Partial<ItemClient>) {
     [
       { path: "/", element: <DatasetEditPage pk="ds-1" /> },
       {
-        path: "/datasets/visual-query/:pipelinePk/edit",
+        path: "/pipelines/:pipelinePk/visual",
         element: <VisualQueryEditProbe />,
       },
     ],

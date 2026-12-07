@@ -51,7 +51,7 @@ test.describe("j06 ETL désactivé — shell (créateur)", () => {
   });
 
   test("requête visuelle : formulaire affiché mais « Créer » reste désactivé", async ({ page }) => {
-    await spaGoto(page, "/datasets/visual-query/new");
+    await spaGoto(page, "/pipelines/new/visual");
     await expect(page.getByRole("heading", { name: "Nouvelle requête visuelle" })).toBeVisible();
     await page.getByLabel("Titre", { exact: true }).fill("aud-j06 requête");
     await expect(page.getByRole("button", { name: "Créer" })).toBeDisabled();
@@ -59,7 +59,7 @@ test.describe("j06 ETL désactivé — shell (créateur)", () => {
   });
 
   test("requête visuelle inconnue : « Requête introuvable »", async ({ page }) => {
-    await spaGoto(page, "/datasets/visual-query/inconnue/edit");
+    await spaGoto(page, "/pipelines/inconnue/visual");
     await expect(page.getByText("Requête introuvable.")).toBeVisible();
   });
 
