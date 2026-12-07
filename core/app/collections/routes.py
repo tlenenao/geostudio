@@ -238,7 +238,7 @@ def get_extent_provider(geo_limits=Depends(get_request_geo_limits)):
     `provider.many` : emprises d'une page de collections en une requête."""
     from sqlalchemy import text as _text
 
-    from app.collections.extent import table_extent, table_extents
+    from app.collections.extent import bounded_table_extent, table_extents
 
     @contextlib.contextmanager
     def scope(session, tenant_id):
@@ -261,7 +261,7 @@ def get_extent_provider(geo_limits=Depends(get_request_geo_limits)):
 
     def provider(session, info, tenant_id):
         with scope(session, tenant_id):
-            return table_extent(session, info)
+            return bounded_table_extent(session, info)
 
     def many(session, cols, tenant_id):
         with scope(session, tenant_id):
@@ -793,8 +793,9 @@ def _extent_and_crs(session, col, introspect, extent_provider) -> dict:
         info = introspect(session, col.table_name)
         bbox = extent_provider(session, info, col.tenant_id)
         # REV-367 a : OGC Features Part 2, `crs` + `storageCrs` de la collection.
-        if info.geometry_column:
-            out.update(collection_crs_fields(info.srid))
+        # Même source que la liste (`Collection.srid`) : les deux descriptions concordent.
+        if col.geometry_column:
+            out.update(collection_crs_fields(col.srid))
     except (TableNotFound, UnsupportedTable, DBAPIError) as exc:
         # Table disparue/mutée ou erreur SQL : la description reste servie
         # sans extent ; un bug de code, lui, doit remonter (pas d'except large).

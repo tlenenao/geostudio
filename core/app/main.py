@@ -327,6 +327,15 @@ def create_app() -> FastAPI:
             for op in ops.values():
                 if isinstance(op, dict) and not op.get("tags"):
                     op["tags"] = [_tag_for(path)]
+            # OGC Features : une requête d'entités invalide répond 400 (ETS), jamais 422.
+            get = ops.get("get")
+            if (
+                isinstance(get, dict)
+                and re.search(r"/collections/\{collection_id\}/items(/\{fid\})?$", path)
+                and "422" in get.get("responses", {})
+            ):
+                get["responses"]["400"] = get["responses"].pop("422")
+                get["responses"]["400"]["description"] = "Invalid request parameters"
         app.openapi_schema = schema
         return schema
 

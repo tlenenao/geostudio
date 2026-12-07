@@ -8015,8 +8015,8 @@ export interface operations {
                     "application/geo+json": unknown;
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Invalid request parameters */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8094,8 +8094,8 @@ export interface operations {
                     "application/geo+json": unknown;
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Invalid request parameters */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13523,8 +13523,8 @@ export interface operations {
                     "application/geo+json": unknown;
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Invalid request parameters */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

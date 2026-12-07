@@ -12245,7 +12245,7 @@
             },
             "description": "Successful Response"
           },
-          "422": {
+          "400": {
             "content": {
               "application/json": {
                 "schema": {
@@ -12253,7 +12253,7 @@
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Invalid request parameters"
           }
         },
         "summary": "List Features",
@@ -12528,7 +12528,7 @@
             },
             "description": "Successful Response"
           },
-          "422": {
+          "400": {
             "content": {
               "application/json": {
                 "schema": {
@@ -12536,7 +12536,7 @@
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Invalid request parameters"
           }
         },
         "summary": "Get Single Feature",
@@ -21940,7 +21940,7 @@
             },
             "description": "Successful Response"
           },
-          "422": {
+          "400": {
             "content": {
               "application/json": {
                 "schema": {
@@ -21948,7 +21948,7 @@
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Invalid request parameters"
           }
         },
         "summary": "List Items",

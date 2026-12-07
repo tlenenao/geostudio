@@ -94,7 +94,7 @@ paths = [
   '''^docs/superpowers/plans/2026-12-06-v06-i-standards-tuiles\.md$''',
 ]
 regexes = [
-  '''ogctest:ogctest''',
+  '''^ogctest:ogctest$''',
 ]
 
 [[allowlists]]
