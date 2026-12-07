@@ -36,6 +36,10 @@ def test_declaration_without_a_real_test_is_not_an_oracle(tmp_path):
         "test_skipif.py": decl
         + "@pytest.mark.skipif(True, reason='x')\ndef test_x():\n    assert 1\n",
         "test_modskip.py": decl + "pytestmark = pytest.mark.skip\ndef test_x():\n    assert 1\n",
+        # Revue finale m5 : seules les fonctions de module et méthodes de classes Test*
+        # sont collectées par pytest — une `test_*` imbriquée (helper) ne compte pas.
+        "test_nested.py": decl + "def helper():\n    def test_inner():\n        assert 1\n",
+        "test_notcls.py": decl + "class Helper:\n    def test_y(self):\n        assert 1\n",
     }
     for name, src in cases.items():
         (tests / name).write_text(src)
@@ -45,7 +49,10 @@ def test_declaration_without_a_real_test_is_not_an_oracle(tmp_path):
         + "@pytest.mark.skipif(not HAVE_DB, reason='x')\ndef test_x():\n    assert 1\n"
         + "class TestK:\n    def test_y(self):\n        assert 2\n"
     )
-    assert oracle_features(tmp_path) == {"f": ["test_ok.py"]}
+    (tests / "test_cls.py").write_text(
+        decl + "class TestK:\n    def test_y(self):\n        assert 2\n"
+    )
+    assert oracle_features(tmp_path) == {"f": ["test_cls.py", "test_ok.py"]}
 
 
 def test_check_fails_on_missing_or_unknown_ids():

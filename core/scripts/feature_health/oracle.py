@@ -38,12 +38,18 @@ def _has_real_test(tree: ast.Module) -> bool:
             )
             if any(_is_unconditional_skip(m) for m in marks):
                 return False
+    # Revue finale m5 : uniquement ce que pytest collecte — fonctions de module et méthodes
+    # de classes `Test*` ; une `test_*` imbriquée (helper) n'est jamais exécutée.
+    collected = [*tree.body]
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
+            collected.extend(node.body)
     return any(
         isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef)
         and fn.name.startswith("test_")
         and not any(_is_unconditional_skip(d) for d in fn.decorator_list)
         and any(isinstance(n, ast.Assert) for n in ast.walk(fn))
-        for fn in ast.walk(tree)
+        for fn in collected
     )
 
 
