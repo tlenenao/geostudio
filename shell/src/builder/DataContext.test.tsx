@@ -544,3 +544,30 @@ test("SHELL-04 : un filtre garde les lignes affichées pendant le rechargement (
   expect(screen.getByText(/records:1/)).toBeInTheDocument();
   release([]);
 });
+
+test("deux sources de même id sur des couches différentes ne partagent pas le cache", async () => {
+  const queryDataSource = vi.fn((s: DataSource) =>
+    s.layer === "parcs"
+      ? Promise.resolve([{ id: 1, properties: {} }])
+      : new Promise<never>(() => {}),
+  );
+  const client = {
+    queryDataSource,
+    featuresUrl: vi.fn().mockReturnValue("u"),
+  } as unknown as ItemClient;
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const app = (layer: string) => (
+    <QueryClientProvider client={qc}>
+      <ItemClientProvider client={client}>
+        <DataProvider sources={[{ ...sources[0], layer }]}>
+          <Probe />
+        </DataProvider>
+      </ItemClientProvider>
+    </QueryClientProvider>
+  );
+  const { unmount } = render(app("parcs"));
+  await waitFor(() => expect(screen.getByText(/records:1/)).toBeInTheDocument());
+  unmount();
+  render(app("routes"));
+  expect(screen.getByText("loading")).toBeInTheDocument();
+});

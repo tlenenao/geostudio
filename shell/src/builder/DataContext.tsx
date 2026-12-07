@@ -16,9 +16,13 @@ import { derivePatch } from "../lib/analyticsPatch";
 
 type SetFilter = (sourceId: string, query: Record<string, unknown>) => void;
 
-function lastDataOf(qc: QueryClient, sourceId: string) {
+/** Identité d'une source : l'id seul n'est pas global (gabarits : même id, autre collection). */
+const sourceIdentity = (s: DataSource) =>
+  ["datasource", s.id, s.type, s.service, s.layer, s.datasetId ?? null] as const;
+
+function lastDataOf(qc: QueryClient, s: DataSource) {
   let best: { at: number; data: unknown } | undefined;
-  for (const q of qc.getQueryCache().findAll({ queryKey: ["datasource", sourceId] })) {
+  for (const q of qc.getQueryCache().findAll({ queryKey: sourceIdentity(s) })) {
     if (q.state.data !== undefined && (!best || q.state.dataUpdatedAt > best.at))
       best = { at: q.state.dataUpdatedAt, data: q.state.data };
   }
@@ -125,12 +129,12 @@ export function DataProvider({
     queries: sources.map((s) => {
       const merged = mergedQueryFor(s);
       return {
-        queryKey: ["datasource", s.id, merged.query],
+        queryKey: [...sourceIdentity(s), merged.query],
         // SHELL-04 : un filtre/cross-filter change la clé ; les lignes précédentes restent
         // affichées pendant le rechargement (isLoading reste faux, aucun spinner).
         // useQueries crée un observateur neuf par clé : `keepPreviousData` n'a rien à reprendre,
         // on relit donc la dernière réponse en cache de cette source.
-        placeholderData: () => lastDataOf(queryClient, s.id),
+        placeholderData: () => lastDataOf(queryClient, s),
         // AUD-131 (D7) : rafraîchissement planifié par source, sans flux. react-query le met en
         // pause onglet masqué (refetchIntervalInBackground = false par défaut) ; borné à 5 s.
         refetchInterval: refreshIntervalMs(s),
