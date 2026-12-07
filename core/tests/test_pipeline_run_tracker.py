@@ -7,8 +7,8 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _session_factory():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _session_factory(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     return make_session_factory(engine)
 
@@ -38,8 +38,8 @@ def _seed_run(factory):
         return tenant.id, run.id
 
 
-def test_postgres_run_tracker_mark_running_sets_status_and_started_at():
-    factory = _session_factory()
+def test_postgres_run_tracker_mark_running_sets_status_and_started_at(core_db):
+    factory = _session_factory(core_db)
     tenant_id, run_id = _seed_run(factory)
     tracker = pipeline_jobs.PostgresRunTracker(factory, run_id=run_id, tenant_id=tenant_id)
 
@@ -51,8 +51,8 @@ def test_postgres_run_tracker_mark_running_sets_status_and_started_at():
         assert run.started_at is not None
 
 
-def test_postgres_run_tracker_mark_succeeded_stores_node_stats():
-    factory = _session_factory()
+def test_postgres_run_tracker_mark_succeeded_stores_node_stats(core_db):
+    factory = _session_factory(core_db)
     tenant_id, run_id = _seed_run(factory)
     tracker = pipeline_jobs.PostgresRunTracker(factory, run_id=run_id, tenant_id=tenant_id)
 
@@ -64,8 +64,8 @@ def test_postgres_run_tracker_mark_succeeded_stores_node_stats():
         assert run.node_stats == {"n1": {"rows": 3}}
 
 
-def test_postgres_run_tracker_mark_failed_stores_error():
-    factory = _session_factory()
+def test_postgres_run_tracker_mark_failed_stores_error(core_db):
+    factory = _session_factory(core_db)
     tenant_id, run_id = _seed_run(factory)
     tracker = pipeline_jobs.PostgresRunTracker(factory, run_id=run_id, tenant_id=tenant_id)
 
@@ -77,12 +77,12 @@ def test_postgres_run_tracker_mark_failed_stores_error():
         assert run.error == "boom"
 
 
-def test_postgres_run_tracker_mark_running_on_unknown_run_is_a_noop():
+def test_postgres_run_tracker_mark_running_on_unknown_run_is_a_noop(core_db):
     # pipelines_repo.mark_running/mark_succeeded/mark_failed font un
     # session.get(...) et ne font rien silencieusement si le run est
     # introuvable (pas d'exception) — ancre ce contrat pour les 3 méthodes
     # de PostgresRunTracker, pas seulement pour un run existant.
-    factory = _session_factory()
+    factory = _session_factory(core_db)
     tracker = pipeline_jobs.PostgresRunTracker(factory, run_id="does-not-exist", tenant_id="t1")
 
     assert tracker.mark_running() is False  # inconnu : ne lève pas, refuse
@@ -90,9 +90,9 @@ def test_postgres_run_tracker_mark_running_on_unknown_run_is_a_noop():
     tracker.mark_failed("boom")  # ne doit lever aucune exception
 
 
-def test_postgres_run_tracker_mark_running_refuses_a_cancelled_run():
+def test_postgres_run_tracker_mark_running_refuses_a_cancelled_run(core_db):
     # REV-275 (c) : le seam respecte la nouvelle sémantique conditionnelle.
-    factory = _session_factory()
+    factory = _session_factory(core_db)
     tenant_id, run_id = _seed_run(factory)
     tracker = pipeline_jobs.PostgresRunTracker(factory, run_id=run_id, tenant_id=tenant_id)
     with factory() as session:

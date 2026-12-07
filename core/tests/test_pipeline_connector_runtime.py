@@ -23,9 +23,9 @@ _REAL_ASSERT_EGRESS_ALLOWED = pipelines_egress.assert_egress_allowed
 
 
 @pytest.fixture()
-def session(monkeypatch):
+def session(core_db, monkeypatch):
     monkeypatch.setenv("CORE_SECRETS_MASTER_KEY", TEST_MASTER_KEY)
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -43,7 +43,7 @@ def user(session, tenant):
     # `created_by` sur `connector_secrets` est une vraie FK vers `users.id`
     # (cf. app/secrets/models.py) — contrairement au brief initial qui
     # passait une chaîne littérale "u1", il faut un utilisateur réel pour ne
-    # pas violer la contrainte sous SQLite (PRAGMA foreign_keys=ON).
+    # pas violer la contrainte.
     return get_or_create_user(
         session,
         tenant_id=tenant.id,

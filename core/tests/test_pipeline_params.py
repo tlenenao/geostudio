@@ -185,7 +185,7 @@ def test_defense_in_depth_refuses_file_path_substitution_at_runtime():
         apply_params(p, resolve_params(p.parameters, {}))
 
 
-def test_injected_collection_id_is_a_plain_value_resolved_by_lookup():
+def test_injected_collection_id_is_a_plain_value_resolved_by_lookup(core_db):
     """collectionId paramétré : valeur injectée jamais interprétée (recherche par id)."""
     from app.db import init_db, make_engine, make_session_factory
     from app.pipelines import runtime
@@ -196,7 +196,7 @@ def test_injected_collection_id_is_a_plain_value_resolved_by_lookup():
     p = _node_payload("reader.collection", {"collectionId": "{{param.p}}"})
     applied = apply_params(p, resolve_params(p.parameters, {"p": evil}))
     assert applied.nodes[0].params["collectionId"] == evil
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     with make_session_factory(engine)() as session:
         tenant = get_or_create_default_tenant(session)

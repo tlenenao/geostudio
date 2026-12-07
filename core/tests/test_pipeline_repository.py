@@ -13,13 +13,13 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _make_session():
+def _make_session(core_db):
     # init_db() (et non Base.metadata.create_all() directement) : elle importe
     # d'abord tous les modules app.*.models pour que Base.metadata connaisse
     # `items`/`tenants`/`users`, cibles des ForeignKey de pipeline_runs — sinon
     # la résolution de la FK vers `items` échoue en lancement isolé de ce
     # fichier (cf. notes d'exécution SP-15a tâche 7).
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     return make_session_factory(engine)
 
@@ -74,8 +74,8 @@ def _make_pipeline_config(session, *, tenant_id, item_id, refresh_policy=None):
     configs_repo.create_config(session, config, item_id=item_id, tenant_id=tenant_id)
 
 
-def test_create_run_defaults_to_queued():
-    Session = _make_session()
+def test_create_run_defaults_to_queued(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         pipeline_item_id = _make_pipeline_item(s, tenant_id=tenant.id)
@@ -86,8 +86,8 @@ def test_create_run_defaults_to_queued():
         assert run.started_at is None
 
 
-def test_get_run_round_trips():
-    Session = _make_session()
+def test_get_run_round_trips(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         pipeline_item_id = _make_pipeline_item(s, tenant_id=tenant.id)
@@ -99,8 +99,8 @@ def test_get_run_round_trips():
         assert fetched.id == run.id
 
 
-def test_get_run_scoped_to_tenant():
-    Session = _make_session()
+def test_get_run_scoped_to_tenant(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         pipeline_item_id = _make_pipeline_item(s, tenant_id=tenant.id)
@@ -110,8 +110,8 @@ def test_get_run_scoped_to_tenant():
         assert repo.get_run(s, tenant_id="other-tenant", run_id=run.id) is None
 
 
-def test_list_runs_ordered_most_recent_first():
-    Session = _make_session()
+def test_list_runs_ordered_most_recent_first(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         pipeline_item_id = _make_pipeline_item(s, tenant_id=tenant.id)
@@ -126,8 +126,8 @@ def test_list_runs_ordered_most_recent_first():
         }
 
 
-def test_list_runs_respects_limit_and_offset():
-    Session = _make_session()
+def test_list_runs_respects_limit_and_offset(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         pipeline_item_id = _make_pipeline_item(s, tenant_id=tenant.id)
@@ -145,8 +145,8 @@ def test_list_runs_respects_limit_and_offset():
         assert len(page2) == 1
 
 
-def test_mark_running_then_succeeded():
-    Session = _make_session()
+def test_mark_running_then_succeeded(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         pipeline_item_id = _make_pipeline_item(s, tenant_id=tenant.id)
@@ -167,8 +167,8 @@ def test_mark_running_then_succeeded():
         assert fetched.finished_at is not None
 
 
-def test_mark_running_returns_true_from_queued():
-    Session = _make_session()
+def test_mark_running_returns_true_from_queued(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         item_id = _make_pipeline_item(s, tenant_id=tenant.id)
@@ -178,9 +178,9 @@ def test_mark_running_returns_true_from_queued():
         assert repo.mark_running(s, run_id=run.id) is True
 
 
-def test_mark_running_does_not_overwrite_a_cancelled_run():
+def test_mark_running_does_not_overwrite_a_cancelled_run(core_db):
     # REV-275 (c) : course request_cancel (queued -> cancelled) puis mark_running du worker.
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         item_id = _make_pipeline_item(s, tenant_id=tenant.id)
@@ -197,8 +197,8 @@ def test_mark_running_does_not_overwrite_a_cancelled_run():
         assert fetched.started_at is None
 
 
-def test_mark_running_refuses_cancel_requested_and_unknown_run():
-    Session = _make_session()
+def test_mark_running_refuses_cancel_requested_and_unknown_run(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         item_id = _make_pipeline_item(s, tenant_id=tenant.id)
@@ -212,8 +212,8 @@ def test_mark_running_refuses_cancel_requested_and_unknown_run():
         assert repo.mark_running(s, run_id="does-not-exist") is False
 
 
-def test_a_reclaimed_run_that_really_finishes_loses_its_stale_error():
-    Session = _make_session()
+def test_a_reclaimed_run_that_really_finishes_loses_its_stale_error(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         item_id = _make_pipeline_item(s, tenant_id=tenant.id)
@@ -238,8 +238,8 @@ def test_a_reclaimed_run_that_really_finishes_loses_its_stale_error():
         assert (fetched.status, fetched.error) == ("succeeded", None)
 
 
-def test_mark_failed_records_error():
-    Session = _make_session()
+def test_mark_failed_records_error(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         pipeline_item_id = _make_pipeline_item(s, tenant_id=tenant.id)
@@ -253,8 +253,8 @@ def test_mark_failed_records_error():
         assert fetched.error == "collection not found"
 
 
-def test_append_node_stat_merges_into_existing_node_stats():
-    Session = _make_session()
+def test_append_node_stat_merges_into_existing_node_stats(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         pipeline_item_id = _make_pipeline_item(s, tenant_id=tenant.id)
@@ -290,8 +290,8 @@ def test_append_node_stat_merges_into_existing_node_stats():
         }
 
 
-def test_append_node_stat_scoped_to_tenant():
-    Session = _make_session()
+def test_append_node_stat_scoped_to_tenant(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         pipeline_item_id = _make_pipeline_item(s, tenant_id=tenant.id)
@@ -310,8 +310,8 @@ def test_append_node_stat_scoped_to_tenant():
         assert fetched.node_stats == {}
 
 
-def test_get_latest_run_returns_none_when_no_runs():
-    Session = _make_session()
+def test_get_latest_run_returns_none_when_no_runs(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         pipeline_item_id = _make_pipeline_item(s, tenant_id=tenant.id)
@@ -321,8 +321,8 @@ def test_get_latest_run_returns_none_when_no_runs():
         )
 
 
-def test_get_latest_run_returns_most_recent():
-    Session = _make_session()
+def test_get_latest_run_returns_most_recent(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         pipeline_item_id = _make_pipeline_item(s, tenant_id=tenant.id)
@@ -335,8 +335,8 @@ def test_get_latest_run_returns_most_recent():
         assert latest.id == second.id
 
 
-def test_get_latest_run_scoped_to_tenant():
-    Session = _make_session()
+def test_get_latest_run_scoped_to_tenant(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         pipeline_item_id = _make_pipeline_item(s, tenant_id=tenant.id)
@@ -349,8 +349,8 @@ def test_get_latest_run_scoped_to_tenant():
         )
 
 
-def test_list_due_pipelines_excludes_pipelines_without_refresh_policy():
-    Session = _make_session()
+def test_list_due_pipelines_excludes_pipelines_without_refresh_policy(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         item_id = _make_pipeline_item(s, tenant_id=tenant.id)
@@ -359,8 +359,8 @@ def test_list_due_pipelines_excludes_pipelines_without_refresh_policy():
         assert repo.list_due_pipelines(s) == []
 
 
-def test_list_due_pipelines_excludes_disabled_policy():
-    Session = _make_session()
+def test_list_due_pipelines_excludes_disabled_policy(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         item_id = _make_pipeline_item(s, tenant_id=tenant.id)
@@ -374,8 +374,8 @@ def test_list_due_pipelines_excludes_disabled_policy():
         assert repo.list_due_pipelines(s) == []
 
 
-def test_list_due_pipelines_includes_never_run_enabled_pipeline():
-    Session = _make_session()
+def test_list_due_pipelines_includes_never_run_enabled_pipeline(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         item_id = _make_pipeline_item(s, tenant_id=tenant.id)
@@ -396,8 +396,8 @@ def test_list_due_pipelines_includes_never_run_enabled_pipeline():
         ]
 
 
-def test_list_due_pipelines_excludes_pipeline_not_yet_due():
-    Session = _make_session()
+def test_list_due_pipelines_excludes_pipeline_not_yet_due(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         item_id = _make_pipeline_item(s, tenant_id=tenant.id)
@@ -415,8 +415,8 @@ def test_list_due_pipelines_excludes_pipeline_not_yet_due():
         assert repo.list_due_pipelines(s) == []
 
 
-def test_list_due_pipelines_skips_run_already_in_progress():
-    Session = _make_session()
+def test_list_due_pipelines_skips_run_already_in_progress(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         item_id = _make_pipeline_item(s, tenant_id=tenant.id)
@@ -433,8 +433,8 @@ def test_list_due_pipelines_skips_run_already_in_progress():
         assert repo.list_due_pipelines(s) == []
 
 
-def test_list_due_pipelines_reclaims_stale_running_run():
-    Session = _make_session()
+def test_list_due_pipelines_reclaims_stale_running_run(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         item_id = _make_pipeline_item(s, tenant_id=tenant.id)
@@ -464,8 +464,8 @@ def test_list_due_pipelines_reclaims_stale_running_run():
         assert repo.list_due_pipelines(s) == [(item_id, tenant.id)]
 
 
-def test_list_due_pipelines_does_not_reclaim_run_that_just_started_after_long_queue():
-    Session = _make_session()
+def test_list_due_pipelines_does_not_reclaim_run_that_just_started_after_long_queue(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         item_id = _make_pipeline_item(s, tenant_id=tenant.id)
@@ -488,13 +488,13 @@ def test_list_due_pipelines_does_not_reclaim_run_that_just_started_after_long_qu
         assert repo.list_due_pipelines(s) == []
 
 
-def test_get_latest_runs_for_items_returns_the_most_recent_run_per_item():
+def test_get_latest_runs_for_items_returns_the_most_recent_run_per_item(core_db):
     # GAP-64.1 (SP-49) : batch de get_latest_run pour list_due_pipelines —
     # item A a 3 runs à des created_at DIFFÉRENTS de l'ordre d'insertion
     # (falsifie un ROW_NUMBER() mal ordonné qui retournerait la dernière
     # ligne insérée plutôt que la plus récente par date) ; item B a 1 seul
     # run.
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         item_a = _make_pipeline_item(s, tenant_id=tenant.id)
@@ -520,15 +520,15 @@ def test_get_latest_runs_for_items_returns_the_most_recent_run_per_item():
         assert latest_by_item[item_b].id == run_b1.id
 
 
-def test_get_latest_runs_for_items_returns_empty_dict_for_empty_input():
-    Session = _make_session()
+def test_get_latest_runs_for_items_returns_empty_dict_for_empty_input(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         assert repo.get_latest_runs_for_items(s, item_ids=[]) == {}
 
 
-def test_request_cancel_on_stale_queued_snapshot_does_not_overwrite_running():
+def test_request_cancel_on_stale_queued_snapshot_does_not_overwrite_running(core_db):
     # REV-275 (c) : le worker passe queued -> running entre la lecture du run et request_cancel.
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         item_id = _make_pipeline_item(s, tenant_id=tenant.id)

@@ -6,9 +6,9 @@ from app.db import init_db, make_engine, make_session_factory, request_scoped_se
 from app.main import create_app
 
 
-def test_schema_http_endpoint_returns_builder_config_json_schema(monkeypatch):
+def test_schema_http_endpoint_returns_builder_config_json_schema(core_db, monkeypatch):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     app = create_app()

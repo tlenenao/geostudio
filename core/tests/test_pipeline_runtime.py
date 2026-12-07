@@ -2316,7 +2316,7 @@ def test_preview_reader_connector_rest_feeds_downstream_filter(tmp_path, monkeyp
     assert set(by_id) == {1, 3}  # pop=5 filtered out
 
 
-def test_preview_reader_connector_missing_secret_raises_pipeline_runtime_error(tmp_path):
+def test_preview_reader_connector_missing_secret_raises_pipeline_runtime_error(core_db, tmp_path):
     # w1 is required only to satisfy PipelinePayload's pre-existing "at least
     # one writer node" structural validator (app/configs/schemas.py) — it is
     # never reached: preview_pipeline(up_to="r1") stops the chain at r1, and
@@ -2344,7 +2344,7 @@ def test_preview_reader_connector_missing_secret_raises_pipeline_runtime_error(t
     from app.db import init_db, make_session_factory
     from app.tenants.repository import get_or_create_default_tenant
 
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as session:
@@ -2365,6 +2365,7 @@ def test_preview_reader_connector_missing_secret_raises_pipeline_runtime_error(t
 
 
 def test_preview_reader_connector_snowflake_missing_secret_raises_pipeline_runtime_error(
+    core_db,
     tmp_path,
 ):
     # w1 satisfies PipelinePayload's "at least one writer node" structural
@@ -2395,7 +2396,7 @@ def test_preview_reader_connector_snowflake_missing_secret_raises_pipeline_runti
     from app.db import init_db, make_session_factory
     from app.tenants.repository import get_or_create_default_tenant
 
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as session:
@@ -2416,6 +2417,7 @@ def test_preview_reader_connector_snowflake_missing_secret_raises_pipeline_runti
 
 
 def test_preview_reader_connector_databricks_missing_secret_raises_pipeline_runtime_error(
+    core_db,
     tmp_path,
 ):
     # w1 satisfies PipelinePayload's "at least one writer node" structural
@@ -2446,7 +2448,7 @@ def test_preview_reader_connector_databricks_missing_secret_raises_pipeline_runt
     from app.db import init_db, make_session_factory
     from app.tenants.repository import get_or_create_default_tenant
 
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as session:
@@ -2467,7 +2469,7 @@ def test_preview_reader_connector_databricks_missing_secret_raises_pipeline_runt
 
 
 def test_run_pipeline_reader_connector_rest_never_leaks_secret_value(
-    tmp_path, monkeypatch, httpserver
+    core_db, tmp_path, monkeypatch, httpserver
 ):
     from app.pipelines import egress as pipelines_egress
 
@@ -2478,7 +2480,7 @@ def test_run_pipeline_reader_connector_rest_never_leaks_secret_value(
     from app.tenants.repository import get_or_create_default_tenant
     from app.users.repository import get_or_create_user
 
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as session:
@@ -2487,8 +2489,7 @@ def test_run_pipeline_reader_connector_rest_never_leaks_secret_value(
         )
         tenant = get_or_create_default_tenant(session)
         # `created_by` is a real FK to users.id (app/secrets/models.py) — a
-        # literal "u1" string violates the constraint under SQLite
-        # (PRAGMA foreign_keys=ON), same fix already applied in
+        # literal "u1" string violates the constraint, same fix already applied in
         # test_pipeline_connector_runtime.py's `user` fixture.
         author = get_or_create_user(
             session,
@@ -3069,14 +3070,16 @@ def test_writer_export_rejects_unsafe_key(key):
     assert WriterExportParams(format="csv", key="out/a.csv").key == "out/a.csv"
 
 
-def test_reader_collection_drops_sensitive_columns_without_privilege(tmp_path, monkeypatch):
+def test_reader_collection_drops_sensitive_columns_without_privilege(
+    core_db, tmp_path, monkeypatch
+):
     # RC-8 / GAP-22 : le lac n'a pas de RLS par colonne — le reader doit les exclure.
     import duckdb
 
     from app.collections.repository import create_collection
 
     monkeypatch.setattr(runtime, "_masked_fields", _REAL_MASKED_FIELDS)
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     Base.metadata.create_all(engine)
     with make_session_factory(engine)() as s:
         tenant = get_or_create_default_tenant(s)

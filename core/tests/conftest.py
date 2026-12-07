@@ -309,6 +309,18 @@ def core_db(_core_schema, test_db_url, monkeypatch):
                 text("TRUNCATE " + ", ".join(f'"{t}"' for t in dirty) + " RESTART IDENTITY CASCADE")
             )
     monkeypatch.setenv("DATABASE_URL", test_db_url)
+    # Le connecteur procrastinate fige son conninfo à l'import de app.jobs (repli SQLite de ce
+    # conftest) : open_sync_defer() ouvrirait un pool vers un conninfo invalide et chaque defer
+    # attendrait l'expiration du pool (504 du copilote). On le pointe sur la base de test : les
+    # defer réussissent dans la vraie table procrastinate_jobs.
+    from app import jobs
+
+    monkeypatch.setitem(
+        jobs.app.connector._pool_args,
+        "conninfo",
+        test_db_url.replace("postgresql+psycopg://", "postgresql://"),
+    )
+    monkeypatch.setattr(jobs.app.connector, "_sync_connector", None)
     opened: weakref.WeakSet[Engine] = weakref.WeakSet()
 
     def _track(connection):

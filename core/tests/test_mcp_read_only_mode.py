@@ -16,15 +16,12 @@ READ_ONLY_MESSAGE = "Mode démo : lecture seule, écritures désactivées."
 
 
 @pytest.fixture()
-def app_client(monkeypatch, tmp_path):
+def app_client(core_db, monkeypatch, tmp_path):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.setenv("CORE_BASE_URL", "http://localhost:8200")
-    # create_app() construit son propre engine depuis DATABASE_URL (app/main.py)
-    # et les outils MCP ferment sur *ce* session_factory — pas celui construit
-    # ici. Un ":memory:" nu donnerait deux bases déconnectées ; on route donc
-    # les deux par le même fichier sur disque (même patron que
-    # test_mcp_tools_create.py, SP-7).
-    db_url = f"sqlite+pysqlite:///{tmp_path / 'test.db'}"
+    # create_app() construit son propre moteur depuis DATABASE_URL : la fixture et
+    # l'app partagent la même base de test (core_db).
+    db_url = core_db
     monkeypatch.setenv("DATABASE_URL", db_url)
     engine = make_engine(db_url)
     init_db(engine)

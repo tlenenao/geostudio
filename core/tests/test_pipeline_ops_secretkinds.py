@@ -31,9 +31,9 @@ CSV = b"id,nom\n1,a\n2,b\n"
 
 
 @pytest.fixture()
-def session(monkeypatch):
+def session(core_db, monkeypatch):
     monkeypatch.setenv("CORE_SECRETS_MASTER_KEY", TEST_MASTER_KEY)
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     with make_session_factory(engine)() as s:
         yield s

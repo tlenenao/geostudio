@@ -54,9 +54,9 @@ class Env:
 
 
 @pytest.fixture()
-def env(tmp_path, monkeypatch):
+def env(core_db, tmp_path, monkeypatch):
     monkeypatch.setenv("CORE_RASTER_ENABLED", "true")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     paths: dict[str, str] = {}
 

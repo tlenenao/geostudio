@@ -14,6 +14,7 @@ from app.copilot.llm_provider import FakeLLMProvider, LLMTurn, ToolCall
 from app.db import init_db, make_engine, make_session_factory, request_scoped_session
 from app.main import create_app
 from app.tenants.repository import get_or_create_default_tenant
+from app.users.repository import get_or_create_user
 
 # NOTE (deviation from the brief's Step 1, documented in task-5-report.md):
 # routes.py's `copilot_turn` constructs `McpLoopbackSession(body.mcpToken)`
@@ -36,18 +37,34 @@ def anyio_backend():
     return "asyncio"
 
 
-def _make_copilot_app(monkeypatch):
+def _make_copilot_app(core_db, monkeypatch):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.setenv("CORE_LLM_PROVIDER", "fake")
     monkeypatch.setenv("CORE_BASE_URL", "http://localhost:8200")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     # Tenant par défaut persisté une fois pour toutes : une requête en lecture rollback sa session
     # et ne le conserve jamais, donc deux requêtes concurrentes se disputaient son insert (course
     # observée en CI sur test_synchronous_provider_call_does_not_block_the_event_loop).
+    # Utilisateur (et rôles) persistés comme sur une instance réelle : sinon la requête du copilote
+    # les insère dans sa transaction, laissée ouverte pendant le tour, et l'outil MCP en loopback
+    # (autre connexion, même identité mock) bloque sur le même INSERT jusqu'au budget de 30 s
+    # (504). Défaut de production signalé au rapport T11 (premier appel d'un nouvel utilisateur =
+    # tour copilote avec appel d'outil).
     with Session() as seed_session:
-        get_or_create_default_tenant(seed_session)
+        tenant = get_or_create_default_tenant(seed_session)
+        get_or_create_user(
+            seed_session,
+            tenant_id=tenant.id,
+            oidc_sub="mock-sub",
+            username="mockuser",
+            email=None,
+            first_name="Mock",
+            last_name="User",
+            bootstrap_admin=True,
+            bootstrap_analyst=True,
+        )
         seed_session.commit()
     app = create_app()
 
@@ -73,8 +90,8 @@ def _make_copilot_app(monkeypatch):
 
 
 @pytest.fixture()
-def client(monkeypatch):
-    app = _make_copilot_app(monkeypatch)
+def client(core_db, monkeypatch):
+    app = _make_copilot_app(core_db, monkeypatch)
     with TestClient(app) as test_client:
         test_client.headers["Authorization"] = "Bearer mock:alice"
         yield test_client
@@ -111,10 +128,10 @@ class CapturingLLMProvider:
         return turn
 
 
-def test_route_is_not_mounted_when_copilot_disabled(monkeypatch):
+def test_route_is_not_mounted_when_copilot_disabled(core_db, monkeypatch):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.delenv("CORE_LLM_PROVIDER", raising=False)
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     app = create_app()
     resp = TestClient(app).post(
@@ -385,12 +402,12 @@ def test_system_message_serialises_the_config_as_real_json(client, monkeypatch):
 
 
 @pytest.mark.anyio
-async def test_synchronous_provider_call_does_not_block_the_event_loop(monkeypatch):
+async def test_synchronous_provider_call_does_not_block_the_event_loop(core_db, monkeypatch):
     """`provider.chat` est synchrone (httpx.post bloquant) : appelé
     directement dans la coroutine, il gèle tout le process pour la latence
     du LLM et neutralise le `asyncio.wait_for` du tour. Deux requêtes
     concurrentes ne doivent donc pas se sérialiser."""
-    app = _make_copilot_app(monkeypatch)
+    app = _make_copilot_app(core_db, monkeypatch)
     import app.copilot.routes as routes_module
 
     delay = 0.4
@@ -410,18 +427,16 @@ async def test_synchronous_provider_call_does_not_block_the_event_loop(monkeypat
                 "currentConfig": {},
                 "clientTools": [],
             }
-            # Requête d'échauffement : la base SQLite en mémoire est
-            # partagée, et deux requêtes concurrentes se disputeraient la
-            # création du tenant par défaut (artefact de test, sans rapport
-            # avec ce qu'on mesure ici).
+            # Requête d'échauffement : deux premières requêtes concurrentes se
+            # disputeraient la création des rôles du tenant (artefact de test,
+            # sans rapport avec ce qu'on mesure ici).
             warmup = await http_client.post("/v1/copilot/turn", json=body)
             assert warmup.status_code == 200
 
-            # Artefact connu du harnais (StaticPool + SQLite en mémoire, voir
-            # app/db.py:make_engine) : sur une connexion partagée, une lecture
-            # de rôles concurrente échoue rarement en IntegrityError (≈ 1/25
-            # en local, jamais en prod/Postgres). On rejoue la paire — le
-            # recouvrement mesuré plus bas reste celui de la dernière paire.
+            # Historique (harnais SQLite à connexion partagée) : une lecture de
+            # rôles concurrente échouait rarement en IntegrityError. On rejoue
+            # la paire — le recouvrement mesuré plus bas reste celui de la
+            # dernière paire.
             for _attempt in range(3):
                 responses = await asyncio.gather(
                     http_client.post("/v1/copilot/turn", json=body),
@@ -499,7 +514,7 @@ def test_turn_rejects_an_unreadable_mcp_token(client, monkeypatch):
     assert provider.calls == []
 
 
-def test_route_is_not_mounted_in_read_only_mode(monkeypatch):
+def test_route_is_not_mounted_in_read_only_mode(core_db, monkeypatch):
     """I6 : `/copilot/turn` était explicitement exempté du garde
     lecture-seule (les écritures restaient bloquées par les outils MCP
     eux-mêmes), mais chaque tour consomme jusqu'à 6 appels LLM payés par
@@ -509,7 +524,7 @@ def test_route_is_not_mounted_in_read_only_mode(monkeypatch):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.setenv("CORE_LLM_PROVIDER", "fake")
     monkeypatch.setenv("CORE_READ_ONLY_MODE", "true")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     app = create_app()
     resp = TestClient(app).post(
@@ -711,6 +726,7 @@ def test_the_config_block_is_fenced_with_an_unpredictable_marker(client, monkeyp
 
 @pytest.mark.anyio
 async def test_turn_exceeding_the_global_budget_returns_504_without_waiting_for_the_llm(
+    core_db,
     monkeypatch,
 ):
     """0.2 du plan d'action 2026-08-20 : le budget de temps doit être
@@ -720,7 +736,7 @@ async def test_turn_exceeding_the_global_budget_returns_504_without_waiting_for_
     `abandon_on_cancel=False` par défaut), l'annulation n'est rendue qu'au
     retour du thread — le 504 arrive jusqu'à un aller-retour LLM entier
     après l'échéance, et six itérations d'outils peuvent l'empiler."""
-    app = _make_copilot_app(monkeypatch)
+    app = _make_copilot_app(core_db, monkeypatch)
     import app.copilot.routes as routes_module
 
     budget = 0.2
@@ -761,14 +777,14 @@ async def test_turn_exceeding_the_global_budget_returns_504_without_waiting_for_
 
 
 @pytest.mark.anyio
-async def test_llm_call_is_really_cancelled_when_the_budget_expires(monkeypatch):
+async def test_llm_call_is_really_cancelled_when_the_budget_expires(core_db, monkeypatch):
     """Le 504 est rendu à l'heure, mais l'appel LLM doit être **annulé**,
     pas abandonné : tant qu'il est exécuté dans un thread de travail
     (`anyio.to_thread`), l'échéance ne fait que cesser de l'attendre — le
     thread continue jusqu'au timeout httpx (30 s) en tenant un jeton du
     pool (40 par défaut, partagé avec tout le process). Répéter des tours
     lents suffirait à l'épuiser."""
-    app = _make_copilot_app(monkeypatch)
+    app = _make_copilot_app(core_db, monkeypatch)
     import app.copilot.routes as routes_module
 
     budget = 0.2

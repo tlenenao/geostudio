@@ -47,9 +47,9 @@ LANE_OPS = WRITERS | READERS | {"transform.mcpCall"}
 
 
 @pytest.fixture()
-def session(monkeypatch):
+def session(core_db, monkeypatch):
     monkeypatch.setenv("CORE_SECRETS_MASTER_KEY", TEST_MASTER_KEY)
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     with make_session_factory(engine)() as s:
         yield s
@@ -58,12 +58,15 @@ def session(monkeypatch):
 
 @pytest.fixture()
 def tenant(session):
-    return get_or_create_default_tenant(session)
+    # Commité : l'audit passe par une session séparée (FK audit_log.tenant_id).
+    t = get_or_create_default_tenant(session)
+    session.commit()
+    return t
 
 
 @pytest.fixture()
 def user(session, tenant):
-    return get_or_create_user(
+    u = get_or_create_user(
         session,
         tenant_id=tenant.id,
         oidc_sub="u1",
@@ -72,6 +75,8 @@ def user(session, tenant):
         first_name="",
         last_name="",
     )
+    session.commit()
+    return u
 
 
 @pytest.fixture()
