@@ -45,6 +45,14 @@ class _IncrementalReader(BaseModel):
 
 class ReaderCollectionParams(BaseModel):
     collectionId: str = Field(..., json_schema_extra={"format": "collection-id"})
+    # DATA-03 : « lac à jour » — attendre (borné) que le lac contienne tout ce qui a été
+    # écrit en base avant le lancement du run ; échec explicite si le délai expire.
+    waitForLake: bool = Field(
+        False, description="Attendre que le lac ait rattrapé la base avant de lire."
+    )
+    maxWaitSeconds: int = Field(
+        120, ge=1, le=900, description="Attente maximale (secondes) si waitForLake."
+    )
 
 
 class TransformFilterParams(BaseModel):

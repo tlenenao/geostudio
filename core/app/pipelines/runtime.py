@@ -34,6 +34,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import dataclass
 from functools import partial
 from typing import Any
@@ -43,7 +44,7 @@ from sqlalchemy.orm import Session
 
 from app.analytics.aggregate import _dedup_cte, _has_any_file, lake_as_of
 from app.analytics.duckdb_conn import open_connection
-from app.analytics.lake_lag import lake_lag_bytes
+from app.analytics.lake_lag import lake_lag_bytes, wait_for_lake
 from app.audit.writer import write_audit
 from app.auth.dependency import is_pipeline_file_io_enabled
 from app.cell_safety import sanitize_cell
@@ -314,6 +315,11 @@ def _materialize_reader(
     conn.execute(f"CREATE TEMP TABLE {_qi(view_name)} AS {cte} SELECT {select_list} FROM live")
 
 
+# Garde du run en cours (`_RunGuard.check`), pour les attentes Python hors DuckDB
+# qu'un `conn.interrupt()` ne couperait pas (attente du lac, DATA-03).
+RUN_CHECK: ContextVar[Callable[[], None] | None] = ContextVar("pipeline_run_check", default=None)
+
+
 def _read_collection(
     conn,
     *,
@@ -343,6 +349,18 @@ def _read_collection(
         user=user,
         collection_id=p.collectionId,
     )
+    if p.waitForLake and not IN_PREVIEW.get():
+        # DATA-03 : avant toute lecture du lac, après l'autorisation. Aperçu = jamais
+        # d'attente. RUN_CHECK (garde du run) est rappelé à chaque tour : annulation et
+        # durée maximale du run coupent l'attente au lieu d'attendre maxWaitSeconds.
+        if session is None or not wait_for_lake(
+            session, max_wait_s=p.maxWaitSeconds, check=RUN_CHECK.get()
+        ):
+            raise PipelineRuntimeError(
+                f"reader.collection : le lac n'a pas rattrapé la base en {p.maxWaitSeconds} s "
+                "(réplication CDC en retard ou arrêtée)",
+                node_id=node_id,
+            )
     table_info = _readable_table_info(
         session, tenant_id=tenant_id, user=user, collection_id=p.collectionId, table_name=table_name
     )
@@ -1893,17 +1911,22 @@ def run_pipeline(
     lake_reads: dict[str, dict[str, Any]] = {}
     try:
         with _RunGuard(conn, should_cancel, _run_timeout_s()) as guard:
-            ordered, view_by_node, srid_by_node, join_srid_by_node = _prepare(
-                conn,
-                session,
-                payload,
-                tenant_id=tenant_id,
-                user=user,
-                base_uri=base_uri,
-                reader_state=reader_state,
-                checkpoint=checkpoint,
-                lake_reads=lake_reads,
-            )
+            check_token = RUN_CHECK.set(guard.check)
+            try:
+                prepared = _prepare(
+                    conn,
+                    session,
+                    payload,
+                    tenant_id=tenant_id,
+                    user=user,
+                    base_uri=base_uri,
+                    reader_state=reader_state,
+                    checkpoint=checkpoint,
+                    lake_reads=lake_reads,
+                )
+            finally:
+                RUN_CHECK.reset(check_token)
+            ordered, view_by_node, srid_by_node, join_srid_by_node = prepared
             guard.check()
             orders = _Orders(conn, ordered, payload.edges, view_by_node, verify=True)
             stats = _execute_transform_chain(
