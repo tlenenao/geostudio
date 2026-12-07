@@ -229,6 +229,7 @@ def compile_spatial_join(
         with_ = ""
     if not ranked:
         return f"{with_}SELECT t.* EXCLUDE ({t_drop}), {geom} AS geometry{right_sel} FROM {frm}"
+    t_drop += f", {_RID}"  # numbered() l'ajoute à t.* : sans cela il ressort en `__gs_rid_1`
     base = (
         f"SELECT t.* EXCLUDE ({t_drop}), {geom} AS geometry{right_sel}, t.{_RID} AS {_RID}, "
         f"o.{oid} AS {oid}, {overlap} AS __gs_overlap FROM {frm}"
