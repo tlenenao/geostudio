@@ -3,7 +3,18 @@ from datetime import UTC, date, datetime
 
 import sqlalchemy as sa
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Sequence,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -99,3 +110,19 @@ class Collection(Base):
     )
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
+
+
+class CollectionTileVersion(Base):
+    """GEO-06 : version de données d'une table physique de collection, incrémentée par le trigger
+    statement-level `gs_tile_version` (app.collections.ddl). Clé de cache des tuiles."""
+
+    __tablename__ = "collection_tile_versions"
+
+    table_name: Mapped[str] = mapped_column(String, primary_key=True)
+    # Tenant du dernier écrivain (GUC app.tenant_id), informatif : une table physique peut porter
+    # plusieurs tenants (uq_collections_tenant_table).
+    tenant_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    version: Mapped[int] = mapped_column(
+        BigInteger, Sequence("collection_tile_version_seq"), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=_now)

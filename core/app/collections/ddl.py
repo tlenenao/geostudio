@@ -24,6 +24,8 @@ __all__ = [
     "quote_ident",
     "spatial_index_name",
     "apply_collection_ddl",
+    "bump_tile_version",
+    "ensure_tile_version_trigger",
     "sync_masked_role_grants",
     "ensure_geo_limit_policy",
     "alter_geometry_column",
@@ -48,6 +50,9 @@ def drop_managed_table(session: Session, table_name: str) -> bool:
         return False
     for name in (table_name, f"{table_name}__rejected"):
         session.execute(text(f"DROP TABLE IF EXISTS {quote_ident(session, name)} CASCADE"))
+    session.execute(
+        text("DELETE FROM collection_tile_versions WHERE table_name = :t"), {"t": table_name}
+    )
     return True
 
 
@@ -257,6 +262,55 @@ def _reject_preexisting_mismatched_tenant_column(
         )
 
 
+_TILE_VERSION_FUNCTION_SQL = """
+CREATE OR REPLACE FUNCTION app_bump_tile_version() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $fn$
+BEGIN
+  INSERT INTO collection_tile_versions (table_name, tenant_id, version, updated_at)
+  VALUES (TG_TABLE_NAME, nullif(current_setting('app.tenant_id', true), ''),
+          nextval('collection_tile_version_seq'), now())
+  ON CONFLICT (table_name) DO UPDATE
+    SET version = EXCLUDED.version, tenant_id = EXCLUDED.tenant_id,
+        updated_at = EXCLUDED.updated_at;
+  RETURN NULL;
+END
+$fn$
+"""
+
+
+def bump_tile_version(session: Session, table_name: str) -> None:
+    """Invalide le cache de tuiles de la table (re-DDL, changement de grants) : nouvelle version."""
+    session.execute(
+        text(
+            "INSERT INTO collection_tile_versions (table_name, version, updated_at) "
+            "VALUES (:t, nextval('collection_tile_version_seq'), now()) "
+            "ON CONFLICT (table_name) DO UPDATE SET version = EXCLUDED.version, "
+            "updated_at = EXCLUDED.updated_at"
+        ),
+        {"t": table_name},
+    )
+
+
+def ensure_tile_version_trigger(session: Session, table_name: str) -> None:
+    """GEO-06 : pose (idempotent) le trigger statement-level qui versionne les données de la table.
+    ponytail: une ligne de version par table, verrouillée jusqu'au commit de l'écrivain : deux
+    transactions qui écrivent la même collection se sérialisent sur cette ligne (import long +
+    édition concurrente = l'édition attend). Passer à un journal append-only si ça se voit."""
+    if session.get_bind().dialect.name != "postgresql":
+        return
+    session.execute(text("SELECT pg_advisory_xact_lock(hashtext('app_tile_version_fn'))"))
+    session.execute(text(_TILE_VERSION_FUNCTION_SQL))
+    t = _qi(session, table_name)
+    session.execute(text(f"DROP TRIGGER IF EXISTS gs_tile_version ON public.{t}"))
+    session.execute(
+        text(
+            f"CREATE TRIGGER gs_tile_version AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE "
+            f"ON public.{t} FOR EACH STATEMENT EXECUTE FUNCTION app_bump_tile_version()"
+        )
+    )
+    bump_tile_version(session, table_name)
+
+
 def apply_collection_ddl(
     session: Session,
     table_name: str,
@@ -291,6 +345,7 @@ def apply_collection_ddl(
     # REV-186 : jamais `[]` en dur — une ré-application sur une collection
     # sensible rouvrirait la colonne à gis_rls_masked (GAP-22).
     sync_masked_role_grants(session, table_name, sensitive_fields or [])
+    ensure_tile_version_trigger(session, table_name)
     # Index spatial : sans lui, tout filtre bbox (OGC Features, geom_intersects
     # du cross-filter SP-14n, tuiles MVT SP-24) est un scan complet de table.
     # Le nom de la colonne de géométrie vient de geometry_columns, jamais de
