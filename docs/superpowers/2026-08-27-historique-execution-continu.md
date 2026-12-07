@@ -8695,3 +8695,22 @@ shell nouvelle. Variables nouvelles : `PG_APP_PASSWORD`, `PG_MIGRATOR_PASSWORD`,
   session ouverte pendant la synchro, DML du runtime sur `alembic_version`, CDC sur toutes les tables
   de plateforme, secret de synchro regénéré, mineurs groupés). Ligne `### Livré` de `CLAUDE.md` et
   bilan de fonctionnalités laissés au contrôleur.
+
+## Couloir G (v0.5) shell rapide et typé — clos 2026-12-07 (fusion `7f411b12`)
+
+- **Livré** (18 tâches, SHELL-01/02/03/04/06/08/09 partiel/10/12/13, UX-14, UX-18, `t03-006`) : deck.gl et
+  3D Tiles en chunks à la demande, budgets par chunk (`.bundle-chunk-budgets.json`), préchargement au
+  survol, `placeholderData` + `memo(WidgetHost)`, repli `unsupported()` unique, schéma JSON des props de
+  widget (`x-widgetProps`) avec refus des types erronés en 422, `ui/{button,card,input}` supprimés,
+  exemples SDK hors bundle de prod, plages prédéfinies du filtre de période, page `/accessibilite`,
+  cliquet de parité DTO↔OpenAPI. Bundle initial 607,4 Ko (seuil 640).
+- **Revue finale** : 1 Critical (C1 : seuls certains champs scalaires acceptaient une liaison `$expr`
+  alors que `BindingEditor` les proposait tous -> `BStr`/`BBool` partout, test par introspection de
+  `model_fields`, falsifié) + 2 Important (I1 « Délier » écrivait `""` au lieu de restaurer le défaut ;
+  I2 clé de cache des données réduite à l'id de source -> deux couches de même id partageaient le cache).
+  Tous corrigés (`f8bfd729`, `444d62bf`, `4b5e5c6f`) ; défauts de croisement, invisibles en revue par tâche
+  (piège n°4).
+- **Minors au backlog** : REV-467 (cliquet de coercions limité à `widgets/`, regex `check-dto-parity` trop
+  large, repli `unsupported()` de `DesktopItemClient`, lien RGAA absent de `/sites`/`/embed`/`/collect`) ;
+  REV-464 (100 types hors parité) ; REV-466 (audit RGAA manuel, action du propriétaire).
+- **Fusion** : OpenAPI + types TS : diff vide ; aucune surface nouvelle à inventorier ; aucune migration.
