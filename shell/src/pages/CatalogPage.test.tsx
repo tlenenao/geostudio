@@ -650,3 +650,44 @@ test("filtre par statut de contenu (status=) et badge Référence/Déprécié su
   await userEvent.selectOptions(select, "authoritative");
   await waitFor(() => expect(new URL(lastUrl).searchParams.get("status")).toBe("authoritative"));
 });
+
+function mockMeAndOwned(privileges: string[], ownedTotal: number) {
+  server.use(
+    http.get("https://core.test/v1/me", () =>
+      HttpResponse.json({ username: "u", privileges, roleId: "r", isAdmin: false }),
+    ),
+    http.get("https://core.test/v1/instance", () => HttpResponse.json({ copilotEnabled: false })),
+    http.get("https://core.test/v1/items", ({ request }) => {
+      const mine = new URL(request.url).searchParams.get("scope") === "mine";
+      return HttpResponse.json({
+        items: [],
+        total: mine ? ownedTotal : 0,
+        page: 1,
+        pageSize: 12,
+      });
+    }),
+  );
+}
+
+test("UX-03 : un créateur sans item possédé voit « Démarrer », sauf avec un filtre", async () => {
+  mockMeAndOwned(["apps.manage"], 0);
+  render(<CatalogPage onOpenItem={() => {}} />, { wrapper });
+  expect(await screen.findByRole("heading", { name: "Démarrer" })).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText("Rechercher"), "x");
+  await waitFor(() => expect(screen.queryByRole("heading", { name: "Démarrer" })).toBeNull());
+});
+
+test("UX-03 : un créateur qui possède un item ne voit pas « Démarrer »", async () => {
+  mockMeAndOwned(["apps.manage"], 3);
+  render(<CatalogPage onOpenItem={() => {}} />, { wrapper });
+  await screen.findByText("Aucun élément pour l'instant");
+  expect(screen.queryByRole("heading", { name: "Démarrer" })).toBeNull();
+});
+
+test("UX-06 : un lecteur au catalogue vide voit l'accueil lecteur, sans « Nouveau »", async () => {
+  mockMeAndOwned(["analytics.view"], 0);
+  render(<CatalogPage onOpenItem={() => {}} />, { wrapper });
+  expect(await screen.findByText("Rien n'a encore été partagé avec vous.")).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Démarrer" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Nouveau" })).toBeNull();
+});

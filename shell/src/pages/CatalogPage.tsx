@@ -23,6 +23,7 @@ import { Panel } from "../ui/kit/Panel";
 import { Banner } from "../ui/kit/Banner";
 import { EmptyState } from "../ui/kit/EmptyState";
 import { NewItemButton } from "../shell/NewItemButton";
+import { StartPanel } from "./catalog/StartPanel";
 import { TriptychLayout } from "../shell/chrome/TriptychLayout";
 import { plural, t } from "../i18n";
 import { formatNumber } from "../lib/format";
@@ -162,6 +163,16 @@ export function CatalogPage({
     selectedKeywords.length > 0 ||
     spatialBbox !== null;
   const total = query.data?.total ?? 0;
+  // UX-03/UX-06 : « Démarrer » pour un créateur qui ne possède rien ; accueil lecteur sinon.
+  const privileges = me.data?.privileges;
+  const canCreate =
+    privileges !== undefined &&
+    (privileges.includes("apps.manage") || privileges.includes("maps.manage"));
+  const owned = useItems(
+    { scope: "mine", page: 1, pageSize: 1, me: me.data?.username },
+    { enabled: !fixedType && canCreate && !!me.data?.username },
+  );
+  const showStart = !fixedType && canCreate && owned.data?.total === 0 && !hasActiveFilter;
   const countText = t(plural(total, "catalog.countOne", "catalog.countMany"), { n: total });
   const viewHeadingKey =
     fixedType === "bookmark"
@@ -360,6 +371,7 @@ export function CatalogPage({
                   {openError}
                 </p>
               )}
+              {showStart && <StartPanel />}
               {query.isLoading && <LoadingState />}
               {query.isError && (
                 <Banner variant="danger" onRetry={() => void query.refetch()}>
@@ -416,6 +428,9 @@ export function CatalogPage({
                         }
                       />
                     );
+                  }
+                  if (privileges !== undefined && !canCreate) {
+                    return <EmptyState title={t("start.readerEmpty")} />;
                   }
                   return (
                     <EmptyState
