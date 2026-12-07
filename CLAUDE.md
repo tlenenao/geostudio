@@ -222,10 +222,10 @@ cd core && PYTHONPATH=. uv run python scripts/feature_health_cli.py --repo .. --
 python3 scripts/check_claude_md_size.py CLAUDE.md .claude-md-size-threshold
 
 # stack
-docker compose up -d # nécessite .env (cf. .env.example) ; 12 services par
-                     # défaut (postgis, pgbouncer, minio, minio-data-init,
+docker compose up -d # nécessite .env (cf. .env.example) ; 14 services par
+                     # défaut (postgis, db-init, pgbouncer, minio, minio-data-init,
                      # core, worker, etl-worker, cdc-worker, csp-dynamic-conf-init,
-                     # keycloak, shell, traefik) + 5 derrière un profil :
+                     # keycloak, keycloak-db-check, shell, traefik) + 5 derrière un profil :
                      # export (export-worker), appexport
                      # (appexport-runtime-builder), observability
                      # (otel-lgtm, postgres-exporter), raster (titiler).
@@ -713,6 +713,7 @@ débloqué par SP-44 (cf. `### Livré` ci-dessus, `REV-095` clos).
 - **Couloir A (v0.3) justesse des données** — 22 tâches : oracles `hypothesis` indépendants (agrégats, buckets, géométrie, reprojection, tuiles, filtres), plus de `row_number() OVER ()` sans `ORDER BY` (`pipelines/ordering.py`), `unit: meters|native` sur les distances (migration 0200 fige `native`), indicateur exact et tableau paginé côté serveur, `asOf`/`lagBytes` + « lac à jour », débit CDC v2 mesuré, bbox antiméridien (agrégat DuckDB, mini-serveur) ; revue finale : 2 Important corrigés. Détail dans l'archive.
 - **Couloir B (v0.3) socle du cœur** — 18 tâches : configuration typée (`Settings`, validation au démarrage, garde AST sans `os.environ`, 15 interrupteurs `true` seul), catalogue `ErrorCode` + `ApiError`/`problem()`, tests sur PostGIS (`core_db`, SQLite retiré du code et des tests, `Depends(get_session, scope="function")`), 5 op supprimées + extras `connectors`/`export`, modules de pipeline renommés, `/geocode/batch` déprécié ; revue finale : 1 Critical de croisement DATA (`writer.slack` dans `ORDER_NEEDING_OPS`, import cassé) + 2 Important corrigés à la fusion. Détail dans l'archive.
 - **Couloir E (v0.4) ETL isolé, réel en CI** — 18 tâches : exécution des pipelines dans un sous-processus par run (`pipelines/isolation.py`, superviseur, OOM → `memory`, annulation/reprise), service `etl-worker` (file `etl` seule, `mem_limit` par préréglage, Helm), `worker` sur `maintenance`, ETL activé par défaut (D8), mesure 10^6 lignes, E2E à `retries: 0` + quarantaine datée (`quarantine.json`, REV-410/411/412), au plus 20 attentes fixes justifiées (`check-e2e-waits`), 17 `bug()` basculés, nocturne des parcours sur stack OIDC réelle (jamais joué sur runner) ; revue finale : 2 Important corrigés ; widget Analyse non isolé (reliquat). Détail dans l'archive.
+- **Couloir D (v0.4) sécurité et identité** — 16 tâches : rôles Postgres séparés (`db-init`, migrateur/applicatif, SCRAM, `CORE_MIGRATION_DATABASE_URL` retiré avant l'`exec` des processus longs), base Keycloak déplacée, realm durci + OTP admin, comptes désactivés refusés à toutes les entrées + synchro Keycloak chaque minute (file `maintenance`, migration 0230), SRI obligatoire sur les extensions, DAST bloquant, modèle de menace, matrice ASVS 5.0 L2 (REV-414 à 463) ; 2 défauts exploitables trouvés et corrigés (gabarit `str.format` REV-444, zip bomb REV-450) ; revue finale : 3 Important corrigés ; nocturne/parcours OIDC jamais rejoués. Détail dans l'archive.
 
 ### Conventions tranchées (2026-09-01)
 
