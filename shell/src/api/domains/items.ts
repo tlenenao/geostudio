@@ -21,6 +21,7 @@ import type {
   UpdatePatch,
 } from "../types";
 import type { ItemClientBase } from "../base";
+import type { components } from "../generated/core-schema";
 import { ensureOk, parseErrorResponse } from "../base";
 import { ApiError } from "../ApiError";
 import { OWNER_PERMISSIONS } from "../../auth/permissions";
@@ -62,7 +63,8 @@ type ItemsMethods = Pick<
   | "getBookmarkConfig"
 >;
 
-type GroupWire = { id: string; name: string; createdBy?: string; canManage?: boolean };
+// SHELL-09 : forme réseau dérivée du schéma (GET/POST/PATCH /groups) ; `Group` est le modèle de vue.
+type GroupWire = components["schemas"]["GroupRead"];
 
 function toGroup(g: GroupWire): Group {
   return { id: g.id, title: g.name, createdBy: g.createdBy, canManage: g.canManage };

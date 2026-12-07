@@ -82,7 +82,7 @@ export type Item = {
   updatedAt?: string;
   configId: string | null;
   isPublished: boolean;
-  slug?: string;
+  slug?: string | null;
   keywords?: string[];
   license: string;
   language: string;
