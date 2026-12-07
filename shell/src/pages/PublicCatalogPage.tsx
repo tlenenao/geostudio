@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useItemClient } from "../api/ItemClientProvider";
 import { RESOURCE_TYPE_LABELS } from "../api/resourceTypes";
 import type { Item, ResourceType } from "../api/types";
 import { t } from "../i18n";
 import { publicThumbnailSrc } from "../lib/publicThumbnail";
 import { useDocumentMeta } from "../shell/useDocumentMeta";
+import { DECLARATION, rgaaStatus } from "./accessibility/declaration";
 import { Banner } from "../ui/kit/Banner";
 import { Button } from "../ui/kit/Button";
 import { EmptyState } from "../ui/kit/EmptyState";
@@ -131,6 +132,13 @@ export function PublicCatalogPage() {
           </Button>
         </nav>
       )}
+      <p className="text-sm text-ink-2">
+        <Link to="/accessibilite" className="inline-flex min-h-6 items-center underline">
+          {t("statusBar.accessibility", {
+            status: t(`a11yStatus.${rgaaStatus(DECLARATION.conformityRate)}`),
+          })}
+        </Link>
+      </p>
     </main>
   );
 }

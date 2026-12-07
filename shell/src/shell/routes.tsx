@@ -40,6 +40,11 @@ import { LoadingState } from "../ui/kit/LoadingState";
 // protégées) et un second autour du retour de AppRoutes() pour les 4 routes
 // hors layout protégé (cf. plus bas) : React affiche le fallback pour
 // n'importe quel enfant suspendu, pas seulement le premier rendu.
+const AccessibilityStatementPage = lazy(() =>
+  import("../pages/AccessibilityStatementPage").then((m) => ({
+    default: m.AccessibilityStatementPage,
+  })),
+);
 const PublicCatalogPage = lazy(() =>
   import("../pages/PublicCatalogPage").then((m) => ({ default: m.PublicCatalogPage })),
 );
@@ -403,6 +408,7 @@ function routeElements() {
       <Route path="/embed/:token" element={<EmbedRoute />} />
       <Route path="/collect/:token" element={<CollectRoute />} />
       <Route path="/sites/:slug" element={<SitePublicRoute />} />
+      <Route path="/accessibilite" element={<AccessibilityStatementPage />} />
       <Route path="/public" element={<PublicCatalogPage />} />
       <Route path="/public/items/:pk" element={<PublicItemRoute />} />
       <Route path="/public/datasets/:collectionId" element={<DatasetRoute />} />

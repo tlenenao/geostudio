@@ -249,6 +249,47 @@ export const misc = {
   "outbox.limitPhotos": "Trop de fichiers pour une saisie (5 au plus).",
   "outbox.storageError":
     "Impossible d'enregistrer sur cet appareil (stockage plein ou refusé). Votre saisie reste ouverte.",
+  "a11yStatement.title": "Déclaration d'accessibilité",
+  "a11yStatement.description":
+    "Déclaration d'accessibilité RGAA de l'interface GeoStudio : état de conformité, contenus non accessibles, contact et voies de recours.",
+  "a11yStatement.scope":
+    "Le projet GeoStudio s'engage à rendre son logiciel accessible conformément à l'article 47 de la loi n° 2005-102 du 11 février 2005. Cette déclaration porte sur l'interface de GeoStudio, évaluée selon le référentiel {referential}.",
+  "a11yStatement.statusHeading": "État de conformité",
+  "a11yStatement.statusText": "GeoStudio est {status} avec le RGAA.",
+  "a11yStatement.resultsHeading": "Résultats des tests",
+  "a11yStatement.noAudit":
+    "Aucun audit manuel complet n'a encore été réalisé : la conformité ne peut pas être déclarée et aucun taux n'est publié. Des contrôles automatisés (axe-core) sont joués sur les pages listées ci-dessous ; ils ne couvrent qu'une partie des critères du RGAA.",
+  "a11yStatement.rate":
+    "L'audit réalisé le {date} par {auditor} révèle que {rate} % des critères du RGAA sont respectés.",
+  "a11yStatement.inaccessibleHeading": "Contenus non accessibles",
+  "a11yStatement.nonConformitiesHeading": "Non-conformités",
+  "a11yStatement.derogationsHeading": "Dérogations pour charge disproportionnée",
+  "a11yStatement.pendingAudit": "Liste établie à l'issue de l'audit manuel.",
+  "a11yStatement.none": "Aucune.",
+  "a11yStatement.establishedHeading": "Établissement de cette déclaration",
+  "a11yStatement.environmentIntro": "Environnements de test réellement utilisés :",
+  "a11yStatement.envAutomated":
+    "Chromium piloté par Playwright (automatisé), y compris l'arbre d'accessibilité (e2e/a11y-screen-reader.spec.ts)",
+  "a11yStatement.envNoManual":
+    "Aucun test manuel avec un lecteur d'écran réel (NVDA, VoiceOver, TalkBack) n'a été réalisé",
+  "a11yStatement.toolsIntro": "Outils utilisés pour l'évaluation :",
+  "a11yStatement.sampleIntro": "Pages couvertes par les contrôles automatisés :",
+  "a11yStatement.contactHeading": "Retour d'information et contact",
+  "a11yStatement.contactText":
+    "Si vous n'arrivez pas à accéder à un contenu ou à un service, signalez-le pour être orienté vers une alternative accessible :",
+  "a11yStatement.contactLink": "ouvrir un signalement d'accessibilité",
+  "a11yStatement.contactPlaceholder":
+    "le moyen de contact est à renseigner par l'exploitant de cette instance (champ contactUrl de la déclaration).",
+  "a11yStatement.operatorNote":
+    "L'organisation qui exploite cette instance de GeoStudio établit sa propre déclaration pour ses contenus et peut être contactée directement.",
+  "a11yStatement.recourseHeading": "Voies de recours",
+  "a11yStatement.recourseText":
+    "Si vous constatez un défaut d'accessibilité vous empêchant d'accéder à un contenu ou une fonctionnalité, que vous nous l'avez signalé et que vous n'avez pas obtenu de réponse satisfaisante, vous pouvez :",
+  "a11yStatement.recourseForm": "écrire au Défenseur des droits (formulaire en ligne)",
+  "a11yStatement.recourseDelegate":
+    "contacter le délégué du Défenseur des droits dans votre région ;",
+  "a11yStatement.recourseMail":
+    "envoyer un courrier (gratuit, sans timbre) : Défenseur des droits, Libre réponse 71120, 75342 Paris CEDEX 07.",
 } as const;
 
 registerMessages(misc);

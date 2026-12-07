@@ -721,6 +721,15 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     await runAxeAudit(page, "PublicItemRoute");
   });
 
+  test("AccessibilityStatementPage (déclaration RGAA, consultation anonyme)", async ({ page }) => {
+    await mockCore(page);
+    await page.goto("/accessibilite");
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Déclaration d'accessibilité" }),
+    ).toBeVisible();
+    await runAxeAudit(page, "AccessibilityStatementPage");
+  });
+
   test("PublicCatalogPage (catalogue public, consultation anonyme)", async ({ page }) => {
     await mockCore(page);
     await page.route("https://core.test/v1/public/items?*", async (route) => {

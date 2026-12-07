@@ -312,6 +312,11 @@ export const fr = {
   "jobStatus.retrying": "Nouvelle tentative planifiée",
   "jobStatus.unknown": "Inconnu",
   "docTitle.publicCatalog": "Catalogue public",
+  "docTitle.accessibility": "Accessibilité",
+  "statusBar.accessibility": "Accessibilité : {status}",
+  "a11yStatus.nonConforme": "non conforme",
+  "a11yStatus.partiellementConforme": "partiellement conforme",
+  "a11yStatus.totalementConforme": "totalement conforme",
   "outboxPill.resume": "Reprendre",
   "outboxPill.offlineBanner": "Mode hors-ligne : vos saisies seront envoyées au retour du réseau.",
   "sw.updateReady":
