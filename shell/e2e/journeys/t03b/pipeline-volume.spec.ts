@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- corps JSON du cœur, forme libre */
+import { execFileSync } from "node:child_process";
 import { test, expect } from "@playwright/test";
 import {
   apiFor,
@@ -58,6 +59,22 @@ test.beforeAll(async () => {
   p50k = await getPlainBig(50_000);
   p500k = await getPlainBig(500_000);
 });
+
+// Concurrence réelle de l'etl-worker : la valeur résolue par compose (`.env` compris) est dans la
+// commande du conteneur (`worker -c N`). Même mécanisme que `psql` des parcours : `docker exec`/
+// `docker inspect` sur `geostudio-*-1`. Playwright ne charge pas `.env` : ne jamais lire process.env.
+function etlWorkerConcurrency(): number {
+  try {
+    const cmd = execFileSync(
+      "docker",
+      ["inspect", "-f", "{{json .Config.Cmd}}", "geostudio-etl-worker-1"],
+      { encoding: "utf8" },
+    );
+    return Number(/worker -c (\d+)/.exec(cmd)?.[1] ?? "1");
+  } catch {
+    return 1;
+  }
+}
 
 test.describe("t03b exécution de pipeline sur gros volumes (ETL allumé)", () => {
   test("500 000 lignes : reader.collection -> writer.export CSV en moins de 15 s, mémoire worker < 1 Go", async () => {
@@ -192,7 +209,7 @@ test.describe("t03b exécution de pipeline sur gros volumes (ETL allumé)", () =
 
   test("t03b-002 : un export de 50k lignes n'attend pas la fin d'un writer.collection de 50k lignes (etl-worker à concurrence ≥ 2)", async () => {
     test.skip(
-      Number(process.env.CORE_ETL_WORKER_CONCURRENCY ?? "1") < 2,
+      etlWorkerConcurrency() < 2,
       "etl-worker à concurrence 1 : les runs sont sérialisés par construction (tâche 5)",
     );
     test.setTimeout(240_000);

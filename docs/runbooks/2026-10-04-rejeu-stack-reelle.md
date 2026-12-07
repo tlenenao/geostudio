@@ -64,6 +64,10 @@ Sous `--verify`, un test `bug(...)` dont le défaut est corrigé doit passer. Un
 
 Seul un test dont le JSON `.audit-results/<ts>/<dossier>.json`, produit sous `--verify`, montre `passed` bascule. Rejouer ensuite le dossier SANS `AUDIT_VERIFY` (0 failed attendu), et falsifier au moins une bascule (injecter le défaut, constater l'échec, restaurer). Un `bug(` encore rouge reste `bug(` et devient une REV.
 
+Variables `AUDIT_*` lues par les parcours (process Playwright, `.env` non chargé) : `AUDIT_VERIFY=1` rejoue les `bug(` ;
+`AUDIT_PUBLIC_S3=1` à poser quand la stack a `S3_PUBLIC_ENDPOINT_URL` (hôte S3 public), sinon `j09b-011` est sauté.
+La concurrence de l'`etl-worker` (`t03b-002`) n'est pas une variable : le parcours la lit par `docker inspect` du conteneur.
+
 ## 7. Lettres manuelles
 
 REV-284 (d) et REV-286 (c) : voir `docs/revue/2026-10-04-rejeu-procedures-manuelles.md`. Non exécutées = `externe`.

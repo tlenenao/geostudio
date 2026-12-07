@@ -197,6 +197,8 @@ test("rendu abouti simulé : webhook et e-mail livrés, notif in-app, API des ru
 test("j09b-011 : le lien du rapport envoyé par webhook/e-mail est joignable hors du réseau Docker", async () => {
   // Joignable « hors Docker » = propriété du déploiement (S3_PUBLIC_ENDPOINT_URL public) ;
   // la stack locale signe sur localhost:9000, que l'assertion refuse à juste titre.
+  // AUDIT_PUBLIC_S3=1 : à poser quand la stack a `S3_PUBLIC_ENDPOINT_URL` (hôte S3 public) ; sinon
+  // le test est sauté. Documenté dans docs/runbooks/2026-10-04-rejeu-stack-reelle.md § 6.
   test.skip(!process.env.AUDIT_PUBLIC_S3, "stack sans hôte S3 public (AUDIT_PUBLIC_S3)");
   const hooks = recvLog("http").filter((h) => h.body.includes(reportC));
   const url = new URL(JSON.parse(hooks[0].body).resultUrl);

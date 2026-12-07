@@ -252,7 +252,10 @@ test.describe("j08 tâches et extensions — UI", () => {
     await openAs(page, "admin");
     await go(page, "/tasks");
     await expect(page.getByText("Usage de la plateforme")).toBeVisible();
-    await expect(page.getByRole("cell", { name: "audit-creator" }).first()).toBeVisible();
+    // La ligne insérée ci-dessus (identifiée par son object_id unique), pas n'importe quelle ligne
+    // de cet acteur.
+    const row = page.getByRole("row").filter({ hasText: `${tag}-ui` });
+    await expect(row.getByRole("cell", { name: "audit-creator" })).toBeVisible();
     await expect(page.getByRole("columnheader", { name: "Utilisateur" })).toBeVisible();
   });
 
