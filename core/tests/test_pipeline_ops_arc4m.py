@@ -83,17 +83,17 @@ def test_sampler_modes(conn):
 
 
 def test_neighbor_finder_nearest_and_max_distance(conn):
-    _run(conn, "transform.neighborFinder", {"count": 1}, "n")
+    _run(conn, "transform.neighborFinder", {"count": 1, "unit": "native"}, "n")
     rows = conn.execute(
         "SELECT source_index, neighbor_index, neighbor_distance, neighbor_rank FROM n "
         "ORDER BY source_index"
     ).fetchall()
     assert len(rows) == 10
     assert all(r[2] == 1.0 and r[3] == 1 for r in rows)
-    _run(conn, "transform.neighborFinder", {"count": 2, "maxDistance": 1.5}, "m")
+    _run(conn, "transform.neighborFinder", {"count": 2, "maxDistance": 1.5, "unit": "native"}, "m")
     # extrémités : 1 voisin ; les 8 autres : 2 voisins (distance 1) -> 2 + 16 lignes
     assert conn.execute("SELECT count(*) FROM m").fetchone()[0] == 18
-    _run(conn, "transform.neighborFinder", {"count": 1, "maxDistance": 0.5}, "z")
+    _run(conn, "transform.neighborFinder", {"count": 1, "maxDistance": 0.5, "unit": "native"}, "z")
     # aucun voisin : les lignes sont conservées, voisin NULL
     assert (
         conn.execute("SELECT count(*) FILTER (neighbor_index IS NULL) FROM z").fetchone()[0] == 10

@@ -914,3 +914,27 @@ def test_webhook_trigger_is_409_while_a_run_is_active(monkeypatch):
     assert client.post(f"/v1/pipelines/{item_id}/trigger", headers=headers).status_code == 202
     assert client.post(f"/v1/pipelines/{item_id}/trigger", headers=headers).status_code == 409
     assert client.post(f"/v1/pipelines/{item_id}/run").status_code == 409
+
+
+def test_run_history_hides_lake_lag_from_non_operators(monkeypatch):
+    """DATA-03 (revue T19) : un run lancé par un exploitant persiste `lakeLagBytes` ;
+    la lecture ne le rend qu'à un lecteur `settings.instance.manage`."""
+    from app.pipelines import repository as pipelines_repo
+
+    client = _make_app(monkeypatch, etl_enabled=True)
+    item_id = _seed_webhook_pipeline(client)
+    Session = client.session_factory  # type: ignore[attr-defined]
+    tenant = client.tenant  # type: ignore[attr-defined]
+    stats = {"r1": {"nodeId": "r1", "rowCount": 3, "lakeAsOf": None, "lakeLagBytes": 4096}}
+    with Session() as s:
+        pipelines_repo.create_run(
+            s, tenant_id=tenant.id, pipeline_item_id=item_id, node_stats=stats
+        )
+        s.commit()
+
+    reader = client.get(f"/v1/pipelines/{item_id}/runs").json()[0]["nodeStats"]["r1"]
+    assert "lakeLagBytes" not in reader and reader["rowCount"] == 3
+
+    _promote_owner_to_admin(client)
+    operator = client.get(f"/v1/pipelines/{item_id}/runs").json()[0]["nodeStats"]["r1"]
+    assert operator["lakeLagBytes"] == 4096

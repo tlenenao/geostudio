@@ -4018,6 +4018,8 @@ export interface components {
             /** Columns */
             columns: components["schemas"]["ColumnProfile"][];
             geometry?: components["schemas"]["GeometryProfile"] | null;
+            /** Lagbytes */
+            lagBytes?: number | null;
             /**
              * Pending
              * @default false
@@ -6274,6 +6276,29 @@ export interface components {
             /** Sql */
             sql: string;
         };
+        /**
+         * SqlQueryResponse
+         * @description DATA-03 : `asOf` = par collection lue, dernier flush CDC présent dans le lac (None :
+         *     pas encore répliquée) ; `lagBytes` = retard slot-global en octets de WAL, exposé aux
+         *     seuls exploitants (settings.instance.manage).
+         */
+        SqlQueryResponse: {
+            /**
+             * Asof
+             * @default {}
+             */
+            asOf: {
+                [key: string]: string | null;
+            };
+            /** Columns */
+            columns: string[];
+            /** Lagbytes */
+            lagBytes?: number | null;
+            /** Rows */
+            rows: unknown[][];
+            /** Truncated */
+            truncated: boolean;
+        };
         /** StatusFacet */
         StatusFacet: {
             /** Count */
@@ -6849,7 +6874,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SqlQueryResponse"];
                 };
             };
             /** @description Validation Error */

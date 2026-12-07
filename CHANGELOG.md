@@ -18,6 +18,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   request it (Keycloak consent screen); without it only read tools answer
   (`[403] scope OAuth « mcp:write » requis`). The built-in copilot requests it. `install.sh`
   creates the scope on existing instances; run it again after upgrading.
+- **Deterministic pipeline sampling and write order** (DATA-02). `transform.sampler` `random`
+  now draws a different sample for a given seed (seeded hash of the stable key — first column
+  when unique —, else of the whole row, instead of reservoir sampling; reproducible for a
+  given DuckDB version, a DuckDB upgrade may change it).
+  `first` and `everyNth` follow the upstream `transform.sort` order (carried through filters,
+  attribute calculations and 1:1 geometry transforms; a Hilbert order stays the one computed
+  on the geometry at sort time; a `transform.testFilter` placed after a geometry-rewriting
+  operation falls back to the stable key), otherwise the stable key (first
+  column when unique, else the whole row) instead of the physical read order. Every writer
+  except `writer.dataset` (`writer.collection` — the first occurrence of a duplicated key wins
+  in `upsert`/`update` —, `writer.export`, file, message and Postgres update/delete writers)
+  and `transform.vectorOnRaster` use the same order.
+- **Explicit units on pipeline distances** (DATA-01, D14). Every distance parameter of a pipeline
+  operation now has an explicit `unit` (`meters` by default = ground meters/m², `native` = CRS
+  units): `simplify`, `roundCoordinates`, `snapToLayer`, `densify`, `spatialJoin` (dwithin),
+  `neighborFinder`, `cleanAreaGapsOverlaps`, `amalgamateAreas`, `chop`, and the Analysis widget
+  `simplify` tool. Stored pipelines are pinned to `unit: "native"` by migration 0200 (unchanged
+  results); new nodes default to meters. Area operations in meters (`cleanAreaGapsOverlaps`,
+  `amalgamateAreas`) refuse an input extent wider than 1,000 km in radius (+0.41 % area error;
+  metropolitan France fits) or crossing the antimeridian (the error suggests `unit='native'`).
+  Downgrading 0200 drops the `unit` key (meter nodes become native).
 
 - **Helm: Grafana without anonymous access, password required** (OPS-10). With
   `observability.enabled=true`, `GRAFANA_ADMIN_PASSWORD` must be in `secrets.existingSecret`
@@ -84,6 +105,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `dev-push-verdict` CI job: the `dev → main` PR reuses the verdict of the `dev` push run of the
   same SHA instead of re-running the heavy jobs (REV-400).
 
+- Correctness oracles (hypothesis, MPL-2.0 test dependency) for lake aggregates, time buckets
+  and time zones, geodesic measures and buffers, reprojection, MVT tiles and filter parity
+  between the DuckDB lake and PostGIS.
+- `asOf` (per queried collection) and `lagBytes` on `POST /analytics/sql`; `lagBytes` on
+  `GET /collections/{id}/profile`; `lakeAsOf`/`joinLakeAsOf`/`lakeLagBytes` in pipeline run node
+  stats (`lagBytes`/`lakeLagBytes` only for `settings.instance.manage`); SQL Lab and the run
+  panel show lake freshness.
+- `reader.collection` `waitForLake` / `maxWaitSeconds`: bounded wait until the lake has caught up
+  with the database before reading (once per run; run fails explicitly on timeout; skipped in
+  preview).
+- Feature health report: non-weighted `oracle` indicator and an `oracle_requis` CI floor (an
+  oracle file must hold at least one non-skipped test with an assertion); the `tests` column is
+  renamed `couverture` (it measures coverage, not correctness).
+
 ### Changed
 
 - Alerting: core tile latency SLO threshold lowered from P95 300 ms to 250 ms and CDC slot WAL
@@ -108,6 +143,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `POST /aggregate` (and the self-contained export mini-server) with a bbox crossing the
+  antimeridian returned the complement of the area; the extent published by the map is now
+  normalised (width >= 360 degrees folded, latitudes bounded); ArcGIS returns a superset for a
+  bbox crossing the antimeridian.
 - Finished procrastinate jobs are purged daily (`CORE_JOBS_RETENTION_DAYS`, default 30).
 - API transactions are bounded (`CORE_DB_API_STATEMENT_TIMEOUT_MS` default 60 s,
   `CORE_DB_API_IDLE_TX_TIMEOUT_MS` default 300 s); the core refuses to start without
@@ -116,6 +155,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - One version everywhere, checked by CI and by the release gate.
 - The restore drill, backup and restore share one bucket list; a failed drill opens (or comments on)
   a `restore-drill` issue.
+- Pipelines are deterministic: no more `row_number() OVER ()` without ordering; `spatialJoin`
+  `match=first` picks the first match in a stable order; service operations (mcpCall, routing,
+  zonalStats, raster, httpCall) attach each result to its own row. Node checkpoint fingerprints
+  changed: resuming a run that failed before the upgrade recomputes from the start.
+- Indicator widget: `avg`/`min`/`max` on a `features` source no longer display the row count;
+  a sampled page switches to the exact server aggregate (sample badge otherwise).
+- Table widget on a large core collection pages and sorts server-side with the exact total
+  ("at least N" beyond the 100,000 count cap) and shows a data error when a page fails; `bbox`
+  (extent / spatial cross-filter) is now sent to `/items` by `features` sources.
+- CDC consumer acknowledges the WAL position when nothing is buffered (lake lag no longer grows
+  forever on a quiet instance).
 
 ## [0.2.0] - 2026-12-05
 

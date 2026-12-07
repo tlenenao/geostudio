@@ -34,14 +34,17 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import dataclass
+from functools import partial
 from typing import Any
 
 import duckdb
 from sqlalchemy.orm import Session
 
-from app.analytics.aggregate import _dedup_cte, _has_any_file
+from app.analytics.aggregate import _dedup_cte, _has_any_file, lake_as_of
 from app.analytics.duckdb_conn import open_connection
+from app.analytics.lake_lag import LakeWaitRefusedError, lake_lag_bytes, wait_for_lake
 from app.audit.writer import write_audit
 from app.auth.dependency import is_pipeline_file_io_enabled
 from app.cell_safety import sanitize_cell
@@ -97,9 +100,10 @@ from app.pipelines.ops.schemas import (
     WriterExportParams,
     WriterFileParams,
 )
+from app.pipelines.ordering import STABLE_SRC, Order, stable_key, stable_order
 from app.pipelines.reader_state import ReaderState, apply_incremental
 from app.relations.service import restricting_relation
-from app.roles.guards import require_privilege
+from app.roles.guards import has_privilege, require_privilege
 from app.roles.privileges import Privilege
 from app.settings import get_settings
 from app.sharing.authorization import can
@@ -312,6 +316,16 @@ def _materialize_reader(
     conn.execute(f"CREATE TEMP TABLE {_qi(view_name)} AS {cte} SELECT {select_list} FROM live")
 
 
+# Garde du run en cours (`_RunGuard.check`), pour les attentes Python hors DuckDB
+# qu'un `conn.interrupt()` ne couperait pas (attente du lac, DATA-03).
+RUN_CHECK: ContextVar[Callable[[], None] | None] = ContextVar("pipeline_run_check", default=None)
+# Attente du lac déjà satisfaite dans ce run (revue T20 M1) : le slot CDC est global, la
+# 1re cible atteinte vaut pour tous les lecteurs suivants (plafond = maxWaitSeconds par run).
+RUN_LAKE_WAIT: ContextVar[dict[str, bool] | None] = ContextVar(
+    "pipeline_run_lake_wait", default=None
+)
+
+
 def _read_collection(
     conn,
     *,
@@ -341,6 +355,32 @@ def _read_collection(
         user=user,
         collection_id=p.collectionId,
     )
+    if p.waitForLake and not IN_PREVIEW.get():
+        # DATA-03 : avant toute lecture du lac, après l'autorisation. Aperçu = jamais
+        # d'attente. RUN_CHECK (garde du run) est rappelé à chaque tour : annulation et
+        # durée maximale du run coupent l'attente au lieu d'attendre maxWaitSeconds.
+        memo = RUN_LAKE_WAIT.get()
+        if session is None:
+            raise PipelineRuntimeError(
+                "reader.collection : waitForLake exige la base du cœur, indisponible ici "
+                "(aucune attente possible)",
+                node_id=node_id,
+            )
+        if not (memo or {}).get("caught_up"):
+            try:
+                caught_up = wait_for_lake(
+                    session, max_wait_s=p.maxWaitSeconds, check=RUN_CHECK.get()
+                )
+            except LakeWaitRefusedError as exc:
+                raise PipelineRuntimeError(f"reader.collection : {exc}", node_id=node_id) from exc
+            if not caught_up:
+                raise PipelineRuntimeError(
+                    f"reader.collection : le lac n'a pas rattrapé la base en {p.maxWaitSeconds} s "
+                    "(réplication CDC en retard ou arrêtée)",
+                    node_id=node_id,
+                )
+            if memo is not None:
+                memo["caught_up"] = True
     table_info = _readable_table_info(
         session, tenant_id=tenant_id, user=user, collection_id=p.collectionId, table_name=table_name
     )
@@ -705,6 +745,7 @@ def _prepare(
     reader_state: ReaderState | None = None,
     checkpoint: Checkpoint | None = None,
     allow_writer_dirs: bool = True,
+    lake_reads: dict[str, dict[str, Any]] | None = None,
 ) -> tuple[list[PipelineNode], dict[str, str], dict[str, int], dict[str, int]]:
     """Passe 1 : matérialise tous les readers (+ le withCollectionId de
     chaque transform.join/intersection/countWithin), puis verrouille.
@@ -762,6 +803,13 @@ def _prepare(
             exc.node_id = exc.node_id or node.id
             raise
         view_by_node[node.id] = view_name
+        if lake_reads is not None and node.op == "reader.collection":
+            # DATA-03 : fraîcheur lue avant _lock_down (accès fichier encore ouvert). Une
+            # interruption du _RunGuard avalée ici (None) est rattrapée par guard.check()
+            # juste après _prepare (et le fil la renvoie toutes les _GUARD_POLL_S).
+            lake_reads[node.id] = {
+                "lakeAsOf": lake_as_of(conn, base_uri, tenant_id, node.params["collectionId"])
+            }
         if node.op.startswith("reader.connector."):
             try:
                 decoded_srid = _decode_connector_geometry(conn, view_name, node.params)
@@ -825,6 +873,17 @@ def _prepare(
             exc.node_id = exc.node_id or node.id
             raise
         join_srid_by_node[node.id] = table_info.srid or 4326
+        if lake_reads is not None:
+            lake_reads.setdefault(node.id, {})["joinLakeAsOf"] = lake_as_of(
+                conn, base_uri, tenant_id, p.withCollectionId
+            )
+
+    # DATA-03 : le retard WAL n'est dit qu'aux exploitants (même filtre que /aggregate).
+    if lake_reads and session is not None and user is not None:
+        if has_privilege(session, user, Privilege.SETTINGS_INSTANCE_MANAGE.value):
+            lag = lake_lag_bytes(session)
+            for entry in lake_reads.values():
+                entry["lakeLagBytes"] = lag
 
     # Élargissement de allowed_directories réservé au flag actif : sinon un
     # nœud writer.file ciblant un chemin arbitraire (ex. /etc) élargit quand
@@ -860,6 +919,150 @@ def _chain_resolver(session, tenant_id: str, user):
     return connector_runtime.PostgresSecretResolver(session, tenant_id, user)
 
 
+class _Orders:
+    """DATA-02 : ordre déclaré de la sortie de chaque nœud, résolu à la demande (cf.
+    app.pipelines.ordering). `transform.sort` établit `<ses clés>, <ordre amont>` ; une op
+    `preserves_order` transmet l'ordre amont si les colonnes qu'il lit existent encore ;
+    sinon, clé stable de la vue quand elle est matérialisée et que `verify` est vrai (un
+    `count(DISTINCT)` sur une table, jamais une chaîne de VIEW rejouée), ou None (ligne
+    entière : même ordre que la clé quand elle existe, d'où un aperçu sans vérification).
+    Op qui réécrit la géométrie sous un ordre qui la lit (Hilbert) : ordre figé (`frozen`) —
+    compilée sur la vue triée de son entrée, matérialisée (aperçu compris), ordre = `rowid`.
+    Une op `execute` produisant une VIEW (testFilter) n'a pas de clé en run (`of_view` exige
+    une table) : son consommateur trie sur la ligne entière — correct, plus cher."""
+
+    def __init__(self, conn, nodes, edges, view_by_node: dict[str, str], *, verify: bool):
+        self.conn = conn
+        self.nodes = {n.id: n for n in nodes}
+        self.edges = edges
+        self.view_by_node = view_by_node
+        self.verify = verify
+        self._by_node: dict[str, Order | None] = {}
+        self._by_view: dict[str | tuple[str, str], Order | None] = {}
+
+    def _is_table(self, view: str) -> bool:
+        return bool(
+            self.conn.execute(
+                "SELECT count(*) FROM duckdb_tables() WHERE table_name = ?", [view]
+            ).fetchone()[0]
+        )
+
+    def _columns(self, view: str) -> set[str]:
+        cols = {d[0] for d in self.conn.execute(f"DESCRIBE {_qi(view)}").fetchall()}
+        return cols | {"rowid"} if self._is_table(view) else cols
+
+    def _pred(self, node_id: str) -> str | None:
+        node = self.nodes[node_id]
+        return compiler.predecessor_id(node_id, self.edges) if node.kind == "transform" else None
+
+    def _reads_geometry(self, node_id: str) -> bool:
+        """L'ordre déclaré de `node_id` lit-il la géométrie (sort bySpatialHilbert amont non
+        figé) ? Structurel : aucune requête."""
+        from app.pipelines.ops.contracts import OPERATIONS
+
+        node, pred = self.nodes[node_id], self._pred(node_id)
+        if pred is None:
+            return False
+        if node.op == "transform.sort":
+            return "geometry" in compiler.sort_columns(node.params) or self._reads_geometry(pred)
+        contract = OPERATIONS.get(node.op)
+        preserves = contract is not None and contract.preserves_order
+        return preserves and not self.frozen(node_id) and self._reads_geometry(pred)
+
+    def frozen(self, node_id: str) -> bool:
+        """I-A : op `compile` qui réécrit la géométrie sous un ordre qui la lit — compilée sur
+        la vue triée de son entrée et matérialisée ; son ordre est son ordre d'insertion."""
+        from app.pipelines.ops.contracts import GEOMETRY_REWRITING_OPS, OPERATIONS
+
+        node, pred = self.nodes[node_id], self._pred(node_id)
+        contract = OPERATIONS.get(node.op)
+        return (
+            pred is not None
+            and contract is not None
+            and contract.execute is None
+            and node.op in GEOMETRY_REWRITING_OPS
+            and self._reads_geometry(pred)
+        )
+
+    def needs_table(self, node_id: str) -> bool:
+        """Sortie à matérialiser même en aperçu : son ordre déclaré lit `rowid` — nœud figé,
+        ou tri / op `preserves_order` en aval d'une sortie qui le lit (une VIEW n'expose
+        pas `rowid` : l'aperçu retomberait sur la clé stable, le run sur Hilbert)."""
+        from app.pipelines.ops.contracts import OPERATIONS
+
+        if self.frozen(node_id):
+            return True
+        node, pred = self.nodes[node_id], self._pred(node_id)
+        if pred is None:
+            return False
+        contract = OPERATIONS.get(node.op)
+        transmits = node.op == "transform.sort" or (
+            contract is not None and contract.preserves_order
+        )
+        return transmits and self.needs_table(pred)
+
+    def of_view(self, view: str) -> Order | None:
+        """Clé stable d'une vue sans nœud amont connu (vue `__join` d'un withCollectionId)."""
+        if view not in self._by_view:
+            order = None
+            if self.verify and self._is_table(view) and (key := stable_key(self.conn, _qi(view))):
+                order = Order(tie=f"{STABLE_SRC}.{key}")
+            self._by_view[view] = order
+        return self._by_view[view]
+
+    def key_of(self, node_id: str) -> Order | None:
+        """Clé stable de la sortie de `node_id`, vérifiée même sur une VIEW et en aperçu
+        (sampler random : l'échantillon hache la clé, il doit être le même en aperçu et en
+        run ; le `count(DISTINCT)` rejoue la chaîne, que le tirage lit en entier de toute
+        façon)."""
+        view = self.view_by_node[node_id]
+        if (view, "key") not in self._by_view:
+            key = stable_key(self.conn, _qi(view))
+            self._by_view[(view, "key")] = Order(tie=f"{STABLE_SRC}.{key}") if key else None
+        return self._by_view[(view, "key")]
+
+    def of(self, node_id: str) -> Order | None:
+        if node_id in self._by_node:
+            return self._by_node[node_id]
+        from app.pipelines.ops.contracts import OPERATIONS
+
+        node = self.nodes[node_id]
+        view = self.view_by_node[node_id]
+        pred = compiler.predecessor_id(node_id, self.edges) if node.kind == "transform" else None
+        contract = OPERATIONS.get(node.op)
+        order = None
+        if pred is not None and node.op == "transform.sort":
+            base = self.of(pred) or Order()
+            keys = compiler.sort_keys(
+                node.params, input_view=self.view_by_node[pred], alias=STABLE_SRC
+            )
+            order = Order(
+                keys=(*keys, *base.keys),
+                tie=base.tie,
+                cols=base.cols | compiler.sort_columns(node.params),
+            )
+        elif self.frozen(node_id):
+            order = Order(tie=f"{STABLE_SRC}.rowid", cols=frozenset({"rowid"}))
+        elif pred is not None and contract is not None and contract.preserves_order:
+            inherited = self.of(pred)
+            if inherited is not None and inherited.cols <= self._columns(view):
+                order = inherited
+        if order is None:
+            order = self.of_view(view)
+        self._by_node[node_id] = order
+        return order
+
+    def sorted_view(self, node_id: str, name: str) -> str:
+        """Vue `name` = sortie de `node_id` triée par son ordre déclaré (DuckDB conserve cet
+        ORDER BY à travers projection, filtre, LIMIT et COPY — vérifié en 1.5.5, testé)."""
+        self.conn.execute(
+            f"CREATE OR REPLACE TEMP VIEW {_qi(name)} AS SELECT {STABLE_SRC}.* "
+            f"FROM {_qi(self.view_by_node[node_id])} {STABLE_SRC} "
+            f"ORDER BY {stable_order(self.of(node_id))}"
+        )
+        return name
+
+
 def _execute_transform_chain(
     conn,
     ordered: list[PipelineNode],
@@ -875,8 +1078,12 @@ def _execute_transform_chain(
     checkpoint: Checkpoint | None = None,
     reader_state: ReaderState | None = None,
     check: Callable[[], None] | None = None,
+    orders: _Orders | None = None,
+    lake_reads: dict[str, dict[str, Any]] | None = None,
 ) -> list["NodeStat"]:
     stats: list[NodeStat] = []
+    if orders is None:
+        orders = _Orders(conn, ordered, edges, view_by_node, verify=not preview)
     for node in ordered:
         if check is not None:
             check()
@@ -893,6 +1100,7 @@ def _execute_transform_chain(
                     else None,
                 )
             stat = NodeStat(node.id, node.op, _view_row_count(conn, view_by_node[node.id]))
+            stat.extra.update((lake_reads or {}).get(node.id, {}))
             stats.append(stat)
             if on_node_complete is not None:
                 on_node_complete(stat)
@@ -920,6 +1128,7 @@ def _execute_transform_chain(
         input_srid = srid_by_node[pred_id]
         join_view = None
         join_srid = None
+        secondary_pred = None
         if node.op in _JOIN_PARAM_MODELS:
             secondary_pred = compiler.secondary_predecessor_id(node.id, edges)
             if secondary_pred is not None:
@@ -958,6 +1167,8 @@ def _execute_transform_chain(
             )
         try:
             if contract.execute is not None:
+                if contract.needs_order:
+                    input_view = orders.sorted_view(pred_id, f"node_{node.id}__in")
                 extra = (
                     {
                         "secret_resolver": secret_resolver,
@@ -975,6 +1186,8 @@ def _execute_transform_chain(
                     **extra,
                 )
             else:
+                if orders.frozen(node.id):  # I-A : ordre figé sur la géométrie d'origine
+                    input_view = orders.sorted_view(pred_id, f"node_{node.id}__in")
                 if contract.pre_check is not None:
                     contract.pre_check(conn, input_view=input_view, params=node.params)
                 input_columns = None
@@ -987,6 +1200,23 @@ def _execute_transform_chain(
                         join_columns = [
                             d[0] for d in conn.execute(f"DESCRIBE {_qi(join_view)}").fetchall()
                         ]
+                # DATA-02 : ordres résolus paresseusement — une clé n'est calculée que si la
+                # compilation la lit (spatialJoin `all` n'en lit aucune, countWithin une seule).
+                input_order = join_order = None
+                if contract.needs_order:
+                    input_order = partial(
+                        orders.key_of
+                        if node.op == "transform.sampler" and node.params.get("mode") == "random"
+                        else orders.of,
+                        pred_id,
+                    )
+                    join_order = (
+                        partial(orders.of, secondary_pred)
+                        if secondary_pred is not None
+                        else partial(orders.of_view, join_view)
+                        if join_view is not None
+                        else None
+                    )
                 sql = compiler.compile_transform_sql(
                     node.op,
                     node.params,
@@ -995,11 +1225,13 @@ def _execute_transform_chain(
                     input_srid=input_srid,
                     input_columns=input_columns,
                     join_columns=join_columns,
+                    input_order=input_order,
+                    join_order=join_order,
                 )
                 # AUD-078 : en run, matérialiser — une VIEW est ré-évaluée par chaque nœud
                 # aval (coût quadratique en profondeur) et par le comptage. En aperçu, la
                 # VIEW reste (LIMIT en bout de chaîne) et le comptage est sauté.
-                kind = "VIEW" if preview else "TABLE"
+                kind = "VIEW" if preview and not orders.needs_table(node.id) else "TABLE"
                 conn.execute(f"CREATE TEMP {kind} {_qi(view_name)} AS {sql}")
             stat = NodeStat(node.id, node.op, None if preview else _view_row_count(conn, view_name))
         except duckdb.Error as exc:
@@ -1011,6 +1243,7 @@ def _execute_transform_chain(
         srid_by_node[node.id] = output_srid
         if checkpoint is not None:
             _checkpoint_save(checkpoint, conn, node.id, view_name, output_srid, None)
+        stat.extra.update((lake_reads or {}).get(node.id, {}))
         stats.append(stat)
         if on_node_complete is not None:
             on_node_complete(stat)
@@ -1651,6 +1884,7 @@ def _write_file(conn, *, node: PipelineNode, view_by_node: dict, srid: int) -> N
         os.makedirs(parent, exist_ok=True)
     # SRID 0 (« non défini », voie S FME) : fichier écrit sans système de coordonnées.
     srs = f", SRS {_ql(f'EPSG:{srid}')}" if srid != 0 else ""
+    # DATA-02 : `input_view` est déjà triée (contrat needs_order) ; COPY conserve l'ordre.
     conn.execute(
         f"COPY (SELECT {select_list} FROM {_qi(input_view)}) TO {_ql(p.path)} "
         f"WITH (FORMAT GDAL, DRIVER {_ql(p.driver)}{srs})"
@@ -1687,25 +1921,36 @@ def run_pipeline(
     # fonction-locale (jamais au niveau module) pour éviter un cycle réel
     # avec app.pipelines.registries (qui importe app.pipelines.runtime, lui,
     # à son niveau module).
+    from app.pipelines.ops.contracts import OPERATIONS
     from app.pipelines.registries import WRITERS
     from app.raster import publish as raster_publish
 
     published: list[str] = []
     conn = open_connection(endpoint_url=endpoint_url, access_key=access_key, secret_key=secret_key)
     published_token = raster_publish.RUN_PUBLISHED_KEYS.set(published)
+    lake_reads: dict[str, dict[str, Any]] = {}
     try:
         with _RunGuard(conn, should_cancel, _run_timeout_s()) as guard:
-            ordered, view_by_node, srid_by_node, join_srid_by_node = _prepare(
-                conn,
-                session,
-                payload,
-                tenant_id=tenant_id,
-                user=user,
-                base_uri=base_uri,
-                reader_state=reader_state,
-                checkpoint=checkpoint,
-            )
+            check_token = RUN_CHECK.set(guard.check)
+            lake_wait_token = RUN_LAKE_WAIT.set({})
+            try:
+                prepared = _prepare(
+                    conn,
+                    session,
+                    payload,
+                    tenant_id=tenant_id,
+                    user=user,
+                    base_uri=base_uri,
+                    reader_state=reader_state,
+                    checkpoint=checkpoint,
+                    lake_reads=lake_reads,
+                )
+            finally:
+                RUN_LAKE_WAIT.reset(lake_wait_token)
+                RUN_CHECK.reset(check_token)
+            ordered, view_by_node, srid_by_node, join_srid_by_node = prepared
             guard.check()
+            orders = _Orders(conn, ordered, payload.edges, view_by_node, verify=True)
             stats = _execute_transform_chain(
                 conn,
                 ordered,
@@ -1718,6 +1963,8 @@ def run_pipeline(
                 checkpoint=checkpoint,
                 reader_state=reader_state,
                 check=guard.check,
+                orders=orders,
+                lake_reads=lake_reads,
             )
             for node in ordered:
                 if node.kind != "writer":
@@ -1732,6 +1979,10 @@ def run_pipeline(
                 if pred_id is None:
                     raise PipelineRuntimeError(f"node '{node.id}' has no incoming edge")
                 view_by_node[node.id] = view_by_node[pred_id]
+                if (wc := OPERATIONS.get(node.op)) is not None and wc.needs_order:
+                    # DATA-02 : writer dont la sortie dépend de l'ordre — vue triée (ordre
+                    # hérité d'un transform.sort, sinon clé stable).
+                    view_by_node[node.id] = orders.sorted_view(pred_id, f"node_{node.id}__in")
                 if srid_by_node[pred_id] == 0 and node.op in _SRID_REQUIRED_WRITERS:
                     # SRID 0 = « non défini » (transform.removeSrid, voie S FME) : la collection
                     # étiquetterait des coordonnées locales avec son propre SRID ; un GeoJSON/

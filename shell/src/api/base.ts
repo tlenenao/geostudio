@@ -270,7 +270,9 @@ export type ItemClientBase = {
   invalidateDatasetCache(pk?: string): void;
   fetchGeoJsonFeatures(url: string): Promise<DataRecord[]>;
   // P29.05 : idem avec `numberMatched` du cœur (total hors page), null si absent.
-  fetchGeoJsonPage(url: string): Promise<{ records: DataRecord[]; total: number | null }>;
+  fetchGeoJsonPage(
+    url: string,
+  ): Promise<{ records: DataRecord[]; total: number | null; totalIsLowerBound: boolean }>;
   fetchCoreCollections(q?: string): Promise<LayerSource[]>;
   fetchExternalRasterSources(q?: string): Promise<LayerSource[]>;
   fetchHostedTileset3dSources(q?: string): Promise<LayerSource[]>;
@@ -517,7 +519,7 @@ export function createBase(opts: {
 
   async function fetchGeoJsonPage(
     url: string,
-  ): Promise<{ records: DataRecord[]; total: number | null }> {
+  ): Promise<{ records: DataRecord[]; total: number | null; totalIsLowerBound: boolean }> {
     const shareToken = getShareLinkToken?.();
     const headers: Record<string, string> = {};
     if (shareToken) headers["X-Share-Link-Token"] = shareToken;
@@ -529,6 +531,7 @@ export function createBase(opts: {
     await ensureOk(res);
     const data = (await res.json()) as {
       numberMatched?: number;
+      numberMatchedLowerBound?: boolean;
       features?: {
         id?: string | number;
         properties?: Record<string, unknown>;
@@ -540,7 +543,11 @@ export function createBase(opts: {
       properties: f.properties ?? {},
       geometry: f.geometry,
     }));
-    return { records, total: typeof data.numberMatched === "number" ? data.numberMatched : null };
+    return {
+      records,
+      total: typeof data.numberMatched === "number" ? data.numberMatched : null,
+      totalIsLowerBound: data.numberMatchedLowerBound === true,
+    };
   }
 
   async function fetchCoreCollections(q?: string): Promise<LayerSource[]> {

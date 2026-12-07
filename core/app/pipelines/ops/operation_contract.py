@@ -47,6 +47,15 @@ class OperationContract:
     # DESCRIBE (app.pipelines.runtime) avant d'appeler `compile` — extension chirurgicale,
     # jamais de connexion DuckDB dans ce module lui-même.
     needs_columns: bool = False
+    # DATA-02 : l'op dépend de l'ordre de son entrée. `compile` : le runtime passe
+    # `input_order`/`join_order` (app.pipelines.ordering.OrderArg, résolus paresseusement).
+    # `execute` et writers : le runtime leur donne une vue d'entrée déjà triée (ordre hérité
+    # d'un transform.sort amont, sinon clé stable) — l'op lit cette vue sans retrier.
+    needs_order: bool = False
+    # DATA-02 : sortie = sous-ensemble des lignes d'entrée, valeurs des colonnes existantes
+    # inchangées (hors géométrie), colonnes ajoutées permises : l'ordre déclaré amont reste
+    # valable et le runtime le transmet. Défaut conservateur : False (l'ordre est remis à zéro).
+    preserves_order: bool = False
     # Design docs/superpowers/specs/2026-09-20-vague2-transformers-duckdb-design.md §7.2 :
     # mutuellement exclusif avec `compile` — un op "transform" a l'un ou l'autre, jamais les
     # deux, jamais aucun des deux. Signature : (conn, *, input_view, view_name, params) -> None,

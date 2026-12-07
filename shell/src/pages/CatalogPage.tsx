@@ -20,6 +20,7 @@ import type { Bbox } from "./CatalogSpatialFilter";
 import "../i18n/domains/admin";
 import "../i18n/domains/misc";
 import { NativeSelect } from "../ui/kit/NativeSelect";
+import { normalizeWgs84Bbox } from "../lib/geometryBbox";
 
 // La carte du filtre spatial embarque maplibre-gl (vendor-map, ~284 Ko gzip) :
 // chargée seulement à l'ouverture du panneau, pas au premier rendu (t03-005, LCP).
@@ -124,7 +125,8 @@ export function CatalogPage({
       owner: ownerFilter || undefined,
       status: statusFilter || undefined,
       keywords: selectedKeywords.length > 0 ? selectedKeywords : undefined,
-      bbox: spatialBbox ? spatialBbox.join(",") : undefined,
+      // I1 : rectangle tracé sur une copie du monde → replié (400 du cœur sinon).
+      bbox: spatialBbox ? normalizeWgs84Bbox(spatialBbox)?.join(",") : undefined,
       me: requiresMe ? me.data?.username : undefined,
     },
     { enabled: !requiresMe || !!me.data },

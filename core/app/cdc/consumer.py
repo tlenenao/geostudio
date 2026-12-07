@@ -124,6 +124,8 @@ OUTPUT_PLUGIN = "wal2json"
 _RECONNECT_ATTEMPTS = 10
 _RECONNECT_BACKOFF_S = 0.3
 _SETTLE_S = 0.1
+# DATA-03 : cadence maximale de l'acquittement à vide (aucune ligne en attente).
+_IDLE_ACK_S = 1.0
 
 logger = logging.getLogger(__name__)
 
@@ -255,7 +257,7 @@ def decode_wal2json_message(
     return [DecodedChange(table_name=table_name, row=row)]
 
 
-def _start_replication_with_retry(raw_dsn: str):
+def _start_replication_with_retry(raw_dsn: str, slot_name: str = SLOT_NAME):
     """Connexion + start_replication avec retry sur ObjectInUse (cf. docstring
     module, déviation 2). Réouvre la connexion en entier à chaque tentative —
     une connexion ayant essuyé un ObjectInUse peut être dans un état
@@ -266,7 +268,7 @@ def _start_replication_with_retry(raw_dsn: str):
         conn, cur = _connect(raw_dsn)
         try:
             cur.start_replication(
-                slot_name=SLOT_NAME,
+                slot_name=slot_name,
                 options={"format-version": "2", "include-transaction": "0"},
             )
             return conn, cur
@@ -287,6 +289,9 @@ def stream_changes(
     do_flush,
     should_stop=lambda: False,
     poll_timeout_s: float = 1.0,
+    slot_name: str | None = None,
+    has_pending=lambda: True,
+    clock=time.monotonic,
 ) -> None:
     """Boucle jusqu'à should_stop() (par défaut : jamais — le process
     cdc-worker tourne indéfiniment). `on_message(payload, lsn)` décode et
@@ -302,8 +307,23 @@ def stream_changes(
     déviation supplémentaire). C'est cette valeur qui, propagée jusqu'à
     ChangeRow.lsn puis CdcBufferManager.safe_ack_lsn(), est envoyée à
     `send_feedback` plus bas — toute la chaîne doit rester dans l'espace
-    d'adresses LSN que le serveur reconnaît réellement pour ce mécanisme."""
-    conn, cur = _start_replication_with_retry(raw_dsn)
+    d'adresses LSN que le serveur reconnaît réellement pour ce mécanisme.
+
+    `slot_name` : slot de production par défaut ; un slot dédié pour les mesures
+    (scripts/measure_cdc_consumer_throughput.py).
+
+    DATA-03 : quand `has_pending()` est faux (aucune ligne reçue en attente
+    d'écriture dans le lac), tout le flux lu jusqu'à `cur.wal_end` est traité :
+    on l'acquitte, au plus une fois par `_IDLE_ACK_S`. Sinon, sur une instance
+    sans écriture de table suivie (ou dont le dernier message visait une table
+    non suivie), `confirmed_flush_lsn` reste figé et `lake_lag_bytes` croît sans
+    fin. Sûr parce que `on_message` bufferise de façon synchrone et que
+    `cur.wal_end` (XLogData ou keepalive) ne dépasse jamais un message pas encore
+    rendu par `read_message` (flux ordonné). Défaut `True` : pas d'acquittement
+    à vide (comportement antérieur)."""
+    # Lu à l'appel, pas à la définition : SLOT_NAME est surchargé par les tests PostGIS.
+    conn, cur = _start_replication_with_retry(raw_dsn, slot_name or SLOT_NAME)
+    last_idle_ack = float("-inf")
     try:
         while not should_stop():
             msg = cur.read_message()
@@ -324,6 +344,11 @@ def stream_changes(
                 ack_lsn = do_flush()
                 if ack_lsn is not None:
                     cur.send_feedback(flush_lsn=ack_lsn, reply=True, force=True)
+            elif not has_pending():
+                now = clock()
+                if now - last_idle_ack >= _IDLE_ACK_S:
+                    cur.send_feedback(flush_lsn=cur.wal_end, reply=True, force=True)
+                    last_idle_ack = now
             if not msg:
                 select.select([conn], [], [], poll_timeout_s)
     finally:

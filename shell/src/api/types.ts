@@ -1124,9 +1124,13 @@ export interface ItemClient {
   // P29.05 : comme queryDataSource, avec le total réel (`numberMatched`) quand
   // le cœur le donne — pour annoncer « N sur M » au lieu d'une troncature muette.
   // Optionnel : les clients sans cœur (export statique, desktop) ne l'ont pas.
-  queryDataSourcePage?(
-    source: DataSource,
-  ): Promise<{ records: DataRecord[]; total: number | null; lake?: LakeFreshness }>;
+  queryDataSourcePage?(source: DataSource): Promise<{
+    records: DataRecord[];
+    total: number | null;
+    lake?: LakeFreshness;
+    // SHELL-05 : `total` est un plancher (comptage plafonné côté cœur à 100 000).
+    totalIsLowerBound?: boolean;
+  }>;
   // Symétrique de sampleCollectionField, mais pour un hôte qui n'a qu'un
   // DataSource (pas déjà un collectionId résolu) : la couche `feature` du
   // widget carte de l'App Builder (Jenks, GAP-52 4/4). Résout collectionId
@@ -1263,9 +1267,14 @@ export interface ItemClient {
   }>;
   // D6 : pending -> cancelled ; running -> cancel_requested ; 409 si terminé.
   cancelIngestionJob(jobId: string): Promise<{ status: string }>;
-  runAnalyticsSql(
-    sql: string,
-  ): Promise<{ columns: string[]; rows: unknown[][]; truncated: boolean }>;
+  runAnalyticsSql(sql: string): Promise<{
+    columns: string[];
+    rows: unknown[][];
+    truncated: boolean;
+    // DATA-03 : dernier flush CDC par collection lue (null = pas encore répliquée).
+    asOf?: Record<string, string | null>;
+    lagBytes?: number | null;
+  }>;
   // AUD-062 : requêtes SQL Lab enregistrées, privées à leur auteur.
   listSavedSqlQueries(): Promise<SavedSqlQuery[]>;
   createSavedSqlQuery(body: { name: string; sql: string }): Promise<SavedSqlQuery>;
@@ -1972,6 +1981,11 @@ export type PipelineNodeStat = {
   rejectedCollectionId?: string | null;
   rejectsByRule?: Record<string, number>;
   quality?: PipelineNodeQuality;
+  // DATA-03 : fraîcheur du lac lu par un nœud lecteur (null = pas encore alimenté) ;
+  // joinLakeAsOf = seconde entrée d'une op binaire lue au lac ; lakeLagBytes = exploitants.
+  lakeAsOf?: string | null;
+  joinLakeAsOf?: string | null;
+  lakeLagBytes?: number | null;
 };
 
 export type PipelineRun = {

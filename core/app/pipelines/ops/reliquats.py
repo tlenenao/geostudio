@@ -460,6 +460,8 @@ def write_topojson(session, conn, *, node, view_by_node, tenant_id, user, **_ext
         raise PipelineRuntimeError(f"{op}: input has no 'geometry' column")
     props = [c for c in cols if c != "geometry" and cols[c] != "GEOMETRY"]
     sel = ", ".join(["ST_AsWKB(geometry)", *(_qi(c) for c in props)])
+    # DATA-02 : `view` est déjà triée par le runtime (contrat needs_order) — octets et
+    # numérotation des arcs stables ; LIMIT conserve l'ordre.
     rows = conn.execute(
         f"SELECT {sel} FROM {_qi(view)} LIMIT {MAX_TOPOJSON_FEATURES + 1}"
     ).fetchall()
