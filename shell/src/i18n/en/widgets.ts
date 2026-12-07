@@ -742,6 +742,7 @@ export const widgetsEn: Record<keyof typeof widgets, string> = {
   "printLayout.dpiLabel": "Export resolution",
   "widgetHost.lakePending":
     "Replication in progress: aggregates for this collection are not up to date yet.",
+  "widgetHost.refreshing": "Updating…",
   "widgetHost.lakeStale": "Aggregates as of {date} (replication lagging).",
   "widgetForm.geometryPoints": "{count} point(s) entered",
   "widgetForm.geometryAddMyPosition": "Add my location",

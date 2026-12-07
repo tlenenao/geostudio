@@ -1755,6 +1755,8 @@ export type DataSourceState = {
   collectionId?: string;
   resolvedSource?: DataSource;
   hasGeometry?: boolean;
+  // Lignes d'un contexte précédent gardées pendant le rechargement : pas définitives.
+  stale?: boolean;
 };
 
 export type ActionMessage = {

@@ -161,6 +161,7 @@ export function DataProvider({
       : false;
     const next: DataSourceState = {
       loading: r.isLoading,
+      stale: r.isPlaceholderData,
       error: r.isError,
       records: r.data?.records ?? EMPTY_RECORDS,
       total: r.data?.total ?? null,

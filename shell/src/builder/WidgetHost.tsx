@@ -106,7 +106,7 @@ function WidgetBodyImpl({
   };
   const resolvedProps = resolveExprBindings(item.props, exprCtx) as Record<string, unknown>;
   const notice = lakeNotice(data?.lake);
-  const rendered = (
+  const body = (
     <WidgetErrorBoundary>
       <Widget
         props={resolvedProps}
@@ -126,6 +126,18 @@ function WidgetBodyImpl({
         }}
       />
     </WidgetErrorBoundary>
+  );
+  // Lignes du contexte précédent gardées pendant le rechargement : signalées, jamais présentées
+  // comme courantes.
+  const rendered = data?.stale ? (
+    <div aria-busy="true" data-stale className="relative h-full opacity-60 transition-opacity">
+      {body}
+      <span role="status" className="sr-only">
+        {t("widgetHost.refreshing")}
+      </span>
+    </div>
+  ) : (
+    body
   );
   // Sans retard notable le DOM est inchangé : l'enveloppe n'existe que pour porter l'avis.
   if (!notice) return rendered;

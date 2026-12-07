@@ -755,6 +755,7 @@ export const widgets = {
   "widgetHost.crashedFallback": "Erreur du widget",
   "widgetHost.lakePending":
     "Réplication en cours : les agrégats de cette collection ne sont pas encore à jour.",
+  "widgetHost.refreshing": "Mise à jour…",
   "widgetHost.lakeStale": "Agrégats à jour au {date} (réplication en retard).",
   "widgetHost.unknownWidget": "Widget inconnu : {widget}",
   "chartCompare.offsetLabel": "{unit} {n}",
