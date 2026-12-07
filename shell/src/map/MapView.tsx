@@ -18,7 +18,7 @@ import {
   blankBackgroundColor,
   resolveBasemapStyle,
 } from "./basemaps";
-import { MapboxOverlay } from "@deck.gl/mapbox";
+import type { MapboxOverlay } from "@deck.gl/mapbox";
 import type { DataRecord, MapConfig, ThemeColors } from "../api/types";
 import { MapLegend } from "./MapLegend";
 import { MapMeasureSketchToolbar } from "./MapMeasureSketchToolbar";
@@ -39,13 +39,10 @@ import {
   refreshLabelSources,
   mapRelevantLayer,
 } from "./mapApplyLayers";
-import {
-  tilesetKey,
-  applyDeckLayers,
-  releaseLumaCanvasObserver,
-  applyTerrain,
-} from "./mapDeckTerrain";
+import { tilesetKey, releaseLumaCanvasObserver, applyTerrain, needsDeck } from "./mapDeckTerrain";
 import "../i18n/domains/map";
+
+type DeckModule = typeof import("./mapDeckOverlay");
 
 export type MapViewHandle = {
   // `instant` : saut sans animation (saisie numérique de la caméra — un vol
@@ -161,6 +158,7 @@ export const MapView = forwardRef<
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const overlayRef = useRef<MapboxOverlay | null>(null);
+  const deckModRef = useRef<DeckModule | null>(null);
   const appliedRef = useRef<Set<string>>(new Set());
   const clickHandlersRef = useRef<Map<string, (e: maplibregl.MapLayerMouseEvent) => void>>(
     new Map(),
@@ -291,6 +289,40 @@ export const MapView = forwardRef<
     [maybeFireReady],
   );
 
+  // SHELL-01 : deck.gl n'est chargé (puis l'overlay monté) qu'à la première couche deck/tiles3d
+  // visible ; ensuite l'overlay reste et reçoit chaque mise à jour, y compris une liste vide.
+  // Toujours appelé après le `load` du style : en mode interleaved, `MapboxOverlay.onAdd` puis
+  // `setProps` insèrent leurs couches immédiatement (resolveLayerGroups exige `style._loaded`).
+  const syncDeck = useCallback(
+    (map: maplibregl.Map) => {
+      const apply = (overlay: MapboxOverlay, mod: DeckModule) =>
+        mod.applyDeckLayers(
+          overlay,
+          layersRef.current,
+          handleTilesetLoad,
+          getAuthTokenRef.current,
+          getCoreUrlRef.current,
+          getShareLinkTokenRef.current,
+        );
+      if (overlayRef.current && deckModRef.current) {
+        apply(overlayRef.current, deckModRef.current);
+        return;
+      }
+      if (!needsDeck(layersRef.current)) return;
+      void import("./mapDeckOverlay").then((mod) => {
+        // Carte démontée (ou remplacée) pendant le téléchargement du chunk.
+        if (mapRef.current !== map) return;
+        deckModRef.current = mod;
+        if (!overlayRef.current) {
+          overlayRef.current = mod.createDeckOverlay();
+          map.addControl(overlayRef.current);
+        }
+        apply(overlayRef.current, mod);
+      });
+    },
+    [handleTilesetLoad],
+  );
+
   // Un seul clic ouvre au plus un popup : une deuxième entité cliquée
   // remplace l'état plutôt que de l'empiler (setPopup, pas un tableau).
   // La porte « cette couche a-t-elle un popup ? » est ICI et pas dans le
@@ -358,12 +390,6 @@ export const MapView = forwardRef<
       },
     });
     mapRef.current = map;
-    // interleaved: deck.gl layers are inserted into MapLibre's own layer stack
-    // and share its WebGL2 context + depth buffer, so 3D Tiles are correctly
-    // occluded by the terrain instead of always drawing on top.
-    const overlay = new MapboxOverlay({ layers: [], interleaved: true });
-    overlayRef.current = overlay;
-    map.addControl(overlay);
     if (showScaleBar) {
       map.addControl(new maplibregl.ScaleControl({ maxWidth: 160, unit: "metric" }), "bottom-left");
     }
@@ -407,14 +433,7 @@ export const MapView = forwardRef<
         lastLabelPayloadsRef.current,
         timeRangeRef.current,
       );
-      applyDeckLayers(
-        overlay,
-        layersRef.current,
-        handleTilesetLoad,
-        getAuthTokenRef.current,
-        getCoreUrlRef.current,
-        getShareLinkTokenRef.current,
-      );
+      syncDeck(map);
       applyTerrain(map, terrainRef.current);
       // `once()` est typé `this | Promise<any>` côté maplibre-gl (le
       // second membre de l'union ne s'applique que si aucun listener n'est
@@ -483,13 +502,14 @@ export const MapView = forwardRef<
     return () => {
       clearTimeout(labelDebounce);
       map.off("idle", scheduleLabelRefresh);
-      map.removeControl(overlay);
+      if (overlayRef.current) map.removeControl(overlayRef.current);
       releaseLumaCanvasObserver(map);
       clearViewport(map);
       map.remove();
       mapRef.current = null;
       setReadyMap(null);
       overlayRef.current = null;
+      deckModRef.current = null;
       styleLoadedRef.current = false;
       idleRef.current = false;
       readyFiredRef.current = false;
@@ -523,8 +543,7 @@ export const MapView = forwardRef<
 
   useEffect(() => {
     const map = mapRef.current;
-    const overlay = overlayRef.current;
-    if (!map || !styleLoadedRef.current || !overlay) return;
+    if (!map || !styleLoadedRef.current) return;
     // layersRef, pas config.layers : l'effet ne se déclenche que sur
     // `layersKey`, mais doit appliquer les couches courantes (la ref est
     // rafraîchie par un effet déclaré plus haut, donc exécuté avant celui-ci).
@@ -546,15 +565,8 @@ export const MapView = forwardRef<
     // Un changement de config ne doit pas attendre le prochain `idle` pour
     // repeupler les étiquettes d'une couche dont les tuiles sont déjà là.
     refreshLabelSources(map, layers, lastLabelPayloadsRef.current, timeRangeRef.current);
-    applyDeckLayers(
-      overlay,
-      layers,
-      handleTilesetLoad,
-      getAuthTokenRef.current,
-      getCoreUrlRef.current,
-      getShareLinkTokenRef.current,
-    );
-  }, [layersKey, handleTilesetLoad, handlePopup]);
+    syncDeck(map);
+  }, [layersKey, handlePopup, syncDeck]);
 
   // REV-285 (e) : bascule clair/sombre -> setPaintProperty en place (ni carte,
   // ni sources, ni couches recréées). Une couleur fixée par la symbologie ou
