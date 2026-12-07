@@ -16,7 +16,16 @@ def test_every_nav_entry_exists():
 
 
 def test_internal_narrative_is_excluded():
-    for folder in ("superpowers/", "revue/", "archive/", "vision/", "design/", "ops/", "runbooks/"):
+    for folder in (
+        "superpowers/",
+        "revue/",
+        "archive/",
+        "vision/",
+        "design/",
+        "ops/",
+        "runbooks/",
+        "securite/",
+    ):
         assert folder in CONFIG, f"{folder} doit figurer dans exclude_docs"
 
 
@@ -25,3 +34,15 @@ def test_tool_versions_are_pinned_once():
     assert re.search(r"mkdocs-material==\d", script) and re.search(r"mike==\d", script)
     assert re.search(r"mkdocs-static-i18n==\d", script)
     assert "==" not in (REPO / ".github/workflows/docs.yml").read_text(encoding="utf-8")
+
+
+def test_published_links_point_to_the_published_branch():
+    assert "edit/main/" in CONFIG and "edit/dev/" not in CONFIG
+    for md in (REPO / "docs/guides").glob("*.md"):
+        assert "blob/dev/" not in md.read_text(encoding="utf-8"), md.name
+
+
+def test_prerelease_tags_do_not_move_the_latest_alias():
+    script = (REPO / "scripts/docs/build.sh").read_text(encoding="utf-8")
+    assert "-rc" in script and "set-default" in script
+    assert script.index("*-rc*") < script.index("--update-aliases")

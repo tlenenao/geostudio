@@ -8,9 +8,9 @@ a plus de repli sur `latest`).
 | Cible | Point d'entrée | Quand |
 |---|---|---|
 | Docker Compose sur un hôte | `scripts/install.sh` (installeur guidé) | une VM ou un serveur, le cas courant |
-| Proxmox | [`deploy/proxmox/README.md`](https://github.com/tlenenao/geostudio/blob/dev/deploy/proxmox/README.md) | VM provisionnée par OpenTofu + Ansible |
-| Oracle Cloud (Ampere A1, arm64, tier gratuit) | [`deploy/oci/README.md`](https://github.com/tlenenao/geostudio/blob/dev/deploy/oci/README.md) | cloud, arm64 |
-| Kubernetes | [runbook Helm](https://github.com/tlenenao/geostudio/blob/dev/docs/runbooks/2026-10-12-deploiement-kubernetes-helm.md) (chart `deploy/helm/geostudio`) | cluster existant |
+| Proxmox | [`deploy/proxmox/README.md`](https://github.com/tlenenao/geostudio/blob/main/deploy/proxmox/README.md) | VM provisionnée par OpenTofu + Ansible |
+| Oracle Cloud (Ampere A1, arm64, tier gratuit) | [`deploy/oci/README.md`](https://github.com/tlenenao/geostudio/blob/main/deploy/oci/README.md) | cloud, arm64 |
+| Kubernetes | [runbook Helm](https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-12-deploiement-kubernetes-helm.md) (chart `deploy/helm/geostudio`) | cluster existant |
 
 ## Compose (cas général)
 
@@ -45,15 +45,15 @@ désactivez (`1`) que pour des tests ou une démo fermée : les clients tiers do
 résoudre le défi `GET /v1/public/submit/{token}/challenge` (voir le `CHANGELOG.md`).
 
 **Mise à jour d'une instance existante** : lisez d'abord les notes de rupture du
-[`CHANGELOG.md`](https://github.com/tlenenao/geostudio/blob/dev/CHANGELOG.md) (secrets à recréer, réglages Postgres, flags).
+[`CHANGELOG.md`](https://github.com/tlenenao/geostudio/blob/main/CHANGELOG.md) (secrets à recréer, réglages Postgres, flags).
 
 Vérifier l'authenticité des images avant de démarrer :
 `INSTALL_VERIFY_SIGNATURES=1 ./scripts/install.sh` (exige `cosign`) — voir
-[la chaîne d'approvisionnement](https://github.com/tlenenao/geostudio/blob/dev/docs/supply-chain.md).
+[la chaîne d'approvisionnement](https://github.com/tlenenao/geostudio/blob/main/docs/supply-chain.md).
 
 ## Dimensionnement
 
-Deux préréglages, choisis par `GEOSTUDIO_SIZE` (table unique : [`deploy/sizing/presets.env`](https://github.com/tlenenao/geostudio/blob/dev/deploy/sizing/presets.env)) :
+Deux préréglages, choisis par `GEOSTUDIO_SIZE` (table unique : [`deploy/sizing/presets.env`](https://github.com/tlenenao/geostudio/blob/main/deploy/sizing/presets.env)) :
 
 | Préréglage | VM | postgis | core | worker (concurrence) | cdc-worker | Keycloak | MinIO | Réservé à `etl-worker` |
 |---|---|---|---|---|---|---|---|---|
@@ -86,13 +86,13 @@ mais est écrasé au changement de préréglage. Au-delà de 16 Go, relever d'ab
   ont été supprimés ; `reader.connector.blob` ne lit plus que `s3://`.
 - **Montée de version** : [guide](montee-de-version.md)
   (sauvegarde, nouveau tag, vérification, retour arrière).
-- **Sauvegarde / restauration** : [runbook](https://github.com/tlenenao/geostudio/blob/dev/docs/runbooks/2026-07-24-restauration-sauvegardes.md).
-- **Alertes d'exploitation** : [astreinte](https://github.com/tlenenao/geostudio/blob/dev/docs/runbooks/2026-10-17-astreinte-alertes.md).
+- **Sauvegarde / restauration** : [runbook](https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-07-24-restauration-sauvegardes.md).
+- **Alertes d'exploitation** : [astreinte](https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-17-astreinte-alertes.md).
 - **Un seul réplica du cœur est supporté en 1.0** (décision CORE-08). Plusieurs réplicas
   fonctionnent (limiteur partagé, migrations verrouillées, MCP sans état) mais restent une
   **préversion hors support** : l'anti-rejeu de la preuve de travail, les baux SSE, les points
   de reprise de pipeline et plusieurs caches sont propres à chaque processus. La HA supportée est
-  post-1.0 ; état actuel : [runbook HA bornée](https://github.com/tlenenao/geostudio/blob/dev/docs/runbooks/2026-10-12-haute-disponibilite-bornee.md).
-- **Keycloak existant** : [`deploy/keycloak/README.md`](https://github.com/tlenenao/geostudio/blob/dev/deploy/keycloak/README.md).
+  post-1.0 ; état actuel : [runbook HA bornée](https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-12-haute-disponibilite-bornee.md).
+- **Keycloak existant** : [`deploy/keycloak/README.md`](https://github.com/tlenenao/geostudio/blob/main/deploy/keycloak/README.md).
 - **Mode démo public** (lecture seule) : `CORE_READ_ONLY_MODE=true`.
 - **Souveraineté** : `CORE_EXTERNAL_BASEMAPS_ENABLED=false` retire les fonds de carte tiers.

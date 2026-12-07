@@ -8,9 +8,9 @@ there is no longer a fallback to `latest`).
 | Target | Entry point | When |
 |---|---|---|
 | Docker Compose on a host | `scripts/install.sh` (guided installer) | one VM or server, the common case |
-| Proxmox | [`deploy/proxmox/README.md`](https://github.com/tlenenao/geostudio/blob/dev/deploy/proxmox/README.md) | VM provisioned by OpenTofu + Ansible |
-| Oracle Cloud (Ampere A1, arm64, free tier) | [`deploy/oci/README.md`](https://github.com/tlenenao/geostudio/blob/dev/deploy/oci/README.md) | cloud, arm64 |
-| Kubernetes | [Helm runbook](https://github.com/tlenenao/geostudio/blob/dev/docs/runbooks/2026-10-12-deploiement-kubernetes-helm.md) (chart `deploy/helm/geostudio`) | existing cluster |
+| Proxmox | [`deploy/proxmox/README.md`](https://github.com/tlenenao/geostudio/blob/main/deploy/proxmox/README.md) | VM provisioned by OpenTofu + Ansible |
+| Oracle Cloud (Ampere A1, arm64, free tier) | [`deploy/oci/README.md`](https://github.com/tlenenao/geostudio/blob/main/deploy/oci/README.md) | cloud, arm64 |
+| Kubernetes | [Helm runbook](https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-12-deploiement-kubernetes-helm.md) (chart `deploy/helm/geostudio`) | existing cluster |
 
 ## Compose (general case)
 
@@ -50,15 +50,15 @@ have to solve the challenge `GET /v1/public/submit/{token}/challenge` (see the
 `CHANGELOG.md`).
 
 **Updating an existing instance**: first read the breaking-change notes of the
-[`CHANGELOG.md`](https://github.com/tlenenao/geostudio/blob/dev/CHANGELOG.md) (secrets to recreate, Postgres settings, flags).
+[`CHANGELOG.md`](https://github.com/tlenenao/geostudio/blob/main/CHANGELOG.md) (secrets to recreate, Postgres settings, flags).
 
 Verify the authenticity of the images before starting:
 `INSTALL_VERIFY_SIGNATURES=1 ./scripts/install.sh` (requires `cosign`) — see
-[the supply chain](https://github.com/tlenenao/geostudio/blob/dev/docs/supply-chain.md).
+[the supply chain](https://github.com/tlenenao/geostudio/blob/main/docs/supply-chain.md).
 
 ## Sizing
 
-Two presets, chosen by `GEOSTUDIO_SIZE` (single table: [`deploy/sizing/presets.env`](https://github.com/tlenenao/geostudio/blob/dev/deploy/sizing/presets.env)):
+Two presets, chosen by `GEOSTUDIO_SIZE` (single table: [`deploy/sizing/presets.env`](https://github.com/tlenenao/geostudio/blob/main/deploy/sizing/presets.env)):
 
 | Preset | VM | postgis | core | worker (concurrency) | cdc-worker | Keycloak | MinIO | Reserved for `etl-worker` |
 |---|---|---|---|---|---|---|---|---|
@@ -95,13 +95,13 @@ changes. Beyond 16 GB, first raise `PG_MEM_LIMIT` together with
   removed; `reader.connector.blob` now only reads `s3://`.
 - **Upgrading**: [guide](montee-de-version.en.md)
   (backup, new tag, verification, rollback).
-- **Backup / restore**: [runbook](https://github.com/tlenenao/geostudio/blob/dev/docs/runbooks/2026-07-24-restauration-sauvegardes.md) (in French).
-- **Operations alerts**: [on-call](https://github.com/tlenenao/geostudio/blob/dev/docs/runbooks/2026-10-17-astreinte-alertes.md) (in French).
+- **Backup / restore**: [runbook](https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-07-24-restauration-sauvegardes.md) (in French).
+- **Operations alerts**: [on-call](https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-17-astreinte-alertes.md) (in French).
 - **A single core replica is supported in 1.0** (decision CORE-08). Several
   replicas work (shared limiter, locked migrations, stateless MCP) but remain an
   **unsupported preview**: proof-of-work anti-replay, SSE leases, pipeline
   checkpoints and several caches are per process. Supported HA is post-1.0;
-  current state: [bounded HA runbook](https://github.com/tlenenao/geostudio/blob/dev/docs/runbooks/2026-10-12-haute-disponibilite-bornee.md) (in French).
-- **Existing Keycloak**: [`deploy/keycloak/README.md`](https://github.com/tlenenao/geostudio/blob/dev/deploy/keycloak/README.md).
+  current state: [bounded HA runbook](https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-12-haute-disponibilite-bornee.md) (in French).
+- **Existing Keycloak**: [`deploy/keycloak/README.md`](https://github.com/tlenenao/geostudio/blob/main/deploy/keycloak/README.md).
 - **Public demo mode** (read-only): `CORE_READ_ONLY_MODE=true`.
 - **Sovereignty**: `CORE_EXTERNAL_BASEMAPS_ENABLED=false` removes third-party basemaps.

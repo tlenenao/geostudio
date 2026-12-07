@@ -2,7 +2,7 @@
 site_name: GeoStudio
 site_description: Plateforme géospatiale open-source auto-hébergée
 repo_url: https://github.com/tlenenao/geostudio
-edit_uri: edit/dev/docs/
+edit_uri: edit/main/docs/
 docs_dir: docs
 strict: true
 exclude_docs: |
@@ -13,6 +13,7 @@ exclude_docs: |
   design/
   ops/
   runbooks/
+  securite/
   supply-chain.md
 theme:
   name: material

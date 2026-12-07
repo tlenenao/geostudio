@@ -3,14 +3,14 @@
 GeoStudio se met à jour **depuis la v0.2.0 au moins** (D14) ; une version plus ancienne
 (v0.0.x, v0.1.x) est refusée par `scripts/upgrade.sh`. Ce guide vise une instance Docker Compose
 installée par `scripts/install.sh`. Pour Kubernetes, voir le
-[runbook Helm](https://github.com/tlenenao/geostudio/blob/dev/docs/runbooks/2026-10-12-deploiement-kubernetes-helm.md).
+[runbook Helm](https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-12-deploiement-kubernetes-helm.md).
 
 La montée **coupe le service** quelques dizaines de secondes à quelques minutes : le cœur applique
 les migrations de base avant de servir. Il n'y a pas de mise à jour sans interruption.
 
 ## Avant
 
-1. Lire le [`CHANGELOG.md`](https://github.com/tlenenao/geostudio/blob/dev/CHANGELOG.md) entre la
+1. Lire le [`CHANGELOG.md`](https://github.com/tlenenao/geostudio/blob/main/CHANGELOG.md) entre la
    version en place et la cible : ruptures, variables d'environnement nouvelles (à reporter dans
    `.env` depuis `.env.example`), migrations longues annoncées.
 2. Noter la version en place :
@@ -89,7 +89,7 @@ version cible. Il n'y a aucun retour arrière automatique après le redémarrage
 1. `git checkout <ancien tag>` : le compose doit correspondre aux images ;
 2. remettre l'ancien `GEOSTUDIO_VERSION` dans `.env` ;
 3. restaurer la sauvegarde prise par `upgrade.sh`
-   ([runbook de restauration](https://github.com/tlenenao/geostudio/blob/dev/docs/runbooks/2026-07-24-restauration-sauvegardes.md) ;
+   ([runbook de restauration](https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-07-24-restauration-sauvegardes.md) ;
    les écritures faites depuis la montée sont perdues) ;
 4. depuis le checkout de la montée, lever le marqueur :
 
@@ -102,4 +102,4 @@ montée (seulement si `gis` porte encore le realm), sans quoi la montée suivant
 comptes périmés.
 
 Le détail complet est dans le
-[runbook de montée de version](https://github.com/tlenenao/geostudio/blob/dev/docs/runbooks/2026-10-17-montee-de-version.md).
+[runbook de montée de version](https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-17-montee-de-version.md).

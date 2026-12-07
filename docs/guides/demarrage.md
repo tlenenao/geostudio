@@ -1,7 +1,7 @@
 # Démarrer avec GeoStudio
 
 Ce guide mène d'une installation vide à un premier résultat visible. Il suppose
-la stack locale décrite dans le [README](https://github.com/tlenenao/geostudio/blob/dev/README.md) (`docker compose up -d`).
+la stack locale décrite dans le [README](https://github.com/tlenenao/geostudio/blob/main/README.md) (`docker compose up -d`).
 
 ## 1. Se connecter
 

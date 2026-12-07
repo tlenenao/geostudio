@@ -3,7 +3,7 @@
 GeoStudio upgrades **from v0.2.0 at the earliest** (D14); an older version
 (v0.0.x, v0.1.x) is refused by `scripts/upgrade.sh`. This guide targets a Docker
 Compose instance installed by `scripts/install.sh`. For Kubernetes, see the
-[Helm runbook](https://github.com/tlenenao/geostudio/blob/dev/docs/runbooks/2026-10-12-deploiement-kubernetes-helm.md) (in French).
+[Helm runbook](https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-12-deploiement-kubernetes-helm.md) (in French).
 
 An upgrade **interrupts the service** for a few tens of seconds to a few minutes:
 the core applies the database migrations before serving. There is no
@@ -11,7 +11,7 @@ zero-downtime update.
 
 ## Before
 
-1. Read the [`CHANGELOG.md`](https://github.com/tlenenao/geostudio/blob/dev/CHANGELOG.md) between
+1. Read the [`CHANGELOG.md`](https://github.com/tlenenao/geostudio/blob/main/CHANGELOG.md) between
    the installed version and the target: breaking changes, new environment
    variables (to copy into `.env` from `.env.example`), announced long migrations.
 2. Note the installed version:
@@ -94,7 +94,7 @@ restart. Safe path:
 1. `git checkout <old tag>`: the compose file must match the images;
 2. put the old `GEOSTUDIO_VERSION` back in `.env`;
 3. restore the backup taken by `upgrade.sh`
-   ([restore runbook](https://github.com/tlenenao/geostudio/blob/dev/docs/runbooks/2026-07-24-restauration-sauvegardes.md), in French;
+   ([restore runbook](https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-07-24-restauration-sauvegardes.md), in French;
    writes made since the upgrade are lost);
 4. from the upgrade checkout, clear the marker:
 
@@ -107,4 +107,4 @@ created by the upgrade (only if `gis` still holds the realm), otherwise the next
 upgrade would start on stale accounts.
 
 The full detail is in the
-[upgrade runbook](https://github.com/tlenenao/geostudio/blob/dev/docs/runbooks/2026-10-17-montee-de-version.md) (in French).
+[upgrade runbook](https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-10-17-montee-de-version.md) (in French).
