@@ -1163,7 +1163,7 @@
         "type": "object"
       },
       "AzureBlobCredentialsPayload": {
-        "description": "Identifiants d'acc\u00e8s \u00e0 un compte Azure Blob Storage pour\n`reader.connector.blob` (Task 15, Vague 2 \u00a76.1).\n\nChamps align\u00e9s sur le constructeur r\u00e9el de\n`dlt.common.configuration.specs.azure_credentials.AzureCredentialsWithoutDefaults`\n(`azure_storage_account_name`/`azure_storage_account_key`, v\u00e9rifi\u00e9 par\nintrospection du paquet `dlt` install\u00e9) : ce module construit un\n`AzureCredentialsWithoutDefaults(...)` \u00e0 partir de ces 2 champs \u2014 c'est\ncette classe qui produit ensuite les kwargs adlfs r\u00e9els\n(`.to_adlfs_credentials()` \u2192 `account_name`/`account_key`).\n\n`bucketUrl` lie le secret \u00e0 un bucket/pr\u00e9fixe : `params.path` d'un\n`reader.connector.blob` doit en porter le pr\u00e9fixe (REV-197).",
+        "description": "Identifiants d'acc\u00e8s \u00e0 un compte Azure Blob Storage pour\n`reader.connector.blob` (Task 15, Vague 2 \u00a76.1).\n\nChamps align\u00e9s sur le constructeur r\u00e9el de\n`dlt.common.configuration.specs.azure_credentials.AzureCredentialsWithoutDefaults`\n(`azure_storage_account_name`/`azure_storage_account_key`, v\u00e9rifi\u00e9 par\nintrospection du paquet `dlt` install\u00e9) : ce module construit un\n`AzureCredentialsWithoutDefaults(...)` \u00e0 partir de ces 2 champs \u2014 c'est\ncette classe qui produisait les kwargs adlfs.\nKind RETIR\u00c9 (DATA-08) : `reader.connector.blob` est restreint \u00e0 s3:// ; la cr\u00e9ation est\nrefus\u00e9e (422 `retired_secret_kind`), la classe subsiste pour lire les secrets existants.\n\n`bucketUrl` lie le secret \u00e0 un bucket/pr\u00e9fixe : `params.path` d'un\n`reader.connector.blob` doit en porter le pr\u00e9fixe (REV-197).",
         "properties": {
           "accountKey": {
             "minLength": 1,
@@ -8748,7 +8748,7 @@
         "type": "object"
       },
       "SnowflakeDsnPayload": {
-        "description": "DSN SQLAlchemy complet vers un entrep\u00f4t Snowflake (GAP-16), forme\n`snowflake://user:password@account/database/schema?warehouse=...&role=...`\n(v\u00e9rifi\u00e9e contre le README du d\u00e9p\u00f4t snowflake-sqlalchemy, design \u00a72.2).\nComme postgres_dsn : le c\u0153ur ne parse ni ne valide ce DSN, il le passe\ntel quel \u00e0 sa.create_engine().\nAUD-081 : aucune session en lecture seule n'est impos\u00e9e c\u00f4t\u00e9 pilote pour ce\ndialecte ; utilisez un compte en lecture seule.",
+        "description": "DSN SQLAlchemy complet vers un entrep\u00f4t Snowflake (GAP-16), forme\n`snowflake://user:password@account/database/schema?warehouse=...&role=...`.\nKind RETIR\u00c9 (DATA-08) : le pilote n'est plus livr\u00e9 et la cr\u00e9ation est refus\u00e9e\n(422 `retired_secret_kind`) ; la classe subsiste pour lire/lister les secrets existants.\nComme postgres_dsn : le c\u0153ur ne parse ni ne valide ce DSN, il le passe\ntel quel \u00e0 sa.create_engine().\nAUD-081 : aucune session en lecture seule n'est impos\u00e9e c\u00f4t\u00e9 pilote pour ce\ndialecte ; utilisez un compte en lecture seule.",
         "properties": {
           "dsn": {
             "minLength": 1,
