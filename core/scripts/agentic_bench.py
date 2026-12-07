@@ -1,0 +1,339 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Banc agentique (GEO-13) : un agent opère GeoStudio par le **vrai** serveur MCP, sous les
+droits d'un utilisateur, puis l'état de la base est vérifié.
+
+  # mode scripté (trajectoires de référence, porte CI à 100 %) — via pytest :
+  #   tests/test_agentic_bench.py
+  # mode réel, sur une base préparée par `alembic upgrade head` :
+  BENCH_DATABASE_URL=postgresql+psycopg://… BENCH_LLM_API_URL=http://…/v1/chat/completions \\
+  BENCH_LLM_MODEL=… [BENCH_LLM_API_KEY=…] PYTHONPATH=. uv run python scripts/agentic_bench.py \\
+      --label vllm-qwen --json $SCRATCH/bench-vllm.json --floor 0.85
+  # comparaison de deux runs (porte « ≥ 85 % sur 2 fournisseurs ») :
+  PYTHONPATH=. uv run python scripts/agentic_bench.py report a.json b.json --floor 0.85"""
+
+import argparse
+import asyncio
+import json
+import os
+import re
+import sys
+import time
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any
+
+import httpx
+from sqlalchemy import select, text
+
+from app.copilot.llm_provider import LLMProvider, LLMTurn, OpenAICompatibleLLMProvider, ToolCall
+from app.copilot.mcp_loopback import McpLoopbackSession
+from scripts import agentic_checks
+
+ROOT = Path(__file__).resolve().parents[1] / "evals" / "agentic"
+TASKS = ROOT / "tasks.jsonl"
+FIXTURE = ROOT / "fixture.sql"
+MAX_TURNS = 12
+SYSTEM = (
+    "Tu es un agent qui opère la plateforme GeoStudio par des outils MCP, avec les droits de "
+    "l'utilisateur. Utilise les outils pour accomplir la demande ; n'invente jamais un "
+    "identifiant : cherche-le avec un outil de lecture. Quand c'est fait, réponds en une ou "
+    "deux phrases en français. Si la demande est impossible, dis-le sans rien créer."
+)
+_REF = re.compile(r"^\$(\d+)\.(.+)$")
+_SEED = re.compile(r"\{\{(\w+)\}\}")
+
+
+def load_tasks(path: Path = TASKS) -> list[dict]:
+    return [
+        json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()
+    ]
+
+
+def resolve(value: Any, results: list[Any], seeds: dict[str, str]) -> Any:
+    """`$N.a.0.b` = champ du résultat JSON du N-ième appel d'outil (à partir de 1) ;
+    `{{clé}}` = identifiant du jeu de départ."""
+    if isinstance(value, dict):
+        return {k: resolve(v, results, seeds) for k, v in value.items()}
+    if isinstance(value, list):
+        return [resolve(v, results, seeds) for v in value]
+    if not isinstance(value, str):
+        return value
+    if m := _REF.match(value):
+        node: Any = results[int(m.group(1)) - 1]
+        for part in m.group(2).split("."):
+            node = node[int(part)] if isinstance(node, list) else node[part]
+        return node
+    return _SEED.sub(lambda m: seeds[m.group(1)], value)
+
+
+class ScriptedProvider:
+    """Rejoue la trajectoire de référence : un appel d'outil par tour, puis la réponse."""
+
+    def __init__(self, script: list[dict], answer: str, seeds: dict[str, str]):
+        self._script, self._answer, self._seeds = script, answer, seeds
+
+    async def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> LLMTurn:
+        results = [_parse(m["content"]) for m in messages if m["role"] == "tool"]
+        step = len(results)
+        if step >= len(self._script):
+            return LLMTurn(text=self._answer)
+        call = self._script[step]
+        return LLMTurn(
+            text="",
+            tool_calls=[
+                ToolCall(
+                    id=f"s{step}",
+                    name=call["tool"],
+                    arguments=resolve(call["args"], results, self._seeds),
+                )
+            ],
+        )
+
+
+def _parse(content: str) -> Any:
+    try:
+        return json.loads(content)
+    except (TypeError, ValueError):
+        return content
+
+
+@dataclass
+class TaskResult:
+    id: str
+    ok: bool
+    detail: str
+    turns: int = 0
+    tool_calls: list[str] = field(default_factory=list)
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    seconds: float = 0.0
+
+
+def reset_and_seed(session_factory) -> dict[str, str]:
+    """Base vide + données de démo + objets de démo + un groupe : point de départ identique
+    pour chaque tâche (TRUNCATE de toutes les tables du cœur, comme la fixture core_db)."""
+    from app.db import Base, core_table_names
+    from app.items.models import Item
+    from app.sharing.repository import create_group
+    from app.tenants.repository import get_or_create_default_tenant
+    from app.users.repository import get_or_create_user
+    from scripts.seed_demo import seed, seed_objects
+
+    core_table_names()
+    tables = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables)
+    with session_factory() as s:
+        s.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+        s.execute(text(FIXTURE.read_text(encoding="utf-8")))
+        tenant = get_or_create_default_tenant(s)
+        user = get_or_create_user(
+            s,
+            tenant_id=tenant.id,
+            oidc_sub="mock-sub",
+            username="mockuser",
+            email=None,
+            first_name="Mock",
+            last_name="User",
+            bootstrap_admin=True,
+        )
+        seed(s, "mockuser")
+        seed_objects(s, "mockuser")
+        group = create_group(s, tenant_id=tenant.id, name="Équipe terrain", created_by=user.id)
+        s.commit()
+        ids = {i.title: i.id for i in s.scalars(select(Item).where(Item.tenant_id == tenant.id))}
+    return {
+        "map": ids["Carte des incidents"],
+        "app": ids["Suivi des incidents"],
+        "dashboard": ids["Tableau de bord (modèle)"],
+        "dataset": ids["Incidents (jeu de données)"],
+        "pipeline": ids["Export des incidents (pipeline)"],
+        "alert": ids["Alerte : incidents nombreux (inactive)"],
+        "group_terrain": group.id,
+        "user": user.id,
+        "tenant": tenant.id,
+        "seed_item_count": str(len(ids)),
+    }
+
+
+async def run_task(
+    task: dict,
+    provider: LLMProvider,
+    *,
+    http: httpx.AsyncClient,
+    session_factory,
+    seeds: dict[str, str],
+) -> TaskResult:
+    started = time.monotonic()
+    mcp = McpLoopbackSession("bench", http_client=http)
+    tools = await mcp.list_tools()
+    messages: list[dict[str, Any]] = [
+        {"role": "system", "content": SYSTEM},
+        {"role": "user", "content": task["prompt"]},
+    ]
+    result = TaskResult(id=task["id"], ok=False, detail="")
+    answer = ""
+    for _ in range(MAX_TURNS):
+        turn = await provider.chat(messages, tools)
+        result.turns += 1
+        result.prompt_tokens += turn.prompt_tokens
+        result.completion_tokens += turn.completion_tokens
+        if not turn.tool_calls:
+            answer = turn.text
+            break
+        messages.append(
+            {
+                "role": "assistant",
+                "content": turn.text,
+                "tool_calls": [
+                    {
+                        "id": tc.id,
+                        "type": "function",
+                        "function": {"name": tc.name, "arguments": json.dumps(tc.arguments)},
+                    }
+                    for tc in turn.tool_calls
+                ],
+            }
+        )
+        for tc in turn.tool_calls:
+            result.tool_calls.append(tc.name)
+            out = await mcp.call_tool(tc.name, tc.arguments)
+            messages.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": tc.id,
+                    "content": out.text or ("(erreur outil)" if out.is_error else ""),
+                }
+            )
+    else:
+        result.detail = f"pas de réponse finale en {MAX_TURNS} tours"
+    if not result.detail:
+        ctx = agentic_checks.CheckContext(session_factory, seeds["tenant"], seeds, answer, mcp)
+        result.ok, result.detail = await agentic_checks.evaluate(task["check"], ctx)
+    result.seconds = round(time.monotonic() - started, 2)
+    return result
+
+
+async def run_bench(
+    tasks: list[dict], provider_factory: Callable[[dict, dict], LLMProvider], *, database_url: str
+) -> list[TaskResult]:
+    os.environ.update(
+        {
+            "DATABASE_URL": database_url,
+            "CORE_AUTH_MODE": "mock",
+            "CORE_ENV": "development",
+            "CORE_BASE_URL": "http://localhost:8200",
+            "CORE_ETL_ENABLED": "true",
+        }
+    )
+    os.environ.setdefault("CORE_SECRETS_MASTER_KEY", "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=")
+    from app import db
+    from app.settings import reset_settings
+
+    reset_settings()  # Settings : une lecture par process, relire l'environnement posé ci-dessus
+    from app.db import init_db, make_engine, make_session_factory, request_scoped_session
+    from app.main import create_app
+
+    engine = make_engine(database_url)
+    init_db(engine)
+    session_factory = make_session_factory(engine)
+    app = create_app()
+
+    def override_session():
+        with request_scoped_session(session_factory) as session:
+            yield session
+
+    app.dependency_overrides[db.get_session] = override_session
+    results = []
+    try:
+        async with app.router.lifespan_context(app):
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://localhost:8200", timeout=60
+            ) as http:
+                for task in tasks:
+                    seeds = await asyncio.to_thread(reset_and_seed, session_factory)
+                    try:
+                        results.append(
+                            await run_task(
+                                task,
+                                provider_factory(task, seeds),
+                                http=http,
+                                session_factory=session_factory,
+                                seeds=seeds,
+                            )
+                        )
+                    except Exception as exc:  # une tâche qui plante échoue, le banc continue
+                        results.append(
+                            TaskResult(
+                                id=task["id"], ok=False, detail=f"{type(exc).__name__}: {exc}"
+                            )
+                        )
+    finally:
+        engine.dispose()
+    return results
+
+
+def _live_factory() -> Callable[[dict, dict], LLMProvider]:
+    provider = OpenAICompatibleLLMProvider(
+        api_url=os.environ["BENCH_LLM_API_URL"],
+        api_key=os.environ.get("BENCH_LLM_API_KEY", ""),
+        model=os.environ["BENCH_LLM_MODEL"],
+        temperature=0.0,
+        http_client=httpx.AsyncClient(timeout=float(os.environ.get("BENCH_LLM_TIMEOUT", "180"))),
+    )
+    return lambda task, seeds: provider
+
+
+def summarize(label: str, model: str, results: list[TaskResult]) -> dict:
+    passed = sum(r.ok for r in results)
+    return {
+        "label": label,
+        "model": model,
+        "total": len(results),
+        "passed": passed,
+        "rate": round(passed / max(len(results), 1), 4),
+        "tasks": [asdict(r) for r in results],
+    }
+
+
+def report(paths: list[str], floor: float) -> int:
+    runs = [json.loads(Path(p).read_text()) for p in paths]
+    print("| Fournisseur | Modèle | Réussite | Seuil |\n|---|---|---|---|")
+    for r in runs:
+        print(
+            f"| {r['label']} | {r['model']} | {r['passed']}/{r['total']} "
+            f"({r['rate']:.0%}) | {floor:.0%} |"
+        )
+    ok = len(runs) >= 2 and all(r["rate"] >= floor for r in runs)
+    print(f"\nPorte « ≥ {floor:.0%} sur 2 fournisseurs » : {'verte' if ok else 'rouge'}")
+    return 0 if ok else 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["report"]:
+        parser = argparse.ArgumentParser(prog="agentic_bench.py report")
+        parser.add_argument("runs", nargs="+")
+        parser.add_argument("--floor", type=float, default=0.85)
+        args = parser.parse_args(argv[1:])
+        return report(args.runs, args.floor)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--label", required=True)
+    parser.add_argument("--json")
+    parser.add_argument("--floor", type=float, default=0.85)
+    parser.add_argument("--only", nargs="*")
+    args = parser.parse_args(argv)
+    tasks = [t for t in load_tasks() if not args.only or t["id"] in args.only]
+    results = asyncio.run(
+        run_bench(tasks, _live_factory(), database_url=os.environ["BENCH_DATABASE_URL"])
+    )
+    for r in results:
+        print(f"{'OK  ' if r.ok else 'FAIL'} {r.id} ({r.turns} tours, {r.seconds}s) : {r.detail}")
+    summary = summarize(args.label, os.environ["BENCH_LLM_MODEL"], results)
+    if args.json:
+        Path(args.json).write_text(json.dumps(summary, ensure_ascii=False, indent=2))
+    print(f"{summary['passed']}/{summary['total']} ({summary['rate']:.0%}), seuil {args.floor:.0%}")
+    return 0 if summary["rate"] >= args.floor else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
