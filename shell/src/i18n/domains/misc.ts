@@ -273,7 +273,7 @@ export const misc = {
   "a11yStatement.envNoManual":
     "Aucun test manuel avec un lecteur d'écran réel (NVDA, VoiceOver, TalkBack) n'a été réalisé",
   "a11yStatement.toolsIntro": "Outils utilisés pour l'évaluation :",
-  "a11yStatement.sampleIntro": "Pages couvertes par les contrôles automatisés :",
+  "a11yStatement.sampleIntro": "Pages auditées par les contrôles automatisés :",
   "a11yStatement.contactHeading": "Retour d'information et contact",
   "a11yStatement.contactText":
     "Si vous n'arrivez pas à accéder à un contenu ou à un service, signalez-le pour être orienté vers une alternative accessible :",
