@@ -244,7 +244,8 @@ test("rejects adding onEnter when both longitude and latitude are blank", async 
 });
 
 test("j10-006 : retirer une action rechargée sans id ne retire que celle-ci", async () => {
-  // Le cœur ne persiste pas Message.id : après rechargement, toutes les actions ont id undefined.
+  // Un chemin de lecture qui n'attribue pas d'id (config publique, importée) livre des actions
+  // sans id : la suppression se fait par index.
   const page = pageWithMap();
   page.onEnter = [
     { from: "p1", event: "enter", to: "m1", action: "flyTo", payload: { center: [1, 2] } },

@@ -17,11 +17,14 @@ test.describe("j06 ETL désactivé — shell (créateur)", () => {
     await openAs(page, "creator");
   });
 
-  test("le domaine Automatisation est visible mais verrouillé (pas un lien)", async ({ page }) => {
+  test("le domaine Automatisation est visible mais verrouillé (lien désactivé, sans href)", async ({
+    page,
+  }) => {
     const nav = page.getByRole("navigation", { name: "Domaines" });
-    await expect(nav.getByText("Automatisation")).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Automatisation" })).toHaveCount(0);
-    await expect(nav.getByText("Automatisation")).toHaveAttribute("aria-disabled", "true");
+    const item = nav.getByRole("link", { name: "Automatisation", exact: true });
+    await expect(item).toBeVisible();
+    await expect(item).toHaveAttribute("aria-disabled", "true");
+    await expect(item).not.toHaveAttribute("href");
   });
 
   test("/pipelines/new affiche l'indisponibilité, sans canevas ni palette", async ({ page }) => {

@@ -154,6 +154,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Monitoring: `ops-service-up` availability alert (`up == 0` and internal HTTP probes) and
   `ops-pitr-archive` (archive freshness; its queries ship with the base `postgres-exporter` and
   read 0 without PITR).
+- CI: nightly replay of 32 user journeys on a real OIDC stack (`nightly-journeys`), with a
+  report artifact and an issue on failure (QDC-05). E2E suites run with `retries: 0`; a known
+  failure goes to a dated, named quarantine (`shell/e2e/quarantine.json`) that `npm run lint`
+  refuses after 14 days (QDC-07).
 - `dev-push-verdict` CI job: the `dev → main` PR reuses the verdict of the `dev` push run of the
   same SHA instead of re-running the heavy jobs (REV-400).
 
@@ -180,7 +184,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   deadline (`CORE_PIPELINES_RUN_TIMEOUT_S` + `CORE_ETL_KILL_GRACE_S`, then SIGKILL), a memory budget
   held by the container limit (`ETL_WORKER_MEM_LIMIT`; the kernel kills the run, never the supervisor)
   and its own DuckDB budget (`CORE_ETL_DUCKDB_MEMORY_LIMIT`, 512MB mini / 1GB standard). An
-  out-of-memory run fails alone; ingestion, exports and raster jobs are unaffected.
+  out-of-memory run fails alone; ingestion, exports and raster jobs are unaffected. This holds for
+  runs of pipeline items only: the pipeline preview and the Analysis widget with
+  `output=collection` still run inside the `core` process (bounded by the DuckDB memory limit and
+  their timeout, not isolated).
   A cancelled run that does not stop within the grace period is killed and marked `cancelled`.
   A killed run is never retried automatically; if checkpoints exist it is offered for manual resume.
   Upgrade note: existing instances keep their choice (the installer reuses the `CORE_ETL_ENABLED` value
@@ -229,7 +236,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `DELETE /extensions/{id}` used a session that outlived the request, which answered 403 on the
   first call of a new account.
 - Pipelines are deterministic: no more `row_number() OVER ()` without ordering; `spatialJoin`
-  `match=first` picks the first match in a stable order; service operations (mcpCall, routing,
+  `match=first` picks the first match in a stable order and no longer leaks the internal
+  `__gs_rid_1` column; service operations (mcpCall, routing,
   zonalStats, raster, httpCall) attach each result to its own row. Node checkpoint fingerprints
   changed: resuming a run that failed before the upgrade recomputes from the start.
 - Indicator widget: `avg`/`min`/`max` on a `features` source no longer display the row count;

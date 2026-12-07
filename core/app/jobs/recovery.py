@@ -4,8 +4,8 @@ nœud perdu). procrastinate 3.9 élague le worker sans battement au démarrage s
 (worker_id -> NULL) mais ne termine jamais son job : il reste 'doing' et son `lock`
 (cdc_compaction, run_snapshot_cycle…) bloque toute la file. Ici, le job est terminé en
 'failed' (verrou libéré) ; les lignes métier sont reprises par les balayages de domaine
-existants (runs, imports, exports…). Toutes les files sont couvertes (`export` comprise),
-même si la tâche elle-même tourne sur `etl`."""
+existants (runs, imports, exports…). Toutes les files sont couvertes (`etl` et `export`
+comprises), même si la tâche elle-même tourne sur `maintenance`."""
 
 import logging
 

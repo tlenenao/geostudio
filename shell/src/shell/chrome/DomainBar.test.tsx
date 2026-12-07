@@ -119,3 +119,11 @@ test("j06-010 : un domaine verrouillé est atteignable au clavier et décrit", (
     "Désactivé sur cette instance — voir un administrateur.",
   );
 });
+
+test("revue finale etl : l'indice n'entre pas dans le nom accessible du domaine verrouillé", () => {
+  renderBar({ ...BASE_PROFILE, capabilities: { ...BASE_PROFILE.capabilities, etlEnabled: false } });
+  const locked = screen.getByText("Automatisation").closest("[aria-disabled]") as HTMLElement;
+  expect(locked).toHaveAccessibleName("Automatisation");
+  expect(locked).not.toHaveAttribute("title");
+  expect(locked).not.toHaveAttribute("href");
+});

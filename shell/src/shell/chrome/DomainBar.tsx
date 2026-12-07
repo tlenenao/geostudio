@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { Fragment } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { navigableDomains, type Profile } from "../../auth/capabilities";
 import { DOMAIN_PATHS, isDomainActive } from "./domainRoutes";
@@ -21,21 +22,23 @@ export function DomainBar({ profile }: { profile: Profile }) {
         const isActive = isDomainActive(path, location);
         if (state === "locked") {
           const hintId = `domain-locked-${domain.id}`;
+          // L'indice est `hidden` et hors de l'entrée : il reste la description
+          // (aria-describedby suit un élément caché) sans polluer le nom accessible.
           return (
-            <span
-              key={domain.id}
-              role="link"
-              tabIndex={0}
-              aria-disabled="true"
-              aria-describedby={hintId}
-              title={t("locked.capabilityOff")}
-              className="px-3 py-2 text-sm text-ink-3 opacity-45"
-            >
-              {t(domain.labelKey)}
-              <span id={hintId} className="sr-only">
+            <Fragment key={domain.id}>
+              <span
+                role="link"
+                tabIndex={0}
+                aria-disabled="true"
+                aria-describedby={hintId}
+                className="px-3 py-2 text-sm text-ink-3 opacity-45"
+              >
+                {t(domain.labelKey)}
+              </span>
+              <span id={hintId} hidden>
                 {t("locked.capabilityOff")}
               </span>
-            </span>
+            </Fragment>
           );
         }
         return (

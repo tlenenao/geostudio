@@ -99,7 +99,7 @@ config:
   CORE_PIPELINES_PREVIEW_TIMEOUT_S: "30"
   CORE_PIPELINES_RUN_TIMEOUT_S: "21600"
   CORE_PIPELINES_QUERY_TIMEOUT_S: "60"
-  # points de reprise F5 : sous /scratch (emptyDir du worker, perdus au redémarrage du pod)
+  # points de reprise F5 : sous /scratch (emptyDir d'etl-worker, perdus au redémarrage du pod)
   CORE_PIPELINE_CHECKPOINT_DIR: "/scratch/pipeline-checkpoints"
   CORE_PIPELINE_CHECKPOINT_RETENTION_HOURS: "24"
   CORE_PIPELINE_FILE_IO_ENABLED: "false"
@@ -185,7 +185,7 @@ etlWorker:                          # AUD-029 : runs de pipeline isolés (file e
   killGraceSeconds: 30              # CORE_ETL_KILL_GRACE_S
   terminationGracePeriodSeconds: 300
   gracefulTimeoutSeconds: 270
-  scratchSizeLimit: 5Gi             # points de reprise
+  scratchSizeLimit: 5Gi             # points de reprise (CORE_PIPELINE_CHECKPOINT_DIR, emptyDir : perdus au redémarrage du pod)
   resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {memory: 2560Mi}}  # = standard.ETL_WORKER_MEM_LIMIT
   podSecurityUid: 1001
 

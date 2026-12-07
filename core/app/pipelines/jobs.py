@@ -496,7 +496,9 @@ def _run_pipeline_body(run_id: str, tenant_id: str) -> None:
         # La trace garde les frames (donc les gros objets) vivantes : on la lâche pour que
         # l'écriture du statut, qui alloue, passe sous le plafond.
         exc.__traceback__ = None
-        msg = f"mémoire du run épuisée (limite {isolation.run_memory_mb()} Mo)"
+        limit = isolation.run_memory_mb()
+        bound = f"limite {limit} Mo" if limit else "limite DuckDB ou du conteneur atteinte"
+        msg = f"mémoire du run épuisée ({bound})"
         tracker.mark_failed(msg)
         _flag_resumable(factory, run_id, root_id, tenant_id)
         if item_id is not None:

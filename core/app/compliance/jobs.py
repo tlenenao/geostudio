@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Job procrastinate de purge de tenant (SP-58 Tâche 10). Queue "maintenance" —
-réutilisée par analogie avec reports/alerts/pipelines (même famille de
-jobs longs, rares, non temps-réel) : une queue dédiée "compliance"
+celle des balayages et purges consommée par le service `worker` (les runs de
+pipeline ont leur propre file `etl`, sur `etl-worker`) : une queue dédiée "compliance"
 demanderait d'ajouter cette file à la liste `-q ...` du service `worker`
 (docker-compose.yml) — un oubli à cet endroit laisserait le job déféré
 mais jamais consommé par aucun worker (piège CLAUDE.md n°2, classe de

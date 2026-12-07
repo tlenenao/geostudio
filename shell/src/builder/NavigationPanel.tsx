@@ -66,8 +66,9 @@ export function NavigationPanel({
     setLon("");
     setLat("");
   }
-  // j10-006 : l'index est l'identité d'une action d'entrée. Message.id n'est pas persisté par
-  // le cœur, toutes les actions rechargées ont id undefined.
+  // j10-006 : l'index est l'identité d'une action d'entrée. Le cœur conserve Message.id et
+  // domains/apps.ts en attribue un aux actions qui n'en ont pas, mais d'autres chemins de
+  // lecture (getPublicAppConfig, config importée) peuvent livrer des actions sans id.
   function remove(index: number) {
     onPageChange({ ...page, onEnter: onEnter.filter((_, i) => i !== index) });
   }
