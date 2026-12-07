@@ -6,7 +6,6 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.db import retry_on_sqlite_row_corruption
 from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.i18n_core import normalize_locale
@@ -52,10 +51,8 @@ def get_or_create_user(
     locale: str | None = None,
 ) -> User:
     roles = ensure_built_in_roles(session, tenant_id=tenant_id)
-    user = retry_on_sqlite_row_corruption(
-        lambda: session.scalar(
-            select(User).where(User.tenant_id == tenant_id, User.oidc_sub == oidc_sub)
-        )
+    user = session.scalar(
+        select(User).where(User.tenant_id == tenant_id, User.oidc_sub == oidc_sub)
     )
     just_created = False
     if user is None:
@@ -103,10 +100,8 @@ def get_or_create_user(
             # (InvalidRequestError « not present in this Session » sinon).
             if new_user in session:
                 session.expunge(new_user)
-            user = retry_on_sqlite_row_corruption(
-                lambda: session.scalar(
-                    select(User).where(User.tenant_id == tenant_id, User.oidc_sub == oidc_sub)
-                )
+            user = session.scalar(
+                select(User).where(User.tenant_id == tenant_id, User.oidc_sub == oidc_sub)
             )
             if user is None:
                 raise
@@ -131,8 +126,7 @@ def get_or_create_user(
             # construction du elif.
             user.role_id = roles["analyst"].id
     session.flush()
-    # Même artefact de curseur partagé que les lectures ci-dessus (harnais SQLite en mémoire).
-    retry_on_sqlite_row_corruption(lambda: session.refresh(user))
+    session.refresh(user)
     return user
 
 

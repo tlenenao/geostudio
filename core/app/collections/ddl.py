@@ -98,11 +98,7 @@ def sync_masked_role_grants(session: Session, table_name: str, sensitive_fields:
     gis_rls_masked (GAP-22) — jamais un GRANT SELECT au niveau table (un
     REVOKE(colonne) ultérieur serait alors sans effet, cf. spec §1.2).
     Idempotent : recalcule l'état complet à partir de `sensitive_fields`, ne
-    diffuse pas un delta contre un état précédent inconnu de l'appelant.
-    No-op hors Postgres (appelée depuis patch_collection, qui n'a pas
-    l'override de test que register_collection a via get_ddl_applier)."""
-    if session.get_bind().dialect.name != "postgresql":
-        return
+    diffuse pas un delta contre un état précédent inconnu de l'appelant."""
     t = _qi(session, table_name)
     all_cols = _all_real_columns(session, table_name)
     sensitive = set(sensitive_fields) & set(all_cols)
@@ -162,11 +158,9 @@ def ensure_geo_limit_policy(session: Session, table_name: str) -> bool:
     - un lecteur qui ignore `geo_source` ne voit donc que des entités entièrement
       contenues : jamais de géométrie complète au-delà de la limite.
 
-    Renvoie False (rien posé) hors Postgres ou sans géométrie. RESTRICTIVE = ET avec
+    Renvoie False (rien posé) sans géométrie. RESTRICTIVE = ET avec
     tenant_isolation ; vaut pour gis_rls ET gis_rls_masked. Le SRID est figé ici :
     tout changement de type/SRID de la colonne passe par `alter_geometry_column`."""
-    if session.get_bind().dialect.name != "postgresql":
-        return False
     row = _geometry_column(session, table_name)
     if row is None:
         return False

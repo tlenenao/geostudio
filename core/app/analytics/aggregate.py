@@ -21,7 +21,7 @@ import math
 import re
 import threading
 from collections import OrderedDict
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -397,7 +397,7 @@ def _build_where(request: AggregateRequestBody, table_info: TableInfo) -> tuple[
     return (f"WHERE {' AND '.join(clauses)}" if clauses else ""), params
 
 
-def bbox_intersects_sql(geom: str, bbox) -> tuple[str, list]:
+def bbox_intersects_sql(geom: str, bbox: Sequence[float]) -> tuple[str, list[float]]:
     """Clause DuckDB `ST_Intersects` pour un bbox 4326. Ouest > est = à cheval sur
     l'antiméridien (REV-364 a, même sémantique que /items) : deux enveloppes, car
     DuckDB réordonnerait sinon l'enveloppe en [est, ouest]. Partagée avec le mini-serveur."""

@@ -473,7 +473,6 @@ class PipelineParameter(BaseModel):
 EXTERNAL_EFFECT_WRITER_OPS = frozenset(
     {
         "writer.email",
-        "writer.slack",
         "writer.trello",
         "writer.servicebus",
         "writer.azurequeue",

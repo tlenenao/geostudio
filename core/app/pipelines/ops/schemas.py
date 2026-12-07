@@ -274,45 +274,6 @@ class ReaderConnectorPostgresParams(_IncrementalReader):
     query: str
 
 
-class ReaderConnectorSnowflakeParams(_IncrementalReader):
-    """Lecture d'une requête SQL libre (SELECT uniquement) sur un entrepôt
-    Snowflake distant, via un secret de connexion dédié. Attention : la
-    plupart des requêtes SnowSQL courantes passent (QUALIFY, accesseur
-    semi-structuré `:`, LATERAL FLATTEN, ILIKE, UNION), mais SAMPLE (n)/
-    TOP n/MINUS sont rejetées — à reformuler en LIMIT/EXCEPT.
-
-    GAP-16, pendant de ReaderConnectorPostgresParams. `secretName` référence
-    toujours un secret snowflake_dsn — pas de notion de DSN non authentifié,
-    même contrat que reader.connector.postgres. `query` n'est validée
-    SELECT-only qu'à l'exécution (app.pipelines.connector_runtime), jamais
-    ici (forme seulement) ni à la sauvegarde (design §6) — même heuristique
-    que pour Postgres, avec la même limite documentée en §5.3 (le texte est
-    parsé avec le dialecte SQL DuckDB, pas le dialecte SnowSQL réel, d'où la
-    liste de constructions rejetées ci-dessus)."""
-
-    secretName: str = Field(..., json_schema_extra={"format": "secret-name"})
-    query: str
-
-
-class ReaderConnectorBigQueryParams(_IncrementalReader):
-    """Lecture d'une requête SQL libre (SELECT uniquement) sur Google
-    BigQuery, via un secret de connexion dédié (bigquery_dsn).
-
-    Vague 2 §6.1, pendant de ReaderConnectorPostgresParams/
-    ReaderConnectorSnowflakeParams. `secretName` référence toujours un
-    secret bigquery_dsn — même contrat (pas de notion de DSN non
-    authentifié). `query` n'est validée SELECT-only qu'à l'exécution
-    (app.pipelines.connector_runtime), jamais ici (forme seulement) ni à la
-    sauvegarde (design §6) — même heuristique dialecte DuckDB que
-    Postgres/Snowflake : GoogleSQL diverge du SQL standard sur plusieurs
-    points (backticks pour les identifiants, fonctions/opérateurs BigQuery
-    propriétaires) qu'un texte accepté ici peut malgré tout faire échouer
-    côté BigQuery avec une erreur explicite."""
-
-    secretName: str = Field(..., json_schema_extra={"format": "secret-name"})
-    query: str
-
-
 class ReaderConnectorMssqlParams(_IncrementalReader):
     """Lecture d'une requête SQL libre (SELECT uniquement) sur un Microsoft
     SQL Server distant, via un secret de connexion dédié (mssql_dsn).
@@ -350,18 +311,6 @@ class ReaderConnectorOracleParams(_IncrementalReader):
     standard sur plusieurs points (`ROWNUM`, séquences `NEXTVAL`, jointure
     `(+)`) qu'un texte accepté ici peut malgré tout faire échouer côté Oracle
     avec une erreur explicite."""
-
-    secretName: str = Field(..., json_schema_extra={"format": "secret-name"})
-    query: str
-
-
-class ReaderConnectorDatabricksParams(_IncrementalReader):
-    """Lecture d'une requête SQL libre (SELECT uniquement) sur un entrepôt
-    Databricks SQL, via un secret de connexion dédié (databricks_dsn) — REV-110,
-    pendant de ReaderConnectorSnowflakeParams/ReaderConnectorOracleParams.
-    `query` n'est validée SELECT-only qu'à l'exécution, avec le dialecte DuckDB :
-    le Spark SQL de Databricks diverge (backticks, `LATERAL VIEW`…) et une
-    requête acceptée ici peut échouer côté serveur avec une erreur explicite."""
 
     secretName: str = Field(..., json_schema_extra={"format": "secret-name"})
     query: str

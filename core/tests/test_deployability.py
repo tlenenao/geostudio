@@ -60,6 +60,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import tomllib
 
 import pytest
 import yaml
@@ -3217,6 +3218,25 @@ def test_realm_declares_mcp_write_as_an_optional_consented_scope():
     assert "mcp:write" in shell["optionalClientScopes"]
 
 
+DRIVER_DISTRIBUTIONS = {"pymssql", "oracledb", "pymongo", "pika", "s3fs", "adlfs", "gcsfs", "playwright"}
+
+
+def _dist_names(requirements: list[str]) -> set[str]:
+    return {re.split(r"[<>=!~\[; ]", r, maxsplit=1)[0].strip().lower() for r in requirements}
+
+
+def test_default_core_image_ships_no_optional_driver():
+    """CORE-07 : pilotes des op expérimentales hors image par défaut ; extras `connectors`
+    (image construite avec CORE_EXTRAS=connectors) et `export` (export-worker)."""
+    project = tomllib.loads((REPO / "core/pyproject.toml").read_text())
+    assert not _dist_names(project["project"]["dependencies"]) & DRIVER_DISTRIBUTIONS
+    extras = project["project"]["optional-dependencies"]
+    assert _dist_names(extras["connectors"]) | _dist_names(extras["export"]) == DRIVER_DISTRIBUTIONS
+    # Les développeurs et la CI gardent tout (uv sync installe le groupe dev par défaut).
+    assert DRIVER_DISTRIBUTIONS <= _dist_names(project["dependency-groups"]["dev"])
+    core_dockerfile = (REPO / "core/Dockerfile").read_text()
+    assert "--all-extras" not in core_dockerfile and "ARG CORE_EXTRAS" in core_dockerfile
+    assert "--extra export" in (REPO / "deploy/export-worker/Dockerfile").read_text()
 def _prod_traefik_flags() -> list[str]:
     return list(services(PROD)["traefik"]["command"])
 

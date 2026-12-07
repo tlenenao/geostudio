@@ -15,7 +15,7 @@ from rasterio.transform import from_origin
 from app.db import init_db, make_engine, make_session_factory
 from app.items import repository as items_repo
 from app.pipelines.errors import PipelineRuntimeError
-from app.pipelines.ops import raster2 as r2
+from app.pipelines.ops import raster_processing as r2
 from app.pipelines.ops.contracts import OPERATIONS, ops_catalog
 from app.pipelines.registries import READERS
 from app.raster import publish
@@ -54,9 +54,9 @@ class Env:
 
 
 @pytest.fixture()
-def env(tmp_path, monkeypatch):
+def env(core_db, tmp_path, monkeypatch):
     monkeypatch.setenv("CORE_RASTER_ENABLED", "true")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     paths: dict[str, str] = {}
 

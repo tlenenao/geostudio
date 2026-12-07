@@ -26,9 +26,9 @@ NOW = datetime.now(UTC).replace(tzinfo=None)
 
 
 @pytest.fixture()
-def db(monkeypatch):
+def db(core_db, monkeypatch):
     monkeypatch.setenv("CORE_SECRETS_MASTER_KEY", KEY_B64)
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     return make_session_factory(engine)
 

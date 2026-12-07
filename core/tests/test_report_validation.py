@@ -10,8 +10,8 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _make_session():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _make_session(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     return make_session_factory(engine)
 
@@ -29,8 +29,8 @@ def _report_config(bookmark_item_id: str) -> BuilderConfig:
     )
 
 
-def test_ignores_non_report_kind():
-    Session = _make_session()
+def test_ignores_non_report_kind(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -54,8 +54,8 @@ def test_ignores_non_report_kind():
         validate_report_payload(s, config, user=user)  # no raise
 
 
-def test_rejects_unreadable_bookmark():
-    Session = _make_session()
+def test_rejects_unreadable_bookmark(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -73,8 +73,8 @@ def test_rejects_unreadable_bookmark():
         assert exc.value.status_code == 422
 
 
-def test_rejects_bookmark_item_id_pointing_at_non_bookmark():
-    Session = _make_session()
+def test_rejects_bookmark_item_id_pointing_at_non_bookmark(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -100,8 +100,8 @@ def test_rejects_bookmark_item_id_pointing_at_non_bookmark():
         assert exc.value.status_code == 422
 
 
-def test_accepts_readable_bookmark():
-    Session = _make_session()
+def test_accepts_readable_bookmark(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -125,11 +125,11 @@ def test_accepts_readable_bookmark():
         validate_report_payload(s, config, user=user)  # no raise
 
 
-def test_rejects_bookmark_whose_target_app_the_editor_cannot_read():
+def test_rejects_bookmark_whose_target_app_the_editor_cannot_read(core_db):
     # c01-014 : bookmark lisible (public), app cible privée d'un autre utilisateur.
     from app.configs import repository as configs_repo
 
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         users = {
@@ -184,12 +184,12 @@ def test_rejects_bookmark_whose_target_app_the_editor_cannot_read():
 # Jumeau de _require_etl_enabled_for_pipeline (kind="pipeline"/CORE_ETL_ENABLED).
 
 
-def _client_and_tenant(monkeypatch, tmp_path):
+def _client_and_tenant(core_db, monkeypatch, tmp_path):
     from fastapi.testclient import TestClient
 
     from app.main import create_app
 
-    db_url = f"sqlite+pysqlite:///{tmp_path / 'report_export_gate.db'}"
+    db_url = core_db
     monkeypatch.setenv("DATABASE_URL", db_url)
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     app = create_app()
@@ -261,9 +261,11 @@ def _report_body(bookmark_item_id: str) -> dict:
     }
 
 
-def test_create_report_is_rejected_when_export_capability_is_disabled(monkeypatch, tmp_path):
+def test_create_report_is_rejected_when_export_capability_is_disabled(
+    core_db, monkeypatch, tmp_path
+):
     monkeypatch.setenv("CORE_EXPORT_ENABLED", "false")
-    client, bookmark_id = _client_and_tenant(monkeypatch, tmp_path)
+    client, bookmark_id = _client_and_tenant(core_db, monkeypatch, tmp_path)
 
     resp = client.post("/v1/configs", json=_report_body(bookmark_id))
 
@@ -271,18 +273,22 @@ def test_create_report_is_rejected_when_export_capability_is_disabled(monkeypatc
     assert resp.json()["detail"] == "Export capability disabled on this instance"
 
 
-def test_create_report_is_accepted_when_export_capability_is_enabled(monkeypatch, tmp_path):
+def test_create_report_is_accepted_when_export_capability_is_enabled(
+    core_db, monkeypatch, tmp_path
+):
     monkeypatch.setenv("CORE_EXPORT_ENABLED", "true")
-    client, bookmark_id = _client_and_tenant(monkeypatch, tmp_path)
+    client, bookmark_id = _client_and_tenant(core_db, monkeypatch, tmp_path)
 
     resp = client.post("/v1/configs", json=_report_body(bookmark_id))
 
     assert resp.status_code == 201
 
 
-def test_update_report_is_rejected_when_export_capability_is_disabled(monkeypatch, tmp_path):
+def test_update_report_is_rejected_when_export_capability_is_disabled(
+    core_db, monkeypatch, tmp_path
+):
     monkeypatch.setenv("CORE_EXPORT_ENABLED", "true")
-    client, bookmark_id = _client_and_tenant(monkeypatch, tmp_path)
+    client, bookmark_id = _client_and_tenant(core_db, monkeypatch, tmp_path)
     created = client.post("/v1/configs", json=_report_body(bookmark_id))
     assert created.status_code == 201
     config_id = created.json()["id"]

@@ -38,7 +38,7 @@ def test_make_engine_disables_psycopg_autoprepare_on_postgres(monkeypatch):
 
 
 def test_core_db_schema_is_present_and_usable(core_db):
-    """Le schéma du cœur est posé par `_core_schema` (init_db ne fait plus rien hors SQLite)."""
+    """Le schéma du cœur est posé par `_core_schema` (init_db n'écrit jamais de schéma)."""
     engine = make_engine(core_db)
     try:
         init_db(engine)
@@ -56,29 +56,12 @@ def test_core_db_schema_is_present_and_usable(core_db):
         engine.dispose()
 
 
-def test_init_db_skips_create_all_on_non_sqlite_dialect():
-    """On any non-SQLite dialect (Postgres in practice), init_db() must not
-    call Base.metadata.create_all() — Alembic migrations are the sole source
-    of truth for schema there, and running create_all() first would make
-    `alembic upgrade head` fail with "relation already exists" the first
-    time it's run against that database.
-
-    We can't spin up a real Postgres for this unit test, so we assert the
-    dialect-detection branch directly against the engine's dialect name
-    (this is exactly the condition init_db() branches on) and confirm that
-    calling init_db() against a dialect reporting a non-sqlite name does not
-    raise and does not attempt to touch Base.metadata (verified by asserting
-    it never reaches a real connection: a bogus, unreachable "postgresql"
-    URL would fail loudly the moment create_all() tried to open a
-    connection, whereas init_db() returning cleanly here proves the
-    create_all() call was skipped).
-    """
+def test_init_db_never_touches_the_database():
+    """init_db() ne fait qu'enregistrer les modèles : le schéma vient d'Alembic (un
+    create_all() ferait échouer `alembic upgrade head` sur « relation already exists »).
+    Un hôte injoignable lèverait à la première connexion."""
     engine = make_engine("postgresql+psycopg://user:pass@unreachable-host:1/db")
     try:
-        assert engine.dialect.name != "sqlite"
-        # If init_db() were still calling create_all() unconditionally, this
-        # would raise (DNS/connection failure to "unreachable-host"). It must
-        # return cleanly because the sqlite-only branch skips create_all().
         init_db(engine)
     finally:
         engine.dispose()

@@ -37,9 +37,9 @@ CONFIG = {
 }
 
 
-def test_failed_defer_marks_run_failed_and_does_not_block_next_run(monkeypatch):
+def test_failed_defer_marks_run_failed_and_does_not_block_next_run(core_db, monkeypatch):
     monkeypatch.setattr("app.jobs.defer.time.sleep", lambda _s: None)
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     session = make_session_factory(engine)()
     tenant = get_or_create_default_tenant(session)

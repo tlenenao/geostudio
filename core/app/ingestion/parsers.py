@@ -440,7 +440,7 @@ def list_xlsx_sheets(content: bytes) -> list[LayerInfo]:
 _ALLOWED_TEMP_SUFFIXES = frozenset(
     {".gpkg", ".zip", ".kml", ".kmz", ".parquet", ".gml", ".dxf", ".dgn", ".fgb"}
 )
-_SQLITE_MAGIC = b"SQLite format 3\x00"
+_GPKG_MAGIC = b"SQLite format 3\x00"
 _FGB_MAGIC = b"fgb"  # AUD-143 : FlatGeobuf = « fgb » + version + « fgb » + 0
 _MAX_ZIP_UNCOMPRESSED = 2 * 1024**3  # garde anti zip-bomb (ARC-23)
 _GDB_DIR_RE = re.compile(r"^[\w. -]+\.gdb$")
@@ -449,10 +449,10 @@ _GDB_DIR_RE = re.compile(r"^[\w. -]+\.gdb$")
 def _reject_vrt_and_check_signature(content: bytes, suffix: str) -> None:
     """REV-333 : pyogrio choisit le driver sur le contenu, pas sur l'extension —
     un VRT OGR déguisé référence des fichiers du serveur. Refusé par signature
-    (en-tête) et, pour un zip, par nom de membre. GPKG : en-tête SQLite exigé."""
+    (en-tête) et, pour un zip, par nom de membre. GPKG : en-tête `_GPKG_MAGIC` exigé."""
     if b"ogrvrtdatasource" in content[:4096].lower():
         raise IngestionParseError("fichier VRT refusé")
-    if suffix == ".gpkg" and not content.startswith(_SQLITE_MAGIC):
+    if suffix == ".gpkg" and not content.startswith(_GPKG_MAGIC):
         raise IngestionParseError(_UNREADABLE)
     if suffix == ".fgb" and not content.startswith(_FGB_MAGIC):
         raise IngestionParseError(_UNREADABLE)

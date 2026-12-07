@@ -12,8 +12,8 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _setup(monkeypatch, tmp_path, *, extra_evaluations: int = 0):
-    db_url = f"sqlite+pysqlite:///{tmp_path / 'alert_routes.db'}"
+def _setup(core_db, monkeypatch, *, extra_evaluations: int = 0):
+    db_url = core_db
     monkeypatch.setenv("DATABASE_URL", db_url)
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     app = create_app()
@@ -81,8 +81,8 @@ def _setup(monkeypatch, tmp_path, *, extra_evaluations: int = 0):
     return client, dataset_item_id, rule_item_id
 
 
-def test_list_alerts_for_dataset_returns_the_rule(monkeypatch, tmp_path):
-    client, dataset_item_id, rule_item_id = _setup(monkeypatch, tmp_path)
+def test_list_alerts_for_dataset_returns_the_rule(core_db, monkeypatch):
+    client, dataset_item_id, rule_item_id = _setup(core_db, monkeypatch)
     resp = client.get(f"/v1/datasets/{dataset_item_id}/alerts")
     assert resp.status_code == 200
     body = resp.json()
@@ -91,15 +91,15 @@ def test_list_alerts_for_dataset_returns_the_rule(monkeypatch, tmp_path):
     assert body[0]["title"] == "High counts"
 
 
-def test_list_alerts_for_dataset_is_empty_for_an_unrelated_dataset(monkeypatch, tmp_path):
-    client, _dataset_item_id, _rule_item_id = _setup(monkeypatch, tmp_path)
+def test_list_alerts_for_dataset_is_empty_for_an_unrelated_dataset(core_db, monkeypatch):
+    client, _dataset_item_id, _rule_item_id = _setup(core_db, monkeypatch)
     resp = client.get("/v1/datasets/unrelated-id/alerts")
     assert resp.status_code == 200
     assert resp.json() == []
 
 
-def test_get_alert_evaluations_returns_history_most_recent_first(monkeypatch, tmp_path):
-    client, _dataset_item_id, rule_item_id = _setup(monkeypatch, tmp_path)
+def test_get_alert_evaluations_returns_history_most_recent_first(core_db, monkeypatch):
+    client, _dataset_item_id, rule_item_id = _setup(core_db, monkeypatch)
     resp = client.get(f"/v1/alerts/{rule_item_id}/evaluations")
     assert resp.status_code == 200
     body = resp.json()
@@ -108,8 +108,8 @@ def test_get_alert_evaluations_returns_history_most_recent_first(monkeypatch, tm
     assert body[0]["value"] == 150.0
 
 
-def test_get_alert_evaluations_accepts_limit_and_offset(monkeypatch, tmp_path):
-    client, _dataset_item_id, rule_item_id = _setup(monkeypatch, tmp_path, extra_evaluations=4)
+def test_get_alert_evaluations_accepts_limit_and_offset(core_db, monkeypatch):
+    client, _dataset_item_id, rule_item_id = _setup(core_db, monkeypatch, extra_evaluations=4)
     resp = client.get(f"/v1/alerts/{rule_item_id}/evaluations?limit=2&offset=0")
     assert resp.status_code == 200
     assert len(resp.json()) == 2
@@ -118,20 +118,20 @@ def test_get_alert_evaluations_accepts_limit_and_offset(monkeypatch, tmp_path):
     assert len(resp2.json()) == 1
 
 
-def test_get_alert_evaluations_404s_for_an_unknown_rule(monkeypatch, tmp_path):
-    client, *_ = _setup(monkeypatch, tmp_path)
+def test_get_alert_evaluations_404s_for_an_unknown_rule(core_db, monkeypatch):
+    client, *_ = _setup(core_db, monkeypatch)
     resp = client.get("/v1/alerts/does-not-exist/evaluations")
     assert resp.status_code == 404
 
 
-def test_evaluate_alert_now_404s_for_an_unknown_rule(monkeypatch, tmp_path):
-    client, *_ = _setup(monkeypatch, tmp_path)
+def test_evaluate_alert_now_404s_for_an_unknown_rule(core_db, monkeypatch):
+    client, *_ = _setup(core_db, monkeypatch)
     resp = client.post("/v1/alerts/does-not-exist/evaluate")
     assert resp.status_code == 404
 
 
-def test_evaluate_alert_now_defers_evaluation_and_returns_202(monkeypatch, tmp_path):
-    client, _dataset_item_id, rule_item_id = _setup(monkeypatch, tmp_path)
+def test_evaluate_alert_now_defers_evaluation_and_returns_202(core_db, monkeypatch):
+    client, _dataset_item_id, rule_item_id = _setup(core_db, monkeypatch)
     deferred: list[dict] = []
     monkeypatch.setattr(alerts_jobs.evaluate_alert_task, "defer", lambda **kw: deferred.append(kw))
     resp = client.post(f"/v1/alerts/{rule_item_id}/evaluate")
@@ -145,7 +145,7 @@ def test_evaluate_alert_now_defers_evaluation_and_returns_202(monkeypatch, tmp_p
     assert deferred[0]["evaluation_id"] == body["evaluationId"]
 
 
-def test_evaluate_alert_now_404s_for_a_non_alert_item(monkeypatch, tmp_path):
+def test_evaluate_alert_now_404s_for_a_non_alert_item(core_db, monkeypatch):
     # Revue finale Vague C (point 4a) : avant l'extraction de
     # evaluate_alert_now_service, cette route ne vérifiait jamais
     # `config.kind == "alert"` — n'importe quel item en écriture (ici un
@@ -153,18 +153,18 @@ def test_evaluate_alert_now_404s_for_a_non_alert_item(monkeypatch, tmp_path):
     # `alert_evaluation` et déférer un job voué à échouer. dataset_item_id a
     # bien une config (kind="dataset") mais pas de kind="alert" : doit 404
     # exactement comme un item inconnu.
-    client, dataset_item_id, _rule_item_id = _setup(monkeypatch, tmp_path)
+    client, dataset_item_id, _rule_item_id = _setup(core_db, monkeypatch)
     resp = client.post(f"/v1/alerts/{dataset_item_id}/evaluate")
     assert resp.status_code == 404
 
 
-def test_evaluate_alert_now_reuses_a_recent_pending_evaluation(monkeypatch, tmp_path):
+def test_evaluate_alert_now_reuses_a_recent_pending_evaluation(core_db, monkeypatch):
     # Revue finale Vague C (point 4c) : une évaluation "pending" créée par un
     # appel précédent (manuel ou balayage périodique), plus jeune que
     # app.alerts.repository._PENDING_RECLAIM_MINUTES, doit être réutilisée
     # telle quelle plutôt que dupliquée — même discipline que
     # list_due_rules côté balayage.
-    db_url = f"sqlite+pysqlite:///{tmp_path / 'alert_routes_dedup.db'}"
+    db_url = core_db
     monkeypatch.setenv("DATABASE_URL", db_url)
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     app = create_app()

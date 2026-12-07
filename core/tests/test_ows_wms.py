@@ -54,10 +54,10 @@ def _img(r):
 
 
 @pytest.fixture()
-def env(pg_engine, monkeypatch):
+def env(core_db, pg_engine, monkeypatch):
     monkeypatch.setenv("CORE_OWS_ENABLED", "true")
     monkeypatch.setenv("CORE_OWS_WMS_ENABLED", "true")
-    return _build(pg_engine)
+    return _build(core_db, pg_engine)
 
 
 def _enable(c, **extra):
@@ -78,10 +78,10 @@ def _schema(xsd: str, **loc):
     )
 
 
-def test_flag_off_capability_is_absent(pg_engine, monkeypatch):
+def test_flag_off_capability_is_absent(core_db, pg_engine, monkeypatch):
     monkeypatch.setenv("CORE_OWS_ENABLED", "true")
     monkeypatch.delenv("CORE_OWS_WMS_ENABLED", raising=False)
-    c, _login, _admin = _build(pg_engine)
+    c, _login, _admin = _build(core_db, pg_engine)
     assert c.get(WMS, params=_q(request="GetCapabilities")).status_code == 404
     assert c.get(WMTS, params={"request": "GetCapabilities"}).status_code == 404
 
@@ -369,12 +369,12 @@ def test_render_truncates_at_cap_and_flags_it(env, pg_engine, monkeypatch):
     assert img.getpixel((300, 100))[3] == 0  # 3e entité au-delà du plafond
 
 
-def test_tile_p95_under_300ms_on_nominal_layer(pg_engine, monkeypatch):
+def test_tile_p95_under_300ms_on_nominal_layer(core_db, pg_engine, monkeypatch):
     """Mesure (et non simple assertion de durée sur un cas trivial) : couche nominale de
     2000 polygones, 80 tuiles distinctes zoom 7-9 sur l'emprise, requêtes HTTP complètes."""
     monkeypatch.setenv("CORE_OWS_ENABLED", "true")
     monkeypatch.setenv("CORE_OWS_WMS_ENABLED", "true")
-    c, _login, _admin = _build(pg_engine)
+    c, _login, _admin = _build(core_db, pg_engine)
     with pg_engine.begin() as conn:
         conn.execute(text("DROP TABLE IF EXISTS perf_ows"))
         conn.execute(

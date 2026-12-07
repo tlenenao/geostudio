@@ -2,8 +2,8 @@
 """query_features (SP-7 Task 9) — mince adaptateur MCP au-dessus de
 select_features, même permissions que GET /collections/{id}/items.
 
-app_client ici est PostGIS-réel (contrairement à celui de
-test_mcp_tools_create.py, qui est SQLite) : apply_collection_ddl et les
+app_client ici est PostGIS-réel (comme celui de
+test_mcp_tools_create.py, sur core_db) : apply_collection_ddl et les
 fonctions ST_* utilisées par _register_incidents_collection ci-dessous sont
 du SQL PostgreSQL/PostGIS pur, pas dialecte-agnostique — @pytest.mark.postgis
 seul ne route jamais vers Postgres dans ce dépôt, le skip vient uniquement de
@@ -26,14 +26,13 @@ pytestmark = pytest.mark.postgis
 
 
 @pytest.fixture()
-def app_client(monkeypatch, pg_engine):
+def app_client(core_db, monkeypatch, pg_engine):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.setenv("CORE_BASE_URL", "http://localhost:8200")
     # create_app() builds its own engine from DATABASE_URL and the MCP tools
     # close over *that* session_factory (see test_mcp_tools_create.py's
     # app_client for the same rationale) — route it at the real Postgres
-    # test database rather than an on-disk SQLite file, since this test
-    # needs apply_collection_ddl + PostGIS geometry functions.
+    # test database, since this test needs apply_collection_ddl + PostGIS geometry functions.
     monkeypatch.setenv("DATABASE_URL", os.environ["CORE_TEST_DATABASE_URL"])
     Base.metadata.create_all(pg_engine)
     Session = make_session_factory(pg_engine)

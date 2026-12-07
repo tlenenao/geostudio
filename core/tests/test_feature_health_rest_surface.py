@@ -70,7 +70,7 @@ def test_every_openapi_operation_is_resolved_by_the_index():
 
 
 def test_flagged_routes_are_indexed_although_absent_from_openapi():
-    """`scripts/export_openapi.py` appelle `create_app()` flags éteints : les 7
+    """`scripts/export_openapi.py` appelle `create_app` flags éteints : les 7
     routeurs conditionnels de `main.py` ne figurent pas dans `openapi.json`.
     Un inventaire qui n'aurait dérivé ses surfaces que d'`openapi.json`
     ignorerait 26 routes réelles — dont tout le domaine Automatisation."""

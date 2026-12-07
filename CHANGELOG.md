@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   request it (Keycloak consent screen); without it only read tools answer
   (`[403] scope OAuth « mcp:write » requis`). The built-in copilot requests it. `install.sh`
   creates the scope on existing instances; run it again after upgrading.
+- **Five experimental pipeline ops are removed**: `writer.slack`, `reader.ckan`,
+  `reader.connector.snowflake`, `reader.connector.bigquery` and `reader.connector.databricks`
+  (CORE-07). Pipelines using them fail validation; the matching secret kinds can no longer be
+  created.
 - **Deterministic pipeline sampling and write order** (DATA-02). `transform.sampler` `random`
   now draws a different sample for a given seed (seeded hash of the stable key — first column
   when unique —, else of the whole row, instead of reservoir sampling; reproducible for a
@@ -89,6 +93,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (the runbook and `scripts/install.sh` do it), otherwise the old `martin` container keeps running
   as table owner, outside row-level security.
 
+### Upgrade notes (v0.3 core foundation)
+
+- **Configuration is validated at startup** (CORE-06): `core`, `worker` and `cdc-worker` refuse to
+  start on a mistyped value (unknown boolean, negative or zero limit or rate limit, non-integer
+  quota or `1.0`-style quota, whitespace-only value) instead of silently falling back to a default.
+  Generic booleans now accept `1/0/yes/no/on/off` as well as `true/false`; the capability switches (`CORE_ETL_ENABLED`, `CORE_EXPORT_ENABLED`, `CORE_RASTER_ENABLED`, `CORE_READ_ONLY_MODE`… — 15 of them) still turn on only with `true`, so a capability is never enabled by accident. An empty value still means "use
+  the default" (an empty `CORE_MCP_AUDIENCE` now means `geostudio-mcp`; `CORE_LLM_DAILY_TOKENS`
+  negative is refused; `=0` rate limits, which used to block everything, are refused;
+  `CORE_UPLOAD_MAX_BYTES` 0/negative/non-numeric is refused; raster/terrain/3D-tileset caps must be
+  positive). An empty `S3_ENDPOINT_URL` now fails explicitly.
+- **Example secrets are refused outside development**: any `ChangezMoi...` value from `.env.example`
+  reaching the core (through `DATABASE_URL`, `CDC_DATABASE_URL` or `S3_SECRET_KEY`) aborts startup
+  unless `CORE_ENV=development`.
+- **Error `code` is now catalogued** (CORE-03): every RFC 7807 response carries a `code` from a
+  fixed list (`core/tests/fixtures/error_codes.txt`). Codes previously derived from a literal
+  message keep their value; codes derived from messages with an interpolated identifier change to
+  a stable value; the rate-limit, read-only, body-size and notification-stream responses gain a
+  `code`. New code `secret_kind_deprecated` (HTTP 422) is returned when creating a secret of kind
+  `snowflake_dsn`, `bigquery_dsn` or `databricks_dsn` (existing secrets stay readable).
+- **Connector drivers are no longer in the default image** (CORE-07): the Snowflake, BigQuery and
+  Databricks drivers are removed with their ops; SQL Server, Oracle, MongoDB, RabbitMQ and cloud-blob drivers move to the
+  `connectors` extra; Playwright moves to the `export` extra used by the export-worker image. The
+  `worker`/`etl-worker` images are built **without** the `connectors` extra: with
+  `CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED=true`, the `mssql`, `oracle`, `blob`, `mongodb` and
+  `rabbitmq` ops fail at run time with an explicit message (they are not refused at write time).
+  To install them, build the image with `--build-arg CORE_EXTRAS=connectors` (or, outside Docker,
+  `uv sync --extra connectors`).
+- **`POST /v1/geocode/batch` is deprecated** (CORE-22), sunset 2027-07-01: use
+  `POST /v1/geocode/jobs`. Only successful responses carry the `Deprecation`/`Sunset` headers.
+- **Pipeline modules renamed** (CORE-17): `geom2` -> `geometry`, `raster2` -> `raster_processing`,
+  `readers2` -> `gdal_readers`, `dbio2` -> `mongodb`, `reliquats` -> `srid_join_topojson`
+  (internal import paths; op ids are unchanged). The QGIS algorithm reference
+  (`qgis_algorithms.json`) moved to `core/scripts/` and is no longer shipped in the image.
+- **Single core replica supported in 1.0** (CORE-08): the Helm chart now defaults to
+  `core.replicas: 1` (was 2); multi-replica HA remains a preview. Finished-job retention settings
+  are now validated at startup.
+- SQLite support is removed from the core (CORE-05): `DATABASE_URL` must be a `postgresql://` URL,
+  and the core test suite requires a PostGIS database (`CORE_TEST_DATABASE_URL`).
 ### Added
 
 - `scripts/upgrade.sh` (OPS-07, D14, from v0.2.0): pre-upgrade backup, digest-pinned target compose
@@ -179,6 +221,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - One version everywhere, checked by CI and by the release gate.
 - The restore drill, backup and restore share one bucket list; a failed drill opens (or comments on)
   a `restore-drill` issue.
+- Production defects found while moving the core test suite to PostGIS:
+  the copilot kept a database transaction open during the LLM call, so the first turn of a new
+  account timed out (504); an empty `CORE_LLM_PROVIDER` means "not configured" (503) and an empty
+  `CORE_EMBEDDING_PROVIDER` is refused as an unknown provider, instead of silently using the fake
+  providers; `/geocode/jobs`, ingestion presign/inspect and
+  `DELETE /extensions/{id}` used a session that outlived the request, which answered 403 on the
+  first call of a new account.
 - Pipelines are deterministic: no more `row_number() OVER ()` without ordering; `spatialJoin`
   `match=first` picks the first match in a stable order; service operations (mcpCall, routing,
   zonalStats, raster, httpCall) attach each result to its own row. Node checkpoint fingerprints

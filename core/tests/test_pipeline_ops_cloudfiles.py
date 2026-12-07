@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Voie D FME : stockage fichier & SaaS (reader.cloudfile, reader.arcgisonline, reader.ckan,
+"""Voie D FME : stockage fichier & SaaS (reader.cloudfile, reader.arcgisonline,
 reader.ftp / writer.ftp)."""
 
 import ftplib
@@ -27,7 +27,6 @@ _REAL_EGRESS_GUARD = pipelines_egress.assert_egress_allowed
 LANE_OPS = {
     "reader.cloudfile",
     "reader.arcgisonline",
-    "reader.ckan",
     "reader.ftp",
     "writer.ftp",
 }
@@ -35,9 +34,9 @@ CSV = b"id,nom\n1,a\n2,b\n"
 
 
 @pytest.fixture()
-def session(monkeypatch):
+def session(core_db, monkeypatch):
     monkeypatch.setenv("CORE_SECRETS_MASTER_KEY", TEST_MASTER_KEY)
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     with make_session_factory(engine)() as s:
         yield s
@@ -46,15 +45,20 @@ def session(monkeypatch):
 
 @pytest.fixture()
 def tenant(session):
-    return get_or_create_default_tenant(session)
+    # Commité : l'audit passe par une session séparée (FK audit_log.tenant_id).
+    t = get_or_create_default_tenant(session)
+    session.commit()
+    return t
 
 
 @pytest.fixture()
 def user(session, tenant):
-    return get_or_create_user(
+    u = get_or_create_user(
         session, tenant_id=tenant.id, oidc_sub="u1", username="u1",
         email=None, first_name="", last_name="",
     )  # fmt: skip
+    session.commit()
+    return u
 
 
 @pytest.fixture()
@@ -354,49 +358,6 @@ def test_arcgis_max_features_and_service_error(httpserver, conn, session, tenant
         _read(cf.read_arcgisonline, conn, session, tenant, user, layerUrl=url)
     with pytest.raises(ValidationError):
         cf.ReaderArcgisOnlineParams(layerUrl="https://x.example/L?token=leak")
-
-
-# ------------------------------------------------------------------ reader.ckan
-
-
-def test_ckan_resolves_dataset_to_resource(httpserver, conn, session, tenant, user):
-    base = httpserver.url_for("")
-    req = httpserver.expect_request("/api/3/action/package_show", query_string="id=ds1")
-    req.respond_with_json(
-        {"result": {"resources": [
-            {"id": "r0", "format": "PDF", "url": base + "/doc.pdf"},
-            {"id": "r1", "format": "csv", "url": base + "/files/data.csv"},
-        ]}}
-    )  # fmt: skip
-    httpserver.expect_request("/files/data.csv").respond_with_data(CSV)
-    _read(cf.read_ckan, conn, session, tenant, user, baseUrl=base, datasetId="ds1")
-    assert conn.execute("SELECT count(*) FROM node_n").fetchone() == (2,)
-    with pytest.raises(PipelineRuntimeError, match="no readable resource"):
-        _read(cf.read_ckan, conn, session, tenant, user, baseUrl=base, datasetId="ds1",
-              resourceId="r0")  # fmt: skip
-
-
-def test_ckan_secret_not_sent_to_foreign_resource_host(httpserver, conn, session, tenant, user):
-    from pytest_httpserver import HTTPServer
-
-    with HTTPServer() as files:
-        files.expect_request("/d.csv").respond_with_data(CSV)
-        _secret(session, tenant, user, "s", {"kind": "bearer_token", "token": "PRIV",
-                "baseUrl": httpserver.url_for("/")})  # fmt: skip
-        httpserver.expect_request("/api/3/action/package_show").respond_with_json(
-            {"result": {"resources": [{"format": "CSV", "url": files.url_for("/d.csv")}]}}
-        )
-        _read(cf.read_ckan, conn, session, tenant, user, baseUrl=httpserver.url_for(""),
-              datasetId="x", secretName="s")  # fmt: skip
-        assert "Authorization" in httpserver.log[0][0].headers
-        assert "Authorization" not in files.log[0][0].headers
-
-
-def test_ckan_bad_answer(httpserver, conn, session, tenant, user):
-    httpserver.expect_request("/api/3/action/package_show").respond_with_json({"success": False})
-    with pytest.raises(PipelineRuntimeError, match="unexpected package_show"):
-        _read(cf.read_ckan, conn, session, tenant, user, baseUrl=httpserver.url_for(""),
-              datasetId="x")  # fmt: skip
 
 
 # ------------------------------------------------------------------ FTPS

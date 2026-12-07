@@ -34,7 +34,7 @@ MAX_LIMIT = 1000
 DEFAULT_LIMIT = 100
 
 
-def get_bbox_provider():  # overridé en test SQLite (ST_EstimatedExtent absent)
+def get_bbox_provider():  # overridable en test
     return rls_scoped_bbox_4326
 
 

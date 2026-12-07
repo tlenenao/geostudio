@@ -100,33 +100,6 @@ test("un nouveau secret créé est immédiatement sélectionné", async () => {
   });
 });
 
-test("un secret bigquery_dsn créé est immédiatement sélectionné (Vague 2, GAP-16)", async () => {
-  const createSecret = vi.fn().mockResolvedValue({
-    id: "s10",
-    name: "warehouse-bq",
-    kind: "bigquery_dsn",
-    createdAt: "",
-    updatedAt: "",
-  });
-  const { onChange } = renderSelect({ kindFilter: "bigquery_dsn" }, { createSecret });
-  await userEvent.click(screen.getByText("Créer un secret"));
-  await userEvent.type(screen.getByLabelText("Nom"), "warehouse-bq");
-  await userEvent.type(
-    screen.getByLabelText("DSN"),
-    "bigquery://project/dataset?credentials_base64=abc",
-  );
-  await userEvent.click(screen.getByText("Créer"));
-
-  await waitFor(() => expect(onChange).toHaveBeenCalledWith("warehouse-bq"));
-  expect(createSecret).toHaveBeenCalledWith({
-    name: "warehouse-bq",
-    payload: {
-      kind: "bigquery_dsn",
-      dsn: "bigquery://project/dataset?credentials_base64=abc",
-    },
-  });
-});
-
 test("un secret s3_credentials créé est immédiatement sélectionné (Vague 2, reader.connector.blob)", async () => {
   const createSecret = vi.fn().mockResolvedValue({
     id: "s11",
@@ -202,33 +175,6 @@ test("un secret gcs_credentials porte son bucketUrl (REV-197)", async () => {
     kind: "gcs_credentials",
     serviceAccountInfo: { type: "service_account" },
     bucketUrl: "gs://mon-bucket",
-  });
-});
-
-test("un secret snowflake_dsn créé est immédiatement sélectionné", async () => {
-  const createSecret = vi.fn().mockResolvedValue({
-    id: "s9",
-    name: "warehouse-sf",
-    kind: "snowflake_dsn",
-    createdAt: "",
-    updatedAt: "",
-  });
-  const { onChange } = renderSelect({ kindFilter: "snowflake_dsn" }, { createSecret });
-  await userEvent.click(screen.getByText("Créer un secret"));
-  await userEvent.type(screen.getByLabelText("Nom"), "warehouse-sf");
-  await userEvent.type(
-    screen.getByLabelText("DSN"),
-    "snowflake://u:p@myaccount/mydb/myschema?warehouse=wh1",
-  );
-  await userEvent.click(screen.getByText("Créer"));
-
-  await waitFor(() => expect(onChange).toHaveBeenCalledWith("warehouse-sf"));
-  expect(createSecret).toHaveBeenCalledWith({
-    name: "warehouse-sf",
-    payload: {
-      kind: "snowflake_dsn",
-      dsn: "snowflake://u:p@myaccount/mydb/myschema?warehouse=wh1",
-    },
   });
 });
 

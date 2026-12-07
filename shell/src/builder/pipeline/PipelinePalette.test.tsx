@@ -14,7 +14,7 @@ const CATALOG: PipelineOpsCatalog = {
     paramsSchema: { properties: {}, required: [], description: "Import data from a collection" },
   },
   "transform.filter": { kind: "transform", paramsSchema: { properties: {}, required: [] } },
-  "writer.slack": {
+  "writer.email": {
     kind: "writer",
     paramsSchema: { properties: {}, required: [] },
     experimental: true,
@@ -44,9 +44,9 @@ test("groups ops into three sections by kind", async () => {
 
 test("badge Expérimental uniquement sur les op expérimentales du catalogue", async () => {
   renderPalette();
-  await waitFor(() => expect(screen.getByText("writer.slack")).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByText("writer.email")).toBeInTheDocument());
   expect(screen.getAllByText("Expérimental")).toHaveLength(1);
-  expect(screen.getByText("writer.slack").textContent).toContain("Expérimental");
+  expect(screen.getByText("writer.email").textContent).toContain("Expérimental");
   expect(screen.getByText("reader.collection").textContent).not.toContain("Expérimental");
 });
 

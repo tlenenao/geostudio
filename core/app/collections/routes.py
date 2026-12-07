@@ -239,8 +239,6 @@ def get_extent_provider(geo_limits=Depends(get_request_geo_limits)):
     from app.collections.extent import table_extent
 
     def provider(session, info, tenant_id):
-        if session.get_bind().dialect.name != "postgresql":
-            return None
         session.execute(_text("SELECT set_config('app.tenant_id', :tid, true)"), {"tid": tenant_id})
         set_geo_limits_guc(session, geo_limits)  # GAP-27 : l'emprise est celle du visible
         session.execute(_text("SET LOCAL ROLE gis_rls"))
@@ -262,10 +260,7 @@ def get_extent_provider(geo_limits=Depends(get_request_geo_limits)):
 
 
 def get_feature_counter():
-    """Défaut : COUNT(*) réel sur la table backing. None hors PostgreSQL
-    (tests SQLite) : la collection reste avec feature_count=None, cohérent
-    avec le comportement documenté pour les collections pré-SP-6c non
-    encore backfillées. Pas de scope RLS ici (contrairement à
+    """Défaut : COUNT(*) réel sur la table backing. Pas de scope RLS ici (contrairement à
     get_extent_provider) : à l'enregistrement, on veut le compte physique
     total de la table, pas une vue filtrée par tenant — RLS ne s'applique
     de toute façon qu'après apply_ddl, déjà passé à ce stade."""
@@ -274,8 +269,6 @@ def get_feature_counter():
     from app.sql_ident import quote_ident
 
     def counter(session, table_name):
-        if session.get_bind().dialect.name != "postgresql":
-            return None
         t = quote_ident(session, table_name)
         return session.execute(_text(f"SELECT count(*) FROM public.{t}")).scalar_one()
 

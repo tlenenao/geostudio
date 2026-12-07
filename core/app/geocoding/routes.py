@@ -6,7 +6,7 @@ connect-src) ; groupe de rate limit dédié « geocode »."""
 import logging
 
 import httpx
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -66,16 +66,26 @@ class BatchResponse(BaseModel):
     errors: int
 
 
-@router.post("/batch", response_model=BatchResponse)
+# CORE-22 : la voie synchrone occupe un fil ~15 s pour 500 adresses ; remplacée par le lot
+# asynchrone avec reprise (POST /v1/geocode/jobs). Retrait prévu avec la 1.0.
+_DEPRECATION_HEADERS = {
+    "Deprecation": "@1796515200",  # RFC 9745 : dépréciée depuis le 2026-12-06
+    "Sunset": "Thu, 01 Jul 2027 00:00:00 GMT",  # RFC 8594
+    "Link": '</v1/geocode/jobs>; rel="successor-version"',
+}
+
+
+@router.post("/batch", response_model=BatchResponse, deprecated=True)
 def geocode_many(
     body: BatchRequest,
+    response: Response,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
     geocoder: Geocoder = Depends(get_geocoder),
 ) -> BatchResponse:
+    """Dépréciée (CORE-22) : utiliser POST /v1/geocode/jobs (jusqu'à 5000 adresses, reprise)."""
+    response.headers.update(_DEPRECATION_HEADERS)
     require_privilege(session, user, Privilege.DATA_MANAGE.value)  # REV-398 : coût d'egress
-    # ponytail: synchrone (500 adresses ~ 15 s à 40 req/s), pas de table de job
-    # (migration non autorisée sur cette voie) ; job + reprise = vague 1.
     if any(not 3 <= len(a) <= 200 for a in body.addresses):
         raise ApiError(
             422,
@@ -141,10 +151,10 @@ def _job_out(job) -> GeocodeJobOut:
 def create_geocode_job(
     body: GeocodeJobRequest,
     user: User = Depends(get_current_user),
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_session, scope="function"),
 ) -> GeocodeJobOut:
     """Lot asynchrone avec reprise (REV-367 j) : jusqu'à 5000 adresses, progression
-    par GET /geocode/jobs/{id}. Le POST /batch synchrone reste pour <= 500."""
+    par GET /geocode/jobs/{id}. Remplace le POST /batch synchrone, déprécié."""
     require_privilege(session, user, Privilege.DATA_MANAGE.value)  # REV-398
     if any(not 3 <= len(a) <= 200 for a in body.addresses):
         raise ApiError(
@@ -175,7 +185,7 @@ def create_geocode_job(
 def get_geocode_job(
     job_id: str,
     user: User = Depends(get_current_user),
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_session, scope="function"),
 ) -> GeocodeJobOut:
     job = geocode_jobs.get_job(session, job_id, user.tenant_id)
     if job is None or job.created_by != user.id:
