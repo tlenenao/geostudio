@@ -309,16 +309,18 @@ export const MapView = forwardRef<
         return;
       }
       if (!needsDeck(layersRef.current)) return;
-      void import("./mapDeckOverlay").then((mod) => {
-        // Carte démontée (ou remplacée) pendant le téléchargement du chunk.
-        if (mapRef.current !== map) return;
-        deckModRef.current = mod;
-        if (!overlayRef.current) {
-          overlayRef.current = mod.createDeckOverlay();
-          map.addControl(overlayRef.current);
-        }
-        apply(overlayRef.current, mod);
-      });
+      void import("./mapDeckOverlay")
+        .then((mod) => {
+          // Carte démontée (ou remplacée) pendant le téléchargement du chunk.
+          if (mapRef.current !== map) return;
+          deckModRef.current = mod;
+          if (!overlayRef.current) {
+            overlayRef.current = mod.createDeckOverlay();
+            map.addControl(overlayRef.current);
+          }
+          apply(overlayRef.current, mod);
+        })
+        .catch((e) => console.warn(t("mapView.deckLoadErrorLog"), e));
     },
     [handleTilesetLoad],
   );

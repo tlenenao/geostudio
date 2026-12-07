@@ -308,6 +308,7 @@ export const map = {
   "mapView.localeMapFeedback": "Signaler un problème de carte",
   "mapView.localeLogoTitle": "Logo MapLibre",
   "mapView.styleErrorLog": "MapView: MapLibre a signalé une erreur",
+  "mapView.deckLoadErrorLog": "MapView: le module deck.gl n'a pas pu être chargé",
 
   // PopupEditor (map)
   "popupEditor.unclosedExpressionError": "Expression non fermée",
