@@ -407,3 +407,16 @@ def test_worker_sh_c_execs_procrastinate_so_sigterm_reaches_it(docs):
     """AUD-027 : `sh -c "a && python -m procrastinate …"` laisse sh en PID 1 (SIGTERM ignoré)."""
     cmd = _container(docs, "worker")["command"]
     assert cmd[:2] == ["sh", "-c"] and "&& exec python -m procrastinate" in cmd[2]
+
+
+def test_worker_gets_the_optional_migration_url_for_the_procrastinate_schema(docs):
+    """SEC-02 : le schéma procrastinate appartient au migrateur ; le runtime n'a que le DML."""
+    env = {e["name"]: e for e in _container(docs, "worker")["env"]}
+    ref = env["CORE_MIGRATION_DATABASE_URL"]["valueFrom"]["secretKeyRef"]
+    assert ref["name"] and ref.get("optional") is True
+
+
+def test_values_document_the_least_privilege_database_roles():
+    text = (CHART / "values.yaml").read_text()
+    for role in ("geostudio_app", "geostudio_migrator", "geostudio_cdc", "NOBYPASSRLS"):
+        assert role in text, role

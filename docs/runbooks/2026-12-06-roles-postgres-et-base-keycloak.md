@@ -42,6 +42,28 @@ Keycloak quitte la base `gis` pour la base `keycloak`. `scripts/install.sh` gén
 `docker compose run --rm keycloak-db-check` ; si le code de sortie est 3 : `scripts/keycloak-move-db.sh`
 (demande confirmation ; `--yes` pour l'éviter) ; puis `docker compose up -d`.
 
+## Helm et Postgres géré
+
+Le chart suppose un Postgres externe et ne crée aucun rôle (pas de superutilisateur garanti chez un
+fournisseur géré). Il attend, dans le Secret `secrets.existingSecret` :
+
+- `DATABASE_URL` : `geostudio_app` (NOSUPERUSER NOBYPASSRLS, DML seul, membre de `gis_rls` et
+  `gis_rls_masked`) ;
+- `CORE_MIGRATION_DATABASE_URL` : `geostudio_migrator` (propriétaire des tables), lu par le Job de
+  migrations et par le worker, dont `ensure_procrastinate_schema` crée le schéma procrastinate ;
+- `CDC_DATABASE_URL` : `geostudio_cdc` (REPLICATION BYPASSRLS, lecture seule), connexion directe.
+
+Le chart ne déploie ni `postgres-exporter` ni Keycloak : le rôle `geostudio_monitor` (fonction
+`public.geostudio_pitr_ages()`) et le rôle/la base `keycloak` concernent l'exploitant. Avec un
+superutilisateur disponible, créer les rôles une fois, avec l'image du cœur :
+
+```bash
+kubectl run db-roles --rm -it --restart=Never --image=ghcr.io/tlenenao/geostudio-core:<version> \
+  --env=CORE_DB_SUPERUSER_URL=... --env=PG_APP_PASSWORD=... --env=PG_MIGRATOR_PASSWORD=... \
+  --env=PG_CDC_PASSWORD=... --env=PG_MONITOR_PASSWORD=... --env=KC_DB_PASSWORD=... \
+  -- python -m scripts.db_roles bootstrap
+```
+
 ## Restauration
 
 La sauvegarde contient `postgres.dump` (base `gis`) et `keycloak.dump` (base `keycloak`). Avant
