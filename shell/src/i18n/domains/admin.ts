@@ -7,6 +7,7 @@ export const admin = {
   // UsagePage (/tasks) — journal d'activité (audit_log en lecture), pas un
   // tableau de bord de supervision temps réel des jobs (SP-47 §7)
   "usage.detail": "Détail",
+  "usage.activityTitle": "Activité",
   "usage.myTasks": "Mes tâches récentes",
   "usage.tenantTasks": "Tâches du tenant",
   "usage.columnActor": "Utilisateur",
@@ -135,6 +136,7 @@ export const admin = {
   "extensions.jsonUpdateButton": "Mettre à jour",
   "extensions.jsonCancel": "Annuler",
   "extensions.jsonSaved": "Manifeste enregistré.",
+  "extensions.linkActivity": "Activité →",
   "extensions.linkExtensions": "Extensions →",
   "extensions.linkCopilot": "IA et consommation →",
   "llm.title": "IA et consommation",

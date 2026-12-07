@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { configure, render, screen } from "@testing-library/react";
+import { configure, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, RouterProvider } from "react-router-dom";
 import type { ReactNode } from "react";
 import { beforeEach, vi } from "vitest";
 import { http, HttpResponse } from "msw";
@@ -10,7 +10,7 @@ import { server } from "../test/msw/server";
 import { createItemClient } from "../api/itemClient";
 import { ItemClientProvider } from "../api/ItemClientProvider";
 import { ToastProvider } from "../ui/kit/ToastProvider";
-import { AppRoutes } from "./routes";
+import { AppRoutes, createAppRouter } from "./routes";
 import type { AuthState } from "../auth/useAuth";
 
 // Routes en lazy() : le premier rendu charge tout l'arbre, > 1 s sous couverture/charge.
@@ -189,7 +189,31 @@ test("protected routes still require authentication", () => {
   authState.isAuthenticated = true;
 });
 
-test("renders the bookmarks catalog at /bookmarks, filtered to type=bookmark", async () => {
+test.each([
+  ["/bookmarks", "/", "?tab=views"],
+  ["/reports", "/", "?tab=reports"],
+  ["/tasks", "/activity", ""],
+])("%s redirige vers %s%s", async (from, pathname, search) => {
+  const router = createAppRouter({ initialEntries: [from] });
+  const client = createItemClient({ coreUrl: "https://core.test", getToken: () => "t" });
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <ItemClientProvider client={client}>
+        <ToastProvider>
+          <RouterProvider router={router} />
+        </ToastProvider>
+      </ItemClientProvider>
+    </QueryClientProvider>,
+  );
+  await waitFor(() => {
+    expect(router.state.location.pathname).toBe(pathname);
+    expect(router.state.location.search).toBe(search);
+  });
+});
+
+test("renders the bookmarks catalog at /?tab=views, filtered to type=bookmark", async () => {
   let lastUrl = "";
   server.use(
     http.get("https://core.test/v1/items", ({ request }) => {
@@ -214,7 +238,7 @@ test("renders the bookmarks catalog at /bookmarks, filtered to type=bookmark", a
       });
     }),
   );
-  wrap(<AppRoutes />, "/bookmarks");
+  wrap(<AppRoutes />, "/?tab=views");
   await screen.findByText("Ma vue");
   expect(new URL(lastUrl).searchParams.get("type")).toBe("bookmark");
 });

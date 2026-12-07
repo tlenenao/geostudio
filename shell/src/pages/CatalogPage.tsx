@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useItemFacets, useItems, useMe } from "../api/hooks";
 import type { ContentStatus, Item, ItemScope, ItemSort, ResourceType } from "../api/types";
@@ -62,10 +62,12 @@ export function CatalogPage({
   onOpenItem,
   fixedType,
   openError,
+  tabs,
 }: {
   onOpenItem: (pk: string, type: ResourceType, item?: Item) => void;
   fixedType?: ResourceType;
   openError?: string;
+  tabs?: ReactNode;
 }) {
   const [q, setQ] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
@@ -198,23 +200,6 @@ export function CatalogPage({
                   </NativeSelect>
                 </label>
               )}
-              {type === "pipeline" && !fixedType && (
-                <Link to="/reports" className="text-accent hover:underline">
-                  {t("catalog.scheduledReportsLink")}
-                </Link>
-              )}
-              {type === "bookmark" && !fixedType && (
-                <Link to="/bookmarks" className="text-accent hover:underline">
-                  {t("catalog.bookmarksLink")}
-                </Link>
-              )}
-              {type === "bookmark" &&
-                !fixedType &&
-                me.data?.privileges.includes("analytics.sql_lab.access") === true && (
-                  <Link to="/analytics/sql" className="text-accent hover:underline">
-                    {t("catalog.sqlLabLink")}
-                  </Link>
-                )}
               <label className="flex flex-col gap-1 text-sm text-ink">
                 {t("catalog.scopeLabel")}
                 <NativeSelect
@@ -344,6 +329,7 @@ export function CatalogPage({
           label: t("domain.catalog"),
           content: (
             <div className="flex h-full flex-col gap-4 overflow-y-auto p-6">
+              {tabs}
               <h1 className="sr-only">{t(viewHeadingKey)}</h1>
               {/* P33.17 : nombre de résultats / état vide annoncé à chaque
                   changement de filtre (région polie, hors écran). */}

@@ -5,8 +5,10 @@ import {
   Routes,
   Route,
   Outlet,
+  Navigate,
   useNavigate,
   useParams,
+  useSearchParams,
   useLocation,
   createBrowserRouter,
   createMemoryRouter,
@@ -22,6 +24,7 @@ import { resolvePipelineEditorPath } from "./resolvePipelineEditorPath";
 import { useItemClient } from "../api/ItemClientProvider";
 import { AppErrorFallback } from "../AppErrorBoundary";
 import { RouteTitle } from "./RouteTitle";
+import { CatalogTabs, type CatalogTabId } from "../pages/catalog/CatalogTabs";
 import { LoadingState } from "../ui/kit/LoadingState";
 // Statique (REV-267) : /public est la page d'atterrissage non authentifiée ; un chunk lazy y ajoute un aller-retour réseau avant le premier contenu.
 import { PublicCatalogPage } from "../pages/PublicCatalogPage";
@@ -113,22 +116,24 @@ const CollectPage = lazy(() =>
 const EmbedPage = lazy(() => import("../pages/EmbedPage").then((m) => ({ default: m.EmbedPage })));
 
 function CatalogRoute() {
+  const [params] = useSearchParams();
+  const raw = params.get("tab");
+  const tab: CatalogTabId = raw === "views" || raw === "reports" ? raw : "all";
+  const fixedType = tab === "views" ? "bookmark" : tab === "reports" ? "report" : undefined;
   const { onOpenItem, openError } = useOpenItem();
+  const errorKey =
+    tab === "views"
+      ? "routes.openBookmarkError"
+      : tab === "reports"
+        ? "routes.openReportError"
+        : "routes.openItemError";
   return (
     <CatalogPage
+      key={tab}
       onOpenItem={onOpenItem}
-      openError={openError ? t("routes.openItemError") : undefined}
-    />
-  );
-}
-
-function BookmarksRoute() {
-  const { onOpenItem, openError } = useOpenItem();
-  return (
-    <CatalogPage
-      onOpenItem={onOpenItem}
-      fixedType="bookmark"
-      openError={openError ? t("routes.openBookmarkError") : undefined}
+      fixedType={fixedType}
+      tabs={<CatalogTabs active={tab} />}
+      openError={openError ? t(errorKey) : undefined}
     />
   );
 }
@@ -217,17 +222,6 @@ function ReportEditRoute() {
   return <ReportEditPage pk={pk!} />;
 }
 
-function ReportsRoute() {
-  const { onOpenItem, openError } = useOpenItem();
-  return (
-    <CatalogPage
-      onOpenItem={onOpenItem}
-      fixedType="report"
-      openError={openError ? t("routes.openReportError") : undefined}
-    />
-  );
-}
-
 function AppRuntimeRoute() {
   const { pk, pageId } = useParams();
   return <AppRuntimePage pk={pk!} pageId={pageId} />;
@@ -280,7 +274,9 @@ function routeElements() {
       <Route element={<ProtectedLayout />}>
         <Route path="/" element={<CatalogRoute />} />
         <Route path="/items/:pk" element={<ItemDetailRoute />} />
-        <Route path="/bookmarks" element={<BookmarksRoute />} />
+        <Route path="/bookmarks" element={<Navigate to="/?tab=views" replace />} />
+        <Route path="/reports" element={<Navigate to="/?tab=reports" replace />} />
+        <Route path="/tasks" element={<Navigate to="/activity" replace />} />
         <Route path="/maps/:pk" element={<MapEditorRoute />} />
         <Route path="/apps/:pk/edit" element={<AppBuilderRoute />} />
         <Route path="/datasets/:pk/edit" element={<DatasetEditRoute />} />
@@ -291,7 +287,6 @@ function routeElements() {
           path="/datasets/visual-query/:pipelinePk/edit"
           element={<VisualQueryWizardEditRoute />}
         />
-        <Route path="/reports" element={<ReportsRoute />} />
         <Route path="/reports/new" element={<ReportNewRoute />} />
         <Route path="/reports/:pk/edit" element={<ReportEditRoute />} />
         <Route
@@ -389,7 +384,7 @@ function routeElements() {
         />
         {KitGalleryPage && <Route path="/internal/kit-gallery" element={<KitGalleryPage />} />}
         <Route
-          path="/tasks"
+          path="/activity"
           element={
             <RequirePrivilege privilege="tasks.view" deniedMessage={t("routes.tasksOnly")}>
               <UsagePage />

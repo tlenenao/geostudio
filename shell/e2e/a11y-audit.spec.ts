@@ -297,7 +297,7 @@ test.describe("audit d'accessibilité (axe-core)", () => {
         json: { byActor: [{ actorId: "u-mock", count: 1 }], byResource: [] },
       });
     });
-    await page.goto("/tasks");
+    await page.goto("/activity");
     await expect(page.getByText("Tâches du tenant")).toBeVisible();
     await runAxeAudit(page, "UsagePage");
   });
@@ -520,14 +520,14 @@ test.describe("audit d'accessibilité (axe-core)", () => {
 
   test("BookmarksRoute (CatalogPage filtré sur les signets, état vide)", async ({ page }) => {
     await mockCore(page);
-    await page.goto("/bookmarks");
+    await page.goto("/?tab=views");
     await expect(page.getByText("Aucune vue enregistrée pour l'instant")).toBeVisible();
     await runAxeAudit(page, "BookmarksRoute");
   });
 
   test("ReportsRoute (CatalogPage filtré sur les rapports, état vide)", async ({ page }) => {
     await mockCore(page);
-    await page.goto("/reports");
+    await page.goto("/?tab=reports");
     await expect(page.getByText("Aucun rapport pour l'instant")).toBeVisible();
     await runAxeAudit(page, "ReportsRoute");
   });

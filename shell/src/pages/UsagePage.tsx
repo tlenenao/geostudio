@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { useMe, useUsageSummary, useUsageTasks } from "../api/hooks";
 import { RESOURCE_TYPE_LABELS } from "../api/resourceTypes";
 import type { UsageTask } from "../api/types";
 import { Button } from "../ui/kit/Button";
 import { DataTable } from "../ui/kit/DataTable";
 import { EmptyState } from "../ui/kit/EmptyState";
-import { Panel } from "../ui/kit/Panel";
+import { SettingsNav } from "../shell/chrome/SettingsNav";
 import { TriptychLayout } from "../shell/chrome/TriptychLayout";
 import { t } from "../i18n";
 import type { MessageKey } from "../i18n";
@@ -114,13 +113,7 @@ export function UsagePage() {
         browse={{
           id: "back",
           label: t("domain.catalog"),
-          content: (
-            <Panel className="m-3 flex flex-col gap-3 text-sm">
-              <Link to="/" className="text-accent hover:underline">
-                ← {t("domain.catalog")}
-              </Link>
-            </Panel>
-          ),
+          content: <SettingsNav />,
         }}
         work={{
           id: "tasks",
@@ -128,7 +121,10 @@ export function UsagePage() {
           content: (
             <div className="flex h-full flex-col gap-6 overflow-y-auto p-4">
               <section className="flex flex-col gap-3">
-                <PageTitle>{sameTenantAll ? t("usage.tenantTasks") : t("usage.myTasks")}</PageTitle>
+                <PageTitle>{t("usage.activityTitle")}</PageTitle>
+                <p className="text-sm text-ink-2">
+                  {sameTenantAll ? t("usage.tenantTasks") : t("usage.myTasks")}
+                </p>
                 {tasksQuery.isLoading && <LoadingState />}
                 {tasksQuery.isError && (
                   <Banner variant="danger" onRetry={() => void tasksQuery.refetch()}>

@@ -44,7 +44,7 @@ export const fr = {
   "docTitle.adminInfrastructure": "Infrastructure",
   "docTitle.adminCopilot": "IA et consommation",
   "docTitle.kitGallery": "Galerie du kit",
-  "docTitle.tasks": "Tâches",
+  "docTitle.activity": "Activité",
   "docTitle.settings": "Paramètres",
   "docTitle.app": "Application",
   "docTitle.embed": "Contenu intégré",

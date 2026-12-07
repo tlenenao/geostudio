@@ -35,6 +35,9 @@ const DEEP_LINK_ONLY_ROUTES = new Set<string>([
   "/datasets/visual-query/:pipelinePk/edit",
   "/reports/new",
   "/reports/:pk/edit",
+  "/bookmarks", // redirections d'anciennes URL (v0.5-F)
+  "/reports",
+  "/tasks",
   "/internal/kit-gallery", // galerie interne de développement (SP-29b)
 ]);
 

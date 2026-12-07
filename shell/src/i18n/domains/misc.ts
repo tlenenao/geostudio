@@ -36,6 +36,10 @@ export const misc = {
   "itemCard.openFor": "Ouvrir {title}",
 
   // Catalogue
+  "catalogTabs.label": "Sections du catalogue",
+  "catalogTabs.all": "Tout",
+  "catalogTabs.views": "Vues",
+  "catalogTabs.reports": "Rapports",
   "catalog.countOne": "{n} élément",
   "catalog.countMany": "{n} éléments",
   "catalog.allOption": "Tous",
@@ -51,9 +55,6 @@ export const misc = {
   "catalog.filterLabel": "Filtrer",
   "catalog.searchLabel": "Rechercher",
   "catalog.typeLabel": "Type",
-  "catalog.scheduledReportsLink": "Rapports planifiés →",
-  "catalog.bookmarksLink": "Signets →",
-  "catalog.sqlLabLink": "SQL Lab →",
   "catalog.scopeLabel": "Portée",
   "catalog.sortByLabel": "Trier par",
   "catalog.ownerLabel": "Propriétaire",

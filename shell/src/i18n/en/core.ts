@@ -35,7 +35,7 @@ export const coreEn: Record<keyof typeof fr, string> = {
   "docTitle.adminInfrastructure": "Infrastructure",
   "docTitle.adminCopilot": "AI and usage",
   "docTitle.kitGallery": "Kit gallery",
-  "docTitle.tasks": "Tasks",
+  "docTitle.activity": "Activity",
   "docTitle.settings": "Settings",
   "docTitle.app": "App",
   "docTitle.embed": "Embedded content",

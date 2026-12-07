@@ -3,6 +3,7 @@ import type { admin } from "../domains/admin";
 
 export const adminEn: Record<keyof typeof admin, string> = {
   "usage.detail": "Details",
+  "usage.activityTitle": "Activity",
   "usage.myTasks": "My recent tasks",
   "usage.tenantTasks": "Tenant tasks",
   "usage.columnActor": "User",
@@ -120,6 +121,7 @@ export const adminEn: Record<keyof typeof admin, string> = {
   "extensions.jsonUpdateButton": "Update",
   "extensions.jsonCancel": "Cancel",
   "extensions.jsonSaved": "Manifest saved.",
+  "extensions.linkActivity": "Activity →",
   "extensions.linkExtensions": "Extensions →",
   "extensions.linkCopilot": "AI and usage →",
   "llm.title": "AI and usage",
