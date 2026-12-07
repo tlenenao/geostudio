@@ -143,6 +143,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `POST /aggregate` (and the self-contained export mini-server) with a bbox crossing the
+  antimeridian returned the complement of the area; the extent published by the map is now
+  normalised (width >= 360 degrees folded, latitudes bounded); ArcGIS returns a superset for a
+  bbox crossing the antimeridian.
 - Finished procrastinate jobs are purged daily (`CORE_JOBS_RETENTION_DAYS`, default 30).
 - API transactions are bounded (`CORE_DB_API_STATEMENT_TIMEOUT_MS` default 60 s,
   `CORE_DB_API_IDLE_TX_TIMEOUT_MS` default 300 s); the core refuses to start without
