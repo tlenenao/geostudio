@@ -87,3 +87,12 @@ def test_duckdb_out_of_memory_is_reported_as_memory():
     """Sous RLIMIT_DATA, DuckDB lève OutOfMemoryException (pas MemoryError)."""
     out = isolation.run_in_subprocess(targets.duckdb_hog, (), timeout_s=120, memory_mb=512)
     assert out.reason == "memory"
+
+
+def test_sigabrt_is_memory_only_when_a_cap_is_set():
+    """Décision contrôleur 2026-12-07 : sous plafond RLIMIT_DATA, un échec d'allocation
+    C++ finit en std::terminate (-6) ; sans plafond, -6 reste une erreur ordinaire."""
+    capped = isolation.run_in_subprocess(targets.sigabrt_self, (), timeout_s=30, memory_mb=4096)
+    assert (capped.reason, capped.exitcode) == ("memory", -6)
+    uncapped = isolation.run_in_subprocess(targets.sigabrt_self, (), timeout_s=30)
+    assert uncapped.reason == "error"

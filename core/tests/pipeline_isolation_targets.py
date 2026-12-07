@@ -79,3 +79,8 @@ def checkpoint_then_block(run_id: str, tenant_id: str) -> None:
 
     jobs.run_pipeline = run_then_block
     jobs._run_pipeline_child(run_id, tenant_id)
+
+
+def sigabrt_self() -> None:
+    """std::terminate d'une lib C++ (DuckDB, GEOS) sur échec d'allocation : SIGABRT."""
+    os.kill(os.getpid(), signal.SIGABRT)

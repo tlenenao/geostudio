@@ -131,6 +131,9 @@ def run_in_subprocess(
         reason: Reason = "ok"
     elif code in (EXIT_OUT_OF_MEMORY, -signal.SIGKILL):
         reason = "memory"
+    elif code == -signal.SIGABRT and memory_mb > 0:
+        # std::terminate d'une lib C++ (DuckDB, GEOS) sur bad_alloc sous RLIMIT_DATA
+        reason = "memory"
     else:
         reason = "error"
     return Outcome(reason, code, time.monotonic() - started)
