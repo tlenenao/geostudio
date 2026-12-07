@@ -81,3 +81,35 @@ def test_blob_reads_parquet_from_minio(
 ):
     rows = _read("parquet", "*.parquet", s3_endpoint, rs_session, rs_tenant, rs_user, duck)
     assert rows == [(1, "Est"), (2, "Ouest")]
+
+
+def test_blob_refuses_path_outside_secret_bucket_prefix(
+    s3_endpoint, rs_session, rs_tenant, rs_user, duck, loopback_egress
+):
+    """REV-197 contre le vrai MinIO : le secret borne la lecture à `s3://bucket/in`."""
+    store_secret(
+        rs_session,
+        rs_tenant,
+        rs_user,
+        "minio-scoped",
+        {
+            "kind": "s3_credentials",
+            "awsAccessKeyId": os.environ["CORE_TEST_S3_KEY"],
+            "awsSecretAccessKey": os.environ["CORE_TEST_S3_SECRET"],
+            "endpointUrl": s3_endpoint,
+            "bucketUrl": f"s3://{BUCKET}/in",
+        },
+    )
+    params = ReaderConnectorBlobParams(
+        secretName="minio-scoped", path=f"s3://{BUCKET}/other/*.csv", format="csv"
+    )
+    with pytest.raises(connector_runtime.ConnectorRuntimeError):
+        connector_runtime.materialize_blob_connector(
+            duck,
+            secret_resolver=connector_runtime.PostgresSecretResolver(
+                rs_session, rs_tenant.id, rs_user
+            ),
+            node_id="b2",
+            params=params,
+            view_name="node_b2",
+        )
