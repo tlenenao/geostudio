@@ -4248,8 +4248,11 @@ export interface components {
         CreatedItem: {
             /** Itemid */
             itemId: string;
-            /** Kind */
-            kind: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "app" | "dashboard" | "map" | "site" | "dataset" | "bookmark" | "pipeline" | "alert" | "report" | "tileset3d" | "terrain3d";
         };
         /** DataSource */
         DataSource: {
@@ -5958,8 +5961,11 @@ export interface components {
             id: string;
             /** Title */
             title: string;
-            /** Type */
-            type: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "item" | "collection";
         };
         /** PropagationReport */
         PropagationReport: {
@@ -6387,10 +6393,16 @@ export interface components {
         SkippedTarget: {
             /** Id */
             id: string;
-            /** Reason */
-            reason: string;
-            /** Type */
-            type: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "not_shareable" | "publish_rights_required" | "not_found";
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "item" | "collection";
         };
         /** SldExportBody */
         SldExportBody: {

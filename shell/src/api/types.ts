@@ -202,7 +202,11 @@ export type LoadedSample = { sampleId: string; collectionId: string; mapItemId: 
 export type CreatedItemRef = { itemId: string; kind: ResourceType };
 export type PropagationReport = {
   shared: { type: "item" | "collection"; id: string; title: string }[];
-  skipped: { type: "item" | "collection"; id: string; reason: string }[];
+  skipped: {
+    type: "item" | "collection";
+    id: string;
+    reason: "not_shareable" | "publish_rights_required" | "not_found";
+  }[];
 };
 
 export type NotificationSummary = {

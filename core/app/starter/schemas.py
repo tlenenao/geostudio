@@ -1,5 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
+from typing import Literal
+
 from pydantic import BaseModel, Field
+
+from app.configs.schemas import ConfigKind
+
+TargetType = Literal["item", "collection"]
 
 
 class SampleInfo(BaseModel):
@@ -25,7 +31,7 @@ class TemplateInstanceRequest(BaseModel):
 
 class CreatedItem(BaseModel):
     itemId: str
-    kind: str
+    kind: ConfigKind
 
 
 class DerivedDashboardRequest(BaseModel):
@@ -33,15 +39,15 @@ class DerivedDashboardRequest(BaseModel):
 
 
 class PropagatedTarget(BaseModel):
-    type: str  # "item" | "collection"
+    type: TargetType
     id: str
     title: str
 
 
 class SkippedTarget(BaseModel):
-    type: str
+    type: TargetType
     id: str
-    reason: str  # "not_shareable" | "publish_rights_required" | "not_found"
+    reason: Literal["not_shareable", "publish_rights_required", "not_found"]
 
 
 class PropagationReport(BaseModel):

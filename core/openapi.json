@@ -2731,6 +2731,19 @@
             "type": "string"
           },
           "kind": {
+            "enum": [
+              "app",
+              "dashboard",
+              "map",
+              "site",
+              "dataset",
+              "bookmark",
+              "pipeline",
+              "alert",
+              "report",
+              "tileset3d",
+              "terrain3d"
+            ],
             "title": "Kind",
             "type": "string"
           }
@@ -7456,6 +7469,10 @@
             "type": "string"
           },
           "type": {
+            "enum": [
+              "item",
+              "collection"
+            ],
             "title": "Type",
             "type": "string"
           }
@@ -8809,10 +8826,19 @@
             "type": "string"
           },
           "reason": {
+            "enum": [
+              "not_shareable",
+              "publish_rights_required",
+              "not_found"
+            ],
             "title": "Reason",
             "type": "string"
           },
           "type": {
+            "enum": [
+              "item",
+              "collection"
+            ],
             "title": "Type",
             "type": "string"
           }
