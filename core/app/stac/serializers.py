@@ -9,6 +9,9 @@ from app.features.conformance import announced
 
 STAC_VERSION = "1.0.0"
 
+# Collection STAC des COG hébergés (GEO-10), servie par app.raster.stac quand CORE_RASTER_ENABLED.
+RASTER_COLLECTION_ID = "geostudio-rasters"
+
 
 def conformance() -> dict:
     return {"conformsTo": announced("stac")}
