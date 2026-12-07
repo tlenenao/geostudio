@@ -1497,7 +1497,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Geocode Many */
+        /**
+         * Geocode Many
+         * @deprecated
+         * @description Dépréciée (CORE-22) : utiliser POST /v1/geocode/jobs (jusqu'à 5000 adresses, reprise).
+         */
         post: operations["geocode_many_v1_geocode_batch_post"];
         delete?: never;
         options?: never;
@@ -1517,7 +1521,7 @@ export interface paths {
         /**
          * Create Geocode Job
          * @description Lot asynchrone avec reprise (REV-367 j) : jusqu'à 5000 adresses, progression
-         *     par GET /geocode/jobs/{id}. Le POST /batch synchrone reste pour <= 500.
+         *     par GET /geocode/jobs/{id}. Remplace le POST /batch synchrone, déprécié.
          */
         post: operations["create_geocode_job_v1_geocode_jobs_post"];
         delete?: never;
