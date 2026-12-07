@@ -371,13 +371,13 @@ def _tiles_collection(session, user, guest, collection_id: str):
         raise ApiError(e.status, ErrorCode.OWS_EXCEPTION, e.message) from e
 
 
-@router.get("/collections/{collection_id}/tiles/{tms}/{tile_matrix}/{tile_row}/{tile_col}")
+@router.get("/collections/{collection_id}/tiles/{tms}/{tileMatrix}/{tileRow}/{tileCol}")
 def get_ogc_tile(
     collection_id: str,
     tms: str,
-    tile_matrix: int,
-    tile_row: int,
-    tile_col: int,
+    tileMatrix: int,  # noqa: N803 — noms de variables imposés par OGC API Tiles (ETS)
+    tileRow: int,  # noqa: N803
+    tileCol: int,  # noqa: N803
     request: Request,
     user=Depends(get_current_user_optional),
     guest: GuestActor | None = Depends(get_share_link_actor),
@@ -393,9 +393,9 @@ def get_ogc_tile(
         raise ApiError(404, ErrorCode.UNKNOWN_TILE_MATRIX_SET, "unknown tile matrix set")
     return get_collection_tile(
         collection_id,
-        tile_matrix,
-        tile_col,  # x
-        tile_row,  # y
+        tileMatrix,
+        tileCol,  # x
+        tileRow,  # y
         request,
         bin=None,  # le binning ARC-22 reste propre à la route `.mvt`
         stat="count",

@@ -554,9 +554,13 @@ def create_empty_collection_route(
     return _collection_json(col, permissions, reveal_sensitive=True)
 
 
-def _ogc_links(base: str, cid: str) -> list[dict]:
+def _serves_tiles(col) -> bool:
+    return get_settings().core_ows_enabled and bool(col.ows_enabled)
+
+
+def _ogc_links(base: str, cid: str, tiles: bool = False) -> list[dict]:
     """Liens OGC d'une collection (AUD-044), partagés liste/détail."""
-    return [
+    links = [
         {"rel": "self", "type": "application/json", "href": f"{base}/collections/{cid}"},
         {"rel": "items", "type": "application/geo+json", "href": f"{base}/collections/{cid}/items"},
         {
@@ -570,6 +574,15 @@ def _ogc_links(base: str, cid: str) -> list[dict]:
             "href": f"{base}/collections/{cid}/metadata",
         },
     ]
+    if tiles:  # OGC API Tiles req. 13 : lien vers la liste des tilesets (GEO-01)
+        links.append(
+            {
+                "rel": "http://www.opengis.net/def/rel/ogc/1.0/tilesets-vector",
+                "type": "application/json",
+                "href": f"{base}/collections/{cid}/tiles",
+            }
+        )
+    return links
 
 
 @router.get("/collections")
@@ -644,7 +657,7 @@ def list_collections(
             geo_limited=c.table_name in geo_limits,
         )
         body["itemType"] = "feature"
-        body["links"] = _ogc_links(base, c.id)
+        body["links"] = _ogc_links(base, c.id, _serves_tiles(c))
         collections.append(body)
     return {
         "collections": collections,
@@ -730,7 +743,7 @@ def get_collection(
     # request.base_url ne porte jamais /v1 (juste scheme://host/) — ce
     # routeur est nesté sous /v1 (SP-57b), l'ajouter explicitement ici.
     base = str(request.base_url).rstrip("/") + "/v1"
-    body["links"] = _ogc_links(base, col.id)
+    body["links"] = _ogc_links(base, col.id, _serves_tiles(col))
     try:
         info = introspect(session, col.table_name)
         bbox = extent_provider(session, info, col.tenant_id)

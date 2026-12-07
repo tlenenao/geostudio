@@ -4,8 +4,6 @@
 import re
 from pathlib import Path
 
-import pytest
-
 from app.features.conformance import REGISTRY, REMOVED_CLASSES, announced
 
 CORE = Path(__file__).resolve().parents[1]
@@ -41,7 +39,6 @@ def test_no_class_is_announced_twice_on_the_same_surface():
         assert len(announced(s)) == len(set(announced(s))), s
 
 
-@pytest.mark.xfail(strict=True, reason="tâche 8 : ets tiles")
 def test_ets_and_stac_evidence_is_run_by_the_ci_script():
     script = CI_SCRIPT.read_text()
     for c in REGISTRY:

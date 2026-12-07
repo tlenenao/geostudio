@@ -28,3 +28,20 @@
 
 Un client qui s'appuyait sur les deux classes CQL2 retirées doit tester la fonctionnalité, pas
 l'annonce (`CHANGELOG.md`, section non publiée).
+
+## Résultats du premier passage (rejeu local, 2026-12-07)
+
+| ETS | Image (digest) | Passés | Échecs | Exceptions (ETS) | Classes retirées |
+|---|---|---|---|---|---|
+| ogcapi-features-1.0 | `…a1c1345a` | 3 | 4 | 0 | aucune (échecs imputés au document OpenAPI 3.1 du cœur face à une ETS qui valide du 3.0 ; arbitrage ouvert) |
+| ogcapi-tiles-1.0 | `…af8e8ab4` | 13 | 0 | 0 | aucune (premier passage : 7 passés, 6 échecs, corrigés dans le cœur) |
+| wms13 (informatif) | `…0ac80eb3` | 127 | 12 | 0 | aucune |
+
+Tiles : le premier passage a trouvé deux défauts réels du cœur, corrigés : lien
+`…/rel/ogc/1.0/tilesets-vector` absent des collections (exigence 13) et variables de chemin de la
+route de tuile nommées `tile_matrix`/`tile_row`/`tile_col` au lieu de `tileMatrix`/`tileRow`/
+`tileCol` dans l'OpenAPI. WMS 1.3 : les nombres sont ceux du journal CTL (étapes terminées avec
+résultat 1 = passé, 6 = échec ; 13 étapes avec résultat 5, non élucidées). Les 12 échecs
+(`normative-schema`, `bbox-present`, préconditions GetMap, `invalid-layer`…) restent à analyser,
+rendu « aperçu » : non bloquant. `teamengine_verdict.py` ne lit que les résultats TestNG : sur
+wms13 il affiche toujours « 0 passés », l'avertissement CI est donc systématique.

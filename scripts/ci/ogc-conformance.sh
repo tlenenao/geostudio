@@ -20,6 +20,8 @@ OUT=${CONFORMANCE_OUT:-.conformance-results}
 COLLECTION=ogc_ci_points
 STAC_VALIDATOR="stac-api-validator==0.6.8"
 ETS_FEATURES=ogccite/ets-ogcapi-features10@sha256:a1c1345acff1f671a6ca6aefc36a85551c855223973aff3d40c4e75611c7e55e
+ETS_TILES=ogccite/ets-ogcapi-tiles10@sha256:af8e8ab4f8c131c71ca02a4b05419007657e49cef6c668ecfdbe02b58c002ffc
+ETS_WMS=ogccite/ets-wms13@sha256:0ac80eb3ff9cf50eaf825a7135cbc5d99f3e4936fdf0a5a347618df2da7ad1ad
 # JAVA_OPTS_ETS : tas réduit pour un poste de dev (défaut de l'image : -Xmx2048m).
 JAVA_OPTS_ETS=${JAVA_OPTS_ETS:--Xms256m -Xmx1024m -DTE_BASE=/root/te_base}
 # Surcharges d'un poste de dev où le réseau « host » de Docker n'est pas celui de la machine
@@ -85,3 +87,11 @@ run uvx --from "$STAC_VALIDATOR" stac-api-validator --root-url "$CORE/v1/stac" \
 run sh -c "cd core && uv run python scripts/standards_validate.py --base $CORE --collection $COLLECTION"
 # OGC API Features Part 1 + Part 2.
 run_ets ogcapi-features-1.0 "$ETS_FEATURES" 1 "iut=$ETS_IUT" "noofcollections=-1"
+# OGC API Tiles Part 1 (+ TMS 2.0 JSON) : bloquant. Noms d'arguments = formulaire CTL de l'ETS 1.2.
+run_ets ogcapi-tiles-1.0 "$ETS_TILES" 1 "iut=$ETS_IUT" \
+  "tilematrixsetdefinitionuri=http://www.opengis.net/def/tilematrixset/OGC/1.0/WebMercatorQuad" \
+  "urltemplatefortiles=${ETS_IUT}collections/$COLLECTION/tiles/WebMercatorQuad/{tileMatrix}/{tileRow}/{tileCol}" \
+  "tilematrix=5" "mintilerow=11" "maxtilerow=11" "mintilecol=16" "maxtilecol=16"
+# WMS 1.3.0 : informatif (pas de /conformance WMS ; rendu « aperçu », ADR 0032 § 4).
+run_ets wms13 "$ETS_WMS" 0 \
+  "capabilities-url=${ETS_IUT}ows/wms?service=WMS&request=GetCapabilities&version=1.3.0"

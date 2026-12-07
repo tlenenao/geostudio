@@ -298,6 +298,25 @@ def test_ogc_tile_path_is_matrix_row_col(env):
     assert ogc.status_code == 200 and ogc.content == legacy.content
 
 
+def test_tiles_are_discoverable_from_collection_and_openapi(env):
+    """ETS Tiles req. 13 (lien tilesets-vector du collection) et 'tileMatrix/tileRow/tileCol
+    definition' (variables du chemin dans l'OpenAPI) : reproduit les assertions de TeamEngine."""
+    c, _login, _admin = env
+    before = c.get("/v1/collections/demo_ows").json()["links"]
+    assert not any(link["rel"].endswith("/tilesets-vector") for link in before)
+    _enable(c)
+    rel = "http://www.opengis.net/def/rel/ogc/1.0/tilesets-vector"
+    for body in (
+        c.get("/v1/collections/demo_ows").json(),
+        c.get("/v1/collections").json()["collections"][0],
+    ):
+        link = next(link for link in body["links"] if link["rel"] == rel)
+        assert link["href"].endswith("/v1/collections/demo_ows/tiles")
+    path = "/v1/collections/{collection_id}/tiles/{tms}/{tileMatrix}/{tileRow}/{tileCol}"
+    params = c.get("/openapi.json").json()["paths"][path]["get"]["parameters"]
+    assert {"tileMatrix", "tileRow", "tileCol"} <= {p["name"] for p in params}
+
+
 def test_tiles_conformance_absent_when_ows_off(core_db, pg_engine, monkeypatch):
     monkeypatch.delenv("CORE_OWS_ENABLED", raising=False)
     c, _login, _admin = _build(core_db, pg_engine)
