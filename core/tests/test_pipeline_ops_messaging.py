@@ -447,3 +447,45 @@ def test_email_egress_guard_blocks_internal_and_metadata_hosts(
                     ROWS3,
                 )
             smtp_cls.assert_not_called()
+
+
+def test_email_local_relay_exemption_is_development_only(monkeypatch, conn, session, tenant, user):
+    """Revue T8 : hors CORE_ENV=development, host=localhost passe par la garde d'egress
+    (SSRF aveugle vers les ports locaux sinon)."""
+    from unittest.mock import patch
+
+    from app.settings import reset_settings
+
+    monkeypatch.setattr(pipelines_egress, "assert_egress_allowed", _REAL_EGRESS_GUARD)
+    _secret(
+        session,
+        tenant,
+        user,
+        "s-local",
+        {
+            "kind": "smtp",
+            "host": "localhost",
+            "port": 587,
+            "username": "u",
+            "password": "p",
+            "useTls": True,
+            "fromAddress": "a@x.org",
+        },
+    )
+    monkeypatch.setenv("CORE_ENV", "staging")
+    reset_settings()
+    try:
+        with patch("app.secrets.smtp_send.smtplib.SMTP"):
+            with pytest.raises(PipelineRuntimeError, match="egress blocked"):
+                _write(
+                    "writer.email",
+                    conn,
+                    session,
+                    tenant,
+                    user,
+                    {"secretName": "s-local", "toColumn": "mail", "subject": "S"},
+                    ROWS3,
+                )
+    finally:
+        monkeypatch.setenv("CORE_ENV", "development")
+        reset_settings()

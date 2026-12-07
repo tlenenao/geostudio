@@ -249,10 +249,10 @@ def _open_email(p: WriterEmailParams, payload):
         raise PipelineRuntimeError(f"writer.email: secret '{p.secretName}' : {violation}")
     domains = {d.lower() for d in (p.allowedRecipientDomains or [])}
     from app.pipelines import egress
-    from app.secrets.schemas import SMTP_LOCAL_HOSTS
+    from app.secrets.schemas import smtp_local_exempt
 
     host = payload.host.lower()
-    if host not in SMTP_LOCAL_HOSTS:  # même exemption que smtp_tls_violation (relais de dev)
+    if not smtp_local_exempt(host):  # même exemption que smtp_tls_violation (dev seulement)
         try:  # ponytail: pas d'épinglage IP (smtplib/STARTTLS lie le nom) ; résidu TOCTOU assumé
             egress.assert_egress_allowed(f"http://[{host}]" if ":" in host else f"http://{host}")
         except egress.EgressBlockedError as exc:

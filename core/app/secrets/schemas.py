@@ -166,11 +166,23 @@ class SmtpCredentialsPayload(BaseModel):
 SMTP_LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 
 
+def smtp_local_exempt(host: str) -> bool:
+    """Relais de dev local : exemption d'egress ET de TLS, honorée seulement en
+    CORE_ENV=development. En production, `localhost` serait une SSRF aveugle vers les ports
+    locaux du conteneur (revue T8)."""
+    from app.settings import get_settings
+
+    return host.lower() in SMTP_LOCAL_HOSTS and get_settings().core_env == "development"
+
+
 def smtp_tls_violation(payload: SmtpCredentialsPayload) -> str | None:
     """REV-273e : sans TLS, identifiants et courrier transitent en clair —
-    toléré uniquement vers la machine locale (relais de dev)."""
-    if not payload.useTls and payload.host.lower() not in SMTP_LOCAL_HOSTS:
-        return "useTls=false n'est autorisé que pour localhost : activez TLS (STARTTLS ou SMTPS)"
+    toléré uniquement vers la machine locale (relais de dev, CORE_ENV=development)."""
+    if not payload.useTls and not smtp_local_exempt(payload.host):
+        return (
+            "useTls=false n'est autorisé que pour localhost en développement : "
+            "activez TLS (STARTTLS ou SMTPS)"
+        )
     return None
 
 
