@@ -2,6 +2,7 @@
 """QDC-15 / V12 : références générées depuis le code, jamais éditées à la main."""
 
 import pathlib
+import re
 
 import pytest
 
@@ -32,8 +33,26 @@ def test_every_setting_is_documented_and_no_secret_default_leaks():
 
     text = gen.render_env()
     assert all(f"`{name.upper()}`" in text for name in Settings.model_fields)
-    row = next(x for x in text.splitlines() if x.startswith("| `CORE_SECRETS_MASTER_KEY`"))
-    assert "jamais documenté" in row
+    rows = {x.split("`")[1]: x for x in text.splitlines() if x.startswith("| `")}
+    secret_like = [
+        n.upper()
+        for n in Settings.model_fields
+        if re.search(r"secret|password|passphrase|(^|_)(token|key)$", n)
+    ]
+    assert "CORE_SECRETS_MASTER_KEY" in secret_like and "CORE_EXPORT_TOKEN_SECRET" in secret_like
+    assert all("jamais documenté" in rows[n] for n in secret_like)
+
+
+def test_env_descriptions_come_only_from_the_adjacent_comment():
+    comments = gen._env_comments()
+    assert comments["CORE_EXPORT_TOKEN_SECRET"].startswith(
+        "Secret HMAC signant les jetons d'export"
+    )
+    assert "items par tenant" not in comments["CORE_EXPORT_TOKEN_SECRET"]
+    # variables « listées pour être découvrables » : l en-tête n est collé qu à la 1re
+    assert comments["S3_RASTER_BUCKET"] == ""
+    assert comments["OTEL_SERVICE_NAME"] == ""
+    assert "découvrables" not in gen.render_env().split("`OTEL_SERVICE_NAME`")[1].split("\n")[0]
 
 
 def test_every_op_is_listed():

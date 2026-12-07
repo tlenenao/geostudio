@@ -103,3 +103,14 @@ def test_a_write_with_wrong_content_fails_the_content_check(core_db):
     script[0]["args"]["nodes"][1]["params"]["distance"] = 5
     results = _run(core_db, [task], _scripted([task], script=script))
     assert not results[0].ok and "distance" in results[0].detail
+
+
+def test_expect_ignores_json_formatting():
+    task = {"expect": [{"tool": "get_app_config", "contains": ['"widget": "map"']}]}
+    for out in ('{"widget":"map"}', '{\n  "widget" :  "map"\n}'):
+        res = bench.TaskResult("x", True, "", tool_calls=["get_app_config"], outputs=[out])
+        assert bench.check_tool_outputs(task, res) is None
+    bad = bench.TaskResult(
+        "x", True, "", tool_calls=["get_app_config"], outputs=['{"widget":"table"}']
+    )
+    assert bench.check_tool_outputs(task, bad) is not None

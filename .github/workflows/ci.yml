@@ -336,6 +336,12 @@ jobs:
       - run: npm run gen:api-types
         working-directory: shell
       - run: git diff --exit-code -- shell/src/api/generated/core-schema.d.ts
+      - name: références générées fraîches (QDC-15)
+        run: uv run python scripts/gen_reference_docs.py --check
+        working-directory: core
+        env:
+          PYTHONPATH: .
+          CORE_SECRETS_MASTER_KEY: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
 
   shell:
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}

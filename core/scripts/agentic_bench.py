@@ -133,6 +133,10 @@ def assert_disposable_database(url: str) -> None:
         )
 
 
+def _squash(text: str) -> str:
+    return "".join(text.split()).casefold()
+
+
 def check_tool_outputs(task: dict, result: TaskResult) -> str | None:
     """`expect` : [{"tool", "contains": [...]}] vérifié sur les sorties **réelles** des outils
     (mode scripté seulement : un agent réel peut atteindre l'état par une autre trajectoire)."""
@@ -143,7 +147,8 @@ def check_tool_outputs(task: dict, result: TaskResult) -> str | None:
         if not outs:
             return f"outil {exp['tool']} jamais appelé"
         for needle in exp["contains"]:
-            if not any(needle.casefold() in o.casefold() for o in outs):
+            # insensible à la mise en forme du JSON (espaces/retours) : on compare sans blancs
+            if not any(_squash(needle) in _squash(o) for o in outs):
                 return f"sortie de {exp['tool']} sans {needle!r}"
     return None
 

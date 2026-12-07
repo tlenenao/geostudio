@@ -16,7 +16,7 @@ BANNER = (
     "> Fichier **généré** par `core/scripts/gen_reference_docs.py` — ne pas l'éditer ; "
     "`core/tests/test_reference_docs.py` échoue s'il est périmé.\n\n"
 )
-_SECRET_RE = re.compile(r"secret|password|api_key|access_key|token_secret|master_key", re.I)
+_SECRET_RE = re.compile(r"secret|password|passphrase|(^|_)(token|key)$|api_key|access_key", re.I)
 
 CEL_EXAMPLES: dict[str, list[tuple[str, str]]] = {
     "visibleWhen": [
@@ -41,19 +41,19 @@ def _type_name(annotation: object) -> str:
 
 
 def _env_comments() -> dict[str, str]:
-    """Commentaire précédant chaque `VAR=` de .env.example (bloc contigu de lignes `#`)."""
+    """Commentaire collé immédiatement au-dessus de chaque `VAR=` de .env.example (bloc contigu
+    de lignes `#`, sans ligne vide ni autre variable entre les deux)."""
     out: dict[str, str] = {}
     block: list[str] = []
     for line in (REPO / ".env.example").read_text(encoding="utf-8").splitlines():
-        m = re.match(r"^#?\s*([A-Z][A-Z0-9_]*)=", line)
-        if line.startswith("#") and not m:
+        m = re.match(r"^#? ?([A-Z][A-Z0-9_]*)=\S*$", line)
+        if m:
+            out.setdefault(m.group(1), " ".join(block))
+            block = []
+        elif line.startswith("#"):
             text = line.lstrip("# ").strip()
             if text and not text.startswith("───"):
                 block.append(text)
-        elif m:
-            out.setdefault(m.group(1), " ".join(block))
-            if not line.startswith("#"):
-                block = []
         else:
             block = []
     return out
@@ -70,7 +70,7 @@ def render_env() -> str:
             default = "(secret, jamais documenté)"
         else:
             default = "" if f.default is None else str(f.default)
-        desc = f.description or comments.get(var, "")
+        desc = f.description or comments.get(var) or "(non documentée)"
         rows.append(
             f"| `{var}` | `{_cell(_type_name(f.annotation))}` | `{_cell(default)}` "
             f"| {_cell(desc)} |"
