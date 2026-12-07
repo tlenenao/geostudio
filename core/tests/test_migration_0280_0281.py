@@ -44,21 +44,41 @@ def _seed(url):
     eng.dispose()
 
 
+def _version(url, table="mig_pts"):
+    return _scalar(
+        url, f"SELECT sum(n)::bigint FROM collection_tile_versions WHERE table_name='{table}'"
+    )
+
+
 def test_0280_on_populated_base_both_ways(throwaway_database_url):
     url = throwaway_database_url
     command.upgrade(_cfg(), BEFORE)
     _seed(url)
     command.upgrade(_cfg(), "0280")
-    q = "SELECT version FROM collection_tile_versions WHERE table_name='mig_pts'"
-    v1 = _scalar(url, q)
-    assert v1 is not None
+    v1 = _version(url)
+    assert v1 == 1
+    assert _scalar(url, "SELECT tenant_id FROM collection_tile_versions") == "t1"
     eng = sa.create_engine(url)
     with eng.begin() as conn:
         conn.execute(sa.text("UPDATE mig_pts SET n = n + 1"))
+        # I3 : la collection disparaît du catalogue, son trigger reste sur la table.
+        conn.execute(sa.text("DELETE FROM collections WHERE id = 'mig_pts'"))
     eng.dispose()
-    assert _scalar(url, q) > v1
-    command.downgrade(_cfg(), BEFORE)
+    assert _version(url) == v1 + 1
+    command.downgrade(_cfg(), BEFORE)  # DROP FUNCTION ... CASCADE emporte le trigger orphelin
     assert _scalar(url, "SELECT count(*) FROM pg_trigger WHERE tgname='gs_tile_version'") == 0
+    assert _scalar(url, "SELECT count(*) FROM pg_proc WHERE proname='app_bump_tile_version'") == 0
     assert _scalar(url, "SELECT count(*) FROM mig_pts") == 2
+    eng = sa.create_engine(url)
+    with eng.begin() as conn:
+        conn.execute(
+            sa.text(
+                "INSERT INTO collections (id, tenant_id, owner_id, table_name, title, pk_column, "
+                "created_at, updated_at) "
+                "VALUES ('mig_pts','t1','u1','mig_pts','Pts','id',now(),now())"
+            )
+        )
+    eng.dispose()
     command.upgrade(_cfg(), "0280")
     assert _scalar(url, "SELECT count(*) FROM pg_trigger WHERE tgname='gs_tile_version'") == 1
+    assert _version(url) == 1

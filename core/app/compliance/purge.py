@@ -34,6 +34,7 @@ from app.attachments import repository as attachments_repo
 from app.attachments.models import Attachment
 from app.attachments.routes import get_attachments_bucket
 from app.collect.models import CollectClientOp
+from app.collections.ddl import forget_tile_versions
 from app.collections.models import Collection
 from app.collections.publication import remove_table_from_publication
 from app.compliance.journal import schedule_erasure_journal
@@ -283,6 +284,7 @@ def purge_tenant(
         )
         session.execute(text(f'DROP TABLE IF EXISTS public."{col.table_name}" CASCADE'))
         dropped_tables += 1
+    forget_tile_versions(session, [col.table_name for col in collections])  # GEO-06
     counts["collection_dynamic_tables_dropped"] = dropped_tables
     session.execute(delete(Collection).where(Collection.tenant_id == tenant_id))
     session.flush()

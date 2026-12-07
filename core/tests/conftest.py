@@ -174,8 +174,23 @@ def pg_engine(test_db_url):
         )
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
+        # GEO-06 : apply_collection_ddl pose un trigger sur app_bump_tile_version(), dont la
+        # migration 0280 est l'unique source ; create_all ne la crée pas.
+        conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('app_bump_tile_version_fn'))"))
+        conn.execute(text(tile_version_function_sql()))
     yield engine
     engine.dispose()
+
+
+def tile_version_function_sql() -> str:
+    import importlib.util
+
+    path = Path(__file__).parents[1] / "alembic/versions/0280_collection_tile_versions.py"
+    spec = importlib.util.spec_from_file_location("_migration_0280", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.FUNCTION_SQL
 
 
 @pytest.fixture(scope="session")

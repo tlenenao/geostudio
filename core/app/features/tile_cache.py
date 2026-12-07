@@ -102,11 +102,16 @@ def tile_cache_key(
 
 
 def data_version(session: Any, table_name: str) -> int | None:
-    row = session.execute(
-        text("SELECT version FROM collection_tile_versions WHERE table_name = :t"),
+    """Nombre d'écritures validées visibles de la table (journal append-only GEO-06, migration
+    0280) : croît à chaque écriture validée, y compris une transaction lente validée après une
+    rapide ; la compaction le conserve. À lire AVANT la requête de tuile, dans la même session :
+    une écriture validée entre les deux met en cache des octets plus récents que la clé, jamais
+    plus anciens. Table de plateforme sans RLS, lisible par le runtime (pas sous gis_rls)."""
+    total = session.execute(
+        text("SELECT sum(n)::bigint FROM collection_tile_versions WHERE table_name = :t"),
         {"t": table_name},
-    ).first()
-    return int(row[0]) if row is not None else None
+    ).scalar()
+    return int(total) if total is not None else None
 
 
 def get(key: str) -> CachedTile | None:

@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 
+from app.collections.ddl import compact_tile_versions
 from app.collections.models import Collection
 from app.db import request_scoped_session
 from app.jobs import app
@@ -64,3 +65,12 @@ def sweep_missing_collection_embeddings_task(timestamp: int) -> None:
         ).all()
     for collection_id, tenant_id in rows:
         embed_collection_task.defer(collection_id=collection_id, tenant_id=tenant_id)
+
+
+@app.periodic(cron="*/5 * * * *")
+@app.task(queue="maintenance", queueing_lock="compact_tile_versions_task")
+def compact_tile_versions_task(timestamp: int) -> None:
+    """GEO-06 : replie le journal des versions de tuiles (une ligne par écriture) en une ligne de
+    cumul par (table, tenant). Balayage : tout le journal à chaque passe, borné en groupes."""
+    with request_scoped_session(common_session_factory()) as session:
+        compact_tile_versions(session)

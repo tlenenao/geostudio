@@ -10,8 +10,8 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
-    Sequence,
     String,
     UniqueConstraint,
 )
@@ -113,16 +113,16 @@ class Collection(Base):
 
 
 class CollectionTileVersion(Base):
-    """GEO-06 : version de données d'une table physique de collection, incrémentée par le trigger
-    statement-level `gs_tile_version` (app.collections.ddl). Clé de cache des tuiles."""
+    """GEO-06 : journal append-only des écritures d'une table physique de collection (trigger
+    statement-level `gs_tile_version`, migration 0280). Version = somme de `n` des lignes visibles
+    (app.collections.tile_versions) ; clé de cache des tuiles."""
 
     __tablename__ = "collection_tile_versions"
+    __table_args__ = (Index("ix_collection_tile_versions_table_id", "table_name", "id"),)
 
-    table_name: Mapped[str] = mapped_column(String, primary_key=True)
-    # Tenant du dernier écrivain (GUC app.tenant_id), informatif : une table physique peut porter
-    # plusieurs tenants (uq_collections_tenant_table).
-    tenant_id: Mapped[str | None] = mapped_column(String, nullable=True)
-    version: Mapped[int] = mapped_column(
-        BigInteger, Sequence("collection_tile_version_seq"), nullable=False
-    )
-    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=_now)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    table_name: Mapped[str] = mapped_column(String, nullable=False)
+    # Tenant de l'écrivain (GUC app.tenant_id), sinon celui de la dernière ligne de la table.
+    tenant_id: Mapped[str] = mapped_column(String, nullable=False)
+    n: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=_now)
