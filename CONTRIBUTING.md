@@ -27,6 +27,11 @@ section for service URLs and how to verify the real `oidc` auth mode.
 
 ## Running the tests
 
+Quick path: `make setup` once, `make test-db` (PostGIS on port 5433), then `make test` runs only the
+tests of the modules you changed (`make test-core MOD=items`, `make test-shell` for the rest). The
+full suites below are what CI runs; you do not need them locally. A ready-made dev container is in
+`.devcontainer/`.
+
 **Shell** (`shell/`, React/TypeScript):
 
 ```bash
