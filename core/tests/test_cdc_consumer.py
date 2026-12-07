@@ -115,3 +115,48 @@ def test_absent_slot_is_created(monkeypatch):
     monkeypatch.setattr(consumer, "_connect", lambda dsn: (_FakeConn(), _FakeCur(calls)))
     assert consumer.ensure_replication_slot("dsn") is True
     assert calls == [("create", consumer.SLOT_NAME, "wal2json")]
+
+
+class _ReplCur:
+    def __init__(self, messages=()):
+        self.started = None
+        self.wal_end = 1000
+        self.feedback = []
+        self.messages = list(messages)
+
+    def start_replication(self, slot_name, options):
+        self.started = slot_name
+
+    def read_message(self):
+        return self.messages.pop(0) if self.messages else None
+
+    def send_feedback(self, flush_lsn, reply, force):
+        self.feedback.append(flush_lsn)
+
+    def close(self):
+        pass
+
+
+def _stop_after(n):
+    calls = {"n": 0}
+
+    def should_stop():
+        calls["n"] += 1
+        return calls["n"] > n
+
+    return should_stop
+
+
+def test_stream_changes_uses_the_requested_slot(monkeypatch):
+    cur = _ReplCur()
+    monkeypatch.setattr(consumer, "_connect", lambda dsn: (_FakeConn(), cur))
+    monkeypatch.setattr(consumer.select, "select", lambda *a: ([], [], []))
+    consumer.stream_changes(
+        "dsn",
+        on_message=lambda p, lsn: None,
+        is_flush_due=lambda: False,
+        do_flush=lambda: None,
+        should_stop=_stop_after(1),
+        slot_name="geostudio_cdc_measure_slot",
+    )
+    assert cur.started == "geostudio_cdc_measure_slot"

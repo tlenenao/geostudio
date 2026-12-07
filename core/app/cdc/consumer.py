@@ -255,7 +255,7 @@ def decode_wal2json_message(
     return [DecodedChange(table_name=table_name, row=row)]
 
 
-def _start_replication_with_retry(raw_dsn: str):
+def _start_replication_with_retry(raw_dsn: str, slot_name: str = SLOT_NAME):
     """Connexion + start_replication avec retry sur ObjectInUse (cf. docstring
     module, déviation 2). Réouvre la connexion en entier à chaque tentative —
     une connexion ayant essuyé un ObjectInUse peut être dans un état
@@ -266,7 +266,7 @@ def _start_replication_with_retry(raw_dsn: str):
         conn, cur = _connect(raw_dsn)
         try:
             cur.start_replication(
-                slot_name=SLOT_NAME,
+                slot_name=slot_name,
                 options={"format-version": "2", "include-transaction": "0"},
             )
             return conn, cur
@@ -287,6 +287,7 @@ def stream_changes(
     do_flush,
     should_stop=lambda: False,
     poll_timeout_s: float = 1.0,
+    slot_name: str = SLOT_NAME,
 ) -> None:
     """Boucle jusqu'à should_stop() (par défaut : jamais — le process
     cdc-worker tourne indéfiniment). `on_message(payload, lsn)` décode et
@@ -302,8 +303,11 @@ def stream_changes(
     déviation supplémentaire). C'est cette valeur qui, propagée jusqu'à
     ChangeRow.lsn puis CdcBufferManager.safe_ack_lsn(), est envoyée à
     `send_feedback` plus bas — toute la chaîne doit rester dans l'espace
-    d'adresses LSN que le serveur reconnaît réellement pour ce mécanisme."""
-    conn, cur = _start_replication_with_retry(raw_dsn)
+    d'adresses LSN que le serveur reconnaît réellement pour ce mécanisme.
+
+    `slot_name` : slot de production par défaut ; un slot dédié pour les mesures
+    (scripts/measure_cdc_consumer_throughput.py)."""
+    conn, cur = _start_replication_with_retry(raw_dsn, slot_name)
     try:
         while not should_stop():
             msg = cur.read_message()
