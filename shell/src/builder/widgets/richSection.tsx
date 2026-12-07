@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { registerWidget } from "../registry";
+import type { WidgetPropsOf } from "../widgetProps";
 import { sanitizeMarkdown } from "./sanitizeMarkdown";
 import { t } from "../../i18n";
 import "../../i18n/domains/widgets";
 
 export function registerRichSectionWidget(): void {
-  registerWidget({
+  registerWidget<WidgetPropsOf<"richSection">>({
     type: "richSection",
     label: t("widgetRichSection.paletteLabel"),
     defaultProps: { markdown: "" },
@@ -25,14 +26,14 @@ export function registerRichSectionWidget(): void {
           <textarea
             className="rounded-md border border-rule p-2 font-mono text-xs"
             rows={8}
-            value={String(props.markdown ?? "")}
+            value={props.markdown ?? ""}
             onChange={(e) => onChange({ ...props, markdown: e.target.value })}
           />
         </label>
       </div>
     ),
     Component: ({ props, ctx }) => {
-      const markdown = String(props.markdown ?? "");
+      const markdown = props.markdown ?? "";
       if (!markdown.trim()) {
         return ctx.mode === "edit" ? (
           <p className="text-xs text-[var(--gs-color-muted)]">
