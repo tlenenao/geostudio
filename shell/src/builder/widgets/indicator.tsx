@@ -22,6 +22,7 @@ import { SampleBadge, isSampled } from "./SampleBadge";
 import { exactStatisticsSource, pageAggregate } from "./exactAggregate";
 import { LoadingState } from "../../ui/kit/LoadingState";
 import "../../i18n/domains/widgets";
+import { refreshIntervalMs } from "../DataContext";
 import { NativeSelect } from "../../ui/kit/NativeSelect";
 
 const EChart = lazy(() => import("../EChart").then((m) => ({ default: m.EChart })));
@@ -373,6 +374,7 @@ export function registerIndicatorWidget(): void {
         ],
         queryFn: () => client.queryDataSource(exactSource as DataSource),
         enabled: Boolean(exactSource),
+        refetchInterval: refreshIntervalMs(exactSource ?? undefined), // I2 : suit la source
       });
       const exact = Boolean(exactSource) && !exactQuery.isError;
 
@@ -429,6 +431,12 @@ export function registerIndicatorWidget(): void {
           <span className="text-xs text-[var(--gs-color-muted)]">{String(props.label ?? "")}</span>
           {badge && <span className="text-xs text-[var(--gs-color-muted)]">{badge}</span>}
           {agg !== "count" && !exact && <SampleBadge data={data} />}
+          {/* m3 : total inconnu (ArcGIS) — la valeur de la page peut être partielle. */}
+          {data.resolvedSource?.type === "features" && data.total == null && (
+            <p role="status" className="text-xs text-[var(--gs-color-muted)]">
+              {t("widgetData.sampledUnknownTotal", { count: data.records.length })}
+            </p>
+          )}
           {sparklineEnabled && comparison.active && comparison.sparklinePoints.length > 0 && (
             <div className="h-8 w-full">
               <Suspense fallback={null}>

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { _resetRegistry, getWidget } from "../registry";
 import { registerBuiltinWidgets } from "./index";
@@ -693,4 +693,42 @@ test("agrégat exact : changer la couche de la source relance la requête (clé 
   expect(await screen.findByText("1")).toBeInTheDocument();
   rerender(tree("c2"));
   expect(await screen.findByText("2")).toBeInTheDocument();
+});
+
+// m3 (revue finale v1/data) : total inconnu (dataset ArcGIS, `exceededTransferLimit`) → la
+// valeur calculée sur la page est signalée partielle, jamais affichée silencieusement.
+test("avg sur une source features au total inconnu : badge « total inconnu »", () => {
+  renderIndicator(
+    { dataSourceId: "s", agg: "avg", field: "v" },
+    { data: state({ records: hundred, total: null, resolvedSource: featSrc }) },
+  );
+  expect(screen.getByText("Échantillon : 100 lignes chargées (total inconnu)")).toBeInTheDocument();
+});
+
+// I2 : l'agrégat exact suit le rafraîchissement planifié de la source (AUD-131).
+test("agrégat exact : relancé à l'intervalle refreshSeconds de la source", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const queryDataSource = vi
+      .fn()
+      .mockResolvedValue([{ id: "Total", properties: { group: "Total", value: 1 } }]);
+    renderIndicator(
+      { agg: "sum", field: "v", dataSourceId: "s" },
+      {
+        data: state({
+          records: hundred,
+          total: 5000,
+          resolvedSource: { ...featSrc, refreshSeconds: 10 },
+        }),
+      },
+      { queryDataSource },
+    );
+    await waitFor(() => expect(queryDataSource).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_500);
+    });
+    await waitFor(() => expect(queryDataSource).toHaveBeenCalledTimes(2));
+  } finally {
+    vi.useRealTimers();
+  }
 });

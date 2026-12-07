@@ -153,6 +153,7 @@ export const widgets = {
   "widgetData.previous": "Précédent",
   "widgetData.truncated": "Lignes affichées : {count} sur {total}",
   "widgetData.sampled": "Échantillon : {count} sur {total}",
+  "widgetData.sampledUnknownTotal": "Échantillon : {count} lignes chargées (total inconnu)",
   "widgetData.next": "Suivant",
   "widgetData.pageOf": "Page {page} / {totalPages}",
   "widgetData.serverTotal": "{count} lignes au total",
