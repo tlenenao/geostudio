@@ -720,7 +720,6 @@ EXPERIMENTAL_OPS: frozenset[str] = frozenset(
         # entrepôts et bases externes
         "reader.connector.mssql",
         "reader.connector.oracle",
-        "reader.connector.blob",
         "reader.mongodb",
         # services géospatiaux tiers (OGC, STAC, tuiles) ; routage/géocodage gradués (DATA-07)
         "reader.wms",
