@@ -18,6 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tokens, outbound webhooks and file triggers; `GET /v1/users` exposes `disabledAt`. New error code
   `cannot_disable_your_own_account`. Re-enabling restores no revoked credential.
 
+### Changed
+
+- **`scripts/upgrade.sh` hardens the Keycloak realm** (SEC-05/SEC-08): after the stack is up, it applies
+  `sslRequired=external`, the password policy, the admin OTP flow and the `geostudio-identity-sync` client
+  (with the `kc-admin-api` scope Keycloak 26.8 requires). It now needs `jq` on the host. An upgrade from
+  v0.2/v0.3 therefore no longer leaves the realm unhardened.
+
 ### Breaking changes
 
 - **New accounts are Reader by default** (SEC-06, D3). Accounts created at first OIDC login

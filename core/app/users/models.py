@@ -15,7 +15,12 @@ def _now() -> datetime:
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (UniqueConstraint("tenant_id", "oidc_sub", name="uq_users_tenant_oidc_sub"),)
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "oidc_sub", name="uq_users_tenant_oidc_sub"),
+        sa.CheckConstraint(
+            "(disabled_at IS NULL) = (disabled_source IS NULL)", name="ck_users_disabled_consistent"
+        ),
+    )
 
     id: Mapped[str] = mapped_column(String, primary_key=True)
     tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), nullable=False)

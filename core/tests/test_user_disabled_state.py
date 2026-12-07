@@ -134,15 +134,95 @@ def test_disabled_admins_do_not_count_for_anti_lockout(s):
 
 
 def test_share_link_dies_with_its_disabled_creator(s):
+    from app.configs import repository as configs_repo
+    from app.configs.schemas import BuilderConfig
+    from app.items import repository as items_repo
     from app.sharing.share_links import ShareLinkTokenClaims
 
     u = _user(s, "a", admin=True)
-    s.add(Item(id="i1", tenant_id=s.tenant_id, owner_id=u.id, resource_type="app", title="A"))
+    item = items_repo.create_item(
+        s, tenant_id=s.tenant_id, owner_id=u.id, resource_type="app", title="A"
+    )
+    config = BuilderConfig.model_validate(
+        {"kind": "app", "dataSources": [], "layout": {"type": "grid", "items": []}}
+    )
+    configs_repo.create_config(s, config, item.id, tenant_id=s.tenant_id)
     s.flush()
-    claims = ShareLinkTokenClaims(tenant_id=s.tenant_id, item_id="i1", share_link_id="l1")
+    claims = ShareLinkTokenClaims(tenant_id=s.tenant_id, item_id=item.id, share_link_id="l1")
+    assert resolve_guest_scope(s, claims, created_by=u.id) is not None  # contrôle positif
     _disable(u)
     s.flush()
     assert resolve_guest_scope(s, claims, created_by=u.id) is None
+
+
+def test_scheduled_harvest_skips_a_disabled_owner(s):
+    from app.harvest import repository as harvest_repo
+
+    u = _user(s, "a")
+    harvest_repo.create_source(
+        s, tenant_id=s.tenant_id, owner_id=u.id, type="stac", url="https://x.test/stac",
+        mode="reference", enabled=True, interval_minutes=30,
+    )  # fmt: skip
+    s.flush()
+    assert len(harvest_repo.list_due_sources(s)) == 1
+    _disable(u)
+    s.flush()
+    assert harvest_repo.list_due_sources(s) == []
+
+
+def test_disabled_flag_and_source_must_agree(s):
+    from sqlalchemy.exc import IntegrityError
+
+    u = _user(s, "a")
+    u.disabled_source = "admin"  # sans disabled_at
+    with pytest.raises(IntegrityError):
+        s.flush()
+    s.rollback()
+
+
+def test_mcp_tools_without_their_own_actor_refuse_a_disabled_account(core_db, monkeypatch):
+    """geocode n'appelle pas resolve_actor : la résolution unique du wrapper les couvre."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from mcp.server.fastmcp import FastMCP
+
+    from app.mcp.tools import harness
+
+    engine = make_engine(core_db)
+    init_db(engine)
+    factory = make_session_factory(engine)
+    with factory() as session:
+        tenant = get_or_create_default_tenant(session)
+        ensure_built_in_roles(session, tenant_id=tenant.id)
+        user = get_or_create_user(
+            session, tenant_id=tenant.id, oidc_sub="mcp-a", username="mcp-a", email=None,
+            first_name="", last_name="",
+        )  # fmt: skip
+        session.commit()
+        user_id = user.id
+    token = SimpleNamespace(subject="mcp-a", claims={}, scopes=[])
+    monkeypatch.setattr(harness, "get_access_token", lambda: token)
+    server = FastMCP("t")
+    tools = harness.instrument(server, factory)
+
+    @tools.tool()
+    async def ping() -> str:
+        return "pong"
+
+    async def call():
+        return await server.call_tool("ping", {})
+
+    asyncio.run(call())  # contrôle positif : un compte actif passe
+    with factory() as session:
+        from app.users.models import User
+
+        u = session.get(User, user_id)
+        _disable(u)
+        session.commit()
+    with pytest.raises(Exception, match="disabled"):
+        asyncio.run(call())
+    engine.dispose()
 
 
 @pytest.fixture()

@@ -22,8 +22,14 @@ depends_on = None
 def upgrade() -> None:
     op.add_column("users", sa.Column("disabled_at", sa.DateTime(), nullable=True))
     op.add_column("users", sa.Column("disabled_source", sa.String(length=16), nullable=True))
+    op.create_check_constraint(
+        "ck_users_disabled_consistent",
+        "users",
+        "(disabled_at IS NULL) = (disabled_source IS NULL)",
+    )
 
 
 def downgrade() -> None:
+    op.drop_constraint("ck_users_disabled_consistent", "users", type_="check")
     op.drop_column("users", "disabled_source")
     op.drop_column("users", "disabled_at")
