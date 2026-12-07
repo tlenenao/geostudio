@@ -3974,17 +3974,17 @@ export interface components {
              * Advancedoption
              * @default
              */
-            advancedOption: string;
+            advancedOption: string | components["schemas"]["ExprBinding"];
             /**
              * Categoryfield
              * @default
              */
-            categoryField: string;
+            categoryField: string | components["schemas"]["ExprBinding"];
             /**
              * Charttype
              * @default bar
              */
-            chartType: string;
+            chartType: string | components["schemas"]["ExprBinding"];
             /**
              * Compareenabled
              * @default false
@@ -3994,12 +3994,12 @@ export interface components {
              * Compareperiod
              * @default null
              */
-            comparePeriod: string | null;
+            comparePeriod: string | components["schemas"]["ExprBinding"] | null;
             /**
              * Datasourceid
              * @default
              */
-            dataSourceId: string;
+            dataSourceId: string | components["schemas"]["ExprBinding"];
             /**
              * Encodings
              * @default null
@@ -4026,22 +4026,22 @@ export interface components {
              * Valuefield
              * @default
              */
-            valueField: string;
+            valueField: string | components["schemas"]["ExprBinding"];
             /**
              * Xaxistype
              * @default category
              */
-            xAxisType: string;
+            xAxisType: string | components["schemas"]["ExprBinding"];
             /**
              * Yaxisformat
              * @default
              */
-            yAxisFormat: string;
+            yAxisFormat: string | components["schemas"]["ExprBinding"];
             /**
              * Yaxistype
              * @default value
              */
-            yAxisType: string;
+            yAxisType: string | components["schemas"]["ExprBinding"];
             /**
              * Yaxisunit
              * @default
@@ -4319,7 +4319,7 @@ export interface components {
              * Datasourceid
              * @default
              */
-            dataSourceId: string;
+            dataSourceId: string | components["schemas"]["ExprBinding"];
             /**
              * Showdownload
              * @default true
@@ -4486,7 +4486,7 @@ export interface components {
              * Side
              * @default right
              */
-            side: string;
+            side: string | components["schemas"]["ExprBinding"];
             /**
              * Title
              * @default
@@ -4729,7 +4729,7 @@ export interface components {
              * Field
              * @default
              */
-            field: string;
+            field: string | components["schemas"]["ExprBinding"];
             /**
              * Label
              * @default
@@ -4744,7 +4744,7 @@ export interface components {
              * Datasourceid
              * @default
              */
-            dataSourceId: string;
+            dataSourceId: string | components["schemas"]["ExprBinding"];
             /** Fields */
             fields?: {
                 [key: string]: unknown;
@@ -4753,17 +4753,17 @@ export interface components {
              * Geometrytype
              * @default null
              */
-            geometryType: string | null;
+            geometryType: string | components["schemas"]["ExprBinding"] | null;
             /**
              * Mobile
              * @default false
              */
-            mobile: boolean;
+            mobile: boolean | components["schemas"]["ExprBinding"];
             /**
              * Showmyentries
              * @default false
              */
-            showMyEntries: boolean;
+            showMyEntries: boolean | components["schemas"]["ExprBinding"];
             /**
              * Submitlabel
              * @default
@@ -4795,12 +4795,12 @@ export interface components {
              * Tag
              * @default
              */
-            tag: string;
+            tag: string | components["schemas"]["ExprBinding"];
             /**
              * Type
              * @default
              */
-            type: string;
+            type: string | components["schemas"]["ExprBinding"];
         } & {
             [key: string]: unknown;
         };
@@ -4997,7 +4997,7 @@ export interface components {
              * Align
              * @default left
              */
-            align: string;
+            align: string | components["schemas"]["ExprBinding"];
             /**
              * Backgroundimageurl
              * @default
@@ -5066,22 +5066,22 @@ export interface components {
              * Agg
              * @default count
              */
-            agg: string;
+            agg: string | components["schemas"]["ExprBinding"];
             /**
              * Criticalwhen
              * @default null
              */
-            criticalWhen: string | null;
+            criticalWhen: string | components["schemas"]["ExprBinding"] | null;
             /**
              * Datasourceid
              * @default
              */
-            dataSourceId: string;
+            dataSourceId: string | components["schemas"]["ExprBinding"];
             /**
              * Field
              * @default
              */
-            field: string;
+            field: string | components["schemas"]["ExprBinding"];
             /**
              * Label
              * @default
@@ -5091,7 +5091,7 @@ export interface components {
              * Referenceperiod
              * @default null
              */
-            referencePeriod: string | null;
+            referencePeriod: string | components["schemas"]["ExprBinding"] | null;
             /**
              * Sparkline
              * @default false
@@ -5101,7 +5101,7 @@ export interface components {
              * Warningwhen
              * @default null
              */
-            warningWhen: string | null;
+            warningWhen: string | components["schemas"]["ExprBinding"] | null;
         } & {
             [key: string]: unknown;
         };
@@ -5434,12 +5434,12 @@ export interface components {
              * Datasourceid
              * @default
              */
-            dataSourceId: string;
+            dataSourceId: string | components["schemas"]["ExprBinding"];
             /**
              * Titlefield
              * @default
              */
-            titleField: string;
+            titleField: string | components["schemas"]["ExprBinding"];
         } & {
             [key: string]: unknown;
         };
@@ -5730,7 +5730,7 @@ export interface components {
              * Wide
              * @default false
              */
-            wide: boolean;
+            wide: boolean | components["schemas"]["ExprBinding"];
         } & {
             [key: string]: unknown;
         };
@@ -5802,7 +5802,7 @@ export interface components {
              * Direction
              * @default horizontal
              */
-            direction: string;
+            direction: string | components["schemas"]["ExprBinding"];
         } & {
             [key: string]: unknown;
         };
@@ -6136,7 +6136,7 @@ export interface components {
              * Datasourceid
              * @default
              */
-            dataSourceId: string;
+            dataSourceId: string | components["schemas"]["ExprBinding"];
             /** Encodings */
             encodings?: {
                 [key: string]: unknown;
@@ -6755,12 +6755,12 @@ export interface components {
              * Datasourceid
              * @default
              */
-            dataSourceId: string;
+            dataSourceId: string | components["schemas"]["ExprBinding"];
             /**
              * Field
              * @default
              */
-            field: string;
+            field: string | components["schemas"]["ExprBinding"];
             /**
              * Label
              * @default
@@ -6848,12 +6848,12 @@ export interface components {
              * Leftstyle
              * @default
              */
-            leftStyle: string;
+            leftStyle: string | components["schemas"]["ExprBinding"];
             /**
              * Rightstyle
              * @default
              */
-            rightStyle: string;
+            rightStyle: string | components["schemas"]["ExprBinding"];
             /**
              * Zoom
              * @default null
@@ -6872,7 +6872,7 @@ export interface components {
              * Datasourceid
              * @default
              */
-            dataSourceId: string;
+            dataSourceId: string | components["schemas"]["ExprBinding"];
             /**
              * Pagesize
              * @default null
@@ -6919,7 +6919,7 @@ export interface components {
              * Datasourceid
              * @default
              */
-            dataSourceId: string;
+            dataSourceId: string | components["schemas"]["ExprBinding"];
             /**
              * Text
              * @default
@@ -6945,7 +6945,7 @@ export interface components {
              * From
              * @default null
              */
-            from: string | null;
+            from: string | components["schemas"]["ExprBinding"] | null;
             /**
              * Intervalms
              * @default 1000
@@ -6960,7 +6960,7 @@ export interface components {
              * To
              * @default null
              */
-            to: string | null;
+            to: string | components["schemas"]["ExprBinding"] | null;
             /**
              * Windowdays
              * @default 7
@@ -7143,7 +7143,7 @@ export interface components {
              * Variableid
              * @default
              */
-            variableId: string;
+            variableId: string | components["schemas"]["ExprBinding"];
         } & {
             [key: string]: unknown;
         };

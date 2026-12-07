@@ -32,7 +32,7 @@ class WidgetProps(BaseModel):
 
 class TextWidgetProps(WidgetProps):
     text: BStr = ""
-    dataSourceId: str = ""
+    dataSourceId: BStr = ""
 
 
 class ImageWidgetProps(WidgetProps):
@@ -46,60 +46,60 @@ class ButtonWidgetProps(WidgetProps):
 
 
 class ListWidgetProps(WidgetProps):
-    dataSourceId: str = ""
-    titleField: str = ""
+    dataSourceId: BStr = ""
+    titleField: BStr = ""
 
 
 class TableWidgetProps(WidgetProps):
-    dataSourceId: str = ""
+    dataSourceId: BStr = ""
     columns: TableColumns = Field(default_factory=list)
     pageSize: BInt | None = None
 
 
 class ChartWidgetProps(WidgetProps):
-    dataSourceId: str = ""
-    chartType: str = "bar"
-    categoryField: str = ""
-    valueField: str = ""
+    dataSourceId: BStr = ""
+    chartType: BStr = "bar"
+    categoryField: BStr = ""
+    valueField: BStr = ""
     stack: BBool = False
     legend: BBool = True
     zoom: BBool = False
-    xAxisType: str = "category"
-    yAxisType: str = "value"
-    yAxisFormat: str = ""
+    xAxisType: BStr = "category"
+    yAxisType: BStr = "value"
+    yAxisFormat: BStr = ""
     yAxisUnit: BStr = ""
     title: BStr = ""
-    advancedOption: str = ""
+    advancedOption: BStr = ""
     compareEnabled: BBool = False
-    comparePeriod: str | None = None
+    comparePeriod: BStr | None = None
     encodings: dict[str, Any] | None = None
 
 
 class IndicatorWidgetProps(WidgetProps):
-    dataSourceId: str = ""
+    dataSourceId: BStr = ""
     label: BStr = ""
-    agg: str = "count"
-    field: str = ""
-    referencePeriod: str | None = None
+    agg: BStr = "count"
+    field: BStr = ""
+    referencePeriod: BStr | None = None
     sparkline: BBool = False
-    criticalWhen: str | None = None
-    warningWhen: str | None = None
+    criticalWhen: BStr | None = None
+    warningWhen: BStr | None = None
 
 
 class PivotWidgetProps(WidgetProps):
-    dataSourceId: str = ""
+    dataSourceId: BStr = ""
     encodings: dict[str, Any] = Field(default_factory=dict)
     title: BStr = ""
 
 
 class FilterWidgetProps(WidgetProps):
-    field: str = ""
+    field: BStr = ""
     label: BStr = ""
 
 
 class SourceFilterWidgetProps(WidgetProps):
-    dataSourceId: str = ""
-    field: str = ""
+    dataSourceId: BStr = ""
+    field: BStr = ""
     label: BStr = ""
 
 
@@ -109,8 +109,8 @@ class DateRangeFilterWidgetProps(WidgetProps):
 
 
 class TimePlayerWidgetProps(WidgetProps):
-    from_: str | None = Field(default=None, alias="from")
-    to: str | None = None
+    from_: BStr | None = Field(default=None, alias="from")
+    to: BStr | None = None
     stepDays: BInt = 1
     windowDays: BInt = 7
     intervalMs: BInt = 1000
@@ -118,29 +118,29 @@ class TimePlayerWidgetProps(WidgetProps):
 
 
 class VariableInputWidgetProps(WidgetProps):
-    variableId: str = ""
+    variableId: BStr = ""
     label: BStr = ""
 
 
 class FormWidgetProps(WidgetProps):
-    dataSourceId: str = ""
+    dataSourceId: BStr = ""
     fields: Objs = Field(default_factory=list)
     submitLabel: BStr = ""
-    geometryType: str | None = None
-    mobile: bool = False
-    showMyEntries: bool = False
+    geometryType: BStr | None = None
+    mobile: BBool = False
+    showMyEntries: BBool = False
 
 
 class DrawerWidgetProps(WidgetProps):
     title: BStr = ""
     items: Objs = Field(default_factory=list)
-    side: str = "right"
+    side: BStr = "right"
 
 
 class ModalWidgetProps(WidgetProps):
     title: BStr = ""
     items: Objs = Field(default_factory=list)
-    wide: bool = False
+    wide: BBool = False
 
 
 class TabsWidgetProps(WidgetProps):
@@ -148,12 +148,12 @@ class TabsWidgetProps(WidgetProps):
 
 
 class NavWidgetProps(WidgetProps):
-    direction: str = "horizontal"
+    direction: BStr = "horizontal"
 
 
 class GalleryWidgetProps(WidgetProps):
-    type: str = ""
-    tag: str = ""
+    type: BStr = ""
+    tag: BStr = ""
     limit: BInt = 12
     columns: BInt = 3
 
@@ -164,7 +164,7 @@ class HeroWidgetProps(WidgetProps):
     backgroundImageUrl: BStr = ""
     ctaLabel: BStr = ""
     ctaHref: BStr = ""
-    align: str = "left"
+    align: BStr = "left"
 
 
 class RichSectionWidgetProps(WidgetProps):
@@ -172,7 +172,7 @@ class RichSectionWidgetProps(WidgetProps):
 
 
 class DatasetCardWidgetProps(WidgetProps):
-    dataSourceId: str = ""
+    dataSourceId: BStr = ""
     showDownload: BBool = True
     title: BStr = ""
 
@@ -187,8 +187,8 @@ class BasemapGalleryWidgetProps(WidgetProps):
 
 
 class SwipeWidgetProps(WidgetProps):
-    leftStyle: str = ""
-    rightStyle: str = ""
+    leftStyle: BStr = ""
+    rightStyle: BStr = ""
     layers: Objs = Field(default_factory=list)
     center: list[float] | None = None
     zoom: BNum | None = None

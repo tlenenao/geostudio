@@ -99,3 +99,44 @@ def test_date_range_presets_are_typed() -> None:
     bad = {"id": "d1", "widget": "dateRangeFilter", "props": {"presets": ["lastCentury"]}}
     assert widget_props_errors(ok) == []
     assert widget_props_errors(bad)
+
+
+def test_every_scalar_prop_accepts_an_expression_binding() -> None:
+    # Le BindingEditor propose la liaison sur toute prop scalaire (REV-183) : le schéma doit suivre.
+    from typing import get_args
+
+    checked = 0
+    for widget, model in WIDGET_PROPS.items():
+        for name, field in model.model_fields.items():
+            ann = field.annotation
+            members = get_args(ann) or (ann,)
+            if not any(m in (str, bool, int, float) for m in members):
+                continue
+            key = field.alias or name
+            node = {"id": "w", "widget": widget, "props": {key: {"$expr": "vars.x"}}}
+            assert widget_props_errors(node) == [], f"{widget}.{key} refuse une liaison"
+            checked += 1
+    assert checked > 50
+
+
+def test_time_player_bounds_apply_when_nested_and_skip_bindings() -> None:
+    from app.configs.document_validation import _layout_errors as document_errors
+
+    def cfg(props: dict) -> BuilderConfig:
+        tp = {"id": "tp", "widget": "timePlayer", "x": 0, "y": 0, "w": 1, "h": 1, "props": props}
+        return _app(
+            [
+                {
+                    "id": "m",
+                    "widget": "modal",
+                    "x": 0,
+                    "y": 0,
+                    "w": 1,
+                    "h": 1,
+                    "props": {"items": [tp]},
+                }
+            ]
+        )
+
+    assert any("stepDays" in e for e in document_errors(cfg({"stepDays": 99999})))
+    assert document_errors(cfg({"stepDays": {"$expr": "vars.s"}})) == []

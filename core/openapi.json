@@ -1988,19 +1988,40 @@
         "additionalProperties": true,
         "properties": {
           "advancedOption": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "",
-            "title": "Advancedoption",
-            "type": "string"
+            "title": "Advancedoption"
           },
           "categoryField": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "",
-            "title": "Categoryfield",
-            "type": "string"
+            "title": "Categoryfield"
           },
           "chartType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "bar",
-            "title": "Charttype",
-            "type": "string"
+            "title": "Charttype"
           },
           "compareEnabled": {
             "anyOf": [
@@ -2020,6 +2041,9 @@
                 "type": "string"
               },
               {
+                "$ref": "#/components/schemas/ExprBinding"
+              },
+              {
                 "type": "null"
               }
             ],
@@ -2027,9 +2051,16 @@
             "title": "Compareperiod"
           },
           "dataSourceId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "",
-            "title": "Datasourceid",
-            "type": "string"
+            "title": "Datasourceid"
           },
           "encodings": {
             "anyOf": [
@@ -2081,24 +2112,52 @@
             "title": "Title"
           },
           "valueField": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "",
-            "title": "Valuefield",
-            "type": "string"
+            "title": "Valuefield"
           },
           "xAxisType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "category",
-            "title": "Xaxistype",
-            "type": "string"
+            "title": "Xaxistype"
           },
           "yAxisFormat": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "",
-            "title": "Yaxisformat",
-            "type": "string"
+            "title": "Yaxisformat"
           },
           "yAxisType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "value",
-            "title": "Yaxistype",
-            "type": "string"
+            "title": "Yaxistype"
           },
           "yAxisUnit": {
             "anyOf": [
@@ -3000,9 +3059,16 @@
         "additionalProperties": true,
         "properties": {
           "dataSourceId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "",
-            "title": "Datasourceid",
-            "type": "string"
+            "title": "Datasourceid"
           },
           "showDownload": {
             "anyOf": [
@@ -3479,9 +3545,16 @@
             "type": "array"
           },
           "side": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "right",
-            "title": "Side",
-            "type": "string"
+            "title": "Side"
           },
           "title": {
             "anyOf": [
@@ -4285,9 +4358,16 @@
         "additionalProperties": true,
         "properties": {
           "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "",
-            "title": "Field",
-            "type": "string"
+            "title": "Field"
           },
           "label": {
             "anyOf": [
@@ -4309,9 +4389,16 @@
         "additionalProperties": true,
         "properties": {
           "dataSourceId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "",
-            "title": "Datasourceid",
-            "type": "string"
+            "title": "Datasourceid"
           },
           "fields": {
             "items": {
@@ -4327,6 +4414,9 @@
                 "type": "string"
               },
               {
+                "$ref": "#/components/schemas/ExprBinding"
+              },
+              {
                 "type": "null"
               }
             ],
@@ -4334,14 +4424,28 @@
             "title": "Geometrytype"
           },
           "mobile": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": false,
-            "title": "Mobile",
-            "type": "boolean"
+            "title": "Mobile"
           },
           "showMyEntries": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": false,
-            "title": "Showmyentries",
-            "type": "boolean"
+            "title": "Showmyentries"
           },
           "submitLabel": {
             "anyOf": [
@@ -4405,14 +4509,28 @@
             "title": "Limit"
           },
           "tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "",
-            "title": "Tag",
-            "type": "string"
+            "title": "Tag"
           },
           "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "",
-            "title": "Type",
-            "type": "string"
+            "title": "Type"
           }
         },
         "title": "GalleryWidgetProps",
@@ -4926,9 +5044,16 @@
         "additionalProperties": true,
         "properties": {
           "align": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "left",
-            "title": "Align",
-            "type": "string"
+            "title": "Align"
           },
           "backgroundImageUrl": {
             "anyOf": [
@@ -5082,14 +5207,24 @@
         "additionalProperties": true,
         "properties": {
           "agg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "count",
-            "title": "Agg",
-            "type": "string"
+            "title": "Agg"
           },
           "criticalWhen": {
             "anyOf": [
               {
                 "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
               },
               {
                 "type": "null"
@@ -5099,14 +5234,28 @@
             "title": "Criticalwhen"
           },
           "dataSourceId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "",
-            "title": "Datasourceid",
-            "type": "string"
+            "title": "Datasourceid"
           },
           "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "",
-            "title": "Field",
-            "type": "string"
+            "title": "Field"
           },
           "label": {
             "anyOf": [
@@ -5124,6 +5273,9 @@
             "anyOf": [
               {
                 "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
               },
               {
                 "type": "null"
@@ -5148,6 +5300,9 @@
             "anyOf": [
               {
                 "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
               },
               {
                 "type": "null"
@@ -6147,14 +6302,28 @@
         "additionalProperties": true,
         "properties": {
           "dataSourceId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "",
-            "title": "Datasourceid",
-            "type": "string"
+            "title": "Datasourceid"
           },
           "titleField": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "",
-            "title": "Titlefield",
-            "type": "string"
+            "title": "Titlefield"
           }
         },
         "title": "ListWidgetProps",
@@ -7036,9 +7205,16 @@
             "title": "Title"
           },
           "wide": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": false,
-            "title": "Wide",
-            "type": "boolean"
+            "title": "Wide"
           }
         },
         "title": "ModalWidgetProps",
@@ -7090,9 +7266,16 @@
         "additionalProperties": true,
         "properties": {
           "direction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "horizontal",
-            "title": "Direction",
-            "type": "string"
+            "title": "Direction"
           }
         },
         "title": "NavWidgetProps",
@@ -7770,9 +7953,16 @@
         "additionalProperties": true,
         "properties": {
           "dataSourceId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "",
-            "title": "Datasourceid",
-            "type": "string"
+            "title": "Datasourceid"
           },
           "encodings": {
             "additionalProperties": true,
@@ -9535,14 +9725,28 @@
         "additionalProperties": true,
         "properties": {
           "dataSourceId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "",
-            "title": "Datasourceid",
-            "type": "string"
+            "title": "Datasourceid"
           },
           "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "",
-            "title": "Field",
-            "type": "string"
+            "title": "Field"
           },
           "label": {
             "anyOf": [
@@ -9744,14 +9948,28 @@
             "type": "array"
           },
           "leftStyle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "",
-            "title": "Leftstyle",
-            "type": "string"
+            "title": "Leftstyle"
           },
           "rightStyle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "",
-            "title": "Rightstyle",
-            "type": "string"
+            "title": "Rightstyle"
           },
           "zoom": {
             "anyOf": [
@@ -9791,9 +10009,16 @@
             "type": "array"
           },
           "dataSourceId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "",
-            "title": "Datasourceid",
-            "type": "string"
+            "title": "Datasourceid"
           },
           "pageSize": {
             "anyOf": [
@@ -9918,9 +10143,16 @@
         "additionalProperties": true,
         "properties": {
           "dataSourceId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "",
-            "title": "Datasourceid",
-            "type": "string"
+            "title": "Datasourceid"
           },
           "text": {
             "anyOf": [
@@ -9975,6 +10207,9 @@
                 "type": "string"
               },
               {
+                "$ref": "#/components/schemas/ExprBinding"
+              },
+              {
                 "type": "null"
               }
             ],
@@ -10009,6 +10244,9 @@
             "anyOf": [
               {
                 "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
               },
               {
                 "type": "null"
@@ -10576,9 +10814,16 @@
             "title": "Label"
           },
           "variableId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
             "default": "",
-            "title": "Variableid",
-            "type": "string"
+            "title": "Variableid"
           }
         },
         "title": "VariableInputWidgetProps",
