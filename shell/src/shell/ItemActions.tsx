@@ -14,7 +14,7 @@ import "../i18n/domains/misc";
 
 type MenuState = "closed" | "delete" | "publish";
 
-const REFERENCING_KINDS = new Set(["map", "app", "dashboard"]);
+const REFERENCING_KINDS = new Set(["map", "app", "dashboard", "site"]);
 
 export function ItemActions({ item, onDeleted }: { item: Item; onDeleted?: () => void }) {
   const navigate = useNavigate();

@@ -139,9 +139,11 @@ export const miscEn: Record<keyof typeof misc, string> = {
   "publish.title": "Publish",
   "publish.privateCollections":
     "This item reads collections that are not public: an anonymous visitor would see the item without its data.",
-  "publish.itemOnly": "Publish without collections",
-  "publish.withCollections": "Publish collections too",
-  "publish.collectionsFailed": "Failed to publish the collections.",
+  "publish.privateMaps":
+    "This item shows maps that are not published: an anonymous visitor would not see them.",
+  "publish.itemOnly": "Publish without dependencies",
+  "publish.withDependencies": "Publish dependencies too",
+  "publish.collectionsFailed": "Failed to publish the dependencies.",
   "configHistory.heading": "History",
   "configHistory.loadError": "Unable to load version history.",
   "configHistory.restoreError": "Unable to restore this version.",

@@ -6,6 +6,7 @@ import {
   hasInlineMapSettings,
   inlineMapConfig,
   legendLayersOf,
+  mapItemIdsOf,
 } from "./mapWidgetConfig";
 
 const vector = (id: string, collectionId: string): MapLayer =>
@@ -48,4 +49,15 @@ describe("config du widget carte (D13)", () => {
     const items = [{ id: "w", widget: "map", x: 0, y: 0, w: 1, h: 1, props: { mapItemId: "m1" } }];
     expect(legendLayersOf(items as never, { m1: base }).map((l) => l.id)).toEqual(["a", "b"]);
   });
+});
+
+test("mapItemIdsOf suit pages et widgets imbriqués, sans doublon", () => {
+  const map = (id: string, ref: unknown) => ({ id, widget: "map", props: { mapItemId: ref } });
+  const config = {
+    layout: {
+      items: [map("a", "m1"), { id: "modal", widget: "modal", props: { items: [map("b", "m2")] } }],
+    },
+    pages: [{ layout: { items: [map("c", "m1"), map("d", ""), map("e", 3)] } }],
+  };
+  expect(mapItemIdsOf(config)).toEqual(["m1", "m2"]);
 });

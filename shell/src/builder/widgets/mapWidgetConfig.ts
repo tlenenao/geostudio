@@ -62,3 +62,20 @@ export function legendLayersOf(
     })
     .filter((layer) => layer.visible);
 }
+
+/** Ids des items carte référencés (`props.mapItemId`) par les widgets carte d'une config,
+ *  pages et widgets imbriqués compris, sans doublon — miroir de `map_item_ids`
+ *  (core/app/configs/map_widgets.py). */
+export function mapItemIdsOf(node: unknown, found: string[] = []): string[] {
+  if (Array.isArray(node)) {
+    node.forEach((child) => mapItemIdsOf(child, found));
+  } else if (node && typeof node === "object") {
+    const obj = node as Record<string, unknown>;
+    const ref = (obj.props as Record<string, unknown> | undefined)?.mapItemId;
+    if (obj.widget === "map" && typeof ref === "string" && ref && !found.includes(ref)) {
+      found.push(ref);
+    }
+    Object.values(obj).forEach((child) => mapItemIdsOf(child, found));
+  }
+  return found;
+}

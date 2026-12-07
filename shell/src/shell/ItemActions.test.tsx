@@ -168,11 +168,84 @@ test("publier une app qui lit une collection privée propose de la publier aussi
   const dialog = await screen.findByRole("dialog");
   expect(await within(dialog).findByText("coll-1")).toBeInTheDocument();
   await userEvent.click(
-    within(dialog).getByRole("button", { name: "Publier aussi les collections" }),
+    within(dialog).getByRole("button", { name: "Publier aussi les dépendances" }),
   );
   await waitFor(() => expect(patched).toEqual({ isPublished: true }));
   expect(puts).toEqual([{ public: true, groups: [] }]);
 });
+
+// C1/REV-472 (revue finale v0.5-F) : la carte référencée par un widget (D13) n'est
+// lisible en anonyme que publiée ; le dialogue la propose avec les collections
+// de ses couches. Un site passe aussi par le dialogue.
+test.each(["app", "site"] as const)(
+  "publier un %s propose aussi sa carte référencée et les collections de la carte",
+  async (resourceType) => {
+    const patched: Record<string, unknown> = {};
+    const puts: unknown[] = [];
+    server.use(
+      http.get("https://core.test/v1/configs/by-item/7", () =>
+        HttpResponse.json({
+          version: 1,
+          config: {
+            kind: resourceType,
+            dataSources: [],
+            layout: {
+              type: "grid",
+              items: [
+                { id: "w", widget: "map", x: 0, y: 0, w: 4, h: 4, props: { mapItemId: "m-1" } },
+              ],
+            },
+          },
+        }),
+      ),
+      http.get("https://core.test/v1/configs/by-item/m-1", () =>
+        HttpResponse.json({
+          version: 1,
+          config: {
+            kind: "map",
+            map: {
+              basemap: { style: "s" },
+              view: { center: [0, 0], zoom: 2 },
+              layers: [
+                { id: "l", title: "L", kind: "vector", visible: true, collectionId: "coll-2" },
+              ],
+            },
+          },
+        }),
+      ),
+      http.get("https://core.test/v1/items/m-1", () =>
+        HttpResponse.json({ ...item, pk: "m-1", resourceType: "map", title: "Carte des écoles" }),
+      ),
+      http.get("https://core.test/v1/collections/coll-2/sharing", () =>
+        HttpResponse.json({ public: false, groups: [] }),
+      ),
+      http.put("https://core.test/v1/collections/coll-2/sharing", async ({ request }) => {
+        puts.push(await request.json());
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.patch("https://core.test/v1/items/:pk", async ({ request, params }) => {
+        patched[String(params.pk)] = await request.json();
+        return HttpResponse.json({ ...item, isPublished: true });
+      }),
+    );
+    render(
+      <Harness>
+        <ItemActions item={{ ...item, resourceType }} />
+      </Harness>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: /actions/i }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Publier" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("Carte des écoles")).toBeInTheDocument();
+    expect(await within(dialog).findByText("coll-2")).toBeInTheDocument();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Publier aussi les dépendances" }),
+    );
+    await waitFor(() => expect(patched["7"]).toEqual({ isPublished: true }));
+    expect(patched["m-1"]).toEqual({ isPublished: true });
+    expect(puts).toEqual([{ public: true, groups: [] }]);
+  },
+);
 
 // Revue finale SP-17b (I3) : la création d'un ReportSchedule est refusée en
 // 403 par le cœur quand la capacité export est coupée — l'entrée du menu suit

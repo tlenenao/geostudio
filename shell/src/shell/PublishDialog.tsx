@@ -6,13 +6,15 @@ import type { Item } from "../api/types";
 import { Button } from "../ui/kit/Button";
 import { Dialog } from "../ui/kit/Dialog";
 import { t } from "../i18n";
-import { useReferencedCollectionIds } from "./referencedCollections";
+import { useReferencedCollectionIds, useReferencedMapIds } from "./referencedCollections";
 import { LoadingState } from "../ui/kit/LoadingState";
 import "../i18n/domains/misc";
 
 // j03-012 : publier une carte/app ne publie pas les collections qu'elle lit —
 // un anonyme verrait la config mais des données vides. Le dialogue liste les
 // collections encore non publiques et propose de les publier avec l'item.
+// C1/REV-472 : idem pour les cartes référencées par un widget carte (D13) — une
+// carte non publiée reste illisible pour le public, jamais lue via l'app.
 export function PublishDialog({
   item,
   open,
@@ -47,17 +49,30 @@ export function PublishDialog({
       return rows.filter((r) => r !== null && !r.sharing.public);
     },
   });
+  const mapIds = useReferencedMapIds(item, open);
+  const mapCheck = useQuery({
+    queryKey: ["publish-check-maps", item.pk, mapIds],
+    enabled: open && mapIds.length > 0,
+    queryFn: async () => {
+      const maps = await Promise.all(mapIds.map((pk) => client.getItem(pk).catch(() => null)));
+      return maps.filter((m): m is Item => m !== null && !m.isPublished);
+    },
+  });
   const privates = check.data ?? [];
+  const privateMaps = mapCheck.data ?? [];
+  const hasDependencies = privates.length > 0 || privateMaps.length > 0;
 
   async function publishWithCollections() {
     setFailed(false);
     try {
-      await Promise.all(
-        privates.map((row) =>
+      await Promise.all([
+        ...privates.map((row) =>
           client.setCollectionSharing(row!.id, { ...row!.sharing, public: true }),
         ),
-      );
+        ...privateMaps.map((m) => client.updateItem(m.pk, { isPublished: true })),
+      ]);
       void queryClient.invalidateQueries({ queryKey: ["collection-sharing"] });
+      void queryClient.invalidateQueries({ queryKey: ["items"] });
       onPublish();
     } catch {
       setFailed(true);
@@ -71,7 +86,17 @@ export function PublishDialog({
       title={t("publish.title")}
       returnFocusRef={returnFocusRef}
     >
-      {check.isLoading && <LoadingState />}
+      {(check.isLoading || mapCheck.isLoading) && <LoadingState />}
+      {privateMaps.length > 0 && (
+        <div className="mb-4 text-sm text-ink-2">
+          <p>{t("publish.privateMaps")}</p>
+          <ul className="list-disc pl-5">
+            {privateMaps.map((m) => (
+              <li key={m.pk}>{m.title}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {privates.length > 0 && (
         <div className="mb-4 text-sm text-ink-2">
           <p>{t("publish.privateCollections")}</p>
@@ -93,21 +118,21 @@ export function PublishDialog({
         </Button>
         <Button
           type="button"
-          variant={privates.length > 0 ? "outline" : "default"}
+          variant={hasDependencies ? "outline" : "default"}
           size="sm"
-          disabled={pending || check.isLoading}
+          disabled={pending || check.isLoading || mapCheck.isLoading}
           onClick={onPublish}
         >
-          {privates.length > 0 ? t("publish.itemOnly") : t("actions.publish")}
+          {hasDependencies ? t("publish.itemOnly") : t("actions.publish")}
         </Button>
-        {privates.length > 0 && (
+        {hasDependencies && (
           <Button
             type="button"
             size="sm"
             disabled={pending}
             onClick={() => void publishWithCollections()}
           >
-            {t("publish.withCollections")}
+            {t("publish.withDependencies")}
           </Button>
         )}
       </div>
