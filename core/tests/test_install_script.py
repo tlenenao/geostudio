@@ -441,6 +441,56 @@ def test_install_prompt_defaults_to_the_existing_core_etl_choice():
     assert 'confirm "Moteur de pipelines no-code désactivé' in body
 
 
+_LLM = {
+    "INSTALL_LLM_PROVIDER": "openai",
+    "INSTALL_LLM_API_URL": "https://user@llm.example.org:8443/v1",
+    "INSTALL_LLM_API_KEY": "sk-test-secret",
+    "INSTALL_LLM_MODEL": "gpt-test",
+}
+
+
+def test_install_writes_the_llm_provider_with_its_egress_allowlist(install_workdir, fake_bin_path):
+    result, log = _run_install(install_workdir, fake_bin_path, extra_env=_LLM)
+
+    assert result.returncode == 0, result.stderr
+    lines = (install_workdir / ".env").read_text().splitlines()
+    assert "CORE_LLM_PROVIDER=openai" in lines
+    assert "CORE_LLM_API_URL=https://user@llm.example.org:8443/v1" in lines
+    assert "CORE_LLM_API_KEY=sk-test-secret" in lines
+    assert "CORE_LLM_MODEL=gpt-test" in lines
+    assert "CORE_LLM_EGRESS_ALLOWLIST=llm.example.org" in lines  # hôte seul (egress_guard)
+    assert "sk-test-secret" not in result.stdout + result.stderr + log
+
+
+def test_install_leaves_the_llm_off_by_default_and_keeps_an_existing_choice(
+    install_workdir, fake_bin_path
+):
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "CORE_LLM_PROVIDER=" in (install_workdir / ".env").read_text().splitlines()
+
+    _run_install(install_workdir, fake_bin_path, extra_env=_LLM)
+    result, _ = _run_install(install_workdir, fake_bin_path)  # relance sans variable
+    assert result.returncode == 0, result.stderr
+    assert "CORE_LLM_PROVIDER=openai" in (install_workdir / ".env").read_text().splitlines()
+
+
+def test_install_fails_loudly_on_an_incomplete_or_unknown_llm_provider(
+    install_workdir, fake_bin_path
+):
+    result, _ = _run_install(
+        install_workdir, fake_bin_path, extra_env={"INSTALL_LLM_PROVIDER": "openai"}
+    )
+    assert result.returncode != 0
+    assert "INSTALL_LLM_API_URL" in result.stderr
+
+    result, _ = _run_install(
+        install_workdir, fake_bin_path, extra_env={"INSTALL_LLM_PROVIDER": "bogus"}
+    )
+    assert result.returncode != 0
+    assert "INSTALL_LLM_PROVIDER inconnu" in result.stderr
+
+
 def test_install_refreshes_the_shell_client_redirect_uris_every_run(install_workdir, fake_bin_path):
     """§1.5 de la spec 2026-09-19 : le realm Keycloak n'est importé qu'une
     seule fois par Keycloak lui-même (`--import-realm` n'écrase jamais un

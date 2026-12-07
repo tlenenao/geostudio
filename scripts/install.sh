@@ -445,6 +445,61 @@ prompt_etl_engine() {
 
 prompt_etl_engine
 
+prompt_llm_provider() {
+  # D7 (v0.5-F) : le copilote IA reste éteint (CORE_LLM_PROVIDER vide) tant qu'aucun fournisseur
+  # n'est déclaré. INSTALL_LLM_PROVIDER=none|openai (+ INSTALL_LLM_API_URL/_API_KEY/_MODEL) ;
+  # « openai » = toute API compatible OpenAI (Mistral, vLLM, Ollama…), d'où l'URL obligatoire.
+  # Sans variable : on garde la configuration déjà dans .env ; sinon question (INSTALL_YES=1 : éteint).
+  echo ""
+  local provider="${INSTALL_LLM_PROVIDER:-}"
+  local url="${INSTALL_LLM_API_URL:-}" key="${INSTALL_LLM_API_KEY:-}" model="${INSTALL_LLM_MODEL:-}"
+  if [ -z "$provider" ]; then
+    provider="$(env_value CORE_LLM_PROVIDER)"
+    if [ -n "$provider" ]; then
+      echo "Copilote IA : fournisseur ${provider} conservé."
+      return 0
+    fi
+    if [ "${INSTALL_YES:-0}" != "1" ] && confirm "Activer le copilote IA (API compatible OpenAI : URL, clé, modèle) ?"; then
+      provider=openai
+      read -r -p "URL de l'API (ex. https://api.mistral.ai/v1) : " url
+      read -r -s -p "Clé d'API (saisie masquée) : " key
+      echo ""
+      read -r -p "Modèle : " model
+    else
+      provider=none
+    fi
+  fi
+  case "$provider" in
+    none)
+      set_env_var CORE_LLM_PROVIDER ""
+      echo "Copilote IA désactivé (réactivable : CORE_LLM_* dans .env)."
+      ;;
+    openai)
+      if [ -z "$url" ] || [ -z "$model" ]; then
+        echo "✗ INSTALL_LLM_API_URL et INSTALL_LLM_MODEL sont requis avec INSTALL_LLM_PROVIDER=openai." >&2
+        exit 1
+      fi
+      # La garde d'egress compare le nom d'hôte seul (sans schéma, identifiants, port ni chemin).
+      local host="${url#*://}"
+      host="${host%%/*}"
+      host="${host##*@}"
+      host="${host%%:*}"
+      set_env_var CORE_LLM_PROVIDER openai
+      set_env_var CORE_LLM_API_URL "$url"
+      set_env_var CORE_LLM_API_KEY "$key"
+      set_env_var CORE_LLM_MODEL "$model"
+      set_env_var CORE_LLM_EGRESS_ALLOWLIST "$host"
+      echo "✓ Copilote IA : ${model} via ${host}"
+      ;;
+    *)
+      echo "✗ INSTALL_LLM_PROVIDER inconnu : ${provider} (attendu : none ou openai)." >&2
+      exit 1
+      ;;
+  esac
+}
+
+prompt_llm_provider
+
 configure_s3_public_host() {
   # REV-315 : en production MinIO n'a aucun port hôte ; exports asynchrones,
   # app-exports et tilesets sont servis par liens présignés, qui exigent un
