@@ -661,7 +661,8 @@ prompt_alert_webhook() {
     echo "✗ Un webhook d'alerte est requis (INSTALL_ALERT_WEBHOOK_URL), ou INSTALL_NO_ALERT_WEBHOOK=1 pour y renoncer explicitement." >&2
     exit 1
   fi
-  case "$url" in
+  case "${url,,}" in
+    *changeme*) echo "✗ Webhook d'alerte : valeur d'exemple (vault.yml.example) à remplacer : ${url}" >&2; exit 1 ;;
     https://*|http://*) ;;
     *) echo "✗ Webhook d'alerte invalide (http(s):// attendu) : ${url}" >&2; exit 1 ;;
   esac

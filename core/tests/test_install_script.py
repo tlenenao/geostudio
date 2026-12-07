@@ -1164,6 +1164,18 @@ def test_install_rerun_drops_a_kept_compose_file_that_no_longer_exists(
     assert "gone.yml" not in compose_file
 
 
+def test_install_refuses_the_example_webhook_of_the_ansible_vault(install_workdir, fake_bin_path):
+    """Revue finale OPS M2 : vault.yml.example recopié tel quel publierait les alertes sur un
+    sujet ntfy public."""
+    result, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"INSTALL_ALERT_WEBHOOK_URL": "https://ntfy.sh/CHANGEME-geostudio-alertes"},
+    )
+    assert result.returncode == 1
+    assert "valeur d'exemple" in result.stderr
+
+
 def test_install_keeps_a_distinct_grafana_webhook(install_workdir, fake_bin_path):
     """Revue T9 : un webhook Grafana réglé à la main (≠ celui de la sauvegarde) n'est pas écrasé."""
     env = install_workdir / ".env"
