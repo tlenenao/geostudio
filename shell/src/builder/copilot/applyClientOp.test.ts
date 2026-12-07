@@ -51,6 +51,20 @@ describe("applyClientOp", () => {
     expect(config.layout.items).toHaveLength(0);
   });
 
+  it("updateWidgetProps arrondit un entier et refuse une valeur non numérique (suivi revue t12)", () => {
+    const base = applyClientOp(
+      { op: "addWidget", args: { type: "gallery" } },
+      emptyConfig(),
+      "page-1",
+    );
+    const id = base.layout.items[0].id;
+    const upd = (props: Record<string, unknown>) =>
+      applyClientOp({ op: "updateWidgetProps", args: { widgetId: id, props } }, base, "page-1")
+        .layout.items[0].props;
+    expect(upd({ limit: 2.5, columns: "4" })).toMatchObject({ limit: 3, columns: 4 });
+    expect(upd({ limit: "abc", columns: NaN })).toMatchObject({ limit: 12, columns: 3 });
+  });
+
   it("updateWidgetProps merges only keys present in configSchema, coerced by type", () => {
     let config = applyClientOp(
       { op: "addWidget", args: { type: "indicator" } },
