@@ -25,6 +25,7 @@ Une lettre de REV se ferme dans l'un de ces trois cas, et seulement ceux-là : (
 6. `run.sh admin-tools` : spec `j09c/admin-tools-traefik.spec.ts` derrière Traefik.
 7. `run.sh plans` : plans d'index sur Postgres réel (sans `SEQSCAN` ni `INCONCLUSIF` ; une base < 1000 lignes est inconclusive, la peupler d'abord).
 8. `run.sh measure` : tri PK 10^6 et mémoire du `GROUP BY` DuckDB.
+   `run.sh measure-pipeline` : pipeline de 10^6 lignes dans un conteneur `etl-worker` jetable (mêmes bornes mémoire que la prod ; `--preset mini` pour le préréglage mini).
 9. `run.sh rebuild-images` : titiler et otel-lgtm reconstruits.
 10. `run.sh smoke` : `scripts/ci/stack-smoke.sh`, sur une stack remontée en mock.
 11. `run.sh restore-oidc` : **destructif** (`down -v`) : sauvegarde, restauration puis reconnexion OIDC (REV-164). Ne jamais le lancer sur une stack à conserver.

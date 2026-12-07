@@ -26,6 +26,7 @@ def test_run_sh_lists_expected_stages() -> None:
         "rebuild-images",
         "plans",
         "measure",
+        "measure-pipeline",
         "admin-tools",
         "report",
     ]
