@@ -8,6 +8,7 @@ import { loadRuntimeConfig } from "./config";
 import { ConfigProvider } from "./ConfigContext";
 import { AuthProvider } from "./auth/AuthProvider";
 import { useAuth } from "./auth/useAuth";
+import { useClearCacheOnUserChange } from "./auth/useClearCacheOnUserChange";
 import { buildExportAwareToken, readExportToken } from "./auth/exportAwareToken";
 import { createItemClient } from "./api/itemClient";
 import { ItemClientProvider } from "./api/ItemClientProvider";
@@ -40,7 +41,8 @@ export const queryClient = new QueryClient({ defaultOptions: { queries: { retry:
 const router = createAppRouter();
 
 function AppShell() {
-  const { getAccessToken, renewToken, signIn } = useAuth();
+  const { getAccessToken, renewToken, signIn, username } = useAuth();
+  useClearCacheOnUserChange(queryClient, username);
   const client = useMemo(
     () =>
       createItemClient({
