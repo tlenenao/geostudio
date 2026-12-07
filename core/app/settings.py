@@ -17,7 +17,12 @@ from pydantic import (
     PositiveInt,
     field_validator,
 )
-from pydantic_settings import BaseSettings, EnvSettingsSource, SettingsConfigDict
+from pydantic_settings import (
+    BaseSettings,
+    EnvSettingsSource,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+)
 
 _MIB = 1024 * 1024
 _GIB = 1024 * _MIB
@@ -231,9 +236,14 @@ class Settings(BaseSettings):
     core_alerts_egress_allowlist: str = ""
 
     @classmethod
-    def settings_customise_sources(  # type: ignore[no-untyped-def]
-        cls, settings_cls, init_settings, env_settings, dotenv_settings, file_secret_settings
-    ):
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
         keep = _KeepEmptySource(settings_cls, env_ignore_empty=False)
         return (init_settings, keep, env_settings, dotenv_settings, file_secret_settings)
 
