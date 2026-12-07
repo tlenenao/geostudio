@@ -14,7 +14,6 @@ from app.copilot.llm_provider import FakeLLMProvider, LLMTurn, ToolCall
 from app.db import init_db, make_engine, make_session_factory, request_scoped_session
 from app.main import create_app
 from app.tenants.repository import get_or_create_default_tenant
-from app.users.repository import get_or_create_user
 
 # NOTE (deviation from the brief's Step 1, documented in task-5-report.md):
 # routes.py's `copilot_turn` constructs `McpLoopbackSession(body.mcpToken)`
@@ -47,24 +46,10 @@ def _make_copilot_app(core_db, monkeypatch):
     # Tenant par défaut persisté une fois pour toutes : une requête en lecture rollback sa session
     # et ne le conserve jamais, donc deux requêtes concurrentes se disputaient son insert (course
     # observée en CI sur test_synchronous_provider_call_does_not_block_the_event_loop).
-    # Utilisateur (et rôles) persistés comme sur une instance réelle : sinon la requête du copilote
-    # les insère dans sa transaction, laissée ouverte pendant le tour, et l'outil MCP en loopback
-    # (autre connexion, même identité mock) bloque sur le même INSERT jusqu'au budget de 30 s
-    # (504). Défaut de production signalé au rapport T11 (premier appel d'un nouvel utilisateur =
-    # tour copilote avec appel d'outil).
+    # Utilisateur volontairement NON persisté : le premier tour d'un utilisateur neuf le crée
+    # (D1, test_first_turn_of_a_new_user_with_a_tool_call_does_not_deadlock).
     with Session() as seed_session:
-        tenant = get_or_create_default_tenant(seed_session)
-        get_or_create_user(
-            seed_session,
-            tenant_id=tenant.id,
-            oidc_sub="mock-sub",
-            username="mockuser",
-            email=None,
-            first_name="Mock",
-            last_name="User",
-            bootstrap_admin=True,
-            bootstrap_analyst=True,
-        )
+        get_or_create_default_tenant(seed_session)
         seed_session.commit()
     app = create_app()
 
@@ -300,6 +285,31 @@ def test_allowlisted_mcp_tool_call_is_executed_via_loopback(client, monkeypatch)
         },
     )
     assert resp.status_code == 200
+    assert resp.json() == {"reply": "Voici tes items.", "clientOps": []}
+
+
+def test_first_turn_of_a_new_user_with_a_tool_call_does_not_deadlock(client, monkeypatch):
+    """D1 : la requête du copilote crée l'utilisateur (JIT) ; si sa transaction reste ouverte
+    pendant le tour, l'outil MCP en loopback (autre connexion, même identité) bloque sur le même
+    INSERT users jusqu'à l'échéance du tour (504)."""
+    import app.copilot.routes as routes_module
+
+    monkeypatch.setattr(routes_module, "TURN_TIMEOUT_SECONDS", 5)
+    monkeypatch.setattr(
+        routes_module,
+        "get_llm_provider",
+        lambda: FakeLLMProvider(
+            responses=[
+                LLMTurn(text="", tool_calls=[ToolCall(id="1", name="list_items", arguments={})]),
+                LLMTurn(text="Voici tes items."),
+            ]
+        ),
+    )
+    resp = client.post(
+        "/v1/copilot/turn",
+        json={"message": "liste mes items", "history": [], "mcpToken": "x", "currentConfig": {}},
+    )
+    assert resp.status_code == 200, resp.text
     assert resp.json() == {"reply": "Voici tes items.", "clientOps": []}
 
 

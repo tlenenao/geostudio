@@ -318,6 +318,8 @@ async def _run_turn(
             provider = await anyio.to_thread.run_sync(
                 governance.resolve_provider, session, tenant_id, get_llm_provider
             )
+            # D1 : aucune transaction ouverte pendant l'appel LLM ni les outils en loopback.
+            await anyio.to_thread.run_sync(session.commit)
     except governance.LlmQuotaExceeded as exc:
         raise ApiError(
             429,
@@ -354,8 +356,10 @@ async def _run_turn(
                 await anyio.to_thread.run_sync(
                     governance.record_usage, session, tenant_id, user_id, request.surface, turn
                 )
+                await anyio.to_thread.run_sync(session.commit)  # D1 : avant les outils
             except Exception:
                 logger.exception("llm usage record failed")
+                await anyio.to_thread.run_sync(session.rollback)
         if not turn.tool_calls:
             return CopilotTurnResponse(reply=turn.text, clientOps=[])
 
@@ -496,6 +500,10 @@ async def copilot_turn(
             "Le jeton MCP ne correspond pas à l'utilisateur authentifié.",
         )
 
+    # D1 : get_current_user a pu créer l'utilisateur (JIT) dans cette transaction ; laissée ouverte
+    # pendant le tour, l'outil MCP en loopback (autre connexion, même identité) bloquerait sur le
+    # même INSERT users jusqu'au 504. La valider avant toute boucle LLM ou appel d'outil.
+    await anyio.to_thread.run_sync(session.commit)
     mcp_session = McpLoopbackSession(body.mcpToken)
     turn_id = uuid.uuid4().hex
     mcp_session.turn_id = turn_id
