@@ -1604,7 +1604,7 @@ def test_install_fails_when_the_sync_client_secret_rotation_fails(install_workdi
     ("url", "host"),
     [
         ("https://LLM.Example.org/v1", "llm.example.org"),
-        ("https://[::1]:8080/v1", "[::1]"),
+        ("https://[::1]:8080/v1", "::1"),
         ("https://llm.example.org?x=1", "llm.example.org"),
         ("https://u:p@llm.example.org#frag", "llm.example.org"),
     ],

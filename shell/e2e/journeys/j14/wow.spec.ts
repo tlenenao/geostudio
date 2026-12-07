@@ -8,7 +8,9 @@ import { apiFor, go, meId, mkGroup, openAs, TAG, type Api } from "../j13/helpers
 test.setTimeout(180_000);
 
 let creator: Api, reader: Api;
+// Uniquement ce que le test a créé (le jeu d'exemple déjà chargé avant lui n'est pas supprimé).
 const created: string[] = [];
+let groupId = "";
 
 test.beforeAll(async () => {
   [creator, reader] = await Promise.all([apiFor("creator"), apiFor("reader")]);
@@ -16,6 +18,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   for (const pk of created) await creator.send("DELETE", `/v1/items/${pk}`);
+  if (groupId) await creator.send("DELETE", `/v1/groups/${groupId}`);
 });
 
 test("j14 : app dérivée d'un exemple, partagée, lue sur mobile en 15 clics au plus", async ({
@@ -28,15 +31,18 @@ test("j14 : app dérivée d'un exemple, partagée, lue sur mobile en 15 clics au
     await locator.click();
   };
   const groupName = `${TAG}-wow-g`;
-  await mkGroup(creator, groupName, [await meId(reader)]);
+  groupId = await mkGroup(creator, groupName, [await meId(reader)]);
 
   await openAs(page, "creator");
   await step(page.getByRole("link", { name: "Créer", exact: true }).first());
   // Le jeu d'exemple « Chantiers » : « Charger » (premier chargement) ou « Ouvrir » (déjà chargé).
   const sample = page.locator("li", { hasText: "Chantiers" });
-  await step(sample.getByRole("button", { name: /Charger|Ouvrir/ }));
+  const sampleButton = sample.getByRole("button", { name: /Charger|Ouvrir/ });
+  const loadedByTest = /Charger/.test((await sampleButton.textContent()) ?? "");
+  await step(sampleButton);
   await expect(page).toHaveURL(/\/maps\/[^/]+$/);
-  created.push(page.url().split("/maps/")[1]!);
+  const mapPk = page.url().split("/maps/")[1]!;
+  if (loadedByTest) created.push(mapPk);
 
   await step(
     page.getByRole("button", { name: "Créer un tableau de bord à partir de cette carte" }),
@@ -66,6 +72,9 @@ test("j14 : app dérivée d'un exemple, partagée, lue sur mobile en 15 clics au
     await go(mobile, `/apps/${dashPk}`);
     await expect(mobile.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(mobile.getByRole("button", { name: "Retour" })).toBeVisible();
+    // Propagation : la carte source est lisible par le Lecteur, et l'app affiche du contenu.
+    expect((await reader.get(`/v1/items/${mapPk}`)).status).toBe(200);
+    await expect(mobile.locator("main").getByText(/\S/).nth(1)).toBeVisible();
   } finally {
     await ctx.close();
   }

@@ -446,13 +446,13 @@ prompt_etl_engine() {
 prompt_etl_engine
 
 # Nom d'hôte seul d'une URL (sans schéma, identifiants, port, chemin, `?`/`#`), en minuscules,
-# IPv6 entre crochets conservé : la garde d'egress compare `hostname` en minuscules.
+# IPv6 sans crochets (`::1`) : la garde d'egress compare `parsed.hostname`, en minuscules.
 url_host() {
   local h="${1#*://}"
   h="${h%%[/?#]*}"
   h="${h##*@}"
   case "$h" in
-    \[*\]*) h="${h%%\]*}]" ;;
+    \[*\]*) h="${h#\[}"; h="${h%%\]*}" ;;
     *) h="${h%%:*}" ;;
   esac
   printf '%s' "$h" | tr '[:upper:]' '[:lower:]'

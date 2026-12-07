@@ -1086,7 +1086,10 @@ export async function mockFormApp(page: Page) {
  * V11 (parcours « wow ») : routes du parcours de démarrage (`app.starter`), du partage et de
  * la lecture d'un tableau de bord dérivé. À appeler APRÈS `mockCore` (dernière route gagnante).
  */
-export async function mockWowStarter(page: Page, opts: { shared?: { value: boolean } } = {}) {
+export async function mockWowStarter(
+  page: Page,
+  opts: { shared?: { value: boolean }; propagated?: { count: number } } = {},
+) {
   const MAP_ITEM = {
     pk: "map-chantiers",
     resourceType: "map",
@@ -1153,14 +1156,19 @@ export async function mockWowStarter(page: Page, opts: { shared?: { value: boole
   await page.route("https://core.test/v1/items/map-chantiers/derived-dashboard", (r) =>
     r.fulfill({ status: 201, json: { itemId: "dash-wow", kind: "dashboard" } }),
   );
-  await page.route("https://core.test/v1/items/dash-wow/sharing/propagate", (r) =>
-    r.fulfill({
+  await page.route("https://core.test/v1/templates/*/instances", (r) =>
+    r.fulfill({ status: 201, json: { itemId: "dash-wow", kind: "dashboard" } }),
+  );
+  // Rapport non vide : la carte est partagée, une collection ne l'est pas (affiché à l'écran).
+  await page.route("https://core.test/v1/items/dash-wow/sharing/propagate", (r) => {
+    if (opts.propagated) opts.propagated.count += 1;
+    return r.fulfill({
       json: {
         shared: [{ type: "item", id: "map-chantiers", title: "Chantiers" }],
-        skipped: [],
+        skipped: [{ type: "collection", id: "chantiers", reason: "not_shareable" }],
       },
-    }),
-  );
+    });
+  });
   await page.route("https://core.test/v1/items/dash-wow/sharing", async (r) => {
     if (r.request().method() === "PUT") {
       Object.assign(sharing, r.request().postDataJSON());
