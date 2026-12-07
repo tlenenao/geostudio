@@ -41,6 +41,8 @@ export async function apiFor(persona: PersonaName): Promise<Api> {
       method,
       headers: {
         authorization: `Bearer ${tok}`,
+        // REV-383 : PATCH/PUT exigent If-Match ; `*` = écrasement explicite (surchargeable).
+        ...(method === "PATCH" || method === "PUT" ? { "If-Match": "*" } : {}),
         ...headers,
         ...(body !== undefined ? { "content-type": "application/json" } : {}),
       },
