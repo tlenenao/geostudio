@@ -1,0 +1,39 @@
+{
+  "realm": "geostudio",
+  "users": [
+    {
+      "username": "alice",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "alice@example.com",
+      "firstName": "Alice",
+      "lastName": "Martin",
+      "credentials": [
+        {
+          "type": "password",
+          "userLabel": "demo (dev seulement)",
+          "createdDate": 1796000000000,
+          "secretData": "{\"value\": \"HBUdS5bjlaSv73djRjsDcE26Vn8n3DSWnSbBAeaW2ys=\", \"salt\": \"mpkhRirVQzI2I3UPP8mAMg==\", \"additionalParameters\": {}}",
+          "credentialData": "{\"hashIterations\": 210000, \"algorithm\": \"pbkdf2-sha256\", \"additionalParameters\": {}}"
+        }
+      ]
+    },
+    {
+      "username": "bob",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "bob@example.com",
+      "firstName": "Bob",
+      "lastName": "Dupont",
+      "credentials": [
+        {
+          "type": "password",
+          "userLabel": "demo (dev seulement)",
+          "createdDate": 1796000000000,
+          "secretData": "{\"value\": \"Ls+FjROtCum66UA2j3ewaMjUQ2u+Jk6g2F8g5DxuV6o=\", \"salt\": \"ksAMx8JXw+XG2nEZMKXOeA==\", \"additionalParameters\": {}}",
+          "credentialData": "{\"hashIterations\": 210000, \"algorithm\": \"pbkdf2-sha256\", \"additionalParameters\": {}}"
+        }
+      ]
+    }
+  ]
+}

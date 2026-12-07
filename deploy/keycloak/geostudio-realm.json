@@ -26,7 +26,7 @@
   "oauth2DeviceCodeLifespan": 600,
   "oauth2DevicePollingInterval": 5,
   "enabled": true,
-  "sslRequired": "none",
+  "sslRequired": "external",
   "registrationAllowed": false,
   "registrationEmailAsUsername": false,
   "rememberMe": false,
@@ -83,6 +83,13 @@
         "composite": false,
         "clientRole": false,
         "containerId": "c49b93b3-cc97-4cdc-9880-0579f5e43e47",
+        "attributes": {}
+      },
+      {
+        "name": "geostudio-admin",
+        "description": "Administrateur GeoStudio : second facteur (OTP) obligatoire",
+        "composite": false,
+        "clientRole": false,
         "attributes": {}
       }
     ],
@@ -710,7 +717,7 @@
       "consentRequired": false,
       "standardFlowEnabled": true,
       "implicitFlowEnabled": false,
-      "directAccessGrantsEnabled": true,
+      "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "publicClient": true,
       "frontchannelLogout": false,
@@ -2154,6 +2161,140 @@
           "userSetupAllowed": false
         }
       ]
+    },
+    {
+      "alias": "geostudio browser",
+      "description": "Navigateur GeoStudio : OTP obligatoire pour geostudio-admin (SEC-08)",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-cookie",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "auth-spnego",
+          "authenticatorFlow": false,
+          "requirement": "DISABLED",
+          "priority": 20,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "identity-provider-redirector",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 25,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "ALTERNATIVE",
+          "priority": 30,
+          "autheticatorFlow": true,
+          "flowAlias": "geostudio browser forms",
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "geostudio browser forms",
+      "description": "Username, password, otp and other auth forms.",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-username-password-form",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "CONDITIONAL",
+          "priority": 20,
+          "autheticatorFlow": true,
+          "flowAlias": "geostudio browser Browser - Conditional OTP",
+          "userSetupAllowed": false
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "CONDITIONAL",
+          "priority": 30,
+          "autheticatorFlow": true,
+          "flowAlias": "geostudio admin OTP",
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "geostudio browser Browser - Conditional OTP",
+      "description": "Flow to determine if the OTP is required for the authentication",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-user-configured",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "conditional-user-role",
+          "authenticatorConfig": "geostudio-not-admin-role",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 15,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "auth-otp-form",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "geostudio admin OTP",
+      "description": "Flow to determine if the OTP is required for the authentication",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-user-role",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false,
+          "authenticatorConfig": "geostudio-admin-role"
+        },
+        {
+          "authenticator": "auth-otp-form",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "autheticatorFlow": false,
+          "userSetupAllowed": false
+        }
+      ]
     }
   ],
   "authenticatorConfig": [
@@ -2169,6 +2310,20 @@
       "alias": "review profile config",
       "config": {
         "update.profile.on.first.login": "missing"
+      }
+    },
+    {
+      "alias": "geostudio-admin-role",
+      "config": {
+        "condUserRole": "geostudio-admin",
+        "negate": "false"
+      }
+    },
+    {
+      "alias": "geostudio-not-admin-role",
+      "config": {
+        "condUserRole": "geostudio-admin",
+        "negate": "true"
       }
     }
   ],
@@ -2273,7 +2428,7 @@
       "config": {}
     }
   ],
-  "browserFlow": "browser",
+  "browserFlow": "geostudio browser",
   "registrationFlow": "registration",
   "directGrantFlow": "direct grant",
   "resetCredentialsFlow": "reset credentials",
@@ -2298,36 +2453,5 @@
   "clientPolicies": {
     "policies": []
   },
-  "users": [
-    {
-      "username": "alice",
-      "enabled": true,
-      "emailVerified": true,
-      "email": "alice@example.com",
-      "firstName": "Alice",
-      "lastName": "Martin",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "Demo1234!",
-          "temporary": false
-        }
-      ]
-    },
-    {
-      "username": "bob",
-      "enabled": true,
-      "emailVerified": true,
-      "email": "bob@example.com",
-      "firstName": "Bob",
-      "lastName": "Dupont",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "Demo1234!",
-          "temporary": false
-        }
-      ]
-    }
-  ]
+  "passwordPolicy": "length(12) and upperCase(1) and lowerCase(1) and digits(1) and notUsername(undefined) and notEmail(undefined) and passwordHistory(3)"
 }

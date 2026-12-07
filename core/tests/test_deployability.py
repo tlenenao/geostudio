@@ -3808,3 +3808,56 @@ def test_keycloak_move_script_exports_with_users_and_never_passes_a_password_as_
     # Le mot de passe passe par l'environnement du conteneur (`-e KC_DB_PASSWORD` sans valeur).
     assert re.search(r"-e KC_DB_PASSWORD( |$)", text, flags=re.M)
     assert not re.search(r"KC_DB_PASSWORD=\S*\$", text.replace('KC_DB_PASSWORD="$PG_PASSWORD" $COMPOSE', ""))
+
+
+KEYCLOAK_USERS_JSON = REPO / "deploy/keycloak/geostudio-users-0.json"
+
+
+def _realm() -> dict:
+    return json.loads(KEYCLOAK_REALM_JSON.read_text())
+
+
+def test_shipped_realm_is_hardened():
+    realm = _realm()
+    assert realm["sslRequired"] == "external"
+    policy = realm.get("passwordPolicy", "")
+    for rule in ("length(12)", "notUsername", "notEmail", "passwordHistory"):
+        assert rule in policy, rule
+    assert "users" not in realm, "comptes de démonstration dans le realm livré"
+    shell = next(c for c in realm["clients"] if c["clientId"] == "geostudio-shell")
+    assert shell["directAccessGrantsEnabled"] is False
+
+
+def test_admins_must_pass_an_otp():
+    realm = _realm()
+    flows = {f["alias"]: f for f in realm["authenticationFlows"]}
+    assert realm["browserFlow"] == "geostudio browser"
+    assert any(r["name"] == "geostudio-admin" for r in realm["roles"]["realm"])
+    admin_otp = flows["geostudio admin OTP"]
+    by_auth = {e.get("authenticator"): e for e in admin_otp["authenticationExecutions"]}
+    assert by_auth["conditional-user-role"]["requirement"] == "REQUIRED"
+    assert by_auth["auth-otp-form"]["requirement"] == "REQUIRED"
+    configs = {c["alias"]: c["config"] for c in realm["authenticatorConfig"]}
+    assert configs[by_auth["conditional-user-role"]["authenticatorConfig"]] == {
+        "condUserRole": "geostudio-admin",
+        "negate": "false",
+    }
+    reachable = {
+        e.get("flowAlias")
+        for alias in ("geostudio browser", "geostudio browser forms")
+        for e in flows[alias]["authenticationExecutions"]
+    }
+    assert {"geostudio browser forms", "geostudio admin OTP"} <= reachable
+    ids = [f["id"] for f in realm["authenticationFlows"] if f.get("id")]
+    assert len(set(ids)) == len(ids), "identifiants de flux dupliqués"
+
+
+def test_demo_users_are_mounted_in_dev_only():
+    users = json.loads(KEYCLOAK_USERS_JSON.read_text())
+    assert users["realm"] == "geostudio"
+    assert {u["username"] for u in users["users"]} == {"alice", "bob"}
+    assert all("geostudio-admin" not in (u.get("realmRoles") or []) for u in users["users"])
+    base_volumes = " ".join(services(BASE)["keycloak"]["volumes"])
+    prod_volumes = " ".join(services(PROD)["keycloak"]["volumes"])
+    assert "geostudio-users-0.json" in base_volumes
+    assert "geostudio-users-0.json" not in prod_volumes
