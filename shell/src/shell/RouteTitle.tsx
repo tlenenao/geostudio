@@ -9,6 +9,7 @@ import { t, type MessageKey } from "../i18n";
 const ROUTE_TITLES: [path: string, key: MessageKey][] = [
   ["/", "docTitle.catalog"],
   ["/data", "docTitle.data"],
+  ["/create", "docTitle.create"],
   ["/items/:pk", "docTitle.item"],
   ["/bookmarks", "docTitle.bookmarks"],
   ["/maps/:pk", "docTitle.map"],

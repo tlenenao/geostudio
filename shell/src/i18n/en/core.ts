@@ -37,6 +37,7 @@ export const coreEn: Record<keyof typeof fr, string> = {
   "docTitle.kitGallery": "Kit gallery",
   "docTitle.activity": "Activity",
   "docTitle.data": "Data",
+  "docTitle.create": "Create",
   "docTitle.settings": "Settings",
   "docTitle.app": "App",
   "docTitle.embed": "Embedded content",
@@ -209,6 +210,7 @@ export const coreEn: Record<keyof typeof fr, string> = {
   "errors.retryAfter": "Try again in {seconds} s.",
 
   "routes.dataOnly": "Reserved to accounts that can view data.",
+  "routes.createOnly": "Reserved to accounts that create maps or apps.",
   "routes.analystOnly": "Access restricted to analysts.",
   "routes.automationOnly":
     "Access restricted to automation (automation.manage privilege required).",

@@ -217,6 +217,13 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     await runAxeAudit(page, "DataPage");
   });
 
+  test("CreatePage (espace Créer)", async ({ page }) => {
+    await mockCore(page);
+    await page.goto("/create");
+    await expect(page.getByRole("heading", { level: 1, name: "Créer" })).toBeVisible();
+    await runAxeAudit(page, "CreatePage");
+  });
+
   test("SitePublicPage (page publique, hors authentification)", async ({ page }) => {
     await mockCore(page);
     // Consultation publique directe — pas de flux création+publication

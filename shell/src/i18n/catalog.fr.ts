@@ -46,6 +46,7 @@ export const fr = {
   "docTitle.kitGallery": "Galerie du kit",
   "docTitle.activity": "Activité",
   "docTitle.data": "Données",
+  "docTitle.create": "Créer",
   "docTitle.settings": "Paramètres",
   "docTitle.app": "Application",
   "docTitle.embed": "Contenu intégré",
@@ -247,6 +248,7 @@ export const fr = {
   // d'ouverture d'item (distinct de locked.* : garde de route entière, pas
   // une action sur un item déjà ouvert)
   "routes.dataOnly": "Réservé aux comptes qui consultent les données.",
+  "routes.createOnly": "Réservé aux comptes qui créent des cartes ou des apps.",
   "routes.analystOnly": "Accès réservé aux analystes.",
   "routes.automationOnly": "Accès réservé à l'automatisation (privilège automation.manage requis).",
   "routes.visualQueryOnly":

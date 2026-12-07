@@ -39,6 +39,9 @@ import { PublicCatalogPage } from "../pages/PublicCatalogPage";
 // hors layout protégé (cf. plus bas) : React affiche le fallback pour
 // n'importe quel enfant suspendu, pas seulement le premier rendu.
 const DataPage = lazy(() => import("../pages/DataPage").then((m) => ({ default: m.DataPage })));
+const CreatePage = lazy(() =>
+  import("../pages/CreatePage").then((m) => ({ default: m.CreatePage })),
+);
 const CatalogPage = lazy(() =>
   import("../pages/CatalogPage").then((m) => ({ default: m.CatalogPage })),
 );
@@ -279,6 +282,17 @@ function routeElements() {
           element={
             <RequirePrivilege privilege="data.view" deniedMessage={t("routes.dataOnly")}>
               <DataPage />
+            </RequirePrivilege>
+          }
+        />
+        <Route
+          path="/create"
+          element={
+            <RequirePrivilege
+              privilege={["maps.manage", "apps.manage"]}
+              deniedMessage={t("routes.createOnly")}
+            >
+              <CreatePage />
             </RequirePrivilege>
           }
         />
