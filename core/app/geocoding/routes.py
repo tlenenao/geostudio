@@ -141,7 +141,7 @@ def _job_out(job) -> GeocodeJobOut:
 def create_geocode_job(
     body: GeocodeJobRequest,
     user: User = Depends(get_current_user),
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_session, scope="function"),
 ) -> GeocodeJobOut:
     """Lot asynchrone avec reprise (REV-367 j) : jusqu'à 5000 adresses, progression
     par GET /geocode/jobs/{id}. Le POST /batch synchrone reste pour <= 500."""
@@ -175,7 +175,7 @@ def create_geocode_job(
 def get_geocode_job(
     job_id: str,
     user: User = Depends(get_current_user),
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_session, scope="function"),
 ) -> GeocodeJobOut:
     job = geocode_jobs.get_job(session, job_id, user.tenant_id)
     if job is None or job.created_by != user.id:
