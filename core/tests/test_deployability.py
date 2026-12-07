@@ -247,7 +247,7 @@ def test_postgis_dockerfile_restores_the_extension_bootstrap_the_old_base_did():
     propre /docker-entrypoint-initdb.d/10_postgis.sh. `postgres:16-bookworm`
     n'a AUCUN script de ce genre — installer les paquets PGDG rend
     l'extension disponible, jamais créée. Sans ce script, tout `docker run`
-    nu de cette image (CI core/stac-conformance, release.yml
+    nu de cette image (CI core/ogc-conformance, release.yml
     test-gate + test-gate-arm64) démarre avec un
     Postgres nu, pas un PostGIS (confirmé empiriquement :
     `type "geometry" does not exist` sur une image fraîchement construite
