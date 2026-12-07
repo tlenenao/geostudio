@@ -8,16 +8,26 @@ alignés). Commandes écrites pour le compose ; en Helm, remplacer
 
 ## Recevoir les alertes
 
-Sans `GRAFANA_ALERT_WEBHOOK_URL` dans `.env`, Grafana évalue les règles mais
-les livre à `http://127.0.0.1:1/...` : **personne n'est prévenu**. Régler
+`scripts/install.sh` exige un webhook d'alerte (`INSTALL_ALERT_WEBHOOK_URL`) et l'écrit dans
+`GRAFANA_ALERT_WEBHOOK_URL` **et** `BACKUP_ALERT_WEBHOOK_URL`. Sans lui (installation manuelle,
+ou `INSTALL_NO_ALERT_WEBHOOK=1`), Grafana livre à `http://127.0.0.1:1/...` : **personne n'est prévenu**.
+Régler
 une URL de webhook (Slack, Mattermost, Teams, ntfy, un relais e-mail…) puis
-`docker compose --profile observability up -d otel-lgtm`. Vérifier une fois
-la chaîne de bout en bout : passer `isPaused: false` sur
-`test-alert-always-firing`, constater la notification, remettre `true`.
+`docker compose --profile observability up -d otel-lgtm`. Vérifier la chaîne de bout en bout en injectant une alerte :
+`docker compose exec otel-lgtm curl -fsS -u "admin:$GRAFANA_ADMIN_PASSWORD" -H 'Content-Type: application/json' -X POST http://localhost:3000/admin/grafana/api/alertmanager/grafana/api/v2/alerts -d '[{"labels":{"alertname":"test-manuel","slo":"test"}}]'`
+(le job d'installation à froid `scripts/ci/cold-install.sh` fait la même injection et exige que
+le webhook la reçoive en 180 s).
 
-Toutes les règles ci-dessous sont en `noDataState: Alerting` sauf les deux
-règles de latence : une métrique qui disparaît (service arrêté, export OTLP
-coupé) sonne comme une panne, ce qu'elle est.
+Les règles sont en `noDataState: Alerting` (une métrique qui disparaît — service arrêté,
+export OTLP coupé — sonne comme une panne, ce qu'elle est), sauf les deux latences
+(`slo-api-features-latency-p95`, `slo-core-tiles-latency-p95`), en `KeepLast` : la série d'une
+route naît à son premier appel, donc après **chaque redémarrage de `core`** (montée de version,
+redéploiement, OOM) comme sur une instance neuve, elle est absente tant que personne n'a appelé
+`/items` ou affiché une carte en tuiles. En `Alerting`, les deux sonneraient 5 min après chaque
+redémarrage, la nuit comprise. `KeepLast` garde l'état d'avant (Normal après un redémarrage ou
+sur une instance neuve) ; la panne réelle de `core` est couverte par `ops-service-up` (sonde
+`/health`) et `slo-api-5xx-rate`. Sans trafic, `histogram_quantile(…) > bool <seuil>` vaut 0
+(NaN comparé = faux) : jamais d'alerte.
 
 **Attendu en développement** : sans `OTEL_EXPORTER_OTLP_ENDPOINT` dans `.env`
 (le défaut du compose de base), `core` et les workers n'exportent aucune
@@ -40,7 +50,7 @@ en NoData, donc en alerte, dès que le profil `observability` tourne. Régler
 
 ## slo-core-tiles-latency-p95
 
-**Sens** : P95 des tuiles du cœur > 300 ms sur 5 min.
+**Sens** : P95 des tuiles `/v1/collections/{cid}/tiles/{z}/{x}/{y}.mvt` > 250 ms sur 5 min.
 
 1. Tuiles servies par `GET /v1/collections/{id}/tiles/{z}/{x}/{y}.mvt` (ST_AsMVT sous
    RLS) : vérifier `CORE_DB_STATEMENT_TIMEOUT_MS`, le plafond de 5000 lignes et les index
@@ -88,8 +98,9 @@ depuis la dernière confirmation.
 
 ## ops-cdc-slot-wal
 
-**Sens** : le slot retient plus de 5 Gio de WAL. Le disque de Postgres se
-remplit ; à saturation, **toute la plateforme s'arrête**.
+**Sens** : le slot retient plus de 3 Gio de WAL. À 4 Gio (`PG_MAX_SLOT_WAL_KEEP_SIZE`),
+Postgres **invalide le slot** : le disque est protégé, mais les changements non consommés
+manquent au lac (recharger les collections concernées après reprise du `cdc-worker`).
 
 1. Traiter d'abord `ops-cdc-slot-inactive` si elle sonne aussi.
 2. Slot actif mais en retard : le worker n'écrit pas assez vite (S3 lent ?
@@ -124,3 +135,37 @@ remplit ; à saturation, **toute la plateforme s'arrête**.
 2. Worker vivant mais bloqué sur un job long : la sonde
    `scripts.healthcheck_worker_stalled` le signale (`docker compose ps`
    → `unhealthy`) ; `docker compose restart worker`.
+
+## ops-service-up
+
+**Sens** : la cible du label `target` ne répond plus depuis 2 min (`up` d'une cible scrapée
+à 0, ou sonde HTTP interne hors 2xx : `http://core:8200/health`, `http://shell:8300/`, MinIO).
+
+Non sondés ici (pas de port HTTP) : `worker` est vu par `ops-jobs-oldest-age` et
+`slo-jobs-backlog` (jobs qui attendent), `cdc-worker` par `ops-cdc-slot-inactive` (slot non
+tenu) ; tous deux ont aussi un healthcheck Docker (`docker compose ps`). Une alerte résolue
+redevient Normal moins d'une minute après le retour du service (`last_over_time[1m]`).
+
+1. `docker compose ps` : le conteneur est-il `unhealthy`, en redémarrage, absent ?
+2. `docker compose logs --tail 200 <service>` ; pour `core`, une migration en échec au
+   démarrage ou une base injoignable (`/health` vérifie la base) ?
+3. OOM : `docker inspect <conteneur> --format '{{.State.OOMKilled}}'` → relever le
+   `*_MEM_LIMIT` concerné (guide de déploiement, « Dimensionnement »).
+
+## ops-pitr-archive
+
+**Sens** (option PITR seulement, `deploy/pitr/`) : vu depuis Postgres, donc même quand
+`pg-wal-ship` est mort, au moins un des trois depuis 5 min :
+- aucun passage complet de `pg-wal-ship` (chiffrement + copie hors site) depuis 15 min
+  (`pg_pitr_ship_age`) ;
+- aucune sauvegarde de base depuis 26 h (`pg_pitr_base_age` ; sans base, compté depuis la mise
+  en service de `pg-wal-ship`) ;
+- `archive_command` en échec (`pg_stat_archiver_failed_count`, volume plein le plus souvent).
+
+1. `docker compose ps pg-wal-ship postgis` puis `docker compose logs --tail 100 pg-wal-ship` :
+   arrêté, en boucle (`BACKUP_AGE_RECIPIENT` absent ou révoqué), OOM, hors site en échec ?
+2. Base manquée : `tail /var/log/geostudio-pitr.log` (cron de l'hôte) ; relancer
+   `deploy/pitr/base-backup.sh`.
+3. Archivage en échec : `docker compose exec postgis df -h /wal-archive` et
+   `SELECT * FROM pg_stat_archiver` ; procédure complète :
+   `docs/runbooks/2026-12-06-pitr-archivage-wal.md`.

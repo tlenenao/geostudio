@@ -11,7 +11,7 @@ cette disposition."""
 import json
 from dataclasses import dataclass
 
-from app.analytics.aggregate import LAKE_GEOMETRY_COLUMN
+from app.analytics.aggregate import LAKE_GEOMETRY_COLUMN, bbox_intersects_sql
 from app.collections.introspection import TableInfo
 from app.sql_ident import quote_ident_duckdb as _qi
 
@@ -89,9 +89,9 @@ def _build_where(table_info: TableInfo, bbox, geom_intersects) -> tuple[str, lis
     if (bbox is not None or geom_intersects is not None) and table_info.geometry_column is None:
         raise MissingGeometryColumn("collection has no geometry column")
     if bbox is not None:
-        minx, miny, maxx, maxy = bbox
-        clauses.append(f"ST_Intersects({_geo4326(table_info)}, ST_MakeEnvelope(?, ?, ?, ?))")
-        params.extend([minx, miny, maxx, maxy])
+        sql, bparams = bbox_intersects_sql(_geo4326(table_info), bbox)
+        clauses.append(sql)
+        params.extend(bparams)
     if geom_intersects is not None:
         clauses.append(f"ST_Intersects({_geo4326(table_info)}, ST_GeomFromGeoJSON(?))")
         params.append(json.dumps(geom_intersects))

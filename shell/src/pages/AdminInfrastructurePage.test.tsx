@@ -55,7 +55,9 @@ const minioPublished = (published: boolean) =>
 
 test("affiche les deux boutons protégés et le lien MinIO quand la capacité est active", async () => {
   server.use(
-    http.get("https://core.test/v1/instance", () => HttpResponse.json({ adminToolsEnabled: true })),
+    http.get("https://core.test/v1/instance", () =>
+      HttpResponse.json({ adminToolsEnabled: true, rasterEnabled: true }),
+    ),
     minioPublished(true),
   );
   render(<Harness />);
@@ -66,6 +68,17 @@ test("affiche les deux boutons protégés et le lien MinIO quand la capacité es
   expect(screen.queryByRole("button", { name: "Martin" })).not.toBeInTheDocument(); // GEO-23
   const minioLink = screen.getByRole("link", { name: /MinIO/ });
   expect(minioLink).toHaveAttribute("href", expect.stringContaining(":9001"));
+});
+
+test("masque Titiler (et garde Grafana) quand le profil raster est absent", async () => {
+  server.use(
+    http.get("https://core.test/v1/instance", () =>
+      HttpResponse.json({ adminToolsEnabled: true, rasterEnabled: false }),
+    ),
+  );
+  render(<Harness />);
+  await screen.findByRole("button", { name: "Grafana" });
+  expect(screen.queryByRole("button", { name: "Titiler" })).not.toBeInTheDocument();
 });
 
 test("masque les deux boutons protégés quand la capacité est désactivée, garde le lien MinIO", async () => {
@@ -110,7 +123,9 @@ test("affiche l'utilisation avec les plafonds configurés", async () => {
 test("cliquer sur Titiler appelle launch et ouvre l'URL retournée dans un nouvel onglet", async () => {
   const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
   server.use(
-    http.get("https://core.test/v1/instance", () => HttpResponse.json({ adminToolsEnabled: true })),
+    http.get("https://core.test/v1/instance", () =>
+      HttpResponse.json({ adminToolsEnabled: true, rasterEnabled: true }),
+    ),
     http.post("https://core.test/v1/admin-tools/launch/titiler", () =>
       HttpResponse.json({ url: "https://core.test/admin-tools/session/titiler?_at=abc" }),
     ),
@@ -129,7 +144,9 @@ test("cliquer sur Titiler appelle launch et ouvre l'URL retournée dans un nouve
 
 test("masque le lien MinIO quand le port n'est pas publié", async () => {
   server.use(
-    http.get("https://core.test/v1/instance", () => HttpResponse.json({ adminToolsEnabled: true })),
+    http.get("https://core.test/v1/instance", () =>
+      HttpResponse.json({ adminToolsEnabled: true, rasterEnabled: true }),
+    ),
     minioPublished(false),
   );
   render(<Harness />);
@@ -177,7 +194,9 @@ test("affiche l'état de l'instance (santé, file de jobs)", async () => {
 
 test("affiche « non configuré » quand le slot CDC est absent (REV-274c)", async () => {
   server.use(
-    http.get("https://core.test/v1/instance", () => HttpResponse.json({ adminToolsEnabled: true })),
+    http.get("https://core.test/v1/instance", () =>
+      HttpResponse.json({ adminToolsEnabled: true, rasterEnabled: true }),
+    ),
     http.get("https://core.test/v1/instance/status", () =>
       HttpResponse.json({ ...statusBody(false), cdc: { ok: true, configured: false } }),
     ),

@@ -35,8 +35,12 @@ SHELL_URL="http://localhost:$SHELL_PORT"; CORE_URL="http://localhost:$CORE_PORT"
 ISSUER="http://localhost:$KC_PORT/realms/geostudio"
 PG_PASSWORD="$(openssl rand -hex 12)"; KC_PASSWORD="$(openssl rand -hex 12)"
 MINIO_USER="drill-$(openssl rand -hex 4)"; MINIO_PASSWORD="$(openssl rand -hex 12)"
+# OPS-03 : par défaut, les images PUBLIÉES (tag `edge` = dernier main, cohérent avec le compose du
+# checkout de main ; un tag de release pour rejouer une version). DRILL_BUILD=1 : sources (dev).
+DRILL_IMAGE_TAG="${DRILL_IMAGE_TAG:-edge}"
 sed "s#http://localhost:8300#$SHELL_URL#g" deploy/keycloak/geostudio-realm.json > "$OUT/realm.json"
 cat > "$ENVF" <<EOF
+GEOSTUDIO_VERSION=$DRILL_IMAGE_TAG
 PG_PASSWORD=$PG_PASSWORD
 MINIO_USER=$MINIO_USER
 MINIO_PASSWORD=$MINIO_PASSWORD
@@ -59,11 +63,13 @@ DRILL_MINIO_PORT=$MINIO_PORT
 DRILL_MINIO_CONSOLE_PORT=$MINIO_CONSOLE_PORT
 DRILL_REALM_FILE=$OUT/realm.json
 EOF
-DC=(docker compose -p "$PROJECT" --env-file "$ENVF" -f docker-compose.yml -f deploy/drill/docker-compose.drill.yml)
+DC=(docker compose -p "$PROJECT" --env-file "$ENVF" -f docker-compose.yml)
+[ "${DRILL_BUILD:-0}" = "1" ] && DC+=(-f docker-compose.build.yml)
+DC+=(-f deploy/drill/docker-compose.drill.yml)
 SERVICES=(postgis pgbouncer minio keycloak core shell)
 NET="${PROJECT}_gis-net"
 ARCHIVES="${PROJECT}-archives"
-BK_IMAGE="geostudio-backup:drill"
+if [ "${DRILL_BUILD:-0}" = "1" ]; then BK_IMAGE="geostudio-backup:drill"; else BK_IMAGE="ghcr.io/tlenenao/geostudio-backup:${DRILL_IMAGE_TAG}"; fi
 KEY="$OUT/age-key.txt"; RESTORE_ROOT="$OUT/restore-work"
 FAILS=()
 
@@ -103,8 +109,12 @@ read -r -a BUCKETS <<< "$BACKUP_BUCKETS"
 REGENERABLE=(geostudio-exports geostudio-appexports)   # exclus du backup par décision (BACKUP_EXCLUDED_BUCKETS)
 
 T_START=$SECONDS
-echo "[drill] 0 : build + démarrage du projet $PROJECT (ports +$OFF)"
-"${DC[@]}" build "${SERVICES[@]:0:1}" minio core shell >/dev/null
+echo "[drill] 0 : images ${DRILL_IMAGE_TAG}$([ "${DRILL_BUILD:-0}" = 1 ] && echo ' (build local)') + démarrage du projet $PROJECT (ports +$OFF)"
+if [ "${DRILL_BUILD:-0}" = "1" ]; then
+  "${DC[@]}" build postgis minio core shell >/dev/null
+else
+  "${DC[@]}" pull --quiet postgis minio core shell   # erreurs visibles (tag absent, ghcr indisponible)
+fi
 "${DC[@]}" up -d "${SERVICES[@]}"
 for s in postgis minio; do wait_healthy "$s"; done
 wait_healthy keycloak 420; wait_healthy core 300; wait_healthy shell 300
@@ -114,7 +124,7 @@ echo "[drill] 1-2 : connexion alice (OIDC réel) + création d'une carte"
 oidc before
 
 echo "[drill] 3 : sentinelles dans les ${#BUCKETS[@]} buckets sauvegardés + backup réel (clé age jetable)"
-docker build -q -t "$BK_IMAGE" deploy/backup >/dev/null
+if [ "${DRILL_BUILD:-0}" = "1" ]; then docker build -q -t "$BK_IMAGE" deploy/backup >/dev/null; else docker pull -q "$BK_IMAGE"; fi
 docker run --rm --entrypoint age-keygen "$BK_IMAGE" > "$KEY" 2>/dev/null
 RECIPIENT="$(grep '^# public key:' "$KEY" | awk '{print $4}')"
 [ -n "$RECIPIENT" ] || { echo "clé age non générée" >&2; exit 1; }
@@ -184,6 +194,7 @@ T_RTO=$((SECONDS - T_DOWN0))
 cat > "$OUT/result.json" <<EOF
 {
   "project": "$PROJECT",
+  "images": "${DRILL_IMAGE_TAG}$([ "${DRILL_BUILD:-0}" = 1 ] && echo '+build')",
   "archive": "$TS",
   "buckets_verified": ${#BUCKETS[@]},
   "buckets_regenerable_not_backed_up": ${#REGENERABLE[@]},

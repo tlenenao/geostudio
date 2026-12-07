@@ -7,6 +7,7 @@ import functools
 import json
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from typing import Any
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
@@ -86,6 +87,25 @@ _sql_queries_counter = _meter.create_counter(
 
 class SqlQueryBody(BaseModel):
     sql: str
+
+
+class SqlQueryResponse(BaseModel):
+    """DATA-03 : `asOf` = par collection lue, dernier flush CDC présent dans le lac (None :
+    pas encore répliquée) ; `lagBytes` = retard slot-global en octets de WAL, exposé aux
+    seuls exploitants (settings.instance.manage)."""
+
+    columns: list[str]
+    rows: list[list[Any]]
+    truncated: bool
+    asOf: dict[str, str | None] = {}
+    lagBytes: int | None = None
+
+
+def _instance_lag(session: Session, user) -> int | None:
+    # Retard slot-global de l'instance : réservé aux exploitants authentifiés.
+    if user is None or not has_privilege(session, user, Privilege.SETTINGS_INSTANCE_MANAGE.value):
+        return None
+    return lake_lag_bytes(session)
 
 
 RESERVED_QUERY_PARAMS = {
@@ -604,13 +624,7 @@ def aggregate_features(
         as_of = lake_as_of(conn, base_uri, col.tenant_id, col.id)
     finally:
         conn.close()
-    # Retard slot-global de l'instance : reserve aux exploitants authentifies.
-    lag_bytes = (
-        lake_lag_bytes(session)
-        if user is not None
-        and has_privilege(session, user, Privilege.SETTINGS_INSTANCE_MANAGE.value)
-        else None
-    )
+    lag_bytes = _instance_lag(session, user)
     return AggregateResponse(
         categoryKey=category_key,
         rows=rows,
@@ -656,7 +670,9 @@ def profile_collection(
         as_of = lake_as_of(conn, base_uri, col.tenant_id, col.id)
     finally:
         conn.close()
-    return CollectionProfileResponse(**result, asOf=as_of, pending=as_of is None)
+    return CollectionProfileResponse(
+        **result, asOf=as_of, pending=as_of is None, lagBytes=_instance_lag(session, user)
+    )
 
 
 EXPORT_FORMATS_AGGREGATE = {"csv", "xlsx"}
@@ -864,7 +880,7 @@ def export_collection_items(
     )
 
 
-@router.post("/analytics/sql")
+@router.post("/analytics/sql", response_model=SqlQueryResponse)
 def analytics_sql(
     body: SqlQueryBody,
     user=Depends(get_current_user),
@@ -898,6 +914,7 @@ def analytics_sql(
             if sensitive_ok or col.owner_id == user.id
             else frozenset(col.sensitive_fields)
         )
+    as_of: dict[str, str | None] = {}
     conn = conn_factory()
     try:
         columns, rows, truncated = run_analyst_sql(
@@ -907,6 +924,7 @@ def analytics_sql(
             base_uri=base_uri,
             tenant_id=user.tenant_id,
             masked_fields_by_collection=masked_fields_by_collection,
+            as_of_out=as_of,
         )
     except SqlSandboxError as exc:
         _sql_queries_counter.add(1, {"outcome": "error"})
@@ -931,6 +949,7 @@ def analytics_sql(
     finally:
         conn.close()
     _sql_queries_counter.add(1, {"outcome": "success"})
+    lag_bytes = _instance_lag(session, user)
     write_audit(
         session,
         tenant_id=user.tenant_id,
@@ -941,7 +960,9 @@ def analytics_sql(
         object_id="sql",
         payload={"sql": body.sql[:500], "outcome": "success"},
     )
-    return {"columns": columns, "rows": rows, "truncated": truncated}
+    return SqlQueryResponse(
+        columns=columns, rows=rows, truncated=truncated, asOf=as_of, lagBytes=lag_bytes
+    )
 
 
 @router.get("/collections/{collection_id}/items/{fid}")

@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 
 from app.audit.writer import write_audit
 from app.pipelines.errors import PipelineRuntimeError
+from app.pipelines.ordering import STABLE_ROW_NUMBER, STABLE_SRC, numbered
 from app.routing.client import (
     RateLimited,
     RoutingError,
@@ -91,8 +92,8 @@ def _origins(
     if input_srid and input_srid != 4326:
         pt = f"ST_Transform({pt}, 'EPSG:{int(input_srid)}', 'EPSG:4326', true)"
     rows = conn.execute(
-        f"SELECT row_number() OVER () AS rn, ST_X({pt}), ST_Y({pt}){sel} "
-        f"FROM {_qi(input_view)}{limit}"
+        f"SELECT {STABLE_ROW_NUMBER} AS rn, ST_X({pt}), ST_Y({pt}){sel} "
+        f"FROM {_qi(input_view)} {STABLE_SRC}{limit}"
     ).fetchall()
     if len(rows) > MAX_ROWS:
         raise PipelineRuntimeError(
@@ -151,7 +152,7 @@ def _materialize(
             f"CREATE TEMP TABLE {_qi(view_name)} AS "
             f"SELECT s.* EXCLUDE (geometry, _rn), ST_GeomFromGeoJSON(r.geom) AS geometry, "
             f"r.routing_status{extra_sql} "
-            f"FROM (SELECT *, row_number() OVER () AS _rn FROM {_qi(input_view)}) s "
+            f"FROM {numbered(_qi(input_view), '_rn')} s "
             f"{'JOIN' if inner_join else 'LEFT JOIN'} _routing_results r ON r.rn = s._rn"
         )
     finally:

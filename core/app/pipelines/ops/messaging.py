@@ -52,6 +52,7 @@ from sqlalchemy.orm import Session
 from app.audit.writer import write_audit
 from app.pipelines.errors import PipelineCancelledError, PipelineRuntimeError
 from app.pipelines.ops.operation_contract import OperationContract
+from app.pipelines.ordering import STABLE_ROW_NUMBER, STABLE_SRC, numbered
 from app.sql_ident import quote_ident_duckdb as _qi
 
 CONTRACTS: list[OperationContract] = []
@@ -127,6 +128,9 @@ def _fetch_rows(
     keep = [c for c in (only or types) if c in types and types[c].id != "geometry"]
     if not keep:
         raise PipelineRuntimeError(f"{op}: no sendable (non-geometry) column in input")
+    # DATA-02 : `view` est déjà triée par le runtime (ordre hérité d'un transform.sort, sinon
+    # clé stable : contrat needs_order) — sinon octets du fichier, ordre des messages ou
+    # dernière mise à jour gagnante dépendraient de l'ordre physique. LIMIT conserve l'ordre.
     cur = conn.execute(
         f"SELECT {', '.join(_qi(c) for c in keep)} FROM {_qi(view)} LIMIT {limit + 1}"
     )
@@ -1177,7 +1181,8 @@ def execute_mcp_call(
     arg_cols = list(dict.fromkeys(p.argumentColumns.values()))
     sel = "".join(f", {_qi(c)}" for c in arg_cols)
     rows = conn.execute(
-        f"SELECT row_number() OVER () AS rn{sel} FROM {_qi(input_view)} LIMIT {p.maxCalls + 1}"
+        f"SELECT {STABLE_ROW_NUMBER} AS rn{sel} FROM {_qi(input_view)} {STABLE_SRC} "
+        f"LIMIT {p.maxCalls + 1}"
     ).fetchall()
     if len(rows) > p.maxCalls:
         raise PipelineRuntimeError(f"{op}: plafond de {p.maxCalls} appels dépassé")
@@ -1272,7 +1277,7 @@ def execute_mcp_call(
         conn.execute(
             f"CREATE TEMP TABLE {_qi(view_name)} AS "
             f"SELECT s.* EXCLUDE (_rn), r.mcp_result, r.mcp_status, r.mcp_error "
-            f"FROM (SELECT *, row_number() OVER () AS _rn FROM {_qi(input_view)}) s "
+            f"FROM {numbered(_qi(input_view), '_rn')} s "
             f"LEFT JOIN _mcp_results r ON r.rn = s._rn"
         )
     finally:

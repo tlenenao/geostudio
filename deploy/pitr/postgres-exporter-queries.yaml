@@ -1,0 +1,22 @@
+# D9 (option PITR) : fraîcheur de l'archive WAL vue depuis Postgres (qui monte pg-wal-archive),
+# indépendamment de pg-wal-ship. Règle Grafana `ops-pitr-archive` (profil observability).
+# Sans PITR (ou avant le premier démarrage de pg-wal-ship, qui crée .since) : 0, jamais NoData —
+# la règle reste en noDataState: Alerting (NoData = exporter ou Postgres injoignable).
+# Vérifié contre postgres-exporter v0.20.1 + geostudio-postgis (docker run, revue T8).
+pg_pitr:
+  query: |
+    SELECT extract(epoch FROM now() - coalesce(
+             (pg_stat_file('/wal-archive/enc/.ship_ok', true)).modification,
+             (pg_stat_file('/wal-archive/enc/.since', true)).modification, now())) AS ship_age,
+           extract(epoch FROM now() - coalesce(
+             (SELECT max((pg_stat_file('/wal-archive/enc/' || f)).modification)
+                FROM pg_ls_dir('/wal-archive/enc', true, false) AS f
+               WHERE f ~ '^base-.*\.tar\.gz\.age$'),
+             (pg_stat_file('/wal-archive/enc/.since', true)).modification, now())) AS base_age
+  metrics:
+    - ship_age:
+        usage: GAUGE
+        description: "Secondes depuis le dernier passage complet de pg-wal-ship (chiffrement + hors site)"
+    - base_age:
+        usage: GAUGE
+        description: "Secondes depuis la dernière sauvegarde de base (ou la mise en service, sans base)"

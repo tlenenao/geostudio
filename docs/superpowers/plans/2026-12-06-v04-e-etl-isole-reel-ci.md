@@ -1049,6 +1049,14 @@ DATA-11 (`memory_limit` DuckDB de prod cohérent avec le worker etl).
 
 La règle de cohérence est testée : `concurrence × run + 512 Mo ≤ mem_limit` et `DuckDB × 2 ≤ run`.
 
+> **Amendement du 2026-12-06 (décision de Tanguy : VM 8 Go gardée, ETL resserré, bascule facile vers
+> un format plus performant).** Les défauts ci-dessus deviennent ceux du préréglage `standard` (VM
+> 16 Go) ; le **défaut du compose et du préréglage `mini` (VM 8 Go)** est :
+> `ETL_WORKER_MEM_LIMIT=1536m`, `CORE_ETL_RUN_MEMORY_MB=1024`, `CORE_ETL_DUCKDB_MEMORY_LIMIT=512MB`,
+> `CORE_ETL_WORKER_CONCURRENCY=1`. Le préréglage (`GEOSTUDIO_SIZE=mini|standard`) est posé par le
+> couloir OPS (tâche 3, `scripts/install.sh` + `.env.example`) : l'ETL ajoute ses 4 variables aux deux
+> préréglages au lieu de figer 2560m. La porte V9 (10^6 entités dans 2 Go) se mesure en `standard`.
+
 **Files :**
 - Modify : `docker-compose.yml:582-800` (ancre `&worker-env` sur l'`environment:` de `worker`, `-q` du worker sans `etl`, nouveau service `etl-worker` inséré juste après `worker`)
 - Modify : `docker-compose.prod.yml` (bloc `etl-worker` après `worker`, ligne ~293)

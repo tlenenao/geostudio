@@ -172,10 +172,9 @@ test("a chart click cross-filters a table on the same dataset, second click clea
 
 // -------------------------------------------------------------------------
 // Scénario 2 — réactivité à l'emprise : déplacer la carte refetch un dataset
-// reactsToExtent après le debounce, la requête porte le bbox. Le bbox n'est
-// transmis au serveur que sur le chemin statistiques (body.bbox) — spec §3 :
-// c'est le consommateur réel du bbox. On observe donc une source statistiques
-// sur le même dataset reactsToExtent.
+// reactsToExtent après le debounce, la requête porte le bbox. Le bbox part en
+// body.bbox sur le chemin statistiques et, depuis DATA-06, en `?bbox=` sur
+// /items ; on observe ici une source statistiques sur le même dataset.
 // -------------------------------------------------------------------------
 test("map extent reactivity refetches a reactsToExtent dataset after the debounce", async ({
   page,

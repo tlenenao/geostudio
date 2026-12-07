@@ -133,3 +133,16 @@ def test_spatial_join_refuses_column_clash(conn):
             input_columns=["join_zone", "geometry"],
             join_columns=["zone", "geometry"],
         )
+
+
+def test_spatial_join_refuses_reserved_mrid_on_the_join_side(conn):
+    # re-revue m-c : la seconde entrée ne peut pas porter `__gs_mrid` (colonne interne).
+    with pytest.raises(PipelineRuntimeError, match="__gs_mrid"):
+        quality.compile_spatial_join(
+            {"how": "left", "predicate": "dwithin", "distance": 10},
+            input_view="a",
+            join_view="b",
+            input_srid=4326,
+            input_columns=["ref", "geometry"],
+            join_columns=["__gs_mrid", "geometry"],
+        )

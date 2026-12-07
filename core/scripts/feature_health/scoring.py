@@ -29,6 +29,7 @@ class Thresholds:
     # les passe toujours explicitement.
     floor_medium_priority: float = 0.0
     exceptions_medium_priority: frozenset[str] = frozenset()
+    oracle_required: frozenset[str] = frozenset()
 
 
 def load_thresholds(path: pathlib.Path) -> Thresholds:
@@ -39,6 +40,7 @@ def load_thresholds(path: pathlib.Path) -> Thresholds:
         floor_median=float(document["plancher_sante_mediane"]),
         floor_medium_priority=float(document["plancher_priorite_moyenne"]),
         exceptions_medium_priority=frozenset(document.get("exceptions_priorite_moyenne", ())),
+        oracle_required=frozenset(document.get("oracle_requis", ())),
     )
 
 

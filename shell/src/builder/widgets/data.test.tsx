@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, expect, test, vi } from "vitest";
 import { _resetRegistry, getWidget } from "../registry";
 import { registerBuiltinWidgets } from "./index";
+import { serverPageSource } from "./data";
 import { ActionBus } from "../ActionBus";
 import { DataProvider, useDataStates } from "../DataContext";
 import { ItemClientProvider } from "../../api/ItemClientProvider";
@@ -565,4 +566,250 @@ test("table PropsPanel has no generator without generateItemId", () => {
     />,
   );
   expect(screen.queryByText("Générer")).toBeNull();
+});
+
+test("serverPageSource adds limit/offset/sortby to the source query", () => {
+  const src: DataSource = {
+    id: "s",
+    type: "features",
+    service: "core",
+    layer: "c",
+    query: { a: "1" },
+  };
+  expect(
+    serverPageSource(src, { page: 2, pageSize: 10, sortCol: "nom", sortDir: "desc" }).query,
+  ).toEqual({
+    a: "1",
+    limit: 10,
+    offset: 20,
+    sortby: "-nom",
+  });
+  expect(
+    serverPageSource(src, { page: 0, pageSize: 5, sortCol: null, sortDir: "asc" }).query,
+  ).toEqual({
+    a: "1",
+    limit: 5,
+    offset: 0,
+  });
+});
+
+test("a sampled collection-backed table pages and sorts on the server with the exact total", async () => {
+  const page = (offset: number) => ({
+    records: Array.from({ length: 10 }, (_, i) => ({
+      id: offset + i + 1,
+      properties: { nom: `Parc ${offset + i + 1}` },
+    })),
+    total: 250,
+  });
+  const queryDataSourcePage = vi.fn(async (s: DataSource) => page(Number(s.query.offset)));
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const Table = getWidget("table")!.Component;
+  render(
+    <QueryClientProvider client={qc}>
+      <ItemClientProvider
+        client={
+          {
+            queryDataSourcePage,
+            getCollectionSchema: vi.fn().mockResolvedValue({ fields: [] }),
+          } as unknown as ItemClient
+        }
+      >
+        <Table
+          props={{ dataSourceId: "d", pageSize: 10 }}
+          ctx={
+            {
+              mode: "runtime",
+              data: state({
+                total: 250,
+                collectionId: "c",
+                records: page(0).records,
+                resolvedSource: {
+                  id: "d",
+                  type: "features",
+                  service: "core",
+                  layer: "c",
+                  query: {},
+                },
+              }),
+            } as WidgetContext
+          }
+        />
+      </ItemClientProvider>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText("Page 1 / 25")).toBeInTheDocument();
+  expect(screen.getByText("250 lignes au total")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Suivant" }));
+  expect(await screen.findByText("Parc 11")).toBeInTheDocument();
+  expect(queryDataSourcePage).toHaveBeenLastCalledWith(
+    expect.objectContaining({ query: expect.objectContaining({ limit: 10, offset: 10 }) }),
+  );
+  // En-tête triable de DataTable = <th> (columnheader), pas un bouton.
+  await userEvent.click(screen.getByRole("columnheader", { name: "nom" }));
+  await waitFor(() =>
+    expect(queryDataSourcePage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ query: expect.objectContaining({ offset: 0, sortby: "+nom" }) }),
+    ),
+  );
+});
+
+function serverTable(
+  queryDataSourcePage: ReturnType<typeof vi.fn>,
+  qc: QueryClient,
+  layer = "c",
+  over: { total?: number; refreshSeconds?: number } = {},
+) {
+  const Table = getWidget("table")!.Component;
+  return (
+    <QueryClientProvider client={qc}>
+      <ItemClientProvider
+        client={
+          {
+            queryDataSourcePage,
+            getCollectionSchema: vi.fn().mockResolvedValue({ fields: [] }),
+          } as unknown as ItemClient
+        }
+      >
+        <Table
+          props={{ dataSourceId: "d", pageSize: 10 }}
+          ctx={
+            {
+              mode: "runtime",
+              data: state({
+                total: over.total ?? 250,
+                collectionId: layer,
+                records: [{ id: 1, properties: { nom: "Parc 1" } }],
+                resolvedSource: {
+                  id: "d",
+                  type: "features",
+                  service: "core",
+                  layer,
+                  query: {},
+                  ...(over.refreshSeconds ? { refreshSeconds: over.refreshSeconds } : {}),
+                },
+              }),
+            } as WidgetContext
+          }
+        />
+      </ItemClientProvider>
+    </QueryClientProvider>
+  );
+}
+
+// m2 (revue finale v1/data) : la 1re page serveur en vol = état de chargement, pas un tableau vide.
+test("the first server page shows a loading state while in flight", async () => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    serverTable(
+      vi.fn(() => new Promise(() => {})),
+      qc,
+    ),
+  );
+  expect(await screen.findByText("Chargement…")).toBeInTheDocument();
+});
+
+// m1 : un filtre fait passer le total sous l'offset courant → revenir à la dernière page valide.
+test("the server page is clamped when the total drops below the current offset", async () => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const fetchPage = vi.fn(async (s: DataSource) => ({
+    records: [{ id: Number(s.query.offset) + 1, properties: { nom: `Parc ${s.query.offset}` } }],
+    total: 250,
+  }));
+  const view = render(serverTable(fetchPage, qc));
+  for (let i = 0; i < 3; i++) {
+    await userEvent.click(await screen.findByRole("button", { name: "Suivant" }));
+  }
+  await waitFor(() =>
+    expect(fetchPage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ query: expect.objectContaining({ offset: 30 }) }),
+    ),
+  );
+  view.rerender(serverTable(fetchPage, qc, "c", { total: 15 }));
+  await waitFor(() =>
+    expect(fetchPage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ query: expect.objectContaining({ offset: 10 }) }),
+    ),
+  );
+});
+
+// I2 : la page serveur suit le rafraîchissement planifié de sa source (AUD-131).
+test("the server page refetches on the source refreshSeconds interval", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const fetchPage = vi.fn(async () => ({
+      records: [{ id: 1, properties: { nom: "x" } }],
+      total: 250,
+    }));
+    render(serverTable(fetchPage, qc, "c", { refreshSeconds: 10 }));
+    await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_500);
+    });
+    await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(2));
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+function renderServerTable(
+  queryDataSourcePage: ReturnType<typeof vi.fn>,
+  qc: QueryClient,
+  layer = "c",
+) {
+  const Table = getWidget("table")!.Component;
+  return render(
+    <QueryClientProvider client={qc}>
+      <ItemClientProvider
+        client={
+          {
+            queryDataSourcePage,
+            getCollectionSchema: vi.fn().mockResolvedValue({ fields: [] }),
+          } as unknown as ItemClient
+        }
+      >
+        <Table
+          props={{ dataSourceId: "d", pageSize: 10 }}
+          ctx={
+            {
+              mode: "runtime",
+              data: state({
+                total: 250,
+                collectionId: layer,
+                records: [{ id: 1, properties: { nom: "Parc 1" } }],
+                resolvedSource: { id: "d", type: "features", service: "core", layer, query: {} },
+              }),
+            } as WidgetContext
+          }
+        />
+      </ItemClientProvider>
+    </QueryClientProvider>,
+  );
+}
+
+test("a server page failure shows a data error instead of an empty table (revue T15 M1)", async () => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  renderServerTable(
+    vi.fn(async () => {
+      throw new Error("500");
+    }),
+    qc,
+  );
+  expect(await screen.findByText("Erreur de données")).toBeInTheDocument();
+});
+
+test("the server page cache key separates two collections behind the same source id (revue T15 M2)", async () => {
+  // staleTime infini : une clé identique servirait le cache au lieu de refaire l'appel.
+  const qc = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  });
+  const fetchPage = vi.fn(async () => ({
+    records: [{ id: 1, properties: { nom: "x" } }],
+    total: 250,
+  }));
+  const first = renderServerTable(fetchPage, qc, "c1");
+  await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(1));
+  first.unmount();
+  renderServerTable(fetchPage, qc, "c2");
+  await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(2));
 });

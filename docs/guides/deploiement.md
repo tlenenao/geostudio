@@ -20,14 +20,24 @@ git checkout vX.Y.Z                 # le dépôt et les images doivent porter la
 ./scripts/install.sh                # génère .env et les secrets, pose GEOSTUDIO_VERSION, démarre
 ```
 
-L'installeur : génère les secrets forts (dont la clé du coffre), configure
-Keycloak (realm, URI de redirection à l'hôte public), peut activer les profils
-optionnels (`export`, `appexport`, `observability`), le tunnel Tailscale Funnel (**requis par l'installeur actuel**, clé `TS_AUTHKEY` ; les modes DNS + ACME et reverse-proxy existant arrivent en v0.4) et
-les **sauvegardes chiffrées** planifiées. Variables non interactives :
-`INSTALL_YES=1`, `INSTALL_PROFILES`, `INSTALL_SEED_DEMO`, `INSTALL_CORE_ETL_ENABLED`,
+L'installeur demande d'abord **l'entrée réseau** (`INSTALL_INGRESS`) :
+
+| Mode | Pour qui | Ce qu'il faut |
+|---|---|---|
+| `acme` (défaut) | serveur exposé, DNS public | un enregistrement DNS vers l'hôte, ports 80/443, `INSTALL_ACME_EMAIL` |
+| `proxy` | DSI avec reverse-proxy existant (certificats RGS…) | le proxy termine TLS et transmet `Host`, `X-Forwarded-For`, `X-Forwarded-Proto: https` vers `INSTALL_HTTP_BIND` (défaut `127.0.0.1:8080`) ; ses IP dans `INSTALL_TRUSTED_PROXY_IPS` |
+| `tailscale` | aucun port ouvrable | un compte Tailscale, `TS_AUTHKEY` (Funnel) |
+
+Il génère ensuite les secrets forts (dont la clé du coffre), configure Keycloak, active les
+profils optionnels (`raster`, `routing`, `export`, `appexport`, `observability`) et les
+**sauvegardes chiffrées**, puis écrit `COMPOSE_FILE` et `COMPOSE_PROFILES` dans `.env` : un
+`docker compose …` sans `-f` vise ensuite la même configuration. Variables non interactives :
+`INSTALL_YES=1`, `INSTALL_INGRESS`, `INSTALL_ACME_EMAIL`, `INSTALL_HTTP_BIND`,
+`INSTALL_TRUSTED_PROXY_IPS`, `INSTALL_PROFILES`, `INSTALL_SEED_DEMO`, `INSTALL_CORE_ETL_ENABLED`,
 `INSTALL_ADMIN_EMAIL`, `GEOSTUDIO_PUBLIC_HOST`, `GEOSTUDIO_S3_PUBLIC_HOST`, `GEOSTUDIO_VERSION`,
-`TS_AUTHKEY` (Tailscale) et `BACKUP_S3_ENDPOINT`/`_ACCESS_KEY`/`_SECRET_KEY`/`_BUCKET`
-(sauvegarde hors-site, optionnelle) — c'est ce que le playbook Ansible de Proxmox/OCI passe.
+`TS_AUTHKEY` (mode `tailscale` seulement) et `BACKUP_S3_ENDPOINT`/`_ACCESS_KEY`/`_SECRET_KEY`/`_BUCKET`
+(sauvegarde hors-site, optionnelle) — c'est ce que le playbook Ansible de Proxmox/OCI passe
+(`geostudio_ingress`, `tailscale` par défaut pour ces deux cibles).
 
 **Soumission publique (collecte)** : la preuve de travail est exigée par défaut
 (`CORE_PUBLIC_SUBMIT_POW_DISABLED=0`, câblée dans le compose et le chart Helm). Ne la
@@ -40,6 +50,27 @@ résoudre le défi `GET /v1/public/submit/{token}/challenge` (voir le `CHANGELOG
 Vérifier l'authenticité des images avant de démarrer :
 `INSTALL_VERIFY_SIGNATURES=1 ./scripts/install.sh` (exige `cosign`) — voir
 [la chaîne d'approvisionnement](../supply-chain.md).
+
+## Dimensionnement
+
+Deux préréglages, choisis par `GEOSTUDIO_SIZE` (table unique : [`deploy/sizing/presets.env`](../../deploy/sizing/presets.env)) :
+
+| Préréglage | VM | postgis | core | worker (concurrence) | cdc-worker | Keycloak | MinIO | Réservé à `etl-worker` |
+|---|---|---|---|---|---|---|---|---|
+| `mini` (défaut) | 8 Go / 40 Go / 4 vCPU | 1280 Mo | 1 Go | 1 Go (2) | 640 Mo | 1 Go | 384 Mo | 1,5 Go |
+| `standard` | 16 Go / 100 Go / 8 vCPU | 3 Go | 1,5 Go | 2 Go (4) | 2 Go | 1,5 Go | 512 Mo | 2,5 Go |
+
+Les plafonds couvrent les services lancés sans profil ; chaque profil ajouté coûte de la mémoire
+en plus (`raster` +1 Go, `export` +1 Go, `observability` ~1,5 Go, `routing` selon l'extrait OSM) :
+en `mini`, au plus un profil lourd. Le préréglage fixe aussi `PG_SHARED_BUFFERS`,
+`PG_EFFECTIVE_CACHE_SIZE`, `PG_MAX_SLOT_WAL_KEEP_SIZE`, `CORE_WORKER_CONCURRENCY` et les `*_CPUS`.
+
+**Changer de préréglage** : passer `GEOSTUDIO_SIZE` à `standard` (ou `mini`) dans `.env`, relancer
+`scripts/install.sh` (il réécrit tous les plafonds du préréglage ; en non interactif :
+`GEOSTUDIO_SIZE=standard scripts/install.sh`), puis `docker compose up -d`. Relancer l'installeur
+avec le même préréglage ne touche pas aux plafonds : un réglage manuel (`PG_MEM_LIMIT=…`) survit,
+mais est écrasé au changement de préréglage. Au-delà de 16 Go, relever d'abord `PG_MEM_LIMIT` avec
+`PG_SHARED_BUFFERS` (~25 %) et `PG_EFFECTIVE_CACHE_SIZE`, puis `WORKER_MEM_LIMIT`.
 
 ## Après l'installation
 

@@ -38,6 +38,7 @@ from app.pipelines.ops.execute import (
     _write_geometry_rows,
 )
 from app.pipelines.ops.operation_contract import OperationContract, OutputColumn
+from app.pipelines.units import METRIC_GRID_M, DistanceUnit, metric_execute
 from app.sql_ident import quote_ident_duckdb as _qi
 
 MAX_FEATURES = 20_000
@@ -307,10 +308,17 @@ class TransformCleanAreaGapsOverlapsParams(_Strict):
     (ordre d'entrée), les interstices de surface au plus `maxGapArea` sont comblés en les
     rattachant au voisin partageant la plus longue frontière. `gapTolerance` (> 0) ferme aussi
     les interstices ouverts plus étroits que cette distance. `groupBy` nettoie chaque groupe
-    séparément."""
+    séparément. `maxGapArea` en m² et `gapTolerance` en mètres par défaut (`unit`) ; ex.
+    `{"maxGapArea": 50, "gapTolerance": 0.5}`."""
 
     maxGapArea: float = Field(..., gt=0)
     gapTolerance: float = Field(0.0, ge=0)
+    unit: DistanceUnit = Field(
+        "meters",
+        description="meters = mètres et m² au sol (défaut, repère azimutal local unique : "
+        "emprise d'au plus 1 000 km de rayon, hors antiméridien) ; native = unités du CRS "
+        "d'entrée.",
+    )
     groupBy: list[str] = Field(default_factory=list)
 
 
@@ -320,7 +328,17 @@ def _polygonal(g):
     return shapely.union_all(ps) if ps else Polygon()
 
 
+def _on_grid(geoms: list, grid: float | None) -> list:
+    return [shapely.set_precision(g, grid) for g in geoms] if grid else geoms
+
+
 def _clean_coverage(geoms: list, p: TransformCleanAreaGapsOverlapsParams, b: _Budget) -> list:
+    # Repère métrique (unit=meters) : des arêtes droites en lat/lon y deviennent quasi
+    # colinéaires ; découpe/fermeture n'y retombent pas exactement sur les arêtes voisines —
+    # GEOS lève TopologyException ou laisse des sommets quasi confondus, invalides une fois
+    # ramenés en degrés (revue T12, I1). Opérations ensemblistes à grille fixe
+    # (snap-rounding) et sortie sur la grille dans ce seul cas ; natif inchangé.
+    grid = METRIC_GRID_M if p.unit == "meters" else None
     done: list = []
     tree_geoms: list = []
     for g in geoms:
@@ -330,21 +348,26 @@ def _clean_coverage(geoms: list, p: TransformCleanAreaGapsOverlapsParams, b: _Bu
             tree = STRtree(tree_geoms)
             near = [tree_geoms[i] for i in tree.query(g, predicate="intersects")]
             if near:
-                g = _polygonal(g.difference(shapely.union_all(near)))
+                g = _polygonal(shapely.difference(g, shapely.union_all(near), grid_size=grid))
         done.append(g)
         tree_geoms.append(g)
     live = [g for g in done if not g.is_empty]
     if not live:
-        return done
+        return _on_grid(done, grid)
     u = shapely.union_all(live)
     shells = shapely.union_all([Polygon(q.exterior) for q in _parts(u)])
     closed = shells
     if p.gapTolerance > 0:
         t = p.gapTolerance / 2
-        closed = u.buffer(t, join_style="mitre").buffer(-t, join_style="mitre").union(shells)
-    gaps = [q for q in _parts(closed.difference(u)) if 0 < q.area <= p.maxGapArea]
+        closed = shapely.union(
+            u.buffer(t, join_style="mitre").buffer(-t, join_style="mitre"), shells, grid_size=grid
+        )
+        if grid:  # le snap-rounding peut laisser des arêtes pendantes (GeometryCollection)
+            closed = _polygonal(closed)
+    diff = shapely.difference(closed, u, grid_size=grid)
+    gaps = [q for q in _parts(diff) if 0 < q.area <= p.maxGapArea]
     if not gaps:
-        return done
+        return _on_grid(done, grid)
     tree = STRtree(done)
     reach = p.gapTolerance + 1e-9 * max(1.0, max(abs(v) for v in u.bounds))
     for gap in gaps:
@@ -358,9 +381,9 @@ def _clean_coverage(geoms: list, p: TransformCleanAreaGapsOverlapsParams, b: _Bu
             if ln > best_len:
                 best, best_len = i, ln
         if best is not None:
-            done[best] = _polygonal(done[best].union(gap))
+            done[best] = _polygonal(shapely.union(done[best], gap, grid_size=grid))
             tree = STRtree(done)
-    return done
+    return _on_grid(done, grid)
 
 
 def _exec_clean_gaps_overlaps(conn, *, input_view, view_name, params) -> None:
@@ -415,10 +438,18 @@ def _group_op(conn, input_view, view_name, op, group_by, build, families, topolo
 class TransformAmalgamateAreasParams(_Strict):
     """Généralise une couverture de polygones : relie les polygones distants d'au plus
     `distance`, fusionne les voisins et comble les trous de surface au plus `fillHolesBelowArea`.
-    Une ligne par polygone résultant ; seules les colonnes `groupBy` sont conservées."""
+    Une ligne par polygone résultant ; seules les colonnes `groupBy` sont conservées.
+    `distance` en mètres et `fillHolesBelowArea` en m² par défaut (`unit`) ;
+    ex. `{"distance": 25, "fillHolesBelowArea": 100}`."""
 
     distance: float = Field(0.0, ge=0)
     fillHolesBelowArea: float | None = Field(None, gt=0)
+    unit: DistanceUnit = Field(
+        "meters",
+        description="meters = mètres et m² au sol (défaut, repère azimutal local unique : "
+        "emprise d'au plus 1 000 km de rayon, hors antiméridien) ; native = unités du CRS "
+        "d'entrée.",
+    )
     groupBy: list[str] = Field(default_factory=list)
 
 
@@ -429,10 +460,12 @@ def _exec_amalgamate_areas(conn, *, input_view, view_name, params) -> None:
         if not geoms:
             return []
         _reject_z("transform.amalgamateAreas", geoms)
-        u = shapely.union_all([_polygonal(g) for g in geoms])
+        grid = METRIC_GRID_M if p.unit == "meters" else None  # cf. _clean_coverage
+        u = shapely.union_all([_polygonal(g) for g in geoms], grid_size=grid)
         if p.distance > 0:
             r = p.distance / 2
-            u = u.buffer(r, join_style="mitre").buffer(-r, join_style="mitre").union(u)
+            closing = u.buffer(r, join_style="mitre").buffer(-r, join_style="mitre")
+            u = _polygonal(shapely.union(closing, u, grid_size=grid))
         res = []
         for q in _parts(u):
             if q.geom_type != "Polygon":
@@ -441,7 +474,7 @@ def _exec_amalgamate_areas(conn, *, input_view, view_name, params) -> None:
                 holes = [h for h in q.interiors if Polygon(h).area > p.fillHolesBelowArea]
                 q = Polygon(q.exterior, holes)
             res.append(q)
-        return res
+        return _on_grid(res, grid)
 
     _group_op(
         conn,
@@ -528,10 +561,16 @@ def _exec_extract_donut_holes(conn, *, input_view, view_name, params) -> None:
 class TransformChopParams(_Strict):
     """Découpe les lignes et polygones en morceaux plus petits, attributs recopiés : au plus
     `maxVertices` sommets par morceau et/ou `maxLength` de longueur (lignes seulement). Les
-    polygones sont découpés par bissection de leur emprise. Les points passent inchangés."""
+    polygones sont découpés par bissection de leur emprise. Les points passent inchangés.
+    `maxLength` en mètres au sol par défaut (`unit`) ; ex. `{"maxLength": 100}`."""
 
     maxVertices: int | None = Field(None, ge=4, le=1_000_000)
     maxLength: float | None = Field(None, gt=0)
+    unit: DistanceUnit = Field(
+        "meters",
+        description="meters = mètres et m² au sol (défaut, repère azimutal local unique) ; "
+        "native = unités du CRS d'entrée.",
+    )
 
     @model_validator(mode="after")
     def _one(self):
@@ -1024,8 +1063,27 @@ def _exec_convert_crs_description(conn, *, input_view, view_name, params) -> Non
 
 _SHAPELY = {"engine": "shapely", "engine_license": "BSD-3-Clause (Shapely)"}
 
+_METRIC = {"transform.cleanAreaGapsOverlaps", "transform.amalgamateAreas", "transform.chop"}
+
 CONTRACTS += [
-    OperationContract(op=op, kind="transform", params_schema=schema, execute=fn, **_SHAPELY)
+    OperationContract(
+        op=op,
+        kind="transform",
+        params_schema=schema,
+        execute=metric_execute(
+            op,
+            fn,
+            keep_untouched=op == "transform.chop",
+            # chop sans maxLength : aucune distance en jeu, exécution native (M1 revue T12).
+            needs_metric=(lambda prm: prm.get("maxLength") is not None)
+            if op == "transform.chop"
+            else (lambda _prm: True),
+        )
+        if op in _METRIC
+        else fn,
+        needs_runtime_context=op in _METRIC,
+        **_SHAPELY,
+    )
     for op, schema, fn in [
         (
             "transform.triangulatePolygon",

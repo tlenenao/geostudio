@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { _resetRegistry, getWidget } from "../registry";
 import { registerBuiltinWidgets } from "./index";
@@ -8,7 +8,8 @@ import { ExplorerProvider } from "../ExplorerContext";
 import { ItemClientProvider } from "../../api/ItemClientProvider";
 import { AnalyticsContextProvider } from "../AnalyticsContext";
 import type { WidgetContext } from "../registry";
-import type { DataSourceState, ItemClient } from "../../api/types";
+import type { DataSourceState, DatasetConfig, ItemClient } from "../../api/types";
+import { DatasetsContext } from "../DataContext";
 import { expectTokenizedClasses } from "../../ui/kit/testUtils";
 
 vi.mock("../EChart", () => ({
@@ -571,10 +572,190 @@ test("count sur source tronquée : pas de badge échantillon (valeur exacte)", (
   expect(screen.queryByRole("status")).toBeNull();
 });
 
-test("sum sur source features tronquée : badge échantillon visible", () => {
+// AUD-002 décision B : la page tronquée bascule sur l'agrégat exact ; si le serveur
+// échoue, repli sur la somme de la page + badge d'échantillon.
+test("sum sur source features tronquée, agrégat exact en échec : badge échantillon visible", async () => {
+  const queryDataSource = vi.fn().mockRejectedValue(new Error("boom"));
   renderIndicator(
     { agg: "sum", field: "v", dataSourceId: "s" },
     { data: state({ records: hundred, total: 5000, resolvedSource: featSrc }) },
+    { queryDataSource },
   );
-  expect(screen.getByRole("status")).toHaveTextContent("Échantillon : 100 sur 5000");
+  expect(await screen.findByText("Échantillon : 100 sur 5000")).toBeInTheDocument();
+  expect(screen.getByText("100")).toBeInTheDocument();
+});
+
+test("avg sur une source features complète : moyenne de la page, jamais le nombre de lignes", () => {
+  renderIndicator(
+    { dataSourceId: "d", label: "Moyenne", agg: "avg", field: "pop" },
+    {
+      data: state({
+        total: 2,
+        records: [
+          { id: 1, properties: { pop: 10 } },
+          { id: 2, properties: { pop: 30 } },
+        ],
+        resolvedSource: { id: "d", type: "features", service: "core", layer: "c", query: {} },
+      }),
+    },
+  );
+  expect(screen.getByText("20")).toBeInTheDocument();
+});
+
+test("page échantillonnée : l'indicateur bascule sur l'agrégat exact du serveur, sans badge", async () => {
+  const queryDataSource = vi
+    .fn()
+    .mockResolvedValue([{ id: "Total", properties: { group: "Total", value: 123.5 } }]);
+  renderIndicator(
+    { dataSourceId: "d", label: "Moyenne", agg: "avg", field: "pop" },
+    {
+      data: state({
+        total: 5000,
+        records: [{ id: 1, properties: { pop: 10 } }],
+        resolvedSource: {
+          id: "d",
+          type: "features",
+          service: "core",
+          layer: "c",
+          query: { commune: "Lyon" },
+        },
+      }),
+    },
+    { queryDataSource },
+  );
+  expect(await screen.findByText("123,5")).toBeInTheDocument();
+  expect(queryDataSource).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: "statistics",
+      layer: "c",
+      query: { commune: "Lyon", agg: "avg", field: "pop" },
+    }),
+  );
+  expect(screen.queryByText(/Échantillon/)).not.toBeInTheDocument();
+});
+
+test("page échantillonnée non traduisible (filtre CQL) : valeur de la page + badge d'échantillon", () => {
+  renderIndicator(
+    { dataSourceId: "d", label: "Moyenne", agg: "avg", field: "pop" },
+    {
+      data: state({
+        total: 5000,
+        records: [{ id: 1, properties: { pop: 10 } }],
+        resolvedSource: {
+          id: "d",
+          type: "features",
+          service: "core",
+          layer: "c",
+          query: { filter: "pop > 1" },
+        },
+      }),
+    },
+  );
+  expect(screen.getByText("10")).toBeInTheDocument();
+  expect(screen.getByText(/Échantillon : 1 sur 5/)).toBeInTheDocument();
+});
+
+// Revue T14 (M3) : changer la couche (ou le dataset) d'une source ne doit pas resservir
+// l'agrégat exact mis en cache pour l'ancienne couche.
+test("agrégat exact : changer la couche de la source relance la requête (clé de cache)", async () => {
+  const queryDataSource = vi
+    .fn()
+    .mockImplementation(async (s: { layer: string }) => [
+      { id: "Total", properties: { value: s.layer === "c" ? 1 : 2 } },
+    ]);
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = { queryDataSource, getDatasetConfig: vi.fn() } as unknown as ItemClient;
+  const Ind = getWidget("indicator")!.Component;
+  const tree = (layer: string) => (
+    <QueryClientProvider client={qc}>
+      <ItemClientProvider client={client}>
+        <AnalyticsContextProvider
+          interactions="auto"
+          initialState={{ timeRange: null, extent: null, crossFilter: {} }}
+        >
+          <Ind
+            props={{ dataSourceId: "d", label: "Somme", agg: "sum", field: "pop" }}
+            ctx={
+              {
+                mode: "runtime",
+                data: state({
+                  total: 5000,
+                  records: [{ id: 1, properties: { pop: 10 } }],
+                  resolvedSource: { id: "d", type: "features", service: "core", layer, query: {} },
+                }),
+              } as WidgetContext
+            }
+          />
+        </AnalyticsContextProvider>
+      </ItemClientProvider>
+    </QueryClientProvider>
+  );
+  const { rerender } = render(tree("c"));
+  expect(await screen.findByText("1")).toBeInTheDocument();
+  rerender(tree("c2"));
+  expect(await screen.findByText("2")).toBeInTheDocument();
+});
+
+// m3 (revue finale v1/data) : total inconnu (dataset ArcGIS, `exceededTransferLimit`) → la
+// valeur calculée sur la page est signalée partielle, jamais affichée silencieusement.
+test("avg sur un dataset ArcGIS au total inconnu : badge « total inconnu »", () => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const Ind = getWidget("indicator")!.Component;
+  const tree = (datasetSource: "arcgis" | "collection") => (
+    <QueryClientProvider client={qc}>
+      <ItemClientProvider client={{ getDatasetConfig: vi.fn() } as unknown as ItemClient}>
+        <DatasetsContext.Provider
+          value={{ ds: { source: datasetSource } as unknown as DatasetConfig }}
+        >
+          <Ind
+            props={{ dataSourceId: "s", agg: "avg", field: "v" }}
+            ctx={
+              {
+                mode: "runtime",
+                data: state({
+                  records: hundred,
+                  total: null,
+                  datasetId: "ds",
+                  resolvedSource: featSrc,
+                }),
+              } as WidgetContext
+            }
+          />
+        </DatasetsContext.Provider>
+      </ItemClientProvider>
+    </QueryClientProvider>
+  );
+  const view = render(tree("arcgis"));
+  expect(screen.getByText("Échantillon : 100 lignes chargées (total inconnu)")).toBeInTheDocument();
+  // Une collection du cœur sans total (mock, source tierce) n'est pas signalée.
+  view.rerender(tree("collection"));
+  expect(screen.queryByText(/total inconnu/)).toBeNull();
+});
+
+// I2 : l'agrégat exact suit le rafraîchissement planifié de la source (AUD-131).
+test("agrégat exact : relancé à l'intervalle refreshSeconds de la source", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const queryDataSource = vi
+      .fn()
+      .mockResolvedValue([{ id: "Total", properties: { group: "Total", value: 1 } }]);
+    renderIndicator(
+      { agg: "sum", field: "v", dataSourceId: "s" },
+      {
+        data: state({
+          records: hundred,
+          total: 5000,
+          resolvedSource: { ...featSrc, refreshSeconds: 10 },
+        }),
+      },
+      { queryDataSource },
+    );
+    await waitFor(() => expect(queryDataSource).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_500);
+    });
+    await waitFor(() => expect(queryDataSource).toHaveBeenCalledTimes(2));
+  } finally {
+    vi.useRealTimers();
+  }
 });

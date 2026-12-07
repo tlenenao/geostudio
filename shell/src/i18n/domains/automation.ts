@@ -74,6 +74,8 @@ export const automation = {
   "sqlLab.keyboardHint": "Échap puis Tab pour quitter l'éditeur.",
   "sqlLab.runButton": "Exécuter",
   "sqlLab.truncatedMessage": "Résultat tronqué aux {n} premières lignes.",
+  "sqlLab.lakeAsOf": "Données du lac à jour au {date}",
+  "sqlLab.lakePending": "pas encore répliquée : {collections}",
   "sqlLab.nullCell": "NULL",
   "sqlLab.historyLabel": "Historique",
   "sqlLab.emptyHistory": "Aucune requête exécutée pour l'instant.",
@@ -265,6 +267,8 @@ export const automation = {
   // core/app/pipelines/repository.py), `total` vient de la définition
   // courante du pipeline (nombre de nœuds), pas d'un champ de run côté cœur.
   "pipelineRun.nodeProgress": "{completed} / {total} nœuds",
+  "pipelineRun.lakeAsOf": "Lac à jour au {date}",
+  "pipelineRun.lakePending": "Lac pas encore alimenté",
 
   // PipelineWebhookTrigger (builder/pipeline)
   "pipelineWebhook.heading": "Déclenchement par webhook",

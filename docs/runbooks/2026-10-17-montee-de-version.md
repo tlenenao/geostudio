@@ -11,47 +11,48 @@ quelques minutes : le conteneur `core` applique `alembic upgrade head` avant
 de servir. Une mise à jour sans interruption n'est pas outillée (AUD-033).
 
 ```bash
-COMPOSE="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
+COMPOSE="docker compose"   # COMPOSE_FILE et COMPOSE_PROFILES viennent de .env (écrits par install.sh)
 ```
+
+**Instance installée avant v0.4** : même procédure (§ 2), `upgrade.sh` seul — jamais un
+`docker compose up -d` nu, qui recréerait Traefik sans ports. `.env` n'a ni `COMPOSE_FILE` ni
+`COMPOSE_PROFILES` : `upgrade.sh` écrit le premier en mode Tailscale (seul mode de l'époque) et
+déduit le second des capacités de `.env` (`CORE_EXPORT_ENABLED`, `CORE_APPEXPORT_ENABLED`,
+`CORE_RASTER_ENABLED`/`CORE_TERRAIN3D_ENABLED`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `CORE_ROUTING_URL`
+sur valhalla) et des conteneurs à profil présents (TiTiler, qui tournait toujours, → `raster`).
+Ensuite seulement, relancer `scripts/install.sh` pour changer d'entrée réseau
+(`--remove-orphans` retire l'ancien tunnel) ou resynchroniser le realm : il conserve les
+plafonds mémoire d'un `.env` sans `GEOSTUDIO_SIZE` (seules les clés absentes reçoivent `mini`).
 
 ## 1. Avant
 
-1. Lire `CHANGELOG.md` entre la version en place et la cible : ruptures,
-   variables d'environnement nouvelles (à reporter dans `.env` depuis
-   `.env.example`), migrations longues annoncées.
-2. Noter la version en place : `grep ^GEOSTUDIO_VERSION= .env` (aussi
-   affichée dans le pied de page du shell et dans `GET /api/v1/me`).
-3. **Sauvegarde fraîche**, et vérifier qu'elle est complète :
+1. Lire `CHANGELOG.md` entre la version en place et la cible : ruptures, variables d'environnement
+   nouvelles (à reporter dans `.env` depuis `.env.example`), migrations longues annoncées.
+2. Noter la version en place : `grep ^GEOSTUDIO_VERSION= .env` (aussi dans le pied de page du shell
+   et `GET /api/v1/me`).
+3. **Mémoire** : les plafonds viennent du préréglage `GEOSTUDIO_SIZE` (`mini` = VM 8 Go, défaut ;
+   `standard` = VM 16 Go), tables dans `deploy/sizing/presets.env`. Pour changer de préréglage,
+   relancer `GEOSTUDIO_SIZE=<préréglage> ./scripts/install.sh` ; un réglage manuel survit à une
+   relance du même préréglage, et un `.env` d'avant v0.4 (sans `GEOSTUDIO_SIZE`) garde ses plafonds.
 
-   ```bash
-   $COMPOSE run --rm --entrypoint /usr/local/bin/backup.sh backup
-   $COMPOSE run --rm --entrypoint sh backup -c 'ls -l /backup/archives | tail -n 3'
-   ```
-
-   Code de sortie 0 attendu (75 = archive locale écrite mais envoi hors-site
-   en échec : acceptable pour une montée de version, à corriger ensuite).
-4. **Mémoire (première montée après SP-L3)** : les services sont désormais
-   bornés (`*_MEM_LIMIT`) et Postgres démarre avec `shared_buffers=512MB`
-   (2GB auparavant), `effective_cache_size=2GB`, `work_mem=16MB`. Sur un
-   hôte de plus de 8 Go, reporter dans `.env` `PG_MEM_LIMIT`,
-   `PG_SHARED_BUFFERS` (~25 % de la borne) et `PG_EFFECTIVE_CACHE_SIZE`
-   avant `up -d`, sinon le cache de Postgres est divisé par quatre.
-   `CDC_WORKER_MEM_LIMIT` reste à 0 (sans borne) tant que la plus grosse
-   transaction (import, purge) n'a pas été mesurée.
-
-## 2. Monter
+## 2. Monter (depuis v0.2.0, D14)
 
 ```bash
-sed -i 's/^GEOSTUDIO_VERSION=.*/GEOSTUDIO_VERSION=vX.Y.Z/' .env
-$COMPOSE pull
-$COMPOSE up -d --remove-orphans   # retire les services sortis de la stack (Martin, v0.2.1)
+git fetch --tags && git checkout vX.Y.Z
+./scripts/upgrade.sh vX.Y.Z
 ```
 
-Relancer ensuite `./scripts/install.sh` (idempotent) si la version cible
-modifie le realm Keycloak : Keycloak n'importe le fichier realm qu'au tout
-premier démarrage, l'installeur resynchronise les réglages qui comptent
-(URLs de redirection, comptes de démonstration désactivés, flux mot de passe
-fermé sur le client du shell).
+`upgrade.sh` enchaîne : sauvegarde forcée (code 75 = archive locale écrite, envoi hors-site différé :
+accepté) → compose épinglé par digest de vX.Y.Z + garde de version (`head -1
+docker-compose.digests.yml` = `# geostudio-version: vX.Y.Z`) → signatures cosign (sauf
+`GEOSTUDIO_VERIFY_SIGNATURES=0` persisté dans `.env`) → `pull` → `up -d --remove-orphans` → cœur
+joignable → migrations à la tête. Il s'arrête **sans rien changer** (`.env` et fichiers épinglés
+restaurés) si la sauvegarde, l'épinglage, une signature ou le `pull` échoue. Codes : 0 vérifiée,
+1 échec, 2 usage.
+
+**Ne pas** faire `pull && up -d` à la main : `docker-compose.digests.yml` l'emporte sur
+`GEOSTUDIO_VERSION`, les anciennes images resteraient en place sans erreur. Le realm Keycloak,
+lui, est resynchronisé par `scripts/install.sh` (relancez-le si la version cible modifie le realm).
 
 ## 3. Vérifier
 
@@ -64,6 +65,14 @@ $COMPOSE logs --since 10m core worker | grep -iE 'error|traceback' || true
 Puis dans le navigateur : connexion, catalogue, ouverture d'une carte et
 d'une app ; le pied de page affiche la nouvelle version.
 
+**Mot de passe Grafana** : `GRAFANA_ADMIN_PASSWORD` (généré par `install.sh`) n'agit qu'à la
+création de la base Grafana ; sur un volume `otel-lgtm-data` existant, `admin/admin` reste en
+vigueur. Le changer : `$COMPOSE exec otel-lgtm grafana cli --homepath /otel-lgtm/grafana admin reset-admin-password "$(grep '^GRAFANA_ADMIN_PASSWORD=' .env | cut -d= -f2-)"`.
+
+Après une **restauration manuelle** suite à un échec, le marqueur `.upgrade-in-progress` reste (il
+ferait traiter la relance comme une reprise) : `./scripts/upgrade.sh --abandon` le lève, avec les
+`*.prev` périmés.
+
 ## 4. Revenir en arrière
 
 Les images se rétrogradent, **le schéma de base non** : `core` a déjà appliqué
@@ -71,7 +80,7 @@ les migrations de la version cible et l'ancienne image ne connaît pas ces
 révisions.
 
 - **Chemin sûr** : remettre l'ancien `GEOSTUDIO_VERSION` dans `.env`, puis
-  restaurer la sauvegarde de l'étape 1 selon
+  restaurer la sauvegarde prise par `upgrade.sh` selon
   [`2026-07-24-restauration-sauvegardes.md`](2026-07-24-restauration-sauvegardes.md)
   (perte des écritures faites depuis la montée).
 - **Sans restauration** (seulement si toutes les migrations ajoutées ont un

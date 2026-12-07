@@ -44,6 +44,11 @@ from app.pipelines.egress import EgressBlockedError, build_guarded_session
 from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.ops.operation_contract import OperationContract
 from app.pipelines.ops.raster import _authorized_asset
+from app.pipelines.ordering import (
+    STABLE_ROW_NUMBER,
+    STABLE_SRC,
+    numbered,
+)
 from app.raster import publish as _publish
 from app.raster.service import open_asset
 from app.sql_ident import quote_ident_duckdb as _qi
@@ -194,8 +199,8 @@ def _item_rows(
     if col not in cols:
         raise PipelineRuntimeError(f"{op}: input has no '{col}' column")
     rows = conn.execute(
-        f"SELECT row_number() OVER () AS rn, CAST({_qi(col)} AS VARCHAR) FROM {_qi(view)} "
-        f"LIMIT {MAX_ROWS + 1}"
+        f"SELECT {STABLE_ROW_NUMBER} AS rn, CAST({_qi(col)} AS VARCHAR) FROM {_qi(view)} "
+        f"{STABLE_SRC} LIMIT {MAX_ROWS + 1}"
     ).fetchall()
     if len(rows) > MAX_ROWS:
         raise PipelineRuntimeError(f"{op}: more than {MAX_ROWS} rasters in input")
@@ -224,7 +229,7 @@ def _emit_join(conn, view: str, name: str, types: dict[str, str], results: dict[
         sel = "".join(f", CAST(r.{_qi(c)} AS {t}) AS {_qi(c)}" for c, t in types.items())
         conn.execute(
             f"CREATE TEMP TABLE {_qi(name)} AS SELECT s.* EXCLUDE (_rn){sel} "
-            f"FROM (SELECT *, row_number() OVER () AS _rn FROM {_qi(view)}) s "
+            f"FROM {numbered(_qi(view), '_rn')} s "
             "LEFT JOIN _r2_res r ON r.rn = s._rn ORDER BY s._rn"
         )
     finally:
@@ -1383,9 +1388,13 @@ def execute_vector_on_raster(
     if p.valueColumn and p.valueColumn not in cols:
         raise PipelineRuntimeError(f"{op}: input has no '{p.valueColumn}' column")
     val = f"TRY_CAST({_qi(p.valueColumn)} AS DOUBLE)" if p.valueColumn else "NULL"
+    # DATA-02 : en rasterisation la dernière géométrie gravée l'emporte — `input_view` est
+    # déjà triée par le runtime (ordre hérité, sinon clé stable : contrat needs_order) ;
+    # filtre et LIMIT conservent cet ordre.
     rows = conn.execute(
         f"SELECT ST_AsGeoJSON(geometry), {val} FROM {_qi(input_view)} "
-        f"WHERE geometry IS NOT NULL AND NOT ST_IsEmpty(geometry) LIMIT {MAX_GEOMS + 1}"
+        f"WHERE geometry IS NOT NULL AND NOT ST_IsEmpty(geometry) "
+        f"LIMIT {MAX_GEOMS + 1}"
     ).fetchall()
     if len(rows) > MAX_GEOMS:
         raise PipelineRuntimeError(f"{op}: more than {MAX_GEOMS} geometries")
@@ -1493,12 +1502,12 @@ def execute_drape(
     types = {"drape_z": "DOUBLE", "drape_slope": "DOUBLE", "drape_aspect": "DOUBLE"}
     _no_clash(op, cols, list(types))
     pts = conn.execute(
-        f"SELECT row_number() OVER () AS rn, "
+        f"SELECT {STABLE_ROW_NUMBER} AS rn, "
         f"CASE WHEN geometry IS NOT NULL AND ST_GeometryType(geometry) = 'POINT' "
         f"AND NOT ST_IsEmpty(geometry) THEN ST_X(geometry) END, "
         f"CASE WHEN geometry IS NOT NULL AND ST_GeometryType(geometry) = 'POINT' "
         f"AND NOT ST_IsEmpty(geometry) THEN ST_Y(geometry) END "
-        f"FROM {_qi(input_view)} LIMIT {MAX_POINTS + 1}"
+        f"FROM {_qi(input_view)} {STABLE_SRC} LIMIT {MAX_POINTS + 1}"
     ).fetchall()
     if len(pts) > MAX_POINTS:
         raise PipelineRuntimeError(f"{op}: more than {MAX_POINTS} points")
@@ -1550,9 +1559,9 @@ def _drape_geometries(conn, input_view, view_name, p, secret_resolver, preview, 
         raise PipelineRuntimeError(f"{op}: input has no 'geometry' column")
     _no_clash(op, cols, ["drape_error"])
     rows = conn.execute(
-        f"SELECT row_number() OVER () AS rn, CASE WHEN geometry IS NOT NULL AND NOT "
+        f"SELECT {STABLE_ROW_NUMBER} AS rn, CASE WHEN geometry IS NOT NULL AND NOT "
         f"ST_IsEmpty(geometry) THEN ST_AsWKB(geometry) END FROM {_qi(input_view)} "
-        f"LIMIT {MAX_GEOMS + 1}"
+        f"{STABLE_SRC} LIMIT {MAX_GEOMS + 1}"
     ).fetchall()
     if len(rows) > MAX_GEOMS:
         raise PipelineRuntimeError(f"{op}: more than {MAX_GEOMS} geometries")
@@ -1626,7 +1635,7 @@ def _drape_geometries(conn, input_view, view_name, p, secret_resolver, preview, 
             f"CREATE TEMP TABLE {_qi(view_name)} AS SELECT s.* EXCLUDE (_rn) REPLACE ("
             "CASE WHEN r.wkb IS NOT NULL THEN ST_GeomFromWKB(CAST(r.wkb AS BLOB)) "
             "ELSE s.geometry END AS geometry), CAST(r.drape_error AS VARCHAR) AS drape_error "
-            f"FROM (SELECT *, row_number() OVER () AS _rn FROM {_qi(input_view)}) s "
+            f"FROM {numbered(_qi(input_view), '_rn')} s "
             "LEFT JOIN _r2_drape r ON r.rn = s._rn ORDER BY s._rn"
         )
     finally:

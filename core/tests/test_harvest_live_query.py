@@ -58,6 +58,15 @@ def test_translate_features_query_bbox_adds_envelope_params():
     assert params["spatialRel"] == "esriSpatialRelIntersects"
 
 
+def test_translate_features_query_antimeridian_bbox_drops_longitude_filter():
+    # I1 : l'enveloppe ArcGIS n'a pas de forme « ouest > est » documentée — sur-ensemble
+    # sûr (longitude non filtrée) plutôt qu'un résultat indéfini côté service tiers.
+    params = live_query.translate_features_query(
+        filters={}, bbox=(170.0, 0.0, -170.0, 10.0), limit=100, offset=0
+    )
+    assert params["geometry"] == "-180,0.0,180,10.0"
+
+
 def test_translate_features_query_escapes_single_quotes():
     params = live_query.translate_features_query(
         filters={"nom": "l'école"},

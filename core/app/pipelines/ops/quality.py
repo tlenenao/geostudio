@@ -16,6 +16,14 @@ from app.pipelines.compiler import _output_srid_reconcile_join
 from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.ops.attrs import _columns, _create_view, _no_clash, _udf
 from app.pipelines.ops.operation_contract import OperationContract, OutputColumn
+from app.pipelines.ordering import OrderArg, numbered
+from app.pipelines.units import (
+    DistanceUnit,
+    meters_distance_sql,
+    require_srid,
+    with_aeqd,
+    with_degree_window,
+)
 from app.sql_ident import quote_ident_duckdb as _qi
 
 CONTRACTS: list[OperationContract] = []
@@ -114,8 +122,9 @@ def execute_measure(
 
 class TransformSpatialJoinParams(BaseModel):
     """Jointure spatiale avec report des attributs de la seconde entrée, préfixés par
-    `prefix`. `match` : `all` (une ligne par correspondance), `first` (une seule, arbitraire
-    mais stable), `largestOverlap` (celle de plus grande surface d'intersection — polygones).
+    `prefix`. `match` : `all` (une ligne par correspondance), `first` (une seule : la
+    première dans l'ordre stable des lignes de la seconde entrée — reproductible),
+    `largestOverlap` (celle de plus grande surface d'intersection — polygones).
     `how=left` garde les lignes sans correspondance (attributs NULL). La géométrie de sortie
     est celle de l'entrée principale, ou l'intersection."""
 
@@ -126,6 +135,11 @@ class TransformSpatialJoinParams(BaseModel):
     match: Literal["all", "first", "largestOverlap"] = "first"
     prefix: str = Field("join_", pattern=r"^[A-Za-z_][A-Za-z0-9_]{0,30}$")
     outputGeometry: Literal["left", "intersection"] = "left"
+    unit: DistanceUnit = Field(
+        "meters",
+        description="Unité de `distance` (prédicat dwithin seulement ; ignorée par les "
+        "autres prédicats) : meters = mètres au sol (défaut) ; native = unité du CRS d'entrée.",
+    )
 
     @model_validator(mode="after")
     def _distance_for_dwithin(self) -> "TransformSpatialJoinParams":
@@ -142,19 +156,40 @@ def compile_spatial_join(
     input_srid: int | None = None,
     input_columns: list[str] | None = None,
     join_columns: list[str] | None = None,
+    input_order: OrderArg = None,
+    join_order: OrderArg = None,
 ) -> str:
     p = TransformSpatialJoinParams.model_validate(params)
     assert join_view is not None, "transform.spatialJoin requires join_view"
     right = [c for c in (join_columns or []) if c != "geometry"]
     out = [f"{p.prefix}{c}" for c in right]
-    _no_clash("transform.spatialJoin", input_columns or [], *out, _RID.strip('"'))
+    oid = '"__gs_oid"'
+    _no_clash("transform.spatialJoin", input_columns or [], *out, _RID.strip('"'), "__gs_oid")
+    # re-revue m-c : `__gs_mrid` est projeté à côté de `o.*` (rattachement LEFT en mètres).
+    _no_clash("transform.spatialJoin", join_columns or [], "__gs_mrid")
     pred = {
         "intersects": "ST_Intersects(t.geometry, o.geometry)",
         "within": "ST_Within(t.geometry, o.geometry)",
         "contains": "ST_Contains(t.geometry, o.geometry)",
         "dwithin": f"ST_DWithin(t.geometry, o.geometry, {p.distance})",
     }[p.predicate]
-    join_kw = "LEFT JOIN" if p.how == "left" else "JOIN"
+    t_src, o_src = _qi(input_view), _qi(join_view)
+    t_drop = "geometry"
+    meters = p.predicate == "dwithin" and p.unit == "meters"
+    if meters:
+        # DATA-01 : distance au sol, mesurée dans le repère aeqd de la ligne de gauche ;
+        # préfiltre conservateur en degrés pour garder la jointure indexable.
+        srid = require_srid(input_srid, "transform.spatialJoin")
+        t_src = with_degree_window(with_aeqd(t_src, srid), p.distance or 0.0)
+        o_src = (
+            f"(SELECT *, ST_Transform(geometry, 'EPSG:{srid}', 'EPSG:4326', true) AS __gs_g4 "
+            f"FROM {o_src})"
+        )
+        t_drop = "geometry, __gs_g4, __gs_aeqd, __gs_win"
+        pred = (
+            f"ST_Intersects(t.__gs_win, o.__gs_g4) AND "
+            f"{meters_distance_sql('t.__gs_g4', 'o.__gs_g4', 't.__gs_aeqd')} <= {p.distance}"
+        )
     right_sel = "".join(f", o.{_qi(c)} AS {_qi(n)}" for c, n in zip(right, out, strict=True))
     geom = (
         "t.geometry"
@@ -170,17 +205,38 @@ def compile_spatial_join(
         if p.match == "largestOverlap"
         else "NULL::DOUBLE"
     )
+    ranked = p.match != "all"
+    # DATA-02 : rangs stables des deux côtés — `first` = la première correspondance dans
+    # l'ordre stable de la seconde entrée, `largestOverlap` départagé par ce même rang.
+    # `all` : aucun départage, pas de rang ni de tri (sauf l'identifiant du LEFT ci-dessous).
+    t_rel = numbered(t_src, _RID, input_order) if ranked else t_src
+    o_rel = numbered(o_src, oid, join_order) if ranked else o_src
+    if meters and p.how == "left":
+        # DuckDB 1.5.5 ne planifie un LEFT JOIN à prédicat composé (fenêtre ET distance) qu'en
+        # BLOCKWISE_NL_JOIN (n², revue T10). Correspondances par jointure INTERNE (indexée,
+        # SPATIAL_JOIN), rattachées ensuite à la gauche par identifiant de ligne. La gauche est
+        # matérialisée : son identifiant est le même des deux côtés.
+        if not ranked:  # identifiant de ligne seulement (rang stable : même valeur partout)
+            t_rel = numbered(t_src, _RID, input_order)
+            t_drop += f", {_RID}"
+        frm = (
+            f"__gs_t t LEFT JOIN (SELECT t.{_RID} AS __gs_mrid, o.* FROM __gs_t t "
+            f"JOIN {o_rel} o ON {pred}) o ON o.__gs_mrid = t.{_RID}"
+        )
+        with_ = f"WITH __gs_t AS MATERIALIZED {t_rel} "
+    else:
+        frm = f"{t_rel} t {'LEFT JOIN' if p.how == 'left' else 'JOIN'} {o_rel} o ON {pred}"
+        with_ = ""
+    if not ranked:
+        return f"{with_}SELECT t.* EXCLUDE ({t_drop}), {geom} AS geometry{right_sel} FROM {frm}"
     base = (
-        f"SELECT t.* EXCLUDE (geometry), {geom} AS geometry{right_sel}, t.{_RID} AS {_RID}, "
-        f"{overlap} AS __gs_overlap "
-        f"FROM (SELECT *, row_number() OVER () AS {_RID} FROM {_qi(input_view)}) t "
-        f"{join_kw} {_qi(join_view)} o ON {pred}"
+        f"SELECT t.* EXCLUDE ({t_drop}), {geom} AS geometry{right_sel}, t.{_RID} AS {_RID}, "
+        f"o.{oid} AS {oid}, {overlap} AS __gs_overlap FROM {frm}"
     )
-    if p.match == "all":
-        return f"SELECT * EXCLUDE ({_RID}, __gs_overlap) FROM ({base})"
-    order = "__gs_overlap DESC NULLS LAST" if p.match == "largestOverlap" else "1"
+    drop = f"{_RID}, {oid}, __gs_overlap"
+    order = f"__gs_overlap DESC NULLS LAST, {oid}" if p.match == "largestOverlap" else oid
     return (
-        f"SELECT * EXCLUDE ({_RID}, __gs_overlap) FROM ({base}) "
+        f"{with_}SELECT * EXCLUDE ({drop}) FROM ({base}) "
         f"QUALIFY row_number() OVER (PARTITION BY {_RID} ORDER BY {order}) = 1"
     )
 
@@ -215,6 +271,7 @@ CONTRACTS.extend(
             accepts_secondary_input=True,
             needs_columns=True,
             compile=compile_spatial_join,
+            needs_order=True,
             output_srid=_output_srid_reconcile_join,
         ),
     ]

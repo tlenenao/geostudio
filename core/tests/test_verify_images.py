@@ -28,8 +28,14 @@ def test_every_prod_image_is_verified_with_the_workflow_identity(tmp_path):
     res, log = _run(tmp_path, 0)
     assert res.returncode == 0, res.stderr
     calls = log.read_text().splitlines()
-    prod = (REPO / "docker-compose.prod.yml").read_text()
-    expected = set(re.findall(r"ghcr\.io/tlenenao/geostudio-[a-z0-9-]+", prod))
+    files = [
+        REPO / "docker-compose.yml",
+        REPO / "docker-compose.prod.yml",
+        *REPO.glob("deploy/ingress/*.yml"),
+    ]
+    expected = set(
+        re.findall(r"ghcr\.io/tlenenao/geostudio-[a-z0-9-]+", "".join(f.read_text() for f in files))
+    )
     assert {c.split()[-1] for c in calls} == {f"{i}:v9.9.9" for i in expected}
     issuer = "https://token.actions.githubusercontent.com"
     assert all(any(tok == issuer for tok in c.split()) for c in calls)

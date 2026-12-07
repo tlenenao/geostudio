@@ -413,3 +413,20 @@ def test_rejected_sql_attempt_is_audited(env_with_analyst):
         assert log.tenant_id == tenant_id
         assert log.payload["outcome"] == "error"
         assert "DROP TABLE villes" in log.payload["sql"]
+
+
+def test_sql_lab_says_when_each_queried_collection_dates_from(env_with_analyst):
+    app, client, analyst, _tmp, _tid, col, _Session = env_with_analyst
+    _as(app, analyst)
+    resp = client.post("/v1/analytics/sql", json={"sql": f"SELECT count(*) FROM {col['id']}"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["asOf"] == {col["id"]: "1970-01-01T00:00:01+00:00"}  # _ts = 1.0 dans la fixture
+    assert body["lagBytes"] is None  # analyste : retard slot-global non exposé
+
+
+def test_sql_lab_without_collection_has_an_empty_as_of(env):
+    app, client, admin, _r, _tmp, _tid, _Session = env
+    _as(app, admin)
+    body = client.post("/v1/analytics/sql", json={"sql": "SELECT 1"}).json()
+    assert body["asOf"] == {}

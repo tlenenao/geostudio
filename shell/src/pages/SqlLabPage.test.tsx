@@ -124,6 +124,27 @@ test("affiche l'avis de troncature quand le résultat a été plafonné", async 
   expect(await screen.findByText("Résultat tronqué aux 1 premières lignes.")).toBeInTheDocument();
 });
 
+test("dit de quand datent les données du lac interrogées (DATA-03)", async () => {
+  server.use(
+    http.post("https://core.test/v1/analytics/sql", () =>
+      HttpResponse.json({
+        columns: ["n"],
+        rows: [[3]],
+        truncated: false,
+        asOf: { parcs: "2026-12-06T08:00:00+00:00", arbres: null },
+        lagBytes: null,
+      }),
+    ),
+  );
+  render(<Harness />);
+  const textarea = await screen.findByRole("textbox", { name: "Requête SQL" });
+  await userEvent.type(textarea, "select count(*) as n from parcs, arbres");
+  await userEvent.click(screen.getByRole("button", { name: "Exécuter" }));
+  expect(
+    await screen.findByText(/Données du lac à jour au .* — pas encore répliquée : arbres/),
+  ).toBeInTheDocument();
+});
+
 test("affiche le message d'erreur du serveur et conserve le texte SQL en cas d'échec", async () => {
   server.use(
     http.post("https://core.test/v1/analytics/sql", () =>

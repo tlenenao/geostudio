@@ -18,7 +18,8 @@ same terms.
 
 ```bash
 ./scripts/bootstrap-env.sh  # generates .env with strong random secrets
-docker compose up -d        # full stack (see README.md "Démarrage rapide" for service URLs)
+sed -i 's/^#COMPOSE_FILE=/COMPOSE_FILE=/' .env   # build GeoStudio images from source (docker-compose.build.yml)
+docker compose up -d --build   # full stack (see README.md "Démarrage rapide" for service URLs)
 ```
 
 See the README's ["Démarrage rapide (dev)"](README.md#démarrage-rapide-dev)

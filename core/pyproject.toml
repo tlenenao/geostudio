@@ -123,6 +123,7 @@ dev = [
     # reader.connector.rest sans réseau (dlt utilise
     # `requests`, pas httpx — un mock httpx type respx
     # n'intercepterait rien).
+    "hypothesis>=6.100",  # v0.3-A (DATA-09/QDC-03) : oracles de justesse par génération, MPL-2.0, dep de test uniquement
     "pyyaml>=6.0",  # SP-21 : tests/test_deployability.py lit les docker-compose*.yml
     # et release.yml. Présent en transitif jusqu'ici — un import
     # direct d'une dépendance non déclarée casse au premier

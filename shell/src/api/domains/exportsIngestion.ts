@@ -15,7 +15,7 @@ async function requestAnalyticsSql(
   authFetch: ItemClientBase["authFetch"],
   coreUrl: string,
   sql: string,
-): Promise<{ columns: string[]; rows: unknown[][]; truncated: boolean }> {
+): ReturnType<ItemClient["runAnalyticsSql"]> {
   const res = await authFetch(`${coreUrl}/analytics/sql`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -30,7 +30,7 @@ async function requestAnalyticsSql(
   if (!res.ok) {
     throw await parseErrorResponse(res);
   }
-  return (await res.json()) as { columns: string[]; rows: unknown[][]; truncated: boolean };
+  return (await res.json()) as Awaited<ReturnType<ItemClient["runAnalyticsSql"]>>;
 }
 
 type ExportsIngestionMethods = Pick<

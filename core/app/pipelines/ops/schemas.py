@@ -22,6 +22,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, BeforeValidator, Field, field_validator, model_validator
 
 from app.pipelines.ops.operation_contract import OutputColumn
+from app.pipelines.units import DistanceUnit
 
 
 class IncrementalSpec(BaseModel):
@@ -44,6 +45,14 @@ class _IncrementalReader(BaseModel):
 
 class ReaderCollectionParams(BaseModel):
     collectionId: str = Field(..., json_schema_extra={"format": "collection-id"})
+    # DATA-03 : « lac à jour » — attendre (borné) que le lac contienne tout ce qui a été
+    # écrit en base avant le lancement du run ; échec explicite si le délai expire.
+    waitForLake: bool = Field(
+        False, description="Attendre que le lac ait rattrapé la base avant de lire."
+    )
+    maxWaitSeconds: int = Field(
+        120, ge=1, le=900, description="Attente maximale (secondes) si waitForLake."
+    )
 
 
 class TransformFilterParams(BaseModel):
@@ -393,12 +402,18 @@ class TransformCreateGeometryParams(BaseModel):
 
 class TransformRoundCoordinatesParams(BaseModel):
     """Réduit la précision des coordonnées de la géométrie à une taille de
-    grille donnée (ex. gridSize=0.0001 ≈ 11 m en EPSG:4326).
+    grille donnée (ex. gridSize=1 = grille de 1 m au sol ; `unit: "native"`
+    pour l'ancien sens, gridSize=0.0001 ≈ 11 m en EPSG:4326).
 
-    PAS un nombre de décimales : une taille de grille (mêmes unités que le
-    système de coordonnées courant)."""
+    PAS un nombre de décimales : une taille de grille (en mètres au sol par
+    défaut, unit='native' = unité du CRS). La grille est conservatrice : aux
+    hautes latitudes elle est plus fine que demandée en est-ouest (≈ 2× à 60°N)."""
 
     gridSize: float = Field(..., gt=0)
+    unit: DistanceUnit = Field(
+        "meters",
+        description="meters = mètres au sol (défaut) ; native = unité du CRS d'entrée.",
+    )
 
 
 class TransformConcatCoordinatesParams(BaseModel):
@@ -559,8 +574,11 @@ class SortKey(BaseModel):
 
 class TransformSortParams(BaseModel):
     """Trie les lignes par une liste de colonnes et/ou par proximité spatiale (courbe de
-    Hilbert sur la géométrie). Ordre garanti uniquement pour un nœud writer directement
-    connecté en aval — au-delà, best-effort (décision assumée, design §3.3)."""
+    Hilbert sur la géométrie). L'ordre est transmis en aval par les filtres, calculs
+    d'attributs et transformations géométriques 1→1, jusqu'aux writers et à l'échantillonnage
+    (premières lignes, une sur N) ; les ex-aequo sont départagés de façon stable (DATA-02).
+    L'ordre de Hilbert reste celui de la géométrie au moment du tri, même après une
+    transformation qui la réécrit (reprojection, tampon…)."""
 
     by: list[SortKey] = Field(default_factory=list)
     bySpatialHilbert: bool = False
@@ -646,9 +664,15 @@ class TransformConvexHullParams(BaseModel):
 
 class TransformSimplifyParams(BaseModel):
     """Réduit le nombre de sommets de la géométrie selon une tolérance spatiale.
-    preserveTopology=True (défaut) évite l'auto-intersection de polygones simplifiés."""
+    preserveTopology=True (défaut) évite l'auto-intersection de polygones simplifiés.
+    En mètres, le repère aeqd local a une erreur d'échelle ~0,4 % pour les très grandes
+    géométries (> 1000 km)."""
 
     tolerance: float = Field(ge=0, allow_inf_nan=False)
+    unit: DistanceUnit = Field(
+        "meters",
+        description="meters = mètres au sol (défaut) ; native = unité du CRS d'entrée.",
+    )
     preserveTopology: bool = True
 
 
@@ -661,12 +685,16 @@ class TransformBoundingGeometryParams(BaseModel):
 
 class TransformSnapToLayerParams(BaseModel):
     """Ajuste (« snap ») la géométrie sur l'union des géométries de l'entrée secondaire
-    dans une tolérance donnée. L'entrée secondaire est réduite à une seule géométrie
-    (`ST_Union_Agg`) : le nombre de lignes de sortie égale celui de l'entrée. Une entrée
-    secondaire vide laisse les géométries inchangées."""
+    dans une tolérance donnée (mètres au sol par défaut). L'entrée secondaire est réduite à
+    une seule géométrie (`ST_Union_Agg`) : le nombre de lignes de sortie égale celui de
+    l'entrée. Une entrée secondaire vide laisse les géométries inchangées."""
 
     withCollectionId: str | None = Field(None, json_schema_extra={"format": "collection-id"})
     tolerance: float = Field(gt=0, allow_inf_nan=False)
+    unit: DistanceUnit = Field(
+        "meters",
+        description="meters = mètres au sol (défaut) ; native = unité du CRS d'entrée.",
+    )
 
 
 class TransformResolveOverlapsParams(BaseModel):
@@ -687,9 +715,15 @@ class TransformTriangulateParams(BaseModel):
 
 class TransformDensifyParams(BaseModel):
     """Ajoute des sommets le long de chaque segment de la géométrie pour qu'aucun ne dépasse
-    la longueur donnée. Calculé en process via Shapely."""
+    la longueur donnée (mètres au sol par défaut). Calculé en process via Shapely. Une géométrie
+    déjà assez fine est rendue à l'identique ; sur une géométrie densifiée, les sommets
+    d'origine peuvent bouger d'environ 1e-14° (aller-retour de projection)."""
 
     maxSegmentLength: float
+    unit: DistanceUnit = Field(
+        "meters",
+        description="meters = mètres au sol (défaut) ; native = unité du CRS d'entrée.",
+    )
 
 
 class TransformMinimumBoundingCircleParams(BaseModel):

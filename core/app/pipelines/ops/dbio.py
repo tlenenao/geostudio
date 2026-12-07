@@ -139,6 +139,9 @@ def _external_write(
     if any(in_cols[c].id == "geometry" for c in cols):
         raise PipelineRuntimeError(f"{op}: geometry columns are not supported")
     limit = _max_rows()
+    # DATA-02 : `view` est déjà triée par le runtime (ordre hérité d'un transform.sort, sinon
+    # clé stable : contrat needs_order) — sinon octets du fichier, ordre des messages ou
+    # dernière mise à jour gagnante dépendraient de l'ordre physique. LIMIT conserve l'ordre.
     rows = conn.execute(
         f"SELECT {', '.join(_qi(c) for c in cols)} FROM {_qi(view)} LIMIT {limit + 1}"
     ).fetchall()

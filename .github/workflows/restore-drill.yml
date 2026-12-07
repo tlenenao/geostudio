@@ -1,7 +1,7 @@
 name: Restore drill
 
 # ARC-19 : drill de restauration hebdomadaire sur stack JETABLE (runner éphémère,
-# projet compose dédié) — sauvegarde réelle -> `down -v` -> restore.sh -> reconnexion
+# projet compose dédié) rejoué sur les images publiées `edge` (OPS-03) — sauvegarde réelle -> `down -v` -> restore.sh -> reconnexion
 # OIDC réelle. Jamais sur une base de référence : `scripts/replay/drill.sh` refuse le
 # projet `geostudio` et génère son propre .env. Échoue si un bucket sauvegardé ou le
 # realm manque, si la sonde de fraîcheur est périmée, ou si le RTO dépasse le plafond.
@@ -38,6 +38,7 @@ jobs:
         working-directory: shell
       - name: Drill (sauvegarde -> down -v -> restauration -> fumée OIDC)
         env:
+          DRILL_IMAGE_TAG: edge
           DRILL_RTO_MAX_S: "900"
         run: scripts/replay/drill.sh
       - name: Temps de restauration publié

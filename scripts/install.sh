@@ -3,7 +3,19 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-COMPOSE="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
+# shellcheck source=scripts/lib/common.sh
+. scripts/lib/common.sh
+
+# Fichiers compose de cette instance : base + prod + entrée réseau (choose_ingress).
+# Persistés dans .env (COMPOSE_FILE) pour que `docker compose …` sans -f et
+# scripts/upgrade.sh visent la même configuration.
+COMPOSE_FILES_LIST=(docker-compose.yml docker-compose.prod.yml)
+compose_cmd() {
+  COMPOSE="docker compose"
+  local f
+  for f in "${COMPOSE_FILES_LIST[@]}"; do COMPOSE+=" -f $f"; done
+}
+compose_cmd
 
 # Confirmation interactive — jamais d'action destructive/installante sans
 # accord explicite (spec SP-Deploy §5.1). INSTALL_YES=1 permet un mode
@@ -99,9 +111,58 @@ ensure_jq() {
 
 ensure_jq
 
+choose_ingress() {
+  local mode="${INSTALL_INGRESS:-}" persisted=""
+  # Relance : l'entrée déjà persistée (COMPOSE_FILE → deploy/ingress/<mode>.yml) est le défaut.
+  case ":$(env_value COMPOSE_FILE):" in
+    *:deploy/ingress/acme.yml:*) persisted=acme ;;
+    *:deploy/ingress/proxy.yml:*) persisted=proxy ;;
+    *:deploy/ingress/tailscale.yml:*) persisted=tailscale ;;
+  esac
+  if [ -z "$mode" ] && [ "${INSTALL_YES:-0}" = "1" ]; then
+    mode="$persisted"
+    [ -n "$mode" ] || { echo "✗ INSTALL_INGRESS requis en mode non interactif (acme, proxy ou tailscale)." >&2; exit 1; }
+  fi
+  if [ -z "$mode" ]; then
+    echo ""
+    echo "── Entrée réseau (D5) ──"
+    echo "  acme      : DNS public + certificat Let's Encrypt (ports 80/443 ouverts sur cet hôte)"
+    echo "  proxy     : derrière un reverse-proxy existant qui termine TLS"
+    echo "  tailscale : tunnel Tailscale Funnel (aucun port ouvert, compte Tailscale requis)"
+    read -r -p "Mode [${persisted:-acme}] : " mode
+    mode="${mode:-${persisted:-acme}}"
+  fi
+  case "$mode" in
+    acme|proxy|tailscale) ;;
+    *) echo "✗ INSTALL_INGRESS inconnu : '${mode}' (acme, proxy ou tailscale)." >&2; exit 1 ;;
+  esac
+  INGRESS="$mode"
+  COMPOSE_FILES_LIST+=("deploy/ingress/${mode}.yml")
+  # Surcouches ajoutées à la main (PITR deploy/pitr, …) : conservées à la relance.
+  local f extra
+  IFS=: read -ra extra <<<"$(env_value COMPOSE_FILE)"
+  for f in "${extra[@]}"; do
+    case "$f" in
+      ""|docker-compose.yml|docker-compose.prod.yml|docker-compose.digests.yml|docker-compose.pitr-digests.yml|deploy/ingress/*) ;;
+      *)
+        # Fichier disparu : le garder ferait échouer toute commande compose, y compris cette relance.
+        [ -f "$f" ] || { echo "⚠ COMPOSE_FILE : $f n'existe plus, entrée retirée" >&2; continue; }
+        COMPOSE_FILES_LIST+=("$f") ;;
+    esac
+  done
+  compose_cmd
+  echo "✓ Entrée réseau : ${INGRESS}"
+}
+
+choose_ingress
+
 profile_label() {
   case "$1" in
     observability) echo "Observabilité (Grafana/Loki/Tempo/Prometheus)" ;;
+    raster) echo "Rasters COG hébergés (TiTiler, ~1 Go)" ;;
+    routing) echo "Calcul d'itinéraires (Valhalla, extrait OSM à fournir)" ;;
+    export) echo "Exports PDF/PNG (Chromium, ~1 Go)" ;;
+    appexport) echo "Export d'applications autonomes" ;;
     *) echo "$1" ;;
   esac
 }
@@ -114,7 +175,10 @@ prompt_profiles() {
   local label
   local compose_err
   compose_err="$(mktemp)"
-  if ! available="$($COMPOSE config --profiles 2>"$compose_err")"; then
+  # base + prod seulement, volontairement : les overlays d'entrée ont des `:?` (TS_AUTHKEY,
+  # ACME_EMAIL…) que `config` refuserait avant que ces valeurs soient demandées. Conséquence :
+  # un overlay deploy/ingress/*.yml ne doit jamais déclarer de `profiles:` (gardé par test).
+  if ! available="$(docker compose -f docker-compose.yml -f docker-compose.prod.yml config --profiles 2>"$compose_err")"; then
     echo "✗ Impossible de lire la configuration Docker Compose :" >&2
     cat "$compose_err" >&2
     rm -f "$compose_err"
@@ -124,6 +188,12 @@ prompt_profiles() {
 
   echo ""
   echo "── Profils disponibles ──"
+  # Relance : les profils déjà persistés sont repris (non interactif) ou proposés par défaut.
+  local persisted_profiles
+  persisted_profiles="$(env_value COMPOSE_PROFILES)"
+  if [ -z "${INSTALL_PROFILES+x}" ] && [ -n "$persisted_profiles" ] && [ "${INSTALL_YES:-0}" = "1" ]; then
+    INSTALL_PROFILES="$persisted_profiles"
+  fi
   if [ -n "${INSTALL_PROFILES+x}" ]; then
     echo "INSTALL_PROFILES=\"${INSTALL_PROFILES}\" — sélection non-interactive."
     while IFS= read -r profile; do
@@ -140,7 +210,10 @@ prompt_profiles() {
     while IFS= read -r profile; do
       [ -z "$profile" ] && continue
       label="$(profile_label "$profile")"
-      if confirm "Activer : ${label} ?"; then
+      if [[ ",${persisted_profiles}," == *",${profile},"* ]]; then
+        read -r -p "Activer : ${label} ? [Y/n] " reply
+        case "$reply" in [nN]*) ;; *) SELECTED_PROFILES+=("$profile") ;; esac
+      elif confirm "Activer : ${label} ?"; then
         SELECTED_PROFILES+=("$profile")
       fi
     done <<< "$available"
@@ -167,36 +240,41 @@ ensure_env_file() {
   fi
 }
 
-set_env_var() {
-  # $1 = nom, $2 = valeur — jamais d'écrasement d'une AUTRE variable que
-  # celle ciblée (même précaution que bootstrap-env.sh : sed -i.bak, ligne
-  # exacte "^NAME=", suffixe .bak supprimé immédiatement après).
-  # Upsert : un `.env` d'un déploiement antérieur à l'ajout d'une variable
-  # (ex. OTEL_EXPORTER_OTLP_ENDPOINT, SP-19) n'a pas encore la ligne —
-  # `ensure_env_file` conserve ce `.env` tel quel (idempotent), donc un
-  # `sed` pur remplacement resterait un no-op silencieux dans ce cas
-  # (trouvé en revue finale, contre-exemple réel sur ce poste).
-  if grep -q "^${1}=" .env; then
-    # awk + ENVIRON, jamais sed : la valeur (secret S3, TS_AUTHKEY…) peut
-    # contenir `&`, `\`, `|` ou `/`, que sed interprète dans le remplacement
-    # (P08.02). `cat >` préserve le mode/propriétaire de .env.
-    NAME="$1" VALUE="$2" awk 'BEGIN { n = ENVIRON["NAME"] "="; v = ENVIRON["VALUE"] }
-      index($0, n) == 1 { print n v; next } { print }' .env >.env.new
-    cat .env.new >.env
-    rm -f .env.new
-  else
-    printf '%s=%s\n' "${1}" "${2}" >>.env
-  fi
+ensure_env_file
+
+refuse_example_secrets() {
+  # Rapport 02 § 5 : un .env recopié à la main depuis .env.example garde des mots de passe
+  # publics. Refus plutôt que régénération : si la stack a déjà tourné, Postgres/MinIO/Keycloak
+  # ont été initialisés avec cette valeur et la changer seule les rendrait injoignables.
+  local var value
+  for var in PG_PASSWORD MINIO_PASSWORD KC_PASSWORD; do
+    value="$(env_value "$var")"
+    case "${value,,}" in
+      ""|*changezmoi*)
+        echo "✗ ${var} vaut une valeur d'exemple ou vide dans .env." >&2
+        echo "  Remplacez-la par un secret fort (openssl rand -base64 32) ; si la stack a déjà" >&2
+        echo "  tourné avec elle, changez-la aussi dans le service concerné avant de relancer." >&2
+        exit 1
+        ;;
+    esac
+  done
 }
 
-ensure_env_file
+refuse_example_secrets
+
+persist_compose_settings() {
+  set_env_var COMPOSE_FILE "$(IFS=:; echo "${COMPOSE_FILES_LIST[*]}")"
+  set_env_var COMPOSE_PROFILES "$(IFS=,; echo "${SELECTED_PROFILES[*]+"${SELECTED_PROFILES[*]}"}")"
+}
+
+persist_compose_settings
 
 ensure_hmac_secrets() {
   # Secrets HMAC des jetons (export, lien de partage, passerelle admin) : un
   # .env antérieur à bootstrap-env.sh les a vides (défaut compose `:-`) ;
   # les générer ici sans toucher à une valeur déjà posée (P08.06).
   local var
-  for var in CORE_EXPORT_TOKEN_SECRET CORE_SHARE_LINK_TOKEN_SECRET CORE_ADMIN_TOOLS_TOKEN_SECRET; do
+  for var in CORE_EXPORT_TOKEN_SECRET CORE_SHARE_LINK_TOKEN_SECRET CORE_ADMIN_TOOLS_TOKEN_SECRET GRAFANA_ADMIN_PASSWORD; do
     if ! grep -Eq "^${var}=.+" .env; then
       set_env_var "$var" "$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 40)"
     fi
@@ -223,6 +301,79 @@ ensure_image_version() {
 
 ensure_image_version
 
+pin_and_verify_images() {
+  # Avant TOUT pull/run : rien ne tourne qui ne soit épinglé puis vérifié.
+  local v rc=0
+  v="$(env_value GEOSTUDIO_VERSION)"
+  fetch_digests "$v" || rc=$?
+  [ "$rc" = 1 ] && exit 1
+  if [ "$rc" = 0 ]; then
+    COMPOSE_FILES_LIST+=(docker-compose.digests.yml)
+    case " ${COMPOSE_FILES_LIST[*]} " in
+      *" deploy/pitr/docker-compose.pitr.yml "*)
+        pin_pitr_overlay "$v" || exit 1
+        COMPOSE_FILES_LIST+=(docker-compose.pitr-digests.yml) ;;
+      *) rm -f docker-compose.pitr-digests.yml ;;
+    esac
+    compose_cmd
+    persist_compose_settings
+  fi
+  verify_signatures "$v" || exit 1
+}
+
+pin_and_verify_images
+
+apply_sizing_preset() {
+  # OPS-12 (X1-bis) : préréglage de dimensionnement. Source unique des valeurs :
+  # deploy/sizing/presets.env (`<préréglage>.<VARIABLE>=<valeur>`). Choix : GEOSTUDIO_SIZE
+  # (non interactif), sinon question (INSTALL_YES=1 : on garde celui de .env, `mini` à défaut).
+  # Les plafonds ne sont réécrits QUE si le préréglage change (un réglage manuel survit aux
+  # relances du même préréglage). Un `.env` d'avant les préréglages (sans GEOSTUDIO_SIZE ; un
+  # .env neuf le tient de .env.example) garde ses plafonds sauf GEOSTUDIO_SIZE explicite : `mini`
+  # ne complète que les clés absentes (revue finale OPS I2).
+  local file=deploy/sizing/presets.env
+  local current wanted names fill_only=0
+  current="$(grep '^GEOSTUDIO_SIZE=' .env | tail -1 | cut -d= -f2- || true)"
+  names="$(sed -n 's/^\([a-z]*\)\.BUDGET_MIB=.*/\1/p' "$file" | paste -sd'|' -)"
+  wanted="${GEOSTUDIO_SIZE:-}"
+  if [ -z "$wanted" ] && [ -z "$current" ]; then
+    wanted=mini
+    fill_only=1
+  elif [ -z "$wanted" ]; then
+    wanted="${current:-mini}"
+    if [ "${INSTALL_YES:-0}" != "1" ]; then
+      echo ""
+      read -r -p "Dimensionnement (${names//|/ / }; mini = VM 8 Go, standard = VM 16 Go) [${wanted}] : " reply
+      wanted="${reply:-$wanted}"
+    fi
+  fi
+  if ! grep -q "^${wanted}\.BUDGET_MIB=" "$file"; then
+    echo "✗ GEOSTUDIO_SIZE='${wanted}' inconnu (attendu : ${names//|/, })." >&2
+    exit 1
+  fi
+  if [ "$wanted" != "$current" ]; then
+    local line
+    while IFS= read -r line; do
+      case "$line" in "${wanted}."*=*) ;; *) continue ;; esac
+      line="${line#"${wanted}".}"
+      case "${line%%=*}" in *_MIB) continue ;; esac
+      if [ "$fill_only" = 1 ] && grep -q "^${line%%=*}=" .env; then continue; fi
+      set_env_var "${line%%=*}" "${line#*=}"
+    done <"$file"
+    set_env_var GEOSTUDIO_SIZE "$wanted"
+    if [ "$fill_only" = 1 ]; then
+      echo "⚠ Dimensionnement : plafonds existants de .env conservés, clés absentes complétées par le préréglage mini." >&2
+      echo "  Pour appliquer un préréglage complet : GEOSTUDIO_SIZE=<${names}> ./scripts/install.sh" >&2
+    else
+      echo "✓ Dimensionnement : préréglage ${wanted} appliqué à .env (docker compose up -d pour en tenir compte)."
+    fi
+  else
+    echo "✓ Dimensionnement : préréglage ${wanted} (inchangé)."
+  fi
+}
+
+apply_sizing_preset
+
 configure_otel_export() {
   # docker-compose.yml exporte inconditionnellement core/worker/cdc-worker
   # vers otel-lgtm:4318 — sans le profil `observability` démarré, cet hôte
@@ -244,15 +395,36 @@ configure_otel_export
 
 configure_capability_flags() {
   # REV-355 : un profil compose démarre le conteneur, pas la capacité — sans
-  # CORE_EXPORT_ENABLED / CORE_APPEXPORT_ENABLED le cœur refuse les exports
-  # (même classe que CORE_ETL_ENABLED, piège n°2). Un flag par profil.
-  local p export_enabled=false appexport_enabled=false
+  # CORE_EXPORT_ENABLED / CORE_APPEXPORT_ENABLED / CORE_RASTER_ENABLED le cœur refuse la
+  # capacité (même classe que CORE_ETL_ENABLED, piège n°2). Un flag par profil.
+  local p export_enabled=false appexport_enabled=false raster_enabled=false routing=false
   for p in "${SELECTED_PROFILES[@]+"${SELECTED_PROFILES[@]}"}"; do
     [ "$p" = "export" ] && export_enabled=true
     [ "$p" = "appexport" ] && appexport_enabled=true
+    [ "$p" = "raster" ] && raster_enabled=true
+    [ "$p" = "routing" ] && routing=true
   done
   set_env_var CORE_EXPORT_ENABLED "$export_enabled"
   set_env_var CORE_APPEXPORT_ENABLED "$appexport_enabled"
+  # OPS-09 : TiTiler est opt-in. Un .env déjà réglé à la main (raster ou terrain 3D, qui
+  # passe aussi par TiTiler) sans le profil : on avertit et on ajoute le profil, jamais de
+  # coupure silencieuse de la capacité.
+  if [ "$raster_enabled" = false ] \
+    && { [ "$(grep '^CORE_RASTER_ENABLED=' .env | tail -1 | cut -d= -f2-)" = true ] \
+      || [ "$(grep '^CORE_TERRAIN3D_ENABLED=' .env | tail -1 | cut -d= -f2-)" = true ]; }; then
+    echo "⚠ CORE_RASTER_ENABLED/CORE_TERRAIN3D_ENABLED=true sans profil raster : profil raster ajouté (TiTiler)." >&2
+    SELECTED_PROFILES+=("raster")
+    raster_enabled=true
+  fi
+  set_env_var CORE_RASTER_ENABLED "$raster_enabled"
+  # Terrain 3D passe par TiTiler : jamais actif sans le profil (il n'est pas allumé ici, seulement coupé).
+  [ "$raster_enabled" = true ] || set_env_var CORE_TERRAIN3D_ENABLED false
+  # Sans le profil, seule l'URL posée par ce script est vidée ; une URL externe est conservée.
+  if [ "$routing" = true ]; then
+    set_env_var CORE_ROUTING_URL "http://valhalla:8002"
+  elif [ "$(grep '^CORE_ROUTING_URL=' .env | tail -1 | cut -d= -f2-)" = "http://valhalla:8002" ]; then
+    set_env_var CORE_ROUTING_URL ""
+  fi
 }
 
 configure_capability_flags
@@ -294,20 +466,76 @@ configure_s3_public_host() {
 
 configure_s3_public_host
 
+configure_ingress() {
+  case "$INGRESS" in
+    acme)
+      local email="${INSTALL_ACME_EMAIL:-$(env_value ACME_EMAIL)}"
+      [ -n "$email" ] || read -r -p "Email du compte Let's Encrypt (avis d'expiration) : " email
+      case "$email" in
+        ""|*@votre-domaine.fr)  # vide ou valeur d'exemple de .env.example
+          echo "✗ Email ACME réel requis en mode acme (INSTALL_ACME_EMAIL) : '${email}' refusé." >&2
+          exit 1 ;;
+      esac
+      set_env_var ACME_EMAIL "$email"
+      if [ -z "${GEOSTUDIO_S3_PUBLIC_HOST:-}" ]; then
+        echo "⚠ Pas d'hôte S3 public : aucun certificat demandé pour le S3 (exports/téléchargements présignés indisponibles)." >&2
+      fi
+      ;;
+    proxy)
+      local bind="${INSTALL_HTTP_BIND:-$(env_value GEOSTUDIO_HTTP_BIND)}" trusted="${INSTALL_TRUSTED_PROXY_IPS:-$(env_value TRUSTED_PROXY_IPS)}"
+      bind="${bind:-127.0.0.1:8080}"
+      local loopback_default="127.0.0.1/32,172.16.0.0/12"  # un proxy local arrive via la passerelle du pont Docker
+      case "$bind" in
+        127.*|localhost:*|\[::1\]:*) ;;
+        *)
+          # Le défaut loopback n'est jamais une IP de proxy distant valide (même repris du .env).
+          [ "$trusted" != "$loopback_default" ] || trusted=""
+          if [ -z "$trusted" ]; then
+            [ "${INSTALL_YES:-0}" = "1" ] || read -r -p "IP/CIDR exact du proxy amont (écoute ${bind}) : " trusted
+            [ -n "$trusted" ] || { echo "✗ INSTALL_TRUSTED_PROXY_IPS requis quand l'écoute (${bind}) sort de la boucle locale." >&2; exit 1; }
+          fi ;;
+      esac
+      if [ -z "$trusted" ]; then
+        trusted="$loopback_default"
+        if [ "${INSTALL_YES:-0}" != "1" ]; then
+          read -r -p "IP/CIDR du proxy amont crus pour X-Forwarded-* [${loopback_default}] : " trusted
+          trusted="${trusted:-$loopback_default}"
+        fi
+      fi
+      case ",${trusted// /}," in
+        *,\*,*|*,0.0.0.0/0,*|*,::/0,*)
+          echo "✗ TRUSTED_PROXY_IPS ne peut pas faire confiance à tout le monde ('${trusted}') : IP/CIDR exact du proxy." >&2
+          exit 1 ;;
+      esac
+      set_env_var GEOSTUDIO_HTTP_BIND "$bind"
+      set_env_var TRUSTED_PROXY_IPS "$trusted"
+      echo "  Si le proxy est hors des réseaux privés, l'ajouter aussi à CORE_TRUSTED_PROXIES (.env)."
+      ;;
+  esac
+}
+
+configure_ingress
+
 prompt_public_host() {
   echo ""
   if [ -n "${GEOSTUDIO_PUBLIC_HOST+x}" ]; then
     PUBLIC_HOST_INPUT="$GEOSTUDIO_PUBLIC_HOST"
     if [ -n "$PUBLIC_HOST_INPUT" ]; then
       echo "Nom d'hôte public : ${PUBLIC_HOST_INPUT} (GEOSTUDIO_PUBLIC_HOST)"
-    else
+    elif [ "$INGRESS" = tailscale ]; then
       echo "GEOSTUDIO_PUBLIC_HOST défini vide — découverte automatique via Tailscale Funnel."
     fi
-  else
+  elif [ "$INGRESS" = tailscale ]; then
     read -r -p "Nom d'hôte public (laisser vide pour le découvrir via Tailscale Funnel) : " PUBLIC_HOST_INPUT
+  else
+    read -r -p "Nom d'hôte public (DNS pointant vers cet hôte ou vers votre proxy) : " PUBLIC_HOST_INPUT
   fi
-  # TS_AUTHKEY déjà exporté dans l'environnement (automatisation, Step 5 de
-  # cette tâche) : ne pas redemander — sinon, question interactive.
+  if [ "$INGRESS" != tailscale ]; then
+    [ -n "$PUBLIC_HOST_INPUT" ] || { echo "✗ Nom d'hôte public requis en mode ${INGRESS} (GEOSTUDIO_PUBLIC_HOST)." >&2; exit 1; }
+    PUBLIC_HOST="$PUBLIC_HOST_INPUT"
+    return 0
+  fi
+  # TS_AUTHKEY déjà exporté dans l'environnement (automatisation) : ne pas redemander.
   if [ -z "${TS_AUTHKEY:-}" ]; then
     read -r -p "Clé Tailscale (TS_AUTHKEY — https://login.tailscale.com/admin/settings/keys) : " TS_AUTHKEY
   fi
@@ -375,6 +603,7 @@ configure_core_env() {
 configure_core_env
 
 activate_funnel() {
+  [ "$INGRESS" = tailscale ] || return 0
   echo "Activation de Tailscale Funnel (accès public sans port ouvert)..."
   $COMPOSE exec -T tunnel tailscale funnel --bg 80
 }
@@ -404,15 +633,84 @@ prompt_backup_target() {
     set_env_var BACKUP_S3_ACCESS_KEY "$s3_access"
     set_env_var BACKUP_S3_SECRET_KEY "$s3_secret"
     set_env_var BACKUP_S3_BUCKET "$s3_bucket"
-    echo "  Rappel : générez une paire de clés age (age-keygen) et renseignez la clé"
-    echo "  PUBLIQUE dans BACKUP_AGE_RECIPIENT — gardez la clé privée hors de cette machine."
   else
     echo "  Aucune cible hors-site — les sauvegardes resteront locales (avertissement du service backup à chaque exécution)."
   fi
 }
 
+prompt_alert_webhook() {
+  # OPS-02/OPS-10 : un seul point de contact pour la sauvegarde abandonnée (entrypoint du
+  # service backup) et les alertes Grafana (profil observability). Obligatoire : sans lui,
+  # une instance « sauvegardée et surveillée » ne prévient personne.
+  echo ""
+  local url
+  if [ -n "${INSTALL_ALERT_WEBHOOK_URL+x}" ]; then
+    url="$INSTALL_ALERT_WEBHOOK_URL"
+  else
+    url="$(env_value BACKUP_ALERT_WEBHOOK_URL)"
+    [ -n "$url" ] || read -r -p "Webhook d'alerte (Slack, Mattermost, ntfy… — sauvegarde en échec, pannes) : " url
+  fi
+  if [ -z "$url" ]; then
+    if [ "${INSTALL_NO_ALERT_WEBHOOK:-0}" = "1" ] \
+      || [ "$(env_value INSTALL_ALERT_WEBHOOK_WAIVED)" = "1" ] \
+      || { [ "${INSTALL_YES:-0}" != "1" ] && confirm "Continuer SANS aucune alerte (sauvegarde en échec, panne) ?"; }; then
+      set_env_var INSTALL_ALERT_WEBHOOK_WAIVED 1
+      echo "⚠ Aucun webhook d'alerte : un échec de sauvegarde ou une panne ne préviendra personne." >&2
+      return 0
+    fi
+    echo "✗ Un webhook d'alerte est requis (INSTALL_ALERT_WEBHOOK_URL), ou INSTALL_NO_ALERT_WEBHOOK=1 pour y renoncer explicitement." >&2
+    exit 1
+  fi
+  case "${url,,}" in
+    *changeme*) echo "✗ Webhook d'alerte : valeur d'exemple (vault.yml.example) à remplacer : ${url}" >&2; exit 1 ;;
+    https://*|http://*) ;;
+    *) echo "✗ Webhook d'alerte invalide (http(s):// attendu) : ${url}" >&2; exit 1 ;;
+  esac
+  # Un webhook Grafana distinct (réglé à la main, ≠ ancien webhook de sauvegarde) est conservé.
+  local grafana
+  grafana="$(env_value GRAFANA_ALERT_WEBHOOK_URL)"
+  set_env_var INSTALL_ALERT_WEBHOOK_WAIVED 0
+  if [ -z "$grafana" ] || [ "$grafana" = "$(env_value BACKUP_ALERT_WEBHOOK_URL)" ]; then
+    set_env_var GRAFANA_ALERT_WEBHOOK_URL "$url"
+    echo "✓ Webhook d'alerte configuré (sauvegarde + Grafana)."
+  else
+    echo "✓ Webhook d'alerte configuré (sauvegarde) ; webhook Grafana distinct conservé."
+  fi
+  set_env_var BACKUP_ALERT_WEBHOOK_URL "$url"
+}
+
+ensure_backup_key() {
+  # OPS-02 : la sauvegarde quotidienne (RPO 24 h, D9) refuse de tourner sans destinataire age.
+  # La paire est générée par l'image backup (age-keygen) ; seule la clé PUBLIQUE va dans .env,
+  # la privée n'est jamais écrite sur disque : affichée une fois, ici même.
+  if [[ "$(env_value BACKUP_AGE_RECIPIENT)" == age1* ]]; then
+    echo "✓ Clé de sauvegarde age déjà configurée (BACKUP_AGE_RECIPIENT)."
+    return 0
+  fi
+  local out recipient
+  out="$($COMPOSE run --rm -T --no-deps --entrypoint age-keygen backup)" \
+    || { echo "✗ Génération de la clé age impossible (image backup)." >&2; exit 1; }
+  recipient="$(printf '%s\n' "$out" | sed -n 's/^# public key: //p')"
+  BACKUP_SECRET_KEY_ONCE="$(printf '%s\n' "$out" | grep '^AGE-SECRET-KEY-' || true)"
+  if [ -z "$recipient" ] || [ -z "$BACKUP_SECRET_KEY_ONCE" ]; then
+    echo "✗ Sortie d'age-keygen inattendue : clé de sauvegarde non générée." >&2
+    exit 1
+  fi
+  # Affichée tout de suite, AVANT de persister le destinataire : un échec plus loin puis une
+  # relance (« déjà configurée ») ne doit jamais laisser une clé que personne n'a vue.
+  echo ""
+  echo "══ CLÉ PRIVÉE DE SAUVEGARDE — affichée UNE SEULE FOIS, stockée nulle part ══"
+  echo "${BACKUP_SECRET_KEY_ONCE}"
+  echo "Copiez-la maintenant dans votre gestionnaire de secrets, hors de cette machine :"
+  echo "sans elle, aucune sauvegarde n'est restaurable (docs/runbooks/2026-07-24-restauration-sauvegardes.md)."
+  set_env_var BACKUP_AGE_RECIPIENT "$recipient"
+  echo "✓ Sauvegarde chiffrée activée (clé publique ${recipient})."
+}
+
 activate_funnel
 prompt_backup_target
+prompt_alert_webhook
+ensure_backup_key
 
 prompt_admin() {
   echo ""
@@ -561,12 +859,7 @@ prompt_admin() {
 prompt_admin
 
 launch_stack() {
-  # AUD-113 : INSTALL_VERIFY_SIGNATURES=1 refuse de démarrer si une image n'a pas de
-  # signature cosign valide (exige cosign ; voir docs/supply-chain.md).
-  if [ "${INSTALL_VERIFY_SIGNATURES:-0}" = "1" ]; then
-    bash scripts/verify-images.sh "$(grep '^GEOSTUDIO_VERSION=' .env | cut -d= -f2-)" \
-      || { echo "Signatures d'images invalides ou cosign absent : arrêt." >&2; exit 1; }
-  fi
+  persist_compose_settings  # SELECTED_PROFILES a pu gagner `raster` depuis le premier appel
   echo ""
   echo "Démarrage complet de la stack..."
   local profile_args=()
@@ -614,11 +907,13 @@ print_summary() {
   echo "Admin        : ${ADMIN_EMAIL:-<déjà existant>}"
   echo ""
   echo "Prochaines étapes :"
+  case "$INGRESS" in
+    acme) echo "  - DNS : un enregistrement A/AAAA ${PUBLIC_HOST} vers cette machine, ports 80 et 443 ouverts (certificat obtenu au premier accès)." ;;
+    proxy) echo "  - Proxy amont : https://${PUBLIC_HOST} → http://$(env_value GEOSTUDIO_HTTP_BIND) en transmettant Host, X-Forwarded-For et X-Forwarded-Proto: https." ;;
+  esac
   echo "  - Se connecter avec le compte admin (mot de passe temporaire affiché ci-dessus, à changer)."
-  echo "  - Si une cible de sauvegarde a été configurée : générer une paire de clés"
-  echo "    age (age-keygen) et renseigner BACKUP_AGE_RECIPIENT dans .env, puis"
-  echo "    redémarrer le service backup ('docker compose ... restart backup')."
-  echo "  - Conserver .env et la clé privée age en lieu sûr, hors de cette machine."
+  echo "  - Sauvegarde quotidienne à $(env_value BACKUP_HOUR)h UTC (RPO 24 h) ; PITR en option : docs/runbooks/2026-12-06-pitr-archivage-wal.md."
+  echo "  - Conserver une copie de .env en lieu sûr, hors de cette machine."
 }
 
 launch_stack

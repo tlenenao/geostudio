@@ -246,6 +246,27 @@ test("SP-55 : dessiner un rectangle sur CatalogSpatialFilter filtre le catalogue
   await waitFor(() => expect(new URL(lastUrl).searchParams.get("bbox")).toBe("1,45,2,46"));
 });
 
+// I1 (jumelle) : un rectangle tracé sur une copie du monde (lng > 180) est replié avant
+// d'atteindre le cœur (400 sinon, `core/app/bbox.py`).
+test("un rectangle tracé au-delà de l'antiméridien est replié dans ±180", async () => {
+  let lastUrl = "";
+  mockFacets();
+  server.use(
+    http.get("https://core.test/v1/items", ({ request }) => {
+      lastUrl = request.url;
+      return HttpResponse.json({ items: [], total: 0, page: 1, pageSize: 12 });
+    }),
+  );
+  render(<CatalogPage onOpenItem={() => {}} />, { wrapper });
+  await userEvent.click(screen.getByRole("button", { name: "Afficher la carte" }));
+  await waitFor(() => expect(mapInstances.length).toBeGreaterThan(0));
+  act(() => {
+    mapInstances[0].fire("mousedown", { lngLat: { lng: 170, lat: 0 } });
+    mapInstances[0].fire("mouseup", { lngLat: { lng: 190, lat: 10 } });
+  });
+  await waitFor(() => expect(new URL(lastUrl).searchParams.get("bbox")).toBe("170,0,-170,10"));
+});
+
 test("le filtre Type propose les treize types plus « Tous »", () => {
   render(<CatalogPage onOpenItem={() => {}} />, { wrapper });
 

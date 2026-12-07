@@ -8300,3 +8300,158 @@ intermédiaire v0.6.0 = 1.0-rc) ; plans v0.5 (F, G), v0.6 (H, I, J, K, L) et v1.
   repli silencieux 0.0.0 de `_core_version()` ; test de buckets devenu tautologique ; expiration de
   `security.txt` (2027-12-01) sans rappel ; `type: ignore[attr-defined]` sur `rowcount` (9 sites, cast
   `CursorResult` à généraliser) ; REV-404/405/406 au backlog.
+
+## Couloir OPS — v0.4-C « installation et exploitation » (feuille de route v1.0, 2026-12-06)
+
+Plan `docs/superpowers/plans/2026-12-06-v04-c-installation-exploitation.md`, branche `v1/ops` (worktree),
+20 tâches en subagent-driven-development (base `048b2e43`), revue par tâche puis revue finale de couloir.
+Aucune migration, aucune route du cœur modifiée (régénération OpenAPI/TS sans objet), inventaire de
+fonctionnalités intouché.
+
+- **Livré** : compose de base sur images publiées + surcouche `docker-compose.build.yml` (OPS-04) ;
+  mode mini, TiTiler en profil `raster` (OPS-09) ; plafonds mémoire et préréglages
+  `GEOSTUDIO_SIZE=mini|standard` (OPS-12) ; trois entrées réseau `deploy/ingress/{acme,proxy,tailscale}.yml`,
+  Tailscale optionnel, `COMPOSE_FILE`/`COMPOSE_PROFILES` persistés (OPS-01, D5) ; refus des secrets
+  d'exemple, mot de passe Grafana généré, clé `age` générée, webhook d'alerte obligatoire ou renonciation
+  persistée (OPS-02, OPS-10) ; PITR optionnel chiffré `age`, rétention `PG_WAL_ARCHIVE_RETENTION_DAYS=7`
+  (D9, OPS-08) ; SLO tuiles du cœur, règle test retirée, alerte `ops-service-up` (OPS-11) ; compose
+  épinglé par digest + cosign vérifiés par défaut (OPS-05) ; release GitHub (notes, digests, SBOM, chart
+  Helm OCI) ; `scripts/upgrade.sh` (OPS-07, D14) ; empreintes de données `upgrade_snapshot.py` et job
+  N-1 → N (porte V5) ; installation à froid chronométrée avec login OIDC réel (porte V4, OPS-06) ; drill
+  sur images publiées (OPS-03) ; dédoublonnage de la PR `dev → main` (REV-400), desktop-etl gelé.
+- **Décisions du contrôleur / de Tanguy** : T3 VM 8 Go gardée, ETL 1536 Mo, préréglages mini/standard
+  (Tanguy) ; latences SLO en `noDataState: KeepLast` + `> bool 250` (pas `OK`, panne permanente couverte
+  par `ops-service-up` et 5xx) ; porte `upgrade-test` **consultative** par défaut, bloquante seulement avec
+  `vars.UPGRADE_GATE_BLOCKING=true` après un premier vert ; compose PITR épinglé séparé
+  (`docker-compose.pitr-digests.yml`, pas de `pg-wal-ship` fantôme sans PITR) ; **écart accepté** :
+  l'identité cosign de l'installeur accepte `refs/heads/main` en plus de `refs/tags/v*` (une image déjà
+  signée par `publish-edge` n'est pas re-signée par la release, `sign-image.sh` évitant le 409 Rekor) ;
+  `release: published` ne se déclenche pas pour une Release créée par `GITHUB_TOKEN` → `release.yml`
+  dispatche explicitement `cold-install.yml` ; `dev-push-verdict` reprend le verdict du run push de `dev`.
+- **Défauts trouvés en revue par tâche (corrigés)** : T1 Critical (`drill.sh` sans `GEOSTUDIO_VERSION`
+  ni surcouche de build) + rejeux/remise à zéro sur ghcr au lieu de HEAD ; T2 terrain 3D dépendant de
+  TiTiler hors profil ; T5 relance sans reprise d'état, consommateurs `-f` sans surcouche ; T6 Helm
+  `otel-lgtm` en admin/admin + anonyme Admin ; T7 clé `age` affichée trop tard, test Helm des images cassé
+  par T1 (masqué par le skip faute de `helm` local) ; T8 4 Important (relance retirant la surcouche PITR,
+  aucune purge WAL, archivage non atomique, archive en clair) puis re-revue : `mc mirror --remove`
+  effaçant le hors-site, `pg-wal-ship` mort sans alerte, tests de `base-backup`/`health` absents, purge
+  hors site bloquée au premier échec ; T9 `or vector(0)` masquant NoData ; T10 série 2xx double forme
+  (alerte persistante ~5 min) ; T11 `pg-wal-ship` fantôme, digests périmés après montée ; T12 release
+  échouant après publication sans section de CHANGELOG ; T13 `.prev` supprimés avant le pull, relance
+  post-`up` ressauvegardant la base migrée ; T14 `string_agg` trié (plantage > ~33 M lignes → somme
+  commutative de md5), rôle soumis à RLS (porte V5 vide), `VOLATILE` non calibrée ; T15 porte bloquant
+  toute release sans rodage, rc → final refusé par `sort -V`, `--abandon` effaçant la trace de la
+  sauvegarde ; T17 cold-install jamais déclenché après release.
+- **Clôture (T20)** : commit `fix(ci)` séparé pour les mineurs T18/T19 — PR de fork nommée `dev` ne saute
+  plus la CI (`head.repo.full_name == github.repository`), `gh run list` transitoire réessayé dans la
+  boucle de `dev-push-verdict`, erreurs de `pull` du drill visibles, `DRILL_IMAGE_TAG`/`DRILL_BUILD`
+  documentés au runbook de restauration.
+- **Portes rejouées** : 6 fichiers de tests du couloir (`test_deployability`, `test_install_script`,
+  `test_upgrade_script`, `test_upgrade_snapshot`, `test_release_workflows`, `test_ci_workflows`) 414 passés
+  0 skip ; ruff, lint-imports, actionlint, shellcheck (0 avertissement), `compose config` des 5
+  combinaisons, eslint de `cold-install.spec.ts` verts. Pas de suite complète (règle RAM du couloir).
+- **État des OPS (piège n°12 : un job CI jamais exécuté = partiel)** : OPS-02, OPS-10, OPS-11 fermés
+  (installeur et règles testés ; nom de métrique `httpcheck_status` mesuré) ; OPS-01 (TLS ACME par point
+  d'entrée non rejoué), OPS-03, OPS-04, OPS-05, OPS-06, OPS-07 partiels jusqu'au premier run réel
+  (REV-407) ; OPS-12 partiel (plafonds keycloak/postgres raisonnés, non mesurés) ; REV-400 requalifiée
+  partielle (`dev-push-verdict` jamais exécuté).
+- **Actions propriétaire** (REV-408) : `dev-push-verdict` dans les checks requis de `main` ;
+  `UPGRADE_GATE_BLOCKING=true` après le premier vert ; paquets GHCR `geostudio-*` et `charts/geostudio`
+  publics.
+- **Reliquats** : premier run des trois workflows et hypothèses CI (REV-407) ; mineurs non traités
+  (REV-409) : refus des secrets d'exemple après les questions, `.env` ancien sans
+  `CORE_SECRETS_MASTER_KEY`, garde de version absente d'un `up` direct, `pin_pitr_overlay` sans section
+  `backup:`, regexp large de `sign-image.sh`/`check_published_images.py`, `--extend.query-path`
+  déprécié, `rescue` Ansible sans `unreachable`, `ops-service-up` sans jumelle Helm ni sonde
+  worker/cdc-worker, tests d'échange/annulation md5 et exhaustivité sur schéma réel absents, entrées
+  `edge` de `--allow` non documentées, `retries: 2` Playwright de l'installation à froid, issue commune
+  aux deux jobs d'installation à froid. Sonde Keycloak (port 9000) attendue du couloir sécurité.
+  `CLAUDE.md` § Commandes : la liste des « 11 services par défaut » doit remplacer `titiler` (désormais
+  profil `raster`) par `minio-data-init`.
+
+## Couloir DATA — v0.3-A « justesse des données » (feuille de route v1.0, 2026-12-07)
+
+Plan `docs/superpowers/plans/2026-12-06-v03-a-justesse-donnees.md`, branche `v1/data` (worktree),
+22 tâches en subagent-driven-development (base `048b2e43`), revue par tâche, quatre correctifs
+transverses (T7/T8/T10/T12) re-revus, puis clôture (T22) après fusion de `dev` (couloirs OPS et
+CORE T1-T10). Une migration (`0200`, chaînée sur `0163`, tête unique), aucune route, aucun outil MCP,
+aucune route shell (inventaire intouché, diff OpenAPI vide à la clôture), aucune variable d'env.
+
+- **Livré** : oracles indépendants `hypothesis` (MPL-2.0) — agrégats du lac avec ex-aequo de `_lsn`
+  et clés NULL, buckets temporels par fuseau IANA, géodésie (mesures, tampons), reprojection, tuiles
+  MVT contre PostGIS, parité des filtres lac/PostGIS (DATA-09) ; pipelines déterministes : plus de
+  `row_number() OVER ()` sans tri, ordre hérité le long du DAG (`preserves_order`), Hilbert figé,
+  writers sur vue triée, `sampler` reproductible, `spatialJoin match=first` stable (DATA-02) ; unité
+  explicite `meters`/`native` sur toutes les distances d'op, repère métrique local, garde d'emprise
+  1 000 km de rayon (+0,41 %) et antiméridien, migration 0200 figeant les pipelines existants en
+  `native` (DATA-01, D14) ; indicateur exact côté serveur sur page échantillonnée, défaut
+  `avg/min/max` = comptage corrigé (UX-04, AUD-002 décision B) ; tableau paginé/trié serveur avec
+  total exact et « Au moins N », `bbox` transmis à `/items` (SHELL-05) ; mesure CDC wal2json v2
+  (bulk ~41 800 msg/s, individuel ~2 600 msg/s) et acquittement à vide du slot (DATA-03, REV-368
+  partielle) ; fraîcheur du lac sur SQL Lab, profil et runs de pipeline (`asOf`, `lagBytes`,
+  `lakeAsOf`, `lakeLagBytes` filtré aux exploitants), `waitForLake`/`maxWaitSeconds` (DATA-03) ;
+  sous-score `oracle` du bilan et plancher `oracle_requis`, colonne `tests` renommée `couverture`
+  (QDC-04).
+- **Décisions** : T17 réduite — drain borné du CDC (DATA-04) **abandonné**, réfuté par la mesure T16
+  (hypothèse « ~20 msg/s » fausse) ; seul l'acquittement à vide est livré (le CHANGELOG ne mentionne
+  donc pas de drain par lots). Borne du repère métrique unique relevée de 500 à 1 000 km (mesure :
+  0,413 % d'aire, 0,411 % de distance). `lagBytes` non exposé au MCP.
+- **Défauts trouvés en revue (corrigés)** : ordre utilisateur écrasé par le tri stable (sampler
+  `first`, `everyNth`, writers) ; ordre Hilbert transmis à travers une op réécrivant la géométrie ;
+  `writer.collection` upsert et `writer.export` non triés ; `spatialJoin dwithin` en mètres tombé en
+  `BLOCKWISE_NL_JOIN` (15 s à 5k×5k, garde EXPLAIN posée) ; aperçu ≠ run en aval d'une op gelée ;
+  accrochage `snap` cassant la coïncidence exacte ; `TopologyException` du nettoyage en mètres ;
+  liste noire `STAT_KEYS` incomplète (agrégat groupé affiché exact) ; borne de temps SQL Lab annulée
+  par `lake_as_of` sous minuterie ; `lakeLagBytes` relu sans garde par la liste des runs.
+- **Clôture (T22)** : fusion de `dev` sans adaptation de code nécessaire (aucune lecture
+  d'`os.environ` ni `HTTPException` ajoutée par le couloir ; `test_settings`, `test_error_codes`,
+  `test_deployability` verts) ; commit `fix` séparé : un fichier ne compte comme oracle que s'il porte
+  au moins une fonction `test_*` non skippée inconditionnellement avec `assert` (revue T21) ;
+  `waitForLake` attend une fois par run (`RUN_LAKE_WAIT`), message dédié sans base, refus sur session
+  à écriture en attente (revue T20 M1/M2/M5) ; erreur de données du tableau serveur et clé de cache
+  avec `layer`/`datasetId` (revue T15 M1/M2) ; guide pipelines (fraîcheur du lac). Cliquet mypy des
+  pipelines ramené à la base (2 erreurs introduites par le couloir).
+- **Portes rejouées** : 19 fichiers ciblés du brief 274 passés **0 skip** (dont les fichiers
+  `postgis`), 9 autres fichiers modifiés par le couloir verts un par un, vitest (6 fichiers) et 2 E2E
+  ciblés verts ; ruff, mypy strict, lint-imports, eslint/prettier, tsc verts.
+- **Reliquats (mineurs non traités)** : stratégies d'oracle sans flottants/multi-`groupBy`/
+  `countDistinct`-`median`-`percentile`-`stddev`, égalité exacte sur flottants, `-0.0`/`0.0` ;
+  `sum`/`avg` DOUBLE non bit-déterministes ; lint
+  `ROWS` sans `ORDER BY` et faux positif `FILTER … OVER` ; 12 sites `STABLE_ROW_NUMBER` convertibles
+  en `stable_key` ; `sampler random` hache la ligne entière (sensible à l'ajout de colonne), vue
+  `execute` triée sur ligne entière ; ordre des enfants de `mergeChildren` hors test de déterminisme ;
+  pas de test grande échelle de l'ordre par `rowid` (CTAS → rowid, à poser avant une montée de
+  DuckDB) ; matérialisation d'aperçu sans consommateur d'ordre (bornée 30 s) ; `spatialJoin
+  match=first` OOM à 10^6 polygones / 768 Mo (préexistant) ; `neighborFinder` en mètres sans
+  `maxDistance` = 2 `ST_Transform` par paire ; bruit d'aller-retour 1e-10° sur les sommets conservés
+  (`simplify`) et rayon fixe 1e-9° de `snap` ; fenêtre en degrés à factoriser ; `keep_untouched` hache
+  la géométrie ; revue T12 M2/M4 ; `_rewrite` de 0200 charge toutes les révisions en mémoire ;
+  antiméridien non replié côté unités (`ponytail:` posé) ; en-tête de tri sans
+  `<button>` ; mesure CDC hors `do_flush`/`_on_message`, forte variance, rejeu 10^5 non fait
+  (REV-368 partielle) ; docstring DATA-03 sans la règle de saut sur COMMIT ; convergence positive de
+  `waitForLake` (cible `pg_current_wal_insert_lsn()`) jamais prouvée contre un consommateur réel
+  (revue T20 M4) ; la garde d'écriture de `wait_for_lake` ne voit pas une écriture déjà flushée ;
+  jumelles sans fraîcheur (export CSV/XLSX, alertes, export autoporté, MCP `generate_sql_query`) ;
+  oracles `postgis` skippés sans base, `literal_eval` bruyant du bilan. Régénération du bilan
+  (`--write`) et ligne `### Livré` laissées au contrôleur.
+- **Revue finale de branche (corrigée)** : **I1** — l'emprise publiée par la carte
+  (`map.getBounds()` non replié) atteignait `/items` hors bornes WGS84 → 400, et le widget carte
+  remplacé par « erreur de données » ne permettait plus de rezoomer ; normalisation en un point
+  unique (`normalizeWgs84Bbox`, appliquée dans `datasets.ts` à la page, au total, à l'agrégat exact,
+  à l'export et à ArcGIS) : largeur ≥ 360° → longitudes [-180, 180] (latitudes gardées, plutôt
+  qu'aucun bbox : un bbox de config en bande de latitude reste filtré), longitudes repliées,
+  ouest > est à l'antiméridien (découpe en deux enveloppes côté `/items`, REV-364 a), latitudes
+  bornées ±90, `bbox-crs` projeté intact. Jumelles : rectangle du catalogue tracé sur une copie du
+  monde replié ; agrégat DuckDB à cheval sur l'antiméridien découpé en deux enveloppes (il renvoyait
+  le complément, résultat faux) ; enveloppe ArcGIS ouest > est envoyée sans filtre longitude
+  (sur-ensemble, forme non garantie côté service). **I2** — page serveur du tableau et agrégat exact
+  de l'indicateur suivent `refreshSeconds` de la source (`refreshIntervalMs` partagé). **m1** page
+  serveur bornée à la dernière page valide quand le total passe sous l'offset ; **m2** `LoadingState`
+  pendant la 1re page serveur ; **m3** badge « total inconnu » sur un indicateur de dataset ArcGIS
+  (réservé à ArcGIS : un total absent ailleurs, mock E2E compris, n'est pas un échantillon) ;
+  **m4** refus d'attente du lac remonté en `PipelineRuntimeError` avec le nœud
+  (`LakeWaitRefusedError`, `app.analytics` reste sans dépendance vers `pipelines`) ; **m5** un oracle
+  ne compte que les tests collectés par pytest (fonctions de module, méthodes de classes `Test*`).
+  Tri des reliquats : « types liste acceptés comme clé stable » retiré (faux, `_KEY_TYPES` exclut
+  LIST/STRUCT) ; « arguments du widget Analyse non migrés » retiré (sans objet : état React non
+  persisté).

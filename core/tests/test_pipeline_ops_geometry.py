@@ -56,10 +56,18 @@ def table(conn, wkts, name="src"):
         conn.execute(f"INSERT INTO {name} VALUES ({i}, {g})")
 
 
+_METRIC = {"transform.cleanAreaGapsOverlaps", "transform.amalgamateAreas", "transform.chop"}
+
+
+def _native(op, params):
+    """Ces tests raisonnent en unités du CRS (sans SRID) ; mètres : test_pipeline_units."""
+    return {"unit": "native", **params} if op in _METRIC else params
+
+
 def run(conn, op, params, wkts, name="src"):
     table(conn, wkts, name)
     conn.execute("DROP TABLE IF EXISTS out")
-    OPERATIONS[op].execute(conn, input_view=name, view_name="out", params=params)
+    OPERATIONS[op].execute(conn, input_view=name, view_name="out", params=_native(op, params))
     return conn.execute("SELECT * EXCLUDE geometry, ST_AsText(geometry) FROM out").fetchall()
 
 
@@ -428,7 +436,9 @@ def test_empty_and_all_null_input_yield_zero_rows_without_crash(conn, op):
     for wkts in ([], [None, None]):
         table(conn, wkts)
         conn.execute("DROP TABLE IF EXISTS o")
-        OPERATIONS[op].execute(conn, input_view="src", view_name="o", params=GEOM_OPS[op])
+        OPERATIONS[op].execute(
+            conn, input_view="src", view_name="o", params=_native(op, GEOM_OPS[op])
+        )
         assert conn.execute("SELECT count(*) FROM o").fetchone() == (0,)
 
 
@@ -436,7 +446,7 @@ def test_missing_geometry_column_is_an_error(conn):
     conn.execute("CREATE TABLE ng (id INTEGER)")
     with pytest.raises(PipelineRuntimeError, match="geometry"):
         OPERATIONS["transform.chop"].execute(
-            conn, input_view="ng", view_name="o", params={"maxVertices": 4}
+            conn, input_view="ng", view_name="o", params={"maxVertices": 4, "unit": "native"}
         )
 
 

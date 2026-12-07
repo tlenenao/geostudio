@@ -21,6 +21,15 @@ spec:
       containers:
         - name: otel-lgtm
           image: {{ .Values.observability.image }}
+          env:
+            # Sans mot de passe l'image garde admin/admin ; aucune passerelle admin devant Grafana
+            # dans le chart, donc pas d'accès anonyme du tout (l'image donne Admin par défaut).
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "secrets.existingSecret est obligatoire (clé GRAFANA_ADMIN_PASSWORD avec observability.enabled)" .Values.secrets.existingSecret }}
+                  key: GRAFANA_ADMIN_PASSWORD
+            - {name: GF_AUTH_ANONYMOUS_ENABLED, value: "false"}
           ports:
             - {name: grafana, containerPort: 3000}
             - {name: otlp-grpc, containerPort: 4317}

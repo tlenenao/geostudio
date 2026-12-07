@@ -42,6 +42,7 @@ CORE_EXPORT_TOKEN_SECRET=ha-export-token-secret-0123456789abcdef
 CORE_BASE_URL=https://localhost:$HTTPS_PORT/api
 S3_PUBLIC_ENDPOINT_URL=http://localhost:$MINIO_PORT
 CORE_LLM_PROVIDER=
+GEOSTUDIO_VERSION=dev
 HA_PROJECT=$PROJECT
 HA_HTTP_PORT=$HTTP_PORT
 HA_HTTPS_PORT=$HTTPS_PORT
@@ -49,7 +50,7 @@ HA_MINIO_PORT=$MINIO_PORT
 HA_MINIO_CONSOLE_PORT=$MINIO_CONSOLE_PORT
 EOF
 
-BASE=(docker compose -p "$PROJECT" --env-file "$ENVF" -f docker-compose.yml -f deploy/ha/docker-compose.ha-test.yml)
+BASE=(docker compose -p "$PROJECT" --env-file "$ENVF" -f docker-compose.yml -f docker-compose.build.yml -f deploy/ha/docker-compose.ha-test.yml)
 # Labels des services routés (core, shell) SANS `traefik.enable=true` : sans cela, le Traefik de la
 # stack de référence (même docker.sock) importerait nos routeurs homonymes et les fusionnerait avec
 # les siens. Généré depuis la config résolue ; `$` ré-échappé en `$$` (regex des middlewares).

@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Point d'entrée réel du sidecar desktop-etl (Phase E, design §2/§4).
-Diffère de scripts/pipeline_sidecar_spike.py (spike de gel PyInstaller
-D1, jamais mis à jour pour rester une preuve isolée) : ce script sert
-l'API loopback complète (app.pipelines.sidecar.app), pas un seul appel de
+Successeur du spike PyInstaller (retiré au gel de desktop-etl, v0.4) : ce
+script sert l'API loopback complète (app.pipelines.sidecar.app), pas un seul appel de
 contrôle. Gelé en binaire PyInstaller en Phase F/G, pas ici.
 
 Handshake avec le futur process parent (Tauri, Phase G) : la toute
