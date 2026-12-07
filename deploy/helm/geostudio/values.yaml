@@ -171,9 +171,21 @@ worker:
   concurrency: 4                    # = préréglage compose « standard » (mini : 2)
   terminationGracePeriodSeconds: 300  # CORE_WORKER_STOP_GRACE du compose (AUD-027)
   gracefulTimeoutSeconds: 270       # CORE_WORKER_GRACEFUL : --shutdown-graceful-timeout
-  queues: [ingestion, search, cdc, etl, maintenance, tileset3d, terrain3d, raster, appexport, harvest, dataexport]
+  queues: [ingestion, search, cdc, maintenance, tileset3d, terrain3d, raster, appexport, harvest, dataexport]
   scratchSizeLimit: 5Gi             # emptyDir /scratch (volume etl-scratch du compose)
   resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {memory: 2Gi}}  # WORKER_MEM_LIMIT=2g
+  podSecurityUid: 1001
+
+etlWorker:                          # AUD-029 : runs de pipeline isolés (file etl seule), cf. compose etl-worker
+  replicas: 1
+  concurrency: 1                    # CORE_ETL_WORKER_CONCURRENCY
+  runMemoryMb: 0                    # CORE_ETL_RUN_MEMORY_MB : 0 = pas de RLIMIT_DATA, le cgroup tient le budget
+  duckdbMemoryLimit: "1GB"          # préréglage compose « standard » (mini : 512MB) ; ≤ moitié du budget
+  killGraceSeconds: 30              # CORE_ETL_KILL_GRACE_S
+  terminationGracePeriodSeconds: 300
+  gracefulTimeoutSeconds: 270
+  scratchSizeLimit: 5Gi             # points de reprise
+  resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {memory: 2560Mi}}  # = standard.ETL_WORKER_MEM_LIMIT
   podSecurityUid: 1001
 
 cdcWorker:
