@@ -3,7 +3,7 @@ import logging
 from datetime import datetime
 
 import procrastinate
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.collections.models import Collection
@@ -157,7 +157,7 @@ def list_visible_collections(
     # Filtre de visibilité posé AVANT toute recherche (spec §Recherche
     # hybride + permissions), comme pour list_items.
 
-    if q and session.get_bind().dialect.name == "postgresql":
+    if q:
         provider = get_embedding_provider()
         candidate_ids = hybrid_search_ids(
             session,
@@ -172,10 +172,6 @@ def list_visible_collections(
         rows = session.execute(select(Collection).where(Collection.id.in_(candidate_ids))).all()
         by_id = {c.id: c for (c,) in rows}
         return [by_id[i] for i in candidate_ids if i in by_id]
-
-    if q:
-        like = f"%{q}%"
-        stmt = stmt.where(or_(Collection.title.ilike(like), Collection.description.ilike(like)))
 
     return list(session.scalars(stmt.order_by(Collection.title)).all())
 

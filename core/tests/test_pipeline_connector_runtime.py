@@ -2104,10 +2104,10 @@ def test_stream_sql_refuses_a_dialect_foreign_to_the_secret(monkeypatch):
         raise AssertionError("create_engine ne doit pas être appelé")
 
     monkeypatch.setattr(connector_runtime.sa, "create_engine", boom)
-    with pytest.raises(connector_runtime.ConnectorRuntimeError, match="sqlite"):
+    with pytest.raises(connector_runtime.ConnectorRuntimeError, match="mysql"):
         list(
             connector_runtime._stream_sql(
-                "sqlite:////tmp/x.db", "SELECT 1", expected_backend="postgresql"
+                "mysql://u@h/x", "SELECT 1", expected_backend="postgresql"
             )
         )
 

@@ -42,14 +42,9 @@ reject_example_values(get_settings())
 
 
 def _conninfo() -> str:
-    # repli jamais KeyError : ce module est importé
-    # transitivement par app.main dans toute la suite de tests, y compris
-    # les tests SQLite qui ne définissent jamais DATABASE_URL — un KeyError
-    # ici casserait la collecte pytest entière. Le repli n'est jamais
-    # utilisé pour de vrai (le worker/cœur déployés reçoivent toujours
-    # DATABASE_URL via docker-compose).
-    database_url = get_settings().database_url or "postgresql://localhost/geostudio_dev"
-    return database_url.replace("postgresql+psycopg://", "postgresql://")
+    # Jamais KeyError : ce module est importé par app.main dès la collecte pytest. Chaîne vide
+    # = connecteur jamais ouvert (create_app() et le worker refusent de démarrer sans base).
+    return (get_settings().database_url or "").replace("postgresql+psycopg://", "postgresql://")
 
 
 # PgBouncer en pool transaction (docker-compose.yml, POOL_MODE=transaction) :
@@ -120,11 +115,6 @@ def open_sync_defer() -> Iterator[None]:
     # ponytail: pose le pool sur `_pool`/`_pool_args` (privés procrastinate) —
     # `open(pool=...)` marquerait le pool « externe » et `close()` ne le
     # libérerait plus ; à revoir à chaque montée de version de procrastinate."""
-    if not (get_settings().database_url or "").startswith("postgresql"):
-        # Process sans base Postgres (tests unitaires SQLite) : ouvrir un pool vers un
-        # conninfo inutilisable ferait attendre chaque `defer` 30 s au lieu d'échouer.
-        yield
-        return
     connector = app.connector.get_sync_connector()
     pool = psycopg_pool.ConnectionPool(
         **{**connector._pool_args, "configure": _utc_sync},  # type: ignore[attr-defined]

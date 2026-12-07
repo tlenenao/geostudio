@@ -37,10 +37,10 @@ os.environ.setdefault("CORE_SECRETS_MASTER_KEY", "AAECAwQFBgcICQoLDA0ODxAREhMUFR
 # qui monkeypatch.setenv("CORE_ENV", ...) explicitement reste maître de sa
 # propre valeur (ex. test_mock_mode_guard.py ci-dessus).
 os.environ.setdefault("CORE_ENV", "development")
-# CORE-04 : create_app() et le worker refusent désormais de démarrer sans DATABASE_URL.
-# Les tests rapides utilisent SQLite en mémoire EXPLICITEMENT (setdefault : un test qui
-# pose sa propre URL, ou la retire pour tester la garde, reste maître de sa valeur).
-os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
+# CORE-04/05 : `app.main` construit `app = create_app()` à l'import, qui refuse de démarrer
+# sans DATABASE_URL. Défaut délibérément INJOIGNABLE (port 9 refusé) : un test qui touche la
+# base sans la fixture core_db échoue bruyamment au lieu de tomber sur une base silencieuse.
+os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://no-core-db@127.0.0.1:9/no-core-db")
 # SEC-06 : en production, un nouveau compte est Lecteur. La suite historique a été écrite
 # quand tout nouveau compte était Créateur (fixtures qui créent des items avec un compte
 # neuf) : elle garde ce comportement explicitement ; test_default_role.py couvre le défaut.
@@ -299,7 +299,7 @@ def _core_schema(pg_engine_with_procrastinate_schema):
 
 @pytest.fixture()
 def core_db(_core_schema, test_db_url, monkeypatch):
-    """CORE-05 : base PostGIS vierge pour un test (remplace sqlite+pysqlite:///:memory:)."""
+    """CORE-05 : base PostGIS vierge pour un test."""
     engine, truncate = _core_schema
     probe, _ = truncate
     with engine.begin() as conn:
@@ -309,8 +309,8 @@ def core_db(_core_schema, test_db_url, monkeypatch):
                 text("TRUNCATE " + ", ".join(f'"{t}"' for t in dirty) + " RESTART IDENTITY CASCADE")
             )
     monkeypatch.setenv("DATABASE_URL", test_db_url)
-    # Le connecteur procrastinate fige son conninfo à l'import de app.jobs (repli SQLite de ce
-    # conftest) : open_sync_defer() ouvrirait un pool vers un conninfo invalide et chaque defer
+    # Le connecteur procrastinate fige son conninfo à l'import de app.jobs (vide hors
+    # DATABASE_URL) : open_sync_defer() ouvrirait un pool vers un conninfo invalide et chaque defer
     # attendrait l'expiration du pool (504 du copilote). On le pointe sur la base de test : les
     # defer réussissent dans la vraie table procrastinate_jobs.
     from app import jobs

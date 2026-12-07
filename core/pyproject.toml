@@ -389,6 +389,7 @@ layers = [
     # features, les pièces jointes, les quotas et les notifications (tous en dessous).
     "app.public_submit",
     "app.ingestion",
+    "app.jobs.common",
     "app.notifications",
     # app.records (AUD-048) : OGC API Records + ISO 19139, au-dessus de dcat/items/catalog.
     "app.records",
@@ -444,9 +445,7 @@ layers = [
     "app.tenants",
     "app.search",
     "app.analytics",
-    # AUD-125 : feuilles du socle d'exécution, désormais sous contrat (elles n'importent
-    # que app.db) ; app.jobs.common reste hors couches (il tire items/notifications et est
-    # importé par des paquets situés sous eux : cycle à résoudre par injection, cf. 100-reliquats).
+    # AUD-125 / CORE-11 : feuilles du socle d'exécution sous contrat ; app.jobs.common (session, propriétaire, notification best-effort) est placé sous ses importeurs (cdc, ingestion et au-dessus) et au-dessus de notifications/items/users qu'il importe.
     "app.jobs.engine",
     "app.jobs.after_commit",
     "app.ratelimit",

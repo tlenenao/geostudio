@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Routes OGC API Features (Part 1 lecture, Part 4 écriture).
-Le repository et le scope RLS sont injectables : les tests SQLite substituent
+Le repository et le scope RLS sont injectables : les tests peuvent substituer
 un fake et un scope nul ; le vrai chemin est PostGIS-only."""
 
 import functools
@@ -182,7 +182,7 @@ def conformance(request: Request):
     return {"conformsTo": CONFORMANCE_CLASSES + (TILES_CONFORMANCE_CLASSES if tiles else [])}
 
 
-def get_features_repo():  # overridé en test SQLite
+def get_features_repo():  # overridable en test
     from app.features import repository
 
     return repository
@@ -191,7 +191,7 @@ def get_features_repo():  # overridé en test SQLite
 @contextmanager
 def null_rls_scope(
     session, tenant_id, *, masked: bool = False, geo_limits=None
-):  # pour SQLite (pas de rôles/GUC)
+):  # scope nul (tests sans rôles/GUC)
     yield
 
 
@@ -214,7 +214,7 @@ def get_relation_hooks():  # overridé dans main.py
     return _NoRelationHooks()
 
 
-def get_rls_scope(geo_limits=Depends(get_request_geo_limits)):  # overridé en test SQLite
+def get_rls_scope(geo_limits=Depends(get_request_geo_limits)):  # overridable en test
     """Scope RLS lié aux limites géographiques de la requête (GAP-27) : chaque
     `rls(session, tenant, ...)` des routes (features, tuiles, STAC, DCAT) est
     donc limité sans que le site d'appel ait à y penser (fail-closed)."""
@@ -502,13 +502,12 @@ def list_features(
     }
     try:
         with rls(session, col.tenant_id, masked=masked):
-            if session.get_bind().dialect.name == "postgresql":
-                # AUD-099 : une lecture n'occupe jamais le pool au-delà de ce budget
-                # (CQL2/sortby libres, offset profond).
-                session.execute(
-                    text("SELECT set_config('statement_timeout', :ms, true)"),
-                    {"ms": str(READ_STATEMENT_TIMEOUT_MS)},
-                )
+            # AUD-099 : une lecture n'occupe jamais le pool au-delà de ce budget
+            # (CQL2/sortby libres, offset profond).
+            session.execute(
+                text("SELECT set_config('statement_timeout', :ms, true)"),
+                {"ms": str(READ_STATEMENT_TIMEOUT_MS)},
+            )
             page = repo.select_features(
                 session,
                 info,

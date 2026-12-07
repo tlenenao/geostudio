@@ -15,12 +15,7 @@ _engines: dict[str, Engine] = {}
 
 
 def _engine(url: str) -> Engine:
-    """Un Engine par URL et par process worker, créé paresseusement (c02-013) :
-    avant, chaque exécution de tâche en créait un (pool compris), jamais libéré.
-    SQLite mémoire exclu du cache : chaque appel y est volontairement une base
-    neuve (tests)."""
-    if "memory" in url:
-        return make_engine(url)
+    """Un Engine par URL et par process worker, créé paresseusement (c02-013)."""
     if url not in _engines:
         _engines[url] = make_engine(url)
     return _engines[url]
@@ -31,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 def session_factory() -> sessionmaker[Session]:
     """Engine + session factory depuis `DATABASE_URL`. Sans elle : RuntimeError (CORE-04),
-    jamais de repli silencieux sur une base en mémoire."""
+    jamais de repli."""
     url = get_settings().database_url or ""
     if not url:
         raise RuntimeError("DATABASE_URL est requise pour le worker : refus de démarrer sans base")

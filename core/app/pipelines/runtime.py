@@ -1644,9 +1644,9 @@ def _write_file(conn, *, node: PipelineNode, view_by_node: dict, srid: int) -> N
     keep = [c for c in cols if c.lower() not in ("fid", "ogc_fid")]
     select_list = ", ".join(_qi(c) for c in keep)
     # Le répertoire cible de writer.file peut ne pas exister (contrairement à
-    # un scratch dir toujours pré-créé par l'appelant) : GDAL/sqlite ne crée
+    # un scratch dir toujours pré-créé par l'appelant) : GDAL ne crée
     # jamais les répertoires intermédiaires manquants et échoue avec
-    # "sqlite3_open ... unable to open database file".
+    # « unable to open database file ».
     if parent := os.path.dirname(p.path):
         os.makedirs(parent, exist_ok=True)
     # SRID 0 (« non défini », voie S FME) : fichier écrit sans système de coordonnées.

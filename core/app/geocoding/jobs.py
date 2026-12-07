@@ -99,20 +99,14 @@ def _take(session: Session, job_id: str) -> bool:
 
 def _append_results(session: Session, job_id: str, new: list[dict]) -> None:
     """REV-398 : ajoute une tranche à `results` sans réécrire les précédentes (jsonb `||`
-    côté PostgreSQL, un UPDATE de la taille de la tranche) ; SQLite (tests) relit puis réécrit."""
-    if session.get_bind().dialect.name == "postgresql":
-        session.execute(
-            text(
-                "UPDATE geocode_jobs SET results = (results::jsonb || CAST(:new AS jsonb))::json, "
-                "updated_at = :now WHERE id = :id AND status = 'running'"
-            ),
-            {"new": json.dumps(new), "now": _now(), "id": job_id},
-        )
-        return
-    job = session.get(GeocodeJob, job_id)
-    if job is not None and job.status == "running":
-        job.results = [*job.results, *new]
-        job.updated_at = _now()
+    côté PostgreSQL, un UPDATE de la taille de la tranche)."""
+    session.execute(
+        text(
+            "UPDATE geocode_jobs SET results = (results::jsonb || CAST(:new AS jsonb))::json, "
+            "updated_at = :now WHERE id = :id AND status = 'running'"
+        ),
+        {"new": json.dumps(new), "now": _now(), "id": job_id},
+    )
 
 
 @app.task(queue="dataexport")

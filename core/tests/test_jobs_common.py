@@ -10,7 +10,7 @@ dans notify_best_effort ne doit JAMAIS remonter à l'appelant.
 Pas de fixtures `db_session`/`tenant`/`user` dans tests/conftest.py (vérifié :
 ce fichier ne définit que des fixtures scope="session" pour DCAT/SHACL) —
 setup local, même patron que tests/test_export_jobs.py::db_session (moteur
-SQLite fichier + DATABASE_URL en env, pour que `session_factory()` ouvre une
+base PostGIS core_db + DATABASE_URL en env, pour que `session_factory()` ouvre une
 connexion distincte vers la même base)."""
 
 from unittest.mock import patch

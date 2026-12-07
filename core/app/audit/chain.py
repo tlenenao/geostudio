@@ -23,21 +23,15 @@ from app.audit.models import AuditLog
 SEAL_BATCH = 1000
 
 
-def _is_postgres(session: Session) -> bool:
-    return session.get_bind().dialect.name == "postgresql"
-
-
 @contextmanager
 def audit_maintenance(session: Session) -> Iterator[None]:
     """Autorise UPDATE/DELETE sur `audit_log` dans la transaction courante, le temps du bloc."""
-    if _is_postgres(session):
-        session.execute(text("SELECT set_config('app.audit_maintenance', 'on', true)"))
+    session.execute(text("SELECT set_config('app.audit_maintenance', 'on', true)"))
     try:
         yield
     finally:
-        if _is_postgres(session):
-            session.flush()
-            session.execute(text("SELECT set_config('app.audit_maintenance', 'off', true)"))
+        session.flush()
+        session.execute(text("SELECT set_config('app.audit_maintenance', 'off', true)"))
 
 
 def digest(seq: int, prev_hash: str, row: AuditLog) -> str:
@@ -58,10 +52,9 @@ def digest(seq: int, prev_hash: str, row: AuditLog) -> str:
 
 def seal(session: Session, tenant_id: str, *, limit: int = SEAL_BATCH) -> int:
     """Chaîne les lignes non scellées du tenant (ordre d'id). Retourne le nombre scellé."""
-    if _is_postgres(session):
-        session.execute(
-            text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"audit-seal:{tenant_id}"}
-        )
+    session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"audit-seal:{tenant_id}"}
+    )
     head = session.execute(
         select(AuditLog.chain_seq, AuditLog.hash)
         .where(AuditLog.tenant_id == tenant_id, AuditLog.hash.is_not(None))
