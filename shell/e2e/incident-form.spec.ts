@@ -12,6 +12,7 @@ test("déclarer un incident : créer sans code, créer/voir/modifier/supprimer u
   const dialog = page.getByRole("dialog", { name: "Nouvel élément" });
   await dialog.getByLabel("Type").selectOption("app");
   await dialog.getByLabel("Modèle").selectOption("application-de-saisie");
+  await dialog.getByLabel("Avec des données d'exemple").uncheck();
   await bindTemplateSources(dialog);
   await dialog.getByLabel("Titre").fill("Déclarer un incident");
   await page.getByRole("button", { name: "Créer" }).click();
@@ -86,6 +87,7 @@ test("un viewer ne voit pas les boutons d'écriture ; une écriture forcée est 
   const dialog = page.getByRole("dialog", { name: "Nouvel élément" });
   await dialog.getByLabel("Type").selectOption("app");
   await dialog.getByLabel("Modèle").selectOption("application-de-saisie");
+  await dialog.getByLabel("Avec des données d'exemple").uncheck();
   await bindTemplateSources(dialog);
   await dialog.getByLabel("Titre").fill("Déclarer un incident (viewer)");
   await page.getByRole("button", { name: "Créer" }).click();
@@ -120,6 +122,7 @@ test("REV-223 : un formulaire invalide affiche un résumé d'erreurs et focalise
   const dialog = page.getByRole("dialog", { name: "Nouvel élément" });
   await dialog.getByLabel("Type").selectOption("app");
   await dialog.getByLabel("Modèle").selectOption("application-de-saisie");
+  await dialog.getByLabel("Avec des données d'exemple").uncheck();
   await bindTemplateSources(dialog);
   await dialog.getByLabel("Titre").fill("Déclarer un incident");
   await page.getByRole("button", { name: "Créer" }).click();

@@ -158,11 +158,10 @@ test("crée un dataset par requête visuelle avec filtre, puis le rouvre pour v�
   await mockVisualQueryFlow(page);
   await page.goto("/");
 
-  await page.getByRole("button", { name: "Nouveau" }).click();
-  const dialog = page.getByRole("dialog", { name: "Nouvel élément" });
-  await dialog.getByLabel("Type").selectOption("visual-query");
-  await dialog.getByLabel("Titre").fill("E2E requête visuelle");
-  await dialog.getByRole("button", { name: "Créer" }).click();
+  // « Nouveau » → Pipeline → Mode visuel mène à /pipelines/new/visual (T12) ; en attendant
+  // cette route, ce test ouvre directement l'assistant existant.
+  await page.goto("/datasets/visual-query/new", { waitUntil: "load" });
+  await page.getByLabel("Titre", { exact: true }).fill("E2E requête visuelle");
 
   await expect(page).toHaveURL(/\/datasets\/visual-query\/new/);
   await page.getByLabel("Collection de base").selectOption("incidents");

@@ -39,16 +39,15 @@ test.describe("j06 ETL désactivé — shell (créateur)", () => {
     await expect(page.getByText("Pipeline introuvable.")).toBeVisible();
   });
 
-  test("le formulaire « Nouvel élément » ne propose ni Pipeline ni Requête visuelle", async ({
+  test("le formulaire « Nouvel élément » verrouille Pipeline et n'offre plus la requête visuelle", async ({
     page,
   }) => {
     await page.getByRole("button", { name: "Nouveau" }).click();
-    const options = await page
-      .getByRole("dialog")
-      .getByLabel("Type")
-      .locator("option")
-      .allInnerTexts();
-    expect(options.join("|")).not.toMatch(/pipeline|requête visuelle/i);
+    const type = page.getByRole("dialog").getByLabel("Type");
+    await expect(type.locator("option", { hasText: /pipeline/i })).toBeDisabled();
+    expect((await type.locator("option").allInnerTexts()).join("|")).not.toMatch(
+      /requête visuelle/i,
+    );
   });
 
   test("requête visuelle : formulaire affiché mais « Créer » reste désactivé", async ({ page }) => {

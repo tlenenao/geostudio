@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useParams, useLocation } from "react-router-dom";
 import { vi } from "vitest";
@@ -233,19 +233,59 @@ test("SP-B5 : affiche le compte à rebours de relance sur un 429", async () => {
   expect(alert).toHaveTextContent("Réessayez dans 60 s.");
 });
 
-test("shows a Modèle select for app/dashboard, filtered by the current type", async () => {
+test("le sélecteur de type n'offre que quatre choix", async () => {
+  server.use(
+    http.get("https://core.test/v1/instance", () =>
+      HttpResponse.json({ readOnly: false, etlEnabled: true }),
+    ),
+  );
   render(
     <Harness>
       <NewItemButton />
     </Harness>,
   );
   await userEvent.click(screen.getByRole("button", { name: "Nouveau" }));
-  expect(screen.getByRole("option", { name: "Vide" })).toBeInTheDocument();
+  await screen.findByRole("option", { name: "Pipeline" });
+  const options = within(screen.getByLabelText("Type"))
+    .getAllByRole("option")
+    .map((o) => o.textContent);
+  expect(options).toEqual(["App", "Carte", "Données partagées", "Pipeline"]);
+});
+
+test("le sélecteur de modèle propose les vierges, les vedettes puis les autres", async () => {
+  render(
+    <Harness>
+      <NewItemButton />
+    </Harness>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Nouveau" }));
+  expect(screen.getByRole("option", { name: "App vide" })).toBeInTheDocument();
+  expect(screen.getByRole("option", { name: "Tableau de bord vide" })).toBeInTheDocument();
+  expect(screen.getByRole("option", { name: "Site vide" })).toBeInTheDocument();
   expect(screen.getByRole("option", { name: "Deux colonnes" })).toBeInTheDocument();
-  expect(screen.queryByRole("option", { name: "Tableau de bord basique" })).not.toBeInTheDocument();
-  await userEvent.selectOptions(screen.getByLabelText("Type"), "dashboard");
   expect(screen.getByRole("option", { name: "Tableau de bord basique" })).toBeInTheDocument();
-  expect(screen.queryByRole("option", { name: "Deux colonnes" })).not.toBeInTheDocument();
+});
+
+test("une app créée depuis un gabarit vedette avec données appelle l'instanciation", async () => {
+  const seen: unknown[] = [];
+  server.use(
+    http.post("https://core.test/v1/templates/suivi-de-chantier/instances", async ({ request }) => {
+      seen.push(await request.json());
+      return HttpResponse.json({ itemId: "9", kind: "app" }, { status: 201 });
+    }),
+  );
+  render(
+    <Harness>
+      <NewItemButton />
+    </Harness>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Nouveau" }));
+  await userEvent.type(screen.getByLabelText("Titre"), "Chantiers");
+  await userEvent.selectOptions(screen.getByLabelText("Modèle"), "suivi-de-chantier");
+  expect(screen.getByLabelText("Avec des données d'exemple")).toBeChecked();
+  await userEvent.click(screen.getByRole("button", { name: "Créer" }));
+  await waitFor(() => expect(seen).toEqual([{ title: "Chantiers", withSample: true }]));
+  expect(await screen.findByText("app-builder-9")).toBeInTheDocument();
 });
 
 test("creating from a template posts its layout", async () => {
@@ -311,6 +351,7 @@ test("AUD-022 : un gabarit à source fictive exige une vraie collection et la li
   );
   await userEvent.click(screen.getByRole("button", { name: "Nouveau" }));
   await userEvent.selectOptions(screen.getByLabelText("Modèle"), "application-de-saisie");
+  await userEvent.click(screen.getByLabelText("Avec des données d'exemple"));
   await userEvent.type(screen.getByLabelText("Titre"), "Saisie");
   expect(screen.getByRole("button", { name: "Créer" })).toBeDisabled();
   await userEvent.selectOptions(
@@ -343,7 +384,7 @@ test("auto-generates the slug from the title when the type is Site", async () =>
     </Harness>,
   );
   await userEvent.click(screen.getByRole("button", { name: "Nouveau" }));
-  await userEvent.selectOptions(screen.getByLabelText("Type"), "site");
+  await userEvent.selectOptions(screen.getByLabelText("Modèle"), "blank:site");
   await userEvent.type(screen.getByLabelText("Titre"), "Mon Portail");
   expect(screen.getByLabelText("Slug")).toHaveValue("mon-portail");
 });
@@ -355,7 +396,7 @@ test("disables the Créer button when the edited slug is invalid", async () => {
     </Harness>,
   );
   await userEvent.click(screen.getByRole("button", { name: "Nouveau" }));
-  await userEvent.selectOptions(screen.getByLabelText("Type"), "site");
+  await userEvent.selectOptions(screen.getByLabelText("Modèle"), "blank:site");
   await userEvent.type(screen.getByLabelText("Titre"), "Mon Portail");
   await userEvent.clear(screen.getByLabelText("Slug"));
   await userEvent.type(screen.getByLabelText("Slug"), "Pas Valide");
@@ -379,7 +420,7 @@ test("submits a Site with its slug in the POST body", async () => {
     </Harness>,
   );
   await userEvent.click(screen.getByRole("button", { name: "Nouveau" }));
-  await userEvent.selectOptions(screen.getByLabelText("Type"), "site");
+  await userEvent.selectOptions(screen.getByLabelText("Modèle"), "blank:site");
   await userEvent.type(screen.getByLabelText("Titre"), "Mon Portail");
   await userEvent.click(screen.getByRole("button", { name: "Créer" }));
   await waitFor(() => expect(body).not.toBeNull());
@@ -494,7 +535,7 @@ test("creates an arcgis-sourced dataset from a feature-layer picker", async () =
   expect(await screen.findByText("dataset-ds-1")).toBeInTheDocument();
 });
 
-test("the Pipeline option is absent from the Type select when etlEnabled is false (the MSW default)", async () => {
+test("the Pipeline option is locked in the Type select when etlEnabled is false (the MSW default)", async () => {
   render(
     <Harness>
       <NewItemButton />
@@ -502,6 +543,7 @@ test("the Pipeline option is absent from the Type select when etlEnabled is fals
   );
   await userEvent.click(screen.getByRole("button", { name: "Nouveau" }));
   expect(screen.queryByRole("option", { name: "Pipeline" })).not.toBeInTheDocument();
+  expect(screen.getByRole("option", { name: /Pipeline — indisponible/ })).toBeDisabled();
 });
 
 test("the Pipeline option is present when etlEnabled is true", async () => {
@@ -652,23 +694,16 @@ test("selecting Pipeline only asks for a title, and navigates to /pipelines/new 
   expect(configPosted).toBe(false);
 });
 
-test("selecting « Jeu de données par requête visuelle » only asks for a title, and navigates to /datasets/visual-query/new with the title in route state, without calling the create API", async () => {
+test("un pipeline en mode visuel ouvre l'éditeur visuel", async () => {
   server.use(
     http.get("https://core.test/v1/instance", () =>
       HttpResponse.json({ readOnly: false, etlEnabled: true }),
     ),
   );
-  let configPosted = false;
-  server.use(
-    http.post("https://core.test/v1/configs", () => {
-      configPosted = true;
-      return HttpResponse.json({ id: "cfg-x", kind: "app", itemId: "x" });
-    }),
-  );
-  function VisualQueryNewProbe() {
+  function VisualProbe() {
     const location = useLocation();
     const state = location.state as { title?: string } | null;
-    return <div>visual-query-new-{state?.title ?? ""}</div>;
+    return <div>visual-new-{state?.title ?? ""}</div>;
   }
   const queryClient = makeQueryClient();
   const client = createItemClient({ coreUrl: "https://core.test", getToken: () => "t" });
@@ -678,37 +713,18 @@ test("selecting « Jeu de données par requête visuelle » only asks for a titl
         <MemoryRouter initialEntries={["/"]}>
           <NewItemButton />
           <Routes>
-            <Route path="/datasets/visual-query/new" element={<VisualQueryNewProbe />} />
+            <Route path="/pipelines/new/visual" element={<VisualProbe />} />
           </Routes>
         </MemoryRouter>
       </ItemClientProvider>
     </QueryClientProvider>,
   );
   await userEvent.click(screen.getByRole("button", { name: "Nouveau" }));
-  await userEvent.selectOptions(await screen.findByLabelText("Type"), "visual-query");
-  await userEvent.type(screen.getByLabelText("Titre"), "Ma requête");
+  await userEvent.selectOptions(await screen.findByLabelText("Type"), "pipeline");
+  await userEvent.type(screen.getByLabelText("Titre"), "Filtre");
+  await userEvent.click(screen.getByLabelText("Mode visuel (sans code)"));
   await userEvent.click(screen.getByRole("button", { name: "Créer" }));
-  expect(await screen.findByText("visual-query-new-Ma requête")).toBeInTheDocument();
-  expect(configPosted).toBe(false);
-});
-
-test("the visual-query option is hidden when etlEnabled is false", async () => {
-  server.use(
-    http.get("https://core.test/v1/instance", () =>
-      HttpResponse.json({ readOnly: false, etlEnabled: false }),
-    ),
-  );
-  render(
-    <Harness>
-      <NewItemButton />
-    </Harness>,
-  );
-  await userEvent.click(screen.getByRole("button", { name: "Nouveau" }));
-  await waitFor(() =>
-    expect(
-      screen.queryByRole("option", { name: "Jeu de données par requête visuelle" }),
-    ).not.toBeInTheDocument(),
-  );
+  expect(await screen.findByText("visual-new-Filtre")).toBeInTheDocument();
 });
 
 test("SP-42/F-shell-pages-01 : masque tout le bouton pour un Lecteur (0 privilège, etlEnabled=false)", async () => {

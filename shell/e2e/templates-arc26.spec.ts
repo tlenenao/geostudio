@@ -15,13 +15,17 @@ const TEMPLATES: Array<{ id: string; kind: "app" | "dashboard"; title: string }>
   { id: "atlas-par-entite", kind: "app", title: "Atlas (une page par entité)" },
 ];
 
-async function createFromTemplate(page: Page, id: string, kind: string) {
+const FEATURED = new Set(["tableau-de-bord-territorial", "suivi-de-chantier"]);
+
+async function createFromTemplate(page: Page, id: string) {
   await mockCore(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Nouveau" }).click();
   const dialog = page.getByRole("dialog", { name: "Nouvel élément" });
-  await dialog.getByLabel("Type").selectOption(kind);
+  await dialog.getByLabel("Type").selectOption("app");
   await dialog.getByLabel("Modèle").selectOption(id);
+  // Les gabarits vedettes proposent des données d'exemple (cœur absent du mock) : on les décoche.
+  if (FEATURED.has(id)) await dialog.getByLabel("Avec des données d'exemple").uncheck();
   await bindTemplateSources(dialog);
   await dialog.getByLabel("Titre").fill("Depuis gabarit");
   await page.getByRole("button", { name: "Créer" }).click();
@@ -32,7 +36,7 @@ for (const tpl of TEMPLATES) {
   test(`gabarit ${tpl.id} : s'instancie depuis le catalogue et passe axe en runtime`, async ({
     page,
   }) => {
-    await createFromTemplate(page, tpl.id, tpl.kind);
+    await createFromTemplate(page, tpl.id);
     await page.goto("/apps/9");
     await page.waitForLoadState("networkidle");
     const results = await new AxeBuilder({ page }).analyze();
@@ -44,7 +48,7 @@ for (const tpl of TEMPLATES) {
 }
 
 test("comparateur : deux cartes et un curseur nommé", async ({ page }) => {
-  await createFromTemplate(page, "comparateur-de-cartes", "app");
+  await createFromTemplate(page, "comparateur-de-cartes");
   await page.goto("/apps/9");
   const slider = page.getByRole("slider", { name: "Position du comparateur" });
   await expect(slider).toBeVisible();
@@ -53,7 +57,7 @@ test("comparateur : deux cartes et un curseur nommé", async ({ page }) => {
 });
 
 test("galerie de fonds : choisir un fond coche l'option sans erreur", async ({ page }) => {
-  await createFromTemplate(page, "galerie-de-fonds-de-carte", "app");
+  await createFromTemplate(page, "galerie-de-fonds-de-carte");
   await page.goto("/apps/9");
   const voyager = page.getByRole("radio", { name: "Voyager" });
   await voyager.click();
