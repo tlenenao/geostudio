@@ -2674,6 +2674,17 @@ def test_every_declared_queue_is_consumed_by_a_deployed_worker():
     assert not missing, f"files déclarées par une tâche mais sur aucun `-q` du compose : {sorted(missing)}"
 
 
+def test_etl_queue_carries_only_pipeline_runs():
+    """AUD-029 : la file `etl` est consommée par le seul `etl-worker` (runs isolés,
+    mémoire bornée) ; une tâche de maintenance qui s'y glisse partagerait son budget."""
+    offenders = [
+        f"{module.relative_to(CORE_APP)}:{name}"
+        for module, name, kw in _task_decorators()
+        if kw.get("queue") == "etl" and module != CORE_APP / "pipelines/jobs.py"
+    ]
+    assert not offenders, offenders
+
+
 def test_every_task_module_is_registered_in_the_worker_import_paths():
     """c02-004 : `app.compliance.jobs` absent d'`import_paths` — la tâche
     était déférable par l'API mais inconnue du worker."""

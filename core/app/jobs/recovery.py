@@ -49,7 +49,7 @@ async def recover_stalled_jobs(
 
 
 @app.periodic(cron="* * * * *")
-@app.task(queue="etl", queueing_lock="recover_stalled_jobs_task")
+@app.task(queue="maintenance", queueing_lock="recover_stalled_jobs_task")
 async def recover_stalled_jobs_task(timestamp: int) -> None:
     await recover_stalled_jobs(app.job_manager)
 
@@ -98,7 +98,7 @@ def purge_finished_jobs(
 
 
 @app.periodic(cron="7 4 * * *")
-@app.task(queue="etl", queueing_lock="purge_finished_jobs_task")
+@app.task(queue="maintenance", queueing_lock="purge_finished_jobs_task")
 def purge_finished_jobs_task(timestamp: int) -> None:
     from app.jobs.engine import session_factory
 
