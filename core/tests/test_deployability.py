@@ -1989,7 +1989,7 @@ def test_raster_capability_is_wired_by_value():
 # L'etl-worker (voie ETL, X1) rejoindra cet ensemble à son arrivée.
 DEFAULT_SERVICES = {
     "postgis", "pgbouncer", "minio", "core", "worker", "cdc-worker", "keycloak", "shell",
-    "traefik", "csp-dynamic-conf-init", "minio-data-init",
+    "traefik", "csp-dynamic-conf-init", "minio-data-init", "db-init", "keycloak-db-check",
 }
 
 
@@ -2909,6 +2909,8 @@ LONG_LIVED_EXEMPTIONS = {
     "appexport-runtime-builder": "one-shot (build du runtime, aucun restart voulu)",
     "csp-dynamic-conf-init": "one-shot (init de propriété du volume)",
     "minio-data-init": "one-shot (chown du volume minio-data, AUD-179)",
+    "db-init": "one-shot (rôles Postgres à moindre privilège, SEC-02)",
+    "keycloak-db-check": "one-shot (garde de migration de la base Keycloak, SEC-02)",
     "docker-socket-proxy": "image sans shell ni wget : sonde impossible (restart seul)",
 }
 
@@ -3681,3 +3683,101 @@ def test_restore_drill_runs_on_published_images_by_default():
     wf = (REPO / ".github/workflows/restore-drill.yml").read_text()
     assert "DRILL_BUILD" not in wf
     assert "DRILL_IMAGE_TAG: edge" in wf
+
+
+# ─── SEC-02 : moindre privilège en base (v0.4, couloir D) ───────────────────────
+
+SUPERUSER_CLIENTS = {"postgis", "db-init", "keycloak-db-check", "backup"}
+DB_CONSUMERS = ("core", "worker", "export-worker", "cdc-worker", "pgbouncer", "keycloak")
+ROLE_PASSWORD_VARS = (
+    "PG_APP_PASSWORD",
+    "PG_MIGRATOR_PASSWORD",
+    "PG_CDC_PASSWORD",
+    "PG_MONITOR_PASSWORD",
+    "KC_DB_PASSWORD",
+)
+
+
+def _env(service: dict) -> dict:
+    env = service.get("environment") or {}
+    if isinstance(env, list):
+        env = dict(item.split("=", 1) for item in env)
+    return {k: str(v) for k, v in env.items()}
+
+
+def test_only_bootstrap_services_connect_as_the_postgres_superuser():
+    """SEC-02 : le superutilisateur `gis` (POSTGRES_USER) ne sert plus qu'à l'initialisation."""
+    offenders = []
+    for path in (BASE, PROD):
+        for name, svc in services(path).items():
+            if name in SUPERUSER_CLIENTS:
+                continue
+            for key, value in _env(svc).items():
+                if "://gis:" in value or (key in ("KC_DB_USERNAME", "DB_USER") and value == "gis"):
+                    offenders.append(f"{path.name}:{name}.{key}")
+    assert offenders == [], offenders
+
+
+def test_runtime_services_use_the_least_privilege_roles():
+    s = services(BASE)
+    for name in ("core", "worker", "export-worker"):
+        assert "://geostudio_app:${PG_APP_PASSWORD}@pgbouncer:6432/gis" in _env(s[name])["DATABASE_URL"], name
+    for name in ("core", "worker"):
+        assert "://geostudio_migrator:${PG_MIGRATOR_PASSWORD}@postgis:5432/gis" in _env(s[name])[
+            "CORE_MIGRATION_DATABASE_URL"
+        ], name
+    assert _env(s["cdc-worker"])["CDC_DATABASE_URL"].startswith(
+        "postgresql://geostudio_cdc:${PG_CDC_PASSWORD}@postgis:5432/gis"
+    )
+    assert _env(s["pgbouncer"])["DB_USER"] == "geostudio_app"
+    assert "geostudio_monitor" in _env(s["postgres-exporter"])["DATA_SOURCE_NAME"]
+
+
+def test_keycloak_has_its_own_database_and_role():
+    env = _env(services(BASE)["keycloak"])
+    assert env["KC_DB_URL"] == "jdbc:postgresql://postgis:5432/keycloak"
+    assert env["KC_DB_USERNAME"] == "keycloak"
+    assert env["KC_DB_PASSWORD"] == "${KC_DB_PASSWORD}"
+
+
+def test_db_consumers_wait_for_db_init():
+    s = services(BASE)
+    for name in DB_CONSUMERS:
+        deps = s[name].get("depends_on") or {}
+        assert isinstance(deps, dict), f"{name}: depends_on doit être un mapping"
+        target = "keycloak-db-check" if name == "keycloak" else "db-init"
+        assert deps.get(target, {}).get("condition") == "service_completed_successfully", name
+    assert (s["keycloak-db-check"].get("depends_on") or {}).get("db-init", {}).get(
+        "condition"
+    ) == "service_completed_successfully"
+
+
+def test_db_init_services_are_one_shot_and_run_the_roles_script():
+    s = services(BASE)
+    for name, sub in (("db-init", "bootstrap"), ("keycloak-db-check", "check-keycloak")):
+        assert s[name].get("restart") in (None, "no"), name
+        assert s[name]["command"] == ["python", "-m", "scripts.db_roles", sub], name
+        assert _env(s[name])["CORE_DB_SUPERUSER_URL"] == "postgresql://gis:${PG_PASSWORD}@postgis:5432/gis"
+    for var in ROLE_PASSWORD_VARS:
+        assert _env(s["db-init"])[var] == "${" + var + "}", var
+    assert "scripts/db_roles.py" in (REPO / "core/Dockerfile").read_text()
+
+
+def test_role_passwords_are_generated_by_both_installers():
+    bootstrap_sh = BOOTSTRAP_ENV_SH.read_text()
+    install_sh = INSTALL_SH.read_text()
+    for var in ROLE_PASSWORD_VARS:
+        assert var in bootstrap_sh, f"bootstrap-env.sh ne génère pas {var}"
+        assert var in install_sh, f"install.sh ne génère pas {var}"
+
+
+def test_prod_keycloak_never_runs_start_dev():
+    """§ 5 du rapport 02 : `start-dev` reste dans le compose de dev, jamais en production."""
+    command = " ".join(services(PROD)["keycloak"]["command"])
+    assert "kc.sh start " in command and "start-dev" not in command
+
+
+def test_stack_smoke_env_defines_the_role_passwords():
+    ci = (REPO / ".github/workflows/ci.yml").read_text()
+    for var in ROLE_PASSWORD_VARS:
+        assert f"{var}=" in ci, var

@@ -202,6 +202,13 @@ def install_workdir(tmp_path):
     text = ENV_EXAMPLE.read_text()
     for var in ("PG_PASSWORD", "MINIO_PASSWORD", "KC_PASSWORD"):
         text = re.sub(rf"^{var}=.*$", f"{var}=fixture-{var.lower()}-0123456789", text, flags=re.M)
+    # Un .env d'avant la v0.4 n'a pas les mots de passe des rôles Postgres séparés (SEC-02).
+    text = re.sub(
+        r"^(PG_APP|PG_MIGRATOR|PG_CDC|PG_MONITOR)_PASSWORD=.*\n|^KC_DB_PASSWORD=.*\n",
+        "",
+        text,
+        flags=re.M,
+    )
     (work / ".env").write_text(text)
     (work / "deploy/sizing").mkdir(parents=True)
     shutil.copy(REPO / "deploy/sizing/presets.env", work / "deploy/sizing/presets.env")
@@ -1325,3 +1332,22 @@ def test_fetch_digests_says_curl_is_missing(tmp_path):
         text=True,
     )
     assert result.returncode == 1 and "curl introuvable" in result.stderr
+
+
+def test_install_generates_the_database_role_passwords(install_workdir, fake_bin_path):
+    """SEC-02 : un .env antérieur à la v0.4 n'a pas les mots de passe des rôles séparés."""
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    values = dict(
+        line.split("=", 1)
+        for line in (install_workdir / ".env").read_text().splitlines()
+        if "=" in line
+    )
+    for var in (
+        "PG_APP_PASSWORD",
+        "PG_MIGRATOR_PASSWORD",
+        "PG_CDC_PASSWORD",
+        "PG_MONITOR_PASSWORD",
+        "KC_DB_PASSWORD",
+    ):
+        assert len(values[var]) >= 32 and values[var].isalnum(), var

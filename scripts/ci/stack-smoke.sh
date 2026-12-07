@@ -120,4 +120,12 @@ poll "api GET /app-exports/jobs/$EXP | pj 'd[\"status\"]'" "done" "export d'app"
 url="$(api GET "/app-exports/jobs/$EXP" | pj 'd["resultUrl"]')"
 [ -n "$url" ] && [ "$url" != None ] || fail "export d'app sans resultUrl"
 
+step "SEC-02 : aucun client applicatif connecté en superutilisateur"
+n_super="$(docker compose exec -T postgis psql -U gis -d gis -Atc \
+  "SELECT count(*) FROM pg_stat_activity WHERE usename = 'gis' AND backend_type = 'client backend' AND pid <> pg_backend_pid()")"
+[ "$n_super" = "0" ] || fail "$n_super connexion(s) applicative(s) en superutilisateur gis"
+n_app="$(docker compose exec -T postgis psql -U gis -d gis -Atc \
+  "SELECT count(*) FROM pg_stat_activity WHERE usename = 'geostudio_app'")"
+[ "$n_app" -gt 0 ] || fail "aucune connexion du rôle runtime geostudio_app"
+
 step "OK"

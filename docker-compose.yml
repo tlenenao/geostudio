@@ -56,8 +56,8 @@ services:
     environment:
       DB_HOST: postgis
       DB_NAME: gis
-      DB_USER: gis
-      DB_PASSWORD: ${PG_PASSWORD}
+      DB_USER: geostudio_app # SEC-02 : seul le runtime passe par pgbouncer (jamais le superutilisateur gis)
+      DB_PASSWORD: ${PG_APP_PASSWORD}
       LISTEN_PORT: 6432 # every consumer's DATABASE_URL connects to pgbouncer:6432; the image defaults to 5432 without this
       AUTH_TYPE: scram-sha-256 # matches postgis:16's default password encryption; without this pgbouncer can't authenticate against it
       POOL_MODE: transaction
@@ -66,11 +66,13 @@ services:
     depends_on:
       postgis:
         condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
     networks: [gis-net]
     # Sonde vérifiée à l'exécution (SP-21) : psql existe dans cette image
     # (`edoburu/pgbouncer:v1.26.1-p0`). `-d pgbouncer` (console d'admin de
     # pgbouncer) échoue par conception ici — `admin_users` par défaut de
-    # l'image est `postgres`, absent de `userlist.txt` (seul `gis` y est) ;
+    # l'image est `postgres`, absent de `userlist.txt` (seul `geostudio_app` y est) ;
     # confirmé : "FATAL: not allowed". La base réelle `gis`, elle, se proxy
     # normalement — `select 1` y passe et prouve le chemin bout-en-bout
     # (pgbouncer → postgis). Mot de passe repris de la variable déjà
@@ -80,11 +82,43 @@ services:
       test:
         [
           "CMD-SHELL",
-          "PGPASSWORD=$$DB_PASSWORD psql -h 127.0.0.1 -p 6432 -U gis -d gis -c 'select 1'",
+          "PGPASSWORD=$$DB_PASSWORD psql -h 127.0.0.1 -p 6432 -U geostudio_app -d gis -c 'select 1'",
         ]
       interval: 30s
       timeout: 5s
       retries: 3
+
+  # SEC-02 : rôles Postgres à moindre privilège (core/scripts/db_roles.py). One-shot, rejoué à
+  # chaque `up` (idempotent) : crée les rôles, la base `keycloak`, et transfère la propriété des
+  # objets d'une instance v0.2. Seul client applicatif du superutilisateur avec keycloak-db-check
+  # et backup (test_only_bootstrap_services_connect_as_the_postgres_superuser).
+  db-init:
+    image: ghcr.io/tlenenao/geostudio-core:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+    command: ["python", "-m", "scripts.db_roles", "bootstrap"]
+    environment:
+      CORE_DB_SUPERUSER_URL: postgresql://gis:${PG_PASSWORD}@postgis:5432/gis
+      PG_APP_PASSWORD: ${PG_APP_PASSWORD}
+      PG_MIGRATOR_PASSWORD: ${PG_MIGRATOR_PASSWORD}
+      PG_CDC_PASSWORD: ${PG_CDC_PASSWORD}
+      PG_MONITOR_PASSWORD: ${PG_MONITOR_PASSWORD}
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
+    networks: [gis-net]
+    depends_on:
+      postgis:
+        condition: service_healthy
+
+  # Refuse de laisser Keycloak démarrer sur une base `keycloak` vide tant que les données v0.2
+  # sont dans `gis` (sinon : realm réimporté à neuf, nouveaux `sub` OIDC). Sortie 3 = lancer
+  # scripts/keycloak-move-db.sh.
+  keycloak-db-check:
+    image: ghcr.io/tlenenao/geostudio-core:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+    command: ["python", "-m", "scripts.db_roles", "check-keycloak"]
+    environment:
+      CORE_DB_SUPERUSER_URL: postgresql://gis:${PG_PASSWORD}@postgis:5432/gis
+    networks: [gis-net]
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
 
   # ─── Stockage objet ────────────────────────────────────
 
@@ -208,9 +242,9 @@ services:
     # commentaire du service `worker`).
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8200"
     environment:
-      DATABASE_URL: postgresql+psycopg://gis:${PG_PASSWORD}@pgbouncer:6432/gis
+      DATABASE_URL: postgresql+psycopg://geostudio_app:${PG_APP_PASSWORD}@pgbouncer:6432/gis
       # Verrou des migrations (ARC-32) : connexion DIRECTE (un verrou de session ne survit pas à pgbouncer en mode transaction)
-      CORE_MIGRATION_DATABASE_URL: postgresql+psycopg://gis:${PG_PASSWORD}@postgis:5432/gis
+      CORE_MIGRATION_DATABASE_URL: postgresql+psycopg://geostudio_migrator:${PG_MIGRATOR_PASSWORD}@postgis:5432/gis
       CORE_AUTH_MODE: ${CORE_AUTH_MODE:-mock}
       # Marqueur explicite requis par la garde de démarrage SP-26/3.1 :
       # CORE_AUTH_MODE=mock sans CORE_ENV=development refuse de démarrer.
@@ -443,7 +477,13 @@ services:
       # jamais exposé au réseau local, où tout pair RFC 1918 est un « proxy de confiance ».
       - "127.0.0.1:8200:8200"
     networks: [gis-net]
-    depends_on: [pgbouncer, minio]
+    depends_on:
+      pgbouncer:
+        condition: service_started
+      minio:
+        condition: service_started
+      db-init:
+        condition: service_completed_successfully
     restart: unless-stopped
     # `start_period` généreux : ce service applique les migrations Alembic
     # avant de servir (cf. `command:`), et rien n'attendait la fin de cette
@@ -558,7 +598,9 @@ services:
     environment:
       # CORE-06 : même défaut que `core` — ce process valide Settings au démarrage (valeurs d'exemple).
       CORE_ENV: ${CORE_ENV:-}
-      DATABASE_URL: postgresql+psycopg://gis:${PG_PASSWORD}@pgbouncer:6432/gis
+      DATABASE_URL: postgresql+psycopg://geostudio_app:${PG_APP_PASSWORD}@pgbouncer:6432/gis
+      # Schéma procrastinate appliqué en rôle migrateur, connexion directe (SEC-02) ; même valeur que `core`.
+      CORE_MIGRATION_DATABASE_URL: postgresql+psycopg://geostudio_migrator:${PG_MIGRATOR_PASSWORD}@postgis:5432/gis
       S3_ENDPOINT_URL: http://minio:9000
       # Hôte public du stockage pour les liens signés remis à un navigateur ou à un
       # destinataire externe (RC-13) ; vide = hôte interne (liens injoignables hors Docker).
@@ -724,6 +766,8 @@ services:
         condition: service_started
       csp-dynamic-conf-init:
         condition: service_completed_successfully
+      db-init:
+        condition: service_completed_successfully
     restart: unless-stopped
     # `procrastinate healthchecks` vérifie la connexion et le schéma de la
     # file — ne détecte pas une boucle de worker bloquée.
@@ -780,7 +824,7 @@ services:
     environment:
       # CORE-06 : même défaut que `core` — ce process valide Settings au démarrage (valeurs d'exemple).
       CORE_ENV: ${CORE_ENV:-}
-      DATABASE_URL: postgresql+psycopg://gis:${PG_PASSWORD}@pgbouncer:6432/gis
+      DATABASE_URL: postgresql+psycopg://geostudio_app:${PG_APP_PASSWORD}@pgbouncer:6432/gis
       S3_ENDPOINT_URL: http://minio:9000
       # Hôte public du stockage pour les liens signés remis à un navigateur ou à un
       # destinataire externe (RC-13) ; vide = hôte interne (liens injoignables hors Docker).
@@ -822,6 +866,8 @@ services:
         condition: service_healthy
       core:
         condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-m", "scripts.healthcheck_worker_stalled"]
@@ -848,7 +894,7 @@ services:
     environment:
       # CORE-06 : même défaut que `core` — ce process valide Settings au démarrage (valeurs d'exemple).
       CORE_ENV: ${CORE_ENV:-}
-      CDC_DATABASE_URL: postgresql://gis:${PG_PASSWORD}@postgis:5432/gis
+      CDC_DATABASE_URL: postgresql://geostudio_cdc:${PG_CDC_PASSWORD}@postgis:5432/gis
       S3_ENDPOINT_URL: http://minio:9000
       S3_ACCESS_KEY: ${MINIO_USER}
       S3_SECRET_KEY: ${MINIO_PASSWORD}
@@ -861,6 +907,8 @@ services:
         condition: service_healthy
       minio:
         condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
     restart: unless-stopped
     # Sonde côté serveur (scripts/healthcheck_cdc.py) : le slot de
     # réplication n'est `active` que tant qu'un consommateur le tient. Seule
@@ -977,7 +1025,7 @@ services:
       retries: 3
       start_period: 20s
     environment:
-      DATA_SOURCE_NAME: postgresql://gis:${PG_PASSWORD}@pgbouncer:6432/gis?sslmode=disable
+      DATA_SOURCE_NAME: postgresql://geostudio_monitor:${PG_MONITOR_PASSWORD}@postgis:5432/gis?sslmode=disable
       # Fraîcheur de l'archive PITR (règle ops-pitr-archive). Monté en BASE, pas dans la surcouche
       # PITR : sans /wal-archive les requêtes rendent 0, alors qu'une série absente serait NoData
       # → alerte critical à vie sur toute instance observability sans PITR (revue finale OPS, C1).
@@ -986,8 +1034,10 @@ services:
       - ./deploy/pitr/postgres-exporter-queries.yaml:/pitr/postgres-exporter-queries.yaml:ro
     networks: [gis-net]
     depends_on:
-      pgbouncer:
-        condition: service_started
+      postgis:
+        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
 
   # ─── Init ──────────────────────────────────────────────
 
@@ -1031,9 +1081,9 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_PASSWORD}
       KC_DB: postgres
-      KC_DB_URL: jdbc:postgresql://postgis:5432/gis
-      KC_DB_USERNAME: gis
-      KC_DB_PASSWORD: ${PG_PASSWORD}
+      KC_DB_URL: jdbc:postgresql://postgis:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
       KC_HEALTH_ENABLED: "true"
     command: start-dev --import-realm
     ports:
@@ -1043,8 +1093,8 @@ services:
       - keycloak-data:/opt/keycloak/data
       - ./deploy/keycloak/geostudio-realm.json:/opt/keycloak/data/import/geostudio-realm.json:ro
     depends_on:
-      postgis:
-        condition: service_healthy
+      keycloak-db-check:
+        condition: service_completed_successfully
     healthcheck:
       # Keycloak >= 25 sert /health sur l'interface de management (9000),
       # plus sur 8080 (404, vérifié contre 26.8.2 en V7).
