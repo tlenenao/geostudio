@@ -323,7 +323,9 @@ def test_allowlist_matches_shell_builtin_widget_registry():
     for f in widgets_dir.glob("*.tsx"):
         if f.name.endswith(".test.tsx"):
             continue
-        registered |= set(re.findall(r'registerWidget\(\{\s*type:\s*"([^"]+)"', f.read_text()))
+        registered |= set(
+            re.findall(r'registerWidget[^({]*\(\{\s*type:\s*"([^"]+)"', f.read_text())
+        )
     assert registered, "aucun widget lu — chemin du registre shell périmé"
     # REV-102 : addressSearch appelle GET /v1/geocode du cœur, absent d'un export
     # statique/autoporté — exclusion volontaire de l'allowlist.
