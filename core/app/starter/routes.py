@@ -19,7 +19,7 @@ def get_samples(
     session: Session = Depends(get_session, scope="function"),
     user: User = Depends(get_current_user),
 ) -> list[SampleInfo]:
-    return list_samples(session, tenant_id=user.tenant_id)
+    return list_samples(session, user=user)
 
 
 @router.post("/samples/{sample_id}/load", response_model=LoadedSample)

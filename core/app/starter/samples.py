@@ -7,7 +7,7 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
@@ -50,9 +50,13 @@ SAMPLES: dict[str, SampleDef] = {
 }
 
 
-def list_samples(session: Session, *, tenant_id: str) -> list[SampleInfo]:
+def list_samples(session: Session, *, user: User) -> list[SampleInfo]:
     loaded = set(
-        session.scalars(select(SampleDataset.sample_id).where(SampleDataset.tenant_id == tenant_id))
+        session.scalars(
+            select(SampleDataset.sample_id).where(
+                SampleDataset.tenant_id == user.tenant_id, SampleDataset.loaded_by == user.id
+            )
+        )
     )
     return [
         SampleInfo(
@@ -68,21 +72,27 @@ def list_samples(session: Session, *, tenant_id: str) -> list[SampleInfo]:
 
 
 def load_sample(session: Session, *, user: User, sample_id: str) -> LoadedSample:
+    require_privilege(session, user, Privilege.DATA_MANAGE.value)
     definition = SAMPLES.get(sample_id)
     if definition is None:
         raise ApiError(404, ErrorCode.NOT_FOUND, f"jeu d'exemple inconnu : {sample_id}")
-    require_privilege(session, user, Privilege.DATA_MANAGE.value)
+    # Deux chargements simultanés du même jeu par le même utilisateur sont sérialisés : le second
+    # voit la ligne du premier et renvoie le même résultat (idempotence).
+    session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"),
+        {"k": f"sample:{user.tenant_id}:{user.id}:{sample_id}"},
+    )
     existing = session.scalar(
         select(SampleDataset).where(
-            SampleDataset.tenant_id == user.tenant_id, SampleDataset.sample_id == sample_id
+            SampleDataset.tenant_id == user.tenant_id,
+            SampleDataset.sample_id == sample_id,
+            SampleDataset.loaded_by == user.id,
         )
     )
     if existing is not None:
         return LoadedSample(
             sampleId=sample_id, collectionId=existing.collection_id, mapItemId=existing.map_item_id
         )
-    # ponytail: deux chargements simultanés du même jeu → la contrainte unique fait échouer le
-    # second (500, transaction annulée en entier) ; un verrou consultatif si cela arrive en vrai.
     result = run_import(
         session,
         tenant_id=user.tenant_id,

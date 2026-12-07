@@ -41,7 +41,11 @@ def env(core_db):
                 last_name="",
                 **kw,
             )
-            for name, kw in (("creator", {"bootstrap_admin": True}), ("reader", {}))
+            for name, kw in (
+                ("creator", {"bootstrap_admin": True}),
+                ("creator2", {}),
+                ("reader", {}),
+            )
         }
         # conftest pose CORE_DEFAULT_ROLE=creator : le Lecteur est assigné explicitement.
         users["reader"].role_id = ensure_built_in_roles(s, tenant_id=tenant.id)["reader"].id
@@ -90,3 +94,19 @@ def test_unknown_sample_is_404_and_reader_is_403(env):
     assert client.post("/v1/samples/nope/load").status_code == 404
     as_user("reader")
     assert client.post("/v1/samples/incidents/load").status_code == 403
+
+
+def test_each_creator_loads_their_own_readable_copy(env):
+    client, as_user, factory = env
+    as_user("creator")
+    first = client.post("/v1/samples/communes/load").json()
+    as_user("creator2")
+    assert {s["id"]: s["loaded"] for s in client.get("/v1/samples").json()}["communes"] is False
+    second = client.post("/v1/samples/communes/load").json()
+    assert second["collectionId"] != first["collectionId"]
+    assert client.post("/v1/samples/communes/load").json() == second
+    # les ids rendus sont lisibles par leur propriétaire (item carte privé au 1er créateur)
+    assert client.get(f"/v1/items/{second['mapItemId']}").status_code == 200
+    assert client.get(f"/v1/items/{first['mapItemId']}").status_code in (403, 404)
+    with factory() as s:
+        assert s.scalar(select(func.count()).select_from(SampleDataset)) == 2

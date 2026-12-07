@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""sample_datasets : jeux d'exemple chargés par tenant (UX-05, v0.5-F)
+"""sample_datasets : jeux d'exemple chargés par utilisateur (UX-05, v0.5-F)
 
 Privilèges du rôle applicatif : hérités d'ALTER DEFAULT PRIVILEGES du migrateur
 (scripts/db_roles.py), aucun GRANT explicite.
@@ -34,12 +34,14 @@ def upgrade() -> None:
         sa.Column(
             "map_item_id",
             sa.String(),
-            sa.ForeignKey("items.id", ondelete="CASCADE"),
+            sa.ForeignKey("items.id", ondelete="SET NULL"),
             nullable=True,
         ),
         sa.Column("loaded_by", sa.String(), nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
-        sa.UniqueConstraint("tenant_id", "sample_id", name="uq_sample_datasets_tenant_sample"),
+        sa.UniqueConstraint(
+            "tenant_id", "sample_id", "loaded_by", name="uq_sample_datasets_tenant_sample_user"
+        ),
     )
     op.create_index("ix_sample_datasets_tenant_id", "sample_datasets", ["tenant_id"])
 

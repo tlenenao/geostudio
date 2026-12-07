@@ -36,8 +36,22 @@ def test_0250_round_trip_on_non_empty_database(throwaway_database_url):
                 " created_at) VALUES ('s1','t1','incidents','c1','u1',now())"
             )
         )
+        # unicité par (tenant, jeu, utilisateur) : un 2e utilisateur peut charger le même jeu
+        conn.execute(
+            sa.text(
+                "INSERT INTO sample_datasets (id, tenant_id, sample_id, collection_id, loaded_by,"
+                " created_at) VALUES ('s2','t1','incidents','c1','u2',now())"
+            )
+        )
+    with pytest.raises(sa.exc.IntegrityError), eng.begin() as conn:
+        conn.execute(
+            sa.text(
+                "INSERT INTO sample_datasets (id, tenant_id, sample_id, collection_id, loaded_by,"
+                " created_at) VALUES ('s3','t1','incidents','c1','u1',now())"
+            )
+        )
     eng.dispose()
-    assert _scalar(url, "SELECT count(*) FROM sample_datasets") == 1
+    assert _scalar(url, "SELECT count(*) FROM sample_datasets") == 2
     command.downgrade(_cfg(), DOWN)
     assert _scalar(url, "SELECT to_regclass('sample_datasets') IS NULL") is True
     assert _scalar(url, "SELECT count(*) FROM collections") == 1
