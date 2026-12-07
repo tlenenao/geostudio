@@ -139,5 +139,5 @@ test("create an arcgis-sourced dataset from a harvested layer, consume it live i
   //    — tous deux via le proxy /datasets/dataset-1/arcgis/*, jamais /collections/*.
   await page.goto("/apps/9");
   await expect(page.getByRole("cell", { name: "Bâtiment A" })).toBeVisible();
-  await expect(page.getByText("1")).toBeVisible();
+  await expect(page.getByText("1", { exact: true })).toBeVisible();
 });
