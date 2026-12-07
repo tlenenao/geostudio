@@ -456,17 +456,17 @@ jobs:
           GEOSTUDIO_VERSION=dev
           COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml
           EOF
-      - name: Build et démarrage (core, worker, cdc-worker, shell, MinIO, PostGIS)
+      - name: Build et démarrage (core, worker, etl-worker, cdc-worker, shell, MinIO, PostGIS)
         run: |
-          docker compose build core worker cdc-worker shell
-          docker compose up -d core worker cdc-worker shell
+          docker compose build core worker etl-worker cdc-worker shell
+          docker compose up -d core worker etl-worker cdc-worker shell
       - name: Runtime d'export d'app (one-shot, profil appexport)
         run: docker compose --profile appexport run --rm appexport-runtime-builder
       - name: Fumée de bout en bout
         run: scripts/ci/stack-smoke.sh
       - name: Journaux des services en cas d'échec
         if: failure()
-        run: docker compose ps -a && docker compose logs --tail=200 core worker cdc-worker shell minio
+        run: docker compose ps -a && docker compose logs --tail=200 core worker etl-worker cdc-worker shell minio
 
   shell-deps-audit:
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}

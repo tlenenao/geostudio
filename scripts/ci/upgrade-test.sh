@@ -32,8 +32,11 @@ cd "$WORK/from"
 age_out="$(docker run --rm --entrypoint age-keygen "ghcr.io/tlenenao/geostudio-backup:${FROM}" 2>/dev/null)"
 age_pub="$(printf '%s\n' "$age_out" | sed -n 's/^# public key: //p')"
 [ -n "$age_pub" ] || { echo "✗ clé age non générée" >&2; exit 1; }
+# CORE_ETL_ENABLED par .env et non par l'override : etl-worker (v0.4) n'existe pas en N-1, une
+# entrée de service dans l'override y casserait `docker compose config`.
 sed -i -e "s|^GEOSTUDIO_VERSION=.*|GEOSTUDIO_VERSION=${FROM}|" \
-       -e "s|^BACKUP_AGE_RECIPIENT=.*|BACKUP_AGE_RECIPIENT=${age_pub}|" .env
+       -e "s|^BACKUP_AGE_RECIPIENT=.*|BACKUP_AGE_RECIPIENT=${age_pub}|" \
+       -e "s|^CORE_ETL_ENABLED=.*|CORE_ETL_ENABLED=true|" .env
 cat >> .env <<EOF2
 COMPOSE_PROJECT_NAME=upgtest
 GEOSTUDIO_PUBLIC_HOST=upgrade.test

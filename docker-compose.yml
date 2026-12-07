@@ -554,8 +554,10 @@ services:
     # export-worker (j05b-006, test_sh_c_commands_have_no_orphan_option_line).
     command: >
       sh -c "python -m scripts.ensure_procrastinate_schema &&
-             exec python -m procrastinate --app app.jobs.app worker -c ${CORE_WORKER_CONCURRENCY:-2} --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q ingestion,search,cdc,etl,maintenance,tileset3d,terrain3d,raster,appexport,harvest,dataexport"
-    environment:
+             exec python -m procrastinate --app app.jobs.app worker -c ${CORE_WORKER_CONCURRENCY:-2} --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q ingestion,search,cdc,maintenance,tileset3d,terrain3d,raster,appexport,harvest,dataexport"
+    # Ancre réutilisée par `etl-worker` (parité d'environnement, RC-2) : toute variable ajoutée
+    # ici lui parvient sans recopie.
+    environment: &worker-env
       # CORE-06 : même défaut que `core` — ce process valide Settings au démarrage (valeurs d'exemple).
       CORE_ENV: ${CORE_ENV:-}
       DATABASE_URL: postgresql+psycopg://gis:${PG_PASSWORD}@pgbouncer:6432/gis
@@ -588,14 +590,10 @@ services:
       # service plus haut), pas ici.
       CORE_TILESET3D_MAX_ENTRIES: ${CORE_TILESET3D_MAX_ENTRIES:-20000}
       CORE_TILESET3D_MAX_TOTAL_BYTES: ${CORE_TILESET3D_MAX_TOTAL_BYTES:-21474836480}
-      # Miroir des lignes du service `core` : le worker exécute les jobs
-      # d'indexation sémantique (file `search`) et les runs de pipeline
-      # (file `etl`). Une valeur divergente entre les deux services produit
-      # une capacité à moitié allumée — précédent SP-17a.
+      # Miroir de `core` : le worker défère des runs (déclencheurs fichier, file
+      # `maintenance`) ; l'exécution est dans `etl-worker`. Une valeur divergente entre
+      # les services produit une capacité à moitié allumée — précédent SP-17a.
       CORE_ETL_ENABLED: ${CORE_ETL_ENABLED:-false}
-      CORE_ETL_RUN_ISOLATION: ${CORE_ETL_RUN_ISOLATION:-subprocess}
-      CORE_ETL_RUN_MEMORY_MB: ${CORE_ETL_RUN_MEMORY_MB:-0}
-      CORE_ETL_KILL_GRACE_S: ${CORE_ETL_KILL_GRACE_S:-30}
       # Quotas (P26.03, RC-12) : le worker crée items/collections (import,
       # pipelines, moissonnage, 3D) — mêmes limites que le service `core`.
       CORE_AUDIT_RETENTION_DAYS: ${CORE_AUDIT_RETENTION_DAYS:-0}
@@ -737,6 +735,63 @@ services:
     # d'abord les jobs des workers morts. Docker Compose n'autorise qu'un seul
     # `healthcheck.test` par service : les deux commandes sont chaînées dans le même
     # CMD-SHELL.
+    healthcheck:
+      test: [
+          "CMD-SHELL",
+          "python -m procrastinate --app app.jobs.app healthchecks && python -m scripts.healthcheck_worker_stalled",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # AUD-029/DATA-05 : runs de pipeline isolés. Seule la file `etl` (run_pipeline_task) ;
+  # chaque run vit dans un sous-processus jetable (app/pipelines/isolation.py) : échéance
+  # dure, OOM-killer orienté vers l'enfant (oom_score_adj=1000) — un run qui explose
+  # n'emporte ni ingestion, ni export, ni raster. Budget (décision 2026-12-07) : tenu par
+  # mem_limit (cgroup), pas par RLIMIT_DATA (CORE_ETL_RUN_MEMORY_MB=0 : le plancher mesuré
+  # d'un enfant, ~1,2 Go, rend un plafond de 1 Go inutilisable). Règle testée
+  # (test_deployability.py) : CORE_ETL_WORKER_CONCURRENCY × 2 × CORE_ETL_DUCKDB_MEMORY_LIMIT
+  # + 512 Mo de superviseur ≤ ETL_WORKER_MEM_LIMIT.
+  etl-worker:
+    image: ghcr.io/tlenenao/geostudio-core:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+    mem_limit: ${ETL_WORKER_MEM_LIMIT:-1536m}
+    cpus: ${ETL_WORKER_CPUS:-2}
+    pids_limit: ${ETL_WORKER_PIDS_LIMIT:-1024}
+    stop_grace_period: ${CORE_WORKER_STOP_GRACE:-300}s
+    # `-q` sur la même ligne que `worker` (cf. `worker` ci-dessus, j05b-006).
+    # ensure_procrastinate_schema prend un verrou consultatif : les deux workers peuvent
+    # le lancer en même temps.
+    command: >
+      sh -c "python -m scripts.ensure_procrastinate_schema &&
+             exec python -m procrastinate --app app.jobs.app worker -c ${CORE_ETL_WORKER_CONCURRENCY:-1} --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q etl"
+    environment:
+      <<: *worker-env
+      OTEL_SERVICE_NAME: geostudio-etl-worker
+      # DATA-11 : DuckDB ≤ moitié du budget d'un run (le reste : pandas, Shapely) ; au-delà
+      # il déborde sur disque (CORE_DUCKDB_MAX_TEMP_SIZE, etl-scratch).
+      CORE_DUCKDB_MEMORY_LIMIT: ${CORE_ETL_DUCKDB_MEMORY_LIMIT:-512MB}
+      CORE_ETL_RUN_ISOLATION: subprocess
+      # 0 = pas de plafond RLIMIT_DATA par run (borne : mem_limit du conteneur).
+      CORE_ETL_RUN_MEMORY_MB: ${CORE_ETL_RUN_MEMORY_MB:-0}
+      CORE_ETL_KILL_GRACE_S: ${CORE_ETL_KILL_GRACE_S:-30}
+      # OpenBLAS réserve des tampons par cœur à l'import de numpy : 1 thread suffit (calcul
+      # vectoriel dans DuckDB), et l'empreinte d'un enfant ne croît plus avec les vCPU.
+      OPENBLAS_NUM_THREADS: "1"
+      # Arènes glibc bornées : moins de mémoire réservée par thread DuckDB.
+      MALLOC_ARENA_MAX: "2"
+      # Sonde de vivacité limitée à sa file (les jobs bloqués des autres files sont
+      # signalés par `worker`).
+      HEALTHCHECK_QUEUE: etl
+    volumes:
+      - etl-scratch:/scratch
+    networks: [gis-net]
+    depends_on:
+      pgbouncer:
+        condition: service_started
+      minio:
+        condition: service_started
+    restart: unless-stopped
     healthcheck:
       test: [
           "CMD-SHELL",

@@ -4,7 +4,7 @@
 # réellement assemblés par docker-compose. Chaque étape correspond à une classe
 # de défaut de l'audit 2026-09-29 :
 #   RC-1 .defer() hors App procrastinate (import, run de pipeline, export d'app)
-#   RC-2 files/variables du worker (le run de pipeline s'exécute dans `worker`)
+#   RC-2 files/variables du worker (le run de pipeline s'exécute dans `etl-worker`)
 #   RC-3 MinIO (CORS, secrets HMAC du lien de partage)
 #   RC-4 nginx (type MIME du worker MapLibre .mjs)
 # Pré-requis : stack up en CORE_AUTH_MODE=mock + CORE_ENV=development, flags
@@ -90,7 +90,7 @@ tok="$(api POST "/items/$MAP_ITEM/share-links" '{"ttlDays":1}' | pj 'd["token"]'
 code="$(curl -s -o /dev/null -w '%{http_code}' "$CORE/share-links/$tok")"
 [ "$code" = 200 ] || fail "résolution publique du lien de partage -> HTTP $code"
 
-# ── RC-1/RC-2 : run de pipeline par l'API, exécuté par le worker (file etl) ──
+# ── RC-1/RC-2 : run de pipeline par l'API, exécuté par etl-worker (file etl) ──
 step "run de pipeline"
 PIPE_BODY="{\"title\":\"$TAG-pipe\",\"config\":{\"version\":1,\"kind\":\"pipeline\",\"pipeline\":{\"nodes\":[{\"id\":\"r\",\"kind\":\"reader\",\"op\":\"reader.collection\",\"params\":{\"collectionId\":\"$COLL\"}},{\"id\":\"w\",\"kind\":\"writer\",\"op\":\"writer.export\",\"params\":{\"format\":\"csv\",\"key\":\"smoke/$TAG.csv\"}}],\"edges\":[{\"id\":\"r-w\",\"from\":\"r\",\"to\":\"w\"}]}}}"
 PIPE="$(api POST /configs "$PIPE_BODY" | pj 'd["itemId"]')"
