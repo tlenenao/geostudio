@@ -13,7 +13,6 @@ from app.net_pin import ValidatedIp, send_pinned
 
 _DEFAULT_TIMEOUT_SECONDS = 10.0
 _ALLOWLIST_ENV = "CORE_GEOCODING_EGRESS_ALLOWLIST"
-_DEFAULT_ALLOWLIST = "data.geopf.fr"
 
 
 class EgressBlockedError(Exception):
@@ -25,7 +24,6 @@ def assert_egress_allowed(url: str) -> ValidatedIp:
     return check_url(
         url,
         allowlist_env=_ALLOWLIST_ENV,
-        default_allowlist=_DEFAULT_ALLOWLIST,
         error=EgressBlockedError,
     )
 

@@ -44,13 +44,22 @@ _TRUE_ONLY = (
 # Interrupteurs lus avec `(v or défaut).lower() in ("1", "true")` : « yes »/« on » valaient FAUX.
 _ONE_OR_TRUE = ("core_cdc_compaction_monthly", "core_lake_snapshot_enabled")
 # Variables dont la chaîne vide est une valeur (pas « non posée »).
-_KEEP_EMPTY = frozenset({"core_trusted_proxies", "core_geocoding_url"})
+_KEEP_EMPTY = frozenset(
+    {
+        "core_trusted_proxies",
+        "core_geocoding_url",
+        "core_llm_provider",
+        "core_geocoding_egress_allowlist",
+    }
+)
 
 
 class _KeepEmptySource(EnvSettingsSource):
     """Relit l'environnement SANS ignorer le vide, pour les seuls champs de `_KEEP_EMPTY` :
     `CORE_TRUSTED_PROXIES=""` = aucun proxy de confiance (le défaut RFC 1918 permettrait de
-    forger X-Forwarded-For) ; `CORE_GEOCODING_URL=""` = géocodage désactivé."""
+    forger X-Forwarded-For) ; `CORE_GEOCODING_URL=""` = géocodage désactivé ;
+    `CORE_LLM_PROVIDER=""` = non configuré (503, pas le faux fournisseur) ;
+    `CORE_GEOCODING_EGRESS_ALLOWLIST=""` = seules les plages internes bloquées."""
 
     def __call__(self) -> dict[str, Any]:
         return {k: v for k, v in super().__call__().items() if k in _KEEP_EMPTY}
