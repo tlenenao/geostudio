@@ -51,18 +51,22 @@ def template_sample(template_id: str) -> dict | None:
 
 
 def _apply_sample_props(raw: dict, props_by_widget: dict, sample_maps: dict[str, str]) -> None:
-    def resolve(value):
-        if isinstance(value, str) and value.startswith("$map:"):
-            return sample_maps[value.removeprefix("$map:")]
-        return value
-
+    """Pose les props d'exemple ; une référence `$map:<jeu>` dont la carte n'existe plus
+    (supprimée par l'utilisateur, `map_item_id` NULL) est omise : le widget garde sa valeur
+    par défaut du gabarit au lieu de bloquer l'instanciation."""
     for node in widget_nodes(raw):
         extra = props_by_widget.get(node.get("id"))
-        if extra:
-            node["props"] = {
-                **(node.get("props") or {}),
-                **{k: resolve(v) for k, v in extra.items()},
-            }
+        if not extra:
+            continue
+        resolved = {}
+        for k, v in extra.items():
+            if isinstance(v, str) and v.startswith("$map:"):
+                target = sample_maps.get(v.removeprefix("$map:"))
+                if target is None:
+                    continue
+                v = target
+            resolved[k] = v
+        node["props"] = {**(node.get("props") or {}), **resolved}
 
 
 def build_config_from_template(

@@ -11,6 +11,7 @@ from app.configs.builder_templates import build_config_from_template, template_i
 from app.configs.document_validation import widget_nodes
 from app.db import make_engine, make_session_factory, request_scoped_session
 from app.main import create_app
+from app.roles.repository import ensure_built_in_roles
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
@@ -84,3 +85,77 @@ def test_instance_with_sample_creates_a_ready_app(core_db):
         map_ref = _nodes(config)["tpl-works-map"]["props"]["mapItemId"]
         assert map_ref and map_ref != "$map:chantiers"
     assert client.post("/v1/templates/nope/instances", json={"title": "x"}).status_code == 404
+
+
+def _client_for(core_db, username, *, admin):
+    factory = make_session_factory(make_engine(core_db))
+    with factory() as s:
+        tenant = get_or_create_default_tenant(s)
+        user = get_or_create_user(
+            s,
+            tenant_id=tenant.id,
+            oidc_sub=username,
+            username=username,
+            email=None,
+            first_name="",
+            last_name="",
+            bootstrap_admin=admin,
+        )
+        if not admin:  # conftest pose CORE_DEFAULT_ROLE=creator : Lecteur assigné explicitement
+            user.role_id = ensure_built_in_roles(s, tenant_id=tenant.id)["reader"].id
+        s.commit()
+    app = create_app()
+
+    def override_session():
+        with request_scoped_session(factory) as session:
+            yield session
+
+    app.dependency_overrides[db.get_session] = override_session
+    app.dependency_overrides[get_current_user] = lambda: user
+    return TestClient(app), factory
+
+
+def test_resolve_omits_a_map_reference_whose_map_was_deleted():
+    config = build_config_from_template("suivi-de-chantier", {"chantiers": "c1"}, sample_maps={})
+    assert "mapItemId" not in _nodes(config)["tpl-works-map"]["props"]
+
+
+@pytest.mark.postgis
+def test_instantiating_after_deleting_the_sample_map_still_works(core_db):
+    client, factory = _client_for(core_db, "carol", admin=True)
+    assert client.post("/v1/samples/chantiers/load").status_code == 200
+    map_pk = client.post("/v1/samples/chantiers/load").json()["mapItemId"]
+    assert client.delete(f"/v1/items/{map_pk}").status_code == 204
+    res = client.post(
+        "/v1/templates/suivi-de-chantier/instances", json={"title": "x", "withSample": True}
+    )
+    assert res.status_code == 201, res.text
+
+
+@pytest.mark.postgis
+def test_with_sample_is_refused_on_a_non_featured_template(core_db):
+    client, _ = _client_for(core_db, "dave", admin=True)
+    res = client.post(
+        "/v1/templates/comparateur-de-cartes/instances", json={"title": "x", "withSample": True}
+    )
+    assert res.status_code == 422
+
+
+@pytest.mark.postgis
+def test_reader_cannot_instantiate_with_sample(core_db):
+    client, _ = _client_for(core_db, "erin", admin=False)
+    res = client.post(
+        "/v1/templates/suivi-de-chantier/instances", json={"title": "x", "withSample": True}
+    )
+    assert res.status_code == 403
+
+
+@pytest.mark.postgis
+def test_featured_site_template_instantiates_with_a_slug(core_db):
+    client, _ = _client_for(core_db, "frank", admin=True)
+    res = client.post(
+        "/v1/templates/portail-de-donnees/instances",
+        json={"title": "Portail", "withSample": True, "slug": "portail-frank"},
+    )
+    assert res.status_code == 201, res.text
+    assert res.json()["kind"] == "site"
