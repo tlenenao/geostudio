@@ -52,7 +52,18 @@ class RasterCatalog(Protocol):
     def collection(self, *, base: str) -> dict: ...
 
     def items(
-        self, session, user, guest, limits, *, base: str, bbox, ids, limit: int, offset: int
+        self,
+        session,
+        user,
+        guest,
+        limits,
+        *,
+        base: str,
+        bbox,
+        ids,
+        limit: int,
+        offset: int,
+        window=None,
     ) -> tuple[list[dict], int]: ...
 
     def item(self, session, user, guest, limits, *, base: str, item_id: str) -> dict | None: ...
@@ -158,12 +169,12 @@ def list_collections(
     rls=Depends(get_rls_scope),
     raster=Depends(get_raster_catalog),
 ):
-    limit = _parse_limit(limit)
+    lim = _parse_limit(limit)
     entries = [c for c in _visible_collections(session, user)]
     if raster:
         entries.append(None)  # None = la collection raster, toujours la dernière
     total = len(entries)
-    cols_page = entries[offset : offset + limit]
+    cols_page = entries[offset : offset + lim]
     docs = []
     for col in cols_page:
         if col is None:
@@ -190,7 +201,7 @@ def list_collections(
             {
                 "rel": "next",
                 "type": "application/json",
-                "href": str(request.url.include_query_params(limit=limit, offset=offset + limit)),
+                "href": str(request.url.include_query_params(limit=lim, offset=offset + lim)),
             }
         )
     return {
@@ -314,11 +325,11 @@ def list_items(
     info = introspect(session, col.table_name)
     if masked:
         info = hide_sensitive_columns(info, col.sensitive_fields)
-    limit = _parse_limit(limit)
+    lim = _parse_limit(limit)
     parsed_bbox = _parse_bbox(bbox)
     with rls(session, col.tenant_id, masked=masked):
         page = repo.select_features(
-            session, info, limit=limit, offset=offset, bbox=parsed_bbox, filters=None
+            session, info, limit=lim, offset=offset, bbox=parsed_bbox, filters=None
         )
     dtv, dte = _item_datetimes(col)
     base = _base(request)
@@ -337,7 +348,7 @@ def list_items(
             {
                 "rel": "next",
                 "type": "application/geo+json",
-                "href": str(request.url.include_query_params(limit=limit, offset=offset + limit)),
+                "href": str(request.url.include_query_params(limit=lim, offset=offset + lim)),
             }
         )
     return serializers.item_collection(items=items, links=links, number_matched=page.number_matched)
@@ -547,6 +558,7 @@ def _run_search(
                 ids=ids,
                 limit=limit - len(results),
                 offset=offset,
+                window=window,
             )
             results.extend(page_items)
             consumed = offset + len(page_items)

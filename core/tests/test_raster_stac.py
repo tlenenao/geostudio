@@ -193,3 +193,16 @@ def test_search_next_token_paginates_into_the_raster_collection(env):  # noqa: F
 def test_without_catalog_the_raster_collection_does_not_exist(env):  # noqa: F811
     env.app.dependency_overrides[stac_routes.get_raster_catalog] = lambda: None
     assert env.client.get("/v1/stac/collections/geostudio-rasters").status_code == 404
+
+
+def test_search_datetime_filters_rasters_on_their_item_datetime(env):  # noqa: F811
+    _with_catalog(env)
+    c = env.client
+    params = {"collections": "geostudio-rasters"}
+    old = c.get(
+        "/v1/stac/search",
+        params={**params, "datetime": "2020-01-01T00:00:00Z/2020-12-31T00:00:00Z"},
+    )
+    assert old.json()["features"] == []
+    now = c.get("/v1/stac/search", params={**params, "datetime": "2020-01-01T00:00:00Z/.."})
+    assert [f["id"] for f in now.json()["features"]] == [env.ids.raster]

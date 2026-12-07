@@ -92,6 +92,15 @@ def _intersects(bounds: list, bbox: tuple[float, float, float, float]) -> bool:
     return w <= maxx and e >= minx and s <= maxy and n >= miny
 
 
+def _in_window(created_at: datetime, window) -> bool:
+    """Item Search : `properties.datetime` (= created_at) doit tomber dans l'intervalle demandé."""
+    if window is None:
+        return True
+    at = created_at if created_at.tzinfo else created_at.replace(tzinfo=UTC)
+    start, end = window
+    return (start is None or at >= start) and (end is None or at <= end)
+
+
 class RasterStacCatalog:
     def collection(self, *, base: str) -> dict:
         doc = serializers.collection(
@@ -128,11 +137,11 @@ class RasterStacCatalog:
                 continue
             yield asset, title, created_at
 
-    def items(self, session, user, guest, limits, *, base, bbox, ids, limit, offset):
+    def items(self, session, user, guest, limits, *, base, bbox, ids, limit, offset, window=None):
         rows = [
             r
             for r in self._visible(session, user, guest, limits, ids)
-            if bbox is None or _intersects(r[0].bounds, bbox)
+            if (bbox is None or _intersects(r[0].bounds, bbox)) and _in_window(r[2], window)
         ]
         page = rows[offset : offset + limit]
         return (
