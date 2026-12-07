@@ -136,7 +136,7 @@ role_password_lines() {
 # regénérés : db-init resynchronise le rôle à chaque démarrage, aucune donnée n'en dépend.
 ensure_generated_secrets() {
   local var value
-  for var in CORE_EXPORT_TOKEN_SECRET CORE_SHARE_LINK_TOKEN_SECRET CORE_ADMIN_TOOLS_TOKEN_SECRET \
+  for var in CORE_EXPORT_TOKEN_SECRET CORE_SHARE_LINK_TOKEN_SECRET CORE_ADMIN_TOOLS_TOKEN_SECRET CORE_IDENTITY_SYNC_CLIENT_SECRET \
     GRAFANA_ADMIN_PASSWORD $ROLE_PASSWORD_VARS; do
     value="$(env_value "$var")"
     case "$ROLE_PASSWORD_VARS" in *"$var"*) case "${value,,}" in *changezmoi*) value="" ;; esac ;; esac

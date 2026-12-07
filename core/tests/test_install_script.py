@@ -1,3 +1,4 @@
+# ruff: noqa: E501  (faux `docker` en shell : lignes longues)
 # SPDX-License-Identifier: Apache-2.0
 """Comportement de scripts/install.sh (spec 2026-09-14, volet C.1).
 
@@ -72,7 +73,9 @@ if [ "$1" = "compose" ]; then
             ;;
           get)
             resource="$3"
-            if [ "$resource" = "clients" ]; then
+            if printf '%s' "$*" | grep -q "clientId=geostudio-identity-sync"; then
+              [ "${FAKE_KC_SYNC_CLIENT_EXISTS:-0}" = "1" ] && echo '[{"id":"sync-client-id"}]' || echo "[]"
+            elif [ "$resource" = "clients" ]; then
               if [ "${FAKE_KC_SHELL_CLIENT_MISSING:-0}" = "1" ]; then
                 echo "[]"
               else
@@ -84,6 +87,15 @@ if [ "$1" = "compose" ]; then
               else
                 echo "[]"
               fi
+            elif [ "$resource" = "authentication/flows" ]; then
+              if [ "${FAKE_KC_FLOW_EXISTS:-0}" = "1" ]; then
+                echo '[{"alias":"geostudio browser"}]'
+              else
+                echo '[{"alias":"browser"}]'
+              fi
+            elif printf '%s' "$resource" | grep -q "^authentication/flows/.*/executions$"; then
+              [ "${FAKE_KC_FLOW_EXISTS:-0}" = "1" ] && echo '[{"id":"exec-admin","displayName":"geostudio admin OTP"}]' && exit 0
+              echo '[{"id":"exec-forms","displayName":"geostudio browser forms"},{"id":"exec-user-otp","displayName":"geostudio browser Browser - Conditional OTP"}]'
             elif printf '%s' "$*" | grep -q "username=alice"; then
               echo "[{\"id\":\"alice-fake-id\"}]"
             elif printf '%s' "$*" | grep -q "username=bob"; then
@@ -111,7 +123,15 @@ if [ "$1" = "compose" ]; then
             if printf '%s' "$*" | grep -q "client-scopes"; then
               cat >/dev/null
               echo "mcp-write-fake-id"
+              exit 0
             fi
+            prev=""
+            for a in "$@"; do
+              if [ "$prev" = "-f" ] && [ "$a" = "-" ]; then
+                echo "STDIN_BODY: $(cat)" >> "$FAKE_BIN_LOG"
+              fi
+              prev="$a"
+            done
             exit 0
             ;;
           *)
@@ -167,6 +187,13 @@ elif filt == ".Self.DNSName // empty":
     print(value if value else "")
 elif filt == '.[] | select(.name == "mcp:write") | .id':
     print("\\n".join(s["id"] for s in data if s.get("name") == "mcp:write"))
+elif filt == '[.[].alias] | index("geostudio browser") != null':
+    print("true" if any(f.get("alias") == "geostudio browser" for f in data) else "false")
+elif filt == '[.[].displayName] | index("geostudio admin OTP") != null':
+    print("true" if any(f.get("displayName") == "geostudio admin OTP" for f in data) else "false")
+elif filt == ".[] | select(.displayName == $n) | .id":
+    n = args[args.index("--arg") + 2]
+    print("\\n".join(e["id"] for e in data if e["displayName"] == n))
 else:
     sys.exit(f"fake jq: unsupported filter {filt!r}")
 """
@@ -1371,3 +1398,52 @@ def test_install_skips_the_move_on_a_fresh_instance(install_workdir, fake_bin_pa
     result, log = _run_install(install_workdir, fake_bin_path)
     assert result.returncode == 0, result.stderr
     assert "keycloak-move-db" not in log
+
+
+def test_install_resyncs_realm_hardening_every_run(install_workdir, fake_bin_path):
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "update realms/geostudio -s sslRequired=external" in log
+    assert "passwordPolicy=length(12)" in log
+    assert "create roles -r geostudio -s name=geostudio-admin" in log
+    assert "add-roles -r geostudio --uid created-fake-id --rolename geostudio-admin" in log
+
+
+def test_install_creates_the_admin_otp_flow_once(install_workdir, fake_bin_path):
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert (
+        "create authentication/flows/browser/copy -r geostudio -s newName=geostudio browser" in log
+    )
+    assert "provider=conditional-user-role" in log and "condUserRole" in log
+    assert "-s browserFlow=geostudio browser" in log
+    fake_bin_path[1].write_text("")
+    _, log2 = _run_install(install_workdir, fake_bin_path, extra_env={"FAKE_KC_FLOW_EXISTS": "1"})
+    assert "flows/browser/copy" not in log2
+    assert "-s browserFlow=geostudio browser" in log2
+
+
+def test_install_provisions_the_identity_sync_client_without_leaking_its_secret(
+    install_workdir, fake_bin_path
+):
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    values = dict(
+        line.split("=", 1)
+        for line in (install_workdir / ".env").read_text().splitlines()
+        if "=" in line
+    )
+    secret = values["CORE_IDENTITY_SYNC_CLIENT_SECRET"]
+    assert len(secret) >= 32
+    assert "create clients -r geostudio -f -" in log
+    assert "STDIN_BODY:" in log and secret in log.split("STDIN_BODY:", 1)[1]
+    assert not any(secret in line for line in log.splitlines() if line.startswith("docker "))
+    assert "--cclientid realm-management --rolename view-users" in log
+
+
+def test_install_temporary_admin_password_satisfies_the_policy(install_workdir, fake_bin_path):
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    password = result.stdout.split("mot de passe temporaire : ", 1)[1].split()[0]
+    assert len(password) >= 12
+    assert any(c.isupper() for c in password) and any(c.islower() for c in password)
+    assert any(c.isdigit() for c in password)

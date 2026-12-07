@@ -624,7 +624,9 @@ def test_every_env_var_read_is_declared_in_settings_and_documented():
 # documenté, jamais consommé).
 # GEOSTUDIO_SIZE (OPS-12) : lue par scripts/install.sh, qui écrit les plafonds du préréglage ;
 # aucun service compose ne la consomme.
-DOCUMENTED_BUT_UNWIRED_EXEMPTIONS: set[str] = {"GEOSTUDIO_SIZE"}
+# CORE_IDENTITY_SYNC_CLIENT_SECRET : généré par install.sh (tâche 8) ; câblé dans l'`environment:` du
+# worker par la tâche 11 (consommateur) : retirer cette exemption à ce moment-là.
+DOCUMENTED_BUT_UNWIRED_EXEMPTIONS: set[str] = {"GEOSTUDIO_SIZE", "CORE_IDENTITY_SYNC_CLIENT_SECRET"}
 
 
 def test_every_documented_env_var_is_wired_or_declared_inert():
