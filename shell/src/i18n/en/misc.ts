@@ -232,7 +232,7 @@ export const miscEn: Record<keyof typeof misc, string> = {
   "a11yStatement.envNoManual":
     "No manual test with a real screen reader (NVDA, VoiceOver, TalkBack) has been carried out",
   "a11yStatement.toolsIntro": "Tools used for the assessment:",
-  "a11yStatement.sampleIntro": "Pages covered by the automated checks:",
+  "a11yStatement.sampleIntro": "Pages audited by the automated checks:",
   "a11yStatement.contactHeading": "Feedback and contact",
   "a11yStatement.contactText":
     "If you cannot access content or a service, report it to be directed to an accessible alternative:",
