@@ -115,6 +115,13 @@ def disable_user(
 ) -> User:
     user = _target(session, tenant_id, user_id)
     if user.disabled_at is not None:
+        # Une décision admin sur un compte déjà désactivé par l'IdP prend la main : une
+        # réactivation dans Keycloak ne doit plus la lever (revue T11 I1).
+        if source == "admin" and user.disabled_source != "admin":
+            user.disabled_source = "admin"
+            session.flush()
+            _audit(session, tenant_id=tenant_id, actor_id=actor_id, action="user.disable",
+                   user_id=user_id, source=source)  # fmt: skip
         return user
     privilege = last_anti_lockout_privilege(session, tenant_id=tenant_id, user=user)
     if privilege is not None:

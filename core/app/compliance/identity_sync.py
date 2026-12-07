@@ -26,6 +26,7 @@ PAGE = 500
 _CERTS = "/protocol/openid-connect/certs"
 # Utilisateur technique d'un client à compte de service : jamais un compte GeoStudio.
 _SERVICE_ACCOUNT_PREFIX = "service-account-"
+_warned_last_admins: set[str] = set()
 
 
 def realm_base_from_jwks(jwks_url: str) -> str | None:
@@ -125,10 +126,16 @@ def sync_identity_states(
             )
             disabled += 1
         except AccountLockoutError:
-            logger.warning("synchro identité : %s, dernier administrateur, non désactivé", user.id)
+            # Rejoué à chaque tick : averti une fois par process, ensuite en debug (revue T11 m5).
+            log = logger.debug if user.id in _warned_last_admins else logger.warning
+            _warned_last_admins.add(user.id)
+            log("synchro identité : %s, dernier administrateur, non désactivé", user.id)
     # Seule une désactivation venue de Keycloak est levée par Keycloak (jamais `admin`).
+    # FOR UPDATE : un admin qui reprend la main entre-temps (disable_user) n'est pas écrasé.
     for user in session.scalars(
-        select(User).where(User.disabled_source == "idp", User.erased_at.is_(None))
+        select(User)
+        .where(User.disabled_source == "idp", User.erased_at.is_(None))
+        .with_for_update()
     ).all():
         if user.oidc_sub not in gone:
             enable_user(

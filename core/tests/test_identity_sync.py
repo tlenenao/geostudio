@@ -122,6 +122,8 @@ def test_task_is_a_noop_without_secret(monkeypatch):
     from app.compliance.jobs import sync_identity_states_task
 
     monkeypatch.delenv("CORE_IDENTITY_SYNC_CLIENT_SECRET", raising=False)
+    # Base de realm présente : seule l'absence de secret peut faire sortir la tâche (revue T11 m4).
+    monkeypatch.setenv("CORE_OIDC_JWKS_URL", BASE + "/protocol/openid-connect/certs")
     called = []
     monkeypatch.setattr(identity_sync, "fetch_admin_token", lambda *a: called.append(1))
     sync_identity_states_task(0)
@@ -141,3 +143,30 @@ def test_task_runs_the_full_tick_against_keycloak(env, monkeypatch):
     sync_identity_states_task(0)
     with Session() as s:
         assert s.get(User, regular_id).disabled_source == "idp"
+
+
+def test_admin_disable_of_an_idp_disabled_account_survives_a_keycloak_reenable(env):
+    """Revue T11 I1 : désactivé par l'IdP, puis par l'admin, puis réactivé dans Keycloak :
+    le compte reste désactivé."""
+    from app.compliance.accounts import disable_user
+
+    Session, admin_id, regular_id = env
+    with Session() as s:
+        assert sync(s, disabled_subs={"regular-sub"}, deleted_subs=set()) == (1, 0)
+        s.commit()
+        tenant_id = s.get(User, regular_id).tenant_id
+        disable_user(s, tenant_id=tenant_id, user_id=regular_id, actor_id=admin_id, source="admin")
+        s.commit()
+        assert sync(s, disabled_subs=set(), deleted_subs=set()) == (0, 0)
+        s.commit()
+        user = s.get(User, regular_id)
+        assert user.disabled_at is not None and user.disabled_source == "admin"
+
+
+def test_last_admin_warning_is_logged_once_per_process(env, caplog):
+    Session, _, _ = env
+    identity_sync._warned_last_admins.clear()
+    with Session() as s, caplog.at_level("WARNING", logger=identity_sync.logger.name):
+        for _i in range(3):
+            sync(s, disabled_subs={"admin-sub"}, deleted_subs=set())
+    assert sum("dernier administrateur" in r.message for r in caplog.records) == 1
