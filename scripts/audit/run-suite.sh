@@ -32,6 +32,18 @@ esac; done
 
 PARALLEL="j01 j02 j03 j04 j05 j05b j06 j06b j07 j10 j10b j12 t01 t01b t04"
 SERIAL="j08 j08b j09 j09b j09c j11 j13 t02 t03 t03b"
+# Garde --specs-file : toute spec listée doit tomber dans un dossier PARALLEL ou SERIAL, sinon
+# elle ne serait jamais exécutée (dossier nouveau non classé, sous-dossier).
+if [ -n "$SPECS_FILE" ]; then
+  while IFS= read -r l; do
+    case "$l" in ''|'#'*) continue;; esac
+    d="$(printf '%s' "$l" | sed -nE 's|^e2e/journeys/([^/]+)/[^/]+\.spec\.ts$|\1|p')"
+    case " $PARALLEL $SERIAL " in
+      *" ${d:-/} "*) ;;
+      *) echo "--specs-file : $l hors des dossiers PARALLEL/SERIAL, jamais exécutée" >&2; exit 2;;
+    esac
+  done < "$SPECS_FILE"
+fi
 OUT=".audit-results/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
 
@@ -56,6 +68,7 @@ run_dir() { # run_dir dossier workers
   # shellcheck disable=SC2086
   ( cd shell && AUDIT_AUTH=oidc AUDIT_VERIFY="$VERIFY" PLAYWRIGHT_JSON_OUTPUT_NAME="$OUT/$d.json" \
       npx playwright test -c playwright.journeys.config.ts $targets --workers="$w" --reporter=list,json \
+      --output="$OUT/$d-artifacts" \
       > "$OUT/$d.log" 2>&1 ); rc=$?
   echo "$d : code $rc"; [ "$rc" -eq 0 ] || FAILED=1
 }

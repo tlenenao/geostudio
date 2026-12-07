@@ -1,5 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { nightlyViolations } from "./check-nightly-journeys.mjs";
 
 const all = Array.from({ length: 10 }, (_, i) => `e2e/journeys/j0${i}/a.spec.ts`);
@@ -23,4 +28,25 @@ test("un doublon ne compte qu'une fois", () => {
   const listed = [all[0], all[0], all[1]];
   const [v] = nightlyViolations({ listed, all, exists: () => true });
   assert.match(v, /20 % < 30 %/);
+});
+
+test("run-suite --specs-file refuse une spec hors des dossiers PARALLEL/SERIAL", () => {
+  const dir = mkdtempSync(join(tmpdir(), "nightly-"));
+  const file = join(dir, "specs.txt");
+  writeFileSync(
+    file,
+    "# commentaire\ne2e/journeys/j01/anonymous.spec.ts\ne2e/journeys/j99/x.spec.ts\n",
+  );
+  const r = spawnSync(
+    "bash",
+    [
+      fileURLToPath(new URL("../../scripts/audit/run-suite.sh", import.meta.url)),
+      "--specs-file",
+      file,
+    ],
+    { encoding: "utf8" },
+  );
+  rmSync(dir, { recursive: true });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /j99\/x\.spec\.ts hors des dossiers PARALLEL\/SERIAL/);
 });

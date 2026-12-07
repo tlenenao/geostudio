@@ -3,7 +3,7 @@ name: Nightly journeys
 # QDC-05 : chaque nuit, parcours e2e/journeys (≥ 30 %, shell/e2e/journeys/nightly.txt) sur une stack
 # réelle en OIDC Keycloak, construite depuis les sources du checkout (surcouche
 # docker-compose.build.yml posée par scripts/audit/enable-flags.sh), runner éphémère. Rapport en
-# artefact ; un échec ouvre ou complète l'issue « nightly-journeys ».
+# artefact (journaux, JSON et traces Playwright des échecs) ; un échec ouvre ou complète l'issue « nightly-journeys ».
 on:
   schedule:
     - cron: "23 2 * * *"
@@ -48,10 +48,16 @@ jobs:
         env:
           COMPOSE_PROJECT_NAME: geostudio
         run: docker compose ps -a && docker compose logs --tail=120 core worker etl-worker keycloak shell
+      - name: Arrêt de la stack et des volumes
+        if: always()
+        env:
+          COMPOSE_PROJECT_NAME: geostudio
+        run: docker compose down -v --remove-orphans || true
 
   notify:
     needs: journeys
-    if: failure() && github.event_name == 'schedule'
+    # always() : un timeout (120 min) ou une annulation de journeys notifie aussi, failure() ne le voit pas.
+    if: always() && github.event_name == 'schedule' && needs.journeys.result != 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
