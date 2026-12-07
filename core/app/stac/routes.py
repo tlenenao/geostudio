@@ -9,6 +9,7 @@ import json
 import logging
 import re
 from datetime import UTC, datetime
+from typing import Any
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -136,7 +137,7 @@ def conformance():
 @router.get("/collections")
 def list_collections(
     request: Request,
-    limit: int = Query(DEFAULT_LIMIT, ge=1),
+    limit: str | None = None,
     offset: int = Query(0, ge=0),
     user=Depends(get_current_user_optional),
     session: Session = Depends(get_session, scope="function"),
@@ -144,7 +145,7 @@ def list_collections(
     bbox_provider=Depends(get_bbox_provider),
     rls=Depends(get_rls_scope),
 ):
-    limit = min(limit, MAX_LIMIT)
+    limit = _parse_limit(limit)
     cols = _visible_collections(session, user)
     total = len(cols)
     cols_page = cols[offset : offset + limit]
@@ -229,7 +230,7 @@ def _parse_limit(raw: str | int | None) -> int:
     if raw is None:
         return DEFAULT_LIMIT
     try:
-        value = raw if isinstance(raw, int) else int(raw, 10)
+        value = raw if isinstance(raw, int) else int(str(raw), 10)
     except ValueError:
         value = 0
     if value < 1:
@@ -332,12 +333,12 @@ def get_item(
 class SearchBody(BaseModel):
     model_config = ConfigDict(extra="forbid")  # AUD-140 : champ inconnu = 422, pas ignoré
 
-    bbox: list[float] | None = None
+    bbox: list[Any] | None = None  # validé par _parse_bbox (400, pas le 422 Pydantic)
     intersects: dict | None = None
     datetime: str | None = None
     collections: list[str] | None = None
     ids: list[str] | None = None
-    limit: int | None = None
+    limit: Any = None  # validé par _parse_limit (400)
     token: str | None = None
 
 

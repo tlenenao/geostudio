@@ -66,3 +66,17 @@ def test_bbox_with_six_values_is_accepted_as_2d(env):  # noqa: F811
 def test_bad_post_bbox_is_400(env, bbox):  # noqa: F811
     _app, client = env
     assert client.post("/v1/stac/search", json={"bbox": bbox}).status_code == 400
+
+
+@pytest.mark.parametrize("limit", ["0", "-1", "abc"])
+def test_collections_bad_limit_is_400(env, limit):  # noqa: F811
+    _app, client = env
+    assert client.get("/v1/stac/collections", params={"limit": limit}).status_code == 400
+
+
+@pytest.mark.parametrize(
+    "body", [{"limit": "abc"}, {"limit": 1.5}, {"bbox": ["a", 0, 1, 1]}, {"bbox": [0, 0, None, 1]}]
+)
+def test_post_non_numeric_limit_or_bbox_is_400(env, body):  # noqa: F811
+    _app, client = env
+    assert client.post("/v1/stac/search", json=body).status_code == 400

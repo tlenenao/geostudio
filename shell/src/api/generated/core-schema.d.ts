@@ -6174,7 +6174,7 @@ export interface components {
         /** SearchBody */
         SearchBody: {
             /** Bbox */
-            bbox?: number[] | null;
+            bbox?: unknown[] | null;
             /** Collections */
             collections?: string[] | null;
             /** Datetime */
@@ -6186,7 +6186,7 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             /** Limit */
-            limit?: number | null;
+            limit?: unknown;
             /** Token */
             token?: string | null;
         };
@@ -13390,7 +13390,7 @@ export interface operations {
     list_collections_v1_stac_collections_get: {
         parameters: {
             query?: {
-                limit?: number;
+                limit?: string | null;
                 offset?: number;
             };
             header?: {

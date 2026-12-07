@@ -8284,9 +8284,7 @@
           "bbox": {
             "anyOf": [
               {
-                "items": {
-                  "type": "number"
-                },
+                "items": {},
                 "type": "array"
               },
               {
@@ -8347,14 +8345,6 @@
             "title": "Intersects"
           },
           "limit": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
             "title": "Limit"
           },
           "token": {
@@ -21696,10 +21686,15 @@
             "name": "limit",
             "required": false,
             "schema": {
-              "default": 100,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
             }
           },
           {

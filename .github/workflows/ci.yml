@@ -265,7 +265,7 @@ jobs:
             --collection stac_ci_demo
       - name: stac-api-validator — item-search (bloquant)
         run: |
-          sleep 60  # fenêtre du limiteur discovery (cf. commentaire du job)
+          sleep 65  # fenêtre du limiteur discovery (cf. commentaire du job)
           uvx --from "stac-api-validator==0.6.8" stac-api-validator \
             --root-url http://localhost:8200/v1/stac \
             --conformance item-search \
