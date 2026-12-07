@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useItemClient } from "../../api/hooks";
 import { ApiError } from "../../api/ApiError";
-import type { PipelineParameter, PipelineRun } from "../../api/types";
+import type { PipelineNodeStat, PipelineParameter, PipelineRun } from "../../api/types";
 import { t } from "../../i18n";
 import { jobStatusLabel } from "../../lib/jobStatusLabel";
 import { Button } from "../../ui/kit/Button";
@@ -139,6 +139,7 @@ function RunRow({
             <li key={stat.nodeId}>
               {stat.op} : {stat.rowCount ?? "—"}
               <RunNodeWriteReport stat={stat} />
+              <RunNodeLakeAsOf stat={stat} />
             </li>
           ))}
         </ul>
@@ -362,5 +363,19 @@ export function PipelineRunPanel({
         </Button>
       )}
     </div>
+  );
+}
+
+// DATA-03 : de quand datent les données lues au lac (lecteur ou seconde entrée).
+function RunNodeLakeAsOf({ stat }: { stat: PipelineNodeStat }) {
+  const key = "lakeAsOf" in stat ? "lakeAsOf" : "joinLakeAsOf" in stat ? "joinLakeAsOf" : null;
+  if (key === null) return null;
+  const asOf = stat[key];
+  return (
+    <span className="ml-1">
+      {asOf
+        ? t("pipelineRun.lakeAsOf", { date: formatDateTime(asOf) })
+        : t("pipelineRun.lakePending")}
+    </span>
   );
 }

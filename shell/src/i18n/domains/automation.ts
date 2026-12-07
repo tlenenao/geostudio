@@ -267,6 +267,8 @@ export const automation = {
   // core/app/pipelines/repository.py), `total` vient de la définition
   // courante du pipeline (nombre de nœuds), pas d'un champ de run côté cœur.
   "pipelineRun.nodeProgress": "{completed} / {total} nœuds",
+  "pipelineRun.lakeAsOf": "Lac à jour au {date}",
+  "pipelineRun.lakePending": "Lac pas encore alimenté",
 
   // PipelineWebhookTrigger (builder/pipeline)
   "pipelineWebhook.heading": "Déclenchement par webhook",

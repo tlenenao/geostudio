@@ -1981,6 +1981,11 @@ export type PipelineNodeStat = {
   rejectedCollectionId?: string | null;
   rejectsByRule?: Record<string, number>;
   quality?: PipelineNodeQuality;
+  // DATA-03 : fraîcheur du lac lu par un nœud lecteur (null = pas encore alimenté) ;
+  // joinLakeAsOf = seconde entrée d'une op binaire lue au lac ; lakeLagBytes = exploitants.
+  lakeAsOf?: string | null;
+  joinLakeAsOf?: string | null;
+  lakeLagBytes?: number | null;
 };
 
 export type PipelineRun = {

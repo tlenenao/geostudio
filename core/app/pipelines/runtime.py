@@ -41,8 +41,9 @@ from typing import Any
 import duckdb
 from sqlalchemy.orm import Session
 
-from app.analytics.aggregate import _dedup_cte, _has_any_file
+from app.analytics.aggregate import _dedup_cte, _has_any_file, lake_as_of
 from app.analytics.duckdb_conn import open_connection
+from app.analytics.lake_lag import lake_lag_bytes
 from app.audit.writer import write_audit
 from app.auth.dependency import is_pipeline_file_io_enabled
 from app.cell_safety import sanitize_cell
@@ -101,7 +102,7 @@ from app.pipelines.ops.schemas import (
 from app.pipelines.ordering import STABLE_SRC, Order, stable_key, stable_order
 from app.pipelines.reader_state import ReaderState, apply_incremental
 from app.relations.service import restricting_relation
-from app.roles.guards import require_privilege
+from app.roles.guards import has_privilege, require_privilege
 from app.roles.privileges import Privilege
 from app.sharing.authorization import can
 from app.sharing.geo_limits import resolve_geo_limits
@@ -706,6 +707,7 @@ def _prepare(
     reader_state: ReaderState | None = None,
     checkpoint: Checkpoint | None = None,
     allow_writer_dirs: bool = True,
+    lake_reads: dict[str, dict[str, Any]] | None = None,
 ) -> tuple[list[PipelineNode], dict[str, str], dict[str, int], dict[str, int]]:
     """Passe 1 : matérialise tous les readers (+ le withCollectionId de
     chaque transform.join/intersection/countWithin), puis verrouille.
@@ -763,6 +765,13 @@ def _prepare(
             exc.node_id = exc.node_id or node.id
             raise
         view_by_node[node.id] = view_name
+        if lake_reads is not None and node.op == "reader.collection":
+            # DATA-03 : fraîcheur lue avant _lock_down (accès fichier encore ouvert). Une
+            # interruption du _RunGuard avalée ici (None) est rattrapée par guard.check()
+            # juste après _prepare (et le fil la renvoie toutes les _GUARD_POLL_S).
+            lake_reads[node.id] = {
+                "lakeAsOf": lake_as_of(conn, base_uri, tenant_id, node.params["collectionId"])
+            }
         if node.op.startswith("reader.connector."):
             try:
                 decoded_srid = _decode_connector_geometry(conn, view_name, node.params)
@@ -826,6 +835,17 @@ def _prepare(
             exc.node_id = exc.node_id or node.id
             raise
         join_srid_by_node[node.id] = table_info.srid or 4326
+        if lake_reads is not None:
+            lake_reads.setdefault(node.id, {})["joinLakeAsOf"] = lake_as_of(
+                conn, base_uri, tenant_id, p.withCollectionId
+            )
+
+    # DATA-03 : le retard WAL n'est dit qu'aux exploitants (même filtre que /aggregate).
+    if lake_reads and session is not None and user is not None:
+        if has_privilege(session, user, Privilege.SETTINGS_INSTANCE_MANAGE.value):
+            lag = lake_lag_bytes(session)
+            for entry in lake_reads.values():
+                entry["lakeLagBytes"] = lag
 
     # Élargissement de allowed_directories réservé au flag actif : sinon un
     # nœud writer.file ciblant un chemin arbitraire (ex. /etc) élargit quand
@@ -1021,6 +1041,7 @@ def _execute_transform_chain(
     reader_state: ReaderState | None = None,
     check: Callable[[], None] | None = None,
     orders: _Orders | None = None,
+    lake_reads: dict[str, dict[str, Any]] | None = None,
 ) -> list["NodeStat"]:
     stats: list[NodeStat] = []
     if orders is None:
@@ -1041,6 +1062,7 @@ def _execute_transform_chain(
                     else None,
                 )
             stat = NodeStat(node.id, node.op, _view_row_count(conn, view_by_node[node.id]))
+            stat.extra.update((lake_reads or {}).get(node.id, {}))
             stats.append(stat)
             if on_node_complete is not None:
                 on_node_complete(stat)
@@ -1183,6 +1205,7 @@ def _execute_transform_chain(
         srid_by_node[node.id] = output_srid
         if checkpoint is not None:
             _checkpoint_save(checkpoint, conn, node.id, view_name, output_srid, None)
+        stat.extra.update((lake_reads or {}).get(node.id, {}))
         stats.append(stat)
         if on_node_complete is not None:
             on_node_complete(stat)
@@ -1867,6 +1890,7 @@ def run_pipeline(
     published: list[str] = []
     conn = open_connection(endpoint_url=endpoint_url, access_key=access_key, secret_key=secret_key)
     published_token = raster_publish.RUN_PUBLISHED_KEYS.set(published)
+    lake_reads: dict[str, dict[str, Any]] = {}
     try:
         with _RunGuard(conn, should_cancel, _run_timeout_s()) as guard:
             ordered, view_by_node, srid_by_node, join_srid_by_node = _prepare(
@@ -1878,6 +1902,7 @@ def run_pipeline(
                 base_uri=base_uri,
                 reader_state=reader_state,
                 checkpoint=checkpoint,
+                lake_reads=lake_reads,
             )
             guard.check()
             orders = _Orders(conn, ordered, payload.edges, view_by_node, verify=True)
@@ -1894,6 +1919,7 @@ def run_pipeline(
                 reader_state=reader_state,
                 check=guard.check,
                 orders=orders,
+                lake_reads=lake_reads,
             )
             for node in ordered:
                 if node.kind != "writer":

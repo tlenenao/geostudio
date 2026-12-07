@@ -232,6 +232,8 @@ export const automationEn: Record<keyof typeof automation, string> = {
   "pipelineRun.qualityHeading": "Input quality ({rows} rows)",
   "pipelineRun.qualityNullRate": "{name}: {rate}% null values",
   "pipelineRun.nodeProgress": "{completed} / {total} nodes",
+  "pipelineRun.lakeAsOf": "Lake as of {date}",
+  "pipelineRun.lakePending": "Lake not fed yet",
 
   "pipelineWebhook.heading": "Webhook trigger",
   "pipelineWebhook.createdOnTemplate": "… — created on {createdAt}",
