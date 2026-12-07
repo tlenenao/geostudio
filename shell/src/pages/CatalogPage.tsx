@@ -429,9 +429,9 @@ export function CatalogPage({
                       />
                     );
                   }
-                  if (privileges !== undefined && !canCreate) {
-                    return <EmptyState title={t("start.readerEmpty")} />;
-                  }
+                  // Profil pas encore chargé : ne pas montrer « Nouveau » à un lecteur.
+                  if (privileges === undefined) return <LoadingState />;
+                  if (!canCreate) return <EmptyState title={t("start.readerEmpty")} />;
                   return (
                     <EmptyState
                       title={t("catalog.emptyNoFilterTitle")}

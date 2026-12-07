@@ -24,7 +24,7 @@ vi.mock("maplibre-gl", async () => {
   return { Map: MockMap, setWorkerUrl: () => {} };
 });
 
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { server } from "../test/msw/server";
 
 // jsdom n'implémente pas window.matchMedia (cf. ItemDetailPage.test.tsx,
@@ -689,5 +689,21 @@ test("UX-06 : un lecteur au catalogue vide voit l'accueil lecteur, sans « Nouve
   render(<CatalogPage onOpenItem={() => {}} />, { wrapper });
   expect(await screen.findByText("Rien n'a encore été partagé avec vous.")).toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "Démarrer" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Nouveau" })).toBeNull();
+});
+
+test("un lecteur ne voit pas « Nouveau » pendant le chargement du profil", async () => {
+  mockMeAndOwned(["analytics.view"], 0);
+  server.use(
+    http.get("https://core.test/v1/me", async () => {
+      await delay(300);
+      return HttpResponse.json({ username: "u", privileges: ["analytics.view"], roleId: "r" });
+    }),
+  );
+  render(<CatalogPage onOpenItem={() => {}} />, { wrapper });
+  await new Promise((r) => setTimeout(r, 150));
+  expect(screen.queryByText("Aucun élément pour l'instant")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Nouveau" })).toBeNull();
+  expect(await screen.findByText("Rien n'a encore été partagé avec vous.")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Nouveau" })).toBeNull();
 });

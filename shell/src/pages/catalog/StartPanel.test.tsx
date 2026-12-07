@@ -16,8 +16,13 @@ vi.mock("react-router-dom", async (orig) => ({
   useNavigate: () => navigate,
 }));
 
-function renderPanel(copilotEnabled: boolean) {
+const ALL = ["apps.manage", "maps.manage", "data.manage"];
+
+function renderPanel(copilotEnabled: boolean, privileges: string[] = ALL) {
   server.use(
+    http.get("https://core.test/v1/me", () =>
+      HttpResponse.json({ username: "u", privileges, roleId: "r", isAdmin: false }),
+    ),
     http.get("https://core.test/v1/instance", () => HttpResponse.json({ copilotEnabled })),
   );
   const client = createItemClient({ coreUrl: "https://core.test", getToken: () => "t" });
@@ -41,8 +46,8 @@ test("trois chemins ; « Explorer un exemple » ouvre une app prête", async () 
     ),
   );
   renderPanel(true);
-  expect(screen.getByRole("heading", { name: "Démarrer" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: /Importer un fichier/ })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Démarrer" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: /Importer un fichier/ })).toBeInTheDocument();
   expect(await screen.findByRole("link", { name: /Décrire ce que je veux/ })).toHaveAttribute(
     "href",
     "/create?copilot=1",
@@ -57,4 +62,23 @@ test("sans copilote, le troisième chemin mène aux gabarits", async () => {
     "href",
     "/create",
   );
+});
+
+test("sans data.manage : ni « Importer » ni « Explorer un exemple »", async () => {
+  renderPanel(true, ["apps.manage"]);
+  expect(await screen.findByRole("link", { name: /Décrire ce que je veux/ })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Importer un fichier/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Explorer un exemple/ })).toBeNull();
+});
+
+test("maps.manage sans apps.manage : seul « Importer » (avec data.manage), aucun lien d'app", async () => {
+  renderPanel(true, ["maps.manage", "data.manage"]);
+  expect(await screen.findByRole("button", { name: /Importer un fichier/ })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Explorer un exemple/ })).toBeNull();
+  expect(screen.queryByRole("link")).toBeNull();
+});
+
+test("aucune action permise : pas de panneau", async () => {
+  renderPanel(true, ["maps.manage"]);
+  await waitFor(() => expect(screen.queryByRole("heading", { name: "Démarrer" })).toBeNull());
 });
