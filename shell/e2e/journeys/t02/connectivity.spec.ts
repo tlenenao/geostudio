@@ -19,6 +19,7 @@ async function cutReads(page: Page, on: () => boolean): Promise<void> {
 // Double clic humain : deux clics souris séparés de `gapMs` (Playwright dblclick n'en laisse aucun).
 async function doubleClick(page: Page, target: Locator, gapMs: number): Promise<void> {
   await target.click();
+  // e2e-wait-ok: durée de l'intervalle entre deux clics (double clic humain), c'est le paramètre testé
   await page.waitForTimeout(gapMs);
   await target.click({ force: true });
 }
@@ -227,7 +228,7 @@ test.describe("t02 UI : création d'un élément sous erreur", () => {
     await s.page.waitForURL(/\/apps\/[0-9a-f]+\/edit/);
     const editorUrl = s.page.url();
     await s.page.goBack();
-    await s.page.waitForTimeout(1200);
+    await s.page.waitForURL((u) => u.toString() !== editorUrl);
     await s.page.goForward();
     await s.page.waitForURL(editorUrl);
     await expect(s.page.getByRole("button", { name: "Enregistrer" })).toBeVisible();
@@ -297,6 +298,7 @@ test.describe("t02 UI : enregistrement d'une app", () => {
       return r.continue();
     });
     await doubleClick(s.page, s.page.getByRole("button", { name: "Enregistrer" }), 60);
+    // e2e-wait-ok: fenêtre d'absence de double enregistrement : aucun second PUT ne doit partir
     await s.page.waitForTimeout(3000);
     expect(puts).toBe(1);
   });
@@ -310,8 +312,11 @@ test.describe("t02 UI : enregistrement d'une app", () => {
     const r = await api.send("PUT", `/v1/configs/by-item/${appId}`, changed);
     expect(r.status).toBe(200);
     // L'onglet B (déjà ouvert sur la version précédente) enregistre sans rien avoir modifié.
+    const stalePut = s.page.waitForResponse(
+      (r) => r.request().method() === "PUT" && r.url().includes(`/v1/configs/by-item/${appId}`),
+    );
     await s.page.getByRole("button", { name: "Enregistrer" }).click();
-    await s.page.waitForTimeout(1500);
+    await stalePut;
     const after = await api.get(`/v1/configs/by-item/${appId}`);
     expect(after.body.config.theme?.primary).toBe(marker);
   });

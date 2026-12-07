@@ -74,9 +74,16 @@ async function gesture(cdp: CDPSession, from: Pt[], to: Pt[], steps = 12) {
 test.describe("gestes tactiles sur la carte", () => {
   test("pan au doigt : la carte se déplace (rendu du canevas modifié)", async ({ page }) => {
     const { canvas, box } = await openMap(page);
-    // Laisser la carte au repos avant la mesure de référence.
-    await page.waitForTimeout(800);
-    const before = await canvas.screenshot();
+    // Carte au repos : deux captures successives identiques avant la mesure de référence.
+    let before = await canvas.screenshot();
+    await expect
+      .poll(async () => {
+        const next = await canvas.screenshot();
+        const still = next.equals(before);
+        before = next;
+        return still;
+      })
+      .toBe(true);
     const cdp = await page.context().newCDPSession(page);
     const cx = box.x + box.width / 2;
     const cy = box.y + box.height / 2;

@@ -18,6 +18,7 @@ test("a widget can be removed from the canvas and the removal is undoable", asyn
   // ce délai, l'ajout et la suppression tombent dans le même burst d'undo et
   // Ctrl+Z réapplique la même config (0 widget) au lieu de restaurer le
   // widget ajouté — confirmé par exécution réelle de ce test sans le délai.
+  // e2e-wait-ok: fenêtre de coalescing d'undo de 400 ms : l'ajout et la suppression doivent être deux entrées distinctes
   await page.waitForTimeout(500);
   await select.click();
   await page.getByRole("button", { name: /^Supprimer / }).click();

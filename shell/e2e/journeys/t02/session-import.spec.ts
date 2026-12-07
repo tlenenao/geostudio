@@ -14,6 +14,7 @@ test("t02 UI : la session survit à l'expiration du jeton d'accès (5 min) grâc
       statuses.push({ t: Math.round((Date.now() - t0) / 1000), url: r.url(), status: r.status() });
     }
   });
+  // e2e-wait-ok: expiration de session (345 s) : le temps qui passe est la propriété testée
   await s.page.waitForTimeout(345_000);
   await go(s.page, "/bookmarks");
   const late = statuses.filter((x) => x.t > 300);
@@ -91,6 +92,7 @@ test.describe("t02 UI : import de fichier sous file de jobs à l'arrêt ou insta
     await stubUploadPipeline(s.page, () => "pending");
     await startImport(s.page);
     await expect(s.page.getByRole("button", { name: "Import en cours…" })).toBeVisible();
+    // e2e-wait-ok: file de jobs arrêtée 20 s : le temps qui passe est la propriété testée
     await s.page.waitForTimeout(20_000);
     await expect(s.page.getByRole("button", { name: "Import en cours…" })).toBeDisabled();
     await expect(s.page.getByRole("button", { name: "Annuler", exact: true })).toBeDisabled();
@@ -108,6 +110,7 @@ test.describe("t02 UI : import de fichier sous file de jobs à l'arrêt ou insta
     await go(s.page, "/");
     await stubUploadPipeline(s.page, () => "pending");
     await startImport(s.page);
+    // e2e-wait-ok: file de jobs arrêtée 60 s : le temps qui passe est la propriété testée
     await s.page.waitForTimeout(60_000);
     const cancelEnabled = await s.page
       .getByRole("button", { name: "Annuler l'import" })
@@ -128,6 +131,7 @@ test.describe("t02 UI : import de fichier sous file de jobs à l'arrêt ou insta
     await go(s.page, "/");
     await stubUploadPipeline(s.page, (n) => (n === 2 ? "abort" : n >= 4 ? "done" : "running"));
     await startImport(s.page);
+    // e2e-wait-ok: file de jobs arrêtée 6 s : le temps qui passe est la propriété testée
     await s.page.waitForTimeout(6000);
     expect(await s.page.locator("[role=alert]").allTextContents()).not.toContain(
       "Échec de l'import.",

@@ -66,7 +66,6 @@ test.describe("t03 bundle et livraison statique", () => {
   }, testInfo) => {
     const log = await netLog(page);
     await loginOidc(page, "creator");
-    await page.waitForTimeout(2500);
     const s = await log.stop();
     const shell = s.byUrl.filter((r) => r.url.startsWith(SHELL_URL));
     const kb = Math.round(shell.reduce((a, r) => a + r.kb, 0));
@@ -86,7 +85,6 @@ test.describe("t03 bundle et livraison statique", () => {
   test("t03-005 : le catalogue ne charge pas MapLibre à l'ouverture", async ({ page }) => {
     const log = await netLog(page);
     await loginOidc(page, "creator");
-    await page.waitForTimeout(2500);
     const s = await log.stop();
     expect(s.byUrl.map((r) => r.url).join("\n")).not.toMatch(/vendor-map/);
   });

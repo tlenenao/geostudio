@@ -38,6 +38,7 @@ async function coldLoad(
   const log = await netLog(page);
   await page.goto(path);
   await page.waitForLoadState("networkidle").catch(() => undefined);
+  // e2e-wait-ok: fenêtre de stabilisation avant lecture des vitals (LCP/CLS tardifs)
   await page.waitForTimeout(settleMs);
   const n = await log.stop();
   const finalUrl = page.url();
@@ -73,6 +74,7 @@ async function softNav(page: Page, path: string, ready: string, timeout = 30_000
   }, path);
   await page.locator(ready).first().waitFor({ state: "visible", timeout });
   const readyMs = Date.now() - t0;
+  // e2e-wait-ok: fenêtre CLS de 2,5 s après affichage prêt : la propriété mesurée est le décalage résiduel
   await page.waitForTimeout(2500);
   const after = await readVitals(page);
   return {
@@ -131,7 +133,6 @@ test.describe("t03 LCP / CLS", () => {
 
   test("catalogue à froid : LCP et CLS dans les seuils « bon »", async ({ page }, testInfo) => {
     await loginOidc(page, "creator");
-    await page.waitForTimeout(1500);
     const r = await coldLoad(page, "/");
     note(testInfo, "catalogue", r);
     expect(r.v.lcp).not.toBeNull();
@@ -145,7 +146,6 @@ test.describe("t03 LCP / CLS", () => {
     page,
   }, testInfo) => {
     await loginOidc(page, "creator");
-    await page.waitForTimeout(1500);
     await throttle(page);
     const r = await coldLoad(page, "/", 6000);
     note(testInfo, "catalogue-4g", r);
@@ -154,7 +154,6 @@ test.describe("t03 LCP / CLS", () => {
 
   test("éditeur de carte (vide) : prêt en moins de 3 s, CLS < 0,1", async ({ page }, testInfo) => {
     await loginOidc(page, "creator");
-    await page.waitForTimeout(1500);
     const r = await softNav(page, `/maps/${mapPk}`, ".maplibregl-canvas");
     noteSoft(testInfo, "carte-vide", r);
     expect(r.readyMs).toBeLessThan(3000);
@@ -163,7 +162,6 @@ test.describe("t03 LCP / CLS", () => {
 
   test("carte à 500 000 entités : prête en moins de 3 s, CLS < 0,1", async ({ page }, testInfo) => {
     await loginOidc(page, "creator");
-    await page.waitForTimeout(1500);
     const r = await softNav(page, `/maps/${bigMapPk}`, ".maplibregl-canvas");
     noteSoft(testInfo, "carte-500k", r);
     expect(r.readyMs).toBeLessThan(3000);
@@ -174,7 +172,6 @@ test.describe("t03 LCP / CLS", () => {
     page,
   }, testInfo) => {
     await loginOidc(page, "creator");
-    await page.waitForTimeout(1500);
     const r = await softNav(page, `/apps/${appPk}/edit`, "table");
     noteSoft(testInfo, "builder-50k", r);
     expect(r.readyMs).toBeLessThan(3000);
@@ -185,7 +182,6 @@ test.describe("t03 LCP / CLS", () => {
     page,
   }, testInfo) => {
     await loginOidc(page, "creator");
-    await page.waitForTimeout(1500);
     const r = await softNav(page, `/apps/${appPk}`, "table");
     noteSoft(testInfo, "runtime-50k", r);
     expect(r.readyMs).toBeLessThan(3000);

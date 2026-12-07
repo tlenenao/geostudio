@@ -10,8 +10,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const MAX_WAITS = 40;
-export const REQUIRE_REASON = false;
+export const MAX_WAITS = 20;
+export const REQUIRE_REASON = true;
 const PRAGMA = "// e2e-wait-ok:";
 
 export function findWaits(source, file) {

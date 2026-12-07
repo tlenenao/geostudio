@@ -28,8 +28,8 @@ export async function session(
   return { ctx, page };
 }
 
-export async function go(page: Page, path: string, settleMs = 2000): Promise<void> {
-  await spaGo(page, path, settleMs);
+export async function go(page: Page, path: string): Promise<void> {
+  await spaGo(page, path);
 }
 
 // Violations axe graves (critical/serious) ; `region`, `landmark-one-main` et

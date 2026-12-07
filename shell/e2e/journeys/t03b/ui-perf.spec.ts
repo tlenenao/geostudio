@@ -36,6 +36,7 @@ async function softNav(page: Page, path: string, ready = "h1"): Promise<Nav> {
   }, path);
   await page.locator(ready).first().waitFor({ state: "visible", timeout: 30_000 });
   const readyMs = Date.now() - t0;
+  // e2e-wait-ok: fenêtre CLS de 2 s après stabilisation : la propriété mesurée est le décalage résiduel
   await page.waitForTimeout(2000);
   const n = await log.stop();
   const after = await readVitals(page);
@@ -76,7 +77,6 @@ test.describe("t03b bundle et écrans pipeline / admin (navigation SPA, cache ch
     page,
   }) => {
     await loginOidc(page, "creator");
-    await page.waitForTimeout(1500);
     const r = await softNav(
       page,
       `/pipelines/${pipeline500k}/edit`,
@@ -91,7 +91,6 @@ test.describe("t03b bundle et écrans pipeline / admin (navigation SPA, cache ch
     page,
   }) => {
     await loginOidc(page, "admin");
-    await page.waitForTimeout(1500);
     const rows: string[] = [];
     const slow: string[] = [];
     const shifty: string[] = [];
@@ -127,7 +126,6 @@ test.describe("t03b bundle et écrans pipeline / admin (navigation SPA, cache ch
   }) => {
     const big = await getBigSeed(500_000);
     await loginOidc(page, "creator");
-    await page.waitForTimeout(1500);
     await softNav(page, `/public/datasets/${big.collectionId}`);
     const link = page.getByRole("link", { name: /geojson/i }).first();
     await link.waitFor({ state: "visible", timeout: 20_000 });
@@ -149,7 +147,6 @@ test.describe("t03b bundle et écrans pipeline / admin (navigation SPA, cache ch
     // le seed INSERT ... generate_series contourne l'ingestion : feature_count reste à 0, donc rien à signaler
     psql(`UPDATE collections SET feature_count = 10000 WHERE id='${s.collectionId}'`);
     await loginOidc(page, "creator");
-    await page.waitForTimeout(1500);
     await softNav(page, `/public/datasets/${s.collectionId}`);
     await page
       .getByRole("link", { name: /geojson/i })
