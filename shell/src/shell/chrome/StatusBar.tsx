@@ -15,9 +15,11 @@ export function StatusBar() {
     </Link>
   );
   if (!meQuery.data)
-    return <div className="flex h-6 items-center border-t border-rule px-2 text-xs">{a11y}</div>;
+    return (
+      <div className="flex min-h-6 items-center border-t border-rule px-2 text-xs">{a11y}</div>
+    );
   return (
-    <div className="flex h-6 items-center gap-3 border-t border-rule px-2 font-mono text-xs text-ink-3">
+    <div className="flex min-h-6 items-center gap-3 border-t border-rule px-2 font-mono text-xs text-ink-3">
       <span>
         v{meQuery.data.version} · {meQuery.data.tenantSlug}
       </span>
