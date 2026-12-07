@@ -124,3 +124,72 @@ def test_catalog_lists_only_readable_rasters(env):  # noqa: F811
             limit=10,
             offset=0,
         ) == ([], 0)
+
+
+from app.raster.stac import RasterStacCatalog as _Cat  # noqa: E402
+from app.stac import routes as stac_routes  # noqa: E402
+
+
+def _with_catalog(env):  # noqa: F811
+    env.app.dependency_overrides[stac_routes.get_raster_catalog] = lambda: _Cat()
+
+
+def test_raster_collection_is_listed_and_browsable(env):  # noqa: F811
+    _with_catalog(env)
+    c = env.client
+    assert any(
+        link["href"].endswith("/stac/collections/geostudio-rasters")
+        for link in c.get("/v1/stac").json()["links"]
+        if link["rel"] == "child"
+    )
+    ids = [x["id"] for x in c.get("/v1/stac/collections").json()["collections"]]
+    assert ids[-1] == "geostudio-rasters"
+    paged = c.get("/v1/stac/collections", params={"limit": 1, "offset": ids.index(ids[-1])})
+    assert [x["id"] for x in paged.json()["collections"]] == ["geostudio-rasters"]
+    assert not any(link["rel"] == "next" for link in paged.json()["links"])
+    coll = c.get("/v1/stac/collections/geostudio-rasters").json()
+    assert coll["item_assets"]["cog"]["roles"] == ["data"]
+    items = c.get("/v1/stac/collections/geostudio-rasters/items").json()
+    assert [f["id"] for f in items["features"]] == [env.ids.raster] and items["numberMatched"] == 1
+    one = c.get(f"/v1/stac/collections/geostudio-rasters/items/{env.ids.raster}")
+    assert one.status_code == 200 and one.headers["content-type"].startswith("application/geo+json")
+
+
+def test_raster_items_hidden_from_a_reader_without_access(env):  # noqa: F811
+    _with_catalog(env)
+    env.who["user"] = env.users["bob"]
+    body = env.client.get("/v1/stac/collections/geostudio-rasters/items").json()
+    assert body["features"] == [] and body["numberMatched"] == 0
+    assert (
+        env.client.get(f"/v1/stac/collections/geostudio-rasters/items/{env.ids.raster}").status_code
+        == 404
+    )
+
+
+def test_search_includes_rasters_unless_filtered_out(env):  # noqa: F811
+    _with_catalog(env)
+    c = env.client
+    got = {f["collection"] for f in c.get("/v1/stac/search").json()["features"]}
+    assert "geostudio-rasters" in got
+    only = c.get("/v1/stac/search", params={"collections": "geostudio-rasters"}).json()["features"]
+    assert [f["id"] for f in only] == [env.ids.raster]
+    far = c.get(
+        "/v1/stac/search", params={"collections": "geostudio-rasters", "bbox": "10,10,11,11"}
+    )
+    assert far.json()["features"] == []
+    spatial = c.get(
+        "/v1/stac/search", params={"intersects": '{"type":"Point","coordinates":[2.1,48.5]}'}
+    )
+    assert "geostudio-rasters" not in {f["collection"] for f in spatial.json()["features"]}
+
+
+def test_search_next_token_paginates_into_the_raster_collection(env):  # noqa: F811
+    _with_catalog(env)
+    r = env.client.post("/v1/stac/search", json={"collections": ["geostudio-rasters"], "limit": 1})
+    assert [f["id"] for f in r.json()["features"]] == [env.ids.raster]
+    assert not any(link["rel"] == "next" for link in r.json()["links"])
+
+
+def test_without_catalog_the_raster_collection_does_not_exist(env):  # noqa: F811
+    env.app.dependency_overrides[stac_routes.get_raster_catalog] = lambda: None
+    assert env.client.get("/v1/stac/collections/geostudio-rasters").status_code == 404

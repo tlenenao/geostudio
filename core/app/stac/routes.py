@@ -9,7 +9,7 @@ import json
 import logging
 import re
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Protocol
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -24,6 +24,8 @@ from app.collections.introspection import TableNotFound, UnsupportedTable, hide_
 from app.collections.repository import list_visible_collections
 from app.collections.routes import get_introspector, get_readable_collection
 from app.collections.sensitive import unmask_for_owner
+from app.configs.geo_limits_dep import get_request_geo_limits
+from app.configs.guest_access import GuestActor, get_share_link_actor
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
@@ -37,6 +39,7 @@ from app.roles.guards import has_privilege
 from app.roles.privileges import Privilege
 from app.stac import serializers
 from app.stac.extent import rls_scoped_bbox_4326
+from app.stac.serializers import RASTER_COLLECTION_ID
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +53,22 @@ class GeoJSONResponse(JSONResponse):
     classes)."""
 
     media_type = "application/geo+json"
+
+
+class RasterCatalog(Protocol):
+    """Fourni par app.raster.stac (couche supérieure) via override de dépendance (app.main)."""
+
+    def collection(self, *, base: str) -> dict: ...
+
+    def items(
+        self, session, user, guest, limits, *, base: str, bbox, ids, limit: int, offset: int
+    ) -> tuple[list[dict], int]: ...
+
+    def item(self, session, user, guest, limits, *, base: str, item_id: str) -> dict | None: ...
+
+
+def get_raster_catalog() -> RasterCatalog | None:  # overridé par app.main si CORE_RASTER_ENABLED
+    return None
 
 
 MAX_LIMIT = 1000
@@ -123,10 +142,12 @@ def landing(
     request: Request,
     user=Depends(get_current_user_optional),
     session: Session = Depends(get_session, scope="function"),
+    raster=Depends(get_raster_catalog),
 ):
     cols = _visible_collections(session, user)
     root = str(request.base_url).rstrip("/")
-    return serializers.catalog(base=_base(request), root=root, collection_ids=[c.id for c in cols])
+    ids = [c.id for c in cols] + ([RASTER_COLLECTION_ID] if raster else [])
+    return serializers.catalog(base=_base(request), root=root, collection_ids=ids)
 
 
 @router.get("/conformance")
@@ -144,13 +165,19 @@ def list_collections(
     introspect=Depends(get_introspector),
     bbox_provider=Depends(get_bbox_provider),
     rls=Depends(get_rls_scope),
+    raster=Depends(get_raster_catalog),
 ):
     limit = _parse_limit(limit)
-    cols = _visible_collections(session, user)
-    total = len(cols)
-    cols_page = cols[offset : offset + limit]
+    entries = [c for c in _visible_collections(session, user)]
+    if raster:
+        entries.append(None)  # None = la collection raster, toujours la dernière
+    total = len(entries)
+    cols_page = entries[offset : offset + limit]
     docs = []
     for col in cols_page:
+        if col is None:
+            docs.append(raster.collection(base=_base(request)))
+            continue
         try:
             info = introspect(session, col.table_name)
             with rls(session, col.tenant_id):
@@ -190,7 +217,10 @@ def get_collection(
     introspect=Depends(get_introspector),
     bbox_provider=Depends(get_bbox_provider),
     rls=Depends(get_rls_scope),
+    raster=Depends(get_raster_catalog),
 ):
+    if raster is not None and collection_id == RASTER_COLLECTION_ID:
+        return raster.collection(base=_base(request))
     col = get_readable_collection(
         session,
         user,
@@ -251,7 +281,36 @@ def list_items(
     repo=Depends(get_features_repo),
     rls=Depends(get_rls_scope),
     masked=Depends(get_masked_for_user),
+    raster=Depends(get_raster_catalog),
+    guest: GuestActor | None = Depends(get_share_link_actor),
+    limits=Depends(get_request_geo_limits),
 ):
+    if raster is not None and collection_id == RASTER_COLLECTION_ID:
+        lim = _parse_limit(limit)
+        r_items, matched = raster.items(
+            session,
+            user,
+            guest,
+            limits,
+            base=_base(request),
+            bbox=_parse_bbox(bbox),
+            ids=None,
+            limit=lim,
+            offset=offset,
+        )
+        r_links = [
+            {"rel": "self", "type": "application/geo+json", "href": str(request.url)},
+            {"rel": "root", "type": "application/json", "href": f"{_base(request)}/stac"},
+        ]
+        if offset + len(r_items) < matched:
+            r_links.append(
+                {
+                    "rel": "next",
+                    "type": "application/geo+json",
+                    "href": str(request.url.include_query_params(limit=lim, offset=offset + lim)),
+                }
+            )
+        return serializers.item_collection(items=r_items, links=r_links, number_matched=matched)
     col = get_readable_collection(
         session,
         user,
@@ -304,7 +363,15 @@ def get_item(
     repo=Depends(get_features_repo),
     rls=Depends(get_rls_scope),
     masked=Depends(get_masked_for_user),
+    raster=Depends(get_raster_catalog),
+    guest: GuestActor | None = Depends(get_share_link_actor),
+    limits=Depends(get_request_geo_limits),
 ):
+    if raster is not None and collection_id == RASTER_COLLECTION_ID:
+        doc = raster.item(session, user, guest, limits, base=_base(request), item_id=feature_id)
+        if doc is None:
+            raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
+        return doc
     col = get_readable_collection(
         session,
         user,
@@ -444,6 +511,9 @@ def _run_search(
     repo,
     rls,
     masked,
+    raster=None,
+    guest=None,
+    limits=None,
 ):
     cols = _visible_collections(session, user)
     if collections:
@@ -458,14 +528,41 @@ def _run_search(
     base = _base(request)
     results, next_token = [], None
 
-    for col in cols:
+    sources = list(cols)
+    # intersects : rasters exclus (ADR 0032) ; la collection raster est la dernière source.
+    if (
+        raster is not None
+        and intersects is None
+        and (not collections or RASTER_COLLECTION_ID in collections)
+    ):
+        sources.append(None)
+    for col in sources:
+        cid = RASTER_COLLECTION_ID if col is None else col.id
         if not started:
-            if col.id != start_c:
+            if cid != start_c:
                 continue
             started = True
             offset = start_o
         else:
             offset = 0
+        if col is None:
+            page_items, matched = raster.items(
+                session,
+                user,
+                guest,
+                limits,
+                base=base,
+                bbox=bbox,
+                ids=ids,
+                limit=limit - len(results),
+                offset=offset,
+            )
+            results.extend(page_items)
+            consumed = offset + len(page_items)
+            if len(results) >= limit and consumed < matched:
+                next_token = _encode_token(cid, consumed)
+                break
+            continue
         try:
             info = introspect(session, col.table_name)
         except (TableNotFound, UnsupportedTable) as exc:
@@ -538,6 +635,9 @@ def search_get(
     repo=Depends(get_features_repo),
     rls=Depends(get_rls_scope),
     masked=Depends(get_masked_for_user),
+    raster=Depends(get_raster_catalog),
+    guest: GuestActor | None = Depends(get_share_link_actor),
+    limits=Depends(get_request_geo_limits),
 ):
     unknown = set(request.query_params) - _SEARCH_PARAMS
     if unknown:
@@ -564,6 +664,9 @@ def search_get(
         repo=repo,
         rls=rls,
         masked=masked,
+        raster=raster,
+        guest=guest,
+        limits=limits,
     )
 
 
@@ -578,6 +681,9 @@ def search_post(
     repo=Depends(get_features_repo),
     rls=Depends(get_rls_scope),
     masked=Depends(get_masked_for_user),
+    raster=Depends(get_raster_catalog),
+    guest: GuestActor | None = Depends(get_share_link_actor),
+    limits=Depends(get_request_geo_limits),
 ):
     if body.bbox is not None and len(body.bbox) not in (4, 6):
         raise ApiError(
@@ -603,4 +709,7 @@ def search_post(
         repo=repo,
         rls=rls,
         masked=masked,
+        raster=raster,
+        guest=guest,
+        limits=limits,
     )

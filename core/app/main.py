@@ -628,6 +628,11 @@ def create_app() -> FastAPI:
         v1_router.include_router(terrain3d_routes.router)
     if is_raster_enabled():  # ARC-33 : COG + proxy TiTiler authentifié (ADR 0024)
         v1_router.include_router(raster_routes.router)
+        from app.raster.stac import RasterStacCatalog
+        from app.stac.routes import RasterCatalog, get_raster_catalog
+
+        raster_catalog: RasterCatalog = RasterStacCatalog()  # Protocol vérifié par mypy ici
+        app.dependency_overrides[get_raster_catalog] = lambda: raster_catalog
     v1_router.include_router(copilot_admin_routes.router)  # AUD-106/149 : sans flag
     if is_copilot_enabled():
         v1_router.include_router(copilot_routes.router)
