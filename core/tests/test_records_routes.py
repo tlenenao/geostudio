@@ -1,5 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-"""AUD-048 : OGC API Records Part 1 sur le catalogue d'items, même can() que /items."""
+"""AUD-048 : OGC API Records Part 1 sur le catalogue d'items, même can() que /items.
+
+Preuve de conformité (ADR 0032) : http://www.opengis.net/spec/ogcapi-records-1/1.0/conf/record-core,
+http://www.opengis.net/spec/ogcapi-records-1/1.0/conf/record-collection,
+http://www.opengis.net/spec/ogcapi-records-1/1.0/conf/records-api,
+http://www.opengis.net/spec/ogcapi-records-1/1.0/conf/json,
+http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/core,
+http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/geojson"""
 
 import pytest
 from fastapi.testclient import TestClient

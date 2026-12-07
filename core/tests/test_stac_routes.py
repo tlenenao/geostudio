@@ -465,3 +465,11 @@ def test_stac_collection_temporal_start_falls_back_when_only_end_declared(env):
     interval = res["extent"]["temporal"]["interval"][0]
     assert interval[0] is not None  # repli sur created_at, pas perdu
     assert interval[1] == "2026-12-31T23:59:59Z"
+
+
+def test_stac_conformance_comes_from_the_registry(env):
+    from app.features.conformance import announced
+
+    _app, client, *_ = env
+    assert client.get("/v1/stac/conformance").json()["conformsTo"] == announced("stac")
+    assert client.get("/v1/stac").json()["conformsTo"] == announced("stac")

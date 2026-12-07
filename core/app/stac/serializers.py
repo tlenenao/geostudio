@@ -5,22 +5,13 @@ dépendance runtime à stac-pydantic (qui reste une dépendance de test). Les
 liens sont construits depuis `base` = racine du serveur sans slash final."""
 
 from app.catalog.metadata import resolve_license
+from app.features.conformance import announced
 
 STAC_VERSION = "1.0.0"
 
-CONFORMANCE_CLASSES = [
-    "https://api.stacspec.org/v1.0.0/core",
-    "https://api.stacspec.org/v1.0.0/collections",
-    "https://api.stacspec.org/v1.0.0/ogcapi-features",
-    "https://api.stacspec.org/v1.0.0/item-search",
-    "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/core",
-    # Pas de conf/oas30 : document OpenAPI 3.1 (REV-364 b, AUD-043).
-    "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/geojson",
-]
-
 
 def conformance() -> dict:
-    return {"conformsTo": list(CONFORMANCE_CLASSES)}
+    return {"conformsTo": announced("stac")}
 
 
 def catalog(*, base: str, root: str, collection_ids: list[str]) -> dict:
@@ -47,7 +38,7 @@ def catalog(*, base: str, root: str, collection_ids: list[str]) -> dict:
         "id": "geostudio",
         "title": "GeoStudio STAC catalog",
         "description": "Catalogue de données GeoStudio exposé en STAC (lecture seule).",
-        "conformsTo": list(CONFORMANCE_CLASSES),
+        "conformsTo": announced("stac"),
         "links": links,
     }
 

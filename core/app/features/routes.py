@@ -62,6 +62,7 @@ from app.configs.guest_access import GuestActor, get_share_link_actor
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError, ValidationHTTPException
+from app.features.conformance import announced
 from app.features.etag import feature_etag, if_match_satisfied
 from app.features.repository import CursorError, FilterError, _property_columns
 from app.features.validation import validate_for_write
@@ -129,24 +130,6 @@ MAX_LIMIT = 1000
 MAX_OFFSET = 100_000
 READ_STATEMENT_TIMEOUT_MS = 15_000
 
-CONFORMANCE_CLASSES = [
-    "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/core",
-    # Pas de `conf/oas30` (REV-364 b) : le document de définition est servi en
-    # OpenAPI 3.1.0, et Features Part 1 ne définit pas de classe oas31.
-    "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/geojson",
-    "http://www.opengis.net/spec/ogcapi-features-2/1.0/conf/crs",
-    "http://www.opengis.net/spec/ogcapi-features-4/1.0/conf/create-replace-delete",
-    # ARC-12 : CQL2-text en sous-ensemble (cf. app/features/cql2.py)
-    "http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/filter",
-    "http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/features-filter",
-    "http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/queryables",
-    "http://www.opengis.net/spec/cql2/1.0/conf/cql2-text",
-    "http://www.opengis.net/spec/cql2/1.0/conf/basic-cql2",
-    "http://www.opengis.net/spec/cql2/1.0/conf/advanced-comparison-operators",
-    "http://www.opengis.net/spec/cql2/1.0/conf/basic-spatial-functions",
-    "http://www.opengis.net/spec/cql2/1.0/conf/temporal-functions",
-]
-
 
 @router.get("/")
 def landing_page(request: Request):
@@ -166,7 +149,8 @@ def landing_page(request: Request):
             {"rel": "data", "type": "application/json", "href": f"{v1}/collections"},
             {
                 "rel": "service-desc",
-                "type": "application/vnd.oai.openapi+json;version=3.0",
+                # GEO-24 : le document servi est en OpenAPI 3.1.0.
+                "type": "application/vnd.oai.openapi+json;version=3.1",
                 "href": f"{base}/openapi.json",
             },
         ],
@@ -182,24 +166,10 @@ def landing_page(request: Request):
     return body
 
 
-# AUD-042 : annoncées seulement quand les routes Tiles/TMS sont montées (CORE_OWS_ENABLED,
-# lu une fois par create_app -> app.state.ogc_tiles_enabled ; app.ows est au-dessus de
-# app.features dans le contrat de couches, d'où l'état plutôt qu'un import).
-TILES_CONFORMANCE_CLASSES = [
-    "http://www.opengis.net/spec/ogcapi-tiles-1/1.0/conf/core",
-    "http://www.opengis.net/spec/ogcapi-tiles-1/1.0/conf/tileset",
-    "http://www.opengis.net/spec/ogcapi-tiles-1/1.0/conf/tilesets-list",
-    "http://www.opengis.net/spec/ogcapi-tiles-1/1.0/conf/geodata-tilesets",
-    "http://www.opengis.net/spec/ogcapi-tiles-1/1.0/conf/mvt",
-    "http://www.opengis.net/spec/tms/2.0/conf/tilematrixset",
-    "http://www.opengis.net/spec/tms/2.0/conf/json-tilematrixset",
-]
-
-
 @router.get("/conformance")
 def conformance(request: Request):
     tiles = getattr(request.app.state, "ogc_tiles_enabled", False)
-    return {"conformsTo": CONFORMANCE_CLASSES + (TILES_CONFORMANCE_CLASSES if tiles else [])}
+    return {"conformsTo": announced("features") + (announced("tiles") if tiles else [])}
 
 
 def get_features_repo():  # overridable en test

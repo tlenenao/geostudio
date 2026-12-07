@@ -2,7 +2,10 @@
 """ARC-11 : WFS 2.0 (lecture) + OGC API Tiles servis par le cœur (ADR 0018).
 PostGIS réel, vraie RLS. Critères : droits identiques à l'API Features, masquage
 GAP-22 respecté, capacité absente quand le flag est éteint, activation par
-collection."""
+collection.
+
+Preuve de conformité (ADR 0032) : http://www.opengis.net/spec/tms/2.0/conf/tilematrixset,
+http://www.opengis.net/spec/tms/2.0/conf/json-tilematrixset"""
 
 import xml.etree.ElementTree as ET
 

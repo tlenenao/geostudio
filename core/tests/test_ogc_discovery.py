@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
+"""Preuve de conformité (ADR 0032) : http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/queryables"""
+
 import dataclasses
 from types import SimpleNamespace
 
@@ -11,6 +13,7 @@ from app.collections import routes as collections_routes
 from app.collections.introspection import ColumnInfo, TableInfo, TableNotFound
 from app.db import init_db, make_engine, make_session_factory, request_scoped_session
 from app.features import routes as features_routes
+from app.features.conformance import REMOVED_CLASSES, announced
 from app.features.repository import FeaturePage, FilterError
 from app.main import create_app
 from app.tenants.repository import get_or_create_default_tenant
@@ -35,21 +38,6 @@ INFO = TableInfo(
 )
 
 FEAT = {"type": "Feature", "id": 1, "geometry": None, "properties": {"titre": "a"}}
-
-CONFORMANCE_CLASSES = [
-    "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/core",
-    "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/geojson",
-    "http://www.opengis.net/spec/ogcapi-features-2/1.0/conf/crs",
-    "http://www.opengis.net/spec/ogcapi-features-4/1.0/conf/create-replace-delete",
-    "http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/filter",
-    "http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/features-filter",
-    "http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/queryables",
-    "http://www.opengis.net/spec/cql2/1.0/conf/cql2-text",
-    "http://www.opengis.net/spec/cql2/1.0/conf/basic-cql2",
-    "http://www.opengis.net/spec/cql2/1.0/conf/advanced-comparison-operators",
-    "http://www.opengis.net/spec/cql2/1.0/conf/basic-spatial-functions",
-    "http://www.opengis.net/spec/cql2/1.0/conf/temporal-functions",
-]
 
 
 def fake_introspector(session, table_name):
@@ -148,7 +136,16 @@ def test_landing_page_wins_over_mcp_mount(env):
 
 def test_conformance(env):
     _app, client, *_ = env
-    assert client.get("/v1/conformance").json()["conformsTo"] == CONFORMANCE_CLASSES
+    served = client.get("/v1/conformance").json()["conformsTo"]
+    assert served == announced("features")  # Tiles absent : CORE_OWS_ENABLED éteint ici
+    assert not set(served) & REMOVED_CLASSES
+
+
+def test_service_desc_is_typed_openapi_31(env):
+    _app, client, *_ = env
+    link = next(x for x in client.get("/v1/").json()["links"] if x["rel"] == "service-desc")
+    assert link["type"] == "application/vnd.oai.openapi+json;version=3.1"
+    assert client.get("/openapi.json").json()["openapi"].startswith("3.1")
 
 
 def test_collection_description_is_ogc(env):
