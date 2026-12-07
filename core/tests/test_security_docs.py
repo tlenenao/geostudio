@@ -48,9 +48,7 @@ def test_threat_model_cites_only_existing_files():
         re.findall(r"`((?:core|shell|deploy|scripts|docs)/[^`:\s]+?)(?::\d+(?:-\d+)?)?`", text)
     )
     assert cited
-    missing = sorted(
-        p for p in cited if not (REPO / p).exists() and p != "docs/securite/asvs-l2.md"
-    )
+    missing = sorted(p for p in cited if not (REPO / p).exists())
     assert not missing, missing
 
 
@@ -105,3 +103,53 @@ def test_security_posture_is_written_for_buyers():
     assert (
         "docs/securite/modele-de-menace.md" in security and "docs/securite/asvs-l2.md" in security
     )
+
+
+ASVS = REPO / "docs/securite/asvs-l2.md"
+ASVS_IDS = REPO / "docs/securite/asvs-5.0.0-l2-ids.txt"
+ROW = re.compile(
+    r"^\|\s*(V\d+\.\d+\.\d+)\s*\|"
+    r"\s*(conforme|partiel|non conforme|non applicable)\s*\|\s*(.+?)\s*\|\s*$"
+)
+
+
+def _asvs_rows() -> list[tuple[str, str, str]]:
+    rows = []
+    for line in ASVS.read_text().splitlines():
+        if line.startswith("| V"):
+            match = ROW.match(line)
+            assert match, f"ligne mal formée : {line}"
+            rows.append(match.groups())
+    return rows
+
+
+def test_asvs_matrix_covers_every_l2_requirement_exactly_once():
+    expected = [
+        line.strip()
+        for line in ASVS_IDS.read_text().splitlines()
+        if line.strip() and not line.startswith("#")
+    ]
+    ids = [r[0] for r in _asvs_rows()]
+    assert len(ids) == len(set(ids)), "exigence en double"
+    assert set(ids) == set(expected)
+
+
+def test_asvs_evidence_points_to_existing_files():
+    for req, status, evidence in _asvs_rows():
+        if status in ("conforme", "partiel"):
+            paths = re.findall(r"`([\w./-]+\.[\w]+)(?::\d+(?:-\d+)?)?`", evidence)
+            assert paths, f"{req} : aucune preuve `chemin`"
+            for path in paths:
+                assert (REPO / path).exists(), f"{req} : {path} introuvable"
+
+
+def test_asvs_gaps_are_planned():
+    backlog = (REPO / "docs/revue/2026-09-04-backlog.md").read_text()
+    for req, status, evidence in _asvs_rows():
+        if status in ("non conforme", "partiel"):
+            ref = re.search(r"REV-\d+|v0\.[5-9]|post-1\.0", evidence)
+            assert ref, f"{req} : écart sans REV ni jalon"
+            if ref.group(0).startswith("REV-"):
+                assert ref.group(0) in backlog, f"{req} : {ref.group(0)} absent du backlog"
+        if status == "non applicable":
+            assert len(evidence) > 15, f"{req} : justification de non-applicabilité trop courte"

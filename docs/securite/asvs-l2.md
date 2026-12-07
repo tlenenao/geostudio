@@ -1,0 +1,365 @@
+# Matrice OWASP ASVS 5.0.0 niveau 2 — GeoStudio (v0.4)
+
+- **Référentiel** : OWASP ASVS 5.0.0, exigences de niveau 1 et 2 (253), liste extraite de la release
+  officielle (`docs/securite/asvs-5.0.0-l2-ids.txt`, empreinte sha256 du fichier source en tête).
+- **Date** : 2026-12-07. **Sécurité auto-évaluée** (décision D10) : aucun audit externe.
+- **Méthode** : lecture du code et de la configuration livrée (realm Keycloak, compose, Helm), tests
+  automatisés, DAST (`scripts/ci/dast.sh`) ; carte des surfaces dans le modèle de menace
+  (`docs/securite/modele-de-menace.md`).
+- **Statuts** : `conforme` (preuve citée), `partiel` (preuve + écart suivi), `non conforme` (écart suivi),
+  `non applicable` (justification). Tout écart renvoie à une entrée `REV-nnn` de
+  `docs/revue/2026-09-04-backlog.md` ou à un jalon (`v0.5`, `v0.6`, `post-1.0`).
+- **Exigences relevant de Keycloak** : le cœur ne voit jamais de mot de passe ; les chapitres V6, V7 et V10
+  évaluent la configuration livrée (`deploy/keycloak/geostudio-realm.json`, `scripts/lib/common.sh`).
+  « Comportement natif de Keycloak 26 » signale un comportement du produit non testé dans ce dépôt.
+- Les numéros de ligne citent l'état du code au 2026-12-07 ; `core/tests/test_security_docs.py` vérifie
+  que chaque exigence figure une fois, que chaque fichier cité existe et que chaque écart est suivi.
+
+
+## V1 — Encoding and Sanitization
+
+| Exigence | Statut | Preuve |
+|---|---|---|
+| V1.1.1 | partiel | Décodage laissé à Starlette et pydantic (une passe) ; neutralisation des formules retirée une seule fois à l'import (`core/app/ingestion/parsers.py:299`) ; mais _decode_text retombe en silence sur la chaîne brute si le base64 échoue (`core/app/pipelines/ops/messaging.py:694`) et aucune règle de forme canonique n'est écrite (post-1.0) |
+| V1.1.2 | conforme | Échappement au moment de produire la sortie : XML par escape et quoteattr (`core/app/ows/wfs.py:53`), HTML par html.escape juste avant l'assemblage (`core/app/public/routes.py:66`) ; côté shell, DOMPurify passe en dernier (`shell/src/builder/widgets/sanitizeMarkdown.ts:31`) et React échappe le reste |
+| V1.2.1 | conforme | Échappement selon le contexte : HTML et attributs (`core/app/public/routes.py:66`), XML (`core/app/ows/wfs.py:53`), en-tête Content-Disposition avec nom assaini et filename* RFC 6266 (`core/app/attachments/routes.py:126`), Content-Type validé par fullmatch (`core/app/attachments/routes.py:117`) |
+| V1.2.2 | conforme | Schémas d'URL sur liste blanche (http, https, mailto : `shell/src/builder/widgets/hero.tsx:8`, appliquée en `shell/src/builder/widgets/index.tsx:192`) ; sources de carte limitées à https? ou chemin relatif (`shell/src/map/mapLibreStyle.ts:96`) ; chemin canonique encodé par quote (`core/app/public/routes.py:68`) ; liens markdown filtrés par DOMPurify |
+| V1.2.3 | conforme | Aucun JavaScript généré avec des données ; JSON produit par pydantic ou json.dumps (`core/app/appexport/bundler.py:44`) ; Swagger servi sans donnée utilisateur (`core/app/main.py:332`) |
+| V1.2.4 | conforme | Valeurs en paramètres liés et identifiants quotés par dialecte (`core/app/sql_ident.py:34`, `core/app/sql_ident.py:41`) ; CQL2 compilé en SQL paramétré (`core/app/features/cql2.py:170`) ; INSERT paramétrés (`core/app/features/repository.py:523`) ; SQL analyste en bac à sable DuckDB (`core/app/analytics/sql_sandbox.py:204`) ; `core/tests/test_sql_ident.py` |
+| V1.2.5 | non applicable | Le cœur n'appelle jamais le système d'exploitation (ni subprocess, ni os.system, ni Popen dans core/app) ; GDAL est appelé en bibliothèque (pyogrio) sur un fichier temporaire au suffixe tiré d'une liste fermée (`core/app/ingestion/parsers.py:497`) |
+| V1.2.6 | non applicable | Pas de LDAP : authentification déléguée à Keycloak, sans fédération LDAP dans le realm livré (`deploy/keycloak/geostudio-realm.json`) |
+| V1.2.7 | non applicable | Aucune requête XPath exécutée : les expressions XPath des XLSForm sont traduites en CEL, jamais évaluées (`core/app/xlsform/parser.py:247`) |
+| V1.2.8 | non applicable | Aucun moteur LaTeX : ni dépendance dans `core/pyproject.toml`, ni appel dans core/app |
+| V1.2.9 | conforme | Données insérées dans une regex passées par re.escape (`core/app/collections/domains.py:131`, `core/app/raster/routes.py:140`, `core/app/terrain3d/routes.py:118`) ; motifs de pipeline voulus par leur auteur, évalués par DuckDB avec apostrophe doublée (`core/app/pipelines/compiler.py:599`) |
+| V1.3.1 | conforme | Markdown d'auteur rendu par marked puis DOMPurify.sanitize, point de passage unique (`shell/src/builder/widgets/sanitizeMarkdown.ts:20`), seuls consommateurs `shell/src/builder/widgets/richSection.tsx:43` et `shell/src/map/MapPopup.tsx:116` |
+| V1.3.2 | conforme | Ni eval ni exec dans core/app et shell/src ; expressions utilisateur en CEL non Turing-complet (`core/app/features/cel_rules.py:26`, `shell/src/map/popupTemplate.ts:2`) ; SQL analyste en bac à sable DuckDB verrouillé (`core/app/analytics/sql_sandbox.py:204`) |
+| V1.3.3 | conforme | Formules CSV et XLSX neutralisées (`core/app/cell_safety.py:16`, appliqué en `core/app/analytics/export.py:96`), noms de fichiers ramenés à un alphabet sûr et tronqués (`core/app/attachments/routes.py:99`), filtre CQL2 borné en longueur (`core/app/features/cql2.py:91`) |
+| V1.3.4 | partiel | SVG d'icônes analysés par defusedxml, filtrés par liste blanche et resérialisés (`core/app/mapicons/svg.py:36`, `core/app/mapicons/svg.py:290`, `core/tests/test_mapicons_svg.py`) ; les vignettes d'item acceptent tout image/* déclaré, SVG compris, sans assainissement (`core/app/items/routes.py:187`) et la route authentifiée les sert sans CSP sandbox (`core/app/items/routes.py:214`) (REV-439) |
+| V1.3.5 | conforme | Markdown assaini par DOMPurify (`shell/src/builder/widgets/sanitizeMarkdown.ts:22`), valeurs échappées puis insérées à la place de jetons (`shell/src/builder/widgets/sanitizeMarkdown.ts:30`) ; aucun CSS, XSL ou BBCode utilisateur ; couleur de thème contrainte par regex (`shell/src/builder/theme.ts:105`) |
+| V1.3.6 | partiel | Garde d'egress unique (`core/app/egress_guard.py:54`) : http et https seulement, IP internes bloquées, IP validée épinglée (`core/app/net_pin.py`) ; `core/tests/test_egress_guard.py`, `core/tests/test_egress_dns_pinning.py` ; listes blanches vides par défaut (`core/app/settings.py:213`) et ports non filtrés (REV-433) |
+| V1.3.7 | conforme | Aucun moteur de gabarits serveur (ni Jinja ni string.Template) ; gabarits de courriel constants (`core/app/i18n_core.py:185`) ; gabarits de popup évalués en CEL côté client avec valeurs échappées (`shell/src/map/popupTemplate.ts:14`) ; le gabarit d'alerte est traité en V1.3.10 |
+| V1.3.8 | non applicable | Pas de Java ni de JNDI dans le code applicatif : le cœur est en Python et FastAPI, Keycloak est utilisé tel quel |
+| V1.3.9 | non applicable | Pas de memcache : aucune dépendance memcache dans `core/pyproject.toml`, cache de tuiles en mémoire du process |
+| V1.3.10 | partiel | messageTemplate d'alerte, chaîne utilisateur passée à str.format (`core/app/alerts/jobs.py:274`) ; la sonde d'enregistrement (`core/app/configs/schemas.py:623`) n'interdit ni l'accès aux attributs ni les largeurs énormes, et la chaîne n'a pas de longueur maximale (REV-440) |
+| V1.3.11 | partiel | EmailMessage refuse CR et LF dans les en-têtes (`core/app/alerts/notify.py:118`) ; le writer de pipeline valide le destinataire par regex et liste de domaines (`core/app/pipelines/ops/messaging.py:345`) ; AlertChannelEmail.to est une chaîne libre sans validation (`core/app/configs/schemas.py:587`) (REV-441) |
+| V1.4.1 | non applicable | Langages à mémoire sûre (Python, TypeScript) ; aucun code natif propre au dépôt |
+| V1.4.2 | conforme | Entiers Python sans débordement ; bornes vérifiées aux frontières : int8 PostgreSQL (`core/app/features/repository.py:83`), produit largeur × hauteur WMS (`core/app/ows/wms_routes.py:314`), taille de présignature (`core/app/ingestion/schemas.py:11`), matrice de routage (`core/app/routing/client.py:319`) |
+| V1.4.3 | non applicable | Mémoire gérée par ramasse-miettes (Python, JavaScript) ; aucun pointeur manipulé par le code du dépôt |
+| V1.5.1 | partiel | defusedxml pour l'XML générique (`core/app/ingestion/parsers.py:994`), les GetCapabilities (`core/app/harvest/connectors/ows.py:12`) et les SVG (`core/app/mapicons/svg.py:32`) ; XML Azure Queue par ElementTree avec DTD refusée dans les 4 premiers Kio seulement (`core/app/pipelines/ops/messaging.py:701`) ; KML et GML lus par GDAL sans test XXE (REV-442) |
+| V1.5.2 | conforme | Ni pickle, ni marshal, ni yaml.load, ni shelve dans core/app ; entrées JSON validées par pydantic avec unions à discriminateur fermées (`core/app/configs/schemas.py:591`) |
+
+## V2 — Validation and Business Logic
+
+| Exigence | Statut | Preuve |
+|---|---|---|
+| V2.1.1 | partiel | Structures attendues définies dans le code (pydantic exposé par OpenAPI, par exemple `core/app/ingestion/schemas.py:7`) ; aucun document ne rassemble les règles de validation (REV-443) |
+| V2.1.2 | partiel | Règles de cohérence croisée présentes dans le code (validateurs de modèle, `core/app/configs/schemas.py:611` ; règles CEL `core/app/features/cel_rules.py:62`) mais non documentées (REV-443) |
+| V2.1.3 | partiel | Limites globales et par tenant décrites dans `.env.example:452` (quotas) et `.env.example:186` (taille d'import), mentionnées dans `docs/guides/administration-et-roles.md:45` ; limites par utilisateur et budgets du limiteur non documentés (REV-443) |
+| V2.2.1 | partiel | Validation positive répandue (bornes et motifs, `core/app/routing/routes.py:49` ; Literal, `core/app/ingestion/schemas.py:27`) ; extra forbid dans 3 fichiers seulement (`core/app/collections/schemas.py:84`), champs inconnus ignorés ailleurs, plusieurs chaînes sans borne (`core/app/configs/schemas.py:587`) (REV-445) |
+| V2.2.2 | conforme | Le serveur revalide toute écriture : validate_for_write (`core/app/features/validation.py:92`), réappliqué à la modération (`core/app/public_submit/routes.py:548`), contrôle des relations (`core/app/relations/service.py:370`) |
+| V2.2.3 | conforme | Combinaisons vérifiées : bbox min et max (`core/app/items/routes.py:78`), sources × cibles bornées (`core/app/routing/client.py:319`), requête d'alerte scalaire unique (`core/app/configs/schemas.py:629`), règles CEL inter-attributs (`core/app/features/cel_rules.py:62`) |
+| V2.3.1 | conforme | Étapes enchaînées dans l'ordre : confirmation de pièce jointe exigeant la clé émise par le présigné (`core/app/attachments/routes.py:303`), clé d'import à usage unique (`core/app/ingestion/routes.py:226`), défi de preuve de travail émis avant la soumission (`core/app/public_submit/routes.py:129`), modération seulement sur l'état pending (`core/app/public_submit/routes.py:545`) |
+| V2.3.2 | partiel | Limites codées en dur appliquées (`core/app/routing/client.py:232`, `core/app/ows/wms_routes.py:301`), quotas par tenant (`core/app/quotas/service.py:258`) mais CORE_QUOTAS_ENABLED faux par défaut (`core/app/settings.py:120`) et documentation de référence absente (REV-443) |
+| V2.3.3 | conforme | Une transaction par requête, commit unique et rollback complet sur exception (`core/app/db.py:229`) ; effets S3 compensés au refus de quota (`core/app/quotas/service.py:302`) |
+| V2.3.4 | conforme | Verrous consultatifs sur « compter puis insérer » des quotas (`core/app/quotas/service.py:247`) et des runs de pipeline (`core/app/pipelines/repository.py:97`) ; SELECT FOR UPDATE sur la modération (`core/app/public_submit/routes.py:457`) et le rollback de config (`core/app/configs/repository.py:277`) |
+| V2.4.1 | conforme | Limiteur du cœur à budgets par groupe de coût (sql, llm, jobs, geocode, public-submit…) (`core/app/ratelimit/limiter.py:96`) à backend Postgres partagé ; limiteur Traefik par IP (`docker-compose.prod.yml:186`) ; preuve de travail sur la soumission anonyme (`core/app/collect/pow.py:49`) ; `core/tests/test_ratelimit_budgets.py` |
+
+## V3 — Web Frontend Security
+
+| Exigence | Statut | Preuve |
+|---|---|---|
+| V3.2.1 | conforme | Pièces jointes servies en Content-Disposition attachment avec nosniff (`core/app/attachments/routes.py:454`, en-tête construit en `core/app/attachments/routes.py:138`) ; vignettes publiques en CSP default-src 'none' et sandbox (`core/app/public/routes.py:263`) ; liens présignés S3 en ResponseContentDisposition attachment (`core/app/ingestion/storage.py:141`) |
+| V3.2.2 | conforme | React échappe par défaut ; les deux seuls dangerouslySetInnerHTML (`shell/src/builder/widgets/richSection.tsx:47`, `shell/src/map/MapPopup.tsx:116`) reçoivent du HTML passé par DOMPurify (`shell/src/builder/widgets/sanitizeMarkdown.ts:20`) |
+| V3.3.1 | partiel | Cookie gs_admin_session en secure (`core/app/admin_tools/routes.py:82`) mais sans préfixe __Host- ni __Secure- (`core/app/admin_tools/routes.py:39`) ; cookies Keycloak non réglés dans le dépôt (REV-429) |
+| V3.3.2 | conforme | SameSite strict sur le seul cookie posé par le cœur (`core/app/admin_tools/routes.py:83`) ; le reste de l'API s'authentifie par Bearer, sans cookie |
+| V3.3.3 | non conforme | Cookie gs_admin_session limité à path /admin (`core/app/admin_tools/routes.py:84`), incompatible avec __Host-, et nom sans aucun préfixe (`core/app/admin_tools/routes.py:39`) (REV-429) |
+| V3.3.4 | conforme | httponly (`core/app/admin_tools/routes.py:81`) et jeton de session transmis par Set-Cookie seulement (`core/app/admin_tools/routes.py:77`), distinct du jeton de lancement de 60 s |
+| V3.4.1 | partiel | stsSeconds 31536000 (`docker-compose.prod.yml:169`) sans stsIncludeSubdomains exigé au niveau 2 ; routeur minio-s3 sans middleware (`docker-compose.prod.yml:36`) ; en Helm, HSTS sur le shell seulement (`deploy/helm/geostudio/templates/shell-headers.yaml:20`), jamais sur le cœur (`deploy/helm/geostudio/templates/ingress.yaml:29`) (REV-428) |
+| V3.4.2 | conforme | CORS complet accordé aux seules origines listées (`core/app/main.py:176`, `core/app/main.py:203`) ; * réservé aux GET et agrégats anonymes de l'export connecté, sans Authorization autorisé (`core/app/main.py:535`) ; production sans origine CORS (`docker-compose.prod.yml:140`) ; `core/tests/test_appexport_cors.py`, `core/tests/test_dev_cors.py` |
+| V3.4.3 | partiel | CSP globale avec object-src 'none' et allowlist (`core/app/security/traefik_render.py:47`, `core/app/security/traefik_render.py:56`) mais base-uri 'self' au lieu de 'none' (`core/app/security/traefik_render.py:53`) ; routeur Grafana sans csp-dynamic (`docker-compose.prod.yml:125`) ; CSP Helm sans base-uri (`deploy/helm/geostudio/values.yaml:220`) et en report-only par défaut (`deploy/helm/geostudio/templates/shell-headers.yaml:10`) (REV-428) |
+| V3.4.4 | partiel | contentTypeNosniff sur les routeurs Traefik (`docker-compose.prod.yml:170`) et dans nginx (`shell/nginx-security-headers.conf:1`) ; absent du routeur minio-s3 (`docker-compose.prod.yml:36`) et du cœur exposé directement par l'Ingress Helm (`deploy/helm/geostudio/templates/ingress.yaml:29`) (REV-428) |
+| V3.4.5 | conforme | Referrer-Policy strict-origin-when-cross-origin en compose (`docker-compose.prod.yml:172`), nginx (`shell/nginx-security-headers.conf:2`) et Helm (`deploy/helm/geostudio/templates/shell-headers.yaml:20`) |
+| V3.4.6 | partiel | frame-ancestors 'self' dans csp-dynamic (`core/app/security/traefik_render.py:55`) et 'none' en Helm (`deploy/helm/geostudio/templates/shell-headers.yaml:31`), /embed exempté volontairement (`docker-compose.prod.yml:288`) ; absent sur Grafana (`docker-compose.prod.yml:125`), minio-s3 et mcp-discovery (`docker-compose.prod.yml:166`) (REV-428) |
+| V3.5.1 | conforme | API authentifiée par l'en-tête Authorization (`core/app/auth/dependency.py:239`), non CORS-safelisted : toute requête cross-origin authentifiée passe par un préflight ; le seul cookie est en SameSite strict (`core/app/admin_tools/routes.py:83`) |
+| V3.5.2 | conforme | Sans en-tête Authorization (`core/app/auth/dependency.py:243`), aucune requête simple n'atteint une fonction authentifiée ; le préflight * n'autorise que Content-Type (`core/app/main.py:537`) |
+| V3.5.3 | conforme | Écritures en POST, PUT, PATCH ou DELETE ; les GET qui écrivent se limitent à l'audit des lectures (export RGPD, `core/app/compliance/routes.py:299`) sous Bearer ; le GET de bootstrap admin exige un jeton de lancement signé de 60 s (`core/app/admin_tools/routes.py:67`) |
+| V3.5.4 | partiel | En compose de production, shell, cœur (`docker-compose.prod.yml:155`), Keycloak et sa console (`docker-compose.prod.yml:86`) et Grafana (`docker-compose.prod.yml:122`) partagent un hôte, seul S3 a le sien (`docker-compose.prod.yml:36`) ; extensions dans l'origine du shell, isolation prévue en v0.6 (`docs/securite/modele-de-menace.md:185`) |
+| V3.5.5 | conforme | Aucun écouteur message sur window dans le shell ; seul le service worker écoute (`shell/sw/sw.template.js:92`), joignable par des clients de même origine, et ignore tout type autre que SKIP_WAITING (`shell/sw/sw.template.js:93`) |
+| V3.7.1 | conforme | Shell React 19 et Vite (`shell/package.json:81`), modules ES seulement (`shell/index.html:14`), aucun greffon (Flash, applet, ActiveX) |
+| V3.7.2 | conforme | returnTo n'accepte qu'un chemin interne (`shell/src/auth/returnTo.ts:15`, `shell/src/auth/returnTo.test.ts`) ; la redirection admin vise des chemins figés de la passerelle (`core/app/admin_tools/routes.py:76`) ; redirectUris Keycloak explicites par hôte (`deploy/keycloak/geostudio-realm.json:708`) |
+
+## V4 — API and Web Service
+
+| Exigence | Statut | Preuve |
+|---|---|---|
+| V4.1.1 | partiel | Starlette ajoute charset utf-8 aux types text/*, mais les réponses XML partent en application/xml sans charset (`core/app/records/routes.py:195`, `core/app/public/routes.py:151`), de même que le SLD (`core/app/styles/routes.py:37`) (REV-431) |
+| V4.1.2 | non conforme | En mode acme, l'entrée :80 redirige tout vers HTTPS (`deploy/ingress/acme.yml:23`), y compris /api, /mcp et le S3 public : les clients non navigateurs sont redirigés en silence au lieu d'être refusés (REV-430) |
+| V4.1.3 | conforme | Le cœur n'honore X-Forwarded-For que depuis CORE_TRUSTED_PROXIES (`core/app/main.py:761`, défaut en `core/app/settings.py:73`) ; en mode proxy, Traefik n'accepte les en-têtes transférés que depuis TRUSTED_PROXY_IPS (`deploy/ingress/proxy.yml:16`) ; en modes acme et tailscale, Traefik remplace les X-Forwarded-* du client |
+| V4.2.1 | partiel | Délimitation des messages HTTP par le comportement natif de Traefik v3 (`docker-compose.yml:1196`), d'uvicorn et de nginx, sans réglage ni test de désynchronisation ; Traefik hors du job de fumée (`docs/securite/modele-de-menace.md:191`) (REV-432) |
+| V4.3.1 | non applicable | Pas de GraphQL dans l'API : toutes les routes sont REST sous /v1 (`core/app/main.py:227`) |
+| V4.3.2 | non applicable | Pas de GraphQL, donc pas d'introspection GraphQL à désactiver (`core/app/main.py:227`) |
+| V4.4.1 | non applicable | Pas de WebSocket : le temps réel passe par SSE (`core/app/notifications/routes.py:85`) |
+| V4.4.2 | non applicable | Pas de WebSocket, seulement du SSE (`core/app/notifications/routes.py:85`) |
+| V4.4.3 | non applicable | Pas de WebSocket : le flux SSE utilise la session standard, Bearer et get_current_user (`core/app/notifications/routes.py:74`) |
+| V4.4.4 | non applicable | Pas de WebSocket : le SSE est ouvert par fetch avec l'en-tête Authorization (`shell/src/api/domains/notifications.ts:55`) |
+
+## V5 — File Handling
+
+| Exigence | Statut | Preuve |
+|---|---|---|
+| V5.1.1 | partiel | `docs/guides/importer-et-cartographier.md:6` liste les formats d'import, sans tailles maximales (compressées ou décompressées) ni conduite face à un fichier malveillant ; rien sur pièces jointes, vignettes, icônes et tilesets 3D (REV-444) |
+| V5.2.1 | conforme | Tailles plafonnées, signées dans l'URL présignée et revérifiées après envoi : pièces jointes 25 Mio (`core/app/attachments/routes.py:58`, `core/app/attachments/routes.py:311`), imports 512 Mio par défaut (`core/app/ingestion/routes.py:101`), vignettes 2 Mio (`core/app/items/routes.py:191`), corps de requête par route (`core/app/main.py:117`) |
+| V5.2.2 | partiel | Imports vérifiés par signature (GPKG, FGB), VRT refusé (`core/app/ingestion/parsers.py:449`) ; pièces jointes typées par octets magiques (`core/app/attachments/routes.py:320`) ; mais un champ file retombe sur le type déclaré (`core/app/attachments/routes.py:328`) et les vignettes se fient au seul type déclaré (`core/app/items/routes.py:187`) (REV-439) |
+| V5.2.3 | partiel | Taille décompressée vérifiée pour les .zip d'import (`core/app/ingestion/parsers.py:467`) et les XLSForm (`core/app/xlsform/parser.py:388`), nombre d'entrées pour les tilesets 3D (`core/app/tileset3d/storage.py:90`) ; KMZ et XLSX importés non contrôlés (`core/app/ingestion/parsers.py:459`), nombre de fichiers d'un zip d'import non borné (REV-446) |
+| V5.3.1 | conforme | Fichiers stockés en S3 sous une clé générée (`core/app/attachments/routes.py:243`), jamais dans un répertoire web exécutable ; relus en attachment avec nosniff (`core/app/attachments/routes.py:455`) ou CSP sandbox pour les vignettes publiques (`core/app/public/routes.py:264`) |
+| V5.3.2 | conforme | Clés générées (UUID + nom assaini, `core/app/attachments/routes.py:240`, `core/app/mapicons/routes.py:170`) ; clé d'import vérifiée (préfixe du tenant, pas de .., `core/app/ingestion/routes.py:83`) ; suffixe temporaire d'une liste fermée (`core/app/ingestion/parsers.py:497`) ; noms d'entrée dangereux refusés dans les tilesets (`core/app/tileset3d/storage.py:97`) |
+| V5.4.1 | conforme | Nom servi toujours fixé par le serveur : pièce jointe assainie avec filename* (`core/app/attachments/routes.py:456`), exports en slug ASCII horodaté (`core/app/analytics/export.py:82`), icônes nommées d'après la clé assainie (`core/app/mapicons/routes.py:285`) |
+| V5.4.2 | conforme | Repli ASCII sans guillemet possible plus filename* percent-encodé selon la RFC 6266 (`core/app/attachments/routes.py:126`) ; slugs d'export en [a-z0-9-] (`core/app/analytics/export.py:84`) |
+| V5.4.3 | non conforme | Aucune analyse antivirus (ni ClamAV ni service équivalent dans le cœur, le compose ou deploy/) : pièces jointes et soumissions publiques servies sans scan (REV-447) |
+
+## V6 — Authentication
+
+| Exigence | Statut | Preuve |
+|---|---|---|
+| V6.1.1 | partiel | `deploy/keycloak/README.md:24` et `docs/securite/modele-de-menace.md:161` documentent l'anti-bourrage Keycloak ; réglage réel `deploy/keycloak/geostudio-realm.json:38` (bruteForceProtected, verrouillage temporaire, pas permanent) et limiteur Traefik `docker-compose.prod.yml:186`. Manque : l'articulation limiteur / anti-bourrage et la prévention du verrouillage malveillant ne sont pas décrites (REV-416) |
+| V6.1.2 | non conforme | Aucune liste de mots propres au contexte (GeoStudio, nom de l'organisation) : la politique `deploy/keycloak/geostudio-realm.json:2456` n'a pas de passwordBlacklist (REV-414) |
+| V6.1.3 | partiel | Voies d'authentification : OIDC `core/app/auth/dependency.py:304`, clé d'API `core/app/auth/dependency.py:268`, jeton d'export `core/app/auth/dependency.py:289`, MCP `core/app/mcp/auth.py:27` ; chacune documentée dans son module ou ADR, aucun document ne les réunit avec leur force (REV-416) |
+| V6.2.1 | conforme | `deploy/keycloak/geostudio-realm.json:2456` : length(12), au-dessus du minimum de 8 ; réappliqué à l'installation (`scripts/lib/common.sh:173`) |
+| V6.2.2 | conforme | Action requise UPDATE_PASSWORD active (`deploy/keycloak/geostudio-realm.json:2350`) et client account-console actif (`deploy/keycloak/geostudio-realm.json:532`), console de compte exposée sous /auth (`docker-compose.prod.yml:86`) |
+| V6.2.3 | partiel | Changement par l'action UPDATE_PASSWORD de Keycloak (`deploy/keycloak/geostudio-realm.json:2350`) : Keycloak 26 exige une ré-authentification récente plutôt que le mot de passe actuel dans le même formulaire, non vérifié dans le dépôt (REV-414) |
+| V6.2.4 | non conforme | Aucune vérification contre les mots de passe les plus courants : pas de passwordBlacklist dans `deploy/keycloak/geostudio-realm.json:2456` (REV-414) |
+| V6.2.5 | non conforme | `deploy/keycloak/geostudio-realm.json:2456` impose upperCase(1), lowerCase(1) et digits(1), règles de composition interdites par l'exigence, réappliquées par `scripts/lib/common.sh:173` (REV-414) |
+| V6.2.6 | conforme | Saisie par le formulaire Keycloak auth-username-password-form (`deploy/keycloak/geostudio-realm.json:2214`), champ type=password (comportement natif de Keycloak 26) ; ni le cœur ni le shell n'ont de champ de mot de passe |
+| V6.2.7 | conforme | Formulaire Keycloak natif (`deploy/keycloak/geostudio-realm.json:2214`), aucun thème de connexion personnalisé dans le dépôt : collage et gestionnaires de mots de passe permis |
+| V6.2.8 | conforme | Vérification faite par Keycloak sans troncature ni changement de casse (comportement natif de Keycloak 26, hachage pbkdf2-sha256 visible dans `deploy/keycloak/geostudio-users-0.json:17`) ; le cœur ne voit jamais de mot de passe (`core/app/auth/dependency.py:304`) |
+| V6.2.9 | partiel | Pas de maxLength dans `deploy/keycloak/geostudio-realm.json:2456`, mais aucun test ne prouve qu'un mot de passe de 64 caractères est accepté (REV-414) |
+| V6.2.10 | conforme | Aucune rotation périodique imposée : pas de forceExpiredPasswordChange dans `deploy/keycloak/geostudio-realm.json:2456` ; passwordHistory(3) empêche seulement la réutilisation |
+| V6.2.11 | non conforme | Pas de liste de mots contextuels, donc rien n'est appliqué (`deploy/keycloak/geostudio-realm.json:2456`) (REV-414) |
+| V6.2.12 | non conforme | Aucun contrôle contre les mots de passe divulgués (ni fournisseur de type HIBP ni liste noire, `deploy/keycloak/geostudio-realm.json:2456`) (REV-414) |
+| V6.3.1 | conforme | bruteForceProtected avec failureFactor 30 et attente croissante jusqu'à 900 s (`deploy/keycloak/geostudio-realm.json:38`) ; limiteur Traefik sur la route Keycloak (`docker-compose.prod.yml:89`, `docker-compose.prod.yml:186`) |
+| V6.3.2 | partiel | Le realm geostudio ne contient aucun compte par défaut ; alice et bob ne vivent que dans `deploy/keycloak/geostudio-users-0.json:5`, monté en développement seulement (`deploy/keycloak/README.md:17`) ; le compte admin du realm master existe sans OTP imposé (REV-410) |
+| V6.3.3 | non conforme | OTP obligatoire seulement pour le rôle geostudio-admin (`deploy/keycloak/geostudio-realm.json:2290`, `scripts/lib/common.sh:221`) ; les autres comptes se connectent par mot de passe seul (REV-415) |
+| V6.3.4 | partiel | Le client admin-cli du realm geostudio autorise le ROPC (`deploy/keycloak/geostudio-realm.json:600`) sans la condition OTP admin ; le cœur refuse ces jetons faute d'audience geostudio-core (`core/app/auth/dependency.py:314`), mais la voie n'est pas documentée (REV-417) |
+| V6.4.1 | partiel | Mot de passe de l'admin Keycloak généré par CSPRNG (`scripts/lib/common.sh:124`, openssl rand) ; les jetons d'action émis par un admin vivent 12 h (`deploy/keycloak/geostudio-realm.json:24`) et rien n'impose un mot de passe initial temporaire (REV-416) |
+| V6.4.2 | conforme | Ni indice ni question secrète : aucune action requise ni authentificateur de ce type (`deploy/keycloak/geostudio-realm.json:2332`), Keycloak 26 n'en propose pas en natif |
+| V6.4.3 | partiel | Réinitialisation en libre-service désactivée (resetPasswordAllowed false, `deploy/keycloak/geostudio-realm.json:36`), faite par un admin ; si activée, le flux reset credentials garde l'OTP conditionnel (`deploy/keycloak/geostudio-realm.json:2107`) ; procédure admin non documentée (REV-416) |
+| V6.4.4 | non conforme | Aucune procédure documentée de preuve d'identité quand un utilisateur perd son OTP ; la remise à zéro se fait à la main par un admin (REV-416) |
+| V6.5.1 | conforme | Code TOTP utilisable une seule fois : otpPolicyCodeReusable false (`deploy/keycloak/geostudio-realm.json:433`) |
+| V6.5.2 | non applicable | Aucun code de secours (lookup secret) proposé : seul le TOTP existe (`deploy/keycloak/geostudio-realm.json:2332`, aucune action requise de codes de récupération) |
+| V6.5.3 | conforme | Graines TOTP générées par Keycloak avec un CSPRNG (comportement natif de Keycloak 26), politique totp configurée en `deploy/keycloak/geostudio-realm.json:427` |
+| V6.5.4 | non applicable | Ni code de secours ni code hors bande : aucun OTP par SMS ou courriel dans les flux (`deploy/keycloak/geostudio-realm.json:2274`) |
+| V6.5.5 | partiel | Période TOTP de 30 s (`deploy/keycloak/geostudio-realm.json:432`), mais otpPolicyLookAheadWindow 1 (`deploy/keycloak/geostudio-realm.json:431`) accepte les fenêtres voisines (REV-415) |
+| V6.6.1 | non applicable | Pas d'OTP par SMS ni par téléphone : seul auth-otp-form (TOTP) figure dans les flux (`deploy/keycloak/geostudio-realm.json:2290`) |
+| V6.6.2 | non applicable | Aucun mécanisme d'authentification hors bande, seul le TOTP est utilisé (`deploy/keycloak/geostudio-realm.json:427`) |
+| V6.6.3 | non applicable | Aucun code hors bande, seul le TOTP est utilisé (`deploy/keycloak/geostudio-realm.json:427`) |
+| V6.8.1 | non applicable | Un seul fournisseur d'identité sans courtage : identityProviders vide (`deploy/keycloak/geostudio-realm.json:1475`) et un seul émetteur accepté (`core/app/auth/dependency.py:315`) |
+| V6.8.2 | conforme | Jeton OIDC rejeté si signature absente ou invalide : clé JWKS puis jwt.decode RS256 (`core/app/auth/dependency.py:305`, `core/app/auth/dependency.py:310`) ; même contrôle pour MCP (`core/app/mcp/auth.py:36`) ; `core/tests/test_mcp_auth.py` |
+| V6.8.3 | non applicable | Pas de SAML : OIDC seulement, aucun fournisseur SAML (`deploy/keycloak/geostudio-realm.json:1475`) |
+| V6.8.4 | partiel | OTP admin imposé par le flux Keycloak (`deploy/keycloak/geostudio-realm.json:2274`) ; le cœur ne vérifie ni acr, ni amr, ni auth_time avant d'accorder les privilèges admin (`core/app/auth/dependency.py:310`) (REV-415) |
+
+## V7 — Session Management
+
+| Exigence | Statut | Preuve |
+|---|---|---|
+| V7.1.1 | non conforme | Délais réglés (ssoSessionIdleTimeout 1800 s, ssoSessionMaxLifespan 36000 s, `deploy/keycloak/geostudio-realm.json:10`) mais aucun document ne les justifie au regard de NIST SP 800-63B (REV-416) |
+| V7.1.2 | non conforme | Nombre de sessions simultanées par compte ni documenté ni limité (aucune limite de sessions dans les flux de `deploy/keycloak/geostudio-realm.json:2166`) (REV-416) |
+| V7.1.3 | partiel | `docs/securite/modele-de-menace.md:157` décrit Keycloak et la synchronisation des désactivations, pas la coordination des durées de vie (jeton d'accès 300 s, session SSO, renouvellement silencieux du shell) (REV-416) |
+| V7.2.1 | conforme | Le cœur vérifie chaque jeton côté serveur : signature JWKS, aud, iss (`core/app/auth/dependency.py:310`) ; clés d'API vérifiées par condensat en base (`core/app/apikeys/service.py:142`) |
+| V7.2.2 | conforme | Sessions portées par des jetons OIDC émis à chaque connexion (`core/app/auth/dependency.py:304`) ; les clés d'API (`core/app/apikeys/service.py:58`) sont des accès de service expirables et révocables, pas des sessions interactives |
+| V7.2.3 | conforme | Seul jeton de référence, la clé d'API : secrets.token_urlsafe(32), 256 bits (`core/app/apikeys/service.py:58`), préfixe unique (`core/app/apikeys/models.py:26`) |
+| V7.2.4 | conforme | Chaque connexion refait un échange de code et produit de nouveaux jetons (`shell/src/auth/OidcAuthProvider.tsx:110`, response_type code) ; Keycloak recrée la session SSO (comportement natif) ; la déconnexion purge le stockage en mémoire (`shell/src/auth/OidcAuthProvider.tsx:49`) |
+| V7.3.1 | partiel | Inactivité bornée à 1800 s par ssoSessionIdleTimeout (`deploy/keycloak/geostudio-realm.json:10`), jeton d'accès de 300 s ; aucune décision documentée ne justifie ces valeurs (REV-416) |
+| V7.3.2 | partiel | Durée absolue bornée à 36000 s par ssoSessionMaxLifespan (`deploy/keycloak/geostudio-realm.json:11`), mais les sessions hors ligne n'ont pas de durée maximale (`deploy/keycloak/geostudio-realm.json:15`) (REV-417) |
+| V7.4.1 | partiel | La déconnexion termine la session Keycloak (`shell/src/auth/OidcAuthProvider.tsx:51`, signoutRedirect) ; un jeton d'accès déjà émis reste accepté par le cœur jusqu'à son expiration (≤ 300 s), sans liste de révocation (`core/app/auth/dependency.py:310`) (REV-419) |
+| V7.4.2 | conforme | Compte désactivé refusé partout (`core/app/users/repository.py:114`), clés, liens et webhooks révoqués (`core/app/compliance/accounts.py:131`), désactivation ou suppression Keycloak synchronisée en ≤ ~60 s (`core/app/compliance/identity_sync.py:116`) ; `core/tests/test_account_disable.py` |
+| V7.4.3 | partiel | Après changement de mot de passe, Keycloak 26 propose de déconnecter les autres appareils (UPDATE_PASSWORD, `deploy/keycloak/geostudio-realm.json:2350`) ; rien n'est prouvé pour un changement d'OTP (REV-416) |
+| V7.4.4 | conforme | Bouton de déconnexion dans le menu de compte (`shell/src/shell/chrome/AccountMenu.tsx:37`) présent dans la barre supérieure de chaque page authentifiée (`shell/src/shell/chrome/TopBar.tsx:85`) |
+| V7.4.5 | conforme | Un administrateur GeoStudio désactive un compte, ce qui le coupe et révoque ses accès (`core/app/compliance/routes.py:103`) ; fin des sessions d'un ou de tous les utilisateurs depuis la console d'administration Keycloak (comportement natif, `docker-compose.prod.yml:86`) |
+| V7.5.1 | partiel | Nom d'utilisateur non modifiable (editUsernameAllowed false, `deploy/keycloak/geostudio-realm.json:37`) ; courriel et OTP modifiables dans la console de compte avec la seule ré-authentification par âge maximal de Keycloak, non réglée ni testée (REV-416) |
+| V7.5.2 | partiel | La console de compte (`deploy/keycloak/geostudio-realm.json:532`) liste et ferme les sessions, sans nouvelle authentification exigée ; le shell n'offre aucune vue des sessions (REV-416) |
+| V7.6.1 | partiel | Le shell renouvelle silencieusement ses jetons tant que la session Keycloak vit (`shell/src/auth/OidcAuthProvider.tsx:55`), bornée par `deploy/keycloak/geostudio-realm.json:11` ; comportement non documenté ni testé de bout en bout (REV-416) |
+| V7.6.2 | partiel | Le shell redirige automatiquement vers Keycloak (`shell/src/auth/RequireAuth.tsx:24`) : une session SSO existante crée une session applicative sans action de l'utilisateur, décision non documentée (REV-416) |
+
+## V8 — Authorization
+
+| Exigence | Statut | Preuve |
+|---|---|---|
+| V8.1.1 | partiel | `docs/guides/administration-et-roles.md:23` décrit la porte unique can() (privilège du rôle + propriétaire, partage, publication), règle écrite dans la docstring de `core/app/sharing/authorization.py:33` ; manque une matrice documentée « privilège par route » et la table complète de decide() (REV-424) |
+| V8.1.2 | partiel | `docs/guides/administration-et-roles.md:36` documente le masquage des champs en lecture par rôle ; la règle d'écriture (un PUT masqué conserve les champs sensibles, `core/app/features/routes.py:1225`) et le verdict data.view_sensitive (`core/app/collections/sensitive.py:4`) ne sont écrits que dans le code (REV-424) |
+| V8.2.1 | conforme | Contrôle côté serveur par require_privilege (`core/app/roles/guards.py:26`), 403 cataloguée ; tout privilège sans garde serveur doit figurer dans une liste justifiée (`core/app/roles/privileges.py:72`) ; `core/tests/test_roles_privileges.py` (test_every_privilege_is_enforced_server_side_or_declared_navigation_only_c01_010) |
+| V8.2.2 | conforme | Porte objet unique can() (`core/app/sharing/authorization.py:101`) : propriétaire, publication ou rôle de partage relu en base et filtré par tenant_id (`core/app/sharing/authorization.py:121`) ; collections via get_collection_for_read (`core/app/collections/routes.py:428`) ; `core/tests/test_sharing_decide.py` |
+| V8.2.3 | conforme | Champs sensibles retirés en base : rôle gis_rls_masked avec GRANT par colonne (`core/app/collections/ddl.py:96`) choisi par rls_scope (`core/app/features/rls.py:47`) ; en écriture, colonnes masquées ni validées ni écrites (`core/app/features/routes.py:1235`) ; `core/tests/test_features_masked_for_user.py` |
+| V8.3.1 | conforme | Toutes les décisions sont prises dans le cœur (`core/app/sharing/authorization.py:101`, `core/app/roles/guards.py:26`) ; le shell n'affiche que ce que le cœur autorise (`docs/guides/administration-et-roles.md:25`) |
+| V8.4.1 | partiel | Données de collection isolées par tenant en RLS (GUC app.tenant_id, `core/app/features/rls.py:48`), rôles de partage filtrés par tenant_id (`core/app/sharing/authorization.py:121`) ; tables de plateforme sans RLS (D1, instance dédiée par organisation), isolation applicative seulement (post-1.0) |
+
+## V9 — Self-contained Tokens
+
+| Exigence | Statut | Preuve |
+|---|---|---|
+| V9.1.1 | conforme | Signature vérifiée avant toute lecture des claims : OIDC (`core/app/auth/dependency.py:310`), MCP (`core/app/mcp/auth.py:36`), copilote (`core/app/copilot/mcp_token.py:65`), jeton d'export HMAC (`core/app/auth/export_tokens.py:82`) |
+| V9.1.2 | conforme | Liste d'algorithmes fixe par contexte : RS256 pour OIDC (`core/app/auth/dependency.py:313`, `core/app/mcp/auth.py:39`), HS256 à secret dédié pour l'export (`core/app/auth/export_tokens.py:83`) ; none jamais accepté |
+| V9.1.3 | conforme | URL JWKS issue de la configuration (émetteur ou CORE_OIDC_JWKS_URL, `core/app/auth/dependency.py:203`) via un client borné (`core/app/jwks.py:23`) ; les en-têtes jku, x5u et jwk ne sont jamais utilisés |
+| V9.2.1 | conforme | PyJWT vérifie exp et nbf par défaut (`core/app/auth/dependency.py:310`) ; le jeton d'export exige en plus exp et iat (`core/app/auth/export_tokens.py:83`) |
+| V9.2.2 | conforme | L'audience geostudio-core n'est posée que sur le jeton d'accès, pas sur l'ID Token (`deploy/keycloak/geostudio-realm.json:742`), donc le cœur rejette un ID Token (`core/app/auth/dependency.py:314`) ; le jeton d'export vérifie son typ (`core/app/auth/export_tokens.py:91`) |
+| V9.2.3 | conforme | aud comparé à CORE_OIDC_AUDIENCE obligatoire (`core/app/auth/dependency.py:314`, `core/app/settings.py:256`) et à geostudio-mcp pour /mcp (`core/app/mcp/auth.py:40`) ; `core/tests/test_mcp_auth.py` (test_keycloak_verifier_rejects_rest_api_audience) |
+| V9.2.4 | conforme | Même clé Keycloak pour tous les jetons mais audiences distinctes : geostudio-core (`deploy/keycloak/geostudio-realm.json:742`) ou geostudio-mcp (`deploy/keycloak/geostudio-realm.json:910`), séparées par le cœur (`core/app/mcp/auth.py:23`) |
+
+## V10 — OAuth and OIDC
+
+| Exigence | Statut | Preuve |
+|---|---|---|
+| V10.1.1 | partiel | Jeton gardé en mémoire (`shell/src/auth/OidcAuthProvider.tsx:91`) et envoyé à la seule origine du cœur (`shell/src/api/base.ts:43`) ; pas de backend-for-frontend, jetons d'accès et de rafraîchissement accessibles au JavaScript (post-1.0) |
+| V10.1.2 | conforme | PKCE et state générés par oidc-client-ts et conservés dans le sessionStorage de l'onglet (`shell/src/auth/OidcAuthProvider.tsx:94`), réponse sans state correspondant rejetée ; flux code (`shell/src/auth/OidcAuthProvider.tsx:110`) |
+| V10.2.1 | conforme | PKCE S256 exigé côté serveur pour geostudio-shell (`deploy/keycloak/geostudio-realm.json:726`), state vérifié par le client (`shell/src/auth/OidcAuthProvider.tsx:94`) |
+| V10.2.2 | non applicable | Le shell ne parle qu'à un seul serveur d'autorisation, son authority configurée (`shell/src/auth/OidcAuthProvider.tsx:100`) ; aucun fournisseur tiers |
+| V10.3.1 | conforme | Le cœur vérifie l'audience du jeton d'accès (`core/app/auth/dependency.py:314`, `core/app/mcp/auth.py:40`) |
+| V10.3.2 | conforme | Scope délégué mcp:write exigé pour chaque outil d'écriture MCP (`core/app/mcp/tools/harness.py:71`) ; décisions REST fondées sur sub résolu vers le rôle en base (`core/app/auth/dependency.py:326`) |
+| V10.3.3 | conforme | Utilisateur identifié par sub (`core/app/auth/dependency.py:329`) sous un émetteur unique vérifié (`core/app/auth/dependency.py:315`), recherché par couple tenant et oidc_sub (`core/app/users/repository.py:57`) |
+| V10.3.4 | partiel | OTP admin exigé indirectement par le flux Keycloak, sans vérification de acr, amr ni auth_time dans le jeton (`core/app/auth/dependency.py:310`) (REV-415) |
+| V10.4.1 | partiel | Redirections du shell avec joker (localhost:8300/*, `deploy/keycloak/geostudio-realm.json:708` ; https://HOST/* en production, `scripts/install.sh:757`) : pas de comparaison exacte des URI (REV-417) |
+| V10.4.2 | partiel | Keycloak n'accepte un code d'autorisation qu'une fois (comportement natif) mais ne révoque pas les jetons déjà émis quand un code est rejoué ; aucun réglage dans `deploy/keycloak/geostudio-realm.json:21` (post-1.0) |
+| V10.4.3 | conforme | Code d'autorisation valable 60 s : accessCodeLifespan 60 (`deploy/keycloak/geostudio-realm.json:21`) |
+| V10.4.4 | partiel | geostudio-shell n'autorise que le flux code, sans implicite ni ROPC (`deploy/keycloak/geostudio-realm.json:718`), mais le client public admin-cli du realm geostudio garde le ROPC (`deploy/keycloak/geostudio-realm.json:600`) (REV-417) |
+| V10.4.5 | non conforme | Pas de rotation des jetons de rafraîchissement (revokeRefreshToken false, `deploy/keycloak/geostudio-realm.json:6`) ni de DPoP pour le client public geostudio-shell (REV-417) |
+| V10.4.6 | partiel | PKCE S256 exigé pour geostudio-shell (`deploy/keycloak/geostudio-realm.json:726`) ; aucune politique cliente n'impose PKCE aux clients MCP enregistrés dynamiquement (`deploy/keycloak/geostudio-realm.json:2453`) (REV-411) |
+| V10.4.7 | partiel | Enregistrement dynamique anonyme encadré par Trusted Hosts (`deploy/keycloak/geostudio-realm.json:1482`), Consent Required et Max Clients ; hôtes acceptés sans jeton initial ni avertissement de client non vérifié (REV-411) |
+| V10.4.8 | partiel | Jetons de rafraîchissement de session bornés par ssoSessionMaxLifespan (`deploy/keycloak/geostudio-realm.json:11`), mais sessions hors ligne sans expiration absolue (`deploy/keycloak/geostudio-realm.json:15`) et offline_access en scope optionnel du shell (REV-417) |
+| V10.4.9 | conforme | Console de compte Keycloak active (`deploy/keycloak/geostudio-realm.json:532`) et exposée sous /auth (`docker-compose.prod.yml:86`) : l'utilisateur y ferme ses sessions et révoque l'accès d'une application (comportement natif de Keycloak 26) |
+| V10.4.10 | conforme | Le client confidentiel geostudio-identity-sync s'authentifie par secret à l'endpoint de jeton (`core/app/compliance/identity_sync.py:45`), créé confidentiel (`scripts/lib/common.sh:284`) |
+| V10.4.11 | partiel | geostudio-shell a fullScopeAllowed true (`deploy/keycloak/geostudio-realm.json:732`) : tous les rôles du realm vont dans le jeton ; scopes optionnels address, phone et microprofile-jwt inutiles (REV-417) |
+| V10.5.1 | partiel | Le shell n'envoie pas de nonce (`shell/src/auth/OidcAuthProvider.tsx:98`) ; seuls PKCE et state protègent du rejeu de l'ID Token (REV-418) |
+| V10.5.2 | conforme | Le shell identifie l'utilisateur par le sub du profil (`shell/src/auth/OidcAuthProvider.tsx:20`), le cœur par sub (`core/app/auth/dependency.py:329`) |
+| V10.5.3 | partiel | authority préconfigurée (`shell/src/auth/OidcAuthProvider.tsx:100`) mais oidc-client-ts ne compare pas l'issuer des métadonnées ; le cœur vérifie iss (`core/app/auth/dependency.py:315`) (REV-418) |
+| V10.5.4 | partiel | Le shell ne vérifie pas que l'aud de l'ID Token vaut client_id (oidc-client-ts ne contrôle que sub et nonce) ; l'ID Token ne sert qu'à l'affichage (`shell/src/auth/OidcAuthProvider.tsx:42`) (REV-418) |
+| V10.5.5 | non applicable | Pas de déconnexion back-channel OIDC côté RP : aucune URL backchannel.logout.url sur geostudio-shell (`deploy/keycloak/geostudio-realm.json:725`) ni dans le cœur |
+| V10.6.1 | conforme | Flux implicite désactivé (implicitFlowEnabled false, `deploy/keycloak/geostudio-realm.json:719`), le shell n'utilise que response_type code (`shell/src/auth/OidcAuthProvider.tsx:110`) |
+| V10.6.2 | conforme | oidc-client-ts envoie id_token_hint à signoutRedirect (`shell/src/auth/OidcAuthProvider.tsx:51`), redirections après déconnexion listées (`deploy/keycloak/geostudio-realm.json:729`) ; sans indice, Keycloak 26 demande confirmation |
+| V10.7.1 | partiel | Consentement imposé aux clients enregistrés dynamiquement (`deploy/keycloak/geostudio-realm.json:1514`), pas au client de première partie geostudio-shell ; hôtes de confiance larges (REV-411) |
+| V10.7.2 | conforme | L'écran de consentement explique le scope d'écriture (« Écrire dans GeoStudio en votre nom… », `deploy/keycloak/geostudio-realm.json:925`), Keycloak affiche le client concerné |
+| V10.7.3 | conforme | Console de compte active (`deploy/keycloak/geostudio-realm.json:532`) et exposée (`docker-compose.prod.yml:86`) : voir et retirer les accès accordés aux applications (comportement natif de Keycloak 26) |
+
+## V11 — Cryptography
+
+| Exigence | Statut | Preuve |
+|---|---|---|
+| V11.1.1 | partiel | Seule la clé maître AES-GCM a une procédure de rotation (`core/app/secrets/rotation.py:28`, `docs/runbooks/2026-09-06-rotation-cle-secrets.md`) ; aucune politique de cycle de vie (NIST SP 800-57) pour les secrets HMAC (liens de partage, export, admin), les clés des webhooks et les clés Keycloak (REV-420) |
+| V11.1.2 | non conforme | Aucun inventaire cryptographique dans docs/ ni dans SECURITY.md ; algorithmes et clés dispersés dans le code (crypto.py, share_links.py, admin_tools/tokens.py) (REV-420) |
+| V11.2.1 | conforme | Primitives issues de bibliothèques éprouvées : AESGCM de cryptography (`core/app/secrets/crypto.py:13`), hmac et hashlib de la bibliothèque standard (`core/app/webhook_signing.py:15`), PyJWT (`core/app/auth/dependency.py:313`) ; aucune implémentation maison |
+| V11.2.2 | partiel | Clé maître remplaçable avec rechiffrement (`core/app/secrets/rotation.py:28`) ; ni algorithme ni identifiant de clé stockés avec le chiffré (`core/app/secrets/crypto.py:44`), secrets HS256 sans kid, signature des webhooks figée en SHA-256 (REV-420) |
+| V11.2.3 | partiel | AES-256 (`core/app/secrets/crypto.py:18`), HMAC-SHA256 et secrets aléatoires côté cœur ; le fournisseur rsa-generated du realm n'a pas de keySize (`deploy/keycloak/geostudio-realm.json:1593`) : RSA 2048 par défaut, ~112 bits de sécurité (REV-421) |
+| V11.3.1 | conforme | Ni ECB, ni CBC, ni PKCS#1 v1.5, ni DES dans core/app et shell/src ; chiffrement AES-GCM (`core/app/secrets/crypto.py:48`), clé de chiffrement du realm en RSA-OAEP (`deploy/keycloak/geostudio-realm.json:1611`) |
+| V11.3.2 | conforme | Seul AES-256-GCM est utilisé pour le chiffrement applicatif, nonce aléatoire de 96 bits (`core/app/secrets/crypto.py:46`, `core/app/secrets/crypto.py:48`) |
+| V11.3.3 | conforme | Chiffrement authentifié GCM : tout chiffré modifié est refusé au déchiffrement (`core/app/secrets/crypto.py:54`) |
+| V11.4.1 | conforme | SHA-256 et HMAC-SHA256 pour jetons, signatures et dérivations (`core/app/apikeys/service.py:38`, `core/app/webhook_signing.py:15`, `core/app/collect/pow.py:33`) ; SHA-1 seulement pour nommer des fichiers ou des vues, sans usage cryptographique (`core/app/pipelines/checkpoints.py:144`) ; pas de MD5 |
+| V11.4.2 | conforme | Aucun mot de passe stocké par le cœur : délégués à Keycloak 26 (`docker-compose.yml:1076`) ; le realm ne surcharge pas l'algorithme de hachage (`deploy/keycloak/geostudio-realm.json:2456`), comportement natif de Keycloak 26 |
+| V11.4.3 | conforme | SHA-256 pour la chaîne d'audit (`core/app/audit/chain.py:56`), HMAC-SHA256 pour les webhooks (`core/app/webhook_signing.py:20`), SHA-256 pour l'empreinte des jetons (`core/app/pipelines/service.py:249`) |
+| V11.4.4 | non applicable | Aucune clé n'est dérivée d'un mot de passe : la clé maître est tirée au hasard (openssl rand, `scripts/bootstrap-env.sh:32`) et les sous-clés sont dérivées par HMAC (`core/app/copilot/confirm_token.py:28`) |
+| V11.5.1 | conforme | Jetons secrets par secrets.token_urlsafe(32), 256 bits : clés d'API (`core/app/apikeys/service.py:58`), jetons de pipeline (`core/app/pipelines/service.py:263`), jetons de collecte (`core/app/public_submit/service.py:137`) ; nonce os.urandom (`core/app/secrets/crypto.py:46`) ; les UUID ne sont que des identifiants protégés par can() |
+| V11.6.1 | partiel | Le cœur n'accepte que RS256 (`core/app/auth/dependency.py:313`) ; clé de signature générée par Keycloak sans taille explicite (`deploy/keycloak/geostudio-realm.json:1593`), RSA 2048 par défaut (REV-421) |
+
+## V12 — Secure Communication
+
+| Exigence | Statut | Preuve |
+|---|---|---|
+| V12.1.1 | partiel | En mode acme, TLS sur les valeurs par défaut de Traefik v3 (`deploy/ingress/acme.yml:21`) sans tls.options fixant une version minimale ; en modes proxy, tailscale et Helm, TLS délégué hors du dépôt (`deploy/ingress/proxy.yml:16`, `deploy/helm/geostudio/templates/ingress.yaml:16`) (REV-430) |
+| V12.1.2 | partiel | Aucune liste de suites configurée, celles par défaut de Go et Traefik s'appliquent (`deploy/ingress/acme.yml:21`) ; préférence ni explicite ni testée (REV-430) |
+| V12.1.3 | non applicable | Pas d'authentification par certificat client mTLS : OIDC Bearer ou clé d'API seulement (`core/app/main.py:221`) |
+| V12.2.1 | conforme | En mode acme, entrée publique :443 en TLS (`deploy/ingress/acme.yml:20`) ; en mode tailscale, TLS terminé au bord du tunnel (`deploy/ingress/tailscale.yml:1`) ; realm en sslRequired external (`deploy/keycloak/geostudio-realm.json:29`) |
+| V12.2.2 | conforme | Certificats Let's Encrypt via ACME (`deploy/ingress/acme.yml:26`, `deploy/ingress/acme.yml:28`), reconnus publiquement ; le mode proxy délègue à l'opérateur (`deploy/ingress/proxy.yml:1`) |
+| V12.3.1 | partiel | SMTP sortant en TLS (`core/app/secrets/smtp_send.py:30`) ; connexions internes en clair : Postgres sans sslmode (`docker-compose.yml:245`), S3 en http (`docker-compose.yml:438`), JWKS en HTTP (`docker-compose.prod.yml:137`) ; la garde d'egress laisse passer http (`core/app/egress_guard.py:58`) (post-1.0) |
+| V12.3.2 | conforme | Aucun verify=False ni CERT_NONE dans core/app ; SMTP par ssl.create_default_context (`core/app/secrets/smtp_send.py:22`) ; l'épinglage d'IP garde le SNI et la vérification du certificat par nom d'hôte (`core/app/net_pin.py:114`) |
+| V12.3.3 | non conforme | Services HTTP internes en clair : JWKS Keycloak (`docker-compose.prod.yml:137`), MinIO (`docker-compose.yml:438`), forwardAuth vers core:8200 (`docker-compose.prod.yml:190`) ; seul le réseau Docker protège (post-1.0) |
+| V12.3.4 | non conforme | Aucun TLS entre services internes, donc ni CA interne ni certificats de confiance (post-1.0) |
+
+## V13 — Configuration
+
+| Exigence | Statut | Preuve |
+|---|---|---|
+| V13.1.1 | partiel | Frontières F1 à F9 listées (`docs/securite/modele-de-menace.md:30`), dont l'egress vers connecteurs, LLM et SMTP (`docs/securite/modele-de-menace.md:38`) ; pas d'inventaire complet des flux (géocodage, `core/app/settings.py:143`, ACME, Tailscale, OTel, URL fournies par l'utilisateur) (REV-435) |
+| V13.2.1 | non conforme | Services authentifiés par mots de passe statiques : un rôle Postgres par service (`docker-compose.yml:245`, `docker-compose.yml:900`), compte root MinIO partagé par cœur, worker et CDC (`docker-compose.yml:456`) ; ni jetons courts ni certificats (post-1.0) |
+| V13.2.2 | partiel | Rôles Postgres au moindre privilège (`core/scripts/db_roles.py:38`, `core/tests/test_db_roles_runtime.py`), accès Docker via un proxy limité aux conteneurs (`docker-compose.prod.yml:320`) ; cœur et workers sur le compte root MinIO (`docker-compose.yml:456`) (REV-434) |
+| V13.2.3 | conforme | `scripts/bootstrap-env.sh:20` génère tous les mots de passe de service au hasard ; hors développement, démarrage refusé si une valeur d'exemple subsiste (`core/app/settings.py:282`) |
+| V13.2.4 | partiel | La garde d'egress bloque les cibles internes (`core/app/egress_guard.py:73`) et offre une allowlist par domaine (`core/app/egress_guard.py:76`), vide par défaut donc tout hôte public autorisé (`core/app/settings.py:213`, `core/app/settings.py:221`) (REV-433) |
+| V13.2.5 | partiel | Allowlist vide = aucun filtrage par hôte (`core/app/egress_guard.py:77`) ; aucune règle d'egress réseau dans le compose ni le Helm (REV-433) |
+| V13.3.1 | partiel | Secrets des connecteurs dans un coffre AES-256-GCM avec rotation (`core/app/secrets/crypto.py:44`, `core/app/secrets/rotation.py:28`) ; secrets du backend (Postgres, MinIO, clé maître, HMAC) en clair dans .env (`scripts/bootstrap-env.sh:20`), sans gestionnaire de secrets (post-1.0) |
+| V13.3.2 | partiel | Routes du coffre gardées par privilège (`core/app/secrets/routes.py:50`) ; chaque conteneur applicatif reçoit les identifiants root MinIO (`docker-compose.yml:456`) et .env n'est pas restreint en chmod 600 (`scripts/bootstrap-env.sh:10`) (REV-434) |
+| V13.4.1 | conforme | Image du shell construite depuis shell/ avec seulement dist copié (`shell/Dockerfile:22`), image du cœur avec seulement app et alembic (`core/Dockerfile:67`) ; .git exclu du contexte de build (.dockerignore racine, ligne 6) ; nginx ne sert que ce répertoire (`shell/nginx.conf:77`) |
+| V13.4.2 | conforme | FastAPI sans debug (`core/app/main.py:290`), uvicorn sans reload (`core/Dockerfile:91`), Keycloak en mode start en production (`docker-compose.prod.yml:80`), mode mock refusé hors développement (`core/app/auth/dependency.py:38`) |
+| V13.4.3 | conforme | Pas d'autoindex dans nginx, try_files vers index.html ou 404 (`shell/nginx.conf:77`, `shell/nginx.conf:35`) ; StaticFiles du mini-serveur d'export sans listage (`core/app/appexport/miniserver/main.py:195`) |
+| V13.4.4 | partiel | Aucun rejet explicite de TRACE dans Traefik ni nginx (`shell/nginx.conf:74`) ; le cœur répond 405 ou 404 faute de route TRACE ; non testé sur la stack réelle (REV-432) |
+| V13.4.5 | partiel | Grafana derrière la passerelle admin-auth (`docker-compose.prod.yml:125`), API Traefik non activée (`docker-compose.prod.yml:312`), pas de /metrics dans le cœur ; /docs et /openapi.json exposés sans décision écrite (`core/app/main.py:331`) (REV-448) ; console /auth/admin exposée (REV-410) |
+
+## V14 — Data Protection
+
+| Exigence | Statut | Preuve |
+|---|---|---|
+| V14.1.1 | partiel | Seule classification : champs sensibles par collection (`core/app/collections/models.py:66`, masquage en `core/app/features/rls.py:14`) ; aucun document ne classe toutes les données traitées (jetons, charge des JWT, audit, saisies hors ligne, secrets) (REV-435) |
+| V14.1.2 | non conforme | Aucune exigence de protection documentée par niveau de sensibilité (chiffrement, rétention, journalisation) (REV-435) |
+| V14.2.1 | partiel | Jetons OIDC et clés d'API dans l'en-tête Authorization (`core/app/auth/dependency.py:239`), SSE par fetch avec en-tête (`shell/src/api/domains/notifications.ts:55`) ; jeton de lancement admin dans la query _at (`core/app/admin_tools/routes.py:61`), jetons de partage et de collecte dans le chemin (`core/app/items/routes.py:351`, `core/app/public_submit/routes.py:79`) (REV-438) |
+| V14.2.2 | conforme | Aucun cache dans Traefik ; réponses dépendant de l'identité en private avec Vary Authorization (`core/app/features/tiles.py:481`, `core/app/features/tiles.py:489`) ; WMS authentifié en private, no-cache (`core/app/ows/wms_routes.py:190`) |
+| V14.2.3 | conforme | Aucun traceur tiers : le shell ne charge que sa configuration et son module (`shell/index.html:13`) ; connect-src limité à 'self' et à l'allowlist calculée (`core/app/security/traefik_render.py:50`) ; fournisseur LLM choisi par l'opérateur et gardé par l'egress (`core/app/settings.py:132`) |
+| V14.2.4 | partiel | Masquage de colonnes (`core/app/features/rls.py:14`), coffre AES-GCM (`core/app/secrets/crypto.py:44`), purge de tenant (`core/app/compliance/purge.py:198`) ; sans exigences documentées par niveau (V14.1.2), leur conformité n'est pas vérifiable (REV-435) |
+| V14.3.1 | partiel | À la déconnexion, seuls les historiques SQL et copilote sont purgés (`shell/src/auth/OidcAuthProvider.tsx:50`), jetons en mémoire (`shell/src/auth/OidcAuthProvider.tsx:91`) ; purgeKits n'a aucun appelant (`shell/src/offline/outbox.ts:235`), éléments récents conservés (`shell/src/shell/recentItems.ts:30`), pas de Clear-Site-Data (REV-436) |
+| V14.3.2 | partiel | no-store seulement à la création d'une clé d'API (`core/app/apikeys/routes.py:78`) et sur la soumission publique (`core/app/public_submit/routes.py:255`) ; la plupart des réponses JSON authentifiées sans Cache-Control, pièces jointes en private max-age 3600 (`core/app/attachments/routes.py:454`) (REV-437) |
+| V14.3.3 | partiel | Jetons OIDC en mémoire (`shell/src/auth/OidcAuthProvider.tsx:132`) ; localStorage garde l'historique SQL et du copilote (`shell/src/lib/sqlLabHistory.ts:30`, `shell/src/lib/copilotHistory.ts:37`), IndexedDB les saisies de terrain et les kits (`shell/src/offline/db.ts:7`) (REV-436) |
+
+## V15 — Secure Coding and Architecture
+
+| Exigence | Statut | Preuve |
+|---|---|---|
+| V15.1.1 | non conforme | `SECURITY.md:42` ne promet qu'un correctif « best-effort » sans délai : aucun délai de correction par sévérité pour les composants tiers ni pour les mises à jour (REV-422) |
+| V15.1.2 | conforme | SBOM CycloneDX par image généré et attesté (`.github/workflows/_build-and-push.yml:214`, `.github/workflows/_build-and-push.yml:222`), release en échec s'il en manque un (`.github/workflows/release.yml:388`) ; dépendances figées par uv.lock (`core/Dockerfile:50`) et suivies par Dependabot (`.github/dependabot.yml:16`) |
+| V15.1.3 | partiel | Le modèle de menace liste des DoS par surface (rendu WMS, recherches coûteuses, statement_timeout : `docs/securite/modele-de-menace.md:101`, `docs/securite/modele-de-menace.md:175`) ; aucun inventaire des fonctions coûteuses avec leurs budgets de temps (export, agrégats, SQL Lab, pipelines) (REV-423) |
+| V15.2.1 | partiel | pip-audit strict avec exceptions commentées (`.github/workflows/ci.yml:312`), Trivy bloquant sur les CRITICAL corrigeables (`.github/workflows/_build-and-push.yml:182`) ; sans délais documentés (V15.1.1), leur respect n'est pas vérifiable (REV-422) |
+| V15.2.2 | conforme | statement_timeout et délai de transaction inactive de l'API (`core/app/main.py:263`), plafond par requête sous RLS (`core/app/features/rls.py:61`), mémoire et threads DuckDB bornés (`core/app/analytics/duckdb_conn.py:50`), file d'agrégats saturée en 429 (`core/app/main.py:392`), limiteur par groupe de routes (`core/app/main.py:495`) |
+| V15.2.3 | partiel | Tests exclus de l'image (`core/.dockerignore:1`), dépendances sans le groupe dev (`core/Dockerfile:50`), scripts copiés sur liste blanche (`core/Dockerfile:70`), mode mock refusé hors développement (`core/app/auth/dependency.py:38`) ; Swagger /docs reste exposé en production (`core/app/main.py:331`) sans décision écrite (REV-448) |
+| V15.3.1 | conforme | Réponses construites par des modèles explicites, par exemple ItemRead (`core/app/items/schemas.py:28`) ; colonnes sensibles retirées pour un lecteur masqué (`core/app/features/routes.py:302`) |
+| V15.3.2 | conforme | Redirections désactivées sur les appels sortants : webhooks (`core/app/webhooks/delivery.py:61`), alertes (`core/app/alerts/notify.py:83`), routage (`core/app/routing/client.py:102`) ; suivi seulement à la demande dans httpCall, via une session gardée (`core/app/pipelines/http_call_runtime.py:211`), chaque saut repassant par la garde (`core/app/harvest/egress.py:10`) |
+| V15.3.3 | conforme | Un schéma pydantic par action sans champ propriétaire ni tenant, par exemple ItemUpdatePatch (`core/app/items/schemas.py:81`) ; écritures d'entités validées contre les colonnes introspectées (`core/app/features/routes.py:1235`) ; extra forbid sur les schémas de collection (`core/app/collections/schemas.py:84`) |
+| V15.3.4 | conforme | X-Forwarded-For honoré seulement depuis les proxys de confiance (`core/app/main.py:761`, défaut loopback et RFC 1918 dans `core/app/settings.py:73`), IP ainsi obtenue utilisée par le limiteur (`core/app/main.py:505`) |
+| V15.3.5 | conforme | Entrées validées par pydantic, mypy strict sur les modules sensibles (`.github/workflows/ci.yml:165`), comparaisons à temps constant (`core/app/apikeys/service.py:152`), TypeScript strict (`shell/tsconfig.json:14`) |
+| V15.3.6 | partiel | Object.hasOwn pour les clés i18n (`shell/src/i18n/index.ts:121`) ; deepMerge fusionne le JSON advancedOption sans filtrer __proto__ (`shell/src/builder/widgets/chartOption.ts:35`) : pas de pollution globale (objet recopié) mais ni garde explicite ni règle de lint (REV-427) |
+| V15.3.7 | conforme | FastAPI déclare la source de chaque paramètre (Header, Query, corps typé) sans les mélanger, par exemple if_match en en-tête et payload en corps (`core/app/features/routes.py:1180`) |
+
+## V16 — Security Logging and Error Handling
+
+| Exigence | Statut | Preuve |
+|---|---|---|
+| V16.1.1 | non conforme | Aucun inventaire de journalisation (couches, événements, format, stockage, accès, rétention) ; seule la rétention de l'audit est réglable (`core/app/audit/retention.py:22`) (REV-425) |
+| V16.2.1 | partiel | audit_log porte qui, quoi et quand (`core/app/audit/models.py:28`, `core/app/audit/models.py:35`), logs JSON avec request_id et trace_id (`core/app/observability.py:105`) ; audit_log sans IP source ni request_id de corrélation (REV-426) |
+| V16.2.2 | partiel | audit_log horodaté en UTC (`core/app/audit/models.py:12`) ; logs JSON en heure locale sans fuseau (`core/app/observability.py:101`) ; rien sur la synchronisation d'horloge (REV-425) |
+| V16.2.3 | partiel | Destinations : stdout (`core/app/observability.py:186`), OTLP (`core/app/observability.py:162`), audit_log et seau S3 de conformité (`core/app/audit/store.py:65`) ; aucune n'est consignée dans un inventaire (REV-425) |
+| V16.2.4 | conforme | Une ligne JSON par log avec trace et requête (`core/app/observability.py:94`), export OTLP vers Loki (`core/app/observability.py:152`) |
+| V16.2.5 | partiel | Entrées soumises non renvoyées dans les erreurs de validation (`core/app/main.py:346`), DataError journalisée par son type seul (`core/app/main.py:388`), seule l'empreinte des jetons est conservée (`core/app/apikeys/service.py:65`) ; aucune politique par niveau de protection (REV-425) |
+| V16.3.1 | non conforme | Événements Keycloak désactivés (eventsEnabled et adminEventsEnabled false, `deploy/keycloak/geostudio-realm.json:1468`) ; les 401 du cœur ne sont pas journalisés (`core/app/auth/dependency.py:322`) (REV-426) |
+| V16.3.2 | partiel | Refus MCP audités (`core/app/mcp/tools/harness.py:131`) ; les 403 REST (`core/app/roles/guards.py:28`) ne laissent qu'une ligne de journal d'accès sans acteur (REV-426) |
+| V16.3.3 | partiel | Écritures métier auditées (`core/app/audit/writer.py:8`) ; aucune liste documentée d'événements de sécurité, tentatives de contournement non journalisées (429 du limiteur, `core/app/main.py:515`) (REV-426) |
+| V16.3.4 | partiel | Exceptions imprévues journalisées (`core/app/main.py:432`, `core/app/webhooks/delivery.py:106`) ; refus de la garde d'egress et échecs TLS sortants non journalisés (`core/app/harvest/egress.py:20`) (REV-426) |
+| V16.4.1 | conforme | json.dumps échappe sauts de ligne et caractères de contrôle des messages (`core/app/observability.py:111`), request_id amont filtré par regex (`core/app/observability.py:35`) |
+| V16.4.2 | partiel | audit_log append-only par trigger (`core/alembic/versions/0120_audit_log_append_only_chain.py:37`) et chaîné (`core/app/audit/chain.py:59`) ; app.audit_maintenance positionnable par le runtime (`core/app/audit/chain.py:34`) (REV-412) |
+| V16.4.3 | partiel | Export OTLP disponible (`core/app/observability.py:162`) mais le collecteur otel-lgtm fourni tourne dans la même stack (`docker-compose.yml:960`) ; audit dans la même base et archives dans le MinIO de l'instance (post-1.0) |
+| V16.5.1 | conforme | Gestionnaire global : 500 RFC 7807 générique avec seulement requestId, sans pile d'appel (`core/app/main.py:428`) ; erreurs de validation sans l'entrée soumise (`core/app/main.py:346`) ; `core/tests/test_error_codes.py` |
+| V16.5.2 | conforme | Dégradation contrôlée : TiTiler injoignable donne une 502 cataloguée (`core/app/raster/routes.py:307`), webhook désactivé après N échecs (`core/app/webhooks/delivery.py:173`) |
+| V16.5.3 | conforme | Rollback complet de la transaction sur toute exception (`core/app/db.py:242`), un RESET ROLE en échec remonte au lieu de laisser la session sous RLS (`core/app/features/rls.py:81`), gardes levées avant toute action (`core/app/roles/guards.py:27`) |
+
+## V17 — WebRTC
+
+| Exigence | Statut | Preuve |
+|---|---|---|
+| V17.1.1 | non applicable | Pas de WebRTC ni de serveur TURN : aucun RTCPeerConnection dans le shell, aucun service TURN dans le compose |
+| V17.2.1 | non applicable | Pas de WebRTC, donc pas de certificat DTLS ni de serveur média dans le compose |
+| V17.2.2 | non applicable | Pas de WebRTC, donc pas de DTLS-SRTP ni de serveur média dans le compose |
+| V17.2.3 | non applicable | Pas de WebRTC, donc pas de SRTP ni de serveur média dans le compose |
+| V17.2.4 | non applicable | Pas de WebRTC, donc pas de flux SRTP ni de serveur média dans le compose |
+| V17.3.1 | non applicable | Pas de serveur de signalisation WebRTC : l'API est en HTTP et SSE, sans WebSocket |
+| V17.3.2 | non applicable | Pas de serveur de signalisation WebRTC : l'API est en HTTP et SSE, sans WebSocket |
+
+## Décompte
+
+| Statut | Exigences |
+|---|---|
+| conforme | 109 |
+| partiel | 91 |
+| non conforme | 21 |
+| non applicable | 32 |
+| total | 253 |
