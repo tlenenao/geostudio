@@ -711,13 +711,7 @@ def _aggregate(
 # elles sont masquées du catalogue et refusées à l'écriture et à l'exécution.
 EXPERIMENTAL_OPS: frozenset[str] = frozenset(
     {
-        # messagerie, FTP : tous gradués (DATA-08)
-        # services géospatiaux tiers (OGC, STAC, tuiles) ; routage/géocodage gradués (DATA-07)
-        "reader.wms",
-        "reader.wcs",
-        "reader.wfs",
-        "transform.imageFetch",
-        "transform.webMapTiler",
+        # messagerie, FTP, OGC (WMS/WCS/WFS, imageFetch, webMapTiler) : tous gradués (DATA-08)
     }
 )
 

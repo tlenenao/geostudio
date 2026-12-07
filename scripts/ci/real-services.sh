@@ -115,7 +115,22 @@ up_mail_ftp() {
   wait_for "FTPS" 90 bash -c "exec 3<>/dev/tcp/localhost/21"
 }
 # shellcheck disable=SC2329
-up_ogc() { echo "famille ogc : remplie par la tâche 9" >&2; return 1; }
+up_ogc() {
+  # GeoServer (données de démonstration topp:states, nurc:Arc_Sample) + MinIO construit depuis les
+  # sources AGPL (deploy/minio) : la publication d'un raster (imageFetch → webMapTiler) exige S3.
+  # Tag GeoServer vérifié au registre le 2026-12-07.
+  local root
+  root="$(git rev-parse --show-toplevel)"
+  docker run -d --name "$PREFIX-ogc-geoserver" -p 8080:8080 \
+    -e SKIP_DEMO_DATA=false -e CORS_ENABLED=false docker.osgeo.org/geoserver:2.26.2 >/dev/null
+  if ! docker image inspect geostudio-minio-ci:latest >/dev/null 2>&1; then
+    docker build -t geostudio-minio-ci:latest "$root/deploy/minio" >/dev/null
+  fi
+  docker run -d --name "$PREFIX-ogc-minio" -p 9000:9000 -e MINIO_ROOT_USER=ci-minio-user \
+    -e MINIO_ROOT_PASSWORD=ci-minio-password geostudio-minio-ci:latest server /data >/dev/null
+  wait_for "MinIO" 60 curl -fs http://localhost:9000/minio/health/live
+  wait_for "GeoServer" 300 curl -fs "http://localhost:8080/geoserver/ows?service=WFS&request=GetCapabilities"
+}
 
 env_of() {
   case "$1" in
@@ -123,7 +138,7 @@ env_of() {
     sql) echo "export CORE_TEST_MSSQL_URL='mssql+pymssql://sa:GsReal_Test-2026@localhost:1433/master' CORE_TEST_ORACLE_URL='oracle+oracledb://gs:gs@localhost:1521/?service_name=FREEPDB1'" ;;
     nosql-mq) echo "export CORE_TEST_MONGODB_URL='mongodb://gs:gs@localhost:27017/?authSource=admin' CORE_TEST_RABBITMQ_URL='amqps://gs:gs@localhost:5671/'" ;;
     mail-ftp) echo "export CORE_TEST_MAILPIT_URL=smtp://localhost:1025 CORE_TEST_FTPS_URL=ftps://gs:gs@localhost:21" ;;
-    ogc) ;;
+    ogc) echo "export CORE_TEST_GEOSERVER_URL=http://localhost:8080/geoserver CORE_TEST_S3_ENDPOINT=http://localhost:9000 CORE_TEST_S3_KEY=ci-minio-user CORE_TEST_S3_SECRET=ci-minio-password S3_ENDPOINT_URL=http://localhost:9000 S3_ACCESS_KEY=ci-minio-user S3_SECRET_KEY=ci-minio-password" ;;
     *) echo "famille inconnue : $1" >&2; return 2 ;;
   esac
   echo "export SSL_CERT_FILE=$DIR/bundle.pem REQUESTS_CA_BUNDLE=$DIR/bundle.pem"

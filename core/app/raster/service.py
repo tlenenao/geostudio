@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from typing import Any
 
 import rasterio
+from rasterio.session import AWSSession
 from sqlalchemy.orm import Session
 
 from app.collections.models import Collection
@@ -26,12 +27,17 @@ def raster_bucket() -> str:
 def open_asset(asset: RasterAsset, *, bucket: str | None = None) -> Iterator[Any]:
     """Ouvre le COG du raster via /vsis3/ (GDAL) avec les identifiants S3 du cœur."""
     endpoint = get_settings().required("s3_endpoint_url")
+    # rasterio >= 1.5 refuse AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY en options brutes (EnvError,
+    # trouvé par le rejeu MinIO réel, DATA-08) : les identifiants passent par une AWSSession.
+    session = AWSSession(
+        aws_access_key_id=get_settings().required("s3_access_key"),
+        aws_secret_access_key=get_settings().required("s3_secret_key"),
+    )
     with rasterio.Env(
+        session,
         AWS_S3_ENDPOINT=endpoint.split("://", 1)[-1].rstrip("/"),
         AWS_HTTPS="YES" if endpoint.startswith("https") else "NO",
         AWS_VIRTUAL_HOSTING="FALSE",
-        AWS_ACCESS_KEY_ID=get_settings().required("s3_access_key"),
-        AWS_SECRET_ACCESS_KEY=get_settings().required("s3_secret_key"),
         GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
     ):
         with rasterio.open(f"/vsis3/{bucket or raster_bucket()}/{asset.source_key}") as ds:

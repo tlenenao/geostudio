@@ -201,12 +201,22 @@ def _pipeline_body_op(op: str, params: dict) -> dict:
 
 
 def test_experimental_op_refused_on_write_when_flag_off(env, monkeypatch):
-    # Lot 9 : un nœud expérimental est refusé à l'écriture, message français RFC 7807.
+    # Lot 9 : un nœud expérimental est refusé à l'écriture, message français RFC 7807. Plus
+    # aucune op n'est expérimentale (DATA P6) : le mécanisme est exercé sur transform.sort.
+    from dataclasses import replace
+
+    from app.pipelines.ops import contracts
+
+    op = "transform.sort"
+    monkeypatch.setattr(contracts, "EXPERIMENTAL_OPS", frozenset({op}))
+    monkeypatch.setitem(
+        contracts.OPERATIONS, op, replace(contracts.OPERATIONS[op], experimental=True)
+    )
     monkeypatch.setenv("CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED", "false")
-    body = _pipeline_body_op("transform.webMapTiler", {})
+    body = _pipeline_body_op(op, {})
     response = env.post("/v1/configs", json=body)
     assert response.status_code == 422
-    assert "Opération expérimentale désactivée : transform.webMapTiler" in response.json()["detail"]
+    assert f"Opération expérimentale désactivée : {op}" in response.json()["detail"]
     # Flag allumé : l'op passe la garde expérimentale (puis la validation de ses params).
     monkeypatch.setenv("CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED", "true")
     detail = env.post("/v1/configs", json=body).json().get("detail", "")
