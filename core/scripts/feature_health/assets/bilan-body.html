@@ -3,7 +3,8 @@
   <h1 class="title">Bilan de fonctionnalités — GeoStudio</h1>
   <p class="subtitle">
     Chaque ligne est <strong>mesurée</strong>, pas jugée : la <strong>santé</strong> vient de quatre sous-scores
-    calculés (couverture de tests, atteignabilité, garde d'autorisation, dette ouverte), preuve à l'appui pour
+    pondérés (couverture de tests — pas la justesse —, atteignabilité, garde d'autorisation, dette ouverte) et
+    un indicateur de justesse non pondéré (oracle indépendant déclaré), preuve à l'appui pour
     chacun — et n'est <strong>jamais moyennée</strong> avec la <strong>priorité</strong>, qui reste une décision
     produit déclarée. Généré le <span class="mono" id="genDate"></span> au commit
     <span class="mono commit" id="genCommit"></span> — <strong>ne pas éditer à la main</strong>, ce fichier est
@@ -57,10 +58,11 @@
             <th data-sort="sante"><button type="button">Santé <span class="arrow"></span></button></th>
             <th data-sort="delta"><button type="button">Δ <span class="arrow"></span></button></th>
             <th data-sort="priorite"><button type="button">Priorité <span class="arrow"></span></button></th>
-            <th data-sort="tests"><button type="button">Tests <span class="arrow"></span></button></th>
+            <th data-sort="tests"><button type="button">Couverture <span class="arrow"></span></button></th>
             <th data-sort="atteignabilite"><button type="button">Atteignabilité <span class="arrow"></span></button></th>
             <th data-sort="garde"><button type="button">Garde <span class="arrow"></span></button></th>
             <th data-sort="dette"><button type="button">Dette <span class="arrow"></span></button></th>
+            <th data-sort="oracle"><button type="button">Oracle <span class="arrow"></span></button></th>
             <th>Preuve</th>
           </tr>
         </thead>
