@@ -255,7 +255,7 @@ def patch_user(
     # inerte dès qu'ils vivent sur deux rôles distincts (cas normal avec des
     # rôles sur mesure granulaires). Chaque privilège anti-lockout est donc
     # protégé indépendamment, quel que soit le rôle qui le porte.
-    if current_role is not None:
+    if current_role is not None and target.is_active:  # un inactif ne compte pas (revue T10 m1)
         for privilege in needed:
             if (
                 privilege in current_role.privileges

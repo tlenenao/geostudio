@@ -128,7 +128,10 @@ def test_disable_route_requires_the_privilege_and_refuses_self(env):
     _as(app, client.session_factory, regular_id)
     assert client.post(f"/v1/compliance/users/{admin_id}/disable").status_code == 403
     _as(app, client.session_factory, admin_id)
-    assert client.post(f"/v1/compliance/users/{admin_id}/disable").status_code == 409
+    _second_admin(client.session_factory)  # pas le dernier admin : seule la garde « soi-même » joue
+    response = client.post(f"/v1/compliance/users/{admin_id}/disable")
+    assert response.status_code == 409
+    assert response.json()["code"] == "cannot_disable_your_own_account"
     assert client.post(f"/v1/compliance/users/{outsider_id}/disable").status_code == 404
     response = client.post(f"/v1/compliance/users/{regular_id}/disable")
     assert response.status_code == 200 and response.json()["disabledAt"]
@@ -140,3 +143,65 @@ def test_disable_route_requires_the_privilege_and_refuses_self(env):
 
 def test_erasure_still_revokes_everything_through_the_shared_helper():
     assert "revoke_user_credentials" in service.anonymize_user.__code__.co_names
+
+
+def _second_admin(Session) -> str:
+    with Session() as s:
+        tenant_id = s.scalar(select(User.tenant_id).where(User.oidc_sub == "admin"))
+        user_id = get_or_create_user(
+            s, tenant_id=tenant_id, oidc_sub="admin2", username="admin2", email=None,
+            first_name="", last_name="", bootstrap_admin=True,
+        ).id  # fmt: skip
+        s.commit()
+        return user_id
+
+
+def test_a_disabled_admin_can_be_erased_while_another_admin_is_active(env):
+    """Revue T10 m1 : effacer un admin déjà désactivé ne retire aucun admin actif."""
+    _, client, admin_id, _, _ = env
+    other_id = _second_admin(client.session_factory)
+    with client.session_factory() as s:
+        tenant_id = s.get(User, admin_id).tenant_id
+        disable_user(s, tenant_id=tenant_id, user_id=other_id, actor_id=admin_id, source="admin")
+        s.commit()
+        service.anonymize_user(s, tenant_id=tenant_id, user_id=other_id, actor_id=admin_id)
+        s.commit()
+        assert s.get(User, other_id).erased_at is not None
+
+
+def test_a_disabled_admin_can_be_demoted_while_another_admin_is_active(env):
+    """Revue T10 m1, jumelle PATCH /users : rétrograder un admin inactif ne retire rien."""
+    from app.roles.models import Role
+
+    app, client, admin_id, _, _ = env
+    other_id = _second_admin(client.session_factory)
+    with client.session_factory() as s:
+        tenant_id = s.get(User, admin_id).tenant_id
+        disable_user(s, tenant_id=tenant_id, user_id=other_id, actor_id=admin_id, source="admin")
+        s.commit()
+        reader_id = s.scalar(
+            select(Role.id).where(Role.tenant_id == tenant_id, Role.slug == "reader")
+        )
+    # Le seul admin actif est l'appelant ; l'autre, désactivé, ne compte pas.
+    _as(app, client.session_factory, admin_id)
+    response = client.patch(f"/v1/users/{other_id}", json={"roleId": reader_id})
+    assert response.status_code == 200, response.json()
+
+
+def test_anti_lockout_count_serializes_concurrent_removals(env):
+    """Revue T10 m2 : deux retraits croisés ne lisent pas tous deux « 2 admins » ; le second
+    comptage attend la fin de la transaction du premier (verrou consultatif par tenant)."""
+    from sqlalchemy import text
+    from sqlalchemy.exc import OperationalError
+
+    from app.roles.repository import count_users_with_privileges
+
+    _, client, admin_id, _, _ = env
+    with client.session_factory() as first, client.session_factory() as second:
+        tenant_id = first.get(User, admin_id).tenant_id
+        count_users_with_privileges(first, tenant_id=tenant_id, privileges=["admin.users.manage"])
+        second.execute(text("SET LOCAL lock_timeout = '200ms'"))
+        with pytest.raises(OperationalError):
+            count_users_with_privileges(
+                second, tenant_id=tenant_id, privileges=["admin.users.manage"]
+            )

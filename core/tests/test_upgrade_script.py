@@ -30,6 +30,9 @@ case "$*" in
   *" pull"*) exit "${FAKE_PULL_RC:-0}" ;;
   *"exec -T keycloak"*)
     cat > /dev/null 2>&1 < /dev/null
+    if [ -n "${FAKE_KC_FAIL_ON:-}" ]; then
+      case "$*" in *"$FAKE_KC_FAIL_ON"*) echo "${FAKE_KC_FAIL_MSG:-boom}" >&2; exit 1 ;; esac
+    fi
     case "$*" in
       *"get client-scopes"*) echo '[{"id":"kc-admin-api-id","name":"kc-admin-api"}]' ;;
       *"get clients"*) echo '[{"id":"sync-client-id"}]' ;;
@@ -459,3 +462,44 @@ def test_upgrade_fails_and_keeps_the_marker_when_the_realm_hardening_fails(upgra
     assert result.returncode == 1
     assert "Durcissement du realm Keycloak en échec" in result.stderr
     assert (work / ".upgrade-in-progress").exists()
+
+
+@pytest.mark.parametrize(
+    "failing_step",
+    [
+        "update realms/geostudio -s sslRequired",  # 1re étape de sync_realm_hardening
+        "get authentication/flows -r",  # étape intermédiaire d'ensure_admin_mfa_flow
+        "update clients/sync-client-id -r",  # rotation du secret du client de synchro
+    ],
+)
+def test_upgrade_fails_when_an_intermediate_realm_step_fails(upgrade_workdir, failing_step):
+    """Revue T10 I1 : dans un `if !`/`&&`, bash ignore `set -e` dans les fonctions ; une étape
+    intermédiaire en échec doit quand même faire échouer la montée."""
+    work, _ = upgrade_workdir
+    result, _, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_FAIL_ON=failing_step)
+    assert result.returncode == 1, result.stdout
+    assert "Realm Keycloak durci" not in result.stdout
+    assert (work / ".upgrade-in-progress").exists()
+
+
+def test_upgrade_tolerates_only_an_existing_admin_role(upgrade_workdir):
+    ok, _, _ = _run(
+        upgrade_workdir,
+        "v0.4.0",
+        FAKE_KC_FAIL_ON="create roles",
+        FAKE_KC_FAIL_MSG="Role with name geostudio-admin already exists [Conflict]",
+    )
+    assert ok.returncode == 0, ok.stderr
+    ko, _, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_FAIL_ON="create roles")
+    assert ko.returncode == 1
+
+
+def test_upgrade_grants_the_admin_otp_role_to_core_admin_subs(upgrade_workdir):
+    """Revue T10 m4 : sans le rôle, l'OTP admin reste inerte sur une instance montée."""
+    work, _ = upgrade_workdir
+    with (work / ".env").open("a") as env:
+        env.write("CORE_ADMIN_SUBS=sub-a, sub-b\n")
+    result, log, _ = _run(upgrade_workdir, "v0.4.0", FAKE_KC_FAIL_ON="--uid sub-b")
+    assert result.returncode == 0, result.stderr
+    assert "add-roles -r geostudio --uid sub-a --rolename geostudio-admin" in log
+    assert "Rôle geostudio-admin non attribué à sub-b" in result.stderr

@@ -2,7 +2,7 @@
 import uuid
 from collections.abc import Sequence
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -163,6 +163,13 @@ def count_role_holders(session: Session, *, tenant_id: str, role_id: str) -> int
 def count_users_with_privileges(
     session: Session, *, tenant_id: str, privileges: Sequence[str]
 ) -> int:
+    """Compte les titulaires actifs. Garde anti-lockout : verrou consultatif par tenant jusqu'à
+    la fin de la transaction, pour que deux retraits croisés (désactivation, effacement,
+    changement de rôle) ne lisent pas tous les deux « 2 » et laissent le tenant sans admin."""
+    if session.get_bind().dialect.name == "postgresql":
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"anti-lockout:{tenant_id}"}
+        )
     needed = set(privileges)
     rows = session.execute(
         select(User.id, Role.privileges)

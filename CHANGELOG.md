@@ -22,8 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`scripts/upgrade.sh` hardens the Keycloak realm** (SEC-05/SEC-08): after the stack is up, it applies
   `sslRequired=external`, the password policy, the admin OTP flow and the `geostudio-identity-sync` client
-  (with the `kc-admin-api` scope Keycloak 26.8 requires). It now needs `jq` on the host. An upgrade from
-  v0.2/v0.3 therefore no longer leaves the realm unhardened.
+  (with the `kc-admin-api` scope Keycloak 26.8 requires), and grants the `geostudio-admin` role (OTP
+  required) to the subjects of `CORE_ADMIN_SUBS`: those admins must enrol an OTP at their next login.
+  It now needs `jq` on the host. An upgrade from v0.2/v0.3 therefore no longer leaves the realm
+  unhardened; any failed realm step fails the upgrade (rerun the same command).
 
 ### Breaking changes
 

@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Montée de version GeoStudio (OPS-07, porte V5). Lancer DEPUIS LE CHECKOUT DE LA VERSION CIBLE :
 #   git fetch --tags && git checkout vX.Y.Z && ./scripts/upgrade.sh vX.Y.Z
-# Sauvegarde forcée → compose épinglé + signatures → pull → up → migrations à la tête → fumée.
+# Sauvegarde forcée → compose épinglé + signatures → pull → up → migrations à la tête → fumée
+# → durcissement du realm Keycloak (exige jq).
 # Version sans Release GitHub (edge) : GEOSTUDIO_ALLOW_UNPINNED=1 (images tirées par tag).
 # Rétrogradation refusée sauf GEOSTUDIO_ALLOW_DOWNGRADE=1. Délai d'attente du cœur :
 # GEOSTUDIO_WAIT_TRIES (60 essais de 5 s). Une montée interrompue laisse .upgrade-in-progress :
@@ -231,8 +232,20 @@ fi
 # v0.2/v0.3 reçoit ici TLS exigé, politique de mot de passe, OTP admin et client de synchro.
 kc="/opt/keycloak/bin/kcadm.sh"
 COMPOSE="docker compose"
-if ! { kc_login "$kc" && sync_realm_hardening "$kc" && ensure_admin_mfa_flow "$kc" \
-    && ensure_identity_sync_client "$kc"; }; then
+# Sous-shell hors de tout `if`/`&&` : `set -e` y reste actif dans les fonctions, une étape
+# intermédiaire en échec arrête donc le durcissement (dans un `if !`, bash l'ignorerait).
+set +e
+(
+  set -e
+  kc_login "$kc"
+  sync_realm_hardening "$kc"
+  ensure_admin_mfa_flow "$kc"
+  ensure_identity_sync_client "$kc"
+  ensure_admin_role "$kc"
+)
+realm_rc=$?
+set -e
+if [ "$realm_rc" -ne 0 ]; then
   echo "✗ Durcissement du realm Keycloak en échec (idempotent : relancer scripts/upgrade.sh ${TARGET}, ou scripts/install.sh)." >&2
   echo "$reprise" >&2
   exit 1

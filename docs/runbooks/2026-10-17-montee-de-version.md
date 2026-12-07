@@ -21,7 +21,7 @@ déduit le second des capacités de `.env` (`CORE_EXPORT_ENABLED`, `CORE_APPEXPO
 `CORE_RASTER_ENABLED`/`CORE_TERRAIN3D_ENABLED`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `CORE_ROUTING_URL`
 sur valhalla) et des conteneurs à profil présents (TiTiler, qui tournait toujours, → `raster`).
 Ensuite seulement, relancer `scripts/install.sh` pour changer d'entrée réseau
-(`--remove-orphans` retire l'ancien tunnel) ou resynchroniser le realm : il conserve les
+(`--remove-orphans` retire l'ancien tunnel) : il conserve les
 plafonds mémoire d'un `.env` sans `GEOSTUDIO_SIZE` (seules les clés absentes reçoivent `mini`).
 
 ## 1. Avant
@@ -46,13 +46,21 @@ git fetch --tags && git checkout vX.Y.Z
 accepté) → compose épinglé par digest de vX.Y.Z + garde de version (`head -1
 docker-compose.digests.yml` = `# geostudio-version: vX.Y.Z`) → signatures cosign (sauf
 `GEOSTUDIO_VERIFY_SIGNATURES=0` persisté dans `.env`) → `pull` → `up -d --remove-orphans` → cœur
-joignable → migrations à la tête. Il s'arrête **sans rien changer** (`.env` et fichiers épinglés
+joignable → migrations à la tête → durcissement du realm Keycloak (TLS exigé, politique de mot de
+passe, flux OTP admin, rôle `geostudio-admin` attribué aux sujets de `CORE_ADMIN_SUBS`, client
+`geostudio-identity-sync`). Il s'arrête **sans rien changer** (`.env` et fichiers épinglés
 restaurés) si la sauvegarde, l'épinglage, une signature ou le `pull` échoue. Codes : 0 vérifiée,
 1 échec, 2 usage.
 
+**Prérequis** : `jq` sur l'hôte (déjà exigé par `install.sh`) ; `upgrade.sh` le vérifie avant la
+sauvegarde. Si le durcissement du realm échoue, la montée sort en 1 avec le marqueur
+`.upgrade-in-progress` conservé : relancer la même commande (étapes idempotentes, pas de nouvelle
+sauvegarde). Au prochain login, les admins de `CORE_ADMIN_SUBS` doivent configurer un OTP. Un sujet
+introuvable dans Keycloak est signalé (`⚠ Rôle geostudio-admin non attribué…`) sans bloquer.
+
 **Ne pas** faire `pull && up -d` à la main : `docker-compose.digests.yml` l'emporte sur
-`GEOSTUDIO_VERSION`, les anciennes images resteraient en place sans erreur. Le realm Keycloak,
-lui, est resynchronisé par `scripts/install.sh` (relancez-le si la version cible modifie le realm).
+`GEOSTUDIO_VERSION`, les anciennes images resteraient en place sans erreur, et le realm ne serait
+pas durci.
 
 ## 3. Vérifier
 

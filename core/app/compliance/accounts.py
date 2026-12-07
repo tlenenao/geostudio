@@ -34,6 +34,8 @@ def _now() -> datetime:
 
 
 def last_anti_lockout_privilege(session: Session, *, tenant_id: str, user: User) -> str | None:
+    if not user.is_active:  # un compte déjà inactif ne compte pas : le retirer ne retire rien
+        return None
     role = get_role(session, tenant_id=tenant_id, role_id=user.role_id)
     if role is None:
         return None

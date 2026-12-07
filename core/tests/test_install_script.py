@@ -59,6 +59,9 @@ if [ "$1" = "compose" ]; then
       service="$1"
       shift
       if [ "$service" = "keycloak" ]; then
+        if [ -n "${FAKE_KC_FAIL_ON:-}" ]; then
+          case "$*" in *"$FAKE_KC_FAIL_ON"*) echo "boom" >&2; exit 1 ;; esac
+        fi
         # Authentification kcadm via `sh -c` (Keycloak 26 : mot de passe lu
         # sur stdin par le shell du conteneur, passé par KC_CLI_PASSWORD).
         if [ "$1" = "sh" ]; then
@@ -1451,3 +1454,17 @@ def test_install_temporary_admin_password_satisfies_the_policy(install_workdir, 
     assert len(password) >= 12
     assert any(c.isupper() for c in password) and any(c.islower() for c in password)
     assert any(c.isdigit() for c in password)
+
+
+def test_install_fails_when_the_sync_client_secret_rotation_fails(install_workdir, fake_bin_path):
+    """Revue T10 I1 : `ensure_identity_sync_client … || exit 1` neutralisait `set -e` ; une
+    rotation du secret en échec laissait `.env` et Keycloak désaccordés."""
+    result, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={
+            "FAKE_KC_SYNC_CLIENT_EXISTS": "1",
+            "FAKE_KC_FAIL_ON": "update clients/sync-client-id -r",
+        },
+    )
+    assert result.returncode != 0

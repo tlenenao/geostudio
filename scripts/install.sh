@@ -786,7 +786,7 @@ prompt_admin() {
   echo "Durcissement du realm (TLS, politique de mot de passe, OTP admin, client de synchro)..."
   sync_realm_hardening "$kc"
   ensure_admin_mfa_flow "$kc"
-  ensure_identity_sync_client "$kc" || exit 1
+  ensure_identity_sync_client "$kc"
 
   # GEO-05 : scope `mcp:write` (écriture via /mcp). Le realm n'est importé qu'au premier
   # démarrage : une instance existante ne l'a pas, et le copilote perdrait l'écriture.

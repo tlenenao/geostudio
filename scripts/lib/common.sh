@@ -154,7 +154,7 @@ ensure_generated_secrets() {
 kc_login() { # kc_login <kcadm> : attend Keycloak et authentifie kcadm (30 essais de 2 s)
   local kc="$1" kc_password _
   # .env reste une donnée, jamais sourcé : on lit la ligne exacte.
-  kc_password="$(grep '^KC_PASSWORD=' .env | cut -d= -f2-)"
+  kc_password="$(grep '^KC_PASSWORD=' .env | cut -d= -f2- || true)" # absent : le login échoue
   for _ in $(seq 1 30); do
     # Mot de passe sur stdin, jamais en argument de `docker compose exec` (P08.04). Keycloak 26 :
     # kcadm ne lit plus stdin sans console (vérifié contre 26.8.2 en V7) ; un `sh` du conteneur
@@ -176,8 +176,25 @@ sync_realm_hardening() { # SEC-08 : --import-realm n'écrase jamais un realm exi
   local kc="$1"
   $COMPOSE exec -T keycloak "$kc" update realms/geostudio -s sslRequired=external \
     -s "passwordPolicy=${REALM_PASSWORD_POLICY}" >/dev/null
-  $COMPOSE exec -T keycloak "$kc" create roles -r geostudio -s name=geostudio-admin \
-    -s "description=Administrateur GeoStudio : second facteur (OTP) obligatoire" >/dev/null 2>&1 || true
+  local out
+  # Seul le doublon est toléré (relance) : tout autre échec remonte.
+  out="$($COMPOSE exec -T keycloak "$kc" create roles -r geostudio -s name=geostudio-admin \
+    -s "description=Administrateur GeoStudio : second facteur (OTP) obligatoire" 2>&1)" || {
+    case "$out" in
+      *"exists"*|*"onflict"*|*"Duplicate"*) ;;
+      *) echo "$out" >&2; return 1 ;;
+    esac
+  }
+}
+
+ensure_admin_role() { # SEC-08 : rôle geostudio-admin (OTP) aux sujets de CORE_ADMIN_SUBS, comme install.sh.
+  local kc="$1" subs sub
+  subs="$(grep '^CORE_ADMIN_SUBS=' .env | cut -d= -f2- || true)"
+  for sub in ${subs//,/ }; do
+    # Un sujet périmé (compte supprimé de Keycloak) ne bloque pas la montée : signalé seulement.
+    $COMPOSE exec -T keycloak "$kc" add-roles -r geostudio --uid "$sub" --rolename geostudio-admin >/dev/null \
+      || echo "⚠ Rôle geostudio-admin non attribué à ${sub} (compte introuvable dans Keycloak ?)." >&2
+  done
 }
 
 kc_flow_path() { printf '%s' "$1" | sed 's/ /%20/g'; }
