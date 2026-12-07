@@ -943,7 +943,6 @@ def analytics_sql(
     finally:
         conn.close()
     _sql_queries_counter.add(1, {"outcome": "success"})
-    # Avant l'audit : lake_lag_bytes peut faire un rollback qui l'effacerait.
     lag_bytes = _instance_lag(session, user)
     write_audit(
         session,

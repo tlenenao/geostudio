@@ -40,7 +40,7 @@ from app.pipelines.service import (
     run_pipeline_service,
     trigger_pipeline_by_webhook_service,
 )
-from app.roles.guards import require_privilege
+from app.roles.guards import has_privilege, require_privilege
 from app.roles.kind_registry import privilege_for_kind
 from app.roles.privileges import Privilege
 from app.users.models import User
@@ -189,14 +189,30 @@ def run_pipeline_route(
     return RunResponse(runId=run_id)
 
 
-def _run_status(r) -> RunStatus:
+def _shows_lake_lag(session: Session, user: User) -> bool:
+    return has_privilege(session, user, Privilege.SETTINGS_INSTANCE_MANAGE.value)
+
+
+def _node_stats_for(node_stats: dict | None, show_lag: bool) -> dict | None:
+    """DATA-03 (revue T19) : `lakeLagBytes` est persisté dans node_stats quand un
+    exploitant lance le run ; il n'est rendu qu'à un LECTEUR exploitant
+    (`settings.instance.manage`), comme sur /aggregate."""
+    if show_lag or not node_stats:
+        return node_stats
+    return {
+        k: {f: v for f, v in s.items() if f != "lakeLagBytes"} if isinstance(s, dict) else s
+        for k, s in node_stats.items()
+    }
+
+
+def _run_status(r, *, show_lag: bool) -> RunStatus:
     return RunStatus(
         id=r.id,
         status=r.status,
         startedAt=iso_utc(r.started_at),
         finishedAt=iso_utc(r.finished_at),
         error=r.error,
-        nodeStats=r.node_stats,
+        nodeStats=_node_stats_for(r.node_stats, show_lag),
         params=r.params,
         attempt=r.attempt,
         nextRetryAt=iso_utc(r.next_retry_at),
@@ -220,7 +236,8 @@ def cancel_pipeline_run_route(
     if run is None or run.pipeline_item_id != item_id:
         raise HTTPException(status_code=404, detail="run not found")
     if run.status in ("cancel_requested", "cancelled"):
-        return _run_status(run)  # idempotent (REV-275 c) : déjà demandé, pas de nouvel audit
+        # idempotent (REV-275 c) : déjà demandé, pas de nouvel audit
+        return _run_status(run, show_lag=_shows_lake_lag(session, user))
     if run.status not in ("queued", "running", "retrying"):
         raise HTTPException(status_code=409, detail=f"run is {run.status}, cannot be cancelled")
     if pipelines_repo.request_cancel(session, run) not in ("cancelled", "cancel_requested"):
@@ -238,7 +255,7 @@ def cancel_pipeline_run_route(
         payload={"pipelineItemId": item_id},
     )
     session.commit()
-    return _run_status(run)
+    return _run_status(run, show_lag=_shows_lake_lag(session, user))
 
 
 _RUNS_MAX_LIMIT = 1000
@@ -258,7 +275,8 @@ def list_pipeline_runs(
     runs = pipelines_repo.list_runs(
         session, tenant_id=user.tenant_id, pipeline_item_id=item_id, limit=limit, offset=offset
     )
-    return [_run_status(r) for r in runs]
+    show_lag = _shows_lake_lag(session, user)
+    return [_run_status(r, show_lag=show_lag) for r in runs]
 
 
 class ReaderStateEntry(BaseModel):
