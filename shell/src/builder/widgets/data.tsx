@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { registerWidget } from "../registry";
 import { DataSourceSelect } from "../DataSourceSelect";
 import { useBusAction } from "../ActionBusContext";
-import { useSetFilter } from "../DataContext";
+import { refreshIntervalMs, useSetFilter } from "../DataContext";
 import { useSetCrossFilter } from "../AnalyticsContext";
 import { evaluateExpression } from "../expr";
 import { formatFieldValue } from "../fieldFormat";
@@ -334,6 +334,12 @@ export function registerDataWidgets(): void {
         data.total != null &&
         data.total > data.records.length,
       );
+      // m1 : un filtre peut faire passer le total sous l'offset courant — la requête vise
+      // alors la dernière page valide, pas une page vide.
+      const serverPageIndex =
+        serverMode && data?.total != null
+          ? Math.min(page, Math.max(0, Math.ceil(data.total / pageSize) - 1))
+          : page;
       const serverPage = useQuery({
         queryKey: [
           "table-page",
@@ -341,20 +347,26 @@ export function registerDataWidgets(): void {
           resolved?.layer,
           resolved?.datasetId,
           resolved?.query,
-          page,
+          serverPageIndex,
           pageSize,
           sortCol,
           sortDir,
         ],
         queryFn: () =>
           client.queryDataSourcePage!(
-            serverPageSource(resolved as DataSource, { page, pageSize, sortCol, sortDir }),
+            serverPageSource(resolved as DataSource, {
+              page: serverPageIndex,
+              pageSize,
+              sortCol,
+              sortDir,
+            }),
           ),
         enabled: serverMode,
         placeholderData: keepPreviousData,
+        refetchInterval: refreshIntervalMs(resolved), // I2 : suit le rafraîchissement de la source
       });
       if (!data && props.dataSourceId) return <SourceMissing />;
-      if (!data || data.loading) return <LoadingState />;
+      if (!data || data.loading || (serverMode && serverPage.isPending)) return <LoadingState />;
       if (data.error || (serverMode && serverPage.isError))
         return <p className="text-xs text-danger">{t("common.dataError")}</p>;
       if (data.records.length === 0)
@@ -374,7 +386,7 @@ export function registerDataWidgets(): void {
       if (serverMode) {
         const total = serverPage.data?.total ?? data.total ?? 0;
         pageCount = Math.max(1, Math.ceil(total / pageSize));
-        current = Math.min(page, pageCount - 1);
+        current = Math.min(serverPageIndex, pageCount - 1);
         shown = serverPage.data?.records ?? [];
       } else {
         const sorted = [...data.records];

@@ -653,6 +653,105 @@ test("a sampled collection-backed table pages and sorts on the server with the e
   );
 });
 
+function serverTable(
+  queryDataSourcePage: ReturnType<typeof vi.fn>,
+  qc: QueryClient,
+  layer = "c",
+  over: { total?: number; refreshSeconds?: number } = {},
+) {
+  const Table = getWidget("table")!.Component;
+  return (
+    <QueryClientProvider client={qc}>
+      <ItemClientProvider
+        client={
+          {
+            queryDataSourcePage,
+            getCollectionSchema: vi.fn().mockResolvedValue({ fields: [] }),
+          } as unknown as ItemClient
+        }
+      >
+        <Table
+          props={{ dataSourceId: "d", pageSize: 10 }}
+          ctx={
+            {
+              mode: "runtime",
+              data: state({
+                total: over.total ?? 250,
+                collectionId: layer,
+                records: [{ id: 1, properties: { nom: "Parc 1" } }],
+                resolvedSource: {
+                  id: "d",
+                  type: "features",
+                  service: "core",
+                  layer,
+                  query: {},
+                  ...(over.refreshSeconds ? { refreshSeconds: over.refreshSeconds } : {}),
+                },
+              }),
+            } as WidgetContext
+          }
+        />
+      </ItemClientProvider>
+    </QueryClientProvider>
+  );
+}
+
+// m2 (revue finale v1/data) : la 1re page serveur en vol = état de chargement, pas un tableau vide.
+test("the first server page shows a loading state while in flight", async () => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    serverTable(
+      vi.fn(() => new Promise(() => {})),
+      qc,
+    ),
+  );
+  expect(await screen.findByText("Chargement…")).toBeInTheDocument();
+});
+
+// m1 : un filtre fait passer le total sous l'offset courant → revenir à la dernière page valide.
+test("the server page is clamped when the total drops below the current offset", async () => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const fetchPage = vi.fn(async (s: DataSource) => ({
+    records: [{ id: Number(s.query.offset) + 1, properties: { nom: `Parc ${s.query.offset}` } }],
+    total: 250,
+  }));
+  const view = render(serverTable(fetchPage, qc));
+  for (let i = 0; i < 3; i++) {
+    await userEvent.click(await screen.findByRole("button", { name: "Suivant" }));
+  }
+  await waitFor(() =>
+    expect(fetchPage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ query: expect.objectContaining({ offset: 30 }) }),
+    ),
+  );
+  view.rerender(serverTable(fetchPage, qc, "c", { total: 15 }));
+  await waitFor(() =>
+    expect(fetchPage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ query: expect.objectContaining({ offset: 10 }) }),
+    ),
+  );
+});
+
+// I2 : la page serveur suit le rafraîchissement planifié de sa source (AUD-131).
+test("the server page refetches on the source refreshSeconds interval", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const fetchPage = vi.fn(async () => ({
+      records: [{ id: 1, properties: { nom: "x" } }],
+      total: 250,
+    }));
+    render(serverTable(fetchPage, qc, "c", { refreshSeconds: 10 }));
+    await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_500);
+    });
+    await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(2));
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 function renderServerTable(
   queryDataSourcePage: ReturnType<typeof vi.fn>,
   qc: QueryClient,

@@ -96,7 +96,7 @@ export function DataProvider({
         queryKey: ["datasource", s.id, merged.query],
         // AUD-131 (D7) : rafraîchissement planifié par source, sans flux. react-query le met en
         // pause onglet masqué (refetchIntervalInBackground = false par défaut) ; borné à 5 s.
-        refetchInterval: s.refreshSeconds ? Math.max(5, s.refreshSeconds) * 1000 : false,
+        refetchInterval: refreshIntervalMs(s),
         queryFn: async () =>
           client.queryDataSourcePage
             ? client.queryDataSourcePage(merged)
@@ -144,6 +144,12 @@ export function DataProvider({
       </DatasetsContext.Provider>
     </SetFilterContext.Provider>
   );
+}
+
+/** AUD-131 (D7) : intervalle de rafraîchissement planifié d'une source (borné à 5 s), partagé
+ * par la source et ses requêtes dérivées (page serveur du tableau, agrégat exact — revue I2). */
+export function refreshIntervalMs(source: DataSource | undefined): number | false {
+  return source?.refreshSeconds ? Math.max(5, source.refreshSeconds) * 1000 : false;
 }
 
 export function useDataStates(): Record<string, DataSourceState> {
