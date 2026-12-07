@@ -624,9 +624,7 @@ def test_every_env_var_read_is_declared_in_settings_and_documented():
 # documenté, jamais consommé).
 # GEOSTUDIO_SIZE (OPS-12) : lue par scripts/install.sh, qui écrit les plafonds du préréglage ;
 # aucun service compose ne la consomme.
-# CORE_IDENTITY_SYNC_CLIENT_SECRET : généré par install.sh (tâche 8) ; câblé dans l'`environment:` du
-# worker par la tâche 11 (consommateur) : retirer cette exemption à ce moment-là.
-DOCUMENTED_BUT_UNWIRED_EXEMPTIONS: set[str] = {"GEOSTUDIO_SIZE", "CORE_IDENTITY_SYNC_CLIENT_SECRET"}
+DOCUMENTED_BUT_UNWIRED_EXEMPTIONS: set[str] = {"GEOSTUDIO_SIZE"}
 
 
 def test_every_documented_env_var_is_wired_or_declared_inert():
@@ -2783,6 +2781,11 @@ def test_every_empty_default_secret_is_generated_by_bootstrap_env():
         "CORE_SHARE_LINK_TOKEN_SECRET",
         "CORE_ADMIN_TOOLS_TOKEN_SECRET",
     } <= empty_default
+    # SEC-05 : vide = synchro Keycloak coupée, état voulu hors install.sh. Ce secret n'a de sens
+    # qu'avec le client `geostudio-identity-sync`, créé par install.sh/upgrade.sh
+    # (scripts/lib/common.sh), qui le génère alors ; bootstrap-env.sh ne crée pas ce client.
+    empty_default -= {"CORE_IDENTITY_SYNC_CLIENT_SECRET"}
+    assert "CORE_IDENTITY_SYNC_CLIENT_SECRET" in (REPO / "scripts/lib/common.sh").read_text()
     bootstrap = BOOTSTRAP_ENV_SH.read_text()
     missing = sorted(v for v in empty_default if v not in bootstrap)
     assert not missing, f"secrets à défaut vide non générés par bootstrap-env.sh : {missing}"
@@ -3863,3 +3866,12 @@ def test_demo_users_are_mounted_in_dev_only():
     prod_volumes = " ".join(services(PROD)["keycloak"]["volumes"])
     assert "geostudio-users-0.json" in base_volumes
     assert "geostudio-users-0.json" not in prod_volumes
+
+
+def test_identity_sync_is_wired_to_the_worker():
+    """SEC-05 : la synchro Keycloak tourne dans le worker (app.compliance.identity_sync)."""
+    env = _env(services(BASE)["worker"])
+    assert env["CORE_IDENTITY_SYNC_CLIENT_SECRET"] == "${CORE_IDENTITY_SYNC_CLIENT_SECRET:-}"
+    assert "/protocol/openid-connect/certs" in env["CORE_OIDC_JWKS_URL"]
+    prod = _env(services(PROD)["worker"])
+    assert prod["CORE_OIDC_JWKS_URL"] == "http://keycloak:8080/auth/realms/geostudio/protocol/openid-connect/certs"

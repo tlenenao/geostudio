@@ -161,3 +161,34 @@ def purge_notifications_task(timestamp: int) -> None:
         session.commit()
     if n:
         logging.getLogger(__name__).info("%d notification(s) expirée(s) purgée(s)", n)
+
+
+@app.periodic(cron="* * * * *")
+@app.task(queue="etl", queueing_lock="sync_identity_states_task")
+def sync_identity_states_task(timestamp: int) -> None:
+    """SEC-05 : un compte désactivé ou supprimé dans Keycloak est désactivé ici en ≤ 1 tick.
+    Pas de balayage de reprise à part : le tick suivant rejoue l'état complet."""
+    import httpx
+
+    from app.compliance import identity_sync
+
+    settings = get_settings()
+    secret = settings.core_identity_sync_client_secret
+    base = identity_sync.realm_base_from_jwks(settings.core_oidc_jwks_url or "")
+    if not secret or base is None:
+        return
+    with httpx.Client(timeout=10) as client:
+        token = identity_sync.fetch_admin_token(client, base, secret)
+        disabled = identity_sync.fetch_disabled_subs(client, base, token)
+        with request_scoped_session(_session_factory()) as session:
+            candidates = identity_sync.credential_holder_subs(session)
+            candidates |= identity_sync.idp_disabled_subs(session)
+            deleted = identity_sync.fetch_deleted_subs(client, base, token, candidates - disabled)
+            counts = identity_sync.sync_identity_states(
+                session, disabled_subs=disabled, deleted_subs=deleted
+            )
+            session.commit()
+    if any(counts):
+        logging.getLogger(__name__).info(
+            "synchro identité : %d désactivé(s), %d réactivé(s)", *counts
+        )

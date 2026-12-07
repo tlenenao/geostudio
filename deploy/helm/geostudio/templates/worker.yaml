@@ -35,7 +35,7 @@ spec:
           env:
             - {name: OTEL_SERVICE_NAME, value: geostudio-worker}
             {{- include "geostudio.secretEnv" (dict "root" . "optional" false "names" (list "DATABASE_URL" "CORE_SECRETS_MASTER_KEY" "S3_ACCESS_KEY" "S3_SECRET_KEY")) | nindent 12 }}
-            {{- include "geostudio.secretEnv" (dict "root" . "optional" true "names" (list "CORE_EMBEDDING_API_KEY" "CORE_MIGRATION_DATABASE_URL")) | nindent 12 }}
+            {{- include "geostudio.secretEnv" (dict "root" . "optional" true "names" (list "CORE_EMBEDDING_API_KEY" "CORE_MIGRATION_DATABASE_URL" "CORE_IDENTITY_SYNC_CLIENT_SECRET")) | nindent 12 }}
           # compose : mêmes commandes, interval 30s, timeout 10s, retries 3, start_period 60s
           startupProbe:
             exec: &probe

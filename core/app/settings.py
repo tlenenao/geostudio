@@ -92,6 +92,7 @@ class Settings(BaseSettings):
     core_oidc_issuer: str | None = None
     core_oidc_audience: str | None = None
     core_oidc_jwks_url: str | None = None
+    core_identity_sync_client_secret: str | None = None  # SEC-05 : vide = synchro coupée
     core_oidc_groups_claim: str = "groups"
     core_mcp_audience: str = "geostudio-mcp"
     core_mcp_stateless: bool = False

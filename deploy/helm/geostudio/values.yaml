@@ -15,7 +15,8 @@ secrets:
   # (connexion DIRECTE au primaire, pas de pgbouncer : réplication logique) si cdcWorker.enabled.
   # Obligatoire si observability.enabled : GRAFANA_ADMIN_PASSWORD (Grafana, accès anonyme désactivé).
   # Optionnelles : CORE_EXPORT_TOKEN_SECRET (obligatoire si export.enabled), CORE_SHARE_LINK_TOKEN_SECRET,
-  # CORE_ADMIN_TOOLS_TOKEN_SECRET, CORE_LLM_API_KEY, CORE_EMBEDDING_API_KEY, CORE_MIGRATION_DATABASE_URL
+  # CORE_ADMIN_TOOLS_TOKEN_SECRET, CORE_LLM_API_KEY, CORE_EMBEDDING_API_KEY, CORE_IDENTITY_SYNC_CLIENT_SECRET (SEC-05 :
+  # synchro Keycloak du worker, absente = coupée), CORE_MIGRATION_DATABASE_URL
   # (connexion DIRECTE au primaire pour le verrou des migrations : requis si DATABASE_URL passe par pgbouncer ;
   # OBLIGATOIRE dès que DATABASE_URL = geostudio_app : sans elle le Job de migrations et le worker
   # (DDL alembic/procrastinate) échouent en permission denied ; jamais montée dans le pod core).

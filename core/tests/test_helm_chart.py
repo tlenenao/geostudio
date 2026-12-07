@@ -435,3 +435,10 @@ def test_values_document_the_least_privilege_database_roles():
 def test_values_say_the_migration_url_is_mandatory_with_the_app_role():
     text = (CHART / "values.yaml").read_text()
     assert "OBLIGATOIRE dès que DATABASE_URL = geostudio_app" in text
+
+
+def test_worker_gets_the_optional_identity_sync_secret(docs):
+    """SEC-05 : synchro Keycloak dans le worker ; secret absent = synchro coupée."""
+    env = {e["name"]: e for e in _container(docs, "worker")["env"]}
+    ref = env["CORE_IDENTITY_SYNC_CLIENT_SECRET"]["valueFrom"]["secretKeyRef"]
+    assert ref["name"] and ref.get("optional") is True

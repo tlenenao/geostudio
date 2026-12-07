@@ -660,6 +660,9 @@ services:
       # `fake`/`text-embedding-3-small`, pas une substitution à défaut vide,
       # pour ne pas diverger d'un défaut applicatif qui marchait avant le
       # câblage.
+      # SEC-05 : synchro de l'état des comptes (app.compliance.identity_sync) ; vide = coupée.
+      CORE_IDENTITY_SYNC_CLIENT_SECRET: ${CORE_IDENTITY_SYNC_CLIENT_SECRET:-}
+      CORE_OIDC_JWKS_URL: ${CORE_OIDC_JWKS_URL:-http://keycloak:8080/realms/geostudio/protocol/openid-connect/certs}
       CORE_EMBEDDING_PROVIDER: ${CORE_EMBEDDING_PROVIDER:-fake}
       CORE_EMBEDDING_API_URL: ${CORE_EMBEDDING_API_URL:-}
       CORE_EMBEDDING_API_KEY: ${CORE_EMBEDDING_API_KEY:-}
