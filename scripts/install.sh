@@ -445,6 +445,19 @@ prompt_etl_engine() {
 
 prompt_etl_engine
 
+# Nom d'hôte seul d'une URL (sans schéma, identifiants, port, chemin, `?`/`#`), en minuscules,
+# IPv6 entre crochets conservé : la garde d'egress compare `hostname` en minuscules.
+url_host() {
+  local h="${1#*://}"
+  h="${h%%[/?#]*}"
+  h="${h##*@}"
+  case "$h" in
+    \[*\]*) h="${h%%\]*}]" ;;
+    *) h="${h%%:*}" ;;
+  esac
+  printf '%s' "$h" | tr '[:upper:]' '[:lower:]'
+}
+
 prompt_llm_provider() {
   # D7 (v0.5-F) : le copilote IA reste éteint (CORE_LLM_PROVIDER vide) tant qu'aucun fournisseur
   # n'est déclaré. INSTALL_LLM_PROVIDER=none|openai (+ INSTALL_LLM_API_URL/_API_KEY/_MODEL) ;
@@ -453,6 +466,10 @@ prompt_llm_provider() {
   echo ""
   local provider="${INSTALL_LLM_PROVIDER:-}"
   local url="${INSTALL_LLM_API_URL:-}" key="${INSTALL_LLM_API_KEY:-}" model="${INSTALL_LLM_MODEL:-}"
+  if [ -z "$provider" ] && { [ -n "$url" ] || [ -n "$key" ] || [ -n "$model" ]; }; then
+    echo "⚠ INSTALL_LLM_API_URL/_API_KEY/_MODEL ignorées : INSTALL_LLM_PROVIDER n'est pas défini (none|openai)." >&2
+    url="" key="" model=""
+  fi
   if [ -z "$provider" ]; then
     provider="$(env_value CORE_LLM_PROVIDER)"
     if [ -n "$provider" ]; then
@@ -480,13 +497,13 @@ prompt_llm_provider() {
         exit 1
       fi
       # La garde d'egress compare le nom d'hôte seul (sans schéma, identifiants, port ni chemin).
-      local host="${url#*://}"
-      host="${host%%/*}"
-      host="${host##*@}"
-      host="${host%%:*}"
+      local host
+      host="$(url_host "$url")"
       set_env_var CORE_LLM_PROVIDER openai
       set_env_var CORE_LLM_API_URL "$url"
-      set_env_var CORE_LLM_API_KEY "$key"
+      # compose interpole `$` dans .env : `$$` = un `$` littéral. La clé est un secret : .env en 600.
+      set_env_var CORE_LLM_API_KEY "${key//\$/\$\$}"
+      chmod 600 .env
       set_env_var CORE_LLM_MODEL "$model"
       set_env_var CORE_LLM_EGRESS_ALLOWLIST "$host"
       echo "✓ Copilote IA : ${model} via ${host}"

@@ -1598,3 +1598,40 @@ def test_install_fails_when_the_sync_client_secret_rotation_fails(install_workdi
         },
     )
     assert result.returncode != 0
+
+
+@pytest.mark.parametrize(
+    ("url", "host"),
+    [
+        ("https://LLM.Example.org/v1", "llm.example.org"),
+        ("https://[::1]:8080/v1", "[::1]"),
+        ("https://llm.example.org?x=1", "llm.example.org"),
+        ("https://u:p@llm.example.org#frag", "llm.example.org"),
+    ],
+)
+def test_install_extracts_the_llm_host_in_lowercase_for_the_egress_allowlist(
+    install_workdir, fake_bin_path, url, host
+):
+    env = {**_LLM, "INSTALL_LLM_API_URL": url}
+    result, _ = _run_install(install_workdir, fake_bin_path, extra_env=env)
+    assert result.returncode == 0, result.stderr
+    lines = (install_workdir / ".env").read_text().splitlines()
+    assert f"CORE_LLM_EGRESS_ALLOWLIST={host}" in lines
+
+
+def test_install_escapes_dollar_in_the_llm_key_and_locks_down_env(install_workdir, fake_bin_path):
+    """compose interpole `$` dans .env ; la clé est un secret (.env en 600)."""
+    env = {**_LLM, "INSTALL_LLM_API_KEY": "sk-$ab&c/d\"e'$$f"}
+    result, _ = _run_install(install_workdir, fake_bin_path, extra_env=env)
+    assert result.returncode == 0, result.stderr
+    path = install_workdir / ".env"
+    assert "CORE_LLM_API_KEY=sk-$$ab&c/d\"e'$$$$f" in path.read_text().splitlines()
+    assert path.stat().st_mode & 0o777 == 0o600
+
+
+def test_install_warns_when_llm_settings_come_without_a_provider(install_workdir, fake_bin_path):
+    env = {k: v for k, v in _LLM.items() if k != "INSTALL_LLM_PROVIDER"}
+    result, _ = _run_install(install_workdir, fake_bin_path, extra_env=env)
+    assert result.returncode == 0, result.stderr
+    assert "INSTALL_LLM_PROVIDER n'est pas défini" in result.stderr
+    assert "CORE_LLM_PROVIDER=openai" not in (install_workdir / ".env").read_text()
