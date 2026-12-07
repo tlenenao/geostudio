@@ -80,7 +80,7 @@ def test_get_pipelines_ops_returns_all_exposed_ops(core_db, monkeypatch):
     # dédiée — décision tranchée en Task 27 (cf. CHANGELOG.md, section Removed).
     # (reader.file/writer.file restent hors catalogue tant que
     # CORE_PIPELINE_FILE_IO_ENABLED est éteint, reader.raster/transform.zonalStats tant que
-    # CORE_RASTER_ENABLED est éteint : registre socle à 71, route à 67). Ops des modules
+    # CORE_RASTER_ENABLED est éteint : registre socle à 68, route à 64). Ops des modules
     # de voie FME (LANE_OPS) : testées par voie, hors de cette liste figée.
     from app.pipelines.ops.contracts import LANE_OPS
 
@@ -101,12 +101,9 @@ def test_get_pipelines_ops_returns_all_exposed_ops(core_db, monkeypatch):
         "writer.dataset",
         "reader.connector.rest",
         "reader.connector.postgres",
-        "reader.connector.snowflake",
-        "reader.connector.bigquery",
         "reader.connector.mssql",
         "reader.connector.blob",
         "reader.connector.oracle",
-        "reader.connector.databricks",
         "transform.merge",
         "transform.swapCoordinates",
         "transform.translateGeometry",

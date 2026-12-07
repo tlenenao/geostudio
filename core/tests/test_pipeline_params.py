@@ -96,11 +96,8 @@ _EVIL = "1 OR 1=1; --"
     "op",
     [
         "reader.connector.postgres",
-        "reader.connector.snowflake",
-        "reader.connector.bigquery",
         "reader.connector.mssql",
         "reader.connector.oracle",
-        "reader.connector.databricks",
     ],
 )
 def test_param_in_native_connector_query_is_refused_at_validation(op):

@@ -27,7 +27,6 @@ _REAL_EGRESS_GUARD = pipelines_egress.assert_egress_allowed
 LANE_OPS = {
     "reader.cloudfile",
     "reader.arcgisonline",
-    "reader.ckan",
     "reader.ftp",
     "writer.ftp",
 }
@@ -362,46 +361,6 @@ def test_arcgis_max_features_and_service_error(httpserver, conn, session, tenant
 
 
 # ------------------------------------------------------------------ reader.ckan
-
-
-def test_ckan_resolves_dataset_to_resource(httpserver, conn, session, tenant, user):
-    base = httpserver.url_for("")
-    req = httpserver.expect_request("/api/3/action/package_show", query_string="id=ds1")
-    req.respond_with_json(
-        {"result": {"resources": [
-            {"id": "r0", "format": "PDF", "url": base + "/doc.pdf"},
-            {"id": "r1", "format": "csv", "url": base + "/files/data.csv"},
-        ]}}
-    )  # fmt: skip
-    httpserver.expect_request("/files/data.csv").respond_with_data(CSV)
-    _read(cf.read_ckan, conn, session, tenant, user, baseUrl=base, datasetId="ds1")
-    assert conn.execute("SELECT count(*) FROM node_n").fetchone() == (2,)
-    with pytest.raises(PipelineRuntimeError, match="no readable resource"):
-        _read(cf.read_ckan, conn, session, tenant, user, baseUrl=base, datasetId="ds1",
-              resourceId="r0")  # fmt: skip
-
-
-def test_ckan_secret_not_sent_to_foreign_resource_host(httpserver, conn, session, tenant, user):
-    from pytest_httpserver import HTTPServer
-
-    with HTTPServer() as files:
-        files.expect_request("/d.csv").respond_with_data(CSV)
-        _secret(session, tenant, user, "s", {"kind": "bearer_token", "token": "PRIV",
-                "baseUrl": httpserver.url_for("/")})  # fmt: skip
-        httpserver.expect_request("/api/3/action/package_show").respond_with_json(
-            {"result": {"resources": [{"format": "CSV", "url": files.url_for("/d.csv")}]}}
-        )
-        _read(cf.read_ckan, conn, session, tenant, user, baseUrl=httpserver.url_for(""),
-              datasetId="x", secretName="s")  # fmt: skip
-        assert "Authorization" in httpserver.log[0][0].headers
-        assert "Authorization" not in files.log[0][0].headers
-
-
-def test_ckan_bad_answer(httpserver, conn, session, tenant, user):
-    httpserver.expect_request("/api/3/action/package_show").respond_with_json({"success": False})
-    with pytest.raises(PipelineRuntimeError, match="unexpected package_show"):
-        _read(cf.read_ckan, conn, session, tenant, user, baseUrl=httpserver.url_for(""),
-              datasetId="x")  # fmt: skip
 
 
 # ------------------------------------------------------------------ FTPS

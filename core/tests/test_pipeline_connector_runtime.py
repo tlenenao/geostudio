@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import os
+import socket
 
 import duckdb
 import pytest
@@ -447,7 +448,6 @@ def test_materialize_rest_connector_drops_dlt_plumbing_columns(conn, session, te
 
 from app.pipelines.ops.schemas import (  # noqa: E402
     ReaderConnectorPostgresParams,
-    ReaderConnectorSnowflakeParams,
 )
 
 
@@ -552,108 +552,6 @@ def test_materialize_postgres_connector_missing_secret_raises(conn, session, ten
         )
 
 
-def test_materialize_snowflake_connector_rejects_non_select(conn, session, tenant):
-    params = ReaderConnectorSnowflakeParams(secretName="does-not-matter", query="DELETE FROM towns")
-    with pytest.raises(connector_runtime.ConnectorRuntimeError, match="query rejected"):
-        connector_runtime.materialize_snowflake_connector(
-            conn,
-            secret_resolver=connector_runtime.PostgresSecretResolver(session, tenant.id, user),
-            node_id="sf1",
-            params=params,
-            view_name="node_sf1",
-        )
-
-
-def test_materialize_snowflake_connector_wrong_secret_kind_raises(conn, session, tenant, user):
-    _create_secret(
-        session,
-        tenant,
-        user,
-        name="bearer-secret",
-        kind="bearer_token",
-        payload={"kind": "bearer_token", "token": "tok"},
-    )
-    params = ReaderConnectorSnowflakeParams(secretName="bearer-secret", query="SELECT 1")
-    with pytest.raises(
-        connector_runtime.ConnectorRuntimeError, match="not usable by reader.connector.snowflake"
-    ):
-        connector_runtime.materialize_snowflake_connector(
-            conn,
-            secret_resolver=connector_runtime.PostgresSecretResolver(session, tenant.id, user),
-            node_id="sf2",
-            params=params,
-            view_name="node_sf2",
-        )
-
-
-def test_materialize_snowflake_connector_missing_secret_raises(conn, session, tenant):
-    params = ReaderConnectorSnowflakeParams(secretName="does-not-exist", query="SELECT 1")
-    with pytest.raises(connector_runtime.ConnectorRuntimeError, match="not found"):
-        connector_runtime.materialize_snowflake_connector(
-            conn,
-            secret_resolver=connector_runtime.PostgresSecretResolver(session, tenant.id, user),
-            node_id="sf3",
-            params=params,
-            view_name="node_sf3",
-        )
-
-
-def test_snowflake_dialect_resolves_lazily_without_network():
-    # Vérifie la forme du DSN (design §2.2/§3.3) sans se connecter à un
-    # compte réel : sa.create_engine() est paresseux (aucun appel réseau
-    # avant .connect()) — ce test échouerait si snowflake-sqlalchemy
-    # n'était pas installé, ou si le DSN n'était pas de la forme attendue.
-    # Aucune fixture DB nécessaire (pas de session, pas de connexion) —
-    # import local de sqlalchemy, même convention que le `from sqlalchemy
-    # import text` local de test_materialize_postgres_connector_round_trips_query
-    # dans ce même fichier (aucun import sqlalchemy au niveau module ici).
-    import sqlalchemy as sa
-
-    engine = sa.create_engine(
-        "snowflake://u:s3cr3t-pass@myaccount/mydb/myschema?warehouse=wh1&role=role1"
-    )
-    try:
-        assert engine.dialect.name == "snowflake"
-        assert "s3cr3t-pass" not in str(engine.url)  # le mot de passe est masqué par défaut
-    finally:
-        engine.dispose()
-
-
-@pytest.mark.snowflake
-def test_materialize_snowflake_connector_round_trips_query(
-    conn, session, tenant, user, snowflake_test_dsn
-):
-    # MANUEL UNIQUEMENT (design §12/§3.3, Global Constraints) : requiert un
-    # compte Snowflake réel, jamais câblé en CI. La table `sp_gap16_towns`
-    # doit exister dans le schéma/warehouse référencé par
-    # CORE_TEST_SNOWFLAKE_DSN avec au moins les colonnes (id int, name
-    # varchar) — à créer manuellement une fois avant de lancer ce test :
-    #   CREATE OR REPLACE TABLE sp_gap16_towns (id INT, name VARCHAR);
-    #   INSERT INTO sp_gap16_towns VALUES (1, 'Nord'), (2, 'Sud');
-    _create_secret(
-        session,
-        tenant,
-        user,
-        name="warehouse-sf",
-        kind="snowflake_dsn",
-        payload={"kind": "snowflake_dsn", "dsn": snowflake_test_dsn},
-    )
-    params = ReaderConnectorSnowflakeParams(
-        secretName="warehouse-sf", query="SELECT id, name FROM sp_gap16_towns ORDER BY id"
-    )
-    connector_runtime.materialize_snowflake_connector(
-        conn,
-        secret_resolver=connector_runtime.PostgresSecretResolver(session, tenant.id, user),
-        node_id="sf4",
-        params=params,
-        view_name="node_sf4",
-    )
-    rows = conn.execute("SELECT id, name FROM node_sf4 ORDER BY id").fetchall()
-    assert rows == [(1, "Nord"), (2, "Sud")]
-
-
-from app.pipelines.ops.schemas import ReaderConnectorBigQueryParams  # noqa: E402
-
 # Clé RSA jetable générée localement pour ce fichier de test uniquement
 # (jamais associée à un vrai compte de service Google) — nécessaire car
 # sa.create_engine() pour le dialecte "bigquery" n'est PAS totalement
@@ -691,89 +589,6 @@ ObcY9WWAl9CwLRlBjp2QKQRzbg1P1608gcqA3ePi7/psTO332q3YBR1nYe7s7VRV
 orLyAE2SpSrRYUkemuAJaoA=
 -----END PRIVATE KEY-----
 """
-
-
-def _bigquery_dsn() -> str:
-    import base64
-    import json
-
-    info = {
-        "type": "service_account",
-        "project_id": "sp15f-test-project",
-        "private_key_id": "abc123",
-        "private_key": _FAKE_SERVICE_ACCOUNT_RSA_PEM,
-        "client_email": "sp15f-test@sp15f-test-project.iam.gserviceaccount.com",
-        "client_id": "123456789",
-        "token_uri": "https://oauth2.googleapis.com/token",
-    }
-    encoded = base64.b64encode(json.dumps(info).encode()).decode()
-    return f"bigquery://sp15f-test-project/sp15f_dataset?credentials_base64={encoded}"
-
-
-def test_materialize_bigquery_connector_rejects_non_select(conn, session, tenant):
-    params = ReaderConnectorBigQueryParams(secretName="does-not-matter", query="DELETE FROM towns")
-    with pytest.raises(connector_runtime.ConnectorRuntimeError, match="query rejected"):
-        connector_runtime.materialize_bigquery_connector(
-            conn,
-            secret_resolver=connector_runtime.PostgresSecretResolver(session, tenant.id, user),
-            node_id="bq1",
-            params=params,
-            view_name="node_bq1",
-        )
-
-
-def test_materialize_bigquery_connector_wrong_secret_kind_raises(conn, session, tenant, user):
-    _create_secret(
-        session,
-        tenant,
-        user,
-        name="bearer-secret",
-        kind="bearer_token",
-        payload={"kind": "bearer_token", "token": "tok"},
-    )
-    params = ReaderConnectorBigQueryParams(secretName="bearer-secret", query="SELECT 1")
-    with pytest.raises(
-        connector_runtime.ConnectorRuntimeError, match="not usable by reader.connector.bigquery"
-    ):
-        connector_runtime.materialize_bigquery_connector(
-            conn,
-            secret_resolver=connector_runtime.PostgresSecretResolver(session, tenant.id, user),
-            node_id="bq2",
-            params=params,
-            view_name="node_bq2",
-        )
-
-
-def test_materialize_bigquery_connector_missing_secret_raises(conn, session, tenant):
-    params = ReaderConnectorBigQueryParams(secretName="does-not-exist", query="SELECT 1")
-    with pytest.raises(connector_runtime.ConnectorRuntimeError, match="not found"):
-        connector_runtime.materialize_bigquery_connector(
-            conn,
-            secret_resolver=connector_runtime.PostgresSecretResolver(session, tenant.id, user),
-            node_id="bq3",
-            params=params,
-            view_name="node_bq3",
-        )
-
-
-def test_bigquery_dialect_resolves_without_network_given_well_formed_credentials():
-    # Vérifie la forme du DSN (BigQueryDsnPayload) sans se connecter à un
-    # vrai projet BigQuery. Contrairement à
-    # test_snowflake_dialect_resolves_lazily_without_network, sa.create_engine()
-    # n'est PAS totalement paresseux pour ce dialecte : il construit
-    # localement des Credentials à partir du JSON de compte de service
-    # embarqué dans `credentials_base64` — d'où l'usage d'une clé RSA
-    # syntaxiquement valide (bien que jetable) plutôt que d'un texte
-    # arbitraire, sans quoi cet appel échouerait localement avant même
-    # d'atteindre ce test. Aucun appel réseau n'a lieu ici (pas de
-    # .connect()) — vérifié empiriquement (design Vague 2 §6.1).
-    import sqlalchemy as sa
-
-    engine = sa.create_engine(_bigquery_dsn())
-    try:
-        assert engine.dialect.name == "bigquery"
-    finally:
-        engine.dispose()
 
 
 from app.pipelines.ops.schemas import ReaderConnectorMssqlParams  # noqa: E402
@@ -1411,7 +1226,7 @@ def test_postgres_dsn_internal_host_is_blocked_by_egress_guard(
 ):
     monkeypatch.setattr(pipelines_egress, "assert_egress_allowed", _REAL_ASSERT_EGRESS_ALLOWED)
     monkeypatch.setattr(
-        pipelines_egress.socket,
+        socket,
         "getaddrinfo",
         lambda *a, **k: [(2, 1, 6, "", ("93.184.216.34", 0))],
     )
@@ -1743,7 +1558,7 @@ def test_materialize_blob_connector_passes_provider_timeouts(
 def test_materialize_blob_connector_pins_the_s3_endpoint_resolver(
     monkeypatch, conn, session, tenant, user
 ):
-    from app.pipelines.egress import PinnedAioResolver
+    from app.pipelines.egress_aio import PinnedAioResolver
 
     _create_secret(
         session,
@@ -1934,66 +1749,8 @@ def test_blob_format_parquet_requests_a_seekable_stream():
 
 # --- REV-110 : Databricks ---------------------------------------------------
 
-from app.pipelines.ops.schemas import ReaderConnectorDatabricksParams  # noqa: E402
 
 _DBX_DSN = "databricks://token:dapi1@adb-1.azuredatabricks.net?http_path=/sql/1.0/warehouses/a"
-
-
-def test_materialize_databricks_connector_rejects_non_select(conn, session, tenant):
-    params = ReaderConnectorDatabricksParams(secretName="x", query="DELETE FROM t")
-    with pytest.raises(connector_runtime.ConnectorRuntimeError, match="query rejected"):
-        connector_runtime.materialize_databricks_connector(
-            conn,
-            secret_resolver=None,
-            node_id="dbx1",
-            params=params,
-            view_name="node_dbx1",
-        )
-
-
-def test_materialize_databricks_connector_wrong_secret_kind_raises(conn, session, tenant, user):
-    _create_secret(
-        session,
-        tenant,
-        user,
-        name="bearer-dbx",
-        kind="bearer_token",
-        payload={"kind": "bearer_token", "token": "tok"},
-    )
-    params = ReaderConnectorDatabricksParams(secretName="bearer-dbx", query="SELECT 1")
-    with pytest.raises(
-        connector_runtime.ConnectorRuntimeError, match="not usable by reader.connector.databricks"
-    ):
-        connector_runtime.materialize_databricks_connector(
-            conn,
-            secret_resolver=connector_runtime.PostgresSecretResolver(session, tenant.id, user),
-            node_id="dbx2",
-            params=params,
-            view_name="node_dbx2",
-        )
-
-
-def test_databricks_dialect_resolves_lazily_and_stream_applies_guard_and_timeout(monkeypatch):
-    # Le dialecte se résout par entry point, sans réseau avant .connect().
-    import sqlalchemy as sa
-
-    engine = sa.create_engine(_DBX_DSN)
-    assert engine.dialect.name == "databricks"
-    engine.dispose()
-    seen: dict = {"guarded": []}
-
-    def fake_create_engine(dsn, connect_args=None, **kw):
-        seen["connect_args"] = connect_args
-        raise RuntimeError("stop")
-
-    monkeypatch.setattr(connector_runtime.sa, "create_engine", fake_create_engine)
-    monkeypatch.setattr(
-        connector_runtime, "assert_dsn_egress_allowed", lambda d: seen["guarded"].append(d)
-    )
-    with pytest.raises(RuntimeError, match="stop"):
-        list(connector_runtime._stream_sql(_DBX_DSN, "SELECT 1", expected_backend="databricks"))
-    assert seen["guarded"] == [_DBX_DSN]  # hôte du workspace : garde d'egress appliquée
-    assert "_socket_timeout" in seen["connect_args"]
 
 
 # --- REV-110 : Redshift (délai d'attente) -----------------------------------
@@ -2061,17 +1818,6 @@ def test_redshift_real_cluster_round_trip():
         pytest.skip("CORE_TEST_REDSHIFT_DSN non défini — test Redshift manuel (REV-110)")
     assert list(
         connector_runtime._stream_sql(dsn, "SELECT 1 AS x", expected_backend="postgresql")
-    ) == [{"x": 1}]
-
-
-@pytest.mark.databricks_manual
-def test_databricks_real_warehouse_round_trip():
-    # Manuel uniquement (aucun émulateur Databricks) : CORE_TEST_DATABRICKS_DSN.
-    dsn = os.environ.get("CORE_TEST_DATABRICKS_DSN")
-    if not dsn:
-        pytest.skip("CORE_TEST_DATABRICKS_DSN non défini — test Databricks manuel (REV-110)")
-    assert list(
-        connector_runtime._stream_sql(dsn, "SELECT 1 AS x", expected_backend="databricks")
     ) == [{"x": 1}]
 
 

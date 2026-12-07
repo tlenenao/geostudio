@@ -18,6 +18,7 @@ généralisation de la décision SP-15d déjà en vigueur pour QGIS — un moteu
 copyleft (is_copyleft=True) exige un modèle d'exécution sidecar, jamais de
 bindings in-process."""
 
+import importlib.util
 from collections.abc import Iterable
 from dataclasses import replace
 from types import ModuleType
@@ -53,14 +54,11 @@ from app.pipelines.ops import wfs as _wfs
 from app.pipelines.ops.operation_contract import OperationContract
 from app.pipelines.ops.schemas import (
     ReaderCollectionParams,
-    ReaderConnectorBigQueryParams,
     ReaderConnectorBlobParams,
-    ReaderConnectorDatabricksParams,
     ReaderConnectorMssqlParams,
     ReaderConnectorOracleParams,
     ReaderConnectorPostgresParams,
     ReaderConnectorRestParams,
-    ReaderConnectorSnowflakeParams,
     ReaderFileParams,
     TransformAggregateParams,
     TransformBoundingGeometryParams,
@@ -261,16 +259,6 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
         kind="reader",
         params_schema=ReaderConnectorPostgresParams,
     ),
-    "reader.connector.snowflake": OperationContract(
-        op="reader.connector.snowflake",
-        kind="reader",
-        params_schema=ReaderConnectorSnowflakeParams,
-    ),
-    "reader.connector.bigquery": OperationContract(
-        op="reader.connector.bigquery",
-        kind="reader",
-        params_schema=ReaderConnectorBigQueryParams,
-    ),
     "reader.connector.mssql": OperationContract(
         op="reader.connector.mssql",
         kind="reader",
@@ -280,11 +268,6 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
         op="reader.connector.oracle",
         kind="reader",
         params_schema=ReaderConnectorOracleParams,
-    ),
-    "reader.connector.databricks": OperationContract(
-        op="reader.connector.databricks",
-        kind="reader",
-        params_schema=ReaderConnectorDatabricksParams,
     ),
     "reader.connector.blob": OperationContract(
         op="reader.connector.blob",
@@ -723,7 +706,6 @@ EXPERIMENTAL_OPS: frozenset[str] = frozenset(
     {
         # messagerie et notifications (doubles uniquement)
         "writer.email",
-        "writer.slack",
         "writer.trello",
         "writer.servicebus",
         "writer.azurequeue",
@@ -735,17 +717,13 @@ EXPERIMENTAL_OPS: frozenset[str] = frozenset(
         "transform.mcpCall",
         # fichiers cloud / portails / FTP
         "reader.cloudfile",
-        "reader.ckan",
         "reader.arcgisonline",
         "reader.ftp",
         "writer.ftp",
         "reader.connector.googlesheets",
         # entrepôts et bases externes
-        "reader.connector.snowflake",
-        "reader.connector.bigquery",
         "reader.connector.mssql",
         "reader.connector.oracle",
-        "reader.connector.databricks",
         "reader.connector.blob",
         "reader.mongodb",
         # services géospatiaux tiers (OGC, STAC, tuiles, routage, géocodage)
@@ -824,6 +802,37 @@ def experimental_refusal(blocked: list[str]) -> str:
         f"Opération expérimentale désactivée : {', '.join(blocked)}. Elle n'a jamais été "
         "rejouée contre le service réel ; un administrateur peut l'activer avec "
         "CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED=true."
+    )
+
+
+# CORE-07 : pilotes absents de l'image par défaut, apportés par l'extra `connectors`
+# (image construite avec `--build-arg CORE_EXTRAS=connectors`, ou `uv sync`).
+OPTIONAL_DRIVERS: dict[str, tuple[str, ...]] = {
+    "reader.connector.mssql": ("pymssql",),
+    "reader.connector.oracle": ("oracledb",),
+    "reader.connector.blob": ("s3fs", "adlfs", "gcsfs", "aiohttp"),
+    "reader.mongodb": ("pymongo",),
+    "writer.rabbitmq": ("pika",),
+}
+
+
+def _importable(module: str) -> bool:
+    try:
+        return importlib.util.find_spec(module) is not None
+    except ModuleNotFoundError:  # paquet parent absent (a.b sans a)
+        return False
+
+
+def missing_drivers(ops: Iterable[str]) -> list[str]:
+    """Op, triées, dont un pilote optionnel manque dans ce processus."""
+    return sorted({op for op in ops for m in OPTIONAL_DRIVERS.get(op, ()) if not _importable(m)})
+
+
+def missing_drivers_refusal(missing: list[str]) -> str:
+    return (
+        f"Pilote absent de cette image pour : {', '.join(missing)}. L'administrateur doit "
+        "utiliser une image construite avec l'extra « connectors » "
+        "(--build-arg CORE_EXTRAS=connectors)."
     )
 
 

@@ -174,7 +174,6 @@ def test_get_ops_excludes_session_dependent_ops(client):
         "writer.export",
         "reader.connector.rest",
         "reader.connector.postgres",
-        "reader.connector.snowflake",
     ):
         assert op not in catalog, f"{op} touche Session mais est exposé par le sidecar"
 

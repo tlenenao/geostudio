@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Matérialisation dlt des op reader.connector.* (design SP-15f §3 ; 5 op à
-ce jour — rest/postgres/snowflake/bigquery/mssql/oracle, cf. GAP-16 et Vague 2
-§6.1) —
+"""Matérialisation dlt des op reader.connector.* (design SP-15f §3 ; op rest/postgres/mssql/oracle,
+cf. GAP-16 et Vague 2 §6.1) —
 chaque appel exécute un vrai pipeline dlt vers un fichier DuckDB scratch
 dédié, l'ATTACH en lecture seule dans la connexion du runtime, sélectionne
 la table racine "records" en TEMP TABLE, puis nettoie (finally). Aucun état
@@ -55,7 +54,6 @@ from sqlalchemy.orm import Session
 from app.analytics.sql_sandbox import SqlSandboxError, parse_ast, validate_external_select
 from app.pipelines.egress import (
     EgressBlockedError,
-    PinnedAioResolver,
     assert_dsn_egress_allowed,
     assert_egress_allowed,
     build_guarded_session,
@@ -63,23 +61,17 @@ from app.pipelines.egress import (
     pin_dsn_host,
 )
 from app.pipelines.ops.schemas import (
-    ReaderConnectorBigQueryParams,
     ReaderConnectorBlobParams,
-    ReaderConnectorDatabricksParams,
     ReaderConnectorMssqlParams,
     ReaderConnectorOracleParams,
     ReaderConnectorPostgresParams,
     ReaderConnectorRestParams,
-    ReaderConnectorSnowflakeParams,
 )
 from app.secrets import repository as secrets_repo
 from app.secrets.schemas import SecretPayload
 from app.sql_ident import quote_ident_duckdb as _qi
 from app.users.models import User
 
-# Dialectes dont l'hôte n'est pas un nom DNS contrôlable (compte Snowflake,
-# projet BigQuery) : pas de garde d'egress sur le DSN.
-_NO_HOST_BACKENDS = {"snowflake", "bigquery"}
 _REST_SECRET_KINDS = {"api_key", "bearer_token", "basic_auth", "oauth2_client_credentials"}
 
 # reader.connector.blob (Task 15) : fournisseur résolu depuis le schéma d'URL
@@ -280,6 +272,8 @@ def _blob_fs_kwargs(payload) -> dict:
     if payload.kind == "s3_credentials":
         cfg: dict = {"connect_timeout": t, "read_timeout": q}
         if payload.endpointUrl:  # cible réseau libre : épingler la résolution (REV-273d)
+            from app.pipelines.egress_aio import PinnedAioResolver  # CORE-07 : aiohttp optionnel
+
             cfg["connector_args"] = {"resolver": PinnedAioResolver()}
         return {"kwargs": {"config_kwargs": cfg}}
     if payload.kind == "azure_blob_credentials":
@@ -298,8 +292,7 @@ def _is_redshift(backend: str, host: str | None) -> bool:
 
 
 def _timeout_connect_args(backend: str, host: str | None = None) -> dict:
-    """Délais de connexion/requête par pilote (P16.03). BigQuery : aucun
-    réglage équivalent côté dialecte, borné par le plafond de lignes.
+    """Délais de connexion/requête par pilote (P16.03).
     Redshift (REV-110) : pas de paramètre de démarrage `options` (rejeté par
     le serveur) ; le délai passe par `SET statement_timeout` (cf. `_stream_sql`).
     Support non vérifié sur un cluster réel."""
@@ -311,15 +304,12 @@ def _timeout_connect_args(backend: str, host: str | None = None) -> dict:
         "postgresql": pg,
         "mssql": {"login_timeout": t, "timeout": q},
         "oracle": {"tcp_connect_timeout": float(t)},
-        "snowflake": {"login_timeout": t, "network_timeout": q},
-        # databricks-sql-connector : délai de socket (s) appliqué à chaque appel Thrift/HTTP.
-        "databricks": {"_socket_timeout": q},
     }.get(backend, {})
 
 
 def _stream_sql(dsn: str, query: str, *, expected_backend: str):
-    """Lecture SQL externe commune aux readers postgres/mssql/oracle/
-    snowflake/bigquery : garde d'egress sur l'hôte du DSN (P16.02), délais
+    """Lecture SQL externe commune aux readers postgres/mssql/oracle :
+    garde d'egress sur l'hôte du DSN (P16.02), délais
     de connexion/requête et plafond de lignes (P16.03). AUD-081 : le kind du
     secret fixe le dialecte, et la session est en lecture seule là où le
     pilote le permet (Postgres hors Redshift, Oracle)."""
@@ -328,9 +318,8 @@ def _stream_sql(dsn: str, query: str, *, expected_backend: str):
         raise ConnectorRuntimeError(
             f"DSN de dialecte '{backend}' refusé pour un secret {expected_backend}"
         )
-    if backend not in _NO_HOST_BACKENDS:
-        assert_dsn_egress_allowed(dsn)
-        dsn = pin_dsn_host(dsn)  # REV-273d : mssql/oracle visent l'IP validée
+    assert_dsn_egress_allowed(dsn)
+    dsn = pin_dsn_host(dsn)  # REV-273d : mssql/oracle visent l'IP validée
     host = sa.engine.make_url(dsn).host
     connect_args = {**_timeout_connect_args(backend, host), **dsn_pin_connect_args(dsn)}
     if "options" in connect_args:  # Postgres hors Redshift (lecture seule ici, pas aux writers)
@@ -704,42 +693,6 @@ def materialize_mssql_connector(
     _run_dlt_and_attach(conn, _records, node_id=node_id, view_name=view_name)
 
 
-def materialize_snowflake_connector(
-    conn,
-    *,
-    secret_resolver: SecretResolver | None,
-    node_id: str,
-    params: ReaderConnectorSnowflakeParams,
-    view_name: str,
-) -> None:
-    # Pendant exact de materialize_postgres_connector (GAP-16 design §3.1) —
-    # même heuristique SELECT-only, même défense en profondeur documentée :
-    # `params.query` cible Snowflake mais est parsée avec le dialecte SQL de
-    # DuckDB, pas SnowSQL (limites vérifiées empiriquement, design §5.3).
-    try:
-        validate_external_select(parse_ast(conn, params.query))
-    except SqlSandboxError as exc:
-        raise ConnectorRuntimeError(f"reader.connector.snowflake query rejected: {exc}") from exc
-
-    payload = _resolve_secret(secret_resolver, params.secretName)
-    if payload.kind != "snowflake_dsn":
-        raise ConnectorRuntimeError(
-            f"secret has kind '{payload.kind}', not usable by reader.connector.snowflake "
-            "(expected snowflake_dsn)"
-        )
-
-    @dlt.resource(name="records", write_disposition="replace")
-    def _records():
-        # Aucun import de snowflake.sqlalchemy : le paquet s'enregistre
-        # comme dialecte SQLAlchemy via ses entry points au moment de
-        # l'installation (vérifié empiriquement, design §3.3) — même
-        # patron que le dialecte "postgresql" ci-dessus, jamais importé
-        # explicitement non plus.
-        yield from _stream_sql(payload.dsn, params.query, expected_backend="snowflake")
-
-    _run_dlt_and_attach(conn, _records, node_id=node_id, view_name=view_name)
-
-
 def materialize_oracle_connector(
     conn,
     *,
@@ -779,82 +732,6 @@ def materialize_oracle_connector(
         # paresseux pour ce dialecte, aucun appel réseau avant .connect()
         # (vérifié empiriquement).
         yield from _stream_sql(payload.dsn, params.query, expected_backend="oracle")
-
-    _run_dlt_and_attach(conn, _records, node_id=node_id, view_name=view_name)
-
-
-def materialize_databricks_connector(
-    conn,
-    *,
-    secret_resolver: SecretResolver | None,
-    node_id: str,
-    params: ReaderConnectorDatabricksParams,
-    view_name: str,
-) -> None:
-    # Pendant de materialize_snowflake_connector (REV-110) : même heuristique
-    # SELECT-only (dialecte DuckDB, pas Spark SQL), même garde d'egress par
-    # l'hôte du workspace dans _stream_sql.
-    try:
-        validate_external_select(parse_ast(conn, params.query))
-    except SqlSandboxError as exc:
-        raise ConnectorRuntimeError(f"reader.connector.databricks query rejected: {exc}") from exc
-
-    payload = _resolve_secret(secret_resolver, params.secretName)
-    if payload.kind != "databricks_dsn":
-        raise ConnectorRuntimeError(
-            f"secret has kind '{payload.kind}', not usable by reader.connector.databricks "
-            "(expected databricks_dsn)"
-        )
-
-    @dlt.resource(name="records", write_disposition="replace")
-    def _records():
-        # Dialecte "databricks" enregistré par entry point (databricks-sqlalchemy),
-        # jamais importé explicitement ; create_engine reste paresseux.
-        yield from _stream_sql(payload.dsn, params.query, expected_backend="databricks")
-
-    _run_dlt_and_attach(conn, _records, node_id=node_id, view_name=view_name)
-
-
-def materialize_bigquery_connector(
-    conn,
-    *,
-    secret_resolver: SecretResolver | None,
-    node_id: str,
-    params: ReaderConnectorBigQueryParams,
-    view_name: str,
-) -> None:
-    # Pendant exact de materialize_postgres_connector/materialize_snowflake_connector
-    # (Vague 2 §6.1) — même heuristique SELECT-only, même défense en
-    # profondeur documentée : `params.query` cible BigQuery (GoogleSQL) mais
-    # est parsée avec le dialecte SQL de DuckDB, pas GoogleSQL (même limite
-    # documentée que pour Snowflake, cf. ReaderConnectorBigQueryParams).
-    try:
-        validate_external_select(parse_ast(conn, params.query))
-    except SqlSandboxError as exc:
-        raise ConnectorRuntimeError(f"reader.connector.bigquery query rejected: {exc}") from exc
-
-    payload = _resolve_secret(secret_resolver, params.secretName)
-    if payload.kind != "bigquery_dsn":
-        raise ConnectorRuntimeError(
-            f"secret has kind '{payload.kind}', not usable by reader.connector.bigquery "
-            "(expected bigquery_dsn)"
-        )
-
-    @dlt.resource(name="records", write_disposition="replace")
-    def _records():
-        # Aucun import de sqlalchemy_bigquery : le paquet s'enregistre comme
-        # dialecte SQLAlchemy via ses entry points au moment de
-        # l'installation (vérifié empiriquement contre le setup.py réel du
-        # paquet, design Vague 2 §6.1) — même patron que "postgresql"/
-        # "snowflake" ci-dessus, jamais importé explicitement non plus.
-        # Différence vérifiée empiriquement par rapport à postgres/snowflake
-        # (cf. BigQueryDsnPayload) : cet appel construit localement un
-        # client BigQuery/des Credentials à partir du JSON de compte de
-        # service embarqué dans le DSN (`credentials_base64`) — aucun appel
-        # réseau tant que .connect()/l'exécution de la requête n'a pas lieu,
-        # mais un JSON de compte de service malformé y échoue ici plutôt
-        # qu'à l'exécution de la requête.
-        yield from _stream_sql(payload.dsn, params.query, expected_backend="bigquery")
 
     _run_dlt_and_attach(conn, _records, node_id=node_id, view_name=view_name)
 

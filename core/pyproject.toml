@@ -9,7 +9,6 @@ dependencies = [
     "sqlalchemy>=2.0",
     "pydantic>=2.7",
     "pydantic-settings>=2.15,<3",  # CORE-06 : objet de configuration typé (app/settings.py), MIT
-    "pymongo>=4.10",  # Apache-2.0 (+ dnspython ISC) : reader.mongodb, voie R FME
     "httpx>=0.27",
     "anyio>=4.14.2,<4.15",  # transitif (httpx/mcp/starlette/sse-starlette/
                       # watchfiles) ; contrainte explicite car la 4.14.1 que
@@ -30,92 +29,6 @@ dependencies = [
     "dlt>=1.6",  # SP-15f : reader.connector.rest/postgres — extraction,
                 # normalisation, inférence de schéma (design §3.1) ; destination
                 # duckdb, aucun extra requis (core/déjà présent).
-    "snowflake-sqlalchemy>=1.11,<2",  # GAP-16 : reader.connector.snowflake —
-                       # dialecte SQLAlchemy pour un entrepôt Snowflake
-                       # distant, résolu automatiquement par
-                       # sa.create_engine("snowflake://...") via les entry
-                       # points du paquet (aucun import explicite requis
-                       # dans ce dépôt). Borne haute délibérée : 2.0.0a2 est
-                       # une pré-version alpha au moment de cet ajout —
-                       # jamais installée silencieusement par une
-                       # résolution de dépendances. Apache-2.0, comme sa
-                       # dépendance transitive snowflake-connector-python
-                       # (vérifiées toutes deux sur PyPI).
-    "sqlalchemy-bigquery>=1.17,<2",  # Vague 2 §6.1 : reader.connector.bigquery —
-                       # dialecte SQLAlchemy pour Google BigQuery, résolu
-                       # automatiquement par sa.create_engine("bigquery://...")
-                       # via les entry points du paquet (aucun import
-                       # explicite requis dans ce dépôt), même patron que
-                       # snowflake-sqlalchemy ci-dessus. Authentification par
-                       # compte de service passée inline dans le DSN via le
-                       # paramètre de requête `credentials_base64` (JSON du
-                       # compte de service encodé en base64) — jamais un
-                       # `credentials_path` sur disque, qui ne survivrait pas
-                       # au trajet secret chiffré -> chaîne opaque -> DSN
-                       # (vérifié contre sqlalchemy_bigquery/parse_url.py et
-                       # base.py du dépôt googleapis/python-bigquery-sqlalchemy
-                       # réel, pas seulement le README). MIT, vérifiée sur
-                       # PyPI (classifiers).
-    "pymssql>=2.3,<3",  # Vague 2 §6.1 : reader.connector.mssql — driver DBAPI
-                       # pur Python (FreeTDS statiquement embarqué dans ses
-                       # wheels officielles) pour Microsoft SQL Server, préféré
-                       # à pyodbc (nécessiterait unixodbc + un driver ODBC
-                       # système sur l'image du worker) faute de limitation
-                       # bloquante trouvée. Contrairement à
-                       # snowflake-sqlalchemy/sqlalchemy-bigquery ci-dessus :
-                       # le dialecte SQLAlchemy "mssql+pymssql" est intégré à
-                       # SQLAlchemy elle-même (dialects/mssql/pymssql.py, pas
-                       # un entry point tiers) — ce paquet ne fournit que le
-                       # driver DBAPI importé en interne par ce dialecte.
-                       # LGPL-2.1, vérifiée sur PyPI (classifiers réels,
-                       # pas supposée).
-    "oracledb>=2.0,<27",  # Vague 2 §6.1 : reader.connector.oracle — driver
-                       # DBAPI officiel Oracle (remplace cx_Oracle), utilisé
-                       # en mode thin (pur Python, aucune bibliothèque
-                       # cliente Oracle native requise) par défaut — vérifié
-                       # empiriquement contre le code source réel du
-                       # dialecte SQLAlchemy intégré "oracle+oracledb"
-                       # (sqlalchemy/dialects/oracle/oracledb.py) : ce
-                       # paquet ne fournit que le driver DBAPI importé en
-                       # interne par ce dialecte, même patron que pymssql
-                       # ci-dessus (pas un dialecte tiers à entry points
-                       # comme snowflake-sqlalchemy/sqlalchemy-bigquery).
-                       # Borne haute délibérée : le projet a adopté un
-                       # schéma de version proche du calendaire (26.0.0 au
-                       # moment de cet ajout, après les séries 1.x/2.x/3.x/
-                       # 4.x — vérifié contre le changelog amont réel,
-                       # doc/src/release_notes.rst, pas déduit d'un tri
-                       # lexicographique de numéros de version) — `<27`
-                       # évite une bascule silencieuse vers une prochaine
-                       # série majeure non vérifiée, plutôt qu'une borne
-                       # `<3` qui serait déjà fausse aujourd'hui.
-                       # License-Expression PyPI réelle (pas supposée) :
-                       # "UPL-1.0 OR Apache-2.0" (double licence, vérifiée
-                       # via importlib.metadata) — Apache-2.0 retenue.
-    "s3fs>=2024.10,<2027",  # Task 15 (Vague 2 §6.1) : reader.connector.blob (S3) —
-                       # implémentation fsspec pour S3/compatible-S3 consommée
-                       # par la source `filesystem` de dlt (dlt.sources.filesystem,
-                       # déjà présente dans le paquet `dlt` de base, aucun extra
-                       # requis — vérifié empiriquement : `dlt.sources.filesystem`
-                       # s'importe sans lui). Le pipeline dlt reçoit un objet
-                       # `AwsCredentials` typé (dlt.common.configuration.specs)
-                       # dont `to_s3fs_credentials()` produit les kwargs s3fs
-                       # réels (`key`/`secret`/`endpoint_url`, vérifié
-                       # empiriquement) — ce module ne construit jamais lui-même
-                       # de dict de kwargs s3fs. BSD-3-Clause, vérifiée sur PyPI
-                       # (classifiers réels).
-    "adlfs>=2024.7,<2027",  # Task 15 : reader.connector.blob (Azure Blob) —
-                       # implémentation fsspec pour Azure Blob Storage ;
-                       # `AzureCredentialsWithoutDefaults.to_adlfs_credentials()`
-                       # produit les kwargs adlfs réels (`account_name`/
-                       # `account_key`, vérifié empiriquement). BSD-3-Clause,
-                       # vérifiée sur PyPI (classifiers réels).
-    "gcsfs>=2024.10,<2027",  # Task 15 : reader.connector.blob (GCS) —
-                       # implémentation fsspec pour Google Cloud Storage ;
-                       # `GcpServiceAccountCredentials.to_gcs_credentials()`
-                       # produit les kwargs gcsfs réels (`project`/`token`,
-                       # vérifié empiriquement). BSD-3-Clause, vérifiée sur PyPI
-                       # (classifiers réels).
     "psycopg[binary]>=3.1",
     "psycopg2-binary>=2.9",  # SP-11a : seul driver Python avec support du protocole
                              # de réplication logique (psycopg v3 ne l'expose pas) ;
@@ -162,13 +75,6 @@ dependencies = [
                     # géométrie WKB), connexion in-process éphémère par requête.
     "openpyxl>=3.1",  # SP-16a : sérialisation d'export XLSX (app/analytics/export.py) —
                       # aucune dépendance XLSX n'existait dans le cœur avant ce sous-plan.
-    "playwright>=1.45",  # SP-17a : rendu headless Chromium pour l'export
-                        # PNG/PDF (app/export/jobs.py) — installé sans le
-                        # binaire navigateur par défaut ; `playwright install
-                        # --with-deps chromium` est requis en plus (fait dans
-                        # le Dockerfile export-worker, tâche 13 ; à faire à la
-                        # main en dev local pour lancer les tests marqués
-                        # @pytest.mark.playwright de cette tâche).
     "opentelemetry-sdk>=1.27",
     "opentelemetry-exporter-otlp-proto-http>=1.27",
     "opentelemetry-instrumentation-fastapi>=0.48b0",
@@ -177,17 +83,35 @@ dependencies = [
     "opentelemetry-instrumentation-botocore>=0.48b0",
     "cel-python>=0.5,<0.6",  # REV-278b : parseur CEL (syntaxe seulement) pour la validation
                       # à l'écriture des expressions ; Apache-2.0, tire lark (MIT) et google-re2 (BSD-3).
-    "databricks-sqlalchemy>=2,<3",  # REV-110 : reader.connector.databricks — dialecte
-                      # SQLAlchemy "databricks://" (entry point, aucun import
-                      # explicite). Apache-2.0 (METADATA vérifié) ; tire
-                      # databricks-sql-connector (Apache-2.0), thrift (Apache-2.0),
-                      # lz4 (BSD, wheel aarch64 présente), pybreaker (BSD) et
-                      # oauthlib (BSD-3, >=4.0.1 depuis la 4.10).
-    "pika>=1.4.4",  # voie E FME : writer/reader RabbitMQ (AMQP) — BSD-3-Clause.
 ]
+
+[project.optional-dependencies]
+# CORE-07 : pilotes des op expérimentales (lot 9), hors image par défaut. Image « connecteurs » :
+# docker build --build-arg CORE_EXTRAS=connectors core/
+# (snowflake, bigquery, databricks : op supprimées, plus de pilote.)
+connectors = [
+    "pymssql>=2.3,<3",
+    "oracledb>=2.0,<27",
+    "pymongo>=4.10",
+    "pika>=1.4.4",
+    "s3fs>=2024.10,<2027",
+    "adlfs>=2024.7,<2027",
+    "gcsfs>=2024.10,<2027",
+]
+# Rendu Chromium de l'export-worker (deploy/export-worker/Dockerfile, --extra export).
+export = ["playwright>=1.45"]
 
 [dependency-groups]
 dev = [
+    # CORE-07 : mêmes lignes que [project.optional-dependencies] (garde : test_deployability) — uv sync les installe pour la CI et les développeurs.
+    "pymssql>=2.3,<3",
+    "oracledb>=2.0,<27",
+    "pymongo>=4.10",
+    "pika>=1.4.4",
+    "s3fs>=2024.10,<2027",
+    "adlfs>=2024.7,<2027",
+    "gcsfs>=2024.10,<2027",
+    "playwright>=1.45",
     "pytest>=8.2",
     "xmlschema>=3.0",  # ARC-28 : validation XSD des SLD exportés (schémas OGC vendus hors-ligne), dep de test
     "import-linter>=2.0",
@@ -231,23 +155,10 @@ filterwarnings = [
     "ignore::starlette.exceptions.StarletteDeprecationWarning",
     "ignore::pytest.PytestUnraisableExceptionWarning",
     "ignore::DeprecationWarning:rdflib.plugins.parsers.jsonld",
-    # sqlalchemy-bigquery enregistre globalement un GenericFunction `unnest`
-    # sans `inherit_cache` dès qu'un test BigQuery a chargé le dialecte ; la
-    # réflexion PostgreSQL de `dbio` (sa.Table autoload) l'emprunte ensuite,
-    # selon l'ordre des tests (échec intermittent en suite complète seulement).
-    "ignore:Class unnest will not make use of SQL compilation caching:sqlalchemy.exc.SAWarning",
-    # snowflake-connector-python (GAP-16) avertit sur la version de pyarrow
-    # installée (25.0.0) au regard de sa contrainte pour l'extra "pandas" —
-    # jamais utilisé ici (aucun DataFrame Snowflake, seulement du SQL brut
-    # via reader.connector.snowflake) : avertissement réel mais sans
-    # conséquence pour ce dépôt.
-    "ignore::UserWarning:snowflake.connector.options",
 ]
 markers = [
     "postgis: nécessite un PostGIS réel (CORE_TEST_DATABASE_URL) ; skippé sinon",
-    "databricks_manual: nécessite un entrepôt Databricks réel (CORE_TEST_DATABRICKS_DSN) ; skippé sinon — manuel uniquement, jamais câblé en CI (REV-110)",
     "redshift_manual: nécessite un cluster Redshift réel (CORE_TEST_REDSHIFT_DSN) ; skippé sinon — manuel uniquement, jamais câblé en CI (REV-110)",
-    "snowflake: nécessite un compte Snowflake réel (CORE_TEST_SNOWFLAKE_DSN) ; skippé sinon — JAMAIS câblé en CI (service cloud propriétaire, pas de sidecar auto-hébergeable équivalent) ; manuel uniquement",
     "playwright: nécessite le binaire Chromium (playwright install --with-deps chromium) ; skippé sinon",
     "strict_if_match: désactive l'injection implicite de `If-Match: *` du conftest (REV-383)",
     "docker: nécessite un démon Docker réel (build local de l'image, jamais un pull) ; skippé sinon",

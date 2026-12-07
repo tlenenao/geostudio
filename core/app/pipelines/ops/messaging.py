@@ -2,7 +2,7 @@
 """Module de voie E — messagerie & notification.
 Plan : docs/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md.
 
-Writers (un message par ligne, plafonné) : `writer.email`, `writer.slack`, `writer.trello`,
+Writers (un message par ligne, plafonné) : `writer.email`, `writer.trello`,
 `writer.servicebus`, `writer.azurequeue`, `writer.sns`, `writer.kinesis`, `writer.rabbitmq`.
 Readers (lecture BORNÉE et NON DESTRUCTIVE d'un lot dans le run, pas un démon) :
 `reader.azurequeue`, `reader.kinesis`. Transform : `transform.mcpCall`.
@@ -26,7 +26,7 @@ Règles communes (revues des voies A-D) :
 - Masquage GAP-22 : les colonnes masquées sont retirées par les readers amont (`reader.collection`
   → `hide_sensitive_columns`) ; ces ops ne lisent que des colonnes de la vue d'entrée (les
   colonnes géométrie ne sont jamais envoyées).
-- Pas de nouveau kind de secret : SMTP → `smtp` ; Slack/Azure/MCP → `bearer_token`/`api_key` ;
+- Pas de nouveau kind de secret : SMTP → `smtp` ; Azure/MCP → `bearer_token`/`api_key` ;
   Trello et AWS (clé d'accès/secret) → `basic_auth` lié à l'hôte par `baseUrl` ; RabbitMQ →
   `basic_auth` dont `baseUrl` (`https://hôte:port`) désigne l'hôte AMQP.
 
@@ -419,72 +419,6 @@ _register_writer(
     _open_email,
     engine="python",
     license_="PSF-2.0 (smtplib, stdlib) ; SMTP partagé avec app.alerts via app.secrets.smtp_send",
-)
-
-
-# --------------------------------------------------------------------------- Slack
-
-_SLACK_URL = "https://slack.com/api/chat.postMessage"
-
-
-class WriterSlackParams(_WriterParams):
-    """Poste un message Slack par ligne (`chat.postMessage`) dans `channel`, texte = colonne
-    `textColumn`. `secretName` : secret bearer_token (jeton bot `xoxb-…`) dont le baseUrl couvre
-    `https://slack.com/api/`. Les caractères `& < >` du texte sont échappés (pas de mention
-    `<!channel>` injectée par les données). Aucun aperçu."""
-
-    channel: str = Field(..., min_length=1, max_length=80)
-    textColumn: str = Field(..., min_length=1)
-    maxMessages: int = Field(100, ge=1, le=1000, description="Plafond de messages par run")
-    ratePerSecond: float = Field(1, gt=0, le=5)
-
-    def extra_columns(self) -> list[str]:
-        return [self.textColumn]
-
-
-def _slack_escape(s: str) -> str:
-    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")[:4000]
-
-
-def _open_slack(p: WriterSlackParams, payload):
-    op = "writer.slack"
-
-    def send(row: dict, i: int) -> None:
-        body = json.dumps(
-            {"channel": p.channel, "text": _slack_escape(_text(row, p.textColumn))}
-        ).encode()
-        status, resp, headers = _http(
-            op,
-            payload,
-            "POST",
-            _SLACK_URL,
-            headers={"Content-Type": "application/json; charset=utf-8"},
-            body=body,
-            max_bytes=1024 * 1024,
-        )
-        if status == 429:
-            raise PipelineRuntimeError(
-                f"rate limited by Slack (Retry-After {headers.get('Retry-After', '?')}s)"
-            )
-        _expect(op, status, resp, (200,), payload)
-        try:
-            ok = json.loads(resp).get("ok")
-            err = json.loads(resp).get("error")
-        except ValueError as exc:
-            raise PipelineRuntimeError("invalid JSON answer from Slack") from exc
-        if not ok:
-            raise PipelineRuntimeError(f"Slack error: {err}")
-
-    return contextlib.nullcontext(send)
-
-
-_register_writer(
-    "writer.slack",
-    WriterSlackParams,
-    ("bearer_token",),
-    _open_slack,
-    engine="python",
-    license_="Apache-2.0 (requests) ; API REST Slack",
 )
 
 
