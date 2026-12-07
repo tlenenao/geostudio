@@ -340,10 +340,7 @@ def parse_xlsx_sheet(
     sheet_name: str | None,
     mode: GeometryMode,
 ) -> Iterator[tuple[BaseGeometry | None, dict]]:
-    try:
-        wb = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
-    except _XLSX_ERRORS as exc:
-        raise IngestionParseError(f"fichier XLSX illisible : {exc}") from exc
+    wb = _open_workbook(content)
     if sheet_name is not None:
         try:
             ws = wb[sheet_name]
@@ -381,10 +378,7 @@ def read_xlsx_header_fields(content: bytes, sheet_name: str | None = None) -> li
     précise la feuille (2e appel d'inspection après choix en selecting-layer,
     cf. Task 5) ; None lit la feuille active (comportement mono-feuille
     inchangé)."""
-    try:
-        wb = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
-    except _XLSX_ERRORS as exc:
-        raise IngestionParseError(f"fichier XLSX illisible : {exc}") from exc
+    wb = _open_workbook(content)
     if sheet_name is not None:
         try:
             ws = wb[sheet_name]
@@ -413,10 +407,7 @@ def list_xlsx_sheets(content: bytes) -> list[LayerInfo]:
     type de géométrie OGC, cette valeur n'est jamais interprétée ailleurs
     que par le libellé de l'option dans le sélecteur (qui n'affiche pas
     geometryType)."""
-    try:
-        wb = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
-    except _XLSX_ERRORS as exc:
-        raise IngestionParseError(f"fichier XLSX illisible : {exc}") from exc
+    wb = _open_workbook(content)
     sheets = []
     for name in wb.sheetnames:
         ws = wb[name]
@@ -443,6 +434,12 @@ _ALLOWED_TEMP_SUFFIXES = frozenset(
 _SQLITE_MAGIC = b"SQLite format 3\x00"
 _FGB_MAGIC = b"fgb"  # AUD-143 : FlatGeobuf = « fgb » + version + « fgb » + 0
 _MAX_ZIP_UNCOMPRESSED = 2 * 1024**3  # garde anti zip-bomb (ARC-23)
+# REV-446 : ratio et nombre de membres, en plus de la taille totale. Le ratio ne s'applique
+# qu'au-delà d'un plancher (un petit classeur très répétitif reste admis) ; deflate plafonne
+# vers 1000:1, une bombe se situe donc bien au-dessus de 200.
+_MAX_ZIP_RATIO = 200
+_ZIP_RATIO_FLOOR = 16 * 1024**2
+_MAX_ZIP_MEMBERS = 10_000  # ponytail: plafond fixe, une FileGDB de >1000 tables dépasserait
 _GDB_DIR_RE = re.compile(r"^[\w. -]+\.gdb$")
 
 
@@ -456,16 +453,37 @@ def _reject_vrt_and_check_signature(content: bytes, suffix: str) -> None:
         raise IngestionParseError(_UNREADABLE)
     if suffix == ".fgb" and not content.startswith(_FGB_MAGIC):
         raise IngestionParseError(_UNREADABLE)
-    if suffix == ".zip":
-        try:
-            with zipfile.ZipFile(io.BytesIO(content)) as z:
-                infos = z.infolist()
-        except zipfile.BadZipFile as exc:
-            raise IngestionParseError(_UNREADABLE) from exc
+    if suffix in (".zip", ".kmz"):
+        infos = _check_zip_archive(content)
         if any(i.filename.lower().endswith(".vrt") for i in infos):
             raise IngestionParseError("fichier VRT refusé")
-        if sum(i.file_size for i in infos) > _MAX_ZIP_UNCOMPRESSED:
-            raise IngestionParseError("archive trop volumineuse une fois décompressée")
+
+
+def _check_zip_archive(content: bytes) -> list[zipfile.ZipInfo]:
+    """REV-446 : garde anti-bombe de tout conteneur zip (zip, KMZ, XLSX), avant toute
+    extraction ou analyse — lit seulement le répertoire central. Les tailles déclarées
+    bornent la décompression de `zipfile` (openpyxl) ; GDAL `/vsizip` s'y fie aussi."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as z:
+            infos = z.infolist()
+    except zipfile.BadZipFile as exc:
+        raise IngestionParseError(_UNREADABLE) from exc
+    if len(infos) > _MAX_ZIP_MEMBERS:
+        raise IngestionParseError(f"archive de plus de {_MAX_ZIP_MEMBERS} fichiers")
+    total = sum(i.file_size for i in infos)
+    if total > _MAX_ZIP_UNCOMPRESSED or (
+        total > _ZIP_RATIO_FLOOR and total > _MAX_ZIP_RATIO * len(content)
+    ):
+        raise IngestionParseError("archive trop volumineuse une fois décompressée")
+    return infos
+
+
+def _open_workbook(content: bytes) -> Any:
+    _check_zip_archive(content)
+    try:
+        return load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+    except _XLSX_ERRORS as exc:
+        raise IngestionParseError(f"fichier XLSX illisible : {exc}") from exc
 
 
 def _zip_dataset_path(tmp_path: str, content: bytes, *, require_gdb: bool = False) -> str:

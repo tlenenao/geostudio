@@ -3,6 +3,7 @@ import contextlib
 import datetime
 import io
 import json
+import os
 import warnings
 import zipfile
 from contextlib import contextmanager
@@ -15,6 +16,7 @@ from openpyxl import Workbook
 from pyogrio.raw import write as pyogrio_write
 from shapely.geometry import Point
 
+from app.ingestion import parsers
 from app.ingestion.parsers import (
     GeometryMode,
     IngestionParseError,
@@ -1231,3 +1233,52 @@ def test_parse_geojson_still_requires_a_feature_collection(content):
 def test_parse_geojson_rejects_truncated_or_malformed_json(content):
     with pytest.raises(IngestionParseError, match="JSON invalide"):
         list(parse_geojson(content))
+
+
+# REV-446 : bombe de décompression refusée avant toute extraction ou analyse,
+# pour tout conteneur zip (KMZ, XLSX, zip) — inspection synchrone comme import.
+def _zip_bomb(name: str = "doc.kml") -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr(name, b"\0" * (32 * 1024**2))
+    return buf.getvalue()
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda b: parsers.list_layers(b, "bombe.kmz"),
+        lambda b: parsers.list_layers(b, "bombe.zip"),
+        lambda b: list(parsers.parse_kml(b)),
+        parsers.list_xlsx_sheets,
+        parsers.read_xlsx_header_fields,
+        lambda b: list(parsers.parse_xlsx_sheet(b, None, parsers.GeometryMode(kind="none"))),
+    ],
+)
+def test_zip_bomb_is_refused_before_parsing(call):
+    bomb = _zip_bomb()
+    assert len(bomb) < 100_000  # minuscule : 32 Mio de zéros
+    with pytest.raises(parsers.IngestionParseError, match="décompressée"):
+        call(bomb)
+
+
+def test_zip_with_too_many_members_is_refused():
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for i in range(10_001):
+            z.writestr(f"f{i}", b"")
+    with pytest.raises(parsers.IngestionParseError, match="fichiers"):
+        parsers.list_xlsx_sheets(buf.getvalue())
+
+
+def test_ordinary_compressible_zip_is_accepted_by_the_guard():
+    # Contrôle positif : ratio élevé mais sous le plancher, ou gros mais peu compressé.
+    assert parsers._check_zip_archive(_small_zip(b"\0" * 1024**2))
+    assert parsers._check_zip_archive(_small_zip(os.urandom(20 * 1024**2)))
+
+
+def _small_zip(data: bytes) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("a.bin", data)
+    return buf.getvalue()
