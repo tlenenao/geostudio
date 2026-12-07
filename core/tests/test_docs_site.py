@@ -44,5 +44,7 @@ def test_published_links_point_to_the_published_branch():
 
 def test_prerelease_tags_do_not_move_the_latest_alias():
     script = (REPO / "scripts/docs/build.sh").read_text(encoding="utf-8")
-    assert "-rc" in script and "set-default" in script
-    assert script.index("*-rc*") < script.index("--update-aliases")
+    assert "set-default" in script
+    # tout suffixe de pré-version (-rc, -beta, -alpha…) : motif *-*, avant la pose de l'alias
+    assert script.index("*-*)") < script.index("--update-aliases")
+    assert "*-*)" in (REPO / ".github/workflows/docs.yml").read_text(encoding="utf-8")

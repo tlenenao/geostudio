@@ -22,7 +22,7 @@ def _shape(text: str) -> tuple:
     headings = [len(m) for m in re.findall(r"^(#+) ", text, flags=re.M)]
     blocks = re.findall(r"```(?:bash|sh|shell)\n(.*?)```", text, flags=re.S)
     # Les commentaires de fin de ligne se traduisent ; seules les commandes doivent être identiques.
-    code = [re.sub(r"\s+#.*$", "", b, flags=re.M) for b in blocks]
+    code = [re.sub(r"[ \t]+#.*$", "", b, flags=re.M) for b in blocks]
     links = sorted(set(re.findall(r"\]\((?!https?:)([^)#\s]+)", text)) - SWITCH)
     return headings, code, links
 

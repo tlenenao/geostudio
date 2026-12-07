@@ -16,12 +16,9 @@ there is no longer a fallback to `latest`).
 
 ```bash
 git clone https://github.com/tlenenao/geostudio && cd geostudio
-git checkout vX.Y.Z                 # le dépôt et les images doivent porter la même version
-./scripts/install.sh                # génère .env et les secrets, pose GEOSTUDIO_VERSION, démarre
+git checkout vX.Y.Z                 # the repository and the images must carry the same version
+./scripts/install.sh                # generates .env and the secrets, sets GEOSTUDIO_VERSION, starts
 ```
-
-The repository and the images must carry the same version. The installer generates
-`.env` and the secrets, sets `GEOSTUDIO_VERSION` and starts the stack.
 
 The installer first asks for the **network entry mode** (`INSTALL_INGRESS`):
 
