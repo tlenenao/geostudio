@@ -722,15 +722,12 @@ EXPERIMENTAL_OPS: frozenset[str] = frozenset(
         "reader.connector.oracle",
         "reader.connector.blob",
         "reader.mongodb",
-        # services géospatiaux tiers (OGC, STAC, tuiles, routage, géocodage)
+        # services géospatiaux tiers (OGC, STAC, tuiles) ; routage/géocodage gradués (DATA-07)
         "reader.wms",
         "reader.wcs",
         "reader.wfs",
         "transform.imageFetch",
         "transform.webMapTiler",
-        "transform.geocode",
-        "transform.isochrone",
-        "transform.route",
     }
 )
 

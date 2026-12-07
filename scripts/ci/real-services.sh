@@ -45,7 +45,20 @@ wait_for() {
 }
 
 # shellcheck disable=SC2329
-up_geo() { echo "famille geo : remplie par la tâche 4" >&2; return 1; }
+up_geo() {
+  # Extrait OSM de Monaco (~700 Ko). Images épinglées (tags vérifiés contre les registres le
+  # 2026-12-07). Les deux services chargent le même PBF ; Valhalla construit ses tuiles au 1er lancement.
+  local pbf=https://download.geofabrik.de/europe/monaco-latest.osm.pbf
+  docker run -d --name "$PREFIX-geo-nominatim" -p 8088:8080 \
+    -e PBF_URL="$pbf" -e REPLICATION_URL= -e IMPORT_STYLE=address -e THREADS=2 \
+    mediagis/nominatim:5.3.3-2026-10-26T11-48 >/dev/null
+  docker run -d --name "$PREFIX-geo-valhalla" -p 8002:8002 \
+    -e tile_urls="$pbf" -e serve_tiles=True -e build_elevation=False -e build_admins=False \
+    -e build_time_zones=False -e force_rebuild=False \
+    ghcr.io/gis-ops/docker-valhalla/valhalla:3.5.1 >/dev/null
+  wait_for "Nominatim" 1200 curl -fs "http://localhost:8088/search?q=Monaco&format=json"
+  wait_for "Valhalla" 600 curl -fs "http://localhost:8002/status"
+}
 # shellcheck disable=SC2329
 up_sql() { echo "famille sql : remplie par la tâche 6" >&2; return 1; }
 # shellcheck disable=SC2329
@@ -57,7 +70,7 @@ up_ogc() { echo "famille ogc : remplie par la tâche 9" >&2; return 1; }
 
 env_of() {
   case "$1" in
-    geo) ;;
+    geo) echo "export CORE_TEST_NOMINATIM_URL=http://localhost:8088 CORE_TEST_VALHALLA_URL=http://localhost:8002" ;;
     sql) ;;
     nosql-mq) ;;
     mail-ftp) ;;
