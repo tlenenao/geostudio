@@ -23,8 +23,8 @@ def test_is_copilot_enabled_true_for_any_non_empty_provider(monkeypatch):
 
 
 @pytest.fixture()
-def env():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def env(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:

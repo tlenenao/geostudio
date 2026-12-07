@@ -405,12 +405,8 @@ def test_install_leaves_the_core_etl_engine_disabled_when_explicitly_set_to_zero
     assert "CORE_ETL_ENABLED=false" in env_lines
 
 
-def test_install_leaves_the_core_etl_engine_disabled_by_default_when_unset(
-    install_workdir, fake_bin_path
-):
-    # Spec §5 : en non-interactif (INSTALL_YES=1) sans INSTALL_CORE_ETL_ENABLED,
-    # le défaut doit rester `false` — `confirm` répond « y » à tout dès que
-    # INSTALL_YES=1, il ne doit donc jamais être consulté dans ce cas.
+def test_install_enables_the_core_etl_engine_by_default_when_unset(install_workdir, fake_bin_path):
+    # D8 : en non-interactif sans INSTALL_CORE_ETL_ENABLED, le moteur est activé
     result, _ = _run_install(
         install_workdir,
         fake_bin_path,
@@ -419,7 +415,30 @@ def test_install_leaves_the_core_etl_engine_disabled_by_default_when_unset(
 
     assert result.returncode == 0, result.stderr
     env_lines = (install_workdir / ".env").read_text().splitlines()
-    assert "CORE_ETL_ENABLED=false" in env_lines
+    assert "CORE_ETL_ENABLED=true" in env_lines
+
+
+def test_install_keeps_an_existing_core_etl_choice_in_non_interactive_mode(
+    install_workdir, fake_bin_path
+):
+    # revue T8 I1 : relancer l'installeur ne réactive jamais un moteur coupé à la main
+    env_file = install_workdir / ".env"
+    env_file.write_text(
+        re.sub(r"^CORE_ETL_ENABLED=.*$", "CORE_ETL_ENABLED=false", env_file.read_text(), flags=re.M)
+    )
+    result, _ = _run_install(install_workdir, fake_bin_path, unset_env={"INSTALL_CORE_ETL_ENABLED"})
+
+    assert result.returncode == 0, result.stderr
+    assert "CORE_ETL_ENABLED=false" in env_file.read_text().splitlines()
+
+
+def test_install_prompt_defaults_to_the_existing_core_etl_choice():
+    # Mode interactif : Entrée garde la valeur courante (la question pose l'inverse du défaut).
+    text = INSTALL_SH.read_text()
+    body = text[text.index("prompt_etl_engine() {") : text.index("prompt_etl_engine\n")]
+    assert 'etl_enabled="$(env_value CORE_ETL_ENABLED)"' in body
+    assert 'elif [ "$etl_enabled" = false ]; then' in body
+    assert 'confirm "Moteur de pipelines no-code désactivé' in body
 
 
 def test_install_refreshes_the_shell_client_redirect_uris_every_run(install_workdir, fake_bin_path):
@@ -837,6 +856,27 @@ def test_install_rewrites_the_caps_when_the_preset_changes_and_keeps_manual_tuni
     # INSTALL_YES sans GEOSTUDIO_SIZE : le préréglage courant est gardé.
     _run_install(install_workdir, fake_bin_path)
     assert _env_of(install_workdir)["GEOSTUDIO_SIZE"] == "mini"
+
+
+def test_install_completes_the_missing_keys_of_an_unchanged_standard_preset(
+    install_workdir, fake_bin_path
+):
+    """OPS I1 (revue T5) : une instance standard sans les clés ETL les reçoit au relancement ;
+    une valeur déjà posée n'est pas touchée."""
+    _run_install(install_workdir, fake_bin_path, extra_env={"GEOSTUDIO_SIZE": "standard"})
+    env_file = install_workdir / ".env"
+    lines = [
+        ln
+        for ln in env_file.read_text().splitlines()
+        if not ln.startswith(("ETL_WORKER_MEM_LIMIT=", "CORE_ETL_DUCKDB_MEMORY_LIMIT="))
+    ]
+    env_file.write_text("\n".join(lines).replace("PG_MEM_LIMIT=3g", "PG_MEM_LIMIT=5g") + "\n")
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    env = _env_of(install_workdir)
+    assert env["ETL_WORKER_MEM_LIMIT"] == "2560m"
+    assert env["CORE_ETL_DUCKDB_MEMORY_LIMIT"] == "1GB"
+    assert env["PG_MEM_LIMIT"] == "5g"
 
 
 def test_install_keeps_the_caps_of_an_env_older_than_the_presets(install_workdir, fake_bin_path):

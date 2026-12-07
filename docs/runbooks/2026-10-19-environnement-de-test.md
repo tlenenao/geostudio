@@ -36,5 +36,10 @@ Un port hôte distinct par session évite les collisions (`UniqueViolation`,
    n'est alors pas validé. Remède : installer `helm` (binaire unique) avant de toucher
    `deploy/helm/`.
 
+**Base PostGIS obligatoire (v0.3-B).** SQLite est retiré : presque tous les tests du cœur
+utilisent la fixture `core_db`, qui exige `CORE_TEST_DATABASE_URL` vers une base PostGIS. Le
+schéma est posé par `create_all` une fois par session et chaque test repart d'un `TRUNCATE`.
+Après une migration qui modifie une table existante, recréer la base (piège 3).
+
 `CORE_REQUIRE_DB=1` (posé en CI) transforme le saut silencieux des tests PostGIS en échec :
 à poser aussi en local avant de conclure qu'une suite est verte.

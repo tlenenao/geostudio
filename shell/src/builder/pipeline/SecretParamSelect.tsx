@@ -178,7 +178,11 @@ const BUCKET_PLACEHOLDER_KEYS = {
   gcs_credentials: "secretParamSelect.bucketUrlPlaceholderGs",
 } as const;
 
-const ALL_KINDS = Object.keys(KIND_LABELS) as SecretPayload["kind"][];
+// Kinds d'entrepôt retirés (CORE-07) : lisibles, jamais créables (422 côté cœur).
+const DEPRECATED_KINDS = ["snowflake_dsn", "bigquery_dsn", "databricks_dsn"];
+const ALL_KINDS = (Object.keys(KIND_LABELS) as SecretPayload["kind"][]).filter(
+  (k) => !DEPRECATED_KINDS.includes(k),
+);
 
 // Un formulaire minimal par variante, pas un générateur JSON Schema complet —
 // les variantes de SecretPayload sont fixes et connues (design SP-53 §1 ;

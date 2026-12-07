@@ -40,6 +40,8 @@ ALLOWED_DIFF = {
     "VITE_AUTH_MODE": "idem CORE_AUTH_MODE",
     "CORE_CORS_ALLOWED_ORIGINS": "compose : shell :8300 du démarrage rapide ; cluster : même hôte",
     "CORE_MIGRATION_DATABASE_URL": "compose : core lance alembic au démarrage ; chart : Job de migration dédié (be449f45)",
+    "CORE_DUCKDB_MEMORY_LIMIT": "chart = préréglage standard (1GB) ; défaut compose = mini (512MB)",
+    "CORE_IDENTITY_SYNC_CLIENT_SECRET": "worker seul (synchro Keycloak, file maintenance) ; vidé dans etl-worker",
     "GEOSTUDIO_VERSION": "calculé : tag d'image du release (compose : variable d'opérateur)",
 }
 # compose service -> (workload suffixe, valeurs --set pour l'activer)
@@ -47,6 +49,7 @@ WORKLOADS = {
     "core": ("core", []),
     "worker": ("worker", []),
     "cdc-worker": ("cdc-worker", []),
+    "etl-worker": ("etl-worker", []),
     "export-worker": ("export-worker", ["exportWorker.enabled=true"]),
     "shell": ("shell", []),
 }
@@ -250,7 +253,9 @@ def test_images_are_released_multiarch_images_pinned_to_the_env_version(docs):
 def test_optional_workloads_render_only_when_enabled():
     base = render()
     names = {d["metadata"]["name"] for d in base if d["kind"] == "Deployment"}
-    assert names == {f"rel-geostudio-{s}" for s in ("core", "worker", "cdc-worker", "shell")}
+    assert names == {
+        f"rel-geostudio-{s}" for s in ("core", "worker", "etl-worker", "cdc-worker", "shell")
+    }
     full = render(
         "exportWorker.enabled=true", "observability.enabled=true", "cdcWorker.enabled=false"
     )
@@ -412,9 +417,11 @@ def test_worker_sh_c_execs_procrastinate_so_sigterm_reaches_it(docs):
     assert cmd[:2] == ["sh", "-c"] and "&& exec python -m procrastinate" in cmd[2]
 
 
-def test_worker_gets_the_optional_migration_url_for_the_procrastinate_schema(docs):
-    """SEC-02 : le schéma procrastinate appartient au migrateur ; le runtime n'a que le DML."""
-    env = {e["name"]: e for e in _container(docs, "worker")["env"]}
+@pytest.mark.parametrize("workload", ["worker", "etl-worker"])
+def test_worker_gets_the_optional_migration_url_for_the_procrastinate_schema(docs, workload):
+    """SEC-02 : le schéma procrastinate appartient au migrateur ; le runtime n'a que le DML.
+    Les deux workers lancent ensure_procrastinate_schema (fusion CORE+ETL+SEC)."""
+    env = {e["name"]: e for e in _container(docs, workload)["env"]}
     ref = env["CORE_MIGRATION_DATABASE_URL"]["valueFrom"]["secretKeyRef"]
     assert ref["name"] and ref.get("optional") is True
 
@@ -442,3 +449,27 @@ def test_worker_gets_the_optional_identity_sync_secret(docs):
     env = {e["name"]: e for e in _container(docs, "worker")["env"]}
     ref = env["CORE_IDENTITY_SYNC_CLIENT_SECRET"]["valueFrom"]["secretKeyRef"]
     assert ref["name"] and ref.get("optional") is True
+
+
+def test_etl_worker_consumes_only_etl_and_worker_no_longer_does(docs):
+    etl_cmd = _container(docs, "etl-worker")["command"][-1]
+    assert etl_cmd.endswith("-q etl"), etl_cmd
+    worker_cmd = _container(docs, "worker")["command"][-1]
+    queues = worker_cmd.rsplit("-q ", 1)[1].split(",")
+    assert "etl" not in queues and "maintenance" in queues
+
+
+def test_etl_worker_memory_budget_is_coherent(docs):
+    plain, _ = _rendered_env(docs, "etl-worker")
+    assert plain["CORE_ETL_RUN_ISOLATION"] == "subprocess"
+    run_mb = int(plain["CORE_ETL_RUN_MEMORY_MB"])  # 0 : le cgroup tient le budget
+    limit = _container(docs, "etl-worker")["resources"]["limits"]["memory"]
+    assert limit.endswith("Mi")
+    assert run_mb + 512 <= int(limit[:-2])
+    assert plain["CORE_DUCKDB_MEMORY_LIMIT"] == "1GB"
+    assert 2 * 1024 + 512 <= int(limit[:-2])  # concurrence 1 x 2 x DuckDB + 512 Mo
+
+
+def test_etl_enabled_by_default(docs):
+    plain, _ = _rendered_env(docs, "core")
+    assert plain["CORE_ETL_ENABLED"] == "true"

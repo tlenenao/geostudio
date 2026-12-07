@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Module de voie D — stockage fichier & SaaS (FME : Dropbox, Box, Google Drive, OneDrive,
-SharePoint Online, Azure Files, HDFS/WebHDFS, FTPCaller, ArcGISOnlineConnector, CKANConnector).
+SharePoint Online, Azure Files, HDFS/WebHDFS, FTPCaller, ArcGISOnlineConnector).
 Plan : docs/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md.
 
 Un seul patron : `_http_get` = GET/POST gardé (egress SSRF + épinglage DNS via
@@ -12,8 +12,6 @@ suit jamais un saut hors portée : un en-tête `api_key` custom survivrait au ne
 - `reader.cloudfile` (provider dropbox|box|googledrive|onedrive|sharepoint|azurefiles|hdfs) :
   télécharge UN fichier tabulaire (csv/jsonl/parquet/geojson) puis le matérialise.
 - `reader.arcgisonline` : requête paginée d'une couche FeatureServer (f=geojson, jamais esriJSON).
-- `reader.ckan` : package_show -> ressource -> fichier (logique de app.harvest.connectors.ckan,
-  non importable ici : app.pipelines est sous app.harvest dans le contrat de couches).
 - `reader.ftp` / `writer.ftp` : FTPS explicite (TLS + vérification du certificat) seulement.
 
 Écarts FME consignés dans la matrice : lecture d'UN fichier par nœud (pas de listing/suppression/
@@ -466,7 +464,7 @@ def _parse(body: bytes, fmt: str, op: str) -> pd.DataFrame:
 # --------------------------------------------------------------------------- reader.cloudfile
 
 Provider = Literal["dropbox", "box", "googledrive", "onedrive", "sharepoint", "azurefiles", "hdfs"]
-# Hôtes d'API (surchargés par les tests) ; azurefiles/hdfs/arcgis/ckan portent leur hôte en param.
+# Hôtes d'API (surchargés par les tests) ; azurefiles/hdfs/arcgis portent leur hôte en param.
 _API: dict[str, str] = {
     "dropbox": "https://content.dropboxapi.com",
     "box": "https://api.box.com",
@@ -691,73 +689,6 @@ CONTRACTS.append(
         params_schema=ReaderArcgisOnlineParams,
         engine="python",
         engine_license="MIT (DuckDB) ; API REST Esri (publique) via requests (Apache-2.0)",
-    )
-)
-
-
-# --------------------------------------------------------------------------- reader.ckan
-
-_CKAN_FORMATS = {"CSV": "csv", "GEOJSON": "geojson", "PARQUET": "parquet", "JSONL": "jsonl"}
-
-
-class ReaderCkanParams(BaseModel):
-    """Lit une ressource tabulaire (CSV, GeoJSON, Parquet, JSON Lines) d'un jeu de données d'un
-    portail CKAN (data.gouv.fr hébergé sur CKAN, etc.) : adresse du portail, identifiant ou nom
-    du jeu, identifiant de ressource (sinon la première ressource lisible). `secretName`
-    (facultatif, jeux privés) est lié à l'hôte du portail."""
-
-    baseUrl: str = Field(..., min_length=1, description="https://portail.example")
-    datasetId: str = Field(..., pattern=r"^[A-Za-z0-9_.:-]{1,200}$")
-    resourceId: str | None = Field(None, pattern=r"^[A-Za-z0-9_.:-]{1,200}$")
-    secretName: str | None = Field(None, json_schema_extra={"format": "secret-name"})
-
-    @model_validator(mode="after")
-    def _check(self):
-        parts = urlsplit(self.baseUrl)
-        if parts.scheme not in ("http", "https") or not parts.hostname or parts.query:
-            raise ValueError("baseUrl: https://hôte[/préfixe] attendu")
-        return self
-
-
-def read_ckan(conn, *, session, tenant_id, node_id, params, view_name, user, base_uri) -> int:
-    op = "reader.ckan"
-    p = ReaderCkanParams.model_validate(params)
-    payload = _resolve_secret(op, session, tenant_id, user, p.secretName)
-    api = p.baseUrl.rstrip("/") + "/api/3/action/package_show"
-    try:
-        doc = json.loads(_http_get(op, api, payload=payload, query={"id": p.datasetId}))
-        resources = doc["result"]["resources"]
-    except PipelineRuntimeError:
-        raise
-    except (ValueError, KeyError, TypeError) as exc:
-        raise PipelineRuntimeError(f"{op}: unexpected package_show answer") from exc
-    candidates = [
-        (r, _CKAN_FORMATS.get(str(r.get("format", "")).upper()))
-        for r in resources
-        if isinstance(r, dict) and (p.resourceId is None or r.get("id") == p.resourceId)
-    ]
-    candidates = [(r, f) for r, f in candidates if f and r.get("url")]
-    if not candidates:
-        raise PipelineRuntimeError(f"{op}: no readable resource (csv/geojson/parquet/jsonl) found")
-    resource, fmt = candidates[0]
-    # URL de ressource arbitraire (autre hôte possible) : le secret n'y est jamais envoyé,
-    # sauf si elle reste sous son baseUrl (`_credentials`) ; egress gardé comme le reste.
-    body = _http_get(op, str(resource["url"]), payload=payload, strict_scope=False)
-    _materialize(conn, _parse(body, str(fmt), op), view_name, op)
-    return 4326
-
-
-READERS["reader.ckan"] = read_ckan
-CONTRACTS.append(
-    OperationContract(
-        op="reader.ckan",
-        kind="reader",
-        params_schema=ReaderCkanParams,
-        engine="python",
-        engine_license=(
-            "MIT (DuckDB) ; API Action CKAN (JSON REST) via requests (Apache-2.0) — "
-            "le serveur CKAN (AGPL-3.0) n'est pas lié, simple appel client"
-        ),
     )
 )
 

@@ -30,6 +30,23 @@ env_value() {
   grep "^${1}=" .env 2>/dev/null | tail -n 1 | cut -d= -f2- || true
 }
 
+# Complète dans .env les clés ABSENTES du préréglage $1 (deploy/sizing/presets.env) ; une valeur déjà
+# posée, même à la main, n'est jamais touchée. Une instance existante reçoit ainsi les clés ajoutées
+# aux préréglages après son installation (ex. ETL_WORKER_MEM_LIMIT en standard). Affiche le nombre.
+fill_missing_preset_keys() {
+  local file=deploy/sizing/presets.env line n=0
+  [ -f "$file" ] || return 0
+  while IFS= read -r line; do
+    case "$line" in "${1}."*=*) ;; *) continue ;; esac
+    line="${line#"${1}".}"
+    case "${line%%=*}" in *_MIB) continue ;; esac
+    grep -q "^${line%%=*}=" .env && continue
+    set_env_var "${line%%=*}" "${line#*=}"
+    n=$((n + 1))
+  done <"$file"
+  if [ "$n" -gt 0 ]; then echo "✓ Dimensionnement : ${n} clé(s) du préréglage ${1} complétée(s) dans .env."; fi
+}
+
 # OPS-05 : compose épinglé par digest joint à la Release GitHub de VERSION (release.yml).
 # 0 = épinglé ; 2 = absent mais GEOSTUDIO_ALLOW_UNPINNED=1 (images tirées par tag) ; 1 = échec.
 fetch_digests() {

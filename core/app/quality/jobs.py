@@ -20,7 +20,7 @@ from app.quality.runner import run_batch
 logger = logging.getLogger(__name__)
 
 
-@app.task(queue="etl")
+@app.task(queue="maintenance")
 def run_quality_check_task(report_id: str, tenant_id: str) -> None:
     factory = session_factory()
     try:
@@ -58,7 +58,7 @@ def run_quality_check_task(report_id: str, tenant_id: str) -> None:
 
 
 @app.periodic(cron="*/5 * * * *")
-@app.task(queue="etl", queueing_lock="sweep_quality_reports_task")
+@app.task(queue="maintenance", queueing_lock="sweep_quality_reports_task")
 def sweep_quality_reports_task(timestamp: int) -> None:
     """Reprise : `pending` au defer perdu (piège n°14) et `running` d'un worker tué."""
     if is_read_only_mode():

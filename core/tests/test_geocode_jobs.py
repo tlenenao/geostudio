@@ -26,8 +26,8 @@ class FakeGeocoder:
 
 
 @pytest.fixture
-def env(monkeypatch, tmp_path):
-    url = f"sqlite+pysqlite:///{tmp_path / 'gj.db'}"
+def env(core_db, monkeypatch):
+    url = core_db
     monkeypatch.setenv("DATABASE_URL", url)
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     init_db(make_engine(url))

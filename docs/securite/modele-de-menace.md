@@ -35,7 +35,7 @@ en cas d'écart, le code fait foi.
 | F4 | Traefik → Keycloak `/auth` | navigateur | realm `geostudio` | politique de mot de passe, anti-brute-force, OTP admin |
 | F5 | cœur/worker → PostGIS | code applicatif | base | rôle `geostudio_app` NOSUPERUSER NOBYPASSRLS (`core/scripts/db_roles.py:38`), RLS des collections sous `rls_scope` |
 | F6 | cdc-worker → PostGIS | — | base | rôle `geostudio_cdc` (réplication, BYPASSRLS assumé : le lac matérialise tous les tenants) |
-| F7 | worker → egress (connecteurs, webhooks, LLM, SMTP) | services tiers | worker | garde SSRF `egress_guard` (`core/app/egress_guard.py:54`) |
+| F7 | worker → egress (connecteurs, webhooks, LLM, SMTP) | services tiers | worker | garde SSRF `egress_guard` (`core/app/egress_guard.py:55`) |
 | F8 | Keycloak → sa base `keycloak` | — | base séparée | rôle `keycloak` sans droit sur la base applicative |
 | F9 | navigateur ↔ extensions tierces | code JS tiers | page du shell (même origine) | SRI obligatoire, CSP `script-src` restreinte ; **pas de sandbox** avant v0.6 |
 
@@ -51,7 +51,7 @@ Légende STRIDE : **U**surpation (Spoofing), **A**ltération (Tampering), **R**�
 | U | Jeton forgé ou d'un autre émetteur | `jwt.decode` RS256, émetteur et audience vérifiés (`core/app/auth/dependency.py:310`) ; JWKS borné (`core/app/jwks.py`) | Mode mock en dev uniquement |
 | U | Compte désactivé dans Keycloak qui réutilise un jeton encore valide | `is_active` relu à chaque requête (`core/app/auth/dependency.py:300`) ; synchro Keycloak chaque minute (`core/app/compliance/jobs.py:166`, `core/app/compliance/identity_sync.py:116`) | Fenêtre ≤ ~60 s (risque résiduel 4) |
 | A | Écrasement concurrent d'une config | `If-Match` obligatoire (428/412) sur `PUT /configs` et `PATCH /items` | — |
-| R | Action niée par son auteur | `audit_log` append-only et chaîné (`core/alembic/versions/0120_audit_log_append_only_chain.py:28`, `core/app/audit/chain.py:32`) | Ancrage externe de la chaîne absent (SEC-15) |
+| R | Action niée par son auteur | `audit_log` append-only et chaîné (`core/alembic/versions/0120_audit_log_append_only_chain.py:28`, `core/app/audit/chain.py:28`) | Ancrage externe de la chaîne absent (SEC-15) |
 | D | Lecture d'un objet d'un autre utilisateur ou tenant | porte unique `can()` (`core/app/sharing/authorization.py:101`) ; masquage de colonnes sensibles (`core/app/features/rls.py:14`) | Tables de plateforme sans RLS (D1) |
 | DoS | Rafales d'API | limiteur par sujet vérifié puis par IP (`core/app/ratelimit/limiter.py:152`) ; plafonds par tenant | Limiteur par process hors HA |
 | É | Utilisateur qui s'octroie des privilèges | privilèges par rôle, plafond de privilèges, `compliance.manage` exclu de l'Administrateur (`core/app/roles/privileges.py`) | — |
@@ -81,7 +81,7 @@ Légende STRIDE : **U**surpation (Spoofing), **A**ltération (Tampering), **R**�
 
 | STRIDE | Menace | Mitigation en place | Risque résiduel |
 |---|---|---|---|
-| D | Collection privée exposée | utilisateur optionnel + `get_collection_for_read` (`core/app/stac/routes.py:122`, `core/app/collections/routes.py:428`) ; `rls_scope` sur les emprises (`core/app/stac/extent.py:49`) ; masquage GAP-22 | — |
+| D | Collection privée exposée | utilisateur optionnel + `get_collection_for_read` (`core/app/stac/routes.py:122`, `core/app/collections/routes.py:421`) ; `rls_scope` sur les emprises (`core/app/stac/extent.py:49`) ; masquage GAP-22 | — |
 | DoS | Recherche coûteuse | bucket « discovery » (`core/app/ratelimit/limiter.py:85`), pagination bornée, collection cassée isolée (SP-50) | — |
 | U, A, R, É | Lecture seule, même porte que `/v1` | — | — |
 
@@ -117,7 +117,7 @@ Légende STRIDE : **U**surpation (Spoofing), **A**ltération (Tampering), **R**�
 | A | Lien utilisé pour écrire | lecture seule | — |
 | D | Lien qui survit à la révocation ou aux droits de son créateur | ligne `share_link` relue (révocation, échéance) et droits du créateur recoupés (`core/app/items/routes.py:367`, `core/app/items/routes.py:376`) ; liens révoqués à la désactivation d'un compte (`core/app/compliance/accounts.py`) | Lien = porteur : quiconque le détient lit |
 | DoS | Rafale anonyme | bucket « share-link » (`core/app/ratelimit/limiter.py:69`) | — |
-| É | Clickjacking ailleurs que `/embed` | `X-Frame-Options` levé pour `/embed/` seulement (`docker-compose.yml:1161`) | `/embed` encadrable par tout site (voulu) |
+| É | Clickjacking ailleurs que `/embed` | `X-Frame-Options` levé pour `/embed/` seulement (`docker-compose.yml:1228`) | `/embed` encadrable par tout site (voulu) |
 | R | Sans objet (lecture) | — | — |
 
 ### /collect (soumission publique, preuve de travail)
@@ -136,13 +136,13 @@ Légende STRIDE : **U**surpation (Spoofing), **A**ltération (Tampering), **R**�
 | STRIDE | Menace | Mitigation en place | Risque résiduel |
 |---|---|---|---|
 | U | Jeton deviné ou d'un autre pipeline | jeton stocké haché, 404 identique si inconnu ou d'un autre pipeline (`core/app/pipelines/service.py:320`) | Jeton = porteur |
-| É | Run exécuté au nom d'un compte désactivé | propriétaire résolu et refusé s'il est inactif (`core/app/pipelines/service.py:327`, `core/app/jobs/common.py:62`) ; jetons révoqués à la désactivation | — |
+| É | Run exécuté au nom d'un compte désactivé | propriétaire résolu et refusé s'il est inactif (`core/app/pipelines/service.py:327`, `core/app/jobs/common.py:61`) ; jetons révoqués à la désactivation | — |
 | R | Déclenchement non tracé | run `actor_kind="webhook"` audité | — |
-| DoS | Rafale de déclenchements | bucket « webhook-trigger » (`core/app/ratelimit/limiter.py:65`), plafond de runs actifs par tenant (`core/app/pipelines/repository.py:114`), verrou de run | — |
+| DoS | Rafale de déclenchements | bucket « webhook-trigger » (`core/app/ratelimit/limiter.py:65`), plafond de runs actifs par tenant (`core/app/pipelines/repository.py:110`), verrou de run | — |
 | A, D | Paramètres de run validés par le schéma ; aucune donnée renvoyée hors identifiant de run | — | — |
 
 Webhooks **sortants** (même famille) : signature HMAC v1 + v2 horodatée
-(`core/app/webhook_signing.py`), egress gardé (`core/app/egress_guard.py:54`), livraison
+(`core/app/webhook_signing.py`), egress gardé (`core/app/egress_guard.py:55`), livraison
 refusée pour un propriétaire inactif (`core/app/webhooks/delivery.py:88`).
 
 ### extensions (SDK)
@@ -159,7 +159,7 @@ refusée pour un propriétaire inactif (`core/app/webhooks/delivery.py:88`).
 | STRIDE | Menace | Mitigation en place | Risque résiduel |
 |---|---|---|---|
 | U | Brute force, mots de passe faibles | `bruteForceProtected`, `sslRequired: external`, inscription fermée, politique de mot de passe (`deploy/keycloak/geostudio-realm.json:29`, `deploy/keycloak/geostudio-realm.json:38`, `deploy/keycloak/geostudio-realm.json:2456`) | — |
-| É | Prise d'un compte administrateur GeoStudio | OTP obligatoire pour le rôle `geostudio-admin` (sous-flux conditionnel, `deploy/keycloak/geostudio-realm.json:2255`, `scripts/lib/common.sh:207`) | Admin du realm `master` sans OTP imposé (risque résiduel 6) |
+| É | Prise d'un compte administrateur GeoStudio | OTP obligatoire pour le rôle `geostudio-admin` (sous-flux conditionnel, `deploy/keycloak/geostudio-realm.json:2255`, `scripts/lib/common.sh:224`) | Admin du realm `master` sans OTP imposé (risque résiduel 6) |
 | R | Désactivation sans effet côté cœur | synchro chaque minute : désactivé → refusé partout, clés d'API, liens, jetons et webhooks révoqués (`core/app/compliance/identity_sync.py:116`, `core/app/apikeys/service.py:158`) | ≤ ~60 s |
 | D | Base Keycloak lue par le cœur | base `keycloak` séparée, rôle dédié (`core/scripts/db_roles.py:17`) | — |
 | A, DoS | Client de synchro en lecture seule (`view-users`) ; anti-brute-force | DCR anonyme (risque résiduel 7) |
@@ -189,11 +189,11 @@ refusée pour un propriétaire inactif (`core/app/webhooks/delivery.py:88`).
    tick suivant de la synchro (≤ ~60 s).
 5. **DAST en mode mock** : `scripts/ci/dast.sh` couvre les routes et la robustesse aux entrées,
    pas la validation des jetons OIDC (couverte par la suite `shell/e2e-oidc/`) ; Traefik et ses
-   en-têtes ne sont pas dans le job `stack-smoke` ; premier run sur runner : REV-413.
+   en-têtes ne sont pas dans le job `stack-smoke` ; premier run sur runner : REV-417.
 6. **Admin du realm `master` sans OTP imposé**, console `/auth/admin` exposée selon l'entrée
-   réseau : REV-410.
+   réseau : REV-414.
 7. **Enregistrement dynamique de clients (DCR) ouvert** pour les clients MCP (politique
-   `trusted-hosts` anonyme, `deploy/keycloak/geostudio-realm.json:1478`) : REV-411.
+   `trusted-hosts` anonyme, `deploy/keycloak/geostudio-realm.json:1478`) : REV-415.
 8. **`app.audit_maintenance` positionnable par le runtime** (rétention, effacement RGPD) : un
    attaquant maître du runtime peut réécrire l'audit dans sa transaction ; ancrage externe de la
-   chaîne différé (SEC-15) : REV-412.
+   chaîne différé (SEC-15) : REV-416.

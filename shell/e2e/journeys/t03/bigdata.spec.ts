@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- sondes navigateur */
-import { bug } from "../_fixtures/verify";
 import { test, expect } from "@playwright/test";
 import { CORE_URL, loginOidc, stamp } from "../_fixtures/env";
 import { spaGo } from "../j02/helpers";
@@ -155,7 +154,7 @@ test.describe("t03 carte et tableau sur gros volumes (navigateur)", () => {
     const pk = await createMap(creator, `${stamp("t03")}-carte-500k`, s500.collectionId);
     await stubBasemap(page);
     await loginOidc(page, "creator");
-    await spaGo(page, `/maps/${pk}`, 4000);
+    await spaGo(page, `/maps/${pk}`);
     const r = await page.evaluate(async (find) => {
       const m: any = eval(find);
       const frames: number[] = [];
@@ -195,9 +194,9 @@ test.describe("t03 carte et tableau sur gros volumes (navigateur)", () => {
     expect(r.p95).toBeLessThan(50);
   });
 
-  // À z5 chaque tuile est plafonnée à 5000 entités : 50k et 500k se rendent avec presque
+  // REV-412 (ouvert, en quarantaine) : à z5 chaque tuile est plafonnée à 5000 entités : 50k et 500k se rendent avec presque
   // le même nombre de points, la densité perçue est fausse d'un facteur ~10.
-  bug("t03-009 : la densité rendue à z5 distingue 50k de 500k entités", async ({ page }) => {
+  test("t03-009 : la densité rendue à z5 distingue 50k de 500k entités", async ({ page }) => {
     test.setTimeout(120_000);
     const creator = await apiFor("creator");
     await stubBasemap(page);
@@ -208,7 +207,7 @@ test.describe("t03 carte et tableau sur gros volumes (navigateur)", () => {
       ["500k", s500],
     ] as const) {
       const pk = await createMap(creator, `${stamp("t03")}-dens-${name}`, seed.collectionId);
-      await spaGo(page, `/maps/${pk}`, 5000);
+      await spaGo(page, `/maps/${pk}`);
       rendered[name] = await page.evaluate(
         (find) => (eval(find) as any).queryRenderedFeatures({ layers: ["big"] }).length as number,
         FIND_MAP,
@@ -228,14 +227,19 @@ test.describe("t03 carte et tableau sur gros volumes (navigateur)", () => {
     const pk = await createMap(creator, `${stamp("t03")}-badge`, s500.collectionId);
     await stubBasemap(page);
     await loginOidc(page, "creator");
-    await spaGo(page, `/maps/${pk}`, 4000);
+    await spaGo(page, `/maps/${pk}`);
     // à z0 les tuiles denses sont agrégées (REV-283a) : le badge est « Tuiles agrégées »
     await expect(page.getByText(/Tuiles agrégées/).first()).toBeVisible();
+    // signal positif : MapLibre émet `idle` quand les tuiles du nouveau zoom sont chargées et rendues
     await page.evaluate(
-      (find) => (eval(find) as any).jumpTo({ center: [2.35, 48.85], zoom: 12 }),
+      (find) =>
+        new Promise<void>((done) => {
+          const map = eval(find) as any;
+          map.once("idle", () => done());
+          map.jumpTo({ center: [2.35, 48.85], zoom: 12 });
+        }),
       FIND_MAP,
     );
-    await page.waitForTimeout(4000);
     await expect(page.getByText(/Tuiles? (agrégées|tronquée)/)).toHaveCount(0);
   });
 
@@ -243,7 +247,7 @@ test.describe("t03 carte et tableau sur gros volumes (navigateur)", () => {
     const creator = await apiFor("creator");
     const pk = await appWithTable(creator, s50.collectionId);
     await loginOidc(page, "creator");
-    await spaGo(page, `/apps/${pk}`, 4000);
+    await spaGo(page, `/apps/${pk}`);
     const rows = await page.locator("table tbody tr").count();
     testInfo.annotations.push({ type: "mesure", description: `${rows} lignes dans le DOM` });
     expect(rows).toBe(25);
@@ -255,7 +259,7 @@ test.describe("t03 carte et tableau sur gros volumes (navigateur)", () => {
     const creator = await apiFor("creator");
     const pk = await appWithTable(creator, s500.collectionId);
     await loginOidc(page, "creator");
-    await spaGo(page, `/apps/${pk}`, 4000);
+    await spaGo(page, `/apps/${pk}`);
     const pager =
       (await page
         .getByText(/Page \d+ \/ \d+/)

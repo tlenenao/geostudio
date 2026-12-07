@@ -38,14 +38,14 @@ def test_write_validation_accepts_five_minutes():
 
 
 @pytest.mark.parametrize(("enabled", "refused"), [(True, True), (False, False)])
-def test_cron_floor_applies_only_to_an_enabled_schedule(monkeypatch, enabled, refused):
+def test_cron_floor_applies_only_to_an_enabled_schedule(core_db, monkeypatch, enabled, refused):
     """Revue L5 : une planification désactivée ne tourne pas, son cron reste enregistrable."""
     from app.configs import repository as configs_repo
     from app.configs.pipeline_validation import validate_pipeline_payload
     from app.configs.schemas import BuilderConfig
     from app.users.models import User
 
-    client = _make_app(monkeypatch, etl_enabled=True)
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     with client.session_factory() as s:
         body = configs_repo.get_config_by_item(s, item_id).config.model_dump(by_alias=True)
@@ -62,8 +62,8 @@ def test_cron_floor_applies_only_to_an_enabled_schedule(monkeypatch, enabled, re
             assert "5 minutes" not in str(exc.value.detail)
 
 
-def test_next_run_honours_timezone(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_next_run_honours_timezone(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     r = client.get("/v1/pipelines/next-run", params={"cron": "0 6 * * *", "tz": "Europe/Paris"})
     assert r.status_code == 200
     nxt = datetime.fromisoformat(r.json()["nextRun"])
@@ -102,8 +102,8 @@ def _add_runs(client, item_id, statuses):
         s.commit()
 
 
-def test_circuit_breaker_skips_after_three_consecutive_failures(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_circuit_breaker_skips_after_three_consecutive_failures(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     _schedule(client, item_id)
     _add_runs(client, item_id, ["failed", "failed", "failed"])
@@ -111,8 +111,8 @@ def test_circuit_breaker_skips_after_three_consecutive_failures(monkeypatch):
         assert pipelines_repo.list_due_pipelines(s) == []
 
 
-def test_two_failures_then_success_is_still_scheduled(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_two_failures_then_success_is_still_scheduled(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     _schedule(client, item_id)
     _add_runs(client, item_id, ["failed", "failed", "succeeded"])
@@ -120,9 +120,9 @@ def test_two_failures_then_success_is_still_scheduled(monkeypatch):
         assert [i for i, _ in pipelines_repo.list_due_pipelines(s)] == [item_id]
 
 
-def test_cancelled_run_does_not_reset_the_circuit(monkeypatch):
+def test_cancelled_run_does_not_reset_the_circuit(core_db, monkeypatch):
     """Revue L5 I7 : un run annulé n'est ni succès ni échec."""
-    client = _make_app(monkeypatch, etl_enabled=True)
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     _schedule(client, item_id)
     _add_runs(client, item_id, ["failed", "failed", "failed", "cancelled"])
@@ -131,8 +131,8 @@ def test_cancelled_run_does_not_reset_the_circuit(monkeypatch):
         assert pipelines_repo.schedule_suspended(s, item_id=item_id)
 
 
-def test_next_run_exposes_the_suspended_schedule(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_next_run_exposes_the_suspended_schedule(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     _add_runs(client, item_id, ["failed", "failed", "failed"])
     q = {"cron": "*/5 * * * *", "itemId": item_id}
@@ -150,21 +150,21 @@ def test_next_run_exposes_the_suspended_schedule(monkeypatch):
         (["failed", "failed"], False),
     ],
 )
-def test_circuit_just_opened(monkeypatch, statuses, opened):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_circuit_just_opened(core_db, monkeypatch, statuses, opened):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     _add_runs(client, item_id, statuses)
     with client.session_factory() as s:
         assert pipelines_repo.circuit_just_opened(s, item_id=item_id) is opened
 
 
-def test_failure_that_opens_the_circuit_says_so_once(monkeypatch):
+def test_failure_that_opens_the_circuit_says_so_once(core_db, monkeypatch):
     from sqlalchemy import select
 
     from app.notifications.models import Notification
     from app.pipelines import jobs as pipeline_jobs
 
-    client = _make_app(monkeypatch, etl_enabled=True)
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     _schedule(client, item_id)
     _add_runs(client, item_id, ["failed", "failed", "failed"])
@@ -193,10 +193,10 @@ def _add_runs_from(client, item_id, start, statuses):
         s.commit()
 
 
-def test_erased_owner_is_never_scheduled(monkeypatch):
+def test_erased_owner_is_never_scheduled(core_db, monkeypatch):
     from app.users.models import User
 
-    client = _make_app(monkeypatch, etl_enabled=True)
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     _schedule(client, item_id)
     _add_runs(client, item_id, ["succeeded"])  # dû sans l'anonymisation
@@ -207,24 +207,26 @@ def test_erased_owner_is_never_scheduled(monkeypatch):
         assert pipelines_repo.list_due_pipelines(s) == []
 
 
-def test_disabled_owner_is_never_scheduled(monkeypatch):
+def test_disabled_owner_is_never_scheduled(core_db, monkeypatch):
     """SEC-05 : jumelle de l'effacement, le balayage ignore un propriétaire désactivé."""
     from app.users.models import User
 
-    client = _make_app(monkeypatch, etl_enabled=True)
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     _schedule(client, item_id)
     _add_runs(client, item_id, ["succeeded"])
     with client.session_factory() as s:
         assert [i for i, _ in pipelines_repo.list_due_pipelines(s)] == [item_id]
-        s.get(User, client.user.id).disabled_at = datetime.now(UTC).replace(tzinfo=None)
+        owner = s.get(User, client.user.id)
+        owner.disabled_at = datetime.now(UTC).replace(tzinfo=None)
+        owner.disabled_source = "admin"  # ck_users_disabled_consistent (PostGIS seul l'appliquait)
         s.commit()
         assert pipelines_repo.list_due_pipelines(s) == []
 
 
-def test_cron_is_evaluated_in_the_policy_timezone(monkeypatch):
+def test_cron_is_evaluated_in_the_policy_timezone(core_db, monkeypatch):
     """« 0 6 * * * » à Paris (UTC+2 en été) tombe à 04:00 UTC, pas à 06:00 UTC."""
-    client = _make_app(monkeypatch, etl_enabled=True)
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     _schedule(client, item_id, cron="0 6 * * *", tz="Europe/Paris")
     with client.session_factory() as s:
@@ -244,8 +246,8 @@ def test_cron_is_evaluated_in_the_policy_timezone(monkeypatch):
         assert pipelines_repo.list_due_pipelines(s, now=at_0330_utc) == []
 
 
-def test_previous_run_failed(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_previous_run_failed(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     _add_runs(client, item_id, ["failed", "running"])
     with client.session_factory() as s:
@@ -253,8 +255,8 @@ def test_previous_run_failed(monkeypatch):
         assert not pipelines_repo.previous_run_failed(s, item_id=item_id, run_id="r0")
 
 
-def test_webhook_idempotency_key_returns_the_same_run(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_webhook_idempotency_key_returns_the_same_run(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     _promote_owner_to_admin(client)
     raw = client.post(f"/v1/pipelines/{item_id}/webhook-tokens").json()["token"]
@@ -267,10 +269,10 @@ def test_webhook_idempotency_key_returns_the_same_run(monkeypatch):
     assert len(deferred) == 1
 
 
-def test_concurrent_idempotency_collision_returns_the_existing_run(monkeypatch):
+def test_concurrent_idempotency_collision_returns_the_existing_run(core_db, monkeypatch):
     """Revue L5 : la 2e livraison concurrente passe la 1re lecture (run pas encore committé)
     puis heurte l'index unique — elle renvoie le run existant, pas une 500."""
-    client = _make_app(monkeypatch, etl_enabled=True)
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     _promote_owner_to_admin(client)
     with client.session_factory() as s:
@@ -296,8 +298,8 @@ def test_concurrent_idempotency_collision_returns_the_existing_run(monkeypatch):
     assert r.status_code == 202 and r.json()["runId"] == "done"
 
 
-def test_webhook_409_carries_retry_after(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_webhook_409_carries_retry_after(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     _promote_owner_to_admin(client)
     raw = client.post(f"/v1/pipelines/{item_id}/webhook-tokens").json()["token"]
@@ -308,7 +310,7 @@ def test_webhook_409_carries_retry_after(monkeypatch):
     assert r.status_code == 409 and r.headers["Retry-After"] == "60"
 
 
-def test_file_trigger_passes_only_declared_object_params(monkeypatch):
+def test_file_trigger_passes_only_declared_object_params(core_db, monkeypatch):
     """AUD-084 : l'objet S3 déclencheur alimente les paramètres déclarés du pipeline (et
     seulement eux : resolve_params refuse tout paramètre inconnu)."""
     from sqlalchemy import select
@@ -321,7 +323,7 @@ def test_file_trigger_passes_only_declared_object_params(monkeypatch):
     from tests.test_webhooks_outbox import KEY_B64, _lister, _pipeline, _seed
 
     monkeypatch.setenv("CORE_SECRETS_MASTER_KEY", KEY_B64)
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     db = make_session_factory(engine)
     tenant_id, user_id = _seed(db)

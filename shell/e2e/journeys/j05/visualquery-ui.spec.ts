@@ -15,8 +15,7 @@ test.describe("j05 requête visuelle — UI", () => {
     page,
   }) => {
     await loginOidc(page, "creator");
-    await page.waitForTimeout(800);
-    await spaGo(page, "/datasets/visual-query/new", 2500);
+    await spaGo(page, "/datasets/visual-query/new");
     await expect(page.getByRole("heading", { name: "Nouvelle requête visuelle" })).toBeVisible();
     await page.getByLabel("Collection de base").selectOption(seed.ventes);
     await page.getByRole("button", { name: "Ajouter un filtre" }).click();
@@ -43,8 +42,7 @@ test.describe("j05 requête visuelle — UI", () => {
     page,
   }) => {
     await loginOidc(page, "reader");
-    await page.waitForTimeout(800);
-    await spaGo(page, "/datasets/visual-query/new", 2500);
+    await spaGo(page, "/datasets/visual-query/new");
     await expect(page.getByLabel("Collection de base")).toHaveCount(0);
   });
 });

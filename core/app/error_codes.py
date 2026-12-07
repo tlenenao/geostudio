@@ -335,6 +335,7 @@ class ErrorCode(StrEnum):
     SAVED_QUERY_NOT_FOUND = "saved_query_not_found"
     SECRET_INTROUVABLE = "secret_introuvable"
     SECRET_IS_NOT_USABLE_BY_THE_CURRENT_USER = "secret_is_not_usable_by_the_current_user"
+    SECRET_KIND_DEPRECATED = "secret_kind_deprecated"
     SECRET_KIND_CANNOT_CHANGE = "secret_kind_cannot_change"
     SECRET_NOT_FOUND = "secret_not_found"
     SENSITIVEFIELDS_MUST_BE_REAL_NON_RESERVED_COLUMN_S = (

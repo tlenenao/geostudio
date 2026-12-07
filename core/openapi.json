@@ -16892,6 +16892,8 @@
     },
     "/v1/geocode/batch": {
       "post": {
+        "deprecated": true,
+        "description": "D\u00e9pr\u00e9ci\u00e9e (CORE-22) : utiliser POST /v1/geocode/jobs (jusqu'\u00e0 5000 adresses, reprise).",
         "operationId": "geocode_many_v1_geocode_batch_post",
         "parameters": [
           {
@@ -16945,7 +16947,7 @@
     },
     "/v1/geocode/jobs": {
       "post": {
-        "description": "Lot asynchrone avec reprise (REV-367 j) : jusqu'\u00e0 5000 adresses, progression\npar GET /geocode/jobs/{id}. Le POST /batch synchrone reste pour <= 500.",
+        "description": "Lot asynchrone avec reprise (REV-367 j) : jusqu'\u00e0 5000 adresses, progression\npar GET /geocode/jobs/{id}. Remplace le POST /batch synchrone, d\u00e9pr\u00e9ci\u00e9.",
         "operationId": "create_geocode_job_v1_geocode_jobs_post",
         "parameters": [
           {

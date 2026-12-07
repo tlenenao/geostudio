@@ -63,7 +63,7 @@ config:
   CORE_EMBEDDING_MODEL: "text-embedding-3-small"
   CORE_EMBEDDING_PROVIDER: "fake"
   CORE_ENV: ""
-  CORE_ETL_ENABLED: "false"
+  CORE_ETL_ENABLED: "true"
   CORE_EXPORT_EGRESS_ALLOWLIST: ""    # hôtes publics joignables par le Chromium d'export (vide = tous)
   CORE_EXPORT_ENABLED: "false"
   CORE_EXPORT_ITEMS_MAX: "100000"
@@ -111,7 +111,7 @@ config:
   CORE_PIPELINES_PREVIEW_TIMEOUT_S: "30"
   CORE_PIPELINES_RUN_TIMEOUT_S: "21600"
   CORE_PIPELINES_QUERY_TIMEOUT_S: "60"
-  # points de reprise F5 : sous /scratch (emptyDir du worker, perdus au redémarrage du pod)
+  # points de reprise F5 : sous /scratch (emptyDir d'etl-worker, perdus au redémarrage du pod)
   CORE_PIPELINE_CHECKPOINT_DIR: "/scratch/pipeline-checkpoints"
   CORE_PIPELINE_CHECKPOINT_RETENTION_HOURS: "24"
   CORE_PIPELINE_FILE_IO_ENABLED: "false"
@@ -183,9 +183,22 @@ worker:
   concurrency: 4                    # = préréglage compose « standard » (mini : 2)
   terminationGracePeriodSeconds: 300  # CORE_WORKER_STOP_GRACE du compose (AUD-027)
   gracefulTimeoutSeconds: 270       # CORE_WORKER_GRACEFUL : --shutdown-graceful-timeout
-  queues: [ingestion, search, cdc, etl, tileset3d, terrain3d, raster, appexport, harvest, dataexport]
+  queues: [ingestion, search, cdc, maintenance, tileset3d, terrain3d, raster, appexport, harvest, dataexport]
   scratchSizeLimit: 5Gi             # emptyDir /scratch (volume etl-scratch du compose)
   resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {memory: 2Gi}}  # WORKER_MEM_LIMIT=2g
+  podSecurityUid: 1001
+
+etlWorker:                          # AUD-029 : runs de pipeline isolés (file etl seule), cf. compose etl-worker
+  replicas: 1
+  concurrency: 1                    # CORE_ETL_WORKER_CONCURRENCY
+  runMemoryMb: 0                    # CORE_ETL_RUN_MEMORY_MB : 0 = pas de RLIMIT_DATA, le cgroup tient le budget
+  duckdbMemoryLimit: "1GB"          # préréglage compose « standard » (mini : 512MB) ; ≤ moitié du budget
+  duckdbThreads: 2                  # CORE_DUCKDB_THREADS = cpus du compose etl-worker (ETL_WORKER_CPUS)
+  killGraceSeconds: 30              # CORE_ETL_KILL_GRACE_S
+  terminationGracePeriodSeconds: 300
+  gracefulTimeoutSeconds: 270
+  scratchSizeLimit: 5Gi             # points de reprise (CORE_PIPELINE_CHECKPOINT_DIR, emptyDir : perdus au redémarrage du pod)
+  resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {memory: 2560Mi}}  # = standard.ETL_WORKER_MEM_LIMIT
   podSecurityUid: 1001
 
 cdcWorker:

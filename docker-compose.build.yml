@@ -26,6 +26,9 @@ services:
   worker:
     image: geostudio-core:local
     build: ./core
+  etl-worker:
+    image: geostudio-core:local
+    build: ./core
   cdc-worker:
     image: geostudio-core:local
     build: ./core

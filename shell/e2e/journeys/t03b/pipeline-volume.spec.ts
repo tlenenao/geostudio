@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- corps JSON du cœur, forme libre */
+import { execFileSync } from "node:child_process";
 import { test, expect } from "@playwright/test";
-import { bug } from "../_fixtures/verify";
 import {
   apiFor,
   createPipeline,
@@ -59,6 +59,25 @@ test.beforeAll(async () => {
   p50k = await getPlainBig(50_000);
   p500k = await getPlainBig(500_000);
 });
+
+// Concurrence réelle de l'etl-worker : la valeur résolue par compose (`.env` compris) est dans la
+// commande du conteneur (`worker -c N`). Même mécanisme que `psql` des parcours : `docker exec`/
+// `docker inspect` sur `geostudio-*-1`. Playwright ne charge pas `.env` : ne jamais lire la valeur
+// dans process.env. Sans `docker inspect`, repli sur 1 en local ; en CI/nocturne (CI ou NIGHTLY
+// posé), l'échec est levé : un repli silencieux masquerait une stack mal montée.
+function etlWorkerConcurrency(): number {
+  try {
+    const cmd = execFileSync(
+      "docker",
+      ["inspect", "-f", "{{json .Config.Cmd}}", "geostudio-etl-worker-1"],
+      { encoding: "utf8" },
+    );
+    return Number(/worker -c (\d+)/.exec(cmd)?.[1] ?? "1");
+  } catch (e) {
+    if (process.env.CI || process.env.NIGHTLY) throw e;
+    return 1;
+  }
+}
 
 test.describe("t03b exécution de pipeline sur gros volumes (ETL allumé)", () => {
   test("500 000 lignes : reader.collection -> writer.export CSV en moins de 15 s, mémoire worker < 1 Go", async () => {
@@ -191,32 +210,33 @@ test.describe("t03b exécution de pipeline sur gros volumes (ETL allumé)", () =
     expect(runMs(r.run)).toBeLessThan(60_000);
   });
 
-  bug(
-    "t03b-002 : un export de 50k lignes n'attend pas la fin d'un writer.collection de 50k lignes (worker à concurrence 1)",
-    async () => {
-      test.setTimeout(240_000);
-      const out = await outCollection("hol");
-      const slow = await createPipeline(
-        creator,
-        `${tag}-hol-slow`,
-        [reader(p50k.id), collWriter(out)],
-        [edge("r", "c")],
-      );
-      const fast = await createPipeline(
-        creator,
-        `${tag}-hol-fast`,
-        [reader(p50k.id), exportWriter(`t03b/${tag}-hol.csv`)],
-        [edge("r", "w")],
-      );
-      const rs = await runPipeline(creator, slow.itemId!);
-      await new Promise((r) => setTimeout(r, 4000));
-      const rf = await runPipeline(creator, fast.itemId!);
-      const fastRun = await waitRun(creator, fast.itemId!, rf.runId!, 180_000);
-      const slowRun = await waitRun(creator, slow.itemId!, rs.runId!, 180_000);
-      const startedFast = Date.parse(fastRun.startedAt);
-      const finishedSlow = Date.parse(slowRun.finishedAt);
-      console.log("T03B headOfLine fast start", fastRun.startedAt, "slow end", slowRun.finishedAt);
-      expect(startedFast).toBeLessThan(finishedSlow - 5000);
-    },
-  );
+  test("t03b-002 : un export de 50k lignes n'attend pas la fin d'un writer.collection de 50k lignes (etl-worker à concurrence ≥ 2)", async () => {
+    test.skip(
+      etlWorkerConcurrency() < 2,
+      "etl-worker à concurrence 1 : les runs sont sérialisés par construction (tâche 5)",
+    );
+    test.setTimeout(240_000);
+    const out = await outCollection("hol");
+    const slow = await createPipeline(
+      creator,
+      `${tag}-hol-slow`,
+      [reader(p50k.id), collWriter(out)],
+      [edge("r", "c")],
+    );
+    const fast = await createPipeline(
+      creator,
+      `${tag}-hol-fast`,
+      [reader(p50k.id), exportWriter(`t03b/${tag}-hol.csv`)],
+      [edge("r", "w")],
+    );
+    const rs = await runPipeline(creator, slow.itemId!);
+    await new Promise((r) => setTimeout(r, 4000));
+    const rf = await runPipeline(creator, fast.itemId!);
+    const fastRun = await waitRun(creator, fast.itemId!, rf.runId!, 180_000);
+    const slowRun = await waitRun(creator, slow.itemId!, rs.runId!, 180_000);
+    const startedFast = Date.parse(fastRun.startedAt);
+    const finishedSlow = Date.parse(slowRun.finishedAt);
+    console.log("T03B headOfLine fast start", fastRun.startedAt, "slow end", slowRun.finishedAt);
+    expect(startedFast).toBeLessThan(finishedSlow - 5000);
+  });
 });

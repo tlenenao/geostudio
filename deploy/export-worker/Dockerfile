@@ -18,7 +18,7 @@ ENV HOME=/opt/geostudio-home
 # AUD-111 : versions figées par uv.lock (même fichier que core/Dockerfile, donc couvertes
 # par le `pip-audit` de la CI) — plus de résolution flottante à chaque rebuild.
 COPY pyproject.toml uv.lock ./
-RUN uv export --frozen --no-dev --no-hashes --no-emit-project -o /tmp/requirements.txt \
+RUN uv export --frozen --no-dev --no-hashes --no-emit-project --extra export -o /tmp/requirements.txt \
   && uv pip install --system --no-cache -r /tmp/requirements.txt
 RUN python -c "import duckdb; c = duckdb.connect(); c.execute('INSTALL httpfs'); c.execute('INSTALL spatial'); c.execute('INSTALL h3 FROM community')"
 RUN python -m playwright install --with-deps chromium

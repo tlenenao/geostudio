@@ -46,14 +46,13 @@ def is_internal(ip: IP) -> bool:
     )
 
 
-def allowlist(env: str, default: str = "") -> set[str]:
-    raw = getattr(get_settings(), env.lower()) or default
+def allowlist(env: str) -> set[str]:
+    # Défaut = celui du champ de Settings ; vide gardé (app/settings.py `_KEEP_EMPTY`).
+    raw = getattr(get_settings(), env.lower())
     return {h.strip() for h in raw.split(",") if h.strip()}
 
 
-def check_url(
-    url: str, *, allowlist_env: str, default_allowlist: str = "", error: type[Exception]
-) -> ValidatedIp:
+def check_url(url: str, *, allowlist_env: str, error: type[Exception]) -> ValidatedIp:
     parsed = urlparse(url)
     if parsed.scheme.lower() not in {"http", "https"}:
         raise error(f"schéma d'egress interdit : {parsed.scheme!r}")
@@ -73,7 +72,7 @@ def check_url(
     for ip in addresses:
         if is_internal(ip):
             raise error(f"cible réseau interne bloquée : {host!r}")
-    allowed = allowlist(allowlist_env, default_allowlist)
+    allowed = allowlist(allowlist_env)
     if allowed and host not in allowed:
         raise error(f"hôte hors allowlist d'egress : {host!r}")
     return ValidatedIp(str(addresses[0]), [str(a) for a in addresses])  # REV-273d

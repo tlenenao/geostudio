@@ -475,7 +475,6 @@ class PipelineParameter(BaseModel):
 EXTERNAL_EFFECT_WRITER_OPS = frozenset(
     {
         "writer.email",
-        "writer.slack",
         "writer.trello",
         "writer.servicebus",
         "writer.azurequeue",
@@ -600,7 +599,7 @@ ALERT_TEMPLATE_FIELDS = frozenset({"ruleName", "value", "state", "datasetName"})
 
 
 def render_message_template(template: str, values: Mapping[str, object]) -> str:
-    """REV-440 : substitution des seuls champs nommés `{nom}` d'un gabarit utilisateur.
+    """REV-444 : substitution des seuls champs nommés `{nom}` d'un gabarit utilisateur.
 
     Jamais `str.format` : une spécification de format (`{value:>300000000}`) alloue sans
     borne, et `{x.attr}`/`{x[0]}` lisent des attributs. Spécification, conversion, accès
@@ -635,7 +634,7 @@ class AlertRulePayload(BaseModel):
     def _require_valid_message_template(self) -> "AlertRulePayload":
         # Même fonction que le rendu (app.alerts.jobs._render_message) : un
         # champ inconnu, une accolade mal formée ou une spécification de
-        # format (REV-440) est refusé ici en 422 à l'enregistrement.
+        # format (REV-444) est refusé ici en 422 à l'enregistrement.
         try:
             render_message_template(self.messageTemplate, dict.fromkeys(ALERT_TEMPLATE_FIELDS, ""))
         except ValueError as exc:

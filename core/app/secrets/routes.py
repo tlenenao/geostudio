@@ -20,6 +20,9 @@ from app.secrets.models import ConnectorSecret
 from app.secrets.schemas import SecretCreate, SecretUpdate
 from app.users.models import User
 
+# Connecteurs entrepôt retirés (CORE-07) : secrets existants lisibles, création refusée.
+DEPRECATED_SECRET_KINDS = frozenset({"snowflake_dsn", "bigquery_dsn", "databricks_dsn"})
+
 router = APIRouter()
 
 
@@ -52,6 +55,8 @@ def create_secret_route(
         user,
         [Privilege.ADMIN_SECRETS_MANAGE.value, Privilege.AUTOMATION_SECRETS_MANAGE.value],
     )
+    if body.payload.kind in DEPRECATED_SECRET_KINDS:
+        raise ApiError(422, ErrorCode.SECRET_KIND_DEPRECATED, "secret kind is no longer creatable")
     if repo.get_secret_by_name(session, tenant_id=user.tenant_id, name=body.name):
         raise ApiError(409, ErrorCode.UN_SECRET_PORTE_D_J_CE_NOM, "Un secret porte déjà ce nom.")
     ciphertext, nonce = crypto.encrypt(body.payload.model_dump())

@@ -10,7 +10,7 @@ test.describe("panneaux et formulaires d'administration (admin)", () => {
   test.afterAll(async () => s?.ctx.close());
 
   test("collections : Éditer/Partager exposent aria-expanded", async () => {
-    await go(s.page, "/admin/collections", 2500);
+    await go(s.page, "/admin/collections");
     const btn = s.page.getByRole("button", { name: "Éditer" }).first();
     await expect(btn).toHaveAttribute("aria-expanded", "false");
     await btn.click();
@@ -19,7 +19,7 @@ test.describe("panneaux et formulaires d'administration (admin)", () => {
 
   test("t01-017 : « Ajouter un rôle » expose aria-expanded/aria-controls", async () => {
     // Finding t01-017 : bascule d'un formulaire en ligne sans état exposé (cf. REV-088).
-    await go(s.page, "/admin/roles", 2000);
+    await go(s.page, "/admin/roles");
     const btn = s.page.getByRole("button", { name: "Ajouter un rôle" });
     await btn.click();
     expect(await btn.getAttribute("aria-expanded")).not.toBeNull();
@@ -28,7 +28,7 @@ test.describe("panneaux et formulaires d'administration (admin)", () => {
 
   test("t01-018 : le bouton « Enregistrer » d'un formulaire invalide dit pourquoi", async () => {
     // Finding t01-018 : <button disabled> sans aria-describedby ; champ « Nom » sans aria-required.
-    await go(s.page, "/admin/roles", 2000);
+    await go(s.page, "/admin/roles");
     await s.page.getByRole("button", { name: "Ajouter un rôle" }).click();
     const save = s.page.getByRole("button", { name: "Enregistrer" });
     const attrs = await save.evaluate((e) => ({

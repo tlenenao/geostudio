@@ -91,7 +91,7 @@ Fork de `gis-project` créé le 2026-07-05 pour exécuter l'« option C »
   `YYYY-MM-DD-spX…`.
 - **TDD systématique** ; chaque feature visible a sa spec E2E Playwright. La
   suite E2E complète est le filet de la migration : elle est **entièrement
-  verte** depuis le 2026-09-06 (166 passed / 4 skipped / **0 failed** à cette date ; depuis, `analytics-context.spec.ts` échoue sur la base du 2026-10-17 (voir l'archive),
+  verte** depuis le 2026-09-06 (166 passed / 4 skipped / **0 failed** à cette date ; `analytics-context.spec.ts`, signalé rouge le 2026-10-17, repasse 54/54 à `retries: 0` le 2026-12-06 (couloir ETL v0.4),
   commit `a320c317`). L'échec longtemps réputé « préexistant, cause non
   investiguée » (`e2e/pipeline-builder.spec.ts`, timeout sur le bouton
   « Exécuter ») est diagnostiqué et corrigé : le test ne mockait jamais
@@ -185,7 +185,7 @@ uv run pytest        # doit être entièrement vert, couverture ≥ seuil
 # portes de qualité (mêmes invocations qu'en CI — cf. .github/workflows/ci.yml)
 cd core
 uv run ruff check . && uv run ruff format --check .
-uv run mypy --strict app/auth app/secrets app/analytics app/copilot app/admin_tools app/roles app/net_pin.py
+uv run mypy --strict app/auth app/secrets app/analytics app/copilot app/admin_tools app/roles app/net_pin.py app/ratelimit app/sql_ident.py app/bbox.py app/errors.py app/filter_values.py app/cell_safety.py app/job_timeouts.py app/ogc_crs.py app/egress_guard.py app/job_errors.py app/jobs/engine.py app/jobs/after_commit.py app/settings.py app/error_codes.py
 uv run lint-imports                      # contrat de couches (40 entrées)
 uv run python scripts/check_coverage.py coverage.xml .coverage-threshold   # 85
 cd ../shell
@@ -222,9 +222,9 @@ cd core && PYTHONPATH=. uv run python scripts/feature_health_cli.py --repo .. --
 python3 scripts/check_claude_md_size.py CLAUDE.md .claude-md-size-threshold
 
 # stack
-docker compose up -d # nécessite .env (cf. .env.example) ; 11 services par
+docker compose up -d # nécessite .env (cf. .env.example) ; 12 services par
                      # défaut (postgis, pgbouncer, minio, minio-data-init,
-                     # core, worker, cdc-worker, csp-dynamic-conf-init,
+                     # core, worker, etl-worker, cdc-worker, csp-dynamic-conf-init,
                      # keycloak, shell, traefik) + 5 derrière un profil :
                      # export (export-worker), appexport
                      # (appexport-runtime-builder), observability
@@ -711,6 +711,8 @@ débloqué par SP-44 (cf. `### Livré` ci-dessus, `REV-095` clos).
 - **Couloir URG (v0.2.1, feuille de route v1.0)** — 19 tâches : clé `age` exposée révoquée dans `backup.sh`, gitleaks sur tout l'historique, Martin retiré (contournait RLS/masquage ; `up -d --remove-orphans`), scope `mcp:write`, purge des jobs finis, bornes de transaction API, JWKS borné, limiteur clé sur l'appelant vérifié, rôle Lecteur par défaut (`CORE_DEFAULT_ROLE`), galerie du kit hors prod, version unique vérifiée (`scripts/check_versions.py`), drill sur liste de buckets unique + issue d'échec, Trivy bloquant, récits § 7 corrigés ; aucune migration, aucun tag (exécution continue jusqu'à 1.0). Détail dans l'archive.
 - **Couloir C (v0.4) installation et exploitation** — 20 tâches : compose de base sur images publiées (surcouche `docker-compose.build.yml`), préréglages `GEOSTUDIO_SIZE=mini|standard`, entrées réseau ACME/proxy/Tailscale optionnel, `scripts/upgrade.sh` (sauvegarde, digests, cosign, `--abandon`, profils déduits pour pré-v0.4), PITR en option, release avec notes/SBOM/chart Helm, CI d'installation à froid, de montée N-1→N (consultative sauf `UPGRADE_GATE_BLOCKING`) et drill sur images publiées, `dev-push-verdict` (REV-400 partielle) ; revue finale : 1 Critical + 3 Important corrigés ; workflows jamais joués sur runner (REV-407). Détail dans l'archive.
 - **Couloir A (v0.3) justesse des données** — 22 tâches : oracles `hypothesis` indépendants (agrégats, buckets, géométrie, reprojection, tuiles, filtres), plus de `row_number() OVER ()` sans `ORDER BY` (`pipelines/ordering.py`), `unit: meters|native` sur les distances (migration 0200 fige `native`), indicateur exact et tableau paginé côté serveur, `asOf`/`lagBytes` + « lac à jour », débit CDC v2 mesuré, bbox antiméridien (agrégat DuckDB, mini-serveur) ; revue finale : 2 Important corrigés. Détail dans l'archive.
+- **Couloir B (v0.3) socle du cœur** — 18 tâches : configuration typée (`Settings`, validation au démarrage, garde AST sans `os.environ`, 15 interrupteurs `true` seul), catalogue `ErrorCode` + `ApiError`/`problem()`, tests sur PostGIS (`core_db`, SQLite retiré du code et des tests, `Depends(get_session, scope="function")`), 5 op supprimées + extras `connectors`/`export`, modules de pipeline renommés, `/geocode/batch` déprécié ; revue finale : 1 Critical de croisement DATA (`writer.slack` dans `ORDER_NEEDING_OPS`, import cassé) + 2 Important corrigés à la fusion. Détail dans l'archive.
+- **Couloir E (v0.4) ETL isolé, réel en CI** — 18 tâches : exécution des pipelines dans un sous-processus par run (`pipelines/isolation.py`, superviseur, OOM → `memory`, annulation/reprise), service `etl-worker` (file `etl` seule, `mem_limit` par préréglage, Helm), `worker` sur `maintenance`, ETL activé par défaut (D8), mesure 10^6 lignes, E2E à `retries: 0` + quarantaine datée (`quarantine.json`, REV-410/411/412), au plus 20 attentes fixes justifiées (`check-e2e-waits`), 17 `bug()` basculés, nocturne des parcours sur stack OIDC réelle (jamais joué sur runner) ; revue finale : 2 Important corrigés ; widget Analyse non isolé (reliquat). Détail dans l'archive.
 
 ### Conventions tranchées (2026-09-01)
 
@@ -797,7 +799,7 @@ recoller le détail que le backlog porte déjà :
 Contexte détaillé par SP dans l'archive. Pointeurs seulement — ce qui
 change le comportement d'une session sur la stack/l'environnement de dev :
 
-- Stack vérifiée de bout en bout (11 services `healthy`) ; `libexpat1`
+- Stack vérifiée de bout en bout (11 services `healthy`, avant `etl-worker`) ; `libexpat1`
   manquant sur `python:3.12-slim`/trixie, corrigé dans `core/Dockerfile`.
 - `core` applique `alembic upgrade head` avant `uvicorn`. `shell` restant
   `Created` = généralement `CORE_SECRETS_MASTER_KEY` vide — `docker logs

@@ -45,7 +45,7 @@ RULES = [
 
 
 @pytest.fixture()
-def pg(pg_engine, monkeypatch):
+def pg(core_db, pg_engine, monkeypatch):
     Base.metadata.create_all(pg_engine)
     with pg_engine.begin() as conn:
         conn.execute(text("DROP TABLE IF EXISTS qc_parcelles"))

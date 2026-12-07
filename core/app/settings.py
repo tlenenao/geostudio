@@ -17,7 +17,12 @@ from pydantic import (
     PositiveInt,
     field_validator,
 )
-from pydantic_settings import BaseSettings, EnvSettingsSource, SettingsConfigDict
+from pydantic_settings import (
+    BaseSettings,
+    EnvSettingsSource,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+)
 
 _MIB = 1024 * 1024
 _GIB = 1024 * _MIB
@@ -44,13 +49,24 @@ _TRUE_ONLY = (
 # Interrupteurs lus avec `(v or défaut).lower() in ("1", "true")` : « yes »/« on » valaient FAUX.
 _ONE_OR_TRUE = ("core_cdc_compaction_monthly", "core_lake_snapshot_enabled")
 # Variables dont la chaîne vide est une valeur (pas « non posée »).
-_KEEP_EMPTY = frozenset({"core_trusted_proxies", "core_geocoding_url"})
+_KEEP_EMPTY = frozenset(
+    {
+        "core_trusted_proxies",
+        "core_geocoding_url",
+        "core_llm_provider",
+        "core_geocoding_egress_allowlist",
+        "core_embedding_provider",
+    }
+)
 
 
 class _KeepEmptySource(EnvSettingsSource):
     """Relit l'environnement SANS ignorer le vide, pour les seuls champs de `_KEEP_EMPTY` :
     `CORE_TRUSTED_PROXIES=""` = aucun proxy de confiance (le défaut RFC 1918 permettrait de
-    forger X-Forwarded-For) ; `CORE_GEOCODING_URL=""` = géocodage désactivé."""
+    forger X-Forwarded-For) ; `CORE_GEOCODING_URL=""` = géocodage désactivé ;
+    `CORE_LLM_PROVIDER=""` = non configuré (503, pas le faux fournisseur) ;
+    `CORE_GEOCODING_EGRESS_ALLOWLIST=""` = seules les plages internes bloquées ;
+    `CORE_EMBEDDING_PROVIDER=""` = fournisseur inconnu (erreur, pas les embeddings factices)."""
 
     def __call__(self) -> dict[str, Any]:
         return {k: v for k, v in super().__call__().items() if k in _KEEP_EMPTY}
@@ -110,6 +126,10 @@ class Settings(BaseSettings):
 
     # --- capacités optionnelles ---
     core_etl_enabled: bool = False
+    # AUD-029 : un run de pipeline dans un sous-processus jetable (`pipelines/isolation.py`).
+    core_etl_run_isolation: str = "subprocess"
+    core_etl_run_memory_mb: int = 0  # 0 = sans plafond (RLIMIT_DATA)
+    core_etl_kill_grace_s: float = 30.0
     core_pipeline_file_io_enabled: bool = False
     core_pipeline_experimental_ops_enabled: bool = False
     core_export_enabled: bool = False
@@ -223,9 +243,14 @@ class Settings(BaseSettings):
     core_alerts_egress_allowlist: str = ""
 
     @classmethod
-    def settings_customise_sources(  # type: ignore[no-untyped-def]
-        cls, settings_cls, init_settings, env_settings, dotenv_settings, file_secret_settings
-    ):
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
         keep = _KeepEmptySource(settings_cls, env_ignore_empty=False)
         return (init_settings, keep, env_settings, dotenv_settings, file_secret_settings)
 

@@ -1235,7 +1235,7 @@ def test_parse_geojson_rejects_truncated_or_malformed_json(content):
         list(parse_geojson(content))
 
 
-# REV-446 : bombe de décompression refusée avant toute extraction ou analyse,
+# REV-450 : bombe de décompression refusée avant toute extraction ou analyse,
 # pour tout conteneur zip (KMZ, XLSX, zip) — inspection synchrone comme import.
 def _zip_bomb(name: str = "doc.kml") -> bytes:
     buf = io.BytesIO()

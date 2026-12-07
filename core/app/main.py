@@ -255,7 +255,7 @@ def create_app() -> FastAPI:
     database_url = settings.database_url or ""
     if not database_url:
         # CORE-04 : échec rapide, comme la clé maîtresse ou le mode mock. L'ancien repli
-        # SQLite :memory: démarrait une API vide, perdue au redémarrage, sans aucun signal.
+        # en mémoire démarrait une API vide, perdue au redémarrage, sans aucun signal.
         raise RuntimeError(
             "DATABASE_URL est requise (postgresql+psycopg://…) : refus de démarrer sans base"
         )

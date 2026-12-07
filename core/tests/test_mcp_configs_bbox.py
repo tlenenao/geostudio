@@ -40,8 +40,8 @@ _PG_URL = os.environ.get("CORE_TEST_DATABASE_URL", "")
 
 
 @pytest.fixture()
-def app_client(monkeypatch, pg_engine):
-    # Contrairement à test_mcp_tools_configs.py (SQLite jetable) : ce test a
+def app_client(core_db, monkeypatch, pg_engine):
+    # Comme test_mcp_tools_configs.py (core_db), ce test a
     # besoin d'un vrai PostGIS pour recompute_item_bbox (ST_Extent via
     # app.collections.extent.table_extent). create_app() construit son
     # propre moteur depuis DATABASE_URL (app/main.py) — pointé ici vers le

@@ -271,7 +271,7 @@ def update_config(
     expected_version: int | None = None,
 ) -> ConfigRead | None:
     # Verrou de ligne : deux PUT concurrents se sérialisent, le second voit
-    # la version du premier (sans effet sous SQLite). `expected_version` None
+    # la version du premier. `expected_version` None
     # = écriture sans garde (MCP, runtime de pipeline, clients historiques).
     _enforce_size_cap(config)
     record = session.get(Config, config_id, with_for_update=True)

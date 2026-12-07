@@ -248,11 +248,10 @@ def _lock_tenant_kind(session: Session, tenant_id: str, kind: str) -> None:
     """Sérialise compte-puis-insère par (tenant, kind) jusqu'à la fin de la
     transaction (verrou consultatif PostgreSQL) : deux créations simultanées
     au plafond ne passent plus toutes les deux (TOCTOU, c02-014)."""
-    if session.get_bind().dialect.name == "postgresql":
-        session.execute(
-            text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"),
-            {"k": f"quota:{kind}:{tenant_id}"},
-        )
+    session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"),
+        {"k": f"quota:{kind}:{tenant_id}"},
+    )
 
 
 def check_quota_or_raise(session: Session, *, tenant_id: str, kind: str) -> None:

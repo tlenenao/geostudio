@@ -534,7 +534,7 @@ def test_editor_share_without_domain_privilege_cannot_delete_a_map(env):
 
 
 def test_alert_template_with_format_spec_is_422_even_for_a_reader(env):
-    # REV-440 : le corps est validé avant la garde de privilège ; un Lecteur
+    # REV-444 : le corps est validé avant la garde de privilège ; un Lecteur
     # ne doit pas pouvoir y déclencher une allocation par `{value:>300000000}`.
     app, client, _creator, reader = env
     _as(app, reader)

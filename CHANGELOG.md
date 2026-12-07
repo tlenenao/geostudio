@@ -54,6 +54,10 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
   request it (Keycloak consent screen); without it only read tools answer
   (`[403] scope OAuth « mcp:write » requis`). The built-in copilot requests it. `install.sh`
   creates the scope on existing instances; run it again after upgrading.
+- **Five experimental pipeline ops are removed**: `writer.slack`, `reader.ckan`,
+  `reader.connector.snowflake`, `reader.connector.bigquery` and `reader.connector.databricks`
+  (CORE-07). Pipelines using them fail validation; the matching secret kinds can no longer be
+  created.
 - **Deterministic pipeline sampling and write order** (DATA-02). `transform.sampler` `random`
   now draws a different sample for a given seed (seeded hash of the stable key — first column
   when unique —, else of the whole row, instead of reservoir sampling; reproducible for a
@@ -92,6 +96,16 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 
 ### Upgrade notes
 
+- **New service `etl-worker`** (compose, production overlay, Helm `etlWorker`): `docker compose up -d`
+  starts it. Budget rule: `CORE_ETL_WORKER_CONCURRENCY x 2 x CORE_ETL_DUCKDB_MEMORY_LIMIT + 512 MB <= ETL_WORKER_MEM_LIMIT`
+  (mini: 1536m, standard: 2560m). Hosts tight on memory can set `CORE_ETL_ENABLED=false`.
+  `scripts/install.sh` and `scripts/upgrade.sh` now add the keys missing from the current sizing
+  preset to `.env` (existing values are never overwritten), so an instance installed as `standard`
+  gets the standard `etl-worker` limits.
+- **Periodic maintenance tasks moved from the `etl` queue to a new `maintenance` queue** (consumed by
+  `worker`). Jobs already queued as `etl` for those tasks before the upgrade are executed by `etl-worker`
+  (same code), no action needed. Custom deployments that list worker queues explicitly must add
+  `maintenance` to `worker` and run a dedicated `-q etl` worker.
 - **Network entry is now chosen at install time** (OPS-01, D5): `acme` (DNS + Let's Encrypt),
   `proxy` (behind an existing reverse proxy) or `tailscale` (optional). The Tailscale `tunnel`
   service moved out of `docker-compose.prod.yml` into `deploy/ingress/tailscale.yml`;
@@ -115,6 +129,44 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
   (the runbook and `scripts/install.sh` do it), otherwise the old `martin` container keeps running
   as table owner, outside row-level security.
 
+### Upgrade notes (v0.3 core foundation)
+
+- **Configuration is validated at startup** (CORE-06): `core`, `worker` and `cdc-worker` refuse to
+  start on a mistyped value (unknown boolean, negative or zero limit or rate limit, non-integer
+  quota or `1.0`-style quota, whitespace-only value) instead of silently falling back to a default.
+  Generic booleans now accept `1/0/yes/no/on/off` as well as `true/false`; the capability switches (`CORE_ETL_ENABLED`, `CORE_EXPORT_ENABLED`, `CORE_RASTER_ENABLED`, `CORE_READ_ONLY_MODE`… — 15 of them) still turn on only with `true`, so a capability is never enabled by accident. An empty value still means "use
+  the default" (an empty `CORE_MCP_AUDIENCE` now means `geostudio-mcp`; `CORE_LLM_DAILY_TOKENS`
+  negative is refused; `=0` rate limits, which used to block everything, are refused;
+  `CORE_UPLOAD_MAX_BYTES` 0/negative/non-numeric is refused; raster/terrain/3D-tileset caps must be
+  positive). An empty `S3_ENDPOINT_URL` now fails explicitly.
+- **Example secrets are refused outside development**: any `ChangezMoi...` value from `.env.example`
+  reaching the core (through `DATABASE_URL`, `CDC_DATABASE_URL` or `S3_SECRET_KEY`) aborts startup
+  unless `CORE_ENV=development`.
+- **Error `code` is now catalogued** (CORE-03): every RFC 7807 response carries a `code` from a
+  fixed list (`core/tests/fixtures/error_codes.txt`). Codes previously derived from a literal
+  message keep their value; codes derived from messages with an interpolated identifier change to
+  a stable value; the rate-limit, read-only, body-size and notification-stream responses gain a
+  `code`. New code `secret_kind_deprecated` (HTTP 422) is returned when creating a secret of kind
+  `snowflake_dsn`, `bigquery_dsn` or `databricks_dsn` (existing secrets stay readable).
+- **Connector drivers are no longer in the default image** (CORE-07): the Snowflake, BigQuery and
+  Databricks drivers are removed with their ops; SQL Server, Oracle, MongoDB, RabbitMQ and cloud-blob drivers move to the
+  `connectors` extra; Playwright moves to the `export` extra used by the export-worker image. The
+  `worker`/`etl-worker` images are built **without** the `connectors` extra: with
+  `CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED=true`, the `mssql`, `oracle`, `blob`, `mongodb` and
+  `rabbitmq` ops fail at run time with an explicit message (they are not refused at write time).
+  To install them, build the image with `--build-arg CORE_EXTRAS=connectors` (or, outside Docker,
+  `uv sync --extra connectors`).
+- **`POST /v1/geocode/batch` is deprecated** (CORE-22), sunset 2027-07-01: use
+  `POST /v1/geocode/jobs`. Only successful responses carry the `Deprecation`/`Sunset` headers.
+- **Pipeline modules renamed** (CORE-17): `geom2` -> `geometry`, `raster2` -> `raster_processing`,
+  `readers2` -> `gdal_readers`, `dbio2` -> `mongodb`, `reliquats` -> `srid_join_topojson`
+  (internal import paths; op ids are unchanged). The QGIS algorithm reference
+  (`qgis_algorithms.json`) moved to `core/scripts/` and is no longer shipped in the image.
+- **Single core replica supported in 1.0** (CORE-08): the Helm chart now defaults to
+  `core.replicas: 1` (was 2); multi-replica HA remains a preview. Finished-job retention settings
+  are now validated at startup.
+- SQLite support is removed from the core (CORE-05): `DATABASE_URL` must be a `postgresql://` URL,
+  and the core test suite requires a PostGIS database (`CORE_TEST_DATABASE_URL`).
 ### Added
 
 - `scripts/upgrade.sh` (OPS-07, D14, from v0.2.0): pre-upgrade backup, digest-pinned target compose
@@ -138,6 +190,10 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 - Monitoring: `ops-service-up` availability alert (`up == 0` and internal HTTP probes) and
   `ops-pitr-archive` (archive freshness; its queries ship with the base `postgres-exporter` and
   read 0 without PITR).
+- CI: nightly replay of 32 user journeys on a real OIDC stack (`nightly-journeys`), with a
+  report artifact and an issue on failure (QDC-05). E2E suites run with `retries: 0`; a known
+  failure goes to a dated, named quarantine (`shell/e2e/quarantine.json`) that `npm run lint`
+  refuses after 14 days (QDC-07).
 - `dev-push-verdict` CI job: the `dev → main` PR reuses the verdict of the `dev` push run of the
   same SHA instead of re-running the heavy jobs (REV-400).
 
@@ -157,6 +213,23 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 
 ### Changed
 
+- **The pipeline engine is now enabled by default** (decision D8): `CORE_ETL_ENABLED=true` in the
+  compose file, `.env.example`, the Helm chart and the installer (`INSTALL_CORE_ETL_ENABLED=0` opts out).
+  Pipeline runs no longer execute in the general `worker`: a new **`etl-worker`** service consumes the
+  `etl` queue alone and runs **each pipeline run in a disposable subprocess** (AUD-029) with a hard
+  deadline (`CORE_PIPELINES_RUN_TIMEOUT_S` + `CORE_ETL_KILL_GRACE_S`, then SIGKILL), a memory budget
+  held by the container limit (`ETL_WORKER_MEM_LIMIT`; the kernel kills the run, never the supervisor)
+  and its own DuckDB budget (`CORE_ETL_DUCKDB_MEMORY_LIMIT`, 512MB mini / 1GB standard). An
+  out-of-memory run fails alone; ingestion, exports and raster jobs are unaffected. This holds for
+  runs of pipeline items only: the pipeline preview and the Analysis widget with
+  `output=collection` still run inside the `core` process (bounded by the DuckDB memory limit and
+  their timeout, not isolated).
+  A cancelled run that does not stop within the grace period is killed and marked `cancelled`.
+  A killed run is never retried automatically; if checkpoints exist it is offered for manual resume.
+  Upgrade note: existing instances keep their choice (the installer reuses the `CORE_ETL_ENABLED` value
+  already in `.env`; installs made before this release have `false`); set `CORE_ETL_ENABLED=true` to
+  enable pipelines once `ETL_WORKER_MEM_LIMIT` fits the host. `CORE_ETL_DUCKDB_THREADS` (whole number,
+  default 2) sets the etl-worker DuckDB threads.
 - Alerting: core tile latency SLO threshold lowered from P95 300 ms to 250 ms and CDC slot WAL
   retention alert from 5 GiB to 3 GiB; latency SLOs keep their last state on missing data instead
   of reporting OK (expect more alerts than before).
@@ -191,8 +264,16 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 - One version everywhere, checked by CI and by the release gate.
 - The restore drill, backup and restore share one bucket list; a failed drill opens (or comments on)
   a `restore-drill` issue.
+- Production defects found while moving the core test suite to PostGIS:
+  the copilot kept a database transaction open during the LLM call, so the first turn of a new
+  account timed out (504); an empty `CORE_LLM_PROVIDER` means "not configured" (503) and an empty
+  `CORE_EMBEDDING_PROVIDER` is refused as an unknown provider, instead of silently using the fake
+  providers; `/geocode/jobs`, ingestion presign/inspect and
+  `DELETE /extensions/{id}` used a session that outlived the request, which answered 403 on the
+  first call of a new account.
 - Pipelines are deterministic: no more `row_number() OVER ()` without ordering; `spatialJoin`
-  `match=first` picks the first match in a stable order; service operations (mcpCall, routing,
+  `match=first` picks the first match in a stable order and no longer leaks the internal
+  `__gs_rid_1` column; service operations (mcpCall, routing,
   zonalStats, raster, httpCall) attach each result to its own row. Node checkpoint fingerprints
   changed: resuming a run that failed before the upgrade recomputes from the start.
 - Indicator widget: `avg`/`min`/`max` on a `features` source no longer display the row count;

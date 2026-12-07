@@ -431,10 +431,10 @@ def list_xlsx_sheets(content: bytes) -> list[LayerInfo]:
 _ALLOWED_TEMP_SUFFIXES = frozenset(
     {".gpkg", ".zip", ".kml", ".kmz", ".parquet", ".gml", ".dxf", ".dgn", ".fgb"}
 )
-_SQLITE_MAGIC = b"SQLite format 3\x00"
+_GPKG_MAGIC = b"SQLite format 3\x00"
 _FGB_MAGIC = b"fgb"  # AUD-143 : FlatGeobuf = « fgb » + version + « fgb » + 0
 _MAX_ZIP_UNCOMPRESSED = 2 * 1024**3  # garde anti zip-bomb (ARC-23)
-# REV-446 : ratio et nombre de membres, en plus de la taille totale. Le ratio ne s'applique
+# REV-450 : ratio et nombre de membres, en plus de la taille totale. Le ratio ne s'applique
 # qu'au-delà d'un plancher (un petit classeur très répétitif reste admis) ; deflate plafonne
 # vers 1000:1, une bombe se situe donc bien au-dessus de 200.
 _MAX_ZIP_RATIO = 200
@@ -446,10 +446,10 @@ _GDB_DIR_RE = re.compile(r"^[\w. -]+\.gdb$")
 def _reject_vrt_and_check_signature(content: bytes, suffix: str) -> None:
     """REV-333 : pyogrio choisit le driver sur le contenu, pas sur l'extension —
     un VRT OGR déguisé référence des fichiers du serveur. Refusé par signature
-    (en-tête) et, pour un zip, par nom de membre. GPKG : en-tête SQLite exigé."""
+    (en-tête) et, pour un zip, par nom de membre. GPKG : en-tête `_GPKG_MAGIC` exigé."""
     if b"ogrvrtdatasource" in content[:4096].lower():
         raise IngestionParseError("fichier VRT refusé")
-    if suffix == ".gpkg" and not content.startswith(_SQLITE_MAGIC):
+    if suffix == ".gpkg" and not content.startswith(_GPKG_MAGIC):
         raise IngestionParseError(_UNREADABLE)
     if suffix == ".fgb" and not content.startswith(_FGB_MAGIC):
         raise IngestionParseError(_UNREADABLE)
@@ -460,7 +460,7 @@ def _reject_vrt_and_check_signature(content: bytes, suffix: str) -> None:
 
 
 def _check_zip_archive(content: bytes) -> list[zipfile.ZipInfo]:
-    """REV-446 : garde anti-bombe de tout conteneur zip (zip, KMZ, XLSX), avant toute
+    """REV-450 : garde anti-bombe de tout conteneur zip (zip, KMZ, XLSX), avant toute
     extraction ou analyse — lit seulement le répertoire central. Les tailles déclarées
     bornent la décompression de `zipfile` (openpyxl) ; GDAL `/vsizip` s'y fie aussi."""
     try:

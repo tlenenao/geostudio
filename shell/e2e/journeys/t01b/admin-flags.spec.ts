@@ -38,7 +38,7 @@ test.describe("t01b administration : conformité, infrastructure, usage", () => 
   }) => {
     for (const scheme of ["light", "dark"] as const) {
       const { ctx, page } = await dpoPage(browser, scheme);
-      await go(page, "/admin/compliance", 2500);
+      await go(page, "/admin/compliance");
       await expect(page.getByRole("heading", { name: "Conformité (RGPD)" })).toBeVisible();
       expect(await seriousViolations(page), scheme).toEqual([]);
       await ctx.close();
@@ -49,7 +49,7 @@ test.describe("t01b administration : conformité, infrastructure, usage", () => 
     browser,
   }) => {
     const { ctx, page } = await dpoPage(browser, "light");
-    await go(page, "/admin/compliance", 2500);
+    await go(page, "/admin/compliance");
     const id = page.getByLabel(/^Identifiant de l'utilisateur/);
     await id.focus();
     await page.keyboard.type("identifiant-inconnu");
@@ -72,7 +72,7 @@ test.describe("t01b administration : conformité, infrastructure, usage", () => 
     browser,
   }) => {
     const { ctx, page } = await dpoPage(browser, "light");
-    await go(page, "/admin/compliance", 2500);
+    await go(page, "/admin/compliance");
     const rows = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLInputElement>("label input")].map((i) => ({
         // Sans aria-label, le nom accessible est le libellé visible lui-même (correct).
@@ -89,7 +89,7 @@ test.describe("t01b administration : conformité, infrastructure, usage", () => 
     browser,
   }) => {
     const { ctx, page } = await session(browser, "admin");
-    await go(page, "/admin/infrastructure", 2500);
+    await go(page, "/admin/infrastructure");
     for (const name of ["Titiler", "Grafana"])
       await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
     await expect(page.getByText(/Stockage : /)).toBeVisible();
@@ -102,7 +102,7 @@ test.describe("t01b administration : conformité, infrastructure, usage", () => 
     browser,
   }) => {
     const { ctx, page } = await session(browser, "admin");
-    await go(page, "/admin/infrastructure", 2500);
+    await go(page, "/admin/infrastructure");
     const link = page.getByRole("link", { name: /Console MinIO/ });
     await expect(link).toHaveAttribute("target", "_blank");
     const name = await link.evaluate(
@@ -117,7 +117,7 @@ test.describe("t01b administration : conformité, infrastructure, usage", () => 
     browser,
   }) => {
     const { ctx, page } = await session(browser, "admin");
-    await go(page, "/tasks", 2500);
+    await go(page, "/tasks");
     expect(await seriousViolations(page)).toEqual([]);
     await expect(page.getByRole("heading", { name: "Usage de la plateforme" })).toBeVisible();
     const th = page.getByRole("columnheader", { name: "Action" });

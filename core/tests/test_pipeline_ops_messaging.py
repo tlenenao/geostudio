@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Voie E FME : messagerie & notification (writer.email/slack/trello/servicebus/azurequeue/
+"""Voie E FME : messagerie & notification (writer.email/trello/servicebus/azurequeue/
 sns/kinesis/rabbitmq, reader.azurequeue/kinesis/rabbitmq, transform.mcpCall). Aucun réseau :
 la session HTTP gardée, SMTP et pika sont remplacés ; les gardes (portée du secret, egress,
 plafonds, annulation, aperçu, audit) sont, elles, réelles."""
@@ -32,9 +32,11 @@ TEST_MASTER_KEY = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
 _REAL_EGRESS_GUARD = pipelines_egress.assert_egress_allowed
 _REAL_BUILD_SESSION = pipelines_egress.build_guarded_session
 
+# Stand-in HTTP writer (secret bearer_token) pour les gardes communes.
+AZQ = {"accountUrl": "https://acct.queue.core.windows.net", "queue": "jobs"}
+
 WRITERS = {
     "writer.email",
-    "writer.slack",
     "writer.trello",
     "writer.servicebus",
     "writer.azurequeue",
@@ -47,9 +49,9 @@ LANE_OPS = WRITERS | READERS | {"transform.mcpCall"}
 
 
 @pytest.fixture()
-def session(monkeypatch):
+def session(core_db, monkeypatch):
     monkeypatch.setenv("CORE_SECRETS_MASTER_KEY", TEST_MASTER_KEY)
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     with make_session_factory(engine)() as s:
         yield s
@@ -58,12 +60,15 @@ def session(monkeypatch):
 
 @pytest.fixture()
 def tenant(session):
-    return get_or_create_default_tenant(session)
+    # Commité : l'audit passe par une session séparée (FK audit_log.tenant_id).
+    t = get_or_create_default_tenant(session)
+    session.commit()
+    return t
 
 
 @pytest.fixture()
 def user(session, tenant):
-    return get_or_create_user(
+    u = get_or_create_user(
         session,
         tenant_id=tenant.id,
         oidc_sub="u1",
@@ -72,6 +77,8 @@ def user(session, tenant):
         first_name="",
         last_name="",
     )
+    session.commit()
+    return u
 
 
 @pytest.fixture()
@@ -190,12 +197,12 @@ def test_secret_scope_must_cover_url_and_no_call_is_made(http, conn, session, te
     _bearer(session, tenant, user, "https://evil.example/")
     with pytest.raises(PipelineRuntimeError, match="baseUrl must cover"):
         _write(
-            "writer.slack",
+            "writer.azurequeue",
             conn,
             session,
             tenant,
             user,
-            {"channel": "#c", "textColumn": "txt"},
+            AZQ,
             ROWS3,
         )
     assert http.calls == []
@@ -205,12 +212,12 @@ def test_wrong_secret_kind_refused(http, conn, session, tenant, user):
     _secret(session, tenant, user, "s", {"kind": "basic_auth", "username": "u", "password": "p"})
     with pytest.raises(PipelineRuntimeError, match="expected bearer_token"):
         _write(
-            "writer.slack",
+            "writer.azurequeue",
             conn,
             session,
             tenant,
             user,
-            {"channel": "#c", "textColumn": "txt"},
+            AZQ,
             ROWS3,
         )
 
@@ -226,32 +233,30 @@ def test_real_egress_guard_blocks_internal_target(monkeypatch, conn, session, te
 
 
 def test_redirects_are_never_followed(http, conn, session, tenant, user):
-    _bearer(session, tenant, user, "https://slack.com/api/")
-    http.handler = lambda m, u, kw: _Resp(200, b'{"ok":true}')
-    _write(
-        "writer.slack", conn, session, tenant, user, {"channel": "#c", "textColumn": "txt"}, ROWS3
-    )
+    _bearer(session, tenant, user, "https://acct.queue.core.windows.net")
+    http.handler = lambda m, u, kw: _Resp(201, b"")
+    _write("writer.azurequeue", conn, session, tenant, user, AZQ, ROWS3)
     assert http.calls and all(c["allow_redirects"] is False for c in http.calls)
     http.handler = lambda m, u, kw: _Resp(302, b"", {"Location": "https://evil.example"})
     with pytest.raises(PipelineRuntimeError, match="HTTP 302"):
         _write(
-            "writer.slack",
+            "writer.azurequeue",
             conn,
             session,
             tenant,
             user,
-            {"channel": "#c", "textColumn": "txt"},
+            AZQ,
             ROWS3,
         )
 
 
 def test_cap_cancel_and_audit_before_effect(http, conn, session, tenant, user):
-    _bearer(session, tenant, user, "https://slack.com/api/")
-    http.handler = lambda m, u, kw: _Resp(200, b'{"ok":true}')
-    p = {"channel": "#c", "textColumn": "txt"}
+    _bearer(session, tenant, user, "https://acct.queue.core.windows.net")
+    http.handler = lambda m, u, kw: _Resp(201, b"")
+    p = AZQ
     with pytest.raises(PipelineRuntimeError, match="plafond de 2"):
-        _write("writer.slack", conn, session, tenant, user, {**p, "maxMessages": 2}, ROWS3)
-    assert http.calls == [] and _audits(session, "writer.slack") == []  # rien n'est parti
+        _write("writer.azurequeue", conn, session, tenant, user, {**p, "maxMessages": 2}, ROWS3)
+    assert http.calls == [] and _audits(session, "writer.azurequeue") == []  # rien n'est parti
     n = {"c": 0}
 
     def cancel():
@@ -259,47 +264,37 @@ def test_cap_cancel_and_audit_before_effect(http, conn, session, tenant, user):
         return n["c"] > 1  # annule avant le 2e message
 
     with pytest.raises(PipelineCancelledError, match="cancelled after 1"):  # I1 : pas « failed »
-        _write("writer.slack", conn, session, tenant, user, p, ROWS3, cancel=cancel)
+        _write("writer.azurequeue", conn, session, tenant, user, p, ROWS3, cancel=cancel)
     assert len(http.calls) == 1
-    audits = _audits(session, "writer.slack")
+    audits = _audits(session, "writer.azurequeue")
     assert len(audits) == 1 and audits[0].payload["messages"] == 3  # audit commité avant l'envoi
 
 
 def test_empty_input_sends_nothing(http, conn, session, tenant, user):
-    _bearer(session, tenant, user, "https://slack.com/api/")
+    _bearer(session, tenant, user, "https://acct.queue.core.windows.net")
     stat = _write(
-        "writer.slack",
+        "writer.azurequeue",
         conn,
         session,
         tenant,
         user,
-        {"channel": "#c", "textColumn": "txt"},
+        AZQ,
         ROWS3 + " WHERE false",
     )
     assert stat.rowCount == 0 and http.calls == []
 
 
-def test_column_missing_and_null_are_clean_errors(http, conn, session, tenant, user):
-    _bearer(session, tenant, user, "https://slack.com/api/")
+def test_column_missing_is_a_clean_error(http, conn, session, tenant, user):
+    _bearer(session, tenant, user, "https://acct.queue.core.windows.net")
     with pytest.raises(PipelineRuntimeError, match="column\\(s\\) not found"):
         _write(
-            "writer.slack",
+            "writer.azurequeue",
             conn,
             session,
             tenant,
             user,
-            {"channel": "#c", "textColumn": "nope"},
+            {**AZQ, "payloadColumns": ["nope"]},
             ROWS3,
-        )
-    with pytest.raises(PipelineRuntimeError, match="is NULL"):
-        _write(
-            "writer.slack",
-            conn,
-            session,
-            tenant,
-            user,
-            {"channel": "#c", "textColumn": "t"},
-            "SELECT NULL::VARCHAR AS t",
         )
 
 
@@ -414,28 +409,6 @@ def test_email_refuses_plaintext_smtp_to_remote_host(conn, session, tenant, user
 
 
 # ------------------------------------------------------------------ Slack / Trello
-
-
-def test_slack_escapes_mentions_and_reports_api_errors(http, conn, session, tenant, user):
-    _bearer(session, tenant, user, "https://slack.com/api/")
-    http.handler = lambda m, u, kw: _Resp(200, b'{"ok":true}')
-    _write(
-        "writer.slack", conn, session, tenant, user, {"channel": "#c", "textColumn": "txt"}, ROWS3
-    )
-    sent = [json.loads(c["data"]) for c in http.calls]
-    assert sent[0]["text"] == "hello &lt;!channel&gt; &amp; co" and sent[0]["channel"] == "#c"
-    assert http.calls[0]["headers"]["Authorization"] == "Bearer T0K"
-    http.handler = lambda m, u, kw: _Resp(200, b'{"ok":false,"error":"channel_not_found"}')
-    with pytest.raises(PipelineRuntimeError, match="channel_not_found"):
-        _write(
-            "writer.slack",
-            conn,
-            session,
-            tenant,
-            user,
-            {"channel": "#c", "textColumn": "txt"},
-            ROWS3,
-        )
 
 
 def test_trello_creates_cards(http, conn, session, tenant, user):
@@ -885,17 +858,15 @@ def test_mcp_secret_not_usable_by_another_user(http, conn, session, tenant, user
 
 def test_run_session_is_never_committed_by_a_writer(monkeypatch, http, conn, session, tenant, user):
     """Piège revues B/D : commiter la session du run casserait sa transaction (rollback F5)."""
-    _bearer(session, tenant, user, "https://slack.com/api/")
-    http.handler = lambda m, u, kw: _Resp(200, b'{"ok":true}')
+    _bearer(session, tenant, user, "https://acct.queue.core.windows.net")
+    http.handler = lambda m, u, kw: _Resp(201, b"")
 
     def boom(*a, **k):
         raise AssertionError("session du run commitée")
 
     monkeypatch.setattr(session, "commit", boom)
-    stat = _write(
-        "writer.slack", conn, session, tenant, user, {"channel": "#c", "textColumn": "txt"}, ROWS3
-    )
-    assert stat.rowCount == 3 and len(_audits(session, "writer.slack")) == 1
+    stat = _write("writer.azurequeue", conn, session, tenant, user, AZQ, ROWS3)
+    assert stat.rowCount == 3 and len(_audits(session, "writer.azurequeue")) == 1
 
 
 def test_email_egress_guard_blocks_internal_and_metadata_hosts(
@@ -990,17 +961,17 @@ def test_mcp_uses_negotiated_protocol_version(http, conn, session, tenant, user)
 
 
 def test_response_deadline_is_enforced(monkeypatch, http, conn, session, tenant, user):
-    _bearer(session, tenant, user, "https://slack.com/api/")
+    _bearer(session, tenant, user, "https://acct.queue.core.windows.net")
     ticks = iter(range(0, 1000, 100))
     monkeypatch.setattr(messaging.time, "monotonic", lambda: next(ticks))
     http.handler = lambda m, u, kw: _Resp(200, b"x" * 200000)
     with pytest.raises(PipelineRuntimeError, match="not completed within"):
         _write(
-            "writer.slack",
+            "writer.azurequeue",
             conn,
             session,
             tenant,
             user,
-            {"channel": "#c", "textColumn": "txt"},
+            AZQ,
             ROWS3,
         )

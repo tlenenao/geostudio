@@ -20,8 +20,8 @@ from app.users.models import User
 
 def _naive_utc_now() -> datetime:
     # ShareLink.expires_at/revoked_at sont des colonnes DateTime "naïves"
-    # (pas timezone=True, cf. app/sharing/models.py) : SQLite ET Postgres
-    # renvoient un datetime naïf à la lecture, même quand une valeur
+    # (pas timezone=True, cf. app/sharing/models.py) : Postgres
+    # renvoie un datetime naïf à la lecture, même quand une valeur
     # aware (_sharing_now(), tz=UTC) a été écrite — comparer un datetime
     # aware à cette valeur naïve lève TypeError. Un utcnow() naïf est la
     # seule forme comparable directement à ce qui revient de la base.
@@ -188,8 +188,7 @@ def rename_group(session: Session, *, group: Group, name: str) -> Group:
 
 def delete_group(session: Session, *, group: Group) -> None:
     """Retire le groupe ET tout ce qu'il ouvrait (partages d'items/collections,
-    appartenances) — explicite plutôt que via ON DELETE CASCADE, que SQLite
-    (tests) n'applique pas."""
+    appartenances) — explicite plutôt que via ON DELETE CASCADE."""
     for model in (ItemShare, CollectionShare, GroupMember):
         session.execute(delete(model).where(model.group_id == group.id))
     session.delete(group)

@@ -70,7 +70,7 @@ for name in ("core", "shell"):
 open(dest, "w").write(out)
 PY
 BASE+=(-f "$OUT/labels.yml")
-SERVICES=(postgis pgbouncer minio core worker cdc-worker shell traefik)
+SERVICES=(postgis pgbouncer minio core worker etl-worker cdc-worker shell traefik)
 RES="$OUT/result.json"
 FAILS=()
 fail() { echo "[ha] ÉCHEC : $*" >&2; FAILS+=("$*"); }
@@ -102,7 +102,7 @@ wait_healthy() { # wait_healthy <service> <nb attendu> [secondes]
 }
 
 echo "[ha] 0 : build + démarrage (core x2) — projet $PROJECT"
-"${BASE[@]}" build core worker cdc-worker shell postgis minio >/dev/null
+"${BASE[@]}" build core worker etl-worker cdc-worker shell postgis minio >/dev/null
 T0=$SECONDS
 "${BASE[@]}" up -d --scale core=2 --scale cdc-worker=2 "${SERVICES[@]}"
 wait_healthy core 2 420; wait_healthy cdc-worker 2 300; wait_healthy shell 1 300; wait_healthy traefik 1 120

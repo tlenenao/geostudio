@@ -107,7 +107,7 @@ def test_security_posture_is_written_for_buyers():
 
 
 def _in_backlog(ref: str, backlog: str) -> bool:
-    # Motif exact sur l'en-tête d'entrée : « REV-44 » ne doit pas trouver « REV-448 ».
+    # Motif exact sur l'en-tête d'entrée : « REV-44 » ne doit pas trouver « REV-452 ».
     return re.search(rf"^### {re.escape(ref)}\b(?!\d)", backlog, re.M) is not None
 
 

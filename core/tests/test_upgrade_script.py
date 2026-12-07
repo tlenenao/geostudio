@@ -80,7 +80,9 @@ def upgrade_workdir(tmp_path):
         "scripts/verify-images.sh",
         "docker-compose.yml",
         "docker-compose.prod.yml",
+        "deploy/sizing/presets.env",
     ):
+        (work / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO / rel, work / rel)
     mover = work / "scripts/keycloak-move-db.sh"
     mover.write_text('#!/bin/sh\necho "keycloak-move-db $*" >> "$FAKE_BIN_LOG"\n')
@@ -345,6 +347,31 @@ def test_a_fresh_upgrade_discards_a_stale_prev_file(upgrade_workdir):
     result, _, _ = _run(upgrade_workdir, "v0.4.0", FAKE_PULL_RC="1")
     assert result.returncode == 1
     assert (work / "docker-compose.digests.yml").read_text() == "# current\n"
+
+
+def test_upgrade_completes_the_missing_keys_of_the_current_preset(upgrade_workdir):
+    """OPS I1 (revue T5) : une instance standard d'avant etl-worker reçoit ses clés ETL ;
+    une valeur posée à la main reste, et sans GEOSTUDIO_SIZE rien n'est ajouté."""
+    work, _ = upgrade_workdir
+    (work / ".env").write_text(
+        "GEOSTUDIO_VERSION=v0.2.0\nGEOSTUDIO_SIZE=standard\nPG_MEM_LIMIT=5g\n"
+    )
+    result, _, env = _run_upgrade_ok(upgrade_workdir)
+    assert "ETL_WORKER_MEM_LIMIT=2560m" in env
+    assert "CORE_ETL_DUCKDB_MEMORY_LIMIT=1GB" in env
+    assert "PG_MEM_LIMIT=5g" in env and "PG_MEM_LIMIT=3g" not in env
+    assert "GEOSTUDIO_SIZE=standard" in env
+
+
+def test_upgrade_adds_no_preset_key_to_an_env_without_a_preset(upgrade_workdir):
+    result, _, env = _run_upgrade_ok(upgrade_workdir)
+    assert not any(ln.startswith("ETL_WORKER_MEM_LIMIT=") for ln in env)
+
+
+def _run_upgrade_ok(upgrade_workdir):
+    result, log, env = _run(upgrade_workdir, "v0.4.0")
+    assert result.returncode == 0, result.stderr
+    return result, log, env
 
 
 def test_upgrade_keeps_the_profiles_of_a_pre_v0_4_instance(upgrade_workdir):

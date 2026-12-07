@@ -73,8 +73,8 @@ class _FakeS3Client:
         pass
 
 
-def _make_app(s3, *, with_collection=False):
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _make_app(core_db, s3, *, with_collection=False):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -134,9 +134,9 @@ def _make_app(s3, *, with_collection=False):
 # --- attachments ------------------------------------------------------
 
 
-def test_confirm_attachment_rejects_when_it_would_exceed_storage_quota(monkeypatch):
+def test_confirm_attachment_rejects_when_it_would_exceed_storage_quota(core_db, monkeypatch):
     s3 = _FakeS3Client()
-    api, tenant = _make_app(s3, with_collection=True)
+    api, tenant = _make_app(core_db, s3, with_collection=True)
     monkeypatch.setenv("CORE_QUOTAS_ENABLED", "true")
     monkeypatch.setenv("CORE_QUOTA_MAX_STORAGE_BYTES_PER_TENANT", "1000")
     key = f"{tenant.id}/col1/f1/abc-big.bin"
@@ -156,9 +156,9 @@ def test_confirm_attachment_rejects_when_it_would_exceed_storage_quota(monkeypat
     assert key in s3.deleted
 
 
-def test_confirm_attachment_allows_when_under_storage_quota(monkeypatch):
+def test_confirm_attachment_allows_when_under_storage_quota(core_db, monkeypatch):
     s3 = _FakeS3Client()
-    api, tenant = _make_app(s3, with_collection=True)
+    api, tenant = _make_app(core_db, s3, with_collection=True)
     monkeypatch.setenv("CORE_QUOTAS_ENABLED", "true")
     monkeypatch.setenv("CORE_QUOTA_MAX_STORAGE_BYTES_PER_TENANT", "1000")
     key = f"{tenant.id}/col1/f1/abc-small.bin"
@@ -176,9 +176,9 @@ def test_confirm_attachment_allows_when_under_storage_quota(monkeypatch):
     assert res.status_code == 201, res.text
 
 
-def test_confirm_attachment_quota_guard_disappears_when_capacity_disabled(monkeypatch):
+def test_confirm_attachment_quota_guard_disappears_when_capacity_disabled(core_db, monkeypatch):
     s3 = _FakeS3Client()
-    api, tenant = _make_app(s3, with_collection=True)
+    api, tenant = _make_app(core_db, s3, with_collection=True)
     monkeypatch.setenv("CORE_QUOTAS_ENABLED", "false")
     monkeypatch.setenv("CORE_QUOTA_MAX_STORAGE_BYTES_PER_TENANT", "1000")
     key = f"{tenant.id}/col1/f1/abc-big.bin"
@@ -199,7 +199,7 @@ def test_confirm_attachment_quota_guard_disappears_when_capacity_disabled(monkey
 # --- tileset3d ----------------------------------------------------------
 
 
-def _make_tileset3d_env(s3, monkeypatch):
+def _make_tileset3d_env(core_db, s3, monkeypatch):
     """Fixture dédiée (pas _make_app) : ce test a besoin de relire
     job.source_key (clé générée par uuid côté route, jamais connue à
     l'avance côté client) via une Session construite sur le même engine
@@ -207,7 +207,7 @@ def _make_tileset3d_env(s3, monkeypatch):
     CORE_TILESET3D_ENABLED doit être vrai AVANT create_app() : le routeur
     n'est monté qu'à la construction de l'app (main.py), pas par requête."""
     monkeypatch.setenv("CORE_TILESET3D_ENABLED", "true")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -253,9 +253,9 @@ def _create_tileset3d_job_and_set_head_size(api, Session, tenant, s3, *, content
     return job_id
 
 
-def test_complete_tileset3d_upload_rejects_when_it_would_exceed_storage_quota(monkeypatch):
+def test_complete_tileset3d_upload_rejects_when_it_would_exceed_storage_quota(core_db, monkeypatch):
     s3 = _FakeS3Client()
-    api, Session, tenant = _make_tileset3d_env(s3, monkeypatch)
+    api, Session, tenant = _make_tileset3d_env(core_db, s3, monkeypatch)
     monkeypatch.setenv("CORE_QUOTAS_ENABLED", "true")
     monkeypatch.setenv("CORE_QUOTA_MAX_STORAGE_BYTES_PER_TENANT", "1000")
     job_id = _create_tileset3d_job_and_set_head_size(api, Session, tenant, s3, content_length=1001)
@@ -267,9 +267,9 @@ def test_complete_tileset3d_upload_rejects_when_it_would_exceed_storage_quota(mo
     assert resp.status_code == 413, resp.text
 
 
-def test_complete_tileset3d_upload_allows_when_under_storage_quota(monkeypatch):
+def test_complete_tileset3d_upload_allows_when_under_storage_quota(core_db, monkeypatch):
     s3 = _FakeS3Client()
-    api, Session, tenant = _make_tileset3d_env(s3, monkeypatch)
+    api, Session, tenant = _make_tileset3d_env(core_db, s3, monkeypatch)
     monkeypatch.setenv("CORE_QUOTAS_ENABLED", "true")
     monkeypatch.setenv("CORE_QUOTA_MAX_STORAGE_BYTES_PER_TENANT", "1000")
     job_id = _create_tileset3d_job_and_set_head_size(api, Session, tenant, s3, content_length=500)
@@ -281,9 +281,11 @@ def test_complete_tileset3d_upload_allows_when_under_storage_quota(monkeypatch):
     assert resp.status_code == 204, resp.text
 
 
-def test_complete_tileset3d_upload_quota_guard_disappears_when_capacity_disabled(monkeypatch):
+def test_complete_tileset3d_upload_quota_guard_disappears_when_capacity_disabled(
+    core_db, monkeypatch
+):
     s3 = _FakeS3Client()
-    api, Session, tenant = _make_tileset3d_env(s3, monkeypatch)
+    api, Session, tenant = _make_tileset3d_env(core_db, s3, monkeypatch)
     monkeypatch.setenv("CORE_QUOTAS_ENABLED", "false")
     monkeypatch.setenv("CORE_QUOTA_MAX_STORAGE_BYTES_PER_TENANT", "1000")
     job_id = _create_tileset3d_job_and_set_head_size(api, Session, tenant, s3, content_length=1001)
@@ -298,9 +300,9 @@ def test_complete_tileset3d_upload_quota_guard_disappears_when_capacity_disabled
 # --- terrain3d ------------------------------------------------------------
 
 
-def _make_terrain3d_env(s3, monkeypatch):
+def _make_terrain3d_env(core_db, s3, monkeypatch):
     monkeypatch.setenv("CORE_TERRAIN3D_ENABLED", "true")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -332,9 +334,9 @@ def _make_terrain3d_env(s3, monkeypatch):
     return TestClient(app), tenant
 
 
-def test_create_terrain3d_upload_rejects_when_it_would_exceed_storage_quota(monkeypatch):
+def test_create_terrain3d_upload_rejects_when_it_would_exceed_storage_quota(core_db, monkeypatch):
     s3 = _FakeS3Client()
-    api, tenant = _make_terrain3d_env(s3, monkeypatch)
+    api, tenant = _make_terrain3d_env(core_db, s3, monkeypatch)
     monkeypatch.setenv("CORE_QUOTAS_ENABLED", "true")
     monkeypatch.setenv("CORE_QUOTA_MAX_STORAGE_BYTES_PER_TENANT", "1000")
     key = f"{tenant.id}/{'a' * 32}/dem.tif"
@@ -347,9 +349,9 @@ def test_create_terrain3d_upload_rejects_when_it_would_exceed_storage_quota(monk
     assert resp.status_code == 413, resp.text
 
 
-def test_create_terrain3d_upload_allows_when_under_storage_quota(monkeypatch):
+def test_create_terrain3d_upload_allows_when_under_storage_quota(core_db, monkeypatch):
     s3 = _FakeS3Client()
-    api, tenant = _make_terrain3d_env(s3, monkeypatch)
+    api, tenant = _make_terrain3d_env(core_db, s3, monkeypatch)
     monkeypatch.setenv("CORE_QUOTAS_ENABLED", "true")
     monkeypatch.setenv("CORE_QUOTA_MAX_STORAGE_BYTES_PER_TENANT", "1000")
     key = f"{tenant.id}/{'a' * 32}/dem.tif"
@@ -362,9 +364,11 @@ def test_create_terrain3d_upload_allows_when_under_storage_quota(monkeypatch):
     assert resp.status_code == 201, resp.text
 
 
-def test_create_terrain3d_upload_quota_guard_disappears_when_capacity_disabled(monkeypatch):
+def test_create_terrain3d_upload_quota_guard_disappears_when_capacity_disabled(
+    core_db, monkeypatch
+):
     s3 = _FakeS3Client()
-    api, tenant = _make_terrain3d_env(s3, monkeypatch)
+    api, tenant = _make_terrain3d_env(core_db, s3, monkeypatch)
     monkeypatch.setenv("CORE_QUOTAS_ENABLED", "false")
     monkeypatch.setenv("CORE_QUOTA_MAX_STORAGE_BYTES_PER_TENANT", "1000")
     key = f"{tenant.id}/{'a' * 32}/dem.tif"
@@ -380,8 +384,8 @@ def test_create_terrain3d_upload_quota_guard_disappears_when_capacity_disabled(m
 # --- ingestion --------------------------------------------------------
 
 
-def _make_ingestion_env(s3, monkeypatch):
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _make_ingestion_env(core_db, s3, monkeypatch):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -413,9 +417,9 @@ def _make_ingestion_env(s3, monkeypatch):
     return TestClient(app), tenant
 
 
-def test_create_upload_job_rejects_when_it_would_exceed_storage_quota(monkeypatch):
+def test_create_upload_job_rejects_when_it_would_exceed_storage_quota(core_db, monkeypatch):
     s3 = _FakeS3Client()
-    api, tenant = _make_ingestion_env(s3, monkeypatch)
+    api, tenant = _make_ingestion_env(core_db, s3, monkeypatch)
     monkeypatch.setenv("CORE_QUOTAS_ENABLED", "true")
     monkeypatch.setenv("CORE_QUOTA_MAX_STORAGE_BYTES_PER_TENANT", "1000")
     key = f"{tenant.id}/abc-data.geojson"
@@ -428,9 +432,9 @@ def test_create_upload_job_rejects_when_it_would_exceed_storage_quota(monkeypatc
     assert resp.status_code == 413, resp.text
 
 
-def test_create_upload_job_allows_when_under_storage_quota(monkeypatch):
+def test_create_upload_job_allows_when_under_storage_quota(core_db, monkeypatch):
     s3 = _FakeS3Client()
-    api, tenant = _make_ingestion_env(s3, monkeypatch)
+    api, tenant = _make_ingestion_env(core_db, s3, monkeypatch)
     monkeypatch.setenv("CORE_QUOTAS_ENABLED", "true")
     monkeypatch.setenv("CORE_QUOTA_MAX_STORAGE_BYTES_PER_TENANT", "1000")
     key = f"{tenant.id}/abc-small.geojson"
@@ -443,10 +447,10 @@ def test_create_upload_job_allows_when_under_storage_quota(monkeypatch):
     assert resp.status_code == 201, resp.text
 
 
-def test_create_upload_job_rejects_when_collection_count_quota_is_reached(monkeypatch):
+def test_create_upload_job_rejects_when_collection_count_quota_is_reached(core_db, monkeypatch):
     # REV-282d : échec rapide au POST /uploads, pas seulement au worker.
     s3 = _FakeS3Client()
-    api, tenant = _make_ingestion_env(s3, monkeypatch)
+    api, tenant = _make_ingestion_env(core_db, s3, monkeypatch)
     monkeypatch.setenv("CORE_QUOTAS_ENABLED", "true")
     monkeypatch.setenv("CORE_QUOTA_MAX_COLLECTIONS_PER_TENANT", "0")
     key = f"{tenant.id}/abc-data.geojson"
@@ -459,9 +463,9 @@ def test_create_upload_job_rejects_when_collection_count_quota_is_reached(monkey
     assert resp.status_code == 409, resp.text
 
 
-def test_create_upload_job_quota_guard_disappears_when_capacity_disabled(monkeypatch):
+def test_create_upload_job_quota_guard_disappears_when_capacity_disabled(core_db, monkeypatch):
     s3 = _FakeS3Client()
-    api, tenant = _make_ingestion_env(s3, monkeypatch)
+    api, tenant = _make_ingestion_env(core_db, s3, monkeypatch)
     monkeypatch.setenv("CORE_QUOTAS_ENABLED", "false")
     monkeypatch.setenv("CORE_QUOTA_MAX_STORAGE_BYTES_PER_TENANT", "1000")
     key = f"{tenant.id}/abc-data.geojson"

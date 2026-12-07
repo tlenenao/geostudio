@@ -245,6 +245,13 @@ services:
       # du mini-serveur à la version du cœur qui exporte (app/appexport/bundler.py).
       GEOSTUDIO_VERSION: ${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
 
+  # Mêmes raisons que `worker` ci-dessus (REV-354, SP-48, P11.03).
+  etl-worker:
+    environment:
+      CORE_BASE_URL: https://${GEOSTUDIO_PUBLIC_HOST}/api
+      CORE_CSP_MODE: ${CORE_CSP_MODE:-enforce}
+      GEOSTUDIO_VERSION: ${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+
   cdc-worker:
     environment:
       # AUD-040 : service.version et /docs suivent le tag d'image déployé. Posé

@@ -1,11 +1,13 @@
 import { defineConfig, devices } from "@playwright/test";
+import { quarantineGrepInvert } from "./e2e/quarantine";
 
 export default defineConfig({
   testDir: "./e2e",
   // L8 : le service worker (build de prod) est bloqué par défaut — il court-circuiterait les
   // `page.route` des mocks ; seul `collect-offline.spec.ts` le réautorise.
   use: { baseURL: "http://localhost:4173", locale: "fr-FR", serviceWorkers: "block" },
-  retries: process.env.CI ? 2 : 0,
+  retries: 0, // QDC-07 : jamais de réessai ; instable = quarantaine datée
+  grepInvert: quarantineGrepInvert(),
   // Tâche 36 (SP-C6, D16) : la suite existante n'avait aucun tableau
   // `projects` (un seul projet implicite, chromium desktop). On l'explicite
   // ici pour ajouter un second projet mobile tactile SANS dupliquer

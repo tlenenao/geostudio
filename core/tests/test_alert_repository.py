@@ -10,8 +10,8 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _make_session():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _make_session(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     return make_session_factory(engine)
 
@@ -45,8 +45,8 @@ def _seed_alert_rule(session, *, tenant_id, owner_id, dataset_item_id="ds-1", re
     return item.id
 
 
-def test_create_and_mark_evaluated_round_trip():
-    Session = _make_session()
+def test_create_and_mark_evaluated_round_trip(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -82,8 +82,8 @@ def test_create_and_mark_evaluated_round_trip():
         assert latest.value == 150.0
 
 
-def test_list_due_rules_includes_a_rule_with_no_prior_evaluation():
-    Session = _make_session()
+def test_list_due_rules_includes_a_rule_with_no_prior_evaluation(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -102,8 +102,8 @@ def test_list_due_rules_includes_a_rule_with_no_prior_evaluation():
         assert (rule_id, tenant.id) in due
 
 
-def test_list_due_rules_excludes_a_disabled_rule():
-    Session = _make_session()
+def test_list_due_rules_excludes_a_disabled_rule(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -126,8 +126,8 @@ def test_list_due_rules_excludes_a_disabled_rule():
         assert alerts_repo.list_due_rules(s) == []
 
 
-def test_list_due_rules_excludes_a_rule_evaluated_within_its_cron_interval():
-    Session = _make_session()
+def test_list_due_rules_excludes_a_rule_evaluated_within_its_cron_interval(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -151,8 +151,8 @@ def test_list_due_rules_excludes_a_rule_evaluated_within_its_cron_interval():
         assert alerts_repo.list_due_rules(s) == []
 
 
-def test_list_due_rules_reclaims_a_stuck_pending_evaluation():
-    Session = _make_session()
+def test_list_due_rules_reclaims_a_stuck_pending_evaluation(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -175,8 +175,45 @@ def test_list_due_rules_reclaims_a_stuck_pending_evaluation():
         assert (rule_id, tenant.id) in alerts_repo.list_due_rules(s)
 
 
-def test_list_evaluations_orders_most_recent_first():
-    Session = _make_session()
+def _stale_rule(s, *, minutes):
+    tenant = get_or_create_default_tenant(s)
+    user = get_or_create_user(
+        s,
+        tenant_id=tenant.id,
+        oidc_sub="a",
+        username="alice",
+        email=None,
+        first_name="",
+        last_name="",
+    )
+    rule_id = _seed_alert_rule(s, tenant_id=tenant.id, owner_id=user.id)
+    ev = alerts_repo.create_evaluation(s, tenant_id=tenant.id, alert_rule_item_id=rule_id)
+    ev.created_at = datetime.now(UTC) - timedelta(minutes=minutes)
+    s.commit()
+    return tenant, rule_id, ev
+
+
+def test_list_due_rules_closes_the_stale_pending_evaluation_it_reclaims(core_db):
+    with _make_session(core_db)() as s:
+        tenant, rule_id, stale = _stale_rule(s, minutes=120)
+        assert (rule_id, tenant.id) in alerts_repo.list_due_rules(s)
+        s.commit()
+        s.expire_all()
+        closed = s.get(type(stale), stale.id)
+        assert closed.state == "error"
+        assert closed.error == alerts_repo.STALE_EVALUATION_ERROR
+
+
+def test_list_due_rules_leaves_a_recent_pending_evaluation_alone(core_db):
+    with _make_session(core_db)() as s:
+        tenant, rule_id, recent = _stale_rule(s, minutes=1)
+        assert (rule_id, tenant.id) not in alerts_repo.list_due_rules(s)
+        s.expire_all()
+        assert s.get(type(recent), recent.id).state == "pending"
+
+
+def test_list_evaluations_orders_most_recent_first(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -203,8 +240,8 @@ def test_list_evaluations_orders_most_recent_first():
         assert [r.id for r in rows] == [second.id, first.id]
 
 
-def test_list_evaluations_respects_limit_and_offset():
-    Session = _make_session()
+def test_list_evaluations_respects_limit_and_offset(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -231,11 +268,11 @@ def test_list_evaluations_respects_limit_and_offset():
         assert len(page2) == 1
 
 
-def test_get_latest_evaluations_for_items_returns_the_most_recent_evaluation_per_item():
+def test_get_latest_evaluations_for_items_returns_the_most_recent_evaluation_per_item(core_db):
     # GAP-64.1 (SP-49) : batch de get_latest_evaluation pour list_due_rules —
     # même patron falsifié que app.pipelines.repository (ordre d'insertion
     # différent de l'ordre chronologique attendu).
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -267,7 +304,7 @@ def test_get_latest_evaluations_for_items_returns_the_most_recent_evaluation_per
         assert latest_by_item[rule_b].id == eval_b1.id
 
 
-def test_get_latest_evaluations_for_items_returns_empty_dict_for_empty_input():
-    Session = _make_session()
+def test_get_latest_evaluations_for_items_returns_empty_dict_for_empty_input(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         assert alerts_repo.get_latest_evaluations_for_items(s, item_ids=[]) == {}

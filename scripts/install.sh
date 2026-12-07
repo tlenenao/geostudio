@@ -340,14 +340,17 @@ apply_sizing_preset() {
     exit 1
   fi
   if [ "$wanted" != "$current" ]; then
-    local line
-    while IFS= read -r line; do
-      case "$line" in "${wanted}."*=*) ;; *) continue ;; esac
-      line="${line#"${wanted}".}"
-      case "${line%%=*}" in *_MIB) continue ;; esac
-      if [ "$fill_only" = 1 ] && grep -q "^${line%%=*}=" .env; then continue; fi
-      set_env_var "${line%%=*}" "${line#*=}"
-    done <"$file"
+    if [ "$fill_only" = 1 ]; then
+      fill_missing_preset_keys "$wanted"
+    else
+      local line
+      while IFS= read -r line; do
+        case "$line" in "${wanted}."*=*) ;; *) continue ;; esac
+        line="${line#"${wanted}".}"
+        case "${line%%=*}" in *_MIB) continue ;; esac
+        set_env_var "${line%%=*}" "${line#*=}"
+      done <"$file"
+    fi
     set_env_var GEOSTUDIO_SIZE "$wanted"
     if [ "$fill_only" = 1 ]; then
       echo "⚠ Dimensionnement : plafonds existants de .env conservés, clés absentes complétées par le préréglage mini." >&2
@@ -357,6 +360,7 @@ apply_sizing_preset() {
     fi
   else
     echo "✓ Dimensionnement : préréglage ${wanted} (inchangé)."
+    fill_missing_preset_keys "$wanted"
   fi
 }
 
@@ -419,14 +423,22 @@ configure_capability_flags
 
 prompt_etl_engine() {
   echo ""
-  local etl_enabled=false
+  # D8 : activé par défaut pour une installation NEUVE (runs isolés dans etl-worker). Une instance
+  # existante garde son choix : la valeur déjà dans .env est le défaut (revue T8 I1).
+  # INSTALL_CORE_ETL_ENABLED=0|1 l'emporte.
+  local etl_enabled
+  etl_enabled="$(env_value CORE_ETL_ENABLED)"
+  [ -n "$etl_enabled" ] || etl_enabled=true
   if [ -n "${INSTALL_CORE_ETL_ENABLED+x}" ]; then
-    if [ "$INSTALL_CORE_ETL_ENABLED" = "1" ]; then
-      etl_enabled=true
-    fi
+    etl_enabled=false
+    [ "$INSTALL_CORE_ETL_ENABLED" != "1" ] || etl_enabled=true
     echo "INSTALL_CORE_ETL_ENABLED=${INSTALL_CORE_ETL_ENABLED} — moteur de pipelines $([ "$etl_enabled" = true ] && echo activé || echo désactivé)."
-  elif [ "${INSTALL_YES:-0}" != "1" ] && confirm "Activer le moteur de pipelines no-code (CORE_ETL_ENABLED — reader.connector, DuckDB) ?"; then
-    etl_enabled=true
+  elif [ "${INSTALL_YES:-0}" = "1" ]; then
+    echo "Moteur de pipelines (CORE_ETL_ENABLED) : ${etl_enabled} conservé."
+  elif [ "$etl_enabled" = false ]; then
+    confirm "Moteur de pipelines no-code désactivé : l'activer (CORE_ETL_ENABLED) ?" && etl_enabled=true
+  elif confirm "Désactiver le moteur de pipelines no-code (CORE_ETL_ENABLED) ?"; then
+    etl_enabled=false
   fi
   set_env_var CORE_ETL_ENABLED "$etl_enabled"
 }

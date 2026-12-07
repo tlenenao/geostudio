@@ -1,4 +1,3 @@
-import { bug } from "../_fixtures/verify";
 import { test, expect, type Page } from "@playwright/test";
 import {
   apiFor,
@@ -41,7 +40,7 @@ test.describe("j13 panneau de partage (propriétaire)", () => {
     const gName = `${TAG}-ui-g`;
     const g = await mkGroup(creator, gName);
     await openAs(page, "creator");
-    await go(page, `/items/${it.pk}?panel=share`, 2500);
+    await go(page, `/items/${it.pk}?panel=share`);
     await expect(page.getByRole("heading", { name: "Partager l'élément" })).toBeVisible();
     await page.getByRole("checkbox", { name: `Groupe ${gName}` }).check();
     await page.getByRole("combobox", { name: `Rôle ${gName}` }).selectOption("editor");
@@ -57,7 +56,7 @@ test.describe("j13 panneau de partage (propriétaire)", () => {
     const it = await mkItem(creator, `${TAG}-ui-newgroup`);
     const name = `${TAG}-ui-created`;
     await openAs(page, "creator");
-    await go(page, `/items/${it.pk}?panel=share`, 2500);
+    await go(page, `/items/${it.pk}?panel=share`);
     await page.getByRole("textbox", { name: "Nom du nouveau groupe" }).fill(name);
     await page.getByRole("button", { name: "Créer le groupe" }).click();
     await expect(page.getByRole("checkbox", { name: `Groupe ${name}` })).toBeVisible();
@@ -67,24 +66,23 @@ test.describe("j13 panneau de partage (propriétaire)", () => {
   test("j13-001 : « Créer un lien » affiche un lien utilisable", async ({ page }) => {
     const it = await mkItem(creator, `${TAG}-ui-link`);
     await openAs(page, "creator");
-    await go(page, `/items/${it.pk}?panel=share`, 2500);
+    await go(page, `/items/${it.pk}?panel=share`);
     await page.getByRole("button", { name: "Créer un lien" }).click();
     await expect(page.getByText("Lien créé :")).toBeVisible();
   });
 
   // Finding j13-007 : « Public (visible par tous) » ne vaut que pour le tenant.
-  bug(
-    "j13-007 : la case de partage public précise qu'elle ne publie pas hors de l'organisation",
-    async ({ page }) => {
-      const it = await mkItem(creator, `${TAG}-ui-publabel`);
-      await openAs(page, "creator");
-      await go(page, `/items/${it.pk}?panel=share`, 2500);
-      // Locator précis (le motif large /organisation|…/ trouvait 2 éléments, strict mode).
-      await expect(
-        page.getByRole("checkbox", { name: "Visible par tous les membres de l'organisation" }),
-      ).toBeVisible();
-    },
-  );
+  test("j13-007 : la case de partage public précise qu'elle ne publie pas hors de l'organisation", async ({
+    page,
+  }) => {
+    const it = await mkItem(creator, `${TAG}-ui-publabel`);
+    await openAs(page, "creator");
+    await go(page, `/items/${it.pk}?panel=share`);
+    // Locator précis (le motif large /organisation|…/ trouvait 2 éléments, strict mode).
+    await expect(
+      page.getByRole("checkbox", { name: "Visible par tous les membres de l'organisation" }),
+    ).toBeVisible();
+  });
 });
 
 test.describe("j13 masquage UI selon le rôle de partage", () => {
@@ -95,11 +93,11 @@ test.describe("j13 masquage UI selon le rôle de partage", () => {
     const g = await mkGroup(creator, `${TAG}-ui-gv`, [readerId]);
     expect(await share(creator, it.pk, [{ groupId: g, role: "viewer" }])).toBe(204);
     await openAs(page, "reader");
-    await go(page, `/items/${it.pk}`, 2500);
+    await go(page, `/items/${it.pk}`);
     await openMenu(page);
     await expect(page.getByRole("button", { name: "Partager", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Supprimer", exact: true })).toHaveCount(0);
-    await go(page, `/items/${it.pk}?panel=share`, 2000);
+    await go(page, `/items/${it.pk}?panel=share`);
     await expect(page.getByText("Partage réservé au propriétaire et aux éditeurs.")).toBeVisible();
   });
 
@@ -111,7 +109,7 @@ test.describe("j13 masquage UI selon le rôle de partage", () => {
     const g = await mkGroup(creator, `${TAG}-ui-ge`, [readerId]);
     expect(await share(creator, it.pk, [{ groupId: g, role: "editor" }])).toBe(204);
     await openAs(page, "reader");
-    await go(page, `/items/${it.pk}`, 2500);
+    await go(page, `/items/${it.pk}`);
     await openMenu(page);
     await expect(page.getByRole("button", { name: "Supprimer", exact: true })).toHaveCount(0);
   });
@@ -124,7 +122,7 @@ test.describe("j13 masquage UI selon le rôle de partage", () => {
     const g = await mkGroup(creator, `${TAG}-ui-gctl`, [readerId]);
     expect(await share(creator, it.pk, [{ groupId: g, role: "editor" }])).toBe(204);
     await openAs(page, "reader");
-    await go(page, `/items/${it.pk}?panel=share`, 2500);
+    await go(page, `/items/${it.pk}?panel=share`);
     await expect(page.getByRole("button", { name: "Créer le groupe" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^Ajouter un membre/ })).toHaveCount(0);
   });
@@ -132,14 +130,13 @@ test.describe("j13 masquage UI selon le rôle de partage", () => {
 
 test.describe("j13 identifiants et accès direct par URL", () => {
   // Finding j13-005 : l'identifiant exigé par « Ajouter un membre » n'est affiché nulle part.
-  bug(
-    "j13-005 : la page Paramètres affiche l'identifiant de l'utilisateur (requis pour l'ajout à un groupe)",
-    async ({ page }) => {
-      await openAs(page, "analyst");
-      await go(page, "/settings", 2500);
-      await expect(page.getByText(await meId(analyst))).toBeVisible();
-    },
-  );
+  test("j13-005 : la page Paramètres affiche l'identifiant de l'utilisateur (requis pour l'ajout à un groupe)", async ({
+    page,
+  }) => {
+    await openAs(page, "analyst");
+    await go(page, "/settings");
+    await expect(page.getByText(await meId(analyst))).toBeVisible();
+  });
 
   test("accès direct par URL à des objets privés d'autrui : messages « introuvable », aucune donnée", async ({
     page,
@@ -160,7 +157,7 @@ test.describe("j13 identifiants et accès direct par URL", () => {
       [`/maps/${map.pk}`, "Carte introuvable."],
       [`/datasets/${ds.pk}/edit`, "Jeu de données partagé introuvable."],
     ] as const) {
-      await go(page, path, 2500);
+      await go(page, path);
       await expect(page.getByText(msg)).toBeVisible();
       await expect(page.getByText(title, { exact: true })).toHaveCount(0);
     }
@@ -179,7 +176,7 @@ test.describe("j13 identifiants et accès direct par URL", () => {
     const gName = `${TAG}-ui-gbm`;
     const g = await mkGroup(creator, gName, [readerId]);
     await openAs(page, "analyst");
-    await go(page, `/items/${bm.body.itemId}?panel=share`, 2500);
+    await go(page, `/items/${bm.body.itemId}?panel=share`);
     await page.getByRole("checkbox", { name: `Groupe ${gName}` }).check();
     await page.getByRole("button", { name: "Enregistrer" }).click();
     await expect(page.getByRole("heading", { name: "Partager l'élément" })).toHaveCount(0);

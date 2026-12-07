@@ -11,8 +11,8 @@ from sqlalchemy import inspect
 from app.db import Base, make_engine
 
 
-def test_attachments_table_created_via_create_all():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_attachments_table_created_via_create_all(core_db):
+    engine = make_engine(core_db)
     from app.attachments import models  # noqa: F401 -- enregistre sur Base.metadata
     from app.collections import models as collections_models  # noqa: F401
     from app.roles import models as roles_models  # noqa: F401

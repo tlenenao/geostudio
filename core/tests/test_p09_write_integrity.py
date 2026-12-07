@@ -37,8 +37,8 @@ def test_failing_commit_is_not_reported_as_success(core_db, monkeypatch):
     assert resp.status_code >= 500
 
 
-def test_delete_pipeline_item_with_run_history_succeeds(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_delete_pipeline_item_with_run_history_succeeds(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     _promote_owner_to_admin(client)
     with client.session_factory() as s:

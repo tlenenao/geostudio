@@ -221,7 +221,10 @@ def legacy_v02_instance(role_sandbox, monkeypatch):
         conn.execute(sa.text("CREATE TABLE realm (id varchar(36) PRIMARY KEY, name varchar(255))"))
         conn.execute(sa.text("INSERT INTO realm VALUES ('r1', 'geostudio')"))
         conn.execute(
-            sa.text("CREATE TABLE user_entity (id varchar(36) PRIMARY KEY, realm_id varchar(36))")
+            sa.text(
+                "CREATE TABLE user_entity (id varchar(36) PRIMARY KEY, realm_id varchar(36), "
+                "service_account_client_link varchar(36))"
+            )
         )
         conn.execute(sa.text("INSERT INTO user_entity VALUES ('k1', 'r1')"))
         conn.execute(sa.text("CREATE TABLE databasechangelog (id varchar(255))"))
@@ -309,7 +312,10 @@ def test_check_keycloak_blocks_when_legacy_tables_exist_and_target_is_empty(lega
     kc_url = _plain(sb.url_for(sb.names.keycloak, sb.names.keycloak_db))
     with psycopg.connect(kc_url, autocommit=True) as kc:
         kc.execute("CREATE TABLE realm (id varchar(36) PRIMARY KEY, name varchar(255))")
-        kc.execute("CREATE TABLE user_entity (id varchar(36) PRIMARY KEY, realm_id varchar(36))")
+        kc.execute(
+            "CREATE TABLE user_entity (id varchar(36) PRIMARY KEY, realm_id varchar(36), "
+            "service_account_client_link varchar(36))"
+        )
     # Table `realm` créée par Liquibase mais realm `geostudio` pas (ou pas encore) importé.
     with psycopg.connect(sb.admin_url, autocommit=True) as conn:
         assert (

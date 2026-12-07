@@ -15,16 +15,12 @@ from app.users.repository import get_or_create_user
 
 
 @pytest.fixture()
-def app_client(monkeypatch, tmp_path):
+def app_client(core_db, monkeypatch, tmp_path):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.setenv("CORE_BASE_URL", "http://localhost:8200")
-    # create_app() builds its own engine from DATABASE_URL (app/main.py) and
-    # the MCP tools close over *that* session_factory — not whatever engine
-    # this fixture builds. A bare ":memory:" URL would give the fixture and
-    # the app two disconnected databases (each ":memory:" SQLite connection
-    # is its own private store), so the tools would never see data seeded
-    # here. Route both through the same on-disk file instead.
-    db_url = f"sqlite+pysqlite:///{tmp_path / 'test.db'}"
+    # create_app() construit son propre moteur depuis DATABASE_URL : la fixture et
+    # l'app partagent la même base de test (core_db).
+    db_url = core_db
     monkeypatch.setenv("DATABASE_URL", db_url)
     engine = make_engine(db_url)
     init_db(engine)

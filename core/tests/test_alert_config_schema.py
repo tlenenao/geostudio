@@ -126,7 +126,7 @@ def test_alert_channel_missing_kind_is_rejected_not_silently_coerced():
         )
 
 
-# REV-440 : gabarit utilisateur jamais passé à str.format. Spécification de
+# REV-444 : gabarit utilisateur jamais passé à str.format. Spécification de
 # format, conversion, accès d'attribut ou d'index refusés à la validation ET au
 # rendu, avant toute allocation (`{value:>300000000}` allouait ~300 Mo).
 @pytest.mark.parametrize(

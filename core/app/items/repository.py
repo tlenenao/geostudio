@@ -483,7 +483,7 @@ def list_items(
     # ILIKE) s'exécute ensuite (spec §Recherche hybride + permissions : le
     # filtre can()/scope passe TOUJOURS avant le scoring).
 
-    if q and session.get_bind().dialect.name == "postgresql":
+    if q:
         provider = get_embedding_provider()
         candidate_ids = hybrid_search_ids(
             session,
@@ -523,13 +523,8 @@ def list_items(
         ]
         return ItemPage(items=items, total=total, page=page, pageSize=page_size)
 
-    if q:
-        like = f"%{q}%"
-        query = query.where(or_(Item.title.ilike(like), Item.abstract.ilike(like)))
-
     if keywords:
-        # Item.keywords est une colonne JSON générique (pas JSONB) : pas
-        # d'opérateur de containment SQL portable SQLite/Postgres — filtre
+        # Item.keywords est une colonne JSON générique (pas JSONB) — filtre
         # en Python après avoir chargé toutes les lignes visibles, même
         # patron que list_published_items (petite échelle, recompute du
         # total après filtre acceptable — ne pas réinventer une deuxième
@@ -690,36 +685,16 @@ def list_published_items(
 
     # id en départage : OFFSET SQL instable sinon sur created_at égaux (P24.05).
     order = (Item.created_at.desc(), Item.id)
-    if tag and session.get_bind().dialect.name == "postgresql":
-        # REV-279e : filtre en SQL sur Postgres (jsonb @>), pagination et total
-        # en SQL ; le chemin Python ci-dessous ne sert plus qu'à SQLite (tests).
-        query = query.where(cast(Item.keywords, JSONB).contains([tag]))
-        tag = None
     if tag:
-        # Tag en Python (SQLite seulement, Postgres filtre en SQL ci-dessus —
-        # REV-279e), sur (id, keywords) seulement : on ne charge
-        # les lignes complètes que pour la page demandée (P24.05).
-        tagged = session.execute(
-            query.with_only_columns(Item.id, Item.keywords).order_by(*order)
-        ).all()
-        ids = [i for i, kw in tagged if tag in (kw or [])]
-        total = len(ids)
-        page_ids = ids[(page - 1) * page_size : (page - 1) * page_size + page_size]
-        by_id = {
-            item.id: (item, owner)
-            for item, owner in session.execute(
-                query.where(Item.id.in_(page_ids)).options(defer(Item.embedding))
-            ).all()
-        }
-        page_rows = [by_id[i] for i in page_ids if i in by_id]
-    else:
-        total = session.scalar(select(func.count()).select_from(query.subquery())) or 0
-        page_rows = session.execute(
-            query.order_by(*order)
-            .offset((page - 1) * page_size)
-            .limit(page_size)
-            .options(defer(Item.embedding))
-        ).all()
+        # REV-279e : filtre en SQL (jsonb @>), pagination et total en SQL.
+        query = query.where(cast(Item.keywords, JSONB).contains([tag]))
+    total = session.scalar(select(func.count()).select_from(query.subquery())) or 0
+    page_rows = session.execute(
+        query.order_by(*order)
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+        .options(defer(Item.embedding))
+    ).all()
     items = [_to_public_read(item, owner_username) for item, owner_username in page_rows]
     return ItemPage(items=items, total=total, page=page, pageSize=page_size)
 

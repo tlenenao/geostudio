@@ -89,15 +89,11 @@ def create_run_unless_active(
 ) -> PipelineRun:
     """REV-310 : crée un run SAUF si un run actif non périmé existe (lève
     PipelineRunActive). Point unique REST / MCP / webhook / cron. Atomique :
-    sous Postgres, un verrou advisory de transaction par pipeline sérialise
+    un verrou advisory de transaction par pipeline sérialise
     « vérifier puis insérer » jusqu'au commit de l'appelant (un SELECT puis
     INSERT nu laisserait passer deux requêtes simultanées). Un run périmé
-    (plus vieux que le seuil de reprise) est ignoré, comme reclaim_stuck_runs.
-    # ponytail: SQLite (tests) sans verrou — mono-connexion, pas de concurrence réelle."""
-    if session.get_bind().dialect.name == "postgresql":
-        session.execute(
-            select(func.pg_advisory_xact_lock(func.hashtextextended(pipeline_item_id, 0)))
-        )
+    (plus vieux que le seuil de reprise) est ignoré, comme reclaim_stuck_runs."""
+    session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(pipeline_item_id, 0))))
     threshold = _now() - timedelta(minutes=stale_minutes)
     active = session.execute(
         select(PipelineRun.id)
@@ -455,7 +451,6 @@ def reclaim_stuck_runs(
             func.coalesce(anchor, PipelineRun.created_at) < threshold,
         )
         # verrou de ligne : un run qui se termine pendant le balayage n'est pas écrasé
-        # (skip_locked : sans effet sous sqlite, effectif sous Postgres)
         .with_for_update(skip_locked=True)
     ).all()
     for run in runs:

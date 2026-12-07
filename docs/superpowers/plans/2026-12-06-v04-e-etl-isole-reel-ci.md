@@ -3519,6 +3519,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - L'**aperçu** de pipeline (`/pipelines/{id}/preview`) tourne toujours dans le process `core`, borné
   seulement par DuckDB `memory_limit` et son timeout. L'isoler demande le même superviseur côté API :
   à cadrer à part.
+- Le **widget Analyse** en `output=collection` (`app/pipelines/analysis.py`) exécute lui aussi
+  `run_pipeline` dans le process `core` (requête HTTP), sans isolation, borné seulement par
+  `memory_limit` et `_RunGuard` (`CORE_PIPELINES_RUN_TIMEOUT_S`). Même reliquat que l'aperçu
+  (trouvé en revue finale, r1).
 - L'isolation **par nœud** (AUD-029 évoquait « un sous-processus par nœud ») est écartée au profit
   d'un sous-processus **par run**. La transaction, les vues DuckDB et les checkpoints sont partagés
   entre nœuds ; la reprise par nœud (tâche 3) couvre le besoin fonctionnel.

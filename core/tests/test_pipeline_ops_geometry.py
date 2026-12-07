@@ -9,7 +9,7 @@ import shapely.affinity
 import shapely.wkt
 
 from app.pipelines.errors import PipelineRuntimeError
-from app.pipelines.ops import geom2
+from app.pipelines.ops import geometry as geom2
 from app.pipelines.ops.contracts import OPERATIONS
 from app.pipelines.ops.operation_contract import OperationContract
 

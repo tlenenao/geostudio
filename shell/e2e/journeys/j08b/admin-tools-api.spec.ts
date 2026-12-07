@@ -1,4 +1,3 @@
-import { bug } from "../_fixtures/verify";
 import { test, expect, request } from "@playwright/test";
 import { stamp } from "../_fixtures/env";
 import { CORE_URL, apiFor, makeUser, roleIdBySlug, simulateLockout, type Api } from "./helpers";
@@ -121,7 +120,7 @@ test("j08b-006 : suivre l'URL de lancement aboutit à l'outil, pas à un 404 du 
 
 // Finding j08b-004 : un compte anonymisé garde son rôle et compte comme titulaire : la garde
 // anti-lockout ne se déclenche plus et le dernier administrateur actif peut être anonymisé.
-bug("j08b-004 : le dernier administrateur actif ne peut pas être anonymisé", async () => {
+test("j08b-004 : le dernier administrateur actif ne peut pas être anonymisé", async () => {
   const out = simulateLockout(`audj08bs${Date.now().toString(36)}`);
   expect(out.erase_a2_ok).toBe(true);
   expect(out.erase_last_active_admin).toBe("refused");

@@ -15,7 +15,7 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _setup(monkeypatch, tmp_path, *, with_private_source=False, mode="static"):
+def _setup(core_db, monkeypatch, tmp_path, *, with_private_source=False, mode="static"):
     monkeypatch.setenv("CORE_APPEXPORT_ENABLED", "true")
     runtime_dir = tmp_path / "runtime"
     runtime_dir.mkdir()
@@ -25,7 +25,7 @@ def _setup(monkeypatch, tmp_path, *, with_private_source=False, mode="static"):
     monkeypatch.setenv("S3_ACCESS_KEY", "k")
     monkeypatch.setenv("S3_SECRET_KEY", "s")
 
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -98,8 +98,8 @@ def _fake_s3():
     return _Fake()
 
 
-def test_job_disabled_flag_marks_error(monkeypatch, tmp_path):
-    Session, tenant_id, job_id = _setup(monkeypatch, tmp_path)
+def test_job_disabled_flag_marks_error(core_db, monkeypatch, tmp_path):
+    Session, tenant_id, job_id = _setup(core_db, monkeypatch, tmp_path)
     monkeypatch.setenv("CORE_APPEXPORT_ENABLED", "false")
     monkeypatch.setattr("app.appexport.jobs._session_factory", lambda: Session)
     build_app_export_task(job_id=job_id, tenant_id=tenant_id)
@@ -109,8 +109,8 @@ def test_job_disabled_flag_marks_error(monkeypatch, tmp_path):
     assert "disabled" in job.error
 
 
-def test_job_succeeds_and_marks_done(monkeypatch, tmp_path):
-    Session, tenant_id, job_id = _setup(monkeypatch, tmp_path)
+def test_job_succeeds_and_marks_done(core_db, monkeypatch, tmp_path):
+    Session, tenant_id, job_id = _setup(core_db, monkeypatch, tmp_path)
     monkeypatch.setattr("app.appexport.jobs._session_factory", lambda: Session)
     monkeypatch.setattr("app.appexport.jobs.s3_client_from_env", _fake_s3)
     build_app_export_task(job_id=job_id, tenant_id=tenant_id)
@@ -124,8 +124,8 @@ def test_job_succeeds_and_marks_done(monkeypatch, tmp_path):
     assert job.byte_size > 0
 
 
-def test_job_guard_rejection_marks_error(monkeypatch, tmp_path):
-    Session, tenant_id, job_id = _setup(monkeypatch, tmp_path, with_private_source=True)
+def test_job_guard_rejection_marks_error(core_db, monkeypatch, tmp_path):
+    Session, tenant_id, job_id = _setup(core_db, monkeypatch, tmp_path, with_private_source=True)
     monkeypatch.setattr("app.appexport.jobs._session_factory", lambda: Session)
     monkeypatch.setattr("app.appexport.jobs.s3_client_from_env", _fake_s3)
     build_app_export_task(job_id=job_id, tenant_id=tenant_id)
@@ -135,9 +135,9 @@ def test_job_guard_rejection_marks_error(monkeypatch, tmp_path):
     assert "publique" in job.error
 
 
-def test_truncation_warning_is_stored_on_a_done_job(monkeypatch, tmp_path):
+def test_truncation_warning_is_stored_on_a_done_job(core_db, monkeypatch, tmp_path):
     # j10b-005 : un job « done » porte l'avertissement de troncature dans `error`.
-    Session, tenant_id, job_id = _setup(monkeypatch, tmp_path)
+    Session, tenant_id, job_id = _setup(core_db, monkeypatch, tmp_path)
     monkeypatch.setattr("app.appexport.jobs._session_factory", lambda: Session)
     monkeypatch.setattr("app.appexport.jobs.s3_client_from_env", _fake_s3)
     monkeypatch.setattr(
@@ -152,8 +152,8 @@ def test_truncation_warning_is_stored_on_a_done_job(monkeypatch, tmp_path):
     assert notif.error_message == "source 's1' tronquée"
 
 
-def test_connected_job_skips_freezing_and_embeds_core_base_url(monkeypatch, tmp_path):
-    Session, tenant_id, job_id = _setup(monkeypatch, tmp_path, mode="connected")
+def test_connected_job_skips_freezing_and_embeds_core_base_url(core_db, monkeypatch, tmp_path):
+    Session, tenant_id, job_id = _setup(core_db, monkeypatch, tmp_path, mode="connected")
     monkeypatch.setenv("CORE_BASE_URL", "https://core.example.org")
     monkeypatch.setattr("app.appexport.jobs._session_factory", lambda: Session)
 
@@ -178,9 +178,9 @@ def test_connected_job_skips_freezing_and_embeds_core_base_url(monkeypatch, tmp_
     assert captured["connection"] == {"coreUrl": "https://core.example.org"}
 
 
-def test_connected_job_with_private_source_marks_error(monkeypatch, tmp_path):
+def test_connected_job_with_private_source_marks_error(core_db, monkeypatch, tmp_path):
     Session, tenant_id, job_id = _setup(
-        monkeypatch, tmp_path, with_private_source=True, mode="connected"
+        core_db, monkeypatch, tmp_path, with_private_source=True, mode="connected"
     )
     monkeypatch.setattr("app.appexport.jobs._session_factory", lambda: Session)
     monkeypatch.setattr("app.appexport.jobs.s3_client_from_env", _fake_s3)
@@ -191,8 +191,8 @@ def test_connected_job_with_private_source_marks_error(monkeypatch, tmp_path):
     assert "publique" in job.error
 
 
-def test_standalone_job_with_no_data_sources_succeeds(monkeypatch, tmp_path):
-    Session, tenant_id, job_id = _setup(monkeypatch, tmp_path, mode="standalone")
+def test_standalone_job_with_no_data_sources_succeeds(core_db, monkeypatch, tmp_path):
+    Session, tenant_id, job_id = _setup(core_db, monkeypatch, tmp_path, mode="standalone")
     monkeypatch.setattr("app.appexport.jobs._session_factory", lambda: Session)
     monkeypatch.setattr("app.appexport.jobs.s3_client_from_env", _fake_s3)
     build_app_export_task(job_id=job_id, tenant_id=tenant_id)
@@ -202,9 +202,9 @@ def test_standalone_job_with_no_data_sources_succeeds(monkeypatch, tmp_path):
     assert job.result_key == f"appexports/{job_id}.zip"
 
 
-def test_standalone_job_with_private_source_marks_error(monkeypatch, tmp_path):
+def test_standalone_job_with_private_source_marks_error(core_db, monkeypatch, tmp_path):
     Session, tenant_id, job_id = _setup(
-        monkeypatch, tmp_path, with_private_source=True, mode="standalone"
+        core_db, monkeypatch, tmp_path, with_private_source=True, mode="standalone"
     )
     monkeypatch.setattr("app.appexport.jobs._session_factory", lambda: Session)
     monkeypatch.setattr("app.appexport.jobs.s3_client_from_env", _fake_s3)
@@ -215,8 +215,8 @@ def test_standalone_job_with_private_source_marks_error(monkeypatch, tmp_path):
     assert "publique" in job.error
 
 
-def test_success_writes_a_notification_for_the_requester(monkeypatch, tmp_path):
-    Session, tenant_id, job_id = _setup(monkeypatch, tmp_path)
+def test_success_writes_a_notification_for_the_requester(core_db, monkeypatch, tmp_path):
+    Session, tenant_id, job_id = _setup(core_db, monkeypatch, tmp_path)
     monkeypatch.setattr("app.appexport.jobs._session_factory", lambda: Session)
     monkeypatch.setattr("app.appexport.jobs.s3_client_from_env", _fake_s3)
 
@@ -234,10 +234,10 @@ def test_success_writes_a_notification_for_the_requester(monkeypatch, tmp_path):
     assert notification.item_title == "App"
 
 
-def test_disabled_flag_writes_no_notification(monkeypatch, tmp_path):
+def test_disabled_flag_writes_no_notification(core_db, monkeypatch, tmp_path):
     """L'export est marqué "error" AVANT le chargement du job (item_id/user_id
     jamais lus) — cf. spec §4, même limite documentée que sur export/jobs.py."""
-    Session, tenant_id, job_id = _setup(monkeypatch, tmp_path)
+    Session, tenant_id, job_id = _setup(core_db, monkeypatch, tmp_path)
     monkeypatch.setenv("CORE_APPEXPORT_ENABLED", "false")
     monkeypatch.setattr("app.appexport.jobs._session_factory", lambda: Session)
 
@@ -248,14 +248,14 @@ def test_disabled_flag_writes_no_notification(monkeypatch, tmp_path):
     assert notification is None
 
 
-def test_notification_write_failure_does_not_affect_job_status(monkeypatch, tmp_path):
+def test_notification_write_failure_does_not_affect_job_status(core_db, monkeypatch, tmp_path):
     """I2 (revue finale SP-39) : une erreur dans l'écriture de la
     notification ne doit jamais affecter le statut du job lui-même. Boom
     réel (viole une contrainte NOT NULL, SAWarning-as-error sous pytest ou
     IntegrityError hors pytest) plutôt qu'une exception Python qui ne
     toucherait jamais la session — cf. test_report_jobs.py pour la même
     falsification."""
-    Session, tenant_id, job_id = _setup(monkeypatch, tmp_path)
+    Session, tenant_id, job_id = _setup(core_db, monkeypatch, tmp_path)
     monkeypatch.setattr("app.appexport.jobs._session_factory", lambda: Session)
     monkeypatch.setattr("app.appexport.jobs.s3_client_from_env", _fake_s3)
 
@@ -285,13 +285,13 @@ def test_notification_write_failure_does_not_affect_job_status(monkeypatch, tmp_
     assert notification is None
 
 
-def test_job_handles_get_job_failure_gracefully(monkeypatch, tmp_path):
+def test_job_handles_get_job_failure_gracefully(core_db, monkeypatch, tmp_path):
     # GAP-56.1 (SP-49) : get_job/mark_running étaient hors du bloc try — une
     # exception ici remontait non gérée (pas de mark_error, pas de
     # notification). Falsifié en session (avant correction, ce test échouait
     # avec la RuntimeError non capturée plutôt que de constater
     # job.status == "error").
-    Session, tenant_id, job_id = _setup(monkeypatch, tmp_path)
+    Session, tenant_id, job_id = _setup(core_db, monkeypatch, tmp_path)
     monkeypatch.setattr("app.appexport.jobs._session_factory", lambda: Session)
     monkeypatch.setattr("app.appexport.jobs.s3_client_from_env", _fake_s3)
 
@@ -314,7 +314,7 @@ def test_job_handles_get_job_failure_gracefully(monkeypatch, tmp_path):
     assert job.error == INTERNAL_ERROR_MESSAGE
 
 
-def test_sweep_reclaims_a_stuck_job(monkeypatch, tmp_path):
+def test_sweep_reclaims_a_stuck_job(core_db, monkeypatch, tmp_path):
     # GAP-56.2 (SP-49) : appexport_repo.reclaim_stuck_jobs existait déjà
     # (testée directement dans test_appexport_repository.py) mais n'était
     # appelée par aucune tâche périodique — un job "running" restait bloqué
@@ -327,7 +327,7 @@ def test_sweep_reclaims_a_stuck_job(monkeypatch, tmp_path):
     from app.appexport.jobs import sweep_appexport_jobs_task
     from app.appexport.models import AppExportJob
 
-    Session, tenant_id, job_id = _setup(monkeypatch, tmp_path)
+    Session, tenant_id, job_id = _setup(core_db, monkeypatch, tmp_path)
     monkeypatch.setattr("app.appexport.jobs._session_factory", lambda: Session)
 
     with Session() as s:
@@ -354,11 +354,11 @@ def _backdate_running(Session, job_id, *, minutes):
         s.commit()
 
 
-def test_sweep_notifies_the_owner_of_a_reclaimed_job(monkeypatch, tmp_path):
+def test_sweep_notifies_the_owner_of_a_reclaimed_job(core_db, monkeypatch, tmp_path):
     """REV-323 B : un export abandonné (worker tué) est notifié, pas silencieux."""
     from app.appexport.jobs import sweep_appexport_jobs_task
 
-    Session, tenant_id, job_id = _setup(monkeypatch, tmp_path)
+    Session, tenant_id, job_id = _setup(core_db, monkeypatch, tmp_path)
     monkeypatch.setattr("app.appexport.jobs._session_factory", lambda: Session)
     _backdate_running(Session, job_id, minutes=90)
     sweep_appexport_jobs_task(timestamp=0)
@@ -368,11 +368,11 @@ def test_sweep_notifies_the_owner_of_a_reclaimed_job(monkeypatch, tmp_path):
     assert "timed out" in (notif.error_message or "")
 
 
-def test_reclaim_threshold_is_configurable(monkeypatch, tmp_path):
+def test_reclaim_threshold_is_configurable(core_db, monkeypatch, tmp_path):
     """REV-323 B : plus de 60 min en dur."""
     from app.appexport.jobs import sweep_appexport_jobs_task
 
-    Session, tenant_id, job_id = _setup(monkeypatch, tmp_path)
+    Session, tenant_id, job_id = _setup(core_db, monkeypatch, tmp_path)
     monkeypatch.setattr("app.appexport.jobs._session_factory", lambda: Session)
     _backdate_running(Session, job_id, minutes=30)
     sweep_appexport_jobs_task(timestamp=0)
@@ -385,13 +385,13 @@ def test_reclaim_threshold_is_configurable(monkeypatch, tmp_path):
 
 
 def test_job_reclaimed_during_upload_deletes_the_object_and_does_not_notify_success(
-    monkeypatch, tmp_path
+    core_db, monkeypatch, tmp_path
 ):
     """REV-323 B : mark_done refusé (job déjà repris en erreur) => pas d'objet
     orphelin, pas de notification de succès mensongère."""
     from app.appexport.models import AppExportJob
 
-    Session, tenant_id, job_id = _setup(monkeypatch, tmp_path)
+    Session, tenant_id, job_id = _setup(core_db, monkeypatch, tmp_path)
     monkeypatch.setattr("app.appexport.jobs._session_factory", lambda: Session)
     deleted = []
 
@@ -412,10 +412,10 @@ def test_job_reclaimed_during_upload_deletes_the_object_and_does_not_notify_succ
         assert s.scalar(select(Notification)) is None
 
 
-def test_sweep_leaves_recent_running_jobs_alone(monkeypatch, tmp_path):
+def test_sweep_leaves_recent_running_jobs_alone(core_db, monkeypatch, tmp_path):
     from app.appexport.jobs import sweep_appexport_jobs_task
 
-    Session, tenant_id, job_id = _setup(monkeypatch, tmp_path)
+    Session, tenant_id, job_id = _setup(core_db, monkeypatch, tmp_path)
     monkeypatch.setattr("app.appexport.jobs._session_factory", lambda: Session)
 
     with Session() as s:
@@ -429,9 +429,9 @@ def test_sweep_leaves_recent_running_jobs_alone(monkeypatch, tmp_path):
     assert job.status == "running"
 
 
-def test_dataset_bound_source_is_resolved_before_building_the_zip(monkeypatch, tmp_path):
+def test_dataset_bound_source_is_resolved_before_building_the_zip(core_db, monkeypatch, tmp_path):
     # AUD-003 : le gel/snapshot/bundle reçoivent la config résolue (layer = collection).
-    Session, tenant_id, job_id = _setup(monkeypatch, tmp_path)
+    Session, tenant_id, job_id = _setup(core_db, monkeypatch, tmp_path)
     monkeypatch.setattr("app.appexport.jobs._session_factory", lambda: Session)
     monkeypatch.setattr("app.appexport.jobs.s3_client_from_env", _fake_s3)
     seen = {}

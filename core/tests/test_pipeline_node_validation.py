@@ -39,9 +39,9 @@ def _pipeline_body(*, reader_collection: str, writer_collection: str) -> dict:
 
 
 @pytest.fixture()
-def env(monkeypatch):
+def env(core_db, monkeypatch):
     monkeypatch.setenv("CORE_ETL_ENABLED", "true")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -67,7 +67,7 @@ def env(monkeypatch):
         # created_at/updated_at/attachment_fields n'ont pas de défaut SQL
         # (seulement Python-side via l'ORM, cf. app.collections.models._now
         # et attachment_fields=list — SP-40) : un INSERT brut doit les
-        # fournir explicitement, sans quoi SQLite lève NOT NULL. Même chose
+        # fournir explicitement, sans quoi la base lève NOT NULL. Même chose
         # pour license/license_uri/producer/contact/update_frequency/
         # lineage/language/version (SP-41, défauts Python-side uniquement,
         # cf. app.collections.models.Collection).
@@ -77,7 +77,7 @@ def env(monkeypatch):
                 "description, pk_column, geometry_column, is_public, editable, "
                 "attachment_fields, license, license_uri, producer, contact, "
                 "update_frequency, lineage, language, version, created_at, updated_at) "
-                "VALUES ('readable', :t, :o, 'readable', 'Readable', '', 'id', NULL, 1, 1, "
+                "VALUES ('readable', :t, :o, 'readable', 'Readable', '', 'id', NULL, true, true, "
                 "'[]', '', '', '', '', '', '', 'fr', '', "
                 "CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
             ),
@@ -89,7 +89,7 @@ def env(monkeypatch):
                 "description, pk_column, geometry_column, is_public, editable, "
                 "attachment_fields, license, license_uri, producer, contact, "
                 "update_frequency, lineage, language, version, created_at, updated_at) "
-                "VALUES ('writable', :t, :o, 'writable', 'Writable', '', 'id', NULL, 0, 1, "
+                "VALUES ('writable', :t, :o, 'writable', 'Writable', '', 'id', NULL, false, true, "
                 "'[]', '', '', '', '', '', '', 'fr', '', "
                 "CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
             ),
@@ -101,7 +101,7 @@ def env(monkeypatch):
                 "description, pk_column, geometry_column, is_public, editable, "
                 "attachment_fields, license, license_uri, producer, contact, "
                 "update_frequency, lineage, language, version, created_at, updated_at) "
-                "VALUES ('locked', :t, :o, 'locked', 'Locked', '', 'id', NULL, 0, 0, "
+                "VALUES ('locked', :t, :o, 'locked', 'Locked', '', 'id', NULL, false, false, "
                 "'[]', '', '', '', '', '', '', 'fr', '', "
                 "CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
             ),

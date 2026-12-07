@@ -394,3 +394,52 @@ def test_lake_flags_keep_one_or_true_semantics(monkeypatch):
 def test_empty_geocoding_url_stays_empty(monkeypatch):
     monkeypatch.setenv("CORE_GEOCODING_URL", "")
     assert get_settings().core_geocoding_url == ""
+
+
+# Variables dont la chaîne vide avait, avant CORE-06, un sens distinct de « absente » (relevé sur
+# les lectures `os.environ.get` retirées par CORE-06). Toute entrée ajoutée ou retirée de
+# `_KEEP_EMPTY` doit l'être ici aussi, avec sa raison.
+KEEP_EMPTY_EXPECTED = {
+    "core_trusted_proxies": "vide = aucun proxy de confiance",
+    "core_geocoding_url": "vide = géocodage désactivé",
+    "core_llm_provider": "vide = non configuré (503 lisible, pas le faux fournisseur)",
+    "core_geocoding_egress_allowlist": "vide = seules les plages internes bloquées",
+    "core_embedding_provider": "vide = fournisseur inconnu (erreur), pas les embeddings factices",
+}
+
+
+def test_keep_empty_list_is_pinned():
+    from app.settings import _KEEP_EMPTY
+
+    assert set(_KEEP_EMPTY) == set(KEEP_EMPTY_EXPECTED)
+
+
+@pytest.mark.parametrize("field", sorted(KEEP_EMPTY_EXPECTED))
+def test_keep_empty_field_stays_empty(monkeypatch, field):
+    monkeypatch.setenv(field.upper(), "")
+    assert getattr(get_settings(), field) == ""
+
+
+def test_empty_embedding_provider_is_refused_not_the_fake_provider(monkeypatch):
+    from app.search.providers import get_embedding_provider
+
+    monkeypatch.setenv("CORE_EMBEDDING_PROVIDER", "")
+    with pytest.raises(ValueError, match="unknown CORE_EMBEDDING_PROVIDER"):
+        get_embedding_provider()
+
+
+def test_empty_llm_provider_is_not_the_fake_provider(monkeypatch):
+    from app.copilot.llm_provider import LLMNotConfiguredError, get_llm_provider
+
+    monkeypatch.setenv("CORE_LLM_PROVIDER", "")
+    with pytest.raises(LLMNotConfiguredError):
+        get_llm_provider()
+
+
+def test_empty_geocoding_egress_allowlist_drops_the_default(monkeypatch):
+    from app.egress_guard import allowlist
+
+    monkeypatch.setenv("CORE_GEOCODING_EGRESS_ALLOWLIST", "")
+    assert allowlist("CORE_GEOCODING_EGRESS_ALLOWLIST") == set()
+    monkeypatch.delenv("CORE_GEOCODING_EGRESS_ALLOWLIST")
+    assert allowlist("CORE_GEOCODING_EGRESS_ALLOWLIST") == {"data.geopf.fr"}
