@@ -2,7 +2,7 @@
 import { Link } from "react-router-dom";
 import { useMe } from "../../api/hooks";
 import { t } from "../../i18n";
-import { DECLARATION, rgaaStatus } from "../../pages/accessibility/declaration";
+import { CONFORMITY_RATE, rgaaStatus } from "../../pages/accessibility/status";
 
 export function StatusBar() {
   const meQuery = useMe();
@@ -10,7 +10,7 @@ export function StatusBar() {
   const a11y = (
     <Link to="/accessibilite" className="ml-auto inline-flex min-h-6 items-center underline">
       {t("statusBar.accessibility", {
-        status: t(`a11yStatus.${rgaaStatus(DECLARATION.conformityRate)}`),
+        status: t(`a11yStatus.${rgaaStatus(CONFORMITY_RATE)}`),
       })}
     </Link>
   );
