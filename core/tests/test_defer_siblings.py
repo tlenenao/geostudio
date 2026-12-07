@@ -28,11 +28,11 @@ def test_harvest_run_deferrer_gives_503_when_the_queue_is_down(monkeypatch):
     assert e.value.status_code == 503
 
 
-def test_alert_sweep_goes_on_after_one_failed_defer(monkeypatch):
+def test_alert_sweep_goes_on_after_one_failed_defer(core_db, monkeypatch):
     from app.tenants.repository import get_or_create_default_tenant
     from app.users.repository import get_or_create_user
 
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -61,8 +61,8 @@ def test_alert_sweep_goes_on_after_one_failed_defer(monkeypatch):
     assert len(calls) == 2
 
 
-def test_sweeps_of_harvest_and_quality_swallow_a_failed_defer_per_item(monkeypatch):
-    Session = _make_session()
+def test_sweeps_of_harvest_and_quality_swallow_a_failed_defer_per_item(core_db, monkeypatch):
+    Session = _make_session(core_db)
     monkeypatch.setattr(harvest_jobs, "_session_factory", lambda: Session)
     monkeypatch.setattr(harvest_jobs, "is_read_only_mode", lambda: False)
 
