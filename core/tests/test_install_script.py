@@ -776,6 +776,29 @@ def test_install_rewrites_the_caps_when_the_preset_changes_and_keeps_manual_tuni
     assert _env_of(install_workdir)["GEOSTUDIO_SIZE"] == "mini"
 
 
+def test_install_keeps_the_caps_of_an_env_older_than_the_presets(install_workdir, fake_bin_path):
+    """Revue finale OPS I2 : un .env d'avant v0.4 (sans GEOSTUDIO_SIZE) relancé sans préréglage
+    explicite garde ses plafonds ; seules les clés absentes reçoivent les valeurs de `mini`."""
+    env_file = install_workdir / ".env"
+    lines = [
+        ln
+        for ln in env_file.read_text().splitlines()
+        if not ln.startswith(("GEOSTUDIO_SIZE=", "PG_MEM_LIMIT=", "WORKER_MEM_LIMIT="))
+    ]
+    env_file.write_text("\n".join([*lines, "PG_MEM_LIMIT=4g", "CDC_WORKER_MEM_LIMIT=2g", ""]))
+    result, _ = _run_install(install_workdir, fake_bin_path, unset_env=["GEOSTUDIO_SIZE"])
+    assert result.returncode == 0, result.stderr
+    env = _env_of(install_workdir)
+    assert env["PG_MEM_LIMIT"] == "4g" and env["CDC_WORKER_MEM_LIMIT"] == "2g"
+    assert env["WORKER_MEM_LIMIT"] == _preset("mini")["WORKER_MEM_LIMIT"]
+    assert env["GEOSTUDIO_SIZE"] == "mini"
+    assert "conservés" in result.stdout + result.stderr
+    # Demande explicite : le préréglage est appliqué en entier.
+    env_file.write_text(env_file.read_text().replace("GEOSTUDIO_SIZE=mini\n", ""))
+    _run_install(install_workdir, fake_bin_path, extra_env={"GEOSTUDIO_SIZE": "standard"})
+    assert _env_of(install_workdir)["PG_MEM_LIMIT"] == _preset("standard")["PG_MEM_LIMIT"]
+
+
 def test_install_rejects_an_unknown_preset(install_workdir, fake_bin_path):
     result, _ = _run_install(install_workdir, fake_bin_path, extra_env={"GEOSTUDIO_SIZE": "xxl"})
     assert result.returncode == 1

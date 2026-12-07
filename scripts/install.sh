@@ -328,13 +328,18 @@ apply_sizing_preset() {
   # deploy/sizing/presets.env (`<préréglage>.<VARIABLE>=<valeur>`). Choix : GEOSTUDIO_SIZE
   # (non interactif), sinon question (INSTALL_YES=1 : on garde celui de .env, `mini` à défaut).
   # Les plafonds ne sont réécrits QUE si le préréglage change (un réglage manuel survit aux
-  # relances du même préréglage ; un `.env` sans GEOSTUDIO_SIZE compte comme un changement).
+  # relances du même préréglage). Un `.env` d'avant les préréglages (sans GEOSTUDIO_SIZE ; un
+  # .env neuf le tient de .env.example) garde ses plafonds sauf GEOSTUDIO_SIZE explicite : `mini`
+  # ne complète que les clés absentes (revue finale OPS I2).
   local file=deploy/sizing/presets.env
-  local current wanted names
+  local current wanted names fill_only=0
   current="$(grep '^GEOSTUDIO_SIZE=' .env | tail -1 | cut -d= -f2- || true)"
   names="$(sed -n 's/^\([a-z]*\)\.BUDGET_MIB=.*/\1/p' "$file" | paste -sd'|' -)"
   wanted="${GEOSTUDIO_SIZE:-}"
-  if [ -z "$wanted" ]; then
+  if [ -z "$wanted" ] && [ -z "$current" ]; then
+    wanted=mini
+    fill_only=1
+  elif [ -z "$wanted" ]; then
     wanted="${current:-mini}"
     if [ "${INSTALL_YES:-0}" != "1" ]; then
       echo ""
@@ -352,10 +357,16 @@ apply_sizing_preset() {
       case "$line" in "${wanted}."*=*) ;; *) continue ;; esac
       line="${line#"${wanted}".}"
       case "${line%%=*}" in *_MIB) continue ;; esac
+      if [ "$fill_only" = 1 ] && grep -q "^${line%%=*}=" .env; then continue; fi
       set_env_var "${line%%=*}" "${line#*=}"
     done <"$file"
     set_env_var GEOSTUDIO_SIZE "$wanted"
-    echo "✓ Dimensionnement : préréglage ${wanted} appliqué à .env (docker compose up -d pour en tenir compte)."
+    if [ "$fill_only" = 1 ]; then
+      echo "⚠ Dimensionnement : plafonds existants de .env conservés, clés absentes complétées par le préréglage mini." >&2
+      echo "  Pour appliquer un préréglage complet : GEOSTUDIO_SIZE=<${names}> ./scripts/install.sh" >&2
+    else
+      echo "✓ Dimensionnement : préréglage ${wanted} appliqué à .env (docker compose up -d pour en tenir compte)."
+    fi
   else
     echo "✓ Dimensionnement : préréglage ${wanted} (inchangé)."
   fi
