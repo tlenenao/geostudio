@@ -1,4 +1,3 @@
-import { bug } from "../_fixtures/verify";
 import { test, expect } from "@playwright/test";
 import { etlEnabled } from "../_fixtures/env";
 import { openAs, spaGoto } from "./helpers";
@@ -71,8 +70,8 @@ test.describe("j06 ETL désactivé — shell (créateur)", () => {
     await expect(page.getByRole("status")).not.toContainText("CORE_ETL_ENABLED");
   });
 
-  // Finding j06-010 : entrée verrouillée = <span aria-disabled> + title natif seulement.
-  bug("j06-010 : l'entrée verrouillée est atteignable au clavier et décrite", async ({ page }) => {
+  // j06-010 (fermé) : entrée verrouillée focalisable, décrite par aria-describedby.
+  test("j06-010 : l'entrée verrouillée est atteignable au clavier et décrite", async ({ page }) => {
     const item = page.getByRole("navigation", { name: "Domaines" }).getByText("Automatisation");
     const focusable = await item.evaluate((e) => (e as HTMLElement).tabIndex >= 0);
     const described = await item.evaluate(

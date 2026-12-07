@@ -20,14 +20,21 @@ export function DomainBar({ profile }: { profile: Profile }) {
         // d'où l'usage de `Link` plutôt que `NavLink`.
         const isActive = isDomainActive(path, location);
         if (state === "locked") {
+          const hintId = `domain-locked-${domain.id}`;
           return (
             <span
               key={domain.id}
+              role="link"
+              tabIndex={0}
               aria-disabled="true"
+              aria-describedby={hintId}
               title={t("locked.capabilityOff")}
               className="px-3 py-2 text-sm text-ink-3 opacity-45"
             >
               {t(domain.labelKey)}
+              <span id={hintId} className="sr-only">
+                {t("locked.capabilityOff")}
+              </span>
             </span>
           );
         }

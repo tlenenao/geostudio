@@ -66,13 +66,15 @@ export function NavigationPanel({
     setLon("");
     setLat("");
   }
-  function remove(id: string) {
-    onPageChange({ ...page, onEnter: onEnter.filter((m) => m.id !== id) });
+  // j10-006 : l'index est l'identité d'une action d'entrée. Message.id n'est pas persisté par
+  // le cœur, toutes les actions rechargées ont id undefined.
+  function remove(index: number) {
+    onPageChange({ ...page, onEnter: onEnter.filter((_, i) => i !== index) });
   }
-  function updateWhen(id: string, when: string) {
+  function updateWhen(index: number, when: string) {
     onPageChange({
       ...page,
-      onEnter: onEnter.map((m) => (m.id === id ? { ...m, when: when || undefined } : m)),
+      onEnter: onEnter.map((m, i) => (i === index ? { ...m, when: when || undefined } : m)),
     });
   }
 
@@ -96,13 +98,13 @@ export function NavigationPanel({
             {t("navigationPanel.enterActionsHeading", { name: page.name })}
           </p>
           <ul className="flex flex-col gap-1">
-            {onEnter.map((m) => {
+            {onEnter.map((m, index) => {
               const when = m.when ?? "";
               const error = when ? validateExpression(when) : null;
               const center = m.payload?.center as [number, number] | undefined;
               return (
                 <li
-                  key={m.id}
+                  key={index}
                   className="flex flex-col gap-1 rounded border border-rule p-1 text-xs"
                 >
                   <div className="flex items-center justify-between">
@@ -112,19 +114,19 @@ export function NavigationPanel({
                     </span>
                     <button
                       type="button"
-                      aria-label={t("navigationPanel.removeActionAria", { id: m.id })}
+                      aria-label={t("navigationPanel.removeActionAria", { id: index + 1 })}
                       className="text-danger"
-                      onClick={() => remove(m.id)}
+                      onClick={() => remove(index)}
                     >
                       ✕
                     </button>
                   </div>
                   <input
-                    aria-label={t("navigationPanel.conditionAria", { id: m.id })}
+                    aria-label={t("navigationPanel.conditionAria", { id: index + 1 })}
                     placeholder={t("actionsPanel.conditionPlaceholder")}
                     className="h-7 rounded border border-rule px-1 font-mono"
                     value={when}
-                    onChange={(e) => updateWhen(m.id, e.target.value)}
+                    onChange={(e) => updateWhen(index, e.target.value)}
                   />
                   {error && (
                     <span role="alert" className="whitespace-pre-line text-danger">

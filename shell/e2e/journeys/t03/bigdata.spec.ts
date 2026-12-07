@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- sondes navigateur */
-import { bug } from "../_fixtures/verify";
 import { test, expect } from "@playwright/test";
 import { CORE_URL, loginOidc, stamp } from "../_fixtures/env";
 import { spaGo } from "../j02/helpers";
@@ -195,9 +194,9 @@ test.describe("t03 carte et tableau sur gros volumes (navigateur)", () => {
     expect(r.p95).toBeLessThan(50);
   });
 
-  // À z5 chaque tuile est plafonnée à 5000 entités : 50k et 500k se rendent avec presque
+  // REV-TBD-t03-009 (ouvert, en quarantaine) : à z5 chaque tuile est plafonnée à 5000 entités : 50k et 500k se rendent avec presque
   // le même nombre de points, la densité perçue est fausse d'un facteur ~10.
-  bug("t03-009 : la densité rendue à z5 distingue 50k de 500k entités", async ({ page }) => {
+  test("t03-009 : la densité rendue à z5 distingue 50k de 500k entités", async ({ page }) => {
     test.setTimeout(120_000);
     const creator = await apiFor("creator");
     await stubBasemap(page);
