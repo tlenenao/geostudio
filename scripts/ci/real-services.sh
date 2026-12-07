@@ -99,7 +99,21 @@ EOF
   wait_for "RabbitMQ" 120 docker exec "$PREFIX-nosql-mq-rabbit" rabbitmq-diagnostics -q check_port_connectivity
 }
 # shellcheck disable=SC2329
-up_mail_ftp() { echo "famille mail-ftp : remplie par la tâche 8" >&2; return 1; }
+up_mail_ftp() {
+  # Mailpit exige STARTTLS (le secret smtp du writer refuse le clair hors localhost, et Mailpit
+  # refuse AUTH/MAIL sans TLS) ; Pure-FTPd en FTPS explicite obligatoire (--tls=2), plage passive
+  # 30000-30009. Tags exacts vérifiés au registre le 2026-12-07.
+  docker run -d --name "$PREFIX-mail-ftp-mailpit" -p 1025:1025 -p 8025:8025 -v "$DIR:/certs:ro" \
+    -e MP_SMTP_TLS_CERT=/certs/server.pem -e MP_SMTP_TLS_KEY=/certs/server.key \
+    -e MP_SMTP_REQUIRE_STARTTLS=true -e MP_SMTP_AUTH_ACCEPT_ANY=true \
+    axllent/mailpit:v1.34.1 >/dev/null
+  docker run -d --name "$PREFIX-mail-ftp-ftps" -p 21:21 -p 30000-30009:30000-30009 \
+    -v "$DIR/server-combined.pem:/etc/ssl/private/pure-ftpd.pem:ro" \
+    -e PUBLICHOST=localhost -e FTP_USER_NAME=gs -e FTP_USER_PASS=gs -e FTP_USER_HOME=/home/gs \
+    -e ADDED_FLAGS="--tls=2" stilliard/pure-ftpd:bookworm-1.0.50 >/dev/null
+  wait_for "Mailpit" 60 curl -fs http://localhost:8025/api/v1/info
+  wait_for "FTPS" 90 bash -c "exec 3<>/dev/tcp/localhost/21"
+}
 # shellcheck disable=SC2329
 up_ogc() { echo "famille ogc : remplie par la tâche 9" >&2; return 1; }
 
@@ -108,7 +122,7 @@ env_of() {
     geo) echo "export CORE_TEST_NOMINATIM_URL=http://localhost:8088 CORE_TEST_VALHALLA_URL=http://localhost:8002" ;;
     sql) echo "export CORE_TEST_MSSQL_URL='mssql+pymssql://sa:GsReal_Test-2026@localhost:1433/master' CORE_TEST_ORACLE_URL='oracle+oracledb://gs:gs@localhost:1521/?service_name=FREEPDB1'" ;;
     nosql-mq) echo "export CORE_TEST_MONGODB_URL='mongodb://gs:gs@localhost:27017/?authSource=admin' CORE_TEST_RABBITMQ_URL='amqps://gs:gs@localhost:5671/'" ;;
-    mail-ftp) ;;
+    mail-ftp) echo "export CORE_TEST_MAILPIT_URL=smtp://localhost:1025 CORE_TEST_FTPS_URL=ftps://gs:gs@localhost:21" ;;
     ogc) ;;
     *) echo "famille inconnue : $1" >&2; return 2 ;;
   esac
