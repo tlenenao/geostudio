@@ -114,3 +114,17 @@ def test_expect_ignores_json_formatting():
         "x", True, "", tool_calls=["get_app_config"], outputs=['{"widget":"table"}']
     )
     assert bench.check_tool_outputs(task, bad) is not None
+
+
+def test_report_refuses_duplicate_labels(tmp_path, capsys):
+    run = {"label": "x", "model": "m", "passed": 40, "total": 40, "rate": 1.0}
+    paths = []
+    for n in ("a", "b"):
+        f = tmp_path / f"{n}.json"
+        f.write_text(json.dumps(run))
+        paths.append(str(f))
+    assert bench.report(paths, 0.85) == 2
+    assert "identiques" in capsys.readouterr().err
+    run2 = dict(run, label="y")
+    (tmp_path / "b.json").write_text(json.dumps(run2))
+    assert bench.report(paths, 0.85) == 0

@@ -389,6 +389,10 @@ def summarize(label: str, model: str, results: list[TaskResult]) -> dict:
 
 def report(paths: list[str], floor: float) -> int:
     runs = [json.loads(Path(p).read_text()) for p in paths]
+    labels = [r["label"] for r in runs]
+    if len(set(labels)) != len(labels):
+        print(f"Labels de fournisseur identiques refusés : {labels}", file=sys.stderr)
+        return 2
     print("| Fournisseur | Modèle | Réussite | Seuil |\n|---|---|---|---|")
     for r in runs:
         print(
