@@ -47,13 +47,15 @@ def fresh_sync_pool(monkeypatch):
 @pytest.mark.postgis
 def test_open_sync_defer_is_reentrant_and_defers(core_db, fresh_sync_pool):
     """create_app() est appelé N fois par process (suite de tests) : chaque entrée doit permettre
-    un defer, sans rouvrir de pool ni lever AppNotOpen."""
+    un defer, sans lever AppNotOpen ni PoolClosed : la sortie ferme le pool, l'entrée suivante
+    en ouvre un neuf."""
     jobs = fresh_sync_pool
     with jobs.open_sync_defer():
         first = jobs._sync_pool()
         jobs.app.connector.get_sync_connector().execute_query_one(query="SELECT 1 AS one")
+    assert first.closed
     with jobs.open_sync_defer():
-        assert jobs._sync_pool() is first
+        assert jobs._sync_pool() is not first
         jobs.app.connector.get_sync_connector().execute_query_one(query="SELECT 1 AS one")
 
 
@@ -115,3 +117,23 @@ def test_a_pool_opened_on_another_url_does_not_capture_later_defers(
     with jobs.open_sync_defer():
         assert jobs._sync_pool() is not unreachable
         jobs.app.connector.get_sync_connector().execute_query_one(query="SELECT 1 AS one")
+
+
+@pytest.mark.postgis
+def test_lifespan_closes_the_sync_pool_and_a_later_use_reopens_it(core_db, fresh_sync_pool):
+    """L'arrêt du lifespan ferme le pool SYNC ; create_app() rappelé (suite de tests, deux
+    cycles de lifespan dans le même process) puis un usage hors lifespan en recréent un."""
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    jobs = fresh_sync_pool
+    pools = []
+    for _ in range(2):
+        with TestClient(create_app()):
+            jobs.app.connector.get_sync_connector().execute_query_one(query="SELECT 1 AS one")
+            pools.append(jobs._sync_pool())
+        assert pools[-1].closed and jobs._SYNC_POOLS == {}
+    assert pools[0] is not pools[1]
+    jobs.app.connector.get_sync_connector().execute_query_one(query="SELECT 1 AS one")
+    jobs.close_sync_pool()
