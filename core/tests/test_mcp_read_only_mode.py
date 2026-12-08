@@ -162,6 +162,8 @@ def test_read_only_tools_constant_matches_the_eleven_write_tools(monkeypatch):
         "run_alert_rule",
         "create_feature",
         "update_feature",
+        "create_collection",
+        "export_collection",
     }
 
 

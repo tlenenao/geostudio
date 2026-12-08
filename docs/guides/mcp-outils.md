@@ -9,6 +9,7 @@
 | `add_group_member` | écriture | Add a member to a sharing group — mirrors POST /groups/{id}/members. Only the group's creator may add a member (repository-enforced) — raises rather than silently no-op-ing on… |
 | `create_alert_rule` | écriture | Create an AlertRule — mirrors POST /configs with kind="alert". Registered unconditionally (alerts are not gated by CORE_ETL_ENABLED, unlike pipelines). SP-53. |
 | `create_bookmark` | écriture | Save a named analytics view (time range/extent/cross-filter) on an app page — mirrors POST /configs with kind="bookmark". SP-14m. |
+| `create_collection` | écriture | Create an empty collection (PostGIS table) — mirrors POST /collections/empty. columns: [{"name", "sqlType"}] with sqlType one of text, integer, bigint, double precision,… |
 | `create_dataset` | écriture | Create a shared dataset (source collection or arcgis) — mirrors POST /configs with kind="dataset" (the path itemClient.ts::createDatasetItem uses). SP-14l. |
 | `create_feature` | écriture | Create one feature (GeoJSON Feature: properties + geometry in WGS84) — mirrors POST /collections/{id}/items: same permissions, validation, relations and audit. Returns {"id",… |
 | `create_form_app` | écriture | Compose a Carte+Table(+Formulaire if the caller can write) app on an existing collection, from its introspected schema — same shape as the builder's "Application de saisie"… |
@@ -20,6 +21,7 @@
 | `explain_dataset` | lecture | Describe a dataset's queryable fields before calling run_analytics_query — author metadata (columns/timeField/ reactsToExtent) plus introspected field name+type, so an agent… |
 | `explain_pipeline` | lecture | Describe a Pipeline's graph (nodes/ops/edges) without running it — mirrors explain_dataset's shape. Only registered when CORE_ETL_ENABLED is on. SP-15a. |
 | `explain_report_schedule` | lecture | Describe a ReportSchedule (target bookmark, cron, channels, last run) without triggering it — mirrors explain_alert_rule's shape. Registered unconditionally (no capability… |
+| `export_collection` | écriture | Start an asynchronous export of a whole collection (csv, xlsx, geojson, gpkg, parquet, fgb) — same job as the REST export, same masking of sensitive fields and same size… |
 | `generate_attribute_rule` | lecture | Generate a CEL attribute rule draft ({id, kind, field, expression, message, mode}) for a collection from a natural-language question. The collection's columns are the CEL… |
 | `generate_cel_expression` | lecture | Generate a CEL expression draft from a natural-language question, for the given context (visibleWhen, computedColumn, actionCondition, binding). Only the references listed in… |
 | `generate_sql_query` | lecture | Generate a read-only SQL SELECT draft (DuckDB dialect) from a natural-language question, scoped to one collection. Never executes the query — the caller must insert it as a… |
@@ -46,6 +48,7 @@
 | `save_app_config` | écriture | Save (and version) the app/dashboard config for an item — mirrors PUT /configs/by-item/{id}. `expectedVersion` is REQUIRED (the `version` read with get_app_config): the write… |
 | `search_catalog` | lecture | Search the catalog (hybrid trigram + vector ranking on q) — items only, not collections. Same permissions/parameters as list_items; registered as its own tool for agent… |
 | `search_collections` | lecture | Search collections (hybrid trigram + vector ranking on q, same mechanism as search_catalog for items) — collections were never searchable from an agent before this tool… |
+| `search_stac` | lecture | STAC item search over the collections you can read — mirrors GET /stac/search (bbox [minx,miny,maxx,maxy] WGS84, RFC 3339 datetime or interval). Read-only. |
 | `service_area` | lecture | Isochrones for 1-10 origins at once (features carry origin_index and contour_minutes). Read-only. ARC-34. |
 | `set_sharing` | écriture | Set an item's sharing settings — mirrors PUT /items/{id}/sharing. |
 | `travel_matrix` | lecture | Distance (km) and duration (s) between each source and each target (at most 50 each, 1000 cells). Returns {"matrix": [[{"distance_km","duration_s"}]]}. Read-only. ARC-34. |
