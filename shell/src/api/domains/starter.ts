@@ -37,11 +37,13 @@ export function createStarterMethods(base: ItemClientBase): StarterMethods {
         body,
       );
     },
-    async propagateSharing(pk): Promise<PropagationReport> {
-      return request<PropagationReport>(
-        "POST",
-        `/items/${encodeURIComponent(pk)}/sharing/propagate`,
-      );
+    async propagateSharing(pk, preview): Promise<PropagationReport> {
+      // Re-revue v0.5-F (I-B) : `preview` = aperçu exact par le cœur (dryRun, rien n'est écrit)
+      // pour le partage proposé, pas encore enregistré.
+      const path = `/items/${encodeURIComponent(pk)}/sharing/propagate`;
+      return preview
+        ? request<PropagationReport>("POST", `${path}?dryRun=true`, preview)
+        : request<PropagationReport>("POST", path);
     },
   };
 }

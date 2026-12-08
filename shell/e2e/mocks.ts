@@ -1160,8 +1160,10 @@ export async function mockWowStarter(
     r.fulfill({ status: 201, json: { itemId: "dash-wow", kind: "dashboard" } }),
   );
   // Rapport non vide : la carte est partagée, une collection ne l'est pas (affiché à l'écran).
-  await page.route("https://core.test/v1/items/dash-wow/sharing/propagate", (r) => {
-    if (opts.propagated) opts.propagated.count += 1;
+  // `*` : l'aperçu du formulaire passe par `?dryRun=true` (rien d'écrit, non compté).
+  await page.route("https://core.test/v1/items/dash-wow/sharing/propagate*", (r) => {
+    const dryRun = new URL(r.request().url()).searchParams.has("dryRun");
+    if (opts.propagated && !dryRun) opts.propagated.count += 1;
     return r.fulfill({
       json: {
         shared: [{ type: "item", id: "map-chantiers", title: "Chantiers" }],

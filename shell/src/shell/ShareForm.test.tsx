@@ -402,8 +402,9 @@ test("app: propagates after the PUT when the box is checked", async () => {
       calls.push("put");
       return new HttpResponse(null, { status: 204 });
     }),
-    http.post(propagateUrl, () => {
-      calls.push("propagate");
+    http.post(propagateUrl, ({ request }) => {
+      // L'aperçu (dryRun) n'écrit rien : seul le vrai appel compte.
+      if (!new URL(request.url).searchParams.has("dryRun")) calls.push("propagate");
       return HttpResponse.json(emptyReport);
     }),
   );
@@ -476,54 +477,40 @@ test("app: a skipped dependency is reported and onDone waits for Fermer", async 
   );
   await userEvent.click(await screen.findByRole("button", { name: /enregistrer/i }));
   expect(
-    await screen.findByText(/m1 non partagé : vous ne pouvez pas le partager/),
+    await within(
+      (await screen.findAllByRole("status")).find((n) => n.textContent?.includes("Fermer"))!,
+    ).findByText(/m1 non partagé : vous ne pouvez pas le partager/),
   ).toBeInTheDocument();
   expect(onDone).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole("button", { name: "Fermer" }));
   expect(onDone).toHaveBeenCalled();
 });
 
-// I3 (revue finale v0.5-F, à valider par Tanguy) : la propagation nomme, avant
-// confirmation, les cartes et collections qu'elle partagerait (et publierait).
-test("app: checking propagation names the maps and collections it would share", async () => {
+// I3 (revue finale v0.5-F, à valider par Tanguy) + re-revue I-B : l'aperçu est le
+// rapport exact du cœur (dryRun sur le partage proposé, rien n'est écrit) — cartes,
+// datasets et collections, dépendances sautées comprises.
+const dryRunReport = {
+  shared: [
+    { type: "item", id: "m-1", title: "Carte des écoles" },
+    { type: "item", id: "ds-1", title: "Jeu des écoles" },
+    { type: "collection", id: "coll-9", title: "Écoles" },
+  ],
+  skipped: [{ type: "collection", id: "coll-x", reason: "not_shareable" }],
+};
+
+function mockDryRun(seen: { url: string; body: unknown }[]) {
   server.use(
-    http.get("https://core.test/v1/configs/by-item/7", () =>
-      HttpResponse.json({
-        version: 1,
-        config: {
-          kind: "app",
-          dataSources: [{ id: "ds", type: "features", layer: "coll-1" }],
-          layout: {
-            type: "grid",
-            items: [
-              { id: "w", widget: "map", x: 0, y: 0, w: 4, h: 4, props: { mapItemId: "m-1" } },
-            ],
-          },
-        },
-      }),
-    ),
-    http.get("https://core.test/v1/configs/by-item/m-1", () =>
-      HttpResponse.json({
-        version: 1,
-        config: {
-          kind: "map",
-          map: {
-            basemap: { style: "s" },
-            view: { center: [0, 0], zoom: 2 },
-            layers: [
-              { id: "l", title: "L", kind: "vector", visible: true, collectionId: "coll-2" },
-            ],
-          },
-        },
-      }),
-    ),
-    http.get("https://core.test/v1/items/m-1", () =>
-      HttpResponse.json({ ...item, pk: "m-1", resourceType: "map", title: "Carte des écoles" }),
-    ),
-    http.get("https://core.test/v1/collections/:id", ({ params }) =>
-      HttpResponse.json({ id: params.id, title: params.id === "coll-1" ? "Incidents" : "Écoles" }),
-    ),
+    http.post(propagateUrl, async ({ request }) => {
+      if (!new URL(request.url).searchParams.has("dryRun")) return HttpResponse.json(emptyReport);
+      seen.push({ url: request.url, body: await request.json() });
+      return HttpResponse.json(dryRunReport);
+    }),
   );
+}
+
+test("app: checking propagation shows the core's dry-run report before saving", async () => {
+  const seen: { url: string; body: unknown }[] = [];
+  mockDryRun(seen);
   render(
     <Harness>
       <ShareForm item={item} onDone={vi.fn()} />
@@ -533,7 +520,36 @@ test("app: checking propagation names the maps and collections it would share", 
   expect(screen.queryByText("Carte des écoles")).toBeNull();
   await userEvent.click(propagateBox);
   const preview = await screen.findByRole("list", { name: /seront aussi partagés/i });
-  expect(await within(preview).findByText("Carte des écoles")).toBeInTheDocument();
-  expect(await within(preview).findByText("Incidents")).toBeInTheDocument();
-  expect(await within(preview).findByText("Écoles")).toBeInTheDocument();
+  for (const title of ["Carte des écoles", "Jeu des écoles", "Écoles"])
+    expect(await within(preview).findByText(title)).toBeInTheDocument();
+  expect(
+    await screen.findByText(/coll-x non partagé : vous ne pouvez pas le partager/),
+  ).toBeInTheDocument();
+  expect(seen[0]!.url).toContain("dryRun=true");
+  expect(seen[0]!.body).toHaveProperty("groups");
+});
+
+test.each([
+  [[] as string[], false],
+  [["items.publish"], true],
+])("public app: « rendus publics » only with items.publish (%j)", async (privileges, shown) => {
+  mockDryRun([]);
+  server.use(
+    http.get("https://core.test/v1/items/:pk/sharing", () =>
+      HttpResponse.json({ public: true, groups: [] }),
+    ),
+    http.get("https://core.test/v1/me", () =>
+      HttpResponse.json({ id: "u1", username: "alice", tenantId: "t1", privileges }),
+    ),
+  );
+  render(
+    <Harness>
+      <ShareForm item={item} onDone={vi.fn()} />
+    </Harness>,
+  );
+  await userEvent.click(
+    await screen.findByRole("checkbox", { name: /partager aussi les cartes/i }),
+  );
+  const preview = await screen.findByRole("list", { name: /seront aussi partagés/i });
+  expect(preview.getAttribute("aria-label")?.includes("rendus publics")).toBe(shown);
 });

@@ -18,14 +18,22 @@ import {
   useShareLinks,
   useSharing,
   useUserDirectory,
+  useMe,
 } from "../api/hooks";
-import type { Group, Item, PropagationReport, ShareLinkInfo, ShareRole } from "../api/types";
+import type {
+  Group,
+  Item,
+  PropagationReport,
+  Sharing,
+  ShareLinkInfo,
+  ShareRole,
+} from "../api/types";
 import { Button } from "../ui/kit/Button";
 import { ConfirmDialog } from "../ui/kit/ConfirmDialog";
 import { usePanelTrigger } from "../ui/kit/usePanelTrigger";
 import { plural, t, type MessageKey } from "../i18n";
-import { useReferencedCollectionIds, useReferencedMapIds } from "./referencedCollections";
-import { useQueries } from "@tanstack/react-query";
+import { useReferencedCollectionIds } from "./referencedCollections";
+import { useQuery } from "@tanstack/react-query";
 import { useItemClient } from "../api/ItemClientProvider";
 import { LoadingState } from "../ui/kit/LoadingState";
 import { formatDateTime } from "../lib/format";
@@ -446,49 +454,47 @@ function UnsharedSource({
   );
 }
 
-// I3 (revue finale v0.5-F, à valider par Tanguy) : avant confirmation, la
-// propagation nomme les cartes et collections qu'elle partagerait — et rendrait
-// publiques si l'élément l'est (core/app/starter/propagation.py).
-function PropagationPreview({
-  item,
-  collectionIds,
-  isPublic,
-}: {
-  item: Item;
-  collectionIds: string[];
-  isPublic: boolean;
-}) {
+// I3 (revue finale v0.5-F, à valider par Tanguy) + re-revue I-B : avant confirmation,
+// l'aperçu affiche le rapport EXACT du cœur pour le partage proposé (dryRun : même
+// fonction que la vraie propagation, rien n'est écrit) — cartes, datasets, collections.
+function PropagationPreview({ item, proposed }: { item: Item; proposed: Sharing }) {
   const client = useItemClient();
-  const mapIds = useReferencedMapIds(item);
-  const maps = useQueries({
-    queries: mapIds.map((pk) => ({
-      queryKey: ["propagation-preview-item", pk],
-      queryFn: () => client.getItem(pk),
-    })),
+  const canPublish = useMe().data?.privileges.includes("items.publish") === true;
+  const report = useQuery({
+    queryKey: ["propagation-preview", item.pk, proposed],
+    queryFn: () => client.propagateSharing(item.pk, proposed),
   });
-  const collections = useQueries({
-    queries: collectionIds.map((id) => ({
-      queryKey: ["propagation-preview-collection", id],
-      queryFn: () => client.getCollection(id),
-    })),
-  });
-  const names = [
-    ...mapIds.map((pk, i) => ({ key: `map:${pk}`, title: maps[i]?.data?.title ?? pk })),
-    ...collectionIds.map((id, i) => ({
-      key: `collection:${id}`,
-      title: collections[i]?.data?.title ?? id,
-    })),
-  ];
-  if (names.length === 0) return null;
-  const label = t(isPublic ? "share.propagatePreviewPublic" : "share.propagatePreview");
+  if (report.isLoading) return <LoadingState />;
+  if (!report.data) return null;
+  const { shared, skipped } = report.data;
+  // Minor 2 : « rendus publics » seulement si le cœur le fera (items.publish).
+  const label = t(
+    proposed.public && canPublish ? "share.propagatePreviewPublic" : "share.propagatePreview",
+  );
   return (
     <div className="text-xs text-ink-2">
-      <p>{label}</p>
-      <ul aria-label={label} className="list-disc pl-5">
-        {names.map((n) => (
-          <li key={n.key}>{n.title}</li>
-        ))}
-      </ul>
+      {shared.length > 0 && (
+        <>
+          <p>{label}</p>
+          <ul aria-label={label} className="list-disc pl-5">
+            {shared.map((target) => (
+              <li key={`${target.type}:${target.id}`}>{target.title}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      {skipped.length > 0 && (
+        <ul className="list-disc pl-5">
+          {skipped.map((s) => (
+            <li key={`${s.type}:${s.id}:${s.reason}`}>
+              {t("share.propagateSkipped", {
+                title: s.id,
+                reason: t(SKIP_REASON_KEYS[s.reason] ?? "share.skipNotShareable"),
+              })}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -510,6 +516,9 @@ export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) 
   const [roles, setRoles] = useState<Record<string, ShareRole | undefined>>({});
   const [newGroupName, setNewGroupName] = useState("");
   const referencedCollections = useReferencedCollectionIds(item);
+  const selectedGroups = Object.entries(roles)
+    .filter(([, role]) => role)
+    .map(([groupId, role]) => ({ groupId, role: role as ShareRole }));
 
   useEffect(() => {
     if (!sharingQuery.data) return;
@@ -524,11 +533,8 @@ export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) 
   async function submit() {
     setSharing.reset();
     propagateSharing.reset();
-    const groups = Object.entries(roles)
-      .filter(([, role]) => role)
-      .map(([groupId, role]) => ({ groupId, role: role as ShareRole }));
     try {
-      await setSharing.mutateAsync({ public: isPublic, groups });
+      await setSharing.mutateAsync({ public: isPublic, groups: selectedGroups });
       if (showPropagate && propagate) {
         const result = await propagateSharing.mutateAsync();
         if (result.skipped.length > 0) {
@@ -679,8 +685,7 @@ export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) 
           {showPropagate && propagate && (
             <PropagationPreview
               item={item}
-              collectionIds={referencedCollections}
-              isPublic={isPublic}
+              proposed={{ public: isPublic, groups: selectedGroups }}
             />
           )}
 

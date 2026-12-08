@@ -1318,7 +1318,7 @@ export interface ItemClient {
     body: { title: string; withSample: boolean; slug?: string },
   ): Promise<CreatedItemRef>;
   deriveDashboard(mapPk: string, body: { title?: string }): Promise<CreatedItemRef>;
-  propagateSharing(pk: string): Promise<PropagationReport>;
+  propagateSharing(pk: string, preview?: Sharing): Promise<PropagationReport>;
   // ARC-26/30 : `entityId` = fiche d'une entité, `atlas` = une page par entité.
   createExport(
     itemId: string,
