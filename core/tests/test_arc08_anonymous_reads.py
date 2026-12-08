@@ -35,6 +35,9 @@ class _S3:
 
         return {"Body": _B()}
 
+    def generate_presigned_url(self, op, Params, ExpiresIn):  # noqa: N803
+        return f"https://s3.test/{Params['Key']}"
+
 
 @pytest.fixture()
 def env(core_db, monkeypatch, httpserver: HTTPServer):
@@ -199,3 +202,24 @@ def test_anonymous_raster_of_published_item_is_served_but_merely_public_is_404(e
     client, ids = env
     assert client.get(f"/v1/raster/{ids['pub']}").status_code == 200
     assert client.get(f"/v1/raster/{ids['pubonly']}").status_code == 404
+
+
+def test_anonymous_raster_cog_of_published_item_redirects_but_merely_public_is_404(env):
+    # Fusion DEPS × couloir I : `GET /v1/raster/{id}/cog` passe par `can_read_item`, l'anonyme ne
+    # télécharge que le COG d'un item publié (jumelle de GET /v1/raster/{id}).
+    client, ids = env
+    r = client.get(f"/v1/raster/{ids['pub']}/cog", follow_redirects=False)
+    assert r.status_code == 307 and r.headers["location"].startswith("https://s3.test/")
+    assert client.get(f"/v1/raster/{ids['pubonly']}/cog", follow_redirects=False).status_code == 404
+
+
+def test_anonymous_stac_rasters_lists_only_published_items(env):
+    # Fusion DEPS × couloir I : la collection STAC `geostudio-rasters` ne liste pas, à l'anonyme, le
+    # raster d'un item `is_public` non publié, et son item direct répond 404.
+    client, ids = env
+    r = client.get("/v1/stac/collections/geostudio-rasters/items")
+    assert r.status_code == 200
+    listed = {f["id"] for f in r.json()["features"]}
+    assert ids["pub"] in listed and ids["pubonly"] not in listed
+    one = client.get(f"/v1/stac/collections/geostudio-rasters/items/{ids['pubonly']}")
+    assert one.status_code == 404

@@ -388,7 +388,8 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 
 ### Security
 
-- **Anonymous read leaks closed** (DEPS): a map with `is_public` set but not published, a raster, a terrain3d,
+- **Anonymous read leaks closed** (DEPS): a map with `is_public` set but not published, a raster (its info, its
+  COG download `GET /v1/raster/{id}/cog` and its listing in the STAC collection `geostudio-rasters`), a terrain3d,
   a tileset3d and a map icon were readable by anonymous visitors.
 - Revoked the test `age` key whose private part is readable in the public git history
   (`backup.sh` refuses its recipient; see `SECURITY.md`). gitleaks now scans the full history.
