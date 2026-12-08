@@ -42,8 +42,6 @@ export async function uploadAttachment(
   });
 }
 
-export const fieldInputCls = "h-9 rounded-md border border-rule px-2 text-sm";
-
 export function AttachmentFieldInput({
   collectionId,
   fid,
@@ -272,7 +270,6 @@ export function FieldInput({
       <NativeSelect
         id={fieldId}
         aria-label={field.label}
-        className={fieldInputCls}
         value={value === undefined || value === null ? "" : String(value)}
         onChange={(e) =>
           onChange(options.find((o) => String(o.value) === e.target.value)?.value ?? undefined)
@@ -309,7 +306,6 @@ export function FieldInput({
         id={fieldId}
         type="number"
         aria-label={field.label}
-        className={fieldInputCls}
         value={value === undefined ? "" : String(value)}
         onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))}
         onBlur={onBlur}
@@ -324,7 +320,6 @@ export function FieldInput({
         id={fieldId}
         type="date"
         aria-label={field.label}
-        className={fieldInputCls}
         value={String(value ?? "")}
         onChange={(e) => onChange(e.target.value)}
         onBlur={onBlur}
@@ -339,7 +334,6 @@ export function FieldInput({
         id={fieldId}
         type="datetime-local"
         aria-label={field.label}
-        className={fieldInputCls}
         value={String(value ?? "")}
         onChange={(e) => onChange(e.target.value)}
         onBlur={onBlur}
@@ -353,7 +347,6 @@ export function FieldInput({
       <NativeSelect
         id={fieldId}
         aria-label={field.label}
-        className={fieldInputCls}
         value={String(value ?? "")}
         onChange={(e) => onChange(e.target.value)}
         onBlur={onBlur}
@@ -374,7 +367,6 @@ export function FieldInput({
       id={fieldId}
       type="text"
       aria-label={field.label}
-      className={fieldInputCls}
       value={String(value ?? "")}
       onChange={(e) => onChange(e.target.value)}
       onBlur={onBlur}
