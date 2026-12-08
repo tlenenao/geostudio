@@ -24,12 +24,17 @@ const STATE = {
 };
 
 let posted: unknown[];
+// Sous jsdom l'origine est http://localhost ; l'iframe sandbox réelle a une origine opaque.
+function runBridge(origin = "null") {
+  vi.spyOn(window, "origin", "get").mockReturnValue(origin);
+  new Function(BRIDGE)();
+}
 beforeEach(() => {
   posted = [];
   vi.spyOn(window, "postMessage").mockImplementation((m: unknown) => void posted.push(m));
   document.head.innerHTML = "";
   document.body.innerHTML = "";
-  new Function(BRIDGE)();
+  runBridge();
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -118,4 +123,26 @@ test("la CSP de la sandbox interdit tout appel réseau non déclaré", () => {
   expect(csp).toContain("script-src https://ext.example.org");
   expect(csp).toContain("connect-src 'none'");
   expect(csp).toContain("img-src data: blob: https://img.example.org");
+});
+
+test("hors origine opaque (frame encadrée sans sandbox), le pont ne s'exécute pas", () => {
+  posted = [];
+  runBridge("http://localhost:3000");
+  expect(posted).toEqual([]);
+});
+
+test("un init ou un state mal formé est refusé par une erreur, sans lever", () => {
+  fromParent({ gs: 1, type: "state", state: "pas un objet" });
+  fromParent({ gs: 1, type: "init", manifest: { ...MANIFEST, events: "x" }, state: STATE });
+  fromParent({
+    gs: 1,
+    type: "init",
+    manifest: { ...MANIFEST, moduleUrl: "pas une url" },
+    state: STATE,
+  });
+  fromParent({ gs: 1, type: "init", manifest: MANIFEST, state: null });
+  expect(document.head.querySelector("script[type=module]")).toBeNull();
+  // Les ponts des tests précédents écoutent encore window : on vérifie la nature, pas le nombre.
+  expect(posted).toContainEqual({ gs: 1, type: "error", message: "malformed state message" });
+  expect(posted).toContainEqual({ gs: 1, type: "error", message: "malformed init message" });
 });

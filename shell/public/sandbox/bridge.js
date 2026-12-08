@@ -4,6 +4,9 @@
 // parent. Protocole : shell/src/builder/sandbox/protocol.ts (SANDBOX_PROTOCOL = 1).
 (function () {
   "use strict";
+  // Refus d'exécution hors origine opaque : frame.html encadré sans attribut `sandbox` (ou ouvert
+  // directement) ferait tourner le module d'extension sur l'origine du shell.
+  if (window.origin !== "null") return;
   var PROTOCOL = 1;
   var parentWin = window.parent;
   var manifest = null;
@@ -94,15 +97,55 @@
       send({ type: "error", message: "module failed to load or failed its integrity check" });
     };
     document.head.appendChild(script);
-    customElements.whenDefined(m.tag).then(mount);
+    customElements
+      .whenDefined(m.tag)
+      .then(mount)
+      .catch(function () {
+        send({ type: "error", message: "extension element failed to mount" });
+      });
+  }
+
+  var isObject = function (v) {
+    return typeof v === "object" && v !== null && !Array.isArray(v);
+  };
+  var isStringList = function (v) {
+    return (
+      Array.isArray(v) &&
+      v.every(function (s) {
+        return typeof s === "string";
+      })
+    );
+  };
+  function validManifest(m) {
+    if (!isObject(m) || typeof m.moduleUrl !== "string" || typeof m.tag !== "string") return false;
+    if (m.integrity !== null && typeof m.integrity !== "string") return false;
+    var lists = ["events", "actions", "connectHosts", "imgHosts"].every(function (k) {
+      return isStringList(m[k]);
+    });
+    if (!lists) return false;
+    try {
+      new URL(m.moduleUrl);
+    } catch {
+      return false;
+    }
+    return true;
   }
 
   window.addEventListener("message", function (e) {
     if (e.source !== parentWin) return;
     var d = e.data;
     if (!d || d.gs !== PROTOCOL) return;
-    if (d.type === "init" && !manifest) init(d.manifest, d.state);
-    else if (d.type === "state") {
+    if (d.type === "init" && !manifest) {
+      if (!validManifest(d.manifest) || !isObject(d.state)) {
+        send({ type: "error", message: "malformed init message" });
+        return;
+      }
+      init(d.manifest, d.state);
+    } else if (d.type === "state") {
+      if (!isObject(d.state)) {
+        send({ type: "error", message: "malformed state message" });
+        return;
+      }
       if (el) applyState(d.state);
       else pending = d.state;
     } else if (d.type === "action" && el && (manifest.actions || []).indexOf(d.name) >= 0) {
