@@ -8926,3 +8926,49 @@ commit `202717d1`, puis `3ef60114` (I1), `86cce0d5` (tests shell), `9ae8c1e5` (m
   406 fermées, 21 partielles, 125 ouvertes, 1 observation, 1 autre sur 554. Aucun GAP-nn concerné.
 - **Non fait** : rejeux sur stack réelle (REV-567 : SSE derrière Traefik, CSP `/embed/` sur l'image construite, j08
   nocturne) ; mesure de charge du 500 nginx sur `frame-policy` (REV-569).
+
+## Fusion du couloir L (v0.6-L dette technique et qualité) dans `dev` — 2026-12-08
+
+Fusion `f0e83a0f` (`--no-ff` de `v1/debt` en `5d68c2b9`, 68 commits, `merge-tree` propre, aucun conflit) sur
+`dev` en `c16ac469` (origin/dev...dev = 0/0). Revue finale de branche : prête, 0 Critical / 0 Important ; ses deux
+Minor M-A/M-B étaient déjà corrigés sur la branche (`5d68c2b9`). Le couloir n'ajoute aucune migration (fichiers
+`core/alembic/baseline/` seulement) : `alembic heads` = `0310` seule.
+
+- **Génération** : OpenAPI + types TS régénérés, diff vide ; `gen_reference_docs --check` vert ; inventaire,
+  surface REST, déployabilité, références, workflows CI, catalogue MCP : 356 passés.
+- **Défauts réels trouvés à la fusion, tous déjà rouges sur `v1/debt` seule** (la branche n'avait jamais joué la
+  suite cœur complète ni vitest complet après ses derniers découpages, piège n°6) :
+  - `src/i18n/domains.test.ts` (garde REV-307 b, par fichier) : les 5 modules issus du découpage du widget
+    Formulaire citaient des clés `widgets`/`misc` sans importer le domaine (`c371f063`) ;
+  - `test_cdc_monthly_sweep` : la corbeille à grâce d'une heure garde les originaux jusqu'à `purge_trash`, et le
+    faux S3 du test rangeait `cdc-trash/` sous `cdc/` (jamais listé) ; le test purge après la grâce et vérifie la
+    lecture avant et après (`f9e289e7`) ;
+  - `test_allowlist_matches_shell_builtin_widget_registry` ne lisait que `widgets/*.tsx` : `form/index.ts`
+    absent du registre lu (`cba4e37a`, renvois de commentaires vers `form/formLogic.ts`) ;
+  - `test_security_docs` : 24 preuves de la matrice ASVS pointaient sur l'ancien `main.py` (~800 lignes, 170
+    après `app/bootstrap/`), repointées ligne à ligne vers `bootstrap/{middleware,errors,openapi,wiring}.py`
+    (`cf27984d`).
+- **Portes cœur** : ruff check/format, `mypy --strict` (82 fichiers), cliquet mypy **76** sans régression,
+  lint-imports (2 contrats). pytest en 4 shards (`gs_v1_merge_l_1..4`, `PG_DUMP` sur `gs-v1-test`) : **8045
+  passés**, 70 skipped (helm absent, services réels non configurés), 12 échecs : les 3 réels ci-dessus, et 9
+  d'environnement rejoués verts (banc agentique ×7 hors base `_test` : 12 passés sur `gs_v1_merge_l_test` ;
+  `test_health_floors_hold` et `test_shell_rates_are_relativised_on_the_shell_segment` : `coverage-summary.json`
+  du shell effacé par une relance vitest concurrente, 20 passés une fois la couverture présente). Rejeu des
+  fichiers corrigés : 46 passés. Couverture combinée (4 shards + banc + rejeu) **94,26 %** ; seuil 85 → **92**.
+- **Portes shell** : `node_modules` à jour (pas de `npm ci`) ; lint vert (1 avertissement `Radio.tsx` préexistant,
+  `typecheck:e2e` inclus), format, `node --test` de la CI (29 + 2 + 1). vitest complet **430 fichiers / 3742
+  tests** (un premier passage sous la charge des 4 shards a vu `MapEditorPage` dépasser 5 s ; 3 rejeux isolés
+  verts, puis suite complète verte machine déchargée) : lignes 93,03 / branches 83,74 / fonctions 88,01 /
+  instructions 90,82 ; seuils relevés à 92,5 / 83,2 / 87,5 / 90,3 (`9ae32ef9`). Build, charge initiale **574,8
+  Ko** (seuil 640, marge 65 Ko), 7 budgets par chunk verts. E2E complète `--retries=0` : **357 passés / 8
+  skipped / 0 échec** (6,1 min).
+- **Bilan** : `--check` vert, `--write` sur le `coverage.xml` combiné, `--check-snapshot` vert (355
+  fonctionnalités, médiane 98,7, plancher 96,0) (`06748965`). Aucun GAP-nn concerné.
+- **Divers** : `livre.md` — « `CLAUDE.md` allégé (ce fichier) » corrigé (la ligne vit dans `livre.md`). Backlog
+  recompté inchangé : 409 fermées, 20 partielles, 138 ouvertes, 2 observations, 1 autre sur 570 ; aucune REV de
+  fusion ouverte (défauts corrigés dans la foulée). gitleaks 8.30.1 : `dir` sur `git archive HEAD` (lancé comme
+  la CI, `-w` à la racine pour charger `.gitleaks.toml`) et `git` sur `dev` (5112 commits) : aucune fuite. Tag
+  local `v0.1.0` périmé (`b03901a5`) remplacé par celui d'origin (`a8c354b0`).
+- **Observation** : 4 fichiers `shell/scripts/*.test.mjs` (`check-coverage`, `check-i18n-coverage`,
+  `check-i18n-unused`, `check-raw-colors`) importent `vitest` mais sont exclus de vitest (`scripts/**`) et absents
+  du `node --test` de la CI : ils ne tournent nulle part (préexistant).
