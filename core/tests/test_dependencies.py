@@ -4,13 +4,19 @@ Base PostGIS de test (core_db) ; configs insérées brutes (l'analyse lit le JSO
 
 import json
 import uuid
+from datetime import datetime
 
 import pytest
-from sqlalchemy import event
+from sqlalchemy import event, select
+from sqlalchemy.exc import IntegrityError
 
+from app.audit.models import AuditLog
 from app.collections.models import Collection
 from app.configs.models import Config, ConfigRevision
+from app.configs.repository import get_config_by_item
 from app.db import init_db, make_engine, make_session_factory
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.items.models import Item
 from app.lineage import dependencies
 from app.roles.repository import create_role, ensure_built_in_roles
@@ -149,7 +155,8 @@ def test_unavailable_reference_for_a_missing_collection(world):
         s.commit()
     rep = report(world, "alice", m)
     assert codes(rep) == [("unavailable_reference", m, "disparue")]
-    assert rep["issues"][0]["dependency"] is None and rep["issues"][0]["fix"] is None
+    assert rep["issues"][0]["dependency"] is None
+    assert rep["issues"][0]["fix"]["kind"] == "remove_reference"
 
 
 # Racine (kind, config(ref)) et objet de Carol illisible par alice que `ref` désigne. Les 3 premiers
@@ -504,3 +511,318 @@ def test_never_descends_downstream_through_an_unreadable_dependent(world):
     rep = report(world, "alice", r)
     assert all(n["id"] != y for n in rep["nodes"])
     assert rep["hiddenCount"] == 1
+
+
+BASE = {"basemap": {"style": "/styles/vierge.json"}, "view": {"center": [2.0, 46.0], "zoom": 5}}
+
+
+def valid_map(*layers):
+    return {
+        "kind": "map",
+        "map": {
+            **BASE,
+            "layers": [
+                {"id": f"l{i}", "title": f"Couche {i}", "kind": "vector", "collectionId": c}
+                for i, c in enumerate(layers)
+            ],
+        },
+    }
+
+
+def apply(w, who, root, fix_ids):
+    with w["Session"]() as s:
+        res = dependencies.apply_fixes(s, s.get(User, w[who]), root, fix_ids)
+        s.commit()
+    return res
+
+
+def group_ids(w, item_id):
+    with w["Session"]() as s:
+        return {(sh.group_id, sh.role) for sh in sharing_repo.list_shares(s, item_id=item_id)}
+
+
+def last_audit(w, action):
+    with w["Session"]() as s:
+        return s.scalars(
+            select(AuditLog).where(AuditLog.action == action).order_by(AuditLog.id.desc())
+        ).first()
+
+
+def test_grant_group_adds_viewer_and_never_retracts(world):
+    with world["Session"]() as s:
+        m = item(s, world, "map", "Carte", map_config())
+        g2 = sharing_repo.create_group(
+            s, tenant_id=world["tenant"], name="éditeurs", created_by=world["alice"]
+        )
+        s.add(ItemShare(item_id=m, group_id=g2.id, tenant_id=world["tenant"], role="editor"))
+        a = item(s, world, "app", "App", app_config(m))
+        share_item(s, world, a)
+        s.commit()
+    fix = f"grant:item:{m}:group:{world['group']}"
+    assert apply(world, "alice", a, [fix]) == {"applied": [fix], "skipped": []}
+    assert group_ids(world, m) == {(g2.id, "editor"), (world["group"], "viewer")}
+    assert last_audit(world, "item.share").payload["fixedFrom"] == a
+    assert access(report(world, "alice", a)) == []
+
+
+def test_grant_tenant_on_collection_makes_it_public(world):
+    with world["Session"]() as s:
+        collection(s, world, "parcelles")
+        m = item(s, world, "map", "Carte", map_config("parcelles"), public=True)
+        a = item(s, world, "app", "App", app_config(m), public=True)
+        s.commit()
+    res = apply(world, "alice", a, ["grant:collection:parcelles:tenant"])
+    assert res["applied"] == ["grant:collection:parcelles:tenant"]
+    with world["Session"]() as s:
+        assert s.get(Collection, "parcelles").is_public is True
+    assert last_audit(world, "collection.share").payload["fixedFrom"] == a
+
+
+def test_grant_anonymous_publishes_the_item(world):
+    with world["Session"]() as s:
+        m = item(s, world, "map", "Carte", map_config())
+        a = item(s, world, "app", "App", app_config(m), published=True)
+        s.commit()
+    apply(world, "alice", a, [f"grant:item:{m}:anonymous"])
+    with world["Session"]() as s:
+        assert s.get(Item, m).is_published is True
+    assert last_audit(world, "item.publish").payload == {"fixedFrom": a}
+
+
+def test_forged_and_not_allowed_fix_ids_are_skipped(world):
+    with world["Session"]() as s:
+        theirs = item(s, world, "map", "Carte de Carol", map_config(), owner="carol")
+        a = item(s, world, "app", "App", app_config(theirs), public=True)
+        s.commit()
+    forged = f"grant:item:{theirs}:group:{world['group']}"  # jamais proposé
+    res = apply(world, "alice", a, [forged, forged])
+    assert res == {"applied": [], "skipped": [{"fixId": forged, "reason": "not_offered"}]}
+    assert group_ids(world, theirs) == set()
+
+
+def test_each_fix_runs_in_its_own_savepoint(world, monkeypatch):
+    with world["Session"]() as s:
+        m1 = item(s, world, "map", "Carte 1", map_config())
+        m2 = item(s, world, "map", "Carte 2", map_config())
+        a = item(
+            s,
+            world,
+            "app",
+            "App",
+            {
+                "kind": "app",
+                "layout": {
+                    "type": "grid",
+                    "items": [
+                        {
+                            "id": "w1",
+                            "widget": "map",
+                            "x": 0,
+                            "y": 0,
+                            "w": 1,
+                            "h": 1,
+                            "props": {"mapItemId": m1},
+                        },
+                        {
+                            "id": "w2",
+                            "widget": "map",
+                            "x": 1,
+                            "y": 0,
+                            "w": 1,
+                            "h": 1,
+                            "props": {"mapItemId": m2},
+                        },
+                    ],
+                },
+            },
+        )
+        share_item(s, world, a)
+        s.commit()
+    real = dependencies.set_sharing_service
+
+    def flaky(session, *, item_id, **kw):
+        real(session, item_id=item_id, **kw)
+        if item_id == m2:  # échec APRÈS écriture : le savepoint doit l'annuler
+            raise ApiError(409, ErrorCode.NOT_FOUND, "boom")
+
+    monkeypatch.setattr(dependencies, "set_sharing_service", flaky)
+    f1, f2 = (f"grant:item:{m}:group:{world['group']}" for m in (m1, m2))
+    assert apply(world, "alice", a, [f1, f2]) == {
+        "applied": [f1],
+        "skipped": [{"fixId": f2, "reason": "rejected"}],
+    }
+    assert group_ids(world, m1) == {(world["group"], "viewer")}
+    assert group_ids(world, m2) == set()
+
+
+def test_remove_unavailable_layer_from_a_map(world):
+    with world["Session"]() as s:
+        collection(s, world, "parcelles")
+        m = item(s, world, "map", "Carte", valid_map("disparue", "parcelles"))
+        s.commit()
+    issue = report(world, "alice", m)["issues"][0]
+    assert issue["fix"] == {
+        "id": f"unref:{m}:disparue",
+        "kind": "remove_reference",
+        "broader": False,
+        "allowed": True,
+        "reason": None,
+    }
+    assert apply(world, "alice", m, [f"unref:{m}:disparue"])["applied"] == [f"unref:{m}:disparue"]
+    with world["Session"]() as s:
+        cfg = get_config_by_item(s, m)
+    assert cfg.version == 2 and [ly.collectionId for ly in cfg.config.map.layers] == ["parcelles"]
+    assert last_audit(world, "config.update").payload == {"fixedFrom": m, "removedRef": "disparue"}
+    assert report(world, "alice", m)["issues"] == []
+
+
+def test_remove_unreadable_map_reference_from_an_app_widget(world):
+    with world["Session"]() as s:
+        theirs = item(s, world, "map", "Carte de Carol", valid_map(), owner="carol")
+        a = item(s, world, "app", "App", app_config(theirs))
+        s.commit()
+    fix = f"unref:{a}:{theirs}"
+    assert apply(world, "alice", a, [fix])["applied"] == [fix]
+    with world["Session"]() as s:
+        layout = get_config_by_item(s, a).config.layout
+    assert "mapItemId" not in layout.items[0].props
+
+
+def test_remove_fix_needs_write_and_is_absent_for_data_sources(world):
+    with world["Session"]() as s:
+        m = item(s, world, "map", "Carte", valid_map("disparue"), public=True)
+        a = item(
+            s,
+            world,
+            "app",
+            "App",
+            {
+                "kind": "app",
+                "layout": {"type": "grid", "items": []},
+                "dataSources": [
+                    {
+                        "id": "d",
+                        "type": "features",
+                        "service": "core",
+                        "layer": "x",
+                        "datasetId": "gone",
+                    }
+                ],
+            },
+        )
+        s.commit()
+    assert report(world, "bob", m)["issues"][0]["fix"]["reason"] == "write_required"
+    assert [i["fix"] for i in report(world, "alice", a)["issues"]] == [None]
+    # propriétaire mais sans maps.manage (Lecteur) : save_config_by_item le refuserait
+    with world["Session"]() as s:
+        own = item(s, world, "map", "Carte de Bob", valid_map("disparue"), owner="bob")
+        s.commit()
+    assert report(world, "bob", own)["issues"][0]["fix"]["reason"] == "write_required"
+
+
+@pytest.mark.parametrize("breakage", ["validation", "integrity"])
+def test_non_api_errors_reject_one_fix_and_keep_the_others(world, monkeypatch, breakage):
+    """Une config stockée antérieure au schéma strict (ValidationError) ou une course d'écriture
+    (IntegrityError) rejette CE correctif, sans 500 ni perte des correctifs déjà appliqués."""
+    with world["Session"]() as s:
+        m = item(s, world, "map", "Carte", map_config())
+        a = item(
+            s,
+            world,
+            "app",
+            "App",
+            {
+                "kind": "app",
+                "layout": {
+                    "type": "grid",
+                    "items": [
+                        {
+                            "id": "w1",
+                            "widget": "map",
+                            "x": 0,
+                            "y": 0,
+                            "w": 1,
+                            "h": 1,
+                            "props": {"mapItemId": m},
+                        },
+                        {
+                            "id": "w2",
+                            "widget": "map",
+                            "x": 1,
+                            "y": 0,
+                            "w": 1,
+                            "h": 1,
+                            "props": {"mapItemId": "disparue"},
+                        },
+                    ],
+                },
+            },
+        )
+        share_item(s, world, a)
+        s.commit()
+    if breakage == "validation":
+        monkeypatch.setattr(
+            dependencies, "_strip", lambda kind, data, ref: {"kind": "app", "layout": "x"}
+        )
+    else:
+
+        def boom(*args, **kwargs):
+            raise IntegrityError("UPDATE configs", {}, Exception("course"))
+
+        monkeypatch.setattr(dependencies, "save_config_by_item", boom)
+    grant, unref = f"grant:item:{m}:group:{world['group']}", f"unref:{a}:disparue"
+    assert apply(world, "alice", a, [grant, unref]) == {
+        "applied": [grant],
+        "skipped": [{"fixId": unref, "reason": "rejected"}],
+    }
+    assert group_ids(world, m) == {(world["group"], "viewer")}
+
+
+def test_broader_fix_is_skipped_unless_explicitly_allowed(world):
+    with world["Session"]() as s:
+        collection(s, world, "parcelles")
+        m = item(s, world, "map", "Carte", map_config("parcelles"), public=True)
+        s.commit()
+    fix = "grant:collection:parcelles:tenant"
+    with world["Session"]() as s:
+        res = dependencies.apply_fixes(
+            s, s.get(User, world["alice"]), m, [fix], allow_broader=False
+        )
+        s.commit()
+    assert res == {"applied": [], "skipped": [{"fixId": fix, "reason": "broader_not_allowed"}]}
+    with world["Session"]() as s:
+        assert s.get(Collection, "parcelles").is_public is False
+
+
+def test_collection_grant_keeps_existing_shares_and_their_expiry(world):
+    """set_collection_sharing_service remplace la liste entière : le correctif repasse les
+    partages existants (échéance comprise) plus l'ajout, jamais de retrait (suivi revue t4)."""
+    expiry = datetime(2099, 1, 1)
+    with world["Session"]() as s:
+        collection(s, world, "parcelles")
+        g2 = sharing_repo.create_group(
+            s, tenant_id=world["tenant"], name="autres", created_by=world["alice"]
+        )
+        s.add(
+            CollectionShare(
+                collection_id="parcelles",
+                group_id=g2.id,
+                tenant_id=world["tenant"],
+                role="editor",
+                expires_at=expiry,
+            )
+        )
+        m = item(s, world, "map", "Carte", map_config("parcelles"))
+        share_item(s, world, m)
+        s.commit()
+    fix = f"grant:collection:parcelles:group:{world['group']}"
+    assert apply(world, "alice", m, [fix]) == {"applied": [fix], "skipped": []}
+    with world["Session"]() as s:
+        rows = s.scalars(
+            select(CollectionShare).where(CollectionShare.collection_id == "parcelles")
+        ).all()
+        assert {(r.group_id, r.role, r.expires_at) for r in rows} == {
+            (g2.id, "editor", expiry),
+            (world["group"], "viewer", None),
+        }
+        assert s.get(Collection, "parcelles").is_public is False

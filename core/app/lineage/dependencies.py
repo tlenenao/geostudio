@@ -12,13 +12,36 @@ Règles (spec 2026-12-07-v06-m-moteur-dependances-design.md § 4-7) :
   rapportée par son seul id brut (déjà présent dans une config lisible) ;
 - les audiences de la racine ne sont calculées que si l'acteur peut en gérer le partage."""
 
+import copy
 from typing import Any
 
-from sqlalchemy import select
+from pydantic import ValidationError
+from sqlalchemy import and_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.collections import repository as collections_repo
+from app.collections.sharing import set_collection_sharing_service
+from app.configs import repository as configs_repo
+from app.configs.document_validation import widget_nodes
+from app.configs.map_widgets import map_item_ids
+from app.configs.models import Config, ConfigRevision
+from app.configs.routes import save_config_by_item
+from app.configs.schemas import BuilderConfig
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.items import repository as items_repo
-from app.lineage.service import Graph, NodeKey, _node, _walk, build_graph, visible_nodes
+from app.items.schemas import ItemUpdatePatch
+from app.items.service import get_sharing_service, set_sharing_service, update_item_service
+from app.lineage.service import (
+    Graph,
+    NodeKey,
+    _node,
+    _walk,
+    build_graph,
+    extract_refs,
+    visible_nodes,
+)
 from app.roles.guards import has_privilege
 from app.roles.kind_registry import privilege_for_kind
 from app.roles.privileges import Privilege
@@ -26,6 +49,7 @@ from app.sharing import repository as sharing_repo
 from app.sharing.authorization import can, decide
 from app.sharing.models import CollectionShare, ItemShare, share_active
 from app.sharing.repository import roles_for_collections, roles_for_items
+from app.sharing.schemas import GroupShare, Sharing
 from app.users.models import User
 
 RENDER_CONSUMERS = frozenset({"app", "dashboard", "site", "map", "dataset", "bookmark"})
@@ -278,6 +302,97 @@ def _missing_access(
     ]
 
 
+_REMOVE_CONSUMERS = ("map", "app", "dashboard", "site")
+
+
+def _removable(kind: str, data: dict[str, Any], ref: str) -> bool:
+    """Les 2 seuls cas retirés automatiquement (spec § 6) : couche de carte, `mapItemId` d'un
+    widget carte (le widget retombe alors sur la vue par défaut, comportement D13)."""
+    if kind == "map":
+        layers = (data.get("map") or {}).get("layers") or []
+        return any(ref in extract_refs(layer) for layer in layers)
+    if kind in ("app", "dashboard", "site"):
+        return ref in map_item_ids(data)
+    return False
+
+
+def _strip(kind: str, data: dict[str, Any], ref: str) -> dict[str, Any]:
+    out = copy.deepcopy(data)
+    if kind == "map":
+        out["map"]["layers"] = [ly for ly in out["map"]["layers"] if ref not in extract_refs(ly)]
+        return out
+    for node in widget_nodes(out):
+        props = node.get("props") or {}
+        if node.get("widget") == "map" and props.get("mapItemId") == ref:
+            props.pop("mapItemId")
+    return out
+
+
+def _writable(session: Session, user: User, graph: Graph, item_ids: list[str]) -> set[str]:
+    """write (decide) ET privilège du kind : les gardes de save_config_by_item
+    (`_require_privilege_for_kind`)."""
+    roles = roles_for_items(session, tenant_id=user.tenant_id, user_id=user.id, item_ids=item_ids)
+    kinds_ok = _kinds_held(session, user, {graph.kinds[("item", i)] for i in item_ids})
+    out: set[str] = set()
+    for iid in item_ids:
+        owner, public, published = graph.flags[("item", iid)]
+        if graph.kinds[("item", iid)] in kinds_ok and decide(
+            action="write",
+            kind="item",
+            is_owner=owner == user.id,
+            is_public=public,
+            is_published=published,
+            roles=roles.get(iid, frozenset()),
+            actor_is_admin=False,
+        ):
+            out.add(iid)
+    return out
+
+
+def _attach_remove_fixes(
+    session: Session, user: User, graph: Graph, issues: list[dict[str, Any]]
+) -> None:
+    """Propose `remove_reference` sur les C4 retirables (une requête de configs, une de rôles)."""
+    consumers = sorted(
+        {
+            i["consumer"]["id"]
+            for i in issues
+            if i["code"] == "unavailable_reference"
+            and graph.kinds.get(("item", i["consumer"]["id"])) in _REMOVE_CONSUMERS
+        }
+    )
+    if not consumers:
+        return
+    data: dict[str, dict[str, Any]] = {
+        iid: cfg
+        for iid, cfg in session.execute(
+            select(Config.item_id, ConfigRevision.data)
+            .join(
+                ConfigRevision,
+                and_(
+                    ConfigRevision.config_id == Config.id,
+                    ConfigRevision.version == Config.current_version,
+                ),
+            )
+            .where(Config.tenant_id == user.tenant_id, Config.item_id.in_(consumers))
+        )
+    }
+    writable = _writable(session, user, graph, consumers)
+    for issue in issues:
+        cid = issue["consumer"]["id"]
+        if issue["code"] != "unavailable_reference" or cid not in data:
+            continue
+        if not _removable(graph.kinds[("item", cid)], data[cid], issue["ref"]):
+            continue
+        issue["fix"] = {
+            "id": f"unref:{cid}:{issue['ref']}",
+            "kind": "remove_reference",
+            "broader": False,
+            "allowed": cid in writable,
+            "reason": None if cid in writable else "write_required",
+        }
+
+
 def dependency_report(
     session: Session, user: User, root: NodeKey, *, graph: Graph | None = None
 ) -> dict[str, Any]:
@@ -302,6 +417,7 @@ def dependency_report(
     audiences = _audiences(session, user, root[1]) if root[0] == "item" else None
     issues = _missing_access(session, user, graph, via, audiences) if audiences else []
     issues += _unavailable(graph, visited, readable)
+    _attach_remove_fixes(session, user, graph, issues)
     return {
         "target": _node(graph, root),
         "nodes": [_node(graph, k, direction=d) for k, d in nodes.items()],
@@ -314,3 +430,127 @@ def dependency_report(
         "truncated": truncated,
         "issues": issues,
     }
+
+
+def _apply_grant(
+    session: Session, user: User, root_id: str, issue: dict[str, Any], actor_kind: str
+) -> None:
+    dep, audience = issue["dependency"], issue["audience"]
+    payload: dict[str, object] = {"fixedFrom": root_id}
+    group = audience["type"] == "group"
+    viewer = [GroupShare(groupId=audience["id"], role="viewer")] if group else []
+    if dep["type"] == "item":
+        if audience["type"] == "anonymous":
+            update_item_service(
+                session,
+                item_id=dep["id"],
+                user=user,
+                patch=ItemUpdatePatch(isPublished=True),
+                actor_kind=actor_kind,
+                extra_payload=payload,
+            )
+            return
+        current = get_sharing_service(session, item_id=dep["id"], user=user)
+        set_sharing_service(
+            session,
+            item_id=dep["id"],
+            user=user,
+            sharing=Sharing(
+                public=current.public or audience["type"] == "tenant",
+                groups=[*current.groups, *viewer],
+            ),
+            actor_kind=actor_kind,
+            extra_payload=payload,
+        )
+        return
+    col = collections_repo.get_collection(
+        session, tenant_id=user.tenant_id, collection_id=dep["id"]
+    )
+    if col is None:
+        raise ApiError(404, ErrorCode.NOT_FOUND, "not found")
+    existing = collections_repo.get_collection_sharing(
+        session, tenant_id=user.tenant_id, collection_id=col.id
+    )
+    set_collection_sharing_service(
+        session,
+        user=user,
+        col=col,
+        sharing=Sharing(
+            public=col.is_public or audience["type"] != "group",
+            groups=[
+                *(
+                    GroupShare.model_validate(
+                        {"groupId": s.group_id, "role": s.role, "expiresAt": s.expires_at}
+                    )
+                    for s in existing
+                ),
+                *viewer,
+            ],
+        ),
+        actor_kind=actor_kind,
+        extra_payload=payload,
+    )
+
+
+def _apply_remove(
+    session: Session, user: User, root_id: str, issue: dict[str, Any], actor_kind: str
+) -> None:
+    cid, ref = issue["consumer"]["id"], issue["ref"]
+    record = configs_repo.get_config_by_item(session, cid)
+    if record is None:
+        raise ApiError(404, ErrorCode.NOT_FOUND, "not found")
+    raw = record.config.model_dump(mode="json", by_alias=True)
+    save_config_by_item(
+        session,
+        user=user,
+        item_id=cid,
+        config=BuilderConfig.model_validate(_strip(record.kind, raw, ref)),
+        if_match=f'"{record.version}"',
+        actor_kind=actor_kind,
+        extra_payload={"fixedFrom": root_id, "removedRef": ref},
+    )
+
+
+def apply_fixes(
+    session: Session,
+    user: User,
+    root_id: str,
+    fix_ids: list[str],
+    *,
+    actor_kind: str = "user",
+    graph: Graph | None = None,
+    allow_broader: bool = True,
+) -> dict[str, Any]:
+    """Applique les correctifs ENCORE proposés à l'acteur (l'analyse est recalculée : un id forgé
+    ou périmé est `not_offered`). Un savepoint par correctif ; chaque écriture passe par le service
+    de sa route (mêmes gardes, audit + `fixedFrom`). Jamais de retrait de partage.
+    `allow_broader=False` (MCP sans `allowBroader`) saute les correctifs `broader`."""
+    rep = dependency_report(session, user, ("item", root_id), graph=graph)
+    offered = {i["fix"]["id"]: i for i in rep["issues"] if i["fix"] is not None}
+    applied: list[str] = []
+    skipped: list[dict[str, str]] = []
+    for fix_id in dict.fromkeys(fix_ids):
+        issue = offered.get(fix_id)
+        if issue is None:
+            skipped.append({"fixId": fix_id, "reason": "not_offered"})
+            continue
+        if not issue["fix"]["allowed"]:
+            skipped.append({"fixId": fix_id, "reason": issue["fix"]["reason"]})
+            continue
+        if issue["fix"]["broader"] and not allow_broader:
+            skipped.append({"fixId": fix_id, "reason": "broader_not_allowed"})
+            continue
+        try:
+            with session.begin_nested():
+                if issue["fix"]["kind"] == "grant":
+                    _apply_grant(session, user, root_id, issue, actor_kind)
+                else:
+                    _apply_remove(session, user, root_id, issue, actor_kind)
+        except (ApiError, ValidationError, IntegrityError):
+            # ValidationError : config stockée antérieure au schéma strict (« stricte à l'écriture
+            # seulement ») ; IntegrityError : course d'écriture. Le savepoint annule CE correctif,
+            # les autres restent appliqués (jamais de 500 qui défait tout le lot).
+            skipped.append({"fixId": fix_id, "reason": "rejected"})
+            continue
+        applied.append(fix_id)
+    return {"applied": applied, "skipped": skipped}
