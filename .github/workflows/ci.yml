@@ -605,9 +605,10 @@ jobs:
 
   # Feuille de route 1.0 § 3 : pendant le gel (.github/release-freeze.json présent),
   # correctifs seulement, aucune migration, 0 rupture contre la 1.0-rc. Sans le fichier : no-op.
-  # Plage jugée toujours <commit qui a ajouté le fichier de gel>..HEAD, sur push dev/main comme sur
-  # la PR dev -> main (pas de reprise du verdict push : un feat suivi d'un fix ne s'absout pas).
-  # Sur PR, la tête jugée est le sha de la branche (pas le commit de fusion éphémère).
+  # Plancher calculé depuis la tête jugée (check_freeze.floor) : la lignée dev depuis le gel est
+  # jugée à l'identique sur push dev, push main (1re promotion comprise) et PR dev -> main (pas de
+  # reprise du verdict push : un feat suivi d'un fix ne s'absout pas). Sur PR, la tête jugée est
+  # le sha de la branche, pas la ref de fusion éphémère. release.yml rejuge la plage au tag majeur.
   release-freeze:
     runs-on: ubuntu-latest
     timeout-minutes: 5
