@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
-import { mockCore, mockMe, ANALYST_ME } from "./mocks";
+import { mockCore, mockCopilotTurn, mockMe, ANALYST_ME } from "./mocks";
 
 test("copilot on SQL Lab: generated SQL is inserted as a draft, never auto-executed", async ({
   page,
@@ -23,14 +23,10 @@ test("copilot on SQL Lab: generated SQL is inserted as a draft, never auto-execu
       json: { columns: ["titre"], rows: [["Nid de poule"]], truncated: false },
     });
   });
-  await page.route("https://core.test/v1/copilot/turn", async (route) => {
-    await route.fulfill({
-      json: {
-        reply: "Voici un brouillon.",
-        clientOps: [{ op: "applySqlDraft", args: { sql: "SELECT titre FROM incidents" } }],
-      },
-    });
-  });
+  await mockCopilotTurn(page, () => ({
+    reply: "Voici un brouillon.",
+    clientOps: [{ op: "applySqlDraft", args: { sql: "SELECT titre FROM incidents" } }],
+  }));
 
   await page.goto("/analytics/sql");
 

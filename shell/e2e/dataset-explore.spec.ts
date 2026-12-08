@@ -5,7 +5,7 @@ import { mockCore } from "./mocks";
 // REV-117 : bouton « Explorer » de la fiche publique d'un jeu de données.
 test("explorer une collection publique : profil des colonnes en un clic", async ({ page }) => {
   await mockCore(page);
-  await page.route("**/collections/parcs/profile", async (route) => {
+  await page.route("https://core.test/**/collections/parcs/profile", async (route) => {
     await route.fulfill({
       json: {
         rowCount: 2,

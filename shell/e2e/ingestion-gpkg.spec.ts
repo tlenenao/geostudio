@@ -3,7 +3,7 @@ import { mockCore } from "./mocks";
 
 async function mockGpkgIngestionFlow(page: Page) {
   let jobPolls = 0;
-  await page.route("**/uploads/presign", async (route) => {
+  await page.route("https://core.test/**/uploads/presign", async (route) => {
     await route.fulfill({
       json: { uploadUrl: "https://minio.test/upload-gpkg", key: "t/abc-multi.gpkg" },
     });
@@ -11,7 +11,7 @@ async function mockGpkgIngestionFlow(page: Page) {
   await page.route("https://minio.test/upload-gpkg", async (route) => {
     await route.fulfill({ status: 200, body: "" });
   });
-  await page.route("**/uploads/inspect", async (route) => {
+  await page.route("https://core.test/**/uploads/inspect", async (route) => {
     await route.fulfill({
       json: {
         layers: [
@@ -21,11 +21,11 @@ async function mockGpkgIngestionFlow(page: Page) {
       },
     });
   });
-  await page.route("**/uploads", async (route) => {
+  await page.route("https://core.test/**/uploads", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     await route.fulfill({ json: { jobId: "job-gpkg" } });
   });
-  await page.route("**/uploads/job-gpkg", async (route) => {
+  await page.route("https://core.test/**/uploads/job-gpkg", async (route) => {
     jobPolls += 1;
     if (jobPolls < 2) {
       await route.fulfill({
@@ -52,7 +52,7 @@ async function mockGpkgIngestionFlow(page: Page) {
       },
     });
   });
-  await page.route("**/configs/by-item/**", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/**", async (route) => {
     if (!route.request().url().endsWith("/88") || route.request().method() !== "GET") {
       return route.fallback();
     }

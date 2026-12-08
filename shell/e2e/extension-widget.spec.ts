@@ -17,7 +17,7 @@ test("un widget d'extension chargé dynamiquement par URL se pose dans le builde
   page,
 }) => {
   await mockCore(page);
-  await page.route("**/extensions*", async (route) => {
+  await page.route("https://core.test/**/extensions*", async (route) => {
     await route.fulfill({ json: { extensions: [GAUGE_MANIFEST] } });
   });
   await page.goto("/");
@@ -77,7 +77,7 @@ test("désactiver une extension affiche un placeholder au lieu de casser une app
   page,
 }) => {
   await mockCore(page);
-  await page.route("**/extensions*", async (route) => {
+  await page.route("https://core.test/**/extensions*", async (route) => {
     await route.fulfill({ json: { extensions: [GAUGE_MANIFEST] } });
   });
   await page.goto("/");
@@ -90,8 +90,8 @@ test("désactiver une extension affiche un placeholder au lieu de casser une app
   await page.getByRole("button", { name: "Enregistrer" }).click();
 
   // L'admin désactive l'extension : /extensions ne la renvoie plus.
-  await page.unroute("**/extensions*");
-  await page.route("**/extensions*", async (route) => {
+  await page.unroute("https://core.test/**/extensions*");
+  await page.route("https://core.test/**/extensions*", async (route) => {
     await route.fulfill({ json: { extensions: [] } });
   });
 

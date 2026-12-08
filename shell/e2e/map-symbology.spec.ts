@@ -19,7 +19,7 @@ test("author 5 quantile classes on a tiled layer, save, reload, and the rendered
   await mockCore(page);
   // Toute tuile demandée renvoie la même fixture (cf. map-popup.spec.ts) —
   // seul le rendu du canvas nous intéresse ici, pas le contenu des tuiles.
-  await page.route("**/collections/communes/tiles/**", (route) =>
+  await page.route("https://core.test/**/collections/communes/tiles/**", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/vnd.mapbox-vector-tile",
@@ -27,7 +27,7 @@ test("author 5 quantile classes on a tiled layer, save, reload, and the rendered
     }),
   );
 
-  await page.route("**/collections/*/aggregate", async (route) => {
+  await page.route("https://core.test/**/collections/*/aggregate", async (route) => {
     await route.fulfill({
       json: {
         categoryKey: "value",

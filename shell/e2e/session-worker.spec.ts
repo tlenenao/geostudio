@@ -19,21 +19,21 @@ test("t02-008 : un 401 persistant invite à se reconnecter", async ({ page }) =>
 
 test("t02-013 : un import en attente derrière un worker arrêté l'indique", async ({ page }) => {
   await mockCore(page);
-  await page.route("**/health", (route) =>
+  await page.route("https://core.test/**/health", (route) =>
     route.fulfill({
       json: { status: "ok", jobsBacklog: { todo: 1, oldestTodoAgeSeconds: 600 } },
     }),
   );
-  await page.route("**/uploads/presign", (route) =>
+  await page.route("https://core.test/**/uploads/presign", (route) =>
     route.fulfill({ json: { uploadUrl: "https://minio.test/up-w", key: "t/w.geojson" } }),
   );
   await page.route("https://minio.test/up-w", (route) => route.fulfill({ status: 200, body: "" }));
-  await page.route("**/uploads", (route) =>
+  await page.route("https://core.test/**/uploads", (route) =>
     route.request().method() === "POST"
       ? route.fulfill({ json: { jobId: "job-w" } })
       : route.fallback(),
   );
-  await page.route("**/uploads/job-w", (route) =>
+  await page.route("https://core.test/**/uploads/job-w", (route) =>
     route.fulfill({
       json: { status: "pending", errorMessage: null, collectionId: null, itemId: null },
     }),

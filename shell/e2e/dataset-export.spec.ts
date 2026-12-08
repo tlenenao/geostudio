@@ -34,7 +34,7 @@ async function promoteLastSource(page: Page, expectedActiveCount: number) {
 test("exporter un widget table en CSV depuis une app en mode runtime", async ({ page }) => {
   await mockCore(page);
 
-  await page.route("**/collections/analytics/schema", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "analytics",
@@ -44,12 +44,12 @@ test("exporter un widget table en CSV depuis une app en mode runtime", async ({ 
       },
     });
   });
-  await page.route("**/collections/analytics/items*", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/items*", async (route) => {
     await route.fulfill({
       json: { type: "FeatureCollection", features: [{ id: 1, properties: { region: "Nord" } }] },
     });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     await route.fulfill({
       json: {
         id: "cfg-dataset",
@@ -68,7 +68,7 @@ test("exporter un widget table en CSV depuis une app en mode runtime", async ({ 
       },
     });
   });
-  await page.route("**/collections/analytics/export/items*", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/export/items*", async (route) => {
     const url = new URL(route.request().url());
     expect(url.searchParams.get("format")).toBe("csv");
     await route.fulfill({
@@ -107,7 +107,7 @@ test("exporter un widget table en CSV depuis une app en mode runtime", async ({ 
 test("exporter depuis DatasetEditPage en XLSX", async ({ page }) => {
   await mockCore(page);
 
-  await page.route("**/collections", async (route) => {
+  await page.route("https://core.test/**/collections", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     await route.fulfill({
       json: {
@@ -124,7 +124,7 @@ test("exporter depuis DatasetEditPage en XLSX", async ({ page }) => {
       },
     });
   });
-  await page.route("**/collections/villes/schema", async (route) => {
+  await page.route("https://core.test/**/collections/villes/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "villes",
@@ -134,7 +134,7 @@ test("exporter depuis DatasetEditPage en XLSX", async ({ page }) => {
       },
     });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     await route.fulfill({
       json: {
         id: "cfg-dataset",
@@ -163,7 +163,7 @@ test("exporter depuis DatasetEditPage en XLSX", async ({ page }) => {
       },
     });
   });
-  await page.route("**/collections/villes/export/items*", async (route) => {
+  await page.route("https://core.test/**/collections/villes/export/items*", async (route) => {
     const url = new URL(route.request().url());
     expect(url.searchParams.get("format")).toBe("xlsx");
     await route.fulfill({

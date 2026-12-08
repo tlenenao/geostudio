@@ -75,7 +75,7 @@ test.describe("repères et titres de page", () => {
     await openCatalog(page);
     const status = page.getByRole("status").filter({ hasText: /élément/ });
     await expect(status).toHaveCount(1);
-    await page.route("**/items?*", (route) =>
+    await page.route("https://core.test/**/items?*", (route) =>
       route.fulfill({ json: { items: [], total: 0, page: 1, pageSize: 12 } }),
     );
     await page.getByRole("textbox", { name: "Rechercher" }).fill("zzzzzz-introuvable");
