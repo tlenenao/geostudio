@@ -1,7 +1,7 @@
 # GAP-16 — Connecteur entrepôt cloud analytique (Snowflake) + note Redshift (design)
 
 > **Date : 2026-09-06 · Statut : validé (brainstorm tenu avec Tanguy en amont de cette session)**
-> Ferme [`docs/revue/2026-09-04-analyse-gaps.md`](../../revue/2026-09-04-analyse-gaps.md)
+> Ferme [`docs/revue/2026-09-04-analyse-gaps.md`](../../../../revue/2026-09-04-analyse-gaps.md)
 > **GAP-16** : *« Aucun connecteur natif vers un entrepôt cloud analytique
 > (BigQuery, Snowflake, Databricks, Redshift) avec rafraîchissement planifié —
 > GeoStudio ne lit que REST/Postgres (via dlt) et moissonne des catalogues

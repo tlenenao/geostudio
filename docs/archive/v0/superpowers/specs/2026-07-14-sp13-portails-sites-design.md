@@ -1,7 +1,7 @@
 # SP-13 — Portails & Sites : design
 
 > Chantier dédié (arbitrage **A35**, tranché le 2026-07-14 —
-> [gap analysis dataviz/analytics](../../vision/geostudio-dataviz-analytics-gap-analysis.md)
+> [gap analysis dataviz/analytics](../../../../vision/geostudio-dataviz-analytics-gap-analysis.md)
 > §3.9/§7.3/§9.2, validé par Tanguy). S'exécute **après SP-11, avant SP-12/SP-17**
 > (A34) ; son ordre relatif à SP-14 est libre (chantiers mutuellement
 > indépendants). Dépend uniquement de SP-11 au sens large (aucune dépendance

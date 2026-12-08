@@ -2,6 +2,7 @@
 """Feuille de route § 5 / QDC-17 : la documentation d'exécution v0 est archivée et plus aucun
 fichier suivi ne cite son ancien chemin."""
 
+import re
 import runpy
 import subprocess
 from pathlib import Path
@@ -76,3 +77,63 @@ def test_no_tracked_file_cites_an_archived_path():
         ["git", "-C", str(REPO), "grep", "-l", "-F", *args], capture_output=True, text=True
     ).stdout.split()
     assert not found, f"chemins archivés encore cités dans : {found[:20]}"
+    # chemins coupés par un retour à la ligne (commentaire, citation Markdown)
+    wrapped = []
+    for name in subprocess.run(
+        ["git", "-C", str(REPO), "ls-files", "-z"], capture_output=True, text=True
+    ).stdout.split("\0"):
+        if not name or name.startswith("docs/archive/") or name.startswith("shell/node_modules"):
+            continue
+        try:
+            text = (REPO / name).read_text(encoding="utf-8")
+        except (UnicodeDecodeError, FileNotFoundError, IsADirectoryError):
+            continue
+        if _wrapped_citations(patterns, text):
+            wrapped.append(name)
+    assert not wrapped, f"chemins archivés coupés sur deux lignes dans : {wrapped[:20]}"
+
+
+def _wrapped_citations(old, text):
+    """Chemins archivés cités sur plusieurs lignes : on recolle (saut de ligne + préfixe de
+    commentaire ou de citation) avant de chercher."""
+    joined = re.sub(r"\n[ \t]*(?:(?:#|//|>|\*|-|\|)[ \t]*)?", "", text)
+    return [o for o in old if o in joined and o not in text]
+
+
+def test_wrapped_citation_detector_catches_a_line_broken_path():
+    path = SUPER + "specs/2026-09-16-ipc-echange-duckdb-arrow-design.md"
+    broken = path.replace("arrow-", "arrow-\n# ")
+    assert _wrapped_citations([path], f"voir {broken} ici") == [path]
+    assert _wrapped_citations([path], f"voir {path} ici") == []
+
+
+def test_rewrite_links_follows_the_move_two_levels_deeper(tmp_path):
+    _tree(tmp_path, "docs/vision/v.md", SUPER + "specs/a.md", SUPER + "specs/b.md")
+    moves = [
+        (SUPER + "specs/a.md", "docs/archive/v0/superpowers/specs/a.md"),
+        (SUPER + "specs/b.md", "docs/archive/v0/superpowers/specs/b.md"),
+    ]
+    text = '[v](../../vision/v.md#x) [b](b.md) [code]("x") [http](https://e.org/y)'
+    out = A["rewrite_links"](text, moves[0][0], moves[0][1], moves, tmp_path)
+    assert out == '[v](../../../../vision/v.md#x) [b](b.md) [code]("x") [http](https://e.org/y)'
+
+
+def test_no_archived_file_has_a_link_broken_by_the_move():
+    archive = REPO / A["ARCHIVE"]
+    if not archive.exists():
+        return
+    link = re.compile(r"\]\(([^)\s#:]+)(?:#[^)]*)?\)")
+    broken = []
+    for path in archive.rglob("*.md"):
+        folder = path.parent
+        # dossier d'origine : les mêmes sous-chemins sans archive/v0
+        old_folder = REPO / "docs" / folder.relative_to(archive)
+        for target in link.findall(path.read_text(encoding="utf-8")):
+            if target.startswith("/"):
+                continue
+            # cassé par le déplacement : résolvait à l'origine, ne résout plus ici
+            if (old_folder / target).resolve().exists() and not (
+                folder / target
+            ).resolve().exists():
+                broken.append(f"{path.relative_to(REPO)} -> {target}")
+    assert not broken, broken[:20]

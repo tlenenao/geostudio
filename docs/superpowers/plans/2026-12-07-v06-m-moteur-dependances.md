@@ -19,7 +19,7 @@ mêmes fonctions. Le shell passe par `ItemClient` ; `DependenciesPanel` remplace
 **Tech Stack :** FastAPI, SQLAlchemy 2, PostgreSQL/PostGIS (tests `core_db`), FastMCP, React 19,
 TanStack Query, Radix (kit `ui/kit`), Vitest, Playwright + axe-core.
 
-**Spec :** `docs/archive/v0/superpowers/specs/2026-12-07-v06-m-moteur-dependances-design.md` (lire § 5-7 et
+**Spec :** `docs/superpowers/specs/2026-12-07-v06-m-moteur-dependances-design.md` (lire § 5-7 et
 § 10 avant toute tâche).
 
 ## Global Constraints
