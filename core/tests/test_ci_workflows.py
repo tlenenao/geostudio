@@ -169,3 +169,15 @@ def test_ogc_conformance_job_runs_the_script_with_ows_on():
     runs = " ".join(s.get("run", "") for s in job["steps"])
     assert "scripts/ci/ogc-conformance.sh" in runs
     assert not any(s.get("continue-on-error") for s in job["steps"])
+
+
+def test_tiles_bench_runs_weekly_with_the_p4_gate():
+    wf = _load("tiles-bench.yml")
+    on = _on(wf)
+    assert "schedule" in on and "workflow_dispatch" in on
+    assert "pull_request_target" not in on
+    job = wf["jobs"]["bench"]
+    assert job["timeout-minutes"] and wf["permissions"] == {}
+    runs = " ".join(s.get("run", "") for s in job["steps"])
+    assert "scripts/measure_tiles.py" in runs and "--gate" in runs
+    assert "${{" not in runs  # entrées libres jamais réinjectées dans un run:
