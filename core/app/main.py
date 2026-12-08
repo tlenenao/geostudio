@@ -50,6 +50,7 @@ from app.collections import routes as collections_routes
 from app.collections.introspection import TableNotFound, UnsupportedTable
 from app.compliance import routes as compliance_routes
 from app.configs import routes as configs_routes
+from app.configs.document_migrations import UnsupportedSchemaVersion
 from app.configs.widget_props import widget_props_openapi_components
 from app.copilot import admin_routes as copilot_admin_routes
 from app.copilot import routes as copilot_routes
@@ -366,9 +367,13 @@ def create_app() -> FastAPI:
         detail = "; ".join(
             f"{e['field']}: {e['message']}" if e["field"] else e["message"] for e in errors
         )
+        newer = any(
+            isinstance((e.get("ctx") or {}).get("error"), UnsupportedSchemaVersion)
+            for e in exc.errors()
+        )
         return problem(
             422,
-            ErrorCode.VALIDATION_FAILED,
+            ErrorCode.UNSUPPORTED_SCHEMA_VERSION if newer else ErrorCode.VALIDATION_FAILED,
             detail or "validation failed",
             errors=jsonable_encoder(errors),
         )

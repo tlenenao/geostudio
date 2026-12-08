@@ -22,7 +22,11 @@ from app.analytics.aggregate import (
     _validate_p,
 )
 from app.configs.alert_condition import validate_condition_expr
-from app.configs.document_migrations import CURRENT_SCHEMA_VERSION, upgrade_document
+from app.configs.document_migrations import (
+    CURRENT_SCHEMA_VERSION,
+    LEGACY_SCHEMA_VERSION,
+    upgrade_document,
+)
 
 
 def _check_unknown_keys(cls: type[_PydanticBaseModel], data: Any, info: ValidationInfo) -> Any:
@@ -794,9 +798,12 @@ class BuilderConfig(BaseModel):
     # GEO-04 : version du SCHÉMA du document (≠ révision stockée ConfigRead.version / If-Match).
     schemaVersion: int = Field(
         default=CURRENT_SCHEMA_VERSION,
-        ge=CURRENT_SCHEMA_VERSION,
+        ge=LEGACY_SCHEMA_VERSION,
         le=CURRENT_SCHEMA_VERSION,
-        description="Version du schéma du document. Absente = 1 (forme 0.2), migrée par le cœur.",
+        description=(
+            "Version du schéma du document. Absente ou 1 = forme 0.2, migrée par le cœur ; "
+            "plus récente que le serveur : refusée."
+        ),
     )
     # Clé de la 0.2 (toujours 1, jamais lue), retirée par le migrateur 1→2. Déclarée pour que le
     # contrat publié la marque dépréciée au lieu de la faire disparaître (ADR 0030).

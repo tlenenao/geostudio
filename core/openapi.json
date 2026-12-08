@@ -1953,9 +1953,9 @@
           },
           "schemaVersion": {
             "default": 2,
-            "description": "Version du sch\u00e9ma du document. Absente = 1 (forme 0.2), migr\u00e9e par le c\u0153ur.",
+            "description": "Version du sch\u00e9ma du document. Absente ou 1 = forme 0.2, migr\u00e9e par le c\u0153ur ; plus r\u00e9cente que le serveur : refus\u00e9e.",
             "maximum": 2.0,
-            "minimum": 2.0,
+            "minimum": 1.0,
             "title": "Schemaversion",
             "type": "integer"
           },
@@ -4385,6 +4385,7 @@
           "unsupported_content_type",
           "unsupported_media_type",
           "unsupported_parameter_s",
+          "unsupported_schema_version",
           "unsupported_table",
           "update_restricted_by_relation_changing_would_orphan_related_reco",
           "upload_key_already_used",

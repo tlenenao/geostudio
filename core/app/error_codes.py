@@ -417,6 +417,7 @@ class ErrorCode(StrEnum):
     UNKNOWN_TIMEZONE = "unknown_timezone"
     UNSUPPORTED_CONTENT_TYPE = "unsupported_content_type"
     UNSUPPORTED_PARAMETER_S = "unsupported_parameter_s"
+    UNSUPPORTED_SCHEMA_VERSION = "unsupported_schema_version"
     UN_LOT_DE_G_OCODAGE_EST_D_J_EN_COURS_R_ESSAYEZ = (
         "un_lot_de_g_ocodage_est_d_j_en_cours_r_essayez"
     )

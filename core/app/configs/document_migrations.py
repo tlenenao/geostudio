@@ -24,6 +24,16 @@ class SchemaVersionError(ValueError):
     pass
 
 
+class UnsupportedSchemaVersion(SchemaVersionError):
+    """Document plus récent que ce serveur : 422 à l'écriture, 409 à la relecture (ADR 0030)."""
+
+    def __init__(self, version: int) -> None:
+        super().__init__(
+            f"schemaVersion {version} is newer than the supported {CURRENT_SCHEMA_VERSION}"
+        )
+        self.version = version
+
+
 def _v1_to_v2(doc: dict[str, Any]) -> dict[str, Any]:
     # La clé `version` de la 0.2 valait toujours 1 et n'était jamais lue : elle prêtait à
     # confusion avec la révision stockée (`ConfigRead.version`, If-Match).
@@ -40,9 +50,7 @@ def upgrade_document(data: dict[str, Any]) -> dict[str, Any]:
     if isinstance(version, bool) or not isinstance(version, int) or version < LEGACY_SCHEMA_VERSION:
         raise SchemaVersionError(f"schemaVersion must be an integer >= {LEGACY_SCHEMA_VERSION}")
     if version > CURRENT_SCHEMA_VERSION:
-        raise SchemaVersionError(
-            f"schemaVersion {version} is newer than the supported {CURRENT_SCHEMA_VERSION}"
-        )
+        raise UnsupportedSchemaVersion(version)
     if version == CURRENT_SCHEMA_VERSION and "schemaVersion" in data:
         return data
     doc = copy.deepcopy(data)

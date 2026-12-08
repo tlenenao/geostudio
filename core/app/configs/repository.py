@@ -8,9 +8,11 @@ from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
 
 from app.configs.bbox import recompute_item_bbox
-from app.configs.document_migrations import upgrade_document
+from app.configs.document_migrations import UnsupportedSchemaVersion, upgrade_document
 from app.configs.models import Config, ConfigRevision
 from app.configs.schemas import BuilderConfig
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.items.models import Item
 
 logger = logging.getLogger(__name__)
@@ -32,13 +34,25 @@ class RevisionInfo(BaseModel):
     created_at: datetime
 
 
+def _read_stored(data: dict) -> BuilderConfig:
+    """Relecture d'un document stocké : plus récent que le serveur -> 409 typé (jamais un 500)."""
+    try:
+        return BuilderConfig.model_validate(data, context=_LENIENT)
+    except ValidationError as exc:
+        for err in exc.errors():
+            newer = (err.get("ctx") or {}).get("error")
+            if isinstance(newer, UnsupportedSchemaVersion):
+                raise ApiError(409, ErrorCode.UNSUPPORTED_SCHEMA_VERSION, str(newer)) from exc
+        raise
+
+
 def _to_read(config: Config, revision: ConfigRevision) -> ConfigRead:
     return ConfigRead(
         id=config.id,
         kind=config.kind,
         itemId=config.item_id,
         version=revision.version,
-        config=BuilderConfig.model_validate(revision.data, context=_LENIENT),
+        config=_read_stored(revision.data),
     )
 
 
@@ -372,7 +386,7 @@ def rollback_config(
     if record.item_id is not None:
         item = session.get(Item, record.item_id)
         if item is not None:
-            restored_config = BuilderConfig.model_validate(source.data, context=_LENIENT)
+            restored_config = _read_stored(source.data)
             recompute_item_bbox(session, item=item, config=restored_config, tenant_id=tenant_id)
     return _to_read(record, revision)
 
@@ -388,7 +402,7 @@ def get_revision_config(session: Session, config_id: str, version: int) -> Build
     )
     if source is None:
         return None
-    return BuilderConfig.model_validate(source.data, context=_LENIENT)
+    return _read_stored(source.data)
 
 
 def delete_config(session: Session, config_id: str) -> bool:

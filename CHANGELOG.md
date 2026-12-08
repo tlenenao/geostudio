@@ -13,7 +13,7 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 
 ### Added
 
-- Declarative documents carry `schemaVersion` (current: 2); documents without it are treated as 0.2 documents and upgraded on every read and write; the legacy `version` key is deprecated and ignored (GEO-04, ADR 0030).
+- Declarative documents carry `schemaVersion` (current: 2); documents without it are treated as 0.2 documents and upgraded on every read and write; the legacy `version` key is deprecated and ignored (GEO-04, ADR 0030). A document newer than the server is refused with the new error code `unsupported_schema_version` (422 on write, 409 on read).
 - API contract: CI fails on any breaking change of `/v1` against the last release tag (oasdiff); accepted breaks are listed in `core/api-breaking-accepted.txt` (ADR 0030).
 - **Sample datasets and templates with data** (UX, migration 0250): `GET /v1/samples`,
   `POST /v1/samples/{id}/load` (three fictitious datasets, loaded once per user) and five featured

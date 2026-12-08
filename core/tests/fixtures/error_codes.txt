@@ -319,6 +319,7 @@ unprocessable_content
 unsupported_content_type
 unsupported_media_type
 unsupported_parameter_s
+unsupported_schema_version
 unsupported_table
 update_restricted_by_relation_changing_would_orphan_related_reco
 upload_key_already_used

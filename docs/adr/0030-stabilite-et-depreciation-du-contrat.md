@@ -73,10 +73,13 @@ réponse ou d'une valeur d'enum ; champ de requête devenu obligatoire ; type re
 
 Chaque document de config (`BuilderConfig`, tous kinds) porte `schemaVersion` (absent = 1, forme 0.2 ;
 courant = 2). Tout chemin qui valide un `BuilderConfig` — corps REST, outils MCP, relecture lenient du
-repository, historique, rollback (la révision N+1 est réécrite au format courant), gabarits, importeur,
+repository, rollback (la révision N+1 est réécrite au format courant), gabarits, importeur,
 jobs, export d'app — passe d'abord par `upgrade_document` (`app/configs/document_migrations.py`), appelé
 par le validateur `before` du modèle. Une version plus récente que le cœur, ou non entière, est refusée
-(422 à l'écriture, illisible en relecture) : jamais réinterprétée en silence. Un migrateur est pur,
+(422 à l'écriture, 409 en relecture, tous deux avec le code `unsupported_schema_version`; les balayages
+ignorent le document en le journalisant) : jamais réinterprétée en silence. L'historique des révisions ne
+renvoie que des métadonnées : rien à migrer. Le schéma publié accepte `schemaVersion` de 1 (forme 0.2,
+migrée) à la version courante. Un migrateur est pur,
 idempotent sur un document déjà migré, ne mute jamais son entrée. Le corpus figé
 `core/tests/fixtures/documents_v0_2/` sur lequel chaque migrateur sera testé est à livrer (tâche 5). Un
 migrateur qui change un chemin lu en SQL brut (`ConfigRevision.data[...]`) livre aussi une migration
