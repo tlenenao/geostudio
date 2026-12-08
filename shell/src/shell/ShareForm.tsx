@@ -40,6 +40,7 @@ import { formatDateTime } from "../lib/format";
 import "../i18n/domains/admin";
 import "../i18n/domains/misc";
 import { NativeSelect } from "../ui/kit/NativeSelect";
+import { Input } from "../ui/kit/Input";
 
 const MAX_SHARE_LINK_TTL_DAYS = 30;
 
@@ -356,10 +357,10 @@ function GroupManageControl({ group }: { group: Group }) {
         ))}
       </ul>
       <div className="flex items-center gap-2">
-        <input
+        <Input
           type="text"
           aria-label={t("shareForm.renameGroupAria", { group: group.title })}
-          className="h-9 flex-1 rounded-md border border-control bg-surface px-2 text-xs text-ink"
+          className="flex-1 px-2 text-xs"
           value={name}
           onChange={(e) => setName(e.target.value)}
         />

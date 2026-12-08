@@ -14,6 +14,7 @@ import { useInstantiateTemplate } from "../api/domains/starter.hooks";
 import { useAuth } from "../auth/useAuth";
 import { Button } from "../ui/kit/Button";
 import { Input } from "../ui/kit/Input";
+import { NativeSelect } from "../ui/kit/NativeSelect";
 import { Drawer } from "../ui/kit/Drawer";
 import { usePanelTrigger } from "../ui/kit/usePanelTrigger";
 import { TEMPLATES, featuredTemplates, templateDataSources } from "../builder/templates";
@@ -271,8 +272,7 @@ export function NewItemButton() {
             <>
               <label className="flex flex-col gap-1 text-sm text-ink">
                 {t("newItem.templateLabel")}
-                <select
-                  className="h-9 rounded-md border border-control bg-surface px-3 text-sm text-ink"
+                <NativeSelect
                   value={appChoice}
                   onChange={(e) => {
                     setAppChoice(e.target.value);
@@ -296,7 +296,7 @@ export function NewItemButton() {
                       </option>
                     ))}
                   </optgroup>
-                </select>
+                </NativeSelect>
               </label>
               {isFeatured && (
                 <label className="flex items-center gap-2 text-sm text-ink">
