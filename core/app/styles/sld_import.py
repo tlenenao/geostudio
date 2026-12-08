@@ -59,9 +59,14 @@ def _filter_of(rule) -> tuple:
     hi_nodes = _find_all(filters[0], "PropertyIsLessThan")
     if lo_nodes or hi_nodes:
         node = (lo_nodes or hi_nodes)[0]
-        field = (_find_all(node, "PropertyName")[0].text or "").strip()
-        lo = _num(_find_all(lo_nodes[0], "Literal")[0].text) if lo_nodes else None
-        hi = _num(_find_all(hi_nodes[0], "Literal")[0].text) if hi_nodes else None
+        names = _find_all(node, "PropertyName")
+        lo_lits = _find_all(lo_nodes[0], "Literal") if lo_nodes else None
+        hi_lits = _find_all(hi_nodes[0], "Literal") if hi_nodes else None
+        if not names or lo_lits == [] or hi_lits == []:
+            return ("other",)
+        field = (names[0].text or "").strip()
+        lo = _num(lo_lits[0].text) if lo_lits else None
+        hi = _num(hi_lits[0].text) if hi_lits else None
         return ("range", field, lo, hi)
     return ("other",)
 

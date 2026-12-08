@@ -150,3 +150,18 @@ def test_feature_type_style_nested_in_a_rule_is_ignored():
     )
     paint, skipped = sld_to_paint(xml, "polygon")
     assert paint["fill-color"] == "#111111" and skipped == []
+
+
+@pytest.mark.parametrize(
+    "inner", ["<ogc:Literal>5</ogc:Literal>", "<ogc:PropertyName>pop</ogc:PropertyName>"]
+)
+def test_range_rule_without_property_or_literal_is_a_clean_error(inner):
+    xml = (
+        '<StyledLayerDescriptor xmlns="http://www.opengis.net/sld" xmlns:ogc="http://www.opengis.net/ogc">'
+        "<NamedLayer><UserStyle><FeatureTypeStyle><Rule><ogc:Filter>"
+        f"<ogc:PropertyIsGreaterThanOrEqualTo>{inner}</ogc:PropertyIsGreaterThanOrEqualTo></ogc:Filter>"
+        '<PolygonSymbolizer><Fill><CssParameter name="fill">#fff</CssParameter></Fill></PolygonSymbolizer>'
+        "</Rule></FeatureTypeStyle></UserStyle></NamedLayer></StyledLayerDescriptor>"
+    )
+    with pytest.raises(SldImportError):
+        sld_to_paint(xml, "polygon")
