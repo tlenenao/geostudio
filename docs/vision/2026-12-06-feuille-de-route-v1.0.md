@@ -216,10 +216,11 @@ Hors-ligne avancé (Background Sync). Connecteurs SaaS supplémentaires. RTL. Ce
 | D15 | OGC en lecture (ADR 0033, « acceptée », 2026-12-07) | **WFS, Tiles, WMS et WMTS actifs par défaut** en lecture |
 | D16 | Helm | **Supporté** |
 | D17 | React Compiler, DuckLake | **Post-1.0** |
+| D18 (délégation, 2026-12-07) | Décision bloquante sans réponse sous 30 min | **Option la plus prudente et réversible**, consignée « à valider par Tanguy » (ADR ou ledger), exécution poursuivie ; seules les actions irréversibles ou publiques non couvertes attendent |
 | UX | App / Dashboard / Site | **Un seul type visible « App »** avec gabarits ; kinds conservés en interne pour API/MCP |
 
 Reste à trancher dans la spec de son chantier : A28 (modèle dataset). Décisions du 2026-12-07 :
-D15 à D17 ci-dessus ; moteur de dépendances (couloir DEPS) dans la 1.0, avant v0.6.0 ; push
+D15 à D18 ci-dessus ; moteur de dépendances (couloir DEPS) dans la 1.0, avant v0.6.0 ; push
 `origin/dev`, PR `dev` → `main` et tag v0.6.0 autorisés dès portes vertes (tag 1.0.0 seulement
 quand les portes à durée mesurée sont vertes).
 
