@@ -57,6 +57,17 @@ export const automation = {
   "pipelineNodeInspector.optionalSection": "Paramètres optionnels",
   "pipelineNodeInspector.jsonNotArray": "JSON invalide : un tableau est attendu.",
   "pipelineNodeInspector.jsonNotObject": "JSON invalide : un objet est attendu.",
+  "pipelineNodeInspector.limits": "Limites d'exécution : {list}",
+  "pipelineNodeInspector.limitMaxRows": "lignes max.",
+  "pipelineNodeInspector.limitMaxVertices": "sommets max.",
+  "pipelineNodeInspector.limitMaxFeatures": "entités max.",
+  "pipelineNodeInspector.limitTimeout": "secondes max.",
+  "pipelineNodeInspector.limitMaxOutputRows": "lignes produites max.",
+  "pipelineNodeInspector.limitNoDistance": "lignes max. sans distance",
+  "pipelineNodeInspector.limitMaxPolygons": "polygones max.",
+  "pipelineNodeInspector.limitMaxAddresses": "adresses max.",
+  "pipelineNodeInspector.limitMaxPixels": "pixels max.",
+  "pipelineNodeInspector.limitOther": "borne",
 
   // ReportEditPage
   "reportEdit.defaultTitle": "Rapport planifié",
@@ -141,6 +152,8 @@ export const automation = {
   "sqlLab.historyStatusAria": "Statut : {status}",
 
   // CopilotPanel (builder/copilot)
+  "copilot.dataNotice":
+    "Vos messages et les données consultées par le copilote sont envoyés à {host}. Voir la politique de l'organisation.",
   "copilot.opWidgetAdded": "Widget ajouté",
   "copilot.opWidgetUpdated": "Widget modifié",
   "copilot.opWidgetRemoved": "Widget supprimé",
@@ -154,6 +167,15 @@ export const automation = {
   "copilot.legFilters": "filtres",
   "copilot.legJoin": "jointure",
   "copilot.legSummary": "résumé",
+  "copilot.stepRunning": "Outil en cours : {tool}…",
+  "copilot.toolSearchCatalog": "recherche dans le catalogue",
+  "copilot.toolListItems": "liste des éléments",
+  "copilot.toolExplainDataset": "lecture du jeu de données",
+  "copilot.toolRunAnalyticsQuery": "calcul d'indicateurs",
+  "copilot.toolGenerateSqlQuery": "rédaction d'une requête SQL",
+  "copilot.toolGenerateVisualQuery": "construction d'une requête visuelle",
+  "copilot.toolGenerateCelExpression": "rédaction d'une expression",
+  "copilot.toolGeneric": "consultation des données",
   "copilot.requestFailed": "Échec de la requête au copilote.",
   "copilot.unavailable":
     "Le copilote est indisponible : aucun fournisseur LLM n'est configuré sur cette instance. Un administrateur peut l'activer en définissant CORE_LLM_PROVIDER (voir .env.example) puis en redémarrant le cœur.",
@@ -529,6 +551,65 @@ export const automation = {
   "pipelineMode.graph": "Graphe",
   "pipelineMode.visual": "Mode visuel",
   "pipelineMode.visualUnavailable": "Ce pipeline est trop complexe pour le mode visuel.",
+  // DEPS (v0.6-M) : dépendances d'un item, incohérences, correctifs
+  "deps.title": "Dépendances",
+  "deps.loading": "Analyse des dépendances…",
+  "deps.issuesTitle": "Incohérences ({n})",
+  "deps.noIssue": "Aucune incohérence de dépendances.",
+  "deps.sharingNotChecked":
+    "Le partage des dépendances n'est vérifié que pour les personnes qui gèrent le partage de cet élément.",
+  "deps.missingAccess": "« {title} » n'est pas visible pour {audience}.",
+  "deps.unavailable":
+    "« {consumer} » référence un élément introuvable ou non partagé avec vous ({ref}).",
+  "deps.audienceGroup": "le groupe « {name} »",
+  "deps.audienceTenant": "tous les utilisateurs",
+  "deps.audienceAnonymous": "les visiteurs anonymes",
+  "deps.fix": "Corriger",
+  "deps.fixFor": "Corriger : {what}",
+  "deps.openFor": "Ouvrir « {title} »",
+  "deps.fixAll": "Tout corriger ({n})",
+  "deps.confirmTitle": "Corriger les dépendances",
+  "deps.confirmMessage":
+    "Les changements suivants seront appliqués avec vos droits et inscrits au journal d'audit :",
+  "deps.confirmLabel": "Appliquer",
+  "deps.fixGrantGroup": "Partager « {title} » en lecture avec le groupe « {name} »",
+  "deps.fixGrantTenant": "Rendre « {title} » visible de tous les utilisateurs",
+  "deps.fixPublish": "Publier « {title} » (visiteurs anonymes)",
+  "deps.fixPublishCollection": "Rendre « {title} » publique (visiteurs anonymes compris)",
+  "deps.fixRemoveRef": "Retirer la référence {ref} de « {consumer} » (pour tous ses lecteurs)",
+  "deps.broaderWarning":
+    "Attention : une collection publique est aussi visible des visiteurs anonymes.",
+  "deps.reasonShare": "Demandez à {owner} : vous ne pouvez pas partager cet élément.",
+  "deps.reasonPublish": "Publier exige le privilège « Publier un item (public ou catalogue) ».",
+  "deps.reasonWrite": "Vous ne pouvez pas modifier « {consumer} ».",
+  "deps.openConsumer": "Ouvrir",
+  "deps.appliedOne": "{n} correctif appliqué.",
+  "deps.appliedMany": "{n} correctifs appliqués.",
+  "deps.skippedOne": "{n} ignoré (droits ou état changés).",
+  "deps.skippedMany": "{n} ignorés (droits ou état changés).",
+  "deps.applyFailed": "Échec de la correction des dépendances.",
+  "deps.uses": "Utilise",
+  "deps.usedBy": "Utilisé par",
+  "deps.flagged": "Incohérence signalée.",
+  "deps.viewLabel": "Affichage des dépendances",
+  "deps.viewList": "Liste",
+  "deps.viewGraph": "Graphe",
+  "deps.colTarget": "Cet élément",
+  "deps.colUpstream": "Utilise (niveau {n})",
+  "deps.colDownstream": "Utilisé par (niveau {n})",
+  "deps.descUses": "Utilise : {list}.",
+  "deps.descUsedBy": "Utilisé par : {list}.",
+  "deps.truncated":
+    "Analyse limitée à 5 niveaux de dépendances : les éléments plus profonds ne sont pas vérifiés.",
+  "deps.suggestTitle": "Pour que ces personnes voient tout",
+  "deps.suggestIntro": "Ces éléments utilisés ne leur sont pas encore visibles :",
+  "deps.suggestApply": "Appliquer ({n})",
+  "deps.suggestSkip": "Ignorer",
+  "deps.suggestClose": "Fermer",
+  "deps.suggestHiddenOne":
+    "{n} élément utilisé n'est pas partageable par vous : voir le panneau Dépendances de cet élément.",
+  "deps.suggestHiddenMany":
+    "{n} éléments utilisés ne sont pas partageables par vous : voir le panneau Dépendances de cet élément.",
 } as const;
 
 registerMessages(automation);

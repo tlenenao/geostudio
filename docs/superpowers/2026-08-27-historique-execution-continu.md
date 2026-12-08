@@ -8838,3 +8838,91 @@ Plan `docs/superpowers/plans/2026-12-06-v05-f-parcours-navigation.md`, 22 tâche
   (médiane 98,7). Bilan `--write` non relancé (pas de suite complète avec couverture). Décisions « à valider par
   Tanguy » : celles de la clôture T17 ci-dessus, plus les décisions MCP posées à la fusion (`pipelines` et `raster`
   couverts par `list_pipeline_ops`/`raster_zonal_stats`, 7 groupes exclus) et l'acceptation des 4 ruptures `limit`.
+
+## Couloir DEPS (v0.6-M) moteur de dépendances par item — clôture 2026-12-08
+
+Spec `docs/superpowers/specs/2026-12-07-v06-m-moteur-dependances-design.md`, plan `2026-12-07-v06-m-moteur-dependances.md`, 13 tâches (branche `v1/deps`, base `7f411b12`, une revue par tâche ; aucune migration, aucun ADR).
+
+- **Livré** : graphe étendu (`app/lineage/service.py`, arêtes `layer`/URL/`mapItemId`, `MAX_DEPTH = 5`), analyse C1-C4 (`app/lineage/dependencies.py` : `missing_access`, `unavailable_reference`), correctifs (`viewer` seulement, jamais de retrait de partage, plafond 100, droits de la route réutilisée), `app/collections/sharing.py`, `save_config_by_item` extrait, REST `GET …/dependencies` + `POST …/dependencies/fixes`, MCP `get_item_dependencies`/`fix_item_dependencies`, panneau + graphe clavier + suggestions de partage (lazy, bundle 607,5/640 Ko), E2E `item-dependencies.spec.ts`. Remplace la propagation UX : `POST /v1/items/{id}/sharing/propagate` retiré (rupture au `CHANGELOG`).
+- **Fuites anonymes corrigées en passant** (existent encore sur `dev` tant que DEPS n'est pas fusionné) : carte `is_public` non publiée lisible via `/configs/by-item` (5a8ff84e) ; raster/terrain3d/tileset3d (`guest_access.py`) et icônes (`mapicons/repository.py`), avec tests négatifs falsifiés.
+- **Décisions à valider par Tanguy** (spec § 10) : Q3 suppression de la propagation UX ; Q15 correctifs `broader` (tenant, anonyme, collection) jamais pré-cochés dans `ShareSuggestions`, « Tout corriger » les regroupe après dialogue de confirmation (énumérés, jamais cochés d'office) ; `allowBroader` vaut `true` par défaut côté REST (l'appelant a cliqué) mais `false` côté MCP (`broader_not_allowed`) ; Q14 `PublishDialog` conservé (REV-500) ; Q16 C4 ne vérifie que les clés `DANGLING_KEYS` (aucun oracle d'existence).
+- **Défauts trouvés en revue** : parcours aval traversant des dépendants illisibles (T2) ; fuite carte `is_public` (T5) ; raster/terrain3d/tileset3d/icônes (T7) ; invalidation React Query omettant map/pipeline/dataset (T8) ; bundle rouge 608,1 Ko, hooks dans le chunk initial (T9, corrigé T10) ; compte de routes 284 -> 286 -> 285 ; libellés a11y, correctifs ignorés non annoncés (T11/T12).
+- **Reliquats** : REV-500 à REV-503 ; parcours j13/j14 sur stack OIDC réelle non rejoués ; branche en retard sur `dev` (couloir I : 289 routes, migrations 0280/0281), fusion par un agent dédié ; ligne `CLAUDE.md` § Livré à ajouter à la fusion.
+
+## Fusion du couloir DEPS (moteur de dépendances) dans `dev` — 2026-12-08
+
+Fusion `--no-ff` de `v1/deps` (`4733d718`, correctifs de revue finale I1, I2, m1 à m4 compris) sur `dev` (`e390527c`), commit `7de25505`.
+
+- **Conflits (6)** : CHANGELOG (union ; fuites anonymes sous « Security », rupture `propagate` à côté des ruptures H/I), `core/openapi.json` et `core-schema.d.ts` régénérés (242 chemins : 241 + 2 DEPS − `propagate`), compte de routes `test_feature_health_rest_surface` 292 + 2 − 1 = **293**, routes publiques inchangées (**30**), vérifiés par le test ; backlog, inventaire (`demarrage-partage-propage` retiré) et historique en union.
+- **Croisement DEPS × couloir I** : `GET /v1/raster/{id}/cog` et la collection STAC `geostudio-rasters` fuyaient sur `dev` (raster `is_public` non publié). Fermés par le `can_read_item` de DEPS (`anonymous_can_read`) ; deux tests négatifs dans `test_arc08_anonymous_reads.py`, **falsifiés** contre l'ancienne règle `can(user_id="")` (2 rouges), CHANGELOG complété.
+- **Défaut de croisement trouvé** : `app/jobs/after_commit.py` (savepoints de DEPS) cassait `mypy --strict` (module dans la liste stricte) ; annoté (`SessionTransaction`).
+- **Backlog** : REV-500 à 503 gardent leurs numéros ; Minors m5, m10, m11, m12, m13 de la revue finale → REV-504 à REV-508 ; m6 à m9 rattachés à REV-503, m14 à REV-490 (même défaut `deprecated`). Sommaire : 406 fermées, 21 partielles, 89 ouvertes, 1 observation, 1 autre sur 518. Aucun GAP concerné.
+- **Portes** : ruff/format, `mypy --strict` (61 fichiers), cliquet mypy (323, aucune régression), lint-imports, alembic à une tête (`0282`) ; parité DTO 85/12/98, `gen_reference_docs --check` et catalogue MCP à jour. pytest complet en 4 shards : 7717 passés ; 10 échecs tous d'environnement, rejoués verts (banc agentique ×7 sur base `_test` : 12 passés ; `test_embed_collection_task_sets_the_embedding_column` UniqueViolation et `test_killed_run_with_checkpoints_is_resumable_and_never_auto_retried` isolés : verts ; `test_upsert_100k_rows_under_60s` seul sans couverture : 49 s). Couverture combinée 94,20 % (seuil 85). Shell : lint (1 avertissement préexistant), format, vitest 418 fichiers / 3678 tests (lignes 92,58 %), build, charge initiale **607,9 Ko** (≤ 608, budgets par chunk verts), E2E complète **355 passés / 4 skipped / 0 échec** à `retries: 0`. Bilan de fonctionnalités régénéré (352 fonctionnalités, médiane 98,7, `catalogue-dependances-incoherences-et-correctifs` à 99,1).
+- **À valider par Tanguy (Q15)** : seuls les partages de groupe sont pré-cochés dans `ShareSuggestions` ; « Tout corriger » regroupe les correctifs `broader` (tous les utilisateurs, anonyme, collection publique) derrière la confirmation avec avertissement ; `allow_broader=True` en REST (non exposé dans le corps), `allowBroader=false` par défaut en MCP. I2 (libellés d'après `fix.id`) est corrigé, la première décision n'est donc plus affaiblie.
+- **Non fait** : `check_api_breaking.sh` (oasdiff absent du poste ; attendu vert contre v0.2.0, la route `propagate` n'y existait pas) ; les 2 routes DEPS n'ont pas d'`x-experimental` (niveau par défaut). Parcours j13/j14 sur stack OIDC réelle non rejoués.
+
+## Couloir K (v0.6-K) enrichissements produit — clôture et fusion dans `dev` — 2026-12-08
+
+Plan `docs/superpowers/plans/2026-12-06-v06-k-enrichissements-produit.md` (21 tâches, branche `v1/prod`, 73 commits
+`db8edf9a..a61ef50f` puis 3 correctifs de revue finale jusqu'à `fe8e5bd2`). Fusion `--no-ff` sur `dev` (`7a54dd6f`),
+commit `202717d1`, puis `3ef60114` (I1), `86cce0d5` (tests shell), `9ae8c1e5` (m3).
+
+- **Livré** : fond par défaut Plan IGN (+ vecteur), couches de référence cadastre et limites administratives, communes
+  ADMIN EXPRESS d'un département (`POST /v1/referentiels/communes`, WFS Géoplateforme) ; promesse 1.0 par persona et
+  porte V13 ; aperçu par appareil dans le builder ; import SLD (`POST /v1/styles/sld/import`, defusedxml, plafond) ;
+  export GeoParquet/FlatGeobuf ; WFS, OGC API Tiles, WMS et WMTS actifs par défaut en lecture (ADR 0033) ; webhooks
+  `item.deleted`, `item.published`, `feature.changed`, `alert.fired` filtrés par `can()` du créateur à l'émission et à
+  la livraison ; MCP `create_feature`/`update_feature` (`expectedEtag`), `create_collection`, `export_collection`,
+  `search_stac`, `render_map` ; client LLM tolérant (Ollama, Mistral, contenu en segments) ; copilote en flux
+  (`POST /v1/copilot/turn/stream`, SSE, consommé par le shell) ; liens d'intégration à origines autorisées
+  (`allowed_origins`, migration 0310, `frame-ancestors` par lien posé par nginx via `frame-policy`) ; kit de
+  conformité et transparence du copilote (`copilotProviderHost`) ; paquet `@geostudio/sdk` construit en CI, `private`,
+  non publié ; `transform.assert` ; filtre de dataset appliqué partout où ses métriques le sont (amendement A28) ;
+  plafonds des op visibles dans le catalogue et l'inspecteur.
+- **Revue finale** (`.superpowers/sdd/v1-prod-final-review.md`) : 0 Critical, 3 Important, 9 Minor. I3 (ruptures
+  absentes du CHANGELOG) et m1 (a) corrigés sur la branche ; I1, I2, m2, m3 traités à la fusion ; m1 (b), m4 à m9 →
+  REV-568 à REV-574, et REV-575 (`POST /v1/referentiels/communes` gelé alors qu'il dépend d'IGN).
+- **Conflits (19)** : `traefik_render.py`, `docker-compose.prod.yml`, `shell/Dockerfile`, tests de sécurité et de
+  déployabilité (I2, ci-dessous) ; `main.py` (`referentiels` + `experimental(routing)` de H) ; `DESTRUCTIVE_TOOL_NAMES`
+  et tests MCP en union ; ADR README trié 0028→0033 ; feuille de route : tableau de dev ; `ShareForm` (imports) ;
+  OpenAPI, types TS, catalogue MCP et variables d'environnement **régénérés** (245 chemins) ; backlog, inventaire en
+  union. Routes : **297** (293 + 4 K), **30** publiques (frame-policy est gardée par `can()`, hors publiques), vérifiés
+  par le test.
+- **I2 (SEC-17 × sandbox D6)** : `render_dynamic_conf` rend `{csp-dynamic, csp-dynamic-sandbox}` (`build_csp_value`,
+  nom K) ; prod : `shell-embed` sans `csp-dynamic-embed@file`, routeur `shell-sandbox` gardé ; Dockerfile : snippet
+  embed K + snippet sandbox H. Tests H portés ; nouveau test : `X-Embed-Csp` (jumelle de l'ancien `csp-dynamic-embed`)
+  ne porte aucune origine d'extension en sandbox. **Vérifié sur conteneurs réels** (nginx de l'image, Traefik v3.7.13,
+  cœur simulé) : `/embed/<jeton>` reçoit la CSP de base et le `frame-ancestors` du lien (report-only respecté),
+  `/sandbox/` reçoit `csp-dynamic-sandbox`, `/` garde `csp-dynamic`.
+- **I1** : `experimental()` retiré des routeurs `ows_routes`/`wms_routes` (ADR 0030 × 0033) ; `x-experimental` 45 → 35
+  ; oasdiff contre v0.2.0 vert **sans nouvelle acceptation** ; puce au CHANGELOG (entrée dans le gel 1.0).
+- **Migration** : 0310 rechaînée sur 0282, `PREVIOUS = "0282"` (m2) ; `alembic heads` = `0310` seule ; aller-retour
+  sur base peuplée vert (`test_migration_0310_share_link_allowed_origins`).
+- **Défauts de croisement trouvés à la fusion** (rouges déjà sur `v1/prod` seule, invisibles en vitest ciblé) :
+  `SqlLabPage.test.tsx` mockait `POST /copilot/turn` alors que le panneau consomme la route en flux (GEO-19) ;
+  `meSchemaParity.test.ts` ignorait `copilotProviderHost`. Corrigés (`86cce0d5`).
+- **Portes** : ruff/format, `mypy --strict` (61 fichiers), cliquet mypy (321, aucune régression), lint-imports (2 contrats) ;
+  parité DTO 85/12/98, `gen_reference_docs --check` et catalogue MCP à jour. pytest complet en 4 shards : **7920 passés**,
+  67 skipped (helm absent du poste, services réels non configurés), 10 échecs tous d'environnement rejoués verts (banc
+  agentique ×7 sur base `_test`, `test_stream_changes_ack_advances_confirmed_flush_lsn` : 13 passés ;
+  `test_embed_collection_task_sets_the_embedding_column` seul : vert ; `test_upsert_100k_rows_under_60s` seul sans
+  couverture : 19 s + 20 s). Couverture combinée **94,16 %** (seuil 85). Shell : lint (1 avertissement préexistant),
+  format, vitest **425 fichiers / 3730 tests** (lignes 92,68 %, branches 83,45 %), build, charge initiale **574,0 Ko**
+  (≤ 608 ; 7 budgets par chunk verts), E2E complète **356 passés / 4 skipped / 0 échec** à `retries: 0`. `node --test`
+  (32), `check_versions` (v0.2.0, 14 sources), actionlint, gitleaks `dir` + `git` : propres. Bilan régénéré
+  (355 fonctionnalités, médiane 98,6 ; `mcp-rendu-carte` 96,6, `mcp-ecriture-donnees` 99,1,
+  `donnees-referentiels-communes-admin-express` 100).
+- **À valider par Tanguy** (D18 : option la plus prudente et réversible, exécution poursuivie) : P1 `FileInput` dans le
+  kit (REV-551) ; P2 référentiels masqués en mode souverain, budget d'import propre, allowlist d'egress partagée
+  (REV-552) ; P3 gabarits sur le fond démo (REV-553) ; P4 j08/admin-ui comme parcours nocturne admin (REV-554) ; P5
+  `alert.fired` sans valeur, événements filtrés par `can()` du créateur (REV-555) ; P6 outils MCP coûteux sur le budget
+  de leur route REST (REV-556) ; P7 couche illisible ignorée par `render_map` (REV-557) ; P8 annulation du tour SSE à
+  la déconnexion, quota et audit écrits (REV-558) ; P9 injection plutôt qu'exemption au contrat de couches,
+  `copilotProviderHost` au premier niveau de `MeResponse` (REV-559) ; P10 `frame-ancestors` par nginx via
+  `frame-policy` (REV-560) ; P11 SDK `private`, non publié (REV-561) ; P12 filtre de dataset = filtre de présentation,
+  amendement A28 (REV-562) ; P13 `expectedEtag` obligatoire sur `update_feature` (REV-563) ; P14 vocabulaire
+  `nonNullColumns` (REV-564) ; et REV-575 (référentiels gelés ou en préversion).
+- **Backlog** : REV-540 à REV-575 gardent leurs numéros (DEPS 500-508, H 520-531, v1/debt 532 non fusionné) ; sommaire
+  406 fermées, 21 partielles, 125 ouvertes, 1 observation, 1 autre sur 554. Aucun GAP-nn concerné.
+- **Non fait** : rejeux sur stack réelle (REV-567 : SSE derrière Traefik, CSP `/embed/` sur l'image construite, j08
+  nocturne) ; mesure de charge du 500 nginx sur `frame-policy` (REV-569).

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // UX-01 : espace Données — jeux de données, pipelines, alertes, avec les actions qui créent
 // ou interrogent des données. Chaque onglet réutilise le catalogue à type fixe.
+import { Suspense, lazy } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useInstanceInfo, useMe } from "../api/hooks";
 import type { ResourceType } from "../api/types";
@@ -9,6 +10,10 @@ import { PageTitle } from "../ui/kit/PageTitle";
 import { useOpenItem } from "../shell/useOpenItem";
 import { CatalogPage } from "./CatalogPage";
 import "../i18n/domains/misc";
+
+const ReferentielLoader = lazy(() =>
+  import("./ReferentielLoader").then((m) => ({ default: m.ReferentielLoader })),
+);
 
 type DataTab = "datasets" | "pipelines" | "alerts";
 const TABS: { id: DataTab; type: ResourceType; label: MessageKey }[] = [
@@ -65,6 +70,15 @@ export function DataPage() {
               )}
             </div>
           </div>
+          {manage && current.id === "datasets" && (
+            <Suspense fallback={null}>
+              <ReferentielLoader
+                onLoaded={(r) =>
+                  r.itemId && onOpenItem(r.itemId, (r.itemResourceType ?? "map") as ResourceType)
+                }
+              />
+            </Suspense>
+          )}
           <nav aria-label={t("dataPage.tabsLabel")} className="flex gap-1 border-b border-rule">
             {TABS.map((x) => (
               <Link

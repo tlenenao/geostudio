@@ -16,9 +16,14 @@ ENV VITE_CORE_URL=$VITE_CORE_URL \
 RUN npm run build && rm -rf dist/.vite dist/fixtures
 
 FROM nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# P10/SEC-17 : gabarit rendu par l'envsubst de l'entrypoint officiel (20-envsubst-on-templates.sh)
+# dans /etc/nginx/conf.d (d'où le chown ci-dessous) ; 15-local-resolvers.envsh exporte
+# NGINX_LOCAL_RESOLVERS quand NGINX_ENTRYPOINT_LOCAL_RESOLVERS est posé. Défauts = compose.
+COPY nginx.conf /etc/nginx/templates/default.conf.template
+ENV SHELL_CORE_INTERNAL_URL=http://core:8200 \
+    NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 COPY nginx-security-headers.conf /etc/nginx/snippets/security-headers.conf
-COPY nginx-security-headers.conf /etc/nginx/snippets/security-headers-embed.conf
+COPY nginx-security-headers-embed.conf /etc/nginx/snippets/security-headers-embed.conf
 COPY nginx-security-headers.conf /etc/nginx/snippets/security-headers-sandbox.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY env-config.template.js /usr/share/nginx/html/env-config.template.js
@@ -35,6 +40,6 @@ COPY docker-entrypoint.d/40-render-runtime-config.sh /docker-entrypoint.d/40-ren
 # (13: Permission denied)` sous USER nginx sans ce chown, alors que
 # l'image nginx:alpine ne le prévoit que pour un master root qui, lui,
 # droppe seulement ses workers en `nginx` (directive `user nginx;`).
-RUN chown -R nginx:nginx /usr/share/nginx/html /var/cache/nginx /run
+RUN chown -R nginx:nginx /usr/share/nginx/html /var/cache/nginx /run /etc/nginx/conf.d
 USER nginx
 EXPOSE 8300

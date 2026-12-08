@@ -72,6 +72,42 @@ export type Lineage = {
   hiddenCount: number;
 };
 
+/** DEPS (v0.6-M, D13b) : miroir de `DependencyReportRead` (core/app/lineage/routes.py). */
+export type DependencyAudience = {
+  type: "group" | "tenant" | "anonymous";
+  id?: string | null;
+  name?: string | null;
+};
+export type DependencyFix = {
+  id: string;
+  kind: "grant" | "remove_reference";
+  /** Le correctif ouvre plus large que l'audience (collection publique = anonyme aussi). */
+  broader: boolean;
+  allowed: boolean;
+  reason: "share_required" | "publish_rights_required" | "write_required" | null;
+};
+export type DependencyIssue = {
+  id: string;
+  code: "missing_access" | "unavailable_reference";
+  consumer: ImpactTarget;
+  /** Null pour une référence indisponible : jamais de titre d'un objet illisible. */
+  dependency: Impact["target"] | null;
+  ref: string | null;
+  audience: DependencyAudience | null;
+  ownerName: string | null;
+  fix: DependencyFix | null;
+};
+export type DependencyReport = Lineage & {
+  sharingChecked: boolean;
+  /** Analyse arrêtée à la profondeur 5 : à ne jamais confondre avec une référence indisponible. */
+  truncated: boolean;
+  issues: DependencyIssue[];
+};
+export type DependencyFixResult = {
+  applied: string[];
+  skipped: { fixId: string; reason: string }[];
+};
+
 export type Item = {
   pk: string;
   resourceType: ResourceType;
@@ -147,6 +183,8 @@ export type Me = {
   // test dédié côté cœur. getInstanceInfo()/useInstanceInfo() ne sont pas
   // retirés, cette lecture s'ajoute sans migrer leurs consommateurs.
   capabilities: InstanceInfo;
+  // SEC-22 : hôte du fournisseur LLM effectif du copilote (null = aucun fournisseur réel).
+  copilotProviderHost?: string | null;
 };
 
 export type Role = {
@@ -201,14 +239,6 @@ export type SampleInfo = {
 };
 export type LoadedSample = { sampleId: string; collectionId: string; mapItemId: string | null };
 export type CreatedItemRef = { itemId: string; kind: ResourceType };
-export type PropagationReport = {
-  shared: { type: "item" | "collection"; id: string; title: string }[];
-  skipped: {
-    type: "item" | "collection";
-    id: string;
-    reason: "not_shareable" | "publish_rights_required" | "not_found";
-  }[];
-};
 
 export type NotificationSummary = {
   id: string;
@@ -513,6 +543,8 @@ export type ShareLinkInfo = {
   revoked: boolean;
   createdAt?: string;
   createdBy?: string;
+  // SEC-17 : sites autorisés à encadrer /embed/:token ([] ou absent = partout) ; auteur seulement.
+  allowedOrigins?: string[];
 };
 export type ShareRole = "viewer" | "editor" | "manager";
 export type GeoLimitTarget = "role" | "group";
@@ -902,6 +934,10 @@ export interface SubmissionTokenInfo {
 }
 
 export interface ItemClient {
+  /** UX-16 : communes ADMIN EXPRESS d'un département importées en collection (+ carte). */
+  loadFrenchCommunes?(
+    departement: string,
+  ): Promise<{ collectionId: string; itemId: string | null; itemResourceType: string | null }>;
   listItems(params?: ListItemsParams): Promise<ItemPage>;
   getItemFacets(
     params?: Pick<ListItemsParams, "q" | "type" | "scope" | "owner" | "status">,
@@ -989,6 +1025,9 @@ export interface ItemClient {
       // confirmToken : émis par le cœur avec la proposition, lié aux arguments (AUD-102).
       confirmWrite?: { name: string; arguments: Record<string, unknown>; confirmToken: string };
     },
+    /** GEO-19 : avec `onStep`, tour diffusé en SSE (repli sur la route non-flux si absente). */
+    onStep?: (tool: string) => void,
+    signal?: AbortSignal,
   ): Promise<CopilotTurnResult>;
   createConfigItem(input: {
     kind: CreateKind;
@@ -1028,6 +1067,7 @@ export interface ItemClient {
   createShareLink(
     itemId: string,
     ttlDays: number,
+    allowedOrigins?: string[],
   ): Promise<{ url: string; expiresAt: string; token: string }>;
   listShareLinks(itemId: string): Promise<ShareLinkInfo[]>;
   revokeShareLink(itemId: string, linkId: string): Promise<void>;
@@ -1043,6 +1083,11 @@ export interface ItemClient {
   // Blob, pas URL : la route est gardée par bearer token, qu'une balise
   // <img> ne porterait pas. Le jeton ne sort jamais d'itemClient.ts.
   fetchMapIconBlob(iconId: string): Promise<Blob>;
+  /** UX-24 : SLD 1.0/1.1 -> paint MapLibre (sous-ensemble ; `skipped` liste les règles ignorées). */
+  importSldPaint?(
+    sld: string,
+    geometryKind: "point" | "line" | "polygon",
+  ): Promise<{ paint: Record<string, unknown>; skipped: string[] }>;
   listActiveExtensions(): Promise<ExtensionManifest[]>;
   listAllExtensions(): Promise<AdminExtension[]>;
   setExtensionEnabled(id: string, enabled: boolean): Promise<void>;
@@ -1060,6 +1105,10 @@ export interface ItemClient {
   getImpact(target: ImpactTarget): Promise<Impact>;
   /** AUD-086 : sources (amont) et consommateurs (aval) visibles d'un item. */
   getLineage(itemId: string): Promise<Lineage>;
+  /** DEPS : lignage, incohérences et correctifs proposés (GET /v1/items/{id}/dependencies). */
+  getDependencies(itemId: string): Promise<DependencyReport>;
+  /** DEPS : applique des correctifs encore proposés, sous les droits de l'utilisateur. */
+  applyDependencyFixes(itemId: string, fixIds: string[]): Promise<DependencyFixResult>;
   listHarvestSources(): Promise<HarvestSource[]>;
   createHarvestSource(input: HarvestSourceCreateInput): Promise<HarvestSource>;
   updateHarvestSource(id: string, patch: HarvestSourcePatchInput): Promise<HarvestSource>;
@@ -1328,7 +1377,6 @@ export interface ItemClient {
     body: { title: string; withSample: boolean; slug?: string },
   ): Promise<CreatedItemRef>;
   deriveDashboard(mapPk: string, body: { title?: string }): Promise<CreatedItemRef>;
-  propagateSharing(pk: string, preview?: Sharing): Promise<PropagationReport>;
   // ARC-26/30 : `entityId` = fiche d'une entité, `atlas` = une page par entité.
   createExport(
     itemId: string,
@@ -1553,6 +1601,8 @@ export type DatasetConfig = (
       reactsToExtent?: boolean;
       crossFilterLinks?: CrossFilterLink[];
       metrics?: Record<string, DatasetMetric>;
+      // DATA-13 : filtre de présentation (pas une frontière d'accès).
+      filters?: Record<string, string>;
       sourcePipelineId?: string | null;
     }
   | {
@@ -1563,6 +1613,8 @@ export type DatasetConfig = (
       reactsToExtent?: boolean;
       crossFilterLinks?: CrossFilterLink[];
       metrics?: Record<string, DatasetMetric>;
+      // DATA-13 : filtre de présentation (pas une frontière d'accès).
+      filters?: Record<string, string>;
       sourcePipelineId?: string | null;
     }
 ) & {
@@ -1977,6 +2029,8 @@ export type PipelineOpEntry = {
   experimental?: boolean;
   /** v0.6 : op de la palette « Essentiels ». */
   essential?: boolean;
+  /** DATA-15 : bornes d'exécution de l'op (clés : maxRows, timeoutSeconds, …). */
+  limits?: Record<string, number>;
 };
 
 export type PipelineOpsCatalog = Record<string, PipelineOpEntry>;

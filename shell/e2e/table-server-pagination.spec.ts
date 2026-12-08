@@ -8,7 +8,7 @@ test("table on a large collection pages and sorts server-side with the exact tot
 }) => {
   await mockCore(page);
   const requests: URL[] = [];
-  await page.route("**/collections/parcs/items*", (route) => {
+  await page.route("https://core.test/**/collections/parcs/items*", (route) => {
     const url = new URL(route.request().url());
     requests.push(url);
     const offset = Number(url.searchParams.get("offset") ?? 0);

@@ -3,7 +3,8 @@ import { useEffect, useRef } from "react";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "../../map/maplibreWorkerSetup";
-import { BLANK_BASEMAP, DEFAULT_BASEMAP, resolveBasemapStyle } from "../../map/basemaps";
+import { BLANK_BASEMAP, defaultBasemapStyle, resolveBasemapStyle } from "../../map/basemaps";
+import { useExternalBasemapsEnabled } from "../../map/useBasemaps";
 import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n";
 import { bboxFromFeatureCollection } from "../../lib/geometryBbox";
@@ -50,6 +51,7 @@ export function PipelinePreviewMap({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const external = useExternalBasemapsEnabled();
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -68,7 +70,7 @@ export function PipelinePreviewMap({
       // AUD-161 : le desktop n'émet aucune requête de fond distant (VITE_DESKTOP_ETL posé au
       // build par vite.desktop.config.ts, d'où aussi la CSP Tauri sans origine externe).
       style: resolveBasemapStyle(
-        import.meta.env.VITE_DESKTOP_ETL ? BLANK_BASEMAP.style : DEFAULT_BASEMAP.style,
+        import.meta.env.VITE_DESKTOP_ETL ? BLANK_BASEMAP.style : defaultBasemapStyle(external),
       ),
       center: [0, 0],
       zoom: 1,
@@ -153,7 +155,7 @@ export function PipelinePreviewMap({
       map.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows]);
+  }, [rows, external]);
 
   useEffect(() => {
     if (mapRef.current?.getLayer(`${SOURCE_ID}-selected`)) {

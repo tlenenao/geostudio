@@ -50,7 +50,8 @@ STATEMENT_TIMEOUT_MS = 5000
 
 def is_ows_enabled() -> bool:
     """CORE_OWS_ENABLED — capacité instance-wide optionnelle, lue à chaque appel
-    (même convention que is_tileset3d_enabled). Faux : aucune route montée."""
+    (même convention que is_tileset3d_enabled). Défaut vrai (ADR 0033) ; publication par
+    collection (`owsEnabled`). Faux : aucune route montée."""
     return get_settings().core_ows_enabled
 
 

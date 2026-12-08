@@ -115,7 +115,11 @@ def test_emit_only_reaches_enabled_subscribed_destinations(db):
 
 
 def _event(s, tenant_id):
-    emit(s, tenant_id=tenant_id, event_type="item.created", payload={"itemId": "i1"})
+    # P5 : un objet réel, lisible par le créateur du webhook (sinon `forbidden` à la livraison).
+    owner_id = s.get(OutboundWebhook, "h1").created_by
+    items_repo.create_item(
+        s, tenant_id=tenant_id, owner_id=owner_id, resource_type="map", title="i1"
+    )
     s.commit()
     return s.scalars(select(OutboxEvent)).all()[-1]
 
@@ -137,7 +141,7 @@ def test_delivery_is_signed_with_the_vault_secret(db):
     ts = headers["X-GeoStudio-Timestamp"]  # v2 horodatée (V11), v1 ci-dessus inchangée
     v2 = hmac.new(b"topsecret", f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
     assert headers["X-GeoStudio-Signature-V2"] == f"v2={v2}"
-    assert json.loads(body)["itemId"] == "i1"
+    assert json.loads(body)["event"] == "item.created"
 
 
 def _failing(url, body, headers):

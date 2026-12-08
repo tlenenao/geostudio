@@ -7,6 +7,7 @@
 // `MapLayer.paint` — pas de rétro-ingénierie des expressions en symbologie.
 import type { MapLayer } from "../api/types";
 import type { LayerSymbology } from "../builder/widgets/mapSymbology";
+import { ignAttribution } from "./basemaps";
 import { effectivePaint } from "./mapLayerBuild";
 import type { ThemeColors } from "../api/types";
 
@@ -48,7 +49,12 @@ export function exportMapLibreStyle(
     const layout = l.visible ? undefined : { visibility: "none" };
     const meta = { "geostudio:title": l.title };
     if (l.kind === "raster") {
-      style.sources[l.id] = { type: "raster", tiles: [l.tilesUrl], tileSize: 256 };
+      style.sources[l.id] = {
+        type: "raster",
+        tiles: [l.tilesUrl],
+        tileSize: 256,
+        ...ignAttribution(l.tilesUrl),
+      };
       style.layers.push({
         id: l.id,
         type: "raster",

@@ -20,9 +20,9 @@ test("un contour, une opacité et une étiquette survivent à l'enregistrement e
   await mockCore(page);
   // La bibliothèque d'icônes du tenant est interrogée par l'éditeur dès son
   // montage : sans cette route, la requête part vers un hôte non routé.
-  await page.route("**/map-icons", (route) => route.fulfill({ json: [] }));
+  await page.route("https://core.test/**/map-icons", (route) => route.fulfill({ json: [] }));
   // Tuiles de la couche : même fixture que map-symbology.spec.ts.
-  await page.route("**/collections/communes/tiles/**", (route) =>
+  await page.route("https://core.test/**/collections/communes/tiles/**", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/vnd.mapbox-vector-tile",

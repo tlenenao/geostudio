@@ -301,6 +301,8 @@ layers = [
     # app.starter (v0.5-F) : parcours de démarrage (jeux d'exemple via app.ingestion, gabarits
     # avec données, dérivation carte → tableau de bord, partage propagé aux dépendances).
     "app.starter",
+    # UX-16 : référentiels IGN ; au-dessus d'app.ingestion et d'app.geocoding
+    "app.referentiels",
     "app.ingestion",
     "app.jobs.common",
     "app.notifications",

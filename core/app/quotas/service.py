@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 
+from botocore.exceptions import ClientError
 from fastapi import HTTPException
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
@@ -68,7 +69,13 @@ def tenant_prefixed_storage_bytes(
         kwargs: dict = {"Bucket": bucket, "Prefix": prefix}
         if continuation_token is not None:
             kwargs["ContinuationToken"] = continuation_token
-        page = s3.list_objects_v2(**kwargs)
+        try:
+            page = s3.list_objects_v2(**kwargs)
+        except ClientError as exc:
+            # Buckets créés paresseusement : absent sur stack neuve = rien de stocké.
+            if exc.response["Error"]["Code"] == "NoSuchBucket":
+                return 0
+            raise
         for obj in page.get("Contents", []):
             total += obj["Size"]
         if page.get("IsTruncated"):

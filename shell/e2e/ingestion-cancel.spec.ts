@@ -5,21 +5,21 @@ import { mockCore } from "./mocks";
 // D6 : bouton « Annuler l'import » pendant le suivi d'un import de fichier.
 test("annuler un import en attente ferme le tiroir et confirme par un toast", async ({ page }) => {
   await mockCore(page);
-  await page.route("**/uploads/presign", (route) =>
+  await page.route("https://core.test/**/uploads/presign", (route) =>
     route.fulfill({ json: { uploadUrl: "https://minio.test/up-c", key: "t/c-villes.geojson" } }),
   );
   await page.route("https://minio.test/up-c", (route) => route.fulfill({ status: 200, body: "" }));
-  await page.route("**/uploads", (route) => {
+  await page.route("https://core.test/**/uploads", (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     return route.fulfill({ json: { jobId: "job-c" } });
   });
-  await page.route("**/uploads/job-c", (route) =>
+  await page.route("https://core.test/**/uploads/job-c", (route) =>
     route.fulfill({
       json: { status: "pending", errorMessage: null, collectionId: null, itemId: null },
     }),
   );
   let cancelCalls = 0;
-  await page.route("**/uploads/job-c/cancel", (route) => {
+  await page.route("https://core.test/**/uploads/job-c/cancel", (route) => {
     cancelCalls += 1;
     return route.fulfill({
       json: { status: "cancelled", errorMessage: null, collectionId: null, itemId: null },

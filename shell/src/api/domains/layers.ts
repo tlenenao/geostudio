@@ -32,6 +32,7 @@ type LayersMethods = Pick<
   | "listTenantBasemaps"
   | "deleteMapIcon"
   | "fetchMapIconBlob"
+  | "importSldPaint"
 >;
 
 export function createLayersMethods(base: ItemClientBase): LayersMethods {
@@ -222,6 +223,11 @@ export function createLayersMethods(base: ItemClientBase): LayersMethods {
       await request<void>("DELETE", `/map-icons/${encodeURIComponent(iconId)}`);
     },
 
+    importSldPaint: (sld: string, geometryKind: "point" | "line" | "polygon") =>
+      request<{ paint: Record<string, unknown>; skipped: string[] }>("POST", "/styles/sld/import", {
+        sld,
+        geometryKind,
+      }),
     async fetchMapIconBlob(iconId: string) {
       // `request()` fait toujours res.json() : cette route renvoie des
       // octets, donc fetch direct, avec le même en-tête d'autorisation.

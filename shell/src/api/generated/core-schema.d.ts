@@ -1516,6 +1516,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/copilot/turn/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copilot Turn Stream
+         * @description GEO-19 : mêmes gardes que /copilot/turn (via `_execute_turn`, mêmes bornes de durée et
+         *     d'itérations) ; chaque appel d'outil est annoncé avant exécution (`step`), puis le résultat
+         *     (`result`) ou l'erreur (`error`). Déconnexion du client : tour annulé, quota et audit écrits.
+         */
+        post: operations["copilot_turn_stream_v1_copilot_turn_stream_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/copilot/usage": {
         parameters: {
             query?: never;
@@ -2173,6 +2195,46 @@ export interface paths {
         patch: operations["update_item_v1_items__item_id__patch"];
         trace?: never;
     };
+    "/v1/items/{item_id}/dependencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Item Dependencies
+         * @description DEPS (D13b) : lignage + incohérences de dépendances + correctifs proposés à l'acteur.
+         */
+        get: operations["item_dependencies_v1_items__item_id__dependencies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/items/{item_id}/dependencies/fixes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Item Dependency Fixes
+         * @description Applique les correctifs encore proposés, sous les droits de l'acteur (jamais de retrait).
+         */
+        post: operations["item_dependency_fixes_v1_items__item_id__dependencies_fixes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/items/{item_id}/derived-dashboard": {
         parameters: {
             query?: never;
@@ -2271,23 +2333,6 @@ export interface paths {
         /** Set Sharing */
         put: operations["set_sharing_v1_items__item_id__sharing_put"];
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/items/{item_id}/sharing/propagate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Post Propagate Sharing */
-        post: operations["post_propagate_sharing_v1_items__item_id__sharing_propagate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3346,6 +3391,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/referentiels/communes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Load Communes Route */
+        post: operations["load_communes_route_v1_referentiels_communes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/relations": {
         parameters: {
             query?: never;
@@ -3819,6 +3881,26 @@ export interface paths {
         put?: never;
         /** Export Sld */
         post: operations["export_sld_v1_styles_sld_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/styles/sld/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Sld
+         * @description UX-24 : SLD -> paint MapLibre (fonction pure, aucune écriture).
+         */
+        post: operations["import_sld_v1_styles_sld_import_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4705,6 +4787,18 @@ export interface components {
              */
             mode: "default" | "derived";
         };
+        /** AudienceRead */
+        AudienceRead: {
+            /** Id */
+            id?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "group" | "tenant" | "anonymous";
+        };
         /** AuditPage */
         AuditPage: {
             /** Items */
@@ -5323,6 +5417,11 @@ export interface components {
             /** Type */
             type: string;
         };
+        /** CommunesLoadBody */
+        CommunesLoadBody: {
+            /** Departement */
+            departement: string;
+        };
         /** ConfigRead */
         ConfigRead: {
             config: components["schemas"]["BuilderConfig"];
@@ -5455,6 +5554,11 @@ export interface components {
         };
         /** CreateShareLinkRequest */
         CreateShareLinkRequest: {
+            /**
+             * Allowedorigins
+             * @default []
+             */
+            allowedOrigins: string[];
             /** Ttldays */
             ttlDays: number;
         };
@@ -5600,6 +5704,10 @@ export interface components {
             };
             /** Crossfilterlinks */
             crossFilterLinks?: (components["schemas"]["DatasetCrossFilterLinkAttribute"] | components["schemas"]["DatasetCrossFilterLinkSpatial"])[];
+            /** Filters */
+            filters?: {
+                [key: string]: string;
+            };
             /** Metrics */
             metrics?: {
                 [key: string]: components["schemas"]["DatasetMetric"];
@@ -5650,6 +5758,22 @@ export interface components {
             nextAttemptAt: string | null;
             /** Status */
             status: string;
+        };
+        /** DependencyReportRead */
+        DependencyReportRead: {
+            /** Edges */
+            edges: components["schemas"]["EdgeRead"][];
+            /** Hiddencount */
+            hiddenCount: number;
+            /** Issues */
+            issues: components["schemas"]["IssueRead"][];
+            /** Nodes */
+            nodes: components["schemas"]["LineageNodeRead"][];
+            /** Sharingchecked */
+            sharingChecked: boolean;
+            target: components["schemas"]["NodeRead"];
+            /** Truncated */
+            truncated: boolean;
         };
         /** DependentRead */
         DependentRead: {
@@ -5952,6 +6076,34 @@ export interface components {
              * @default
              */
             label: string | components["schemas"]["ExprBinding"];
+        };
+        /** FixRead */
+        FixRead: {
+            /** Allowed */
+            allowed: boolean;
+            /** Broader */
+            broader: boolean;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "grant" | "remove_reference";
+            /** Reason */
+            reason: ("share_required" | "publish_rights_required" | "write_required") | null;
+        };
+        /** FixRequest */
+        FixRequest: {
+            /** Fixids */
+            fixIds: string[];
+        };
+        /** FixResultRead */
+        FixResultRead: {
+            /** Applied */
+            applied: string[];
+            /** Skipped */
+            skipped: components["schemas"]["SkippedFixRead"][];
         };
         /**
          * FormField
@@ -6526,6 +6678,24 @@ export interface components {
             minutes: number[];
             origin: components["schemas"]["Point"];
         };
+        /** IssueRead */
+        IssueRead: {
+            audience: components["schemas"]["AudienceRead"] | null;
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "missing_access" | "unavailable_reference";
+            consumer: components["schemas"]["NodeRef"];
+            dependency: components["schemas"]["NodeRead"] | null;
+            fix: components["schemas"]["FixRead"] | null;
+            /** Id */
+            id: string;
+            /** Ownername */
+            ownerName: string | null;
+            /** Ref */
+            ref: string | null;
+        };
         /** ItemFacets */
         ItemFacets: {
             /** Keywords */
@@ -7085,6 +7255,8 @@ export interface components {
         /** MeResponse */
         MeResponse: {
             capabilities: components["schemas"]["MeCapabilities"];
+            /** Copilotproviderhost */
+            copilotProviderHost?: string | null;
             /** Email */
             email: string | null;
             /** Firstname */
@@ -7713,25 +7885,6 @@ export interface components {
             /** Privilege */
             privilege: string;
         };
-        /** PropagatedTarget */
-        PropagatedTarget: {
-            /** Id */
-            id: string;
-            /** Title */
-            title: string;
-            /**
-             * Type
-             * @enum {string}
-             */
-            type: "item" | "collection";
-        };
-        /** PropagationReport */
-        PropagationReport: {
-            /** Shared */
-            shared: components["schemas"]["PropagatedTarget"][];
-            /** Skipped */
-            skipped: components["schemas"]["SkippedTarget"][];
-        };
         /** PurgeConfirmRequest */
         PurgeConfirmRequest: {
             /** Confirmslug */
@@ -7889,6 +8042,15 @@ export interface components {
             cursor: string;
             /** Nodeid */
             nodeId: string;
+        };
+        /** ReferentielLoaded */
+        ReferentielLoaded: {
+            /** Collectionid */
+            collectionId: string;
+            /** Itemid */
+            itemId: string | null;
+            /** Itemresourcetype */
+            itemResourceType?: string | null;
         };
         /** RejectBody */
         RejectBody: {
@@ -8298,6 +8460,11 @@ export interface components {
         };
         /** ShareLinkListItem */
         ShareLinkListItem: {
+            /**
+             * Allowedorigins
+             * @default []
+             */
+            allowedOrigins: string[];
             /** Createdat */
             createdAt: string;
             /** Createdby */
@@ -8316,20 +8483,15 @@ export interface components {
             /** Public */
             public: boolean;
         };
-        /** SkippedTarget */
-        SkippedTarget: {
-            /** Id */
-            id: string;
+        /** SkippedFixRead */
+        SkippedFixRead: {
+            /** Fixid */
+            fixId: string;
             /**
              * Reason
              * @enum {string}
              */
-            reason: "not_shareable" | "publish_rights_required" | "not_found";
-            /**
-             * Type
-             * @enum {string}
-             */
-            type: "item" | "collection";
+            reason: "not_offered" | "share_required" | "publish_rights_required" | "write_required" | "broader_not_allowed" | "rejected";
         };
         /** SldExportBody */
         SldExportBody: {
@@ -8350,6 +8512,26 @@ export interface components {
             } | null;
             /** Title */
             title?: string | null;
+        };
+        /** SldImportBody */
+        SldImportBody: {
+            /**
+             * Geometrykind
+             * @default polygon
+             * @enum {string}
+             */
+            geometryKind: "point" | "line" | "polygon";
+            /** Sld */
+            sld: string;
+        };
+        /** SldImportResult */
+        SldImportResult: {
+            /** Paint */
+            paint: {
+                [key: string]: unknown;
+            };
+            /** Skipped */
+            skipped: string[];
         };
         /**
          * SmtpCredentialsPayload
@@ -8903,7 +9085,7 @@ export interface components {
         /** WebhookCreate */
         WebhookCreate: {
             /** Eventtypes */
-            eventTypes: ("item.created" | "item.updated" | "pipeline.run.finished" | "submission.pending")[];
+            eventTypes: ("item.created" | "item.updated" | "item.deleted" | "item.published" | "feature.changed" | "alert.fired" | "pipeline.run.finished" | "submission.pending")[];
             /** Secretname */
             secretName: string;
             /** Url */
@@ -8951,7 +9133,7 @@ export interface components {
             /** Enabled */
             enabled?: boolean | null;
             /** Eventtypes */
-            eventTypes?: ("item.created" | "item.updated" | "pipeline.run.finished" | "submission.pending")[] | null;
+            eventTypes?: ("item.created" | "item.updated" | "item.deleted" | "item.published" | "feature.changed" | "alert.fired" | "pipeline.run.finished" | "submission.pending")[] | null;
         };
         /**
          * WidgetPropsCatalog
@@ -12716,6 +12898,41 @@ export interface operations {
             };
         };
     };
+    copilot_turn_stream_v1_copilot_turn_stream_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopilotTurnRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_usage_v1_copilot_usage_get: {
         parameters: {
             query?: never;
@@ -14374,6 +14591,76 @@ export interface operations {
             };
         };
     };
+    item_dependencies_v1_items__item_id__dependencies_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DependencyReportRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    item_dependency_fixes_v1_items__item_id__dependencies_fixes_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FixRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixResultRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     post_derived_dashboard_v1_items__item_id__derived_dashboard_post: {
         parameters: {
             query?: never;
@@ -14635,45 +14922,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    post_propagate_sharing_v1_items__item_id__sharing_propagate_post: {
-        parameters: {
-            query?: {
-                dryRun?: boolean;
-            };
-            header?: {
-                authorization?: string;
-            };
-            path: {
-                item_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["Sharing"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PropagationReport"];
-                };
             };
             /** @description Validation Error */
             422: {
@@ -16788,6 +17036,41 @@ export interface operations {
             };
         };
     };
+    load_communes_route_v1_referentiels_communes_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommunesLoadBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferentielLoaded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_relation_v1_relations_post: {
         parameters: {
             query?: never;
@@ -17833,6 +18116,41 @@ export interface operations {
                 };
                 content: {
                     "application/vnd.ogc.sld+xml": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_sld_v1_styles_sld_import_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SldImportBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SldImportResult"];
                 };
             };
             /** @description Validation Error */

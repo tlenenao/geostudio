@@ -47,6 +47,16 @@ const layers: MapLayer[] = [
   { id: "d", title: "Deck", visible: true, kind: "deck", deckType: "heatmap", dataUrl: "/x" },
 ];
 
+it("attribution © IGN sur une source raster Géoplateforme, rien sinon", () => {
+  const mk = (url: string) =>
+    exportMapLibreStyle(
+      [{ id: "r", title: "r", visible: true, kind: "raster", tilesUrl: url }],
+      "s",
+    ).sources.r as { attribution?: string };
+  expect(mk("https://data.geopf.fr/wmts?x={z}").attribution).toBe("© IGN");
+  expect(mk("https://tiles.example/{z}/{x}/{y}.png").attribution).toBeUndefined();
+});
+
 describe("style MapLibre (ARC-28)", () => {
   it("rechargé = même paint (par couche), outline comprise, deck ignoré", () => {
     const style = exportMapLibreStyle(layers, "Ma carte");

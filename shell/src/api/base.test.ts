@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { createBase, requestBlob } from "./base";
+import { anySignal, createBase, fetchWithTimeout, requestBlob } from "./base";
 import { CoreUnreachableError } from "./CoreUnreachableError";
 import { ApiError } from "./ApiError";
 import { createAppsMethods } from "./domains/apps";
@@ -396,5 +396,54 @@ describe("createBase — fetchGeoJsonPage ne fuit pas le jeton (P30 revue)", () 
     await base.fetchGeoJsonPage("http://core.test/v1/collections/c1/items");
     const headers = new Headers((fetchSpy.mock.calls[0][1] as RequestInit).headers);
     expect(headers.get("authorization")).toBe("Bearer secret-tok");
+  });
+});
+
+describe("anySignal — repli sans AbortSignal.any (Safari < 17.4, Firefox < 124)", () => {
+  const native = AbortSignal.any;
+  afterEach(() => {
+    AbortSignal.any = native;
+    vi.unstubAllGlobals();
+  });
+
+  it("relaie l'annulation de n'importe lequel des signaux, avec sa raison", () => {
+    // @ts-expect-error -- navigateur sans AbortSignal.any
+    AbortSignal.any = undefined;
+    const a = new AbortController();
+    const b = new AbortController();
+    const combined = anySignal([a.signal, b.signal]);
+    expect(combined.aborted).toBe(false);
+    b.abort("stop");
+    expect(combined.aborted).toBe(true);
+    expect(combined.reason).toBe("stop");
+  });
+
+  it("détache ses écouteurs une fois le signal combiné annulé (suivi revue t15)", () => {
+    // @ts-expect-error -- navigateur sans AbortSignal.any
+    AbortSignal.any = undefined;
+    const caller = new AbortController();
+    const timeout = new AbortController();
+    const spy = vi.spyOn(caller.signal, "addEventListener");
+    const combined = anySignal([caller.signal, timeout.signal]);
+    // L'écouteur porte le signal combiné : annulé, il est retiré de `caller.signal`.
+    expect(spy.mock.calls[0][2]).toMatchObject({ signal: combined });
+  });
+
+  it("un signal déjà annulé donne un signal annulé", () => {
+    // @ts-expect-error -- navigateur sans AbortSignal.any
+    AbortSignal.any = undefined;
+    expect(anySignal([AbortSignal.abort("déjà")]).aborted).toBe(true);
+  });
+
+  it("fetchWithTimeout n'échoue plus en TypeError quand un signal est passé", async () => {
+    // @ts-expect-error -- navigateur sans AbortSignal.any
+    AbortSignal.any = undefined;
+    const fetchSpy = vi.fn().mockResolvedValue(new Response("ok"));
+    vi.stubGlobal("fetch", fetchSpy);
+    const ac = new AbortController();
+    await fetchWithTimeout("https://core.test/x", { signal: ac.signal });
+    const passed = (fetchSpy.mock.calls[0][1] as RequestInit).signal as AbortSignal;
+    ac.abort();
+    expect(passed.aborted).toBe(true);
   });
 });

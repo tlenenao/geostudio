@@ -177,10 +177,16 @@ def read_tenant_id(session: Session, user, guest: GuestActor | None) -> str:
     return get_or_create_default_tenant(session).id
 
 
+def anonymous_can_read(facts) -> bool:
+    """Anonyme = item publié seulement : `is_public` ouvre au tenant authentifié, jamais à
+    l'anonyme (`can(user_id="")` l'accepterait). Règle unique des lectures sans jeton."""
+    return facts is not None and facts.is_published
+
+
 def can_read_item(session: Session, user, guest: GuestActor | None, item_id: str) -> bool:
     """REV-359 : `can(read)` pour l'utilisateur, le délégant d'un jeton invité
-    (portée recoupée, comme GET /configs/by-item) ou l'anonyme (`user_id=""` :
-    seul un item public passe). Faux = l'appelant répond 404."""
+    (portée recoupée, comme GET /configs/by-item) ou l'anonyme (item publié seulement).
+    Faux = l'appelant répond 404."""
     tenant_id = read_tenant_id(session, user, guest)
     facts = items_repo.get_access_facts(session, tenant_id=tenant_id, item_id=item_id)
     if facts is None:
@@ -193,4 +199,4 @@ def can_read_item(session: Session, user, guest: GuestActor | None, item_id: str
         return item_id == guest.item_id or can(
             session, user_id=guest.created_by, action="read", item=facts
         )
-    return can(session, user_id="", action="read", item=facts)
+    return anonymous_can_read(facts)

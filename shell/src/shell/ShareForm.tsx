@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { GroupSearchField, useGroupSearch } from "./GroupSearch";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { ShareSuggestions } from "./dependencies/ShareSuggestions";
 import { Check, Copy } from "lucide-react";
 import {
   useAddGroupMember,
-  useCollectionSharing,
   useCreateGroup,
   useCreateShareLink,
   useDeleteGroup,
@@ -12,43 +12,25 @@ import {
   useRemoveGroupMember,
   useRenameGroup,
   useRevokeShareLink,
-  useSetCollectionSharing,
   useSetSharing,
   useShareLinks,
   useSharing,
   useUserDirectory,
-  useMe,
 } from "../api/hooks";
-import { usePropagateSharing } from "../api/domains/starter.hooks";
-import type {
-  Group,
-  Item,
-  PropagationReport,
-  Sharing,
-  ShareLinkInfo,
-  ShareRole,
-} from "../api/types";
+import type { Group, Item, ShareLinkInfo, ShareRole } from "../api/types";
 import { Button } from "../ui/kit/Button";
 import { ConfirmDialog } from "../ui/kit/ConfirmDialog";
 import { usePanelTrigger } from "../ui/kit/usePanelTrigger";
-import { plural, t, type MessageKey } from "../i18n";
-import { useReferencedCollectionIds } from "./referencedCollections";
-import { useQuery } from "@tanstack/react-query";
-import { useItemClient } from "../api/ItemClientProvider";
+import { plural, t } from "../i18n";
 import { LoadingState } from "../ui/kit/LoadingState";
 import { formatDateTime } from "../lib/format";
 import "../i18n/domains/admin";
 import "../i18n/domains/misc";
 import { NativeSelect } from "../ui/kit/NativeSelect";
 import { Input } from "../ui/kit/Input";
+import { Textarea } from "../ui/kit/Textarea";
 
 const MAX_SHARE_LINK_TTL_DAYS = 30;
-
-const SKIP_REASON_KEYS: Record<string, MessageKey> = {
-  not_shareable: "share.skipNotShareable",
-  publish_rights_required: "share.skipPublishRights",
-  not_found: "share.skipNotFound",
-};
 
 // D52 : copie dans le presse-papiers pour le lien de partage et le snippet
 // embed. `navigator.clipboard.writeText` requiert un contexte sécurisé
@@ -89,6 +71,8 @@ function ShareLinksPanel({ itemId }: { itemId: string }) {
   const createLink = useCreateShareLink(itemId);
   const revokeLink = useRevokeShareLink(itemId);
   const [ttlDays, setTtlDays] = useState(7);
+  const [origins, setOrigins] = useState("");
+  const originsHelpId = useId();
   const [lastCreatedUrl, setLastCreatedUrl] = useState<string | null>(null);
   const [lastCreatedToken, setLastCreatedToken] = useState<string | null>(null);
   const [copiedField, setCopiedField] = useState<"link" | "embed" | null>(null);
@@ -114,6 +98,12 @@ function ShareLinksPanel({ itemId }: { itemId: string }) {
             status,
             expiresAt: formatUtc(link.expiresAt),
           })}
+          {link.allowedOrigins && link.allowedOrigins.length > 0 && (
+            <>
+              {" — "}
+              {t("shareForm.allowedOriginsSummary", { origins: link.allowedOrigins.join(", ") })}
+            </>
+          )}
         </span>
         {!link.revoked && (
           <Button
@@ -141,7 +131,10 @@ function ShareLinksPanel({ itemId }: { itemId: string }) {
     setLastCreatedUrl(null);
     setLastCreatedToken(null);
     try {
-      const link = await createLink.mutateAsync(ttlDays);
+      const link = await createLink.mutateAsync({
+        ttlDays,
+        allowedOrigins: origins.split(/\s+/).filter(Boolean),
+      });
       setLastCreatedUrl(link.url);
       setLastCreatedToken(link.token);
     } catch {
@@ -190,6 +183,21 @@ function ShareLinksPanel({ itemId }: { itemId: string }) {
         >
           {t("shareForm.createLinkButton")}
         </Button>
+      </div>
+      <div className="flex flex-col gap-1 text-xs">
+        <label className="flex flex-col gap-1 text-ink">
+          {t("shareForm.allowedOriginsLabel")}
+          <Textarea
+            className="min-h-12 text-xs"
+            placeholder="https://www.ma-commune.fr"
+            aria-describedby={originsHelpId}
+            value={origins}
+            onChange={(e) => setOrigins(e.target.value)}
+          />
+        </label>
+        <span id={originsHelpId} className="text-ink-2">
+          {t("shareForm.allowedOriginsHelp")}
+        </span>
       </div>
       {createLink.isError && (
         <p role="alert" className="text-xs text-danger">
@@ -403,120 +411,18 @@ function GroupManageControl({ group }: { group: Group }) {
   );
 }
 
-// j13-008 : partager une carte/app avec un groupe ne partage pas les données
-// qu'elle lit — la collection reste illisible au membre (carte vide). Signale
-// chaque collection lue non partagée avec les groupes cochés et propose de la
-// partager (lecture) avec eux, si l'appelant en a le droit (sinon : rien).
-function UnsharedSource({
-  collectionId,
-  selectedGroups,
-  groups,
-}: {
-  collectionId: string;
-  selectedGroups: string[];
-  groups: Group[];
-}) {
-  const sharing = useCollectionSharing(collectionId);
-  const setSharing = useSetCollectionSharing(collectionId);
-  if (!sharing.data) return null;
-  const shared = new Set(sharing.data.groups.map((g) => g.groupId));
-  const missing = selectedGroups.filter((id) => !shared.has(id));
-  if (missing.length === 0) return null;
-  const names = missing.map((id) => groups.find((g) => g.id === id)?.title ?? id).join(", ");
-  const current = sharing.data;
-  return (
-    <div className="flex flex-col gap-1 text-xs text-ink-2">
-      <p role="status">
-        {t("shareForm.unsharedSource", { collection: collectionId, groups: names })}
-      </p>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={setSharing.isPending}
-        onClick={() =>
-          setSharing.mutate({
-            ...current,
-            groups: [
-              ...current.groups,
-              ...missing.map((groupId) => ({ groupId, role: "viewer" as ShareRole })),
-            ],
-          })
-        }
-      >
-        {t("shareForm.shareSourceButton", { collection: collectionId })}
-      </Button>
-      {setSharing.isError && (
-        <p role="alert" className="text-danger">
-          {t("shareForm.shareSourceFailed")}
-        </p>
-      )}
-    </div>
-  );
-}
-
-// I3 (revue finale v0.5-F, à valider par Tanguy) + re-revue I-B : avant confirmation,
-// l'aperçu affiche le rapport EXACT du cœur pour le partage proposé (dryRun : même
-// fonction que la vraie propagation, rien n'est écrit) — cartes, datasets, collections.
-function PropagationPreview({ item, proposed }: { item: Item; proposed: Sharing }) {
-  const client = useItemClient();
-  const canPublish = useMe().data?.privileges.includes("items.publish") === true;
-  const report = useQuery({
-    queryKey: ["propagation-preview", item.pk, proposed],
-    queryFn: () => client.propagateSharing(item.pk, proposed),
-  });
-  if (report.isLoading) return <LoadingState />;
-  if (!report.data) return null;
-  const { shared, skipped } = report.data;
-  // Minor 2 : « rendus publics » seulement si le cœur le fera (items.publish).
-  const label = t(
-    proposed.public && canPublish ? "share.propagatePreviewPublic" : "share.propagatePreview",
-  );
-  return (
-    <div className="text-xs text-ink-2">
-      {shared.length > 0 && (
-        <>
-          <p>{label}</p>
-          <ul aria-label={label} className="list-disc pl-5">
-            {shared.map((target) => (
-              <li key={`${target.type}:${target.id}`}>{target.title}</li>
-            ))}
-          </ul>
-        </>
-      )}
-      {skipped.length > 0 && (
-        <ul className="list-disc pl-5">
-          {skipped.map((s) => (
-            <li key={`${s.type}:${s.id}:${s.reason}`}>
-              {t("share.propagateSkipped", {
-                title: s.id,
-                reason: t(SKIP_REASON_KEYS[s.reason] ?? "share.skipNotShareable"),
-              })}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
 export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) {
   const sharingQuery = useSharing(item.pk);
   const gs = useGroupSearch(sharingQuery.data?.groups);
   const groupsQuery = gs.defaults;
   const setSharing = useSetSharing(item.pk);
   const createGroup = useCreateGroup();
-  const propagateSharing = usePropagateSharing(item.pk);
-  // UX-03 : action explicite (le partage reste strict, D13), additive, rapportée.
-  const showPropagate = ["app", "dashboard", "site"].includes(item.resourceType);
-  // I3 : décochée par défaut (opt-in explicite ; à valider par Tanguy).
-  const [propagate, setPropagate] = useState(false);
-  const [report, setReport] = useState<PropagationReport | null>(null);
+  // DEPS (D13b) : après l'enregistrement, relire les dépendances pour l'audience enregistrée.
+  const [suggest, setSuggest] = useState(false);
 
   const [isPublic, setIsPublic] = useState(false);
   const [roles, setRoles] = useState<Record<string, ShareRole | undefined>>({});
   const [newGroupName, setNewGroupName] = useState("");
-  const referencedCollections = useReferencedCollectionIds(item);
   const selectedGroups = Object.entries(roles)
     .filter(([, role]) => role)
     .map(([groupId, role]) => ({ groupId, role: role as ShareRole }));
@@ -533,19 +439,11 @@ export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) 
 
   async function submit() {
     setSharing.reset();
-    propagateSharing.reset();
     try {
       await setSharing.mutateAsync({ public: isPublic, groups: selectedGroups });
-      if (showPropagate && propagate) {
-        const result = await propagateSharing.mutateAsync();
-        if (result.skipped.length > 0) {
-          setReport(result);
-          return; // le rapport reste affiché ; « Fermer » appelle onDone()
-        }
-      }
-      onDone();
+      setSuggest(true);
     } catch {
-      /* surfaced via setSharing.isError / propagateSharing.isError */
+      /* surfaced via setSharing.isError */
     }
   }
 
@@ -564,6 +462,8 @@ export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) 
   const loading = groupsQuery.isLoading || sharingQuery.isLoading;
   const failed = groupsQuery.isError || sharingQuery.isError;
   const ready = groupsQuery.isSuccess && sharingQuery.isSuccess;
+
+  if (suggest) return <ShareSuggestions itemId={item.pk} onDone={onDone} />;
 
   return (
     <div className="flex flex-col gap-3">
@@ -632,17 +532,6 @@ export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) 
             ))}
           </div>
 
-          {referencedCollections.map((id) => (
-            <UnsharedSource
-              key={id}
-              collectionId={id}
-              groups={groupsQuery.data}
-              selectedGroups={Object.entries(roles)
-                .filter(([, role]) => role)
-                .map(([groupId]) => groupId)}
-            />
-          ))}
-
           <div className="flex flex-col gap-1 border-t border-rule pt-2">
             <p className="text-xs font-medium text-ink-2">{t("shareForm.createGroupHelp")}</p>
             <div className="flex items-center gap-2">
@@ -673,45 +562,10 @@ export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) 
 
           <ShareLinksPanel itemId={item.pk} />
 
-          {showPropagate && (
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={propagate}
-                onChange={(e) => setPropagate(e.target.checked)}
-              />
-              {t("share.propagate")}
-            </label>
-          )}
-          {showPropagate && propagate && (
-            <PropagationPreview
-              item={item}
-              proposed={{ public: isPublic, groups: selectedGroups }}
-            />
-          )}
-
-          {(setSharing.isError || propagateSharing.isError) && (
+          {setSharing.isError && (
             <p role="alert" className="text-sm text-danger">
-              {t(setSharing.isError ? "sharePanel.shareFailed" : "share.propagateFailed")}
+              {t("sharePanel.shareFailed")}
             </p>
-          )}
-
-          {report && (
-            <div role="status" className="space-y-1 text-sm">
-              <ul className="list-disc pl-5">
-                {report.skipped.map((s) => (
-                  <li key={`${s.type}:${s.id}`}>
-                    {t("share.propagateSkipped", {
-                      title: s.id,
-                      reason: t(SKIP_REASON_KEYS[s.reason] ?? "share.skipNotShareable"),
-                    })}
-                  </li>
-                ))}
-              </ul>
-              <Button type="button" size="sm" onClick={onDone}>
-                {t("share.close")}
-              </Button>
-            </div>
           )}
 
           <div className="flex justify-end gap-2">

@@ -809,7 +809,7 @@ test.describe("audit d'accessibilité (axe-core)", () => {
 
   test("MapEditorPage avec popup d'entité ouvert", async ({ page }) => {
     await mockCore(page);
-    await page.route("**/collections/communes/tiles/**", async (route) => {
+    await page.route("https://core.test/**/collections/communes/tiles/**", async (route) => {
       await route.fulfill({
         status: 200,
         contentType: "application/vnd.mapbox-vector-tile",

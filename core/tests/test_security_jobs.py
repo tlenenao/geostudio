@@ -135,17 +135,17 @@ def test_script_src_includes_computed_extension_hosts():
 
 
 def test_rendered_conf_is_valid_yaml_with_two_middlewares_and_directives():
-    # AUD-089 : base-uri/form-action toujours ; frame-ancestors sauf pour /embed/.
+    # AUD-089 : base-uri/form-action/frame-ancestors toujours. P10 : plus de variante
+    # `csp-dynamic-embed` — la CSP de /embed/ vient du cœur via nginx (app/security/routes.py) ;
+    # `csp-dynamic-sandbox` (D6) reste rendu pour le routeur /sandbox/.
     allow = CspAllowlist(img_hosts={"https://t.example"}, connect_hosts={"https://t.example"})
     doc = yaml.safe_load(render_dynamic_conf(allow, mode="enforce", shell_origin=SHELL))
     mws = doc["http"]["middlewares"]
+    assert set(mws) == {"csp-dynamic", "csp-dynamic-sandbox"}
     main = mws["csp-dynamic"]["headers"]["customResponseHeaders"]["Content-Security-Policy"]
-    embed = mws["csp-dynamic-embed"]["headers"]["customResponseHeaders"]["Content-Security-Policy"]
-    for directive in ("base-uri 'self'", "form-action 'self'"):
-        assert directive in main and directive in embed
-    assert "frame-ancestors 'self'" in main
-    assert "frame-ancestors" not in embed
-    assert any(tok == "https://t.example" for tok in embed.replace(";", " ").split())
+    for directive in ("base-uri 'self'", "form-action 'self'", "frame-ancestors 'self'"):
+        assert directive in main
+    assert any(tok == "https://t.example" for tok in main.replace(";", " ").split())
 
 
 def test_refresh_writes_atomically(core_db, tmp_path, monkeypatch):
@@ -161,14 +161,14 @@ def test_refresh_writes_atomically(core_db, tmp_path, monkeypatch):
     )
     security_jobs.refresh_csp_dynamic_conf_task(timestamp=0)
     assert replaced == [(str(target) + ".tmp", str(target))]
-    assert "csp-dynamic-embed" in target.read_text()
+    assert "csp-dynamic" in target.read_text()
+    assert "csp-dynamic-sandbox" in target.read_text()
 
 
 def _sandbox_csp(allowlist: CspAllowlist, mode: str = "enforce") -> str:
     conf = yaml.safe_load(render_dynamic_conf(allowlist, mode=mode, shell_origin=SHELL))
     assert set(conf["http"]["middlewares"]) == {
         "csp-dynamic",
-        "csp-dynamic-embed",
         "csp-dynamic-sandbox",
     }
     headers = conf["http"]["middlewares"]["csp-dynamic-sandbox"]["headers"]
@@ -212,7 +212,8 @@ def test_sandbox_csp_empty_allowlist_closes_connect_src():
 
 def test_shell_csp_never_carries_sandboxed_extension_origins():
     """Revue T11 : une origine d'extension en sandbox n'a rien à faire dans le script-src du
-    shell (elle y serait exécutable avec le jeton) ; seules les `trusted` y figurent."""
+    shell (elle y serait exécutable avec le jeton) ; seules les `trusted` y figurent. La CSP de
+    /embed/ (jumelle de l'ancien `csp-dynamic-embed`) est vérifiée dans test_share_links_routes."""
     allowlist = CspAllowlist(
         script_hosts={"https://trusted.example.org"},
         sandbox_script_hosts={"https://ext.example.org"},
@@ -220,7 +221,7 @@ def test_shell_csp_never_carries_sandboxed_extension_origins():
         sandbox_img_hosts={"https://img.example.org"},
     )
     conf = yaml.safe_load(render_dynamic_conf(allowlist, mode="enforce", shell_origin=SHELL))
-    for name in ("csp-dynamic", "csp-dynamic-embed"):
+    for name in ("csp-dynamic",):
         csp = conf["http"]["middlewares"][name]["headers"]["customResponseHeaders"][
             "Content-Security-Policy"
         ]

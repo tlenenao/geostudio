@@ -441,7 +441,7 @@ test("Cartes à 900 px : la section icônes de la symbologie ne clippe pas une f
 }) => {
   await page.setViewportSize({ width: WIDE_BOUNDARY_WIDTH, height: WIDE_HEIGHT });
   await mockCore(page);
-  await page.route("**/collections/communes/aggregate", async (route) => {
+  await page.route("https://core.test/**/collections/communes/aggregate", async (route) => {
     await route.fulfill({
       json: { categoryKey: "type_zone", rows: [{ type_zone: "A" }, { type_zone: "B" }] },
     });

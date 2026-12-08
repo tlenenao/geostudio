@@ -15,11 +15,16 @@ PREFIX=gs-rs
 
 certs() {
   openssl x509 -checkend 3600 -noout -in "$DIR/server.pem" >/dev/null 2>&1 && return 0
+  # Python ≥ 3.13 vérifie en VERIFY_X509_STRICT : la CA doit porter basicConstraints et keyUsage.
   openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=geostudio-test-ca" \
+    -addext "basicConstraints=critical,CA:TRUE" \
+    -addext "keyUsage=critical,keyCertSign,cRLSign" \
     -keyout "$DIR/ca.key" -out "$DIR/ca.pem" >/dev/null 2>&1
   openssl req -newkey rsa:2048 -nodes -subj "/CN=localhost" \
     -keyout "$DIR/server.key" -out "$DIR/server.csr" >/dev/null 2>&1
-  printf 'subjectAltName=DNS:localhost,IP:127.0.0.1\n' >"$DIR/san.ext"
+  printf '%s\n' 'subjectAltName=DNS:localhost,IP:127.0.0.1' \
+    'keyUsage=critical,digitalSignature,keyEncipherment' 'extendedKeyUsage=serverAuth' \
+    'authorityKeyIdentifier=keyid' >"$DIR/san.ext"
   openssl x509 -req -in "$DIR/server.csr" -CA "$DIR/ca.pem" -CAkey "$DIR/ca.key" \
     -CAcreateserial -days 2 -extfile "$DIR/san.ext" -out "$DIR/server.pem" >/dev/null 2>&1
   cat "$DIR/server.pem" "$DIR/server.key" >"$DIR/server-combined.pem"

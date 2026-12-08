@@ -19,7 +19,7 @@ test("un widget hébergé sur une origine distincte (CORS) se charge, respecte l
   page,
 }) => {
   await mockCore(page);
-  await page.route("**/extensions*", async (route) => {
+  await page.route("https://core.test/**/extensions*", async (route) => {
     await route.fulfill({ json: { extensions: [EXTERNAL_MANIFEST] } });
   });
   await page.goto("/");

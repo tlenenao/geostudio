@@ -96,6 +96,8 @@ export const ITEM_CLIENT_METHODS = {
   deleteCollection: "method",
   getImpact: "method",
   getLineage: "method",
+  getDependencies: "method",
+  applyDependencyFixes: "method",
   listHarvestSources: "method",
   createHarvestSource: "method",
   updateHarvestSource: "method",
@@ -193,12 +195,12 @@ export const ITEM_CLIENT_METHODS = {
   getIngestionJob: "method",
   cancelIngestionJob: "method",
   runAnalyticsSql: "method",
+  loadFrenchCommunes: "optional",
   listSavedSqlQueries: "method",
   listSamples: "method",
   loadSample: "method",
   instantiateTemplate: "method",
   deriveDashboard: "method",
-  propagateSharing: "method",
   createSavedSqlQuery: "method",
   updateSavedSqlQuery: "method",
   deleteSavedSqlQuery: "method",
@@ -229,6 +231,7 @@ export const ITEM_CLIENT_METHODS = {
   createSecret: "method",
   updateSecret: "method",
   deleteSecret: "method",
+  importSldPaint: "optional",
 } as const satisfies Record<keyof ItemClient, "method" | "optional">;
 
 type MarkedOptional = {

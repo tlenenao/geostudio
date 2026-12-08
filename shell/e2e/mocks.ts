@@ -145,7 +145,7 @@ const DEFAULT_ME = {
 };
 
 export function mockMe(page: Page, overrides: Partial<typeof DEFAULT_ME> = {}) {
-  return page.route("**/me", async (route) => {
+  return page.route("https://core.test/**/me", async (route) => {
     await route.fulfill({
       json: {
         ...DEFAULT_ME,
@@ -426,7 +426,7 @@ export async function mockCore(page: Page) {
     },
   } as const;
 
-  await page.route("**/items*", async (route) => {
+  await page.route("https://core.test/**/items*", async (route) => {
     const url = new URL(route.request().url());
     const scope = url.searchParams.get("scope");
     const type = url.searchParams.get("type");
@@ -545,7 +545,7 @@ export async function mockCore(page: Page) {
     });
   });
 
-  await page.route("**/configs", async (route) => {
+  await page.route("https://core.test/**/configs", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     const body = await route.request().postDataJSON();
     if (body?.config?.kind === "site") {
@@ -604,7 +604,7 @@ export async function mockCore(page: Page) {
   // a hang des mois (CLAUDE.md). Une spec qui a besoin d'un autre item mocke
   // sa propre route (prioritaire) ou ajoute son id ici.
   const KNOWN_CONFIG_ITEM_IDS = new Set(["1", "2", "3", "8", "9", "77", "map-1", "site-1"]);
-  await page.route("**/configs/by-item/**", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/**", async (route) => {
     const method = route.request().method();
     // .split("?")[0] before .pop(): AppRuntimePage appends "?mode=runtime"
     // (SP-10a), which would otherwise leak into the id and miss every
@@ -696,7 +696,7 @@ export async function mockCore(page: Page) {
   // hit these two routes keyed by that config id (e.g. "cfg-1"). Two
   // revisions is enough to exercise the "current has no button, the other
   // does" logic in ConfigHistoryPanel.
-  await page.route("**/configs/*/revisions", async (route) => {
+  await page.route("https://core.test/**/configs/*/revisions", async (route) => {
     await route.fulfill({
       json: [
         { version: 2, created_at: "2026-01-02T00:00:00Z" },
@@ -705,14 +705,14 @@ export async function mockCore(page: Page) {
     });
   });
 
-  await page.route("**/configs/*/rollback", async (route) => {
+  await page.route("https://core.test/**/configs/*/rollback", async (route) => {
     const body = await route.request().postDataJSON();
     if (body?.version === 1) rolledBackToVersion1 = true;
     await route.fulfill({ status: 204, body: "" });
   });
 
   // Martin vector-tile catalog — exposes the "Communes" layer source.
-  await page.route("**/catalog", async (route) => {
+  await page.route("https://core.test/**/catalog", async (route) => {
     await route.fulfill({
       json: { tiles: { communes: { description: "Communes" } } },
     });
@@ -773,7 +773,7 @@ export async function mockCore(page: Page) {
   });
 
   // Cœur items for the "villes" collection — used by regular (non-statistics) data sources.
-  await page.route("**/collections/villes/items*", async (route) => {
+  await page.route("https://core.test/**/collections/villes/items*", async (route) => {
     await route.fulfill({
       json: {
         type: "FeatureCollection",
@@ -791,7 +791,7 @@ export async function mockCore(page: Page) {
   // côté serveur (DuckDB) ; le mock renvoie directement la forme large déjà
   // pivotée (groupBy region, split annee → 2 series), même contrat que
   // l'ancienne agrégation client qu'il remplace.
-  await page.route("**/collections/villes/aggregate", async (route) => {
+  await page.route("https://core.test/**/collections/villes/aggregate", async (route) => {
     await route.fulfill({
       json: {
         categoryKey: "region",
@@ -805,7 +805,7 @@ export async function mockCore(page: Page) {
 
   // Cœur items endpoint for the "parcs" collection — filters by the `nom`
   // query param so setFilter can be observed end-to-end.
-  await page.route("**/collections/parcs/items*", async (route) => {
+  await page.route("https://core.test/**/collections/parcs/items*", async (route) => {
     const url = new URL(route.request().url());
     const nom = url.searchParams.get("nom");
     const all = [
@@ -822,7 +822,7 @@ export async function mockCore(page: Page) {
   // Collection detail + schema for "parcs" (SP-16c) — a genuinely public
   // collection (unlike "incidents", kept private above for the incident-form
   // scenario), reusing the existing "**/collections/parcs/items*" fixture.
-  await page.route("**/collections/parcs", async (route) => {
+  await page.route("https://core.test/**/collections/parcs", async (route) => {
     await route.fulfill({
       json: {
         id: "parcs",
@@ -840,7 +840,7 @@ export async function mockCore(page: Page) {
     });
   });
 
-  await page.route("**/collections/parcs/schema", async (route) => {
+  await page.route("https://core.test/**/collections/parcs/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "parcs",
@@ -860,7 +860,7 @@ export async function mockCore(page: Page) {
   >();
   let nextIncidentId = 1;
 
-  await page.route("**/collections/incidents", async (route) => {
+  await page.route("https://core.test/**/collections/incidents", async (route) => {
     await route.fulfill({
       json: {
         id: "incidents",
@@ -877,7 +877,7 @@ export async function mockCore(page: Page) {
     });
   });
 
-  await page.route("**/collections/incidents/schema", async (route) => {
+  await page.route("https://core.test/**/collections/incidents/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "incidents",
@@ -891,7 +891,7 @@ export async function mockCore(page: Page) {
     });
   });
 
-  await page.route("**/collections/incidents/items*", async (route) => {
+  await page.route("https://core.test/**/collections/incidents/items*", async (route) => {
     const method = route.request().method();
     if (method === "GET") {
       await route.fulfill({
@@ -915,7 +915,7 @@ export async function mockCore(page: Page) {
     }
   });
 
-  await page.route("**/collections/incidents/items/*", async (route) => {
+  await page.route("https://core.test/**/collections/incidents/items/*", async (route) => {
     const method = route.request().method();
     const id = route.request().url().split("/").pop() ?? "";
     if (method === "PUT") {
@@ -1088,7 +1088,7 @@ export async function mockFormApp(page: Page) {
  */
 export async function mockWowStarter(
   page: Page,
-  opts: { shared?: { value: boolean }; propagated?: { count: number } } = {},
+  opts: { shared?: { value: boolean }; fixed?: { count: number } } = {},
 ) {
   const MAP_ITEM = {
     pk: "map-chantiers",
@@ -1159,16 +1159,54 @@ export async function mockWowStarter(
   await page.route("https://core.test/v1/templates/*/instances", (r) =>
     r.fulfill({ status: 201, json: { itemId: "dash-wow", kind: "dashboard" } }),
   );
-  // Rapport non vide : la carte est partagée, une collection ne l'est pas (affiché à l'écran).
-  // `*` : l'aperçu du formulaire passe par `?dryRun=true` (rien d'écrit, non compté).
-  await page.route("https://core.test/v1/items/dash-wow/sharing/propagate*", (r) => {
-    const dryRun = new URL(r.request().url()).searchParams.has("dryRun");
-    if (opts.propagated && !dryRun) opts.propagated.count += 1;
-    return r.fulfill({
+  // DEPS (D13b) : après l'enregistrement, la carte est proposée au partage avec le groupe.
+  await page.route("https://core.test/v1/items/dash-wow/dependencies", (r) =>
+    r.fulfill({
       json: {
-        shared: [{ type: "item", id: "map-chantiers", title: "Chantiers" }],
-        skipped: [{ type: "collection", id: "chantiers", reason: "not_shareable" }],
+        target: {
+          type: "item",
+          id: "dash-wow",
+          title: "Chantiers — tableau de bord",
+          resourceType: "dashboard",
+        },
+        nodes: [],
+        edges: [],
+        hiddenCount: 0,
+        sharingChecked: true,
+        truncated: false,
+        issues:
+          opts.fixed && opts.fixed.count > 0
+            ? []
+            : [
+                {
+                  id: "missing_access:item:map-chantiers:group:g-terrain",
+                  code: "missing_access",
+                  consumer: { type: "item", id: "dash-wow" },
+                  dependency: {
+                    type: "item",
+                    id: "map-chantiers",
+                    title: "Chantiers",
+                    resourceType: "map",
+                  },
+                  ref: null,
+                  audience: { type: "group", id: "g-terrain", name: "Équipe terrain" },
+                  ownerName: null,
+                  fix: {
+                    id: "grant:item:map-chantiers:group:g-terrain",
+                    kind: "grant",
+                    broader: false,
+                    allowed: true,
+                    reason: null,
+                  },
+                },
+              ],
       },
+    }),
+  );
+  await page.route("https://core.test/v1/items/dash-wow/dependencies/fixes", (r) => {
+    if (opts.fixed) opts.fixed.count += 1;
+    return r.fulfill({
+      json: { applied: ["grant:item:map-chantiers:group:g-terrain"], skipped: [] },
     });
   });
   await page.route("https://core.test/v1/items/dash-wow/sharing", async (r) => {
@@ -1183,12 +1221,12 @@ export async function mockWowStarter(
   await page.route("https://core.test/v1/items/map-chantiers", (r) =>
     r.fulfill({ json: MAP_ITEM }),
   );
-  await page.route("**/configs/by-item/dash-wow*", (r) =>
+  await page.route("https://core.test/**/configs/by-item/dash-wow*", (r) =>
     r.fulfill({
       json: { id: "cfg-dash-wow", itemId: "dash-wow", kind: "dashboard", config: DASH_CONFIG },
     }),
   );
-  await page.route("**/configs/by-item/map-chantiers*", (r) =>
+  await page.route("https://core.test/**/configs/by-item/map-chantiers*", (r) =>
     r.fulfill({
       json: {
         id: "cfg-map-chantiers",
@@ -1199,9 +1237,24 @@ export async function mockWowStarter(
     }),
   );
   // Le catalogue liste le tableau de bord (sinon la ligne « Partager » n'existe pas).
-  await page.route("**/items*", async (r) => {
+  await page.route("https://core.test/**/items*", async (r) => {
     const url = new URL(r.request().url());
     const items = url.searchParams.get("scope") === "mine" ? [] : [DASH_ITEM];
     await r.fulfill({ json: { items, total: items.length, page: 1, pageSize: 12 } });
+  });
+}
+
+/** GEO-19 : le copilote du shell lit son tour en flux SSE (`POST /v1/copilot/turn/stream`) dès
+ * qu'il affiche les étapes ; la route non-flux n'est plus qu'un repli (404/405). */
+export async function mockCopilotTurn(
+  page: Page,
+  reply: (message: string) => Record<string, unknown>,
+): Promise<void> {
+  await page.route("https://core.test/v1/copilot/turn/stream", async (route) => {
+    const { message } = route.request().postDataJSON() as { message: string };
+    const body =
+      'event: step\ndata: {"tool":"search_catalog"}\n\n' +
+      `event: result\ndata: ${JSON.stringify(reply(message))}\n\n`;
+    await route.fulfill({ status: 200, contentType: "text/event-stream", body });
   });
 }

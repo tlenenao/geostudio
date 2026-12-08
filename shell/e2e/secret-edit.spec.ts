@@ -8,7 +8,7 @@ test("modifier un secret SMTP : PUT avec le payload entier, puis refus 422 affic
   page,
 }) => {
   await mockCore(page);
-  await page.route("**/collections", async (route) => {
+  await page.route("https://core.test/**/collections", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     await route.fulfill({
       json: {
@@ -25,7 +25,7 @@ test("modifier un secret SMTP : PUT avec le payload entier, puis refus 422 affic
       },
     });
   });
-  await page.route("**/collections/incidents/schema", async (route) => {
+  await page.route("https://core.test/**/collections/incidents/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "incidents",
@@ -35,7 +35,7 @@ test("modifier un secret SMTP : PUT avec le payload entier, puis refus 422 affic
       },
     });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     await route.fulfill({
       json: {
         id: "cfg-dataset",
@@ -64,7 +64,7 @@ test("modifier un secret SMTP : PUT avec le payload entier, puis refus 422 affic
       },
     });
   });
-  await page.route("**/datasets/dataset-1/alerts", async (route) => {
+  await page.route("https://core.test/**/datasets/dataset-1/alerts", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     await route.fulfill({ json: [] });
   });

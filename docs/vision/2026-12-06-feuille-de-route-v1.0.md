@@ -32,15 +32,22 @@ nouvelle qui ne sert pas l'une des portes du § 2 est post-1.0.
 
 ---
 
-## 2. Ce que « v1.0 parfaite » veut dire : 12 portes go/no-go
+## 2. Ce que « v1.0 parfaite » veut dire : 13 portes go/no-go
 
-« Parfait » n'est pas vérifiable. La 1.0 sort quand **les 12 portes sont vertes**. Un écart se
+« Parfait » n'est pas vérifiable. La 1.0 sort quand **les 13 portes sont vertes**. Un écart se
 corrige, ou se déclare par écrit dans les notes de version.
 
-**Promesse 1.0 *(défaut proposé)* :** *« Une plateforme géospatiale open-source, auto-hébergée en
-une commande, où l'on passe d'un fichier à un tableau de bord partagé et juste en cinq minutes, et
-que des agents IA peuvent opérer sous vos droits. »* Posture : **une instance dédiée par
-organisation** (pas de SaaS mutualisé en 1.0).
+**Promesse 1.0 (par persona, UX-19 ; source : `shell/e2e/journeys/personas.json`) :** une plateforme
+géospatiale open-source, auto-hébergée par chaque organisation, francophone d'abord, où :
+
+- **le décideur** ouvre sur son téléphone le tableau de bord partagé par son service et lit des chiffres justes, sans formation ;
+- **l'analyste SIG** importe son fichier, le croise avec les référentiels IGN et publie carte et agrégats en une session ;
+- **le data engineer** automatise une chaîne de données planifiée, testée et isolée, sans code serveur ;
+- **l'administrateur** installe en une commande, sauvegarde, restaure et met à jour sans perte ;
+- **le développeur tiers** intègre une app dans son site et pilote la plateforme par API ou par agent IA, sous les droits de l'utilisateur ;
+- **l'auditeur** vérifie qui a vu et modifié quoi, que chaque partage est borné, et trouve le dossier de conformité prêt.
+
+Posture : **une instance dédiée par organisation** (pas de SaaS mutualisé en 1.0).
 
 | # | Porte | Preuve mesurable | Origine |
 |---|---|---|---|
@@ -56,6 +63,7 @@ organisation** (pas de SaaS mutualisé en 1.0).
 | **V10** | **Réel en CI** | ≥ 30 % des parcours `e2e/journeys` en nocturne sur stack réelle, verts 7 nuits d'affilée. E2E sur PR à `retries: 0` avec quarantaine nominative et datée. 0 `bug()` restant. | QDC P2, SHELL P4 |
 | **V11** | **Produit cohérent** | Parcours « fichier → tableau de bord partagé ouvert sur mobile par un 2e compte » en ≤ 5 min et ≤ 15 clics, sans CLI (spec E2E). ≤ 6 entrées de navigation, chacune ouvrant un écran distinct. Les 6 parcours personas rejoués à ≥ 7/10. Déclaration RGAA publiée. | UX P1-P5 |
 | **V12** | **Ouvert aux externes** | Contributeur opérationnel en 30 min (une commande stack, une commande tests du module). README, démarrage et déploiement en FR **et** EN. Références générées (env, op, CEL, MCP). Site de doc versionné. GOVERNANCE + DCO publiés ; SECURITY.md dit explicitement « pas d'engagement de support » (D11). | QDC P5/P6, QDC-10/11 |
+| **V13** | **Parcours par persona** | Chacun des 6 personas de la promesse a ≥ 1 parcours `e2e/journeys` listé dans `nightly.txt` (`check-persona-gates.mjs`, bloquant au lint) et vert 7 nuits d'affilée sur stack réelle ; le rejeu humain des 6 parcours (V11) note chaque persona ≥ 7/10. | UX-19, UX-20 |
 
 ---
 
@@ -205,10 +213,22 @@ Hors-ligne avancé (Background Sync). Connecteurs SaaS supplémentaires. RTL. Ce
 | D12 | Contributions | **PR humaines acceptées avec DCO**, processus agent documenté publiquement |
 | D13 | Widget carte | **Référence un item `map`** (migration de la config inline) |
 | D14 | Plancher de mise à jour | **Depuis ≥ v0.2.0** |
+| D15 | OGC en lecture (ADR 0033, « acceptée », 2026-12-07) | **WFS, Tiles, WMS et WMTS actifs par défaut** en lecture |
+| D16 | Helm | **Supporté** |
+| D17 | React Compiler, DuckLake | **Post-1.0** |
+| D18 (délégation, 2026-12-07) | Décision bloquante sans réponse sous 30 min | **Option la plus prudente et réversible**, consignée « à valider par Tanguy » (ADR ou ledger), exécution poursuivie ; seules les actions irréversibles ou publiques non couvertes attendent |
 | UX | App / Dashboard / Site | **Un seul type visible « App »** avec gabarits ; kinds conservés en interne pour API/MCP |
 
-Restent à trancher dans la spec de leur chantier : React Compiler, DuckLake, A28 (modèle dataset),
-allumage par défaut de WFS/Tiles/WMS en lecture, Helm « supporté » ou « communautaire ».
+Décisions du 2026-12-07 (Tanguy) :
+
+| # | Décision | Choix |
+|---|---|---|
+| D13b | Partage des dépendances | **Strict** : pas de lecture transitive (le widget affiche « accès refusé ») ; **suggestions de partage** et **moteur d'analyse et de visualisation des dépendances** sur chaque page d'item, avec correctifs confirmés (partage manquant, référence cassée, carte ou collection illisible par le public d'une app publiée). Dans la 1.0, avant le tag v0.6.0 : couloir **DEPS** (`docs/superpowers/specs/2026-12-07-v06-m-moteur-dependances-design.md`) |
+| ADR 0033 | OWS en lecture | **WFS, Tiles, WMS et WMTS actifs par défaut en lecture** (ADR 0033, couloir K, tâche 7) |
+| Helm | Statut du chart | **« Supporté »** |
+| Post-1.0 | React Compiler, DuckLake | **Reportés après la 1.0** |
+
+Reste à trancher dans la spec de son chantier : A28 (modèle dataset).
 
 ---
 

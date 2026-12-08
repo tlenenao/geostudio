@@ -27,7 +27,7 @@ const isPhone = () => test.info().project.name === "mobile-touch";
 async function openMap(page: Page) {
   await mockCore(page);
   const tiles = new Set<string>();
-  await page.route("**/collections/communes/tiles/**", (route) => {
+  await page.route("https://core.test/**/collections/communes/tiles/**", (route) => {
     tiles.add(new URL(route.request().url()).pathname.split("/tiles/")[1]);
     return route.fulfill({
       status: 200,

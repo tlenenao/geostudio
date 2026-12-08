@@ -281,6 +281,7 @@ def create_share_link_route(
         item_id=item_id,
         created_by=user.id,
         ttl_seconds=ttl_seconds,
+        allowed_origins=body.allowedOrigins,
     )
     token = mint_share_link_token(
         share_link_id=link.id, tenant_id=user.tenant_id, item_id=item_id, ttl_seconds=ttl_seconds
@@ -293,7 +294,11 @@ def create_share_link_route(
         action="share_link.create",
         object_type="share_link",
         object_id=link.id,
-        payload={"itemId": item_id, "ttlDays": body.ttlDays},
+        payload={
+            "itemId": item_id,
+            "ttlDays": body.ttlDays,
+            "allowedOrigins": body.allowedOrigins,
+        },
     )
     # j13-011 : le lien partageable est une PAGE du shell (route publique
     # /embed/:token, domaine public PUBLIC_BASE_URL), pas l'URL JSON de l'API
@@ -322,6 +327,7 @@ def list_share_links_route(
             revoked=link.revoked_at is not None,
             createdAt=link.created_at.isoformat(),
             createdBy=names.get(link.created_by, ""),
+            allowedOrigins=list(link.allowed_origins or []),
         )
         for link in links
     ]

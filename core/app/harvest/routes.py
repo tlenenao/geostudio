@@ -11,7 +11,7 @@ from app.analytics.aggregate import (
     AggregateRequestBody,
     UnknownAggregateField,
     _measure_label,
-    resolve_metrics,
+    apply_dataset,
 )
 from app.analytics.duckdb_conn import open_spatial_connection
 from app.analytics.export import (
@@ -96,12 +96,19 @@ def _resolve_body_metrics(
     config = configs_repo.get_config_by_item(session, item_id)
     dataset = config.config.dataset if config else None
     try:
-        return resolve_metrics(body, dataset.metrics if dataset else {})
+        return apply_dataset(body, dataset)  # dataset None : métriques {} (refus)
     except UnknownAggregateField as exc:
         raise ValidationHTTPException(
             errors=[{"field": exc.field, "code": "unknown_metric", "message": exc.message}],
             status_code=400,
         ) from exc
+
+
+def _dataset_filters(session: Session, item_id: str) -> dict[str, str]:
+    """DATA-13 : filtre de présentation du dataset (prioritaire sur la requête)."""
+    config = configs_repo.get_config_by_item(session, item_id)
+    dataset = config.config.dataset if config else None
+    return dict(dataset.filters) if dataset else {}
 
 
 def _groupby_fields(raw: str | list[str] | None) -> list[str]:
@@ -445,6 +452,7 @@ def get_dataset_arcgis_items(
     reserved = {"limit", "offset", "bbox"}
     filters = fold_query_filters(request.query_params.multi_items(), reserved)
     external_url = _resolve_arcgis_dataset(session, item_id=item_id, user=user)
+    filters = {**filters, **_dataset_filters(session, item_id)}  # DATA-13
     try:
         params = live_query.translate_features_query(
             filters=filters,
@@ -612,7 +620,7 @@ def export_dataset_arcgis_aggregate(
     )
 
 
-_EXPORT_FORMATS_ITEMS = {"csv", "xlsx", "geojson", "gpkg"}
+_EXPORT_FORMATS_ITEMS = {"csv", "xlsx", "geojson", "gpkg", "parquet", "fgb"}
 
 
 @router.get("/datasets/{item_id}/arcgis/export/items")
@@ -640,6 +648,7 @@ def export_dataset_arcgis_items(
     reserved = {"limit", "offset", "bbox", "format"}
     filters = fold_query_filters(request.query_params.multi_items(), reserved)
     external_url = _resolve_arcgis_dataset(session, item_id=item_id, user=user)
+    filters = {**filters, **_dataset_filters(session, item_id)}  # DATA-13
 
     features: list[dict] = []
     offset = 0

@@ -14,6 +14,7 @@ une policy RLS Postgres `USING (tenant_id = current_setting('app.tenant_id'))`
 incorrect selon l'état résiduel de la session — même piège déjà documenté
 par app/mcp/tools.py:266-267, reproduit ici à l'identique."""
 
+from app.appexport.datasets import attribute_filters
 from app.collections import repository as collections_repo
 from app.collections.introspection import hide_sensitive_columns
 from app.collections.introspection_pg import introspect_table
@@ -61,7 +62,7 @@ def freeze_config(
                     offset=offset,
                     bbox=None,
                     geom_intersects=None,
-                    filters=None,
+                    filters=attribute_filters(source.query) or None,
                     count_mode="none",
                 )
                 records.extend(page.features)

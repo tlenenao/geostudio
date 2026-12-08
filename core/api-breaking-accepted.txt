@@ -17,3 +17,6 @@ GET /v1/collections/{collection_id}/items for the `query` request parameter `lim
 GET /v1/stac/collections `query` request parameter `limit` list-of-types was narrowed by removing types `integer`
 GET /v1/stac/collections/{collection_id}/items `query` request parameter `limit` list-of-types was narrowed by removing types `integer`
 GET /v1/stac/search `query` request parameter `limit` list-of-types was narrowed by removing types `integer`
+# DAST stack-smoke : `srid` hors de la plage PostGIS cassait le DDL en 500, désormais 422 — CHANGELOG « Breaking ».
+POST /v1/collections/empty the `srid/anyOf[subschema #1]` request property's max was set to `998999.00`
+POST /v1/collections/empty the `srid/anyOf[subschema #1]` request property's min was set to `1.00`

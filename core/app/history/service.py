@@ -17,7 +17,10 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
+from app.collections import repository as collections_repo
 from app.history.models import EntityHistory
+from app.outbox.emit import emit, has_subscribers
+from app.sharing.emit_filter import creator_can_read
 
 # Quota : versions conservées par entité (les plus anciennes sont purgées à l'écriture).
 MAX_VERSIONS_PER_ENTITY = 200
@@ -43,6 +46,29 @@ def mask_snapshot(snap: dict | None, masked_fields: frozenset[str]) -> dict | No
     return {**snap, "properties": props}
 
 
+def _emit_feature_changed(
+    session: Session, tenant_id: str, collection_id: str, fid: str, op: str
+) -> None:
+    """GEO-22 : une ligne d'outbox par webhook abonné, dans la même transaction (ADR 0027).
+    P5 : seulement si le créateur du webhook peut lire la collection (identifiants seuls
+    dans le payload, jamais de valeur : GAP-22) et n'y est pas limité géographiquement.
+    ponytail: un SELECT des webhooks par écriture d'entité ; cache par tenant si goulot."""
+    if not has_subscribers(session, tenant_id=tenant_id, event_type="feature.changed"):
+        return
+    col = collections_repo.get_collection(session, tenant_id=tenant_id, collection_id=collection_id)
+    if col is None:
+        return
+    emit(
+        session,
+        tenant_id=tenant_id,
+        event_type="feature.changed",
+        payload={"collectionId": collection_id, "fid": fid, "op": op},
+        only_if=creator_can_read(
+            session, collections_repo.get_access_facts(col), "collection", table_name=col.table_name
+        ),
+    )
+
+
 def record_change(
     session: Session,
     *,
@@ -65,6 +91,7 @@ def record_change(
     )
     session.add(row)
     session.flush()
+    _emit_feature_changed(session, tenant_id, collection_id, str(fid), op)
     # Quota par entité : on ne garde que les MAX_VERSIONS_PER_ENTITY dernières.
     cutoff = session.scalars(
         select(EntityHistory.id)

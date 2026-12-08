@@ -278,6 +278,7 @@ export function useSetSharing(pk: string) {
     mutationFn: (sharing: Sharing) => client.setSharing(pk, sharing),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["sharing", pk] });
+      void queryClient.invalidateQueries({ queryKey: ["dependencies"] });
       void queryClient.invalidateQueries({ queryKey: ["items"] });
     },
   });
@@ -296,7 +297,8 @@ export function useCreateShareLink(itemId: string) {
   const client = useItemClientInternal();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (ttlDays: number) => client.createShareLink(itemId, ttlDays),
+    mutationFn: (v: { ttlDays: number; allowedOrigins?: string[] }) =>
+      client.createShareLink(itemId, v.ttlDays, v.allowedOrigins),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["shareLinks", itemId] });
     },

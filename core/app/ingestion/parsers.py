@@ -47,6 +47,10 @@ class IngestionParseError(Exception):
     """Message affiché tel quel comme ingestion_jobs.error_message."""
 
 
+class EmptyImportError(IngestionParseError):
+    """Le fichier ne contient aucune entité."""
+
+
 # DATA-17 : un fichier à importer arrive en octets (inspection, tests) ou en chemin sur
 # le disque du worker (import), jamais chargé en mémoire dans ce second cas.
 Source = bytes | Path

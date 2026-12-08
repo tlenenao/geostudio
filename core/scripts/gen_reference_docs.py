@@ -8,6 +8,8 @@ Le catalogue MCP reste `docs/guides/mcp-outils.md` (`gen_mcp_catalog.py`)."""
 
 import re
 import sys
+import types
+import typing
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -37,6 +39,13 @@ def _cell(text: object) -> str:
 
 
 def _type_name(annotation: object) -> str:
+    # `Optional[X]` se nomme `Optional` jusqu'en 3.13 et `Union` en 3.14 : rendu unique `X | None`.
+    if typing.get_origin(annotation) is typing.Annotated:
+        return _type_name(typing.get_args(annotation)[0])
+    if typing.get_origin(annotation) in (typing.Union, types.UnionType):
+        return " | ".join(
+            "None" if a is type(None) else _type_name(a) for a in typing.get_args(annotation)
+        )
     return getattr(annotation, "__name__", None) or str(annotation).replace("typing.", "")
 
 

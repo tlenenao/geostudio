@@ -17,7 +17,7 @@ test("programmer un rapport sur un signet, voir son historique d'exécutions", a
     await route.fulfill({ json: { readOnly: false, etlEnabled: false, exportEnabled: true } });
   });
 
-  await page.route("**/items*", async (route) => {
+  await page.route("https://core.test/**/items*", async (route) => {
     const url = new URL(route.request().url());
     if (url.searchParams.get("type") !== "bookmark") return route.fallback();
     await route.fulfill({
@@ -43,7 +43,7 @@ test("programmer un rapport sur un signet, voir son historique d'exécutions", a
   });
 
   let createdReportConfig: unknown = null;
-  await page.route("**/configs", async (route) => {
+  await page.route("https://core.test/**/configs", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     const body = route.request().postDataJSON();
     if (body?.config?.kind === "report") {
@@ -56,7 +56,7 @@ test("programmer un rapport sur un signet, voir son historique d'exécutions", a
     }
     return route.fallback();
   });
-  await page.route("**/configs/by-item/report-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/report-1", async (route) => {
     await route.fulfill({
       json: {
         id: "cfg-report",
@@ -73,7 +73,7 @@ test("programmer un rapport sur un signet, voir son historique d'exécutions", a
       },
     });
   });
-  await page.route("**/reports/report-1/runs*", async (route) => {
+  await page.route("https://core.test/**/reports/report-1/runs*", async (route) => {
     await route.fulfill({
       json: [
         {
@@ -123,7 +123,7 @@ test("l'éditeur de rapport exige un bookmark avant d'enregistrer", async ({ pag
   await page.route("https://core.test/v1/instance", async (route) => {
     await route.fulfill({ json: { readOnly: false, etlEnabled: false, exportEnabled: true } });
   });
-  await page.route("**/items*", async (route) => {
+  await page.route("https://core.test/**/items*", async (route) => {
     const url = new URL(route.request().url());
     if (url.searchParams.get("type") !== "bookmark") return route.fallback();
     await route.fulfill({

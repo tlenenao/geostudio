@@ -35,6 +35,11 @@ def app_client(core_db, monkeypatch, pg_engine):
     # test database, since this test needs apply_collection_ddl + PostGIS geometry functions.
     monkeypatch.setenv("DATABASE_URL", os.environ["CORE_TEST_DATABASE_URL"])
     Base.metadata.create_all(pg_engine)
+    # core_db vide les tables du modèle mais ne supprime jamais une table de données : une
+    # `incidents` laissée par un test précédent cassait _register_incidents_collection
+    # (DuplicateTable, CI shards 1 et 2). Nettoyage AVANT, idempotent.
+    with pg_engine.begin() as conn:
+        conn.execute(text("DROP TABLE IF EXISTS incidents CASCADE"))
     Session = make_session_factory(pg_engine)
 
     with Session() as setup_session:
@@ -59,7 +64,7 @@ def app_client(core_db, monkeypatch, pg_engine):
     test_client.mock_user = mock_user  # type: ignore[attr-defined]
     yield test_client
     with pg_engine.begin() as conn:
-        conn.execute(text("DROP TABLE IF EXISTS incidents"))
+        conn.execute(text("DROP TABLE IF EXISTS incidents CASCADE"))
         conn.execute(
             text(
                 "TRUNCATE collection_shares, collections, audit_log, items, users, tenants CASCADE"

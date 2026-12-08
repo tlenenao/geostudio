@@ -753,19 +753,19 @@ def test_every_service_validating_settings_receives_core_env():
     assert {"core", "worker", "export-worker", "cdc-worker"} <= set(checked)
 
 
-def test_ows_flag_is_wired_to_core_and_off_by_default():
+def test_ows_flag_is_wired_to_core_and_on_by_default():
     """ARC-11 / ADR 0018 : CORE_OWS_ENABLED est câblée sur `core` (qui monte les
-    routes WFS/Tiles) et la valeur RÉSOLUE sans .env est « false » : capacité
-    absente tant que l'opérateur ne l'allume pas (piège n°2, par valeur)."""
+    routes WFS/Tiles) et la valeur RÉSOLUE sans .env est « true » : services OGC en
+    lecture actifs par défaut (ADR 0033, piège n°2, par valeur)."""
     raw = services(BASE)["core"]["environment"]["CORE_OWS_ENABLED"]
-    assert _resolve_effective_value(raw, "CORE_OWS_ENABLED") == "false"
+    assert _resolve_effective_value(raw, "CORE_OWS_ENABLED") == "true"
 
 
-def test_wms_flag_is_wired_to_core_and_off_by_default():
+def test_wms_flag_is_wired_to_core_and_on_by_default():
     """ARC-20 / ADR 0020 : CORE_OWS_WMS_ENABLED est câblée sur `core` et la valeur
-    RÉSOLUE sans .env est « false » (piège n°2, par valeur)."""
+    RÉSOLUE sans .env est « true » (ADR 0033, piège n°2, par valeur)."""
     raw = services(BASE)["core"]["environment"]["CORE_OWS_WMS_ENABLED"]
-    assert _resolve_effective_value(raw, "CORE_OWS_WMS_ENABLED") == "false"
+    assert _resolve_effective_value(raw, "CORE_OWS_WMS_ENABLED") == "true"
 
 
 def test_public_submit_pow_is_required_by_default_and_wired():
@@ -1928,8 +1928,9 @@ def test_embed_router_is_exempted_from_frame_deny(compose):
 @pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
 def test_only_the_embed_router_drops_frame_ancestors(compose):
     """AUD-089 : la CSP dynamique porte `frame-ancestors 'self'` (middleware
-    csp-dynamic) sauf sur /embed/ (csp-dynamic-embed) ; aucun autre routeur
-    ne doit référencer la variante sans frame-ancestors."""
+    csp-dynamic) sauf sur /embed/. P10/SEC-17 : le routeur `shell-embed` ne porte
+    AUCUN middleware `csp-dynamic*` — sa CSP (avec le `frame-ancestors` du lien)
+    vient du cœur via nginx, et un `customResponseHeaders` Traefik l'écraserait."""
     for name, service in services(compose).items():
         labels = _traefik_labels(service)
         routers = {
@@ -1940,8 +1941,7 @@ def test_only_the_embed_router_drops_frame_ancestors(compose):
         for router in routers:
             mws = _router_middlewares(labels, router)
             if router == "shell-embed":
-                assert "csp-dynamic-embed@file" in mws, (compose.name, mws)
-                assert "csp-dynamic@file" not in mws, (compose.name, mws)
+                assert not [m for m in mws if m.startswith("csp-dynamic")], (compose.name, mws)
             else:
                 assert "csp-dynamic-embed@file" not in mws, (compose.name, name, router)
             if router != "shell-sandbox":
@@ -1998,6 +1998,57 @@ def test_shell_nginx_serves_the_sandbox_without_framing_headers():
     assert "security-headers.conf" not in block
     dockerfile = (REPO / "shell/Dockerfile").read_text()
     assert "/etc/nginx/snippets/security-headers-sandbox.conf" in dockerfile
+
+
+def test_embed_csp_comes_from_the_core_through_nginx():
+    """P10/SEC-17 : `location` de /embed/:token → `auth_request` vers la route
+    `frame-policy` du cœur ; frame-ancestors du lien en CSP séparée (toujours
+    appliquée), CSP de base posée par le snippet de l'image (enforce ou
+    report-only selon `X-Embed-Csp-Mode`). Vérifié sur nginx réel le 2026-12-08."""
+    conf = (REPO / "shell" / "nginx.conf").read_text()
+    embed = conf[conf.index("location ~ ^/embed/") :]
+    embed = embed[: embed.index("\n  }\n")]
+    assert "auth_request /_gs_frame_policy;" in embed
+    for var in ("csp", "csp_mode", "frame_ancestors"):
+        assert f"auth_request_set $gs_embed_{var} $upstream_http_x_embed_{var};" in embed
+    assert "add_header Content-Security-Policy $gs_embed_frame_ancestors always;" in embed
+    assert "/v1/share-links/$gs_embed_token/frame-policy" in conf
+    snippet = (REPO / "shell" / "nginx-security-headers-embed.conf").read_text()
+    assert "add_header Content-Security-Policy $gs_csp_enforce always;" in snippet
+    assert "add_header Content-Security-Policy-Report-Only $gs_csp_report always;" in snippet
+    dockerfile = (REPO / "shell" / "Dockerfile").read_text()
+    assert "COPY nginx.conf /etc/nginx/templates/default.conf.template" in dockerfile
+    assert (
+        "COPY nginx-security-headers-embed.conf /etc/nginx/snippets/security-headers-embed.conf"
+        in dockerfile
+    )
+    assert "/etc/nginx/conf.d" in dockerfile.split("RUN chown")[1].splitlines()[0]
+
+
+@pytest.mark.parametrize("files", [[BASE], [BASE, PROD]], ids=["base", "prod"])
+def test_shell_reaches_the_core_internally_for_the_embed_csp(files):
+    """P10 : piège n°2 — vérifié PAR VALEUR sur `docker compose … config` résolu."""
+    if shutil.which("docker") is None:
+        pytest.skip("docker indisponible")
+    required = re.findall(r"\$\{([A-Z0-9_]+):\?", "".join(f.read_text() for f in files))
+    env = {k: "x" for k in required} | {"GEOSTUDIO_VERSION": "v0.0.0", "PATH": os.environ["PATH"]}
+    args = [a for f in files for a in ("-f", str(f))]
+    res = subprocess.run(
+        ["docker", "compose", *args, "config", "--format", "json"],
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=REPO,
+    )
+    if res.returncode != 0:
+        pytest.skip(f"docker compose config indisponible : {res.stderr[:200]}")
+    resolved = json.loads(res.stdout)["services"]
+    shell_env = resolved["shell"]["environment"]
+    assert shell_env.get("SHELL_CORE_INTERNAL_URL") == "http://core:8200", shell_env
+    assert shell_env.get("NGINX_ENTRYPOINT_LOCAL_RESOLVERS") == "1", shell_env
+    # La CSP de /embed/ (cœur) et celle du reste du shell (worker → Traefik) ont le même mode.
+    modes = {svc: resolved[svc]["environment"].get("CORE_CSP_MODE") for svc in ("core", "worker")}
+    assert modes["core"] == modes["worker"] is not None, modes
 
 
 # ─── SP-48/GAP-72 : CSP calculée dynamiquement, poussée par Traefik via un
@@ -2264,7 +2315,27 @@ def test_shell_nginx_conf_no_longer_hardcodes_its_own_csp():
     est désormais la seule source de CSP dans toute topologie qui passe
     par lui — la seule documentée par ce dépôt."""
     content = (REPO / "shell/nginx.conf").read_text()
-    assert "Content-Security-Policy" not in content
+    # P10/SEC-17 : seule exception, la CSP de /embed/:token — jamais une valeur codée en dur,
+    # toujours une variable alimentée par le cœur (auth_request_set).
+    csp_lines = [ln.strip() for ln in content.splitlines() if "Content-Security-Policy" in ln]
+    csp_lines = [ln for ln in csp_lines if not ln.startswith("#")]
+    # Suivi revue t15 : + repli FERMÉ, constant, pour /embed/ hors alphabet du jeton.
+    assert csp_lines == [
+        "add_header Content-Security-Policy $gs_embed_frame_ancestors always;",
+        "add_header Content-Security-Policy \"default-src 'none'; frame-ancestors 'none'\" always;",
+    ]
+
+
+def test_embed_paths_outside_the_token_alphabet_fall_back_closed():
+    """Suivi revue t15 : sous compose, le routeur Traefik `shell-embed` ne pose ni CSP ni
+    X-Frame-Options ; un /embed/<x>/<y> qui ne passe pas par auth_request doit répondre
+    fermé (404, CSP `frame-ancestors 'none'`, X-Frame-Options DENY). Vérifié sur nginx réel."""
+    conf = (REPO / "shell" / "nginx.conf").read_text()
+    block = conf[conf.index("location /embed/ {") :]
+    block = block[: block.index("\n  }\n")]
+    assert "add_header X-Frame-Options DENY always;" in block
+    assert "frame-ancestors 'none'" in block
+    assert "return 404;" in block
 
 
 def test_shell_nginx_serves_mjs_cache_and_404_for_assets():
@@ -2293,7 +2364,7 @@ def test_shell_nginx_serves_mjs_cache_and_404_for_assets():
         conf.count(snippet) + conf.count(embed) + conf.count(sandbox)
         == conf.count("add_header Cache-Control") + 1
     )
-    embed_block = conf.split("location /embed/ {")[1].split("}")[0]
+    embed_block = conf.split("location ~ ^/embed/")[1].split("\n  }")[0]
     assert embed in embed_block
     # Repli terminal = redirection interne vers `location /` et ses en-têtes
     # (X-Frame-Options DENY en Helm) : /index.html doit rester non terminal.
@@ -2318,9 +2389,9 @@ def test_shell_service_worker_is_never_cached_and_allowed_by_the_csp():
     # Le SW est émis dans dist/ (donc dans l'image) ; son manifeste aussi.
     assert (REPO / "shell/sw/sw.template.js").exists()
     assert (REPO / "shell/public/manifest.webmanifest").exists()
-    from app.security.traefik_render import CspAllowlist, _build_csp_value
+    from app.security.traefik_render import CspAllowlist, build_csp_value
 
-    csp = _build_csp_value(CspAllowlist(), frame_ancestors=True)
+    csp = build_csp_value(CspAllowlist(), frame_ancestors=True)
     assert "worker-src 'self'" in csp
     assert "default-src 'self'" in csp  # couvre manifest-src
     values = (REPO / "deploy/helm/geostudio/values.yaml").read_text()

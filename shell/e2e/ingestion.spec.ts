@@ -3,7 +3,7 @@ import { mockCore } from "./mocks";
 
 async function mockIngestionFlow(page: Page) {
   let jobPolls = 0;
-  await page.route("**/uploads/presign", async (route) => {
+  await page.route("https://core.test/**/uploads/presign", async (route) => {
     await route.fulfill({
       json: { uploadUrl: "https://minio.test/upload-1", key: "t/abc-villes.geojson" },
     });
@@ -11,11 +11,11 @@ async function mockIngestionFlow(page: Page) {
   await page.route("https://minio.test/upload-1", async (route) => {
     await route.fulfill({ status: 200, body: "" });
   });
-  await page.route("**/uploads", async (route) => {
+  await page.route("https://core.test/**/uploads", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     await route.fulfill({ json: { jobId: "job-1" } });
   });
-  await page.route("**/uploads/job-1", async (route) => {
+  await page.route("https://core.test/**/uploads/job-1", async (route) => {
     jobPolls += 1;
     if (jobPolls < 2) {
       await route.fulfill({
@@ -42,7 +42,7 @@ async function mockIngestionFlow(page: Page) {
       },
     });
   });
-  await page.route("**/configs/by-item/**", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/**", async (route) => {
     if (!route.request().url().endsWith("/78") || route.request().method() !== "GET") {
       return route.fallback();
     }
@@ -95,7 +95,7 @@ test("importer un GeoJSON crée une carte accessible sans intervention manuelle"
 
 test("un job en erreur affiche le message et permet de recommencer", async ({ page }) => {
   await mockCore(page);
-  await page.route("**/uploads/presign", async (route) => {
+  await page.route("https://core.test/**/uploads/presign", async (route) => {
     await route.fulfill({
       json: { uploadUrl: "https://minio.test/upload-2", key: "t/def-broken.geojson" },
     });
@@ -103,11 +103,11 @@ test("un job en erreur affiche le message et permet de recommencer", async ({ pa
   await page.route("https://minio.test/upload-2", async (route) => {
     await route.fulfill({ status: 200, body: "" });
   });
-  await page.route("**/uploads", async (route) => {
+  await page.route("https://core.test/**/uploads", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     await route.fulfill({ json: { jobId: "job-2" } });
   });
-  await page.route("**/uploads/job-2", async (route) => {
+  await page.route("https://core.test/**/uploads/job-2", async (route) => {
     await route.fulfill({
       json: { status: "error", errorMessage: "JSON invalide", collectionId: null, itemId: null },
     });

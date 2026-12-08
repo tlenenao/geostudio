@@ -7,12 +7,12 @@ test("create an arcgis-sourced dataset from a harvested layer, consume it live i
 }) => {
   await mockCore(page);
 
-  await page.route("**/harvest/feature-layers*", async (route) => {
+  await page.route("https://core.test/**/harvest/feature-layers*", async (route) => {
     await route.fulfill({ json: { layers: [{ id: "layer-1", title: "Bâtiments" }] } });
   });
 
   let datasetCreated: Record<string, unknown> | null = null;
-  await page.route("**/configs", async (route) => {
+  await page.route("https://core.test/**/configs", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     const body = await route.request().postDataJSON();
     if (body?.config?.kind === "dataset") {
@@ -26,7 +26,7 @@ test("create an arcgis-sourced dataset from a harvested layer, consume it live i
     return route.fallback();
   });
 
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     await route.fulfill({
       json: {
         id: "cfg-dataset",
@@ -60,7 +60,7 @@ test("create an arcgis-sourced dataset from a harvested layer, consume it live i
   // DataSourceSelect liste les datasets partagés via useItems({type:"dataset"}) :
   // on sniffe le query param en JS plutôt que dans le glob (le "?" d'un glob
   // Playwright est un joker un-caractère, pas le séparateur littéral "?query").
-  await page.route("**/items*", async (route) => {
+  await page.route("https://core.test/**/items*", async (route) => {
     const url = new URL(route.request().url());
     if (url.searchParams.get("type") !== "dataset") return route.fallback();
     await route.fulfill({
@@ -85,7 +85,7 @@ test("create an arcgis-sourced dataset from a harvested layer, consume it live i
     });
   });
 
-  await page.route("**/datasets/dataset-1/arcgis/items*", async (route) => {
+  await page.route("https://core.test/**/datasets/dataset-1/arcgis/items*", async (route) => {
     await route.fulfill({
       json: {
         type: "FeatureCollection",
@@ -97,7 +97,7 @@ test("create an arcgis-sourced dataset from a harvested layer, consume it live i
     });
   });
 
-  await page.route("**/datasets/dataset-1/arcgis/aggregate", async (route) => {
+  await page.route("https://core.test/**/datasets/dataset-1/arcgis/aggregate", async (route) => {
     await route.fulfill({ json: { categoryKey: "group", rows: [{ group: "Total", value: 1 }] } });
   });
 

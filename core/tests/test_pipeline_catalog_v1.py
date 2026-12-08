@@ -10,8 +10,8 @@ def test_no_experimental_op_in_1_0():
 
 
 def test_raw_catalog_size_is_measured():
-    # 150 à la base du couloir − 11 supprimées ; 108 exposées par défaut.
-    assert len(contracts.OPERATIONS) == 139
+    # 150 à la base du couloir − 11 supprimées ; 109 exposées par défaut.
+    assert len(contracts.OPERATIONS) == 140
 
 
 def test_essentials_exist_cover_each_kind_and_are_flagged():

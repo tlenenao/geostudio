@@ -134,6 +134,8 @@ services:
       GEOSTUDIO_VERSION: ${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
       CORE_AUTH_MODE: oidc
       CORE_OIDC_ISSUER: https://${GEOSTUDIO_PUBLIC_HOST}/auth/realms/geostudio
+      # P10/SEC-17 : CSP de /embed/:token fournie par le cœur — même défaut que worker.
+      CORE_CSP_MODE: ${CORE_CSP_MODE:-enforce}
       CORE_OIDC_JWKS_URL: http://keycloak:8080/auth/realms/geostudio/protocol/openid-connect/certs
       CORE_BASE_URL: https://${GEOSTUDIO_PUBLIC_HOST}/api
       # Même origine (shell et cœur sous le même hôte) : aucun CORS de dev.
@@ -190,7 +192,8 @@ services:
       # Gate /admin/* (SP-32) : forwardAuth défini ICI, une seule fois pour tout le provider
       # @docker (titiler et grafana le référencent) ; core est toujours présent (GEO-23).
       - traefik.http.middlewares.admin-auth.forwardauth.address=http://core:8200/v1/admin-tools/verify
-      - traefik.http.middlewares.compress.compress=true
+      # GEO-19 : jamais de compression sur un flux SSE (le gzip retient les petits événements).
+      - traefik.http.middlewares.compress.compress.excludedcontenttypes=text/event-stream
       # SP-55 GAP-07 : mêmes routeurs que le fichier de base
       # (docker-compose.yml), adaptés aux conventions de cet overlay
       # (GEOSTUDIO_PUBLIC_HOST, entrypoint web, pas de tls.certresolver —
@@ -298,7 +301,7 @@ services:
       - traefik.http.routers.shell-embed.entrypoints=web
       - traefik.http.routers.shell-embed.priority=5
       - traefik.http.routers.shell-embed.service=shell
-      - traefik.http.routers.shell-embed.middlewares=security-headers-embed@docker,rate-limit@docker,compress@docker,csp-dynamic-embed@file
+      - traefik.http.routers.shell-embed.middlewares=security-headers-embed@docker,rate-limit@docker,compress@docker
       # D6 : /sandbox/ (frame des extensions isolées), même exemption que /embed/ (labels:
       # !override : à redéclarer ici), CSP dédiée à origines explicites.
       - traefik.http.routers.shell-sandbox.rule=Host(`${GEOSTUDIO_PUBLIC_HOST}`) && PathPrefix(`/sandbox/`)

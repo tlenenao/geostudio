@@ -256,3 +256,33 @@ def test_get_sharing_returns_group_names_for_existing_shares(env):
     assert body["groups"] == [
         {"groupId": group_id, "role": "viewer", "expiresAt": None, "name": "equipe"}
     ]
+
+
+def test_put_sharing_with_expiry_keeps_response_and_audits_iso_string(env):
+    from sqlalchemy import select
+
+    from app.audit.models import AuditLog
+
+    app, client, Session, admin, _regular, group_id = env
+    _as(app, admin)
+    client.post("/v1/collections", json={"tableName": "incidents"})
+    r = client.put(
+        "/v1/collections/incidents/sharing",
+        json={
+            "public": False,
+            "groups": [
+                {"groupId": group_id, "role": "viewer", "expiresAt": "2099-01-01T00:00:00Z"}
+            ],
+        },
+    )
+    assert r.status_code == 200
+    # Forme historique : la réponse ne renvoie que groupId/role (le modèle ajoute les défauts).
+    assert r.json()["public"] is False
+    assert [(g["groupId"], g["role"]) for g in r.json()["groups"]] == [(group_id, "viewer")]
+    with Session() as s:
+        audit = s.scalars(
+            select(AuditLog)
+            .where(AuditLog.action == "collection.share")
+            .order_by(AuditLog.id.desc())
+        ).first()
+        assert isinstance(audit.payload["groups"][0]["expiresAt"], str)

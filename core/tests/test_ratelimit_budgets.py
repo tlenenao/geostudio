@@ -15,7 +15,9 @@ EXPECTED = {
     "collections_empty": 5,
     "webhook-trigger": 30,
     "share-link": 60,
+    "share-link-frame": 60,
     "geocode": 60,
+    "referentiels": 5,
     "public-submit": 20,
     "ogc-read": 600,
     "discovery": 120,
@@ -35,3 +37,11 @@ def test_budget_plus_one_is_refused(group):
     budget = EXPECTED[group]
     results = [lim.allow("Bearer t", group) for _ in range(budget + 1)]
     assert results == [True] * budget + [False]
+
+
+def test_referentiels_route_has_its_own_group():
+    import re
+
+    from app.ratelimit.limiter import route_group
+
+    assert route_group("/v1/referentiels/communes", "POST", re.compile("^$")) == "referentiels"

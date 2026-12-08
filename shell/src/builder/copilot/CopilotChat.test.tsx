@@ -161,4 +161,83 @@ describe("CopilotChat", () => {
     expect(copilotTurn.mock.calls[1][1].confirmWrite.confirmToken).toBe("tok");
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["items"] }));
   });
+
+  it.each([
+    ["api.mistral.ai", true],
+    [null, false],
+  ])("SEC-22 : mention du fournisseur (hôte %s)", async (host, shown) => {
+    const getMe = vi.fn().mockResolvedValue({ copilotProviderHost: host });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ItemClientProvider client={{ getMe } as unknown as ItemClient}>
+          <CopilotChat
+            surface="app_builder"
+            contextPayload={{}}
+            clientTools={[]}
+            opLabels={{}}
+            onClientOps={() => {}}
+          />
+        </ItemClientProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(getMe).toHaveBeenCalled());
+    const notice = /sont envoyés à api\.mistral\.ai/;
+    if (shown) expect(await screen.findByText(notice)).toBeVisible();
+    else expect(screen.queryByText(/sont envoyés à/)).toBeNull();
+  });
+
+  it("GEO-19 : annonce l'outil en cours, puis annule le tour au démontage", async () => {
+    let signal: AbortSignal | undefined;
+    const copilotTurn = vi.fn(
+      (_i: unknown, _p: unknown, onStep: (t: string) => void, sig: AbortSignal) => {
+        signal = sig;
+        onStep("search_catalog");
+        return new Promise(() => {});
+      },
+    );
+    const { unmount } = render(
+      <ItemClientProvider client={{ copilotTurn } as unknown as ItemClient}>
+        <CopilotChat
+          surface="sql_lab"
+          contextPayload={{}}
+          clientTools={[]}
+          opLabels={{}}
+          onClientOps={vi.fn()}
+        />
+      </ItemClientProvider>,
+    );
+    await userEvent.type(screen.getByLabelText("Message au copilote"), "x");
+    await userEvent.click(screen.getByRole("button", { name: "Envoyer" }));
+    // Libellé lisible, jamais le nom technique de l'outil (suivi revue t14).
+    expect(
+      await screen.findByText("Outil en cours : recherche dans le catalogue…"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/search_catalog/)).not.toBeInTheDocument();
+    unmount();
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it("un outil sans libellé connu est annoncé par un libellé générique", async () => {
+    const copilotTurn = vi.fn((_i: unknown, _p: unknown, onStep: (t: string) => void) => {
+      onStep("future_tool");
+      return new Promise(() => {});
+    });
+    render(
+      <ItemClientProvider client={{ copilotTurn } as unknown as ItemClient}>
+        <CopilotChat
+          surface="sql_lab"
+          contextPayload={{}}
+          clientTools={[]}
+          opLabels={{}}
+          onClientOps={vi.fn()}
+        />
+      </ItemClientProvider>,
+    );
+    await userEvent.type(screen.getByLabelText("Message au copilote"), "x");
+    await userEvent.click(screen.getByRole("button", { name: "Envoyer" }));
+    expect(
+      await screen.findByText("Outil en cours : consultation des données…"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/future_tool/)).not.toBeInTheDocument();
+  });
 });

@@ -284,6 +284,9 @@ export const admin = {
   "datasetEdit.reactsToExtentLabel": "Réagir au déplacement de la carte",
   "datasetEdit.crossFilterLinksLabel": "Liens cross-filter",
   "datasetEdit.addLink": "Ajouter un lien",
+  "datasetEdit.filtersLabel": "Filtre du dataset (une condition champ=valeur par ligne)",
+  "datasetEdit.filtersHelp":
+    "Filtre de présentation : il définit ce que le dataset compte. Il ne restreint pas l'accès aux données de la collection source.",
   "datasetEdit.settingsLabel": "Réglages",
   "datasetMetrics.heading": "Métriques nommées",
   "datasetMetrics.labelAria": "Libellé de la métrique {key}",
@@ -428,17 +431,6 @@ export const admin = {
   "sharePanel.roleViewer": "Lecteur",
   "sharePanel.roleEditor": "Éditeur",
   "sharePanel.loadError": "Erreur de chargement.",
-  "share.propagate": "Partager aussi les cartes et données utilisées",
-  "share.propagateFailed":
-    "Le partage de l'app est enregistré, mais pas celui de ses cartes et données.",
-  "share.propagateSkipped": "{title} non partagé : {reason}",
-  "share.propagatePreview": "Seront aussi partagés avec les groupes choisis :",
-  "share.propagatePreviewPublic":
-    "Seront aussi partagés avec les groupes choisis, et rendus publics :",
-  "share.skipNotShareable": "vous ne pouvez pas le partager",
-  "share.skipPublishRights": "publication réservée aux éditeurs autorisés",
-  "share.skipNotFound": "introuvable",
-  "share.close": "Fermer",
   "sharePanel.shareFailed": "Échec du partage.",
   "sharePanel.roleManager": "Gestionnaire (modifie et gère le partage)",
 
@@ -509,9 +501,6 @@ export const admin = {
     "Publié sur le web (accessible sans compte). Menu ⋯ → Dépublier pour retirer.",
   "shareForm.publishedNo":
     "Non publié sur le web : seuls les comptes de l'organisation peuvent voir cet élément. Menu ⋯ → Publier pour l'ouvrir aux anonymes.",
-  "shareForm.unsharedSource": "Les données « {collection} » ne sont pas partagées avec : {groups}.",
-  "shareForm.shareSourceButton": "Partager les données « {collection} » avec ces groupes",
-  "shareForm.shareSourceFailed": "Échec du partage des données.",
   "shareForm.addMemberButton": "Ajouter un membre ({group})",
   "shareForm.addMemberFailedGeneric": "Échec de l'ajout du membre.",
   "shareForm.linksTitle": "Liens à échéance",
@@ -528,6 +517,10 @@ export const admin = {
   "shareForm.ttlUnitMany": "jours",
   "shareForm.createLinkButton": "Créer un lien",
   "shareForm.createLinkFailed": "Échec de la création du lien.",
+  "shareForm.allowedOriginsLabel": "Sites autorisés à intégrer ce lien (un par ligne)",
+  "shareForm.allowedOriginsHelp":
+    "Vide : le lien peut être intégré sur n'importe quel site. Ce réglage n'empêche pas la lecture des données par qui détient le lien.",
+  "shareForm.allowedOriginsSummary": "intégrable sur {origins}",
   "shareForm.revokeLinkFailed": "Échec de la révocation du lien.",
   "shareForm.linkCreatedPrefix": "Lien créé : ",
   "shareForm.embedTitle": "Intégrer",

@@ -16,6 +16,11 @@ import type {
   BaseMap,
   BookmarkCrossFilterEntry,
   DatasetMetric,
+  DependencyAudience,
+  DependencyFix,
+  DependencyFixResult,
+  DependencyIssue,
+  DependencyReport,
   EmptyCollectionColumn,
   FrequencyCatalogEntry,
   GeocodeResult,
@@ -113,6 +118,12 @@ export type _Impact = Received<Impact, G["ImpactRead"]>;
 export type _ImpactDependent = Received<ImpactDependent, G["DependentRead"]>;
 export type _Lineage = Received<Lineage, G["LineageRead"]>;
 export type _LineageNode = Received<LineageNode, G["LineageNodeRead"]>;
+// DEPS (v0.6-M) : core/app/lineage/routes.py
+export type _DependencyAudience = Received<DependencyAudience, G["AudienceRead"]>;
+export type _DependencyFix = Received<DependencyFix, G["FixRead"]>;
+export type _DependencyIssue = Received<DependencyIssue, G["IssueRead"]>;
+export type _DependencyReport = Received<DependencyReport, G["DependencyReportRead"]>;
+export type _DependencyFixResult = Received<DependencyFixResult, G["FixResultRead"]>;
 export type _GeocodeResult = Received<GeocodeResult, G["GeocodeResult"]>;
 // Noms identiques au schéma du cœur (configs d'alerte, de pipeline, de carte).
 export type _AlertCondition = Received<AlertCondition, G["AlertCondition"]>;

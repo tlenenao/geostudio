@@ -221,6 +221,27 @@ test("adds a named metric and saves it in the dataset payload (REV-119)", async 
   expect(savedConfig.metrics).toEqual({ nb_noms: { agg: "countDistinct", field: "nom", p: null } });
 });
 
+test("DATA-13 : le filtre du dataset est saisi ligne à ligne, sauvé en filters, avec l'aide « filtre de présentation »", async () => {
+  const saveDatasetConfig = vi.fn().mockResolvedValue(undefined);
+  renderPage({
+    getItem: vi.fn().mockResolvedValue(item),
+    getDatasetConfig: vi.fn().mockResolvedValue(datasetConfig),
+    getCollectionSchema: vi.fn().mockResolvedValue(schema),
+    saveDatasetConfig,
+    updateItem: vi.fn().mockResolvedValue(item),
+  });
+
+  await screen.findByLabelText("Libellé de nom");
+  const box = screen.getByLabelText(/Filtre du dataset/);
+  expect(box).toHaveAccessibleDescription(/Filtre de présentation/);
+  await userEvent.type(box, "statut=ouvert{enter}sans egal{enter}vide={enter}annee__gte=2024");
+  await userEvent.click(screen.getByRole("button", { name: "Enregistrer les colonnes" }));
+
+  await waitFor(() => expect(saveDatasetConfig).toHaveBeenCalled());
+  const [, savedConfig] = saveDatasetConfig.mock.calls[0];
+  expect(savedConfig.filters).toEqual({ statut: "ouvert", annee__gte: "2024" });
+});
+
 test("time field defaults to the empty option (no temporal context)", async () => {
   renderPage({
     getItem: vi.fn().mockResolvedValue(item),
