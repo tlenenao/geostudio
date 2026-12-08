@@ -55,6 +55,7 @@ from app.collections.routes import (
 from app.collections.sensitive import (
     has_sensitive_privilege,
     masked_fields_for,
+    may_read_sensitive,
     unmask_for_owner,
 )
 from app.configs.geo_limits_dep import get_request_geo_limits
@@ -1061,14 +1062,6 @@ def _snapshot(session, repo, info, fid):
     return history.snapshot(repo.get_feature(session, info, fid=str(fid)))
 
 
-def _validated(introspect, session, col, payload):
-    info = with_attribute_rules(introspect(session, col.table_name), col)
-    errors = validate_for_write(info, payload)
-    if errors:
-        raise _validation_error(errors)
-    return info
-
-
 def insert_feature_core(
     session,
     user,
@@ -1085,7 +1078,13 @@ def insert_feature_core(
     """Écriture d'une entité partagée REST <-> MCP (GEO-15) : validation, relations, insertion
     sous RLS, journal ARC-15 (donc webhook `feature.changed`), compteur, audit. L'idempotence
     (L8) et l'en-tête `Location` restent à la route."""
-    info = _validated(introspect, session, col, payload)
+    info = with_attribute_rules(introspect(session, col.table_name), col)
+    # GAP-22 : comme le PUT, un éditeur masqué ne voit ni n'écrit les colonnes sensibles
+    # (refusées à la validation) ; l'ETag est calculé sur sa vue, celle que compare If-Match.
+    if not may_read_sensitive(session, user, col):
+        info = hide_sensitive_columns(info, col.sensitive_fields)
+    if errors := validate_for_write(info, payload):
+        raise _validation_error(errors)
     relations.check_write(session, user, col, payload.get("properties") or {}, None, rls)
     try:
         with rls(session, col.tenant_id):

@@ -40,7 +40,9 @@ def creator_can_read(
             return False
         # ponytail: fail-closed comme refuse_if_geo_limited — même une entité DANS la zone
         # du créateur n'est pas notifiée ; test spatial par entité si un besoin réel apparaît.
+        if table_name is None:
+            return True
         limits = resolve_geo_limits(session, tenant_id=creator.tenant_id, user_id=creator.id)
-        return table_name is None or table_name not in limits
+        return table_name not in limits
 
     return check

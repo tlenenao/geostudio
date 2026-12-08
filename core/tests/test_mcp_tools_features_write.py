@@ -121,20 +121,78 @@ def test_mcp_write_emits_feature_changed_webhook(app_client):  # noqa: F811
     ]
 
 
+def _masked_editor_collection(app_client):  # noqa: F811
+    """`salary` sensible, collection d'un tiers partagée en éditeur à mock_user (masqué)."""
+    cid = _register_incidents_collection_with_sensitive_salary(app_client)
+    with app_client.session_factory() as s:
+        tid, uid = app_client.tenant.id, app_client.mock_user.id
+        group = Group(id=uuid.uuid4().hex, tenant_id=tid, name="g", created_by=uid)
+        s.add(group)
+        s.flush()
+        s.add(GroupMember(group_id=group.id, user_id=uid, tenant_id=tid))
+        s.add(CollectionShare(collection_id=cid, group_id=group.id, tenant_id=tid, role="editor"))
+        s.commit()
+    return cid
+
+
+def test_masked_editor_create_then_update_with_the_returned_etag(app_client):  # noqa: F811
+    """Suivi revue t9 : l'ETag de création est calculé sur la vue masquée, celle que compare
+    If-Match — sinon un éditeur masqué prend toujours un 412."""
+    with app_client:
+        cid = _masked_editor_collection(app_client)
+        created = call_tool(
+            app_client, "create_feature", {"collectionId": cid, "feature": _feature({"titre": "a"})}
+        )
+        call_tool(
+            app_client,
+            "update_feature",
+            {
+                "collectionId": cid,
+                "fid": str(created["id"]),
+                "feature": _feature({"titre": "b"}),
+                "expectedEtag": created["etag"],
+            },
+        )
+    with app_client.session_factory() as s:
+        s.execute(text("DELETE FROM groups"))
+        s.commit()
+
+
+def test_masked_editor_cannot_create_with_a_sensitive_column(app_client):  # noqa: F811
+    with app_client:
+        cid = _masked_editor_collection(app_client)
+        err = call_tool_expecting_error(
+            app_client,
+            "create_feature",
+            {"collectionId": cid, "feature": _feature({"titre": "x", "salary": 1})},
+        )
+        # REST : l'utilisateur mock HTTP est administrateur (bootstrap) — on rejoue avec
+        # l'éditeur masqué.
+        from app.auth.dependency import get_current_user
+
+        app_client.app.dependency_overrides[get_current_user] = lambda: app_client.mock_user
+        try:
+            rest = app_client.post(
+                f"/v1/collections/{cid}/items",
+                json=_feature({"titre": "x", "salary": 1}),
+                headers={"Authorization": "Bearer anything"},
+            )
+        finally:
+            app_client.app.dependency_overrides.pop(get_current_user)
+    with app_client.session_factory() as s:
+        count = s.execute(text("SELECT count(*) FROM incidents")).scalar_one()
+        s.execute(text("DELETE FROM groups"))
+        s.commit()
+    assert "salary" in err
+    assert rest.status_code == 400 and "salary" in rest.text, rest.text
+    assert count == 1  # seule la ligne d'origine
+
+
 def test_masked_editor_cannot_write_a_sensitive_column(app_client):  # noqa: F811
     """GAP-22 : un éditeur qui ne voit pas `salary` ne peut ni l'écrire ni l'effacer."""
     with app_client:
-        cid = _register_incidents_collection_with_sensitive_salary(app_client)
+        cid = _masked_editor_collection(app_client)
         with app_client.session_factory() as s:
-            tid, uid = app_client.tenant.id, app_client.mock_user.id
-            group = Group(id=uuid.uuid4().hex, tenant_id=tid, name="g", created_by=uid)
-            s.add(group)
-            s.flush()
-            s.add(GroupMember(group_id=group.id, user_id=uid, tenant_id=tid))
-            s.add(
-                CollectionShare(collection_id=cid, group_id=group.id, tenant_id=tid, role="editor")
-            )
-            s.commit()
             fid = str(s.execute(text("SELECT id FROM incidents")).scalar_one())
         base = {"collectionId": cid, "fid": fid, "expectedEtag": "*"}
         call_tool_expecting_error(
@@ -146,3 +204,25 @@ def test_masked_editor_cannot_write_a_sensitive_column(app_client):  # noqa: F81
         s.execute(text("DELETE FROM groups"))
         s.commit()
     assert tuple(row) == ("y", 5000)
+
+
+def test_query_features_etag_is_accepted_by_update_feature(app_client):  # noqa: F811
+    """Suivi revue t9 : l'etag par entité de query_features = celui de GET /items/{fid}."""
+    with app_client:
+        cid = _masked_editor_collection(app_client)
+        feats = call_tool(app_client, "query_features", {"collectionId": cid})["features"]
+        call_tool(
+            app_client,
+            "update_feature",
+            {
+                "collectionId": cid,
+                "fid": str(feats[0]["id"]),
+                "feature": _feature({"titre": "relu"}),
+                "expectedEtag": feats[0]["etag"],
+            },
+        )
+    with app_client.session_factory() as s:
+        titre = s.execute(text("SELECT titre FROM incidents")).scalar_one()
+        s.execute(text("DELETE FROM groups"))
+        s.commit()
+    assert titre == "relu"

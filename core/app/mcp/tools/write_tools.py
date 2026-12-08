@@ -46,9 +46,9 @@ WRITE_TOOL_NAMES: set[str] = set()
 DESTRUCTIVE_TOOL_NAMES = frozenset(
     {"delete_secret", "set_sharing", "save_app_config", "update_item", "update_feature"}
 )
-# Écritures sans effet supplémentaire si rejouées à l'identique (remplacement sous ETag :
-# le rejeu échoue en 412 sans rien changer).
-IDEMPOTENT_TOOL_NAMES = frozenset({"update_feature"})
+# Écritures sans effet supplémentaire si rejouées à l'identique. Aucune aujourd'hui :
+# update_feature rejoué avec « * » crée une version, un audit et un webhook.
+IDEMPOTENT_TOOL_NAMES: frozenset[str] = frozenset()
 # Outils qui parlent à un service tiers (LLM, géocodeur, routage).
 OPEN_WORLD_TOOL_NAMES = frozenset(
     {
