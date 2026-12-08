@@ -457,3 +457,20 @@ def test_unpadded_integrity_is_refused_with_an_exact_message_t14_m6(env, integri
     response = client.post("/v1/extensions", json={**GAUGE_BODY, "integrity": integrity})
     assert response.status_code == 422
     assert "padding" in response.text
+
+
+def test_config_write_rejects_mistyped_extension_props(env):
+    """SHELL-10 / D6 : les props d'un widget d'extension sont typées par son manifeste."""
+    app, client, _, admin, _regular = env
+    _as(app, admin)
+    client.post("/v1/extensions", json=GAUGE_BODY)
+
+    def write(props):
+        node = {"id": "g1", "widget": "acme.gauge", "x": 0, "y": 0, "w": 2, "h": 2, "props": props}
+        body = {"kind": "app", "layout": {"type": "grid", "items": [node]}}
+        return client.post("/v1/configs", json={"title": "App", "config": body})
+
+    bad = write({"initial": "beaucoup"})
+    assert bad.status_code == 422
+    assert "g1" in bad.text and "initial" in bad.text
+    assert write({"initial": 3}).status_code == 201

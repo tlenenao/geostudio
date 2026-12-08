@@ -10,6 +10,7 @@ from mcp.server.fastmcp import FastMCP
 
 from app.configs.document_migrations import CURRENT_SCHEMA_VERSION
 from app.configs.schemas import CONFIG_KINDS, app_config_json_schema, kind_json_schema
+from app.configs.widget_props import widget_json_schemas
 from app.mcp.tools import (
     alerts,
     analytics,
@@ -81,6 +82,18 @@ def register_tools(server: FastMCP, session_factory) -> None:
             "schemaVersion": CURRENT_SCHEMA_VERSION,
             "kinds": [f"schema://config/{k}" for k in CONFIG_KINDS],
         }
+
+    @server.resource(
+        "schema://widgets",
+        name="widget-prop-schemas",
+        description=(
+            "JSON Schema of the props of every built-in widget type "
+            "(extensions: GET /v1/schemas/widgets)."
+        ),
+        mime_type="application/schema+json",
+    )
+    def widget_schemas() -> dict:
+        return {"widgets": widget_json_schemas()}
 
     def _schema_reader(kind: str):
         def read() -> dict:

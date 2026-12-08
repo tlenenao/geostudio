@@ -57,6 +57,7 @@ def test_app_config_route_is_declared_before_the_kind_wildcard():
     pas par `/schemas/{kind}` : l'ordre de déclaration décide."""
     paths = [r.path for r in schemas_router.routes]
     assert paths.index("/schemas/app-config") < paths.index("/schemas/{kind}")
+    assert paths.index("/schemas/widgets") < paths.index("/schemas/{kind}")
 
 
 def test_kind_table_covers_the_kind_literal():

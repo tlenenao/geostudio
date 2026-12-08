@@ -9,9 +9,10 @@ dans l'OpenAPI (types TS du shell).
 `map` : `mapItemId` sans liaison `$expr` (D13).
 """
 
+import re
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, create_model
 
 
 class ExprBinding(BaseModel):
@@ -336,3 +337,37 @@ def widget_props_openapi_components() -> dict[str, dict]:
     defs = schema.pop("$defs", {})
     defs["WidgetPropsCatalog"] = schema
     return defs
+
+
+_EXTENSION_TYPES: dict[str, Any] = {
+    "string": BStr,
+    "number": BNum,
+    "boolean": BBool,
+    "dataSource": str,
+}
+
+
+def extension_props_model(ext_id: str, descriptors: list[dict]) -> type[WidgetProps]:
+    """Modèle strict des props d'un widget d'extension, d'après les descripteurs de son manifeste
+    (D6). Noms de champ neutres + alias : un nom de prop n'est pas forcément un identifiant Python.
+    Choix : une extension sans descripteur reste acceptée (aucune app existante ne casse) mais
+    n'admet alors que des props vides ; `props: []` du manifeste = aucune prop déclarée."""
+    fields = {
+        f"p{i}": (_EXTENSION_TYPES[d["type"]] | None, Field(default=None, alias=d["name"]))
+        for i, d in enumerate(descriptors)
+    }
+    return create_model(  # type: ignore[call-overload]
+        f"Extension_{re.sub(r'[^0-9A-Za-z]', '_', ext_id)}_Props", __base__=WidgetProps, **fields
+    )
+
+
+def widget_json_schemas(extensions: dict[str, list[dict]] | None = None) -> dict[str, dict]:
+    """Schéma JSON des props de chaque widget natif, plus ceux des extensions passées."""
+    schemas = {
+        t: TypeAdapter(m).json_schema(by_alias=True) for t, m in sorted(WIDGET_PROPS.items())
+    }
+    for ext_id, descriptors in sorted((extensions or {}).items()):
+        schemas[ext_id] = extension_props_model(ext_id, descriptors).model_json_schema(
+            by_alias=True
+        )
+    return schemas

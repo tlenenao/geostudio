@@ -913,4 +913,8 @@ def kind_json_schema(kind: str) -> dict:
     for other in set(KIND_PAYLOAD_FIELD.values()) - {payload}:
         props.pop(other, None)
     schema["required"] = sorted(set(schema.get("required", [])) | {"kind", payload})
+    if payload == "layout":  # SHELL-10 : props des widgets natifs, comme /schemas/app-config
+        from app.configs.widget_props import widget_props_json_schema
+
+        schema["x-widgetProps"] = widget_props_json_schema()
     return schema

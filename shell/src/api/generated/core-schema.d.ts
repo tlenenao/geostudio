@@ -3510,6 +3510,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/schemas/widgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Widget Schemas
+         * @description SHELL-10 : schémas des props des widgets natifs, plus ceux des extensions activées du
+         *     tenant de l'appelant authentifié (un appel anonyme ne voit que les natifs).
+         */
+        get: operations["get_widget_schemas_v1_schemas_widgets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/schemas/{kind}": {
         parameters: {
             query?: never;
@@ -17012,6 +17033,39 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    get_widget_schemas_v1_schemas_widgets_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
