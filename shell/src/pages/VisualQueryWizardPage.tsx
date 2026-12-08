@@ -38,6 +38,7 @@ import "../i18n/domains/automation";
 import "../i18n/domains/misc";
 import "../i18n/domains/widgets";
 import { formatDateTime } from "../lib/format";
+import { PipelineModeSwitch } from "./pipeline/PipelineModeSwitch";
 import { NativeSelect } from "../ui/kit/NativeSelect";
 
 // Compare le schéma de sortie recompilé (déduit de l'état courant du
@@ -471,6 +472,7 @@ export function VisualQueryWizardPage({
               <PageTitle>
                 {pipelinePk !== null ? t("visualQuery.editHeading") : t("visualQuery.newHeading")}
               </PageTitle>
+              <PipelineModeSwitch pk={pipelinePk ?? undefined} mode="visual" visualAvailable />
               <label className="flex flex-col gap-1 text-sm">
                 {t("visualQuery.titleLabel")}
                 <Input

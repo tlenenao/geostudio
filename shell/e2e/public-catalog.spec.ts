@@ -16,19 +16,21 @@ test("catalogue public : liste, filtre par type, ouverture d'un site par son slu
       { pk: "m1", resourceType: "map", title: "Carte ouverte" },
     ];
     const type = url.searchParams.get("type");
-    const items = (type ? all.filter((i) => i.resourceType === type) : all).map((i) => ({
-      abstract: "",
-      owner: "alice",
-      thumbnailUrl: null,
-      date: "",
-      configId: null,
-      isPublished: true,
-      keywords: [],
-      license: "",
-      language: "fr",
-      permissions: { read: true, write: false, delete: false, share: false },
-      ...i,
-    }));
+    const items = (type ? all.filter((i) => type.split(",").includes(i.resourceType)) : all).map(
+      (i) => ({
+        abstract: "",
+        owner: "alice",
+        thumbnailUrl: null,
+        date: "",
+        configId: null,
+        isPublished: true,
+        keywords: [],
+        license: "",
+        language: "fr",
+        permissions: { read: true, write: false, delete: false, share: false },
+        ...i,
+      }),
+    );
     await route.fulfill({ json: { items, total: items.length, page: 1, pageSize: 12 } });
   });
 
@@ -43,7 +45,7 @@ test("catalogue public : liste, filtre par type, ouverture d'un site par son slu
   await expect(page.getByRole("heading", { name: "Carte ouverte" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Portail ouvert" })).toHaveCount(0);
 
-  await page.getByLabel("Type").selectOption("site");
+  await page.getByLabel("Type").selectOption("apps");
   await page.getByRole("button", { name: /Ouvrir/ }).click();
   await expect(page).toHaveURL(/\/sites\/portail-ouvert$/);
 });

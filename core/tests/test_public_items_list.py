@@ -96,6 +96,16 @@ def test_filters_by_type(client):
     assert titles == ["Un dashboard"]
 
 
+def test_filters_by_type_list(client):
+    for title, kind in (("Une app", "app"), ("Un dashboard", "dashboard")):
+        _publish(client, _create_item(client, title, kind=kind))
+
+    del client.app.dependency_overrides[get_current_user]
+    response = client.get("/v1/public/items?type=app,dashboard")
+    assert response.status_code == 200
+    assert sorted(i["title"] for i in response.json()["items"]) == ["Un dashboard", "Une app"]
+
+
 def test_filters_by_tag(client):
     tagged_id = _create_item(client, "Avec tag")
     client.patch(f"/v1/items/{tagged_id}", json={"keywords": ["risques"]})

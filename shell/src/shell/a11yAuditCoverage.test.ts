@@ -23,6 +23,13 @@ const A11Y_AUDIT_FILE = join(__dirname, "..", "..", "e2e", "a11y-audit.spec.ts")
 const ALLOWLIST: Record<string, string> = {
   "/internal/kit-gallery":
     "galerie interne de développement (SP-29b), jamais exposée en production",
+  "/bookmarks": "redirection vers /?tab=views (v0.5-F), auditée via l'Accueil",
+  "/reports": "redirection vers /?tab=reports (v0.5-F), auditée via l'Accueil",
+  "/tasks": "redirection vers /activity (v0.5-F), auditée via /activity",
+  "/datasets/visual-query/new":
+    "redirection vers /pipelines/new/visual (v0.5-F), auditée via cette route",
+  "/datasets/visual-query/:pipelinePk/edit":
+    "redirection vers /pipelines/:pk/visual (v0.5-F), auditée via /pipelines/new/visual",
 };
 
 function extractDeclaredRoutePaths(): string[] {

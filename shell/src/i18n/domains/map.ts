@@ -11,6 +11,19 @@ export const map = {
   "mapEditor.notFound": "Carte introuvable.",
   "mapEditor.layersLabel": "Couches",
   "mapEditor.mapLabel": "Carte",
+  "mapCopilot.label": "Copilote de la carte",
+  "mapCopilot.addLayer": "Couche ajoutée",
+  "mapCopilot.setView": "Vue déplacée",
+  "mapCopilot.style": "Style appliqué",
+  "mapCopilot.unknownOp": "Opération inconnue : {op}",
+  "mapCopilot.unknownCollection": "Collection inconnue : {id}",
+  "mapCopilot.invalidView": "Vue invalide",
+  "mapCopilot.unknownLayer": "Couche inconnue : {id}",
+  "mapCopilot.layerNotStylable": "Couche non stylable : {id}",
+  "mapCopilot.missingField": "Champ manquant",
+  "mapCopilot.unknownField": "Champ inconnu dans la collection : {field}",
+  "mapCopilot.domainFailed":
+    "Style appliqué sans couleurs : valeurs de « {field} » indisponibles (recalculer dans la symbologie).",
   "mapEditor.inspectLabel": "Inspecter",
 
   // RegisterCollectionPanel / Tileset3DUploadButton

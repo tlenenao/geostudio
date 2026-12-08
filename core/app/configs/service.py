@@ -37,6 +37,7 @@ from app.configs.extension_permissions import (
     ExtensionPermissionError,
     validate_extension_permissions,
 )
+from app.configs.map_widgets import validate_map_references
 from app.configs.pipeline_validation import validate_pipeline_payload
 from app.configs.report_validation import validate_report_payload
 from app.configs.repository import ConfigRead
@@ -117,6 +118,7 @@ def create_config_service(
     _require_export_enabled_for_report(config)
     validate_document(config)
     validate_widget_types(session, config, tenant_id=user.tenant_id)
+    validate_map_references(session, config, user_id=user.id, tenant_id=user.tenant_id)
     _validate_extension_scope(session, config, tenant_id=user.tenant_id)
     validate_dataset_payload(session, config, user=user)
     validate_bookmark_payload(session, config, user=user)

@@ -388,9 +388,7 @@ export function DatasetEditPage({ pk }: { pk: string }) {
                   size="sm"
                   variant="outline"
                   className="w-fit"
-                  onClick={() =>
-                    void navigate(`/datasets/visual-query/${draft.sourcePipelineId}/edit`)
-                  }
+                  onClick={() => void navigate(`/pipelines/${draft.sourcePipelineId}/visual`)}
                 >
                   {t("datasetEdit.editQuery")}
                 </Button>

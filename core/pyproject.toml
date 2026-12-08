@@ -297,6 +297,9 @@ layers = [
     # app.public_submit (ARC-10) : soumission publique modérée ; réutilise l'écriture de
     # features, les pièces jointes, les quotas et les notifications (tous en dessous).
     "app.public_submit",
+    # app.starter (v0.5-F) : parcours de démarrage (jeux d'exemple via app.ingestion, gabarits
+    # avec données, dérivation carte → tableau de bord, partage propagé aux dépendances).
+    "app.starter",
     "app.ingestion",
     "app.jobs.common",
     "app.notifications",
@@ -473,6 +476,7 @@ ignore_imports = [
     "app.db -> app.ingestion.models",
     "app.db -> app.notifications.models",
     "app.db -> app.saved_queries.models",
+    "app.db -> app.starter.models",
     "app.db -> app.apikeys.models",
     "app.db -> app.extensions.models",
     "app.db -> app.harvest.models",
@@ -577,6 +581,7 @@ forbidden_modules = [
     "app.security",
     "app.sharing",
     "app.stac",
+    "app.starter",
     "app.styles",
     "app.tenants",
     "app.saved_queries",

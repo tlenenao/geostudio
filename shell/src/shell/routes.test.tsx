@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { configure, render, screen } from "@testing-library/react";
+import { configure, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, RouterProvider, useLocation } from "react-router-dom";
 import type { ReactNode } from "react";
 import { beforeEach, vi } from "vitest";
 import { http, HttpResponse } from "msw";
@@ -10,7 +10,7 @@ import { server } from "../test/msw/server";
 import { createItemClient } from "../api/itemClient";
 import { ItemClientProvider } from "../api/ItemClientProvider";
 import { ToastProvider } from "../ui/kit/ToastProvider";
-import { AppRoutes } from "./routes";
+import { AppRoutes, createAppRouter } from "./routes";
 import type { AuthState } from "../auth/useAuth";
 
 // Routes en lazy() : le premier rendu charge tout l'arbre, > 1 s sous couverture/charge.
@@ -65,7 +65,14 @@ vi.mock("../pages/PipelineBuilderPage", () => ({
 }));
 
 vi.mock("../pages/VisualQueryWizardPage", () => ({
-  VisualQueryWizardPage: () => <div>visual-query-wizard</div>,
+  VisualQueryWizardPage: ({ pipelinePk }: { pipelinePk?: string | null }) => (
+    <>
+      <div>visual-query-wizard</div>
+      <span data-testid="wizard-probe">
+        {String(pipelinePk ?? null)}|{useLocation().pathname}
+      </span>
+    </>
+  ),
 }));
 
 vi.mock("../pages/ReportEditPage", () => ({
@@ -189,7 +196,31 @@ test("protected routes still require authentication", () => {
   authState.isAuthenticated = true;
 });
 
-test("renders the bookmarks catalog at /bookmarks, filtered to type=bookmark", async () => {
+test.each([
+  ["/bookmarks", "/", "?tab=views"],
+  ["/reports", "/", "?tab=reports"],
+  ["/tasks", "/activity", ""],
+])("%s redirige vers %s%s", async (from, pathname, search) => {
+  const router = createAppRouter({ initialEntries: [from] });
+  const client = createItemClient({ coreUrl: "https://core.test", getToken: () => "t" });
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <ItemClientProvider client={client}>
+        <ToastProvider>
+          <RouterProvider router={router} />
+        </ToastProvider>
+      </ItemClientProvider>
+    </QueryClientProvider>,
+  );
+  await waitFor(() => {
+    expect(router.state.location.pathname).toBe(pathname);
+    expect(router.state.location.search).toBe(search);
+  });
+});
+
+test("renders the bookmarks catalog at /?tab=views, filtered to type=bookmark", async () => {
   let lastUrl = "";
   server.use(
     http.get("https://core.test/v1/items", ({ request }) => {
@@ -214,7 +245,7 @@ test("renders the bookmarks catalog at /bookmarks, filtered to type=bookmark", a
       });
     }),
   );
-  wrap(<AppRoutes />, "/bookmarks");
+  wrap(<AppRoutes />, "/?tab=views");
   await screen.findByText("Ma vue");
   expect(new URL(lastUrl).searchParams.get("type")).toBe("bookmark");
 });
@@ -276,7 +307,7 @@ test("exportRender=1 on a protected map route hides AppLayout's header/nav chrom
   expect(await screen.findByText("map-editor-77")).toBeInTheDocument();
   expect(screen.queryByText("GeoStudio")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /déconnexion/i })).not.toBeInTheDocument();
-  expect(screen.queryByRole("link", { name: "Catalogue" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Accueil" })).not.toBeInTheDocument();
 });
 
 test("without exportRender, the same map route still renders AppLayout's header/nav chrome normally", async () => {
@@ -288,7 +319,7 @@ test("without exportRender, the same map route still renders AppLayout's header/
   // ouvrir d'abord — même structure que shell/chrome/AccountMenu.test.tsx.
   await userEvent.click(screen.getByRole("button", { name: /Compte/ }));
   expect(await screen.findByRole("button", { name: "Déconnexion" })).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Catalogue" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Accueil" })).toBeInTheDocument();
 }, 45000);
 
 test("opening an alert navigates to its dataset's edit page, not a generic app editor", async () => {
@@ -637,15 +668,29 @@ test("/pipelines/new opens the editor with automation.manage", async () => {
   expect(await screen.findByText("pipeline-builder-")).toBeInTheDocument();
 });
 
-test("/datasets/visual-query/new needs automation.manage and data.manage (j05b-009)", async () => {
+test("/pipelines/new/visual needs automation.manage and data.manage (j05b-009)", async () => {
   meWith(["automation.manage"]);
-  wrap(<AppRoutes />, "/datasets/visual-query/new");
+  wrap(<AppRoutes />, "/pipelines/new/visual");
   expect(await screen.findByRole("alert")).toHaveTextContent(/data\.manage/);
   expect(screen.queryByText("visual-query-wizard")).not.toBeInTheDocument();
 });
 
-test("/datasets/visual-query/new opens the wizard with both privileges", async () => {
+test("/pipelines/new/visual opens the wizard with both privileges", async () => {
+  meWith(["automation.manage", "data.manage"]);
+  wrap(<AppRoutes />, "/pipelines/new/visual");
+  expect(await screen.findByText("visual-query-wizard")).toBeInTheDocument();
+});
+
+test("anciennes URL de la requête visuelle redirigent vers le mode visuel du pipeline (UX-22)", async () => {
   meWith(["automation.manage", "data.manage"]);
   wrap(<AppRoutes />, "/datasets/visual-query/new");
   expect(await screen.findByText("visual-query-wizard")).toBeInTheDocument();
+  expect(screen.getByTestId("wizard-probe")).toHaveTextContent("null|/pipelines/new/visual");
+});
+
+test("l'ancienne URL d'édition de la requête visuelle conserve l'identifiant du pipeline (UX-22)", async () => {
+  meWith(["automation.manage", "data.manage"]);
+  wrap(<AppRoutes />, "/datasets/visual-query/pl%2F7/edit");
+  expect(await screen.findByText("visual-query-wizard")).toBeInTheDocument();
+  expect(screen.getByTestId("wizard-probe")).toHaveTextContent("pl/7|/pipelines/pl%2F7/visual");
 });

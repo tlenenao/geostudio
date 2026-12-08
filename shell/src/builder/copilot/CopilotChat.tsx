@@ -117,6 +117,18 @@ export function CopilotChat({
         confirmWrite: write,
       });
       setHistory((h) => [...h, { role: "assistant", content: result.reply }]);
+      // UX-07 : le résultat confirmé porte `openCreatedItem` — à appliquer.
+      if (result.clientOps.length > 0) {
+        const applied = onClientOps(result.clientOps);
+        setLastOpsSummary(
+          result.clientOps.map((o, i) => {
+            const outcome = Array.isArray(applied) ? applied[i] : true;
+            if (typeof outcome === "string") return outcome;
+            if (outcome !== true) return t("copilot.opDropped", { op: o.op });
+            return opLabels[o.op] ?? t("copilot.opUnknownIgnored", { op: o.op });
+          }),
+        );
+      }
       // Les écritures confirmables (create_item, create_form_app) CRÉENT un
       // item : la liste du catalogue est périmée.
       void queryClient?.invalidateQueries({ queryKey: ["items"] });

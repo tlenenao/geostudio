@@ -51,7 +51,7 @@ test.describe("structure des pages (creator)", () => {
       "/bookmarks",
       `/maps/${seed.mapId}`,
       `/datasets/${seed.datasetId}/edit`,
-      "/datasets/visual-query/new",
+      "/pipelines/new/visual",
       "/reports/new",
       "/pipelines/new",
       "/reports",

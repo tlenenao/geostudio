@@ -45,6 +45,8 @@ export const widgetsEn: Record<keyof typeof widgets, string> = {
 
   "appRuntime.accessDenied": "Access denied.",
   "appRuntime.notFound": "Application not found.",
+  "appRuntime.back": "Back",
+  "appRuntime.ask": "Ask a question",
   "appRuntime.saveView": "Save view",
   "appRuntime.viewNameLabel": "View name",
 
@@ -388,6 +390,13 @@ export const widgetsEn: Record<keyof typeof widgets, string> = {
   "widgetMap.dataSourceConfig": "Data source",
   "widgetMap.layerTitle": "Data",
   "widgetMap.loadingFallback": "Map…",
+  "widgetMap.mapItemLabel": "Map",
+  "widgetMap.noMapItem": "None (default view)",
+  "widgetMap.editMapItem": "Edit the map",
+  "widgetMap.convertInline": "Convert these settings to a map",
+  "widgetMap.createMapItem": "New map",
+  "widgetMap.newMapTitle": "App map",
+  "widgetMap.mapItemError": "Map not found or not shared.",
   "widgetMap.sampleFieldUnavailable": "sampleDataSourceField unavailable",
   "widgetMap.additionalLayersHeading": "Additional layers",
   "widgetMap.defaultCenterLngAria": "Default longitude",

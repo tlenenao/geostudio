@@ -42,6 +42,12 @@ function Harness({ children }: { children: ReactNode }) {
   );
 }
 
+const propagateUrl = "https://core.test/v1/items/:pk/sharing/propagate";
+const emptyReport = { shared: [], skipped: [] };
+beforeEach(() => {
+  server.use(http.post(propagateUrl, () => HttpResponse.json(emptyReport)));
+});
+
 test("saves the sharing payload for a checked group", async () => {
   let body: any = null;
   server.use(
@@ -384,4 +390,166 @@ test("annuler appelle onDone sans enregistrer", async () => {
   await screen.findByRole("checkbox", { name: "Groupe Équipe B" });
   await userEvent.click(screen.getByRole("button", { name: "Annuler" }));
   expect(onDone).toHaveBeenCalled();
+});
+
+const putOk = () =>
+  http.put("https://core.test/v1/items/:pk/sharing", () => new HttpResponse(null, { status: 204 }));
+
+test("app: propagates after the PUT when the box is checked", async () => {
+  const calls: string[] = [];
+  server.use(
+    http.put("https://core.test/v1/items/:pk/sharing", () => {
+      calls.push("put");
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.post(propagateUrl, ({ request }) => {
+      // L'aperçu (dryRun) n'écrit rien : seul le vrai appel compte.
+      if (!new URL(request.url).searchParams.has("dryRun")) calls.push("propagate");
+      return HttpResponse.json(emptyReport);
+    }),
+  );
+  const onDone = vi.fn();
+  render(
+    <Harness>
+      <ShareForm item={item} onDone={onDone} />
+    </Harness>,
+  );
+  await screen.findByRole("checkbox", { name: "Groupe Équipe B" });
+  await userEvent.click(
+    await screen.findByRole("checkbox", { name: /partager aussi les cartes/i }),
+  );
+  await userEvent.click(screen.getByRole("button", { name: /enregistrer/i }));
+  await waitFor(() => expect(onDone).toHaveBeenCalled());
+  expect(calls).toEqual(["put", "propagate"]);
+});
+
+test("app: no propagation by default (box unchecked, à valider par Tanguy)", async () => {
+  let propagated = false;
+  server.use(
+    putOk(),
+    http.post(propagateUrl, () => {
+      propagated = true;
+      return HttpResponse.json(emptyReport);
+    }),
+  );
+  const onDone = vi.fn();
+  render(
+    <Harness>
+      <ShareForm item={item} onDone={onDone} />
+    </Harness>,
+  );
+  expect(
+    await screen.findByRole("checkbox", { name: /partager aussi les cartes/i }),
+  ).not.toBeChecked();
+  await userEvent.click(screen.getByRole("button", { name: /enregistrer/i }));
+  await waitFor(() => expect(onDone).toHaveBeenCalled());
+  expect(propagated).toBe(false);
+});
+
+test("map: the propagation box is absent", async () => {
+  render(
+    <Harness>
+      <ShareForm item={{ ...item, resourceType: "map" }} onDone={vi.fn()} />
+    </Harness>,
+  );
+  await screen.findByRole("checkbox", { name: "Groupe Équipe B" });
+  expect(screen.queryByRole("checkbox", { name: /partager aussi les cartes/i })).toBeNull();
+});
+
+test("app: a skipped dependency is reported and onDone waits for Fermer", async () => {
+  server.use(
+    putOk(),
+    http.post(propagateUrl, () =>
+      HttpResponse.json({
+        shared: [],
+        skipped: [{ type: "item", id: "m1", reason: "not_shareable" }],
+      }),
+    ),
+  );
+  const onDone = vi.fn();
+  render(
+    <Harness>
+      <ShareForm item={item} onDone={onDone} />
+    </Harness>,
+  );
+  await userEvent.click(
+    await screen.findByRole("checkbox", { name: /partager aussi les cartes/i }),
+  );
+  await userEvent.click(await screen.findByRole("button", { name: /enregistrer/i }));
+  expect(
+    await within(
+      (await screen.findAllByRole("status")).find((n) => n.textContent?.includes("Fermer"))!,
+    ).findByText(/m1 non partagé : vous ne pouvez pas le partager/),
+  ).toBeInTheDocument();
+  expect(onDone).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "Fermer" }));
+  expect(onDone).toHaveBeenCalled();
+});
+
+// I3 (revue finale v0.5-F, à valider par Tanguy) + re-revue I-B : l'aperçu est le
+// rapport exact du cœur (dryRun sur le partage proposé, rien n'est écrit) — cartes,
+// datasets et collections, dépendances sautées comprises.
+const dryRunReport = {
+  shared: [
+    { type: "item", id: "m-1", title: "Carte des écoles" },
+    { type: "item", id: "ds-1", title: "Jeu des écoles" },
+    { type: "collection", id: "coll-9", title: "Écoles" },
+  ],
+  skipped: [{ type: "collection", id: "coll-x", reason: "not_shareable" }],
+};
+
+function mockDryRun(seen: { url: string; body: unknown }[]) {
+  server.use(
+    http.post(propagateUrl, async ({ request }) => {
+      if (!new URL(request.url).searchParams.has("dryRun")) return HttpResponse.json(emptyReport);
+      seen.push({ url: request.url, body: await request.json() });
+      return HttpResponse.json(dryRunReport);
+    }),
+  );
+}
+
+test("app: checking propagation shows the core's dry-run report before saving", async () => {
+  const seen: { url: string; body: unknown }[] = [];
+  mockDryRun(seen);
+  render(
+    <Harness>
+      <ShareForm item={item} onDone={vi.fn()} />
+    </Harness>,
+  );
+  const propagateBox = await screen.findByRole("checkbox", { name: /partager aussi les cartes/i });
+  expect(screen.queryByText("Carte des écoles")).toBeNull();
+  await userEvent.click(propagateBox);
+  const preview = await screen.findByRole("list", { name: /seront aussi partagés/i });
+  for (const title of ["Carte des écoles", "Jeu des écoles", "Écoles"])
+    expect(await within(preview).findByText(title)).toBeInTheDocument();
+  expect(
+    await screen.findByText(/coll-x non partagé : vous ne pouvez pas le partager/),
+  ).toBeInTheDocument();
+  expect(seen[0]!.url).toContain("dryRun=true");
+  expect(seen[0]!.body).toHaveProperty("groups");
+});
+
+test.each([
+  [[] as string[], false],
+  [["items.publish"], true],
+])("public app: « rendus publics » only with items.publish (%j)", async (privileges, shown) => {
+  mockDryRun([]);
+  server.use(
+    http.get("https://core.test/v1/items/:pk/sharing", () =>
+      HttpResponse.json({ public: true, groups: [] }),
+    ),
+    http.get("https://core.test/v1/me", () =>
+      HttpResponse.json({ id: "u1", username: "alice", tenantId: "t1", privileges }),
+    ),
+  );
+  render(
+    <Harness>
+      <ShareForm item={item} onDone={vi.fn()} />
+    </Harness>,
+  );
+  await userEvent.click(
+    await screen.findByRole("checkbox", { name: /partager aussi les cartes/i }),
+  );
+  const preview = await screen.findByRole("list", { name: /seront aussi partagés/i });
+  expect(preview.getAttribute("aria-label")?.includes("rendus publics")).toBe(shown);
 });

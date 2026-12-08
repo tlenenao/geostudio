@@ -19,7 +19,7 @@ const KIND_LABEL_KEYS = {
   tiles3d: "layerPicker.kindTiles3d",
 } as const satisfies Record<LayerSource["kind"], MessageKey>;
 
-function toMapLayer(source: LayerSource): MapLayer {
+export function toMapLayer(source: LayerSource): MapLayer {
   const id = crypto.randomUUID();
   if (source.kind === "vector") {
     return {

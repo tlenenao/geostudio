@@ -149,6 +149,9 @@ export const automationEn: Record<keyof typeof automation, string> = {
     "The configuration is too large for the copilot, even compacted: only the active page is sent to it, so shrink it or split the app.",
   "copilot.confirmWritePrompt": "The copilot suggests running the action “{name}”.",
   "copilot.confirmWriteKind": "Type",
+  "copilot.createTitle": "Describe what I want",
+  "copilot.readerTitle": "Ask a question",
+  "copilot.openCreatedItem": "Open the created item",
   "copilot.confirmWriteTitle": "Title",
   "copilot.confirmWriteCollection": "Collection",
   "copilot.confirmWriteTemplate": "Template",
@@ -481,4 +484,8 @@ export const automationEn: Record<keyof typeof automation, string> = {
   "lineage.none": "None",
   "lineage.hiddenOne": "{n} item hidden (insufficient permissions)",
   "lineage.hiddenMany": "{n} items hidden (insufficient permissions)",
+  "pipelineMode.label": "Editing mode",
+  "pipelineMode.graph": "Graph",
+  "pipelineMode.visual": "Visual mode",
+  "pipelineMode.visualUnavailable": "This pipeline is too complex for visual mode.",
 };

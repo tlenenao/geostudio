@@ -74,17 +74,8 @@ function stateOf(id: string, profile: Profile) {
 }
 
 describe("domainState", () => {
-  it("déclare les huit domaines de la spec", () => {
-    expect(DOMAINS.map((d) => d.id)).toEqual([
-      "catalog",
-      "maps",
-      "data",
-      "apps",
-      "automation",
-      "analytics",
-      "tasks",
-      "settings",
-    ]);
+  it("déclare les quatre espaces de navigation", () => {
+    expect(DOMAINS.map((d) => d.id)).toEqual(["home", "create", "data", "settings"]);
   });
 
   it("le domaine settings (fusionné avec l'ancien admin) est toujours visible, quel que soit le privilège", () => {
@@ -93,16 +84,11 @@ describe("domainState", () => {
     expect(stateOf("settings", admin)).toBe("visible");
   });
 
-  it("verrouille — sans masquer — un domaine dont la capacité est coupée", () => {
-    const etlOff: Profile = { ...creator, capabilities: { ...ALL_ON, etlEnabled: false } };
-    expect(stateOf("automation", etlOff)).toBe("locked");
-    expect(stateOf("automation", creator)).toBe("visible");
-  });
-
-  it("le privilège l'emporte sur la capacité : un domaine masqué le reste", () => {
-    // Sinon un lecteur apprendrait l'existence d'automation par son verrou.
-    const readerEtlOff: Profile = { ...reader, capabilities: { ...ALL_ON, etlEnabled: false } };
-    expect(stateOf("automation", readerEtlOff)).toBe("hidden");
+  it("l'accueil est toujours visible ; Créer exige maps.manage ou apps.manage", () => {
+    expect(stateOf("home", reader)).toBe("visible");
+    expect(stateOf("create", reader)).toBe("hidden");
+    expect(stateOf("create", creator)).toBe("visible");
+    expect(stateOf("create", analyst)).toBe("hidden");
   });
 
   it("masque le domaine Données au lecteur, le montre au créateur et à l'analyste", () => {
@@ -111,52 +97,22 @@ describe("domainState", () => {
     expect(stateOf("data", analyst)).toBe("visible");
   });
 
-  it("masque le domaine analytique au lecteur, le montre au créateur et à l'analyste", () => {
-    // SP-42, revue de la dernière passe de correctifs (points 7/8) : gaté
-    // sur analytics.view (pas analytics.sql_lab.access) — DOMAIN_PATHS.analytics
-    // (domainRoutes.ts) ne pointe plus vers /analytics/sql (qui exige
-    // sql_lab.access) mais vers /?type=bookmark, une destination que le
-    // Créateur peut réellement ouvrir. Un correctif antérieur avait gaté ce
-    // domaine sur sql_lab.access pour fermer la divergence domaine/route —
-    // rouvre la divergence dans l'autre sens (le domaine promettait
-    // Analytique à un Créateur qui ne pouvait rien y faire) sans la
-    // refermer par une nouvelle décision produit ; celle-ci change la
-    // destination plutôt que le gate.
-    expect(stateOf("analytics", reader)).toBe("visible");
-    expect(stateOf("analytics", creator)).toBe("visible");
-    expect(stateOf("analytics", analyst)).toBe("visible");
+  it("aucun espace n'est verrouillé aujourd'hui, même ETL coupé (le mécanisme reste pour les capacités futures)", () => {
+    const etlOff: Profile = { ...creator, capabilities: { ...ALL_ON, etlEnabled: false } };
+    for (const domain of DOMAINS) expect(domainState(domain, etlOff)).not.toBe("locked");
   });
 
-  it("ne masque ni ne verrouille jamais le domaine Cartes : sa destination (/?type=map) n'exige rien", () => {
-    // SP-42, revue de la dernière passe de correctifs (point 8) : un
-    // correctif antérieur (F-shell-pages-03) avait gaté ce domaine sur
-    // maps.manage par symétrie avec data/apps — mais sa seule destination
-    // n'a jamais eu de RequirePrivilege (routes.tsx). Retiré : reader et
-    // creator voient tous deux ce domaine.
-    expect(stateOf("maps", reader)).toBe("visible");
-    expect(stateOf("maps", creator)).toBe("visible");
-  });
-
-  it("un domaine visible doit toujours pouvoir atteindre le privilège réellement gardé par sa destination (F-securite-autorisation-08)", () => {
-    // Cf. shell/src/shell/routes.tsx pour la garde RequirePrivilege réelle de
-    // chaque destination de DOMAIN_PATHS (domainRoutes.ts). Vide aujourd'hui
-    // (SP-42, revue de la dernière passe de correctifs, points 7/8) : ni
-    // Cartes (/?type=map) ni Analytique (/?type=bookmark) n'ont plus de
-    // destination gardée — gardé comme filet pour un futur domaine dont la
-    // destination exigerait réellement un privilège. "admin" (dont la
-    // destination variait par profil via getDomainPath) a disparu avec la
-    // fusion Paramètres/Administration : /settings est désormais une
-    // destination statique pour tous les profils.
-    const destinationPrivilege: Partial<Record<string, string>> = {};
-    for (const profile of [admin, creator, analyst, reader]) {
-      for (const domain of DOMAINS) {
-        const required = destinationPrivilege[domain.id];
-        if (!required) continue;
-        if (domainState(domain, profile) === "visible") {
-          expect(profile.privileges.has(required)).toBe(true);
-        }
-      }
-    }
+  it("le privilège l'emporte sur la capacité : un domaine masqué le reste", () => {
+    // Sinon un lecteur apprendrait l'existence d'un domaine par son verrou.
+    const def = {
+      id: "data",
+      labelKey: "domain.data",
+      requiresPrivilege: "x",
+      requiresCapability: "etlEnabled",
+    } as const;
+    const off = { ...reader, capabilities: { ...ALL_ON, etlEnabled: false } };
+    expect(domainState(def, off)).toBe("hidden");
+    expect(domainState(def, { ...off, privileges: new Set(["x"]) })).toBe("locked");
   });
 
   it("le mode démo ne masque ni ne verrouille aucun domaine", () => {
@@ -169,23 +125,13 @@ describe("domainState", () => {
 });
 
 describe("navigableDomains", () => {
-  it("ne rend que le visible et le verrouillé, dans l'ordre déclaré", () => {
-    const etlOff: Profile = { ...creator, capabilities: { ...ALL_ON, etlEnabled: false } };
-    const rendered = navigableDomains(etlOff);
-    // "analytics" présent : `creator` a analytics.view (SP-42, revue de la
-    // dernière passe de correctifs, points 7/8 ci-dessus) — pas un effet de
-    // etlOff.
-    expect(rendered.map((r) => r.domain.id)).toContain("analytics");
-    expect(rendered.find((r) => r.domain.id === "automation")?.state).toBe("locked");
-    expect(rendered.map((r) => r.domain.id)).toEqual([
-      "catalog",
-      "maps",
+  it("rend les espaces visibles dans l'ordre déclaré", () => {
+    expect(navigableDomains(creator).map((r) => r.domain.id)).toEqual([
+      "home",
+      "create",
       "data",
-      "apps",
-      "automation",
-      "analytics",
-      "tasks",
       "settings",
     ]);
+    expect(navigableDomains(reader).map((r) => r.domain.id)).toEqual(["home", "settings"]);
   });
 });

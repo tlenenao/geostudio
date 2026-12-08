@@ -11,7 +11,13 @@ from app.configs.alert_validation import validate_alert_payload as _validate_ale
 from app.configs.bookmark_validation import validate_bookmark_payload as _validate_bookmark_payload
 from app.configs.dataset_validation import validate_dataset_payload as _validate_dataset_payload
 from app.configs.document_validation import validate_document
-from app.configs.guest_access import GuestActor, authorize_guest_item_read, get_share_link_actor
+from app.configs.guest_access import (
+    GuestActor,
+    authorize_guest_item_read,
+    get_share_link_actor,
+    read_tenant_id,
+)
+from app.configs.map_widgets import map_item_ids, validate_map_references
 from app.configs.pipeline_validation import validate_pipeline_payload as _validate_pipeline_payload
 from app.configs.report_validation import validate_report_payload as _validate_report_payload
 from app.configs.repository import ConfigRead, RevisionInfo
@@ -239,6 +245,13 @@ def update_config(
     _require_export_enabled_for_report(config)
     validate_document(config)
     validate_widget_types(session, config, tenant_id=user.tenant_id)
+    validate_map_references(
+        session,
+        config,
+        user_id=user.id,
+        tenant_id=user.tenant_id,
+        previous=set(map_item_ids(existing.config)),
+    )
     _validate_extension_scope(session, config, tenant_id=user.tenant_id)
     _validate_dataset_payload(session, config, user=user)
     _validate_bookmark_payload(session, config, user=user)
@@ -329,6 +342,13 @@ def rollback_config(
         _require_export_enabled_for_report(candidate)
         validate_document(candidate)
         validate_widget_types(session, candidate, tenant_id=user.tenant_id)
+        validate_map_references(
+            session,
+            candidate,
+            user_id=user.id,
+            tenant_id=user.tenant_id,
+            previous=set(map_item_ids(existing.config)),
+        )
         _validate_extension_scope(session, candidate, tenant_id=user.tenant_id)
         _validate_dataset_payload(session, candidate, user=user)
         _validate_bookmark_payload(session, candidate, user=user)
@@ -404,6 +424,17 @@ def delete_config(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+def _anonymous_can_read_map(session: Session, item_id: str) -> bool:
+    facts = items_repo.get_access_facts(
+        session, tenant_id=read_tenant_id(session, None, None), item_id=item_id
+    )
+    return (
+        facts is not None
+        and facts.resource_type == "map"
+        and can(session, user_id="", action="read", item=facts)
+    )
+
+
 @router.get("/configs/by-item/{item_id}", response_model=ConfigRead)
 def get_config_by_item(
     item_id: str,
@@ -428,8 +459,15 @@ def get_config_by_item(
     # datasetId recopié dans une App donne accès au payload complet d'un
     # dataset (requêtes SQL/pipeline incluses) que le créateur du lien n'a
     # lui-même jamais eu le droit de lire.
+    # C1 (revue finale v0.5-F) : un widget carte à `mapItemId` d'une app/d'un
+    # site public lit sa carte ici, sans session ni jeton. Seule porte :
+    # can(anonyme, "read", carte) — jamais via l'app qui la référence (D13) —,
+    # et seulement pour kind="map" (aucun autre payload exposé en anonyme).
+    anonymous_map = user is None and guest is None and _anonymous_can_read_map(session, item_id)
     if user is not None:
         _require_access(session, user=user, item_id=item_id, action="read")
+    elif anonymous_map:
+        pass
     elif not authorize_guest_item_read(guest, item_id):
         raise ApiError(404, ErrorCode.CONFIG_NOT_FOUND, "config not found")
     elif guest is not None and item_id != guest.item_id:
@@ -446,6 +484,8 @@ def get_config_by_item(
     if mode == "runtime":
         _apps_runtime_executions_counter.add(1)
     if user is None:
+        if anonymous_map:
+            return result
         if guest is None:  # inatteignable : authorize_guest_item_read l'a déjà exigé
             raise ApiError(401, ErrorCode.AUTHENTICATION_REQUIRED, "authentication required")
         return result  # invité : pas d'avertissements d'édition (REV-278)
@@ -470,6 +510,13 @@ def update_config_by_item(
     _require_export_enabled_for_report(config)
     validate_document(config)
     validate_widget_types(session, config, tenant_id=user.tenant_id)
+    validate_map_references(
+        session,
+        config,
+        user_id=user.id,
+        tenant_id=user.tenant_id,
+        previous=set(map_item_ids(existing.config)),
+    )
     _validate_extension_scope(session, config, tenant_id=user.tenant_id)
     _validate_dataset_payload(session, config, user=user)
     _validate_bookmark_payload(session, config, user=user)

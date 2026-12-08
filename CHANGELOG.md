@@ -13,6 +13,14 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 
 ### Added
 
+- **Sample datasets and templates with data** (UX, migration 0250): `GET /v1/samples`,
+  `POST /v1/samples/{id}/load` (three fictitious datasets, loaded once per user) and five featured
+  templates with data (`POST /v1/templates/{id}/instances`).
+- **Dashboard from a map** (UX): `POST /v1/items/{id}/derived-dashboard`, "Create a dashboard from this map".
+- **Propagated sharing** (UX, D13): `POST /v1/items/{id}/sharing/propagate` shares the maps and data an
+  app uses (additive; sharing stays strict, no transitive read).
+- **Visible copilot** (UX, GEO-17): surfaces `create`, `map_editor` and `reader` (read-only) on the Create
+  page, the map editor and app pages; the installer asks for the LLM provider (`INSTALL_LLM_*`).
 - **Disabled account state** (SEC-05, migration 0230): `users.disabled_at`/`disabled_source` and
   `User.is_active`. A disabled account is refused by OIDC/MCP login (403 `this_account_is_disabled`),
   API keys, export tokens, share links it created, scheduled runs, outbound webhooks/triggers and alerts,
@@ -44,6 +52,15 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 - Shell: data widgets and the catalogue keep previous results while refetching (no spinner after first load); a widget no longer re-renders when another data source changes (SHELL-04/06).
 - Shell: static-export and desktop clients share a single `unsupported` fallback (SHELL-08); `shell/src/ui/{button,card,input}.tsx` removed; SDK example widgets no longer ship in production bundles (SHELL-12/13).
 - Core: every built-in widget's props have a JSON Schema, published under `x-widgetProps` in `GET /v1/schemas/app-config` and in OpenAPI; mistyped props are rejected on write (422), unknown keys are still tolerated until the 1.0 contract (SHELL-10).
+- **Navigation** (UX): four spaces (Home/Catalog, Create, Data, Administration); Activity (formerly
+  Tasks) is an Administration entry. `/bookmarks`, `/reports` and `/tasks` redirect to `/?tab=views`,
+  `/?tab=reports` and `/activity`. "New" offers Map, App, Data, Pipeline; apps, dashboards and sites are
+  shown as "App" (`type` accepts a comma-separated list).
+- **Visual query is the visual mode of the pipeline editor** (UX): `/datasets/visual-query/*` redirects to
+  `/pipelines/*/visual`.
+- **Breaking (D13, UX):** the app map widget references a map item (`props.mapItemId`). Migration 0251
+  converts inline map settings into map items (sharing copied, previous config kept in history); inline
+  settings are still read but no longer authored. Deleting a map referenced by an app returns 409.
 - **`scripts/upgrade.sh` hardens the Keycloak realm** (SEC-05/SEC-08): after the stack is up, it applies
   `sslRequired=external`, the password policy, the admin OTP flow and the `geostudio-identity-sync` client
   (with the `kc-admin-api` scope Keycloak 26.8 requires), and grants the `geostudio-admin` role (OTP

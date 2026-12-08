@@ -162,6 +162,9 @@ export const automation = {
     "La configuration est trop volumineuse pour le copilote, même compactée : seule la page active lui est transmise, réduisez-la ou divisez l'app.",
   "copilot.confirmWritePrompt": "Le copilote propose d'exécuter l'action « {name} ».",
   "copilot.confirmWriteKind": "Type",
+  "copilot.createTitle": "Décrire ce que je veux",
+  "copilot.readerTitle": "Poser une question",
+  "copilot.openCreatedItem": "Ouvrir l'élément créé",
   "copilot.confirmWriteTitle": "Titre",
   "copilot.confirmWriteCollection": "Collection",
   "copilot.confirmWriteTemplate": "Gabarit",
@@ -522,6 +525,10 @@ export const automation = {
   "lineage.none": "Aucun",
   "lineage.hiddenOne": "{n} élément masqué (droits insuffisants)",
   "lineage.hiddenMany": "{n} éléments masqués (droits insuffisants)",
+  "pipelineMode.label": "Mode d'édition",
+  "pipelineMode.graph": "Graphe",
+  "pipelineMode.visual": "Mode visuel",
+  "pipelineMode.visualUnavailable": "Ce pipeline est trop complexe pour le mode visuel.",
 } as const;
 
 registerMessages(automation);

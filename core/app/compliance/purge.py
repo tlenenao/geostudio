@@ -74,6 +74,7 @@ from app.sharing.models import (
     GroupMember,
     ItemShare,
 )
+from app.starter.models import SampleDataset
 from app.tenants.models import Tenant
 from app.terrain3d.models import Terrain3DJob
 from app.terrain3d.routes import get_terrain3d_bucket
@@ -263,6 +264,7 @@ def purge_tenant(
     counts["submission_files"] = _delete_all(session, SubmissionFile, tenant_id)
     counts["submissions"] = _delete_all(session, Submission, tenant_id)
     counts["submission_tokens"] = _delete_all(session, SubmissionToken, tenant_id)
+    counts["sample_datasets"] = _delete_all(session, SampleDataset, tenant_id)  # UX-05
     session.flush()
 
     # 2. Collections : dépublication CDC + DROP réel de la table dynamique

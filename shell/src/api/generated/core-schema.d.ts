@@ -1906,6 +1906,23 @@ export interface paths {
         patch: operations["update_item_v1_items__item_id__patch"];
         trace?: never;
     };
+    "/v1/items/{item_id}/derived-dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Derived Dashboard */
+        post: operations["post_derived_dashboard_v1_items__item_id__derived_dashboard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/items/{item_id}/impact": {
         parameters: {
             query?: never;
@@ -1987,6 +2004,23 @@ export interface paths {
         /** Set Sharing */
         put: operations["set_sharing_v1_items__item_id__sharing_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/items/{item_id}/sharing/propagate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Propagate Sharing */
+        post: operations["post_propagate_sharing_v1_items__item_id__sharing_propagate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2742,6 +2776,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Samples */
+        get: operations["get_samples_v1_samples_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/samples/{sample_id}/load": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Sample Load */
+        post: operations["post_sample_load_v1_samples__sample_id__load_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/schemas/app-config": {
         parameters: {
             query?: never;
@@ -2954,6 +3022,23 @@ export interface paths {
         put?: never;
         /** Export Sld */
         post: operations["export_sld_v1_styles_sld_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/templates/{template_id}/instances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Template Instance */
+        post: operations["post_template_instance_v1_templates__template_id__instances_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4272,6 +4357,16 @@ export interface components {
             /** Ttldays */
             ttlDays: number;
         };
+        /** CreatedItem */
+        CreatedItem: {
+            /** Itemid */
+            itemId: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "app" | "dashboard" | "map" | "site" | "dataset" | "bookmark" | "pipeline" | "alert" | "report" | "tileset3d" | "terrain3d";
+        };
         /** DataSource */
         DataSource: {
             /** Datasetid */
@@ -4476,6 +4571,11 @@ export interface components {
              * @enum {string}
              */
             type: "item" | "collection";
+        };
+        /** DerivedDashboardRequest */
+        DerivedDashboardRequest: {
+            /** Title */
+            title?: string | null;
         };
         /** DrawerWidgetProps */
         DrawerWidgetProps: {
@@ -5471,6 +5571,15 @@ export interface components {
             /** Model */
             model?: string | null;
         };
+        /** LoadedSample */
+        LoadedSample: {
+            /** Collectionid */
+            collectionId: string;
+            /** Mapitemid */
+            mapItemId: string | null;
+            /** Sampleid */
+            sampleId: string;
+        };
         /** MapConfig */
         MapConfig: {
             basemap: components["schemas"]["BaseMap"];
@@ -6271,6 +6380,25 @@ export interface components {
             /** Privilege */
             privilege: string;
         };
+        /** PropagatedTarget */
+        PropagatedTarget: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "item" | "collection";
+        };
+        /** PropagationReport */
+        PropagationReport: {
+            /** Shared */
+            shared: components["schemas"]["PropagatedTarget"][];
+            /** Skipped */
+            skipped: components["schemas"]["SkippedTarget"][];
+        };
         /** PurgeConfirmRequest */
         PurgeConfirmRequest: {
             /** Confirmslug */
@@ -6586,6 +6714,21 @@ export interface components {
              */
             kind: "s3_credentials";
         };
+        /** SampleInfo */
+        SampleInfo: {
+            /** Description */
+            description: string;
+            /** Featurecount */
+            featureCount: number;
+            /** Geometrytype */
+            geometryType: string;
+            /** Id */
+            id: string;
+            /** Loaded */
+            loaded: boolean;
+            /** Title */
+            title: string;
+        };
         /** SavedQueryBody */
         SavedQueryBody: {
             /** Name */
@@ -6680,6 +6823,21 @@ export interface components {
             groups: components["schemas"]["GroupShare"][];
             /** Public */
             public: boolean;
+        };
+        /** SkippedTarget */
+        SkippedTarget: {
+            /** Id */
+            id: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "not_shareable" | "publish_rights_required" | "not_found";
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "item" | "collection";
         };
         /** SldExportBody */
         SldExportBody: {
@@ -6891,6 +7049,18 @@ export interface components {
             }[];
         } & {
             [key: string]: unknown;
+        };
+        /** TemplateInstanceRequest */
+        TemplateInstanceRequest: {
+            /** Slug */
+            slug?: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Withsample
+             * @default false
+             */
+            withSample: boolean;
         };
         /**
          * TenantLimitsBody
@@ -12036,6 +12206,43 @@ export interface operations {
             };
         };
     };
+    post_derived_dashboard_v1_items__item_id__derived_dashboard_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DerivedDashboardRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     item_impact_v1_items__item_id__impact_get: {
         parameters: {
             query?: never;
@@ -12260,6 +12467,45 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_propagate_sharing_v1_items__item_id__sharing_propagate_post: {
+        parameters: {
+            query?: {
+                dryRun?: boolean;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Sharing"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PropagationReport"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -13809,6 +14055,70 @@ export interface operations {
             };
         };
     };
+    get_samples_v1_samples_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SampleInfo"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_sample_load_v1_samples__sample_id__load_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                sample_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoadedSample"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_app_config_schema_v1_schemas_app_config_get: {
         parameters: {
             query?: never;
@@ -14287,6 +14597,43 @@ export interface operations {
                 };
                 content: {
                     "application/vnd.ogc.sld+xml": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_template_instance_v1_templates__template_id__instances_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateInstanceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedItem"];
                 };
             };
             /** @description Validation Error */

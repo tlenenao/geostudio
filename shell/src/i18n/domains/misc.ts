@@ -36,6 +36,32 @@ export const misc = {
   "itemCard.openFor": "Ouvrir {title}",
 
   // Catalogue
+  "catalogTabs.label": "Sections du catalogue",
+  "catalogTabs.all": "Tout",
+  "catalogTabs.views": "Vues",
+  "catalogTabs.reports": "Rapports",
+  "dataPage.tabDatasets": "Jeux de données",
+  "dataPage.tabPipelines": "Pipelines",
+  "dataPage.tabAlerts": "Alertes",
+  "dataPage.tabsLabel": "Sections des données",
+  "dataPage.import": "Importer",
+  "dataPage.newPipeline": "Nouveau pipeline",
+  "dataPage.sqlLab": "SQL Lab",
+  "createPage.startHeading": "Commencer",
+  "createPage.newMap": "Nouvelle carte",
+  "createPage.newMapTitle": "Nouvelle carte",
+  "createPage.import": "Importer un fichier",
+  "createPage.describe": "Décrire ce que je veux",
+  "createPage.templatesHeading": "Modèles d'App",
+  "createPage.withSample": "Avec des données d'exemple",
+  "createPage.fromScratch": "Partir de zéro…",
+  "createPage.samplesHeading": "Données d'exemple",
+  "createPage.loadSample": "Charger",
+  "createPage.openSample": "Ouvrir la carte",
+  "createPage.failed": "La création a échoué.",
+  "dataPage.samples": "Données d'exemple",
+  "dataPage.etlUnavailable":
+    "Les pipelines sont indisponibles sur cette instance, contactez votre administrateur.",
   "catalog.countOne": "{n} élément",
   "catalog.countMany": "{n} éléments",
   "catalog.allOption": "Tous",
@@ -51,9 +77,6 @@ export const misc = {
   "catalog.filterLabel": "Filtrer",
   "catalog.searchLabel": "Rechercher",
   "catalog.typeLabel": "Type",
-  "catalog.scheduledReportsLink": "Rapports planifiés →",
-  "catalog.bookmarksLink": "Signets →",
-  "catalog.sqlLabLink": "SQL Lab →",
   "catalog.scopeLabel": "Portée",
   "catalog.sortByLabel": "Trier par",
   "catalog.ownerLabel": "Propriétaire",
@@ -78,6 +101,14 @@ export const misc = {
   "catalog.emptyReportsDescription":
     "Programmez un rapport pour recevoir une vue enregistrée en PDF à intervalle régulier.",
   "catalog.emptyReportsAction": "Programmer un rapport",
+  "start.title": "Démarrer",
+  "start.lead": "Trois façons d'obtenir une première app utile en quelques minutes.",
+  "start.import": "Importer un fichier",
+  "start.explore": "Explorer un exemple",
+  "start.describe": "Décrire ce que je veux",
+  "start.browseTemplates": "Partir d'un gabarit",
+  "start.exampleTitle": "Exemple — tableau de bord territorial",
+  "start.readerEmpty": "Rien n'a encore été partagé avec vous.",
   "catalog.emptyNoFilterTitle": "Aucun élément pour l'instant",
   "catalog.resetFilters": "Réinitialiser les filtres",
   "catalog.summaryLabel": "Résumé",
@@ -140,9 +171,14 @@ export const misc = {
   "publish.title": "Publier",
   "publish.privateCollections":
     "Cet élément lit des collections qui ne sont pas publiques : un visiteur anonyme verrait l'élément sans ses données.",
-  "publish.itemOnly": "Publier sans les collections",
-  "publish.withCollections": "Publier aussi les collections",
-  "publish.collectionsFailed": "Échec de la publication des collections.",
+  "publish.privateMaps":
+    "Cet élément affiche des cartes ni publiées ni publiques : un visiteur anonyme ne les verrait pas.",
+  "publish.itemOnly": "Publier sans les dépendances",
+  "publish.withDependencies": "Publier aussi les dépendances",
+  "publish.blockedDependencies":
+    "Dépendances que vous ne pouvez pas publier (à faire publier par leur propriétaire) :",
+  "publish.dependenciesFailed":
+    "L'élément n'a pas été publié : échec de la publication de {names}.",
 
   // ConfigHistoryPanel (builder)
   "configHistory.heading": "Historique",
@@ -155,7 +191,7 @@ export const misc = {
   "configHistory.confirmTitle": "Restaurer cette version ?",
   "configHistory.confirmMessage":
     "Restaurer la version {version} ? Les modifications non enregistrées seront perdues.",
-  "resourceType.app": "Application",
+  "resourceType.app": "App",
   "resourceType.dashboard": "Tableau de bord",
   "resourceType.map": "Carte",
   "resourceType.site": "Site",
@@ -290,6 +326,12 @@ export const misc = {
     "contacter le délégué du Défenseur des droits dans votre région ;",
   "a11yStatement.recourseMail":
     "envoyer un courrier (gratuit, sans timbre) : Défenseur des droits, Libre réponse 71120, 75342 Paris CEDEX 07.",
+  "outbox.offlineBanner": "Mode hors-ligne : vos saisies seront envoyées au retour du réseau.",
+  "sw.updateReady":
+    "Une nouvelle version de GeoStudio est disponible. Terminez votre saisie en cours avant de l'appliquer.",
+  "sw.updateAction": "Mettre à jour",
+  "derive.failed": "Impossible de créer le tableau de bord.",
+  "derive.button": "Créer un tableau de bord à partir de cette carte",
 } as const;
 
 registerMessages(misc);

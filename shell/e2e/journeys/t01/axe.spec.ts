@@ -37,7 +37,7 @@ test.describe("axe-core : routes du shell en clair (creator)", () => {
       `/apps/${seed.appId}/edit`,
       `/datasets/${seed.datasetId}/edit`,
       "/pipelines/new",
-      "/datasets/visual-query/new",
+      "/pipelines/new/visual",
       "/reports",
       "/reports/new",
       "/tasks",
@@ -127,7 +127,7 @@ test.describe("axe-core : thème sombre", () => {
     const bad: string[] = [];
     for (const r of [
       "/reports/new",
-      "/datasets/visual-query/new",
+      "/pipelines/new/visual",
       `/apps/${seed.appId}/edit`,
       `/maps/${seed.mapId}`,
       `/datasets/${seed.datasetId}/edit`,
