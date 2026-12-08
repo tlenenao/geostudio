@@ -2,6 +2,8 @@
 // V9 : INP p75 < 200 ms sur un tableau de bord de 10 widgets, CPU ×4 (même profil que lcp-routes),
 // 5 chargements, interactions réelles (tri de colonnes, clics carte/graphique, pagination, clavier).
 // INP d'un chargement = pire latence d'interaction (Event Timing ; < 50 interactions, pas de p98).
+// Event Timing ne rapporte pas les interactions < 16 ms : leur arrivée à la page est prouvée par
+// performance.eventCounts (compte les événements distribués quelle que soit la durée) ; INP = 0 est légitime.
 // Joué chaque nuit (nightly.txt).
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { loginOidc, stamp } from "../_fixtures/env";
@@ -27,6 +29,15 @@ async function installInp(page: Page): Promise<void> {
       }
     }).observe({ type: "event", buffered: true, durationThreshold: 16 } as any);
   });
+}
+
+const COUNTED_EVENTS = ["click", "keydown"];
+
+async function dispatchedEvents(page: Page): Promise<number> {
+  return page.evaluate(
+    (types) => types.reduce((n, t) => n + ((performance as any).eventCounts.get(t) ?? 0), 0),
+    COUNTED_EVENTS,
+  );
 }
 
 async function readInp(page: Page): Promise<{ inp: number; observed: number }> {
@@ -66,7 +77,10 @@ async function interact(page: Page): Promise<void> {
   }
 }
 
-async function measure(browser: Browser, pk: string): Promise<{ inp: number; observed: number }> {
+async function measure(
+  browser: Browser,
+  pk: string,
+): Promise<{ inp: number; observed: number; dispatched: number }> {
   const context = await browser.newContext({ locale: "fr-FR" });
   const page = await context.newPage();
   try {
@@ -83,8 +97,10 @@ async function measure(browser: Browser, pk: string): Promise<{ inp: number; obs
     await expect(page.getByRole("columnheader").first()).toBeVisible({ timeout: 60_000 });
     await expect(page.locator("canvas").first()).toBeVisible({ timeout: 60_000 });
     await page.waitForLoadState("networkidle").catch(() => undefined);
+    const before = await dispatchedEvents(page);
     await interact(page);
-    return await readInp(page);
+    const dispatched = (await dispatchedEvents(page)) - before;
+    return { ...(await readInp(page)), dispatched };
   } finally {
     await context.close();
   }
@@ -134,12 +150,12 @@ test.describe("inp-dashboard (V9)", () => {
   test(`inp-dashboard : INP p75 < ${INP_P75_MAX} ms (${WIDGETS} widgets)`, async ({
     browser,
   }, testInfo) => {
-    const runs: { inp: number; observed: number }[] = [];
+    const runs: { inp: number; observed: number; dispatched: number }[] = [];
     for (let i = 0; i < RUNS; i++) runs.push(await measure(browser, pk));
     for (const r of runs)
       expect(
-        r.observed,
-        `interactions Event Timing observées (INP ${r.inp} ms)`,
+        r.dispatched,
+        `interactions distribuées à la page (eventCounts ; ${r.observed} observées par Event Timing, INP ${r.inp} ms)`,
       ).toBeGreaterThanOrEqual(MIN_INTERACTIONS);
     const v = p75(runs.map((r) => r.inp));
     testInfo.annotations.push({
