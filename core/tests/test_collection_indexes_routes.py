@@ -82,3 +82,17 @@ def test_index_name_is_short_and_stable():
     assert a == indexes_routes.index_name("t" * 50, "f" * 128, "trgm")
     assert a.startswith("gsx_") and len(a.encode()) <= 63
     assert a != indexes_routes.index_name("t" * 50, "f" * 128, "btree")
+
+
+def test_primary_key_and_sensitive_field_are_refused(env, deferred):  # noqa: F811
+    app, client, admin, _regular, _repo = env
+    _register(app, client, admin)
+    _as(app, admin)
+    assert client.post("/v1/collections/incidents/indexes", json={"field": "id"}).status_code == 422
+    assert (
+        client.patch("/v1/collections/incidents", json={"sensitiveFields": ["titre"]}).status_code
+        == 200
+    )
+    assert (
+        client.post("/v1/collections/incidents/indexes", json={"field": "titre"}).status_code == 422
+    )

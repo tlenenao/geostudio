@@ -57,8 +57,7 @@ def index_name(table_name: str, field: str, kind: str) -> str:
 
 
 def get_index_task_deferrer() -> Callable[[str, str, str], None]:  # overridé en test
-    # Tâches livrées par la tâche 13 (app.collections.jobs) ; import différé jusque-là.
-    from app.collections.jobs import (  # type: ignore[attr-defined]
+    from app.collections.jobs import (
         build_collection_index_task,
         drop_collection_index_task,
     )
@@ -109,7 +108,11 @@ def create_collection_index(
     col = admin_collection(session, user, collection_id)
     info = introspect(session, col.table_name)
     column = next((c for c in info.columns if c.name == body.field), None)
-    if column is None or column.name == "tenant_id":
+    if (
+        column is None
+        or column.name in (info.pk_column, "tenant_id")
+        or column.name in col.sensitive_fields
+    ):
         raise ApiError(422, ErrorCode.UNPROCESSABLE_CONTENT, "unknown field")
     if body.kind == "trgm" and column.type != "string":
         raise ApiError(422, ErrorCode.UNPROCESSABLE_CONTENT, "trgm index requires a text field")
