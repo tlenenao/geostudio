@@ -154,7 +154,9 @@ export function DatasetEditPage({ pk }: { pk: string }) {
   const merged = schemaQuery.data ? mergeDatasetSchema(schemaQuery.data, draft.columns) : [];
 
   const hasGeometry = draft.source === "arcgis" ? true : Boolean(schemaQuery.data?.geometry);
-  const exportFormats = hasGeometry ? ["csv", "xlsx", "geojson", "gpkg"] : ["csv", "xlsx"];
+  const exportFormats = hasGeometry
+    ? ["csv", "xlsx", "geojson", "gpkg", "parquet", "fgb"]
+    : ["csv", "xlsx"];
 
   async function handleExport(format: string) {
     const source = {

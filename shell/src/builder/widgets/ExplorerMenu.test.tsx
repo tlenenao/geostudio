@@ -86,9 +86,11 @@ test("aggregate sources only offer CSV/XLSX", async () => {
   expect(screen.getByLabelText("Exporter en CSV")).toBeInTheDocument();
   expect(screen.getByLabelText("Exporter en XLSX")).toBeInTheDocument();
   expect(screen.queryByLabelText("Exporter en GEOJSON")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Exporter en PARQUET")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Exporter en FGB")).not.toBeInTheDocument();
 });
 
-test("items sources with geometry offer all four formats", async () => {
+test("items sources with geometry offer all six formats", async () => {
   const client = { exportDataSource: vi.fn() } as unknown as ItemClient;
   const source: DataSource = {
     id: "s1",
@@ -110,6 +112,8 @@ test("items sources with geometry offer all four formats", async () => {
     "Exporter en XLSX",
     "Exporter en GEOJSON",
     "Exporter en GPKG",
+    "Exporter en PARQUET",
+    "Exporter en FGB",
   ]) {
     expect(screen.getByLabelText(label)).toBeInTheDocument();
   }

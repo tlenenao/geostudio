@@ -739,7 +739,7 @@ def export_collection_aggregate(
     )
 
 
-EXPORT_FORMATS_ITEMS = {"csv", "xlsx", "geojson", "gpkg"}
+EXPORT_FORMATS_ITEMS = {"csv", "xlsx", "geojson", "gpkg", "parquet", "fgb"}
 # P29.04 : plafond mémoire de l'export synchrone, réglable (CORE_EXPORT_ITEMS_MAX).
 # Export de collection : synchrone jusqu'à CORE_EXPORT_SYNC_MAX, puis job (écriture en
 # flux, analytics/export.py). Ce plafond-ci borne l'export en mémoire du moissonnage

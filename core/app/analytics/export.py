@@ -4,6 +4,7 @@ sans géométrie par construction) ou features GeoJSON (mode entités brutes)
 vers CSV/XLSX/GeoJSON/GPKG. Fonctions pures, réutilisables telles quelles
 par SP-16b (rapports planifiés) sans passer par un appel HTTP interne."""
 
+import io
 import json
 import re
 import tempfile
@@ -43,6 +44,8 @@ EXPORT_MEDIA_TYPES = {
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "geojson": "application/geo+json",
     "gpkg": "application/geopackage+sqlite3",
+    "parquet": "application/vnd.apache.parquet",
+    "fgb": "application/flatgeobuf",
 }
 
 
@@ -148,6 +151,27 @@ def features_to_gpkg(features: list[dict[str, Any]], conn: duckdb.DuckDBPyConnec
         return out_path.read_bytes()
 
 
+def _frame(features: list[dict[str, Any]]):
+    import geopandas as gpd
+
+    clean = json.loads(json.dumps(features, default=_json_default))  # dates/Decimal -> JSON
+    return gpd.GeoDataFrame.from_features(clean, crs="EPSG:4326")
+
+
+def features_to_geoparquet(features: list[dict[str, Any]]) -> bytes:
+    """GEO-09 : geopandas -> métadonnée GeoParquet `geo` (comme le lac)."""
+    buf = io.BytesIO()
+    _frame(features).to_parquet(buf, index=False)
+    return buf.getvalue()
+
+
+def features_to_flatgeobuf(features: list[dict[str, Any]]) -> bytes:
+    with tempfile.TemporaryDirectory() as scratch_dir:
+        out = Path(scratch_dir) / "out.fgb"
+        _frame(features).to_file(out, driver="FlatGeobuf", engine="pyogrio")
+        return out.read_bytes()
+
+
 class StreamingFeatureWriter:
     """REV-324 : écrit CSV / GeoJSON page par page dans un fichier ouvert en texte
     (mémoire O(page)). Équivalent à `features_to_format` ; `with_geometry` (la
@@ -212,4 +236,8 @@ def features_to_format(
     if format == "gpkg":
         assert conn is not None, "features_to_format(format='gpkg') requires a duckdb connection"
         return features_to_gpkg(features, conn)
+    if format == "parquet":
+        return features_to_geoparquet(features)
+    if format == "fgb":
+        return features_to_flatgeobuf(features)
     raise ValueError(f"unsupported feature format '{format}'")

@@ -612,7 +612,7 @@ def export_dataset_arcgis_aggregate(
     )
 
 
-_EXPORT_FORMATS_ITEMS = {"csv", "xlsx", "geojson", "gpkg"}
+_EXPORT_FORMATS_ITEMS = {"csv", "xlsx", "geojson", "gpkg", "parquet", "fgb"}
 
 
 @router.get("/datasets/{item_id}/arcgis/export/items")
