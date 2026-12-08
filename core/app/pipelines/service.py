@@ -84,9 +84,14 @@ def _defer_or_fail(
     session: Session, run_id: str, tenant_id: str, defer_task: Callable[[str, str], None]
 ) -> None:
     """AUD-025 : un échec définitif de mise en file marque le run `failed` tout de
-    suite (sinon il resterait `pending` et bloquerait tout nouveau run en 409)."""
+    suite (sinon il resterait `pending` et bloquerait tout nouveau run en 409).
+
+    Contrat du deferrer injecté : c'est `enqueue()` (cf. `default_task_deferrer`), qui
+    réessaie lui-même puis lève une `HTTPException` (503). Toute autre exception n'est PAS
+    rattrapée ici : le run resterait `queued` (409 ensuite) — un deferrer de remplacement
+    (tests) doit donc lever une `HTTPException` en cas d'échec."""
     try:
-        defer_task(run_id, tenant_id)  # deferrer = enqueue() : 503 après 3 essais
+        defer_task(run_id, tenant_id)
     except HTTPException:
         pipelines_repo.mark_failed_if_queued(
             session, run_id=run_id, error="mise en file impossible : file de jobs indisponible"
