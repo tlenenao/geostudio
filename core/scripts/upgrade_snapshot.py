@@ -61,6 +61,7 @@ VOLATILE = {
     "notifications": "cloche : statuts lus/créés par les jobs",
     "llm_usage": "compteurs de jetons par jour",
     "collect_client_ops": "idempotence de collecte, purgée par âge",
+    "collection_tile_versions": "journal de versions des tuiles (trigger d'écriture), compacté",
 }
 # Sous-ensemble de VOLATILE légitimement purgé par un balayage de rétention : baisse tolérée.
 PURGED = {
@@ -68,6 +69,7 @@ PURGED = {
     "ingestion_jobs", "geocode_jobs", "raster_jobs", "terrain3d_jobs", "tileset3d_jobs",
     "rate_limit_counters", "outbox", "file_trigger_seen", "notifications",
     "collect_client_ops", "harvest_records", "quality_reports", "alert_evaluations",
+    "collection_tile_versions",
 }  # fmt: skip
 APPEND_ONLY = {"audit_log"}  # peut croître pendant la montée, jamais décroître
 # Colonnes réécrites par la simple marche de la stack, exclues de l'empreinte (le reste de la
@@ -77,6 +79,7 @@ IGNORED_COLUMNS = {
     "harvest_sources": {"last_run_at", "last_status", "last_error", "updated_at"},
     "api_keys": {"last_used_at"},
     "pipeline_webhook_tokens": {"last_used_at"},
+    "collection_indexes": {"status", "error", "updated_at"},  # balayage de construction (GEO-08)
 }
 NEVER_VOLATILE = {"users", "tenants", "items", "collections"}
 _SETTINGS = (

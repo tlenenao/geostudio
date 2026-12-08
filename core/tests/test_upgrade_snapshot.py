@@ -188,6 +188,7 @@ COMPARED_TABLES = {
     "api_keys",
     "attachments",
     "collection_geo_limits",
+    "collection_indexes",
     "collection_relations",
     "collection_shares",
     "collections",
