@@ -53,5 +53,7 @@ identique ; `v0.1.0` est à `0027`. Aucune révision ≤ `0163` n'a été modifi
   `test_model_alembic_parity.py`, `test_migration_concurrent.py`, `test_db_roles*.py` et les helpers
   de `test_migrations_p09.py`. Plus aucune migration restante n'utilisera `CREATE INDEX
   CONCURRENTLY` : le verrou anti-interblocage d'`env.py` ne sera plus exercé (accepté).
+- Les uuid de rôles et la date de génération sont figés dans `v0_2_0_data.sql` : la tâche 7 devra
+  trancher (les garder tels quels ou les régénérer).
 - `pg_dump` doit être de la même version majeure que le serveur : la CI et `make test` passent par
   le `pg_dump` du conteneur (`PG_DUMP`).
