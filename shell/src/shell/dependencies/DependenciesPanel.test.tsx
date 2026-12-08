@@ -77,6 +77,11 @@ describe("DependenciesPanel (DEPS)", () => {
     expect(
       await screen.findByText("« Carte » n'est pas visible pour le groupe « Terrain »."),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: "Corriger : Partager « Carte » en lecture avec le groupe « Terrain »",
+      }),
+    ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Tout corriger (2)" }));
     const dialog = screen.getByRole("alertdialog");
     expect(
@@ -116,7 +121,7 @@ describe("DependenciesPanel (DEPS)", () => {
     expect(
       screen.getByText("« Vue » référence un élément introuvable ou non partagé avec vous (x)."),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ouvrir" })).toHaveAttribute("href", "/items/b1");
+    expect(screen.getByRole("link", { name: /^Ouvrir/ })).toHaveAttribute("href", "/items/b1");
     expect(screen.queryByRole("button", { name: /Corriger/ })).toBeNull();
   });
 

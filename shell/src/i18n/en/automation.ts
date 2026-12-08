@@ -501,6 +501,8 @@ export const automationEn: Record<keyof typeof automation, string> = {
   "deps.audienceTenant": "all users",
   "deps.audienceAnonymous": "anonymous visitors",
   "deps.fix": "Fix",
+  "deps.fixFor": "Fix: {what}",
+  "deps.openFor": "Open “{title}”",
   "deps.fixAll": "Fix all ({n})",
   "deps.confirmTitle": "Fix dependencies",
   "deps.confirmMessage":

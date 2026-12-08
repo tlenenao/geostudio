@@ -543,6 +543,8 @@ export const automation = {
   "deps.audienceTenant": "tous les utilisateurs",
   "deps.audienceAnonymous": "les visiteurs anonymes",
   "deps.fix": "Corriger",
+  "deps.fixFor": "Corriger : {what}",
+  "deps.openFor": "Ouvrir « {title} »",
   "deps.fixAll": "Tout corriger ({n})",
   "deps.confirmTitle": "Corriger les dépendances",
   "deps.confirmMessage":

@@ -52,6 +52,7 @@ function NodeList({
 }
 
 export function DependenciesPanel({ itemId }: { itemId: string }) {
+  const titleId = useId();
   const q = useDependencies(itemId);
   const apply = useApplyDependencyFixes(itemId);
   const [pending, setPending] = useState<DependencyIssue[] | null>(null);
@@ -65,6 +66,7 @@ export function DependenciesPanel({ itemId }: { itemId: string }) {
 
   async function confirm() {
     if (!pending) return;
+    setResult(null);
     try {
       setResult(await apply.mutateAsync(pending.map((i) => i.fix!.id)));
     } catch {
@@ -75,8 +77,8 @@ export function DependenciesPanel({ itemId }: { itemId: string }) {
   }
 
   return (
-    <section aria-labelledby="deps-title" className="flex flex-col gap-3">
-      <h2 id="deps-title" className="text-sm font-semibold text-ink">
+    <section aria-labelledby={titleId} className="flex flex-col gap-3">
+      <h2 id={titleId} className="text-sm font-semibold text-ink">
         {t("deps.title")}
       </h2>
       <div className="flex flex-col gap-2">
@@ -91,13 +93,27 @@ export function DependenciesPanel({ itemId }: { itemId: string }) {
               <li key={issue.id} className="flex flex-wrap items-center gap-2">
                 <span>{issueMessage(issue, titles)}</span>
                 {issue.fix?.allowed ? (
-                  <Button size="sm" variant="outline" onClick={() => setPending([issue])}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    aria-label={t("deps.fixFor", { what: fixLabel(issue, titles) })}
+                    onClick={() => {
+                      setResult(null);
+                      setPending([issue]);
+                    }}
+                  >
                     {t("deps.fix")}
                   </Button>
                 ) : issue.fix ? (
                   <span className="text-xs text-ink-2">{fixReason(issue, titles)}</span>
                 ) : issue.consumer.type === "item" && issue.consumer.id !== report.target.id ? (
-                  <Link to={`/items/${issue.consumer.id}`} className="text-accent hover:underline">
+                  <Link
+                    to={`/items/${issue.consumer.id}`}
+                    aria-label={t("deps.openFor", {
+                      title: titles.get(nodeKey(issue.consumer)) ?? issue.consumer.id,
+                    })}
+                    className="text-accent hover:underline"
+                  >
                     {t("deps.openConsumer")}
                   </Link>
                 ) : null}
@@ -106,7 +122,14 @@ export function DependenciesPanel({ itemId }: { itemId: string }) {
           </ul>
         )}
         {fixable.length > 1 && (
-          <Button size="sm" className="w-fit" onClick={() => setPending(fixable)}>
+          <Button
+            size="sm"
+            className="w-fit"
+            onClick={() => {
+              setResult(null);
+              setPending(fixable);
+            }}
+          >
             {t("deps.fixAll", { n: fixable.length })}
           </Button>
         )}
@@ -114,11 +137,9 @@ export function DependenciesPanel({ itemId }: { itemId: string }) {
           <p className="text-xs text-ink-2">{t("deps.sharingNotChecked")}</p>
         )}
         {report.truncated && <p className="text-xs text-ink-2">{t("deps.truncated")}</p>}
-        {result && (
-          <p role="status" className="text-xs text-ink-2">
-            {resultText(result)}
-          </p>
-        )}
+        <p role="status" className="text-xs text-ink-2">
+          {result ? resultText(result) : ""}
+        </p>
         {apply.isError && (
           <p role="alert" className="text-sm text-danger">
             {t("deps.applyFailed")}
