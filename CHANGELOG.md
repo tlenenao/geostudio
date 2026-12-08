@@ -13,16 +13,6 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 
 ### Added
 
-- **Outbound webhook events** (GEO-22): `item.deleted`, `item.published`, `feature.changed`,
-  `alert.fired`, delivered only to webhooks whose creator can read the object (active account,
-  `can()` at emission and again at delivery: an event the creator can no longer read is dropped with
-  status `forbidden`, never retried; a geo-limited creator gets no `feature.changed` for that table).
-  Known limit: bulk writes (append import, `writer.collection`) emit no `feature.changed`.
-- **MCP tools `create_feature` / `update_feature`** (GEO-15, scope `mcp:write`): same checks as
-  `POST`/`PUT /collections/{id}/items`; `update_feature` requires `expectedEtag` (`*` = explicit overwrite).
-- **`@geostudio/sdk` package** (GEO-21): TypeScript types of the extension widget DOM contract v1, built and
-  checked in CI (`npm pack --dry-run`), marked `private` and **not published to npm** (publication is a
-  pending owner decision).
 - **Sample datasets and templates with data** (UX, migration 0250): `GET /v1/samples`,
   `POST /v1/samples/{id}/load` (three fictitious datasets, loaded once per user) and five featured
   templates with data (`POST /v1/templates/{id}/instances`).
@@ -73,7 +63,6 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 
 ### Changed
 
-- Autonomous app export now refuses a source whose query carries a scalar attribute filter, whether a dataset filter or a widget filter. The mini-server does not apply these filters; they used to be dropped silently.
 - Shell: deck.gl and 3D Tiles are loaded only when a map has a `deck` or `tiles3d` layer; 2D maps no longer download them (SHELL-01).
 - Shell: per-chunk bundle budgets and a 5 % initial-load margin now fail CI; initial load is about 607 KB for a 640 KB threshold (SHELL-02, t03-006).
 - Shell: destination chunks are preloaded on hover/focus of an item card (SHELL-03).
@@ -226,6 +215,67 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
   catalogue), versioned MkDocs site (FR/EN), README/getting started/deployment/upgrade in English,
   GOVERNANCE, SUPPORT (no support commitment, D11), DCO for external pull requests (D12), `make test`
   and a dev container.
+
+### Added — product (v0.6-K)
+
+- **IGN reference layers** (SEC-19, UX-16): cadastral parcels and administrative boundaries (Géoplateforme
+  WMTS) and the Plan IGN vector style in the basemap gallery; ADMIN EXPRESS communes of a département
+  loadable as a collection from the Data space (`POST /v1/referentiels/communes`, own rate-limit budget,
+  hidden and refused with 409 when external basemaps are disabled).
+- **SLD import** (UX-24): `POST /v1/styles/sld/import` turns an SLD 1.0/1.1 style (exported by QGIS, for
+  instance) into the declarative symbology of a layer. Importing a QGIS project (`.qgs`) is not supported.
+- **GeoParquet and FlatGeobuf export** (GEO-09): `parquet` and `fgb` formats on collection, harvested-layer
+  and asynchronous exports, and on the MCP `export_collection` tool.
+- **Outbound webhook events** (GEO-22): `item.deleted`, `item.published`, `feature.changed`,
+  `alert.fired`, delivered only to webhooks whose creator can read the object (active account,
+  `can()` at emission and again at delivery: an event the creator can no longer read is dropped with
+  status `forbidden`, never retried; a geo-limited creator gets no `feature.changed` for that table).
+  Known limit: bulk writes (append import, `writer.collection`) emit no `feature.changed`.
+- **MCP tools for agents** (GEO-15/16): `create_feature`, `update_feature` (see below), `create_collection`,
+  `export_collection` (job id, no presigned link), `search_stac` and `render_map` (PNG of a map; a layer the
+  caller cannot read is skipped and listed in `skippedLayers`). No `delete_feature` in 1.0.
+- **MCP tools `create_feature` / `update_feature`** (GEO-15, scope `mcp:write`): same checks as
+  `POST`/`PUT /collections/{id}/items`; `update_feature` requires `expectedEtag` (`*` = explicit overwrite).
+- **Streamed copilot turn** (GEO-19): `POST /v1/copilot/turn/stream` (server-sent events) shows each step
+  (tool call, result) before the answer; on disconnect the turn is cancelled, usage and audit are still
+  written. Token-by-token streaming is not provided.
+- **`@geostudio/sdk` package** (GEO-21): TypeScript types of the extension widget DOM contract v1, built and
+  checked in CI (`npm pack --dry-run`), marked `private` and **not published to npm** (publication is a
+  pending owner decision).
+- **Pipeline operation `transform.assert`** (DATA-12): data quality checks on a run output (`nonNullColumns`,
+  `uniqueColumns`, `minRows`/`maxRows`, freshness); a failed check fails the run.
+- **Dataset presentation filter** (DATA-13): `filters` on a dataset (`field=value`, `__in`, `__gte`,
+  `__lte`), applied with the dataset metrics by widgets, exports, ArcGIS datasets, alerts, MCP analytics and
+  harvested-layer exports. It is a presentation filter, not an access boundary (RLS, geographic limits and
+  sensitive fields are).
+- **Operation limits in the pipeline catalogue** (DATA-15): `GET /v1/pipelines/ops` publishes each
+  operation's execution limits, shown in the node inspector before a run.
+- **Phone/tablet preview in the app builder** (UX-15): the canvas can be framed at 390 px and 820 px.
+- **Compliance kit** (SEC-21): `docs/conformite/` (record of processing, DPIA template, article 28 clauses,
+  data flows, RGS accreditation guide).
+
+### Changed (v0.6-K)
+
+- **New maps default to the Plan IGN basemap** (SEC-19) when external basemaps are enabled; sovereign mode
+  (`externalBasemapsEnabled=false`) keeps the blank basemap. Templates keep their demo basemap.
+- **WFS, OGC API Tiles, WMS and WMTS on by default** (GEO-11, ADR 0033), publication per collection
+  (`owsEnabled`, off by default): see the upgrade note below.
+- **The `/embed/` CSP is set by the shell's nginx** from `GET /v1/share-links/{token}/frame-policy` (SEC-17),
+  no longer by the Traefik `csp-dynamic-embed` middleware on the `shell-embed` router.
+- Autonomous app export now refuses a source whose query carries a scalar attribute filter, whether a dataset filter or a widget filter. The mini-server does not apply these filters; they used to be dropped silently.
+
+### Security (v0.6-K)
+
+- **Allowed origins per embed link** (SEC-17, migration 0310): `allowedOrigins` on a share link becomes the
+  `frame-ancestors` of its `/embed/` page (always enforced, even in report-only CSP mode); visible to the
+  link's author only, never in the anonymous `GET /v1/share-links/{token}` response.
+- **Copilot provider disclosure** (SEC-22): `GET /v1/me` exposes `copilotProviderHost` (tenant override,
+  else instance provider) and the copilot shows where messages are sent.
+- **Webhooks filtered by their creator's read right** (P5): see GEO-22 above; `alert.fired` carries no
+  measured value.
+- **Costly MCP tools share the budget of their REST route** (P6): `create_collection` (`collections_empty`),
+  `export_collection` (`jobs`) and `render_map` (`ogc-read`), same caller key, shared counter with the
+  Postgres limiter backend.
 
 ### Upgrade notes
 

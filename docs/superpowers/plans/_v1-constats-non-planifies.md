@@ -2,6 +2,8 @@
 
 Extraction mécanique (id absent de tout plan) : faux négatifs possibles (constat couvert sans citer son id). Les post-1.0 sont exclus (feuille de route § 4).
 
+> Couloir K (2026-12-06, corrigé 2026-12-08) : UX-15/16/19/20/24, GEO-09/11/15/16/18/19/21/22, SEC-17/19/21/22, DATA-12/13/15 planifiés ; SEC-18, DATA-14, GEO-28 déjà couverts ; DATA-20 reporté (REV-540).
+
 | id | type | constat | preuve | impact | effort | v1.0 |
 |---|---|---|---|---|---|---|
 | CORE-10 | optimiser | **`create_app` fait 559 lignes**, `main.py` 806. Les middlewares de taille de corps sont aiguillés par regex de chemin (`main.py:109-140`), et chaque nouvelle route sensible demande d'y penser. À découper en `app/bootstrap/{errors,middleware,wiring}.py`. | `app/main.py:245-804` (AST) | moyen | S | souhaitable |
