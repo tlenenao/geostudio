@@ -20,9 +20,9 @@ exécuté par le moteur DuckDB du cœur, en tâche de fond. Il est activé par
 5. **Écritures** : `writer.collection` (insertion, mise à jour, *upsert*,
    suppression ; les lignes rejetées vont dans une table `<cible>__rejected`).
 
-> Certaines opérations parlant à un service tiers jamais rejoué en réel sont
-> **expérimentales** : masquées tant que `CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED`
-> vaut `false`.
+> Toutes les opérations du catalogue sont testées ; celles qui parlent à un service
+> tiers sont rejouées contre le vrai service en CI. La palette du builder s'ouvre sur
+> les « Essentiels » ; un bouton déplie tout le catalogue.
 
 ## Unités des distances
 

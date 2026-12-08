@@ -1,13 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Voie E FME : messagerie & notification (writer.email/trello/servicebus/azurequeue/
-sns/kinesis/rabbitmq, reader.azurequeue/kinesis/rabbitmq, transform.mcpCall). Aucun réseau :
-la session HTTP gardée, SMTP et pika sont remplacés ; les gardes (portée du secret, egress,
-plafonds, annulation, aperçu, audit) sont, elles, réelles."""
+"""Voie E FME : messagerie (writer.email, writer.rabbitmq). Aucun réseau : SMTP et pika sont
+remplacés ; les gardes (portée du secret, egress, plafonds, annulation, audit) sont, elles,
+réelles. Les autres op de messagerie ont été retirées en v0.6 (DATA-08, cf.
+test_pipeline_removed_ops.py)."""
 
-import base64
 import json
 from types import SimpleNamespace
-from urllib.parse import parse_qs
 
 import duckdb
 import pika
@@ -19,7 +17,6 @@ from app.audit.models import AuditLog
 from app.configs.schemas import PipelineNode
 from app.db import init_db, make_engine, make_session_factory
 from app.pipelines import egress as pipelines_egress
-from app.pipelines.connector_runtime import PostgresSecretResolver
 from app.pipelines.errors import PipelineCancelledError, PipelineRuntimeError
 from app.pipelines.ops import messaging
 from app.pipelines.ops.contracts import OPERATIONS, ops_catalog
@@ -32,20 +29,9 @@ TEST_MASTER_KEY = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
 _REAL_EGRESS_GUARD = pipelines_egress.assert_egress_allowed
 _REAL_BUILD_SESSION = pipelines_egress.build_guarded_session
 
-# Stand-in HTTP writer (secret bearer_token) pour les gardes communes.
-AZQ = {"accountUrl": "https://acct.queue.core.windows.net", "queue": "jobs"}
-
-WRITERS = {
-    "writer.email",
-    "writer.trello",
-    "writer.servicebus",
-    "writer.azurequeue",
-    "writer.sns",
-    "writer.kinesis",
-    "writer.rabbitmq",
-}
-READERS = {"reader.azurequeue", "reader.kinesis"}
-LANE_OPS = WRITERS | READERS | {"transform.mcpCall"}
+WRITERS = {"writer.email", "writer.rabbitmq"}
+READERS: set[str] = set()
+LANE_OPS = WRITERS | READERS
 
 
 @pytest.fixture()
@@ -108,39 +94,6 @@ def _secret(session, tenant, user, name, payload):
     )
 
 
-def _bearer(session, tenant, user, base, name="s"):
-    _secret(session, tenant, user, name, {"kind": "bearer_token", "token": "T0K", "baseUrl": base})
-
-
-class _Resp:
-    def __init__(self, status=200, body=b"", headers=None):
-        self.status_code, self.body, self.headers = status, body, headers or {}
-
-    def iter_content(self, n):
-        for i in range(0, len(self.body), n):
-            yield self.body[i : i + n]
-
-    def close(self):
-        pass
-
-
-@pytest.fixture()
-def http(monkeypatch):
-    """Remplace la session gardée ; `h.handler(method, url, kw) -> _Resp`, `h.calls` journalise."""
-    h = SimpleNamespace(calls=[], handler=lambda m, u, kw: _Resp(200, b"{}"))
-
-    class _Sess:
-        def request(self, method, url, **kw):
-            h.calls.append({"method": method, "url": url, **kw})
-            return h.handler(method, url, kw)
-
-        def close(self):
-            pass
-
-    monkeypatch.setattr(pipelines_egress, "build_guarded_session", lambda: _Sess())
-    return h
-
-
 def _write(op, conn, session, tenant, user, params, sql, *, cancel=None):
     conn.execute(f"CREATE OR REPLACE TEMP TABLE inp AS {sql}")
     node = PipelineNode(id="w", kind="writer", op=op, params={"secretName": "s", **params})
@@ -153,20 +106,6 @@ def _write(op, conn, session, tenant, user, params, sql, *, cancel=None):
         user=user,
         should_cancel=cancel,
     )
-
-
-def _read(op, conn, session, tenant, user, params):
-    messaging.READERS[op](
-        conn,
-        session=session,
-        tenant_id=tenant.id,
-        node_id="r",
-        params={"secretName": "s", **params},
-        view_name="out",
-        user=user,
-        base_uri="",
-    )
-    return conn.execute("SELECT * FROM out").fetchall()
 
 
 def _audits(session, op):
@@ -190,112 +129,9 @@ def test_lane_contracts_and_catalog():
     assert all(OPERATIONS[o].engine_license for o in LANE_OPS)
 
 
-# ------------------------------------------------------------------ garde commune (portée, egress)
+# ------------------------------------------------------------------ gardes communes (sur RabbitMQ)
 
-
-def test_secret_scope_must_cover_url_and_no_call_is_made(http, conn, session, tenant, user):
-    _bearer(session, tenant, user, "https://evil.example/")
-    with pytest.raises(PipelineRuntimeError, match="baseUrl must cover"):
-        _write(
-            "writer.azurequeue",
-            conn,
-            session,
-            tenant,
-            user,
-            AZQ,
-            ROWS3,
-        )
-    assert http.calls == []
-
-
-def test_wrong_secret_kind_refused(http, conn, session, tenant, user):
-    _secret(session, tenant, user, "s", {"kind": "basic_auth", "username": "u", "password": "p"})
-    with pytest.raises(PipelineRuntimeError, match="expected bearer_token"):
-        _write(
-            "writer.azurequeue",
-            conn,
-            session,
-            tenant,
-            user,
-            AZQ,
-            ROWS3,
-        )
-
-
-def test_real_egress_guard_blocks_internal_target(monkeypatch, conn, session, tenant, user):
-    """Falsification : sans la garde (autouse), la même requête partirait vers le loopback."""
-    monkeypatch.setattr(pipelines_egress, "assert_egress_allowed", _REAL_EGRESS_GUARD)
-    monkeypatch.setattr(pipelines_egress, "build_guarded_session", _REAL_BUILD_SESSION)
-    _bearer(session, tenant, user, "https://127.0.0.1/")
-    node_params = {"namespaceUrl": "https://127.0.0.1", "entity": "q"}
-    with pytest.raises(PipelineRuntimeError, match="(?i)egress|interne|blocked"):
-        _write("writer.servicebus", conn, session, tenant, user, node_params, ROWS3)
-
-
-def test_redirects_are_never_followed(http, conn, session, tenant, user):
-    _bearer(session, tenant, user, "https://acct.queue.core.windows.net")
-    http.handler = lambda m, u, kw: _Resp(201, b"")
-    _write("writer.azurequeue", conn, session, tenant, user, AZQ, ROWS3)
-    assert http.calls and all(c["allow_redirects"] is False for c in http.calls)
-    http.handler = lambda m, u, kw: _Resp(302, b"", {"Location": "https://evil.example"})
-    with pytest.raises(PipelineRuntimeError, match="HTTP 302"):
-        _write(
-            "writer.azurequeue",
-            conn,
-            session,
-            tenant,
-            user,
-            AZQ,
-            ROWS3,
-        )
-
-
-def test_cap_cancel_and_audit_before_effect(http, conn, session, tenant, user):
-    _bearer(session, tenant, user, "https://acct.queue.core.windows.net")
-    http.handler = lambda m, u, kw: _Resp(201, b"")
-    p = AZQ
-    with pytest.raises(PipelineRuntimeError, match="plafond de 2"):
-        _write("writer.azurequeue", conn, session, tenant, user, {**p, "maxMessages": 2}, ROWS3)
-    assert http.calls == [] and _audits(session, "writer.azurequeue") == []  # rien n'est parti
-    n = {"c": 0}
-
-    def cancel():
-        n["c"] += 1
-        return n["c"] > 1  # annule avant le 2e message
-
-    with pytest.raises(PipelineCancelledError, match="cancelled after 1"):  # I1 : pas « failed »
-        _write("writer.azurequeue", conn, session, tenant, user, p, ROWS3, cancel=cancel)
-    assert len(http.calls) == 1
-    audits = _audits(session, "writer.azurequeue")
-    assert len(audits) == 1 and audits[0].payload["messages"] == 3  # audit commité avant l'envoi
-
-
-def test_empty_input_sends_nothing(http, conn, session, tenant, user):
-    _bearer(session, tenant, user, "https://acct.queue.core.windows.net")
-    stat = _write(
-        "writer.azurequeue",
-        conn,
-        session,
-        tenant,
-        user,
-        AZQ,
-        ROWS3 + " WHERE false",
-    )
-    assert stat.rowCount == 0 and http.calls == []
-
-
-def test_column_missing_is_a_clean_error(http, conn, session, tenant, user):
-    _bearer(session, tenant, user, "https://acct.queue.core.windows.net")
-    with pytest.raises(PipelineRuntimeError, match="column\\(s\\) not found"):
-        _write(
-            "writer.azurequeue",
-            conn,
-            session,
-            tenant,
-            user,
-            {**AZQ, "payloadColumns": ["nope"]},
-            ROWS3,
-        )
+RMQ = {"host": "mq.example.org", "exchange": "ex", "routingKey": "geo"}
 
 
 # ------------------------------------------------------------------ Emailer
@@ -406,218 +242,6 @@ def test_email_refuses_plaintext_smtp_to_remote_host(conn, session, tenant, user
                 ROWS3,
             )
         smtp_cls.assert_not_called()
-
-
-# ------------------------------------------------------------------ Slack / Trello
-
-
-def test_trello_creates_cards(http, conn, session, tenant, user):
-    _secret(
-        session,
-        tenant,
-        user,
-        "s",
-        {
-            "kind": "basic_auth",
-            "username": "KEY",
-            "password": "TOK",
-            "baseUrl": "https://api.trello.com/",
-        },
-    )
-    http.handler = lambda m, u, kw: _Resp(200, b"{}")
-    stat = _write(
-        "writer.trello",
-        conn,
-        session,
-        tenant,
-        user,
-        {"listId": "abcd1234efgh", "nameColumn": "txt", "descColumn": "mail"},
-        ROWS3,
-    )
-    assert stat.rowCount == 3
-    c = http.calls[1]
-    assert c["url"] == "https://api.trello.com/1/cards"
-    assert 'oauth_consumer_key="KEY", oauth_token="TOK"' in c["headers"]["Authorization"]
-    assert json.loads(c["data"]) == {"idList": "abcd1234efgh", "name": "two", "desc": "b@x.org"}
-
-
-# ------------------------------------------------------------------ Azure
-
-
-def test_servicebus_message_ids_are_stable_across_reruns(http, conn, session, tenant, user):
-    _bearer(session, tenant, user, "https://ns.servicebus.windows.net")
-    http.handler = lambda m, u, kw: _Resp(201, b"")
-    p = {
-        "namespaceUrl": "https://ns.servicebus.windows.net",
-        "entity": "q1",
-        "messageIdColumn": "id",
-        "payloadColumns": ["txt"],
-    }
-    _write("writer.servicebus", conn, session, tenant, user, p, ROWS3)
-    first = [c["headers"]["BrokerProperties"] for c in http.calls]
-    http.calls.clear()
-    _write("writer.servicebus", conn, session, tenant, user, p, ROWS3)
-    assert [c["headers"]["BrokerProperties"] for c in http.calls] == first  # rejeu = mêmes ids
-    assert json.loads(first[0]) == {"MessageId": "1"}
-    assert http.calls[0]["url"] == "https://ns.servicebus.windows.net/q1/messages"
-    assert json.loads(http.calls[0]["data"]) == {
-        "txt": "hello <!channel> & co"
-    }  # corps = payloadColumns
-    http.handler = lambda m, u, kw: _Resp(401, b"denied")
-    with pytest.raises(PipelineRuntimeError, match="HTTP 401"):
-        _write("writer.servicebus", conn, session, tenant, user, p, ROWS3)
-    with pytest.raises(ValidationError):
-        messaging.WriterServiceBusParams(
-            secretName="s", namespaceUrl="https://ns.servicebus.windows.net/evil", entity="q"
-        )
-
-
-_QUEUE_XML = (
-    b'<?xml version="1.0"?><QueueMessagesList>'
-    b"<QueueMessage><MessageId>m1</MessageId><InsertionTime>t1</InsertionTime>"
-    b"<ExpirationTime>t2</ExpirationTime><DequeueCount>2</DequeueCount>"
-    + b"<MessageText>"
-    + base64.b64encode(b'{"a":1}')
-    + b"</MessageText></QueueMessage></QueueMessagesList>"
-)
-
-
-def test_azurequeue_write_and_peek(http, conn, session, tenant, user):
-    _bearer(session, tenant, user, "https://acct.queue.core.windows.net")
-    http.handler = lambda m, u, kw: _Resp(201, b"")
-    p = {"accountUrl": "https://acct.queue.core.windows.net", "queue": "jobs"}
-    stat = _write("writer.azurequeue", conn, session, tenant, user, p, ROWS3)
-    assert stat.rowCount == 3
-    body = http.calls[0]["data"].decode()
-    inner = body.split("<MessageText>")[1].split("</MessageText>")[0]
-    assert json.loads(base64.b64decode(inner))["id"] == 1
-    http.calls.clear()
-    http.handler = lambda m, u, kw: _Resp(200, _QUEUE_XML)
-    rows = _read("reader.azurequeue", conn, session, tenant, user, p)
-    assert rows == [("m1", "t1", "t2", 2, '{"a":1}')]
-    assert http.calls[0]["params"] == {"peekonly": "true", "numofmessages": "32"}  # non destructif
-
-
-def test_azurequeue_reader_refuses_xml_entities(http, conn, session, tenant, user):
-    _bearer(session, tenant, user, "https://acct.queue.core.windows.net")
-    evil = b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "aaaa">]><QueueMessagesList/>'
-    http.handler = lambda m, u, kw: _Resp(200, evil)
-    with pytest.raises(PipelineRuntimeError, match="DTD"):
-        _read(
-            "reader.azurequeue",
-            conn,
-            session,
-            tenant,
-            user,
-            {"accountUrl": "https://acct.queue.core.windows.net", "queue": "jobs"},
-        )
-    http.handler = lambda m, u, kw: _Resp(200, b"")  # file vide
-    assert (
-        _read(
-            "reader.azurequeue",
-            conn,
-            session,
-            tenant,
-            user,
-            {"accountUrl": "https://acct.queue.core.windows.net", "queue": "jobs"},
-        )
-        == []
-    )
-
-
-# ------------------------------------------------------------------ AWS
-
-
-def _aws_secret(session, tenant, user, base):
-    _secret(
-        session,
-        tenant,
-        user,
-        "s",
-        {
-            "kind": "basic_auth",
-            "username": "AKIDEXAMPLE",
-            "password": "wJalrXUtnFEMI",
-            "baseUrl": base,
-        },
-    )
-
-
-def test_sns_publishes_signed_request_with_dedup_id(http, conn, session, tenant, user):
-    _aws_secret(session, tenant, user, "https://sns.eu-west-1.amazonaws.com")
-    http.handler = lambda m, u, kw: _Resp(200, b"<PublishResponse/>")
-    arn = "arn:aws:sns:eu-west-1:123456789012:alerts.fifo"
-    p = {
-        "topicArn": arn,
-        "region": "eu-west-1",
-        "messageColumn": "txt",
-        "messageGroupId": "g",
-        "deduplicationIdColumn": "id",
-    }
-    stat = _write("writer.sns", conn, session, tenant, user, p, ROWS3)
-    assert stat.rowCount == 3
-    c = http.calls[1]
-    assert c["url"] == "https://sns.eu-west-1.amazonaws.com/"
-    assert c["headers"]["Authorization"].startswith("AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/")
-    assert "wJalrXUtnFEMI" not in json.dumps(c["headers"])  # la clé secrète n'est jamais envoyée
-    form = parse_qs(c["data"].decode())
-    assert form["Action"] == ["Publish"] and form["TopicArn"] == [arn]
-    assert form["MessageDeduplicationId"] == ["2"] and form["Message"] == ["two"]
-    with pytest.raises(ValidationError):  # région ≠ région de l'ARN
-        messaging.WriterSnsParams(secretName="s", topicArn=arn, region="us-east-1")
-    # le secret ne couvre pas un endpoint personnalisé : refusé, rien ne part
-    http.calls.clear()
-    with pytest.raises(PipelineRuntimeError, match="baseUrl must cover"):
-        _write(
-            "writer.sns",
-            conn,
-            session,
-            tenant,
-            user,
-            {**p, "endpointUrl": "https://evil.example"},
-            ROWS3,
-        )
-    assert http.calls == []
-
-
-def test_kinesis_write_and_bounded_read(http, conn, session, tenant, user):
-    _aws_secret(session, tenant, user, "https://kinesis.eu-west-1.amazonaws.com")
-    p = {"streamName": "st", "region": "eu-west-1"}
-    http.handler = lambda m, u, kw: _Resp(200, b'{"SequenceNumber":"1"}')
-    _write("writer.kinesis", conn, session, tenant, user, {**p, "partitionKeyColumn": "id"}, ROWS3)
-    assert http.calls[0]["headers"]["X-Amz-Target"] == "Kinesis_20131202.PutRecord"
-    doc = json.loads(http.calls[2]["data"])
-    assert doc["PartitionKey"] == "3" and json.loads(base64.b64decode(doc["Data"]))["id"] == 3
-
-    http.calls.clear()
-    data = base64.b64encode(b"payload").decode()
-
-    def handler(method, url, kw):
-        target = kw["headers"]["X-Amz-Target"].split(".")[1]
-        if target == "ListShards":
-            return _Resp(
-                200, json.dumps({"Shards": [{"ShardId": "s-0"}, {"ShardId": "s-1"}]}).encode()
-            )
-        if target == "GetShardIterator":
-            return _Resp(200, b'{"ShardIterator":"IT"}')
-        rec = {
-            "SequenceNumber": "9",
-            "PartitionKey": "k",
-            "Data": data,
-            "ApproximateArrivalTimestamp": 1.5,
-        }
-        return _Resp(
-            200,
-            json.dumps(
-                {"Records": [rec, rec], "NextShardIterator": "IT", "MillisBehindLatest": 5}
-            ).encode(),
-        )
-
-    http.handler = handler
-    rows = _read("reader.kinesis", conn, session, tenant, user, {**p, "maxRecords": 3})
-    assert len(rows) == 3 and rows[0][0] == "s-0" and rows[0][4] == "payload"  # plafond respecté
-    with pytest.raises(ValidationError):
-        messaging.ReaderKinesisParams(secretName="s", **p, iteratorType="AT_TIMESTAMP")
 
 
 # ------------------------------------------------------------------ RabbitMQ
@@ -732,141 +356,61 @@ def test_rabbitmq_egress_blocked(monkeypatch, mq, conn, session, tenant, user):
     assert mq.params is None
 
 
-# ------------------------------------------------------------------ MCPCaller
+def test_cap_cancel_and_audit_before_effect(mq, conn, session, tenant, user):
+    _amqp_secret(session, tenant, user)
+    with pytest.raises(PipelineRuntimeError, match="plafond de 2"):
+        _write("writer.rabbitmq", conn, session, tenant, user, {**RMQ, "maxMessages": 2}, ROWS3)
+    assert mq.published == [] and _audits(session, "writer.rabbitmq") == []  # rien n'est parti
+    n = {"c": 0}
+
+    def cancel():
+        n["c"] += 1
+        return n["c"] > 1  # annule avant le 2e message
+
+    with pytest.raises(PipelineCancelledError, match="cancelled after 1"):  # I1 : pas « failed »
+        _write("writer.rabbitmq", conn, session, tenant, user, RMQ, ROWS3, cancel=cancel)
+    assert len(mq.published) == 1
+    audits = _audits(session, "writer.rabbitmq")
+    assert len(audits) == 1 and audits[0].payload["messages"] == 3  # audit commité avant l'envoi
 
 
-def _mcp_server(calls_out):
-    def handler(method, url, kw):
-        msg = json.loads(kw["data"])
-        calls_out.append((msg, kw["headers"]))
-        if msg["method"] == "initialize":
-            return _Resp(
-                200,
-                json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": {}}).encode(),
-                {"Content-Type": "application/json", "Mcp-Session-Id": "SID"},
-            )
-        if msg["method"] == "notifications/initialized":
-            return _Resp(202, b"")
-        args = msg["params"]["arguments"]
-        if args.get("q") == "boom":
-            res = {"content": [{"type": "text", "text": "bad"}], "isError": True}
-        else:
-            res = {"content": [{"type": "text", "text": f"echo:{args['q']}:{args.get('k')}"}]}
-        sse = (
-            b"event: message\ndata: "
-            + json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": res}).encode()
-            + b"\n\n"
-        )  # noqa: E501
-        return _Resp(200, sse, {"Content-Type": "text/event-stream"})
-
-    return handler
+def test_empty_input_sends_nothing(mq, conn, session, tenant, user):
+    _amqp_secret(session, tenant, user)
+    stat = _write("writer.rabbitmq", conn, session, tenant, user, RMQ, ROWS3 + " WHERE false")
+    assert stat.rowCount == 0 and mq.published == []
 
 
-def _mcp(conn, session, tenant, user, sql, *, preview=False, **over):
-    conn.execute(f"CREATE OR REPLACE TEMP TABLE inp AS {sql}")
-    params = {
-        "secretName": "s",
-        "url": "https://mcp.example.org/mcp",
-        "tool": "search",
-        "argumentColumns": {"q": "txt"},
-        "staticArguments": {"k": "v"},
-        **over,
-    }
-    messaging.execute_mcp_call(
-        conn,
-        input_view="inp",
-        view_name="out",
-        params=params,
-        secret_resolver=PostgresSecretResolver(session, tenant.id, user),
-        preview=preview,
-    )
-    return conn.execute(
-        "SELECT id, mcp_result, mcp_status, mcp_error FROM out ORDER BY id"
-    ).fetchall()
-
-
-def test_mcp_call_per_row_with_session_and_only_the_named_tool(http, conn, session, tenant, user):
-    _bearer(session, tenant, user, "https://mcp.example.org/")
-    seen: list = []
-    http.handler = _mcp_server(seen)
-    rows = _mcp(conn, session, tenant, user, "SELECT * FROM (VALUES (1,'x'),(2,'boom')) t(id,txt)")
-    assert rows == [(1, "echo:x:v", "ok", None), (2, "bad", "tool_error", None)]
-    methods = [m["method"] for m, _ in seen]
-    assert methods == ["initialize", "notifications/initialized", "tools/call", "tools/call"]
-    assert {m["params"]["name"] for m, _ in seen if m["method"] == "tools/call"} == {"search"}
-    assert seen[2][1]["Mcp-Session-Id"] == "SID" and seen[2][1]["Authorization"] == "Bearer T0K"
-    a = [x for x in session.scalars(select(AuditLog)) if x.action == "pipeline.external_write"]
-    assert len(a) == 1 and a[0].payload["tool"] == "search" and a[0].payload["calls"] == 2
-    assert "x" not in json.dumps(a[0].payload["calls"])  # jamais les arguments dans l'audit
-
-
-def test_mcp_preview_calls_nothing(http, conn, session, tenant, user):
-    _bearer(session, tenant, user, "https://mcp.example.org/")
-    http.handler = _mcp_server([])
-    rows = _mcp(conn, session, tenant, user, "SELECT 1 AS id, 'x' AS txt", preview=True)
-    assert rows == [(1, None, "skipped_preview", None)] and http.calls == []
-
-
-def test_mcp_scope_cap_and_degenerate_inputs(http, conn, session, tenant, user):
-    _bearer(session, tenant, user, "https://other.example.org/")
-    http.handler = _mcp_server([])
-    sql = "SELECT * FROM (VALUES (1,'x'),(2,'y')) t(id,txt)"
-    with pytest.raises(PipelineRuntimeError, match="baseUrl must cover"):
-        _mcp(conn, session, tenant, user, sql)
-    assert http.calls == []
-    _bearer(session, tenant, user, "https://mcp.example.org/", name="ok")
-    with pytest.raises(PipelineRuntimeError, match="plafond de 1"):
-        _mcp(conn, session, tenant, user, sql, secretName="ok", maxCalls=1)
+def test_column_missing_is_a_clean_error(mq, conn, session, tenant, user):
+    _amqp_secret(session, tenant, user)
     with pytest.raises(PipelineRuntimeError, match="column\\(s\\) not found"):
-        _mcp(conn, session, tenant, user, sql, secretName="ok", argumentColumns={"q": "nope"})
-    with pytest.raises(PipelineRuntimeError, match="not found"):
-        _mcp(conn, session, tenant, user, sql, secretName="absent")
-    assert _mcp(conn, session, tenant, user, sql + " WHERE false", secretName="ok") == []  # vide
-    assert http.calls == []
-
-
-def test_mcp_secret_not_usable_by_another_user(http, conn, session, tenant, user):
-    """Permissions de l'utilisateur seulement : un secret qu'il ne peut pas utiliser = absent."""
-    _bearer(session, tenant, user, "https://mcp.example.org/")
-    other = get_or_create_user(
-        session,
-        tenant_id=tenant.id,
-        oidc_sub="u2",
-        username="u2",
-        email=None,
-        first_name="",
-        last_name="",
-    )
-    http.handler = _mcp_server([])
-    conn.execute("CREATE OR REPLACE TEMP TABLE inp AS SELECT 1 AS id, 'x' AS txt")
-    with pytest.raises(PipelineRuntimeError, match="not found"):
-        messaging.execute_mcp_call(
+        _write(
+            "writer.rabbitmq",
             conn,
-            input_view="inp",
-            view_name="out",
-            params={
-                "secretName": "s",
-                "url": "https://mcp.example.org/mcp",
-                "tool": "search",
-                "argumentColumns": {"q": "txt"},
-            },
-            secret_resolver=PostgresSecretResolver(session, tenant.id, other),
-            preview=False,
+            session,
+            tenant,
+            user,
+            {**RMQ, "payloadColumns": ["nope"]},
+            ROWS3,
         )
-    assert http.calls == []
 
 
-def test_run_session_is_never_committed_by_a_writer(monkeypatch, http, conn, session, tenant, user):
+def test_wrong_secret_kind_refused(mq, conn, session, tenant, user):
+    _secret(session, tenant, user, "s", {"kind": "bearer_token", "token": "T0K"})
+    with pytest.raises(PipelineRuntimeError, match="expected"):
+        _write("writer.rabbitmq", conn, session, tenant, user, RMQ, ROWS3)
+    assert mq.params is None
+
+
+def test_run_session_is_never_committed_by_a_writer(monkeypatch, mq, conn, session, tenant, user):
     """Piège revues B/D : commiter la session du run casserait sa transaction (rollback F5)."""
-    _bearer(session, tenant, user, "https://acct.queue.core.windows.net")
-    http.handler = lambda m, u, kw: _Resp(201, b"")
+    _amqp_secret(session, tenant, user)
 
     def boom(*a, **k):
         raise AssertionError("session du run commitée")
 
     monkeypatch.setattr(session, "commit", boom)
-    stat = _write("writer.azurequeue", conn, session, tenant, user, AZQ, ROWS3)
-    assert stat.rowCount == 3 and len(_audits(session, "writer.azurequeue")) == 1
+    stat = _write("writer.rabbitmq", conn, session, tenant, user, RMQ, ROWS3)
+    assert stat.rowCount == 3 and len(_audits(session, "writer.rabbitmq")) == 1
 
 
 def test_email_egress_guard_blocks_internal_and_metadata_hosts(
@@ -905,73 +449,43 @@ def test_email_egress_guard_blocks_internal_and_metadata_hosts(
             smtp_cls.assert_not_called()
 
 
-def test_api_key_is_redacted_from_errors(http, conn, session, tenant, user):
+def test_email_local_relay_exemption_is_development_only(monkeypatch, conn, session, tenant, user):
+    """Revue T8 : hors CORE_ENV=development, host=localhost passe par la garde d'egress
+    (SSRF aveugle vers les ports locaux sinon)."""
+    from unittest.mock import patch
+
+    from app.settings import reset_settings
+
+    monkeypatch.setattr(pipelines_egress, "assert_egress_allowed", _REAL_EGRESS_GUARD)
     _secret(
         session,
         tenant,
         user,
-        "s",
+        "s-local",
         {
-            "kind": "api_key",
-            "location": "query",
-            "key": "k",
-            "value": "SUPERSECRETKEY",
-            "baseUrl": "https://ns.servicebus.windows.net",
+            "kind": "smtp",
+            "host": "localhost",
+            "port": 587,
+            "username": "u",
+            "password": "p",
+            "useTls": True,
+            "fromAddress": "a@x.org",
         },
     )
-    p = {"namespaceUrl": "https://ns.servicebus.windows.net", "entity": "q"}
-
-    def boom(m, u, kw):
-        raise OSError(f"connection to https://ns/?k={kw['params']['k']} failed")
-
-    http.handler = boom
-    with pytest.raises(PipelineRuntimeError) as e:
-        _write("writer.servicebus", conn, session, tenant, user, {}, ROWS3) if False else _write(
-            "writer.servicebus", conn, session, tenant, user, p, ROWS3
-        )
-    assert "SUPERSECRETKEY" not in str(e.value) and "***" in str(e.value)
-    http.handler = lambda m, u, kw: _Resp(400, b"bad key SUPERSECRETKEY")
-    with pytest.raises(PipelineRuntimeError) as e:
-        _write("writer.servicebus", conn, session, tenant, user, p, ROWS3)
-    assert "SUPERSECRETKEY" not in str(e.value)
-
-
-def test_mcp_uses_negotiated_protocol_version(http, conn, session, tenant, user):
-    _bearer(session, tenant, user, "https://mcp.example.org/")
-    seen: list = []
-    base = _mcp_server(seen)
-
-    def handler(method, url, kw):
-        msg = json.loads(kw["data"])
-        if msg["method"] == "initialize":
-            seen.append((msg, kw["headers"]))
-            return _Resp(
-                200,
-                json.dumps(
-                    {"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2024-11-05"}}
-                ).encode(),
-                {"Content-Type": "application/json"},
-            )
-        return base(method, url, kw)
-
-    http.handler = handler
-    _mcp(conn, session, tenant, user, "SELECT 1 AS id, 'x' AS txt")
-    versions = [h["MCP-Protocol-Version"] for m, h in seen]
-    assert versions[0] == "2025-03-26" and set(versions[1:]) == {"2024-11-05"}
-
-
-def test_response_deadline_is_enforced(monkeypatch, http, conn, session, tenant, user):
-    _bearer(session, tenant, user, "https://acct.queue.core.windows.net")
-    ticks = iter(range(0, 1000, 100))
-    monkeypatch.setattr(messaging.time, "monotonic", lambda: next(ticks))
-    http.handler = lambda m, u, kw: _Resp(200, b"x" * 200000)
-    with pytest.raises(PipelineRuntimeError, match="not completed within"):
-        _write(
-            "writer.azurequeue",
-            conn,
-            session,
-            tenant,
-            user,
-            AZQ,
-            ROWS3,
-        )
+    monkeypatch.setenv("CORE_ENV", "staging")
+    reset_settings()
+    try:
+        with patch("app.secrets.smtp_send.smtplib.SMTP"):
+            with pytest.raises(PipelineRuntimeError, match="egress blocked"):
+                _write(
+                    "writer.email",
+                    conn,
+                    session,
+                    tenant,
+                    user,
+                    {"secretName": "s-local", "toColumn": "mail", "subject": "S"},
+                    ROWS3,
+                )
+    finally:
+        monkeypatch.setenv("CORE_ENV", "development")
+        reset_settings()

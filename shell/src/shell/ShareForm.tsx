@@ -17,20 +17,38 @@ import {
   useShareLinks,
   useSharing,
   useUserDirectory,
+  useMe,
 } from "../api/hooks";
-import type { Group, Item, ShareLinkInfo, ShareRole } from "../api/types";
+import { usePropagateSharing } from "../api/domains/starter.hooks";
+import type {
+  Group,
+  Item,
+  PropagationReport,
+  Sharing,
+  ShareLinkInfo,
+  ShareRole,
+} from "../api/types";
 import { Button } from "../ui/kit/Button";
 import { ConfirmDialog } from "../ui/kit/ConfirmDialog";
 import { usePanelTrigger } from "../ui/kit/usePanelTrigger";
-import { plural, t } from "../i18n";
+import { plural, t, type MessageKey } from "../i18n";
 import { useReferencedCollectionIds } from "./referencedCollections";
+import { useQuery } from "@tanstack/react-query";
+import { useItemClient } from "../api/ItemClientProvider";
 import { LoadingState } from "../ui/kit/LoadingState";
 import { formatDateTime } from "../lib/format";
 import "../i18n/domains/admin";
 import "../i18n/domains/misc";
 import { NativeSelect } from "../ui/kit/NativeSelect";
+import { Input } from "../ui/kit/Input";
 
 const MAX_SHARE_LINK_TTL_DAYS = 30;
+
+const SKIP_REASON_KEYS: Record<string, MessageKey> = {
+  not_shareable: "share.skipNotShareable",
+  publish_rights_required: "share.skipPublishRights",
+  not_found: "share.skipNotFound",
+};
 
 // D52 : copie dans le presse-papiers pour le lien de partage et le snippet
 // embed. `navigator.clipboard.writeText` requiert un contexte sécurisé
@@ -339,10 +357,10 @@ function GroupManageControl({ group }: { group: Group }) {
         ))}
       </ul>
       <div className="flex items-center gap-2">
-        <input
+        <Input
           type="text"
           aria-label={t("shareForm.renameGroupAria", { group: group.title })}
-          className="h-9 flex-1 rounded-md border border-control bg-surface px-2 text-xs text-ink"
+          className="flex-1 px-2 text-xs"
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
@@ -437,17 +455,71 @@ function UnsharedSource({
   );
 }
 
+// I3 (revue finale v0.5-F, à valider par Tanguy) + re-revue I-B : avant confirmation,
+// l'aperçu affiche le rapport EXACT du cœur pour le partage proposé (dryRun : même
+// fonction que la vraie propagation, rien n'est écrit) — cartes, datasets, collections.
+function PropagationPreview({ item, proposed }: { item: Item; proposed: Sharing }) {
+  const client = useItemClient();
+  const canPublish = useMe().data?.privileges.includes("items.publish") === true;
+  const report = useQuery({
+    queryKey: ["propagation-preview", item.pk, proposed],
+    queryFn: () => client.propagateSharing(item.pk, proposed),
+  });
+  if (report.isLoading) return <LoadingState />;
+  if (!report.data) return null;
+  const { shared, skipped } = report.data;
+  // Minor 2 : « rendus publics » seulement si le cœur le fera (items.publish).
+  const label = t(
+    proposed.public && canPublish ? "share.propagatePreviewPublic" : "share.propagatePreview",
+  );
+  return (
+    <div className="text-xs text-ink-2">
+      {shared.length > 0 && (
+        <>
+          <p>{label}</p>
+          <ul aria-label={label} className="list-disc pl-5">
+            {shared.map((target) => (
+              <li key={`${target.type}:${target.id}`}>{target.title}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      {skipped.length > 0 && (
+        <ul className="list-disc pl-5">
+          {skipped.map((s) => (
+            <li key={`${s.type}:${s.id}:${s.reason}`}>
+              {t("share.propagateSkipped", {
+                title: s.id,
+                reason: t(SKIP_REASON_KEYS[s.reason] ?? "share.skipNotShareable"),
+              })}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) {
   const sharingQuery = useSharing(item.pk);
   const gs = useGroupSearch(sharingQuery.data?.groups);
   const groupsQuery = gs.defaults;
   const setSharing = useSetSharing(item.pk);
   const createGroup = useCreateGroup();
+  const propagateSharing = usePropagateSharing(item.pk);
+  // UX-03 : action explicite (le partage reste strict, D13), additive, rapportée.
+  const showPropagate = ["app", "dashboard", "site"].includes(item.resourceType);
+  // I3 : décochée par défaut (opt-in explicite ; à valider par Tanguy).
+  const [propagate, setPropagate] = useState(false);
+  const [report, setReport] = useState<PropagationReport | null>(null);
 
   const [isPublic, setIsPublic] = useState(false);
   const [roles, setRoles] = useState<Record<string, ShareRole | undefined>>({});
   const [newGroupName, setNewGroupName] = useState("");
   const referencedCollections = useReferencedCollectionIds(item);
+  const selectedGroups = Object.entries(roles)
+    .filter(([, role]) => role)
+    .map(([groupId, role]) => ({ groupId, role: role as ShareRole }));
 
   useEffect(() => {
     if (!sharingQuery.data) return;
@@ -461,14 +533,19 @@ export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) 
 
   async function submit() {
     setSharing.reset();
-    const groups = Object.entries(roles)
-      .filter(([, role]) => role)
-      .map(([groupId, role]) => ({ groupId, role: role as ShareRole }));
+    propagateSharing.reset();
     try {
-      await setSharing.mutateAsync({ public: isPublic, groups });
+      await setSharing.mutateAsync({ public: isPublic, groups: selectedGroups });
+      if (showPropagate && propagate) {
+        const result = await propagateSharing.mutateAsync();
+        if (result.skipped.length > 0) {
+          setReport(result);
+          return; // le rapport reste affiché ; « Fermer » appelle onDone()
+        }
+      }
       onDone();
     } catch {
-      /* surfaced via setSharing.isError */
+      /* surfaced via setSharing.isError / propagateSharing.isError */
     }
   }
 
@@ -596,10 +673,45 @@ export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) 
 
           <ShareLinksPanel itemId={item.pk} />
 
-          {setSharing.isError && (
+          {showPropagate && (
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={propagate}
+                onChange={(e) => setPropagate(e.target.checked)}
+              />
+              {t("share.propagate")}
+            </label>
+          )}
+          {showPropagate && propagate && (
+            <PropagationPreview
+              item={item}
+              proposed={{ public: isPublic, groups: selectedGroups }}
+            />
+          )}
+
+          {(setSharing.isError || propagateSharing.isError) && (
             <p role="alert" className="text-sm text-danger">
-              {t("sharePanel.shareFailed")}
+              {t(setSharing.isError ? "sharePanel.shareFailed" : "share.propagateFailed")}
             </p>
+          )}
+
+          {report && (
+            <div role="status" className="space-y-1 text-sm">
+              <ul className="list-disc pl-5">
+                {report.skipped.map((s) => (
+                  <li key={`${s.type}:${s.id}`}>
+                    {t("share.propagateSkipped", {
+                      title: s.id,
+                      reason: t(SKIP_REASON_KEYS[s.reason] ?? "share.skipNotShareable"),
+                    })}
+                  </li>
+                ))}
+              </ul>
+              <Button type="button" size="sm" onClick={onDone}>
+                {t("share.close")}
+              </Button>
+            </div>
           )}
 
           <div className="flex justify-end gap-2">

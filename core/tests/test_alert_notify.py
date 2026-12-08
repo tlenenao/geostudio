@@ -370,3 +370,24 @@ def test_send_email_allows_plain_smtp_on_localhost(smtp_variant_session):
         _send(*smtp_variant_session)
     server.starttls.assert_not_called()
     server.send_message.assert_called_once()
+
+
+@pytest.mark.parametrize(("env", "guarded"), [("development", False), ("staging", True)])
+@pytest.mark.parametrize("smtp_variant_session", [("localhost", 587, True)], indirect=True)
+def test_send_email_local_relay_exemption_is_development_only(
+    smtp_variant_session, env, guarded, monkeypatch
+):
+    """Revue T8 : hors CORE_ENV=development, localhost passe par la garde d'egress."""
+    from app.settings import reset_settings
+
+    calls: list[str] = []
+    monkeypatch.setattr("app.alerts.notify.assert_egress_allowed", calls.append)
+    monkeypatch.setenv("CORE_ENV", env)
+    reset_settings()
+    try:
+        with patch("app.alerts.notify.smtplib.SMTP"):
+            _send(*smtp_variant_session)
+    finally:
+        monkeypatch.setenv("CORE_ENV", "development")
+        reset_settings()
+    assert bool(calls) is guarded

@@ -10,10 +10,7 @@ test("créer un site, y ajouter un DatasetCard lié à une collection publique, 
 
   // 1. Créer un Site.
   await page.getByRole("button", { name: "Nouveau" }).click();
-  await page
-    .getByRole("dialog", { name: "Nouvel élément" })
-    .getByLabel("Type")
-    .selectOption("site");
+  await page.getByLabel("Modèle").selectOption("blank:site");
   await page.getByLabel("Titre", { exact: true }).fill("Portail Parcs");
   await page.getByRole("button", { name: "Créer" }).click();
   await expect(page).toHaveURL(/\/apps\/site-1\/edit$/);
@@ -32,6 +29,11 @@ test("créer un site, y ajouter un DatasetCard lié à une collection publique, 
   await page.goto("/items/site-1");
   await page.getByRole("button", { name: "Actions" }).click();
   await page.getByRole("menuitem", { name: "Publier" }).click();
+  // Un site passe par le dialogue de publication (dépendances, couloir v0.5-F).
+  await page
+    .getByRole("dialog", { name: "Publier" })
+    .getByRole("button", { name: "Publier" })
+    .click();
   await page.getByRole("button", { name: "Actions" }).click();
   await expect(page.getByRole("menuitem", { name: "Dépublier" })).toBeVisible();
 

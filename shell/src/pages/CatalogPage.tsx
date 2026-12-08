@@ -1,9 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useItemFacets, useItems, useMe } from "../api/hooks";
-import type { ContentStatus, Item, ItemScope, ItemSort, ResourceType } from "../api/types";
-import { RESOURCE_TYPE_LABELS, RESOURCE_TYPE_ORDER } from "../api/resourceTypes";
+import type {
+  ContentStatus,
+  Item,
+  ItemScope,
+  ItemSort,
+  ResourceType,
+  ResourceTypeFilter,
+} from "../api/types";
+import {
+  CATALOG_TYPE_FILTERS,
+  RESOURCE_TYPE_LABELS,
+  RESOURCE_TYPE_ORDER,
+} from "../api/resourceTypes";
 import { ItemCard } from "../ui/kit/ItemCard";
 import { ItemActions } from "../shell/ItemActions";
 import { Input } from "../ui/kit/Input";
@@ -12,6 +23,7 @@ import { Panel } from "../ui/kit/Panel";
 import { Banner } from "../ui/kit/Banner";
 import { EmptyState } from "../ui/kit/EmptyState";
 import { NewItemButton } from "../shell/NewItemButton";
+import { StartPanel } from "./catalog/StartPanel";
 import { TriptychLayout } from "../shell/chrome/TriptychLayout";
 import { plural, t } from "../i18n";
 import { formatNumber } from "../lib/format";
@@ -58,29 +70,36 @@ const SORT_ORDER: ItemSort[] = [
   "title_desc",
 ];
 
+export { CatalogTabs } from "./catalog/CatalogTabs";
 export function CatalogPage({
   onOpenItem,
   onPrefetchItem,
   fixedType,
   openError,
+  tabs,
+  hideHeading,
 }: {
   onOpenItem: (pk: string, type: ResourceType, item?: Item) => void;
   onPrefetchItem?: (pk: string, type: ResourceType, item?: Item) => void;
   fixedType?: ResourceType;
   openError?: string;
+  tabs?: ReactNode;
+  /** La page hôte porte son propre h1. */
+  hideHeading?: boolean;
 }) {
   const [q, setQ] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
   const urlType = searchParams.get("type");
   const validUrlType =
-    urlType !== null && (RESOURCE_TYPE_ORDER as readonly string[]).includes(urlType)
-      ? (urlType as ResourceType)
+    urlType !== null &&
+    (urlType === "apps" || (RESOURCE_TYPE_ORDER as readonly string[]).includes(urlType))
+      ? (urlType as ResourceTypeFilter)
       : "";
   // L'URL est la source de vérité (DomainBar navigue en changeant ?type=) :
   // pas de useState local qui figerait la valeur au premier rendu et
   // ignorerait les navigations suivantes vers la même page montée.
   const type = fixedType ?? validUrlType;
-  const setType = (next: ResourceType | "") => {
+  const setType = (next: ResourceTypeFilter | "") => {
     const params = new URLSearchParams(searchParams);
     if (next) {
       params.set("type", next);
@@ -147,6 +166,16 @@ export function CatalogPage({
     selectedKeywords.length > 0 ||
     spatialBbox !== null;
   const total = query.data?.total ?? 0;
+  // UX-03/UX-06 : « Démarrer » pour un créateur qui ne possède rien ; accueil lecteur sinon.
+  const privileges = me.data?.privileges;
+  const canCreate =
+    privileges !== undefined &&
+    (privileges.includes("apps.manage") || privileges.includes("maps.manage"));
+  const owned = useItems(
+    { scope: "mine", page: 1, pageSize: 1, me: me.data?.username },
+    { enabled: !fixedType && canCreate && !!me.data?.username },
+  );
+  const showStart = !fixedType && canCreate && owned.data?.total === 0 && !hasActiveFilter;
   const countText = t(plural(total, "catalog.countOne", "catalog.countMany"), { n: total });
   const viewHeadingKey =
     fixedType === "bookmark"
@@ -189,34 +218,17 @@ export function CatalogPage({
                   <NativeSelect
                     className="h-9 rounded-md border border-control bg-surface px-3 text-sm text-ink w-auto"
                     value={type}
-                    onChange={(e) => setType(e.target.value as ResourceType | "")}
+                    onChange={(e) => setType(e.target.value as ResourceTypeFilter | "")}
                   >
                     <option value="">{t("catalog.allOption")}</option>
-                    {RESOURCE_TYPE_ORDER.map((rt) => (
-                      <option key={rt} value={rt}>
-                        {RESOURCE_TYPE_LABELS[rt]}
+                    {CATALOG_TYPE_FILTERS.map((f) => (
+                      <option key={f.value} value={f.value}>
+                        {f.label}
                       </option>
                     ))}
                   </NativeSelect>
                 </label>
               )}
-              {type === "pipeline" && !fixedType && (
-                <Link to="/reports" className="text-accent hover:underline">
-                  {t("catalog.scheduledReportsLink")}
-                </Link>
-              )}
-              {type === "bookmark" && !fixedType && (
-                <Link to="/bookmarks" className="text-accent hover:underline">
-                  {t("catalog.bookmarksLink")}
-                </Link>
-              )}
-              {type === "bookmark" &&
-                !fixedType &&
-                me.data?.privileges.includes("analytics.sql_lab.access") === true && (
-                  <Link to="/analytics/sql" className="text-accent hover:underline">
-                    {t("catalog.sqlLabLink")}
-                  </Link>
-                )}
               <label className="flex flex-col gap-1 text-sm text-ink">
                 {t("catalog.scopeLabel")}
                 <NativeSelect
@@ -346,7 +358,8 @@ export function CatalogPage({
           label: t("domain.catalog"),
           content: (
             <div className="flex h-full flex-col gap-4 overflow-y-auto p-6">
-              <h1 className="sr-only">{t(viewHeadingKey)}</h1>
+              {tabs}
+              {!hideHeading && <h1 className="sr-only">{t(viewHeadingKey)}</h1>}
               {/* P33.17 : nombre de résultats / état vide annoncé à chaque
                   changement de filtre (région polie, hors écran). */}
               <p role="status" className="sr-only">
@@ -361,6 +374,7 @@ export function CatalogPage({
                   {openError}
                 </p>
               )}
+              {showStart && <StartPanel />}
               {query.isLoading && <LoadingState />}
               {query.isError && (
                 <Banner variant="danger" onRetry={() => void query.refetch()}>
@@ -418,6 +432,9 @@ export function CatalogPage({
                       />
                     );
                   }
+                  // Profil pas encore chargé : ne pas montrer « Nouveau » à un lecteur.
+                  if (privileges === undefined) return <LoadingState />;
+                  if (!canCreate) return <EmptyState title={t("start.readerEmpty")} />;
                   return (
                     <EmptyState
                       title={t("catalog.emptyNoFilterTitle")}
@@ -484,7 +501,13 @@ export function CatalogPage({
                 <dt>{t("catalog.searchResultLabel")}</dt>
                 <dd>{q || "—"}</dd>
                 <dt>{t("catalog.typeLabel")}</dt>
-                <dd>{type ? RESOURCE_TYPE_LABELS[type] : t("catalog.allOption")}</dd>
+                <dd>
+                  {type
+                    ? type === "apps"
+                      ? RESOURCE_TYPE_LABELS.app
+                      : RESOURCE_TYPE_LABELS[type]
+                    : t("catalog.allOption")}
+                </dd>
                 <dt>{t("catalog.scopeLabel")}</dt>
                 <dd>{SCOPE_LABELS[scope]}</dd>
                 <dt>{t("catalog.sortByLabel")}</dt>

@@ -16,7 +16,7 @@
   "src/builder/pipeline/PipelineNodeInspector.tsx": 6,
   "src/builder/pipeline/PipelineRunPanel.tsx": 1,
   "src/builder/pipeline/PipelineScheduleEditor.tsx": 5,
-  "src/builder/pipeline/SecretParamSelect.tsx": 27,
+  "src/builder/pipeline/SecretParamSelect.tsx": 25,
   "src/builder/print/PrintLayoutPanel.tsx": 4,
   "src/builder/visualQuery/QueryFilterBuilder.tsx": 1,
   "src/builder/visualQuery/QuerySummaryBuilder.tsx": 1,

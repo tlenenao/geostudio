@@ -155,7 +155,8 @@ def test_rest_surface_ids_feeds_the_reachability_facts():
     # +2 SP-L5 (pipelines/preview brouillon, pipelines/target-collection) ;
     # +3 SP-L4 (compliance/audit, audit/verify, users/{id}/export) ;
     # +2 CORE (users/{id}/disable, users/{id}/enable) ;
-    assert len(ids) == 279
+    # +5 UX (samples 2, templates/instances, derived-dashboard, sharing/propagate) ;
+    assert len(ids) == 284
     # +16 vague 4 ARC (webhooks/déclencheurs 9, impact/lineage 4, retry + reader-state 3) ;
     # +5 lot 4b (basemaps 3, geocode jobs 2) ;
     # +2 lot 1 (admin api-keys, REV-366) ; +10 vague 5 ARC (raster 6, routage 4) ;

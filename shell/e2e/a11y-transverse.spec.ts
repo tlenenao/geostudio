@@ -266,7 +266,9 @@ test("t01b-015 : « Nouveau tileset 3D » masqué sans catalog.manage, visible a
   await mockCore(page);
   await mockMe(page, { ...READER_ME, capabilities: { tileset3dEnabled: true } });
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Importer un fichier" })).toHaveCount(0);
+  await expect(
+    page.getByRole("banner").getByRole("button", { name: "Importer un fichier" }),
+  ).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Nouveau tileset 3D" })).toHaveCount(0);
   await mockMe(page, { ...ADMIN_ME, capabilities: { tileset3dEnabled: true } });
   await page.reload();

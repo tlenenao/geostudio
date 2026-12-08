@@ -72,7 +72,7 @@ async function stubUploadPipeline(
 }
 
 async function startImport(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Importer un fichier" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Importer un fichier" }).click();
   await page.getByLabel("Fichier à importer").setInputFiles({
     name: "points.csv",
     mimeType: "text/csv",

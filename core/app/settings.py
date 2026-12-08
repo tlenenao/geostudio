@@ -150,6 +150,7 @@ class Settings(BaseSettings):
     core_llm_model: str = "gpt-4o-mini"
     core_llm_daily_tokens: NonNegativeInt | None = None
     core_llm_egress_allowlist: str = ""
+    core_llm_allow_private_endpoint: bool = False
     core_embedding_provider: str = "fake"
     core_embedding_api_url: str | None = None
     core_embedding_api_key: str | None = None

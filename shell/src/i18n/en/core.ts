@@ -35,7 +35,9 @@ export const coreEn: Record<keyof typeof fr, string> = {
   "docTitle.adminInfrastructure": "Infrastructure",
   "docTitle.adminCopilot": "AI and usage",
   "docTitle.kitGallery": "Kit gallery",
-  "docTitle.tasks": "Tasks",
+  "docTitle.activity": "Activity",
+  "docTitle.data": "Data",
+  "docTitle.create": "Create",
   "docTitle.settings": "Settings",
   "docTitle.app": "App",
   "docTitle.embed": "Embedded content",
@@ -45,11 +47,10 @@ export const coreEn: Record<keyof typeof fr, string> = {
   "docTitle.publicDataset": "Public dataset",
 
   "domain.catalog": "Catalog",
-  "domain.maps": "Maps",
+  "domain.home": "Home",
+  "domain.create": "Create",
+  "domain.admin": "Administration",
   "domain.data": "Data",
-  "domain.apps": "Apps & sites",
-  "domain.automation": "Automation",
-  "domain.analytics": "Analytics",
   "domain.tasks": "Tasks",
   "domain.settings": "Settings",
   "domainBar.label": "Domains",
@@ -208,6 +209,8 @@ export const coreEn: Record<keyof typeof fr, string> = {
   "compliance.purgeFailed": "The purge failed: {error}. The tenant data is intact; you can retry.",
   "errors.retryAfter": "Try again in {seconds} s.",
 
+  "routes.dataOnly": "Reserved to accounts that can view data.",
+  "routes.createOnly": "Reserved to accounts that create maps or apps.",
   "routes.analystOnly": "Access restricted to analysts.",
   "routes.automationOnly":
     "Access restricted to automation (automation.manage privilege required).",
@@ -286,4 +289,8 @@ export const coreEn: Record<keyof typeof fr, string> = {
   "outboxPill.many": "{count} entries to send",
   "outboxPill.conflictOne": "{count} entry to fix",
   "outboxPill.conflictMany": "{count} entries to fix",
+  "catalogTabs.label": "Catalog sections",
+  "catalogTabs.all": "All",
+  "catalogTabs.views": "Views",
+  "catalogTabs.reports": "Reports",
 };

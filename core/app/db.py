@@ -93,6 +93,7 @@ def core_table_names() -> frozenset[str]:
     from app.saved_queries import models as saved_queries_models  # noqa: F401
     from app.secrets import models as secrets_models  # noqa: F401
     from app.sharing import models as sharing_models  # noqa: F401
+    from app.starter import models as starter_models  # noqa: F401
     from app.tenants import models as tenants_models  # noqa: F401
     from app.terrain3d import models as terrain3d_models  # noqa: F401
     from app.tileset3d import models as tileset3d_models  # noqa: F401

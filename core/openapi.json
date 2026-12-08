@@ -1163,7 +1163,7 @@
         "type": "object"
       },
       "AzureBlobCredentialsPayload": {
-        "description": "Identifiants d'acc\u00e8s \u00e0 un compte Azure Blob Storage pour\n`reader.connector.blob` (Task 15, Vague 2 \u00a76.1).\n\nChamps align\u00e9s sur le constructeur r\u00e9el de\n`dlt.common.configuration.specs.azure_credentials.AzureCredentialsWithoutDefaults`\n(`azure_storage_account_name`/`azure_storage_account_key`, v\u00e9rifi\u00e9 par\nintrospection du paquet `dlt` install\u00e9) : ce module construit un\n`AzureCredentialsWithoutDefaults(...)` \u00e0 partir de ces 2 champs \u2014 c'est\ncette classe qui produit ensuite les kwargs adlfs r\u00e9els\n(`.to_adlfs_credentials()` \u2192 `account_name`/`account_key`).\n\n`bucketUrl` lie le secret \u00e0 un bucket/pr\u00e9fixe : `params.path` d'un\n`reader.connector.blob` doit en porter le pr\u00e9fixe (REV-197).",
+        "description": "Identifiants d'acc\u00e8s \u00e0 un compte Azure Blob Storage pour\n`reader.connector.blob` (Task 15, Vague 2 \u00a76.1).\n\nChamps align\u00e9s sur le constructeur r\u00e9el de\n`dlt.common.configuration.specs.azure_credentials.AzureCredentialsWithoutDefaults`\n(`azure_storage_account_name`/`azure_storage_account_key`, v\u00e9rifi\u00e9 par\nintrospection du paquet `dlt` install\u00e9) : ce module construit un\n`AzureCredentialsWithoutDefaults(...)` \u00e0 partir de ces 2 champs \u2014 c'est\ncette classe qui produisait les kwargs adlfs.\nKind RETIR\u00c9 (DATA-08) : `reader.connector.blob` est restreint \u00e0 s3:// ; la cr\u00e9ation est\nrefus\u00e9e (422 `retired_secret_kind`), la classe subsiste pour lire les secrets existants.\n\n`bucketUrl` lie le secret \u00e0 un bucket/pr\u00e9fixe : `params.path` d'un\n`reader.connector.blob` doit en porter le pr\u00e9fixe (REV-197).",
         "properties": {
           "accountKey": {
             "minLength": 1,
@@ -2977,6 +2977,37 @@
         "title": "CreateShareLinkRequest",
         "type": "object"
       },
+      "CreatedItem": {
+        "properties": {
+          "itemId": {
+            "title": "Itemid",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "app",
+              "dashboard",
+              "map",
+              "site",
+              "dataset",
+              "bookmark",
+              "pipeline",
+              "alert",
+              "report",
+              "tileset3d",
+              "terrain3d"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "itemId",
+          "kind"
+        ],
+        "title": "CreatedItem",
+        "type": "object"
+      },
       "DataSource": {
         "properties": {
           "datasetId": {
@@ -3531,6 +3562,24 @@
           "direct"
         ],
         "title": "DependentRead",
+        "type": "object"
+      },
+      "DerivedDashboardRequest": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "DerivedDashboardRequest",
         "type": "object"
       },
       "DrawerWidgetProps": {
@@ -6434,6 +6483,36 @@
         "title": "LlmSettingsWrite",
         "type": "object"
       },
+      "LoadedSample": {
+        "properties": {
+          "collectionId": {
+            "title": "Collectionid",
+            "type": "string"
+          },
+          "mapItemId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mapitemid"
+          },
+          "sampleId": {
+            "title": "Sampleid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sampleId",
+          "collectionId",
+          "mapItemId"
+        ],
+        "title": "LoadedSample",
+        "type": "object"
+      },
       "MapConfig": {
         "properties": {
           "basemap": {
@@ -6898,6 +6977,160 @@
           "zoom"
         ],
         "title": "MapView",
+        "type": "object"
+      },
+      "MapWidgetProps": {
+        "additionalProperties": true,
+        "description": "D13 : le widget carte r\u00e9f\u00e9rence un item `map`. `mapItemId` n'accepte PAS de liaison\n`$expr` : une r\u00e9f\u00e9rence calcul\u00e9e \u00e9chapperait \u00e0 `map_item_ids` (validate_map_references,\ngarde de suppression 409, port\u00e9e des liens invit\u00e9s). Les r\u00e9glages inline (configs import\u00e9es\nou \u00e9crites par un agent avant 0251) restent tol\u00e9r\u00e9s et typ\u00e9s.",
+        "properties": {
+          "basemapStyle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Basemapstyle"
+          },
+          "cameraBearing": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Camerabearing"
+          },
+          "cameraPitch": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Camerapitch"
+          },
+          "center": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Center"
+          },
+          "dataSourceId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Datasourceid"
+          },
+          "layers": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Layers",
+            "type": "array"
+          },
+          "mapItemId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Mapitemid"
+          },
+          "popup": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Popup"
+          },
+          "symbology": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Symbology"
+          },
+          "terrain": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Terrain"
+          },
+          "zoom": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Zoom"
+          }
+        },
+        "title": "MapWidgetProps",
         "type": "object"
       },
       "MatrixRequest": {
@@ -8313,6 +8546,57 @@
         "title": "PrivilegeCatalogEntry",
         "type": "object"
       },
+      "PropagatedTarget": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "item",
+              "collection"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "title"
+        ],
+        "title": "PropagatedTarget",
+        "type": "object"
+      },
+      "PropagationReport": {
+        "properties": {
+          "shared": {
+            "items": {
+              "$ref": "#/components/schemas/PropagatedTarget"
+            },
+            "title": "Shared",
+            "type": "array"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedTarget"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shared",
+          "skipped"
+        ],
+        "title": "PropagationReport",
+        "type": "object"
+      },
       "PurgeConfirmRequest": {
         "properties": {
           "confirmSlug": {
@@ -9176,6 +9460,44 @@
         "title": "S3CredentialsPayload",
         "type": "object"
       },
+      "SampleInfo": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "featureCount": {
+            "title": "Featurecount",
+            "type": "integer"
+          },
+          "geometryType": {
+            "title": "Geometrytype",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "loaded": {
+            "title": "Loaded",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "geometryType",
+          "featureCount",
+          "loaded"
+        ],
+        "title": "SampleInfo",
+        "type": "object"
+      },
       "SavedQueryBody": {
         "properties": {
           "name": {
@@ -9604,6 +9926,38 @@
         "title": "Sharing",
         "type": "object"
       },
+      "SkippedTarget": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "not_shareable",
+              "publish_rights_required",
+              "not_found"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "item",
+              "collection"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "reason"
+        ],
+        "title": "SkippedTarget",
+        "type": "object"
+      },
       "SldExportBody": {
         "properties": {
           "geometryKind": {
@@ -9701,7 +10055,7 @@
         "type": "object"
       },
       "SnowflakeDsnPayload": {
-        "description": "DSN SQLAlchemy complet vers un entrep\u00f4t Snowflake (GAP-16), forme\n`snowflake://user:password@account/database/schema?warehouse=...&role=...`\n(v\u00e9rifi\u00e9e contre le README du d\u00e9p\u00f4t snowflake-sqlalchemy, design \u00a72.2).\nComme postgres_dsn : le c\u0153ur ne parse ni ne valide ce DSN, il le passe\ntel quel \u00e0 sa.create_engine().\nAUD-081 : aucune session en lecture seule n'est impos\u00e9e c\u00f4t\u00e9 pilote pour ce\ndialecte ; utilisez un compte en lecture seule.",
+        "description": "DSN SQLAlchemy complet vers un entrep\u00f4t Snowflake (GAP-16), forme\n`snowflake://user:password@account/database/schema?warehouse=...&role=...`.\nKind RETIR\u00c9 (DATA-08) : le pilote n'est plus livr\u00e9 et la cr\u00e9ation est refus\u00e9e\n(422 `retired_secret_kind`) ; la classe subsiste pour lire/lister les secrets existants.\nComme postgres_dsn : le c\u0153ur ne parse ni ne valide ce DSN, il le passe\ntel quel \u00e0 sa.create_engine().\nAUD-081 : aucune session en lecture seule n'est impos\u00e9e c\u00f4t\u00e9 pilote pour ce\ndialecte ; utilisez un compte en lecture seule.",
         "properties": {
           "dsn": {
             "minLength": 1,
@@ -10052,6 +10406,38 @@
           }
         },
         "title": "TabsWidgetProps",
+        "type": "object"
+      },
+      "TemplateInstanceRequest": {
+        "properties": {
+          "slug": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "withSample": {
+            "default": false,
+            "title": "Withsample",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "TemplateInstanceRequest",
         "type": "object"
       },
       "TenantLimitsBody": {
@@ -11151,6 +11537,17 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/ListWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "map": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MapWidgetProps"
               },
               {
                 "type": "null"
@@ -20279,6 +20676,68 @@
         ]
       }
     },
+    "/v1/items/{item_id}/derived-dashboard": {
+      "post": {
+        "operationId": "post_derived_dashboard_v1_items__item_id__derived_dashboard_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DerivedDashboardRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Derived Dashboard",
+        "tags": [
+          "items"
+        ]
+      }
+    },
     "/v1/items/{item_id}/impact": {
       "get": {
         "operationId": "item_impact_v1_items__item_id__impact_get",
@@ -20653,6 +21112,85 @@
           }
         },
         "summary": "Set Sharing",
+        "tags": [
+          "items"
+        ]
+      }
+    },
+    "/v1/items/{item_id}/sharing/propagate": {
+      "post": {
+        "operationId": "post_propagate_sharing_v1_items__item_id__sharing_propagate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dryRun",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Dryrun",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Sharing"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Proposed"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropagationReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Propagate Sharing",
         "tags": [
           "items"
         ]
@@ -22961,6 +23499,105 @@
         ]
       }
     },
+    "/v1/samples": {
+      "get": {
+        "operationId": "get_samples_v1_samples_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SampleInfo"
+                  },
+                  "title": "Response Get Samples V1 Samples Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Samples",
+        "tags": [
+          "samples"
+        ]
+      }
+    },
+    "/v1/samples/{sample_id}/load": {
+      "post": {
+        "operationId": "post_sample_load_v1_samples__sample_id__load_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sample_id",
+            "required": true,
+            "schema": {
+              "title": "Sample Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoadedSample"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Sample Load",
+        "tags": [
+          "samples"
+        ]
+      }
+    },
     "/v1/schemas/app-config": {
       "get": {
         "operationId": "get_app_config_schema_v1_schemas_app_config_get",
@@ -23890,6 +24527,68 @@
         "summary": "Export Sld",
         "tags": [
           "styles"
+        ]
+      }
+    },
+    "/v1/templates/{template_id}/instances": {
+      "post": {
+        "operationId": "post_template_instance_v1_templates__template_id__instances_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "title": "Template Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateInstanceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Template Instance",
+        "tags": [
+          "templates"
         ]
       }
     },

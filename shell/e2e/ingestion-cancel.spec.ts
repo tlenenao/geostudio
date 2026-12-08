@@ -27,7 +27,7 @@ test("annuler un import en attente ferme le tiroir et confirme par un toast", as
   });
   await page.goto("/");
 
-  await page.getByRole("button", { name: "Importer un fichier" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Importer un fichier" }).click();
   await page.getByLabel("Fichier à importer").setInputFiles({
     name: "villes.geojson",
     mimeType: "application/geo+json",

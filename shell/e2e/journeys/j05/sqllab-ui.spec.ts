@@ -21,12 +21,13 @@ async function typeSql(page: Page, sql: string) {
 }
 
 test.describe("j05 SQL Lab — UI", () => {
-  test("Analyste : SQL Lab atteignable par « Analytique », exécution, résultat, historique, erreur DuckDB lisible", async ({
+  test("Analyste : SQL Lab (route directe), exécution, résultat, historique, erreur DuckDB lisible", async ({
     page,
   }) => {
     await loginOidc(page, "analyst");
-    await page.getByRole("link", { name: "Analytique" }).click();
-    await page.getByRole("link", { name: /SQL Lab/ }).click();
+    // UX-01 : l'entrée SQL Lab de l'espace Données arrive avec la tâche T4 du couloir ;
+    // d'ici là (et sans dépendre de la mise en page de l'espace), route directe.
+    await spaGo(page, "/analytics/sql");
     await expect(page.getByRole("heading", { name: "SQL Lab" })).toBeVisible();
     await typeSql(page, `select zone, count(*) n from ${seed.ventes} group by zone order by zone`);
     await page.getByRole("button", { name: "Exécuter" }).click();

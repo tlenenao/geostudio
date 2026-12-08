@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, vi } from "vitest";
@@ -24,7 +24,7 @@ vi.mock("maplibre-gl", async () => {
   return { Map: MockMap, setWorkerUrl: () => {} };
 });
 
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { server } from "../test/msw/server";
 
 // jsdom n'implémente pas window.matchMedia (cf. ItemDetailPage.test.tsx,
@@ -267,13 +267,31 @@ test("un rectangle tracé au-delà de l'antiméridien est replié dans ±180", a
   await waitFor(() => expect(new URL(lastUrl).searchParams.get("bbox")).toBe("170,0,-170,10"));
 });
 
-test("le filtre Type propose les treize types plus « Tous »", () => {
+test("le filtre Type propose « App » (un seul type) et les dix autres types plus « Tous »", () => {
   render(<CatalogPage onOpenItem={() => {}} />, { wrapper });
 
   const select = screen.getByLabelText("Type");
-  expect(select.querySelectorAll("option")).toHaveLength(14);
+  expect(select.querySelectorAll("option")).toHaveLength(12);
+  expect(Array.from(select.querySelectorAll("option")).map((o) => o.value)).toContain("apps");
   expect(Array.from(select.querySelectorAll("option")).map((o) => o.value)).toContain("dataset");
   expect(Array.from(select.querySelectorAll("option")).map((o) => o.value)).toContain("tileset3d");
+});
+
+test("le type « App » interroge le cœur avec la liste app,dashboard,site", async () => {
+  const urls: string[] = [];
+  server.use(
+    http.get("https://core.test/v1/items", ({ request }) => {
+      urls.push(request.url);
+      return HttpResponse.json({ items: [], total: 0, page: 1, pageSize: 12 });
+    }),
+  );
+  render(<CatalogPage onOpenItem={() => {}} />, { wrapper });
+  fireEvent.change(screen.getByLabelText("Type"), { target: { value: "apps" } });
+  await waitFor(() =>
+    expect(urls.some((u) => new URL(u).searchParams.get("type") === "app,dashboard,site")).toBe(
+      true,
+    ),
+  );
 });
 
 test("fixedType locks the type filter and hides the selector", async () => {
@@ -293,121 +311,29 @@ test("fixedType locks the type filter and hides the selector", async () => {
   expect(screen.queryByLabelText("Type")).not.toBeInTheDocument();
 });
 
-test("propose un lien vers /reports quand le type de la barre de domaines est pipeline (atterrissage Automatisation)", async () => {
-  function wrapperWithPipelineType({ children }: { children: ReactNode }) {
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-    const client = createItemClient({
-      coreUrl: "https://core.test",
-      getToken: () => "test-token",
-    });
-    return (
-      <MemoryRouter initialEntries={["/?type=pipeline"]}>
-        <QueryClientProvider client={queryClient}>
-          <ItemClientProvider client={client}>{children}</ItemClientProvider>
-        </QueryClientProvider>
-      </MemoryRouter>
-    );
-  }
-
-  render(<CatalogPage onOpenItem={() => {}} />, { wrapper: wrapperWithPipelineType });
-  expect(await screen.findByRole("link", { name: "Rapports planifiés →" })).toHaveAttribute(
-    "href",
-    "/reports",
-  );
-});
-
-test("masque le lien vers /reports hors de l'atterrissage Automatisation (catalogue général)", async () => {
-  render(<CatalogPage onOpenItem={() => {}} />, { wrapper });
-  // Attendre un rendu stable (le sélecteur Type, toujours présent hors
-  // fixedType) avant l'assertion négative, plutôt qu'un sleep arbitraire.
+test("n'affiche plus de liens vers /reports, /bookmarks ni /analytics/sql dans le volet de filtre", async () => {
+  render(<CatalogPage onOpenItem={() => {}} />, {
+    wrapper: ({ children }: { children: ReactNode }) => {
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const client = createItemClient({ coreUrl: "https://core.test", getToken: () => "t" });
+      return (
+        <MemoryRouter initialEntries={["/?type=bookmark"]}>
+          <QueryClientProvider client={queryClient}>
+            <ItemClientProvider client={client}>{children}</ItemClientProvider>
+          </QueryClientProvider>
+        </MemoryRouter>
+      );
+    },
+  });
   await screen.findByRole("combobox", { name: "Type" });
-  expect(screen.queryByRole("link", { name: "Rapports planifiés →" })).not.toBeInTheDocument();
-});
-
-test("masque le lien vers /reports sur une vue à fixedType fixé (ex. /reports lui-même)", async () => {
-  render(<CatalogPage onOpenItem={() => {}} fixedType="report" />, { wrapper });
-  expect(screen.queryByRole("link", { name: "Rapports planifiés →" })).not.toBeInTheDocument();
-});
-
-test("propose un lien vers /bookmarks quand le type de la barre de domaines est bookmark (atterrissage Analytique)", async () => {
-  function wrapperWithBookmarkType({ children }: { children: ReactNode }) {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const client = createItemClient({ coreUrl: "https://core.test", getToken: () => "test-token" });
-    return (
-      <MemoryRouter initialEntries={["/?type=bookmark"]}>
-        <QueryClientProvider client={queryClient}>
-          <ItemClientProvider client={client}>{children}</ItemClientProvider>
-        </QueryClientProvider>
-      </MemoryRouter>
-    );
+  for (const name of ["Rapports planifiés →", "Signets →", "SQL Lab →"]) {
+    expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
   }
-  render(<CatalogPage onOpenItem={() => {}} />, { wrapper: wrapperWithBookmarkType });
-  expect(await screen.findByRole("link", { name: "Signets →" })).toHaveAttribute(
-    "href",
-    "/bookmarks",
-  );
 });
 
-test("masque le lien vers /bookmarks hors de l'atterrissage Analytique (catalogue général)", async () => {
-  render(<CatalogPage onOpenItem={() => {}} />, { wrapper });
-  await screen.findByRole("combobox", { name: "Type" });
-  expect(screen.queryByRole("link", { name: "Signets →" })).not.toBeInTheDocument();
-});
-
-test("masque le lien vers /bookmarks sur /bookmarks lui-même (fixedType fixé)", async () => {
-  render(<CatalogPage onOpenItem={() => {}} fixedType="bookmark" />, { wrapper });
-  expect(screen.queryByRole("link", { name: "Signets →" })).not.toBeInTheDocument();
-});
-
-test("propose un lien vers /analytics/sql sur l'atterrissage Analytique pour un privilège analytics.sql_lab.access", async () => {
-  server.use(
-    http.get("https://core.test/v1/me", () =>
-      HttpResponse.json({
-        id: "u1",
-        username: "alice",
-        tenantId: "t1",
-        role: { id: "r1", name: "Analyste", slug: "analyst" },
-        privileges: ["analytics.sql_lab.access"],
-        version: "0.1.0",
-        tenantSlug: "demo",
-      }),
-    ),
-  );
-  function wrapperWithBookmarkType({ children }: { children: ReactNode }) {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const client = createItemClient({ coreUrl: "https://core.test", getToken: () => "test-token" });
-    return (
-      <MemoryRouter initialEntries={["/?type=bookmark"]}>
-        <QueryClientProvider client={queryClient}>
-          <ItemClientProvider client={client}>{children}</ItemClientProvider>
-        </QueryClientProvider>
-      </MemoryRouter>
-    );
-  }
-  render(<CatalogPage onOpenItem={() => {}} />, { wrapper: wrapperWithBookmarkType });
-  expect(await screen.findByRole("link", { name: "SQL Lab →" })).toHaveAttribute(
-    "href",
-    "/analytics/sql",
-  );
-});
-
-test("masque le lien vers /analytics/sql sans le privilège analytics.sql_lab.access", async () => {
-  function wrapperWithBookmarkType({ children }: { children: ReactNode }) {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const client = createItemClient({ coreUrl: "https://core.test", getToken: () => "test-token" });
-    return (
-      <MemoryRouter initialEntries={["/?type=bookmark"]}>
-        <QueryClientProvider client={queryClient}>
-          <ItemClientProvider client={client}>{children}</ItemClientProvider>
-        </QueryClientProvider>
-      </MemoryRouter>
-    );
-  }
-  render(<CatalogPage onOpenItem={() => {}} />, { wrapper: wrapperWithBookmarkType });
-  await screen.findByRole("link", { name: "Signets →" });
-  expect(screen.queryByRole("link", { name: "SQL Lab →" })).not.toBeInTheDocument();
+test("rend la prop tabs en tête de la colonne centrale", async () => {
+  render(<CatalogPage onOpenItem={() => {}} tabs={<p>onglets-test</p>} />, { wrapper });
+  expect(await screen.findByText("onglets-test")).toBeInTheDocument();
 });
 
 test("prend le type initial depuis le paramètre d'URL ?type=", async () => {
@@ -723,4 +649,61 @@ test("filtre par statut de contenu (status=) et badge Référence/Déprécié su
   );
   await userEvent.selectOptions(select, "authoritative");
   await waitFor(() => expect(new URL(lastUrl).searchParams.get("status")).toBe("authoritative"));
+});
+
+function mockMeAndOwned(privileges: string[], ownedTotal: number) {
+  server.use(
+    http.get("https://core.test/v1/me", () =>
+      HttpResponse.json({ username: "u", privileges, roleId: "r", isAdmin: false }),
+    ),
+    http.get("https://core.test/v1/instance", () => HttpResponse.json({ copilotEnabled: false })),
+    http.get("https://core.test/v1/items", ({ request }) => {
+      const mine = new URL(request.url).searchParams.get("scope") === "mine";
+      return HttpResponse.json({
+        items: [],
+        total: mine ? ownedTotal : 0,
+        page: 1,
+        pageSize: 12,
+      });
+    }),
+  );
+}
+
+test("UX-03 : un créateur sans item possédé voit « Démarrer », sauf avec un filtre", async () => {
+  mockMeAndOwned(["apps.manage"], 0);
+  render(<CatalogPage onOpenItem={() => {}} />, { wrapper });
+  expect(await screen.findByRole("heading", { name: "Démarrer" })).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText("Rechercher"), "x");
+  await waitFor(() => expect(screen.queryByRole("heading", { name: "Démarrer" })).toBeNull());
+});
+
+test("UX-03 : un créateur qui possède un item ne voit pas « Démarrer »", async () => {
+  mockMeAndOwned(["apps.manage"], 3);
+  render(<CatalogPage onOpenItem={() => {}} />, { wrapper });
+  await screen.findByText("Aucun élément pour l'instant");
+  expect(screen.queryByRole("heading", { name: "Démarrer" })).toBeNull();
+});
+
+test("UX-06 : un lecteur au catalogue vide voit l'accueil lecteur, sans « Nouveau »", async () => {
+  mockMeAndOwned(["analytics.view"], 0);
+  render(<CatalogPage onOpenItem={() => {}} />, { wrapper });
+  expect(await screen.findByText("Rien n'a encore été partagé avec vous.")).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Démarrer" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Nouveau" })).toBeNull();
+});
+
+test("un lecteur ne voit pas « Nouveau » pendant le chargement du profil", async () => {
+  mockMeAndOwned(["analytics.view"], 0);
+  server.use(
+    http.get("https://core.test/v1/me", async () => {
+      await delay(300);
+      return HttpResponse.json({ username: "u", privileges: ["analytics.view"], roleId: "r" });
+    }),
+  );
+  render(<CatalogPage onOpenItem={() => {}} />, { wrapper });
+  await new Promise((r) => setTimeout(r, 150));
+  expect(screen.queryByText("Aucun élément pour l'instant")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Nouveau" })).toBeNull();
+  expect(await screen.findByText("Rien n'a encore été partagé avec vous.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Nouveau" })).toBeNull();
 });

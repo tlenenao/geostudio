@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //
-// L'état des huit domaines du produit, dérivé d'une source unique : le profil
+// L'état des quatre espaces du produit, dérivé d'une source unique : le profil
 // servi par `GET /me` (privilèges du rôle + capacités du déploiement).
 //
 // Doctrine (spec §6.2) : un privilège manquant MASQUE, une capacité coupée
@@ -32,8 +32,7 @@ export type Profile = {
   capabilities: InstanceCapabilities;
 };
 
-export type DomainId =
-  "catalog" | "maps" | "data" | "apps" | "automation" | "analytics" | "tasks" | "settings";
+export type DomainId = "home" | "create" | "data" | "settings";
 
 export type DomainState = "visible" | "locked" | "hidden";
 
@@ -47,50 +46,30 @@ export type DomainDef = {
   requiresCapability?: keyof InstanceCapabilities;
 };
 
+// UX-01 (v0.5) : 4 espaces, chacun un écran distinct. Les anciens domaines « Cartes »,
+// « Apps & sites », « Automatisation » et « Analytique » n'étaient que le catalogue
+// filtré par ?type= : leurs contenus vivent désormais dans Créer (cartes, apps) et
+// Données (jeux de données, pipelines, alertes, SQL Lab).
 // L'ordre de ce tableau est l'ordre d'affichage de la barre de domaines.
 export const DOMAINS: readonly DomainDef[] = [
-  { id: "catalog", labelKey: "domain.catalog" },
-  // SP-42, revue de la dernière passe de correctifs (point 8) : un
-  // correctif antérieur (F-shell-pages-03) avait gaté ce domaine sur
-  // maps.manage, par symétrie avec data/apps ci-dessous — mais sa seule
-  // destination (/?type=map, DOMAIN_PATHS.maps) n'a jamais eu de
-  // RequirePrivilege (routes.tsx) : le catalogue filtré par type est
-  // lisible par tout utilisateur authentifié. Retiré : l'entrée de domaine
-  // ne doit rien exiger de plus que ce que sa destination exige réellement.
-  { id: "maps", labelKey: "domain.maps" },
+  { id: "home", labelKey: "domain.home" },
+  { id: "create", labelKey: "domain.create", requiresPrivilege: ["maps.manage", "apps.manage"] },
   { id: "data", labelKey: "domain.data", requiresPrivilege: "data.view" },
-  { id: "apps", labelKey: "domain.apps", requiresPrivilege: "apps.manage" },
-  {
-    id: "automation",
-    labelKey: "domain.automation",
-    requiresPrivilege: "automation.manage",
-    requiresCapability: "etlEnabled",
-  },
-  // Privilèges d'un Créateur (cf. BUILT_IN_ROLE_PRIVILEGES, core/app/roles/privileges.py,
-  // dupliqué en fixture dans capabilities.test.ts) — comprend analytics.view
-  // (le domaine Analytique lui est visible, sans analytics.sql_lab.access —
-  // SQL Lab reste hors d'atteinte, cf. RequirePrivilege sur /analytics/sql) ;
-  // ni admin.*.
-  //
-  // SP-42, revue de la dernière passe de correctifs (points 7/8) : un
-  // correctif antérieur avait regaté ce domaine sur
-  // analytics.sql_lab.access — retirant le domaine au Créateur et
-  // renversant cette décision sans nouvelle décision produit. Tranché à
-  // nouveau : le domaine reste visible sur analytics.view (donc au
-  // Créateur), mais DOMAIN_PATHS.analytics (domainRoutes.ts) ne pointe
-  // plus vers /analytics/sql (qui exige sql_lab.access, hors d'atteinte du
-  // Créateur) — il pointe vers /?type=bookmark, catalogue filtré comme les
-  // autres domaines de contenu (Cartes/Données/Apps & sites/Automatisation
-  // ci-dessus), gaté sur rien de plus que la lecture du catalogue.
-  { id: "analytics", labelKey: "domain.analytics", requiresPrivilege: "analytics.view" },
-  { id: "tasks", labelKey: "domain.tasks", requiresPrivilege: "tasks.view" },
-  // Fusionné avec l'ancien domaine "admin" : "settings" est désormais
-  // l'unique point d'entrée, toujours visible — la visibilité par privilège
-  // des 7 destinations admin se fait dans SettingsNav
-  // (shell/chrome/SettingsNav.tsx), pas ici. Un privilège manquant masque
-  // toujours l'entrée correspondante, doctrine inchangée.
+  // Toujours visible : la visibilité par privilège des pages admin reste dans SettingsNav,
+  // qui porte aussi l'entrée « Activité » (/activity, privilège tasks.view).
   { id: "settings", labelKey: "domain.settings" },
 ] as const;
+
+const ADMIN_PRIVILEGE_PREFIXES = ["admin.", "settings.instance.", "compliance."];
+
+/** « Administration » pour qui détient un privilège d'administration, « Paramètres » sinon. */
+export function domainLabelKey(domain: DomainDef, profile: Profile): MessageKey {
+  if (domain.id !== "settings") return domain.labelKey;
+  const isAdmin = [...profile.privileges].some((p) =>
+    ADMIN_PRIVILEGE_PREFIXES.some((prefix) => p.startsWith(prefix)),
+  );
+  return isAdmin ? "domain.admin" : "domain.settings";
+}
 
 function hasRequiredPrivilege(domain: DomainDef, profile: Profile): boolean {
   if (domain.requiresPrivilege === undefined) return true;

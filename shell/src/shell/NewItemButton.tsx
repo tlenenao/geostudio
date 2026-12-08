@@ -10,12 +10,14 @@ import {
   useInstanceInfo,
   useMe,
 } from "../api/hooks";
+import { useInstantiateTemplate } from "../api/domains/starter.hooks";
 import { useAuth } from "../auth/useAuth";
 import { Button } from "../ui/kit/Button";
 import { Input } from "../ui/kit/Input";
+import { NativeSelect } from "../ui/kit/NativeSelect";
 import { Drawer } from "../ui/kit/Drawer";
 import { usePanelTrigger } from "../ui/kit/usePanelTrigger";
-import { TEMPLATES, templateDataSources } from "../builder/templates";
+import { TEMPLATES, featuredTemplates, templateDataSources } from "../builder/templates";
 import { isValidSlug, slugify } from "../lib/slug";
 import { t } from "../i18n";
 import { apiErrorMessage } from "../api/apiErrorMessage";
@@ -23,7 +25,16 @@ import "../i18n/domains/admin";
 import "../i18n/domains/automation";
 import "../i18n/domains/misc";
 
-type Kind = "app" | "dashboard" | "map" | "site" | "dataset" | "pipeline" | "visual-query";
+type Kind = "map" | "app" | "dataset" | "pipeline";
+type AppKind = "app" | "dashboard" | "site";
+const BLANK_PREFIX = "blank:";
+const WITH_SAMPLE_DEFAULT = true;
+
+// UX-22 : une seule notion d'App ; le kind réel vient du gabarit ou du suffixe `blank:`.
+function appKindOf(choice: string): AppKind {
+  if (choice.startsWith(BLANK_PREFIX)) return choice.slice(BLANK_PREFIX.length) as AppKind;
+  return (TEMPLATES.find((tpl) => tpl.id === choice)?.kind as AppKind | undefined) ?? "app";
+}
 
 export function NewItemButton() {
   const arcgisHintId = useId();
@@ -32,7 +43,9 @@ export function NewItemButton() {
   const drawerPanel = usePanelTrigger(open);
   const [kind, setKind] = useState<Kind>("app");
   const [title, setTitle] = useState("");
-  const [templateId, setTemplateId] = useState("");
+  const [appChoice, setAppChoice] = useState(`${BLANK_PREFIX}app`);
+  const [withSample, setWithSample] = useState(WITH_SAMPLE_DEFAULT);
+  const [pipelineMode, setPipelineMode] = useState<"graph" | "visual">("graph");
   const [slug, setSlug] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
   const [collectionId, setCollectionId] = useState("");
@@ -43,10 +56,15 @@ export function NewItemButton() {
   const create = useCreateItem();
   const createMap = useCreateMap();
   const createDataset = useCreateDataset();
+  const instantiate = useInstantiateTemplate();
+  const appKind = appKindOf(appChoice);
+  const templateId = appChoice.startsWith(BLANK_PREFIX) ? "" : appChoice;
+  const isFeatured = featuredTemplates().some((tpl) => tpl.id === templateId);
+  const useSample = kind === "app" && isFeatured && withSample;
   const instanceQuery = useInstanceInfo();
   const etlEnabled = instanceQuery.data?.etlEnabled === true;
   // AUD-022 : sources `features` fictives du gabarit, à lier à de vraies collections.
-  const templateSources = templateId ? templateDataSources(templateId) : [];
+  const templateSources = templateId && !useSample ? templateDataSources(templateId) : [];
   const [bindings, setBindings] = useState<Record<string, string>>({});
   const unboundSource = templateSources.some((s) => !bindings[s]);
   const collectionsQuery = useCollectionsAdmin({
@@ -77,27 +95,15 @@ export function NewItemButton() {
   const canCreateApp = privileges === undefined || privileges.includes("apps.manage");
   const canCreateMap = privileges === undefined || privileges.includes("maps.manage");
   const canCreateDataset = privileges === undefined || privileges.includes("data.manage");
-  // D03 : pipeline/visual-query gatés uniquement sur etlEnabled jusqu'ici —
-  // un rôle sans automation.manage remplissait tout le formulaire pour
-  // échouer sur un 403 serveur final. Même doublet privilège+capacité que
-  // la barre de domaines (capabilities.ts:61-66, doctrine "un privilège
-  // manquant MASQUE, une capacité coupée VERROUILLE").
-  const canCreatePipeline =
-    (privileges === undefined || privileges.includes("automation.manage")) && etlEnabled;
-  // I3 (revue finale) : la requête visuelle crée aussi une collection
-  // (`createEmptyCollection` -> DATA_MANAGE) et un item dataset
-  // (`createDatasetItem` -> data.manage) en plus du pipeline — un rôle
-  // n'ayant que automation.manage voit alors "Requête visuelle", remplit le
-  // formulaire, et échoue à mi-course sur `createEmptyCollection`. Le
-  // pipeline DAG nu (option "pipeline" ci-dessous) ne crée rien via ce
-  // formulaire (navigation pure) et reste gaté sur automation.manage seul.
-  const canCreateVisualQuery = canCreatePipeline && canCreateDataset;
+  // Le privilège masque l'option Pipeline ; la capacité ETL coupée la verrouille
+  // (doctrine capabilities.ts : « un privilège manquant MASQUE, une capacité coupée VERROUILLE »).
+  const canCreatePipeline = privileges === undefined || privileges.includes("automation.manage");
   const hasAnyCreatableKind = canCreateApp || canCreateMap || canCreateDataset || canCreatePipeline;
 
   // Slug auto-suivi du titre tant que l'utilisateur ne l'a pas édité lui-même.
   useEffect(() => {
-    if (kind === "site" && !slugTouched) setSlug(slugify(title));
-  }, [title, kind, slugTouched]);
+    if (kind === "app" && appKind === "site" && !slugTouched) setSlug(slugify(title));
+  }, [title, kind, appKind, slugTouched]);
 
   // Si le kind actuellement sélectionné cesse d'être autorisé (profil
   // chargé après le montage, ou changé sous nos pieds), retombe sur le
@@ -106,39 +112,22 @@ export function NewItemButton() {
   useEffect(() => {
     if (privileges === undefined) return;
     const stillAllowed =
-      ((kind === "app" || kind === "dashboard" || kind === "site") && canCreateApp) ||
+      (kind === "app" && canCreateApp) ||
       (kind === "map" && canCreateMap) ||
       (kind === "dataset" && canCreateDataset) ||
-      (kind === "pipeline" && canCreatePipeline) ||
-      (kind === "visual-query" && canCreateVisualQuery);
+      (kind === "pipeline" && canCreatePipeline);
     if (stillAllowed) return;
-    // I3 (revue finale) : le repli visait "visual-query" dès que
-    // canCreatePipeline était vrai — mais cette option n'est plus rendue
-    // (ci-dessous) quand canCreateVisualQuery est faux (automation.manage
-    // seul, sans data.manage), ce qui aurait laissé le <select> contrôlé
-    // pointer vers une <option> absente (le piège même que ce commentaire de
-    // bloc décrit). "pipeline" reste rendu dans ce cas.
     const fallback: Kind | undefined = canCreateApp
       ? "app"
       : canCreateMap
         ? "map"
         : canCreateDataset
           ? "dataset"
-          : canCreateVisualQuery
-            ? "visual-query"
-            : canCreatePipeline
-              ? "pipeline"
-              : undefined;
+          : canCreatePipeline
+            ? "pipeline"
+            : undefined;
     if (fallback) setKind(fallback);
-  }, [
-    privileges,
-    kind,
-    canCreateApp,
-    canCreateMap,
-    canCreateDataset,
-    canCreatePipeline,
-    canCreateVisualQuery,
-  ]);
+  }, [privileges, kind, canCreateApp, canCreateMap, canCreateDataset, canCreatePipeline]);
 
   if (!hasAnyCreatableKind) return null;
 
@@ -146,7 +135,9 @@ export function NewItemButton() {
     setOpen(false);
     setTitle("");
     setKind("app");
-    setTemplateId("");
+    setAppChoice(`${BLANK_PREFIX}app`);
+    setWithSample(WITH_SAMPLE_DEFAULT);
+    setPipelineMode("graph");
     setBindings({});
     setSlug("");
     setSlugTouched(false);
@@ -156,24 +147,38 @@ export function NewItemButton() {
     create.reset();
     createMap.reset();
     createDataset.reset();
+    instantiate.reset();
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const clean = title.trim();
     if (!clean) return;
-    if (kind === "site" && !isValidSlug(slug)) return;
+    if (kind === "app" && appKind === "site" && !isValidSlug(slug)) return;
     if (kind === "dataset" && datasetSource === "collection" && !collectionId) return;
     if (kind === "dataset" && datasetSource === "arcgis" && !arcgisItemId) return;
     if (unboundSource) return;
     if (kind === "pipeline") {
+      if (!etlEnabled) return;
       close();
-      void navigate("/pipelines/new", { state: { title: clean } });
+      void navigate(pipelineMode === "visual" ? "/pipelines/new/visual" : "/pipelines/new", {
+        state: { title: clean },
+      });
       return;
     }
-    if (kind === "visual-query") {
-      close();
-      void navigate("/datasets/visual-query/new", { state: { title: clean } });
+    if (useSample) {
+      try {
+        const created = await instantiate.mutateAsync({
+          templateId,
+          title: clean,
+          withSample: true,
+          slug: appKind === "site" ? slug : undefined,
+        });
+        close();
+        void navigate(`/apps/${created.itemId}/edit`);
+      } catch {
+        // erreur affichée via instantiate.isError
+      }
       return;
     }
     try {
@@ -187,11 +192,11 @@ export function NewItemButton() {
                   : { title: clean, owner: username ?? "", source: "collection", collectionId },
               )
             : await create.mutateAsync({
-                kind,
+                kind: appKind,
                 title: clean,
                 owner: username ?? "",
                 templateId: templateId || undefined,
-                slug: kind === "site" ? slug : undefined,
+                slug: appKind === "site" ? slug : undefined,
                 bindings: templateSources.length > 0 ? bindings : undefined,
               });
       close();
@@ -207,7 +212,8 @@ export function NewItemButton() {
     }
   }
 
-  const busy = create.isPending || createMap.isPending || createDataset.isPending;
+  const busy =
+    create.isPending || createMap.isPending || createDataset.isPending || instantiate.isPending;
 
   // Fermer pendant une mutation en vol laisserait la chaîne async submit()
   // tourner en arrière-plan (elle appellerait quand même close()+navigate()
@@ -245,41 +251,79 @@ export function NewItemButton() {
               value={kind}
               onChange={(e) => {
                 setKind(e.target.value as Kind);
-                setTemplateId("");
+                setAppChoice(`${BLANK_PREFIX}app`);
               }}
             >
               {canCreateApp && <option value="app">{t("newItem.appOption")}</option>}
-              {canCreateApp && <option value="dashboard">{t("newItem.dashboardOption")}</option>}
               {canCreateMap && <option value="map">{t("newItem.mapOption")}</option>}
-              {canCreateApp && <option value="site">{t("newItem.siteOption")}</option>}
               {canCreateDataset && (
                 <option value="dataset">{t("newItem.datasetSharedOption")}</option>
               )}
-              {canCreateVisualQuery && (
-                <option value="visual-query">{t("newItem.datasetVisualQueryOption")}</option>
+              {canCreatePipeline && (
+                <option value="pipeline" disabled={!etlEnabled}>
+                  {etlEnabled
+                    ? t("newItem.pipelineOption")
+                    : `${t("newItem.pipelineOption")} — ${t("newItem.pipelineUnavailable")}`}
+                </option>
               )}
-              {canCreatePipeline && <option value="pipeline">{t("newItem.pipelineOption")}</option>}
             </select>
           </label>
-          {kind !== "map" && kind !== "dataset" && kind !== "pipeline" && (
-            <label className="flex flex-col gap-1 text-sm text-ink">
-              {t("newItem.templateLabel")}
-              <select
-                className="h-9 rounded-md border border-control bg-surface px-3 text-sm text-ink"
-                value={templateId}
-                onChange={(e) => {
-                  setTemplateId(e.target.value);
-                  setBindings({});
-                }}
-              >
-                <option value="">{t("newItem.emptyTemplateOption")}</option>
-                {TEMPLATES.filter((tpl) => tpl.kind === kind).map((tpl) => (
-                  <option key={tpl.id} value={tpl.id}>
-                    {tpl.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+          {kind === "app" && (
+            <>
+              <label className="flex flex-col gap-1 text-sm text-ink">
+                {t("newItem.templateLabel")}
+                <NativeSelect
+                  value={appChoice}
+                  onChange={(e) => {
+                    setAppChoice(e.target.value);
+                    setBindings({});
+                  }}
+                >
+                  <option value={`${BLANK_PREFIX}app`}>{t("newItem.blankApp")}</option>
+                  <option value={`${BLANK_PREFIX}dashboard`}>{t("newItem.blankDashboard")}</option>
+                  <option value={`${BLANK_PREFIX}site`}>{t("newItem.blankSite")}</option>
+                  <optgroup label={t("newItem.featuredGroup")}>
+                    {featuredTemplates().map((tpl) => (
+                      <option key={tpl.id} value={tpl.id}>
+                        {tpl.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label={t("newItem.otherTemplatesGroup")}>
+                    {TEMPLATES.filter((tpl) => !tpl.featured).map((tpl) => (
+                      <option key={tpl.id} value={tpl.id}>
+                        {tpl.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                </NativeSelect>
+              </label>
+              {isFeatured && (
+                <label className="flex items-center gap-2 text-sm text-ink">
+                  <input
+                    type="checkbox"
+                    checked={withSample}
+                    onChange={(e) => setWithSample(e.target.checked)}
+                  />
+                  {t("newItem.withSample")}
+                </label>
+              )}
+            </>
+          )}
+          {kind === "pipeline" && (
+            <fieldset className="flex flex-col gap-1 text-sm text-ink">
+              {(["graph", "visual"] as const).map((mode) => (
+                <label key={mode} className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="pipeline-mode"
+                    checked={pipelineMode === mode}
+                    onChange={() => setPipelineMode(mode)}
+                  />
+                  {t(mode === "graph" ? "newItem.pipelineModeGraph" : "newItem.pipelineModeVisual")}
+                </label>
+              ))}
+            </fieldset>
           )}
           {templateSources.map((source) => (
             <label key={source} className="flex flex-col gap-1 text-sm text-ink">
@@ -357,7 +401,7 @@ export function NewItemButton() {
             {t("visualQuery.titleLabel")}
             <Input value={title} onChange={(e) => setTitle(e.target.value)} />
           </label>
-          {kind === "site" && (
+          {kind === "app" && appKind === "site" && (
             <div className="flex flex-col gap-1 text-sm text-ink">
               <label className="flex flex-col gap-1">
                 {t("newItem.slugLabel")}
@@ -377,12 +421,13 @@ export function NewItemButton() {
               )}
             </div>
           )}
-          {(create.isError || createMap.isError || createDataset.isError) &&
+          {(create.isError || createMap.isError || createDataset.isError || instantiate.isError) &&
             (() => {
               // SP-B5 : une seule des trois mutations est en vol à la fois
               // (kind sélectionne la branche empruntée par submit()) — le
               // premier ?? non-undefined est donc toujours celle qui a échoué.
-              const activeError = create.error ?? createMap.error ?? createDataset.error;
+              const activeError =
+                create.error ?? createMap.error ?? createDataset.error ?? instantiate.error;
               return (
                 <p role="alert" className="text-sm text-danger">
                   {apiErrorMessage(activeError, t("newItem.createFailed"))}
@@ -399,7 +444,8 @@ export function NewItemButton() {
               disabled={
                 busy ||
                 unboundSource ||
-                (kind === "site" && !isValidSlug(slug)) ||
+                (kind === "app" && appKind === "site" && !isValidSlug(slug)) ||
+                (kind === "pipeline" && !etlEnabled) ||
                 (kind === "dataset" && datasetSource === "collection" && !collectionId) ||
                 (kind === "dataset" && datasetSource === "arcgis" && !arcgisItemId)
               }

@@ -8,7 +8,7 @@ from app.configs.widget_props import WIDGET_PROPS, widget_props_errors
 from app.configs.widget_registry import BUILTIN_WIDGET_TYPES
 
 ROOT = Path(__file__).resolve().parents[2]
-UNSCHEMATIZED = {"map"}  # D13 : schéma posé par le couloir v0.5-F
+UNSCHEMATIZED: set[str] = set()
 
 
 def _app(items: list[dict]) -> BuilderConfig:
@@ -105,6 +105,8 @@ def test_every_scalar_prop_accepts_an_expression_binding() -> None:
     # Le BindingEditor propose la liaison sur toute prop scalaire (REV-183) : le schéma doit suivre.
     from typing import get_args
 
+    # D13 : `map.mapItemId` refuse volontairement toute liaison (cf. MapWidgetProps).
+    no_binding = {("map", "mapItemId")}
     checked = 0
     for widget, model in WIDGET_PROPS.items():
         for name, field in model.model_fields.items():
@@ -113,6 +115,8 @@ def test_every_scalar_prop_accepts_an_expression_binding() -> None:
             if not any(m in (str, bool, int, float) for m in members):
                 continue
             key = field.alias or name
+            if (widget, key) in no_binding:
+                continue
             node = {"id": "w", "widget": widget, "props": {key: {"$expr": "vars.x"}}}
             assert widget_props_errors(node) == [], f"{widget}.{key} refuse une liaison"
             checked += 1
@@ -140,3 +144,10 @@ def test_time_player_bounds_apply_when_nested_and_skip_bindings() -> None:
 
     assert any("stepDays" in e for e in document_errors(cfg({"stepDays": 99999})))
     assert document_errors(cfg({"stepDays": {"$expr": "vars.s"}})) == []
+
+
+def test_map_item_id_refuses_an_expression_binding() -> None:
+    errs = widget_props_errors(
+        {"id": "m", "widget": "map", "props": {"mapItemId": {"$expr": "vars.x"}}}
+    )
+    assert errs and "mapItemId" in errs[0]

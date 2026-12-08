@@ -24,8 +24,11 @@ from app.errors import ApiError
 from app.pipelines.ops.contracts import (
     BINARY_OPS,
     OP_PARAMS,
+    REMOVED_OPS,
     blocked_experimental_ops,
     experimental_refusal,
+    removed_ops,
+    removed_refusal,
 )
 from app.secrets import repository as secrets_repo
 from app.sharing.authorization import can
@@ -126,6 +129,8 @@ register_secret_usage_checker(_secret_usable)
 
 
 def _validate_node(session: Session, node: PipelineNode, edges: list, user: User) -> None:
+    if removed := removed_ops([node.op]):
+        raise ApiError(422, ErrorCode.REMOVED_OP, removed_refusal(removed))
     if blocked := blocked_experimental_ops([node.op]):
         raise ApiError(422, ErrorCode.EXPERIMENTAL_OP_DISABLED, experimental_refusal(blocked))
     params = _validate_params(node)
@@ -176,5 +181,7 @@ def _validate_node(session: Session, node: PipelineNode, edges: list, user: User
         _require_readable_collection(session, user=user, collection_id=collection_id)
 
 
-for _op in OP_PARAMS:
+# Les op supprimées (DATA-08) passent aussi par _validate_node : refus nommant le remplacement
+# plutôt que le générique « unknown op ».
+for _op in (*OP_PARAMS, *REMOVED_OPS):
     register_pipeline_node_validator(_op, _validate_node)

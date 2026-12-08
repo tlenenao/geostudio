@@ -27,6 +27,11 @@ section for service URLs and how to verify the real `oidc` auth mode.
 
 ## Running the tests
 
+Quick path: `make setup` once, `make test-db` (PostGIS on port 5433), then `make test` runs only the
+tests of the modules you changed (`make test-core MOD=items`, `make test-shell` for the rest). The
+full suites below are what CI runs; you do not need them locally. A ready-made dev container is in
+`.devcontainer/`.
+
 **Shell** (`shell/`, React/TypeScript):
 
 ```bash
@@ -71,6 +76,15 @@ chore(api): regenerate openapi.json / core-schema.d.ts after Task 1
 
 Common `type`s: `feat`, `fix`, `test`, `docs`, `chore`, `refactor`. Common
 `scope`s: `shell`, `core`, `e2e`, `api`.
+
+## Developer Certificate of Origin
+
+Every commit in an external pull request must be signed off (DCO 1.1, <https://developercertificate.org>):
+
+    git commit -s -m "feat(shell): …"
+
+This adds `Signed-off-by: Your Name <you@example.org>`, certifying you wrote the change or have the right
+to submit it under Apache-2.0. The `dco` CI check enforces it. See [GOVERNANCE.md](GOVERNANCE.md).
 
 ## Pull request process
 

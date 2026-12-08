@@ -1,6 +1,7 @@
 {
   "shellOnly": {
     "ItemClient": "interface du sas, pas un DTO",
+    "ResourceTypeFilter": "valeur d'un paramètre de requête (type de GET /items, « apps » = app+dashboard+site)",
     "RenderMode": "mode de rendu d'AppRenderer (edit/preview/runtime)",
     "DataSourceState": "état React d'une source dans DataContext",
     "ListItemsParams": "paramètres de requête de GET /items, pas un corps",

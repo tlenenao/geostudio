@@ -69,19 +69,20 @@ def test_route_prefix_cuts_at_the_first_parameter(route, expected):
 
 
 def test_bookmarks_has_an_inbound_link():
-    """GAP-80, fermé par le plan `2026-09-24-vague-a-bloquants-decouvrabilite.md`
-    (commit `de52497f`) : `CatalogPage.tsx` porte désormais un `<Link
-    to="/bookmarks">` réel quand le catalogue est sur le type `bookmark`."""
-    inbound = collect_shell_inbound(REPO, declared_shell_routes(REPO))
-    assert "shell/src/pages/CatalogPage.tsx" in inbound["/bookmarks"]
+    """GAP-80 (`de52497f`), repris par le couloir v0.5-F : les vues enregistrées sont l'onglet
+    « Vues » du catalogue (`/?tab=views`, lien réel de `CatalogTabs.tsx`) ; `/bookmarks` n'est
+    plus qu'une redirection vers cet onglet."""
+    tabs = (REPO / "shell/src/pages/catalog/CatalogTabs.tsx").read_text()
+    routes = (REPO / "shell/src/shell/routes.tsx").read_text()
+    assert '"/?tab=views"' in tabs
+    assert 'path="/bookmarks" element={<Navigate to="/?tab=views"' in routes
 
 
 def test_sql_lab_has_an_inbound_link():
-    """Même classe que GAP-80, fermée par le même plan (commit `de52497f`) :
-    `CatalogPage.tsx` porte désormais un `<Link to="/analytics/sql">` réel,
-    affiché quand l'utilisateur porte `analytics.sql_lab.access`."""
+    """Même classe que GAP-80 : depuis le couloir v0.5-F, SQL Lab est atteint par l'espace
+    Données (`DataPage.tsx`, lien réel vers `/analytics/sql`)."""
     inbound = collect_shell_inbound(REPO, declared_shell_routes(REPO))
-    assert "shell/src/pages/CatalogPage.tsx" in inbound["/analytics/sql"]
+    assert "shell/src/pages/DataPage.tsx" in inbound["/analytics/sql"]
 
 
 def test_admin_collections_has_an_inbound_link():

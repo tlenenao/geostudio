@@ -17,3 +17,5 @@ Source : plan `docs/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md` (
 ## Conséquences
 
 Formes d'API de plusieurs connecteurs (Trello, Service Bus, Kinesis, MCP, Dropbox/Box/Graph…) testées contre des doubles, jamais contre les vrais services. ARC-31 (hors ligne) et ARC-35 (temps réel) restent ouverts (ADR 0023/0026 réservés).
+
+Révisé le 2026-12-06 (v0.6, DATA-08) : Trello, Service Bus, Kinesis, MCP, Dropbox/Box/Graph supprimés faute de rejeu.

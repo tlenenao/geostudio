@@ -17,6 +17,9 @@ export type ResourceType =
   | "terrain3d"
   | "raster";
 
+// "apps" = app + dashboard + site (UX-09), résolu en liste de kinds par listItems.
+export type ResourceTypeFilter = ResourceType | "apps";
+
 export type RasterInfo = {
   itemId: string;
   srid: number;
@@ -184,6 +187,26 @@ export type SavedSqlQuery = {
   sql: string;
   createdAt: string;
   updatedAt: string;
+};
+
+// v0.5-F (UX-05) : parcours de démarrage, routes app.starter du cœur.
+export type SampleInfo = {
+  id: string;
+  title: string;
+  description: string;
+  geometryType: string;
+  featureCount: number;
+  loaded: boolean;
+};
+export type LoadedSample = { sampleId: string; collectionId: string; mapItemId: string | null };
+export type CreatedItemRef = { itemId: string; kind: ResourceType };
+export type PropagationReport = {
+  shared: { type: "item" | "collection"; id: string; title: string }[];
+  skipped: {
+    type: "item" | "collection";
+    id: string;
+    reason: "not_shareable" | "publish_rights_required" | "not_found";
+  }[];
 };
 
 export type NotificationSummary = {
@@ -372,7 +395,10 @@ export type CopilotSurface =
   | "visible_when"
   | "computed_column"
   | "action_condition"
-  | "binding";
+  | "binding"
+  | "create"
+  | "map_editor"
+  | "reader";
 
 // REV-102 : un résultat de GET /v1/geocode.
 export type GeocodeResult = { label: string; lon: number; lat: number };
@@ -437,7 +463,7 @@ export type ItemSort =
 
 export type ListItemsParams = {
   q?: string;
-  type?: ResourceType;
+  type?: ResourceTypeFilter;
   page?: number;
   pageSize?: number;
   scope?: ItemScope;
@@ -881,7 +907,7 @@ export interface ItemClient {
   // Lecture anonyme d'un item publié (GET /public/items/{id}, AUD-075).
   getPublicItem(pk: string): Promise<Item>;
   listPublicItems(params?: {
-    type?: ResourceType;
+    type?: ResourceTypeFilter;
     tag?: string;
     page?: number;
     pageSize?: number;
@@ -1284,6 +1310,15 @@ export interface ItemClient {
   createSavedSqlQuery(body: { name: string; sql: string }): Promise<SavedSqlQuery>;
   updateSavedSqlQuery(id: string, body: { name: string; sql: string }): Promise<SavedSqlQuery>;
   deleteSavedSqlQuery(id: string): Promise<void>;
+  // v0.5-F : parcours de démarrage (jeux d'exemple, gabarits avec données, dérivation, partage).
+  listSamples(): Promise<SampleInfo[]>;
+  loadSample(sampleId: string): Promise<LoadedSample>;
+  instantiateTemplate(
+    templateId: string,
+    body: { title: string; withSample: boolean; slug?: string },
+  ): Promise<CreatedItemRef>;
+  deriveDashboard(mapPk: string, body: { title?: string }): Promise<CreatedItemRef>;
+  propagateSharing(pk: string, preview?: Sharing): Promise<PropagationReport>;
   // ARC-26/30 : `entityId` = fiche d'une entité, `atlas` = une page par entité.
   createExport(
     itemId: string,
@@ -1426,17 +1461,6 @@ export type SecretPayload =
     }
   | { kind: "azure_blob_credentials"; accountName: string; accountKey: string; bucketUrl: string }
   | { kind: "gcs_credentials"; serviceAccountInfo: Record<string, unknown>; bucketUrl: string }
-  // Voie R FME : jeton OAuth2 obtenu/renouvelé à l'exécution (client_credentials ou refresh_token).
-  | {
-      kind: "oauth2_client";
-      grantType: "client_credentials" | "refresh_token";
-      tokenUrl: string;
-      clientId: string;
-      clientSecret: string;
-      refreshToken?: string;
-      scope?: string;
-      baseUrl?: string;
-    }
   | { kind: "mongodb_uri"; uri: string };
 
 export type RenderMode = "edit" | "preview" | "runtime";
@@ -1937,6 +1961,8 @@ export type PipelineOpEntry = {
   acceptsSecondaryInput?: boolean;
   /** Lot 9 : op jamais rejouée sur service réel (présente seulement flag allumé). */
   experimental?: boolean;
+  /** v0.6 : op de la palette « Essentiels ». */
+  essential?: boolean;
 };
 
 export type PipelineOpsCatalog = Record<string, PipelineOpEntry>;

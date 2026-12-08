@@ -8,6 +8,8 @@ import { t, type MessageKey } from "../i18n";
 // avant la route publique `/apps/:pk/:pageId?`).
 const ROUTE_TITLES: [path: string, key: MessageKey][] = [
   ["/", "docTitle.catalog"],
+  ["/data", "docTitle.data"],
+  ["/create", "docTitle.create"],
   ["/items/:pk", "docTitle.item"],
   ["/bookmarks", "docTitle.bookmarks"],
   ["/maps/:pk", "docTitle.map"],
@@ -15,8 +17,8 @@ const ROUTE_TITLES: [path: string, key: MessageKey][] = [
   ["/datasets/:pk/edit", "docTitle.datasetEdit"],
   ["/pipelines/new", "docTitle.pipelineNew"],
   ["/pipelines/:pk/edit", "docTitle.pipelineEdit"],
-  ["/datasets/visual-query/new", "docTitle.visualQueryNew"],
-  ["/datasets/visual-query/:pipelinePk/edit", "docTitle.visualQueryEdit"],
+  ["/pipelines/new/visual", "docTitle.visualQueryNew"],
+  ["/pipelines/:pipelinePk/visual", "docTitle.visualQueryEdit"],
   ["/reports", "docTitle.reports"],
   ["/reports/new", "docTitle.reportNew"],
   ["/reports/:pk/edit", "docTitle.reportEdit"],
@@ -30,7 +32,7 @@ const ROUTE_TITLES: [path: string, key: MessageKey][] = [
   ["/admin/infrastructure", "docTitle.adminInfrastructure"],
   ["/admin/copilot", "docTitle.adminCopilot"],
   ["/internal/kit-gallery", "docTitle.kitGallery"],
-  ["/tasks", "docTitle.tasks"],
+  ["/activity", "docTitle.activity"],
   ["/settings", "docTitle.settings"],
   ["/apps/:pk/:pageId?", "docTitle.app"],
   ["/embed/:token", "docTitle.embed"],
@@ -42,7 +44,16 @@ const ROUTE_TITLES: [path: string, key: MessageKey][] = [
   ["/public/datasets/:collectionId", "docTitle.publicDataset"],
 ];
 
-export function routeTitle(pathname: string): string {
+// L'Accueil à onglets (`/?tab=views|reports`) : le titre suit l'onglet actif.
+const HOME_TAB_TITLES: Record<string, MessageKey> = {
+  views: "docTitle.bookmarks",
+  reports: "docTitle.reports",
+};
+
+export function routeTitle(pathname: string, search = ""): string {
+  const tabKey =
+    pathname === "/" ? HOME_TAB_TITLES[new URLSearchParams(search).get("tab") ?? ""] : undefined;
+  if (tabKey) return t("docTitle.format", { view: t(tabKey) });
   const hit = ROUTE_TITLES.find(([path]) => matchPath({ path, end: true }, pathname));
   return hit ? t("docTitle.format", { view: t(hit[1]) }) : t("docTitle.appName");
 }
@@ -50,9 +61,9 @@ export function routeTitle(pathname: string): string {
 /** Pose `document.title` à chaque navigation. Les pages qui fixent leur propre
  * titre (`useDocumentMeta`, sites publics) s'exécutent après et l'emportent. */
 export function RouteTitle(): null {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   useEffect(() => {
-    document.title = routeTitle(pathname);
-  }, [pathname]);
+    document.title = routeTitle(pathname, search);
+  }, [pathname, search]);
   return null;
 }

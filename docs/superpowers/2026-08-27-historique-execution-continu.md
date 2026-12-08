@@ -8695,3 +8695,69 @@ shell nouvelle. Variables nouvelles : `PG_APP_PASSWORD`, `PG_MIGRATOR_PASSWORD`,
   session ouverte pendant la synchro, DML du runtime sur `alembic_version`, CDC sur toutes les tables
   de plateforme, secret de synchro regénéré, mineurs groupés). Ligne `### Livré` de `CLAUDE.md` et
   bilan de fonctionnalités laissés au contrôleur.
+
+## Couloir G (v0.5) shell rapide et typé — clos 2026-12-07 (fusion `7f411b12`)
+
+- **Livré** (18 tâches, SHELL-01/02/03/04/06/08/09 partiel/10/12/13, UX-14, UX-18, `t03-006`) : deck.gl et
+  3D Tiles en chunks à la demande, budgets par chunk (`.bundle-chunk-budgets.json`), préchargement au
+  survol, `placeholderData` + `memo(WidgetHost)`, repli `unsupported()` unique, schéma JSON des props de
+  widget (`x-widgetProps`) avec refus des types erronés en 422, `ui/{button,card,input}` supprimés,
+  exemples SDK hors bundle de prod, plages prédéfinies du filtre de période, page `/accessibilite`,
+  cliquet de parité DTO↔OpenAPI. Bundle initial 607,4 Ko (seuil 640).
+- **Revue finale** : 1 Critical (C1 : seuls certains champs scalaires acceptaient une liaison `$expr`
+  alors que `BindingEditor` les proposait tous -> `BStr`/`BBool` partout, test par introspection de
+  `model_fields`, falsifié) + 2 Important (I1 « Délier » écrivait `""` au lieu de restaurer le défaut ;
+  I2 clé de cache des données réduite à l'id de source -> deux couches de même id partageaient le cache).
+  Tous corrigés (`f8bfd729`, `444d62bf`, `4b5e5c6f`) ; défauts de croisement, invisibles en revue par tâche
+  (piège n°4).
+- **Minors au backlog** : REV-467 (cliquet de coercions limité à `widgets/`, regex `check-dto-parity` trop
+  large, repli `unsupported()` de `DesktopItemClient`, lien RGAA absent de `/sites`/`/embed`/`/collect`) ;
+  REV-464 (100 types hors parité) ; REV-466 (audit RGAA manuel, action du propriétaire).
+- **Fusion** : OpenAPI + types TS : diff vide ; aucune surface nouvelle à inventorier ; aucune migration.
+
+## Couloir J (v0.6) op graduées, banc agentique, docs — 2026-12-08
+
+- **Périmètre** : 20 tâches (base `48062329`, branche `v1/bench`), plan
+  `docs/superpowers/plans/2026-12-06-v06-j-op-banc-docs.md`. Aucune migration, aucune route ni surface
+  nouvelle (OpenAPI et types TS régénérés : diff vide).
+- **Op** : 11 op retirées du registre (150 → 139 ; `REMOVED_OPS` refuse 16 op dont 5 déjà supprimées en v0.3 ; 16 op graduées ; 108 exposées par défaut) (`REMOVED_OPS`, refus 422 `removed_op` à l'écriture REST/MCP,
+  `PipelineRuntimeError` dans `_prepare` à l'exécution, lecture inchangée), kinds de secret retirés
+  masqués au shell et refusés à la création ; `reader.connector.blob` restreint à `s3://` ; socle
+  `core/tests/realservice/` (conteneurs réels, saute en local, échoue en CI via `CORE_REQUIRE_REAL_SERVICES`)
+  et workflow `connectors-real` (familles geo, sql, ogc, nosql-mq, mail-ftp + `core-s3-real`) ;
+  `EXPERIMENTAL_OPS == frozenset()` (mécanisme conservé, hors contrat). Catalogue : 139 op brutes (108 exposées),
+  18 essentielles (palette). Un bug de production trouvé par le rejeu réel : lecture raster S3 (rasterio).
+- **Sécurité (revues de tâche)** : exemption SMTP locale = SSRF en production (T8, fermée en T9) ; exception
+  d'egress privée du fournisseur vLLM sans port ni borne au fournisseur d'instance (T11, fermée en T12) ;
+  exemption `[bot]` contournable dans `check-dco.sh` (T18, fermée en T19).
+- **Banc agentique** : 40 tâches MCP, rejeu scripté à 100 % en CI, mode réel (`agentic-bench.yml`) jamais
+  mesuré (REV-484) ; revue T12 : le banc ignorait `is_error`, `TRUNCATE`/`DROP` sans garde de nom de base,
+  corrigés en T13. Signal couloir H : aucun outil MCP de suppression, pages implicites non exposées par
+  `get_app_config`.
+- **Docs** : références générées (`gen_reference_docs.py --check`), site MkDocs `--strict` (FR/EN, `docs/securite/`
+  exclu), README/démarrage/déploiement/montée en EN, GOVERNANCE/SUPPORT bilingues, DCO, `make test`,
+  dev container ; revues T19 : 3 Important (base `origin/dev` absente = faux vert, `make test-core MOD=zzz`
+  lançait toute la suite, sonde `pg_isready` sur socket Unix) corrigés en clôture.
+- **Clôture (T20)** : portes ruff/format/lint-imports/cliquet mypy (323 erreurs, aucune régression)/
+  `fme_coverage_cli --check`/`gen_reference_docs --check`/actionlint/shellcheck/`scripts/docs/build.sh` vertes ;
+  501 tests passés, 24 sautés (tests réels sans service) ; vitest palette 16/16, E2E palette et badge 3/3.
+  shellcheck : SC2337 corrigé dans `check-dco.sh`.
+- **Reliquats** : REV-476 à REV-489 (numérotation à partir de 476 ; collision possible avec les couloirs
+  G/F à la fusion, renuméroter alors). Actions Tanguy : mesure réelle du banc (secrets `BENCH_*`, vLLM),
+  GitHub Pages, check `dco` requis. Ligne `### Livré` de `CLAUDE.md` posée ; bilan de fonctionnalités et
+  inventaire inchangés (aucune surface nouvelle).
+
+## Couloir F (v0.5) parcours et navigation — clôture 2026-12-08
+
+Plan `docs/superpowers/plans/2026-12-06-v05-f-parcours-navigation.md`, 22 tâches (base `df5c9a53`, branche `v1/ux`, une revue par tâche, une revue finale T22). Migrations 0250 (`sample_datasets`) et 0251 (données D13).
+
+- **Livré** : quatre espaces de navigation (Accueil, Créer, Données, Administration ; « Activité » = entrée d'Administration, `/bookmarks`/`/reports`/`/tasks` redirigent) ; type visible « App » (app+dashboard+site, filtre multi-type aussi sur `/items/facets` et le catalogue public) ; module `core/app/starter/` (jeux d'exemple fictifs déterministes, 5 gabarits avec données, tableau de bord dérivé d'une carte, propagation du partage) ; D13 : widget carte sur item `map` (`props.mapItemId`, `core/app/configs/map_widgets.py`, portée invité, garde de suppression 409, export 3 modes, migration 0251) ; requête visuelle = mode du pipeline ; en-tête de la page d'app ; copilote visible (surfaces `create`/`map_editor`/`reader`, `reader` sans outil d'écriture, `create` par la confirmation HMAC) ; installeur demandant le fournisseur LLM (D7) ; spec V11 `wow-parcours.spec.ts` (8 clics via l'exemple, 8 via un gabarit, budget 15) et `journeys/j14/wow.spec.ts` (non rejouée).
+- **Décisions du contrôleur** : idempotence des jeux d'exemple **par utilisateur** (unique `tenant_id, sample_id, loaded_by`, la portée « par organisation » du brief étant incompatible avec la visibilité par propriétaire) ; **D13 partage strict** (décision Tanguy, 2026-12-07) : pas de lecture transitive via l'app référente, suggestions de partage et propagation additive ; le moteur d'analyse des dépendances est un couloir séparé (DEPS, REV-473).
+- **Défauts trouvés en revue** : slug non transmis à `instantiate` avec échantillon coché (T11) ; carte supprimée (`SET NULL`) rendant un gabarit vedette 422 à vie (T5/T6) ; garde de suppression bloquant l'app elle-même et des non-cartes, `mapItemId` non validé à l'écriture (T8) ; validation `mapItemId` bloquant un co-éditeur (T9) ; `tenant_id`/géométrie proposés comme champs du dashboard dérivé (T14) ; boucle de propagation sans savepoint (T15) ; titre de page identique sur les onglets de l'Accueil (a11y t01-004, cassé par T2) ; `url_host` d'`install.sh` gardant les crochets IPv6 alors que la garde d'egress compare `hostname` (T21).
+- **Clôture (T22)** : portes statiques vertes (ruff, format, lint-imports 2 contrats, mypy strict 61 fichiers, cliquet mypy 380 erreurs sans régression, tsc, eslint, prettier) ; OpenAPI et types TS : diff vide ; trouvé et corrigé : `a11yAuditCoverage.test.ts` rouge (deux routes de redirection `/datasets/visual-query/*` non exemptées, T12). Suivi de la revue T21 : second test du parcours par gabarit, propagation assertée (appel + rapport affiché), nettoyage de j14 limité à ce que le test a créé.
+- **Écarts assumés** (plan § Écarts) : jeu de démo réel français reporté ; filtre de période du dashboard dérivé remplacé par un `selectFilter` ; `create_item` MCP sans `withSample` ; downgrade 0251 adossé à `audit_log` (inopérant si la purge RGPD a effacé le payload) ; propagation additive seulement.
+- **Reliquats** : REV-468 à REV-475 (rejeu j06/j10/j14 sur stack OIDC réelle, copilote de carte champ non validé dans le même tour, undo séparé du remplissage de domaine, dérive `Literal` Python ↔ `CopilotSurface`, avertissement de partage sans `mapItemId`, moteur de dépendances D13, UX-08, Minors). Numérotation à reprendre à la fusion : le couloir G a pris REV-464 à REV-467.
+- **Suivi de la revue finale (2026-12-08)** : verdict « pas prêt » (1 Critical, 4 Important). C1 corrigé : un visiteur anonyme ne voyait plus aucune carte référencée (`mapItemId`) dans une app ou un site public, la migration 0251 ayant converti les widgets inline ; `GET /v1/configs/by-item` accepte désormais l'anonyme pour un item `kind=map` si `can(anonyme, "read")` l'autorise (carte publique ou publiée), sans lecture transitive via l'app (D13) ; E2E `public-map-widget.spec.ts` (mock dédié, sans le gestionnaire générique) ; le dialogue de publication propose les cartes référencées et leurs collections, `site` inclus (REV-472 fermée). I3 : **décision provisoire, à valider par Tanguy** — propagation du partage décochée par défaut, et nommant cartes et collections avant confirmation (consignée dans REV-474). I1 (compte des routes 284), I2 (parité DTO) et I4 (`MapWidgetProps`) dépendent du couloir G, absent de la branche : patchs à appliquer à la fusion ; partie locale de I2 faite (`Literal` dans `core/app/starter/schemas.py`). Minors : 5 messages du copilote de carte passés par l'i18n, sommaire du backlog et chemins de REV-469/470 corrigés.
+- **Re-revue finale (2026-12-08)** : C1 cœur jugé étanche, patchs de fusion exacts ; 2 Important shell corrigés. I-A : le dialogue de publication liste à part les dépendances non publiables (`permissions.publish` faux) ou illisibles, publie par `Promise.allSettled`, nomme chaque échec et ne publie pas l'élément si une dépendance a échoué ; une carte publique non publiée n'est plus annoncée invisible. I-B : `POST /v1/items/{id}/sharing/propagate?dryRun=true` (corps = partage proposé) exécute la même fonction puis annule la transaction : l'aperçu du formulaire de partage affiche le rapport exact (datasets et leurs collections compris) ; « rendus publics » seulement avec `items.publish`. Aucune route nouvelle (compte inchangé, 284 après fusion). REV-490 ouverte (limite de débit et `deprecated` des lectures anonymes de config).
+
+- **Fusion dans `dev` (2026-12-08, `6fda4dfc`)** : 13 fichiers en conflit (Static/Desktop gardent `partialItemClient` de G, 5 méthodes starter ajoutées à `ITEM_CLIENT_METHODS` ; OpenAPI/types régénérés ; i18n en union, puis 3 clés `sw.*`/`outbox.offlineBanner` rejouées en double par l'union retirées du domaine misc). Patchs de la revue appliqués : I1 (284 routes), I2 (`starterParity.types.ts`, `ResourceTypeFilter` en `shellOnly`), I4 (`MapWidgetProps`, `mapItemId` sans `$expr`, `map` retiré des deux `UNSCHEMATIZED`, exception documentée dans le test « toute prop scalaire accepte une liaison »). REV-487 fermée (`INSTALL_LLM_PROVIDER=vllm`). Défauts de croisement trouvés par les portes et corrigés : charge initiale 628,6 Ko > marge de 5 % (onglets du catalogue et APP_KINDS tiraient le domaine i18n misc, cloche paresseuse, hooks starter hors du barrel → 607,5 Ko) ; cliquets de G (`rawControlGuard` NewItemButton/ShareForm, baseline de coercition de `mapWidget`) ; échantillon de la déclaration d'accessibilité pointant des routes devenues redirections ; en-tête de `PipelineBuilderPage` débordant à 390/900 px (sélecteur de mode de UX) ; specs `sites-portal-*` sans le dialogue de publication imposé aux sites ; specs d'import en course avec le bouton du panneau de démarrage ; `sample_datasets` sans décision dans l'empreinte de montée ; tests de liens entrants `/bookmarks`/SQL Lab périmés par la navigation de UX. Bilan : gardes déléguées du parcours de démarrage déclarées, anciennes URLs de la requête visuelle sorties dans une entrée basse (351 fonctionnalités, médiane 98,7).

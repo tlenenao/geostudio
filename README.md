@@ -1,5 +1,7 @@
 # GeoStudio
 
+[English](README.en.md)
+
 **Plateforme d'applications géospatiales open-source** : cataloguer des
 données, cartographier, construire des apps/dashboards/sites **sans code**,
 et automatiser leur mise à jour — avec un cœur pensé pour être piloté par un
@@ -169,9 +171,7 @@ privilèges, la CI (lint, types, tests, couverture, E2E, scan de
 vulnérabilités) et la release taguée. Ces surfaces ont chacune une suite de
 tests qui les couvre et sont vérifiées à chaque évolution du dépôt.
 
-**Ce qui ne l'est pas encore** : certaines opérations de pipeline parlant à un service
-tiers n'ont jamais été rejouées en réel (elles sont *expérimentales*, masquées par
-défaut) ; la signature des images n'a pas encore été vérifiée sur une release réelle ;
+**Ce qui ne l'est pas encore** : la signature des images n'a pas encore été vérifiée sur une release réelle ;
 des rejeux sur stack réelle restent à faire. La Content-Security-Policy est bloquante
 par défaut en production. Ce dépôt documente ces manques plutôt que de les taire — voir
 le [bilan de fonctionnalités](docs/revue/bilan-fonctionnalites.md) et
@@ -195,6 +195,11 @@ n'y a pas d'équipe ni de support commercial derrière ce dépôt aujourd'hui.
 | [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | Code de conduite du projet |
 | [`CHANGELOG.md`](CHANGELOG.md) | Historique des versions |
 | [`CLAUDE.md`](CLAUDE.md) | Guide de travail pour les sessions de développement (Claude) |
+
+## Gouvernance
+
+Un mainteneur, des agents IA sous garde-fous publics, PR humaines bienvenues avec DCO : voir
+[GOVERNANCE.md](GOVERNANCE.md) et [SUPPORT.md](SUPPORT.md).
 
 ## Licence
 

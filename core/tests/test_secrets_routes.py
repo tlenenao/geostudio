@@ -491,7 +491,7 @@ def test_rev273e_post_smtp_without_tls_remote_is_422_and_does_not_echo_password(
 
 
 def test_deprecated_warehouse_kind_is_refused_at_creation_but_stays_readable(env):
-    """CORE-07 : snowflake/bigquery/databricks_dsn retirés ; un secret déjà stocké reste lisible."""
+    """DATA-08 : snowflake/bigquery/databricks_dsn retirés ; un secret déjà stocké reste lisible."""
     from app.secrets import crypto
     from app.secrets import repository as repo
 
@@ -500,7 +500,7 @@ def test_deprecated_warehouse_kind_is_refused_at_creation_but_stays_readable(env
     body = {"name": "wh", "payload": {"kind": "snowflake_dsn", "dsn": "snowflake://u:p@acct/db"}}
     r = client.post("/v1/secrets", json=body)
     assert r.status_code == 422
-    assert r.json()["code"] == "secret_kind_deprecated"
+    assert r.json()["code"] == "retired_secret_kind"
 
     ct, nonce = crypto.encrypt(body["payload"])
     with Session() as s:
@@ -519,3 +519,24 @@ def test_deprecated_warehouse_kind_is_refused_at_creation_but_stays_readable(env
     with Session() as s:
         payload = repo.get_secret_payload(s, tenant_id=admin.tenant_id, name="old-wh", user=admin)
     assert payload is not None and payload.kind == "snowflake_dsn"
+
+
+def test_creating_a_secret_of_a_retired_kind_is_refused(env):
+    """DATA-08 : oauth2_client n'a plus d'op consommatrice, la création est refusée."""
+    app, client, _Session, admin, _regular = env
+    _as(app, admin)
+    r = client.post(
+        "/v1/secrets",
+        json={
+            "name": "old",
+            "payload": {
+                "kind": "oauth2_client",
+                "tokenUrl": "https://x.example/t",
+                "clientId": "a",
+                "clientSecret": "b",
+            },
+        },
+    )
+    assert r.status_code == 422
+    assert r.json()["code"] == "retired_secret_kind"
+    assert "oauth2_client" in r.text

@@ -317,3 +317,17 @@ def test_save_app_config_requires_expected_version(app_client):
             app_client, "save_app_config", {"itemId": item_id, "config": _config_body()}
         )
     assert "expectedVersion" in error_text
+
+
+def test_save_app_config_rejects_map_item_id_that_is_not_a_map(app_client):
+    # Suivi revue T8 : jumelle MCP de PUT /configs (référence de carte validée à l'écriture).
+    item_id, _ = _seed_config(app_client, owner_id=app_client.mock_user.id)
+    body = _config_body()
+    body["layout"]["items"][0]["props"] = {"mapItemId": item_id}
+
+    with app_client:
+        error_text = call_tool_expecting_error(
+            app_client, "save_app_config", {"itemId": item_id, "config": body, "expectedVersion": 1}
+        )
+
+    assert "mapItemId" in error_text

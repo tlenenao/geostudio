@@ -44,7 +44,9 @@ export const fr = {
   "docTitle.adminInfrastructure": "Infrastructure",
   "docTitle.adminCopilot": "IA et consommation",
   "docTitle.kitGallery": "Galerie du kit",
-  "docTitle.tasks": "Tâches",
+  "docTitle.activity": "Activité",
+  "docTitle.data": "Données",
+  "docTitle.create": "Créer",
   "docTitle.settings": "Paramètres",
   "docTitle.app": "Application",
   "docTitle.embed": "Contenu intégré",
@@ -55,11 +57,10 @@ export const fr = {
 
   // Domaines
   "domain.catalog": "Catalogue",
-  "domain.maps": "Cartes",
+  "domain.home": "Accueil",
+  "domain.create": "Créer",
+  "domain.admin": "Administration",
   "domain.data": "Données",
-  "domain.apps": "Apps & sites",
-  "domain.automation": "Automatisation",
-  "domain.analytics": "Analytique",
   "domain.tasks": "Tâches",
   "domain.settings": "Paramètres",
   "domainBar.label": "Domaines",
@@ -246,6 +247,8 @@ export const fr = {
   // routes.tsx — messages d'accès refusé (RequirePrivilege) et d'échec
   // d'ouverture d'item (distinct de locked.* : garde de route entière, pas
   // une action sur un item déjà ouvert)
+  "routes.dataOnly": "Réservé aux comptes qui consultent les données.",
+  "routes.createOnly": "Réservé aux comptes qui créent des cartes ou des apps.",
   "routes.analystOnly": "Accès réservé aux analystes.",
   "routes.automationOnly": "Accès réservé à l'automatisation (privilège automation.manage requis).",
   "routes.visualQueryOnly":
@@ -326,4 +329,9 @@ export const fr = {
   "outboxPill.many": "{count} saisies à envoyer",
   "outboxPill.conflictOne": "{count} saisie à corriger",
   "outboxPill.conflictMany": "{count} saisies à corriger",
+  // Onglets du catalogue (chargés avec la page d'accueil : hors du domaine misc).
+  "catalogTabs.label": "Sections du catalogue",
+  "catalogTabs.all": "Tout",
+  "catalogTabs.views": "Vues",
+  "catalogTabs.reports": "Rapports",
 } as const;

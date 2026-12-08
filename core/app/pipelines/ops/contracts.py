@@ -277,7 +277,7 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
         params_schema=ReaderConnectorBlobParams,
         # Écart au brief de Task 15 (même écart, même rationale que Task
         # 12/13/14) : aucun des 6 autres readers déjà livrés
-        # (rest/postgres/snowflake/bigquery/mssql/oracle) ne pose
+        # (rest/postgres/mssql/oracle) ne pose
         # `engine`/`engine_license` sur son OperationContract — ces deux
         # champs ne sont utilisés que par les transforms DuckDB dans ce
         # registre (vérifié par grep sur ce module, aucune autre occurrence
@@ -711,37 +711,32 @@ def _aggregate(
 # elles sont masquées du catalogue et refusées à l'écriture et à l'exécution.
 EXPERIMENTAL_OPS: frozenset[str] = frozenset(
     {
-        # messagerie et notifications (doubles uniquement)
-        "writer.email",
-        "writer.trello",
-        "writer.servicebus",
-        "writer.azurequeue",
-        "reader.azurequeue",
-        "writer.sns",
-        "writer.kinesis",
-        "reader.kinesis",
-        "writer.rabbitmq",
-        "transform.mcpCall",
-        # fichiers cloud / portails / FTP
-        "reader.cloudfile",
-        "reader.arcgisonline",
-        "reader.ftp",
-        "writer.ftp",
-        "reader.connector.googlesheets",
-        # entrepôts et bases externes
-        "reader.connector.mssql",
-        "reader.connector.oracle",
-        "reader.connector.blob",
-        "reader.mongodb",
-        # services géospatiaux tiers (OGC, STAC, tuiles, routage, géocodage)
-        "reader.wms",
-        "reader.wcs",
+        # messagerie, FTP, OGC (WMS/WCS/WFS, imageFetch, webMapTiler) : tous gradués (DATA-08)
+    }
+)
+
+# Palette « Essentiels » du builder (v0.6) : ce qui couvre « fichier → carte/tableau de bord »
+# sans ouvrir les 139 op. Servi par ops_catalog() (clé `essential`) au shell et aux agents MCP.
+ESSENTIAL_OPS: frozenset[str] = frozenset(
+    {
+        "reader.collection",
+        "reader.connector.rest",
+        "reader.connector.postgres",
         "reader.wfs",
-        "transform.imageFetch",
-        "transform.webMapTiler",
+        "transform.filter",
+        "transform.select",
+        "transform.derive",
+        "transform.join",
+        "transform.spatialJoin",
+        "transform.aggregate",
+        "transform.sort",
+        "transform.buffer",
+        "transform.reproject",
+        "transform.validateGeometry",
         "transform.geocode",
-        "transform.isochrone",
-        "transform.route",
+        "writer.collection",
+        "writer.export",
+        "writer.email",
     }
 )
 
@@ -817,11 +812,6 @@ ORDER_NEEDING_OPS: frozenset[str] = frozenset(
         "writer.connector.postgres.update",
         "writer.connector.postgres.delete",
         "writer.email",
-        "writer.trello",
-        "writer.servicebus",
-        "writer.azurequeue",
-        "writer.sns",
-        "writer.kinesis",
         "writer.rabbitmq",
     }
 )
@@ -897,12 +887,51 @@ def experimental_refusal(blocked: list[str]) -> str:
     )
 
 
+# DATA-08 (v0.6) : op supprimées faute de rejeu possible contre le vrai service. Une config
+# stockée qui en contient une reste lisible, mais est refusée à l'écriture et à l'exécution
+# avec ce remplacement conseillé (docs/revue/2026-10-16-ops-experimentales.md).
+REMOVED_OPS: dict[str, str] = {
+    "writer.slack": "transform.httpCall vers un webhook entrant, ou writer.email",
+    "writer.trello": "transform.httpCall vers l'API REST du service",
+    "writer.sns": "transform.httpCall, ou writer.rabbitmq",
+    "writer.kinesis": "writer.rabbitmq",
+    "reader.kinesis": "reader.connector.rest",
+    "writer.servicebus": "writer.rabbitmq",
+    "writer.azurequeue": "writer.rabbitmq",
+    "reader.azurequeue": "reader.connector.rest",
+    "reader.cloudfile": "reader.ftp, ou reader.connector.blob (s3://)",
+    "transform.mcpCall": "transform.httpCall",
+    "reader.arcgisonline": "reader.wfs, ou le moissonnage ArcGIS (app.harvest)",
+    "reader.connector.googlesheets": "reader.connector.rest (export CSV publié)",
+    "reader.ckan": "le moissonnage CKAN (app.harvest), ou reader.connector.rest",
+    "reader.connector.snowflake": (
+        "reader.connector.postgres (entrepôt compatible), "
+        "ou un export Parquet vers s3:// lu par reader.connector.blob"
+    ),
+    "reader.connector.bigquery": "un export Parquet vers s3:// lu par reader.connector.blob",
+    "reader.connector.databricks": "un export Parquet vers s3:// lu par reader.connector.blob",
+}
+
+
+def removed_ops(ops: Iterable[str]) -> list[str]:
+    """Op supprimées parmi `ops`, triées."""
+    return sorted({op for op in ops if op in REMOVED_OPS})
+
+
+def removed_refusal(removed: list[str]) -> str:
+    hints = " ; ".join(f"{op} → {REMOVED_OPS[op]}" for op in removed)
+    return (
+        f"Opération supprimée en v0.6 (jamais rejouable contre le vrai service) : "
+        f"{', '.join(removed)}. Remplacement : {hints}."
+    )
+
+
 # CORE-07 : pilotes absents de l'image par défaut, apportés par l'extra `connectors`
 # (image construite avec `--build-arg CORE_EXTRAS=connectors`, ou `uv sync`).
 OPTIONAL_DRIVERS: dict[str, tuple[str, ...]] = {
     "reader.connector.mssql": ("pymssql",),
     "reader.connector.oracle": ("oracledb",),
-    "reader.connector.blob": ("s3fs", "adlfs", "gcsfs", "aiohttp"),
+    "reader.connector.blob": ("s3fs", "aiohttp"),
     "reader.mongodb": ("pymongo",),
     "writer.rabbitmq": ("pika",),
 }
@@ -944,5 +973,6 @@ def ops_catalog() -> dict[str, dict]:
             "paramsSchema": schema,
             "acceptsSecondaryInput": op in BINARY_OPS,
             "experimental": contract.experimental,
+            "essential": op in ESSENTIAL_OPS,
         }
     return catalog

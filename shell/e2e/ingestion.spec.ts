@@ -81,7 +81,7 @@ test("importer un GeoJSON crée une carte accessible sans intervention manuelle"
   await mockIngestionFlow(page);
   await page.goto("/");
 
-  await page.getByRole("button", { name: "Importer un fichier" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Importer un fichier" }).click();
   await page.getByLabel("Fichier à importer").setInputFiles({
     name: "villes.geojson",
     mimeType: "application/geo+json",
@@ -114,7 +114,7 @@ test("un job en erreur affiche le message et permet de recommencer", async ({ pa
   });
   await page.goto("/");
 
-  await page.getByRole("button", { name: "Importer un fichier" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Importer un fichier" }).click();
   await page.getByLabel("Fichier à importer").setInputFiles({
     name: "broken.geojson",
     mimeType: "application/geo+json",

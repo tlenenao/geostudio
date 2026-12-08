@@ -12,8 +12,7 @@ from app.pipelines.ops import contracts
 CORE = pathlib.Path(__file__).resolve().parents[1]
 
 BLOCKED = [
-    "pymssql", "oracledb", "pymongo", "pika", "s3fs", "adlfs", "gcsfs", "aiohttp",
-    "aiobotocore", "azure", "google.cloud", "google.auth", "playwright",
+    "pymssql", "oracledb", "pymongo", "pika", "s3fs", "aiohttp", "aiobotocore", "playwright",
 ]  # fmt: skip
 
 _PROBE = """
@@ -59,9 +58,10 @@ def test_missing_driver_is_reported_per_op(monkeypatch):
     assert "reader.mongodb" in message and "connectors" in message
 
 
-def test_every_optional_driver_op_exists_and_is_experimental():
-    assert set(contracts.OPTIONAL_DRIVERS) <= contracts.EXPERIMENTAL_OPS
-    assert set(contracts.OPTIONAL_DRIVERS) <= set(contracts.OPERATIONS)
+def test_every_optional_driver_op_exists():
+    # 1.0 : plus aucune op expérimentale (DATA P6) ; une op graduée garde un pilote optionnel
+    # (image « connecteurs », CORE-07).
+    assert set(contracts.OPTIONAL_DRIVERS) <= contracts.OPERATIONS.keys()
 
 
 def test_parent_package_absent_counts_as_missing():

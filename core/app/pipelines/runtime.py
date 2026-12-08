@@ -80,6 +80,8 @@ from app.pipelines.ops.contracts import (
     experimental_refusal,
     missing_drivers,
     missing_drivers_refusal,
+    removed_ops,
+    removed_refusal,
 )
 from app.pipelines.ops.operation_contract import IN_PREVIEW
 from app.pipelines.ops.schemas import (
@@ -464,7 +466,7 @@ def _read_connector_mssql(
     base_uri: str,
 ) -> int:
     """reader.connector.mssql (registre READERS) — pendant de
-    _read_connector_bigquery/_read_connector_snowflake, même rationale
+    _read_connector_postgres, même rationale
     (Vague 2 §6.1)."""
     p = ReaderConnectorMssqlParams.model_validate(params)
     resolver = connector_runtime.PostgresSecretResolver(session, tenant_id, user)
@@ -493,8 +495,7 @@ def _read_connector_oracle(
     base_uri: str,
 ) -> int:
     """reader.connector.oracle (registre READERS) — pendant de
-    _read_connector_mssql/_read_connector_bigquery/_read_connector_snowflake,
-    même rationale (Vague 2 §6.1)."""
+    _read_connector_mssql, même rationale (Vague 2 §6.1)."""
     p = ReaderConnectorOracleParams.model_validate(params)
     resolver = connector_runtime.PostgresSecretResolver(session, tenant_id, user)
     try:
@@ -522,8 +523,7 @@ def _read_connector_blob(
     base_uri: str,
 ) -> int:
     """reader.connector.blob (registre READERS) — pendant de
-    _read_connector_oracle/_read_connector_mssql/_read_connector_bigquery/
-    _read_connector_snowflake, même rationale (Vague 2 §6.1, Task 15)."""
+    _read_connector_oracle/_read_connector_mssql, même rationale (Vague 2 §6.1, Task 15)."""
     p = ReaderConnectorBlobParams.model_validate(params)
     resolver = connector_runtime.PostgresSecretResolver(session, tenant_id, user)
     try:
@@ -679,6 +679,8 @@ def _prepare(
 
     # Lot 9 : config enregistrée avant l'extinction du flag, planifiée ou déclenchée par
     # webhook — échec lisible (PipelineRuntimeError), jamais une exécution partielle.
+    if removed := removed_ops(n.op for n in payload.nodes):
+        raise PipelineRuntimeError(removed_refusal(removed))
     if blocked := blocked_experimental_ops(n.op for n in payload.nodes):
         raise PipelineRuntimeError(experimental_refusal(blocked))
     if missing := missing_drivers(n.op for n in payload.nodes):

@@ -475,11 +475,6 @@ class PipelineParameter(BaseModel):
 EXTERNAL_EFFECT_WRITER_OPS = frozenset(
     {
         "writer.email",
-        "writer.trello",
-        "writer.servicebus",
-        "writer.azurequeue",
-        "writer.sns",
-        "writer.kinesis",
         "writer.rabbitmq",
     }
 )
@@ -764,24 +759,27 @@ class PrintLayout(BaseModel):
         return v
 
 
+ConfigKind = Literal[
+    "app",
+    "dashboard",
+    "map",
+    "site",
+    "dataset",
+    "bookmark",
+    "pipeline",
+    "alert",
+    "report",
+    "tileset3d",
+    "terrain3d",
+]
+
+
 class BuilderConfig(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     version: int = 1
     itemId: str | None = None
-    kind: Literal[
-        "app",
-        "dashboard",
-        "map",
-        "site",
-        "dataset",
-        "bookmark",
-        "pipeline",
-        "alert",
-        "report",
-        "tileset3d",
-        "terrain3d",
-    ]
+    kind: ConfigKind
     theme: dict = Field(default_factory=dict)
     dataSources: list[DataSource] = Field(default_factory=list)
     layout: Layout | None = None

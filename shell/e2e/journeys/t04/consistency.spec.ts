@@ -111,7 +111,7 @@ test.describe("cohérence des titres de page (admin)", () => {
       "/admin/users",
       "/settings",
       "/tasks",
-      "/datasets/visual-query/new",
+      "/pipelines/new/visual",
       `/items/${appPk}`,
     ]) {
       seen[p] = await firstHeading(p);

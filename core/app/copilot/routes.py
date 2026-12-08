@@ -98,6 +98,9 @@ class CopilotTurnRequest(BaseModel):
         "computed_column",
         "action_condition",
         "binding",
+        "create",
+        "map_editor",
+        "reader",
     ] = "app_builder"
     # j11-012 : un outil d'ÉCRITURE demandé par le LLM n'est jamais exécuté
     # tel quel ; il revient au shell sous forme d'op `confirmWrite`, et c'est
@@ -204,6 +207,37 @@ _SURFACE_INTROS["computed_column"] = _cel_intro(
 )
 _SURFACE_INTROS["action_condition"] = _cel_intro("la condition d'une action", "actionCondition")
 _SURFACE_INTROS["binding"] = _cel_intro("une liaison dynamique (binding)", "binding")
+_SURFACE_INTROS["create"] = (
+    "Tu es le copilote de création de GeoStudio. L'utilisateur décrit ce qu'il veut obtenir ; "
+    "cherche d'abord les collections et cartes existantes (search_catalog, list_items), puis "
+    "propose de créer UNE app avec create_form_app (saisie sur une collection) ou create_item. "
+    "Chaque création est soumise à la confirmation de l'utilisateur ; n'invente jamais "
+    "d'identifiant."
+)
+_SURFACE_INTROS["map_editor"] = (
+    "Tu es le copilote de l'éditeur de carte. Le contexte porte la carte affichée (fond, vue, "
+    "couches). Utilise les outils client addCollectionLayer, setMapView et "
+    "setLayerCategoricalStyle pour la modifier par petites actions ; cherche les collections "
+    "avec search_catalog. Rien n'est enregistré tant que l'utilisateur ne clique pas sur "
+    "Enregistrer."
+)
+_SURFACE_INTROS["reader"] = (
+    "Tu réponds aux questions d'un lecteur sur l'app affichée. Tu ne modifies rien. Utilise "
+    "explain_dataset et run_analytics_query sur les collections citées dans le contexte, et "
+    "réponds en une ou deux phrases avec les chiffres obtenus."
+)
+
+# Outils serveur proposés par surface (surface absente = toute l'allowlist). `reader` et
+# `map_editor` n'offrent AUCUN outil d'écriture ; `create` ajoute les deux créations (toujours
+# confirmées par jeton signé, cf. COPILOT_WRITE_TOOL_NAMES).
+_READER_TOOLS = frozenset(
+    {"search_catalog", "list_items", "explain_dataset", "run_analytics_query"}
+)
+_SURFACE_SERVER_TOOLS: dict[str, frozenset[str]] = {
+    "reader": _READER_TOOLS,
+    "map_editor": _READER_TOOLS,
+    "create": _READER_TOOLS | {"create_item", "create_form_app"},
+}
 
 
 def _system_message(
@@ -299,7 +333,10 @@ async def _run_turn(
         server_tools_raw = await mcp_session.list_tools()
     except McpLoopbackError as exc:
         raise ApiError(502, ErrorCode.MCP_LOOPBACK_FAILED, f"MCP loopback failed: {exc}") from exc
-    server_tools = [t for t in server_tools_raw if t["name"] in ALLOWED_MCP_TOOL_NAMES]
+    allowed = _SURFACE_SERVER_TOOLS.get(request.surface, ALLOWED_MCP_TOOL_NAMES)
+    server_tools = [
+        t for t in server_tools_raw if t["name"] in ALLOWED_MCP_TOOL_NAMES and t["name"] in allowed
+    ]
     all_tools = server_tools + request.clientTools
 
     messages: list[dict[str, Any]] = [
@@ -383,7 +420,7 @@ async def _run_turn(
         )
 
         for tc in turn.tool_calls:
-            if tc.name not in ALLOWED_MCP_TOOL_NAMES:
+            if tc.name not in ALLOWED_MCP_TOOL_NAMES or tc.name not in allowed:
                 # Ni dans l'allowlist MCP : soit un outil client déclaré par
                 # le shell, soit un nom halluciné — dans les deux cas jamais
                 # exécuté côté serveur. Une opération client ne produit
@@ -460,10 +497,20 @@ def _write_turn_audit(
 
 
 async def _run_confirmed_write(
-    confirm: ConfirmWrite, mcp_session: McpLoopbackSession, tools_called: list[str], user_id: str
+    confirm: ConfirmWrite,
+    mcp_session: McpLoopbackSession,
+    tools_called: list[str],
+    user_id: str,
+    surface: str,
 ) -> CopilotTurnResponse:
     if confirm.name not in ALLOWED_MCP_TOOL_NAMES or confirm.name not in COPILOT_WRITE_TOOL_NAMES:
         raise ApiError(422, ErrorCode.OUTIL_D_CRITURE_NON_AUTORIS, "Outil d'écriture non autorisé.")
+    # Défense en profondeur : une surface sans écriture (reader, map_editor) refuse
+    # une confirmation même si le jeton est valide.
+    if confirm.name not in _SURFACE_SERVER_TOOLS.get(surface, ALLOWED_MCP_TOOL_NAMES):
+        raise ApiError(
+            403, ErrorCode.CONFIRMATION_REFUS_E, "Confirmation refusée : outil hors de la surface."
+        )
     try:
         verify_confirmation(confirm.confirmToken, user_id, confirm.name, confirm.arguments)
     except ConfirmTokenError as exc:
@@ -476,7 +523,23 @@ async def _run_confirmed_write(
     except McpLoopbackError as exc:
         raise ApiError(502, ErrorCode.MCP_LOOPBACK_FAILED, f"MCP loopback failed: {exc}") from exc
     label = "échec" if result.is_error else "effectué"
-    return CopilotTurnResponse(reply=f"{confirm.name} {label} : {result.text}", clientOps=[])
+    ops: list[ClientOp] = []
+    if not result.is_error:
+        try:
+            created = json.loads(result.text)
+        except (TypeError, ValueError):
+            created = None
+        if isinstance(created, dict) and isinstance(created.get("pk"), str):
+            ops.append(
+                ClientOp(
+                    op="openCreatedItem",
+                    args={
+                        "itemId": created["pk"],
+                        "resourceType": created.get("resourceType", ""),
+                    },
+                )
+            )
+    return CopilotTurnResponse(reply=f"{confirm.name} {label} : {result.text}", clientOps=ops)
 
 
 @router.post("/copilot/turn")
@@ -511,7 +574,9 @@ async def copilot_turn(
     outcome = "ok"
     try:
         if body.confirmWrite is not None:
-            return await _run_confirmed_write(body.confirmWrite, mcp_session, tools_called, user.id)
+            return await _run_confirmed_write(
+                body.confirmWrite, mcp_session, tools_called, user.id, body.surface
+            )
         return await asyncio.wait_for(
             _run_turn(
                 request=body,

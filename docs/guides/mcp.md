@@ -59,3 +59,19 @@ Dans le builder, le **copilote** orchestre un sous-ensemble allowlisté de ces
 outils (lecture/recherche, création, génération de requêtes) en rappelant `/mcp`
 avec le jeton de l'utilisateur. Il est activé par `CORE_LLM_PROVIDER` ; les écritures
 qu'il propose sont **confirmées par un clic** avant d'être appliquées.
+
+## Fournisseur LLM auto-hébergé (vLLM)
+
+Le copilote et les générateurs MCP parlent à toute API **compatible OpenAI**. Pour un modèle servi
+par [vLLM](https://docs.vllm.ai) sur votre réseau :
+
+1. lancer vLLM avec l'appel d'outils activé :
+   `vllm serve <modèle> --enable-auto-tool-choice --tool-call-parser <parseur>` (parseur selon la
+   famille du modèle, cf. documentation vLLM) ;
+2. dans `.env` : `CORE_LLM_PROVIDER=openai`, `CORE_LLM_API_URL=http://<hôte>:8000/v1/chat/completions`,
+   `CORE_LLM_MODEL=<modèle>`, `CORE_LLM_API_KEY=` (vide si vLLM est lancé sans `--api-key`),
+   `CORE_LLM_ALLOW_PRIVATE_ENDPOINT=true` (l'hôte est privé : l'exception vaut pour l'hôte exact de
+   `CORE_LLM_API_URL`, jamais pour une adresse link-local ni pour un autre hôte).
+
+La qualité dépend du modèle : le banc agentique (`core/scripts/agentic_bench.py`) mesure le taux de
+réussite d'un modèle avant de le recommander.

@@ -6,6 +6,7 @@ GeoStudio is pre-1.0 (`v0.2.x`). Only the **latest tagged release** receives sec
 fixes land on `dev`, then `main`, and ship in the next tag. There is **no support commitment
 and no backporting** to older tags (project decision D11, 2026-12-06). Upgrading is supported
 from `v0.2.0` onwards ([upgrade runbook](docs/runbooks/2026-10-17-montee-de-version.md)).
+See also [SUPPORT.md](SUPPORT.md).
 
 ## Scope
 

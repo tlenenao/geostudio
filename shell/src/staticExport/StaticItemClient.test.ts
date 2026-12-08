@@ -124,4 +124,13 @@ describe("StaticItemClient", () => {
       ).rejects.toThrow(/statique/i);
     }
   });
+
+  it("serves the config publicly and never throws on its synchronous or probe methods", async () => {
+    const cfg = config();
+    const client = createStaticItemClient(cfg);
+    expect(await client.getPublicAppConfig?.("x")).toBe(cfg);
+    expect(client.invalidateDatasetCache?.("x")).toBeUndefined();
+    expect(client.attachmentFileUrl?.("c", "1", "a")).toBe("about:blank");
+    expect(await client.getJobsBacklog?.()).toBeNull();
+  });
 });

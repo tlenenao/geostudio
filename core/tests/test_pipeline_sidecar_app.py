@@ -183,7 +183,6 @@ def test_get_ops_excludes_network_egress_transforms(client):
     catalog = client.get("/pipelines/ops").json()
     for op in (
         "transform.httpCall",
-        "transform.mcpCall",
         "transform.geocode",
         "transform.route",
         "transform.isochrone",

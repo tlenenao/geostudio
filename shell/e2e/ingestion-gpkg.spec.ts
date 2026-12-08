@@ -91,7 +91,7 @@ test("importer un GeoPackage à plusieurs couches force la sélection d'une couc
   await mockGpkgIngestionFlow(page);
   await page.goto("/");
 
-  await page.getByRole("button", { name: "Importer un fichier" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Importer un fichier" }).click();
   await page.getByLabel("Fichier à importer").setInputFiles({
     name: "multi.gpkg",
     mimeType: "application/geopackage+sqlite3",

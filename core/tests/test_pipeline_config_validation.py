@@ -323,3 +323,13 @@ def test_stored_six_field_cron_still_loads():
     from app.configs.schemas import BuilderConfig
 
     BuilderConfig.model_validate(_with_cron("0 */5 * * * *")["config"])
+
+
+def test_writing_a_config_with_a_removed_op_is_a_422_naming_the_op(env):
+    """DATA-08 : refus nommant l'op et son remplacement, pas le générique « unknown op »."""
+    body = _linear_pipeline()
+    body["config"]["pipeline"]["nodes"][0]["op"] = "reader.cloudfile"
+    response = env.post("/v1/configs", json=body)
+    assert response.status_code == 422
+    assert response.json()["code"] == "removed_op"
+    assert "reader.cloudfile" in response.json()["detail"]

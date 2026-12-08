@@ -1081,3 +1081,127 @@ export async function mockFormApp(page: Page) {
     }),
   );
 }
+
+/**
+ * V11 (parcours « wow ») : routes du parcours de démarrage (`app.starter`), du partage et de
+ * la lecture d'un tableau de bord dérivé. À appeler APRÈS `mockCore` (dernière route gagnante).
+ */
+export async function mockWowStarter(
+  page: Page,
+  opts: { shared?: { value: boolean }; propagated?: { count: number } } = {},
+) {
+  const MAP_ITEM = {
+    pk: "map-chantiers",
+    resourceType: "map",
+    title: "Chantiers",
+    abstract: "",
+    owner: "mockuser",
+    thumbnailUrl: null,
+    date: "2026-01-01",
+    configId: null,
+    isPublished: false,
+    keywords: [],
+    permissions: DEFAULT_ITEM_PERMISSIONS,
+  };
+  const DASH_ITEM = {
+    ...MAP_ITEM,
+    pk: "dash-wow",
+    resourceType: "dashboard",
+    title: "Chantiers — tableau de bord",
+  };
+  const DASH_CONFIG = {
+    version: 1,
+    kind: "dashboard",
+    theme: {},
+    dataSources: [],
+    messages: [],
+    layout: {
+      type: "grid",
+      breakpoints: {},
+      items: [
+        {
+          id: "k1",
+          widget: "text",
+          x: 0,
+          y: 0,
+          w: 4,
+          h: 2,
+          props: { text: "Chantiers en cours" },
+        },
+      ],
+    },
+  };
+  const groups = [{ id: "g-terrain", name: "Équipe terrain" }];
+  const sharing = { public: false, groups: [] as { groupId: string; role: string }[] };
+
+  await page.route("https://core.test/v1/samples", (r) =>
+    r.fulfill({
+      json: [
+        {
+          id: "chantiers",
+          title: "Chantiers",
+          description: "Chantiers de voirie (fictif)",
+          geometryType: "Point",
+          featureCount: 40,
+          loaded: false,
+        },
+      ],
+    }),
+  );
+  await page.route("https://core.test/v1/samples/chantiers/load", (r) =>
+    r.fulfill({
+      json: { sampleId: "chantiers", collectionId: "chantiers", mapItemId: "map-chantiers" },
+    }),
+  );
+  await page.route("https://core.test/v1/items/map-chantiers/derived-dashboard", (r) =>
+    r.fulfill({ status: 201, json: { itemId: "dash-wow", kind: "dashboard" } }),
+  );
+  await page.route("https://core.test/v1/templates/*/instances", (r) =>
+    r.fulfill({ status: 201, json: { itemId: "dash-wow", kind: "dashboard" } }),
+  );
+  // Rapport non vide : la carte est partagée, une collection ne l'est pas (affiché à l'écran).
+  // `*` : l'aperçu du formulaire passe par `?dryRun=true` (rien d'écrit, non compté).
+  await page.route("https://core.test/v1/items/dash-wow/sharing/propagate*", (r) => {
+    const dryRun = new URL(r.request().url()).searchParams.has("dryRun");
+    if (opts.propagated && !dryRun) opts.propagated.count += 1;
+    return r.fulfill({
+      json: {
+        shared: [{ type: "item", id: "map-chantiers", title: "Chantiers" }],
+        skipped: [{ type: "collection", id: "chantiers", reason: "not_shareable" }],
+      },
+    });
+  });
+  await page.route("https://core.test/v1/items/dash-wow/sharing", async (r) => {
+    if (r.request().method() === "PUT") {
+      Object.assign(sharing, r.request().postDataJSON());
+      if (opts.shared) opts.shared.value = sharing.groups.length > 0;
+    }
+    await r.fulfill({ json: sharing });
+  });
+  await page.route("https://core.test/v1/groups*", (r) => r.fulfill({ json: groups }));
+  await page.route("https://core.test/v1/items/dash-wow", (r) => r.fulfill({ json: DASH_ITEM }));
+  await page.route("https://core.test/v1/items/map-chantiers", (r) =>
+    r.fulfill({ json: MAP_ITEM }),
+  );
+  await page.route("**/configs/by-item/dash-wow*", (r) =>
+    r.fulfill({
+      json: { id: "cfg-dash-wow", itemId: "dash-wow", kind: "dashboard", config: DASH_CONFIG },
+    }),
+  );
+  await page.route("**/configs/by-item/map-chantiers*", (r) =>
+    r.fulfill({
+      json: {
+        id: "cfg-map-chantiers",
+        itemId: "map-chantiers",
+        kind: "map",
+        config: DEFAULT_MAP_CONFIG,
+      },
+    }),
+  );
+  // Le catalogue liste le tableau de bord (sinon la ligne « Partager » n'existe pas).
+  await page.route("**/items*", async (r) => {
+    const url = new URL(r.request().url());
+    const items = url.searchParams.get("scope") === "mine" ? [] : [DASH_ITEM];
+    await r.fulfill({ json: { items, total: items.length, page: 1, pageSize: 12 } });
+  });
+}

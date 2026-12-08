@@ -102,6 +102,7 @@ from app.secrets import routes as secrets_routes
 from app.settings import get_settings, reject_example_values
 from app.sharing import routes as sharing_routes
 from app.stac import routes as stac_routes
+from app.starter import routes as starter_routes
 from app.styles import routes as styles_routes
 from app.terrain3d import routes as terrain3d_routes
 from app.tileset3d import routes as tileset3d_routes
@@ -573,6 +574,7 @@ def create_app() -> FastAPI:
     # montage /items ET /v1/items.
     v1_router = APIRouter(prefix="/v1")
     v1_router.include_router(configs_routes.router)
+    v1_router.include_router(starter_routes.router)  # UX-05
     v1_router.include_router(extensions_routes.router)
     v1_router.include_router(secrets_routes.router)
     v1_router.include_router(roles_routes.router)

@@ -37,6 +37,7 @@ from sqlalchemy.orm import Session
 
 from app.configs import repository as configs_repo
 from app.configs.document_validation import widget_nodes
+from app.configs.map_widgets import load_readable_map, map_item_ids
 from app.db import get_session
 from app.items import repository as items_repo
 from app.sharing import repository as sharing_repo
@@ -117,6 +118,20 @@ def resolve_guest_scope(
         for layer in (node.get("props") or {}).get("layers") or []:
             if isinstance(layer, dict) and isinstance(layer.get("collectionId"), str):
                 allowed_collection_ids.add(layer["collectionId"])
+    # D13 : cartes référencées par les widgets (props.mapItemId) et collections de leurs
+    # couches. Une carte d'un autre tenant ou que le créateur du lien ne peut pas lire n'entre
+    # pas dans la portée (ni ses couches) ; les collections restent recoupées par
+    # can(created_by) et masquées (GAP-22) au point de lecture, comme ci-dessus.
+    for map_id in map_item_ids(root.config):
+        map_config = load_readable_map(
+            session, tenant_id=claims.tenant_id, user_id=created_by, item_id=map_id
+        )
+        if map_config is None:
+            continue
+        allowed_item_ids.add(map_id)
+        for map_layer in map_config.layers:
+            if map_layer.collectionId:
+                allowed_collection_ids.add(map_layer.collectionId)
 
     return GuestActor(
         tenant_id=claims.tenant_id,

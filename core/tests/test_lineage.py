@@ -204,6 +204,24 @@ def test_unreadable_hub_is_traversed_but_not_named(world):
     assert res["hiddenCount"] == 2  # carte secrète + dataset
 
 
+def test_map_item_reference_of_an_app_widget_is_a_dependency(world):
+    # D13 : une app dont le widget carte porte `mapItemId` dépend de la carte.
+    ids = _seed(world)
+    widget = {"id": "w", "widget": "map", "props": {"mapItemId": ids["map1"]}}
+    with world["Session"]() as s:
+        app_id = _add_item(
+            s,
+            world,
+            "app",
+            "App à carte",
+            {"kind": "app", "layout": {"type": "grid", "items": [widget]}},
+            public=True,
+        )
+        s.commit()
+        res = service.impact(s, _user(world, s, "owner"), ("item", ids["map1"]))
+    assert any(d["id"] == app_id and d["direct"] for d in res["dependents"])
+
+
 def test_graph_of_5000_items_uses_a_constant_number_of_queries(world):
     with world["Session"]() as s:
         s.add(

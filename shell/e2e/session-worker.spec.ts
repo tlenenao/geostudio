@@ -39,7 +39,7 @@ test("t02-013 : un import en attente derrière un worker arrêté l'indique", as
     }),
   );
   await page.goto("/");
-  await page.getByRole("button", { name: "Importer un fichier" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Importer un fichier" }).click();
   await page.getByLabel("Fichier à importer").setInputFiles({
     name: "w.geojson",
     mimeType: "application/geo+json",

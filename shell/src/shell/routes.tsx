@@ -12,8 +12,10 @@ import {
   Routes,
   Route,
   Outlet,
+  Navigate,
   useNavigate,
   useParams,
+  useSearchParams,
   useLocation,
   createBrowserRouter,
   createMemoryRouter,
@@ -29,6 +31,7 @@ import { resolvePipelineEditorPath } from "./resolvePipelineEditorPath";
 import { useItemClient } from "../api/ItemClientProvider";
 import { AppErrorFallback } from "../AppErrorBoundary";
 import { RouteTitle } from "./RouteTitle";
+import type { CatalogTabId } from "../pages/catalog/CatalogTabs";
 import { LoadingState } from "../ui/kit/LoadingState";
 
 // Découpage par route (Task 8, SP-60/GAP-68) : chaque page lourde part dans
@@ -48,8 +51,16 @@ const AccessibilityStatementPage = lazy(() =>
 const PublicCatalogPage = lazy(() =>
   import("../pages/PublicCatalogPage").then((m) => ({ default: m.PublicCatalogPage })),
 );
+const DataPage = lazy(() => import("../pages/DataPage").then((m) => ({ default: m.DataPage })));
+const CreatePage = lazy(() =>
+  import("../pages/CreatePage").then((m) => ({ default: m.CreatePage })),
+);
 const CatalogPage = lazy(() =>
   import("../pages/CatalogPage").then((m) => ({ default: m.CatalogPage })),
+);
+// Même chunk que CatalogPage (réexporté par elle) : hors de la charge initiale (SHELL-02).
+const CatalogTabs = lazy(() =>
+  import("../pages/CatalogPage").then((m) => ({ default: m.CatalogTabs })),
 );
 const ItemDetailPage = lazy(() => loadItemDetail().then((m) => ({ default: m.ItemDetailPage })));
 const MapEditorPage = lazy(() => loadMapEditor().then((m) => ({ default: m.MapEditorPage })));
@@ -116,24 +127,29 @@ const CollectPage = lazy(() =>
 const EmbedPage = lazy(() => import("../pages/EmbedPage").then((m) => ({ default: m.EmbedPage })));
 
 function CatalogRoute() {
+  const [params] = useSearchParams();
+  const raw = params.get("tab");
+  const tab: CatalogTabId = raw === "views" || raw === "reports" ? raw : "all";
+  const fixedType = tab === "views" ? "bookmark" : tab === "reports" ? "report" : undefined;
   const { onOpenItem, prefetchItem, openError } = useOpenItem();
+  const errorKey =
+    tab === "views"
+      ? "routes.openBookmarkError"
+      : tab === "reports"
+        ? "routes.openReportError"
+        : "routes.openItemError";
   return (
     <CatalogPage
+      key={tab}
       onOpenItem={onOpenItem}
       onPrefetchItem={prefetchItem}
-      openError={openError ? t("routes.openItemError") : undefined}
-    />
-  );
-}
-
-function BookmarksRoute() {
-  const { onOpenItem, prefetchItem, openError } = useOpenItem();
-  return (
-    <CatalogPage
-      onOpenItem={onOpenItem}
-      onPrefetchItem={prefetchItem}
-      fixedType="bookmark"
-      openError={openError ? t("routes.openBookmarkError") : undefined}
+      fixedType={fixedType}
+      tabs={
+        <Suspense fallback={null}>
+          <CatalogTabs active={tab} />
+        </Suspense>
+      }
+      openError={openError ? t(errorKey) : undefined}
     />
   );
 }
@@ -211,6 +227,16 @@ function VisualQueryWizardEditRoute() {
   return <VisualQueryWizardPage pipelinePk={pipelinePk!} />;
 }
 
+function RedirectPreservingState({ to }: { to: string }) {
+  const location = useLocation();
+  return <Navigate to={to} replace state={location.state} />;
+}
+
+function VisualQueryLegacyRedirect() {
+  const { pipelinePk = "" } = useParams();
+  return <Navigate to={`/pipelines/${encodeURIComponent(pipelinePk)}/visual`} replace />;
+}
+
 function ReportNewRoute() {
   const location = useLocation();
   const bookmarkItemId = (location.state as { bookmarkItemId?: string } | null)?.bookmarkItemId;
@@ -220,18 +246,6 @@ function ReportNewRoute() {
 function ReportEditRoute() {
   const { pk } = useParams();
   return <ReportEditPage pk={pk!} />;
-}
-
-function ReportsRoute() {
-  const { onOpenItem, prefetchItem, openError } = useOpenItem();
-  return (
-    <CatalogPage
-      onOpenItem={onOpenItem}
-      onPrefetchItem={prefetchItem}
-      fixedType="report"
-      openError={openError ? t("routes.openReportError") : undefined}
-    />
-  );
 }
 
 function AppRuntimeRoute() {
@@ -285,19 +299,44 @@ function routeElements() {
     <>
       <Route element={<ProtectedLayout />}>
         <Route path="/" element={<CatalogRoute />} />
+        <Route
+          path="/data"
+          element={
+            <RequirePrivilege privilege="data.view" deniedMessage={t("routes.dataOnly")}>
+              <DataPage />
+            </RequirePrivilege>
+          }
+        />
+        <Route
+          path="/create"
+          element={
+            <RequirePrivilege
+              privilege={["maps.manage", "apps.manage"]}
+              deniedMessage={t("routes.createOnly")}
+            >
+              <CreatePage />
+            </RequirePrivilege>
+          }
+        />
         <Route path="/items/:pk" element={<ItemDetailRoute />} />
-        <Route path="/bookmarks" element={<BookmarksRoute />} />
+        <Route path="/bookmarks" element={<Navigate to="/?tab=views" replace />} />
+        <Route path="/reports" element={<Navigate to="/?tab=reports" replace />} />
+        <Route path="/tasks" element={<Navigate to="/activity" replace />} />
         <Route path="/maps/:pk" element={<MapEditorRoute />} />
         <Route path="/apps/:pk/edit" element={<AppBuilderRoute />} />
         <Route path="/datasets/:pk/edit" element={<DatasetEditRoute />} />
         <Route path="/pipelines/new" element={<PipelineNewRoute />} />
+        <Route path="/pipelines/new/visual" element={<VisualQueryWizardNewRoute />} />
         <Route path="/pipelines/:pk/edit" element={<PipelineEditRoute />} />
-        <Route path="/datasets/visual-query/new" element={<VisualQueryWizardNewRoute />} />
+        <Route path="/pipelines/:pipelinePk/visual" element={<VisualQueryWizardEditRoute />} />
+        <Route
+          path="/datasets/visual-query/new"
+          element={<RedirectPreservingState to="/pipelines/new/visual" />}
+        />
         <Route
           path="/datasets/visual-query/:pipelinePk/edit"
-          element={<VisualQueryWizardEditRoute />}
+          element={<VisualQueryLegacyRedirect />}
         />
-        <Route path="/reports" element={<ReportsRoute />} />
         <Route path="/reports/new" element={<ReportNewRoute />} />
         <Route path="/reports/:pk/edit" element={<ReportEditRoute />} />
         <Route
@@ -395,7 +434,7 @@ function routeElements() {
         />
         {KitGalleryPage && <Route path="/internal/kit-gallery" element={<KitGalleryPage />} />}
         <Route
-          path="/tasks"
+          path="/activity"
           element={
             <RequirePrivilege privilege="tasks.view" deniedMessage={t("routes.tasksOnly")}>
               <UsagePage />

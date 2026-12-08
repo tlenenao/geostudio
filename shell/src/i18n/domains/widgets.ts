@@ -50,6 +50,8 @@ export const widgets = {
   // AppRuntimePage
   "appRuntime.accessDenied": "Accès refusé.",
   "appRuntime.notFound": "Application introuvable.",
+  "appRuntime.back": "Retour",
+  "appRuntime.ask": "Poser une question",
   "appRuntime.saveView": "Enregistrer la vue",
   "appRuntime.viewNameLabel": "Nom de la vue",
 
@@ -421,6 +423,13 @@ export const widgets = {
   "widgetMap.dataSourceConfig": "Source de données",
   "widgetMap.layerTitle": "Données",
   "widgetMap.loadingFallback": "Carte…",
+  "widgetMap.mapItemLabel": "Carte",
+  "widgetMap.noMapItem": "Aucune (vue par défaut)",
+  "widgetMap.editMapItem": "Modifier la carte",
+  "widgetMap.convertInline": "Convertir ces réglages en carte",
+  "widgetMap.createMapItem": "Nouvelle carte",
+  "widgetMap.newMapTitle": "Carte de l'app",
+  "widgetMap.mapItemError": "Carte introuvable ou non partagée.",
   "widgetMap.sampleFieldUnavailable": "sampleDataSourceField indisponible",
   "widgetMap.additionalLayersHeading": "Couches additionnelles",
   "widgetMap.defaultCenterLngAria": "Longitude par défaut",

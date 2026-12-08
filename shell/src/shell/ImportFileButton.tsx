@@ -496,6 +496,7 @@ export function ImportFileButton() {
   return (
     <>
       <Button
+        id="import-file-trigger"
         size="sm"
         variant="outline"
         {...drawerPanel.triggerProps}
