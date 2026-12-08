@@ -30,6 +30,7 @@ from app.roles.repository import get_role
 from app.search.providers import get_embedding_provider
 from app.search.ranking import hybrid_search_ids
 from app.sharing.authorization import Action, ItemAccessFacts, decide
+from app.sharing.emit_filter import creator_can_read
 from app.sharing.models import GroupMember, ItemShare, share_active
 from app.sharing.repository import roles_for_items
 from app.tenants.repository import DEFAULT_TENANT_SLUG
@@ -246,6 +247,7 @@ def create_item(
         tenant_id=tenant_id,
         event_type="item.created",
         payload={"itemId": item.id, "resourceType": resource_type},
+        only_if=_readers_of(session, tenant_id, item.id),
     )
     _enqueue_embedding(session, item.id, tenant_id)
     _items_created_counter.add(1)
@@ -271,6 +273,17 @@ def get_item(
         session, tenant_id=tenant_id, current_user_id=current_user_id, items=[item]
     )[item.id]
     return _to_read(item, owner_username, permissions)
+
+
+def _readers_of(session: Session, tenant_id: str, item_id: str):
+    """P5 : webhooks dont le créateur peut lire l'item. Paresseux : aucune requête sans
+    webhook abonné."""
+
+    def check(hook) -> bool:
+        facts = get_access_facts(session, tenant_id=tenant_id, item_id=item_id)
+        return creator_can_read(session, facts)(hook)
+
+    return check
 
 
 def get_access_facts(session: Session, *, tenant_id: str, item_id: str) -> ItemAccessFacts | None:
@@ -781,11 +794,13 @@ def update_item(
         item.categories = categories
     session.flush()
     session.refresh(item)
+    readers = _readers_of(session, tenant_id, item.id)
     emit(
         session,
         tenant_id=tenant_id,
         event_type="item.updated",
         payload={"itemId": item.id, "resourceType": item.resource_type},
+        only_if=readers,
     )
     if is_published is True and not was_published:
         emit(
@@ -793,6 +808,7 @@ def update_item(
             tenant_id=tenant_id,
             event_type="item.published",
             payload={"itemId": item.id, "resourceType": item.resource_type},
+            only_if=readers,
         )
     owner_username = session.scalar(select(User.username).where(User.id == item.owner_id)) or ""
     _enqueue_embedding(session, item.id, tenant_id)

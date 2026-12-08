@@ -28,6 +28,17 @@ EVENT_TYPES = (
 )
 
 
+def has_subscribers(session: Session, *, tenant_id: str, event_type: str) -> bool:
+    """Sortie anticipée des émetteurs fréquents (écriture d'entité) : un webhook actif du
+    tenant est-il abonné à `event_type` ?"""
+    hooks = session.scalars(
+        select(OutboundWebhook.event_types).where(
+            OutboundWebhook.tenant_id == tenant_id, OutboundWebhook.enabled.is_(True)
+        )
+    ).all()
+    return any(event_type in types for types in hooks)
+
+
 def emit(
     session: Session,
     *,

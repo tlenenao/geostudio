@@ -18,9 +18,12 @@ from sqlalchemy.orm import Session
 
 from app.alerts.egress import EgressBlockedError, build_guarded_session
 from app.audit.writer import write_audit
+from app.collections import repository as collections_repo
+from app.items import repository as items_repo
 from app.notifications import repository as notifications_repo
 from app.outbox.models import OutboundWebhook, OutboxEvent
 from app.secrets import repository as secrets_repo
+from app.sharing.emit_filter import creator_can_read
 from app.users.models import User
 from app.webhook_signing import sign_v1, signature_headers
 
@@ -75,10 +78,38 @@ def _http_status(exc: BaseException) -> int | None:
     return getattr(response, "status_code", None)
 
 
+def _creator_still_reads(session: Session, event: OutboxEvent, hook: OutboundWebhook) -> bool:
+    """P5 réévalué à la livraison : le créateur a pu perdre la lecture de l'objet depuis
+    l'émission. `item.deleted` : l'objet n'existe plus, le filtre de l'émission fait foi."""
+    if event.event_type == "item.deleted":
+        return True
+    payload = event.payload or {}
+    item_id = payload.get("itemId") or payload.get("pipelineItemId")
+    if item_id:
+        facts = items_repo.get_access_facts(session, tenant_id=hook.tenant_id, item_id=item_id)
+        return creator_can_read(session, facts)(hook)
+    if collection_id := payload.get("collectionId"):
+        col = collections_repo.get_collection(
+            session, tenant_id=hook.tenant_id, collection_id=collection_id
+        )
+        facts = collections_repo.get_access_facts(col) if col is not None else None
+        table = (
+            col.table_name if col is not None and event.event_type == "feature.changed" else None
+        )
+        return creator_can_read(session, facts, "collection", table_name=table)(hook)
+    return True
+
+
 def deliver_one(
     session: Session, event: OutboxEvent, hook: OutboundWebhook, *, post: Poster = _http_post
 ) -> bool:
     """Livre `event` ; met à jour l'outbox et le compteur d'échecs de `hook`."""
+    if not _creator_still_reads(session, event, hook):
+        # Abandon sans nouvel essai ni échec compté contre la destination.
+        event.status = "forbidden"
+        event.last_error = "abandonné : le créateur du webhook ne peut plus lire l'objet"
+        session.flush()
+        return False
     try:
         owner = session.get(User, hook.created_by)
         secret = (

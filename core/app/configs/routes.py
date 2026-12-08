@@ -141,7 +141,7 @@ def _delete_config_and_item(session: Session, config_id: str, item_id: str, tena
         tenant_id=tenant_id,
         event_type="item.deleted",
         payload={"itemId": item_id},
-        only_if=creator_can_read(session, facts) if facts else None,
+        only_if=creator_can_read(session, facts),
     )
     session.execute(delete(ConfigRevision).where(ConfigRevision.config_id == config_id))
     session.execute(delete(Config).where(Config.id == config_id))

@@ -465,7 +465,7 @@ def evaluate_alert_task(evaluation_id: str, tenant_id: str) -> None:
                     tenant_id=tenant_id,
                     event_type="alert.fired",
                     payload={"itemId": item_id},
-                    only_if=creator_can_read(session, facts) if facts else None,
+                    only_if=creator_can_read(session, facts),
                 )
             write_audit(
                 session,

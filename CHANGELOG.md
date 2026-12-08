@@ -13,6 +13,13 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 
 ### Added
 
+- **Outbound webhook events** (GEO-22): `item.deleted`, `item.published`, `feature.changed`,
+  `alert.fired`, delivered only to webhooks whose creator can read the object (active account,
+  `can()` at emission and again at delivery: an event the creator can no longer read is dropped with
+  status `forbidden`, never retried; a geo-limited creator gets no `feature.changed` for that table).
+  Known limit: bulk writes (append import, `writer.collection`) emit no `feature.changed`.
+- **MCP tools `create_feature` / `update_feature`** (GEO-15, scope `mcp:write`): same checks as
+  `POST`/`PUT /collections/{id}/items`; `update_feature` requires `expectedEtag` (`*` = explicit overwrite).
 - **Sample datasets and templates with data** (UX, migration 0250): `GET /v1/samples`,
   `POST /v1/samples/{id}/load` (three fictitious datasets, loaded once per user) and five featured
   templates with data (`POST /v1/templates/{id}/instances`).

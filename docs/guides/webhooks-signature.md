@@ -48,7 +48,8 @@ horodatage+signature.
 Le corps JSON porte toujours `event`, `tenantId`, `occurredAt`, puis des identifiants seuls
 (jamais de valeur de champ : les champs sensibles ne sortent jamais). Un événement portant un
 identifiant d'objet n'est délivré qu'à un webhook dont le créateur peut lire cet objet au moment
-de l'émission.
+de l'émission, revérifié à la livraison (sinon : statut `forbidden`, sans nouvel essai) ; un
+créateur limité géographiquement sur une collection ne reçoit pas son `feature.changed`.
 
 | Événement | Champs | Émis quand |
 |---|---|---|
@@ -62,8 +63,9 @@ de l'émission.
 | `submission.pending` | voir ADR 0027 | soumission publique en attente |
 
 Limite : les écritures en masse (import en ajout, `writer.collection`) n'émettent pas
-`feature.changed` (un événement par ligne saturerait l'outbox) ; abonnez-vous à
-`pipeline.run.finished` pour ces flux.
+`feature.changed` (un événement par ligne saturerait l'outbox). Pour `writer.collection`,
+abonnez-vous à `pipeline.run.finished` ; un import en ajout n'est pas un run de pipeline et
+n'émet aucun événement : suivez son job (notification in-app) puis relisez la collection.
 
 ## Migration
 

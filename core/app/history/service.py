@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.collections import repository as collections_repo
 from app.history.models import EntityHistory
-from app.outbox.emit import emit
+from app.outbox.emit import emit, has_subscribers
 from app.sharing.emit_filter import creator_can_read
 
 # Quota : versions conservées par entité (les plus anciennes sont purgées à l'écriture).
@@ -51,18 +51,21 @@ def _emit_feature_changed(
 ) -> None:
     """GEO-22 : une ligne d'outbox par webhook abonné, dans la même transaction (ADR 0027).
     P5 : seulement si le créateur du webhook peut lire la collection (identifiants seuls
-    dans le payload, jamais de valeur : GAP-22).
+    dans le payload, jamais de valeur : GAP-22) et n'y est pas limité géographiquement.
     ponytail: un SELECT des webhooks par écriture d'entité ; cache par tenant si goulot."""
+    if not has_subscribers(session, tenant_id=tenant_id, event_type="feature.changed"):
+        return
     col = collections_repo.get_collection(session, tenant_id=tenant_id, collection_id=collection_id)
     if col is None:
         return
-    facts = collections_repo.get_access_facts(col)
     emit(
         session,
         tenant_id=tenant_id,
         event_type="feature.changed",
         payload={"collectionId": collection_id, "fid": fid, "op": op},
-        only_if=creator_can_read(session, facts, "collection"),
+        only_if=creator_can_read(
+            session, collections_repo.get_access_facts(col), "collection", table_name=col.table_name
+        ),
     )
 
 
