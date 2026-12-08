@@ -8967,3 +8967,29 @@ Minor M-A/M-B étaient déjà corrigés sur la branche (`5d68c2b9`). Le couloir 
 - **Observation** : 4 fichiers `shell/scripts/*.test.mjs` (`check-coverage`, `check-i18n-coverage`,
   `check-i18n-unused`, `check-raw-colors`) importent `vitest` mais sont exclus de vitest (`scripts/**`) et absents
   du `node --test` de la CI : ils ne tournent nulle part (préexistant).
+
+## Couloir REL (v1.0 « Sortie ») — exécution des tâches 1 à 11 et 13, fusion dans `dev` — 2026-12-09
+
+Plan `docs/superpowers/plans/2026-12-06-v10-sortie.md`. Deux worktrees en parallèle (A : moteur de portes
+T1-T3, T5, puis T7, T10 ; B : T4, T6, T8, T9, T11), fusionnés dans `v1/rel` puis dans `dev`. Revue par tâche
+systématique, revue finale opus, re-revue des correctifs finaux. La tâche 12 (gel, attente mesurée, notation,
+tag 1.0.0) attend le tag v0.6.0, lui-même bloqué par la protection de `main` (contexte requis
+`stac-conformance` disparu, renommé `ogc-conformance` : action propriétaire).
+
+Ce que les revues ont trouvé (ce que les implémenteurs n'avaient pas vu) :
+- **Revue finale, critique** : V2 lisait `git describe` sur le commit tagué ; au push du tag v1.0.0, la commande
+  renvoie v1.0.0 lui-même : la porte aurait été rouge à vie et la 1.0 impubliable. Corrigé par `--exclude` du tag
+  publié, rc lue dans `.github/release-freeze.json` (patchs de la rc acceptés).
+- **Gel** (T8 puis revue finale) : la plage jugée par push laissait passer un `feat` suivi d'un correctif, un
+  force-push et la première promotion ; puis le plancher calculé depuis le HEAD du checkout (ref de fusion de PR)
+  rendait la PR dev→main verte à tort. Règle finale : plancher = commit qui ajoute le fichier de gel, calculé
+  depuis la tête jugée, identique au push dev, sur la PR, à la promotion et au tag ; échec fermé sans plancher.
+- **Moteur de portes** : `--only` inconnu donnait GO (T1) ; un échec `gh` sur une porte faisait planter tout le
+  rapport (T2) ; un `resultats.json` malformé aussi (T7) ; moyenne personas arrondie avant le seuil (6,96 passait).
+- **Archive** (T11) : chemins coupés sur deux lignes non réécrits, liens relatifs cassés, spec 1.0 archivée à tort.
+- **INP nocturne** : un tableau rapide (< 16 ms) aurait échoué faute d'entrées observées ; preuve par
+  `performance.eventCounts`.
+
+Reste ouvert : REV-592 (workflows absents de `main`, horloges non démarrées), REV-593 (alertes CodeQL #28 et
+secret scanning #1, secret `GATES_TOKEN`), REV-594 (notation personas), REV-595 (portes vertes seulement au tag),
+REV-596 (mineurs, dont la fusion squash à interdire sur `main`).
