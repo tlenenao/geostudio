@@ -5227,9 +5227,7 @@ surface déjà livrée.
   entrées distinctes de l'interface `ItemClient`, `invalidateDatasetCache`
   est la seule méthode de SP-54 dans `base.ts`, jamais touché par SP-51).
 - **SP-59** — exploitation : rotation des secrets + restauration scriptée
-  (spec `docs/superpowers/specs/2026-09-06-sp59-exploitation-sauvegarde-
-  oidc-design.md`, plan `docs/superpowers/plans/2026-09-06-sp59-
-  exploitation-sauvegarde-oidc.md`), 8 tâches en deux volets. **Volet A
+  (spec `docs/archive/v0/superpowers/specs/2026-09-06-sp59-exploitation-sauvegarde-oidc-design.md`, plan `docs/archive/v0/superpowers/plans/2026-09-06-sp59-exploitation-sauvegarde-oidc.md`), 8 tâches en deux volets. **Volet A
   (GAP-75)** : `crypto.py` accepte une clé explicite (`encrypt`/`decrypt`,
   `key: bytes | None = None`, défaut inchangé) ; `list_all_secrets` —
   seule fonction cross-tenant d'`app/secrets/repository.py`, réservée au
@@ -6071,9 +6069,7 @@ surface déjà livrée.
   couverts à 95-100 %). `feature_health_cli.py --check` : santé médiane
   97,2 (plancher 96,0), vert.
 - **GAP-22** — sécurité au niveau colonne : masquage de champ sensible par
-  collection (16 tâches, spec `docs/superpowers/specs/2026-09-06-gap22-
-  securite-colonne-design.md`, plan `docs/superpowers/plans/2026-09-06-
-  gap22-securite-colonne.md`, subagent-driven-development), sur les
+  collection (16 tâches, spec `docs/archive/v0/superpowers/specs/2026-09-06-gap22-securite-colonne-design.md`, plan `docs/archive/v0/superpowers/plans/2026-09-06-gap22-securite-colonne.md`, subagent-driven-development), sur les
   **trois** mécanismes de lecture réels du dépôt identifiés en amont
   (spec §1.1) : nouveau privilège global `Privilege.DATA_VIEW_SENSITIVE`
   (20e, rejoint `admin` par défaut, absent des 3 autres rôles prédéfinis) ;
@@ -6459,8 +6455,7 @@ surface déjà livrée.
   devra les lever avant de s'appuyer sur ce seam en production.
 - **Portage arm64 multi-arch** — ferme le préalable générique à tout hôte
   arm64 (évaluation Oracle Cloud Ampere A1 Flex, hors périmètre de ce
-  chantier) identifié par `docs/superpowers/specs/2026-09-15-portage-
-  arm64-multiarch-design.md` : `deploy/postgis/Dockerfile` rebasé sur
+  chantier) identifié par `docs/archive/v0/superpowers/specs/2026-09-15-portage-arm64-multiarch-design.md` : `deploy/postgis/Dockerfile` rebasé sur
   `postgres:16-bookworm` (multi-arch) + 4 paquets PGDG installés
   nous-mêmes (élimine au passage le flake `bullseye-security`) ;
   `deploy/titiler/Dockerfile` (nouveau) rapatrie la recette officielle de
@@ -8841,7 +8836,7 @@ Plan `docs/superpowers/plans/2026-12-06-v05-f-parcours-navigation.md`, 22 tâche
 
 ## Couloir DEPS (v0.6-M) moteur de dépendances par item — clôture 2026-12-08
 
-Spec `docs/archive/v0/superpowers/specs/2026-12-07-v06-m-moteur-dependances-design.md`, plan `2026-12-07-v06-m-moteur-dependances.md`, 13 tâches (branche `v1/deps`, base `7f411b12`, une revue par tâche ; aucune migration, aucun ADR).
+Spec `docs/superpowers/specs/2026-12-07-v06-m-moteur-dependances-design.md`, plan `2026-12-07-v06-m-moteur-dependances.md`, 13 tâches (branche `v1/deps`, base `7f411b12`, une revue par tâche ; aucune migration, aucun ADR).
 
 - **Livré** : graphe étendu (`app/lineage/service.py`, arêtes `layer`/URL/`mapItemId`, `MAX_DEPTH = 5`), analyse C1-C4 (`app/lineage/dependencies.py` : `missing_access`, `unavailable_reference`), correctifs (`viewer` seulement, jamais de retrait de partage, plafond 100, droits de la route réutilisée), `app/collections/sharing.py`, `save_config_by_item` extrait, REST `GET …/dependencies` + `POST …/dependencies/fixes`, MCP `get_item_dependencies`/`fix_item_dependencies`, panneau + graphe clavier + suggestions de partage (lazy, bundle 607,5/640 Ko), E2E `item-dependencies.spec.ts`. Remplace la propagation UX : `POST /v1/items/{id}/sharing/propagate` retiré (rupture au `CHANGELOG`).
 - **Fuites anonymes corrigées en passant** (existent encore sur `dev` tant que DEPS n'est pas fusionné) : carte `is_public` non publiée lisible via `/configs/by-item` (5a8ff84e) ; raster/terrain3d/tileset3d (`guest_access.py`) et icônes (`mapicons/repository.py`), avec tests négatifs falsifiés.

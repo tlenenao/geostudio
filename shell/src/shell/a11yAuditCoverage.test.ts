@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// Filet anti-régression D43 (docs/superpowers/specs/
-// 2026-09-27-vague-c-polish-a11y-onboarding-design.md, SP-C2) :
+// Filet anti-régression D43
+// (docs/archive/v0/superpowers/specs/2026-09-27-vague-c-polish-a11y-onboarding-design.md, SP-C2) :
 // shell/e2e/a11y-audit.spec.ts n'auditait que 17 des 29 routes déclarées
 // dans routes.tsx (12 manquantes, trouvées en revue de code — le diagnostic
 // d'origine ne les comptait pas). Même patron d'extraction mécanique que

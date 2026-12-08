@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Échange DuckDB↔futurs moteurs natifs — Arrow zéro-copie + GeoParquet
-natif en repli (design docs/superpowers/specs/
-2026-09-16-ipc-echange-duckdb-arrow-design.md). Suite d'OperationContract
+natif en repli (design
+docs/archive/v0/superpowers/specs/2026-09-16-ipc-echange-duckdb-arrow-design.md). Suite
+d'OperationContract
 (docs/archive/v0/superpowers/specs/2026-09-16-operation-contract-design.md) : pose le
 seam d'échange (champ OperationContract.exchange, app.pipelines.ops.
 contracts) qu'un futur chantier "premier moteur natif" consommera. À

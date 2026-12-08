@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Op de pipeline dont le résultat est calculé en Python (Shapely), pas en SQL — mécanisme
-générique introduit pour retirer le sidecar QGIS (design docs/superpowers/specs/
-2026-09-20-vague2-transformers-duckdb-design.md §7.2). Chaque fonction `_execute_xxx` a la
+générique introduit pour retirer le sidecar QGIS (design
+docs/archive/v0/superpowers/specs/2026-09-20-vague2-transformers-duckdb-design.md §7.2). Chaque
+fonction `_execute_xxx` a la
 signature `(conn, *, input_view, view_name, params) -> None` : elle lit `input_view`, calcule
 en process, matérialise `view_name` — même contrat de sortie qu'un nœud `compile` (une TEMP
 TABLE/VIEW nommée `view_name`, lisible par le nœud suivant), `runtime.py` ne voit aucune

@@ -170,8 +170,9 @@ markers = [
 target-version = "py312"
 line-length = 100
 # SP-21 : tests/test_deployability.py est exclu du périmètre de tout le plan
-# SP-22 (décision actée dans docs/superpowers/plans/2026-08-20-sp22-filet-
-# qualite-statique.md, section Architecture) car modifié en direct par une
+# SP-22 (décision actée dans
+# docs/archive/v0/superpowers/plans/2026-08-20-sp22-filet-qualite-statique.md, section Architecture)
+# car modifié en direct par une
 # session SP-21 concurrente pendant l'exécution de SP-22 — l'exclure évite
 # tout conflit de merge sur un fichier en cours d'itération ailleurs. Non
 # compliant même à HEAD ; à retirer de cette liste une fois SP-21 mergé et

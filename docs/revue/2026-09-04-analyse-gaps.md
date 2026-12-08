@@ -72,8 +72,7 @@ redondant). GAP-62 (reste) et GAP-15 (volet 1, dédup `quote_ident`) sont
 restants.
 
 **Mise à jour du 2026-09-12** : plan « GAP-29 — formats d'import
-supplémentaires » (13 tâches, `docs/superpowers/plans/2026-09-06-gap29-
-formats-import.md`) clos — Excel multi-feuilles, Parquet non-géo, JSON
+supplémentaires » (13 tâches, `docs/archive/v0/superpowers/plans/2026-09-06-gap29-formats-import.md`) clos — Excel multi-feuilles, Parquet non-géo, JSON
 Lines, CSV/WKT, GML/INSPIRE, XML générique ajoutés au pipeline d'ingestion,
 via `GeometryMode`/`extract_geometry` (fonction pivot). GAP-29 **reste
 Partiel** (ligne mise à jour ci-dessous) : le volet « formats manquants »
@@ -116,9 +115,7 @@ table « ✅ Fermé » ci-dessous pour le détail.
 l'entrée `GAP-83` de la table « ✅ Fermé » ci-dessous pour le détail.
 
 **Mise à jour du 2026-09-13** : GAP-22 (référentiel 2 — sécurité au niveau
-colonne) fermé par le plan `docs/superpowers/plans/2026-09-06-gap22-
-securite-colonne.md` (16 tâches, spec `docs/superpowers/specs/2026-09-06-
-gap22-securite-colonne-design.md`) — voir l'entrée `GAP-22` de la table
+colonne) fermé par le plan `docs/archive/v0/superpowers/plans/2026-09-06-gap22-securite-colonne.md` (16 tâches, spec `docs/archive/v0/superpowers/specs/2026-09-06-gap22-securite-colonne-design.md`) — voir l'entrée `GAP-22` de la table
 « ✅ Fermé » ci-dessous pour le détail.
 
 ### ✅ Fermé (69)

@@ -10,8 +10,7 @@ méthode, comptes, ce qui a été corrigé et par quel commit, ce qui a été
 déclassé et pourquoi. Il ne porte pas ce qui reste à faire : c'est le rôle du
 backlog séparé, `docs/revue/2026-09-04-backlog.md` (les entrées `REV-nnn`).
 C'est un onzième livrable, ajouté par le plan d'exécution en écart assumé par
-rapport à la spec de référence (`docs/superpowers/specs/2026-09-04-sp42-revue-
-globale-design.md`), consigné comme tel plutôt que d'amender la spec.
+rapport à la spec de référence (`docs/archive/v0/superpowers/specs/2026-09-04-sp42-revue-globale-design.md`), consigné comme tel plutôt que d'amender la spec.
 
 Tous les comptes ci-dessous ont été **recalculés directement depuis
 `.superpowers/sdd/sp42-findings.jsonl` et `.superpowers/sdd/sp42-

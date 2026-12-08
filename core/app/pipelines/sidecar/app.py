@@ -32,8 +32,7 @@ class _PreviewBody(BaseModel):
 # Dupliqué de app.pipelines.routes._RUNS_MAX_LIMIT (pas importé : cet import
 # entraînerait tout le graphe de app.pipelines.routes — jobs/notifications/
 # observability/roles — dans le sidecar, à l'exact opposé du but de ce
-# paquet, cf. docs/superpowers/specs/2026-09-18-desktop-etl-remaining-
-# roadmap.md §2.4).
+# paquet, cf. docs/archive/v0/superpowers/specs/2026-09-18-desktop-etl-remaining-roadmap.md §2.4).
 _RUNS_MAX_LIMIT = 1000
 
 # session=None n'est vérifié sûr (design desktop-etl, Global Constraints du
