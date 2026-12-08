@@ -345,11 +345,14 @@ def test_redelivery_on_a_done_job_executes_nothing(env, monkeypatch):
         assert ingestion_repo.get_job(s, tenant_id=tenant.id, job_id=job_id).status == "done"
 
 
-def test_cancel_requested_during_download_stops_before_the_import(env, monkeypatch):
+def test_cancel_requested_during_download_stops_before_the_import(env, monkeypatch, tmp_path):
     """D6 : l'annulation demandée pendant le téléchargement évite l'import (aucune
     collection créée), le job finit `cancelled`, la source est supprimée, aucune
-    notification d'échec."""
+    notification d'échec ; la copie locale disparaît aussi (suivi revue t3)."""
+    import tempfile
+
     app, Session, tenant, user = env
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     touched, deleted = [], []
 
     class _S3(_FakeS3Client):
@@ -379,6 +382,7 @@ def test_cancel_requested_during_download_stops_before_the_import(env, monkeypat
     ingestion_tasks.run_ingestion_task(job_id=job_id, tenant_id=tenant.id)
 
     assert touched == [] and deleted == ["k-c"]
+    assert list(tmp_path.glob("ingest-*")) == []
     with Session() as s:
         assert ingestion_repo.get_job(s, tenant_id=tenant.id, job_id=job_id).status == "cancelled"
         assert s.scalars(select(Notification)).all() == []
@@ -527,3 +531,36 @@ def test_source_is_read_from_disk_and_removed_afterwards(
     assert list(tmp_path.glob("ingest-*")) == []
     with Session() as s:
         assert ingestion_repo.get_job(s, tenant_id=tenant.id, job_id=job_id).status == status
+
+
+def test_object_growing_past_the_cap_during_the_copy_leaves_no_local_file(
+    env, monkeypatch, tmp_path
+):
+    """Suivi revue t3 : l'objet grossit entre HEAD et GET (ObjectTooLarge pendant la
+    copie) : job en erreur, copie partielle supprimée."""
+    import tempfile
+
+    app, Session, tenant, user = env
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setenv("CORE_UPLOAD_MAX_BYTES", "10")
+
+    class _S3(_FakeS3Client):
+        def head_object(self, Bucket, Key):  # noqa: N803
+            return {"ContentLength": 5}  # taille annoncée avant le remplacement de l'objet
+
+    monkeypatch.setattr(
+        ingestion_tasks, "_make_s3_client_from_env", lambda: _S3({"k-g": b"x" * 50})
+    )
+    with Session() as s:
+        job = ingestion_repo.create_job(
+            s, tenant_id=tenant.id, created_by=user.id, source_key="k-g", filename="x.geojson",
+            collection_title="G", lat_field=None, lon_field=None,
+        )  # fmt: skip
+        s.commit()
+        job_id = job.id
+
+    ingestion_tasks.run_ingestion_task(job_id=job_id, tenant_id=tenant.id)
+
+    assert list(tmp_path.glob("ingest-*")) == []
+    with Session() as s:
+        assert ingestion_repo.get_job(s, tenant_id=tenant.id, job_id=job_id).status == "error"
