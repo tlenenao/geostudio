@@ -188,7 +188,8 @@ services:
       # Gate /admin/* (SP-32) : forwardAuth défini ICI, une seule fois pour tout le provider
       # @docker (titiler et grafana le référencent) ; core est toujours présent (GEO-23).
       - traefik.http.middlewares.admin-auth.forwardauth.address=http://core:8200/v1/admin-tools/verify
-      - traefik.http.middlewares.compress.compress=true
+      # GEO-19 : jamais de compression sur un flux SSE (le gzip retient les petits événements).
+      - traefik.http.middlewares.compress.compress.excludedcontenttypes=text/event-stream
       # SP-55 GAP-07 : mêmes routeurs que le fichier de base
       # (docker-compose.yml), adaptés aux conventions de cet overlay
       # (GEOSTUDIO_PUBLIC_HOST, entrypoint web, pas de tls.certresolver —

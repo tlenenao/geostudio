@@ -5,11 +5,13 @@ import json
 import logging
 import secrets
 import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any, Literal
 
 import anyio
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
@@ -34,6 +36,25 @@ logger = logging.getLogger(__name__)
 
 MAX_TOOL_ITERATIONS = 6
 TURN_TIMEOUT_SECONDS = 30.0
+# GEO-19 : commentaire SSE de maintien émis pendant un appel LLM silencieux — c'est l'envoi qui
+# révèle une déconnexion (ASGI >= 2.4 : OSError à l'envoi ; `request.is_disconnected()` ne voit
+# rien à travers les middlewares `@app.middleware("http")`). Délai laissé ensuite au tour annulé
+# pour écrire quota et audit avant la fermeture de la session (P8).
+STREAM_KEEPALIVE_SECONDS = 1.0
+STREAM_FINALIZE_SECONDS = 10.0
+
+
+async def _in_thread_to_completion[T](fn: Callable[..., T], *args: Any) -> T:
+    """Comme `anyio.to_thread.run_sync`, mais une annulation attend la fin du fil avant de se
+    propager : la `Session` n'est pas partageable entre fils, et le `finally` du tour (audit) la
+    réutilise aussitôt (P8, annulation à la déconnexion SSE)."""
+    fut = asyncio.ensure_future(anyio.to_thread.run_sync(fn, *args))
+    try:
+        return await asyncio.shield(fut)
+    except asyncio.CancelledError:
+        await asyncio.wait({fut})
+        raise
+
 
 # Bornes d'entrée (I6 de la revue de projet 2026-08-20) : tout le corps de
 # la requête est piloté par le client et repart **intégralement** au
@@ -328,6 +349,7 @@ async def _run_turn(
     user_id: str = "",
     session: Session | None = None,
     tenant_id: str = "",
+    on_step: Callable[[str], Awaitable[None]] | None = None,
 ) -> CopilotTurnResponse:
     try:
         server_tools_raw = await mcp_session.list_tools()
@@ -351,12 +373,12 @@ async def _run_turn(
             provider = get_llm_provider()
         else:
             # AUD-149 : surcharge du fournisseur par tenant ; AUD-106 : quota avant l'appel.
-            await anyio.to_thread.run_sync(governance.check_quota, session, tenant_id)
-            provider = await anyio.to_thread.run_sync(
+            await _in_thread_to_completion(governance.check_quota, session, tenant_id)
+            provider = await _in_thread_to_completion(
                 governance.resolve_provider, session, tenant_id, get_llm_provider
             )
             # D1 : aucune transaction ouverte pendant l'appel LLM ni les outils en loopback.
-            await anyio.to_thread.run_sync(session.commit)
+            await _in_thread_to_completion(session.commit)
     except governance.LlmQuotaExceeded as exc:
         raise ApiError(
             429,
@@ -390,13 +412,13 @@ async def _run_turn(
             raise _llm_failure(exc) from exc
         if session is not None:
             try:  # trace de consommation best-effort (AUD-106)
-                await anyio.to_thread.run_sync(
+                await _in_thread_to_completion(
                     governance.record_usage, session, tenant_id, user_id, request.surface, turn
                 )
-                await anyio.to_thread.run_sync(session.commit)  # D1 : avant les outils
+                await _in_thread_to_completion(session.commit)  # D1 : avant les outils
             except Exception:
                 logger.exception("llm usage record failed")
-                await anyio.to_thread.run_sync(session.rollback)
+                await _in_thread_to_completion(session.rollback)
         if not turn.tool_calls:
             return CopilotTurnResponse(reply=turn.text, clientOps=[])
 
@@ -440,6 +462,8 @@ async def _run_turn(
                     )
                 )
                 continue
+            if on_step is not None:
+                await on_step(tc.name)
             tools_called.append(tc.name)
             try:
                 result = await mcp_session.call_tool(tc.name, tc.arguments)
@@ -549,6 +573,73 @@ async def copilot_turn(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> CopilotTurnResponse:
+    return await _execute_turn(body, user, session)
+
+
+@router.post("/copilot/turn/stream", response_class=StreamingResponse)
+async def copilot_turn_stream(
+    body: CopilotTurnRequest,
+    user: User = Depends(get_current_user),
+    # Portée « request » (défaut) : la session reste ouverte pendant la diffusion (quota,
+    # fournisseur, audit de fin de tour). `user` vient de la session de portée « function »
+    # (fermée au retour de la route) ; ses attributs restent lisibles (expire_on_commit=False).
+    session: Session = Depends(get_session),
+) -> StreamingResponse:
+    """GEO-19 : mêmes gardes que /copilot/turn (via `_execute_turn`, mêmes bornes de durée et
+    d'itérations) ; chaque appel d'outil est annoncé avant exécution (`step`), puis le résultat
+    (`result`) ou l'erreur (`error`). Déconnexion du client : tour annulé, quota et audit écrits."""
+    queue: asyncio.Queue[str | None] = asyncio.Queue()
+
+    def frame(event: str, data: object) -> str:
+        return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+    async def on_step(tool: str) -> None:
+        await queue.put(frame("step", {"tool": tool}))
+
+    async def run() -> None:
+        try:
+            result = await _execute_turn(body, user, session, on_step=on_step)
+            await queue.put(frame("result", result.model_dump()))
+        except HTTPException as exc:
+            await queue.put(frame("error", {"status": exc.status_code, "detail": str(exc.detail)}))
+        except Exception:
+            logger.exception("copilot stream failed")
+            await queue.put(frame("error", {"status": 500, "detail": "erreur interne"}))
+        finally:
+            await queue.put(None)
+
+    async def events() -> AsyncIterator[str]:
+        task = asyncio.create_task(run())
+        try:
+            while True:
+                try:
+                    item = await asyncio.wait_for(queue.get(), STREAM_KEEPALIVE_SECONDS)
+                except TimeoutError:
+                    yield ": keepalive\n\n"
+                    continue
+                if item is None:
+                    return
+                yield item
+        finally:
+            task.cancel()  # sans effet si le tour est fini
+            # Le tour annulé écrit quota et audit dans son `finally` : l'attendre (borné) avant
+            # que la session de la requête ne soit fermée, même si ce générateur est annulé.
+            with anyio.CancelScope(shield=True), anyio.move_on_after(STREAM_FINALIZE_SECONDS):
+                await asyncio.wait({task})
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+async def _execute_turn(
+    body: CopilotTurnRequest,
+    user: User,
+    session: Session,
+    on_step: Callable[[str], Awaitable[None]] | None = None,
+) -> CopilotTurnResponse:
     # Le jeton MCP du corps agira à la place de l'appelant : il doit
     # d'abord être prouvé lui appartenir, sinon la route vérifie une
     # identité (header Authorization) et exécute sous une autre.
@@ -586,6 +677,7 @@ async def copilot_turn(
                 user_id=user.id,
                 session=session,
                 tenant_id=user.tenant_id,
+                on_step=on_step,
             ),
             timeout=TURN_TIMEOUT_SECONDS,
         )
@@ -596,6 +688,9 @@ async def copilot_turn(
             ErrorCode.LE_COPILOTE_A_MIS_TROP_DE_TEMPS_R_PONDRE,
             "Le copilote a mis trop de temps à répondre.",
         ) from exc
+    except asyncio.CancelledError:  # P8 : déconnexion du flux SSE
+        outcome = "cancelled"
+        raise
     except Exception:  # AUD-103 : toute exception (pas seulement HTTPException) est un échec
         outcome = "error"
         raise

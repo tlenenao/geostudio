@@ -27,7 +27,7 @@ _SQL_RE = re.compile(r"^/v1/analytics/sql$")
 # REV-336 : /aggregate, /profile et /export (agrégat) lancent du DuckDB (coût réel) — groupe dédié,
 # budget plus large que "sql" car un tableau de bord émet un aggregate par widget.
 _ANALYTICS_RE = re.compile(r"^/v1/collections/[^/]+/(aggregate|profile|export)$")
-_LLM_RE = re.compile(r"^/mcp$|^/v1/copilot/turn$")
+_LLM_RE = re.compile(r"^/mcp$|^/v1/copilot/turn(/stream)?$")
 # Ne couvre QUE les routes /harvest/* à coût réel (écriture, ou déclenchement
 # d'un job de moissonnage externe) — trouvé en revue finale SP-26 (I1) :
 # couvrir tout /harvest/* incluait GET /harvest/layers et
