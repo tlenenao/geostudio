@@ -87,6 +87,9 @@ mais est écrasé au changement de préréglage. Au-delà de 16 Go, relever d'ab
   `--build-arg CORE_EXTRAS=connectors`. Sans pilote, le run échoue avant toute exécution avec un
   message qui nomme l'op. Snowflake, BigQuery, Databricks, Azure Blob, GCS, Slack et CKAN (op)
   ont été supprimés ; `reader.connector.blob` ne lit plus que `s3://`.
+- **Standards OGC en lecture** (ADR 0033) : WFS 2.0, OGC API Tiles, WMS 1.3.0 et WMTS 1.0.0 sont actifs par défaut
+  (`CORE_OWS_ENABLED`, `CORE_OWS_WMS_ENABLED`), y compris sous Helm. Rien n'est exposé tant qu'une collection n'est pas
+  publiée (`owsEnabled`) ; pour tout éteindre, poser les deux variables à `false`.
 - **Montée de version** : [guide](montee-de-version.md)
   (sauvegarde, nouveau tag, vérification, retour arrière).
 - **Sauvegarde / restauration** : [runbook](https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/2026-07-24-restauration-sauvegardes.md).

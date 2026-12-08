@@ -92,6 +92,11 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 
 ### Breaking changes
 
+- **Operations change: OGC read services on by default** (GEO-11, ADR 0033): `CORE_OWS_ENABLED` and
+  `CORE_OWS_WMS_ENABLED` now default to `true` (Settings, compose, Helm): WFS, OGC API Tiles, WMS and WMTS
+  routes are mounted, anonymous-reachable for public collections with `owsEnabled`. Collections stay
+  unpublished by default (`owsEnabled=false`). Set both to `false` to restore the previous behaviour.
+
 - **`/v1/conformance` no longer announces** `cql2/advanced-comparison-operators` nor
   `cql2/temporal-functions` (no official test, GEO-01). STAC: an invalid `limit` is now a 400 (was 422) and
   `datetime` requires an RFC 3339 instant with a time zone (bare dates are refused).

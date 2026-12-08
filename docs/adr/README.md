@@ -68,3 +68,4 @@ plus.
 | [0027](0027-webhooks-sortants-et-declencheurs.md) | Webhooks sortants et déclencheurs fichier/S3 : outbox transactionnelle | acceptée | rang 6 FME |
 | [0024](0024-raster-cog-proxy-titiler-authentifie.md) | Raster : COG seul, proxy TiTiler authentifié par `can()` | acceptée | ARC-33 |
 | [0025](0025-routage-valhalla-service-externe.md) | Routage/isochrones : Valhalla (MIT) en service externe | acceptée | ARC-34 |
+| [0033](0033-standards-ogc-en-lecture-par-defaut.md) | Standards OGC en lecture actifs par défaut | acceptée | GEO-11 |

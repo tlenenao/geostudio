@@ -389,8 +389,8 @@ services:
       # ci-dessus — aucun worker séparé n'a besoin de cette variable.
       CORE_SHARE_LINK_TOKEN_SECRET: ${CORE_SHARE_LINK_TOKEN_SECRET:-}
       CORE_TILESET3D_ENABLED: ${CORE_TILESET3D_ENABLED:-false}
-      CORE_OWS_ENABLED: ${CORE_OWS_ENABLED:-false}
-      CORE_OWS_WMS_ENABLED: ${CORE_OWS_WMS_ENABLED:-false}
+      CORE_OWS_ENABLED: ${CORE_OWS_ENABLED:-true}
+      CORE_OWS_WMS_ENABLED: ${CORE_OWS_WMS_ENABLED:-true}
       # Plafond d'entités lues par une analyse (app/pipelines/analysis.py, ARC-25).
       CORE_ANALYSIS_MAX_FEATURES: ${CORE_ANALYSIS_MAX_FEATURES:-}
       # Plafond de lecture du proxy tileset3d (read_tileset3d_entry,

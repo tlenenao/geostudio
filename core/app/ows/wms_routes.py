@@ -54,7 +54,8 @@ _RENDER_WAIT_S = 5.0
 
 
 def is_wms_enabled() -> bool:
-    """CORE_OWS_WMS_ENABLED — capacité instance-wide (faux : aucune route montée)."""
+    """CORE_OWS_WMS_ENABLED — capacité instance-wide (défaut vrai, ADR 0033 ; publication par
+    collection `owsEnabled`)."""
     return get_settings().core_ows_wms_enabled
 
 

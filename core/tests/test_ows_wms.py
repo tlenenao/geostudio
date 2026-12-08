@@ -80,7 +80,7 @@ def _schema(xsd: str, **loc):
 
 def test_flag_off_capability_is_absent(core_db, pg_engine, monkeypatch):
     monkeypatch.setenv("CORE_OWS_ENABLED", "true")
-    monkeypatch.delenv("CORE_OWS_WMS_ENABLED", raising=False)
+    monkeypatch.setenv("CORE_OWS_WMS_ENABLED", "false")
     c, _login, _admin = _build(core_db, pg_engine)
     assert c.get(WMS, params=_q(request="GetCapabilities")).status_code == 404
     assert c.get(WMTS, params={"request": "GetCapabilities"}).status_code == 404

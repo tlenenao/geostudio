@@ -137,7 +137,9 @@ def test_landing_page_wins_over_mcp_mount(env):
 def test_conformance(env):
     _app, client, *_ = env
     served = client.get("/v1/conformance").json()["conformsTo"]
-    assert served == announced("features")  # Tiles absent : CORE_OWS_ENABLED éteint ici
+    assert served == announced("features") + announced(
+        "tiles"
+    )  # ADR 0033 : Tiles montées par défaut
     assert not set(served) & REMOVED_CLASSES
 
 

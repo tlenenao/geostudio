@@ -80,7 +80,8 @@ def test_flagged_routes_are_indexed_although_absent_from_openapi():
     # REV-291 b : plus de décompte épinglé — toute route que l'index rattache
     # à un drapeau de capacité est absente d'openapi.json (les HEAD s'y
     # ajoutent : OpenAPI ne les publie pas).
-    behind_flag = {(f.method, f.path) for f in facts if f.flag}
+    # `is_ows_enabled` est allumé par défaut (ADR 0033) : ses routes figurent dans openapi.json.
+    behind_flag = {(f.method, f.path) for f in facts if f.flag and f.flag != "is_ows_enabled"}
     assert behind_flag
     assert behind_flag <= set(flagged)
     assert ("GET", "/v1/pipelines/{item_id}/runs") in flagged

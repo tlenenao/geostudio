@@ -753,19 +753,19 @@ def test_every_service_validating_settings_receives_core_env():
     assert {"core", "worker", "export-worker", "cdc-worker"} <= set(checked)
 
 
-def test_ows_flag_is_wired_to_core_and_off_by_default():
+def test_ows_flag_is_wired_to_core_and_on_by_default():
     """ARC-11 / ADR 0018 : CORE_OWS_ENABLED est câblée sur `core` (qui monte les
     routes WFS/Tiles) et la valeur RÉSOLUE sans .env est « false » : capacité
     absente tant que l'opérateur ne l'allume pas (piège n°2, par valeur)."""
     raw = services(BASE)["core"]["environment"]["CORE_OWS_ENABLED"]
-    assert _resolve_effective_value(raw, "CORE_OWS_ENABLED") == "false"
+    assert _resolve_effective_value(raw, "CORE_OWS_ENABLED") == "true"
 
 
-def test_wms_flag_is_wired_to_core_and_off_by_default():
+def test_wms_flag_is_wired_to_core_and_on_by_default():
     """ARC-20 / ADR 0020 : CORE_OWS_WMS_ENABLED est câblée sur `core` et la valeur
-    RÉSOLUE sans .env est « false » (piège n°2, par valeur)."""
+    RÉSOLUE sans .env est « true » (ADR 0033, piège n°2, par valeur)."""
     raw = services(BASE)["core"]["environment"]["CORE_OWS_WMS_ENABLED"]
-    assert _resolve_effective_value(raw, "CORE_OWS_WMS_ENABLED") == "false"
+    assert _resolve_effective_value(raw, "CORE_OWS_WMS_ENABLED") == "true"
 
 
 def test_public_submit_pow_is_required_by_default_and_wired():
