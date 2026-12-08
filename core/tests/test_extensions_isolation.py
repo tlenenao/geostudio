@@ -94,3 +94,26 @@ def test_unrelated_patch_still_allowed_after_the_operator_withdrew_trust(env, mo
     response = client.patch(f"/v1/extensions/{GAUGE_BODY['id']}", json={"label": "Autre"})
     assert response.status_code == 200
     assert response.json()["isolation"] == "sandbox"
+
+
+def test_isolation_is_recorded_in_the_audit(env, monkeypatch):  # noqa: F811
+    # Revue T11 : l'octroi `trusted` est l'événement de sécurité de D6 ; il doit figurer au journal.
+    from sqlalchemy import select
+
+    from app.audit.models import AuditLog
+
+    app, client, Session, admin, _ = env
+    _as(app, admin)
+    _operator_trusts(monkeypatch, "https://example.com")
+    client.post("/v1/extensions", json=TRUSTED)
+    client.patch(f"/v1/extensions/{GAUGE_BODY['id']}", json={"isolation": "sandbox"})
+    with Session() as s:
+        payloads = dict(
+            s.execute(
+                select(AuditLog.action, AuditLog.payload).where(
+                    AuditLog.object_id == GAUGE_BODY["id"]
+                )
+            ).all()
+        )
+    assert payloads["extension.create"]["isolation"] == "trusted"
+    assert payloads["extension.update"]["isolation"] == "sandbox"

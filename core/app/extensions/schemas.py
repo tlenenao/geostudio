@@ -2,7 +2,7 @@
 import base64
 import binascii
 import re
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
 from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
@@ -65,13 +65,21 @@ Isolation = Literal["sandbox", "trusted"]
 
 
 def trusted_extension_origins() -> frozenset[str]:
+    # Liste déjà validée et normalisée au démarrage (Settings._https_origins).
     raw = get_settings().core_extensions_trusted_origins
-    return frozenset(o.strip().rstrip("/").lower() for o in raw.split(",") if o.strip())
+    return frozenset(o for o in raw.split(",") if o)
 
 
 def module_origin(module_url: str) -> str:
     parts = urlsplit(module_url)
     return f"{parts.scheme}://{parts.netloc}".lower()
+
+
+def effective_isolation(ext: Any) -> Isolation:
+    """Confiance retirée par l'opérateur = sandbox immédiatement, sans réécriture en base."""
+    if ext.isolation == "trusted" and module_origin(ext.module_url) in trusted_extension_origins():
+        return "trusted"
+    return "sandbox"
 
 
 _DEFAULT_TYPES: dict[str, tuple[type, ...]] = {

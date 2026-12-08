@@ -11,7 +11,7 @@ from app.extensions import repository as repo
 from app.extensions.schemas import (
     ExtensionCreate,
     ExtensionPatch,
-    Isolation,
+    effective_isolation,
     is_valid_integrity,
     module_origin,
     trusted_extension_origins,
@@ -21,13 +21,6 @@ from app.roles.privileges import Privilege
 from app.tenants.repository import get_or_create_default_tenant
 
 router = APIRouter()
-
-
-def effective_isolation(ext) -> Isolation:
-    """Confiance retirée par l'opérateur = sandbox immédiatement, sans réécriture en base."""
-    if ext.isolation == "trusted" and module_origin(ext.module_url) in trusted_extension_origins():
-        return "trusted"
-    return "sandbox"
 
 
 def _require_trust(isolation: str | None, module_url: str) -> None:
@@ -97,7 +90,7 @@ def register_extension(
         action="extension.create",
         object_type="extension",
         object_id=ext.id,
-        payload={"moduleUrl": ext.module_url},
+        payload={"moduleUrl": ext.module_url, "isolation": ext.isolation},
     )
     return _extension_json(ext)
 
@@ -166,7 +159,7 @@ def patch_extension(
         action="extension.update",
         object_type="extension",
         object_id=ext.id,
-        payload={"fields": list(fields)},
+        payload={"fields": list(fields), "isolation": ext.isolation},
     )
     return _extension_json(ext)
 
