@@ -612,7 +612,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - run: python3 scripts/check_claude_md_size.py CLAUDE.md .claude-md-size-threshold
+      - run: python3 scripts/check_claude_md_size.py CLAUDE.md .claude-md-size-threshold --entries docs/superpowers/livre.md
       - run: python3 scripts/check_versions.py
 
   # REV-400 : la PR dev → main ne rejoue pas la CI ; elle reprend le verdict du run `push` du

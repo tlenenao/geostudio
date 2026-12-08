@@ -84,9 +84,9 @@ repos:
       # CLAUDE.md atteigne 2324 lignes. Python stdlib seul, aucune dépendance.
       - id: claude-md-size
         name: taille de CLAUDE.md
-        entry: python3 scripts/check_claude_md_size.py CLAUDE.md .claude-md-size-threshold
+        entry: python3 scripts/check_claude_md_size.py CLAUDE.md .claude-md-size-threshold --entries docs/superpowers/livre.md
         language: system
-        files: ^CLAUDE\.md$
+        files: ^(CLAUDE\.md|docs/superpowers/livre\.md)$
         pass_filenames: false
       # REV-281e : les workflows n'étaient validés que par yaml.safe_load.
       # Image Docker (et non le hook Go distant) : elle embarque shellcheck,

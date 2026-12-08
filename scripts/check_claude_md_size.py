@@ -51,7 +51,7 @@ def _entry_sizes(section: list[str]) -> list[tuple[int, str]]:
     return entries
 
 
-def main(claude_md_path: str, threshold_path: str) -> int:
+def main(claude_md_path: str, threshold_path: str, entries_path: str | None = None) -> int:
     with open(claude_md_path, encoding="utf-8") as f:
         lines = f.readlines()
 
@@ -65,15 +65,26 @@ def main(claude_md_path: str, threshold_path: str) -> int:
     if total > threshold:
         failures.append(f"ÉCHEC : {claude_md_path} fait {total} lignes > plancher {threshold}.")
 
-    livre_start, livre_end = _section_bounds(
-        lines, "### Livré", ("### Conventions", "### Suivis", "## ")
-    )
-    entries = _entry_sizes(lines[livre_start + 1 : livre_end])
+    if entries_path:
+        # QDC-18 : les entrées vivent dans un fichier dédié, section entière.
+        with open(entries_path, encoding="utf-8") as f:
+            section = f.readlines()
+        label = entries_path
+    else:
+        try:
+            livre_start, livre_end = _section_bounds(
+                lines, "### Livré", ("### Conventions", "### Suivis", "## ")
+            )
+            section = lines[livre_start + 1 : livre_end]
+        except StopIteration:
+            section = []
+        label = "### Livré"
+    entries = _entry_sizes(section)
     oversized = [(n, size) for size, n in entries if size > MAX_ENTRY_LINES]
     if oversized:
         for name, size in oversized:
             failures.append(
-                f"ÉCHEC : entrée « {name} » sous ### Livré fait {size} lignes "
+                f"ÉCHEC : entrée « {name} » sous {label} fait {size} lignes "
                 f"> {MAX_ENTRY_LINES} — condenser à une ligne et verser le récit "
                 "dans docs/superpowers/2026-08-27-historique-execution-continu.md."
             )
@@ -86,4 +97,8 @@ def main(claude_md_path: str, threshold_path: str) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1], sys.argv[2]))
+    args = sys.argv[1:]
+    entries = args.pop(args.index("--entries") + 1) if "--entries" in args else None
+    if "--entries" in args:
+        args.remove("--entries")
+    sys.exit(main(args[0], args[1], entries))

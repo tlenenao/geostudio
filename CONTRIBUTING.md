@@ -102,9 +102,12 @@ to submit it under Apache-2.0. The `dco` CI check enforces it. See [GOVERNANCE.m
 - [`CLAUDE.md`](CLAUDE.md) — the project's working guide: architecture rules,
   frozen decisions, current state.
 - [`docs/vision/`](docs/vision/) — roadmap and product vision documents.
-- [`docs/superpowers/specs/`](docs/superpowers/specs/) and
-  [`docs/superpowers/plans/`](docs/superpowers/plans/) — dated spec/plan pairs
-  for each sub-project.
+- [`docs/guides/`](docs/guides/) and the documentation site — user and operator
+  documentation.
+- [`docs/adr/`](docs/adr/) — architecture decisions.
+
+`docs/superpowers/` holds the internal history of agent sessions (specs, plans,
+execution logs); you do not need it to contribute.
 
 ## Release process
 
