@@ -33,7 +33,7 @@ test("une extension dont l'action lève une exception ne bloque pas le message c
   page,
 }) => {
   await mockCore(page);
-  await page.route("**/extensions*", async (route) => {
+  await page.route("https://core.test/**/extensions*", async (route) => {
     await route.fulfill({ json: { extensions: [GAUGE_MANIFEST, THROWING_MANIFEST] } });
   });
   await page.goto("/");

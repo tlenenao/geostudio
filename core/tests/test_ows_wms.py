@@ -80,7 +80,7 @@ def _schema(xsd: str, **loc):
 
 def test_flag_off_capability_is_absent(core_db, pg_engine, monkeypatch):
     monkeypatch.setenv("CORE_OWS_ENABLED", "true")
-    monkeypatch.delenv("CORE_OWS_WMS_ENABLED", raising=False)
+    monkeypatch.setenv("CORE_OWS_WMS_ENABLED", "false")
     c, _login, _admin = _build(core_db, pg_engine)
     assert c.get(WMS, params=_q(request="GetCapabilities")).status_code == 404
     assert c.get(WMTS, params={"request": "GetCapabilities"}).status_code == 404
@@ -181,6 +181,20 @@ def test_private_collection_same_rights_as_features_api(env):
     assert tile.status_code == 404
     caps = c.get(WMS, params=_q(request="GetCapabilities")).text
     assert "<Name>demo_ows</Name>" not in caps
+
+
+def test_public_but_unpublished_collection_is_invisible_to_anonymous(env):
+    """ADR 0033 (suivi revue t7) : public sans `owsEnabled` = rien pour l'anonyme (WMS, WMTS)."""
+    c, login, _admin = env
+    assert c.patch("/v1/collections/demo_ows", json={"isPublic": True}).status_code == 200
+    login(None)
+    assert c.get("/v1/collections/demo_ows/items").status_code == 200  # bien publique
+    assert c.get(WMS, params=_map()).status_code == 404
+    assert "<Name>demo_ows</Name>" not in c.get(WMS, params=_q(request="GetCapabilities")).text
+    tile = c.get(f"{WMTS}/1.0.0/demo_ows/default/WebMercatorQuad/0/0/0.png")
+    assert tile.status_code == 404
+    caps = c.get(f"{WMTS}/1.0.0/WMTSCapabilities.xml").text
+    assert "<ows:Identifier>demo_ows" not in caps
 
 
 def test_geographic_limit_applies_to_render_like_features_api(env, pg_engine):
@@ -435,7 +449,8 @@ def test_tile_p95_under_300ms_on_nominal_layer(core_db, pg_engine, monkeypatch):
 
 
 def test_render_slots_exhausted_is_503(env, monkeypatch):
-    # AUD-155 : rendu PIL borné en concurrence (GetMap et WMTS partagent _render).
+    # AUD-155 : rendu PIL borné en concurrence (GetMap, WMTS et render_map partagent
+    # render_layers). Couche réelle : la résolution des droits précède le créneau (404 d'abord).
     import threading
 
     from app.ows import wms_routes
@@ -444,13 +459,14 @@ def test_render_slots_exhausted_is_503(env, monkeypatch):
     monkeypatch.setattr(wms_routes, "_RENDER_WAIT_S", 0.01)
     wms_routes._RENDER_SLOTS.acquire()
     c = env[0]
+    _enable(c)
     r = c.get(
         "/v1/ows/wms",
         params={
             "service": "WMS",
             "version": "1.3.0",
             "request": "GetMap",
-            "layers": "x",
+            "layers": "demo_ows",
             "crs": "EPSG:3857",
             "bbox": "0,0,1,1",
             "width": "10",

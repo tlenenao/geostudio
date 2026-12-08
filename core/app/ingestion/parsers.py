@@ -46,6 +46,10 @@ class IngestionParseError(Exception):
     """Message affiché tel quel comme ingestion_jobs.error_message."""
 
 
+class EmptyImportError(IngestionParseError):
+    """Le fichier ne contient aucune entité."""
+
+
 _DIM = {
     "Point": 0,
     "MultiPoint": 0,

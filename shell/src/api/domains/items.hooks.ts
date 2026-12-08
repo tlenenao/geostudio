@@ -297,7 +297,8 @@ export function useCreateShareLink(itemId: string) {
   const client = useItemClientInternal();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (ttlDays: number) => client.createShareLink(itemId, ttlDays),
+    mutationFn: (v: { ttlDays: number; allowedOrigins?: string[] }) =>
+      client.createShareLink(itemId, v.ttlDays, v.allowedOrigins),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["shareLinks", itemId] });
     },

@@ -3,7 +3,7 @@ import { mockCore } from "./mocks";
 
 async function mockXlsxIngestionFlow(page: Page) {
   let jobPolls = 0;
-  await page.route("**/uploads/presign", async (route) => {
+  await page.route("https://core.test/**/uploads/presign", async (route) => {
     await route.fulfill({
       json: { uploadUrl: "https://minio.test/upload-xlsx", key: "t/abc-villes.xlsx" },
     });
@@ -11,14 +11,14 @@ async function mockXlsxIngestionFlow(page: Page) {
   await page.route("https://minio.test/upload-xlsx", async (route) => {
     await route.fulfill({ status: 200, body: "" });
   });
-  await page.route("**/uploads/inspect", async (route) => {
+  await page.route("https://core.test/**/uploads/inspect", async (route) => {
     await route.fulfill({ json: { layers: [], fields: ["nom", "lat", "lon"] } });
   });
-  await page.route("**/uploads", async (route) => {
+  await page.route("https://core.test/**/uploads", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     await route.fulfill({ json: { jobId: "job-xlsx" } });
   });
-  await page.route("**/uploads/job-xlsx", async (route) => {
+  await page.route("https://core.test/**/uploads/job-xlsx", async (route) => {
     jobPolls += 1;
     if (jobPolls < 2) {
       await route.fulfill({
@@ -45,7 +45,7 @@ async function mockXlsxIngestionFlow(page: Page) {
       },
     });
   });
-  await page.route("**/configs/by-item/**", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/**", async (route) => {
     if (!route.request().url().endsWith("/91") || route.request().method() !== "GET") {
       return route.fallback();
     }

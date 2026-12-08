@@ -15,7 +15,7 @@ test("mode démo lecture seule : bannière visible, Formulaire masqué, écritur
   await page.route("https://core.test/v1/instance", async (route) => {
     await route.fulfill({ json: { readOnly: true } });
   });
-  await page.route("**/collections/incidents/items*", async (route) => {
+  await page.route("https://core.test/**/collections/incidents/items*", async (route) => {
     if (route.request().method() === "POST") {
       await route.fulfill({
         status: 403,

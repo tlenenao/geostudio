@@ -281,4 +281,11 @@ export const miscEn: Record<keyof typeof misc, string> = {
     "send a letter (free, no stamp needed): Défenseur des droits, Libre réponse 71120, 75342 Paris CEDEX 07.",
   "derive.failed": "Could not create the dashboard.",
   "derive.button": "Create a dashboard from this map",
+  "referentiels.title": "French reference data",
+  "referentiels.communesHelp":
+    "ADMIN EXPRESS municipalities (IGN, Etalab 2.0 licence) of one département, imported as a collection.",
+  "referentiels.departementLabel": "Département code",
+  "referentiels.loadCommunes": "Load municipalities",
+  "referentiels.loaded": "Municipalities loaded: the collection and its map are in the catalog.",
+  "referentiels.failed": "Loading failed (invalid code or Géoplateforme unreachable).",
 };

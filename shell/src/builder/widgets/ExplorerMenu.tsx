@@ -11,7 +11,7 @@ import { usePanelTrigger } from "../../ui/kit/usePanelTrigger";
 import "../../i18n/domains/widgets";
 
 const AGGREGATE_FORMATS = ["csv", "xlsx"];
-const ITEMS_FORMATS_WITH_GEOMETRY = ["csv", "xlsx", "geojson", "gpkg"];
+const ITEMS_FORMATS_WITH_GEOMETRY = ["csv", "xlsx", "geojson", "gpkg", "parquet", "fgb"];
 const ITEMS_FORMATS_WITHOUT_GEOMETRY = ["csv", "xlsx"];
 
 function formatsFor(source: DataSource, hasGeometry: boolean): string[] {

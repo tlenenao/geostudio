@@ -54,6 +54,7 @@ from app.configs import routes as configs_routes
 from app.configs.document_migrations import UnsupportedSchemaVersion
 from app.configs.widget_props import widget_props_openapi_components
 from app.copilot import admin_routes as copilot_admin_routes
+from app.copilot import governance as copilot_governance
 from app.copilot import routes as copilot_routes
 from app.dataexport import routes as dataexport_routes
 from app.db import init_db, make_engine, make_session_factory, request_scoped_session
@@ -93,6 +94,7 @@ from app.quotas.service import QuotaExceededError
 from app.raster import routes as raster_routes
 from app.ratelimit.limiter import PgRateLimiter, caller_key, make_rate_limiter, route_group
 from app.records import routes as records_routes
+from app.referentiels import routes as referentiels_routes
 from app.relations import routes as relations_routes
 from app.relations.service import RelationHooks
 from app.reports import routes as reports_routes
@@ -102,6 +104,7 @@ from app.saved_queries import routes as saved_queries_routes
 from app.schemas_routes import router as schemas_router
 from app.secrets import crypto as secrets_crypto
 from app.secrets import routes as secrets_routes
+from app.security import routes as security_routes
 from app.settings import get_settings, reject_example_values
 from app.sharing import routes as sharing_routes
 from app.stac import routes as stac_routes
@@ -605,6 +608,7 @@ def create_app() -> FastAPI:
     v1_router.include_router(mapicons_routes.router)
     v1_router.include_router(instance_routes.router)
     v1_router.include_router(items_routes.router)
+    v1_router.include_router(security_routes.router)  # P10 : CSP de /embed/:token
     v1_router.include_router(auth_routes.router)
     v1_router.include_router(sharing_routes.router)
     v1_router.include_router(public_routes.router)
@@ -639,6 +643,7 @@ def create_app() -> FastAPI:
     v1_router.include_router(quotas_routes.router)
     v1_router.include_router(compliance_routes.router)
     v1_router.include_router(geocoding_routes.router)
+    v1_router.include_router(referentiels_routes.router)
     v1_router.include_router(experimental(routing_routes.router))
     v1_router.include_router(styles_routes.router)
     if is_etl_enabled():
@@ -692,6 +697,10 @@ def create_app() -> FastAPI:
     )
     app.dependency_overrides[features_routes.get_export_job_starter] = lambda: (
         dataexport_routes.default_starter
+    )
+    # SEC-22 : app.auth est sous app.copilot dans le contrat de couches (injection).
+    app.dependency_overrides[auth_routes.get_provider_host_resolver] = lambda: (
+        copilot_governance.effective_provider_host
     )
 
     s3_uploads_bucket = settings.s3_uploads_bucket

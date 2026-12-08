@@ -183,6 +183,8 @@ export type Me = {
   // test dédié côté cœur. getInstanceInfo()/useInstanceInfo() ne sont pas
   // retirés, cette lecture s'ajoute sans migrer leurs consommateurs.
   capabilities: InstanceInfo;
+  // SEC-22 : hôte du fournisseur LLM effectif du copilote (null = aucun fournisseur réel).
+  copilotProviderHost?: string | null;
 };
 
 export type Role = {
@@ -541,6 +543,8 @@ export type ShareLinkInfo = {
   revoked: boolean;
   createdAt?: string;
   createdBy?: string;
+  // SEC-17 : sites autorisés à encadrer /embed/:token ([] ou absent = partout) ; auteur seulement.
+  allowedOrigins?: string[];
 };
 export type ShareRole = "viewer" | "editor" | "manager";
 export type GeoLimitTarget = "role" | "group";
@@ -930,6 +934,10 @@ export interface SubmissionTokenInfo {
 }
 
 export interface ItemClient {
+  /** UX-16 : communes ADMIN EXPRESS d'un département importées en collection (+ carte). */
+  loadFrenchCommunes?(
+    departement: string,
+  ): Promise<{ collectionId: string; itemId: string | null; itemResourceType: string | null }>;
   listItems(params?: ListItemsParams): Promise<ItemPage>;
   getItemFacets(
     params?: Pick<ListItemsParams, "q" | "type" | "scope" | "owner" | "status">,
@@ -1017,6 +1025,9 @@ export interface ItemClient {
       // confirmToken : émis par le cœur avec la proposition, lié aux arguments (AUD-102).
       confirmWrite?: { name: string; arguments: Record<string, unknown>; confirmToken: string };
     },
+    /** GEO-19 : avec `onStep`, tour diffusé en SSE (repli sur la route non-flux si absente). */
+    onStep?: (tool: string) => void,
+    signal?: AbortSignal,
   ): Promise<CopilotTurnResult>;
   createConfigItem(input: {
     kind: CreateKind;
@@ -1056,6 +1067,7 @@ export interface ItemClient {
   createShareLink(
     itemId: string,
     ttlDays: number,
+    allowedOrigins?: string[],
   ): Promise<{ url: string; expiresAt: string; token: string }>;
   listShareLinks(itemId: string): Promise<ShareLinkInfo[]>;
   revokeShareLink(itemId: string, linkId: string): Promise<void>;
@@ -1071,6 +1083,11 @@ export interface ItemClient {
   // Blob, pas URL : la route est gardée par bearer token, qu'une balise
   // <img> ne porterait pas. Le jeton ne sort jamais d'itemClient.ts.
   fetchMapIconBlob(iconId: string): Promise<Blob>;
+  /** UX-24 : SLD 1.0/1.1 -> paint MapLibre (sous-ensemble ; `skipped` liste les règles ignorées). */
+  importSldPaint?(
+    sld: string,
+    geometryKind: "point" | "line" | "polygon",
+  ): Promise<{ paint: Record<string, unknown>; skipped: string[] }>;
   listActiveExtensions(): Promise<ExtensionManifest[]>;
   listAllExtensions(): Promise<AdminExtension[]>;
   setExtensionEnabled(id: string, enabled: boolean): Promise<void>;
@@ -1584,6 +1601,8 @@ export type DatasetConfig = (
       reactsToExtent?: boolean;
       crossFilterLinks?: CrossFilterLink[];
       metrics?: Record<string, DatasetMetric>;
+      // DATA-13 : filtre de présentation (pas une frontière d'accès).
+      filters?: Record<string, string>;
       sourcePipelineId?: string | null;
     }
   | {
@@ -1594,6 +1613,8 @@ export type DatasetConfig = (
       reactsToExtent?: boolean;
       crossFilterLinks?: CrossFilterLink[];
       metrics?: Record<string, DatasetMetric>;
+      // DATA-13 : filtre de présentation (pas une frontière d'accès).
+      filters?: Record<string, string>;
       sourcePipelineId?: string | null;
     }
 ) & {
@@ -2008,6 +2029,8 @@ export type PipelineOpEntry = {
   experimental?: boolean;
   /** v0.6 : op de la palette « Essentiels ». */
   essential?: boolean;
+  /** DATA-15 : bornes d'exécution de l'op (clés : maxRows, timeoutSeconds, …). */
+  limits?: Record<string, number>;
 };
 
 export type PipelineOpsCatalog = Record<string, PipelineOpEntry>;

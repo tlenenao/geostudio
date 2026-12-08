@@ -284,6 +284,9 @@ export const admin = {
   "datasetEdit.reactsToExtentLabel": "Réagir au déplacement de la carte",
   "datasetEdit.crossFilterLinksLabel": "Liens cross-filter",
   "datasetEdit.addLink": "Ajouter un lien",
+  "datasetEdit.filtersLabel": "Filtre du dataset (une condition champ=valeur par ligne)",
+  "datasetEdit.filtersHelp":
+    "Filtre de présentation : il définit ce que le dataset compte. Il ne restreint pas l'accès aux données de la collection source.",
   "datasetEdit.settingsLabel": "Réglages",
   "datasetMetrics.heading": "Métriques nommées",
   "datasetMetrics.labelAria": "Libellé de la métrique {key}",
@@ -514,6 +517,10 @@ export const admin = {
   "shareForm.ttlUnitMany": "jours",
   "shareForm.createLinkButton": "Créer un lien",
   "shareForm.createLinkFailed": "Échec de la création du lien.",
+  "shareForm.allowedOriginsLabel": "Sites autorisés à intégrer ce lien (un par ligne)",
+  "shareForm.allowedOriginsHelp":
+    "Vide : le lien peut être intégré sur n'importe quel site. Ce réglage n'empêche pas la lecture des données par qui détient le lien.",
+  "shareForm.allowedOriginsSummary": "intégrable sur {origins}",
   "shareForm.revokeLinkFailed": "Échec de la révocation du lien.",
   "shareForm.linkCreatedPrefix": "Lien créé : ",
   "shareForm.embedTitle": "Intégrer",

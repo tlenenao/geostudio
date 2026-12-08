@@ -141,8 +141,8 @@ class Settings(BaseSettings):
     core_raster_enabled: bool = False
     core_terrain3d_enabled: bool = False
     core_quotas_enabled: bool = False
-    core_ows_enabled: bool = False
-    core_ows_wms_enabled: bool = False
+    core_ows_enabled: bool = True  # GEO-11 / ADR 0033 : WFS 2.0 + OGC API Tiles en lecture
+    core_ows_wms_enabled: bool = True  # GEO-11 / ADR 0033 : WMS 1.3.0 + WMTS 1.0.0
     core_external_basemaps_enabled: bool = True
     core_routing_url: str = ""
 

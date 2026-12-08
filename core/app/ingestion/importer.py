@@ -31,6 +31,7 @@ from app.features.repository import insert_features
 from app.features.rls import rls_scope
 from app.features.validation import validate_for_write
 from app.ingestion.parsers import (
+    EmptyImportError,
     GeometryMode,
     IngestionParseError,
     _is_geoparquet_from_bytes,
@@ -60,13 +61,17 @@ from app.sharing.authorization import can
 from app.sharing.geo_limits import resolve_geo_limits
 from app.sql_ident import quote_ident
 
-# Doit rester synchronisé avec shell/src/map/basemaps.ts (DEFAULT_BASEMAP / BLANK_BASEMAP).
-_EXTERNAL_BASEMAP_STYLE = "https://demotiles.maplibre.org/style.json"
+# Doit rester identique à IGN_PLAN_STYLE de shell/src/map/basemaps.ts (SEC-19, D2).
+IGN_PLAN_STYLE = (
+    "xyz:https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&STYLE=normal"
+    "&TILEMATRIXSET=PM&TILEMATRIX={z}&TILECOL={x}&TILEROW={y}"
+    "&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&FORMAT=image/png"
+)
 BLANK_BASEMAP_STYLE = "/basemaps/blank.json"
 
 
 def default_basemap_style() -> str:
-    return _EXTERNAL_BASEMAP_STYLE if is_external_basemaps_enabled() else BLANK_BASEMAP_STYLE
+    return IGN_PLAN_STYLE if is_external_basemaps_enabled() else BLANK_BASEMAP_STYLE
 
 
 _GEOM_TYPE_MAP = {
@@ -347,7 +352,7 @@ def _open_rows(
             if key not in first_filled and not (isinstance(value, str) and not value.strip()):
                 first_filled[key] = (count, j)
     if count == 0:
-        raise IngestionParseError("le fichier ne contient aucune entité")
+        raise EmptyImportError("le fichier ne contient aucune entité")
     kinds = csv_kinds.kinds()
     placed = {
         key: (first_filled[key], _CSV_SQL_TYPES[kinds[key]]) if key in kinds else first_any[key]

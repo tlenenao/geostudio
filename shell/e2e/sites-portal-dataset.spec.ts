@@ -68,7 +68,7 @@ test("une collection non publique via /public/datasets/:id rend « introuvable �
   page,
 }) => {
   await mockCore(page);
-  await page.route("**/collections/incidents", async (route) => {
+  await page.route("https://core.test/**/collections/incidents", async (route) => {
     // "incidents" est privée dans la fixture partagée (isPublic:false) — même
     // route que get_readable_collection retournerait pour un visiteur anonyme:
     // 404, jamais 403.

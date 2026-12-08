@@ -10,6 +10,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     or_,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -110,6 +111,10 @@ class ShareLink(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=_now)
+    # SEC-17 : origines (scheme://hôte[:port]) autorisées à encadrer /embed/:token ; [] = partout.
+    allowed_origins: Mapped[list] = mapped_column(
+        JSON, default=list, nullable=False, server_default=text("'[]'")
+    )
 
 
 class CollectionGeoLimit(Base):

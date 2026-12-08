@@ -6,6 +6,7 @@ quota quotidien de jetons, trace de consommation. Point unique partagé par le c
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlparse
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -85,6 +86,18 @@ def resolve_provider(
             temperature=GENERATOR_TEMPERATURE, max_tokens=GENERATOR_MAX_TOKENS
         )
     return provider
+
+
+def effective_provider_host(session: Session, tenant_id: str) -> str | None:
+    """SEC-22 : hôte auquel partent les messages du copilote pour ce tenant (affiché à
+    l'utilisateur). Même choix que resolve_provider : surcharge du tenant, sinon instance."""
+    row = get_settings(session, tenant_id)
+    if row is not None and row.api_url and row.key_ciphertext and row.key_nonce:
+        return urlparse(row.api_url).hostname
+    app_settings = get_app_settings()
+    if app_settings.core_llm_provider == "openai":
+        return urlparse(app_settings.core_llm_api_url or "").hostname
+    return None
 
 
 def daily_limit(session: Session, tenant_id: str) -> int | None:

@@ -57,6 +57,17 @@ export const automation = {
   "pipelineNodeInspector.optionalSection": "Paramètres optionnels",
   "pipelineNodeInspector.jsonNotArray": "JSON invalide : un tableau est attendu.",
   "pipelineNodeInspector.jsonNotObject": "JSON invalide : un objet est attendu.",
+  "pipelineNodeInspector.limits": "Limites d'exécution : {list}",
+  "pipelineNodeInspector.limitMaxRows": "lignes max.",
+  "pipelineNodeInspector.limitMaxVertices": "sommets max.",
+  "pipelineNodeInspector.limitMaxFeatures": "entités max.",
+  "pipelineNodeInspector.limitTimeout": "secondes max.",
+  "pipelineNodeInspector.limitMaxOutputRows": "lignes produites max.",
+  "pipelineNodeInspector.limitNoDistance": "lignes max. sans distance",
+  "pipelineNodeInspector.limitMaxPolygons": "polygones max.",
+  "pipelineNodeInspector.limitMaxAddresses": "adresses max.",
+  "pipelineNodeInspector.limitMaxPixels": "pixels max.",
+  "pipelineNodeInspector.limitOther": "borne",
 
   // ReportEditPage
   "reportEdit.defaultTitle": "Rapport planifié",
@@ -141,6 +152,8 @@ export const automation = {
   "sqlLab.historyStatusAria": "Statut : {status}",
 
   // CopilotPanel (builder/copilot)
+  "copilot.dataNotice":
+    "Vos messages et les données consultées par le copilote sont envoyés à {host}. Voir la politique de l'organisation.",
   "copilot.opWidgetAdded": "Widget ajouté",
   "copilot.opWidgetUpdated": "Widget modifié",
   "copilot.opWidgetRemoved": "Widget supprimé",
@@ -154,6 +167,15 @@ export const automation = {
   "copilot.legFilters": "filtres",
   "copilot.legJoin": "jointure",
   "copilot.legSummary": "résumé",
+  "copilot.stepRunning": "Outil en cours : {tool}…",
+  "copilot.toolSearchCatalog": "recherche dans le catalogue",
+  "copilot.toolListItems": "liste des éléments",
+  "copilot.toolExplainDataset": "lecture du jeu de données",
+  "copilot.toolRunAnalyticsQuery": "calcul d'indicateurs",
+  "copilot.toolGenerateSqlQuery": "rédaction d'une requête SQL",
+  "copilot.toolGenerateVisualQuery": "construction d'une requête visuelle",
+  "copilot.toolGenerateCelExpression": "rédaction d'une expression",
+  "copilot.toolGeneric": "consultation des données",
   "copilot.requestFailed": "Échec de la requête au copilote.",
   "copilot.unavailable":
     "Le copilote est indisponible : aucun fournisseur LLM n'est configuré sur cette instance. Un administrateur peut l'activer en définissant CORE_LLM_PROVIDER (voir .env.example) puis en redémarrant le cœur.",

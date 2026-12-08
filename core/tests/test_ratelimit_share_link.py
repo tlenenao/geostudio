@@ -35,6 +35,31 @@ def test_route_group_share_token_header_joins_share_link_group():
     assert route_group("/v1/items", "GET", _EXPORT_PATH_RE) is None
 
 
+def test_frame_policy_has_its_own_group():
+    # Suivi revue t15 : la sous-requête nginx de /embed/:token a son propre budget borné,
+    # une page d'intégration ne coûte plus 2 jetons share-link.
+    group = route_group("/v1/share-links/x/frame-policy", "GET", _EXPORT_PATH_RE)
+    assert group == "share-link-frame"
+    assert route_group("/v1/share-links/x/other", "GET", _EXPORT_PATH_RE) is None
+
+
+def test_frame_policy_does_not_consume_the_share_link_budget(monkeypatch):
+    app = _app(monkeypatch, CORE_RATELIMIT_SHARE_LINK_PER_MIN="3")
+    client = TestClient(app, client=("10.1.2.3", 5), raise_server_exceptions=False)
+    for i in range(3):
+        assert _get(client, f"/v1/share-links/f{i}/frame-policy", "9.9.9.9") != 429
+        assert _get(client, f"/v1/share-links/f{i}", "9.9.9.9") != 429
+    assert _get(client, "/v1/share-links/f9", "9.9.9.9") == 429
+
+
+def test_frame_policy_budget_is_bounded_per_ip(monkeypatch):
+    client = TestClient(_app(monkeypatch), client=("10.1.2.3", 5), raise_server_exceptions=False)
+    for i in range(60):
+        assert _get(client, f"/v1/share-links/g{i}/frame-policy", "9.9.9.9") != 429
+    assert _get(client, "/v1/share-links/g/frame-policy", "9.9.9.9") == 429
+    assert _get(client, "/v1/share-links/g/frame-policy", "8.8.8.8") != 429
+
+
 def test_share_token_header_is_rate_limited_per_ip(monkeypatch):
     client = TestClient(_app(monkeypatch), client=("10.1.2.3", 5), raise_server_exceptions=False)
     # les GET de lecture (tuiles, items...) ne consomment jamais ce budget (I1)

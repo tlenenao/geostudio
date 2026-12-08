@@ -37,6 +37,7 @@ ALLOWED_DIFF = {
     "CORE_ADMIN_TOOLS_GATEWAY_URL": "passerelle admin = Traefik compose uniquement (https://${DOMAIN})",
     "SHELL_BASE_URL": "calculé : service shell du release",
     "EXPORT_CORE_INTERNAL_URL": "calculé : service core du release",
+    "SHELL_CORE_INTERNAL_URL": "calculé : service core du release (P10)",
     "VITE_AUTH_MODE": "idem CORE_AUTH_MODE",
     "CORE_CORS_ALLOWED_ORIGINS": "compose : shell :8300 du démarrage rapide ; cluster : même hôte",
     "CORE_MIGRATION_DATABASE_URL": "compose : core lance alembic au démarrage ; chart : Job de migration dédié (be449f45)",
@@ -511,3 +512,13 @@ def test_etl_worker_memory_budget_is_coherent(docs):
 def test_etl_enabled_by_default(docs):
     plain, _ = _rendered_env(docs, "core")
     assert plain["CORE_ETL_ENABLED"] == "true"
+
+
+def test_shell_reaches_its_release_core_for_the_embed_frame_policy(docs):
+    """P10/SEC-17 : valeur rendue (piège n°2), pas seulement la clé."""
+    plain, _ = _rendered_env(docs, "shell")
+    # FQDN : le `resolver` de nginx ignore les domaines de recherche de resolv.conf.
+    assert plain["SHELL_CORE_INTERNAL_URL"] == (
+        "http://rel-geostudio-core.default.svc.cluster.local:8200"
+    )
+    assert plain["NGINX_ENTRYPOINT_LOCAL_RESOLVERS"] == "1"

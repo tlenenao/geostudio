@@ -161,6 +161,10 @@ def test_read_only_tools_constant_matches_the_write_tools(monkeypatch):
         "create_alert_rule",
         "run_alert_rule",
         "fix_item_dependencies",  # DEPS : ajouté dans le même geste que son garde
+        "create_feature",
+        "update_feature",
+        "create_collection",
+        "export_collection",
     }
 
 

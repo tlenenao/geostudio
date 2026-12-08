@@ -37,7 +37,7 @@ test("cliquer une entité avec un champ attachment configuré révèle sa pièce
 }) => {
   await mockCore(page);
 
-  await page.route("**/configs/by-item/map-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/map-1", async (route) => {
     await route.fulfill({
       json: {
         id: "cfg-map-1",
@@ -72,7 +72,7 @@ test("cliquer une entité avec un champ attachment configuré révèle sa pièce
     });
   });
 
-  await page.route("**/collections/communes/tiles/**", (route) =>
+  await page.route("https://core.test/**/collections/communes/tiles/**", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/vnd.mapbox-vector-tile",
@@ -80,36 +80,42 @@ test("cliquer une entité avec un champ attachment configuré révèle sa pièce
     }),
   );
 
-  await page.route("**/collections/communes/items/1/attachments*", async (route) => {
-    await route.fulfill({
-      json: {
-        attachments: [
-          {
-            id: "att1",
-            fieldKey: "photos",
-            filename: "releve.jpg",
-            contentType: "image/jpeg",
-            byteSize: 10,
-            createdAt: "2026-01-01T00:00:00Z",
-          },
-        ],
-      },
-    });
-  });
+  await page.route(
+    "https://core.test/**/collections/communes/items/1/attachments*",
+    async (route) => {
+      await route.fulfill({
+        json: {
+          attachments: [
+            {
+              id: "att1",
+              fieldKey: "photos",
+              filename: "releve.jpg",
+              contentType: "image/jpeg",
+              byteSize: 10,
+              createdAt: "2026-01-01T00:00:00Z",
+            },
+          ],
+        },
+      });
+    },
+  );
   // Preuve de sortie de C1 (revue finale de branche) : le fichier n'est plus
   // servi par un `<a href>` nu (jamais authentifié) mais par un fetch réel —
   // ce mock permet de vérifier que la requête déclenchée par le clic aboutit
   // bien en 200, pas seulement que le bouton est visible. Le glob
   // `attachments*` ci-dessus ne matche jamais ce chemin (un `/` suit
   // "attachments"), donc une route dédiée est nécessaire.
-  await page.route("**/collections/communes/items/1/attachments/att1/file", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "image/jpeg",
-      body: Buffer.from("x"),
-      headers: { "Content-Disposition": 'attachment; filename="releve.jpg"' },
-    });
-  });
+  await page.route(
+    "https://core.test/**/collections/communes/items/1/attachments/att1/file",
+    async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "image/jpeg",
+        body: Buffer.from("x"),
+        headers: { "Content-Disposition": 'attachment; filename="releve.jpg"' },
+      });
+    },
+  );
 
   await page.goto("/maps/map-1");
   const canvas = page.locator("canvas.maplibregl-canvas").first();

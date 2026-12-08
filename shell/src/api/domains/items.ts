@@ -284,11 +284,12 @@ export function createItemsMethods(base: ItemClientBase): ItemsMethods {
     async createShareLink(
       itemId: string,
       ttlDays: number,
+      allowedOrigins?: string[],
     ): Promise<{ url: string; expiresAt: string; token: string }> {
       return request<{ url: string; expiresAt: string; token: string }>(
         "POST",
         `/items/${itemId}/share-links`,
-        { ttlDays },
+        { ttlDays, allowedOrigins: allowedOrigins ?? [] },
       );
     },
 

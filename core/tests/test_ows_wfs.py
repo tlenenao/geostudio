@@ -122,7 +122,7 @@ def _names(root):
 
 
 def test_flag_off_capability_is_absent(core_db, pg_engine, monkeypatch):
-    monkeypatch.delenv("CORE_OWS_ENABLED", raising=False)
+    monkeypatch.setenv("CORE_OWS_ENABLED", "false")
     c, _login, _admin = _build(core_db, pg_engine)
     assert c.get(BASE, params=_kvp(request="GetCapabilities")).status_code == 404
     assert c.get("/v1/collections/demo_ows/tiles/WebMercatorQuad/0/0/0").status_code == 404
@@ -236,6 +236,18 @@ def test_private_collection_is_invisible_to_anonymous(env):
         assert c.get("/v1/collections/demo_ows/items").status_code == r.status_code
 
 
+def test_public_but_unpublished_collection_is_invisible_to_anonymous(env):
+    """ADR 0033 : public sans `owsEnabled` = rien pour l'anonyme (WFS et Tiles)."""
+    c, login, _admin = env
+    assert c.patch("/v1/collections/demo_ows", json={"isPublic": True}).status_code == 200
+    login(None)
+    root = ET.fromstring(c.get(BASE, params=_kvp(request="GetCapabilities")).text)
+    assert "demo_ows" not in _names(root)
+    for req in ("GetFeature", "DescribeFeatureType"):
+        assert c.get(BASE, params=_kvp(request=req, typenames="demo_ows")).status_code == 404
+    assert c.get("/v1/collections/demo_ows/tiles/WebMercatorQuad/0/0/0").status_code == 404
+
+
 def test_bad_requests_are_ows_exceptions(env):
     c, _login, _admin = env
     _enable(c)
@@ -318,7 +330,7 @@ def test_tiles_are_discoverable_from_collection_and_openapi(env):
 
 
 def test_tiles_conformance_absent_when_ows_off(core_db, pg_engine, monkeypatch):
-    monkeypatch.delenv("CORE_OWS_ENABLED", raising=False)
+    monkeypatch.setenv("CORE_OWS_ENABLED", "false")
     c, _login, _admin = _build(core_db, pg_engine)
     assert TILES_CORE not in c.get("/v1/conformance").json()["conformsTo"]
 

@@ -5,7 +5,7 @@ import { mockCollection, mockCore } from "./mocks";
 test("créer une règle d'alerte et voir son état firing sur DatasetEditPage", async ({ page }) => {
   await mockCore(page);
 
-  await page.route("**/collections", async (route) => {
+  await page.route("https://core.test/**/collections", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     await route.fulfill({
       json: {
@@ -22,7 +22,7 @@ test("créer une règle d'alerte et voir son état firing sur DatasetEditPage", 
       },
     });
   });
-  await page.route("**/collections/incidents/schema", async (route) => {
+  await page.route("https://core.test/**/collections/incidents/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "incidents",
@@ -32,7 +32,7 @@ test("créer une règle d'alerte et voir son état firing sur DatasetEditPage", 
       },
     });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     await route.fulfill({
       json: {
         id: "cfg-dataset",
@@ -61,11 +61,11 @@ test("créer une règle d'alerte et voir son état firing sur DatasetEditPage", 
       },
     });
   });
-  await page.route("**/datasets/dataset-1/alerts", async (route) => {
+  await page.route("https://core.test/**/datasets/dataset-1/alerts", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     await route.fulfill({ json: [{ itemId: "alert-1", title: "Trop d'incidents" }] });
   });
-  await page.route("**/alerts/alert-1/evaluations*", async (route) => {
+  await page.route("https://core.test/**/alerts/alert-1/evaluations*", async (route) => {
     await route.fulfill({
       json: [
         {
@@ -80,7 +80,7 @@ test("créer une règle d'alerte et voir son état firing sur DatasetEditPage", 
     });
   });
   let createdAlertConfig: unknown = null;
-  await page.route("**/configs", async (route) => {
+  await page.route("https://core.test/**/configs", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     const body = route.request().postDataJSON();
     if (body.config.kind === "alert") {

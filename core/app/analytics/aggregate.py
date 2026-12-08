@@ -316,6 +316,16 @@ def resolve_metrics(
     return request.model_copy(update={"measures": resolved})
 
 
+def apply_dataset(request: AggregateRequestBody, dataset: Any) -> AggregateRequestBody:
+    """DATA-13 : métriques nommées puis filtre du dataset (prioritaire sur la requête).
+    Duck-typé (`dataset` vient d'app.configs, plus haut dans le contrat de couches)."""
+    request = resolve_metrics(request, getattr(dataset, "metrics", None) or {})
+    filters = getattr(dataset, "filters", None) or {}
+    if not filters:
+        return request
+    return request.model_copy(update={"filters": {**request.filters, **filters}})
+
+
 def _measure_label(m: AggregateMeasure) -> str:
     """Libellé de colonne d'une mesure, dérivé quand l'auteur n'en donne pas.
 

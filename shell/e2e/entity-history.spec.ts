@@ -6,7 +6,7 @@ import { bindTemplateSources, mockCore } from "./mocks";
 test("consulter l'historique d'une entité et restaurer une version", async ({ page }) => {
   await mockCore(page);
   let restored = false;
-  await page.route("**/collections/incidents/items/1/history", async (route) => {
+  await page.route("https://core.test/**/collections/incidents/items/1/history", async (route) => {
     await route.fulfill({
       json: {
         versions: [
@@ -32,10 +32,13 @@ test("consulter l'historique d'une entité et restaurer une version", async ({ p
       },
     });
   });
-  await page.route("**/collections/incidents/items/1/history/1/restore", async (route) => {
-    restored = true;
-    await route.fulfill({ status: 204, body: "" });
-  });
+  await page.route(
+    "https://core.test/**/collections/incidents/items/1/history/1/restore",
+    async (route) => {
+      restored = true;
+      await route.fulfill({ status: 204, body: "" });
+    },
+  );
 
   await page.goto("/");
   await page.getByRole("button", { name: "Nouveau" }).click();

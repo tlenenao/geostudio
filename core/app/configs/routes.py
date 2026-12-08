@@ -42,9 +42,11 @@ from app.errors import ApiError
 from app.items import repository as items_repo
 from app.items.models import Item
 from app.items.service import IF_MATCH_REQUIRED_DETAIL
+from app.outbox.emit import emit
 from app.roles.guards import require_privilege
 from app.roles.kind_registry import privilege_for_kind
 from app.sharing.authorization import can
+from app.sharing.emit_filter import creator_can_read
 from app.users.models import User
 
 router = APIRouter()
@@ -132,6 +134,16 @@ def _delete_config_and_item(session: Session, config_id: str, item_id: str, tena
     from app.configs.models import Config, ConfigRevision
     from app.sharing.models import ItemShare
 
+    # GEO-22 : couvre les 3 routes de suppression (identifiant seul, ADR 0027) ; émis AVANT
+    # la suppression pour que `can()` (P5) lise encore l'item.
+    facts = items_repo.get_access_facts(session, tenant_id=tenant_id, item_id=item_id)
+    emit(
+        session,
+        tenant_id=tenant_id,
+        event_type="item.deleted",
+        payload={"itemId": item_id},
+        only_if=creator_can_read(session, facts),
+    )
     session.execute(delete(ConfigRevision).where(ConfigRevision.config_id == config_id))
     session.execute(delete(Config).where(Config.id == config_id))
     session.execute(delete(ItemShare).where(ItemShare.item_id == item_id))

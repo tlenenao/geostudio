@@ -8,6 +8,7 @@ import { detectGeometryKind, renderAsFor } from "../builder/widgets/mapSymbology
 import { fetchFeatureCollection } from "./geojsonIntrospect";
 import { Button } from "../ui/kit/Button";
 import { RasterLayerForm } from "./RasterLayerForm";
+import { FRENCH_REFERENCE_LAYERS, referenceLayer, type ReferenceLayerId } from "./referentiels";
 import { plural, t, type MessageKey } from "../i18n";
 import "../i18n/domains/map";
 import { NativeSelect } from "../ui/kit/NativeSelect";
@@ -18,6 +19,11 @@ const KIND_LABEL_KEYS = {
   raster: "layerPicker.kindRaster",
   tiles3d: "layerPicker.kindTiles3d",
 } as const satisfies Record<LayerSource["kind"], MessageKey>;
+
+const REFERENCE_LABEL_KEYS = {
+  cadastre: "referenceLayers.cadastre",
+  "limites-admin": "referenceLayers.adminLimits",
+} as const satisfies Record<ReferenceLayerId, MessageKey>;
 
 export function toMapLayer(source: LayerSource): MapLayer {
   const id = crypto.randomUUID();
@@ -54,6 +60,8 @@ export function LayerPicker({ onAdd }: { onAdd: (layer: MapLayer) => void }) {
   const [q, setQ] = useState("");
   // ARC-33 : capacité éteinte = aucune UI vers des routes /raster/* non montées.
   const rasterEnabled = useInstanceInfo().data?.rasterEnabled === true;
+  // P2 : mode sans fond externe = aucun chargeur vers un service tiers.
+  const externalEnabled = useInstanceInfo().data?.externalBasemapsEnabled === true;
   const [tiles3dTitle, setTiles3dTitle] = useState("");
   const [tiles3dUrl, setTiles3dUrl] = useState("");
   const [featureTitle, setFeatureTitle] = useState("");
@@ -178,6 +186,24 @@ export function LayerPicker({ onAdd }: { onAdd: (layer: MapLayer) => void }) {
             </li>
           ))}
         </ul>
+      )}
+      {externalEnabled && (
+        <div className="border-t border-rule pt-2">
+          <p className="mb-1 text-xs font-medium text-ink-2">{t("referenceLayers.heading")}</p>
+          <div className="flex flex-wrap gap-2">
+            {FRENCH_REFERENCE_LAYERS.map((ref) => (
+              <Button
+                key={ref.id}
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => onAdd(referenceLayer(ref, t(REFERENCE_LABEL_KEYS[ref.id])))}
+              >
+                {t(REFERENCE_LABEL_KEYS[ref.id])}
+              </Button>
+            ))}
+          </div>
+        </div>
       )}
       {rasterEnabled && <RasterLayerForm onAdd={onAdd} />}
       <div className="border-t border-rule pt-2">

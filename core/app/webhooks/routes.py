@@ -30,7 +30,16 @@ from app.webhooks import triggers
 
 router = APIRouter()
 
-EventType = Literal["item.created", "item.updated", "pipeline.run.finished", "submission.pending"]
+EventType = Literal[
+    "item.created",
+    "item.updated",
+    "item.deleted",
+    "item.published",
+    "feature.changed",
+    "alert.fired",
+    "pipeline.run.finished",
+    "submission.pending",
+]
 assert set(EventType.__args__) == set(EVENT_TYPES)  # type: ignore[attr-defined]
 
 # Borne l'éventail d'`emit` (une ligne d'outbox par destination et par écriture).

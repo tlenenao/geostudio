@@ -197,6 +197,9 @@ Principes :
 - migrations.
 
 ### v1.0 Enterprise Platform
+
+> **Remplacé (2026-12-06, UX-19)** : la promesse 1.0 est désormais formulée par persona dans `2026-12-06-feuille-de-route-v1.0.md` § 2. Multi-tenant mutualisé et marketplace sont post-1.0 (D1, § 4).
+
 - Kubernetes ;
 - Helm ;
 - multi-tenant ;

@@ -155,7 +155,10 @@ MCP = "mcp"
 PARITY: dict[str, tuple[str, object]] = {
     "items": (MCP, ["list_items", "search_catalog", "get_item", "get_sharing", "set_sharing"]),
     "configs": (MCP, ["get_app_config", "save_app_config", "create_item"]),
-    "collections": (MCP, ["search_collections", "query_features"]),
+    "collections": (
+        MCP,
+        ["search_collections", "query_features", "create_feature", "update_feature"],
+    ),
     "datasets": (
         MCP,
         ["explain_dataset", "run_analytics_query", "profile_dataset", "create_dataset"],
@@ -227,6 +230,7 @@ PARITY: dict[str, tuple[str, object]] = {
     "app-exports": ("excluded", "export d'app en archive/conteneur : action humaine (SP-18)"),
     "tileset3d": ("excluded", "téléversement binaire de tuiles 3D : pas de canal MCP"),
     "terrain3d": ("excluded", "téléversement binaire de MNT : pas de canal MCP"),
+    "referentiels": ("excluded", "import IGN déclenché par un humain depuis l'espace Données"),
 }
 
 

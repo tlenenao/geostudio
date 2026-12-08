@@ -195,6 +195,7 @@ export const ITEM_CLIENT_METHODS = {
   getIngestionJob: "method",
   cancelIngestionJob: "method",
   runAnalyticsSql: "method",
+  loadFrenchCommunes: "optional",
   listSavedSqlQueries: "method",
   listSamples: "method",
   loadSample: "method",
@@ -230,6 +231,7 @@ export const ITEM_CLIENT_METHODS = {
   createSecret: "method",
   updateSecret: "method",
   deleteSecret: "method",
+  importSldPaint: "optional",
 } as const satisfies Record<keyof ItemClient, "method" | "optional">;
 
 type MarkedOptional = {

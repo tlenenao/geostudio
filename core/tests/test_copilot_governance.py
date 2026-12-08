@@ -116,6 +116,33 @@ def test_resolve_provider_uses_tenant_override_with_decrypted_key(env):
     assert provider._temperature == 0.0
 
 
+def test_effective_provider_host_follows_resolve_provider(env, monkeypatch):
+    """SEC-22 : l'hôte affiché est celui de la surcharge du tenant, même sans fournisseur
+    d'instance ; une URL sans clé chiffrée ne surcharge rien (comme resolve_provider)."""
+    from app.copilot.models import TenantLlmSettings
+    from app.settings import reset_settings
+
+    _, _, Session, (tenant_id, _, _) = env
+    monkeypatch.setenv("CORE_LLM_PROVIDER", "")
+    reset_settings()
+    with Session() as s:
+        governance.save_settings(
+            s,
+            tenant_id,
+            model=None,
+            api_url="https://llm.tenant.eu/v1/chat",
+            api_key="sk-secret",
+            daily_token_limit=None,
+        )
+        assert governance.effective_provider_host(s, tenant_id) == "llm.tenant.eu"
+        row = s.get(TenantLlmSettings, tenant_id)
+        row.key_ciphertext = None
+        row.key_nonce = None
+        s.flush()
+        assert governance.effective_provider_host(s, tenant_id) is None
+    reset_settings()
+
+
 def test_ask_llm_records_usage_and_enforces_quota(env, monkeypatch):
     _, _, Session, (tenant_id, admin_id, _) = env
     monkeypatch.setattr(

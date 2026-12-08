@@ -13,21 +13,24 @@ test("consulter les enregistrements liés d'une entité", async ({ page }) => {
     childCollectionId: "owners",
     onDelete: "restrict",
   };
-  await page.route("**/collections/incidents/relations", async (route) => {
+  await page.route("https://core.test/**/collections/incidents/relations", async (route) => {
     await route.fulfill({ json: [relation] });
   });
-  await page.route("**/collections/incidents/items/1/related/r1", async (route) => {
-    await route.fulfill({
-      json: {
-        relation,
-        direction: "children",
-        collectionId: "owners",
-        features: [{ id: 7, properties: { nom: "Mme Durand" } }],
-        numberReturned: 1,
-        numberMatched: 1,
-      },
-    });
-  });
+  await page.route(
+    "https://core.test/**/collections/incidents/items/1/related/r1",
+    async (route) => {
+      await route.fulfill({
+        json: {
+          relation,
+          direction: "children",
+          collectionId: "owners",
+          features: [{ id: 7, properties: { nom: "Mme Durand" } }],
+          numberReturned: 1,
+          numberMatched: 1,
+        },
+      });
+    },
+  );
 
   await page.goto("/");
   await page.getByRole("button", { name: "Nouveau" }).click();

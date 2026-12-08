@@ -400,6 +400,15 @@ def test_ows_flags_are_true_only(monkeypatch, name):
     assert getattr(get_settings(), name.lower()) is True
 
 
+def test_ogc_read_services_are_on_by_default(monkeypatch):
+    """GEO-11 / ADR 0033 : défaut interopérable en lecture ; publication par collection."""
+    monkeypatch.delenv("CORE_OWS_ENABLED", raising=False)
+    monkeypatch.delenv("CORE_OWS_WMS_ENABLED", raising=False)
+    s = get_settings()
+    assert s.core_ows_enabled is True
+    assert s.core_ows_wms_enabled is True
+
+
 def test_lake_flags_keep_one_or_true_semantics(monkeypatch):
     monkeypatch.setenv("CORE_LAKE_SNAPSHOT_ENABLED", "yes")
     monkeypatch.setenv("CORE_CDC_COMPACTION_MONTHLY", "1")

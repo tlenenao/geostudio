@@ -4,34 +4,9 @@ import type {
   AppExportMode,
   ExportFormat,
   ExportJob,
-  FieldError,
   ItemClient,
 } from "../types";
 import type { ItemClientBase } from "../base";
-import { SqlQueryError, parseErrorResponse } from "../base";
-import { t } from "../../i18n";
-
-async function requestAnalyticsSql(
-  authFetch: ItemClientBase["authFetch"],
-  coreUrl: string,
-  sql: string,
-): ReturnType<ItemClient["runAnalyticsSql"]> {
-  const res = await authFetch(`${coreUrl}/analytics/sql`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ sql }),
-  });
-  if (res.status === 400) {
-    const data = (await res.json().catch(() => null)) as {
-      errors?: FieldError[];
-    } | null;
-    throw new SqlQueryError(data?.errors?.[0]?.message ?? t("errors.invalidSql"));
-  }
-  if (!res.ok) {
-    throw await parseErrorResponse(res);
-  }
-  return (await res.json()) as Awaited<ReturnType<ItemClient["runAnalyticsSql"]>>;
-}
 
 type ExportsIngestionMethods = Pick<
   ItemClient,
@@ -48,11 +23,18 @@ type ExportsIngestionMethods = Pick<
   | "cancelIngestionJob"
   | "cancelExportJob"
   | "runAnalyticsSql"
+  | "loadFrenchCommunes"
 >;
 
 export function createExportsIngestionMethods(base: ItemClientBase): ExportsIngestionMethods {
   const { request, coreUrl, authFetch } = base;
   return {
+    loadFrenchCommunes: (departement: string) =>
+      request<{ collectionId: string; itemId: string | null; itemResourceType: string | null }>(
+        "POST",
+        "/referentiels/communes",
+        { departement },
+      ),
     async createExport(
       itemId: string,
       format: ExportFormat,
@@ -130,7 +112,8 @@ export function createExportsIngestionMethods(base: ItemClientBase): ExportsInge
     },
 
     async runAnalyticsSql(sql: string) {
-      return requestAnalyticsSql(authFetch, coreUrl, sql);
+      // Hors charge initiale (marge de bundle) : SQL Lab seulement.
+      return (await import("./analyticsSql")).requestAnalyticsSql(authFetch, coreUrl, sql);
     },
   };
 }

@@ -7,6 +7,9 @@ app.pipelines.service à la place). Enregistré en premier par
 tools/__init__.py::register_tools — les autres modules importent leurs
 helpers d'ici plutôt que de les recopier."""
 
+import threading
+from collections.abc import Callable
+
 from fastapi import HTTPException
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.fastmcp import Context, FastMCP
@@ -18,6 +21,7 @@ from app.collections.sensitive import may_read_sensitive
 from app.db import request_scoped_session
 from app.items import repository as items_repo
 from app.items.schemas import ItemPage, ItemRead
+from app.ratelimit.limiter import PgRateLimiter, RateLimiter, shared_engine
 from app.roles.guards import has_privilege
 from app.roles.privileges import Privilege
 from app.sharing.authorization import ItemAccessFacts, can
@@ -39,7 +43,9 @@ class McpToolError(ValueError):
     garde la liste structurée {field, code, message} d'un 422."""
 
     def __init__(self, status: int, detail: str, errors: list[dict] | None = None):
-        super().__init__(f"[{status}] {detail}")
+        # GEO-15 : l'agent voit aussi le détail par champ pour se corriger.
+        fields = "; ".join(f"{e.get('field')}: {e.get('message')}" for e in errors or [])
+        super().__init__(f"[{status}] {detail}" + (f" ({fields})" if fields else ""))
         self.status = status
         self.detail = detail
         self.errors = errors or []
@@ -147,6 +153,31 @@ def visible_table_info(session, user: User, col, info):
     if may_read_sensitive(session, user, col):
         return info
     return hide_sensitive_columns(info, col.sensitive_fields)
+
+
+def rest_budget() -> Callable[[str, User], None]:
+    """P6 : un outil MCP coûteux consomme le budget du groupe de la route REST jumelle, sous la
+    même clé que `caller_key` : `user:<User.id>` (l'id interne que `remember_verified_caller`
+    associe au jeton REST, pas le `sub` OIDC). Backend Postgres : compteur partagé entre
+    réplicas et avec le middleware REST (ARC-32, ADR 0019) ; backend mémoire : compteur du
+    serveur MCP (le middleware a le sien, comportement ADR 0019). À créer dans `register` (un
+    limiteur par serveur, comme le middleware par app) ; le corps d'un outil tourne déjà dans un
+    thread (harness) : appel bloquant direct, sans run_in_threadpool."""
+    engine = shared_engine()
+    limiter = PgRateLimiter(engine) if engine is not None else RateLimiter()
+    lock = threading.Lock()  # RateLimiter (repli mémoire) n'est pas thread-safe
+
+    def consume(group: str, user: User) -> None:
+        key = f"user:{user.id}"
+        if isinstance(limiter, PgRateLimiter):
+            allowed = limiter.allow(key, group)
+        else:
+            with lock:
+                allowed = limiter.allow(key, group)
+        if not allowed:
+            raise McpToolError(429, "Trop de requêtes, réessayez dans une minute.")
+
+    return consume
 
 
 def user_geo_limits(session, user: User) -> GeoLimits:

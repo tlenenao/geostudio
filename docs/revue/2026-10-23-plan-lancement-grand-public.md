@@ -1,5 +1,7 @@
 # Plan de lancement grand public (2026-10-23)
 
+> **Historique** : portes G1-G9 de la release v0.2.0. Les portes de la 1.0 sont V1-V13 (`docs/vision/2026-12-06-feuille-de-route-v1.0.md` § 2), dont V11 et V13 portent les parcours (UX-20).
+
 Objectif : une release publique **v0.2.0** qu'on peut annoncer sans réserve. « Parfait » n'est pas vérifiable ; on le remplace par des **portes go/no-go mesurables**. Le lancement n'a lieu que lorsque toutes les portes sont vertes ; un écart se corrige ou se déclare par écrit dans les notes de version.
 
 État de départ : PR #189 (dev → main) ouverte, CI verte sur `9ad2204f` ; 30 REV ouvertes + 17 partielles ; v0.1.0 est le dernier tag.

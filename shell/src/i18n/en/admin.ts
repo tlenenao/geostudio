@@ -259,6 +259,9 @@ export const adminEn: Record<keyof typeof admin, string> = {
   "datasetEdit.reactsToExtentLabel": "React to map movement",
   "datasetEdit.crossFilterLinksLabel": "Cross-filter links",
   "datasetEdit.addLink": "Add a link",
+  "datasetEdit.filtersLabel": "Dataset filter (one field=value condition per line)",
+  "datasetEdit.filtersHelp":
+    "Presentation filter: it defines what the dataset counts. It does not restrict access to the source collection's data.",
   "datasetEdit.settingsLabel": "Settings",
   "datasetMetrics.heading": "Named metrics",
   "datasetMetrics.labelAria": "Label of metric {key}",
@@ -475,6 +478,10 @@ export const adminEn: Record<keyof typeof admin, string> = {
   "shareForm.ttlUnitMany": "days",
   "shareForm.createLinkButton": "Create a link",
   "shareForm.createLinkFailed": "Failed to create the link.",
+  "shareForm.allowedOriginsLabel": "Sites allowed to embed this link (one per line)",
+  "shareForm.allowedOriginsHelp":
+    "Empty: the link can be embedded on any site. This setting does not prevent whoever holds the link from reading the data.",
+  "shareForm.allowedOriginsSummary": "embeddable on {origins}",
   "shareForm.revokeLinkFailed": "Failed to revoke the link.",
   "shareForm.linkCreatedPrefix": "Link created: ",
   "shareForm.embedTitle": "Embed",

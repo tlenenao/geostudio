@@ -250,6 +250,18 @@ class DatasetColumnMeta(BaseModel):
 
 _METRIC_KEY = re.compile(r"^[a-z][A-Za-z0-9_]{0,63}$")
 MAX_DATASET_METRICS = 50
+MAX_DATASET_FILTERS = 20
+# DATA-13 : clés interdites dans le filtre d'un dataset — paramètres de requête OGC
+# (app.features.routes.RESERVED_QUERY_PARAMS, couche supérieure : recopiés, test de couverture)
+# et clés statistiques du shell (STAT_KEYS, shell/src/api/domains/datasets.ts).
+DATASET_FILTER_RESERVED_KEYS = frozenset(
+    {
+        "limit", "offset", "cursor", "bbox", "geom_intersects", "f", "format", "sortby",
+        "datetime", "datetime_field", "crs", "bbox-crs", "filter", "filter-lang", "filter-crs",
+        "groupBy", "split", "agg", "field", "measures", "bucket", "bins", "sample", "p",
+    }
+)  # fmt: skip
+_DATASET_FILTER_KEY = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*?)(__in|__gte|__lte)?$")
 
 
 class DatasetMetric(BaseModel):
@@ -306,6 +318,10 @@ class DatasetPayload(BaseModel):
     reactsToExtent: bool = False  # A29 : refetch auto sur déplacement carte (SP-14b)
     crossFilterLinks: list[DatasetCrossFilterLink] = Field(default_factory=list)  # SP-14n
     metrics: dict[str, DatasetMetric] = Field(default_factory=dict)  # REV-119
+    # DATA-13 (A28 amendé 2026-12-08, à valider) : filtre de PRÉSENTATION du dataset (pas une
+    # frontière d'accès : RLS, limites géographiques et GAP-22 le restent), appliqué partout
+    # où ses métriques le sont. Égalité, __in, __gte, __lte.
+    filters: dict[str, str] = Field(default_factory=dict)
     sourcePipelineId: str | None = None  # SP-14o : pipeline qui alimente ce
     # dataset via writer.dataset, si créé par l'assistant de requête
     # visuelle plutôt qu'à la main ; référence validée dans
@@ -320,6 +336,20 @@ class DatasetPayload(BaseModel):
         for key in v:
             if not _METRIC_KEY.match(key):
                 raise ValueError(f"invalid metric key '{key}'")
+        return v
+
+    @field_validator("filters")
+    @classmethod
+    def _check_filters(cls, v: dict[str, str]) -> dict[str, str]:
+        if len(v) > MAX_DATASET_FILTERS:
+            raise ValueError(f"at most {MAX_DATASET_FILTERS} filters")
+        for key, value in v.items():
+            if not value.strip():
+                raise ValueError(f"empty dataset filter value for {key!r}")
+            m = _DATASET_FILTER_KEY.match(key)
+            # « __ » restant dans le nom = opérateur non pris en charge (__contains, __ne…).
+            if m is None or "__" in m.group(1) or m.group(1) in DATASET_FILTER_RESERVED_KEYS:
+                raise ValueError(f"unsupported dataset filter key: {key!r}")
         return v
 
     @model_validator(mode="after")

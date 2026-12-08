@@ -27,7 +27,7 @@ _SQL_RE = re.compile(r"^/v1/analytics/sql$")
 # REV-336 : /aggregate, /profile et /export (agrégat) lancent du DuckDB (coût réel) — groupe dédié,
 # budget plus large que "sql" car un tableau de bord émet un aggregate par widget.
 _ANALYTICS_RE = re.compile(r"^/v1/collections/[^/]+/(aggregate|profile|export)$")
-_LLM_RE = re.compile(r"^/mcp$|^/v1/copilot/turn$")
+_LLM_RE = re.compile(r"^/mcp$|^/v1/copilot/turn(/stream)?$")
 # Ne couvre QUE les routes /harvest/* à coût réel (écriture, ou déclenchement
 # d'un job de moissonnage externe) — trouvé en revue finale SP-26 (I1) :
 # couvrir tout /harvest/* incluait GET /harvest/layers et
@@ -67,10 +67,15 @@ _WEBHOOK_TRIGGER_RE = re.compile(r"^/v1/pipelines/[^/]+/trigger$")
 # dans le chemin ; clé IP seule (cf. caller_key), sinon varier le jeton
 # contournerait le budget (même raisonnement que webhook-trigger, j06b-011).
 _SHARE_LINK_RE = re.compile(r"^/v1/share-links/[^/]+$")
+# P10, suivi revue t15 : sous-requête nginx de chaque /embed/:token, budget propre (même clé
+# IP seule) pour qu'une page d'intégration ne coûte pas 2 jetons share-link.
+_FRAME_POLICY_RE = re.compile(r"^/v1/share-links/[^/]+/frame-policy$")
 # REV-102 : GET /v1/geocode déclenche un appel sortant vers la Géoplateforme
 # (BAN, 50 req/s/IP côté amont) — budget propre, le shell n'appelle qu'à la
 # soumission du formulaire, jamais à la frappe.
 # AUD-156 : POST /v1/geocode/jobs (lot asynchrone) aussi ; le sondage GET /jobs/{id} non.
+# UX-16 : import synchrone de plusieurs Mo depuis la Géoplateforme, budget propre.
+_REFERENTIELS_RE = re.compile(r"^/v1/referentiels/")
 _GEOCODE_RE = re.compile(r"^/v1/geocode(/batch|/reverse|/jobs)?$")
 # AUD-155 : lectures anonymes coûteuses (rendu PIL, count exact, proxy TiTiler).
 # ponytail: 600/min par appelant tolère un panoramique rapide ; à resserrer si la
@@ -78,7 +83,8 @@ _GEOCODE_RE = re.compile(r"^/v1/geocode(/batch|/reverse|/jobs)?$")
 # AUD-056 : tuiles vecteur du cœur, groupe propre au budget large (une carte en
 # émet des dizaines par vue) mais borné, anonymes sur collection publique compris.
 # ponytail: 3000/min par appelant ; à resserrer si la saturation est mesurée.
-_CORE_TILES_RE = re.compile(r"^/v1/collections/[^/]+/tiles/\d+/\d+/\d+\.mvt$")
+# getTile OGC API Tiles (`/tiles/{tms}/{z}/{y}/{x}`, GEO-11) : même groupe.
+_CORE_TILES_RE = re.compile(r"^/v1/collections/[^/]+/tiles/(\d+/\d+/\d+\.mvt|[^/]+/\d+/\d+/\d+)$")
 _OGC_READ_RE = re.compile(r"^/v1/ows/|^/v1/(raster|terrain3d)/[^/]+/tiles/")
 # AUD-095 : catalogues de découverte (STAC/DCAT/Records), lisibles en anonyme, qui scannent
 # chaque collection (ST_Extent) — budget propre, toute méthode (STAC /search accepte POST).
@@ -105,7 +111,9 @@ _BUDGETS = {
     "collections_empty": 5,
     "webhook-trigger": 30,
     "share-link": 60,
+    "share-link-frame": 60,
     "geocode": 60,
+    "referentiels": 5,
     "public-submit": 20,
     "ogc-read": 600,
     "discovery": 120,
@@ -184,6 +192,8 @@ def caller_key(
         return f"trigger:{bucket}:{path}"
     if group == "share-link":
         return f"share:{bucket}"
+    if group == "share-link-frame":
+        return f"frame:{bucket}"
     if auth_header:
         subject = _verified_subject(auth_header)
         if subject is not None:
@@ -219,6 +229,10 @@ def route_group(
         return "webhook-trigger"
     if _SHARE_LINK_RE.match(path) and method == "GET":
         return "share-link"
+    if _FRAME_POLICY_RE.match(path) and method == "GET":
+        return "share-link-frame"
+    if method == "POST" and _REFERENTIELS_RE.match(path):
+        return "referentiels"
     if _GEOCODE_RE.match(path) and (method != "GET" or not path.endswith("/jobs")):
         return "geocode"
     if method == "GET" and _OGC_READ_RE.match(path):

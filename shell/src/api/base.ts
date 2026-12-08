@@ -21,6 +21,22 @@ import { getLocale } from "../i18n";
 // à une injoignabilité, pas à n'importe quel échec de requête.
 const DEFAULT_TIMEOUT_MS = 15_000;
 
+// `AbortSignal.any` manque à Safari < 17.4 et Firefox < 124 : sans repli, tout appel avec un
+// signal y lèverait un TypeError, emballé en CoreUnreachableError (bannière « injoignable » à tort).
+export function anySignal(signals: AbortSignal[]): AbortSignal {
+  if (typeof AbortSignal.any === "function") return AbortSignal.any(signals);
+  const ac = new AbortController();
+  for (const s of signals) {
+    if (s.aborted) {
+      ac.abort(s.reason);
+      break;
+    }
+    // `signal: ac.signal` : écouteurs détachés dès que le signal combiné est annulé (timeout).
+    s.addEventListener("abort", () => ac.abort(s.reason), { once: true, signal: ac.signal });
+  }
+  return ac.signal;
+}
+
 // `timeoutMs` : surcharge ponctuelle pour les appels réputés longs côté
 // cœur (ex. copilotTurn, domains/apps.ts) — tous les autres gardent 15s.
 export async function fetchWithTimeout(
@@ -29,7 +45,12 @@ export async function fetchWithTimeout(
   timeoutMs = DEFAULT_TIMEOUT_MS,
 ): Promise<Response> {
   try {
-    return await fetch(input, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+    return await fetch(input, {
+      ...init,
+      signal: init.signal
+        ? anySignal([init.signal, AbortSignal.timeout(timeoutMs)])
+        : AbortSignal.timeout(timeoutMs),
+    });
   } catch (err) {
     throw new CoreUnreachableError(err);
   }
@@ -248,6 +269,8 @@ export type ResolvedDataset = {
   reactsToExtent: boolean;
   crossFilterLinks: CrossFilterLink[];
   metrics: Record<string, DatasetMetric>;
+  // DATA-13 : filtre de présentation du dataset, appliqué avec ses métriques.
+  filters: Record<string, string>;
   sourcePipelineId: string | null;
   version?: number;
 };
@@ -495,6 +518,7 @@ export function createBase(opts: {
           reactsToExtent?: boolean;
           crossFilterLinks?: CrossFilterLink[];
           metrics?: Record<string, DatasetMetric>;
+          filters?: Record<string, string>;
           sourcePipelineId?: string | null;
         } | null;
       };
@@ -510,6 +534,7 @@ export function createBase(opts: {
       reactsToExtent: dataset.reactsToExtent ?? false,
       crossFilterLinks: dataset.crossFilterLinks ?? [],
       metrics: dataset.metrics ?? {},
+      filters: dataset.filters ?? {},
       sourcePipelineId: dataset.sourcePipelineId ?? null,
       version: data.version,
     };

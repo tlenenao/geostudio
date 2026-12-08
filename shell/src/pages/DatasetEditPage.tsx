@@ -35,6 +35,24 @@ import { useUrlTab } from "../lib/useUrlTab";
 import "../i18n/domains/misc";
 import { formatDateTime } from "../lib/format";
 import { NativeSelect } from "../ui/kit/NativeSelect";
+import { Textarea } from "../ui/kit/Textarea";
+
+// DATA-13 : filtre de présentation, une condition `champ=valeur` par ligne (sans `=` ou à valeur vide : ignorée).
+function parseFilters(text: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const line of text.split("\n")) {
+    const i = line.indexOf("=");
+    if (i <= 0) continue;
+    const key = line.slice(0, i).trim();
+    const value = line.slice(i + 1).trim();
+    if (key && value) out[key] = value; // valeur vide : refusée par le cœur (422), ignorée ici
+  }
+  return out;
+}
+const formatFilters = (filters: Record<string, string> | undefined) =>
+  Object.entries(filters ?? {})
+    .map(([k, v]) => `${k}=${v}`)
+    .join("\n");
 
 export function DatasetEditPage({ pk }: { pk: string }) {
   const tabProps = useUrlTab("dataset");
@@ -58,6 +76,8 @@ export function DatasetEditPage({ pk }: { pk: string }) {
   // l'effet de synchronisation initiale ci-dessous passe volontairement par
   // le `setDraft` brut pour ne pas marquer le brouillon sale au chargement.
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  // Texte brut du filtre en cours de saisie (null = dérivé du brouillon).
+  const [filtersText, setFiltersText] = useState<string | null>(null);
   const updateDraft: typeof setDraft = (next) => {
     setHasUnsavedChanges(true);
     setDraft(next);
@@ -107,6 +127,7 @@ export function DatasetEditPage({ pk }: { pk: string }) {
     client.invalidateDatasetCache(pk); // sinon getDatasetConfig relit le cache (5 min)
     const latest = await client.getDatasetConfig(pk);
     setDraft(latest);
+    setFiltersText(null);
     baseVersionRef.current = latest.baseVersion;
     setHasUnsavedChanges(false);
     save.reset();
@@ -154,7 +175,9 @@ export function DatasetEditPage({ pk }: { pk: string }) {
   const merged = schemaQuery.data ? mergeDatasetSchema(schemaQuery.data, draft.columns) : [];
 
   const hasGeometry = draft.source === "arcgis" ? true : Boolean(schemaQuery.data?.geometry);
-  const exportFormats = hasGeometry ? ["csv", "xlsx", "geojson", "gpkg"] : ["csv", "xlsx"];
+  const exportFormats = hasGeometry
+    ? ["csv", "xlsx", "geojson", "gpkg", "parquet", "fgb"]
+    : ["csv", "xlsx"];
 
   async function handleExport(format: string) {
     const source = {
@@ -336,6 +359,22 @@ export function DatasetEditPage({ pk }: { pk: string }) {
                     {t("datasetEdit.addLink")}
                   </Button>
                 </div>
+                <label className="mt-2 flex flex-col gap-1 text-xs">
+                  {t("datasetEdit.filtersLabel")}
+                  <Textarea
+                    aria-describedby="dataset-filters-help"
+                    className="font-mono text-xs"
+                    value={filtersText ?? formatFilters(draft.filters)}
+                    onChange={(e) => {
+                      setFiltersText(e.target.value);
+                      const filters = parseFilters(e.target.value);
+                      updateDraft((d) => (d ? { ...d, filters } : d));
+                    }}
+                  />
+                </label>
+                <p id="dataset-filters-help" className="text-xs text-ink-2">
+                  {t("datasetEdit.filtersHelp")}
+                </p>
                 <DatasetMetricsEditor
                   metrics={draft.metrics ?? {}}
                   fieldNames={merged.map((f) => f.name)}
@@ -379,6 +418,7 @@ export function DatasetEditPage({ pk }: { pk: string }) {
                 onRestored={async () => {
                   const restored = await client.getDatasetConfig(pk);
                   updateDraft(restored);
+                  setFiltersText(null);
                   baseVersionRef.current = restored.baseVersion;
                 }}
               />

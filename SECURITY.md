@@ -96,6 +96,15 @@ Accepted and documented trade-offs, not vulnerabilities to report:
   The service worker is a strict allowlist (shell navigations and `/assets/`
   only) and never caches API or authenticated responses. Public submissions
   now require a proof of work; its used-challenge registry is per core process.
+- **Embed origin restriction stops framing, not reading (SEC-17).** A share
+  link may list the sites allowed to frame `/embed/:token`. The core computes
+  the page's `frame-ancestors` for that link and the shell's nginx sets it
+  (`auth_request` to `GET /v1/share-links/{token}/frame-policy`), always
+  enforced, even when the rest of the CSP is report-only. The list is never
+  returned by the anonymous resolution of the link, but the `frame-ancestors`
+  header of the embed page discloses it to anyone holding the token. Whoever
+  holds the token can still read the shared data through the API: revoke the
+  link to cut access.
 - **No real screen reader or touch device in the test suite.** Accessibility
   and touch behaviour are verified through automated Playwright specs
   (accessibility tree, emulated touch events); NVDA/JAWS/VoiceOver and real

@@ -2970,6 +2970,21 @@
         "title": "ColumnProfile",
         "type": "object"
       },
+      "CommunesLoadBody": {
+        "properties": {
+          "departement": {
+            "maxLength": 3,
+            "minLength": 2,
+            "title": "Departement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "departement"
+        ],
+        "title": "CommunesLoadBody",
+        "type": "object"
+      },
       "ConfigRead": {
         "properties": {
           "config": {
@@ -3342,6 +3357,14 @@
       },
       "CreateShareLinkRequest": {
         "properties": {
+          "allowedOrigins": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowedorigins",
+            "type": "array"
+          },
           "ttlDays": {
             "title": "Ttldays",
             "type": "integer"
@@ -3732,6 +3755,13 @@
             },
             "title": "Crossfilterlinks",
             "type": "array"
+          },
+          "filters": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Filters",
+            "type": "object"
           },
           "metrics": {
             "additionalProperties": {
@@ -8595,6 +8625,17 @@
           "capabilities": {
             "$ref": "#/components/schemas/MeCapabilities"
           },
+          "copilotProviderHost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copilotproviderhost"
+          },
           "email": {
             "anyOf": [
               {
@@ -10468,6 +10509,42 @@
         "title": "ReaderStateEntry",
         "type": "object"
       },
+      "ReferentielLoaded": {
+        "properties": {
+          "collectionId": {
+            "title": "Collectionid",
+            "type": "string"
+          },
+          "itemId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Itemid"
+          },
+          "itemResourceType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Itemresourcetype"
+          }
+        },
+        "required": [
+          "collectionId",
+          "itemId"
+        ],
+        "title": "ReferentielLoaded",
+        "type": "object"
+      },
       "RejectBody": {
         "properties": {
           "reason": {
@@ -11721,6 +11798,14 @@
       },
       "ShareLinkListItem": {
         "properties": {
+          "allowedOrigins": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowedorigins",
+            "type": "array"
+          },
           "createdAt": {
             "title": "Createdat",
             "type": "string"
@@ -11844,6 +11929,53 @@
           }
         },
         "title": "SldExportBody",
+        "type": "object"
+      },
+      "SldImportBody": {
+        "properties": {
+          "geometryKind": {
+            "default": "polygon",
+            "enum": [
+              "point",
+              "line",
+              "polygon"
+            ],
+            "title": "Geometrykind",
+            "type": "string"
+          },
+          "sld": {
+            "maxLength": 1000000,
+            "minLength": 1,
+            "title": "Sld",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sld"
+        ],
+        "title": "SldImportBody",
+        "type": "object"
+      },
+      "SldImportResult": {
+        "properties": {
+          "paint": {
+            "additionalProperties": true,
+            "title": "Paint",
+            "type": "object"
+          },
+          "skipped": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "paint",
+          "skipped"
+        ],
+        "title": "SldImportResult",
         "type": "object"
       },
       "SmtpCredentialsPayload": {
@@ -13376,6 +13508,10 @@
               "enum": [
                 "item.created",
                 "item.updated",
+                "item.deleted",
+                "item.published",
+                "feature.changed",
+                "alert.fired",
                 "pipeline.run.finished",
                 "submission.pending"
               ],
@@ -13543,6 +13679,10 @@
                   "enum": [
                     "item.created",
                     "item.updated",
+                    "item.deleted",
+                    "item.published",
+                    "feature.changed",
+                    "alert.fired",
                     "pipeline.run.finished",
                     "submission.pending"
                   ],
@@ -21020,6 +21160,58 @@
         "x-stability-level": "alpha"
       }
     },
+    "/v1/copilot/turn/stream": {
+      "post": {
+        "description": "GEO-19 : m\u00eames gardes que /copilot/turn (via `_execute_turn`, m\u00eames bornes de dur\u00e9e et\nd'it\u00e9rations) ; chaque appel d'outil est annonc\u00e9 avant ex\u00e9cution (`step`), puis le r\u00e9sultat\n(`result`) ou l'erreur (`error`). D\u00e9connexion du client : tour annul\u00e9, quota et audit \u00e9crits.",
+        "operationId": "copilot_turn_stream_v1_copilot_turn_stream_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopilotTurnRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Copilot Turn Stream",
+        "tags": [
+          "copilot"
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
+      }
+    },
     "/v1/copilot/usage": {
       "get": {
         "operationId": "get_usage_v1_copilot_usage_get",
@@ -28078,6 +28270,59 @@
         ]
       }
     },
+    "/v1/referentiels/communes": {
+      "post": {
+        "operationId": "load_communes_route_v1_referentiels_communes_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommunesLoadBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferentielLoaded"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Load Communes Route",
+        "tags": [
+          "referentiels"
+        ]
+      }
+    },
     "/v1/relations": {
       "post": {
         "operationId": "create_relation_v1_relations_post",
@@ -29886,6 +30131,60 @@
           }
         },
         "summary": "Export Sld",
+        "tags": [
+          "styles"
+        ]
+      }
+    },
+    "/v1/styles/sld/import": {
+      "post": {
+        "description": "UX-24 : SLD -> paint MapLibre (fonction pure, aucune \u00e9criture).",
+        "operationId": "import_sld_v1_styles_sld_import_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SldImportBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SldImportResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Sld",
         "tags": [
           "styles"
         ]

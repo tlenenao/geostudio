@@ -51,7 +51,8 @@ class OutboxEvent(Base):
     )
     event_type: Mapped[str] = mapped_column(String, nullable=False)
     payload: Mapped[dict] = mapped_column(sa.JSON, nullable=False)
-    # pending | delivered | failed (abandonné : destination désactivée)
+    # pending | delivered | failed (abandonné : destination désactivée) | forbidden (P5 :
+    # le créateur ne lit plus l'objet à la livraison, jamais rejoué)
     status: Mapped[str] = mapped_column(String, nullable=False, default="pending")
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     next_attempt_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=_now)

@@ -1637,7 +1637,7 @@ def _write_dataset(
         assert current is not None
         # Reconstruit un DatasetPayload frais (pas model_copy sur lui-même) :
         # source/collectionId changent, tout le reste (columns, timeField,
-        # reactsToExtent, crossFilterLinks, metrics) est copié tel quel, jamais
+        # reactsToExtent, crossFilterLinks, metrics, filters) est copié tel quel, jamais
         # régénéré par le run (design §4).
         updated_dataset = DatasetPayload(
             source="collection",
@@ -1647,6 +1647,7 @@ def _write_dataset(
             reactsToExtent=current.reactsToExtent,
             crossFilterLinks=current.crossFilterLinks,
             metrics=current.metrics,  # REV-119 : jamais perdues par un run
+            filters=current.filters,  # DATA-13 : idem
             sourcePipelineId=current.sourcePipelineId,
         )
         # model_copy (pas de re-validation) est sûr ici : seul le champ

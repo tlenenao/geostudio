@@ -1516,6 +1516,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/copilot/turn/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copilot Turn Stream
+         * @description GEO-19 : mêmes gardes que /copilot/turn (via `_execute_turn`, mêmes bornes de durée et
+         *     d'itérations) ; chaque appel d'outil est annoncé avant exécution (`step`), puis le résultat
+         *     (`result`) ou l'erreur (`error`). Déconnexion du client : tour annulé, quota et audit écrits.
+         */
+        post: operations["copilot_turn_stream_v1_copilot_turn_stream_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/copilot/usage": {
         parameters: {
             query?: never;
@@ -3369,6 +3391,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/referentiels/communes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Load Communes Route */
+        post: operations["load_communes_route_v1_referentiels_communes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/relations": {
         parameters: {
             query?: never;
@@ -3842,6 +3881,26 @@ export interface paths {
         put?: never;
         /** Export Sld */
         post: operations["export_sld_v1_styles_sld_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/styles/sld/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Sld
+         * @description UX-24 : SLD -> paint MapLibre (fonction pure, aucune écriture).
+         */
+        post: operations["import_sld_v1_styles_sld_import_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5358,6 +5417,11 @@ export interface components {
             /** Type */
             type: string;
         };
+        /** CommunesLoadBody */
+        CommunesLoadBody: {
+            /** Departement */
+            departement: string;
+        };
         /** ConfigRead */
         ConfigRead: {
             config: components["schemas"]["BuilderConfig"];
@@ -5490,6 +5554,11 @@ export interface components {
         };
         /** CreateShareLinkRequest */
         CreateShareLinkRequest: {
+            /**
+             * Allowedorigins
+             * @default []
+             */
+            allowedOrigins: string[];
             /** Ttldays */
             ttlDays: number;
         };
@@ -5635,6 +5704,10 @@ export interface components {
             };
             /** Crossfilterlinks */
             crossFilterLinks?: (components["schemas"]["DatasetCrossFilterLinkAttribute"] | components["schemas"]["DatasetCrossFilterLinkSpatial"])[];
+            /** Filters */
+            filters?: {
+                [key: string]: string;
+            };
             /** Metrics */
             metrics?: {
                 [key: string]: components["schemas"]["DatasetMetric"];
@@ -7182,6 +7255,8 @@ export interface components {
         /** MeResponse */
         MeResponse: {
             capabilities: components["schemas"]["MeCapabilities"];
+            /** Copilotproviderhost */
+            copilotProviderHost?: string | null;
             /** Email */
             email: string | null;
             /** Firstname */
@@ -7968,6 +8043,15 @@ export interface components {
             /** Nodeid */
             nodeId: string;
         };
+        /** ReferentielLoaded */
+        ReferentielLoaded: {
+            /** Collectionid */
+            collectionId: string;
+            /** Itemid */
+            itemId: string | null;
+            /** Itemresourcetype */
+            itemResourceType?: string | null;
+        };
         /** RejectBody */
         RejectBody: {
             /**
@@ -8376,6 +8460,11 @@ export interface components {
         };
         /** ShareLinkListItem */
         ShareLinkListItem: {
+            /**
+             * Allowedorigins
+             * @default []
+             */
+            allowedOrigins: string[];
             /** Createdat */
             createdAt: string;
             /** Createdby */
@@ -8423,6 +8512,26 @@ export interface components {
             } | null;
             /** Title */
             title?: string | null;
+        };
+        /** SldImportBody */
+        SldImportBody: {
+            /**
+             * Geometrykind
+             * @default polygon
+             * @enum {string}
+             */
+            geometryKind: "point" | "line" | "polygon";
+            /** Sld */
+            sld: string;
+        };
+        /** SldImportResult */
+        SldImportResult: {
+            /** Paint */
+            paint: {
+                [key: string]: unknown;
+            };
+            /** Skipped */
+            skipped: string[];
         };
         /**
          * SmtpCredentialsPayload
@@ -8976,7 +9085,7 @@ export interface components {
         /** WebhookCreate */
         WebhookCreate: {
             /** Eventtypes */
-            eventTypes: ("item.created" | "item.updated" | "pipeline.run.finished" | "submission.pending")[];
+            eventTypes: ("item.created" | "item.updated" | "item.deleted" | "item.published" | "feature.changed" | "alert.fired" | "pipeline.run.finished" | "submission.pending")[];
             /** Secretname */
             secretName: string;
             /** Url */
@@ -9024,7 +9133,7 @@ export interface components {
             /** Enabled */
             enabled?: boolean | null;
             /** Eventtypes */
-            eventTypes?: ("item.created" | "item.updated" | "pipeline.run.finished" | "submission.pending")[] | null;
+            eventTypes?: ("item.created" | "item.updated" | "item.deleted" | "item.published" | "feature.changed" | "alert.fired" | "pipeline.run.finished" | "submission.pending")[] | null;
         };
         /**
          * WidgetPropsCatalog
@@ -12776,6 +12885,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CopilotTurnResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    copilot_turn_stream_v1_copilot_turn_stream_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopilotTurnRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
                 };
             };
             /** @description Validation Error */
@@ -16892,6 +17036,41 @@ export interface operations {
             };
         };
     };
+    load_communes_route_v1_referentiels_communes_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommunesLoadBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferentielLoaded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_relation_v1_relations_post: {
         parameters: {
             query?: never;
@@ -17937,6 +18116,41 @@ export interface operations {
                 };
                 content: {
                     "application/vnd.ogc.sld+xml": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_sld_v1_styles_sld_import_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SldImportBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SldImportResult"];
                 };
             };
             /** @description Validation Error */
