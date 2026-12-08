@@ -27,4 +27,17 @@ describe("lazyDomain", () => {
     await expect(methods.ping()).rejects.toThrow("chunk");
     expect(await methods.ping()).toBe("ok");
   });
+
+  it("retente aussi quand create(base) lève", async () => {
+    const ok = () => ({ ping: async () => "ok" });
+    const create = vi
+      .fn<(b: ItemClientBase) => { ping: () => Promise<string> }>()
+      .mockImplementationOnce(() => {
+        throw new Error("create");
+      })
+      .mockImplementation(ok);
+    const methods = lazyDomain(base, async () => create, ["ping"]);
+    await expect(methods.ping()).rejects.toThrow("create");
+    expect(await methods.ping()).toBe("ok");
+  });
 });

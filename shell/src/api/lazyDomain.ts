@@ -17,13 +17,12 @@ export function lazyDomain<M extends AsyncMethods<M>, const K extends readonly (
 ): NoInfer<M> {
   let methods: Promise<M> | undefined;
   const get = () =>
-    (methods ??= load().then(
-      (create) => create(base),
-      (err: unknown) => {
-        methods = undefined; // un échec de chargement du chunk (réseau) se retente au prochain appel
+    (methods ??= load()
+      .then((create) => create(base))
+      .catch((err: unknown) => {
+        methods = undefined; // échec du chunk (réseau) ou de create(base) : se retente au prochain appel
         throw err;
-      },
-    ));
+      }));
   const out: Partial<Record<keyof M, (...args: unknown[]) => Promise<unknown>>> = {};
   for (const name of names) {
     out[name] = (...args) =>
