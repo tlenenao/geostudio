@@ -9,6 +9,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 G = runpy.run_path(str(REPO / "scripts/release/check_gates.py"))
+P = runpy.run_path(str(REPO / "scripts/release/personas.py"))
 NOW = dt.datetime(2027, 3, 1, 12, 0, tzinfo=dt.UTC)
 
 
@@ -491,3 +492,48 @@ def test_v7_combines_alerts_history_scan_dast_and_documents(tmp_path):
     )
     assert G["gate_v7"](ctx_for(tmp_path, ci=GREEN_CI, gh=gh)).status == "vert"
     assert G["gate_v7"](ctx_for(tmp_path, ci=G["CiRun"](1, "success", {}), gh=gh)).status == "rouge"
+
+
+def _copy_scenarios(root):
+    touch(
+        root,
+        "docs/revue/personas-1.0/scenarios.json",
+        text=(REPO / "docs/revue/personas-1.0/scenarios.json").read_text(encoding="utf-8"),
+    )
+    return P["load"](root / "docs/revue/personas-1.0/scenarios.json")
+
+
+def _results(root, scenarios, note, role="proprietaire"):
+    res = P["template"](scenarios, role)
+    res.update(evaluateur="Tanguy", date="2027-02-27", version="v0.6.0")
+    for persona in res["personas"].values():
+        for step in persona["steps"].values():
+            step["note"] = note
+    touch(root, G["PERSONAS_RESULTS"], text=json.dumps(res))
+
+
+def test_personas_gate_states(tmp_path):
+    scenarios = _copy_scenarios(tmp_path)
+    assert G["personas_gate"](tmp_path).status == "proprietaire"
+    unscored = P["template"](scenarios, "proprietaire")
+    unscored.update(evaluateur="Tanguy", date="2027-02-27", version="v0.6.0")
+    touch(tmp_path, G["PERSONAS_RESULTS"], text=json.dumps(unscored))
+    assert G["personas_gate"](tmp_path).status == "proprietaire"
+    _results(tmp_path, scenarios, 9, role="agent")
+    assert G["personas_gate"](tmp_path).status == "rouge"
+    _results(tmp_path, scenarios, 6)
+    assert G["personas_gate"](tmp_path).status == "rouge"
+    _results(tmp_path, scenarios, 8)
+    gate = G["personas_gate"](tmp_path)
+    assert gate.status == "vert" and any("decideur" in e for e in gate.evidence)
+
+
+def test_v11_combines_specs_ci_and_personas(tmp_path):
+    scenarios = _copy_scenarios(tmp_path)
+    touch(tmp_path, *G["V11_FILES"])
+    _results(tmp_path, scenarios, 8)
+    assert G["gate_v11"](ctx_for(tmp_path, ci=GREEN_CI)).status == "vert"
+
+
+def test_every_gate_is_wired():
+    assert set(G["GATES"]) == set(G["GATE_IDS"])

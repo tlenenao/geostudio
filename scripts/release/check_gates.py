@@ -17,6 +17,7 @@ import argparse
 import datetime as dt
 import json
 import re
+import runpy
 import subprocess
 import sys
 from collections.abc import Callable
@@ -523,7 +524,50 @@ def gate_v7(ctx: Context) -> Gate:
     )
 
 
-# Rempli par les tâches 2, 3, 5 et 7 du plan v1.0 « Sortie ».
+V11_FILES = [
+    "shell/e2e/wow-parcours.spec.ts",
+    "shell/e2e/journeys/j14/wow.spec.ts",
+    "shell/src/auth/navigationSpaces.test.ts",
+    "shell/src/pages/accessibility/declaration.ts",
+]
+PERSONAS_RESULTS = "docs/revue/personas-1.0/resultats.json"
+_PERSONAS = runpy.run_path(str(Path(__file__).with_name("personas.py")))
+
+
+def personas_gate(root: Path) -> Gate:
+    path = root / PERSONAS_RESULTS
+    if not path.exists():
+        return Gate(
+            "V11",
+            PROPRIETAIRE,
+            [f"notation des personas par le propriétaire absente ({PERSONAS_RESULTS})"],
+        )
+    scenarios = _PERSONAS["load"](root / "docs/revue/personas-1.0/scenarios.json")
+    results = _PERSONAS["load"](path)
+    errors = _PERSONAS["validate"](scenarios, results)
+    if errors:
+        only_missing = all(_PERSONAS["MISSING"] in e for e in errors)
+        return Gate("V11", PROPRIETAIRE if only_missing else ROUGE, errors[:10])
+    verdict = _PERSONAS["verdict"](scenarios, results)
+    evidence = [f"{pid} : {v['mean']}/10, minimum {v['min']}" for pid, v in verdict.items()]
+    evidence.append(
+        f"noté par {results['evaluateur']} le {results['date']} sur {results['version']}"
+    )
+    return Gate("V11", VERT if all(v["pass"] for v in verdict.values()) else ROUGE, evidence)
+
+
+def gate_v11(ctx: Context) -> Gate:
+    return combine(
+        "V11",
+        [
+            files_gate("V11", ctx.root, V11_FILES),
+            ci_gate("V11", ctx.ci, ["shell"]),
+            personas_gate(ctx.root),
+        ],
+    )
+
+
+# Les 12 portes de la feuille de route 1.0 § 2.
 GATES: dict[str, Callable[[Context], Gate]] = {
     "V1": gate_v1,
     "V2": gate_v2,
@@ -535,6 +579,7 @@ GATES: dict[str, Callable[[Context], Gate]] = {
     "V8": gate_v8,
     "V9": gate_v9,
     "V10": gate_v10,
+    "V11": gate_v11,
     "V12": gate_v12,
 }
 
