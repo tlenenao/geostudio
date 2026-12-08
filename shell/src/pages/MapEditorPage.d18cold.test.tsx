@@ -18,6 +18,18 @@ import { OWNER_PERMISSIONS } from "../auth/permissions";
 import { ToastProvider } from "../ui/kit/ToastProvider";
 import { mapInstances } from "../test/MockMaplibreMap";
 
+// Radix (kit : Checkbox, Slider) appelle ResizeObserver, absent de jsdom : stub local au fichier.
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
+
 const gate = vi.hoisted(() => {
   let release!: () => void;
   const promise = new Promise<void>((resolve) => {

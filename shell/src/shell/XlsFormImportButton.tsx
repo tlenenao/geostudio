@@ -11,6 +11,7 @@ import { usePanelTrigger } from "../ui/kit/usePanelTrigger";
 import { t } from "../i18n";
 import "../i18n/domains/admin";
 import { qk } from "../api/queryKeys";
+import { FileInput } from "../ui/kit/FileInput";
 
 // ARC-27 : importe un XLSForm (.xlsx) -> collection + App de collecte mobile, et affiche le
 // rapport des éléments non portés (jamais de perte silencieuse).
@@ -64,8 +65,7 @@ export function XlsFormImportButton() {
       >
         <div className="flex flex-col gap-3 text-sm">
           <p className="text-ink-2">{t("xlsform.help")}</p>
-          <input
-            type="file"
+          <FileInput
             accept=".xlsx"
             aria-label={t("xlsform.fileLabel")}
             disabled={busy}

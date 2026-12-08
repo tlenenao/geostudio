@@ -7,6 +7,7 @@ import { Input } from "../ui/kit/Input";
 import { Panel } from "../ui/kit/Panel";
 import { t } from "../i18n";
 import "../i18n/domains/map";
+import { FileInput } from "../ui/kit/FileInput";
 
 const DEFAULT_POLL_INTERVAL_MS = 1500;
 // Un job de conversion qui n'atteint jamais un état terminal ne doit pas
@@ -151,8 +152,7 @@ export function RasterUploadButton({
           <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
             <label className="flex flex-col gap-1 text-sm text-ink">
               {t("rasterUpload.fileLabel")}
-              <input
-                type="file"
+              <FileInput
                 accept=".tif,.tiff,image/tiff"
                 onChange={(e) => setFile(e.target.files?.[0] ?? null)}
               />

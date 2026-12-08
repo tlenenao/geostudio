@@ -41,7 +41,7 @@ export function Slider({
       </SliderPrimitive.Track>
       <SliderPrimitive.Thumb
         aria-label={ariaLabel}
-        className="block h-4 w-4 rounded-full border border-accent bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50"
+        className="block h-4 w-4 rounded-full border border-accent bg-surface pointer-coarse:size-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50"
       />
     </SliderPrimitive.Root>
   );

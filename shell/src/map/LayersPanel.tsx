@@ -21,6 +21,10 @@ import { t } from "../i18n";
 import "../i18n/domains/map";
 import { NativeSelect } from "../ui/kit/NativeSelect";
 import { qk } from "../api/queryKeys";
+import { Input } from "../ui/kit/Input";
+import { Checkbox } from "../ui/kit/Checkbox";
+import { Textarea } from "../ui/kit/Textarea";
+import { Slider } from "../ui/kit/Slider";
 
 // UX-24 : chargé à l'ouverture du panneau avancé seulement (marge de bundle initiale).
 const LayerSldImport = lazy(() => import("./LayerSldImport"));
@@ -178,12 +182,12 @@ function LayerZoomRangeEditor({
   const field = (key: "minZoom" | "maxZoom", label: string) => (
     <label className="flex items-center gap-1 text-xs">
       {label}
-      <input
+      <Input
         type="number"
         min={0}
         max={24}
         step={0.5}
-        className="h-9 w-16 rounded border border-rule bg-surface px-1"
+        className="w-16"
         value={layer[key] ?? ""}
         onChange={(e) => set(key, e.target.value)}
       />
@@ -265,12 +269,11 @@ function LayerClusterEditor({
   return (
     <div className="flex flex-col gap-1 text-sm">
       <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={cluster !== undefined}
-          onChange={(e) => {
+          onCheckedChange={(checked) => {
             const { cluster: _drop, ...rest } = layer;
-            onChangeLayer(e.target.checked ? { ...rest, cluster: {} } : rest);
+            onChangeLayer(checked ? { ...rest, cluster: {} } : rest);
           }}
         />
         {t("layersPanel.clusterEnable")}
@@ -279,7 +282,7 @@ function LayerClusterEditor({
         <>
           <label className="flex flex-col gap-1">
             {t("layersPanel.clusterRadius")}
-            <input
+            <Input
               type="number"
               min={1}
               placeholder="50"
@@ -289,7 +292,7 @@ function LayerClusterEditor({
           </label>
           <label className="flex flex-col gap-1">
             {t("layersPanel.clusterMaxZoom")}
-            <input
+            <Input
               type="number"
               min={0}
               max={22}
@@ -299,10 +302,9 @@ function LayerClusterEditor({
             />
           </label>
           <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={cluster.label !== false}
-              onChange={(e) => set({ label: e.target.checked })}
+              onCheckedChange={(checked) => set({ label: checked })}
             />
             {t("layersPanel.clusterLabel")}
           </label>
@@ -359,9 +361,9 @@ function LayerPaintAdvancedEditor({
       </button>
       {open && (
         <div id={panel.panelId}>
-          <textarea
+          <Textarea
             aria-label={t("layersPanel.paintAria")}
-            className="mt-1 h-24 w-full rounded-md border border-rule bg-surface p-2 font-mono text-xs"
+            className="mt-1 h-24 font-mono text-xs"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onBlur={commit}
@@ -553,7 +555,7 @@ export function LayersPanel({
                 {layer.deckType === "heatmap" && (
                   <label className="flex flex-col gap-1 text-sm">
                     {t("layersPanel.radiusPixelsLabel")}
-                    <input
+                    <Input
                       type="number"
                       min={1}
                       value={Number(
@@ -577,7 +579,7 @@ export function LayersPanel({
                 {layer.deckType === "hexbin" && (
                   <label className="flex flex-col gap-1 text-sm">
                     {t("layersPanel.radiusMetersLabel")}
-                    <input
+                    <Input
                       type="number"
                       min={1}
                       value={Number(
@@ -601,7 +603,7 @@ export function LayersPanel({
                 {layer.deckType === "column" && (
                   <label className="flex flex-col gap-1 text-sm">
                     {t("layersPanel.elevationScaleLabel")}
-                    <input
+                    <Input
                       type="number"
                       min={0}
                       value={Number(
@@ -627,25 +629,23 @@ export function LayersPanel({
             )}
             {layer.kind === "raster" && (
               <div className="basis-full pl-2">
-                <label className="flex flex-col gap-1 text-sm">
+                <div className="flex flex-col gap-1 text-sm">
                   {t("layersPanel.opacityLabel", {
                     percent: Math.round((layer.opacity ?? 1) * 100),
                   })}
-                  <input
-                    type="range"
+                  <Slider
+                    aria-label={t("layersPanel.opacityLabel", {
+                      percent: Math.round((layer.opacity ?? 1) * 100),
+                    })}
                     min={0}
                     max={1}
                     step={0.05}
-                    value={layer.opacity ?? 1}
-                    onChange={(e) =>
-                      onChange(
-                        layers.map((l) =>
-                          l.id === layer.id ? { ...l, opacity: Number(e.target.value) } : l,
-                        ),
-                      )
+                    value={[layer.opacity ?? 1]}
+                    onValueChange={([v]) =>
+                      onChange(layers.map((l) => (l.id === layer.id ? { ...l, opacity: v } : l)))
                     }
                   />
-                </label>
+                </div>
               </div>
             )}
             {timeFilterable && layer.kind !== "vector" && layer.kind !== "feature" && (

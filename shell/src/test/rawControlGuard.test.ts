@@ -52,3 +52,7 @@ test("lot 1 : plus aucun contrôle natif sous src/builder hors exceptions", () =
   );
   expect(left).toEqual([]);
 });
+
+test("lot 2 : la baseline ne contient plus que des exceptions motivées", () => {
+  expect(Object.keys(BASELINE).filter((f) => !(f in RAW_CONTROL_EXCEPTIONS))).toEqual([]);
+});

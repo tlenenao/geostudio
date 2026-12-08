@@ -24,6 +24,8 @@ import { apiErrorMessage } from "../api/apiErrorMessage";
 import "../i18n/domains/admin";
 import "../i18n/domains/automation";
 import "../i18n/domains/misc";
+import { Checkbox } from "../ui/kit/Checkbox";
+import { Radio } from "../ui/kit/Radio";
 
 type Kind = "map" | "app" | "dataset" | "pipeline";
 type AppKind = "app" | "dashboard" | "site";
@@ -107,7 +109,7 @@ export function NewItemButton() {
 
   // Si le kind actuellement sélectionné cesse d'être autorisé (profil
   // chargé après le montage, ou changé sous nos pieds), retombe sur le
-  // premier kind encore disponible plutôt que de laisser un <select>
+  // premier kind encore disponible plutôt que de laisser un menu natif
   // contrôlé pointer vers une <option> qui n'est plus rendue.
   useEffect(() => {
     if (privileges === undefined) return;
@@ -246,8 +248,7 @@ export function NewItemButton() {
         <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
           <label className="flex flex-col gap-1 text-sm text-ink">
             {t("catalog.typeLabel")}
-            <select
-              className="h-9 rounded-md border border-control bg-surface px-3 text-sm text-ink"
+            <NativeSelect
               value={kind}
               onChange={(e) => {
                 setKind(e.target.value as Kind);
@@ -266,7 +267,7 @@ export function NewItemButton() {
                     : `${t("newItem.pipelineOption")} — ${t("newItem.pipelineUnavailable")}`}
                 </option>
               )}
-            </select>
+            </NativeSelect>
           </label>
           {kind === "app" && (
             <>
@@ -300,10 +301,9 @@ export function NewItemButton() {
               </label>
               {isFeatured && (
                 <label className="flex items-center gap-2 text-sm text-ink">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={withSample}
-                    onChange={(e) => setWithSample(e.target.checked)}
+                    onCheckedChange={(checked) => setWithSample(checked)}
                   />
                   {t("newItem.withSample")}
                 </label>
@@ -312,24 +312,19 @@ export function NewItemButton() {
           )}
           {kind === "pipeline" && (
             <fieldset className="flex flex-col gap-1 text-sm text-ink">
-              {(["graph", "visual"] as const).map((mode) => (
-                <label key={mode} className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="pipeline-mode"
-                    checked={pipelineMode === mode}
-                    onChange={() => setPipelineMode(mode)}
-                  />
-                  {t(mode === "graph" ? "newItem.pipelineModeGraph" : "newItem.pipelineModeVisual")}
-                </label>
-              ))}
+              <Radio.Group
+                value={pipelineMode}
+                onValueChange={(v) => setPipelineMode(v as "graph" | "visual")}
+              >
+                <Radio.Item value="graph">{t("newItem.pipelineModeGraph")}</Radio.Item>
+                <Radio.Item value="visual">{t("newItem.pipelineModeVisual")}</Radio.Item>
+              </Radio.Group>
             </fieldset>
           )}
           {templateSources.map((source) => (
             <label key={source} className="flex flex-col gap-1 text-sm text-ink">
               {t("newItem.bindSource", { source })}
-              <select
-                className="h-9 rounded-md border border-control bg-surface px-3 text-sm text-ink"
+              <NativeSelect
                 value={bindings[source] ?? ""}
                 onChange={(e) => setBindings((b) => ({ ...b, [source]: e.target.value }))}
               >
@@ -339,46 +334,41 @@ export function NewItemButton() {
                     {c.title}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
           ))}
           {kind === "dataset" && (
             <label className="flex flex-col gap-1 text-sm text-ink">
               {t("newItem.datasetSourceTypeLabel")}
-              <select
-                className="h-9 rounded-md border border-control bg-surface px-3 text-sm text-ink"
+              <NativeSelect
                 value={datasetSource}
                 onChange={(e) => setDatasetSource(e.target.value as "collection" | "arcgis")}
               >
                 <option value="collection">{t("newItem.sourceCollectionOption")}</option>
                 <option value="arcgis">{t("harvest.typeArcgis")}</option>
-              </select>
+              </NativeSelect>
             </label>
           )}
           {kind === "dataset" && datasetSource === "collection" && (
             <label className="flex flex-col gap-1 text-sm text-ink">
               {t("newItem.collectionSourceLabel")}
-              <select
-                className="h-9 rounded-md border border-control bg-surface px-3 text-sm text-ink"
-                value={collectionId}
-                onChange={(e) => setCollectionId(e.target.value)}
-              >
+              <NativeSelect value={collectionId} onChange={(e) => setCollectionId(e.target.value)}>
                 <option value="">{t("visualQuery.chooseOption")}</option>
                 {(collectionsQuery.data ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.title}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
           )}
           {kind === "dataset" && datasetSource === "arcgis" && (
             <div className="flex flex-col gap-1 text-sm text-ink">
               <label className="flex flex-col gap-1">
                 {t("newItem.arcgisLayerLabel")}
-                <select
+                <NativeSelect
                   aria-describedby={arcgisHintId}
-                  className="h-9 rounded-md border border-control bg-surface px-3 text-sm text-ink"
+
                   value={arcgisItemId}
                   onChange={(e) => setArcgisItemId(e.target.value)}
                 >
@@ -388,7 +378,7 @@ export function NewItemButton() {
                       {l.title}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </label>
               {featureLayersQuery.data?.length === 0 && (
                 <span id={arcgisHintId} className="text-xs text-ink-2">

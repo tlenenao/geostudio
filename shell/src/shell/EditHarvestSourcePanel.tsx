@@ -7,6 +7,7 @@ import { Input } from "../ui/kit/Input";
 import { t } from "../i18n";
 import "../i18n/domains/automation";
 import "../i18n/domains/misc";
+import { Checkbox } from "../ui/kit/Checkbox";
 
 export function EditHarvestSourcePanel({
   source,
@@ -57,7 +58,7 @@ export function EditHarvestSourcePanel({
           <Input value={url} onChange={(e) => setUrl(e.target.value)} />
         </label>
         <label className="flex items-center gap-2 text-sm text-ink">
-          <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+          <Checkbox checked={enabled} onCheckedChange={(checked) => setEnabled(checked)} />
           {t("harvest.activeLabel")}
         </label>
         <label className="flex flex-col gap-1 text-sm text-ink">

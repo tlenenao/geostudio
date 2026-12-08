@@ -61,6 +61,7 @@ import { LoadingState } from "../ui/kit/LoadingState";
 import { QueryErrorState } from "../ui/kit/QueryErrorState";
 import "../i18n/domains/misc";
 import "../i18n/domains/widgets";
+import { Checkbox } from "../ui/kit/Checkbox";
 
 registerBuiltinWidgets();
 await registerExampleWidgets();
@@ -589,10 +590,9 @@ export function AppBuilderPage({ pk }: { pk: string }) {
                   {t("appBuilder.interactionsLabel")}
                 </p>
                 <label className="flex items-center gap-2 text-xs">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={draft.interactions === "auto"}
-                    onChange={(e) => setInteractions(e.target.checked ? "auto" : "manual")}
+                    onCheckedChange={(checked) => setInteractions(checked ? "auto" : "manual")}
                   />
                   {t("appBuilder.autoInteractionsLabel")}
                 </label>

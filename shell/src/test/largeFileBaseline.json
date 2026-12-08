@@ -11,11 +11,11 @@
   "src/i18n/en/widgets.ts": 799,
   "src/map/LayersPanel.tsx": 721,
   "src/map/MapMeasureSketchToolbar.tsx": 648,
-  "src/map/MapSymbologyEditor.tsx": 862,
+  "src/map/MapSymbologyEditor.tsx": 861,
   "src/map/MapView.tsx": 700,
   "src/map/mapApplyLayers.ts": 646,
   "src/pages/AppBuilderPage.tsx": 716,
   "src/pages/PipelineBuilderPage.tsx": 685,
   "src/pages/VisualQueryWizardPage.tsx": 686,
-  "src/shell/ImportFileButton.tsx": 726
+  "src/shell/ImportFileButton.tsx": 708
 }
