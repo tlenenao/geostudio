@@ -388,7 +388,10 @@ def test_tenant_and_anonymous_audiences(world):
         ("parcelles", "anonymous", True, None),
     ]
     broader = {i["fix"]["id"]: i["fix"]["broader"] for i in rep["issues"]}
-    assert broader["grant:collection:parcelles:tenant"] is True  # publique = anonyme aussi
+    # Racine publiée : la publication couvre le tenant, plus d'élargissement (suivi revue t3) ;
+    # le cas `broader` (racine publique seulement) : test_broader_fix_is_skipped_….
+    assert "grant:collection:parcelles:tenant" not in broader
+    assert broader["grant:collection:parcelles:anonymous"] is False
     assert broader[f"grant:item:{m}:anonymous"] is False
 
 
@@ -826,3 +829,32 @@ def test_collection_grant_keeps_existing_shares_and_their_expiry(world):
             (world["group"], "viewer", None),
         }
         assert s.get(Collection, "parcelles").is_public is False
+
+
+def test_tenant_and_anonymous_gaps_share_the_single_publish_fix(world):
+    """Racine publique ET publiée : la publication de la dépendance couvre les deux audiences ;
+    un seul correctif (non `broader` pour une collection), jamais deux écritures (suivi revue t3).
+    Chaque issue a sa propre copie de l'audience."""
+    with world["Session"]() as s:
+        collection(s, world, "parcelles")
+        m = item(s, world, "map", "Carte", map_config("parcelles"))
+        a = item(s, world, "app", "App", app_config(m), public=True, published=True)
+        s.commit()
+    rep = report(world, "alice", a)
+    fixes = {
+        (i["dependency"]["id"], i["audience"]["type"]): i["fix"]["id"]
+        for i in rep["issues"]
+        if i["code"] == "missing_access"
+    }
+    assert fixes == {
+        (m, "tenant"): f"grant:item:{m}:anonymous",
+        (m, "anonymous"): f"grant:item:{m}:anonymous",
+        ("parcelles", "tenant"): "grant:collection:parcelles:anonymous",
+        ("parcelles", "anonymous"): "grant:collection:parcelles:anonymous",
+    }
+    assert not any(i["fix"]["broader"] for i in rep["issues"])
+    audiences = [i["audience"] for i in rep["issues"] if i["code"] == "missing_access"]
+    assert len({id(x) for x in audiences}) == len(audiences)
+    res = apply(world, "alice", a, sorted(set(fixes.values())))
+    assert res["skipped"] == [] and len(res["applied"]) == 2
+    assert access(report(world, "alice", a)) == []

@@ -287,6 +287,9 @@ def _missing_access(
     owners = sharing_repo.usernames_by_id(
         session, user_ids=sorted({graph.flags[d][0] for d, _ in pending})
     )
+    # Racine publique ET publiée : publier la dépendance comble aussi l'écart du tenant ; les
+    # deux issues portent alors le même correctif (une seule écriture, jamais `broader`).
+    anonymous_gap = {d: a for d, a in pending if a["type"] == "anonymous"}
     return [
         {
             "id": f"missing_access:{d[0]}:{d[1]}:{_audience_key(a)}",
@@ -294,9 +297,14 @@ def _missing_access(
             "consumer": _ref(via[d]),
             "dependency": _node(graph, d),
             "ref": None,
-            "audience": a,
+            "audience": dict(a),
             "ownerName": owners.get(graph.flags[d][0]),
-            "fix": _grant_fix(d, a, can_share=d in shareable, can_publish=can_publish),
+            "fix": _grant_fix(
+                d,
+                anonymous_gap.get(d, a) if a["type"] == "tenant" else a,
+                can_share=d in shareable,
+                can_publish=can_publish,
+            ),
         }
         for d, a in pending
     ]
