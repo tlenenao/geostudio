@@ -2,9 +2,10 @@
 """SHELL-10 : schéma des props de chaque widget natif du shell.
 
 Une prop scalaire accepte aussi une liaison `{"$expr": "<CEL>"}` évaluée côté shell
-(shell/src/builder/exprBindings.ts). v0.5 : clé inconnue tolérée (extra="forbid") ; le gel
-strict arrive avec le contrat 1.0 (v0.6). Validé à l'écriture par document_validation ;
-publié dans /schemas/app-config (x-widgetProps) et dans l'OpenAPI (types TS du shell).
+(shell/src/builder/exprBindings.ts). v0.6 (contrat 1.0, ADR 0030) : props gelées, clé inconnue
+refusée à l'écriture ; les documents 0.2 sont nettoyés par document_migrations._v1_to_v2.
+Validé à l'écriture par document_validation ; publié dans /schemas/app-config (x-widgetProps) et
+dans l'OpenAPI (types TS du shell).
 `map` : `mapItemId` sans liaison `$expr` (D13).
 """
 

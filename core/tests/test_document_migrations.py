@@ -161,3 +161,20 @@ def test_frozen_snapshot_never_names_a_prop_the_models_dropped():
             f.alias for f in model.model_fields.values() if f.alias
         }
         assert set(keys) <= declared, widget
+
+
+def test_free_dicts_shaped_like_widgets_are_not_pruned():
+    free = {"widget": "text", "props": {"x": 1}}
+    doc = upgrade_document(
+        {
+            "kind": "app",
+            "layout": {
+                "type": "grid",
+                "items": [{"id": "a", "widget": "text", "props": {"dead": 1}}],
+            },
+            "params": free,
+            "extension": {"props": {"nested": dict(free)}},
+        }
+    )
+    assert doc["layout"]["items"][0]["props"] == {}
+    assert doc["params"] == free and doc["extension"]["props"]["nested"] == free

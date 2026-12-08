@@ -48,18 +48,29 @@ _V2_WIDGET_KEYS: dict[str, frozenset[str]] = {
 }
 
 
-def _widget_dicts(node: object) -> list[dict[str, Any]]:
-    """Nœuds widget d'un document, imbriqués compris (même heuristique que
-    document_validation.widget_nodes, recopiée : ce module ne doit rien importer de app.configs)."""
+def _widget_dicts(doc: dict[str, Any]) -> list[dict[str, Any]]:
+    """Nœuds widget des layouts réels (layout, pages[].layout, puis props.items des
+    tiroirs/modales et props.tabs[].items) : jamais un dict libre (paramètre de pipeline, prop
+    d'extension) qui aurait la forme `{widget, props}`. Ce module n'importe rien de app.configs."""
     found: list[dict[str, Any]] = []
-    if isinstance(node, dict):
-        if isinstance(node.get("widget"), str):
+
+    def walk(items: object) -> None:
+        for node in items if isinstance(items, list) else []:
+            if not (isinstance(node, dict) and isinstance(node.get("widget"), str)):
+                continue
             found.append(node)
-        for value in node.values():
-            found += _widget_dicts(value)
-    elif isinstance(node, list):
-        for value in node:
-            found += _widget_dicts(value)
+            props = node.get("props")
+            if isinstance(props, dict):
+                walk(props.get("items"))
+                for tab in props["tabs"] if isinstance(props.get("tabs"), list) else []:
+                    walk(tab.get("items") if isinstance(tab, dict) else None)
+
+    layouts = [doc.get("layout")] + [
+        p.get("layout") for p in doc.get("pages") or [] if isinstance(p, dict)
+    ]
+    for lay in layouts:
+        if isinstance(lay, dict):
+            walk(lay.get("items"))
     return found
 
 
