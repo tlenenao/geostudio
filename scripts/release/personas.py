@@ -87,9 +87,9 @@ def verdict(scenarios: dict, results: dict) -> dict[str, dict]:
     out = {}
     for p in scenarios["personas"]:
         notes = [results["personas"][p["id"]]["steps"][s["id"]]["note"] for s in p["steps"]]
-        mean = round(sum(notes) / len(notes), 1)
+        mean = sum(notes) / len(notes)
         out[p["id"]] = {
-            "mean": mean,
+            "mean": round(mean, 1),  # affichage seulement : le seuil compare la moyenne brute
             "min": min(notes),
             "pass": mean >= PASS_MEAN and min(notes) >= MIN_STEP,
         }

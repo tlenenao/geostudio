@@ -528,6 +528,26 @@ def test_personas_gate_states(tmp_path):
     assert gate.status == "vert" and any("decideur" in e for e in gate.evidence)
 
 
+def test_personas_gate_malformed_files_are_rouge(tmp_path):
+    scenarios = _copy_scenarios(tmp_path)
+    for garbage in ("{pas du json", "[1, 2]", "null"):
+        touch(tmp_path, G["PERSONAS_RESULTS"], text=garbage)
+        gate = G["personas_gate"](tmp_path)
+        assert gate.status == "rouge" and gate.evidence, garbage
+    _results(tmp_path, scenarios, 8)
+    touch(tmp_path, "docs/revue/personas-1.0/scenarios.json", text="{cassé")
+    assert G["personas_gate"](tmp_path).status == "rouge"
+    gates = G["run_gates"](
+        ctx_for(tmp_path),
+        {
+            "V11": lambda c: G["personas_gate"](c.root),
+            "V12": lambda c: G["Gate"]("V12", "vert", []),
+        },
+        only={"V11", "V12"},
+    )
+    assert [(g.id, g.status) for g in gates] == [("V11", "rouge"), ("V12", "vert")]
+
+
 def test_v11_combines_specs_ci_and_personas(tmp_path):
     scenarios = _copy_scenarios(tmp_path)
     touch(tmp_path, *G["V11_FILES"])

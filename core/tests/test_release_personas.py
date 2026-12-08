@@ -75,6 +75,19 @@ def test_mean_below_seven_fails():
     assert not any(v["pass"] for v in P["verdict"](SCENARIOS, filled(6)).values())
 
 
+def test_threshold_uses_unrounded_mean():
+    scen = {"personas": [{"id": "p", "steps": [{"id": f"s{i}"} for i in range(25)]}]}
+
+    def run(total):
+        notes = [7] * 25
+        notes[0] += total - 175  # somme voulue, étapes entières
+        steps = {f"s{i}": {"note": n} for i, n in enumerate(notes)}
+        return P["verdict"](scen, {"personas": {"p": {"steps": steps}}})["p"]
+
+    assert not run(174)["pass"]  # 6,96 ne passe pas
+    assert run(175)["pass"]  # 7,0 exactement
+
+
 def test_bad_notes_are_rejected():
     results = filled(8)
     first = SCENARIOS["personas"][0]

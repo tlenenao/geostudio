@@ -542,9 +542,12 @@ def personas_gate(root: Path) -> Gate:
             PROPRIETAIRE,
             [f"notation des personas par le propriétaire absente ({PERSONAS_RESULTS})"],
         )
-    scenarios = _PERSONAS["load"](root / "docs/revue/personas-1.0/scenarios.json")
-    results = _PERSONAS["load"](path)
-    errors = _PERSONAS["validate"](scenarios, results)
+    try:
+        scenarios = _PERSONAS["load"](root / "docs/revue/personas-1.0/scenarios.json")
+        results = _PERSONAS["load"](path)
+        errors = _PERSONAS["validate"](scenarios, results)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        return Gate("V11", ROUGE, [f"fichiers personas illisibles ou mal formés : {exc!r}"])
     if errors:
         only_missing = all(_PERSONAS["MISSING"] in e for e in errors)
         return Gate("V11", PROPRIETAIRE if only_missing else ROUGE, errors[:10])
