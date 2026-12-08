@@ -79,7 +79,7 @@ repos:
         language: system
         stages: [commit-msg]
       # Garde-fou posé le 2026-09-17 après une dérive vécue pendant ~35 SP :
-      # la règle « une ligne par chantier sous ### Livré, le récit va dans
+      # la règle « une ligne par chantier dans docs/superpowers/livre.md, le récit va dans
       # l'archive » existait déjà en prose et a été ignorée jusqu'à ce que
       # CLAUDE.md atteigne 2324 lignes. Python stdlib seul, aucune dépendance.
       - id: claude-md-size

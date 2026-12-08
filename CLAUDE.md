@@ -218,8 +218,9 @@ cd core && PYTHONPATH=. uv run python scripts/feature_health_cli.py --repo .. --
 # si une fonctionnalité inventoriée n'a pas de santé dans le journal.
 # Rejeu sur stack réelle : scripts/replay/run.sh (runbook docs/runbooks/2026-10-04-*).
 
-# garde-fou de taille CLAUDE.md (§ Livré) — câblé en pre-commit et en CI
-python3 scripts/check_claude_md_size.py CLAUDE.md .claude-md-size-threshold
+# garde-fou de taille CLAUDE.md + livre.md — câblé en pre-commit et en CI
+python3 scripts/check_claude_md_size.py CLAUDE.md .claude-md-size-threshold \
+  --entries docs/superpowers/livre.md
 
 # stack
 docker compose up -d # nécessite .env (cf. .env.example) ; 14 services par
@@ -265,7 +266,7 @@ Une ligne par chantier, **dans [`docs/superpowers/livre.md`](docs/superpowers/li
   `lint:aria-panel` n'existent plus.
 
 La dette de tokens `LayersPanel`/`MapSymbologyEditor` et voisins évoquée par
-cette décision a été fermée par SP-34 (cf. `### Livré` ci-dessus).
+cette décision a été fermée par SP-34 (cf. `docs/superpowers/livre.md`).
 
 ### Suivis et dette non bloquante
 
@@ -278,7 +279,7 @@ recoller le détail que le backlog porte déjà :
 - Jalon **M14** atteint (SP-44, `REV-095`) : `@pytest.mark.qgis` tournait
   contre un sidecar réel, câblé en CI (`core-qgis`) — capacité
   intégralement retirée depuis (sidecar QGIS, GPL-2.0-or-later), cf.
-  `### Livré`.
+  `docs/superpowers/livre.md`.
 - `REV-073`/`075`/`076`/`077` + GAP-68/69 clos par **SP-60** : filets de
   déployabilité/E2E/perf frontend.
 - `REV-096` clos par **SP-45** : garde d'egress SSRF sur l'appel LLM du

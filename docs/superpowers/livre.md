@@ -6,7 +6,7 @@ déviations de plan, décisions de scope, chiffres de suite de tests — va
 exclusivement dans `docs/superpowers/2026-08-27-historique-execution-continu.md`
 (archive continue, croît à chaque SP) : à lire avant de reprendre un chantier
 ouvert ou de rouvrir une surface déjà livrée. Ne jamais coller un paragraphe
-long ici — ce fichier est chargé à chaque session ; cette règle existait déjà
+long ici — ce fichier grossit à chaque SP ; cette règle existait déjà
 en prose avant le nettoyage du 2026-09-17 et a été ignorée pendant ~35 SP
 d'affilée — voir `scripts/check_claude_md_size.py` (§ Commandes) pour le
 garde-fou posé depuis.

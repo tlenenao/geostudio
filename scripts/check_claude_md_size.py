@@ -1,7 +1,7 @@
 """Garde-fou de taille pour CLAUDE.md.
 
 Empêche la dérive vécue entre le 2026-08-27 et le 2026-09-17 : la règle
-« une ligne par chantier sous ### Livré, le récit va dans l'archive » existait
+« une ligne par chantier dans livre.md, le récit va dans l'archive » existait
 déjà en prose dans CLAUDE.md et a été ignorée pendant ~35 SP d'affilée (voir
 docs/superpowers/2026-08-27-historique-execution-continu.md, ~1670 lignes de
 récit d'exécution recollées directement dans le fichier chargé à chaque
@@ -9,7 +9,7 @@ session). Deux vérifications, aucune ne nécessite de dépendance :
 
 1. Le fichier entier ne dépasse pas un plancher de lignes (mesuré, pas
    arrondi à la hausse — doctrine .coverage-threshold/.bundle-size-threshold).
-2. Aucune entrée `- **NOM** — ...` sous ### Livré ne dépasse MAX_ENTRY_LINES
+2. Aucune entrée `- **NOM** — ...` de livre.md (--entries) ne dépasse MAX_ENTRY_LINES
    lignes : c'est le signal direct qu'un récit long est en train d'y être
    recollé plutôt que condensé en une ligne, avec le détail versé dans
    l'archive.
@@ -98,6 +98,8 @@ def main(claude_md_path: str, threshold_path: str, entries_path: str | None = No
 
 if __name__ == "__main__":
     args = sys.argv[1:]
+    if args and args[-1] == "--entries":
+        sys.exit("--entries attend un chemin")
     entries = args.pop(args.index("--entries") + 1) if "--entries" in args else None
     if "--entries" in args:
         args.remove("--entries")
