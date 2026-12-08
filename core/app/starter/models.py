@@ -2,16 +2,13 @@
 """Jeux d'exemple chargés par utilisateur (UX-05). Une ligne = un jeu chargé une fois par
 utilisateur ; supprimer la collection supprime la ligne (CASCADE) et rend le jeu rechargeable."""
 
-from datetime import UTC, datetime
+from datetime import datetime
 
 from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.clock import naive_utcnow
 from app.db import Base
-
-
-def _now() -> datetime:
-    return datetime.now(UTC).replace(tzinfo=None)
 
 
 class SampleDataset(Base):
@@ -32,4 +29,4 @@ class SampleDataset(Base):
         ForeignKey("items.id", ondelete="SET NULL"), nullable=True
     )
     loaded_by: Mapped[str] = mapped_column(String, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=naive_utcnow, nullable=False)

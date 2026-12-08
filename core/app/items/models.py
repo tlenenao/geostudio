@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-from datetime import UTC, datetime
+from datetime import datetime
 
 import sqlalchemy as sa
 from pgvector.sqlalchemy import Vector
@@ -7,11 +7,8 @@ from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, String
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import JSON
 
+from app.clock import utcnow
 from app.db import Base
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 class Item(Base):
@@ -55,8 +52,8 @@ class Item(Base):
     # Collection.
     license: Mapped[str] = mapped_column(String, default="", server_default="", nullable=False)
     language: Mapped[str] = mapped_column(String, default="fr", server_default="fr", nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
     # Emprise spatiale (SP-55 §2, GAP-06) : NULL sur les 4 = « pas d'emprise
     # connue » (item non géographique, ou config jamais réévaluée depuis ce
     # SP). Recalculée par app.configs.bbox::recompute_item_bbox, appelée

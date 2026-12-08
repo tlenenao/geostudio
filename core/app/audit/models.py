@@ -1,15 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-from datetime import UTC, datetime
+from datetime import datetime
 
 from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import JSON
 
+from app.clock import utcnow
 from app.db import Base
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 class AuditLog(Base):
@@ -32,7 +29,7 @@ class AuditLog(Base):
     object_type: Mapped[str] = mapped_column(String, nullable=False)
     object_id: Mapped[str] = mapped_column(String, nullable=False)
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     # AUD-092 : chaîne de hachage par tenant, posée par app.audit.chain.seal (jamais à
     # l'écriture). Le hachage couvre qui/quoi/quand, PAS le payload (texte libre effaçable
     # au titre du RGPD, cf. compliance.service.anonymize_user).

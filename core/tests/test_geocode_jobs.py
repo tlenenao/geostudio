@@ -7,9 +7,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import update
 
+from app.clock import utcnow
 from app.db import init_db, make_engine, make_session_factory
 from app.geocoding import jobs
-from app.geocoding.models import GeocodeJob, _now
+from app.geocoding.models import GeocodeJob
 from app.geocoding.provider import GeocodeResult
 from app.main import create_app
 
@@ -88,7 +89,7 @@ def test_resume_does_not_regeocode_done_rows(env):
         s.execute(update(GeocodeJob).values(status="running", results=done))
         s.commit()
         # worker tué : battement périmé -> le balayage repasse en pending et redéfère
-        s.execute(update(GeocodeJob).values(updated_at=_now() - timedelta(minutes=10)))
+        s.execute(update(GeocodeJob).values(updated_at=utcnow() - timedelta(minutes=10)))
         s.commit()
         assert jobs.requeue_stale(s) == [(job_id, deferred[0]["tenant_id"])]
         s.commit()
@@ -116,7 +117,7 @@ def test_purge_drops_only_old_finished_jobs(env):
     # AUD-156 : rétention de 7 jours des lots terminés ; un lot en cours n'est jamais purgé.
     client, _d, _g, factory = env
     ids = [client.post("/v1/geocode/jobs", json={"addresses": ["aaa"]}).json()["id"] for _ in "abc"]
-    now = _now()
+    now = utcnow()
     ages = {ids[0]: ("succeeded", 8), ids[1]: ("failed", 2), ids[2]: ("running", 30)}
     with factory() as s:
         for job_id, (status, days) in ages.items():

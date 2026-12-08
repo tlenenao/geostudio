@@ -1,15 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-from datetime import UTC, datetime
+from datetime import datetime
 
 import sqlalchemy as sa
 from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.clock import utcnow
 from app.db import Base
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 class HarvestSource(Base):
@@ -38,8 +35,8 @@ class HarvestSource(Base):
     consecutive_failures: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
 
 
 class HarvestRecord(Base):
@@ -77,7 +74,7 @@ class HarvestRecord(Base):
         ForeignKey("collections.id", ondelete="SET NULL"), nullable=True
     )
     content_hash: Mapped[str | None] = mapped_column(String, nullable=True)
-    harvested_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    harvested_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     is_stale: Mapped[bool] = mapped_column(
         Boolean, default=False, nullable=False, server_default=sa.false()
     )

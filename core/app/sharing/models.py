@@ -14,11 +14,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.clock import utcnow
 from app.db import Base
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 class Group(Base):
@@ -28,7 +25,7 @@ class Group(Base):
     tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), nullable=False)
     name: Mapped[str] = mapped_column(String, nullable=False)
     created_by: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class GroupMember(Base):
@@ -65,7 +62,7 @@ class GroupClaimMapping(Base):
     )
     claim_value: Mapped[str] = mapped_column(String, nullable=False)
     created_by: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 _ROLE_CHECK = "role IN ('viewer', 'editor', 'manager')"
@@ -110,7 +107,7 @@ class ShareLink(Base):
     created_by: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
     # SEC-17 : origines (scheme://hôte[:port]) autorisées à encadrer /embed/:token ; [] = partout.
     allowed_origins: Mapped[list] = mapped_column(
         JSON, default=list, nullable=False, server_default=text("'[]'")
@@ -137,9 +134,9 @@ class CollectionGeoLimit(Base):
     target_id: Mapped[str] = mapped_column(String, nullable=False)
     geometry: Mapped[dict] = mapped_column(JSON, nullable=False)
     created_by: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=_now, onupdate=_now
+        DateTime, nullable=False, default=utcnow, onupdate=utcnow
     )
 
 

@@ -4,16 +4,13 @@ autoporté. Mode "static" seul supporté pour l'instant ; "connected" et
 "standalone" (SP-18b/c) réutiliseront la même table (colonne `mode`
 existe déjà, pas de migration à refaire)."""
 
-from datetime import UTC, datetime
+from datetime import datetime
 
 from sqlalchemy import DateTime, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.clock import utcnow
 from app.db import Base
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 class AppExportJob(Base):
@@ -39,4 +36,4 @@ class AppExportJob(Base):
     byte_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
     started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
