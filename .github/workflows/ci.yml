@@ -60,6 +60,8 @@ jobs:
         working-directory: core
     env:
       CORE_TEST_DATABASE_URL: postgresql+psycopg://gis:gis@localhost:5432/gis_test
+      # CORE-24 : pg_dump de la même version majeure que le serveur (test_baseline_schema.py).
+      PG_DUMP: docker exec -i ci-postgres pg_dump
       # P27.01 : base réelle obligatoire en CI — sans elle les tests postgis
       # échouent au lieu de skipper en vert (core/tests/conftest.py).
       CORE_REQUIRE_DB: "1"
