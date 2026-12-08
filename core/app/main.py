@@ -25,6 +25,7 @@ from app import db, observability
 from app.admin_tools import routes as admin_tools_routes
 from app.alerts import routes as alerts_routes
 from app.analytics.aggregate import AggregateBusy
+from app.api_contract import annotate_contract
 from app.apikeys import routes as apikeys_routes
 from app.appexport import routes as appexport_routes
 from app.attachments import routes as attachments_routes
@@ -330,8 +331,8 @@ def create_app() -> FastAPI:
                     op["tags"] = [_tag_for(path)]
         # SHELL-10 : props des widgets publiées comme composants (types TS du shell).
         schema["components"].setdefault("schemas", {}).update(widget_props_openapi_components())
-        app.openapi_schema = schema
-        return schema
+        app.openapi_schema = annotate_contract(schema)  # GEO-03 : stabilité + catalogue d'erreurs
+        return app.openapi_schema
 
     app.openapi = _openapi  # type: ignore[method-assign]
 
