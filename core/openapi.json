@@ -2841,6 +2841,21 @@
         "title": "ColumnProfile",
         "type": "object"
       },
+      "CommunesLoadBody": {
+        "properties": {
+          "departement": {
+            "maxLength": 3,
+            "minLength": 2,
+            "title": "Departement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "departement"
+        ],
+        "title": "CommunesLoadBody",
+        "type": "object"
+      },
       "ConfigRead": {
         "properties": {
           "config": {
@@ -8862,6 +8877,42 @@
           "finishedAt"
         ],
         "title": "QualityReportOut",
+        "type": "object"
+      },
+      "ReferentielLoaded": {
+        "properties": {
+          "collectionId": {
+            "title": "Collectionid",
+            "type": "string"
+          },
+          "itemId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Itemid"
+          },
+          "itemResourceType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Itemresourcetype"
+          }
+        },
+        "required": [
+          "collectionId",
+          "itemId"
+        ],
+        "title": "ReferentielLoaded",
         "type": "object"
       },
       "RejectBody": {
@@ -23136,6 +23187,59 @@
         "summary": "Conformance",
         "tags": [
           "records"
+        ]
+      }
+    },
+    "/v1/referentiels/communes": {
+      "post": {
+        "operationId": "load_communes_route_v1_referentiels_communes_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommunesLoadBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferentielLoaded"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Load Communes Route",
+        "tags": [
+          "referentiels"
         ]
       }
     },

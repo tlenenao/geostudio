@@ -91,6 +91,7 @@ from app.quotas.service import QuotaExceededError
 from app.raster import routes as raster_routes
 from app.ratelimit.limiter import PgRateLimiter, caller_key, make_rate_limiter, route_group
 from app.records import routes as records_routes
+from app.referentiels import routes as referentiels_routes
 from app.relations import routes as relations_routes
 from app.relations.service import RelationHooks
 from app.reports import routes as reports_routes
@@ -633,6 +634,7 @@ def create_app() -> FastAPI:
     v1_router.include_router(quotas_routes.router)
     v1_router.include_router(compliance_routes.router)
     v1_router.include_router(geocoding_routes.router)
+    v1_router.include_router(referentiels_routes.router)
     v1_router.include_router(routing_routes.router)
     v1_router.include_router(styles_routes.router)
     if is_etl_enabled():

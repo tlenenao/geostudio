@@ -902,6 +902,10 @@ export interface SubmissionTokenInfo {
 }
 
 export interface ItemClient {
+  /** UX-16 : communes ADMIN EXPRESS d'un département importées en collection (+ carte). */
+  loadFrenchCommunes?(
+    departement: string,
+  ): Promise<{ collectionId: string; itemId: string | null; itemResourceType: string | null }>;
   listItems(params?: ListItemsParams): Promise<ItemPage>;
   getItemFacets(
     params?: Pick<ListItemsParams, "q" | "type" | "scope" | "owner" | "status">,

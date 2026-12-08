@@ -193,6 +193,7 @@ export const ITEM_CLIENT_METHODS = {
   getIngestionJob: "method",
   cancelIngestionJob: "method",
   runAnalyticsSql: "method",
+  loadFrenchCommunes: "optional",
   listSavedSqlQueries: "method",
   listSamples: "method",
   loadSample: "method",

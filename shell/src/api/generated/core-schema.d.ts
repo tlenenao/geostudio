@@ -2659,6 +2659,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/referentiels/communes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Load Communes Route */
+        post: operations["load_communes_route_v1_referentiels_communes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/relations": {
         parameters: {
             query?: never;
@@ -4363,6 +4380,11 @@ export interface components {
             topValues?: components["schemas"]["TopValue"][] | null;
             /** Type */
             type: string;
+        };
+        /** CommunesLoadBody */
+        CommunesLoadBody: {
+            /** Departement */
+            departement: string;
         };
         /** ConfigRead */
         ConfigRead: {
@@ -6618,6 +6640,15 @@ export interface components {
             } | null;
             /** Violations */
             violations: unknown[] | null;
+        };
+        /** ReferentielLoaded */
+        ReferentielLoaded: {
+            /** Collectionid */
+            collectionId: string;
+            /** Itemid */
+            itemId: string | null;
+            /** Itemresourcetype */
+            itemResourceType?: string | null;
         };
         /** RejectBody */
         RejectBody: {
@@ -13922,6 +13953,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    load_communes_route_v1_referentiels_communes_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommunesLoadBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferentielLoaded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

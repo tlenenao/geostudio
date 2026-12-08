@@ -324,6 +324,13 @@ export const misc = {
     "envoyer un courrier (gratuit, sans timbre) : Défenseur des droits, Libre réponse 71120, 75342 Paris CEDEX 07.",
   "derive.failed": "Impossible de créer le tableau de bord.",
   "derive.button": "Créer un tableau de bord à partir de cette carte",
+  "referentiels.title": "Référentiels français",
+  "referentiels.communesHelp":
+    "Communes ADMIN EXPRESS (IGN, licence Etalab 2.0) d'un département, importées comme une collection.",
+  "referentiels.departementLabel": "Code du département",
+  "referentiels.loadCommunes": "Charger les communes",
+  "referentiels.loaded": "Communes chargées : la collection et sa carte sont dans le catalogue.",
+  "referentiels.failed": "Chargement impossible (code invalide ou Géoplateforme injoignable).",
 } as const;
 
 registerMessages(misc);

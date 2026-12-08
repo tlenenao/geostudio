@@ -71,6 +71,8 @@ _SHARE_LINK_RE = re.compile(r"^/v1/share-links/[^/]+$")
 # (BAN, 50 req/s/IP côté amont) — budget propre, le shell n'appelle qu'à la
 # soumission du formulaire, jamais à la frappe.
 # AUD-156 : POST /v1/geocode/jobs (lot asynchrone) aussi ; le sondage GET /jobs/{id} non.
+# UX-16 : import synchrone de plusieurs Mo depuis la Géoplateforme, budget propre.
+_REFERENTIELS_RE = re.compile(r"^/v1/referentiels/")
 _GEOCODE_RE = re.compile(r"^/v1/geocode(/batch|/reverse|/jobs)?$")
 # AUD-155 : lectures anonymes coûteuses (rendu PIL, count exact, proxy TiTiler).
 # ponytail: 600/min par appelant tolère un panoramique rapide ; à resserrer si la
@@ -106,6 +108,7 @@ _BUDGETS = {
     "webhook-trigger": 30,
     "share-link": 60,
     "geocode": 60,
+    "referentiels": 5,
     "public-submit": 20,
     "ogc-read": 600,
     "discovery": 120,
@@ -219,6 +222,8 @@ def route_group(
         return "webhook-trigger"
     if _SHARE_LINK_RE.match(path) and method == "GET":
         return "share-link"
+    if method == "POST" and _REFERENTIELS_RE.match(path):
+        return "referentiels"
     if _GEOCODE_RE.match(path) and (method != "GET" or not path.endswith("/jobs")):
         return "geocode"
     if method == "GET" and _OGC_READ_RE.match(path):
