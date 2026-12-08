@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // QDC-06 : une réponse mockée passe par fulfillTyped (vérifiée contre l'OpenAPI). Cliquet :
-// les `route.fulfill(` non typés restants ne peuvent que baisser ; mocks.ts n'en a plus.
+// les `.fulfill(`/`fulfillRaw(` non typés restants ne peuvent que baisser ; mocks.ts n'en a plus.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
@@ -14,11 +14,15 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-function counts(): Record<string, number> {
+// `.fulfill(` (route.fulfill, r.fulfill, …) et `fulfillRaw(` : les deux contournent la vérification
+// OpenAPI de fulfillTyped.
+const UNTYPED = /\.fulfill\(|\bfulfillRaw\(/g;
+
+function counts(pattern: RegExp = UNTYPED): Record<string, number> {
   const out: Record<string, number> = {};
   for (const f of walk("e2e")) {
     if (f === "e2e/typedRoute.ts") continue;
-    const n = (readFileSync(f, "utf8").match(/route\.fulfill\(/g) ?? []).length;
+    const n = (readFileSync(f, "utf8").match(pattern) ?? []).length;
     if (n > 0) out[f] = n;
   }
   return out;
@@ -29,7 +33,7 @@ const BASELINE: Record<string, number> = JSON.parse(
 );
 
 test("mocks.ts ne contient plus aucune réponse non typée", () => {
-  expect(counts()["e2e/mocks.ts"] ?? 0).toBe(0);
+  expect(counts(/\.fulfill\(/g)["e2e/mocks.ts"] ?? 0).toBe(0);
 });
 
 test("aucune réponse E2E non typée nouvelle", () => {
