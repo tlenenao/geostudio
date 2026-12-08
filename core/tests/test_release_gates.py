@@ -231,43 +231,85 @@ def test_v1_needs_oracle_files_and_green_core_tests(tmp_path):
     assert G["gate_v1"](ctx_for(tmp_path, ci=GREEN_CI)).status == "rouge"
 
 
-def _git_tag(root, tag):
+def _git(root, *args):
     env = ["-c", "user.name=t", "-c", "user.email=t@t", "-C", str(root)]
-    for cmd in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "x"], ["tag", tag]):
-        subprocess.run(["git", *env, *cmd], check=True, capture_output=True)
+    return subprocess.run(["git", *env, *args], check=True, capture_output=True, text=True).stdout
 
 
-def _v2_tree(root, version="1.0.0", accepted="# entête\n", tag="v0.6.0"):
+def _git_tag(root, *tags):
+    """Un commit vide par tag, dans l'ordre : le dernier tag porte HEAD."""
     if not (root / ".git").exists():
-        _git_tag(root, tag)
+        _git(root, "init", "-q")
+    for tag in tags:
+        _git(root, "commit", "-q", "--allow-empty", "-m", tag)
+        _git(root, "tag", tag)
+
+
+def _v2_tree(root, version="1.0.0", accepted="# entête\n", tags=("v0.6.0",), rc="v0.6.0"):
+    if not (root / ".git").exists():
+        _git_tag(root, *tags)
     touch(root, "docs/adr/0030-stabilite-et-depreciation-du-contrat.md")
     touch(root, "core/openapi.json", text=json.dumps({"info": {"version": version}}))
     touch(root, "core/api-breaking-accepted.txt", text=accepted)
+    touch(root, ".github/release-freeze.json", text=json.dumps({"rc": rc, "since": "2027-02-01"}))
+
+
+def v2(root, tag="v1.0.0"):
+    ctx = ctx_for(root, ci=GREEN_CI, tag=tag)
+    ctx.sha = _git(root, "rev-parse", "HEAD").strip()
+    return G["gate_v2"](ctx)
 
 
 def test_v2_green_when_contract_frozen(tmp_path):
     _v2_tree(tmp_path)
-    assert G["gate_v2"](ctx_for(tmp_path, ci=GREEN_CI)).status == "vert"
+    assert v2(tmp_path).status == "vert"
+
+
+def test_v2_green_on_the_commit_that_already_carries_the_released_tag(tmp_path):
+    # release.yml tourne sur le push du tag : HEAD porte déjà v1.0.0 (C1, revue finale REL).
+    _v2_tree(tmp_path, tags=("v0.6.0", "v1.0.0"))
+    gate = v2(tmp_path)
+    assert gate.status == "vert", gate.evidence
+
+
+def test_v2_accepts_a_patch_release_of_the_rc_during_the_freeze(tmp_path):
+    _v2_tree(tmp_path, tags=("v0.6.0", "v0.6.1", "v1.0.0"))
+    assert v2(tmp_path).status == "vert"
+
+
+def test_v2_rc_comes_from_the_freeze_file_not_a_constant(tmp_path):
+    _v2_tree(tmp_path, version="2.0.0", tags=("v1.4.0", "v2.0.0"), rc="v1.4.0")
+    assert v2(tmp_path, tag="v2.0.0").status == "vert"
 
 
 def test_v2_red_on_accepted_breaking_change_or_wrong_version(tmp_path):
     _v2_tree(tmp_path, accepted="# entête\nGET /v1/items removed\n")
-    gate = G["gate_v2"](ctx_for(tmp_path, ci=GREEN_CI))
+    gate = v2(tmp_path)
     assert gate.status == "rouge" and any("1 rupture" in e for e in gate.evidence)
     _v2_tree(tmp_path, version="0.6.0")
-    assert G["gate_v2"](ctx_for(tmp_path, ci=GREEN_CI)).status == "rouge"
+    assert v2(tmp_path).status == "rouge"
 
 
 def test_v2_last_tag_must_be_the_rc(tmp_path):
-    _v2_tree(tmp_path, tag="v0.2.0")
-    gate = G["gate_v2"](ctx_for(tmp_path, ci=GREEN_CI))
+    _v2_tree(tmp_path, tags=("v0.2.0", "v1.0.0"))
+    gate = v2(tmp_path)
     assert gate.status == "rouge" and any("v0.2.0" in e for e in gate.evidence)
+    # v0.60.0 n'est pas un correctif de v0.6.0
+    _git_tag(tmp_path, "v0.60.0")
+    assert v2(tmp_path).status == "rouge"
+
+
+def test_v2_red_without_a_declared_rc(tmp_path):
+    _v2_tree(tmp_path)
+    (tmp_path / ".github/release-freeze.json").unlink()
+    gate = v2(tmp_path)
+    assert gate.status == "rouge" and any("rc inconnue" in e for e in gate.evidence)
 
 
 def test_v2_malformed_openapi_is_red_not_a_crash(tmp_path):
     _v2_tree(tmp_path)
     touch(tmp_path, "core/openapi.json", text="{pas du json")
-    gate = G["gate_v2"](ctx_for(tmp_path, ci=GREEN_CI))
+    gate = v2(tmp_path)
     assert gate.status == "rouge" and any("illisible" in e for e in gate.evidence)
 
 
@@ -437,6 +479,7 @@ def test_v9_combines_bench_nightly_and_scale(tmp_path):
 
 def test_e2e_hygiene_counts_bug_calls_and_retries(tmp_path):
     touch(tmp_path, "shell/playwright.config.ts", text="export default {\n  retries: 0,\n};\n")
+    touch(tmp_path, "shell/playwright.journeys.config.ts", text="  retries: 0,\n")
     touch(tmp_path, "shell/e2e/journeys/_fixtures/verify.ts", text="export const bug = test;\n")
     touch(tmp_path, "shell/e2e/journeys/j01/a.spec.ts", text="test('ok', async () => {});\n")
     assert G["e2e_hygiene_gate"](tmp_path).status == "vert"
@@ -452,8 +495,25 @@ def test_e2e_hygiene_counts_bug_calls_and_retries(tmp_path):
     assert G["e2e_hygiene_gate"](tmp_path).status == "rouge"
 
 
-def test_v10_needs_seven_scheduled_nights(tmp_path):
+def test_e2e_hygiene_reads_the_nightly_journeys_config(tmp_path):
+    # La nocturne V10 tourne avec playwright.journeys.config.ts (scripts/ci/nightly-journeys.sh).
     touch(tmp_path, "shell/playwright.config.ts", text="retries: 0,\n")
+    touch(tmp_path, "shell/playwright.journeys.config.ts", text="retries: 0,\n")
+    assert G["e2e_hygiene_gate"](tmp_path).status == "vert"
+    touch(tmp_path, "shell/playwright.journeys.config.ts", text="retries: 2,\n")
+    gate = G["e2e_hygiene_gate"](tmp_path)
+    assert (
+        gate.status == "rouge" and "playwright.journeys.config.ts retries: 0 non" in gate.evidence
+    )
+
+
+def test_v10_needs_seven_scheduled_nights(tmp_path):
+    touch(
+        tmp_path,
+        "shell/playwright.config.ts",
+        "shell/playwright.journeys.config.ts",
+        text="retries: 0,\n",
+    )
     nights = [run_at(0.5 + d) for d in range(7)]
     full = fake_gh(runs={"nightly-journeys.yml": nights})
     assert G["gate_v10"](ctx_for(tmp_path, gh=full)).status == "vert"
@@ -462,7 +522,12 @@ def test_v10_needs_seven_scheduled_nights(tmp_path):
 
 
 def test_v10_missed_night_breaks_the_series(tmp_path):
-    touch(tmp_path, "shell/playwright.config.ts", text="retries: 0,\n")
+    touch(
+        tmp_path,
+        "shell/playwright.config.ts",
+        "shell/playwright.journeys.config.ts",
+        text="retries: 0,\n",
+    )
     nights = [run_at(0.5 + d) for d in range(4)] + [run_at(6.5 + d) for d in range(4)]
     gate = G["gate_v10"](ctx_for(tmp_path, gh=fake_gh(runs={"nightly-journeys.yml": nights})))
     assert gate.status == "attente"

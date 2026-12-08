@@ -228,7 +228,7 @@ V1_FILES = [
     "core/scripts/feature_health/oracle.py",
 ]
 V2_ADR = "docs/adr/0030-stabilite-et-depreciation-du-contrat.md"
-RC_TAG = "v0.6.0"  # 1.0-rc : base de comparaison du contrat gelé (ADR 0030)
+FREEZE_FILE = ".github/release-freeze.json"  # {"rc": "v0.6.0", ...} : la rc gelée (check_freeze.py)
 ACCEPTED_BREAKING = "core/api-breaking-accepted.txt"
 V6_FILES = [
     "core/scripts/db_roles.py",
@@ -268,6 +268,31 @@ def gate_v1(ctx: Context) -> Gate:
     )
 
 
+def rc_tag_gate(ctx: Context) -> Gate:
+    """Dernier tag atteignable depuis ctx.sha, ctx.tag exclu (release.yml tourne sur le commit qui
+    porte déjà ctx.tag) : la rc déclarée par le gel (champ « rc » de FREEZE_FILE, ex. v0.6.0) ou
+    un correctif de celle-ci (v0.6.1…) — « 0 rupture contre la rc » (plan 1.0, tâche 2)."""
+    freeze = ctx.root / FREEZE_FILE
+    try:
+        rc = str(json.loads(freeze.read_text(encoding="utf-8"))["rc"])
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        return Gate("V2", ROUGE, [f"{FREEZE_FILE} absent ou illisible (rc inconnue) : {exc!r}"])
+    describe = ["describe", "--tags", "--abbrev=0", "--exclude", ctx.tag, ctx.sha]
+    try:
+        last = subprocess.run(
+            ["git", "-C", str(ctx.root), *describe], capture_output=True, text=True, timeout=60
+        ).stdout.strip()
+    except subprocess.TimeoutExpired:
+        return Gate("V2", ROUGE, ["git describe : délai dépassé"])
+    line = rc.rsplit(".", 1)[0] + "."
+    ok = last == rc or (last.startswith(line) and last.removeprefix(line).isdigit())
+    return Gate(
+        "V2",
+        VERT if ok else ROUGE,
+        [f"dernier tag atteignable hors {ctx.tag} : {last or 'aucun'} (attendu {rc} ou correctif)"],
+    )
+
+
 def gate_v2(ctx: Context) -> Gate:
     parts = [
         files_gate("V2", ctx.root, [V2_ADR, ACCEPTED_BREAKING, "core/openapi.json"]),
@@ -288,19 +313,7 @@ def gate_v2(ctx: Context) -> Gate:
                     [f"openapi info.version = {version} (attendu {want})"],
                 )
             )
-    proc = subprocess.run(
-        ["git", "-C", str(ctx.root), "describe", "--tags", "--abbrev=0"],
-        capture_output=True,
-        text=True,
-    )
-    last = proc.stdout.strip()
-    parts.append(
-        Gate(
-            "V2",
-            VERT if last == RC_TAG else ROUGE,
-            [f"dernier tag atteignable : {last or 'aucun'} (attendu {RC_TAG})"],
-        )
-    )
+    parts.append(rc_tag_gate(ctx))
     accepted = accepted_breaking(ctx.root)
     parts.append(
         Gate(
@@ -365,6 +378,7 @@ PIPELINE_SCALE = "docs/revue/portes-1.0/pipeline-scale.json"
 NIGHTLY_LIST = "shell/e2e/journeys/nightly.txt"
 V9_NIGHTLY_SPECS = ("e2e/journeys/t03/lcp-routes.spec.ts", "e2e/journeys/t03/inp-dashboard.spec.ts")
 _BUG_CALL = re.compile(r"^\s*bug\(", re.M)
+PLAYWRIGHT_CONFIGS = ("playwright.config.ts", "playwright.journeys.config.ts")
 _RETRIES_0 = re.compile(r"^\s*retries:\s*0\s*,?", re.M)
 
 
@@ -455,10 +469,15 @@ def e2e_hygiene_gate(root: Path) -> Gate:
         for p in (root / "shell/e2e").rglob("*.ts")
         if _BUG_CALL.search(p.read_text(encoding="utf-8"))
     )
-    config = root / "shell/playwright.config.ts"
-    retries0 = config.exists() and _RETRIES_0.search(config.read_text(encoding="utf-8")) is not None
     evidence = [f"bug() restants : {len(bugs)}"] + [f"bug() dans {b}" for b in bugs]
-    evidence.append(f"playwright.config.ts retries: 0 {'oui' if retries0 else 'non'}")
+    retries0 = True
+    # La nocturne (scripts/ci/nightly-journeys.sh) tourne avec playwright.journeys.config.ts ;
+    # la suite E2E de ci.yml avec playwright.config.ts : les deux sans réessai.
+    for name in PLAYWRIGHT_CONFIGS:
+        config = root / "shell" / name
+        ok = config.exists() and _RETRIES_0.search(config.read_text(encoding="utf-8")) is not None
+        retries0 = retries0 and ok
+        evidence.append(f"{name} retries: 0 {'oui' if ok else 'non'}")
     return Gate("V10", VERT if not bugs and retries0 else ROUGE, evidence)
 
 
