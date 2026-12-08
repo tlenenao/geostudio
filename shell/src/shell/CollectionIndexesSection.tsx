@@ -5,7 +5,7 @@ import {
   useCollectionIndexes,
   useCreateCollectionIndex,
   useDeleteCollectionIndex,
-} from "../api/hooks";
+} from "../api/domains/collectionIndexes.hooks";
 import type { CollectionIndex, CollectionIndexKind, CollectionSchemaField } from "../api/types";
 import { t } from "../i18n";
 import "../i18n/domains/admin";

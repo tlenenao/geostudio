@@ -44,8 +44,11 @@ vi.mock("../api/hooks", () => ({
   useInstanceInfo: mockUseInstanceInfo,
   useMetadataCatalog: mockUseMetadataCatalog,
   useCollectionSchema: mockUseCollectionSchema,
-  useCollectionIndexes: mockUseCollectionIndexes,
   useMe: mockUseMe,
+}));
+
+vi.mock("../api/domains/collectionIndexes.hooks", () => ({
+  useCollectionIndexes: mockUseCollectionIndexes,
   useCreateCollectionIndex: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
   useDeleteCollectionIndex: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
 }));
