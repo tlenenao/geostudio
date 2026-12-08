@@ -320,7 +320,8 @@ def test_allowlist_matches_shell_builtin_widget_registry():
 
     widgets_dir = Path(__file__).resolve().parents[2] / "shell/src/builder/widgets"
     registered: set[str] = set()
-    for f in widgets_dir.glob("*.tsx"):
+    # Un widget découpé en dossier s'enregistre dans son index.ts (ex. form/).
+    for f in [*widgets_dir.glob("*.tsx"), *widgets_dir.glob("*/index.ts")]:
         if f.name.endswith(".test.tsx"):
             continue
         registered |= set(

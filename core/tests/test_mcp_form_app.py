@@ -2,7 +2,7 @@
 """Génération d'AppConfig pour create_form_app (SP-7 Task 10) — pure, sans
 DB. Sert aussi de test de non-régression structurel pour le mapping
 schéma->champs, dupliqué côté TS dans
-shell/src/builder/widgets/form.tsx::fieldsFromSchema (même risque de dérive
+shell/src/builder/widgets/form/formLogic.ts::fieldsFromSchema (même risque de dérive
 que CEL, arbitrage A8 — voir spec §Architecture MCP v1)."""
 
 import pytest
