@@ -57,7 +57,9 @@ class Context:
 
 
 def gh_cli(args: list[str]) -> Any:
-    proc = subprocess.run(["gh", *args], capture_output=True, text=True, check=True)
+    proc = subprocess.run(["gh", *args], capture_output=True, text=True)
+    if proc.returncode:
+        raise SystemExit(f"gh {' '.join(args[:3])} a échoué : {proc.stderr.strip()}")
     return json.loads(proc.stdout) if proc.stdout.strip() else None
 
 
@@ -413,6 +415,9 @@ def main(
     ctx = Context(root=root, tag=args.tag, sha=sha, now=now or dt.datetime.now(dt.UTC), gh=gh)
     ctx.ci = ci_run(gh, sha)
     only = {g.strip() for g in args.only.split(",") if g.strip()} or None
+    unknown = sorted((only or set()) - set(GATE_IDS))
+    if unknown:
+        parser.error(f"porte(s) inconnue(s) : {', '.join(unknown)} (attendu : V1 à V12)")
     results = run_gates(ctx, GATES if gates is None else gates, only)
     report = render(results, ctx)
     sys.stdout.write(report)
@@ -428,7 +433,7 @@ def main(
         Path(args.json_out).write_text(
             json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
-    return 0 if all(g.status == VERT for g in results) else 1
+    return 0 if results and all(g.status == VERT for g in results) else 1
 
 
 if __name__ == "__main__":

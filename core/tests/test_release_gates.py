@@ -64,7 +64,7 @@ def test_three_weekly_successes_wait():
 
 
 def test_a_failure_breaks_the_streak():
-    runs = [run_at(1), run_at(8, "failure"), run_at(15), run_at(22), run_at(29)]
+    runs = [run_at(1), run_at(4, "failure"), run_at(8), run_at(12), run_at(16)]
     gate = streak(runs, **WEEKLY)
     assert gate.status == "attente" and "1 succès consécutifs" in gate.evidence[0]
 
@@ -284,3 +284,33 @@ def test_v12_needs_files_support_statement_and_green_workflows(tmp_path):
 
 def test_registry_contains_static_gates():
     assert {"V1", "V2", "V3", "V6", "V8", "V12"} <= set(G["GATES"])
+
+
+def _main(only, tmp_path):
+    ctx_args = ["--tag", "v1.0.0", "--sha", "c" * 40, "--root", str(tmp_path), "--only", only]
+    return G["main"](
+        ctx_args, gh=fake_gh(), now=NOW, gates={"V1": lambda c: G["Gate"]("V1", "vert")}
+    )
+
+
+def test_only_rejects_unknown_gate_ids(tmp_path):
+    for bad in ("V99", "v5", "V1,V99"):
+        try:
+            _main(bad, tmp_path)
+        except SystemExit as exc:
+            assert exc.code != 0
+        else:
+            raise AssertionError(f"--only {bad} aurait dû échouer")
+
+
+def test_no_gate_evaluated_is_not_go(tmp_path):
+    assert (
+        G["main"](
+            ["--tag", "v1", "--sha", "c" * 40, "--root", str(tmp_path)],
+            gh=fake_gh(),
+            now=NOW,
+            gates={},
+        )
+        != 0
+    )
+    assert _main("V1", tmp_path) == 0
