@@ -226,3 +226,33 @@ def test_build_and_drop_under_separated_least_privilege_roles(fresh_install):  #
             assert s.get(CollectionIndex, row_id) is None
     finally:
         mp.undo()
+
+
+def test_build_is_a_noop_when_another_run_already_claimed_it(ctx, monkeypatch):
+    engine, Session, ids, _ = ctx
+    row_id = _declare(Session, ids, "n", "btree", status="building")  # déjà pris
+    calls: list = []
+    monkeypatch.setattr(cjobs, "create_index_sql", lambda *a, **k: calls.append(a) or "SELECT 1")
+    cjobs.build_collection_index_task(index_id=row_id, tenant_id=ids[0])
+    assert calls == [] and _status(Session, row_id) == "building"
+    # deux appels successifs sur un pending : un seul CREATE, index final valide
+    pending = _declare(Session, ids, "nom", "btree")
+    cjobs.build_collection_index_task(index_id=pending, tenant_id=ids[0])
+    cjobs.build_collection_index_task(index_id=pending, tenant_id=ids[0])
+    assert len(calls) == 1 and _status(Session, pending) == "ready"
+
+
+def test_sweep_marks_ready_a_stale_building_whose_index_is_valid(ctx):
+    engine, Session, ids, _ = ctx
+    row_id = _declare(Session, ids, "n", "btree", status="building", age_minutes=120)
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        conn.execute(
+            text(
+                cjobs.create_index_sql(
+                    lambda x: f'"{x}"', T, "n", "btree", index_name(T, "n", "btree")
+                )
+            )
+        )
+    cjobs.sweep_collection_indexes_task(timestamp=0)
+    assert _status(Session, row_id) == "ready"
+    assert _exists(engine, index_name(T, "n", "btree"))
