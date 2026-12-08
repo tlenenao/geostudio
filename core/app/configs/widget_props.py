@@ -23,7 +23,55 @@ BNum = float | ExprBinding
 BInt = int | ExprBinding
 BBool = bool | ExprBinding
 Objs = list[dict[str, Any]]
-TableColumns = list[str | dict[str, Any]]  # shell: TableColumn = string | CalculatedColumn
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+
+class CalculatedColumn(_Strict):
+    """Colonne calculée CEL d'un tableau (data.tsx `CalculatedColumn`)."""
+
+    label: str
+    expr: str
+
+
+TableColumn = str | CalculatedColumn
+
+
+class Tab(_Strict):
+    id: str
+    label: BStr = ""
+    items: Objs = Field(default_factory=list)  # nœuds widget, validés un par un
+
+
+class FormFieldOption(_Strict):
+    value: str | int | float
+    label: str
+
+
+class FormField(_Strict):
+    """Champ du widget Formulaire (form.tsx `FormField`). Défauts tolérants : les documents 0.2
+    n'écrivaient pas toujours order/hidden/required."""
+
+    name: str
+    type: str
+    label: str = ""
+    order: int = 0
+    hidden: bool = False
+    required: bool = False
+    maxLength: int | None = None
+    values: list[str] | None = None
+    min: float | None = None
+    max: float | None = None
+    pattern: str | None = None
+    hint: str | None = None
+    labels: dict[str, str] | None = None
+    hints: dict[str, str] | None = None
+    visibleWhen: str | None = None
+    options: list[FormFieldOption] | None = None  # recalculé à l'affichage, toléré si persisté
+    multiple: bool | None = None
+    kind: str | None = None
 
 
 class WidgetProps(BaseModel):
@@ -52,7 +100,7 @@ class ListWidgetProps(WidgetProps):
 
 class TableWidgetProps(WidgetProps):
     dataSourceId: BStr = ""
-    columns: TableColumns = Field(default_factory=list)
+    columns: list[TableColumn] = Field(default_factory=list)
     pageSize: BInt | None = None
 
 
@@ -124,7 +172,7 @@ class VariableInputWidgetProps(WidgetProps):
 
 class FormWidgetProps(WidgetProps):
     dataSourceId: BStr = ""
-    fields: Objs = Field(default_factory=list)
+    fields: list[FormField] = Field(default_factory=list)
     submitLabel: BStr = ""
     geometryType: BStr | None = None
     mobile: BBool = False
@@ -144,7 +192,7 @@ class ModalWidgetProps(WidgetProps):
 
 
 class TabsWidgetProps(WidgetProps):
-    tabs: Objs = Field(default_factory=list)
+    tabs: list[Tab] = Field(default_factory=list)
 
 
 class NavWidgetProps(WidgetProps):

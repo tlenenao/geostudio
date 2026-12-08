@@ -4954,6 +4954,16 @@ export interface components {
              */
             label: string | components["schemas"]["ExprBinding"];
         };
+        /**
+         * CalculatedColumn
+         * @description Colonne calculée CEL d'un tableau (data.tsx `CalculatedColumn`).
+         */
+        CalculatedColumn: {
+            /** Expr */
+            expr: string;
+            /** Label */
+            label: string;
+        };
         /** ChartWidgetProps */
         ChartWidgetProps: {
             /**
@@ -5838,6 +5848,108 @@ export interface components {
              */
             label: string | components["schemas"]["ExprBinding"];
         };
+        /**
+         * FormField
+         * @description Champ du widget Formulaire (form.tsx `FormField`). Défauts tolérants : les documents 0.2
+         *     n'écrivaient pas toujours order/hidden/required.
+         */
+        FormField: {
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden: boolean;
+            /**
+             * Hint
+             * @default null
+             */
+            hint: string | null;
+            /**
+             * Hints
+             * @default null
+             */
+            hints: {
+                [key: string]: string;
+            } | null;
+            /**
+             * Kind
+             * @default null
+             */
+            kind: string | null;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /**
+             * Labels
+             * @default null
+             */
+            labels: {
+                [key: string]: string;
+            } | null;
+            /**
+             * Max
+             * @default null
+             */
+            max: number | null;
+            /**
+             * Maxlength
+             * @default null
+             */
+            maxLength: number | null;
+            /**
+             * Min
+             * @default null
+             */
+            min: number | null;
+            /**
+             * Multiple
+             * @default null
+             */
+            multiple: boolean | null;
+            /** Name */
+            name: string;
+            /**
+             * Options
+             * @default null
+             */
+            options: components["schemas"]["FormFieldOption"][] | null;
+            /**
+             * Order
+             * @default 0
+             */
+            order: number;
+            /**
+             * Pattern
+             * @default null
+             */
+            pattern: string | null;
+            /**
+             * Required
+             * @default false
+             */
+            required: boolean;
+            /** Type */
+            type: string;
+            /**
+             * Values
+             * @default null
+             */
+            values: string[] | null;
+            /**
+             * Visiblewhen
+             * @default null
+             */
+            visibleWhen: string | null;
+        };
+        /** FormFieldOption */
+        FormFieldOption: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string | number;
+        };
         /** FormWidgetProps */
         FormWidgetProps: {
             /**
@@ -5846,9 +5958,7 @@ export interface components {
              */
             dataSourceId: string | components["schemas"]["ExprBinding"];
             /** Fields */
-            fields?: {
-                [key: string]: unknown;
-            }[];
+            fields?: components["schemas"]["FormField"][];
             /**
              * Geometrytype
              * @default null
@@ -8261,12 +8371,24 @@ export interface components {
              */
             zoom: number | components["schemas"]["ExprBinding"] | null;
         };
+        /** Tab */
+        Tab: {
+            /** Id */
+            id: string;
+            /** Items */
+            items?: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Label
+             * @default
+             */
+            label: string | components["schemas"]["ExprBinding"];
+        };
         /** TableWidgetProps */
         TableWidgetProps: {
             /** Columns */
-            columns?: (string | {
-                [key: string]: unknown;
-            })[];
+            columns?: (string | components["schemas"]["CalculatedColumn"])[];
             /**
              * Datasourceid
              * @default
@@ -8281,9 +8403,7 @@ export interface components {
         /** TabsWidgetProps */
         TabsWidgetProps: {
             /** Tabs */
-            tabs?: {
-                [key: string]: unknown;
-            }[];
+            tabs?: components["schemas"]["Tab"][];
         };
         /** TargetCollectionCreated */
         TargetCollectionCreated: {

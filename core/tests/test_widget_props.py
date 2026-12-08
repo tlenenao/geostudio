@@ -2,6 +2,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from app.configs.document_validation import document_warnings
 from app.configs.schemas import BuilderConfig, app_config_json_schema
 from app.configs.widget_props import WIDGET_PROPS, widget_props_errors
@@ -152,3 +154,62 @@ def test_map_item_id_refuses_an_expression_binding() -> None:
         {"id": "m", "widget": "map", "props": {"mapItemId": {"$expr": "vars.x"}}}
     )
     assert errs and "mapItemId" in errs[0]
+
+
+@pytest.mark.parametrize(
+    "node",
+    [
+        {
+            "id": "t",
+            "widget": "table",
+            "props": {"columns": ["nom", {"label": "Surface", "expr": "row.a * 2"}]},
+        },
+        {
+            "id": "o",
+            "widget": "tabs",
+            "props": {"tabs": [{"id": "tab-1", "label": "Onglet 1", "items": []}]},
+        },
+        {
+            "id": "f",
+            "widget": "form",
+            "props": {
+                "fields": [
+                    {
+                        "name": "nom",
+                        "type": "string",
+                        "label": "Nom",
+                        "order": 0,
+                        "hidden": False,
+                        "required": True,
+                        "maxLength": 80,
+                        "visibleWhen": "true",
+                        "labels": {"en": "Name"},
+                    }
+                ]
+            },
+        },
+    ],
+)
+def test_structured_props_accept_the_shapes_the_shell_writes(node):
+    assert widget_props_errors(node) == []
+
+
+@pytest.mark.parametrize(
+    "node,needle",
+    [
+        ({"id": "t", "widget": "table", "props": {"columns": [{"label": "x"}]}}, "columns"),
+        ({"id": "o", "widget": "tabs", "props": {"tabs": [{"label": "sans id"}]}}, "tabs"),
+        ({"id": "f", "widget": "form", "props": {"fields": [{"type": "string"}]}}, "fields"),
+        (
+            {
+                "id": "f",
+                "widget": "form",
+                "props": {"fields": [{"name": "a", "type": "string", "colour": 1}]},
+            },
+            "colour",
+        ),
+    ],
+)
+def test_structured_props_reject_malformed_entries(node, needle):
+    errs = widget_props_errors(node)
+    assert errs and needle in " ".join(errs)
