@@ -1906,6 +1906,46 @@ export interface paths {
         patch: operations["update_item_v1_items__item_id__patch"];
         trace?: never;
     };
+    "/v1/items/{item_id}/dependencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Item Dependencies
+         * @description DEPS (D13b) : lignage + incohérences de dépendances + correctifs proposés à l'acteur.
+         */
+        get: operations["item_dependencies_v1_items__item_id__dependencies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/items/{item_id}/dependencies/fixes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Item Dependency Fixes
+         * @description Applique les correctifs encore proposés, sous les droits de l'acteur (jamais de retrait).
+         */
+        post: operations["item_dependency_fixes_v1_items__item_id__dependencies_fixes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/items/{item_id}/derived-dashboard": {
         parameters: {
             query?: never;
@@ -3710,6 +3750,18 @@ export interface components {
              */
             mode: "default" | "derived";
         };
+        /** AudienceRead */
+        AudienceRead: {
+            /** Id */
+            id?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "group" | "tenant" | "anonymous";
+        };
         /** AuditPage */
         AuditPage: {
             /** Items */
@@ -4554,6 +4606,22 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** DependencyReportRead */
+        DependencyReportRead: {
+            /** Edges */
+            edges: components["schemas"]["EdgeRead"][];
+            /** Hiddencount */
+            hiddenCount: number;
+            /** Issues */
+            issues: components["schemas"]["IssueRead"][];
+            /** Nodes */
+            nodes: components["schemas"]["LineageNodeRead"][];
+            /** Sharingchecked */
+            sharingChecked: boolean;
+            target: components["schemas"]["NodeRead"];
+            /** Truncated */
+            truncated: boolean;
+        };
         /** DependentRead */
         DependentRead: {
             /** Depth */
@@ -4838,6 +4906,34 @@ export interface components {
             label: string | components["schemas"]["ExprBinding"];
         } & {
             [key: string]: unknown;
+        };
+        /** FixRead */
+        FixRead: {
+            /** Allowed */
+            allowed: boolean;
+            /** Broader */
+            broader: boolean;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "grant" | "remove_reference";
+            /** Reason */
+            reason: ("share_required" | "publish_rights_required" | "write_required") | null;
+        };
+        /** FixRequest */
+        FixRequest: {
+            /** Fixids */
+            fixIds: string[];
+        };
+        /** FixResultRead */
+        FixResultRead: {
+            /** Applied */
+            applied: string[];
+            /** Skipped */
+            skipped: components["schemas"]["SkippedFixRead"][];
         };
         /** FormWidgetProps */
         FormWidgetProps: {
@@ -5284,6 +5380,24 @@ export interface components {
             /** Minutes */
             minutes: number[];
             origin: components["schemas"]["Point"];
+        };
+        /** IssueRead */
+        IssueRead: {
+            audience: components["schemas"]["AudienceRead"] | null;
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "missing_access" | "unavailable_reference";
+            consumer: components["schemas"]["NodeRef"];
+            dependency: components["schemas"]["NodeRead"] | null;
+            fix: components["schemas"]["FixRead"] | null;
+            /** Id */
+            id: string;
+            /** Ownername */
+            ownerName: string | null;
+            /** Ref */
+            ref: string | null;
         };
         /** ItemFacets */
         ItemFacets: {
@@ -6894,6 +7008,16 @@ export interface components {
             groups: components["schemas"]["GroupShare"][];
             /** Public */
             public: boolean;
+        };
+        /** SkippedFixRead */
+        SkippedFixRead: {
+            /** Fixid */
+            fixId: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "not_offered" | "share_required" | "publish_rights_required" | "write_required" | "broader_not_allowed" | "rejected";
         };
         /** SkippedTarget */
         SkippedTarget: {
@@ -12266,6 +12390,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    item_dependencies_v1_items__item_id__dependencies_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DependencyReportRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    item_dependency_fixes_v1_items__item_id__dependencies_fixes_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FixRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixResultRead"];
                 };
             };
             /** @description Validation Error */

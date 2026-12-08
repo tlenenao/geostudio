@@ -1078,6 +1078,46 @@
         "title": "AttributeRule",
         "type": "object"
       },
+      "AudienceRead": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "type": {
+            "enum": [
+              "group",
+              "tenant",
+              "anonymous"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "AudienceRead",
+        "type": "object"
+      },
       "AuditPage": {
         "properties": {
           "items": {
@@ -3522,6 +3562,57 @@
         "title": "DeliveryRead",
         "type": "object"
       },
+      "DependencyReportRead": {
+        "properties": {
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/EdgeRead"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "hiddenCount": {
+            "title": "Hiddencount",
+            "type": "integer"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/IssueRead"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/LineageNodeRead"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "sharingChecked": {
+            "title": "Sharingchecked",
+            "type": "boolean"
+          },
+          "target": {
+            "$ref": "#/components/schemas/NodeRead"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "target",
+          "nodes",
+          "edges",
+          "hiddenCount",
+          "sharingChecked",
+          "truncated",
+          "issues"
+        ],
+        "title": "DependencyReportRead",
+        "type": "object"
+      },
       "DependentRead": {
         "properties": {
           "depth": {
@@ -4432,6 +4523,97 @@
           }
         },
         "title": "FilterWidgetProps",
+        "type": "object"
+      },
+      "FixRead": {
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "broader": {
+            "title": "Broader",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "grant",
+              "remove_reference"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "share_required",
+                  "publish_rights_required",
+                  "write_required"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "broader",
+          "allowed",
+          "reason"
+        ],
+        "title": "FixRead",
+        "type": "object"
+      },
+      "FixRequest": {
+        "properties": {
+          "fixIds": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Fixids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "fixIds"
+        ],
+        "title": "FixRequest",
+        "type": "object"
+      },
+      "FixResultRead": {
+        "properties": {
+          "applied": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Applied",
+            "type": "array"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedFixRead"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "applied",
+          "skipped"
+        ],
+        "title": "FixResultRead",
         "type": "object"
       },
       "FormWidgetProps": {
@@ -5655,6 +5837,89 @@
           "minutes"
         ],
         "title": "IsochroneRequest",
+        "type": "object"
+      },
+      "IssueRead": {
+        "properties": {
+          "audience": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AudienceRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "code": {
+            "enum": [
+              "missing_access",
+              "unavailable_reference"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "consumer": {
+            "$ref": "#/components/schemas/NodeRef"
+          },
+          "dependency": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NodeRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fix": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FixRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "ownerName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownername"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "consumer",
+          "dependency",
+          "ref",
+          "audience",
+          "ownerName",
+          "fix"
+        ],
+        "title": "IssueRead",
         "type": "object"
       },
       "ItemFacets": {
@@ -9924,6 +10189,32 @@
           "groups"
         ],
         "title": "Sharing",
+        "type": "object"
+      },
+      "SkippedFixRead": {
+        "properties": {
+          "fixId": {
+            "title": "Fixid",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "not_offered",
+              "share_required",
+              "publish_rights_required",
+              "write_required",
+              "broader_not_allowed",
+              "rejected"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fixId",
+          "reason"
+        ],
+        "title": "SkippedFixRead",
         "type": "object"
       },
       "SkippedTarget": {
@@ -20671,6 +20962,122 @@
           }
         },
         "summary": "Update Item",
+        "tags": [
+          "items"
+        ]
+      }
+    },
+    "/v1/items/{item_id}/dependencies": {
+      "get": {
+        "description": "DEPS (D13b) : lignage + incoh\u00e9rences de d\u00e9pendances + correctifs propos\u00e9s \u00e0 l'acteur.",
+        "operationId": "item_dependencies_v1_items__item_id__dependencies_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DependencyReportRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Item Dependencies",
+        "tags": [
+          "items"
+        ]
+      }
+    },
+    "/v1/items/{item_id}/dependencies/fixes": {
+      "post": {
+        "description": "Applique les correctifs encore propos\u00e9s, sous les droits de l'acteur (jamais de retrait).",
+        "operationId": "item_dependency_fixes_v1_items__item_id__dependencies_fixes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FixRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixResultRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Item Dependency Fixes",
         "tags": [
           "items"
         ]
