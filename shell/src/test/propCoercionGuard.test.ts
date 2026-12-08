@@ -8,7 +8,8 @@ import { expect, test } from "vitest";
 const DIR = "src/builder/widgets";
 function counts(): Record<string, number> {
   const out: Record<string, number> = {};
-  for (const e of readdirSync(DIR)) {
+  // récursif : le widget formulaire vit dans widgets/form/ (SHELL-16)
+  for (const e of readdirSync(DIR, { recursive: true, encoding: "utf8" })) {
     if (!e.endsWith(".tsx") || e.endsWith(".test.tsx")) continue;
     const f = join(DIR, e).replaceAll("\\", "/");
     const n = (readFileSync(f, "utf8").match(/\b(String|Number|Boolean)\(props(\?\.|\.|\[)/g) ?? [])

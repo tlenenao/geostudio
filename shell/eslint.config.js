@@ -113,7 +113,7 @@ export default tseslint.config(
       "**/*.test.{ts,tsx}",
       "src/api/base.ts",
       "src/api/domains/exportsIngestion.ts",
-      "src/builder/widgets/form.tsx",
+      "src/builder/widgets/form/fieldInputs.tsx",
       "src/shell/Tileset3DUploadButton.tsx",
       "src/desktop/DesktopItemClient.ts",
       "src/staticExport/entry.tsx",
