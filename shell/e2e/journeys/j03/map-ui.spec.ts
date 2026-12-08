@@ -55,7 +55,7 @@ test.describe("j03 import par le tiroir « Importer un fichier »", () => {
     // Le présigné fonctionne désormais (S3_PUBLIC_ENDPOINT_URL posé, j03-002 corrigé) : on provoque
     // l'échec de l'envoi en coupant le PUT vers MinIO.
     await page.route(/:9000\//, (route) => route.abort());
-    await page.getByRole("button", { name: "Importer un fichier" }).click();
+    await page.getByRole("banner").getByRole("button", { name: "Importer un fichier" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await dialog.getByLabel("Fichier à importer").setInputFiles(join(FX, "points.geojson"));
@@ -74,7 +74,7 @@ test.describe("j03 import par le tiroir « Importer un fichier »", () => {
     page,
   }) => {
     await asCreator(page);
-    await page.getByRole("button", { name: "Importer un fichier" }).click();
+    await page.getByRole("banner").getByRole("button", { name: "Importer un fichier" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Fichier à importer").setInputFiles(join(FX, "points.geojson"));
     await dialog.getByLabel("Titre de la collection").fill("aud-j03 import ui ok");
@@ -86,7 +86,7 @@ test.describe("j03 import par le tiroir « Importer un fichier »", () => {
     page,
   }) => {
     await asCreator(page);
-    await page.getByRole("button", { name: "Importer un fichier" }).click();
+    await page.getByRole("banner").getByRole("button", { name: "Importer un fichier" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Fichier à importer").setInputFiles(join(FX, "nogeom.csv"));
     await expect(dialog.getByLabel("Colonne latitude")).toBeVisible();
@@ -98,7 +98,7 @@ test.describe("j03 import par le tiroir « Importer un fichier »", () => {
   }) => {
     // Défaut j03-005 : l'en-tête est découpé sur « , » : une seule « colonne » « nom;lat;lon ».
     await asCreator(page);
-    await page.getByRole("button", { name: "Importer un fichier" }).click();
+    await page.getByRole("banner").getByRole("button", { name: "Importer un fichier" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Fichier à importer").setInputFiles(join(FX, "semi.csv"));
     // « lat »/« lon » sont reconnues seules (séparateur « ; » inclus) : le sélecteur manuel n'est proposé

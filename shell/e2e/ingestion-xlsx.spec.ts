@@ -84,7 +84,7 @@ test("importer un XLSX avec colonnes lat/lon détectées crée une carte sans sa
   await mockXlsxIngestionFlow(page);
   await page.goto("/");
 
-  await page.getByRole("button", { name: "Importer un fichier" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Importer un fichier" }).click();
   await page.getByLabel("Fichier à importer").setInputFiles({
     name: "villes.xlsx",
     mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
