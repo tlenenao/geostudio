@@ -8787,3 +8787,16 @@ Plan `docs/superpowers/plans/2026-12-06-v05-f-parcours-navigation.md`, 22 tâche
 - **Réserves** : workflows `ogc-conformance` et `tiles-bench` jamais joués sur runner ; check requis
   `ogc-conformance` à poser sur `main` (propriétaire) ; t03-009 non rejoué ; ligne `### Livré` de `CLAUDE.md`, bilan de
   fonctionnalités et seuil laissés au contrôleur (fusion). Reliquats : REV-491 à REV-495 (à vérifier à la fusion).
+- **Fusion dans `dev` (2026-12-08, `04df4a4b`)** : 9 fichiers en conflit (CHANGELOG, `main.py` : filtre 400 OGC
+  et composants `x-widgetProps` gardés, inventaire/historique/backlog en union, Static/DesktopItemClient de G :
+  stubs d'index retirés, 3 clés dans `ITEM_CLIENT_METHODS`), OpenAPI/types TS régénérés. `0280` rechaînée après
+  `0251` (une seule tête `0281`), tests de migration 0250/0251/0280-0281 et parité modèle↔Alembic verts sur base
+  peuplée. Parité DTO : `collectionIndexParity.types.ts` (79 vérifiés, 100 en attente inchangé). Défauts de
+  croisement trouvés par les portes et corrigés : compte de routes 284 → 289 et 28 routes publiques
+  (`6ff5217c`) ; référence d'environnement (`CORE_TILE_CACHE_BYTES`) ; charge initiale 608,4 Ko sous la marge de
+  5 % (hooks d'index sortis du barrel, 607,8 Ko, `5539a074`) ; instantané de montée sans décision pour
+  `collection_indexes`/`collection_tile_versions` (`56d88319`) ; deux portes déjà rouges sur la branche STD,
+  `test_postgres_only` (`dialect.name` dans le trigger de tuiles) et la parité REST/MCP (groupe `api`)
+  (`6c288aa8`). REV-493 fermée. Portes : pytest 4 shards + rejeux, couverture 94,04 % ; vitest 409 fichiers /
+  3631 tests ; E2E 353 passés ; gitleaks `dir` et historique (4866 commits) sans fuite. Action propriétaire
+  rappelée : contexte requis `stac-conformance` → `ogc-conformance` sur `main`.
