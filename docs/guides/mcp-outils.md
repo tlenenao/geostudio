@@ -10,6 +10,7 @@
 | `create_alert_rule` | écriture | Create an AlertRule — mirrors POST /configs with kind="alert". Registered unconditionally (alerts are not gated by CORE_ETL_ENABLED, unlike pipelines). SP-53. |
 | `create_bookmark` | écriture | Save a named analytics view (time range/extent/cross-filter) on an app page — mirrors POST /configs with kind="bookmark". SP-14m. |
 | `create_dataset` | écriture | Create a shared dataset (source collection or arcgis) — mirrors POST /configs with kind="dataset" (the path itemClient.ts::createDatasetItem uses). SP-14l. |
+| `create_feature` | écriture | Create one feature (GeoJSON Feature: properties + geometry in WGS84) — mirrors POST /collections/{id}/items: same permissions, validation, relations and audit. Returns {"id",… |
 | `create_form_app` | écriture | Compose a Carte+Table(+Formulaire if the caller can write) app on an existing collection, from its introspected schema — same shape as the builder's "Application de saisie"… |
 | `create_group` | écriture | Create a sharing group — mirrors POST /groups. |
 | `create_item` | écriture | Create a new app or dashboard — mirrors POST /configs, including its privilege guard (apps.manage, app.roles.kind_registry:: privilege_for_kind). The item's owner is always the… |
@@ -48,5 +49,6 @@
 | `service_area` | lecture | Isochrones for 1-10 origins at once (features carry origin_index and contour_minutes). Read-only. ARC-34. |
 | `set_sharing` | écriture | Set an item's sharing settings — mirrors PUT /items/{id}/sharing. |
 | `travel_matrix` | lecture | Distance (km) and duration (s) between each source and each target (at most 50 each, 1000 cells). Returns {"matrix": [[{"distance_km","duration_s"}]]}. Read-only. ARC-34. |
+| `update_feature` | écriture | Replace one feature (full replacement, like PUT /collections/{id}/items/{fid} with If-Match): properties absent from `feature` are set to NULL, except sensitive ones.… |
 | `update_item` | écriture | Update an item's catalog metadata — mirrors PATCH /items/{id} (same privilege guards: write access, kind privilege, and catalog.manage for `contentStatus`/`categories`).… |
 | `whoami` | lecture | Return the identity of the currently authenticated MCP caller — proves the OAuth handshake resolves to the same User the shell's REST API would resolve for the same Keycloak… |

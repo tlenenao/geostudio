@@ -39,7 +39,9 @@ class McpToolError(ValueError):
     garde la liste structurée {field, code, message} d'un 422."""
 
     def __init__(self, status: int, detail: str, errors: list[dict] | None = None):
-        super().__init__(f"[{status}] {detail}")
+        # GEO-15 : l'agent voit aussi le détail par champ pour se corriger.
+        fields = "; ".join(f"{e.get('field')}: {e.get('message')}" for e in errors or [])
+        super().__init__(f"[{status}] {detail}" + (f" ({fields})" if fields else ""))
         self.status = status
         self.detail = detail
         self.errors = errors or []

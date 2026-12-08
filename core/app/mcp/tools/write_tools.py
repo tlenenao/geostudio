@@ -44,8 +44,11 @@ WRITE_TOOL_NAMES: set[str] = set()
 # AUD-105 : écritures qui détruisent ou remplacent un état existant (les autres
 # écritures ne font que créer ou déclencher).
 DESTRUCTIVE_TOOL_NAMES = frozenset(
-    {"delete_secret", "set_sharing", "save_app_config", "update_item"}
+    {"delete_secret", "set_sharing", "save_app_config", "update_item", "update_feature"}
 )
+# Écritures sans effet supplémentaire si rejouées à l'identique (remplacement sous ETag :
+# le rejeu échoue en 412 sans rien changer).
+IDEMPOTENT_TOOL_NAMES = frozenset({"update_feature"})
 # Outils qui parlent à un service tiers (LLM, géocodeur, routage).
 OPEN_WORLD_TOOL_NAMES = frozenset(
     {
@@ -68,6 +71,7 @@ def tool_annotations(name: str) -> ToolAnnotations:
     return ToolAnnotations(
         readOnlyHint=not write,
         destructiveHint=name in DESTRUCTIVE_TOOL_NAMES if write else None,
+        idempotentHint=name in IDEMPOTENT_TOOL_NAMES if write else None,
         openWorldHint=name in OPEN_WORLD_TOOL_NAMES,
     )
 

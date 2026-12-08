@@ -1069,6 +1069,72 @@ def _validated(introspect, session, col, payload):
     return info
 
 
+def insert_feature_core(
+    session,
+    user,
+    col,
+    payload: dict,
+    *,
+    introspect,
+    repo,
+    rls,
+    relations,
+    response: Response | None = None,
+    audit_extra: dict | None = None,
+):
+    """Écriture d'une entité partagée REST <-> MCP (GEO-15) : validation, relations, insertion
+    sous RLS, journal ARC-15 (donc webhook `feature.changed`), compteur, audit. L'idempotence
+    (L8) et l'en-tête `Location` restent à la route."""
+    info = _validated(introspect, session, col, payload)
+    relations.check_write(session, user, col, payload.get("properties") or {}, None, rls)
+    try:
+        with rls(session, col.tenant_id):
+            fid = repo.insert_feature(
+                session,
+                info,
+                properties=payload.get("properties") or {},
+                geometry=payload.get("geometry"),
+            )
+            if response is not None:
+                _set_etag(response, session, repo, info, fid)
+        after = _snapshot(session, repo, info, fid)
+    except IntegrityError as exc:
+        raise ApiError(
+            409,
+            ErrorCode.FEATURE_CONFLICTS_WITH_AN_EXISTING_ROW,
+            "feature conflicts with an existing row",
+        ) from exc
+    except DBAPIError as exc:
+        _raise_if_outside_geo_limit(exc)
+        raise
+    history.record_change(  # ARC-15 : même transaction que l'écriture
+        session,
+        tenant_id=col.tenant_id,
+        collection_id=col.id,
+        fid=str(fid),
+        op="create",
+        before=None,
+        after=after,
+        actor_id=user.id,
+    )
+    session.execute(
+        text("UPDATE collections SET feature_count = feature_count + 1 WHERE id = :id"),
+        {"id": col.id},
+    )
+    # REV-016 : aligné sur col.tenant_id — même patron que les write_audit voisins.
+    write_audit(
+        session,
+        tenant_id=col.tenant_id,
+        actor_id=user.id,
+        actor_kind="user",
+        action="feature.create",
+        object_type="feature",
+        object_id=str(fid),
+        payload={"collection": col.id, "fid": str(fid), **(audit_extra or {})},
+    )
+    return fid
+
+
 @router.post("/collections/{collection_id}/items", status_code=201)
 def create_feature(
     collection_id: str,
@@ -1113,61 +1179,25 @@ def create_feature(
                 request.url_for("get_single_feature", collection_id=col.id, fid=str(fid))
             )
             return {"id": fid}
-    info = _validated(introspect, session, col, payload)
-    relations.check_write(session, user, col, payload.get("properties") or {}, None, rls)
-    try:
-        with rls(session, col.tenant_id):
-            fid = repo.insert_feature(
-                session,
-                info,
-                properties=payload.get("properties") or {},
-                geometry=payload.get("geometry"),
-            )
-            _set_etag(response, session, repo, info, fid)
-        after = _snapshot(session, repo, info, fid)
-    except IntegrityError as exc:
-        raise ApiError(
-            409,
-            ErrorCode.FEATURE_CONFLICTS_WITH_AN_EXISTING_ROW,
-            "feature conflicts with an existing row",
-        ) from exc
-    except DBAPIError as exc:
-        _raise_if_outside_geo_limit(exc)
-        raise
-    history.record_change(  # ARC-15 : même transaction que l'écriture
+    audit_extra: dict = {}
+    if op_key:
+        audit_extra["clientOpId"] = op_key
+    if x_gs_offline_created_at:  # informatif, jamais fiable (horodatage client)
+        audit_extra["offline"] = {"createdAt": x_gs_offline_created_at[:40]}
+    fid = insert_feature_core(
         session,
-        tenant_id=col.tenant_id,
-        collection_id=col.id,
-        fid=str(fid),
-        op="create",
-        before=None,
-        after=after,
-        actor_id=user.id,
+        user,
+        col,
+        payload,
+        introspect=introspect,
+        repo=repo,
+        rls=rls,
+        relations=relations,
+        response=response,
+        audit_extra=audit_extra,
     )
     if claimed is not None:
         collect_ops.record_result(session, claimed, {"fid": fid})
-    session.execute(
-        text("UPDATE collections SET feature_count = feature_count + 1 WHERE id = :id"),
-        {"id": col.id},
-    )
-    audit_payload: dict = {"collection": col.id, "fid": str(fid)}
-    if op_key:
-        audit_payload["clientOpId"] = op_key
-    if x_gs_offline_created_at:  # informatif, jamais fiable (horodatage client)
-        audit_payload["offline"] = {"createdAt": x_gs_offline_created_at[:40]}
-    # REV-016 : aligné sur col.tenant_id — même patron que les write_audit
-    # voisins de ce fichier (export.run, analytics.sql exceptés, ceux-là
-    # n'ont pas de collection résolue en amont).
-    write_audit(
-        session,
-        tenant_id=col.tenant_id,
-        actor_id=user.id,
-        actor_kind="user",
-        action="feature.create",
-        object_type="feature",
-        object_id=str(fid),
-        payload=audit_payload,
-    )
     response.headers["Location"] = str(
         request.url_for("get_single_feature", collection_id=col.id, fid=str(fid))
     )
@@ -1190,7 +1220,7 @@ def put_feature(
     relations=Depends(get_relation_hooks),
 ):
     col = _get_writable(session, user, collection_id)
-    _replace(
+    replace_feature_core(
         col,
         fid,
         payload,
@@ -1207,7 +1237,7 @@ def put_feature(
     )
 
 
-def _replace(
+def replace_feature_core(
     col,
     fid,
     payload,
@@ -1337,7 +1367,7 @@ def restore_feature_version(
         "properties": {k: v for k, v in (target.get("properties") or {}).items() if k in writable},
         "geometry": target.get("geometry"),
     }
-    _replace(
+    replace_feature_core(
         col,
         fid,
         payload,

@@ -155,7 +155,10 @@ MCP = "mcp"
 PARITY: dict[str, tuple[str, object]] = {
     "items": (MCP, ["list_items", "search_catalog", "get_item", "get_sharing", "set_sharing"]),
     "configs": (MCP, ["get_app_config", "save_app_config", "create_item"]),
-    "collections": (MCP, ["search_collections", "query_features"]),
+    "collections": (
+        MCP,
+        ["search_collections", "query_features", "create_feature", "update_feature"],
+    ),
     "datasets": (
         MCP,
         ["explain_dataset", "run_analytics_query", "profile_dataset", "create_dataset"],
@@ -216,6 +219,9 @@ PARITY: dict[str, tuple[str, object]] = {
     "users": ("excluded", "annuaire et rôles : humain uniquement"),
     "v1": ("excluded", "racine de l'API"),
     "api": ("excluded", "document OpenAPI 3.0 du sous-ensemble OGC, pour les validateurs (GEO-01)"),
+    "ows": ("excluded", "services WMS/WMTS/WFS pour clients SIG ; un agent lit query_features"),
+    "tileMatrixSets": ("excluded", "métadonnées OGC API Tiles pour clients cartographiques"),
+    "referentiels": ("excluded", "import IGN déclenché par un humain depuis l'espace Données"),
 }
 
 

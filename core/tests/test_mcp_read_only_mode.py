@@ -160,6 +160,8 @@ def test_read_only_tools_constant_matches_the_eleven_write_tools(monkeypatch):
         "delete_secret",
         "create_alert_rule",
         "run_alert_rule",
+        "create_feature",
+        "update_feature",
     }
 
 

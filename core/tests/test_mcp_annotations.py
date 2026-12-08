@@ -9,6 +9,7 @@ from mcp.server.fastmcp import FastMCP
 from app.mcp.tools import register_tools
 from app.mcp.tools.write_tools import (
     DESTRUCTIVE_TOOL_NAMES,
+    IDEMPOTENT_TOOL_NAMES,
     OPEN_WORLD_TOOL_NAMES,
     WRITE_TOOL_NAMES,
 )
@@ -30,6 +31,7 @@ def test_every_tool_is_annotated_consistently_with_the_write_registry():
         assert ann.readOnlyHint is (not write), tool.name
         if write:
             assert ann.destructiveHint is (tool.name in DESTRUCTIVE_TOOL_NAMES), tool.name
+            assert ann.idempotentHint is (tool.name in IDEMPOTENT_TOOL_NAMES), tool.name
         assert ann.openWorldHint is (tool.name in OPEN_WORLD_TOOL_NAMES), tool.name
 
 

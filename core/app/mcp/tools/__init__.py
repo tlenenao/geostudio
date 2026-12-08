@@ -18,6 +18,7 @@ from app.mcp.tools import (
     configs,
     dataset,
     discovery,
+    features_write,
     geocode,
     identity,
     lineage,
@@ -44,6 +45,7 @@ def register_tools(server: FastMCP, session_factory) -> None:
     for module in (
         identity,
         catalog,
+        features_write,
         configs,
         dataset,
         discovery,
