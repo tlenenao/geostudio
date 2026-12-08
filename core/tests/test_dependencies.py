@@ -852,6 +852,41 @@ def test_collection_grant_keeps_existing_shares_and_their_expiry(world):
         assert s.get(Collection, "parcelles").is_public is False
 
 
+def test_item_grant_keeps_existing_shares_and_their_expiry(world):
+    """Revue finale DEPS I1 : un correctif de groupe sur un item qui a déjà un partage à
+    échéance repasse cette échéance (datetime) à set_sharing_service ; l'audit doit la
+    sérialiser en JSON, sinon TypeError → 500 et lot annulé."""
+    expiry = datetime(2099, 1, 1)
+    with world["Session"]() as s:
+        m = item(s, world, "map", "Carte", map_config())
+        g2 = sharing_repo.create_group(
+            s, tenant_id=world["tenant"], name="autres", created_by=world["alice"]
+        )
+        s.add(
+            ItemShare(
+                item_id=m,
+                group_id=g2.id,
+                tenant_id=world["tenant"],
+                role="viewer",
+                expires_at=expiry,
+            )
+        )
+        a = item(s, world, "app", "App", app_config(m))
+        share_item(s, world, a)
+        s.commit()
+    fix = f"grant:item:{m}:group:{world['group']}"
+    assert apply(world, "alice", a, [fix]) == {"applied": [fix], "skipped": []}
+    with world["Session"]() as s:
+        rows = s.scalars(select(ItemShare).where(ItemShare.item_id == m)).all()
+        assert {(r.group_id, r.role, r.expires_at) for r in rows} == {
+            (g2.id, "viewer", expiry),
+            (world["group"], "viewer", None),
+        }
+    payload = last_audit(world, "item.share").payload
+    assert payload["fixedFrom"] == a
+    assert {g["groupId"]: g["expiresAt"] for g in payload["groups"]}[g2.id].startswith("2099")
+
+
 def test_tenant_and_anonymous_gaps_share_the_single_publish_fix(world):
     """Racine publique ET publiée : la publication de la dépendance couvre les deux audiences ;
     un seul correctif (non `broader` pour une collection), jamais deux écritures (suivi revue t3).

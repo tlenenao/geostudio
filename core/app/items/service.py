@@ -236,6 +236,6 @@ def set_sharing_service(
         payload={
             **(extra_payload or {}),
             "public": sharing.public,
-            "groups": [g.model_dump(exclude={"name"}) for g in sharing.groups],
+            "groups": [g.model_dump(mode="json", exclude={"name"}) for g in sharing.groups],
         },
     )

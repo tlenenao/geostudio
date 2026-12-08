@@ -374,3 +374,25 @@ def test_share_link_route_refuses_once_its_creator_is_disabled(env):
         u.disabled_at, u.disabled_source = datetime.now(UTC).replace(tzinfo=None), "admin"
         s.commit()
     assert c.get(f"/v1/share-links/{token}").status_code == 401
+
+
+def test_put_item_sharing_with_expiry_audits_iso_string(env):
+    """Revue finale DEPS I1 : l'audit `item.share` sérialise l'échéance (mode JSON), sinon
+    TypeError datetime au flush et 500 — jumelle de `collection.share`."""
+    from sqlalchemy import select
+
+    from app.audit.models import AuditLog
+
+    app, c = env["app"], env["client"]
+    _as(app, env["owner"])
+    item_id, gid = _app_item(c), _group(c)
+    body = {
+        "public": False,
+        "groups": [{"groupId": gid, "role": "viewer", "expiresAt": "2099-01-01T00:00:00Z"}],
+    }
+    assert c.put(f"/v1/items/{item_id}/sharing", json=body).status_code == 204
+    with env["Session"]() as s:
+        audit = s.scalars(
+            select(AuditLog).where(AuditLog.action == "item.share").order_by(AuditLog.id.desc())
+        ).first()
+        assert isinstance(audit.payload["groups"][0]["expiresAt"], str)
