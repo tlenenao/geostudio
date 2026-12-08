@@ -360,13 +360,137 @@ def gate_v12(ctx: Context) -> Gate:
     )
 
 
+PIPELINE_SCALE = "docs/revue/portes-1.0/pipeline-scale.json"
+NIGHTLY_LIST = "shell/e2e/journeys/nightly.txt"
+V9_NIGHTLY_SPECS = ("e2e/journeys/t03/lcp-routes.spec.ts", "e2e/journeys/t03/inp-dashboard.spec.ts")
+_BUG_CALL = re.compile(r"^\s*bug\(", re.M)
+_RETRIES_0 = re.compile(r"^\s*retries:\s*0\s*,?", re.M)
+
+
+def gate_v4(ctx: Context) -> Gate:
+    runs = workflow_runs(ctx.gh, "cold-install.yml", branch=None)
+    return latest_gate("V4", "cold-install.yml", runs, max_age_days=8, now=ctx.now)
+
+
+def gate_v5(ctx: Context) -> Gate:
+    drill = workflow_runs(ctx.gh, "restore-drill.yml", branch="main", event="schedule")
+    upgrade = workflow_runs(ctx.gh, "upgrade-test.yml", branch=None)
+    return combine(
+        "V5",
+        [
+            streak_gate(
+                "V5",
+                "restore-drill.yml",
+                drill,
+                min_runs=4,
+                min_span_days=21,
+                max_gap_days=8,
+                now=ctx.now,
+            ),
+            latest_gate("V5", "upgrade-test.yml", upgrade, max_age_days=None, now=ctx.now),
+        ],
+    )
+
+
+def pipeline_scale_gate(root: Path, now: dt.datetime) -> Gate:
+    path = root / PIPELINE_SCALE
+    if not path.exists():
+        return Gate(
+            "V9", PROPRIETAIRE, [f"mesure du pipeline type à 10^6 non déposée ({PIPELINE_SCALE})"]
+        )
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        r = doc["result"]
+        problems = []
+        if r["rows"] < 1_000_000:
+            problems.append(f"rows = {r['rows']} < 10^6")
+        if r["outcome"] != "ok":
+            problems.append(f"outcome = {r['outcome']}")
+        if r["duration_s"] >= 900:
+            problems.append(f"durée {r['duration_s']:.0f} s >= 900 s")
+        if r["run_memory_mb"] > 2048:
+            problems.append(f"run_memory_mb = {r['run_memory_mb']} > 2048")
+        age = (now.date() - dt.date.fromisoformat(doc["measured_at"])).days
+        if age > 45:
+            problems.append(f"mesure vieille de {age} jours (> 45)")
+        evidence = [
+            f"pipeline type : {r['rows']} entités en {r['duration_s']:.0f} s, pic enfant "
+            f"{r['child_peak_rss_mb']} Mo, mesuré le {doc['measured_at']} sur {doc['sha'][:10]}"
+        ]
+    except (ValueError, KeyError, TypeError) as exc:
+        return Gate("V9", ROUGE, [f"{PIPELINE_SCALE} illisible : {exc!r}"])
+    return Gate("V9", ROUGE if problems else VERT, evidence + problems)
+
+
+def nightly_specs_gate(root: Path) -> Gate:
+    path = root / NIGHTLY_LIST
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    listed = {line.strip() for line in lines}
+    missing = [spec for spec in V9_NIGHTLY_SPECS if spec not in listed]
+    if missing:
+        return Gate("V9", ROUGE, [f"nocturne sans {spec}" for spec in missing])
+    return Gate("V9", VERT, ["LCP et INP mesurés chaque nuit (nightly.txt)"])
+
+
+def gate_v9(ctx: Context) -> Gate:
+    def latest(workflow: str, max_age: float) -> Gate:
+        runs = workflow_runs(ctx.gh, workflow, branch="main")
+        return latest_gate("V9", workflow, runs, max_age_days=max_age, now=ctx.now)
+
+    return combine(
+        "V9",
+        [
+            latest("tiles-bench.yml", 8),
+            nightly_specs_gate(ctx.root),
+            latest("nightly-journeys.yml", 1.5),
+            pipeline_scale_gate(ctx.root, ctx.now),
+        ],
+    )
+
+
+def e2e_hygiene_gate(root: Path) -> Gate:
+    bugs = sorted(
+        str(p.relative_to(root))
+        for p in (root / "shell/e2e").rglob("*.ts")
+        if _BUG_CALL.search(p.read_text(encoding="utf-8"))
+    )
+    config = root / "shell/playwright.config.ts"
+    retries0 = config.exists() and _RETRIES_0.search(config.read_text(encoding="utf-8")) is not None
+    evidence = [f"bug() restants : {len(bugs)}"] + [f"bug() dans {b}" for b in bugs]
+    evidence.append(f"playwright.config.ts retries: 0 {'oui' if retries0 else 'non'}")
+    return Gate("V10", VERT if not bugs and retries0 else ROUGE, evidence)
+
+
+def gate_v10(ctx: Context) -> Gate:
+    nights = workflow_runs(ctx.gh, "nightly-journeys.yml", branch="main", event="schedule")
+    return combine(
+        "V10",
+        [
+            streak_gate(
+                "V10",
+                "nightly-journeys.yml",
+                nights,
+                min_runs=7,
+                min_span_days=6,
+                max_gap_days=1.5,
+                now=ctx.now,
+            ),
+            e2e_hygiene_gate(ctx.root),
+        ],
+    )
+
+
 # Rempli par les tâches 2, 3, 5 et 7 du plan v1.0 « Sortie ».
 GATES: dict[str, Callable[[Context], Gate]] = {
     "V1": gate_v1,
     "V2": gate_v2,
     "V3": gate_v3,
+    "V4": gate_v4,
+    "V5": gate_v5,
     "V6": gate_v6,
     "V8": gate_v8,
+    "V9": gate_v9,
+    "V10": gate_v10,
     "V12": gate_v12,
 }
 

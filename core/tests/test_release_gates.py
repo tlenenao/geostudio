@@ -368,3 +368,100 @@ def test_a_gh_failure_turns_only_that_gate_red(tmp_path):
     assert [g.id for g in results] == ["V1", "V12"]
     assert results[0].status == "vert"
     assert results[1].status == "rouge" and "HTTP 404" in results[1].evidence[0]
+
+
+def test_v4_latest_cold_install_within_eight_days(tmp_path):
+    gh = fake_gh(runs={"cold-install.yml": [run_at(3)]})
+    assert G["gate_v4"](ctx_for(tmp_path, gh=gh)).status == "vert"
+    gh = fake_gh(runs={"cold-install.yml": [run_at(12)]})
+    assert G["gate_v4"](ctx_for(tmp_path, gh=gh)).status == "rouge"
+
+
+def test_v5_drill_waits_until_four_weeks_then_green(tmp_path):
+    up = [run_at(2)]
+    short = fake_gh(runs={"restore-drill.yml": [run_at(d) for d in (1, 8)], "upgrade-test.yml": up})
+    assert G["gate_v5"](ctx_for(tmp_path, gh=short)).status == "attente"
+    drill = [run_at(d) for d in (1, 8, 15, 22)]
+    full = fake_gh(runs={"restore-drill.yml": drill, "upgrade-test.yml": up})
+    assert G["gate_v5"](ctx_for(tmp_path, gh=full)).status == "vert"
+    broken = fake_gh(runs={"restore-drill.yml": drill, "upgrade-test.yml": [run_at(2, "failure")]})
+    assert G["gate_v5"](ctx_for(tmp_path, gh=broken)).status == "rouge"
+
+
+def _scale(root, **over):
+    result = {
+        "rows": 1_000_000,
+        "polygons": 1000,
+        "outcome": "ok",
+        "duration_s": 640.0,
+        "child_peak_rss_mb": 1500,
+        "written": 1_000_000,
+        "memory_limit": "1GB",
+        "run_memory_mb": 2048,
+    }
+    result.update(over)
+    doc = {"measured_at": "2027-02-20", "sha": "d" * 40, "result": result}
+    touch(root, G["PIPELINE_SCALE"], text=json.dumps(doc))
+
+
+def test_pipeline_scale_evidence(tmp_path):
+    assert G["pipeline_scale_gate"](tmp_path, NOW).status == "proprietaire"
+    _scale(tmp_path)
+    assert G["pipeline_scale_gate"](tmp_path, NOW).status == "vert"
+    for over in ({"duration_s": 901.0}, {"rows": 100_000}, {"outcome": "failed"}):
+        _scale(tmp_path, **over)
+        assert G["pipeline_scale_gate"](tmp_path, NOW).status == "rouge"
+    _scale(tmp_path)
+    late = NOW + dt.timedelta(days=60)
+    assert G["pipeline_scale_gate"](tmp_path, late).status == "rouge"
+    touch(tmp_path, G["PIPELINE_SCALE"], text="{pas du json")
+    assert G["pipeline_scale_gate"](tmp_path, NOW).status == "rouge"
+
+
+def test_nightly_must_list_lcp_and_inp(tmp_path):
+    touch(tmp_path, G["NIGHTLY_LIST"], text="# x\ne2e/journeys/t03/lcp-routes.spec.ts\n")
+    assert G["nightly_specs_gate"](tmp_path).status == "rouge"
+    touch(tmp_path, G["NIGHTLY_LIST"], text="\n".join(G["V9_NIGHTLY_SPECS"]) + "\n")
+    assert G["nightly_specs_gate"](tmp_path).status == "vert"
+
+
+def test_v9_combines_bench_nightly_and_scale(tmp_path):
+    touch(tmp_path, G["NIGHTLY_LIST"], text="\n".join(G["V9_NIGHTLY_SPECS"]) + "\n")
+    _scale(tmp_path)
+    runs = {"tiles-bench.yml": [run_at(4)], "nightly-journeys.yml": [run_at(0.5)]}
+    assert G["gate_v9"](ctx_for(tmp_path, gh=fake_gh(runs=runs))).status == "vert"
+    runs["tiles-bench.yml"] = [run_at(4, "failure")]
+    assert G["gate_v9"](ctx_for(tmp_path, gh=fake_gh(runs=runs))).status == "rouge"
+
+
+def test_e2e_hygiene_counts_bug_calls_and_retries(tmp_path):
+    touch(tmp_path, "shell/playwright.config.ts", text="export default {\n  retries: 0,\n};\n")
+    touch(tmp_path, "shell/e2e/journeys/_fixtures/verify.ts", text="export const bug = test;\n")
+    touch(tmp_path, "shell/e2e/journeys/j01/a.spec.ts", text="test('ok', async () => {});\n")
+    assert G["e2e_hygiene_gate"](tmp_path).status == "vert"
+    touch(
+        tmp_path,
+        "shell/e2e/journeys/j01/b.spec.ts",
+        text="  bug(\n    'j01-001', async () => {});\n",
+    )
+    gate = G["e2e_hygiene_gate"](tmp_path)
+    assert gate.status == "rouge" and any("j01/b.spec.ts" in e for e in gate.evidence)
+    touch(tmp_path, "shell/e2e/journeys/j01/b.spec.ts", text="test('ok', async () => {});\n")
+    touch(tmp_path, "shell/playwright.config.ts", text="export default { retries: CI ? 2 : 0 };\n")
+    assert G["e2e_hygiene_gate"](tmp_path).status == "rouge"
+
+
+def test_v10_needs_seven_scheduled_nights(tmp_path):
+    touch(tmp_path, "shell/playwright.config.ts", text="retries: 0,\n")
+    nights = [run_at(0.5 + d) for d in range(7)]
+    full = fake_gh(runs={"nightly-journeys.yml": nights})
+    assert G["gate_v10"](ctx_for(tmp_path, gh=full)).status == "vert"
+    short = fake_gh(runs={"nightly-journeys.yml": nights[:4]})
+    assert G["gate_v10"](ctx_for(tmp_path, gh=short)).status == "attente"
+
+
+def test_v10_missed_night_breaks_the_series(tmp_path):
+    touch(tmp_path, "shell/playwright.config.ts", text="retries: 0,\n")
+    nights = [run_at(0.5 + d) for d in range(4)] + [run_at(6.5 + d) for d in range(4)]
+    gate = G["gate_v10"](ctx_for(tmp_path, gh=fake_gh(runs={"nightly-journeys.yml": nights})))
+    assert gate.status == "attente"
