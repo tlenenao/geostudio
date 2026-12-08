@@ -313,3 +313,18 @@ def test_anonymous_reads_only_a_published_map(env, kind, published, expected):
     assert response.status_code == expected
     if expected == 200:
         assert response.json()["config"]["kind"] == "map"
+
+
+def test_anonymous_never_reads_a_map_only_public_to_the_tenant(env):
+    """`is_public` = tout le tenant authentifié, jamais l'anonyme (seul `is_published` l'est,
+    comme /public/items et l'audience anonyme du moteur de dépendances) — suivi revue t3."""
+    from app.items.models import Item
+
+    app, client = env
+    item_id = _create_config(client, "map")
+    with client.session_factory() as s:
+        s.get(Item, item_id).is_public = True
+        s.commit()
+    app.dependency_overrides.pop(get_current_user)
+
+    assert client.get(f"/v1/configs/by-item/{item_id}").status_code == 404

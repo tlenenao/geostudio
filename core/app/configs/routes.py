@@ -428,11 +428,9 @@ def _anonymous_can_read_map(session: Session, item_id: str) -> bool:
     facts = items_repo.get_access_facts(
         session, tenant_id=read_tenant_id(session, None, None), item_id=item_id
     )
-    return (
-        facts is not None
-        and facts.resource_type == "map"
-        and can(session, user_id="", action="read", item=facts)
-    )
+    # Anonyme = publié seulement : `is_public` ouvre au tenant authentifié, jamais à l'anonyme
+    # (can(read) l'accepterait ; même règle que /public/items et le moteur DEPS).
+    return facts is not None and facts.resource_type == "map" and facts.is_published
 
 
 @router.get("/configs/by-item/{item_id}", response_model=ConfigRead)
@@ -461,7 +459,7 @@ def get_config_by_item(
     # lui-même jamais eu le droit de lire.
     # C1 (revue finale v0.5-F) : un widget carte à `mapItemId` d'une app/d'un
     # site public lit sa carte ici, sans session ni jeton. Seule porte :
-    # can(anonyme, "read", carte) — jamais via l'app qui la référence (D13) —,
+    # carte publiée (`is_published`) — jamais via l'app qui la référence (D13) —,
     # et seulement pour kind="map" (aucun autre payload exposé en anonyme).
     anonymous_map = user is None and guest is None and _anonymous_can_read_map(session, item_id)
     if user is not None:
