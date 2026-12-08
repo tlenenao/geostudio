@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useItemClient } from "../api/ItemClientProvider";
 import type { Item, Sharing } from "../api/types";
+import { qk } from "../api/queryKeys";
 
 type PrivateRow = { id: string; sharing: Sharing };
 import { Button } from "../ui/kit/Button";
@@ -101,8 +102,8 @@ export function PublishDialog({
       })),
     ];
     const results = await Promise.allSettled(targets.map((target) => target.run()));
-    void queryClient.invalidateQueries({ queryKey: ["collection-sharing"] });
-    void queryClient.invalidateQueries({ queryKey: ["items"] });
+    void queryClient.invalidateQueries({ queryKey: qk.collectionSharing() });
+    void queryClient.invalidateQueries({ queryKey: qk.items() });
     const failed = targets.filter((_, i) => results[i]!.status === "rejected").map((x) => x.name);
     // Une dépendance demandée a échoué : l'élément n'est pas publié, et on le dit.
     if (failed.length > 0) setFailures(failed);

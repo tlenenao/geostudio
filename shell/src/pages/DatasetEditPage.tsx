@@ -36,6 +36,7 @@ import "../i18n/domains/misc";
 import { formatDateTime } from "../lib/format";
 import { NativeSelect } from "../ui/kit/NativeSelect";
 import { Textarea } from "../ui/kit/Textarea";
+import { qk } from "../api/queryKeys";
 
 // DATA-13 : filtre de présentation, une condition `champ=valeur` par ligne (sans `=` ou à valeur vide : ignorée).
 function parseFilters(text: string): Record<string, string> {
@@ -97,7 +98,7 @@ export function DatasetEditPage({ pk }: { pk: string }) {
 
   const draftCollectionId = draft && draft.source === "collection" ? draft.collectionId : undefined;
   const schemaQuery = useQuery({
-    queryKey: ["collection-schema", draftCollectionId],
+    queryKey: qk.collectionSchema(draftCollectionId),
     queryFn: () => client.getCollectionSchema(draftCollectionId!),
     enabled: Boolean(draftCollectionId),
   });

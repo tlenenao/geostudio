@@ -20,6 +20,7 @@ import { usePanelTrigger } from "../ui/kit/usePanelTrigger";
 import { t } from "../i18n";
 import "../i18n/domains/map";
 import { NativeSelect } from "../ui/kit/NativeSelect";
+import { qk } from "../api/queryKeys";
 
 // UX-24 : chargé à l'ouverture du panneau avancé seulement (marge de bundle initiale).
 const LayerSldImport = lazy(() => import("./LayerSldImport"));
@@ -52,7 +53,7 @@ function LayerPopupEditor({
   const client = useItemClient();
   const collectionId = layer.kind === "vector" ? layer.collectionId : undefined;
   const schema = useQuery({
-    queryKey: ["collection-schema", collectionId],
+    queryKey: qk.collectionSchema(collectionId),
     queryFn: () => client.getCollectionSchema(collectionId!),
     enabled: Boolean(collectionId),
   });
@@ -99,7 +100,7 @@ function LayerSymbologyEditor({
   const client = useItemClient();
   const collectionId = layer.kind === "vector" ? layer.collectionId : undefined;
   const schema = useQuery({
-    queryKey: ["collection-schema", collectionId],
+    queryKey: qk.collectionSchema(collectionId),
     queryFn: () => client.getCollectionSchema(collectionId!),
     enabled: Boolean(collectionId),
   });
@@ -206,7 +207,7 @@ function LayerTimeFieldEditor({
   const client = useItemClient();
   const collectionId = layer.collectionId;
   const schema = useQuery({
-    queryKey: ["collection-schema", collectionId],
+    queryKey: qk.collectionSchema(collectionId),
     queryFn: () => client.getCollectionSchema(collectionId!),
     enabled: Boolean(collectionId),
   });

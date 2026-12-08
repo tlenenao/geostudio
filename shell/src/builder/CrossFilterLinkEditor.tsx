@@ -6,6 +6,7 @@ import type { CrossFilterLink } from "../api/types";
 import { t } from "../i18n";
 import "../i18n/domains/widgets";
 import { NativeSelect } from "../ui/kit/NativeSelect";
+import { qk } from "../api/queryKeys";
 
 export function CrossFilterLinkEditor({
   link,
@@ -29,7 +30,7 @@ export function CrossFilterLinkEditor({
       ? targetConfigQuery.data.collectionId
       : undefined;
   const targetSchemaQuery = useQuery({
-    queryKey: ["collection-schema", targetCollectionId],
+    queryKey: qk.collectionSchema(targetCollectionId),
     queryFn: () => client.getCollectionSchema(targetCollectionId!),
     enabled: Boolean(targetCollectionId),
   });

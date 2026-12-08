@@ -43,6 +43,7 @@ import type { MapLayer } from "../../api/types";
 import { trackExportTask } from "../../shell/exportReady";
 import { SampleBadge } from "./SampleBadge";
 import "../../i18n/domains/widgets";
+import { qk } from "../../api/queryKeys";
 
 const MapView = lazy(() => import("../../map/MapView").then((m) => ({ default: m.MapView })));
 
@@ -170,7 +171,7 @@ export function registerMapWidget(): void {
       // configuration de symbologie/popup par champ depuis ce PropsPanel.
       const collectionId = dataSource?.layer ?? "";
       const schemaQuery = useQuery({
-        queryKey: ["collection-schema", collectionId],
+        queryKey: qk.collectionSchema(collectionId),
         queryFn: () => client.getCollectionSchema(collectionId),
         enabled: collectionId !== "",
       });

@@ -26,6 +26,7 @@ import { t } from "../../i18n";
 import { SampleBadge } from "./SampleBadge";
 import { LoadingState } from "../../ui/kit/LoadingState";
 import "../../i18n/domains/widgets";
+import { qk } from "../../api/queryKeys";
 
 const EChart = lazy(() => import("../EChart").then((m) => ({ default: m.EChart })));
 
@@ -349,7 +350,7 @@ export function registerChartWidget(): void {
       const agg = valueField ? "sum" : "count";
 
       const datasetQuery = useQuery({
-        queryKey: ["dataset", datasetId],
+        queryKey: qk.dataset(datasetId),
         queryFn: () => client.getDatasetConfig(datasetId as string),
         enabled: Boolean(compareRequested && datasetId),
       });

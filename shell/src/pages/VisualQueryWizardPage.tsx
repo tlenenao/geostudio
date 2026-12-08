@@ -40,6 +40,7 @@ import "../i18n/domains/widgets";
 import { formatDateTime } from "../lib/format";
 import { PipelineModeSwitch } from "./pipeline/PipelineModeSwitch";
 import { NativeSelect } from "../ui/kit/NativeSelect";
+import { qk } from "../api/queryKeys";
 
 // Compare le schéma de sortie recompilé (déduit de l'état courant du
 // formulaire) au schéma réel de la collection de sortie déjà provisionnée,
@@ -141,19 +142,19 @@ export function VisualQueryWizardPage({
   const [titleTouched, setTitleTouched] = useState(false);
 
   const baseSchemaQuery = useQuery({
-    queryKey: ["collection-schema", baseCollectionId],
+    queryKey: qk.collectionSchema(baseCollectionId),
     queryFn: () => client.getCollectionSchema(baseCollectionId),
     enabled: Boolean(baseCollectionId),
   });
   const joinedSchemaQuery = useQuery({
-    queryKey: ["collection-schema", join?.collectionId],
+    queryKey: qk.collectionSchema(join?.collectionId),
     queryFn: () => client.getCollectionSchema(join!.collectionId),
     enabled: Boolean(join?.collectionId),
   });
   // Le Pipeline ne porte pas de titre (seul l'item dataset en a un) : en mode
   // édition, on va le chercher séparément pour pré-remplir le champ Titre.
   const existingDatasetItemQuery = useQuery({
-    queryKey: ["item", existingOutput?.datasetItemId],
+    queryKey: qk.item(existingOutput?.datasetItemId),
     queryFn: () => client.getItem(existingOutput!.datasetItemId),
     enabled: Boolean(existingOutput?.datasetItemId),
   });
@@ -161,7 +162,7 @@ export function VisualQueryWizardPage({
   // seulement) — sert de référence pour détecter une incompatibilité de
   // schéma avant soumission (Important 1).
   const existingOutputSchemaQuery = useQuery({
-    queryKey: ["collection-schema", existingOutput?.collectionId],
+    queryKey: qk.collectionSchema(existingOutput?.collectionId),
     queryFn: () => client.getCollectionSchema(existingOutput!.collectionId),
     enabled: Boolean(existingOutput?.collectionId),
   });

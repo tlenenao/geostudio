@@ -31,6 +31,7 @@ import { LoadingState } from "../ui/kit/LoadingState";
 import { PrintLayerTitles, PrintOverlays } from "../builder/print/PrintOverlays";
 import "../i18n/domains/misc";
 import "../i18n/domains/widgets";
+import { qk } from "../api/queryKeys";
 
 registerBuiltinWidgets();
 await registerExampleWidgets();
@@ -66,7 +67,7 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
   ];
   const mapQueries = useQueries({
     queries: pageMapIds.map((pk) => ({
-      queryKey: ["map", pk],
+      queryKey: qk.map(pk),
       queryFn: () => itemClient.getMapConfig(pk),
     })),
   });

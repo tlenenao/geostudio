@@ -34,6 +34,7 @@ import { blobToFile } from "../../offline/sync";
 import type { OutboxEntry } from "../../offline/db";
 import { OutboxList } from "../../offline/OutboxList";
 import { useOutbox } from "../../offline/useOutbox";
+import { qk } from "../../api/queryKeys";
 
 export type FormField = {
   name: string;
@@ -296,7 +297,7 @@ function FormPropsPanel({
   const source = dataSources.find((s) => s.id === dataSourceId);
   const collectionId = source?.layer ?? "";
   const schemaQuery = useQuery({
-    queryKey: ["collection-schema", collectionId],
+    queryKey: qk.collectionSchema(collectionId),
     queryFn: () => client.getCollectionSchema(collectionId),
     enabled: collectionId !== "",
   });

@@ -4,6 +4,7 @@ import { useItemClient as useItemClientInternal } from "../ItemClientProvider";
 import { useToast } from "../../ui/kit/ToastProvider";
 import { t } from "../../i18n";
 import type { CreateDatasetInput, DatasetConfig } from "../types";
+import { qk } from "../queryKeys";
 
 // GAP-22 : `getCollectionSchema` (client.getCollectionSchema, ce même
 // domaine) est déjà consommé par plusieurs pages via un `useQuery` en
@@ -15,7 +16,7 @@ import type { CreateDatasetInput, DatasetConfig } from "../types";
 export function useCollectionSchema(collectionId: string, options?: { enabled?: boolean }) {
   const client = useItemClientInternal();
   return useQuery({
-    queryKey: ["collection-schema", collectionId],
+    queryKey: qk.collectionSchema(collectionId),
     queryFn: () => client.getCollectionSchema(collectionId),
     enabled: options?.enabled ?? true,
   });
@@ -39,7 +40,7 @@ export function useCreateDataset() {
   return useMutation({
     mutationFn: (input: CreateDatasetInput) => client.createDatasetItem(input),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["items"] });
+      void queryClient.invalidateQueries({ queryKey: qk.items() });
     },
   });
 }
@@ -47,7 +48,7 @@ export function useCreateDataset() {
 export function useDatasetConfig(pk: string, options?: { enabled?: boolean }) {
   const client = useItemClientInternal();
   return useQuery({
-    queryKey: ["dataset", pk],
+    queryKey: qk.dataset(pk),
     queryFn: () => client.getDatasetConfig(pk),
     enabled: options?.enabled ?? true,
   });
@@ -60,7 +61,7 @@ export function useSaveDataset(pk: string) {
   return useMutation({
     mutationFn: (config: DatasetConfig) => client.saveDatasetConfig(pk, config),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["dataset", pk] });
+      void queryClient.invalidateQueries({ queryKey: qk.dataset(pk) });
       showToast(t("toast.datasetSaved"));
     },
   });

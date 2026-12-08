@@ -24,6 +24,7 @@ import { LoadingState } from "../../ui/kit/LoadingState";
 import "../../i18n/domains/widgets";
 import { refreshIntervalMs, useDatasets } from "../DataContext";
 import { NativeSelect } from "../../ui/kit/NativeSelect";
+import { qk } from "../../api/queryKeys";
 
 const EChart = lazy(() => import("../EChart").then((m) => ({ default: m.EChart })));
 
@@ -66,7 +67,7 @@ function useKpiComparison(
   const wantsComparison = Boolean(referencePeriod || sparklineEnabled);
 
   const datasetQuery = useQuery({
-    queryKey: ["dataset", datasetId],
+    queryKey: qk.dataset(datasetId),
     queryFn: () => client.getDatasetConfig(datasetId as string),
     enabled: Boolean(wantsComparison && datasetId),
   });

@@ -13,6 +13,7 @@ import { useItemClient } from "../api/ItemClientProvider";
 import type { DataRecord, DataSource, DataSourceState, DatasetConfig } from "../api/types";
 import { useAnalyticsContext } from "./AnalyticsContext";
 import { derivePatch } from "../lib/analyticsPatch";
+import { qk } from "../api/queryKeys";
 
 type SetFilter = (sourceId: string, query: Record<string, unknown>) => void;
 
@@ -71,7 +72,7 @@ export function DataProvider({
   ];
   const datasetResults = useQueries({
     queries: datasetIds.map((id) => ({
-      queryKey: ["dataset", id],
+      queryKey: qk.dataset(id),
       queryFn: () => client.getDatasetConfig(id),
     })),
   });
@@ -106,7 +107,7 @@ export function DataProvider({
   ];
   const schemaResults = useQueries({
     queries: collectionIds.map((id) => ({
-      queryKey: ["collection-schema", id],
+      queryKey: qk.collectionSchema(id),
       queryFn: () => client.getCollectionSchema(id),
     })),
   });

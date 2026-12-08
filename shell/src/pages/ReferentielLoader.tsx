@@ -8,6 +8,7 @@ import { Button } from "../ui/kit/Button";
 import { Input } from "../ui/kit/Input";
 import { t } from "../i18n";
 import "../i18n/domains/misc";
+import { qk } from "../api/queryKeys";
 
 type Loaded = { collectionId: string; itemId: string | null; itemResourceType: string | null };
 
@@ -21,7 +22,7 @@ export function ReferentielLoader({ onLoaded }: { onLoaded: (result: Loaded) => 
   const load = useMutation({
     mutationFn: (code: string) => client.loadFrenchCommunes!(code),
     onSuccess: (res) => {
-      void queryClient.invalidateQueries({ queryKey: ["items"] });
+      void queryClient.invalidateQueries({ queryKey: qk.items() });
       onLoaded(res);
     },
   });

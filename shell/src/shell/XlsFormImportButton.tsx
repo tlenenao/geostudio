@@ -10,6 +10,7 @@ import { Drawer } from "../ui/kit/Drawer";
 import { usePanelTrigger } from "../ui/kit/usePanelTrigger";
 import { t } from "../i18n";
 import "../i18n/domains/admin";
+import { qk } from "../api/queryKeys";
 
 // ARC-27 : importe un XLSForm (.xlsx) -> collection + App de collecte mobile, et affiche le
 // rapport des éléments non portés (jamais de perte silencieuse).
@@ -32,7 +33,7 @@ export function XlsFormImportButton() {
     setError(null);
     try {
       setResult(await importXlsForm(file));
-      void queryClient.invalidateQueries({ queryKey: ["items"] });
+      void queryClient.invalidateQueries({ queryKey: qk.items() });
     } catch (e) {
       setError(
         e instanceof ApiError && e.detail
