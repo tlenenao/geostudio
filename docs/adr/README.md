@@ -70,3 +70,4 @@ plus.
 | [0025](0025-routage-valhalla-service-externe.md) | Routage/isochrones : Valhalla (MIT) en service externe | acceptée | ARC-34 |
 | [0030](0030-stabilite-et-depreciation-du-contrat.md) | Stabilité et dépréciation du contrat public (REST, MCP, documents, webhooks, env) | acceptée | CORE-16, GEO-03 |
 | [0031](0031-sdk-ouvert-sandbox-iframe.md) | SDK d'extensions ouvert aux tiers : sandbox iframe, mode de confiance réservé à l'opérateur | acceptée | D6, GEO-20, SEC-09 |
+| [0036](0036-rebasage-alembic-sur-v0-2-0.md) | Rebasage Alembic sur le schéma de v0.2.0 (`0163`) : instantané prouvé en 1.0, révision de base reportée | proposée | CORE-24, D-L1 ; REV-532 |
