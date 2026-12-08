@@ -143,6 +143,9 @@ dev = [
 # source que `--cov=app`, y compris ceux qu'aucun test n'importe.
 [tool.coverage.run]
 source = ["app"]
+# sys.monitoring (Python 3.12+) au lieu du traceur C : la couverture ne coûte plus ~50 % de la
+# durée des shards (mesuré : 71 s → 51 s, 46 s sans couverture). Couverture de lignes inchangée.
+core = "sysmon"
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

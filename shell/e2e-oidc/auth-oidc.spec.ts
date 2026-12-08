@@ -12,9 +12,9 @@ test.describe("authentification OIDC réelle (Keycloak)", () => {
     await page.click('input[type="submit"], button[type="submit"]');
     // Retour sur le shell, authentifié.
     await page.waitForURL("http://localhost:8300/**");
-    await expect(page.getByRole("link", { name: /catalogue|catalog/i })).toBeVisible({
-      timeout: 15_000,
-    });
+    // Couloir F (UX-01) : la barre de domaines n'a plus de lien « Catalogue » (Accueil, Créer,
+    // Données, Paramètres). Preuve d'authentification : le badge de compte (AccountMenu.tsx).
+    await expect(page.getByRole("button", { name: "Compte" })).toBeVisible({ timeout: 15_000 });
   });
 
   test("déconnexion efface la session", async ({ page }) => {

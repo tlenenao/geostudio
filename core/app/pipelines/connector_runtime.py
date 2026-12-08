@@ -329,13 +329,28 @@ def _stream_sql(dsn: str, query: str, *, expected_backend: str):
     limit = _max_rows()
     try:
         with engine.connect() as db_conn:
-            rows = db_conn.execution_options(yield_per=1000).exec_driver_sql(query)
+            rows = _execute_read(db_conn, query)
             for n, row in enumerate(rows, 1):
                 if n > limit:
                     raise ConnectorRuntimeError(f"plafond de {limit} lignes dépassé")
                 yield dict(row._mapping)
     finally:
         engine.dispose()
+
+
+def _execute_read(db_conn, query: str):
+    """ORA-01466 : une transaction READ ONLY (AUD-081) refuse pendant ~1 s (granularité SCN↔temps
+    d'Oracle) une table dont le DDL vient d'être commité — cas d'un pipeline déclenché juste après
+    la reconstruction de sa table source. Erreur levée à l'exécution, avant toute ligne : on
+    réessaie dans une transaction neuve, au plus 3 fois, plutôt que de lever la lecture seule."""
+    for attempt in range(3):
+        try:
+            return db_conn.execution_options(yield_per=1000).exec_driver_sql(query)
+        except sa.exc.DatabaseError as exc:
+            if attempt == 2 or "ORA-01466" not in str(exc.orig):
+                raise
+            db_conn.rollback()
+            time.sleep(1)
 
 
 class ConnectorRuntimeError(Exception):
