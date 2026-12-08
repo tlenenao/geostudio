@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { CONFIG_SCHEMA_VERSION } from "../configSchemaVersion";
 import type {
   BookmarkPayload,
   ConfigRevisionInfo,
@@ -148,7 +149,7 @@ export function createItemsMethods(base: ItemClientBase): ItemsMethods {
       const template = input.templateId ? getTemplate(input.templateId) : undefined;
       const firstPageLayout = template?.pages?.[0]?.layout;
       const config = {
-        version: 1,
+        schemaVersion: CONFIG_SCHEMA_VERSION,
         kind: input.kind,
         theme: template?.theme ?? {},
         dataSources: bindDataSources(template?.dataSources ?? [], input.bindings ?? {}),
@@ -323,7 +324,7 @@ export function createItemsMethods(base: ItemClientBase): ItemsMethods {
         extent: input.extent,
         crossFilter: input.crossFilter,
       };
-      const config = { version: 1, kind: "bookmark", bookmark };
+      const config = { schemaVersion: CONFIG_SCHEMA_VERSION, kind: "bookmark", bookmark };
       const data = await request<{ id: string | number; kind: string; itemId: string | null }>(
         "POST",
         `/configs`,

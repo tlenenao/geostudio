@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { CONFIG_SCHEMA_VERSION } from "../configSchemaVersion";
 import type {
   ActionMessage,
   AppConfig,
@@ -114,7 +115,7 @@ export function createAppsMethods(base: ItemClientBase): AppsMethods {
         "PUT",
         `/configs/by-item/${pk}`,
         {
-          version: 1,
+          schemaVersion: CONFIG_SCHEMA_VERSION,
           kind: config.kind,
           theme: config.theme,
           dataSources: config.dataSources,

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { CONFIG_SCHEMA_VERSION } from "../configSchemaVersion";
 import type {
   FeatureLayerSource,
   InstanceInfo,
@@ -51,7 +52,7 @@ export function createLayersMethods(base: ItemClientBase): LayersMethods {
         view: { center: [2.4, 46.6], zoom: 5 },
         layers: [],
       };
-      const config = { version: 1, kind: "map", map };
+      const config = { schemaVersion: CONFIG_SCHEMA_VERSION, kind: "map", map };
       const data = await request<{ id: string | number; kind: string; itemId: string | null }>(
         "POST",
         `/configs`,
@@ -131,7 +132,12 @@ export function createLayersMethods(base: ItemClientBase): LayersMethods {
       const saved = await request<{ version?: number }>(
         "PUT",
         `/configs/by-item/${pk}`,
-        { version: 1, kind: "map", map, printLayout: printLayout ?? null },
+        {
+          schemaVersion: CONFIG_SCHEMA_VERSION,
+          kind: "map",
+          map,
+          printLayout: printLayout ?? null,
+        },
         undefined,
         ifMatchHeader(baseVersion),
       );

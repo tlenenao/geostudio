@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { CONFIG_SCHEMA_VERSION } from "../configSchemaVersion";
 import type {
   Item,
   ItemClient,
@@ -26,7 +27,7 @@ export function createReportsMethods(base: ItemClientBase): ReportsMethods {
       owner: string;
       report: ReportSchedulePayload;
     }): Promise<Item> {
-      const config = { version: 1, kind: "report", report: input.report };
+      const config = { schemaVersion: CONFIG_SCHEMA_VERSION, kind: "report", report: input.report };
       const data = await request<{ id: string | number; kind: string; itemId: string | null }>(
         "POST",
         `/configs`,
@@ -68,7 +69,7 @@ export function createReportsMethods(base: ItemClientBase): ReportsMethods {
       const saved = await request<{ version?: number }>(
         "PUT",
         `/configs/by-item/${pk}`,
-        { version: 1, kind: "report", report },
+        { schemaVersion: CONFIG_SCHEMA_VERSION, kind: "report", report },
         undefined,
         ifMatchHeader(baseVersion),
       );

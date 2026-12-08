@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { CONFIG_SCHEMA_VERSION } from "../configSchemaVersion";
 import { getTimeZone } from "../../lib/format";
 import { ifMatchHeader } from "../ifMatch";
 import type {
@@ -222,7 +223,7 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
         input.source === "arcgis"
           ? { source: "arcgis", arcgisItemId: input.arcgisItemId, columns: {} }
           : { source: "collection", collectionId: input.collectionId, columns: {} };
-      const config = { version: 1, kind: "dataset", dataset };
+      const config = { schemaVersion: CONFIG_SCHEMA_VERSION, kind: "dataset", dataset };
       const data = await request<{ id: string | number; kind: string; itemId: string | null }>(
         "POST",
         `/configs`,
@@ -290,7 +291,7 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
       const saved = await request<{ version?: number }>(
         "PUT",
         `/configs/by-item/${pk}`,
-        { version: 1, kind: "dataset", dataset },
+        { schemaVersion: CONFIG_SCHEMA_VERSION, kind: "dataset", dataset },
         undefined,
         ifMatchHeader(baseVersion),
       );

@@ -1311,7 +1311,7 @@ test("createBookmarkItem posts a bookmark payload and returns a bookmark Item", 
     http.post("https://core.test/v1/configs", async ({ request }) => {
       const body = (await request.json()) as { title: string; config: unknown };
       expect(body.config).toEqual({
-        version: 1,
+        schemaVersion: 2,
         kind: "bookmark",
         bookmark: {
           appId: "app-1",
@@ -3653,7 +3653,7 @@ test("createPipelineItem posts a pipeline payload and returns a pipeline Item", 
     owner: "alice",
     pipeline: payload,
   });
-  expect(body.config).toEqual({ version: 1, kind: "pipeline", pipeline: payload });
+  expect(body.config).toEqual({ schemaVersion: 2, kind: "pipeline", pipeline: payload });
   expect(item).toMatchObject({
     pk: "p-1",
     resourceType: "pipeline",
@@ -3712,7 +3712,7 @@ test("savePipelineConfig PUTs the pipeline payload wrapped in a kind=pipeline en
   const payload = { nodes: [], edges: [] };
   await makeClient().savePipelineConfig("p-4", payload);
   expect(method).toBe("PUT");
-  expect(body).toEqual({ version: 1, kind: "pipeline", pipeline: payload });
+  expect(body).toEqual({ schemaVersion: 2, kind: "pipeline", pipeline: payload });
 });
 
 test("getPipelineOps returns the op catalogue as-is", async () => {
@@ -3854,7 +3854,7 @@ test("createAlertRuleItem posts a kind=alert config and returns the item", async
     owner: "alice",
     alert,
   });
-  expect(body.config).toEqual({ version: 1, kind: "alert", alert });
+  expect(body.config).toEqual({ schemaVersion: 2, kind: "alert", alert });
   expect(item).toMatchObject({
     pk: "a-1",
     resourceType: "alert",
@@ -3915,7 +3915,7 @@ test("saveAlertRuleConfig PUTs the alert payload wrapped in a kind=alert envelop
   };
   await makeClient().saveAlertRuleConfig("a-4", alert);
   expect(method).toBe("PUT");
-  expect(body).toEqual({ version: 1, kind: "alert", alert });
+  expect(body).toEqual({ schemaVersion: 2, kind: "alert", alert });
 });
 
 test("listAlertRulesForDataset calls GET /datasets/{id}/alerts", async () => {
@@ -4988,7 +4988,7 @@ test("REV-271 : getPipelineConfig expose la version, savePipelineConfig l'envoie
   expect(loaded.baseVersion).toBe(6);
   expect(await client.savePipelineConfig("p-71", loaded)).toBe(7);
   expect(ifMatch).toBe('"6"');
-  expect(putBody).toEqual({ version: 1, kind: "pipeline", pipeline: graph });
+  expect(putBody).toEqual({ schemaVersion: 2, kind: "pipeline", pipeline: graph });
   await client.previewPipeline("p-71", "n1", loaded);
   expect(previewBody).toEqual({ pipeline: graph });
   await client.savePipelineConfig("p-71", { ...loaded, baseVersion: undefined });
@@ -5024,7 +5024,7 @@ test("REV-271 : getReportScheduleConfig expose la version, saveReportScheduleCon
   expect(loaded.baseVersion).toBe(2);
   expect(await client.saveReportScheduleConfig("r-71", loaded)).toBe(3);
   expect(ifMatch).toBe('"2"');
-  expect(body).toEqual({ version: 1, kind: "report", report });
+  expect(body).toEqual({ schemaVersion: 2, kind: "report", report });
   await client.saveReportScheduleConfig("r-71", { ...loaded, baseVersion: undefined });
   expect(ifMatch).toBe("*"); // REV-383 : écrasement explicite
 });
@@ -5061,7 +5061,7 @@ test("REV-271 : getAlertRuleConfig expose la version, saveAlertRuleConfig l'envo
   expect(loaded.baseVersion).toBe(5);
   expect(await client.saveAlertRuleConfig("a-71", loaded)).toBe(6);
   expect(ifMatch).toBe('"5"');
-  expect(body).toEqual({ version: 1, kind: "alert", alert });
+  expect(body).toEqual({ schemaVersion: 2, kind: "alert", alert });
 });
 
 test("REV-317 : updateItem envoie baseUpdatedAt en If-Match (hors corps) ; sans lui, `*` (REV-383) ; 412 -> ApiError", async () => {
