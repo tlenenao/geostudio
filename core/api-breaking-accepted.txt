@@ -11,3 +11,9 @@ POST /v1/routing/isochrone endpoint stability level decreased from `stable` to `
 POST /v1/routing/matrix endpoint stability level decreased from `stable` to `alpha`
 POST /v1/routing/route endpoint stability level decreased from `stable` to `alpha`
 POST /v1/routing/service-area endpoint stability level decreased from `stable` to `alpha`
+# Couloir v0.6-I (STD, GEO-01), signalé à la fusion du couloir H : le maximum de `limit` (1000) déjà appliqué est
+# désormais documenté ; `limit` STAC lu en chaîne pour répondre 400 (ETS) au lieu de 422 — CHANGELOG « Breaking ».
+GET /v1/collections/{collection_id}/items for the `query` request parameter `limit`, the max was set to `1000.00`
+GET /v1/stac/collections `query` request parameter `limit` list-of-types was narrowed by removing types `integer`
+GET /v1/stac/collections/{collection_id}/items `query` request parameter `limit` list-of-types was narrowed by removing types `integer`
+GET /v1/stac/search `query` request parameter `limit` list-of-types was narrowed by removing types `integer`
