@@ -3,9 +3,10 @@
 de battement local (OPS-14) : la liveness lit ce fichier, jamais la base ni les autres
 réplicas. Boucle d'événements bloquée = fichier périmé = redémarrage de CE worker.
 
-ponytail: le battement ne voit qu'une boucle d'événements bloquée ; un job synchrone
-bloqué dans son thread ne l'arrête pas. Ce cas reste signalé par la sonde de statut
-`healthcheck_worker_stalled` (healthcheck compose), et repris par app.jobs.recovery.
+ponytail: la liveness ne détecte qu'une boucle asyncio gelée depuis plus de 60 s. Elle ne voit
+ni un job synchrone bloqué dans son thread, ni des créneaux de concurrence tous occupés : ces
+cas restent signalés par la sonde de statut `healthcheck_worker_stalled` (healthcheck compose)
+et repris par app.jobs.recovery.
 
 Usage : python -m scripts.run_worker -c 4 --shutdown-graceful-timeout 270 -q ingestion,etl"""
 
@@ -20,6 +21,8 @@ import time
 from pathlib import Path
 
 from procrastinate.cli import cast_queues
+
+logger = logging.getLogger(__name__)
 
 HEARTBEAT_FILE = Path("/tmp/geostudio-worker.alive")  # noqa: S108 (fichier local au conteneur)
 HEARTBEAT_INTERVAL_S = 10.0
@@ -39,8 +42,20 @@ async def beat(
     path: Path, interval: float = HEARTBEAT_INTERVAL_S, stop: asyncio.Event | None = None
 ) -> None:
     stop = stop or asyncio.Event()
+    failing = False
     while not stop.is_set():
-        path.touch()
+        # Suivi revue t4 : un échec d'écriture ne tue pas le battement en silence ; journalisé
+        # à la première occurrence, puis au retour à la normale (pas à chaque battement).
+        try:
+            path.touch()
+        except OSError:
+            if not failing:
+                logger.exception("battement : %s non écrit, la liveness va échouer", path)
+            failing = True
+        else:
+            if failing:
+                logger.warning("battement : %s de nouveau écrit", path)
+            failing = False
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(stop.wait(), timeout=interval)
 

@@ -42,6 +42,25 @@ def test_beat_touches_the_file_until_stopped(tmp_path):
     assert hb.exists()
 
 
+def test_beat_survives_a_write_failure_and_logs_it_once(tmp_path, caplog):
+    hb = tmp_path / "absent" / "alive"  # répertoire manquant : touch() lève
+
+    async def scenario():
+        stop = asyncio.Event()
+        task = asyncio.create_task(beat(hb, interval=0.01, stop=stop))
+        await asyncio.sleep(0.05)
+        assert not task.done()  # le battement ne meurt pas
+        hb.parent.mkdir()
+        await asyncio.sleep(0.05)
+        stop.set()
+        await task
+
+    asyncio.run(scenario())
+    assert hb.exists()
+    assert sum("non écrit" in r.getMessage() for r in caplog.records) == 1
+    assert sum("de nouveau écrit" in r.getMessage() for r in caplog.records) == 1
+
+
 def test_parse_args_mirrors_the_procrastinate_cli():
     args = parse_args(["-c", "4", "--shutdown-graceful-timeout", "270", "-q", "a,b"])
     assert (args.concurrency, args.shutdown_graceful_timeout, args.queues) == (4, 270.0, ["a", "b"])
