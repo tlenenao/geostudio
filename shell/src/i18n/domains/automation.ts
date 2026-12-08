@@ -582,6 +582,11 @@ export const automation = {
   "deps.suggestIntro": "Ces éléments utilisés ne leur sont pas encore visibles :",
   "deps.suggestApply": "Appliquer ({n})",
   "deps.suggestSkip": "Ignorer",
+  "deps.suggestClose": "Fermer",
+  "deps.suggestHiddenOne":
+    "{n} élément utilisé n'est pas partageable par vous : voir le panneau Dépendances de cet élément.",
+  "deps.suggestHiddenMany":
+    "{n} éléments utilisés ne sont pas partageables par vous : voir le panneau Dépendances de cet élément.",
 } as const;
 
 registerMessages(automation);

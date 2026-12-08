@@ -49,7 +49,7 @@ const EMPTY_APP = {
   layout: { type: "grid", breakpoints: {}, items: [] },
 };
 
-async function mockDependencies(page: Page, initial: object[]) {
+async function mockDependencies(page: Page, initial: object[], skipAll = false) {
   const state = { issues: initial, posted: [] as string[][] };
   await page.route("https://core.test/v1/items/1/dependencies", (r) =>
     r.fulfill({
@@ -74,7 +74,9 @@ async function mockDependencies(page: Page, initial: object[]) {
     const { fixIds } = r.request().postDataJSON() as { fixIds: string[] };
     state.posted.push(fixIds);
     state.issues = [];
-    await r.fulfill({ json: { applied: fixIds, skipped: [] } });
+    await r.fulfill({
+      json: skipAll ? { applied: [], skipped: fixIds } : { applied: fixIds, skipped: [] },
+    });
   });
   return state;
 }
@@ -167,4 +169,30 @@ test("propose le partage des dépendances après l'enregistrement d'un partage",
   await expect(box).toBeChecked();
   await page.getByRole("button", { name: "Appliquer (1)" }).click();
   await expect.poll(() => state.posted).toEqual([["grant:item:m1:group:g1"]]);
+});
+
+test("annonce un correctif ignoré au lieu de fermer le partage en silence", async ({ page }) => {
+  const grant = {
+    ...PUBLISH_MAP,
+    id: "missing_access:item:m1:group:g1",
+    audience: { type: "group", id: "g1", name: "Terrain" },
+    fix: { ...PUBLISH_MAP.fix, id: "grant:item:m1:group:g1" },
+  };
+  await mockDependencies(page, [grant], true);
+  await page.route("https://core.test/v1/items/1/sharing", (r) =>
+    r.request().method() === "PUT"
+      ? r.fulfill({ status: 204, body: "" })
+      : r.fulfill({ json: { public: false, groups: [] } }),
+  );
+  await page.route("https://core.test/v1/groups*", (r) =>
+    r.fulfill({ json: [{ id: "g1", name: "Terrain" }] }),
+  );
+  await page.goto("/items/1?panel=share");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.getByRole("button", { name: "Appliquer (1)" }).click();
+  await expect(page.getByText("1 ignoré (droits ou état changés).")).toBeVisible();
+  await page.getByRole("button", { name: "Fermer" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Pour que ces personnes voient tout" }),
+  ).toHaveCount(0);
 });

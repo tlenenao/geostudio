@@ -538,4 +538,9 @@ export const automationEn: Record<keyof typeof automation, string> = {
   "deps.suggestIntro": "These items in use are not visible to them yet:",
   "deps.suggestApply": "Apply ({n})",
   "deps.suggestSkip": "Skip",
+  "deps.suggestClose": "Close",
+  "deps.suggestHiddenOne":
+    "{n} item in use cannot be shared by you: see the Dependencies panel of this item.",
+  "deps.suggestHiddenMany":
+    "{n} items in use cannot be shared by you: see the Dependencies panel of this item.",
 };

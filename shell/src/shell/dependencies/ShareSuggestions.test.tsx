@@ -146,3 +146,28 @@ it("attend le refetch : un rapport en cache (audience d'avant l'enregistrement) 
   expect(await screen.findByRole("checkbox", { name: /Partager « Carte »/ })).toBeChecked();
   expect(onDone).not.toHaveBeenCalled();
 });
+
+it("annonce les correctifs ignorés au lieu de fermer en silence", async () => {
+  const client = {
+    getDependencies: vi.fn().mockResolvedValue(rep([GRANT])),
+    applyDependencyFixes: vi
+      .fn()
+      .mockResolvedValue({ applied: [], skipped: ["grant:item:m1:group:g1"] }),
+  };
+  const onDone = renderIt(client);
+  await userEvent.click(await screen.findByRole("button", { name: "Appliquer (1)" }));
+  expect(await screen.findByRole("status")).toHaveTextContent(/1 ignoré/);
+  expect(onDone).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "Fermer" }));
+  expect(onDone).toHaveBeenCalled();
+});
+
+it("signale les dépendances non partageables par l'utilisateur", async () => {
+  const LOCKED: DependencyIssue = {
+    ...GRANT,
+    id: "missing_access:item:m2:group:g1",
+    fix: { ...GRANT.fix!, id: "grant:item:m2:group:g1", allowed: false, reason: "share_required" },
+  };
+  renderIt({ getDependencies: vi.fn().mockResolvedValue(rep([GRANT, LOCKED])) });
+  expect(await screen.findByText(/n'est pas partageable par vous/)).toBeVisible();
+});

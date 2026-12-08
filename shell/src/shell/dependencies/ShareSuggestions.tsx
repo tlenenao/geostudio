@@ -4,14 +4,14 @@
 // `grant` autorisés sont proposés ici ; un retrait de référence reste sur la page d'item. Seuls les
 // partages de GROUPE sont pré-cochés : tout élargissement (tenant, anonyme, `broader`) doit être
 // coché délibérément (décision 2026-12-08, spec § 10 Q15, à valider par Tanguy).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApplyDependencyFixes, useDependencies } from "../../api/domains/dependencies.hooks";
 import { Button } from "../../ui/kit/Button";
 import { Checkbox } from "../../ui/kit/Checkbox";
 import { LoadingState } from "../../ui/kit/LoadingState";
-import { t } from "../../i18n";
-import type { DependencyIssue } from "../../api/types";
-import { fixLabel, titleIndex } from "./issueText";
+import { plural, t } from "../../i18n";
+import type { DependencyFixResult, DependencyIssue } from "../../api/types";
+import { fixLabel, resultText, titleIndex } from "./issueText";
 import "../../i18n/domains/automation";
 
 /** Pré-coché : partage en lecture à un groupe nommé, sans effet `broader`. */
@@ -28,27 +28,36 @@ export function ShareSuggestions({ itemId, onDone }: { itemId: string; onDone: (
       ready && q.data ? q.data.issues.filter((i) => i.fix?.kind === "grant" && i.fix.allowed) : [],
     [ready, q.data],
   );
+  // Rapports de partage que l'utilisateur ne peut pas corriger lui-même : à signaler, pas à taire.
+  const hidden =
+    ready && q.data
+      ? q.data.issues.filter(
+          (i) => i.code === "missing_access" && !(i.fix?.kind === "grant" && i.fix.allowed),
+        ).length
+      : 0;
+  const [result, setResult] = useState<DependencyFixResult | null>(null);
   // Cases dont l'utilisateur a inversé l'état par défaut (checkedByDefault).
   const [toggled, setToggled] = useState<Set<string>>(new Set());
   const isChecked = (i: DependencyIssue) => checkedByDefault(i) !== toggled.has(i.id);
   // onDone n'est pas forcément stable : ne l'appeler qu'une fois.
   const done = useRef(false);
-  const finish = () => {
+  const finish = useCallback(() => {
     if (done.current) return;
     done.current = true;
     onDone();
-  };
+  }, [onDone]);
   useEffect(() => {
-    if (q.isError || (ready && offers.length === 0)) finish();
-  });
-  if (!ready || offers.length === 0) return <LoadingState label={t("deps.loading")} />;
-  const titles = titleIndex(q.data);
+    if (!result && (q.isError || (ready && offers.length === 0))) finish();
+  }, [result, q.isError, ready, offers.length, finish]);
+  if (!result && (!ready || offers.length === 0)) return <LoadingState label={t("deps.loading")} />;
+  const titles = q.data ? titleIndex(q.data) : new Map<string, string>();
   const chosen = offers.filter(isChecked);
 
   async function submit() {
     try {
-      await apply.mutateAsync(chosen.map((i) => i.fix!.id));
-      finish();
+      const r = await apply.mutateAsync(chosen.map((i) => i.fix!.id));
+      if (r.skipped.length > 0) setResult(r);
+      else finish();
     } catch {
       /* surfaced via apply.isError */
     }
@@ -84,6 +93,14 @@ export function ShareSuggestions({ itemId, onDone }: { itemId: string; onDone: (
           </li>
         ))}
       </ul>
+      {hidden > 0 && (
+        <p className="text-xs text-ink-2">
+          {t(plural(hidden, "deps.suggestHiddenOne", "deps.suggestHiddenMany"), { n: hidden })}
+        </p>
+      )}
+      <p role="status" className="text-xs text-ink-2">
+        {result ? resultText(result) : ""}
+      </p>
       {apply.isError && (
         <p role="alert" className="text-sm text-danger">
           {t("deps.applyFailed")}
@@ -91,7 +108,7 @@ export function ShareSuggestions({ itemId, onDone }: { itemId: string; onDone: (
       )}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" size="sm" onClick={finish}>
-          {t("deps.suggestSkip")}
+          {result ? t("deps.suggestClose") : t("deps.suggestSkip")}
         </Button>
         <Button
           type="button"
