@@ -13,6 +13,14 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 
 ### Added
 
+- **Item dependency analysis** (DEPS, D13b): `GET /v1/items/{id}/dependencies` (read-only analysis, depth
+  <= 5: dependencies, dependents, access gaps per audience, unavailable references) and
+  `POST /v1/items/{id}/dependencies/fixes` (<= 100 fixes: share a dependency as `viewer`, remove a dead
+  map-layer / `mapItemId` reference; never removes a share), MCP tools `get_item_dependencies` and
+  `fix_item_dependencies` (widening fixes skipped unless `allowBroader: true`), dependencies panel and
+  keyboard-navigable graph on the item page, share suggestions after saving a share. No migration.
+- **Anonymous read leaks closed** (DEPS): a map with `is_public` set but not published, a raster, a terrain3d,
+  a tileset3d and a map icon were readable by anonymous visitors.
 - **Sample datasets and templates with data** (UX, migration 0250): `GET /v1/samples`,
   `POST /v1/samples/{id}/load` (three fictitious datasets, loaded once per user) and five featured
   templates with data (`POST /v1/templates/{id}/instances`).
