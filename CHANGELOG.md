@@ -19,8 +19,6 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
   map-layer / `mapItemId` reference; never removes a share), MCP tools `get_item_dependencies` and
   `fix_item_dependencies` (widening fixes skipped unless `allowBroader: true`), dependencies panel and
   keyboard-navigable graph on the item page, share suggestions after saving a share. No migration.
-- **Anonymous read leaks closed** (DEPS): a map with `is_public` set but not published, a raster, a terrain3d,
-  a tileset3d and a map icon were readable by anonymous visitors.
 - **Sample datasets and templates with data** (UX, migration 0250): `GET /v1/samples`,
   `POST /v1/samples/{id}/load` (three fictitious datasets, loaded once per user) and five featured
   templates with data (`POST /v1/templates/{id}/instances`).
@@ -76,7 +74,7 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 
 ### Breaking changes
 
-- **`POST /v1/items/{id}/sharing/propagate` removed** (DEPS, D13b), with the "Also share the maps and data
+- **`POST /v1/items/{id}/sharing/propagate` removed** (DEPS, D13b; never part of a tagged release), with the "Also share the maps and data
   it uses" checkbox and the unshared-source warning of the sharing form. Use
   `GET /v1/items/{id}/dependencies` then `POST /v1/items/{id}/dependencies/fixes`: after saving a share,
   the form now suggests sharing the dependencies the new audience cannot read (group shares pre-checked,
@@ -337,6 +335,8 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 
 ### Security
 
+- **Anonymous read leaks closed** (DEPS): a map with `is_public` set but not published, a raster, a terrain3d,
+  a tileset3d and a map icon were readable by anonymous visitors.
 - Revoked the test `age` key whose private part is readable in the public git history
   (`backup.sh` refuses its recipient; see `SECURITY.md`). gitleaks now scans the full history.
 - Removed Martin (connected as table owner: bypassed row-level security and field masking).
