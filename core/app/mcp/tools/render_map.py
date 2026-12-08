@@ -16,7 +16,11 @@ from fastapi import HTTPException
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.fastmcp import Context, FastMCP, Image
 
-from app.collections.introspection import hide_sensitive_columns
+from app.collections.introspection import (
+    TableNotFound,
+    UnsupportedTable,
+    hide_sensitive_columns,
+)
 from app.collections.introspection_pg import introspect_table
 from app.collections.routes import get_collection_for_read
 from app.collections.sensitive import may_read_sensitive
@@ -31,18 +35,8 @@ from app.mcp.tools.identity import (
     rest_budget,
     user_geo_limits,
 )
-from app.ows import render
 from app.ows.routes import _OwsError
-from app.ows.wms_routes import (
-    _RENDER_SLOTS,
-    _RENDER_WAIT_S,
-    EDGE_BUFFER_PX,
-    MAX_FEATURES_PER_LAYER,
-    MAX_FEATURES_PER_REQUEST,
-    MAX_LAYERS,
-    _query_bbox,
-    _read,
-)
+from app.ows.wms_routes import MAX_LAYERS, render_layers
 from app.styles.model import kind_of_geometry_type, style_from_symbology
 
 MIN_DIM, MAX_DIM = 64, 1600  # PNG borné (≤ 1600² px) pour un contenu image MCP
@@ -76,14 +70,10 @@ def register(server: FastMCP, session_factory) -> None:
         with request_scoped_session(session_factory) as session:
             user = resolve_actor(session, get_access_token())
             consume_budget("ogc-read", user)
-            if not _RENDER_SLOTS.acquire(timeout=_RENDER_WAIT_S):
-                raise McpToolError(503, "server busy")
             try:
                 return _render(session, user, itemId, width, height)
             except _OwsError as exc:
                 raise McpToolError(exc.status, exc.message) from None
-            finally:
-                _RENDER_SLOTS.release()
 
 
 def _render(session, user, item_id: str, width: int, height: int) -> list:
@@ -93,17 +83,15 @@ def _render(session, user, item_id: str, width: int, height: int) -> list:
         raise McpToolError(422, "not a map item")
     mapcfg = cfg.config.map
     bbox = view_bbox_3857(mapcfg.view.center, mapcfg.view.zoom, width, height)
-    qbox = _query_bbox(bbox, 3857, width, height, EDGE_BUFFER_PX)
-    canvas = render.new_canvas(bbox, width, height)
     rls = functools.partial(rls_scope, geo_limits=user_geo_limits(session, user))
     skipped: list[dict] = []
-    truncated: list[str] = []
-    budget, drawn = MAX_FEATURES_PER_REQUEST, 0
+    ctxs: list[tuple] = []
+    ids: list[str] = []
     for layer in (ly for ly in mapcfg.layers if ly.visible):
         if not layer.collectionId:
             skipped.append({"id": layer.id, "reason": "unsupported"})
             continue
-        if drawn >= MAX_LAYERS or budget <= 0:
+        if len(ctxs) >= MAX_LAYERS:
             skipped.append({"id": layer.id, "reason": "limit"})
             continue
         try:
@@ -111,30 +99,26 @@ def _render(session, user, item_id: str, width: int, height: int) -> list:
         except HTTPException:
             skipped.append({"id": layer.id, "reason": "unavailable"})
             continue
-        info = introspect_table(session, col.table_name)
+        try:
+            info = introspect_table(session, col.table_name)
+        except (TableNotFound, UnsupportedTable):  # table disparue ou illisible : pas l'image
+            skipped.append({"id": layer.id, "reason": "unsupported"})
+            continue
         if info.geometry_column is None:
             skipped.append({"id": layer.id, "reason": "unsupported"})
             continue
         masked = not may_read_sensitive(session, user, col)
         if masked:
             info = hide_sensitive_columns(info, col.sensitive_fields)
-        feats, more = _read(
-            session,
-            rls,
-            features_repository,
-            col,
-            info,
-            masked,
-            bbox=qbox,
-            srid=3857,
-            out_srid=3857,
-            limit=min(MAX_FEATURES_PER_LAYER, budget),
-        )
-        drawn += 1
-        budget -= len(feats)
-        if more:
-            truncated.append(layer.id)
         kind = layer.geometryKind or kind_of_geometry_type(col.geometry_type)
-        render.draw_features(canvas, feats, style_from_symbology(layer.symbology, kind))
-    png = render.to_png(canvas, _WHITE)
-    return [Image(data=png, format="png"), {"skippedLayers": skipped, "truncatedLayers": truncated}]
+        ctxs.append((col, info, masked, style_from_symbology(layer.symbology, kind)))
+        ids.append(layer.id)
+    png, truncated, unread = render_layers(
+        session, rls, features_repository, ctxs, bbox=bbox, srid=3857, size=(width, height),
+        bg=_WHITE,
+    )  # fmt: skip
+    skipped += [{"id": ids[i], "reason": "limit"} for i in unread]
+    return [
+        Image(data=png, format="png"),
+        {"skippedLayers": skipped, "truncatedLayers": [ids[i] for i in truncated]},
+    ]

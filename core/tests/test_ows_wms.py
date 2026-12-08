@@ -449,7 +449,8 @@ def test_tile_p95_under_300ms_on_nominal_layer(core_db, pg_engine, monkeypatch):
 
 
 def test_render_slots_exhausted_is_503(env, monkeypatch):
-    # AUD-155 : rendu PIL borné en concurrence (GetMap et WMTS partagent _render).
+    # AUD-155 : rendu PIL borné en concurrence (GetMap, WMTS et render_map partagent
+    # render_layers). Couche réelle : la résolution des droits précède le créneau (404 d'abord).
     import threading
 
     from app.ows import wms_routes
@@ -458,13 +459,14 @@ def test_render_slots_exhausted_is_503(env, monkeypatch):
     monkeypatch.setattr(wms_routes, "_RENDER_WAIT_S", 0.01)
     wms_routes._RENDER_SLOTS.acquire()
     c = env[0]
+    _enable(c)
     r = c.get(
         "/v1/ows/wms",
         params={
             "service": "WMS",
             "version": "1.3.0",
             "request": "GetMap",
-            "layers": "x",
+            "layers": "demo_ows",
             "crs": "EPSG:3857",
             "bbox": "0,0,1,1",
             "width": "10",

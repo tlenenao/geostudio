@@ -198,50 +198,55 @@ def _render(
     session, rls, repo, introspect, masked_dep, user, guest, *, layers, styles, bbox, srid, size, bg
 ):
     """Rend `layers` (déjà validés en nombre) dans une image `size` couvrant `bbox`."""
-    if not _RENDER_SLOTS.acquire(timeout=_RENDER_WAIT_S):
-        raise _err("NoApplicableCode", "server busy", 503)
-    try:
-        return _render_locked(
-            session, rls, repo, introspect, masked_dep, user, guest,
-            layers=layers, styles=styles, bbox=bbox, srid=srid, size=size, bg=bg,
-        )  # fmt: skip
-    finally:
-        _RENDER_SLOTS.release()
-
-
-def _render_locked(
-    session, rls, repo, introspect, masked_dep, user, guest, *, layers, styles, bbox, srid, size, bg
-):
-    w, h = size
-    canvas = render.new_canvas(bbox, w, h)
-    qbox = _query_bbox(bbox, srid, w, h, EDGE_BUFFER_PX)
-    budget, truncated = MAX_FEATURES_PER_REQUEST, False
-    # Résolution des styles et des droits AVANT d'entrer dans la portée RLS (une erreur de
-    # couche/style ne doit pas coûter une requête de lecture).
+    # Résolution des styles et des droits AVANT toute lecture (une erreur de couche/style ne
+    # doit pas coûter une requête de lecture).
     ctxs = []
     for i, name in enumerate(layers):
         col, info, masked = _layer_ctx(session, user, guest, introspect, masked_dep, name, "LAYERS")
         ctxs.append((col, info, masked, _resolve_style(session, user, col, styles[i])))
-    for col, info, masked, style in ctxs:
-        if budget <= 0:
-            truncated = True
-            break
-        feats, more = _read(
-            session,
-            rls,
-            repo,
-            col,
-            info,
-            masked,
-            bbox=qbox,
-            srid=srid,
-            out_srid=srid,
-            limit=min(MAX_FEATURES_PER_LAYER, budget),
-        )
-        budget -= len(feats)
-        truncated = truncated or more
-        render.draw_features(canvas, feats, style)
-    return render.to_png(canvas, bg), truncated
+    body, truncated, unread = render_layers(
+        session, rls, repo, ctxs, bbox=bbox, srid=srid, size=size, bg=bg
+    )
+    return body, bool(truncated or unread)
+
+
+def render_layers(session, rls, repo, layers, *, bbox, srid, size, bg):
+    """Rendu PNG partagé par GetMap/WMTS et l'outil MCP `render_map` (GEO-16) : créneau de
+    rendu, lecture sous RLS (`_read` : limites géographiques, masquage, `statement_timeout`),
+    plafonds d'entités. `layers` = [(col, info, masked, style)] déjà autorisés par l'appelant
+    (au plus MAX_LAYERS). Rend (png, indices tronqués, indices non lus faute de budget)."""
+    if not _RENDER_SLOTS.acquire(timeout=_RENDER_WAIT_S):
+        raise _err("NoApplicableCode", "server busy", 503)
+    try:
+        w, h = size
+        canvas = render.new_canvas(bbox, w, h)
+        qbox = _query_bbox(bbox, srid, w, h, EDGE_BUFFER_PX)
+        budget = MAX_FEATURES_PER_REQUEST
+        truncated: list[int] = []
+        unread: list[int] = []
+        for i, (col, info, masked, style) in enumerate(layers):
+            if budget <= 0:
+                unread.append(i)
+                continue
+            feats, more = _read(
+                session,
+                rls,
+                repo,
+                col,
+                info,
+                masked,
+                bbox=qbox,
+                srid=srid,
+                out_srid=srid,
+                limit=min(MAX_FEATURES_PER_LAYER, budget),
+            )
+            budget -= len(feats)
+            if more:
+                truncated.append(i)
+            render.draw_features(canvas, feats, style)
+        return render.to_png(canvas, bg), truncated, unread
+    finally:
+        _RENDER_SLOTS.release()
 
 
 # --- WMS ---------------------------------------------------------------------

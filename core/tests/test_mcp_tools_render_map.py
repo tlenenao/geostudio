@@ -173,3 +173,31 @@ def test_render_map_matches_wms_getmap_with_the_map_style(app_client):  # noqa: 
     wms_pixels = list(Image.open(BytesIO(rest.content)).convert("RGB").get_flattened_data())
     assert _pixels(mcp["content"][0]) == wms_pixels
     assert any(p != (255, 255, 255) for p in wms_pixels)
+
+
+@pytest.mark.postgis
+def test_render_map_skips_a_layer_whose_table_is_gone(app_client, monkeypatch):  # noqa: F811
+    """Suivi revue t11 : une table disparue ne fait pas échouer toute l'image."""
+    from app.collections.introspection import TableNotFound
+    from app.mcp.tools import render_map as module
+
+    real = module.introspect_table
+    calls = []
+
+    def first_table_gone(session, table):
+        calls.append(table)
+        if len(calls) == 1:
+            raise TableNotFound(table)
+        return real(session, table)
+
+    monkeypatch.setattr(module, "introspect_table", first_table_gone)
+    with app_client:
+        cid = _register_incidents_collection(app_client)
+        item_id = _make_map(app_client, [_layer("gone", cid), _layer("ok", cid)])
+        result = call_tool_raw(
+            app_client, "render_map", {"itemId": item_id, "width": 256, "height": 256}
+        )
+    assert not result.get("isError"), result
+    assert any(p != (255, 255, 255) for p in _pixels(result["content"][0]))
+    meta = json.loads(result["content"][1]["text"])
+    assert meta["skippedLayers"] == [{"id": "gone", "reason": "unsupported"}]
