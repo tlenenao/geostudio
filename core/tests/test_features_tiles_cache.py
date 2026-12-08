@@ -113,7 +113,7 @@ def test_version_is_read_before_the_tile_sql_and_a_hit_runs_no_tile_sql(core_db,
         def execute(self, statement, params=None):
             self.calls.append((str(statement), params))
             if "collection_tile_versions" in str(statement):
-                return SimpleNamespace(scalar=lambda: 7)  # somme, puis époque (même valeur)
+                return SimpleNamespace(one=lambda: (7, 0))  # (somme du journal, époque)
             return SimpleNamespace(first=lambda: (b"\x1a\x02", 1), scalar=lambda: 0)
 
     @contextmanager
