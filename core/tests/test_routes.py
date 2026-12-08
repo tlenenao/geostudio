@@ -741,3 +741,18 @@ def test_get_config_by_item_with_mode_runtime_increments_counter(client, monkeyp
     response = client.get(f"/v1/configs/by-item/{item_id}", params={"mode": "runtime"})
     assert response.status_code == 200
     mock_counter.add.assert_called_once_with(1)
+
+
+def test_legacy_document_is_upgraded_on_write_and_newer_one_refused(client):
+    # GEO-04 : la clé `version` de la 0.2 est migrée, une schemaVersion future refusée (422).
+    legacy = {"title": "Legacy", "config": {"version": 1, **_config_body()}}
+    response = client.post("/v1/configs", json=legacy)
+    assert response.status_code == 201, response.text
+    config = response.json()["config"]
+    assert config["schemaVersion"] == 2
+    assert "version" not in config
+
+    newer = {"title": "Futur", "config": {"schemaVersion": 3, **_config_body()}}
+    response = client.post("/v1/configs", json=newer)
+    assert response.status_code == 422
+    assert "newer than the supported" in response.text

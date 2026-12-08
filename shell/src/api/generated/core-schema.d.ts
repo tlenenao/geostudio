@@ -4889,6 +4889,12 @@ export interface components {
             pipeline?: components["schemas"]["PipelinePayload"] | null;
             printLayout?: components["schemas"]["PrintLayout"] | null;
             report?: components["schemas"]["ReportSchedulePayload"] | null;
+            /**
+             * Schemaversion
+             * @description Version du schéma du document. Absente = 1 (forme 0.2), migrée par le cœur.
+             * @default 2
+             */
+            schemaVersion: number;
             terrain3d?: components["schemas"]["Terrain3DPayload"] | null;
             /** Theme */
             theme?: {
@@ -4899,9 +4905,9 @@ export interface components {
             variables?: components["schemas"]["Variable"][];
             /**
              * Version
-             * @default 1
+             * @deprecated
              */
-            version: number;
+            version?: number;
         };
         /** ButtonWidgetProps */
         ButtonWidgetProps: {

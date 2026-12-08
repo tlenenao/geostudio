@@ -8,6 +8,7 @@ from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
 
 from app.configs.bbox import recompute_item_bbox
+from app.configs.document_migrations import upgrade_document
 from app.configs.models import Config, ConfigRevision
 from app.configs.schemas import BuilderConfig
 from app.items.models import Item
@@ -358,7 +359,11 @@ def rollback_config(
         return None
     new_version = record.current_version + 1
     revision = ConfigRevision(
-        tenant_id=tenant_id, config_id=config_id, version=new_version, data=source.data
+        tenant_id=tenant_id,
+        config_id=config_id,
+        version=new_version,
+        # GEO-04 : la révision N+1 est écrite au format courant, jamais en copie brute 0.2.
+        data=upgrade_document(source.data),
     )
     record.current_version = new_version
     session.add(revision)
