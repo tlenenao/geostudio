@@ -113,3 +113,26 @@ def test_route_converts_a_valid_sld(client):
     )
     assert r.status_code == 200
     assert r.json()["paint"]["fill-opacity"] == 0.5
+
+
+def test_nested_rules_are_ignored_to_bound_cost():
+    """Suivi revue t5 : seules les Rule de premier niveau sous FeatureTypeStyle sont lues ;
+    des Rule imbriquées feraient relire chaque sous-arbre par chaque règle (quadratique)."""
+    nested = (
+        "".join(
+            f"<Rule><Filter><PropertyIsEqualTo><PropertyName>x</PropertyName><Literal>{i}</Literal>"
+            f'</PropertyIsEqualTo></Filter><PolygonSymbolizer><Fill><CssParameter name="fill">#{i:06d}'
+            "</CssParameter></Fill></PolygonSymbolizer>"
+            for i in range(300)
+        )
+        + "</Rule>" * 300
+    )
+    xml = (
+        '<StyledLayerDescriptor xmlns="http://www.opengis.net/sld"><NamedLayer><UserStyle>'
+        '<FeatureTypeStyle><Rule><PolygonSymbolizer><Fill><CssParameter name="fill">#111111'
+        f"</CssParameter></Fill></PolygonSymbolizer>{nested}</Rule></FeatureTypeStyle>"
+        "</UserStyle></NamedLayer></StyledLayerDescriptor>"
+    )
+    paint, skipped = sld_to_paint(xml, "polygon")
+    assert paint["fill-color"] == "#111111"
+    assert skipped == []

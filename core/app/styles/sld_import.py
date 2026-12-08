@@ -98,7 +98,11 @@ def sld_to_paint(
         root = ET.fromstring(xml)
     except (ET.ParseError, DefusedXmlException) as exc:
         raise SldImportError(f"SLD illisible : {exc}") from exc
-    rules = _find_all(root, "Rule")[:MAX_RULES]
+    # Règles de premier niveau seulement : des Rule imbriquées (hors schéma) feraient relire
+    # chaque sous-arbre par chaque règle (coût quadratique) ; les sous-arbres restent disjoints.
+    rules = [
+        r for fts in _find_all(root, "FeatureTypeStyle") for r in fts if _local(r.tag) == "Rule"
+    ][:MAX_RULES]
     skipped: list[str] = []
     parsed: list[tuple[tuple, dict[str, Any]]] = []
     for i, rule in enumerate(rules):
