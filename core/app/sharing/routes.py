@@ -47,7 +47,7 @@ def _is_group_admin(session: Session, user: User) -> bool:
     return has_privilege(session, user, Privilege.ADMIN_USERS_MANAGE.value)
 
 
-def _group_read(group, *, user: User, as_admin: bool) -> GroupRead:
+def _group_read(group: Group, *, user: User, as_admin: bool) -> GroupRead:
     return GroupRead(
         id=group.id,
         name=group.name,
@@ -135,7 +135,7 @@ def add_member(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-def _managed_group(session: Session, user: User, group_id: str):
+def _managed_group(session: Session, user: User, group_id: str) -> Group:
     group = repo.get_managed_group(
         session,
         tenant_id=user.tenant_id,

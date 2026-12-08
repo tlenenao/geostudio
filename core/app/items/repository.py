@@ -1,11 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 import uuid
 from collections import Counter
+from collections.abc import Callable
+from typing import Any
 
 from opentelemetry import metrics
 from sqlalchemy import and_, case, cast, func, or_, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session, defer
+from sqlalchemy.sql import ColumnElement, Select
 
 from app.items.models import Item
 from app.items.schemas import (
@@ -20,6 +23,7 @@ from app.items.schemas import (
 from app.items.slug import InvalidSlugError, SlugCollisionError, is_valid_slug, slugify
 from app.jobs.enqueue import enqueue_after_commit
 from app.outbox.emit import emit
+from app.outbox.models import OutboundWebhook
 from app.quotas.service import check_quota_or_raise
 from app.roles.kind_registry import privilege_for_kind
 from app.roles.privileges import Privilege
@@ -163,7 +167,11 @@ def _to_read(
         categories=item.categories or [],
         bbox=(
             [item.bbox_min_x, item.bbox_min_y, item.bbox_max_x, item.bbox_max_y]
+            # Les 4 colonnes sont écrites ensemble (app.configs.bbox) : toutes ou aucune.
             if item.bbox_min_x is not None
+            and item.bbox_min_y is not None
+            and item.bbox_max_x is not None
+            and item.bbox_max_y is not None
             else None
         ),
         permissions=permissions,
@@ -257,11 +265,13 @@ def get_item(
     return _to_read(item, owner_username, permissions)
 
 
-def _readers_of(session: Session, tenant_id: str, item_id: str):
+def _readers_of(
+    session: Session, tenant_id: str, item_id: str
+) -> Callable[[OutboundWebhook], bool]:
     """P5 : webhooks dont le créateur peut lire l'item. Paresseux : aucune requête sans
     webhook abonné."""
 
-    def check(hook) -> bool:
+    def check(hook: OutboundWebhook) -> bool:
         facts = get_access_facts(session, tenant_id=tenant_id, item_id=item_id)
         return creator_can_read(session, facts)(hook)
 
@@ -323,7 +333,7 @@ def get_access_facts_by_ids(
     }
 
 
-_SORT_CLAUSES = {
+_SORT_CLAUSES: dict[str, ColumnElement[Any]] = {
     "date_desc": Item.created_at.desc(),
     "date_asc": Item.created_at.asc(),
     "updated_desc": Item.updated_at.desc(),
@@ -362,7 +372,7 @@ def _visible_items_base_query(
     current_user_id: str,
     scope: str,
     resource_type: str | tuple[str, ...] | None,
-):
+) -> Select[tuple[Item, str]]:
     """Requête de base (Item, owner_username) filtrée tenant+type+scope/can() —
     partagée par `list_items` et `get_facets` (spec §1.1 : mêmes filtres
     d'entrée sauf pagination). N'inclut PAS `q`/`owner`/`keywords`/tri :
@@ -412,7 +422,9 @@ def _visible_items_base_query(
     return query
 
 
-def _apply_status(query, *, scope: str, status: str | None):
+def _apply_status(
+    query: Select[tuple[Item, str]], *, scope: str, status: str | None
+) -> Select[tuple[Item, str]]:
     """ARC-05 : filtre `status` ; le catalogue public (scope=public) exclut les
     items dépréciés sauf demande explicite `status=deprecated`."""
     if status:
@@ -427,7 +439,7 @@ def _apply_status(query, *, scope: str, status: str | None):
 MAX_PAGE_SIZE = 200
 
 
-def _bbox_clause(bbox: tuple[float, float, float, float]):
+def _bbox_clause(bbox: tuple[float, float, float, float]) -> ColumnElement[bool]:
     """Intersection de rectangles sur les 4 colonnes persistées (spec §2.4, REV-364 a :
     ouest > est = rectangle à cheval sur l'antiméridien). Un item sans bbox est exclu."""
     minx, miny, maxx, maxy = bbox
@@ -612,7 +624,7 @@ def get_facets(
         KeywordFacet(keyword=keyword, count=count)
         for keyword, count in keyword_counts.most_common(_MAX_FACET_KEYWORDS)
     ]
-    statuses = [StatusFacet(status=st, count=n) for st, n in status_counts.most_common()]  # type: ignore[arg-type]
+    statuses = [StatusFacet(status=st, count=n) for st, n in status_counts.most_common()]
     return ItemFacets(owners=owners, keywords=keywords, statuses=statuses)
 
 

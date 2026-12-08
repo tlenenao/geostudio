@@ -35,7 +35,7 @@ class Item(Base):
     )  # "app" | "dashboard" | "map"
     title: Mapped[str] = mapped_column(String, nullable=False)
     abstract: Mapped[str] = mapped_column(String, default="", server_default="")
-    keywords: Mapped[list] = mapped_column(JSON, default=list)
+    keywords: Mapped[list[str]] = mapped_column(JSON, default=list)
     slug: Mapped[str | None] = mapped_column(String, nullable=True)
     embedding: Mapped[list[float] | None] = mapped_column(Vector(1536), nullable=True)
     thumbnail_key: Mapped[str | None] = mapped_column(String, nullable=True)
@@ -46,7 +46,7 @@ class Item(Base):
     content_status: Mapped[str] = mapped_column(
         String, default="none", server_default="none", nullable=False
     )
-    categories: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
+    categories: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
     # Métadonnées ouvertes (chantier 4.9, sous-ensemble réduit à license+
     # language — cf. spec §1.2). Même convention str/default="" que
     # Collection.

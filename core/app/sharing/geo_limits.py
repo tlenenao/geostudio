@@ -17,6 +17,7 @@ import uuid
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from typing import Any, Protocol
 
 from shapely.geometry import shape
 from sqlalchemy import delete, select, text
@@ -35,7 +36,25 @@ TARGET_TYPES = ("role", "group")
 MAX_VERTICES = 5_000  # borne de coût de la policy (spec §8)
 
 # table_name -> géométries GeoJSON applicables ; liste vide = ne voit rien.
-GeoLimits = Mapping[str, list[dict]]
+GeoLimits = Mapping[str, list[dict[str, Any]]]
+
+
+class _Column(Protocol):
+    @property
+    def name(self) -> str: ...
+
+
+class _GeoTable(Protocol):
+    """Ce que `geo_source` lit d'un `TableInfo` (app.collections, couche supérieure)."""
+
+    @property
+    def table_name(self) -> str: ...
+    @property
+    def geometry_column(self) -> str | None: ...
+    @property
+    def srid(self) -> int | None: ...
+    @property
+    def columns(self) -> Sequence[_Column]: ...
 
 
 class InvalidGeoLimit(ValueError):
@@ -57,7 +76,7 @@ class GeoLimitStraddling(ApiError):
     """Modification de la géométrie d'une entité à cheval sur la limite : refusée
     (la version découpée écraserait la partie cachée)."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             403,
             ErrorCode.GEO_LIMIT_STRADDLING,
@@ -66,13 +85,13 @@ class GeoLimitStraddling(ApiError):
         )
 
 
-def _vertex_count(geom) -> int:
+def _vertex_count(geom: Any) -> int:
     from shapely import get_num_coordinates
 
     return int(get_num_coordinates(geom))
 
 
-def validate_limit_geometry(geometry: object) -> dict:
+def validate_limit_geometry(geometry: object) -> dict[str, Any]:
     """GeoJSON Polygon/MultiPolygon WGS84, non vide, valide, borné. Renvoie la
     géométrie normalisée (dict JSON) ; lève InvalidGeoLimit sinon."""
     if not isinstance(geometry, dict) or geometry.get("type") not in ("Polygon", "MultiPolygon"):
@@ -93,13 +112,14 @@ def validate_limit_geometry(geometry: object) -> dict:
     return {"type": geometry["type"], "coordinates": geometry["coordinates"]}
 
 
-def _as_dict(value) -> dict:
-    return json.loads(value) if isinstance(value, str) else value
+def _as_dict(value: Any) -> dict[str, Any]:
+    out: dict[str, Any] = json.loads(value) if isinstance(value, str) else value
+    return out
 
 
 def resolve_geo_limits(
     session: Session, *, tenant_id: str | None, user_id: str | None
-) -> dict[str, list[dict]]:
+) -> dict[str, list[dict[str, Any]]]:
     """Limites effectives par table. `user_id` None = anonyme : toute collection
     portant au moins une entrée (tous tenants) devient invisible (liste vide) —
     sans cela un utilisateur limité n'aurait qu'à se déconnecter pour lire une
@@ -121,7 +141,12 @@ def resolve_geo_limits(
     )
     # Exemption administrateur (v2) : porter admin.collections.manage = jamais limité.
     # Le propriétaire de la collection, lui, reste limité.
-    role = get_role(session, tenant_id=tenant_id, role_id=role_id) if role_id else None
+    # tenant_id None : aucun rôle ne peut correspondre (roles.tenant_id NOT NULL).
+    role = (
+        get_role(session, tenant_id=tenant_id, role_id=role_id)
+        if role_id and tenant_id is not None
+        else None
+    )
     if role is not None and Privilege.ADMIN_COLLECTIONS_MANAGE.value in role.privileges:
         return {}
     principals = [("group", gid) for gid in group_ids]
@@ -129,7 +154,7 @@ def resolve_geo_limits(
         principals.append(("role", role_id))
     if not principals:
         return {}
-    limits: dict[str, list[dict]] = {}
+    limits: dict[str, list[dict[str, Any]]] = {}
     rows = session.execute(
         text(
             "SELECT c.table_name, g.target_type, g.target_id, g.geometry "
@@ -205,7 +230,7 @@ def clip_sql(geom: str, lim: str) -> str:
 @contextmanager
 def geo_source(
     session: Session,
-    info,
+    info: _GeoTable,
     *,
     columns: Sequence[str] | None = None,
     quote: Callable[[str], str] | None = None,
@@ -259,7 +284,9 @@ def refuse_if_collection_has_limits(
 # --- CRUD (routes d'administration) -----------------------------------------
 
 
-def list_limits(session: Session, *, tenant_id: str, collection_id: str):
+def list_limits(
+    session: Session, *, tenant_id: str, collection_id: str
+) -> list[CollectionGeoLimit]:
     return list(
         session.execute(
             select(CollectionGeoLimit)
@@ -292,7 +319,7 @@ def upsert_limit(
     collection_id: str,
     target_type: str,
     target_id: str,
-    geometry: dict,
+    geometry: dict[str, Any],
     actor_id: str,
 ) -> CollectionGeoLimit:
     row = get_limit(
@@ -331,4 +358,5 @@ def delete_limit(
             CollectionGeoLimit.target_id == target_id,
         )
     )
-    return result.rowcount == 1
+    # DML : execute() renvoie un CursorResult, que le type Result[Any] ne dit pas.
+    return bool(result.rowcount == 1)  # type: ignore[attr-defined]

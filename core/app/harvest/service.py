@@ -122,13 +122,13 @@ def harvest_source(
         # non) ; cela expire l'objet `source`, on le recharge donc avant de
         # le modifier.
         session.rollback()
-        source = harvest_repo.get_source(session, tenant_id=tenant_id, source_id=source_id)
-        if source is None:
+        reloaded = harvest_repo.get_source(session, tenant_id=tenant_id, source_id=source_id)
+        if reloaded is None:
             return
-        source.last_run_at = utcnow()
-        source.last_status = "error"
-        source.consecutive_failures = (source.consecutive_failures or 0) + 1
-        source.last_error = str(exc)[:500]
+        reloaded.last_run_at = utcnow()
+        reloaded.last_status = "error"
+        reloaded.consecutive_failures = (reloaded.consecutive_failures or 0) + 1
+        reloaded.last_error = str(exc)[:500]
         session.flush()
         return
 

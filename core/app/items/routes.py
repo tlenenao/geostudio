@@ -239,7 +239,7 @@ def set_sharing(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-def _require_share_access(session: Session, *, item_id: str, user: User):
+def _require_share_access(session: Session, *, item_id: str, user: User) -> None:
     """Même garde que set_sharing_service (get_sharing_service.py) : lisible
     (404 sinon) ET partageable (403 sinon) — un lien de partage est une
     forme de partage, il suit exactement la même autorisation que le

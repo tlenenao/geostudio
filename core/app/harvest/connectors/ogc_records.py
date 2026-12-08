@@ -98,7 +98,7 @@ def _collect_collection(
     client, root_url: str, collection_id: str, records: list[HarvestedRecord]
 ) -> None:
     initial_items_url = f"{root_url}/collections/{collection_id}/items?limit=100"
-    page_url = initial_items_url
+    page_url: str | None = initial_items_url
     pages = 0
     while page_url is not None:
         pages += 1

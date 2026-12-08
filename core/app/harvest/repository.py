@@ -330,6 +330,8 @@ _BACKOFF_CAP = timedelta(hours=24)
 
 def _effective_interval(source: HarvestSource) -> timedelta:
     """REV-276d : intervalle × 2^échecs consécutifs, plafonné à max(intervalle, 24 h)."""
+    # Invariant : list_due_sources ne retient que interval_minutes IS NOT NULL.
+    assert source.interval_minutes is not None
     base = timedelta(minutes=source.interval_minutes)
     failures = source.consecutive_failures or 0
     if failures <= 0:

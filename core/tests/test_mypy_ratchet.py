@@ -41,3 +41,13 @@ BASELINE = pathlib.Path(__file__).resolve().parents[1] / ".mypy-baseline.json"
 def test_pipelines_are_out_of_the_mypy_baseline():
     frozen = [f for f in json.loads(BASELINE.read_text()) if f.startswith("app/pipelines/")]
     assert frozen == []
+
+
+def test_mypy_baseline_is_at_most_100_errors():
+    assert sum(json.loads(BASELINE.read_text()).values()) <= 100
+
+
+def test_items_and_sharing_are_strict_in_ci():
+    ci = (pathlib.Path(__file__).resolve().parents[2] / ".github/workflows/ci.yml").read_text()
+    strict = next(line for line in ci.splitlines() if "mypy --strict" in line)
+    assert " app/items" in strict and " app/sharing" in strict

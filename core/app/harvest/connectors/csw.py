@@ -117,8 +117,11 @@ def _next_record(root) -> int | None:
     search_results = ows.child(root, "SearchResults")
     if search_results is None:
         return None
+    next_record = search_results.get("nextRecord")
+    if next_record is None:
+        return None
     try:
-        return int(search_results.get("nextRecord"))
+        return int(next_record)
     except (TypeError, ValueError):
         return None
 
@@ -163,7 +166,7 @@ def _first_descendant_text(elem, name: str) -> str | None:
 def _decimal_child(elem, name: str) -> float:
     wrapper = ows.child(elem, name)
     text = ows.child_text(wrapper, "Decimal") if wrapper is not None else None
-    return float(text)
+    return ows.number(text)
 
 
 def _iso_bbox(elem) -> list[float]:
@@ -213,8 +216,8 @@ def _dc_bbox(elem) -> list[float]:
         lower = ows.child_text(box, "LowerCorner")
         upper = ows.child_text(box, "UpperCorner")
         try:
-            xmin, ymin = (float(v) for v in lower.split())
-            xmax, ymax = (float(v) for v in upper.split())
+            xmin, ymin = (float(v) for v in (lower or "").split())
+            xmax, ymax = (float(v) for v in (upper or "").split())
             return [xmin, ymin, xmax, ymax]
         except (AttributeError, TypeError, ValueError):
             continue

@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 import re
 from datetime import datetime
-from typing import Literal
 
 from pydantic import BaseModel, field_validator
+
+from app.sharing.models import ShareRole
 
 # GAP-12 (chantier 4.23) : liens de partage à échéance, distincts du
 # partage groupe/rôle plat ci-dessus.
@@ -75,7 +76,7 @@ class ResolvedShareLink(BaseModel):
 
 class GroupShare(BaseModel):
     groupId: str
-    role: Literal["viewer", "editor", "manager"]
+    role: ShareRole
     # AUD-097 : échéance facultative (ISO 8601) ; passée = partage inerte.
     expiresAt: datetime | None = None
     # Lecture seule (REV-277) : nom d'un groupe déjà partagé, ignoré à l'écriture.
@@ -88,7 +89,7 @@ class Sharing(BaseModel):
 
     @field_validator("groups")
     @classmethod
-    def no_duplicate_groups(cls, groups):
+    def no_duplicate_groups(cls, groups: list[GroupShare]) -> list[GroupShare]:
         seen = [g.groupId for g in groups]
         if len(seen) != len(set(seen)):
             raise ValueError("duplicate groupId in sharing payload")
