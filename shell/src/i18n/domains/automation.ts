@@ -568,6 +568,14 @@ export const automation = {
   "deps.uses": "Utilise",
   "deps.usedBy": "Utilisé par",
   "deps.flagged": "Incohérence signalée.",
+  "deps.viewLabel": "Affichage des dépendances",
+  "deps.viewList": "Liste",
+  "deps.viewGraph": "Graphe",
+  "deps.colTarget": "Cet élément",
+  "deps.colUpstream": "Utilise (niveau {n})",
+  "deps.colDownstream": "Utilisé par (niveau {n})",
+  "deps.descUses": "Utilise : {list}.",
+  "deps.descUsedBy": "Utilisé par : {list}.",
   "deps.truncated":
     "Analyse limitée à 5 niveaux de dépendances : les éléments plus profonds ne sont pas vérifiés.",
 } as const;

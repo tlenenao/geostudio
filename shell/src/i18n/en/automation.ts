@@ -525,5 +525,13 @@ export const automationEn: Record<keyof typeof automation, string> = {
   "deps.uses": "Uses",
   "deps.usedBy": "Used by",
   "deps.flagged": "Inconsistency flagged.",
+  "deps.viewLabel": "Dependency view",
+  "deps.viewList": "List",
+  "deps.viewGraph": "Graph",
+  "deps.colTarget": "This item",
+  "deps.colUpstream": "Uses (level {n})",
+  "deps.colDownstream": "Used by (level {n})",
+  "deps.descUses": "Uses: {list}.",
+  "deps.descUsedBy": "Used by: {list}.",
   "deps.truncated": "Analysis limited to 5 dependency levels: deeper items are not checked.",
 };

@@ -136,4 +136,11 @@ describe("DependenciesPanel (DEPS)", () => {
     expect(screen.getByText(/n'est vérifié que pour les personnes/)).toBeInTheDocument();
     expect(screen.getByText(/Analyse limitée à 5 niveaux/)).toBeInTheDocument();
   });
+
+  it("bascule en vue graphe", async () => {
+    renderPanel({ getDependencies: vi.fn().mockResolvedValue(report([])) });
+    await userEvent.click(await screen.findByRole("radio", { name: "Graphe" }));
+    expect(await screen.findByRole("heading", { name: "Cet élément" })).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Utilise" })).toBeNull();
+  });
 });

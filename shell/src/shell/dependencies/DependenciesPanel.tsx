@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // DEPS (v0.6-M, D13b) : dépendances d'un item, incohérences et correctifs confirmés. Le cœur
 // recalcule l'analyse et n'applique qu'un correctif encore proposé, sous les droits de l'utilisateur.
-import { useId, useState } from "react";
+import { lazy, Suspense, useId, useState } from "react";
 import { Link } from "react-router-dom";
+import { useUrlSyncedState } from "../../lib/useUrlSyncedState";
+import { Segmented } from "../../ui/kit/Segmented";
 import { useApplyDependencyFixes, useDependencies } from "../../api/domains/dependencies.hooks";
 import type { DependencyFixResult, DependencyIssue, LineageNode } from "../../api/types";
 import { Badge } from "../../ui/kit/Badge";
@@ -12,6 +14,11 @@ import { LoadingState } from "../../ui/kit/LoadingState";
 import { plural, t } from "../../i18n";
 import { fixLabel, fixReason, issueMessage, nodeKey, resultText, titleIndex } from "./issueText";
 import "../../i18n/domains/automation";
+
+// Le graphe est chargé à la demande : rien dans le chunk initial.
+const DependencyGraph = lazy(() =>
+  import("./DependencyGraph").then((m) => ({ default: m.DependencyGraph })),
+);
 
 function NodeList({
   label,
@@ -53,6 +60,9 @@ function NodeList({
 
 export function DependenciesPanel({ itemId }: { itemId: string }) {
   const titleId = useId();
+  const [deps, setDeps] = useUrlSyncedState<"graph">("deps", null);
+  const view = deps === "graph" ? "graph" : "list";
+  const setView = (next: string) => setDeps(next === "graph" ? "graph" : null);
   const q = useDependencies(itemId);
   const apply = useApplyDependencyFixes(itemId);
   const [pending, setPending] = useState<DependencyIssue[] | null>(null);
@@ -146,16 +156,33 @@ export function DependenciesPanel({ itemId }: { itemId: string }) {
           </p>
         )}
       </div>
-      <NodeList
-        label={t("deps.uses")}
-        nodes={report.nodes.filter((n) => n.direction === "upstream")}
-        flagged={flagged}
+      <Segmented
+        aria-label={t("deps.viewLabel")}
+        value={view}
+        onValueChange={setView}
+        options={[
+          { value: "list", label: t("deps.viewList") },
+          { value: "graph", label: t("deps.viewGraph") },
+        ]}
       />
-      <NodeList
-        label={t("deps.usedBy")}
-        nodes={report.nodes.filter((n) => n.direction === "downstream")}
-        flagged={flagged}
-      />
+      {view === "graph" ? (
+        <Suspense fallback={<LoadingState label={t("deps.loading")} />}>
+          <DependencyGraph report={report} flagged={flagged} />
+        </Suspense>
+      ) : (
+        <>
+          <NodeList
+            label={t("deps.uses")}
+            nodes={report.nodes.filter((n) => n.direction === "upstream")}
+            flagged={flagged}
+          />
+          <NodeList
+            label={t("deps.usedBy")}
+            nodes={report.nodes.filter((n) => n.direction === "downstream")}
+            flagged={flagged}
+          />
+        </>
+      )}
       {report.hiddenCount > 0 && (
         <p className="text-xs text-ink-2">
           {t(plural(report.hiddenCount, "lineage.hiddenOne", "lineage.hiddenMany"), {
