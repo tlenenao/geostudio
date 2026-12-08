@@ -72,14 +72,29 @@ regexes = [
 ]
 
 [[allowlists]]
-description = "Faux positif `curl-auth-header` sur le jeton de test en dur `ci-stac-validator` (job `stac-conformance` de .github/workflows/ci.yml, introduit par e050d33f/SP-61 — vérifie la conformité STAC en CI) : ce n'est pas un identifiant réel mais une valeur bidon acceptée uniquement en `CORE_AUTH_MODE=mock`, jamais utilisable contre une instance réelle. Bloc séparé et `condition = \"AND\"` (même patron que les blocs ci-dessus) : sans eux, un `paths` ou une regex seuls exempteraient curl-auth-header sur tout le dépôt, ou toute règle sur ce seul fichier."
+description = "Faux positif `curl-auth-header` sur les jetons de test en dur `ci-stac-validator` (ancien job `stac-conformance` de .github/workflows/ci.yml, e050d33f/SP-61, encore lisible dans l'historique scanné par gitleaks.yml) et `ci-conformance` (scripts/ci/ogc-conformance.sh, job `ogc-conformance`, GEO-01, et son plan 2026-12-06-v06-i-standards-tuiles.md) : valeurs bidon acceptées uniquement en `CORE_AUTH_MODE=mock`, jamais utilisables contre une instance réelle. Bloc séparé et `condition = \"AND\"` (même patron que les blocs ci-dessus) : sans eux, un `paths` ou une regex seuls exempteraient curl-auth-header sur tout le dépôt, ou toute règle sur ces fichiers."
 targetRules = ["curl-auth-header"]
 condition = "AND"
 paths = [
   '''^\.github/workflows/ci\.yml$''',
+  '''^scripts/ci/ogc-conformance\.sh$''',
+  '''^docs/superpowers/plans/2026-12-06-v06-i-standards-tuiles\.md$''',
 ]
 regexes = [
   '''^ci-stac-validator$''',
+  '''^ci-conformance$''',
+]
+
+[[allowlists]]
+description = "Faux positif `curl-auth-user` sur `ogctest:ogctest` (scripts/ci/ogc-conformance.sh et son plan 2026-12-06-v06-i-standards-tuiles.md, GEO-01) : compte par défaut public des images `ogccite/ets-*` (TeamEngine éphémère lancé en local par le job `ogc-conformance`, détruit en fin de run), documenté par l'OGC, aucun secret. Bloc séparé et `condition = \"AND\"` (même patron que les blocs ci-dessus)."
+targetRules = ["curl-auth-user"]
+condition = "AND"
+paths = [
+  '''^scripts/ci/ogc-conformance\.sh$''',
+  '''^docs/superpowers/plans/2026-12-06-v06-i-standards-tuiles\.md$''',
+]
+regexes = [
+  '''^ogctest:ogctest$''',
 ]
 
 [[allowlists]]

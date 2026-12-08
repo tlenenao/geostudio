@@ -14,7 +14,7 @@
       "owner": "tanguy",
       "since": "2026-12-07",
       "ticket": "REV-412",
-      "reason": "plafond MAX_TILE_FEATURES sans tuile agrégée"
+      "reason": "correctif livré (rayon log + somme point_count), rejeu stack réelle à faire"
     }
   ]
 }

@@ -3,7 +3,18 @@ from datetime import UTC, date, datetime
 
 import sqlalchemy as sa
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -97,5 +108,50 @@ class Collection(Base):
     inspire_theme: Mapped[str] = mapped_column(
         String, default="", server_default="", nullable=False
     )
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
+
+
+class CollectionTileVersion(Base):
+    """GEO-06 : journal append-only des écritures d'une table physique de collection (trigger
+    statement-level `gs_tile_version`, migration 0280). Version = somme de `n` des lignes visibles
+    (app.collections.ddl) ; clé de cache des tuiles."""
+
+    __tablename__ = "collection_tile_versions"
+    __table_args__ = (Index("ix_collection_tile_versions_table_id", "table_name", "id"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    table_name: Mapped[str] = mapped_column(String, nullable=False)
+    # Tenant de l'écrivain (GUC app.tenant_id), sinon celui de la dernière ligne de la table.
+    tenant_id: Mapped[str] = mapped_column(String, nullable=False)
+    n: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=_now)
+
+
+class CollectionIndex(Base):
+    """Spec 0181 / GEO-08 : index d'attribut déclaré par un administrateur de collections,
+    construit hors transaction (`CREATE INDEX CONCURRENTLY`) par app.collections.jobs."""
+
+    __tablename__ = "collection_indexes"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id", "collection_id", "field", "kind", name="uq_collection_indexes_field_kind"
+        ),
+        Index("ix_collection_indexes_tenant_collection", "tenant_id", "collection_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    collection_id: Mapped[str] = mapped_column(
+        ForeignKey("collections.id", ondelete="CASCADE"), nullable=False
+    )
+    field: Mapped[str] = mapped_column(String, nullable=False)
+    kind: Mapped[str] = mapped_column(String, nullable=False)  # btree | trgm
+    index_name: Mapped[str] = mapped_column(String, nullable=False)
+    status: Mapped[str] = mapped_column(
+        String, nullable=False, default="pending", server_default="pending"
+    )  # pending | building | ready | failed | dropping
+    error: Mapped[str | None] = mapped_column(String, nullable=True)
+    created_by: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)

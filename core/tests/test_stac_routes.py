@@ -465,3 +465,34 @@ def test_stac_collection_temporal_start_falls_back_when_only_end_declared(env):
     interval = res["extent"]["temporal"]["interval"][0]
     assert interval[0] is not None  # repli sur created_at, pas perdu
     assert interval[1] == "2026-12-31T23:59:59Z"
+
+
+def test_stac_conformance_comes_from_the_registry(env):
+    from app.features.conformance import announced
+
+    _app, client, *_ = env
+    assert client.get("/v1/stac/conformance").json()["conformsTo"] == announced("stac")
+    assert client.get("/v1/stac").json()["conformsTo"] == announced("stac")
+
+
+def test_item_asset_href_is_served_by_ogc_features(env_repo):
+    app, client, admin, _repo = env_repo
+    _register(app, client, admin)
+    item = client.get("/v1/stac/collections/incidents/items/1").json()
+    href = item["assets"]["data"]["href"]
+    r = client.get(href.replace("http://testserver", ""))
+    assert r.status_code == 200 and r.json()["id"] in (1, "1")
+
+
+def test_item_hrefs_encode_the_feature_id(env_repo):
+    from app.stac import serializers
+
+    doc = serializers.item(
+        base="http://t/v1",
+        collection_id="c",
+        feature={"id": "a b/c", "geometry": None, "properties": {}},
+        datetime_value="2026-01-01T00:00:00Z",
+    )
+    assert doc["assets"]["data"]["href"] == "http://t/v1/collections/c/items/a%20b%2Fc"
+    self_link = next(link for link in doc["links"] if link["rel"] == "self")
+    assert self_link["href"] == "http://t/v1/stac/collections/c/items/a%20b%2Fc"

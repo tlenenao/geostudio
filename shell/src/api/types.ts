@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ExportedFile, ExportJobHandler } from "./base";
 import type { ItemPermissions } from "../auth/permissions";
+import type { components } from "./generated/core-schema";
 
 export type ResourceType =
   | "app"
@@ -521,6 +522,9 @@ export type GeoLimit = {
   geometry: Record<string, unknown>;
   updatedAt: string;
 };
+// GEO-08 : dérivés du schéma généré (IndexRead : kind/status sont des Literal côté cœur).
+export type CollectionIndex = components["schemas"]["IndexRead"];
+export type CollectionIndexKind = CollectionIndex["kind"];
 export type Sharing = {
   public: boolean;
   groups: { groupId: string; role: ShareRole; name?: string | null }[];
@@ -1078,6 +1082,12 @@ export interface ItemClient {
     geometry: Record<string, unknown>,
   ): Promise<GeoLimit>;
   deleteGeoLimit(collectionId: string, targetType: GeoLimitTarget, targetId: string): Promise<void>;
+  listCollectionIndexes(collectionId: string): Promise<CollectionIndex[]>;
+  createCollectionIndex(
+    collectionId: string,
+    input: { field: string; kind: CollectionIndexKind },
+  ): Promise<CollectionIndex>;
+  deleteCollectionIndex(collectionId: string, indexId: string): Promise<CollectionIndex>;
   createMapItem(input: { title: string; owner: string }): Promise<Item>;
   getMapConfig(pk: string): Promise<MapConfig>;
   saveMapConfig(pk: string, config: MapConfig): Promise<number | undefined>;

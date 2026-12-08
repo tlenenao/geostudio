@@ -8761,3 +8761,29 @@ Plan `docs/superpowers/plans/2026-12-06-v05-f-parcours-navigation.md`, 22 tâche
 - **Re-revue finale (2026-12-08)** : C1 cœur jugé étanche, patchs de fusion exacts ; 2 Important shell corrigés. I-A : le dialogue de publication liste à part les dépendances non publiables (`permissions.publish` faux) ou illisibles, publie par `Promise.allSettled`, nomme chaque échec et ne publie pas l'élément si une dépendance a échoué ; une carte publique non publiée n'est plus annoncée invisible. I-B : `POST /v1/items/{id}/sharing/propagate?dryRun=true` (corps = partage proposé) exécute la même fonction puis annule la transaction : l'aperçu du formulaire de partage affiche le rapport exact (datasets et leurs collections compris) ; « rendus publics » seulement avec `items.publish`. Aucune route nouvelle (compte inchangé, 284 après fusion). REV-490 ouverte (limite de débit et `deprecated` des lectures anonymes de config).
 
 - **Fusion dans `dev` (2026-12-08, `6fda4dfc`)** : 13 fichiers en conflit (Static/Desktop gardent `partialItemClient` de G, 5 méthodes starter ajoutées à `ITEM_CLIENT_METHODS` ; OpenAPI/types régénérés ; i18n en union, puis 3 clés `sw.*`/`outbox.offlineBanner` rejouées en double par l'union retirées du domaine misc). Patchs de la revue appliqués : I1 (284 routes), I2 (`starterParity.types.ts`, `ResourceTypeFilter` en `shellOnly`), I4 (`MapWidgetProps`, `mapItemId` sans `$expr`, `map` retiré des deux `UNSCHEMATIZED`, exception documentée dans le test « toute prop scalaire accepte une liaison »). REV-487 fermée (`INSTALL_LLM_PROVIDER=vllm`). Défauts de croisement trouvés par les portes et corrigés : charge initiale 628,6 Ko > marge de 5 % (onglets du catalogue et APP_KINDS tiraient le domaine i18n misc, cloche paresseuse, hooks starter hors du barrel → 607,5 Ko) ; cliquets de G (`rawControlGuard` NewItemButton/ShareForm, baseline de coercition de `mapWidget`) ; échantillon de la déclaration d'accessibilité pointant des routes devenues redirections ; en-tête de `PipelineBuilderPage` débordant à 390/900 px (sélecteur de mode de UX) ; specs `sites-portal-*` sans le dialogue de publication imposé aux sites ; specs d'import en course avec le bouton du panneau de démarrage ; `sample_datasets` sans décision dans l'empreinte de montée ; tests de liens entrants `/bookmarks`/SQL Lab périmés par la navigation de UX. Bilan : gardes déléguées du parcours de démarrage déclarées, anciennes URLs de la requête visuelle sorties dans une entrée basse (351 fonctionnalités, médiane 98,7).
+## Couloir STD — v0.6-I « standards et tuiles » (feuille de route v1.0, 2026-12-08)
+
+17 tâches (plan `docs/superpowers/plans/2026-12-06-v06-i-standards-tuiles.md`), branche `v1/std`, migrations
+0280-0281 (à chaîner après 0250/0251 d'UX à la fusion). Revue par tâche systématique ; revue finale = tâche 17.
+
+- **Conformité (GEO-01/24, ADR 0032)** : stac-api-validator déjà en CI (le rapport GEO se trompait, piège n°12),
+  item-search rendu bloquant ; assets STAC et collection `geostudio-rasters` (GEO-10) ; XSD ISO 19139 vendorisés ;
+  job `ogc-conformance` (ETS TeamEngine Features/Tiles, WMS informatif, SHACL DCAT-AP). Premier passage Features
+  rouge (OpenAPI 3.1 face à l'ETS 3.0) : décision de Tanguy de servir un OpenAPI 3.0.3 dérivé pour Features
+  (`GET /v1/api`) ; rejeu local final Features 403 passés / 10 sautés / 0 échec, Tiles 15 / 1 / 0, WMS 127 / 12
+  (informatif). Défauts réels du cœur trouvés par les ETS et corrigés (`Content-Crs`, liens `self`/`collection`,
+  `extent`/`crs` de `/collections`, 422 -> 400, operationId des tuiles, lien `tilesets-vector`). Le vérificateur
+  de verdict a lui-même été corrigé en revue (SKIP ignorés, allowlist gitleaks).
+- **Cache de tuiles (GEO-06/07)** : journal append-only de versions d'écriture alimenté par trigger (migration 0280,
+  rôles séparés : la première version, `CREATE OR REPLACE FUNCTION` à chaque DDL, échouait en production sous
+  rôles séparés — Critical de revue T9, corrigée par un fixer dédié), cache par process dont la clé inclut rôle,
+  limites géographiques et version, `X-Tile-Cache`. Mesure rejouable `measure_tiles.py` : passage local 10^5
+  indicatif seulement (31 ms / 40,7 req/s), **porte P4 non attestée**.
+- **Index déclaratifs (GEO-08)** : `/v1/collections/{id}/indexes`, `CREATE INDEX CONCURRENTLY` en job
+  `maintenance` (prise `pending` atomique, balayage), onglet Index.
+- **t03-009 (REV-412)** : le diagnostic « plafond 5000 » était faux ; le cœur agrégeait déjà, le défaut était un
+  rayon linéaire saturé à 22 px côté shell et une spec qui comptait des objets ; rayon logarithmique + somme des
+  `point_count`. Entrée de quarantaine **conservée** (revue T16) : jamais rejoué sur stack réelle.
+- **Réserves** : workflows `ogc-conformance` et `tiles-bench` jamais joués sur runner ; check requis
+  `ogc-conformance` à poser sur `main` (propriétaire) ; t03-009 non rejoué ; ligne `### Livré` de `CLAUDE.md`, bilan de
+  fonctionnalités et seuil laissés au contrôleur (fusion). Reliquats : REV-491 à REV-495 (à vérifier à la fusion).

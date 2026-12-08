@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
+"""Preuve de conformité (ADR 0032) : http://www.opengis.net/spec/ogcapi-features-4/1.0/conf/create-replace-delete"""
+
 from types import SimpleNamespace
 
 import pytest

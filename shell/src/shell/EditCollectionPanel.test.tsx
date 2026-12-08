@@ -28,11 +28,15 @@ const {
   mockUseInstanceInfo,
   mockUseMetadataCatalog,
   mockUseCollectionSchema,
+  mockUseCollectionIndexes,
+  mockUseMe,
 } = vi.hoisted(() => ({
   mockUseUpdateCollection: vi.fn(),
   mockUseInstanceInfo: vi.fn(),
   mockUseMetadataCatalog: vi.fn(),
   mockUseCollectionSchema: vi.fn(),
+  mockUseCollectionIndexes: vi.fn(),
+  mockUseMe: vi.fn(),
 }));
 
 vi.mock("../api/hooks", () => ({
@@ -40,6 +44,10 @@ vi.mock("../api/hooks", () => ({
   useInstanceInfo: mockUseInstanceInfo,
   useMetadataCatalog: mockUseMetadataCatalog,
   useCollectionSchema: mockUseCollectionSchema,
+  useCollectionIndexes: mockUseCollectionIndexes,
+  useMe: mockUseMe,
+  useCreateCollectionIndex: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
+  useDeleteCollectionIndex: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
 }));
 
 const baseCollection: CollectionAdmin = {
@@ -70,6 +78,8 @@ const baseCollection: CollectionAdmin = {
 };
 
 beforeEach(() => {
+  mockUseMe.mockReturnValue({ data: { privileges: ["admin.collections.manage"] } });
+  mockUseCollectionIndexes.mockReturnValue({ error: null, isSuccess: false, isError: false });
   mockUseUpdateCollection.mockReturnValue({
     mutateAsync: vi.fn().mockResolvedValue(undefined),
     isPending: false,
@@ -431,5 +441,16 @@ describe("EditCollectionPanel — métadonnées ouvertes (SP-41)", () => {
     const payload = mutateAsync.mock.calls[0][0];
     expect(payload.licenseUri).toBe("");
     expect(payload).not.toHaveProperty("contact");
+  });
+
+  it("masque l'onglet Index sans le privilège admin.collections.manage", () => {
+    mockUseMe.mockReturnValue({ data: { privileges: ["data.manage"] } });
+    render(<EditCollectionPanel collection={baseCollection} onClose={() => {}} />);
+    expect(screen.queryByRole("tab", { name: "Index" })).not.toBeInTheDocument();
+  });
+
+  it("affiche l'onglet Index avec le privilège", () => {
+    render(<EditCollectionPanel collection={baseCollection} onClose={() => {}} />);
+    expect(screen.getByRole("tab", { name: "Index" })).toBeInTheDocument();
   });
 });

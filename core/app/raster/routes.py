@@ -2,8 +2,9 @@
 """Rasters COG (ARC-33, ADR 0024) — montées uniquement quand CORE_RASTER_ENABLED est actif.
 
 Une seule porte d'accès aux pixels : le cœur. TiTiler reste sur le réseau interne ; le
-client ne reçoit jamais d'URL S3 (présignée ou non) pour les tuiles et ne fournit jamais
-l'URL transmise à TiTiler. Autorisation = celle de l'item (`can()`), plus les limites
+client ne reçoit jamais d'URL S3 pour les tuiles ; seul le téléchargement d'un COG entier
+(`/cog`, ADR 0032 § 5) redirige vers une URL présignée de 900 s, après autorisation. Il ne
+fournit jamais l'URL transmise à TiTiler. Autorisation = celle de l'item (`can()`), plus les limites
 géographiques de la collection de référence du raster (fail-closed : une tuile ne peut
 pas être découpée, un lecteur limité reçoit 403)."""
 
@@ -16,6 +17,7 @@ from typing import Any
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
@@ -30,7 +32,11 @@ from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.features.routes import get_features_repo, get_masked_for_user, get_rls_scope
 from app.ingestion.routes import get_s3_client
-from app.ingestion.storage import ensure_uploads_bucket, generate_presigned_put_url
+from app.ingestion.storage import (
+    ensure_uploads_bucket,
+    generate_presigned_get_url,
+    generate_presigned_put_url,
+)
 from app.jobs.defer import defer_resilient
 from app.quotas.service import enforce_storage_quota
 from app.raster import repository as repo
@@ -226,6 +232,26 @@ def get_raster_info(
         sizeBytes=a.size_bytes,
         limitCollectionId=a.limit_collection_id,
     )
+
+
+@router.get("/raster/{item_id}/cog", status_code=307, response_class=RedirectResponse)
+def download_raster_cog(
+    item_id: str,
+    session: Session = Depends(get_session, scope="function"),
+    user: User | None = Depends(get_current_user_optional),
+    guest: GuestActor | None = Depends(get_share_link_actor),
+    limits=Depends(get_request_geo_limits),
+    s3=Depends(get_s3_client),
+    bucket: str = Depends(get_raster_bucket),
+) -> RedirectResponse:
+    """GEO-10 : téléchargement du COG (asset STAC `cog`). 307 vers une URL présignée courte, émise
+    APRÈS can() et les limites géographiques ; les clients GDAL y font leurs requêtes Range."""
+    asset = _readable_asset(session, user, guest, item_id)
+    refuse_if_raster_geo_limited(session, asset, limits, "raster download")
+    url = generate_presigned_get_url(
+        s3, bucket=bucket, key=asset.source_key, expires_in=900, filename=f"{item_id}.tif"
+    )
+    return RedirectResponse(url, status_code=307, headers={"Cache-Control": "private, no-store"})
 
 
 @router.get("/raster/{item_id}/tiles/{z}/{x}/{y}")

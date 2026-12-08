@@ -62,7 +62,9 @@ from app.configs.guest_access import GuestActor, get_share_link_actor
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError, ValidationHTTPException
+from app.features.conformance import announced
 from app.features.etag import feature_etag, if_match_satisfied
+from app.features.oas30 import derive_oas30
 from app.features.repository import CursorError, FilterError, _property_columns
 from app.features.validation import validate_for_write
 from app.filter_values import fold_query_filters
@@ -76,6 +78,14 @@ from app.sharing.authorization import can
 from app.sharing.geo_limits import refuse_if_geo_limited
 
 router = APIRouter()
+
+
+class GeoJSONResponse(JSONResponse):
+    """OGC API Features Part 1 : une entité se sert en `application/geo+json` (celui que
+    l'asset STAC `data` annonce, GEO-10)."""
+
+    media_type = "application/geo+json"
+
 
 _meter = metrics.get_meter(__name__)
 _sql_queries_counter = _meter.create_counter(
@@ -129,24 +139,6 @@ MAX_LIMIT = 1000
 MAX_OFFSET = 100_000
 READ_STATEMENT_TIMEOUT_MS = 15_000
 
-CONFORMANCE_CLASSES = [
-    "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/core",
-    # Pas de `conf/oas30` (REV-364 b) : le document de définition est servi en
-    # OpenAPI 3.1.0, et Features Part 1 ne définit pas de classe oas31.
-    "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/geojson",
-    "http://www.opengis.net/spec/ogcapi-features-2/1.0/conf/crs",
-    "http://www.opengis.net/spec/ogcapi-features-4/1.0/conf/create-replace-delete",
-    # ARC-12 : CQL2-text en sous-ensemble (cf. app/features/cql2.py)
-    "http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/filter",
-    "http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/features-filter",
-    "http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/queryables",
-    "http://www.opengis.net/spec/cql2/1.0/conf/cql2-text",
-    "http://www.opengis.net/spec/cql2/1.0/conf/basic-cql2",
-    "http://www.opengis.net/spec/cql2/1.0/conf/advanced-comparison-operators",
-    "http://www.opengis.net/spec/cql2/1.0/conf/basic-spatial-functions",
-    "http://www.opengis.net/spec/cql2/1.0/conf/temporal-functions",
-]
-
 
 @router.get("/")
 def landing_page(request: Request):
@@ -166,8 +158,10 @@ def landing_page(request: Request):
             {"rel": "data", "type": "application/json", "href": f"{v1}/collections"},
             {
                 "rel": "service-desc",
-                "type": "application/vnd.oai.openapi+json;version=3.0",
-                "href": f"{base}/openapi.json",
+                # ADR 0032 : document 3.0 dédié aux Features (dérivé de l'OpenAPI 3.1 générale,
+                # /openapi.json inchangé) ; les ETS TeamEngine valident du 3.0.
+                "type": OAS30_MEDIA_TYPE,
+                "href": f"{v1}/api",
             },
         ],
     }
@@ -182,24 +176,24 @@ def landing_page(request: Request):
     return body
 
 
-# AUD-042 : annoncées seulement quand les routes Tiles/TMS sont montées (CORE_OWS_ENABLED,
-# lu une fois par create_app -> app.state.ogc_tiles_enabled ; app.ows est au-dessus de
-# app.features dans le contrat de couches, d'où l'état plutôt qu'un import).
-TILES_CONFORMANCE_CLASSES = [
-    "http://www.opengis.net/spec/ogcapi-tiles-1/1.0/conf/core",
-    "http://www.opengis.net/spec/ogcapi-tiles-1/1.0/conf/tileset",
-    "http://www.opengis.net/spec/ogcapi-tiles-1/1.0/conf/tilesets-list",
-    "http://www.opengis.net/spec/ogcapi-tiles-1/1.0/conf/geodata-tilesets",
-    "http://www.opengis.net/spec/ogcapi-tiles-1/1.0/conf/mvt",
-    "http://www.opengis.net/spec/tms/2.0/conf/tilematrixset",
-    "http://www.opengis.net/spec/tms/2.0/conf/json-tilematrixset",
-]
+OAS30_MEDIA_TYPE = "application/vnd.oai.openapi+json;version=3.0"
+
+
+@router.get("/api", response_class=JSONResponse)
+def api_definition(request: Request):
+    """OpenAPI 3.0.3 de l'API Features (sous-ensemble OGC de /openapi.json, ADR 0032)."""
+    cache = request.app.state
+    if getattr(cache, "oas30_document", None) is None:  # le 3.1 est figé après le démarrage
+        cache.oas30_document = derive_oas30(request.app.openapi())
+    base = str(request.base_url).rstrip("/")
+    body = {**cache.oas30_document, "servers": [{"url": f"{base}/v1"}]}
+    return JSONResponse(body, media_type=OAS30_MEDIA_TYPE)
 
 
 @router.get("/conformance")
 def conformance(request: Request):
     tiles = getattr(request.app.state, "ogc_tiles_enabled", False)
-    return {"conformsTo": CONFORMANCE_CLASSES + (TILES_CONFORMANCE_CLASSES if tiles else [])}
+    return {"conformsTo": announced("features") + (announced("tiles") if tiles else [])}
 
 
 def get_features_repo():  # overridable en test
@@ -453,11 +447,13 @@ def _page_links(request: Request, *, limit: int, offset: int, page, cursor=None)
     return links
 
 
-@router.get("/collections/{collection_id}/items")
+@router.get("/collections/{collection_id}/items", response_class=GeoJSONResponse)
 def list_features(
     collection_id: str,
     request: Request,
-    limit: int = Query(100, ge=1),
+    # Au-delà de MAX_LIMIT : ramené au plafond (pas de 422), plafond publié dans l'OpenAPI
+    # (l'ETS Features pagine au maximum annoncé).
+    limit: int = Query(100, ge=1, json_schema_extra={"maximum": MAX_LIMIT}),
     # AUD-099 : plafond d'offset (au-delà, le curseur keyset est la voie).
     # ponytail: 100 000 ; à ajuster si un client légitime pagine plus loin par offset.
     offset: int = Query(0, ge=0, le=MAX_OFFSET),
@@ -554,8 +550,8 @@ def list_features(
         raise ApiError(
             503, ErrorCode.QUERY_TIMED_OUT_NARROW_THE_FILTER, "query timed out; narrow the filter"
         ) from exc
-    if out_srid is not None:
-        response.headers["Content-Crs"] = f"<{crs_uri(out_srid)}>"
+    # Part 2 (/req/crs/ogc-crs-header) : Content-Crs sur toute réponse, CRS84 par défaut.
+    response.headers["Content-Crs"] = f"<{crs_uri(out_srid or 4326)}>"
     body: dict = {"type": "FeatureCollection", "features": page.features}
     if page.number_matched is not None:
         body["numberMatched"] = page.number_matched
@@ -965,10 +961,11 @@ def analytics_sql(
     )
 
 
-@router.get("/collections/{collection_id}/items/{fid}")
+@router.get("/collections/{collection_id}/items/{fid}", response_class=GeoJSONResponse)
 def get_single_feature(
     collection_id: str,
     fid: str,
+    request: Request,
     response: Response,
     crs: str | None = None,
     user=Depends(get_current_user_optional),
@@ -996,9 +993,14 @@ def get_single_feature(
         raise ApiError(404, ErrorCode.FEATURE_NOT_FOUND, "feature not found")
     # ETag sur la vue de stockage : If-Match reste valable d'un CRS à l'autre.
     response.headers["ETag"] = feature_etag(feature)
-    if out_srid is not None:
-        response.headers["Content-Crs"] = f"<{crs_uri(out_srid)}>"
-    return projected
+    response.headers["Content-Crs"] = f"<{crs_uri(out_srid or 4326)}>"
+    # /req/core/f-links : self + collection (l'ETS Features les exige).
+    collection_url = str(request.base_url).rstrip("/") + f"/v1/collections/{collection_id}"
+    links = [
+        {"rel": "self", "type": "application/geo+json", "href": str(request.url)},
+        {"rel": "collection", "type": "application/json", "href": collection_url},
+    ]
+    return {**projected, "links": links}
 
 
 def _enforce_if_match(session, repo, view_info, fid, if_match):

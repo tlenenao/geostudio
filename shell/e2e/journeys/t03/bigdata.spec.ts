@@ -194,8 +194,7 @@ test.describe("t03 carte et tableau sur gros volumes (navigateur)", () => {
     expect(r.p95).toBeLessThan(50);
   });
 
-  // REV-412 (ouvert, en quarantaine) : à z5 chaque tuile est plafonnée à 5000 entités : 50k et 500k se rendent avec presque
-  // le même nombre de points, la densité perçue est fausse d'un facteur ~10.
+  // t03-009 (corrigé v0.6-I) : densité = somme des entités représentées (cellule = point_count).
   test("t03-009 : la densité rendue à z5 distingue 50k de 500k entités", async ({ page }) => {
     test.setTimeout(120_000);
     const creator = await apiFor("creator");
@@ -208,10 +207,11 @@ test.describe("t03 carte et tableau sur gros volumes (navigateur)", () => {
     ] as const) {
       const pk = await createMap(creator, `${stamp("t03")}-dens-${name}`, seed.collectionId);
       await spaGo(page, `/maps/${pk}`);
-      rendered[name] = await page.evaluate(
-        (find) => (eval(find) as any).queryRenderedFeatures({ layers: ["big"] }).length as number,
-        FIND_MAP,
-      );
+      rendered[name] = await page.evaluate((find) => {
+        const map = eval(find) as any;
+        const feats = map.queryRenderedFeatures({ layers: ["big", "big__agg"] }) as any[];
+        return feats.reduce((sum, f) => sum + Number(f.properties?.point_count ?? 1), 0);
+      }, FIND_MAP);
     }
     console.log("T03 densité", JSON.stringify(rendered));
     expect(rendered["500k"] / rendered["50k"]).toBeGreaterThan(3);

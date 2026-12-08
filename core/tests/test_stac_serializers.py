@@ -99,7 +99,7 @@ def test_item_valid_with_bbox_and_synthetic_datetime():
     assert it["bbox"] == [1.85, 45.27, 1.85, 45.27]
     assert it["properties"]["datetime"] == DT  # écrase l'attribut homonyme de la feature
     assert it["properties"]["titre"] == "Nid de poule"
-    assert it["assets"] == {}
+    assert it["assets"]["data"]["href"] == f"{BASE}/collections/roads/items/7"
     rels = {link["rel"]: link["href"] for link in it["links"]}
     assert rels["self"] == f"{BASE}/stac/collections/roads/items/7"
     assert rels["collection"] == f"{BASE}/stac/collections/roads"
@@ -224,3 +224,21 @@ def test_collection_temporal_extent_start_falls_back_when_only_end_declared():
         ["2026-01-01T00:00:00Z", "2026-12-31T23:59:59Z"]
     ]
     Collection.model_validate(doc)
+
+
+def test_vector_item_has_a_downloadable_geojson_asset():
+    doc = s.item(
+        base="http://t/v1",
+        collection_id="roads",
+        feature={
+            "type": "Feature",
+            "id": 7,
+            "geometry": {"type": "Point", "coordinates": [1, 2]},
+            "properties": {},
+        },
+        datetime_value="2020-01-01T00:00:00Z",
+    )
+    asset = doc["assets"]["data"]
+    assert asset["href"] == "http://t/v1/collections/roads/items/7"
+    assert asset["type"] == "application/geo+json" and asset["roles"] == ["data"]
+    Item(**doc)

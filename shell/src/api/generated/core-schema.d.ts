@@ -213,6 +213,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/api": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Api Definition
+         * @description OpenAPI 3.0.3 de l'API Features (sous-ensemble OGC de /openapi.json, ADR 0032).
+         */
+        get: operations["api_definition_v1_api_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/api-keys": {
         parameters: {
             query?: never;
@@ -547,6 +567,41 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/collections/{collection_id}/indexes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Collection Indexes */
+        get: operations["list_collection_indexes_v1_collections__collection_id__indexes_get"];
+        put?: never;
+        /** Create Collection Index */
+        post: operations["create_collection_index_v1_collections__collection_id__indexes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/collections/{collection_id}/indexes/{index_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Collection Index */
+        delete: operations["delete_collection_index_v1_collections__collection_id__indexes__index_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5161,6 +5216,43 @@ export interface components {
             hiddenCount: number;
             target: components["schemas"]["NodeRead"];
         };
+        /** IndexCreate */
+        IndexCreate: {
+            /** Field */
+            field: string;
+            /**
+             * Kind
+             * @default btree
+             * @enum {string}
+             */
+            kind: "btree" | "trgm";
+        };
+        /** IndexList */
+        IndexList: {
+            /** Indexes */
+            indexes: components["schemas"]["IndexRead"][];
+        };
+        /** IndexRead */
+        IndexRead: {
+            /** Createdat */
+            createdAt: string;
+            /** Error */
+            error: string | null;
+            /** Field */
+            field: string;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "btree" | "trgm";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "building" | "ready" | "failed" | "dropping";
+        };
         /** IndicatorWidgetProps */
         IndicatorWidgetProps: {
             /**
@@ -6823,7 +6915,7 @@ export interface components {
         /** SearchBody */
         SearchBody: {
             /** Bbox */
-            bbox?: number[] | null;
+            bbox?: unknown[] | null;
             /** Collections */
             collections?: string[] | null;
             /** Datetime */
@@ -6834,11 +6926,8 @@ export interface components {
             intersects?: {
                 [key: string]: unknown;
             } | null;
-            /**
-             * Limit
-             * @default 100
-             */
-            limit: number;
+            /** Limit */
+            limit?: unknown;
             /** Token */
             token?: string | null;
         };
@@ -7946,6 +8035,26 @@ export interface operations {
             };
         };
     };
+    api_definition_v1_api_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     list_keys_v1_api_keys_get: {
         parameters: {
             query?: never;
@@ -8821,6 +8930,110 @@ export interface operations {
             };
         };
     };
+    list_collection_indexes_v1_collections__collection_id__indexes_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                collection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_collection_index_v1_collections__collection_id__indexes_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                collection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IndexCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_collection_index_v1_collections__collection_id__indexes__index_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                collection_id: string;
+                index_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_features_v1_collections__collection_id__items_get: {
         parameters: {
             query?: {
@@ -8855,11 +9068,11 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/geo+json": unknown;
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Invalid request parameters */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8934,11 +9147,11 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/geo+json": unknown;
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Invalid request parameters */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14413,7 +14626,7 @@ export interface operations {
     list_collections_v1_stac_collections_get: {
         parameters: {
             query?: {
-                limit?: number;
+                limit?: string | null;
                 offset?: number;
             };
             header?: {
@@ -14482,7 +14695,7 @@ export interface operations {
     list_items_v1_stac_collections__collection_id__items_get: {
         parameters: {
             query?: {
-                limit?: number;
+                limit?: string | null;
                 offset?: number;
                 bbox?: string | null;
             };
@@ -14506,8 +14719,8 @@ export interface operations {
                     "application/geo+json": unknown;
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Invalid request parameters */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14580,7 +14793,7 @@ export interface operations {
                 collections?: string | null;
                 ids?: string | null;
                 intersects?: string | null;
-                limit?: number;
+                limit?: string | null;
                 token?: string | null;
             };
             header?: {

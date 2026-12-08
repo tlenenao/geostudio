@@ -29,6 +29,7 @@ from app.configs.guest_access import GuestActor, get_share_link_actor
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError, problem
+from app.features import tile_cache
 from app.features.routes import get_masked_for_user, get_rls_scope
 from app.settings import get_settings
 from app.sharing.geo_limits import geo_source
@@ -363,6 +364,32 @@ def _etag_matches(if_none_match: str | None, etag: str) -> bool:
     return any(t.strip().removeprefix("W/") in (etag, "*") for t in if_none_match.split(","))
 
 
+def _tile_response(
+    request: Request, col, user, guest, tile: tile_cache.CachedTile, cache: str
+) -> Response:
+    if not tile.content:
+        return Response(status_code=204, headers={"X-Tile-Cache": cache})
+    # Réponse dépendante de l'identité (colonnes sensibles, RLS) : cache HTTP partagé seulement
+    # pour l'anonyme (c01-007).
+    visibility = "public" if col.is_public and user is None and guest is None else "private"
+    # REV-283b : même empreinte pour mêmes octets ; le mode agrégé est salé dans l'empreinte.
+    digest = hashlib.sha256((b"agg:" if tile.aggregated else b"") + tile.content)
+    etag = '"' + digest.hexdigest()[:32] + '"'
+    headers = {
+        "Cache-Control": f"{visibility}, max-age=300",
+        "Vary": "Authorization",
+        "ETag": etag,
+        "X-Tile-Cache": cache,
+    }
+    if _etag_matches(request.headers.get("if-none-match"), etag):
+        return Response(status_code=304, headers=headers)
+    if tile.aggregated:
+        headers["X-Tile-Aggregated"] = "true"
+    elif tile.truncated:
+        headers["X-Tile-Truncated"] = "true"
+    return Response(content=tile.content, media_type=MVT_MEDIA_TYPE, headers=headers)
+
+
 @router.get("/collections/{collection_id}/tiles/{z}/{x}/{y}.mvt")
 def get_collection_tile(
     collection_id: str,
@@ -412,6 +439,34 @@ def get_collection_tile(
                     "stat sum/avg requires a numeric 'field' of the collection",
                 )
             bin_field = col_info.name
+
+    # GEO-06 : consulté APRÈS l'autorisation et le verdict de masquage ; la version est lue AVANT
+    # la requête de tuile, dans la même session (jamais de tuile neuve sous une ancienne version).
+    cache_key: str | None = None
+    known, scope_limits = tile_cache.scope_geo_limits(rls)
+    if known and tile_cache.enabled():
+        version = tile_cache.data_version(session, info.table_name)
+        if version is not None:
+            cache_key = tile_cache.tile_cache_key(
+                tenant_id=col.tenant_id,
+                collection_id=col.id,
+                version=version,
+                masked=masked,
+                info=info,
+                geo_limits=scope_limits,
+                z=z,
+                x=x,
+                y=y,
+                bin=bin,
+                stat=stat,
+                field=bin_field,
+                bins=bins,
+                agg_max_zoom=tile_agg_max_zoom(),
+                max_features=MAX_TILE_FEATURES,
+            )
+            hit = tile_cache.get(cache_key)
+            if hit is not None:
+                return _tile_response(request, col, user, guest, hit, "hit")
 
     quote = functools.partial(quote_ident, session)
     aggregated = False
@@ -473,27 +528,13 @@ def get_collection_tile(
                     "max_features": MAX_TILE_FEATURES,
                 },
             ).first()
-    if row is None or not row[0]:
-        return Response(status_code=204)
-    tile, feature_count = row[0], row[1]
-    # Réponse dépendante de l'identité (colonnes sensibles, RLS) : cache
-    # partagé seulement pour l'anonyme (c01-007).
-    visibility = "public" if col.is_public and user is None and guest is None else "private"
-    content = bytes(tile)
-    # REV-283b : revalidation à 304 — même empreinte pour mêmes octets, quelle
-    # que soit l'identité (Vary: Authorization garde les caches séparés).
-    # Le mode agrégé est salé dans l'empreinte : mêmes octets ≠ même sémantique.
-    digest = hashlib.sha256((b"agg:" if aggregated else b"") + content)
-    etag = '"' + digest.hexdigest()[:32] + '"'
-    headers = {
-        "Cache-Control": f"{visibility}, max-age=300",
-        "Vary": "Authorization",
-        "ETag": etag,
-    }
-    if _etag_matches(request.headers.get("if-none-match"), etag):
-        return Response(status_code=304, headers=headers)
-    if aggregated:
-        headers["X-Tile-Aggregated"] = "true"
-    elif feature_count > MAX_TILE_FEATURES:
-        headers["X-Tile-Truncated"] = "true"
-    return Response(content=content, media_type=MVT_MEDIA_TYPE, headers=headers)
+    content = bytes(row[0]) if row is not None and row[0] else b""
+    feature_count = row[1] if row is not None else 0
+    tile = tile_cache.CachedTile(
+        content=content,
+        aggregated=aggregated,
+        truncated=not aggregated and feature_count > MAX_TILE_FEATURES,
+    )
+    if cache_key is not None:
+        tile_cache.put(cache_key, tile)
+    return _tile_response(request, col, user, guest, tile, "miss" if cache_key else "bypass")

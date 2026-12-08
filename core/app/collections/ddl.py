@@ -24,6 +24,10 @@ __all__ = [
     "quote_ident",
     "spatial_index_name",
     "apply_collection_ddl",
+    "bump_tile_version",
+    "compact_tile_versions",
+    "forget_tile_versions",
+    "ensure_tile_version_trigger",
     "sync_masked_role_grants",
     "ensure_geo_limit_policy",
     "alter_geometry_column",
@@ -48,6 +52,7 @@ def drop_managed_table(session: Session, table_name: str) -> bool:
         return False
     for name in (table_name, f"{table_name}__rejected"):
         session.execute(text(f"DROP TABLE IF EXISTS {quote_ident(session, name)} CASCADE"))
+    forget_tile_versions(session, [table_name])
     return True
 
 
@@ -257,6 +262,86 @@ def _reject_preexisting_mismatched_tenant_column(
         )
 
 
+def bump_tile_version(session: Session, table_name: str, *, tenant_id: str) -> None:
+    """Invalide le cache de tuiles de la table (re-DDL, changement de grants) : une ligne de plus
+    au journal (append-only, aucun verrou partagé avec les écrivains)."""
+    session.execute(
+        text(
+            "INSERT INTO collection_tile_versions (table_name, tenant_id, n, created_at) "
+            "VALUES (:t, :tenant, 1, now())"
+        ),
+        {"t": table_name, "tenant": tenant_id},
+    )
+
+
+def ensure_tile_version_trigger(session: Session, table_name: str, *, tenant_id: str) -> None:
+    """GEO-06 : pose le trigger statement-level qui journalise les écritures de la table.
+    La fonction `app_bump_tile_version()` vient de la migration 0280 (seule source, propriété du
+    migrateur) : le runtime n'en est pas propriétaire et ne la recrée jamais. Trigger existant :
+    rien à faire (pas de DROP, qui prendrait ACCESS EXCLUSIVE sur la table)."""
+    if session.get_bind().dialect.name != "postgresql":
+        return
+    # Avant le trigger : sa fonction lit le tenant de la dernière ligne quand le GUC est absent.
+    bump_tile_version(session, table_name, tenant_id=tenant_id)
+    exists = session.execute(
+        text(
+            "SELECT 1 FROM pg_trigger WHERE tgname = 'gs_tile_version' "
+            "AND tgrelid = to_regclass('public.' || quote_ident(:t))"
+        ),
+        {"t": table_name},
+    ).first()
+    if exists is None:
+        session.execute(
+            text(
+                f"CREATE TRIGGER gs_tile_version AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE "
+                f"ON public.{_qi(session, table_name)} FOR EACH STATEMENT "
+                "EXECUTE FUNCTION app_bump_tile_version()"
+            )
+        )
+
+
+# Une seule instruction : la somme par table est conservée atomiquement (un lecteur voit l'état
+# avant ou après, même total). Une ligne ajoutée pendant la compaction (écrivain concurrent) est
+# hors de son instantané : ni supprimée ni comptée deux fois.
+_COMPACT_LOCK = "app_compact_tile_versions"
+_COMPACT_SQL = text(
+    "WITH g AS ("
+    " SELECT table_name, tenant_id FROM collection_tile_versions"
+    " GROUP BY table_name, tenant_id HAVING count(*) > 1 LIMIT :groups),"
+    " d AS (DELETE FROM collection_tile_versions v USING g"
+    "  WHERE v.table_name = g.table_name AND v.tenant_id = g.tenant_id"
+    "  RETURNING v.table_name, v.tenant_id, v.n)"
+    " INSERT INTO collection_tile_versions (table_name, tenant_id, n, created_at)"
+    " SELECT table_name, tenant_id, sum(n), now() FROM d GROUP BY table_name, tenant_id"
+)
+
+
+def forget_tile_versions(session: Session, table_names: list[str]) -> None:
+    """Supprime le journal de tables détruites (DROP de collection, purge RGPD : le tenant de
+    l'écrivain n'y survit pas). Sous le verrou du compacteur : sinon une ligne de cumul écrite
+    par une compaction concurrente, hors de l'instantané de ce DELETE, survivrait."""
+    if not table_names:
+        return
+    session.execute(text(f"SELECT pg_advisory_xact_lock(hashtext('{_COMPACT_LOCK}'))"))
+    session.execute(
+        text("DELETE FROM collection_tile_versions WHERE table_name = ANY(:t)"),
+        {"t": list(table_names)},
+    )
+
+
+def compact_tile_versions(session: Session, *, groups: int = 1000) -> int:
+    """Replie le journal en une ligne de cumul par (table, tenant), au plus `groups` groupes.
+    Un seul compacteur à la fois (verrou consultatif) : deux DELETE concurrents sur les mêmes
+    lignes pourraient s'interbloquer. Renvoie le nombre de lignes de cumul écrites (0 si un autre
+    compacteur tient le verrou)."""
+    got = session.execute(
+        text(f"SELECT pg_try_advisory_xact_lock(hashtext('{_COMPACT_LOCK}'))")
+    ).scalar_one()
+    if not got:
+        return 0
+    return int(session.execute(_COMPACT_SQL, {"groups": groups}).rowcount)  # type: ignore[attr-defined]
+
+
 def apply_collection_ddl(
     session: Session,
     table_name: str,
@@ -291,6 +376,7 @@ def apply_collection_ddl(
     # REV-186 : jamais `[]` en dur — une ré-application sur une collection
     # sensible rouvrirait la colonne à gis_rls_masked (GAP-22).
     sync_masked_role_grants(session, table_name, sensitive_fields or [])
+    ensure_tile_version_trigger(session, table_name, tenant_id=tenant_id)
     # Index spatial : sans lui, tout filtre bbox (OGC Features, geom_intersects
     # du cross-filter SP-14n, tuiles MVT SP-24) est un scan complet de table.
     # Le nom de la colonne de géométrie vient de geometry_columns, jamais de

@@ -1,0 +1,66 @@
+name: Tiles bench
+
+# GEO-07 / porte P4 : tuiles MVT — p95 froide < 250 ms, en cache < 30 ms, 50 req/s sans 503.
+# Mesure du cœur seul (process unique, sans Traefik). Rapport en artefact. Jamais joué sur runner.
+on:
+  schedule:
+    - cron: "17 3 * * 0"
+  workflow_dispatch:
+    inputs:
+      rows:
+        description: "Nombre d'entités"
+        type: choice
+        options: ["100000", "1000000"]
+        default: "1000000"
+
+concurrency:
+  group: tiles-bench
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: core
+    env:
+      DATABASE_URL: postgresql+psycopg://gis:gis@localhost:5432/gis_bench
+      CORE_AUTH_MODE: mock
+      CORE_ENV: development
+      CORE_SECRETS_MASTER_KEY: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/docker-mirror
+        with:
+          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
+          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build postgis+pgvector image
+        run: docker build -t geostudio-postgis-ci:latest ../deploy/postgis
+      - name: Start Postgres
+        run: |
+          docker run -d --name ci-postgres \
+            -e POSTGRES_USER=gis -e POSTGRES_PASSWORD=gis -e POSTGRES_DB=gis_bench \
+            -p 5432:5432 geostudio-postgis-ci:latest
+          for _ in $(seq 1 30); do
+            docker exec ci-postgres pg_isready -U gis && break
+            sleep 2
+          done
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+      - run: uv sync
+      - run: uv run alembic upgrade head
+      - name: Mesure et porte P4
+        env:
+          ROWS: ${{ inputs.rows || '1000000' }}
+        run: uv run python scripts/measure_tiles.py --rows "$ROWS" --json tiles-bench.json --gate
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: tiles-bench
+          path: core/tiles-bench.json
+          if-no-files-found: warn
+          retention-days: 90

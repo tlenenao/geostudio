@@ -362,6 +362,11 @@ def test_routes_not_mounted_when_flag_off(monkeypatch):
     assert TestClient(create_app()).get("/v1/raster/x").status_code == 404
 
 
+def test_cog_route_not_mounted_when_flag_off(monkeypatch):
+    monkeypatch.delenv("CORE_RASTER_ENABLED", raising=False)
+    assert TestClient(create_app()).get("/v1/raster/x/cog").status_code == 404
+
+
 def test_presign_refuses_oversized_or_unsized_upload(env, monkeypatch):
     # AUD-090
     monkeypatch.setenv("CORE_RASTER_MAX_UPLOAD_BYTES", "100")

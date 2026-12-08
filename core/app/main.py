@@ -45,6 +45,7 @@ from app.auth.dependency import (
 from app.catalog import routes as catalog_routes
 from app.collections import dataset_validation as collections_dataset_validation  # noqa: F401
 from app.collections import geo_limits_routes as collections_geo_limits_routes
+from app.collections import indexes_routes as collections_indexes_routes
 from app.collections import routes as collections_routes
 from app.collections.introspection import TableNotFound, UnsupportedTable
 from app.compliance import routes as compliance_routes
@@ -121,6 +122,7 @@ _BODY_LIMITS: list[tuple[re.Pattern[str], int, str]] = [
     (_PUBLIC_SUBMIT_PATH_RE, MAX_PUBLIC_SUBMIT_BODY_BYTES, "submission"),
 ]
 _AGGREGATE_PATH_RE = re.compile(r"^/v1/collections/[^/]+/aggregate$")
+_OGC_ITEMS_PATH = re.compile(r"^/v1/collections/[^/]+/items(/[^/]+)?$")
 _EXPORT_PATH_RE = re.compile(
     r"^/v1/(collections/[^/]+|datasets/[^/]+/arcgis)/export(/items)?$"
     r"|^/v1/export$|^/v1/app-exports$"
@@ -328,6 +330,15 @@ def create_app() -> FastAPI:
             for op in ops.values():
                 if isinstance(op, dict) and not op.get("tags"):
                     op["tags"] = [_tag_for(path)]
+            # OGC Features : une requête d'entités invalide répond 400 (ETS), jamais 422.
+            get = ops.get("get")
+            if (
+                isinstance(get, dict)
+                and re.search(r"/collections/\{collection_id\}/items(/\{fid\})?$", path)
+                and "422" in get.get("responses", {})
+            ):
+                get["responses"]["400"] = get["responses"].pop("422")
+                get["responses"]["400"]["description"] = "Invalid request parameters"
         # SHELL-10 : props des widgets publiées comme composants (types TS du shell).
         schema["components"].setdefault("schemas", {}).update(widget_props_openapi_components())
         app.openapi_schema = schema
@@ -365,8 +376,15 @@ def create_app() -> FastAPI:
         detail = "; ".join(
             f"{e['field']}: {e['message']}" if e["field"] else e["message"] for e in errors
         )
+        # OGC /req/core/query-param-invalid : paramètre de requête invalide sur la lecture
+        # des entités = 400 (vérifié par l'ETS Features), 422 partout ailleurs.
+        ogc_query = (
+            request.method == "GET"
+            and _OGC_ITEMS_PATH.match(request.url.path) is not None
+            and all(e.get("loc", ("",))[0] == "query" for e in exc.errors())
+        )
         return problem(
-            422,
+            400 if ogc_query else 422,
             ErrorCode.VALIDATION_FAILED,
             detail or "validation failed",
             errors=jsonable_encoder(errors),
@@ -587,6 +605,7 @@ def create_app() -> FastAPI:
     v1_router.include_router(schemas_router)
     v1_router.include_router(collections_routes.router)
     v1_router.include_router(collections_geo_limits_routes.router)
+    v1_router.include_router(collections_indexes_routes.router)
     v1_router.include_router(catalog_routes.router)
     v1_router.include_router(features_routes.router)
     v1_router.include_router(analysis_routes.router)
@@ -633,6 +652,11 @@ def create_app() -> FastAPI:
         v1_router.include_router(terrain3d_routes.router)
     if is_raster_enabled():  # ARC-33 : COG + proxy TiTiler authentifié (ADR 0024)
         v1_router.include_router(raster_routes.router)
+        from app.raster.stac import RasterStacCatalog
+        from app.stac.routes import RasterCatalog, get_raster_catalog
+
+        raster_catalog: RasterCatalog = RasterStacCatalog()  # Protocol vérifié par mypy ici
+        app.dependency_overrides[get_raster_catalog] = lambda: raster_catalog
     v1_router.include_router(copilot_admin_routes.router)  # AUD-106/149 : sans flag
     if is_copilot_enabled():
         v1_router.include_router(copilot_routes.router)

@@ -382,6 +382,7 @@ services:
       CORE_EXPORT_JOB_MAX: ${CORE_EXPORT_JOB_MAX:-}
       # REV-283a : zoom max d'agrégation des tuiles denses (0 = désactivé).
       CORE_TILE_AGG_MAX_ZOOM: ${CORE_TILE_AGG_MAX_ZOOM:-7}
+      CORE_TILE_CACHE_BYTES: ${CORE_TILE_CACHE_BYTES:-67108864}
       CORE_STALLED_JOB_MINUTES: ${CORE_STALLED_JOB_MINUTES:-60}
       # Liens de partage à échéance (GAP-12) : résolus entièrement dans ce
       # service (GET /share-links/{token}), contrairement au jeton d'export

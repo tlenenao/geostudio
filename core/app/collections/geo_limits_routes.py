@@ -56,7 +56,7 @@ def _read(row) -> GeoLimitRead:
     )
 
 
-def _admin_collection(session: Session, user, collection_id: str):
+def admin_collection(session: Session, user, collection_id: str):
     require_privilege(session, user, Privilege.ADMIN_COLLECTIONS_MANAGE.value)
     col = repo.get_collection(session, tenant_id=user.tenant_id, collection_id=collection_id)
     if col is None:
@@ -79,7 +79,7 @@ def list_geo_limits(
     user=Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ):
-    col = _admin_collection(session, user, collection_id)
+    col = admin_collection(session, user, collection_id)
     rows = geo.list_limits(session, tenant_id=user.tenant_id, collection_id=col.id)
     return GeoLimitList(limits=[_read(r) for r in rows])
 
@@ -96,7 +96,7 @@ def put_geo_limit(
     user=Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ):
-    col = _admin_collection(session, user, collection_id)
+    col = admin_collection(session, user, collection_id)
     _require_target(session, user.tenant_id, target_type, target_id)
     if target_type == "role":
         role = session.get(Role, target_id)
@@ -150,7 +150,7 @@ def delete_geo_limit(
     user=Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> None:
-    col = _admin_collection(session, user, collection_id)
+    col = admin_collection(session, user, collection_id)
     ok = geo.delete_limit(
         session,
         tenant_id=user.tenant_id,

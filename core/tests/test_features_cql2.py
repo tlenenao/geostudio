@@ -1,6 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """ARC-12 : CQL2-text (`filter`/`filter-lang`) sur GET /collections/{id}/items.
-Suite de référence (PostGIS réel) + injection + compilation paramétrée."""
+Suite de référence (PostGIS réel) + injection + compilation paramétrée.
+
+Preuve de conformité (ADR 0032) : http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/filter,
+http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/features-filter,
+http://www.opengis.net/spec/cql2/1.0/conf/cql2-text,
+http://www.opengis.net/spec/cql2/1.0/conf/basic-cql2,
+http://www.opengis.net/spec/cql2/1.0/conf/basic-spatial-functions"""
 
 import pytest
 from fastapi.testclient import TestClient

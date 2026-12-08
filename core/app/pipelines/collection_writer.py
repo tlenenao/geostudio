@@ -137,7 +137,7 @@ def _ensure_quarantine(session: Session, target) -> str:
             )
         )
         info = introspect_table(session, qid)
-        apply_collection_ddl(session, qid)
+        apply_collection_ddl(session, qid, tenant_id=target.tenant_id)
         try:
             col = collections_repo.create_collection(
                 session,
