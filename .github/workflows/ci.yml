@@ -605,9 +605,9 @@ jobs:
 
   # Feuille de route 1.0 § 3 : pendant le gel (.github/release-freeze.json présent),
   # correctifs seulement, aucune migration, 0 rupture contre la 1.0-rc. Sans le fichier : no-op.
-  # La PR dev -> main reprend le verdict du run push de dev (dev-push-verdict) : pas de rejeu ici.
+  # Plage jugée toujours <commit qui a ajouté le fichier de gel>..HEAD, sur push dev/main comme sur
+  # la PR dev -> main (pas de reprise du verdict push : un feat suivi d'un fix ne s'absout pas).
   release-freeze:
-    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -615,9 +615,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Gel de release (correctifs seulement)
-        env:
-          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
-        run: python3 scripts/release/check_freeze.py "$BASE" HEAD
+        run: python3 scripts/release/check_freeze.py HEAD
 
   claude-md-size:
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}

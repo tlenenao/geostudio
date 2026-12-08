@@ -103,7 +103,7 @@ DEV_PR = (
     " && github.event.pull_request.head.repo.full_name == github.repository"
 )
 SKIP_ON_DEV_PR = f"!({DEV_PR})"
-LIGHT_JOBS = {"commitlint", "dev-push-verdict"}
+LIGHT_JOBS = {"commitlint", "dev-push-verdict", "release-freeze"}
 
 
 def test_ci_keeps_push_on_dev_and_skips_the_duplicate_dev_pr_run():
@@ -184,12 +184,12 @@ def test_tiles_bench_runs_weekly_with_the_p4_gate():
     assert "${{" not in runs  # entrées libres jamais réinjectées dans un run:
 
 
-def test_release_freeze_job_checks_the_pushed_range():
+def test_release_freeze_job_checks_the_floor_range():
     job = _load("ci.yml")["jobs"]["release-freeze"]
     steps = job["steps"]
     checkout = next(s for s in steps if str(s.get("uses", "")).startswith("actions/checkout@"))
     assert checkout["with"]["fetch-depth"] == 0
     run = " ".join(s.get("run", "") for s in steps)
     assert "scripts/release/check_freeze.py" in run
-    env = next(s for s in steps if "check_freeze.py" in s.get("run", ""))["env"]
-    assert "github.event.before" in env["BASE"] and "github.base_ref" in env["BASE"]
+    assert "if" not in job  # la PR dev -> main est jugée comme les pushs
+    assert "event.before" not in str(job)  # plage = plancher..HEAD, jamais event.before

@@ -92,12 +92,54 @@ def test_commits_reads_range_and_added_migrations(tmp_path):
         ("fix(core): x", ["core/alembic/versions/0300_x.py"])
     ]
     assert "Gel-Exception: test" in got[0]["body"]
-    assert F["resolve_base"](tmp_path, "0" * 40, "HEAD") == "HEAD~1"
-    assert F["resolve_base"](tmp_path, base, "HEAD") == base
+
+
+def _repo(tmp_path):
+    _git(tmp_path, "init", "-q", "-b", "dev")
+    _git(tmp_path, "config", "user.email", "t@example.invalid")
+    _git(tmp_path, "config", "user.name", "t")
+
+
+def _commit(repo, subject, name, body=None):
+    (repo / name).write_text(subject)
+    _git(repo, "add", name)
+    _git(repo, "commit", "-qm", subject, *(["-m", body] if body else []))
+
+
+def _freeze(repo):
+    (repo / ".github").mkdir(exist_ok=True)
+    (repo / ".github/release-freeze.json").write_text(
+        json.dumps({"rc": "v0.6.0", "since": "2027-02-01", "min_days": 14})
+    )
+    _git(repo, "add", ".github/release-freeze.json")
+    _git(repo, "commit", "-qm", "ci(release): déclare le gel")
+
+
+def test_floor_ignores_pre_freeze_commits_and_a_later_fix_does_not_hide_a_feat(tmp_path):
+    _repo(tmp_path)
+    _commit(tmp_path, "feat: avant le gel", "a")
+    _freeze(tmp_path)
+    assert F["main"](["--root", str(tmp_path)]) == 0  # le feat d'avant le gel n'est pas jugé
+    _commit(tmp_path, "feat: après le gel", "b")
+    _commit(tmp_path, "fix: correctif", "c")
+    assert F["main"](["--root", str(tmp_path)]) == 1  # le fix suivant ne l'absout pas
+
+
+def test_floor_is_the_commit_adding_the_freeze_file(tmp_path):
+    _repo(tmp_path)
+    _commit(tmp_path, "feat: avant", "a")
+    _freeze(tmp_path)
+    assert F["floor"](tmp_path) == _git(tmp_path, "rev-parse", "HEAD")
+
+
+def test_breaking_change_footer_fails_on_an_allowed_type():
+    errors = F["violations"]([c("fix(core): x", body="BREAKING CHANGE: api cassée")], [])
+    assert errors and "BREAKING" in errors[0]
 
 
 def test_main_without_freeze_file_is_a_noop(tmp_path, monkeypatch):
     assert F["load_freeze"](tmp_path) is None
+    assert F["main"](["--root", str(tmp_path)]) == 0
     (tmp_path / ".github").mkdir()
     (tmp_path / ".github/release-freeze.json").write_text(
         json.dumps({"rc": "v0.6.0", "since": "2027-02-01", "min_days": 14})

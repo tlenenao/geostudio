@@ -3,13 +3,15 @@
 """Gel de release (feuille de route 2026-12-06 § 3, v1.0.0) : correctifs seulement.
 
 Actif si et seulement si .github/release-freeze.json existe ({"rc", "since", "min_days"}).
-Sur la plage <base>..<head> (fusions exclues) : chaque sujet est un type de correctif
-conventionnel sans marqueur de rupture « ! » ; aucune migration Alembic ajoutée ;
+Sur la plage <plancher>..HEAD (fusions exclues), plancher = commit qui a ajouté ce fichier (lui et
+ses ancêtres ne sont jamais jugés ; même plage sur push dev, push main et PR dev -> main) : chaque
+sujet est un type de correctif conventionnel sans marqueur de rupture (« ! » ou pied BREAKING
+CHANGE) ; aucune migration Alembic ajoutée ;
 core/api-breaking-accepted.txt reste vide (ADR 0030 : 0 rupture contre la 1.0-rc). Un commit
 portant le trailer « Gel-Exception: <raison> » est exempté des deux premières règles
 (décision du propriétaire, visible dans l'historique).
 
-Usage : check_freeze.py <base> <head>                     (CI : job release-freeze)
+Usage : check_freeze.py [head]                            (CI : job release-freeze)
         check_freeze.py --require-elapsed [--today DATE]  (release.yml : min_days jours de gel)"""
 
 import argparse
@@ -29,7 +31,7 @@ ALLOWED = re.compile(
     r'|^Revert "'
 )
 EXCEPTION = re.compile(r"^Gel-Exception:\s*\S", re.M)
-ZERO_SHA = "0" * 40
+BREAKING = re.compile(r"^BREAKING[ -]CHANGE:", re.M)
 ALLOWED_TYPES = "fix, perf, test, docs, ci, build, revert, chore(deps…), chore(release)"
 
 
@@ -75,6 +77,8 @@ def violations(commit_list: list[dict], accepted: list[str]) -> list[str]:
         if EXCEPTION.search(commit["body"]):
             continue
         short = commit["sha"][:10]
+        if BREAKING.search(commit["body"]):
+            errors.append(f"{short} « {commit['subject']} » : pied BREAKING CHANGE pendant le gel")
         if not ALLOWED.match(commit["subject"]):
             errors.append(
                 f"{short} « {commit['subject']} » : type refusé pendant le gel ({ALLOWED_TYPES})"
@@ -83,17 +87,10 @@ def violations(commit_list: list[dict], accepted: list[str]) -> list[str]:
     return errors
 
 
-def resolve_base(root: Path, base: str, head: str) -> str:
-    """Premier push (before = 0…0) ou base disparue (push forcé) : seul le dernier commit."""
-    if (
-        base == ZERO_SHA
-        or subprocess.run(
-            ["git", "-C", str(root), "cat-file", "-e", f"{base}^{{commit}}"], capture_output=True
-        ).returncode
-        != 0
-    ):
-        return f"{head}~1"
-    return base
+def floor(root: Path) -> str | None:
+    """Commit qui a ajouté le fichier de gel : borne basse de toute plage jugée (lui exclu)."""
+    out = _git(root, "log", "--diff-filter=A", "-1", "--format=%H", "--", FREEZE_FILE).strip()
+    return out or None
 
 
 def elapsed_errors(freeze: dict | None, today: dt.date) -> list[str]:
@@ -110,7 +107,6 @@ def elapsed_errors(freeze: dict | None, today: dt.date) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Gel de release : correctifs seulement")
-    parser.add_argument("base", nargs="?")
     parser.add_argument("head", nargs="?", default="HEAD")
     parser.add_argument("--require-elapsed", action="store_true")
     parser.add_argument("--today")
@@ -126,8 +122,9 @@ def main(argv: list[str] | None = None) -> int:
         print("pas de gel en cours")
         return 0
     else:
-        base = resolve_base(root, args.base or "", args.head)
-        errors = violations(commits(root, base, args.head), accepted_breaking(root))
+        base = floor(root)
+        judged = commits(root, base, args.head) if base else []
+        errors = violations(judged, accepted_breaking(root))
         print(f"gel depuis le {freeze['since']} (rc {freeze['rc']}) ; plage {base}..{args.head}")
     for error in errors:
         print(f"::error::{error}")
