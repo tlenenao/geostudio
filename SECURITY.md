@@ -66,13 +66,19 @@ update `.env`, and delete every archive encrypted for the old key: anyone can de
 
 Accepted and documented trade-offs, not vulnerabilities to report:
 
-- **Extension `script-src` is instance-wide (ADR 0013, accepted with a known
-  limit).** The CSP is a single Traefik configuration, so `script-src` is
-  `'self'` plus the origins of the enabled extensions of **all** tenants.
-  Per-tenant isolation is not implemented because the widget SDK is not open
-  to third parties. Do not delegate `admin.extensions.manage` to a tenant you
-  do not control. The allowlist protects against an undeclared origin, not
-  against a file swapped on a declared one.
+- **Extensions run in a sandboxed iframe (ADR 0031).** Third-party widgets get an opaque origin, no
+  access to the shell DOM, storage, cookies or token, and a CSP limiting network access to their declared
+  `connectHosts`. In-DOM execution (`isolation: "trusted"`) is only granted to origins listed by the
+  operator in `CORE_EXTENSIONS_TRUSTED_ORIGINS`; a trusted extension runs with the user's session. The
+  instance-wide `script-src` allowlist (ADR 0013) now lists trusted extensions only.
+- **The sandbox does not stop data exfiltration by frame navigation (ADR 0031).** A hostile module can
+  navigate its own frame to an external URL carrying the data it was served (bounded by
+  `permissions.collections` and the user's rights); the sandbox protects the token, the shell DOM and the
+  core API, not the confidentiality of data given to the widget. Extensions registered before SRI became
+  mandatory may have no `integrity` and are loaded unchecked. `/sandbox/` is served without
+  `frame-ancestors` (it must be framable by `/embed/` on third-party sites); the `sandbox allow-scripts`
+  response header and the bridge's opaque-origin check compensate, but the header is ignored while
+  `CORE_CSP_MODE=report-only`.
 - **GDPR erasure tombstone is conditional (ADR 0015).** An erased account keeps
   an `erased:` + SHA-256 pseudonym of its OIDC `sub` (unsalted, deterministic).
   No tombstone change ships without a written opinion of the DPO; the full

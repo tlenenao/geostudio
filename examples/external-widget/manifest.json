@@ -25,6 +25,7 @@
     "collections": "all"
   },
   "sdkVersion": 1,
+  "isolation": "sandbox",
   "integrity": "sha384-ogcjAUsKV4TiOmNr1dsp90kB1XIvhXVHddOEV1CUp8zas1h7RWzQKkP4z9w51N2q",
   "connectHosts": [],
   "imgHosts": []
