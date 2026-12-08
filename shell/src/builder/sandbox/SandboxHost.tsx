@@ -15,8 +15,9 @@ const FRAME_URL = `${import.meta.env.BASE_URL}${SANDBOX_FRAME_PATH}`;
 export const MOUNT_TIMEOUT_MS = 15_000;
 
 /** État servi à la sandbox : JSON pur (aucune fonction, aucun jeton ne traverse le canal). */
-/** Débit maximal de `setVariable` par instance (au-delà : ignoré). */
-export const SET_VARIABLE_MAX_PER_SECOND = 10;
+/** Débit maximal par instance et par type de message (`setVariable`, `setFilter`, `event`) ;
+ *  au-delà : ignoré. `setFilter` déclenche des requêtes au cœur, `event` des actions du bus. */
+export const FRAME_WRITES_MAX_PER_SECOND = 10;
 
 /** Seuls ces champs de l'état de source atteignent la frame : ni URL du cœur, ni `resolvedSource`. */
 function frameData(d: WidgetContext["data"]) {
@@ -82,7 +83,20 @@ export function makeSandboxHost(manifest: ExtensionManifest) {
     const initedRef = useRef(false);
     // Dernier état sérialisé envoyé : un module qui renvoie sa variable à chaque `state` ne boucle pas.
     const lastState = useRef("");
-    const writes = useRef<number[]>([]);
+    const writes = useRef<Record<string, number[]>>({});
+    // ponytail: égalité comparée au dernier filtre posé PAR CETTE instance ; si un autre widget
+    // change le filtre entre-temps, la même requête renvoyée est ignorée (lire l'état courant
+    // des filtres de DataContext si ce cas compte).
+    const lastFilters = useRef<Record<string, string>>({});
+    /** Fenêtre glissante d'une seconde par type de message. */
+    const withinRate = (kind: string) => {
+      const now = Date.now();
+      const recent = (writes.current[kind] ?? []).filter((at) => now - at < 1000);
+      writes.current[kind] = recent;
+      if (recent.length >= FRAME_WRITES_MAX_PER_SECOND) return false;
+      recent.push(now);
+      return true;
+    };
     const mountTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
     const [failed, setFailed] = useState(false);
 
@@ -116,6 +130,7 @@ export function makeSandboxHost(manifest: ExtensionManifest) {
             setFailed(true);
             return;
           case "event":
+            if (!withinRate("event")) return reject(`event "${msg.name}" (rate limit)`);
             if (c.bus && c.widgetId) c.bus.emit(c.widgetId, msg.name, msg.detail);
             return;
         }
@@ -129,19 +144,19 @@ export function makeSandboxHost(manifest: ExtensionManifest) {
             // Valeur déjà en place : rien à propager (coupe la boucle état → variable → état).
             if (JSON.stringify(c.variables?.[msg.name] ?? null) === JSON.stringify(msg.value))
               return;
-            const now = Date.now();
-            writes.current = writes.current.filter((at) => now - at < 1000);
-            if (writes.current.length >= SET_VARIABLE_MAX_PER_SECOND) {
-              return reject(`setVariable "${msg.name}" (rate limit)`);
-            }
-            writes.current.push(now);
+            if (!withinRate("setVariable")) return reject(`setVariable "${msg.name}" (rate limit)`);
             c.setVariable?.(msg.name, msg.value);
             return;
           }
-          case "setFilter":
+          case "setFilter": {
             if (!sources.includes(msg.sourceId)) return reject(`setFilter "${msg.sourceId}"`);
+            const query = JSON.stringify(msg.query);
+            if (lastFilters.current[msg.sourceId] === query) return;
+            if (!withinRate("setFilter")) return reject(`setFilter "${msg.sourceId}" (rate limit)`);
+            lastFilters.current[msg.sourceId] = query;
             c.setFilter?.(msg.sourceId, msg.query);
             return;
+          }
           case "navigate":
             if (!c.pages?.some((p) => p.id === msg.pageId)) {
               return reject(`navigate "${msg.pageId}"`);

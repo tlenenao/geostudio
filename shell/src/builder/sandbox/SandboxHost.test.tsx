@@ -7,7 +7,7 @@ import type { WidgetContext } from "../registry";
 import {
   makeSandboxHost,
   MOUNT_TIMEOUT_MS,
-  SET_VARIABLE_MAX_PER_SECOND,
+  FRAME_WRITES_MAX_PER_SECOND,
   toFrameState,
 } from "./SandboxHost";
 
@@ -184,7 +184,7 @@ test("setVariable à valeur égale est ignoré, et le débit est plafonné", () 
   fromFrame({ gs: 1, type: "setVariable", name: "n", value: 1 }); // déjà 1
   expect(setVariable).not.toHaveBeenCalled();
   for (let i = 2; i < 40; i++) fromFrame({ gs: 1, type: "setVariable", name: "n", value: i });
-  expect(setVariable).toHaveBeenCalledTimes(SET_VARIABLE_MAX_PER_SECOND);
+  expect(setVariable).toHaveBeenCalledTimes(FRAME_WRITES_MAX_PER_SECOND);
 });
 
 test("un module qui renvoie sa variable à chaque state ne provoque pas de boucle", () => {
@@ -293,4 +293,22 @@ test("l'état envoyé est du JSON pur", () => {
     variables: {},
     mode: "runtime",
   });
+});
+
+test("setFilter à requête égale est ignoré, et le débit est plafonné (suivi revue t14)", () => {
+  const setFilter = vi.fn();
+  const { fromFrame } = setup({ setFilter });
+  fromFrame({ gs: 1, type: "setFilter", sourceId: "ds", query: { a: 1 } });
+  fromFrame({ gs: 1, type: "setFilter", sourceId: "ds", query: { a: 1 } }); // identique
+  expect(setFilter).toHaveBeenCalledTimes(1);
+  for (let i = 2; i < 40; i++)
+    fromFrame({ gs: 1, type: "setFilter", sourceId: "ds", query: { a: i } });
+  expect(setFilter).toHaveBeenCalledTimes(FRAME_WRITES_MAX_PER_SECOND);
+});
+
+test("le débit des événements vers le bus est plafonné par instance (suivi revue t14)", () => {
+  const bus = { emit: vi.fn(), register: vi.fn(() => () => {}) };
+  const { fromFrame } = setup({ bus: bus as never, widgetId: "w1" });
+  for (let i = 0; i < 40; i++) fromFrame({ gs: 1, type: "event", name: "changed", detail: { i } });
+  expect(bus.emit).toHaveBeenCalledTimes(FRAME_WRITES_MAX_PER_SECOND);
 });
