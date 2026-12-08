@@ -12,7 +12,6 @@ import { Input } from "../../ui/kit/Input";
 import { NativeSelect } from "../../ui/kit/NativeSelect";
 
 const labelCls = "flex flex-col gap-1";
-const inputCls = "h-9 rounded-md border border-rule px-2";
 
 const RESOURCE_TYPES: [string, string][] = [
   ["", t("widgetGallery.typeAll")],
@@ -40,11 +39,7 @@ export function registerGalleryWidget(): void {
         <div className="flex flex-col gap-2 text-sm">
           <label className={labelCls}>
             {t("widgetGallery.typeLabel")}
-            <NativeSelect
-              className={inputCls}
-              value={props.type ?? ""}
-              onChange={(e) => set({ type: e.target.value })}
-            >
+            <NativeSelect value={props.type ?? ""} onChange={(e) => set({ type: e.target.value })}>
               {RESOURCE_TYPES.map(([v, l]) => (
                 <option key={v} value={v}>
                   {l}
@@ -54,17 +49,12 @@ export function registerGalleryWidget(): void {
           </label>
           <label className={labelCls}>
             {t("widgetGallery.tagConfig")}
-            <Input
-              className={inputCls}
-              value={props.tag ?? ""}
-              onChange={(e) => set({ tag: e.target.value })}
-            />
+            <Input value={props.tag ?? ""} onChange={(e) => set({ tag: e.target.value })} />
           </label>
           <label className={labelCls}>
             {t("widgetGallery.limitLabel")}
             <Input
               type="number"
-              className={inputCls}
               value={props.limit ?? 12}
               onChange={(e) => set({ limit: Math.round(Number(e.target.value)) })}
             />
@@ -73,7 +63,6 @@ export function registerGalleryWidget(): void {
             {t("widgetGallery.columnsConfig")}
             <Input
               type="number"
-              className={inputCls}
               value={props.columns ?? 3}
               onChange={(e) => set({ columns: Math.round(Number(e.target.value)) })}
             />

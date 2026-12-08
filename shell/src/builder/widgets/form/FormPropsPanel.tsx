@@ -11,8 +11,6 @@ import { fieldsFromSchema, type FormField } from "./formLogic";
 import { Input } from "../../../ui/kit/Input";
 import { Checkbox } from "../../../ui/kit/Checkbox";
 
-const overrideInputCls = "h-9 w-full rounded border border-rule px-2 text-xs";
-
 function FieldOverrides({
   fields,
   onChange,
@@ -79,7 +77,7 @@ function FieldOverrides({
             </button>
             <Input
               aria-label={t("widgetForm.fieldLabelAria", { name: f.name })}
-              className={overrideInputCls}
+              className="text-xs"
               value={f.label}
               onChange={(e) => patch(f.name, { label: e.target.value })}
             />
@@ -108,7 +106,7 @@ function FieldOverrides({
                 aria-label={t("widgetForm.minFieldAria", { name: f.name })}
                 type="number"
                 placeholder={t("widgetForm.minPlaceholder")}
-                className={overrideInputCls}
+                className="text-xs"
                 value={f.min ?? ""}
                 onChange={(e) =>
                   patch(f.name, { min: e.target.value === "" ? undefined : Number(e.target.value) })
@@ -118,7 +116,7 @@ function FieldOverrides({
                 aria-label={t("widgetForm.maxFieldAria", { name: f.name })}
                 type="number"
                 placeholder={t("widgetForm.maxPlaceholder")}
-                className={overrideInputCls}
+                className="text-xs"
                 value={f.max ?? ""}
                 onChange={(e) =>
                   patch(f.name, { max: e.target.value === "" ? undefined : Number(e.target.value) })
@@ -130,7 +128,7 @@ function FieldOverrides({
             <Input
               aria-label={t("widgetForm.patternFieldAria", { name: f.name })}
               placeholder={t("widgetForm.patternPlaceholder")}
-              className={overrideInputCls}
+              className="text-xs"
               value={f.pattern ?? ""}
               onChange={(e) => patch(f.name, { pattern: e.target.value || undefined })}
             />

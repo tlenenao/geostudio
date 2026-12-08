@@ -35,8 +35,6 @@ function resolvesOnThisPage(items: WidgetItem[], variables: Variable[], id: stri
   return items.some((i) => i.id === id);
 }
 
-const selectCls = "h-9 rounded border border-rule bg-surface text-xs";
-
 export function ActionsPanel({
   items,
   variables = [],
@@ -136,7 +134,7 @@ export function ActionsPanel({
       </ul>
       <NativeSelect
         aria-label={t("actionsPanel.emitterAria")}
-        className={selectCls}
+        className="text-xs"
         value={from}
         onChange={(e) => {
           setFrom(e.target.value);
@@ -152,7 +150,7 @@ export function ActionsPanel({
       </NativeSelect>
       <NativeSelect
         aria-label={t("actionsPanel.eventAria")}
-        className={selectCls}
+        className="text-xs"
         value={event}
         disabled={!from}
         onChange={(e) => setEvent(e.target.value)}
@@ -166,7 +164,7 @@ export function ActionsPanel({
       </NativeSelect>
       <NativeSelect
         aria-label={t("actionsPanel.targetAria")}
-        className={selectCls}
+        className="text-xs"
         value={to}
         onChange={(e) => {
           setTo(e.target.value);
@@ -187,7 +185,7 @@ export function ActionsPanel({
       </NativeSelect>
       <NativeSelect
         aria-label={t("actionsPanel.actionAria")}
-        className={selectCls}
+        className="text-xs"
         value={action}
         disabled={!to}
         onChange={(e) => setAction(e.target.value)}

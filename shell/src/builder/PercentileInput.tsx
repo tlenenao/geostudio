@@ -21,7 +21,7 @@ export function PercentileInput({
   label,
   value,
   onCommit,
-  className = "h-9 w-20 rounded border border-control bg-surface px-2 text-xs text-ink",
+  className = "w-20 text-xs",
   placeholder,
 }: {
   label: string;

@@ -13,8 +13,6 @@ import { Input } from "../../ui/kit/Input";
 
 type DrawerProps = { title: string; items: WidgetItem[]; side: "left" | "right" };
 
-const inputCls = "h-9 rounded-md border border-rule px-2 text-sm";
-
 export function registerDrawerWidget(): void {
   registerWidget({
     type: "drawer",
@@ -33,7 +31,6 @@ export function registerDrawerWidget(): void {
           <label className="flex flex-col gap-1">
             {t("widgetDrawer.titleAria")}
             <Input
-              className={inputCls}
               value={title}
               onChange={(e) => onChange({ title: e.target.value, items, side })}
             />
@@ -41,7 +38,6 @@ export function registerDrawerWidget(): void {
           <label className="flex flex-col gap-1">
             {t("widgetDrawer.sideAria")}
             <NativeSelect
-              className={inputCls}
               value={side}
               onChange={(e) => onChange({ title, items, side: e.target.value as "left" | "right" })}
             >

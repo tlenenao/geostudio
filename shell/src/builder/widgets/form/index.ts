@@ -7,7 +7,7 @@ import { FormComponent } from "./FormComponent";
 import { FormPropsPanel } from "./FormPropsPanel";
 
 export * from "./formLogic";
-export { fieldInputCls, MultiChoiceInput, FieldInput } from "./fieldInputs";
+export { MultiChoiceInput, FieldInput } from "./fieldInputs";
 
 export function registerFormWidget(): void {
   registerWidget({

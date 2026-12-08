@@ -12,7 +12,6 @@ import "../../i18n/domains/widgets";
 import { Input } from "../../ui/kit/Input";
 
 const labelCls = "flex flex-col gap-1";
-const inputCls = "h-9 rounded-md border border-rule px-2";
 const thCls = "border-b border-[var(--gs-color-border)] p-1";
 
 type PivotEncodings = { rows?: string; columns?: string };
@@ -52,7 +51,6 @@ export function registerPivotWidget(): void {
           <label className={labelCls}>
             {t("widgetPivot.rowsFieldConfig")}
             <Input
-              className={inputCls}
               value={String(encodings.rows ?? "")}
               onChange={(e) => setEncodings({ rows: e.target.value })}
             />
@@ -60,7 +58,6 @@ export function registerPivotWidget(): void {
           <label className={labelCls}>
             {t("widgetPivot.columnsFieldConfig")}
             <Input
-              className={inputCls}
               value={String(encodings.columns ?? "")}
               onChange={(e) => setEncodings({ columns: e.target.value })}
             />
@@ -68,7 +65,6 @@ export function registerPivotWidget(): void {
           <label className={labelCls}>
             {t("widgetPivot.titleAria")}
             <Input
-              className={inputCls}
               value={String(props.title ?? "")}
               onChange={(e) => onChange({ ...props, title: e.target.value })}
             />

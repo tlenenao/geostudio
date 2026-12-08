@@ -59,7 +59,6 @@ const AXIS_TYPES: [string, string][] = [
 ];
 
 const labelCls = "flex flex-col gap-1";
-const inputCls = "h-9 rounded-md border border-rule px-2";
 
 function toComparePoints(records: DataRecord[] | undefined, timeField: string): ComparePoint[] {
   return (records ?? []).map((r) => ({
@@ -149,11 +148,7 @@ export function registerChartWidget(): void {
           />
           <label className={labelCls}>
             {t("widgetChart.chartType")}
-            <NativeSelect
-              className={inputCls}
-              value={chartType}
-              onChange={(e) => set({ chartType: e.target.value })}
-            >
+            <NativeSelect value={chartType} onChange={(e) => set({ chartType: e.target.value })}>
               {CHART_TYPES.map(([v, l]) => (
                 <option key={v} value={v}>
                   {l}
@@ -166,7 +161,6 @@ export function registerChartWidget(): void {
               <label className={labelCls}>
                 {t("widgetChart.categoryFieldLabel")}
                 <Input
-                  className={inputCls}
                   value={String(props.categoryField ?? "")}
                   onChange={(e) => set({ categoryField: e.target.value })}
                 />
@@ -174,7 +168,6 @@ export function registerChartWidget(): void {
               <label className={labelCls}>
                 {t("widgetChart.valueFieldLabel")}
                 <Input
-                  className={inputCls}
                   value={String(props.valueField ?? "")}
                   onChange={(e) => set({ valueField: e.target.value })}
                 />
@@ -186,7 +179,6 @@ export function registerChartWidget(): void {
               <label className={labelCls}>
                 {t("widgetChart.sourceField")}
                 <Input
-                  className={inputCls}
                   value={String(encodings.source ?? "")}
                   onChange={(e) => setEncodings({ source: e.target.value })}
                 />
@@ -194,7 +186,6 @@ export function registerChartWidget(): void {
               <label className={labelCls}>
                 {t("widgetChart.targetField")}
                 <Input
-                  className={inputCls}
                   value={String(encodings.target ?? "")}
                   onChange={(e) => setEncodings({ target: e.target.value })}
                 />
@@ -208,7 +199,6 @@ export function registerChartWidget(): void {
                 <div key={i} className="flex items-center gap-1">
                   <Input
                     aria-label={t("widgetChart.levelN", { n: i + 1 })}
-                    className={inputCls}
                     value={lvl}
                     onChange={(e) =>
                       setEncodings({ levels: levels.map((l, j) => (j === i ? e.target.value : l)) })
@@ -247,7 +237,6 @@ export function registerChartWidget(): void {
               <label className={labelCls}>
                 {t("widgetChart.referencePeriodLabel")}
                 <NativeSelect
-                  className={inputCls}
                   value={String(props.comparePeriod ?? "previous")}
                   onChange={(e) => set({ comparePeriod: e.target.value })}
                 >
@@ -260,7 +249,6 @@ export function registerChartWidget(): void {
           <label className={labelCls}>
             {t("widgetChart.xAxisType")}
             <NativeSelect
-              className={inputCls}
               value={String(props.xAxisType ?? "category")}
               onChange={(e) => set({ xAxisType: e.target.value })}
             >
@@ -274,7 +262,6 @@ export function registerChartWidget(): void {
           <label className={labelCls}>
             {t("widgetChart.yAxisType")}
             <NativeSelect
-              className={inputCls}
               value={String(props.yAxisType ?? "value")}
               onChange={(e) => set({ yAxisType: e.target.value })}
             >
@@ -288,7 +275,6 @@ export function registerChartWidget(): void {
           <label className={labelCls}>
             {t("widgetChart.yAxisUnitLabel")}
             <Input
-              className={inputCls}
               value={String(props.yAxisUnit ?? "")}
               onChange={(e) => set({ yAxisUnit: e.target.value })}
             />
@@ -296,7 +282,6 @@ export function registerChartWidget(): void {
           <label className={labelCls}>
             {t("widgetChart.titleAria")}
             <Input
-              className={inputCls}
               value={String(props.title ?? "")}
               onChange={(e) => set({ title: e.target.value })}
             />

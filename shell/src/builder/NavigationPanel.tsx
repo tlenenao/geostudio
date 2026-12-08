@@ -9,8 +9,6 @@ import "../i18n/domains/widgets";
 import { Input } from "../ui/kit/Input";
 import { NativeSelect } from "../ui/kit/NativeSelect";
 
-const selectCls = "h-9 rounded border border-rule bg-surface text-xs";
-
 function widgetLabel(items: WidgetItem[], id: string): string {
   const it = items.find((i) => i.id === id);
   return (it && getWidget(it.widget)?.label) || id;
@@ -86,7 +84,7 @@ export function NavigationPanel({
       <label className="flex flex-col gap-1 text-xs">
         {t("navigationPanel.modeLabel")}
         <NativeSelect
-          className={selectCls}
+          className="text-xs"
           value={navigationMode}
           onChange={(e) => onNavigationModeChange(e.target.value as "tabs" | "story")}
         >
@@ -146,7 +144,7 @@ export function NavigationPanel({
 
           <NativeSelect
             aria-label={t("actionsPanel.targetAria")}
-            className={selectCls}
+            className="text-xs"
             value={to}
             onChange={(e) => {
               setTo(e.target.value);
@@ -162,7 +160,7 @@ export function NavigationPanel({
           </NativeSelect>
           <NativeSelect
             aria-label={t("actionsPanel.actionAria")}
-            className={selectCls}
+            className="text-xs"
             value={action}
             disabled={!to}
             onChange={(e) => setAction(e.target.value)}

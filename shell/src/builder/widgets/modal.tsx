@@ -14,8 +14,6 @@ import { Checkbox } from "../../ui/kit/Checkbox";
 
 type ModalProps = { title: string; items: WidgetItem[]; wide?: boolean };
 
-const inputCls = "h-9 rounded-md border border-rule px-2 text-sm";
-
 export function registerModalWidget(): void {
   registerWidget({
     type: "modal",
@@ -33,7 +31,6 @@ export function registerModalWidget(): void {
           <label className="flex flex-col gap-1">
             {t("widgetModal.titleAria")}
             <Input
-              className={inputCls}
               value={title}
               onChange={(e) => onChange({ title: e.target.value, items, wide })}
             />

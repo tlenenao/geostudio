@@ -12,7 +12,6 @@ import { NativeSelect } from "../ui/kit/NativeSelect";
 // Même regex et plafond que core DatasetPayload (REV-119).
 const METRIC_KEY = /^[a-z][A-Za-z0-9_]{0,63}$/;
 const MAX_METRICS = 50;
-const cls = "h-9 rounded border border-control bg-surface px-2 text-xs text-ink";
 
 // Éditeur des métriques nommées d'un dataset : clé stable + agrégat + champ.
 // Pas de CEL libre (un seul moteur d'évaluation, cf. spec REV-119).
@@ -54,13 +53,13 @@ export function DatasetMetricsEditor({
           <Input
             aria-label={t("datasetMetrics.labelAria", { key })}
             placeholder={t("datasetMetrics.labelPlaceholder")}
-            className={cls}
+            className="text-xs"
             value={m.label ?? ""}
             onChange={(e) => patch(key, { label: e.target.value || null })}
           />
           <NativeSelect
             aria-label={t("datasetMetrics.aggAria", { key })}
-            className={cls}
+            className="text-xs"
             value={m.agg}
             onChange={(e) =>
               patch(key, {
@@ -79,7 +78,7 @@ export function DatasetMetricsEditor({
           {m.agg !== "count" && (
             <NativeSelect
               aria-label={t("datasetMetrics.fieldAria", { key })}
-              className={cls}
+              className="text-xs"
               value={m.field ?? ""}
               onChange={(e) => patch(key, { field: e.target.value || null })}
             >
@@ -101,14 +100,14 @@ export function DatasetMetricsEditor({
           <Input
             aria-label={t("datasetMetrics.formatAria", { key })}
             placeholder={t("datasetMetrics.formatPlaceholder")}
-            className={`${cls} w-24`}
+            className="text-xs w-24"
             value={m.format ?? ""}
             onChange={(e) => patch(key, { format: e.target.value || null })}
           />
           <Input
             aria-label={t("datasetMetrics.unitAria", { key })}
             placeholder={t("datasetMetrics.unitPlaceholder")}
-            className={`${cls} w-20`}
+            className="text-xs w-20"
             value={m.unit ?? ""}
             onChange={(e) => patch(key, { unit: e.target.value || null })}
           />
@@ -126,7 +125,7 @@ export function DatasetMetricsEditor({
         <Input
           aria-label={t("datasetMetrics.newKeyAria")}
           placeholder={t("datasetMetrics.newKeyPlaceholder")}
-          className={cls}
+          className="text-xs"
           value={newKey}
           onChange={(e) => setNewKey(e.target.value)}
         />

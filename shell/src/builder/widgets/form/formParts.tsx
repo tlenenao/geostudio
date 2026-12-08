@@ -7,13 +7,7 @@ import { formatDateTime } from "../../../lib/format";
 import type { CollectionSchema } from "../../../api/types";
 import { ACCURACY_WARN_M, GeometryInput, lineKind, type GeometryIssue } from "../GeometryInput";
 import { schemaKind, type FormField } from "./formLogic";
-import {
-  AttachmentFieldInput,
-  FieldInput,
-  MultiChoiceInput,
-  fieldInputCls,
-  type Client,
-} from "./fieldInputs";
+import { AttachmentFieldInput, FieldInput, MultiChoiceInput, type Client } from "./fieldInputs";
 import { Input } from "../../../ui/kit/Input";
 
 // ARC-27 : « mes saisies » — enregistrements créés par l'appelant, plus récents d'abord.
@@ -310,7 +304,6 @@ export function GeometrySection({
             <Input
               type="number"
               step="any"
-              className={fieldInputCls}
               value={lon}
               onChange={(e) => {
                 editedRef.current.add("__geom");
@@ -323,7 +316,6 @@ export function GeometrySection({
             <Input
               type="number"
               step="any"
-              className={fieldInputCls}
               value={lat}
               onChange={(e) => {
                 editedRef.current.add("__geom");

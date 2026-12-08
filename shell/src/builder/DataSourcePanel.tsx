@@ -87,9 +87,6 @@ function groupByDisplayValue(groupBy: unknown): string {
   return Array.isArray(groupBy) ? groupBy.join(",") : String(groupBy ?? "");
 }
 
-const inputCls = "h-9 w-full rounded border border-control px-2 text-xs";
-const selectCls = "h-9 w-full rounded border border-control text-xs";
-
 function StaticRecordRow({
   record,
   onChange,
@@ -203,7 +200,7 @@ export function DataSourcePanel({
               <Input
                 aria-label={t("dataSourcePanel.collectionAria", { id: s.id })}
                 placeholder={t("dataSourcePanel.collectionPlaceholder")}
-                className={`mt-1 ${inputCls}`}
+                className="mt-1 text-xs"
                 value={s.layer}
                 onChange={(e) => patch(s.id, { layer: e.target.value })}
               />
@@ -211,7 +208,7 @@ export function DataSourcePanel({
             {s.type !== "static" && (
               <NativeSelect
                 aria-label={t("dataSourcePanel.refreshAria", { id: s.id })}
-                className={`mt-1 ${inputCls}`}
+                className="mt-1 text-xs"
                 value={String(s.refreshSeconds ?? "")}
                 onChange={(e) =>
                   patch(s.id, {
@@ -249,7 +246,7 @@ export function DataSourcePanel({
                 <Input
                   aria-label={t("dataSourcePanel.groupByAria", { id: s.id })}
                   placeholder={t("dataSourcePanel.groupByPlaceholder")}
-                  className={inputCls}
+                  className="text-xs"
                   value={groupByDisplayValue(s.query.groupBy)}
                   onChange={(e) => {
                     const groupBy = parseGroupBy(e.target.value);
@@ -265,13 +262,13 @@ export function DataSourcePanel({
                 <Input
                   aria-label={t("dataSourcePanel.splitAria", { id: s.id })}
                   placeholder={t("dataSourcePanel.splitPlaceholder")}
-                  className={inputCls}
+                  className="text-xs"
                   value={String(s.query.split ?? "")}
                   onChange={(e) => patchQuery(s.id, { split: e.target.value })}
                 />
                 <NativeSelect
                   aria-label={t("dataSourcePanel.bucketAria", { id: s.id })}
-                  className={selectCls}
+                  className="text-xs"
                   disabled={!bucketAllowed(s.query.groupBy)}
                   value={String(s.query.bucket ?? "")}
                   onChange={(e) => patchQuery(s.id, { bucket: e.target.value || undefined })}
@@ -286,7 +283,7 @@ export function DataSourcePanel({
                 <div className="flex gap-1">
                   <NativeSelect
                     aria-label={t("dataSourcePanel.aggAria", { id: s.id })}
-                    className={selectCls}
+                    className="text-xs"
                     value={String(s.query.agg ?? "count")}
                     onChange={(e) =>
                       patchQuery(s.id, {
@@ -304,7 +301,7 @@ export function DataSourcePanel({
                   <Input
                     aria-label={t("dataSourcePanel.fieldAria", { id: s.id })}
                     placeholder={t("dataSourcePanel.fieldPlaceholder")}
-                    className={inputCls}
+                    className="text-xs"
                     value={String(s.query.field ?? "")}
                     onChange={(e) => patchQuery(s.id, { field: e.target.value })}
                   />
@@ -313,7 +310,7 @@ export function DataSourcePanel({
                   <PercentileInput
                     label={t("dataSourcePanel.percentileLabel", { id: s.id })}
                     value={Number(s.query.p ?? DEFAULT_PERCENTILE)}
-                    className={inputCls}
+                    className="text-xs"
                     placeholder={t("dataSourcePanel.percentilePlaceholder")}
                     onCommit={(p) => patchQuery(s.id, { p })}
                   />
@@ -324,7 +321,7 @@ export function DataSourcePanel({
                   min={1}
                   max={100}
                   placeholder={t("dataSourcePanel.binsPlaceholder")}
-                  className={inputCls}
+                  className="text-xs"
                   value={String(s.query.bins ?? "")}
                   onChange={(e) =>
                     patchQuery(s.id, { bins: e.target.value ? Number(e.target.value) : undefined })
@@ -345,7 +342,7 @@ export function DataSourcePanel({
                                 n: mi + 1,
                                 id: s.id,
                               })}
-                              className={selectCls}
+                              className="text-xs"
                               value={m.agg}
                               onChange={(e) =>
                                 setMeasures(
@@ -376,7 +373,7 @@ export function DataSourcePanel({
                                 id: s.id,
                               })}
                               placeholder={t("dataSourcePanel.fieldPlaceholder")}
-                              className={inputCls}
+                              className="text-xs"
                               value={String(m.field ?? "")}
                               onChange={(e) =>
                                 setMeasures(
@@ -394,7 +391,7 @@ export function DataSourcePanel({
                                   id: s.id,
                                 })}
                                 value={Number(m.p ?? DEFAULT_PERCENTILE)}
-                                className={inputCls}
+                                className="text-xs"
                                 placeholder={t("dataSourcePanel.measurePercentilePlaceholder")}
                                 onCommit={(p) =>
                                   setMeasures(

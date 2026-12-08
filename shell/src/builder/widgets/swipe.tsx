@@ -24,8 +24,6 @@ const same = (a: View, b: View) =>
   Math.abs(a.pitch - b.pitch) < EPS &&
   Math.abs(a.bearing - b.bearing) < EPS;
 
-const inputCls = "h-9 rounded-md border border-control bg-surface px-2 text-ink";
-
 export function registerSwipeWidget(): void {
   registerWidget({
     type: "swipe",
@@ -42,7 +40,6 @@ export function registerSwipeWidget(): void {
           <label key={key} className="flex flex-col gap-1">
             {t(key === "leftStyle" ? "widgetSwipe.leftConfig" : "widgetSwipe.rightConfig")}
             <NativeSelect
-              className={inputCls}
               value={String(props[key] ?? "")}
               onChange={(e) => onChange({ ...props, [key]: e.target.value })}
             >
