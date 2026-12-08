@@ -174,3 +174,88 @@ def test_create_share_link_returns_503_when_the_secret_is_empty(client, monkeypa
     response = client.post(f"/v1/items/{client.item_id}/share-links", json={"ttlDays": 7})
     assert response.status_code == 503
     assert "CORE_SHARE_LINK_TOKEN_SECRET" in response.json()["detail"]
+
+
+# ─── SEC-17 / P10 : origines autorisées à encadrer /embed/:token ─────────────
+
+ORIGINS = ["https://Mairie.example.fr:443", "http://intra.local:8080"]
+NORMALIZED = ["https://mairie.example.fr", "http://intra.local:8080"]
+
+
+def test_author_sees_allowed_origins_but_anonymous_resolution_does_not(client):
+    resp = client.post(
+        f"/v1/items/{client.item_id}/share-links", json={"ttlDays": 1, "allowedOrigins": ORIGINS}
+    )
+    assert resp.status_code == 201
+    token = resp.json()["token"]
+    listed = client.get(f"/v1/items/{client.item_id}/share-links").json()
+    assert listed[0]["allowedOrigins"] == NORMALIZED
+    resolved = client.get(f"/v1/share-links/{token}").json()
+    assert "allowedOrigins" not in resolved  # P10 : jamais exposé en anonyme
+
+
+def test_frame_policy_carries_frame_ancestors(client):
+    token = client.post(
+        f"/v1/items/{client.item_id}/share-links", json={"ttlDays": 1, "allowedOrigins": ORIGINS}
+    ).json()["token"]
+    resp = client.get(f"/v1/share-links/{token}/frame-policy")
+    assert resp.status_code == 204
+    assert (
+        resp.headers["X-Embed-Frame-Ancestors"]
+        == "frame-ancestors https://mairie.example.fr http://intra.local:8080"
+    )
+    csp = resp.headers["X-Embed-Csp"]
+    assert "default-src 'self'" in csp and "frame-ancestors" not in csp
+    assert resp.headers["X-Embed-Csp-Mode"] in {"enforce", "report-only"}
+
+
+def test_frame_policy_without_origins_has_no_frame_ancestors(client):
+    token = client.post(f"/v1/items/{client.item_id}/share-links", json={"ttlDays": 1}).json()[
+        "token"
+    ]
+    headers = client.get(f"/v1/share-links/{token}/frame-policy").headers
+    # comportement actuel : intégrable partout
+    assert "X-Embed-Frame-Ancestors" not in headers
+    assert "frame-ancestors" not in headers["X-Embed-Csp"]
+
+
+def test_frame_policy_of_an_unknown_token_forbids_framing(client):
+    resp = client.get("/v1/share-links/not-a-token/frame-policy")
+    assert resp.status_code == 204
+    assert resp.headers["X-Embed-Frame-Ancestors"] == "frame-ancestors 'none'"
+
+
+def test_frame_policy_of_a_revoked_link_forbids_framing(client):
+    created = client.post(
+        f"/v1/items/{client.item_id}/share-links", json={"ttlDays": 1, "allowedOrigins": ORIGINS}
+    ).json()
+    link_id = client.get(f"/v1/items/{client.item_id}/share-links").json()[0]["id"]
+    client.delete(f"/v1/items/{client.item_id}/share-links/{link_id}")
+    headers = client.get(f"/v1/share-links/{created['token']}/frame-policy").headers
+    assert headers["X-Embed-Frame-Ancestors"] == "frame-ancestors 'none'"
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "javascript:alert(1)",
+        "https://a.fr/path",
+        "https://*.fr",
+        "ftp://a.fr",
+        "https://a.fr; frame-ancestors *",
+        "https://a.fr:99999",
+    ],
+)
+def test_malformed_origin_is_refused(client, bad):
+    resp = client.post(
+        f"/v1/items/{client.item_id}/share-links", json={"ttlDays": 1, "allowedOrigins": [bad]}
+    )
+    assert resp.status_code == 422
+
+
+def test_more_than_ten_origins_are_refused(client):
+    origins = [f"https://s{i}.fr" for i in range(11)]
+    resp = client.post(
+        f"/v1/items/{client.item_id}/share-links", json={"ttlDays": 1, "allowedOrigins": origins}
+    )
+    assert resp.status_code == 422

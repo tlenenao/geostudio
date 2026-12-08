@@ -485,6 +485,10 @@ export const adminEn: Record<keyof typeof admin, string> = {
   "shareForm.ttlUnitMany": "days",
   "shareForm.createLinkButton": "Create a link",
   "shareForm.createLinkFailed": "Failed to create the link.",
+  "shareForm.allowedOriginsLabel": "Sites allowed to embed this link (one per line)",
+  "shareForm.allowedOriginsHelp":
+    "Empty: the link can be embedded on any site. This setting does not prevent whoever holds the link from reading the data.",
+  "shareForm.allowedOriginsSummary": "embeddable on {origins}",
   "shareForm.revokeLinkFailed": "Failed to revoke the link.",
   "shareForm.linkCreatedPrefix": "Link created: ",
   "shareForm.embedTitle": "Embed",

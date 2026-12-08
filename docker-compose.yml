@@ -248,6 +248,9 @@ services:
       # Verrou des migrations (ARC-32) : connexion DIRECTE (un verrou de session ne survit pas à pgbouncer en mode transaction)
       CORE_MIGRATION_DATABASE_URL: postgresql+psycopg://geostudio_migrator:${PG_MIGRATOR_PASSWORD}@postgis:5432/gis
       CORE_AUTH_MODE: ${CORE_AUTH_MODE:-mock}
+      # P10/SEC-17 : le cœur fournit la CSP de /embed/:token (via nginx) ; même mode que celle
+      # que le worker rend pour Traefik, sinon /embed/ dériverait du reste du shell.
+      CORE_CSP_MODE: ${CORE_CSP_MODE:-report-only}
       # Marqueur explicite requis par la garde de démarrage SP-26/3.1 :
       # CORE_AUTH_MODE=mock sans CORE_ENV=development refuse de démarrer.
       # docker-compose.prod.yml force déjà CORE_AUTH_MODE=oidc sans
@@ -1200,6 +1203,12 @@ services:
       # le même défaut côté cœur). Piège n°2 : capacité documentée comme
       # "par défaut" mais jamais câblée jusqu'ici sur ce service précis.
       VITE_AUTH_MODE: ${VITE_AUTH_MODE:-mock}
+      # P10/SEC-17 : nginx demande au cœur (en interne, sous-requête auth_request) la CSP de
+      # /embed/:token, avec le frame-ancestors propre au lien. Rendu par l'envsubst des
+      # gabarits de l'image nginx ; le résolveur DNS local rend le proxy_pass à variable
+      # possible sans que nginx refuse de démarrer quand le cœur n'est pas encore résolu.
+      SHELL_CORE_INTERNAL_URL: ${SHELL_CORE_INTERNAL_URL:-http://core:8200}
+      NGINX_ENTRYPOINT_LOCAL_RESOLVERS: "1"
     ports:
       - "8300:8300"
     networks: [gis-net]
@@ -1242,13 +1251,15 @@ services:
       # security-headers-embed reprend HSTS/nosniff/referrer-policy à
       # l'identique de security-headers, seul frameDeny est omis (Traefik
       # ne pose X-Frame-Options que si frameDeny=true : l'omettre suffit,
-      # pas la peine de le mettre à false).
+      # pas la peine de le mettre à false). P10/SEC-17 : aucune CSP Traefik ici
+      # (customResponseHeaders écraserait celle, propre au lien, que nginx
+      # obtient du cœur — vérifié sur traefik:v3.7.13).
       - traefik.http.routers.shell-embed.rule=Host(`${DOMAIN}`) && PathPrefix(`/embed/`)
       - traefik.http.routers.shell-embed.entrypoints=websecure
       - traefik.http.routers.shell-embed.tls.certresolver=letsencrypt
       - traefik.http.routers.shell-embed.priority=5
       - traefik.http.routers.shell-embed.service=shell
-      - traefik.http.routers.shell-embed.middlewares=security-headers-embed@docker,rate-limit@docker,csp-dynamic-embed@file
+      - traefik.http.routers.shell-embed.middlewares=security-headers-embed@docker,rate-limit@docker
       - traefik.http.middlewares.security-headers-embed.headers.stsSeconds=31536000
       - traefik.http.middlewares.security-headers-embed.headers.contentTypeNosniff=true
       - traefik.http.middlewares.security-headers-embed.headers.referrerPolicy=strict-origin-when-cross-origin

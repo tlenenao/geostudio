@@ -35,6 +35,12 @@ def test_route_group_share_token_header_joins_share_link_group():
     assert route_group("/v1/items", "GET", _EXPORT_PATH_RE) is None
 
 
+def test_frame_policy_joins_share_link_group():
+    # P10 : la sous-requête nginx de /embed/:token consomme le même budget que la résolution.
+    assert route_group("/v1/share-links/x/frame-policy", "GET", _EXPORT_PATH_RE) == "share-link"
+    assert route_group("/v1/share-links/x/other", "GET", _EXPORT_PATH_RE) != "share-link"
+
+
 def test_share_token_header_is_rate_limited_per_ip(monkeypatch):
     client = TestClient(_app(monkeypatch), client=("10.1.2.3", 5), raise_server_exceptions=False)
     # les GET de lecture (tuiles, items...) ne consomment jamais ce budget (I1)

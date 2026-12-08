@@ -29,7 +29,8 @@ data:
     {{- $common | nindent 4 }}
     add_header X-Frame-Options DENY always;
     add_header {{ $cspHeader }} "{{ $csp }}; frame-ancestors 'none'" always;
-  # /embed/ : chargé dans l'<iframe> d'un site tiers (GAP-19) — ni X-Frame-Options ni frame-ancestors.
+  # /embed/ : chargé dans l'<iframe> d'un site tiers (GAP-19) — ni X-Frame-Options ni frame-ancestors ici :
+  # le frame-ancestors propre au lien (SEC-17) est posé par nginx.conf depuis la réponse du cœur.
   security-headers-embed.conf: |
     {{- $common | nindent 4 }}
     add_header {{ $cspHeader }} "{{ $csp }}" always;

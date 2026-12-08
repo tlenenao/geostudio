@@ -267,7 +267,13 @@ def replace_shares(
 
 
 def create_share_link(
-    session: Session, *, tenant_id: str, item_id: str, created_by: str, ttl_seconds: int
+    session: Session,
+    *,
+    tenant_id: str,
+    item_id: str,
+    created_by: str,
+    ttl_seconds: int,
+    allowed_origins: list[str] | None = None,
 ) -> ShareLink:
     link = ShareLink(
         id=uuid.uuid4().hex,
@@ -275,6 +281,7 @@ def create_share_link(
         item_id=item_id,
         created_by=created_by,
         expires_at=_sharing_now() + timedelta(seconds=ttl_seconds),
+        allowed_origins=list(allowed_origins or []),
     )
     session.add(link)
     session.flush()

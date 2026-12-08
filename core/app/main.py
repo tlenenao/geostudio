@@ -101,6 +101,7 @@ from app.saved_queries import routes as saved_queries_routes
 from app.schemas_routes import router as schemas_router
 from app.secrets import crypto as secrets_crypto
 from app.secrets import routes as secrets_routes
+from app.security import routes as security_routes
 from app.settings import get_settings, reject_example_values
 from app.sharing import routes as sharing_routes
 from app.stac import routes as stac_routes
@@ -600,6 +601,7 @@ def create_app() -> FastAPI:
     v1_router.include_router(mapicons_routes.router)
     v1_router.include_router(instance_routes.router)
     v1_router.include_router(items_routes.router)
+    v1_router.include_router(security_routes.router)  # P10 : CSP de /embed/:token
     v1_router.include_router(auth_routes.router)
     v1_router.include_router(sharing_routes.router)
     v1_router.include_router(public_routes.router)

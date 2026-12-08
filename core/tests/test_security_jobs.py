@@ -132,18 +132,17 @@ def test_script_src_includes_computed_extension_hosts():
     assert directives["script-src"] == ["'self'", "https://cdn.example.com"]
 
 
-def test_rendered_conf_is_valid_yaml_with_two_middlewares_and_directives():
-    # AUD-089 : base-uri/form-action toujours ; frame-ancestors sauf pour /embed/.
+def test_rendered_conf_is_valid_yaml_with_one_middleware_and_directives():
+    # AUD-089 : base-uri/form-action/frame-ancestors toujours. P10 : plus de variante
+    # `csp-dynamic-embed` — la CSP de /embed/ vient du cœur via nginx (app/security/routes.py).
     allow = CspAllowlist(img_hosts={"https://t.example"}, connect_hosts={"https://t.example"})
     doc = yaml.safe_load(render_dynamic_conf(allow, mode="enforce"))
     mws = doc["http"]["middlewares"]
+    assert set(mws) == {"csp-dynamic"}
     main = mws["csp-dynamic"]["headers"]["customResponseHeaders"]["Content-Security-Policy"]
-    embed = mws["csp-dynamic-embed"]["headers"]["customResponseHeaders"]["Content-Security-Policy"]
-    for directive in ("base-uri 'self'", "form-action 'self'"):
-        assert directive in main and directive in embed
-    assert "frame-ancestors 'self'" in main
-    assert "frame-ancestors" not in embed
-    assert any(tok == "https://t.example" for tok in embed.replace(";", " ").split())
+    for directive in ("base-uri 'self'", "form-action 'self'", "frame-ancestors 'self'"):
+        assert directive in main
+    assert any(tok == "https://t.example" for tok in main.replace(";", " ").split())
 
 
 def test_refresh_writes_atomically(core_db, tmp_path, monkeypatch):
@@ -159,4 +158,4 @@ def test_refresh_writes_atomically(core_db, tmp_path, monkeypatch):
     )
     security_jobs.refresh_csp_dynamic_conf_task(timestamp=0)
     assert replaced == [(str(target) + ".tmp", str(target))]
-    assert "csp-dynamic-embed" in target.read_text()
+    assert "csp-dynamic" in target.read_text()

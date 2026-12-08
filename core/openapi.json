@@ -2981,6 +2981,14 @@
       },
       "CreateShareLinkRequest": {
         "properties": {
+          "allowedOrigins": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowedorigins",
+            "type": "array"
+          },
           "ttlDays": {
             "title": "Ttldays",
             "type": "integer"
@@ -10017,6 +10025,14 @@
       },
       "ShareLinkListItem": {
         "properties": {
+          "allowedOrigins": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowedorigins",
+            "type": "array"
+          },
           "createdAt": {
             "title": "Createdat",
             "type": "string"

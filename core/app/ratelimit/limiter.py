@@ -66,7 +66,7 @@ _WEBHOOK_TRIGGER_RE = re.compile(r"^/v1/pipelines/[^/]+/trigger$")
 # REV-275 (e) : GET /v1/share-links/{token} — route PUBLIQUE dont le jeton est
 # dans le chemin ; clé IP seule (cf. caller_key), sinon varier le jeton
 # contournerait le budget (même raisonnement que webhook-trigger, j06b-011).
-_SHARE_LINK_RE = re.compile(r"^/v1/share-links/[^/]+$")
+_SHARE_LINK_RE = re.compile(r"^/v1/share-links/[^/]+(/frame-policy)?$")
 # REV-102 : GET /v1/geocode déclenche un appel sortant vers la Géoplateforme
 # (BAN, 50 req/s/IP côté amont) — budget propre, le shell n'appelle qu'à la
 # soumission du formulaire, jamais à la frappe.

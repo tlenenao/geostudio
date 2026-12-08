@@ -134,6 +134,8 @@ services:
       GEOSTUDIO_VERSION: ${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
       CORE_AUTH_MODE: oidc
       CORE_OIDC_ISSUER: https://${GEOSTUDIO_PUBLIC_HOST}/auth/realms/geostudio
+      # P10/SEC-17 : CSP de /embed/:token fournie par le cœur — même défaut que worker.
+      CORE_CSP_MODE: ${CORE_CSP_MODE:-enforce}
       CORE_OIDC_JWKS_URL: http://keycloak:8080/auth/realms/geostudio/protocol/openid-connect/certs
       CORE_BASE_URL: https://${GEOSTUDIO_PUBLIC_HOST}/api
       # Même origine (shell et cœur sous le même hôte) : aucun CORS de dev.
@@ -294,7 +296,7 @@ services:
       - traefik.http.routers.shell-embed.entrypoints=web
       - traefik.http.routers.shell-embed.priority=5
       - traefik.http.routers.shell-embed.service=shell
-      - traefik.http.routers.shell-embed.middlewares=security-headers-embed@docker,rate-limit@docker,compress@docker,csp-dynamic-embed@file
+      - traefik.http.routers.shell-embed.middlewares=security-headers-embed@docker,rate-limit@docker,compress@docker
       - traefik.http.middlewares.security-headers-embed.headers.stsSeconds=31536000
       - traefik.http.middlewares.security-headers-embed.headers.contentTypeNosniff=true
       - traefik.http.middlewares.security-headers-embed.headers.referrerPolicy=strict-origin-when-cross-origin

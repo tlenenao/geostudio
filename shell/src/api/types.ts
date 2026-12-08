@@ -513,6 +513,8 @@ export type ShareLinkInfo = {
   revoked: boolean;
   createdAt?: string;
   createdBy?: string;
+  // SEC-17 : sites autorisés à encadrer /embed/:token ([] ou absent = partout) ; auteur seulement.
+  allowedOrigins?: string[];
 };
 export type ShareRole = "viewer" | "editor" | "manager";
 export type GeoLimitTarget = "role" | "group";
@@ -1035,6 +1037,7 @@ export interface ItemClient {
   createShareLink(
     itemId: string,
     ttlDays: number,
+    allowedOrigins?: string[],
   ): Promise<{ url: string; expiresAt: string; token: string }>;
   listShareLinks(itemId: string): Promise<ShareLinkInfo[]>;
   revokeShareLink(itemId: string, linkId: string): Promise<void>;

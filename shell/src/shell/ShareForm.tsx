@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { GroupSearchField, useGroupSearch } from "./GroupSearch";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import {
   useAddGroupMember,
@@ -41,6 +41,7 @@ import "../i18n/domains/admin";
 import "../i18n/domains/misc";
 import { NativeSelect } from "../ui/kit/NativeSelect";
 import { Input } from "../ui/kit/Input";
+import { Textarea } from "../ui/kit/Textarea";
 
 const MAX_SHARE_LINK_TTL_DAYS = 30;
 
@@ -89,6 +90,8 @@ function ShareLinksPanel({ itemId }: { itemId: string }) {
   const createLink = useCreateShareLink(itemId);
   const revokeLink = useRevokeShareLink(itemId);
   const [ttlDays, setTtlDays] = useState(7);
+  const [origins, setOrigins] = useState("");
+  const originsHelpId = useId();
   const [lastCreatedUrl, setLastCreatedUrl] = useState<string | null>(null);
   const [lastCreatedToken, setLastCreatedToken] = useState<string | null>(null);
   const [copiedField, setCopiedField] = useState<"link" | "embed" | null>(null);
@@ -114,6 +117,12 @@ function ShareLinksPanel({ itemId }: { itemId: string }) {
             status,
             expiresAt: formatUtc(link.expiresAt),
           })}
+          {link.allowedOrigins && link.allowedOrigins.length > 0 && (
+            <>
+              {" — "}
+              {t("shareForm.allowedOriginsSummary", { origins: link.allowedOrigins.join(", ") })}
+            </>
+          )}
         </span>
         {!link.revoked && (
           <Button
@@ -141,7 +150,10 @@ function ShareLinksPanel({ itemId }: { itemId: string }) {
     setLastCreatedUrl(null);
     setLastCreatedToken(null);
     try {
-      const link = await createLink.mutateAsync(ttlDays);
+      const link = await createLink.mutateAsync({
+        ttlDays,
+        allowedOrigins: origins.split(/\s+/).filter(Boolean),
+      });
       setLastCreatedUrl(link.url);
       setLastCreatedToken(link.token);
     } catch {
@@ -190,6 +202,21 @@ function ShareLinksPanel({ itemId }: { itemId: string }) {
         >
           {t("shareForm.createLinkButton")}
         </Button>
+      </div>
+      <div className="flex flex-col gap-1 text-xs">
+        <label className="flex flex-col gap-1 text-ink">
+          {t("shareForm.allowedOriginsLabel")}
+          <Textarea
+            className="min-h-12 text-xs"
+            placeholder="https://www.ma-commune.fr"
+            aria-describedby={originsHelpId}
+            value={origins}
+            onChange={(e) => setOrigins(e.target.value)}
+          />
+        </label>
+        <span id={originsHelpId} className="text-ink-2">
+          {t("shareForm.allowedOriginsHelp")}
+        </span>
       </div>
       {createLink.isError && (
         <p role="alert" className="text-xs text-danger">

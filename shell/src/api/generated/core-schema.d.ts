@@ -4625,6 +4625,11 @@ export interface components {
         };
         /** CreateShareLinkRequest */
         CreateShareLinkRequest: {
+            /**
+             * Allowedorigins
+             * @default []
+             */
+            allowedOrigins: string[];
             /** Ttldays */
             ttlDays: number;
         };
@@ -7191,6 +7196,11 @@ export interface components {
         };
         /** ShareLinkListItem */
         ShareLinkListItem: {
+            /**
+             * Allowedorigins
+             * @default []
+             */
+            allowedOrigins: string[];
             /** Createdat */
             createdAt: string;
             /** Createdby */

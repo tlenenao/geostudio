@@ -271,6 +271,80 @@ test("crée un lien de partage à échéance", async () => {
   await waitFor(() => expect(screen.getByText(/eyJ\.\.\./)).toBeInTheDocument());
 });
 
+test("SEC-17 : transmet les sites autorisés à intégrer le lien (un par ligne)", async () => {
+  let body: { ttlDays: number; allowedOrigins: string[] } | null = null;
+  server.use(
+    http.get("https://core.test/v1/items/7/share-links", () => HttpResponse.json([])),
+    http.post("https://core.test/v1/items/7/share-links", async ({ request }) => {
+      body = (await request.json()) as typeof body;
+      return HttpResponse.json(
+        { url: "https://shell.test/embed/tok", expiresAt: "2026-10-05T00:00:00", token: "tok" },
+        { status: 201 },
+      );
+    }),
+  );
+  render(
+    <Harness>
+      <ShareForm item={item} onDone={vi.fn()} />
+    </Harness>,
+  );
+  await screen.findByRole("checkbox", { name: "Groupe Équipe B" });
+  await userEvent.type(
+    screen.getByLabelText("Sites autorisés à intégrer ce lien (un par ligne)"),
+    "https://a.fr\n  https://b.fr\n",
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Créer un lien" }));
+  await waitFor(() =>
+    expect(body).toEqual({ ttlDays: 7, allowedOrigins: ["https://a.fr", "https://b.fr"] }),
+  );
+});
+
+test("SEC-17 : sans site saisi, le lien reste intégrable partout (liste vide)", async () => {
+  let body: { allowedOrigins?: string[] } | null = null;
+  server.use(
+    http.get("https://core.test/v1/items/7/share-links", () => HttpResponse.json([])),
+    http.post("https://core.test/v1/items/7/share-links", async ({ request }) => {
+      body = (await request.json()) as typeof body;
+      return HttpResponse.json(
+        { url: "https://shell.test/embed/tok", expiresAt: "2026-10-05T00:00:00", token: "tok" },
+        { status: 201 },
+      );
+    }),
+  );
+  render(
+    <Harness>
+      <ShareForm item={item} onDone={vi.fn()} />
+    </Harness>,
+  );
+  await screen.findByRole("checkbox", { name: "Groupe Équipe B" });
+  expect(
+    screen.getByText(/Vide : le lien peut être intégré sur n'importe quel site/),
+  ).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Créer un lien" }));
+  await waitFor(() => expect(body?.allowedOrigins).toEqual([]));
+});
+
+test("SEC-17 : un lien listé affiche ses sites autorisés", async () => {
+  server.use(
+    http.get("https://core.test/v1/items/7/share-links", () =>
+      HttpResponse.json([
+        {
+          id: "sl1",
+          expiresAt: "2099-10-05T00:00:00",
+          revoked: false,
+          allowedOrigins: ["https://a.fr", "https://b.fr"],
+        },
+      ]),
+    ),
+  );
+  render(
+    <Harness>
+      <ShareForm item={item} onDone={vi.fn()} />
+    </Harness>,
+  );
+  expect(await screen.findByText(/https:\/\/a\.fr, https:\/\/b\.fr/)).toBeInTheDocument();
+});
+
 test("shows an embed snippet with the shell origin after creating a share link", async () => {
   server.use(
     http.get("https://core.test/v1/items/7/share-links", () => HttpResponse.json([])),
