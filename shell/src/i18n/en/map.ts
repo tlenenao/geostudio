@@ -161,6 +161,7 @@ export const mapEn: Record<keyof typeof map, string> = {
   "layersPanel.sldGeometryLine": "Line",
   "layersPanel.sldGeometryPolygon": "Polygon",
   "layersPanel.sldInvalid": "Unreadable SLD or no usable rule.",
+  "layersPanel.sldImportFailed": "Could not import the SLD style.",
   "layersPanel.paintAria": "MapLibre paint (JSON)",
   "layersPanel.paintInvalidJson": "Invalid JSON — the paint was not saved.",
   "layersPanel.moveUpAria": "Move {title} up",

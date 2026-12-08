@@ -1,11 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useState } from "react";
+import { ApiError } from "../api/ApiError";
+import { apiErrorMessage } from "../api/apiErrorMessage";
 import { useItemClient } from "../api/ItemClientProvider";
 import type { MapLayer } from "../api/types";
 import { t } from "../i18n";
 import "../i18n/domains/map";
 import { FileInput } from "../ui/kit/FileInput";
 import { NativeSelect } from "../ui/kit/NativeSelect";
+
+type GeometryKind = "point" | "line" | "polygon";
+const RENDER_AS_KIND = { fill: "polygon", circle: "point", line: "line" } as const;
+
+/** Géométrie connue de la couche : `geometryKind` (vector), sinon `renderAs` (feature). */
+export function layerGeometryKind(
+  layer: Extract<MapLayer, { kind: "vector" | "feature" }>,
+): GeometryKind | undefined {
+  if (layer.kind === "vector") return layer.geometryKind;
+  return layer.renderAs ? RENDER_AS_KIND[layer.renderAs] : undefined;
+}
 
 // UX-24 : import d'un SLD (QGIS, GeoServer) -> `layer.paint`.
 export default function LayerSldImport({
@@ -19,8 +32,10 @@ export default function LayerSldImport({
 }) {
   const client = useItemClient();
   const [message, setMessage] = useState<string | null>(null);
-  // Le type de géométrie n'est pas porté par la couche : l'auteur le choisit.
-  const [kind, setKind] = useState<"point" | "line" | "polygon">("polygon");
+  // Géométrie déduite de la couche ; le sélecteur n'est qu'un repli quand elle est inconnue.
+  const known = layerGeometryKind(layer);
+  const [chosen, setChosen] = useState<GeometryKind>("polygon");
+  const kind = known ?? chosen;
   async function importSld(file: File) {
     if (!client.importSldPaint) return;
     try {
@@ -29,24 +44,30 @@ export default function LayerSldImport({
       // `symbology` l'emporte sur `paint` au rendu : on le retire pour que le style importé s'affiche.
       onChangeLayer({ ...layer, paint, symbology: undefined });
       setMessage(t("layersPanel.sldImported", { skipped: skipped.length }));
-    } catch {
-      setMessage(t("layersPanel.sldInvalid"));
+    } catch (err) {
+      setMessage(
+        err instanceof ApiError && err.status === 422
+          ? t("layersPanel.sldInvalid")
+          : apiErrorMessage(err, t("layersPanel.sldImportFailed")),
+      );
     }
   }
   if (!client.importSldPaint) return null;
   return (
     <>
       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-        <NativeSelect
-          aria-label={t("layersPanel.sldGeometryAria")}
-          className="h-9 w-auto rounded border border-rule bg-surface text-xs"
-          value={kind}
-          onChange={(e) => setKind(e.target.value as "point" | "line" | "polygon")}
-        >
-          <option value="point">{t("layersPanel.sldGeometryPoint")}</option>
-          <option value="line">{t("layersPanel.sldGeometryLine")}</option>
-          <option value="polygon">{t("layersPanel.sldGeometryPolygon")}</option>
-        </NativeSelect>
+        {!known && (
+          <NativeSelect
+            aria-label={t("layersPanel.sldGeometryAria")}
+            className="h-9 w-auto rounded border border-rule bg-surface text-xs"
+            value={chosen}
+            onChange={(e) => setChosen(e.target.value as GeometryKind)}
+          >
+            <option value="point">{t("layersPanel.sldGeometryPoint")}</option>
+            <option value="line">{t("layersPanel.sldGeometryLine")}</option>
+            <option value="polygon">{t("layersPanel.sldGeometryPolygon")}</option>
+          </NativeSelect>
+        )}
         <label className="flex items-center gap-1">
           {t("layersPanel.sldImport")}
           <FileInput

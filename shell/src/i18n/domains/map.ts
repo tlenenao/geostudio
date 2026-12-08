@@ -190,6 +190,7 @@ export const map = {
   "layersPanel.sldGeometryLine": "Ligne",
   "layersPanel.sldGeometryPolygon": "Polygone",
   "layersPanel.sldInvalid": "SLD illisible ou sans règle exploitable.",
+  "layersPanel.sldImportFailed": "Import du style SLD impossible.",
   "layersPanel.paintAria": "Peinture MapLibre (JSON)",
   "layersPanel.paintInvalidJson": "JSON invalide — la peinture n'a pas été enregistrée.",
   "layersPanel.moveUpAria": "Monter {title}",
