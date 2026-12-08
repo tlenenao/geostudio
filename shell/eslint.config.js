@@ -65,8 +65,9 @@ export default tseslint.config(
     // et `env-config.template.js` (injecté tel quel dans `index.html`,
     // exécuté côté navigateur — `window.__GEOSTUDIO_ENV__ = ...`) : même
     // lacune que ci-dessus, mais côté globals navigateur
-    // (`window`/`HTMLElement`/`document`/`customElements`/...).
-    files: ["public/fixtures/**/*.js", "env-config.template.js"],
+    // (`window`/`HTMLElement`/`document`/`customElements`/...). Idem pour le
+    // pont de la sandbox des extensions (`public/sandbox/bridge.js`, D6).
+    files: ["public/fixtures/**/*.js", "public/sandbox/**/*.js", "env-config.template.js"],
     languageOptions: { globals: globals.browser },
   },
   {
