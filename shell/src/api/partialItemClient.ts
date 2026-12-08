@@ -197,7 +197,6 @@ export const ITEM_CLIENT_METHODS = {
   loadSample: "method",
   instantiateTemplate: "method",
   deriveDashboard: "method",
-  propagateSharing: "method",
   createSavedSqlQuery: "method",
   updateSavedSqlQuery: "method",
   deleteSavedSqlQuery: "method",

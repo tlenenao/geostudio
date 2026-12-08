@@ -221,7 +221,8 @@ test.describe("j13 « public » vs « publié »", () => {
 test.describe("j13 partage d'une carte et de ses données", () => {
   // j13-008 : décision de modèle — partager une carte ne partage JAMAIS implicitement ses données
   // (sinon un éditeur de carte s'octroierait la lecture de toute collection qu'il référence). Le
-  // signalement est porté par `UnsharedSource` (ShareForm) ; ce test fige le contrat côté cœur.
+  // signalement est porté par les suggestions de dépendances (ShareSuggestions, DEPS) ; ce test fige
+  // le contrat côté cœur.
   test("j13-008 : carte partagée = config lisible, collection 404 tant que le propriétaire ne la partage pas à part", async () => {
     const col = await mkCollection(creator, `${TAG}-mapcol2`);
     const m = await mkItem(creator, `${TAG}-sharedmap2`, mapConfigOn(col));

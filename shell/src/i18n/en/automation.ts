@@ -534,4 +534,8 @@ export const automationEn: Record<keyof typeof automation, string> = {
   "deps.descUses": "Uses: {list}.",
   "deps.descUsedBy": "Used by: {list}.",
   "deps.truncated": "Analysis limited to 5 dependency levels: deeper items are not checked.",
+  "deps.suggestTitle": "So these people can see everything",
+  "deps.suggestIntro": "These items in use are not visible to them yet:",
+  "deps.suggestApply": "Apply ({n})",
+  "deps.suggestSkip": "Skip",
 };

@@ -426,17 +426,6 @@ export const admin = {
   "sharePanel.roleViewer": "Lecteur",
   "sharePanel.roleEditor": "Éditeur",
   "sharePanel.loadError": "Erreur de chargement.",
-  "share.propagate": "Partager aussi les cartes et données utilisées",
-  "share.propagateFailed":
-    "Le partage de l'app est enregistré, mais pas celui de ses cartes et données.",
-  "share.propagateSkipped": "{title} non partagé : {reason}",
-  "share.propagatePreview": "Seront aussi partagés avec les groupes choisis :",
-  "share.propagatePreviewPublic":
-    "Seront aussi partagés avec les groupes choisis, et rendus publics :",
-  "share.skipNotShareable": "vous ne pouvez pas le partager",
-  "share.skipPublishRights": "publication réservée aux éditeurs autorisés",
-  "share.skipNotFound": "introuvable",
-  "share.close": "Fermer",
   "sharePanel.shareFailed": "Échec du partage.",
   "sharePanel.roleManager": "Gestionnaire (modifie et gère le partage)",
 
@@ -482,9 +471,6 @@ export const admin = {
     "Publié sur le web (accessible sans compte). Menu ⋯ → Dépublier pour retirer.",
   "shareForm.publishedNo":
     "Non publié sur le web : seuls les comptes de l'organisation peuvent voir cet élément. Menu ⋯ → Publier pour l'ouvrir aux anonymes.",
-  "shareForm.unsharedSource": "Les données « {collection} » ne sont pas partagées avec : {groups}.",
-  "shareForm.shareSourceButton": "Partager les données « {collection} » avec ces groupes",
-  "shareForm.shareSourceFailed": "Échec du partage des données.",
   "shareForm.addMemberButton": "Ajouter un membre ({group})",
   "shareForm.addMemberFailedGeneric": "Échec de l'ajout du membre.",
   "shareForm.linksTitle": "Liens à échéance",

@@ -55,11 +55,9 @@ test("j14 : app dérivée d'un exemple, partagée, lue sur mobile en 15 clics au
   await step(page.getByRole("button", { name: /^Actions de .*tableau de bord/ }).first());
   await step(page.getByRole("menuitem", { name: "Partager" }));
   await step(page.getByRole("checkbox", { name: `Groupe ${groupName}` }));
-  // I3 (à valider par Tanguy) : propagation décochée par défaut, opt-in explicite.
-  await step(
-    page.getByRole("checkbox", { name: "Partager aussi les cartes et données utilisées" }),
-  );
   await step(page.getByRole("button", { name: "Enregistrer" }));
+  // DEPS : groupe neuf, la carte (et sa collection) lui sont proposées, cochées par défaut.
+  await step(page.getByRole("button", { name: /^Appliquer \(\d+\)$/ }));
   await expect(page.getByRole("heading", { name: "Partager l'élément" })).toHaveCount(0);
   expect(clicks).toBeLessThanOrEqual(15);
 
@@ -73,7 +71,7 @@ test("j14 : app dérivée d'un exemple, partagée, lue sur mobile en 15 clics au
     await go(mobile, `/apps/${dashPk}`);
     await expect(mobile.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(mobile.getByRole("button", { name: "Retour" })).toBeVisible();
-    // Propagation : la carte source est lisible par le Lecteur, et l'app affiche du contenu.
+    // Suggestions appliquées : la carte source est lisible par le Lecteur, et l'app affiche du contenu.
     expect((await reader.get(`/v1/items/${mapPk}`)).status).toBe(200);
     await expect(mobile.locator("main").getByText(/\S/).nth(1)).toBeVisible();
   } finally {

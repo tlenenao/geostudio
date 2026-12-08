@@ -17,8 +17,6 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
   `POST /v1/samples/{id}/load` (three fictitious datasets, loaded once per user) and five featured
   templates with data (`POST /v1/templates/{id}/instances`).
 - **Dashboard from a map** (UX): `POST /v1/items/{id}/derived-dashboard`, "Create a dashboard from this map".
-- **Propagated sharing** (UX, D13): `POST /v1/items/{id}/sharing/propagate` shares the maps and data an
-  app uses (additive; sharing stays strict, no transitive read).
 - **Visible copilot** (UX, GEO-17): surfaces `create`, `map_editor` and `reader` (read-only) on the Create
   page, the map editor and app pages; the installer asks for the LLM provider (`INSTALL_LLM_*`).
 - **Disabled account state** (SEC-05, migration 0230): `users.disabled_at`/`disabled_source` and
@@ -70,6 +68,11 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 
 ### Breaking changes
 
+- **`POST /v1/items/{id}/sharing/propagate` removed** (DEPS, D13b), with the "Also share the maps and data
+  it uses" checkbox and the unshared-source warning of the sharing form. Use
+  `GET /v1/items/{id}/dependencies` then `POST /v1/items/{id}/dependencies/fixes`: after saving a share,
+  the form now suggests sharing the dependencies the new audience cannot read (group shares pre-checked,
+  any widening to all users, anonymous visitors or a broader audience left unchecked).
 - **Extensions require `integrity`** (SEC-09, partial): the SRI hash is mandatory at registration and can no longer be
   removed by `PATCH`; an extension registered without SRI before v0.4 keeps loading but cannot be re-enabled until
   an `integrity` is set (422 `extension_integrity_required`). The digest length must match its algorithm

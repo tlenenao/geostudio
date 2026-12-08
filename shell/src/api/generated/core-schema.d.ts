@@ -2050,23 +2050,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/items/{item_id}/sharing/propagate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Post Propagate Sharing */
-        post: operations["post_propagate_sharing_v1_items__item_id__sharing_propagate_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/items/{item_id}/thumbnail": {
         parameters: {
             query?: never;
@@ -6565,25 +6548,6 @@ export interface components {
             /** Privilege */
             privilege: string;
         };
-        /** PropagatedTarget */
-        PropagatedTarget: {
-            /** Id */
-            id: string;
-            /** Title */
-            title: string;
-            /**
-             * Type
-             * @enum {string}
-             */
-            type: "item" | "collection";
-        };
-        /** PropagationReport */
-        PropagationReport: {
-            /** Shared */
-            shared: components["schemas"]["PropagatedTarget"][];
-            /** Skipped */
-            skipped: components["schemas"]["SkippedTarget"][];
-        };
         /** PurgeConfirmRequest */
         PurgeConfirmRequest: {
             /** Confirmslug */
@@ -7018,21 +6982,6 @@ export interface components {
              * @enum {string}
              */
             reason: "not_offered" | "share_required" | "publish_rights_required" | "write_required" | "broader_not_allowed" | "rejected";
-        };
-        /** SkippedTarget */
-        SkippedTarget: {
-            /** Id */
-            id: string;
-            /**
-             * Reason
-             * @enum {string}
-             */
-            reason: "not_shareable" | "publish_rights_required" | "not_found";
-            /**
-             * Type
-             * @enum {string}
-             */
-            type: "item" | "collection";
         };
         /** SldExportBody */
         SldExportBody: {
@@ -12734,45 +12683,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    post_propagate_sharing_v1_items__item_id__sharing_propagate_post: {
-        parameters: {
-            query?: {
-                dryRun?: boolean;
-            };
-            header?: {
-                authorization?: string;
-            };
-            path: {
-                item_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["Sharing"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PropagationReport"];
-                };
             };
             /** @description Validation Error */
             422: {

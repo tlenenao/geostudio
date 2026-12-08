@@ -236,14 +236,6 @@ export type SampleInfo = {
 };
 export type LoadedSample = { sampleId: string; collectionId: string; mapItemId: string | null };
 export type CreatedItemRef = { itemId: string; kind: ResourceType };
-export type PropagationReport = {
-  shared: { type: "item" | "collection"; id: string; title: string }[];
-  skipped: {
-    type: "item" | "collection";
-    id: string;
-    reason: "not_shareable" | "publish_rights_required" | "not_found";
-  }[];
-};
 
 export type NotificationSummary = {
   id: string;
@@ -1358,7 +1350,6 @@ export interface ItemClient {
     body: { title: string; withSample: boolean; slug?: string },
   ): Promise<CreatedItemRef>;
   deriveDashboard(mapPk: string, body: { title?: string }): Promise<CreatedItemRef>;
-  propagateSharing(pk: string, preview?: Sharing): Promise<PropagationReport>;
   // ARC-26/30 : `entityId` = fiche d'une entité, `atlas` = une page par entité.
   createExport(
     itemId: string,

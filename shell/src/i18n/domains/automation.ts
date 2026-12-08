@@ -578,6 +578,10 @@ export const automation = {
   "deps.descUsedBy": "Utilisé par : {list}.",
   "deps.truncated":
     "Analyse limitée à 5 niveaux de dépendances : les éléments plus profonds ne sont pas vérifiés.",
+  "deps.suggestTitle": "Pour que ces personnes voient tout",
+  "deps.suggestIntro": "Ces éléments utilisés ne leur sont pas encore visibles :",
+  "deps.suggestApply": "Appliquer ({n})",
+  "deps.suggestSkip": "Ignorer",
 } as const;
 
 registerMessages(automation);

@@ -8811,57 +8811,6 @@
         "title": "PrivilegeCatalogEntry",
         "type": "object"
       },
-      "PropagatedTarget": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "type": {
-            "enum": [
-              "item",
-              "collection"
-            ],
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "type",
-          "id",
-          "title"
-        ],
-        "title": "PropagatedTarget",
-        "type": "object"
-      },
-      "PropagationReport": {
-        "properties": {
-          "shared": {
-            "items": {
-              "$ref": "#/components/schemas/PropagatedTarget"
-            },
-            "title": "Shared",
-            "type": "array"
-          },
-          "skipped": {
-            "items": {
-              "$ref": "#/components/schemas/SkippedTarget"
-            },
-            "title": "Skipped",
-            "type": "array"
-          }
-        },
-        "required": [
-          "shared",
-          "skipped"
-        ],
-        "title": "PropagationReport",
-        "type": "object"
-      },
       "PurgeConfirmRequest": {
         "properties": {
           "confirmSlug": {
@@ -10215,38 +10164,6 @@
           "reason"
         ],
         "title": "SkippedFixRead",
-        "type": "object"
-      },
-      "SkippedTarget": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "reason": {
-            "enum": [
-              "not_shareable",
-              "publish_rights_required",
-              "not_found"
-            ],
-            "title": "Reason",
-            "type": "string"
-          },
-          "type": {
-            "enum": [
-              "item",
-              "collection"
-            ],
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "type",
-          "id",
-          "reason"
-        ],
-        "title": "SkippedTarget",
         "type": "object"
       },
       "SldExportBody": {
@@ -21519,85 +21436,6 @@
           }
         },
         "summary": "Set Sharing",
-        "tags": [
-          "items"
-        ]
-      }
-    },
-    "/v1/items/{item_id}/sharing/propagate": {
-      "post": {
-        "operationId": "post_propagate_sharing_v1_items__item_id__sharing_propagate_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "item_id",
-            "required": true,
-            "schema": {
-              "title": "Item Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "dryRun",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Dryrun",
-              "type": "boolean"
-            }
-          },
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "default": "",
-              "title": "Authorization",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/Sharing"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Proposed"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PropagationReport"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Post Propagate Sharing",
         "tags": [
           "items"
         ]

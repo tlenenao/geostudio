@@ -73,7 +73,7 @@
   "src/shell/ImportFileButton.tsx": 4,
   "src/shell/NewItemButton.tsx": 8,
   "src/shell/RegisterCollectionPanel.tsx": 1,
-  "src/shell/ShareForm.tsx": 7,
+  "src/shell/ShareForm.tsx": 6,
   "src/shell/SubmissionsPanel.tsx": 3,
   "src/shell/Tileset3DUploadButton.tsx": 1,
   "src/shell/XlsFormImportButton.tsx": 1
