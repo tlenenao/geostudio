@@ -592,6 +592,27 @@ def test_grant_anonymous_publishes_the_item(world):
     assert last_audit(world, "item.publish").payload == {"fixedFrom": a}
 
 
+def test_shared_anonymous_fix_id_never_depends_on_issue_order(world, monkeypatch):
+    """Racine publique ET publiée : les issues tenant et anonyme partagent l'id `…:anonymous` ;
+    l'audience appliquée est celle de l'id, quel que soit l'ordre des issues (suivi revue t5)."""
+    with world["Session"]() as s:
+        m = item(s, world, "map", "Carte", map_config())
+        a = item(s, world, "app", "App", app_config(m), public=True, published=True)
+        s.commit()
+    real = dependencies.dependency_report
+
+    def reversed_report(*args, **kwargs):
+        rep = real(*args, **kwargs)
+        rep["issues"] = rep["issues"][::-1]
+        return rep
+
+    monkeypatch.setattr(dependencies, "dependency_report", reversed_report)
+    res = apply(world, "alice", a, [f"grant:item:{m}:anonymous"])
+    assert res["skipped"] == [] and len(res["applied"]) == 1
+    with world["Session"]() as s:
+        assert s.get(Item, m).is_published is True
+
+
 def test_forged_and_not_allowed_fix_ids_are_skipped(world):
     with world["Session"]() as s:
         theirs = item(s, world, "map", "Carte de Carol", map_config(), owner="carol")

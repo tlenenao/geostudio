@@ -534,7 +534,16 @@ def apply_fixes(
     de sa route (mêmes gardes, audit + `fixedFrom`). Jamais de retrait de partage.
     `allow_broader=False` (MCP sans `allowBroader`) saute les correctifs `broader`."""
     rep = dependency_report(session, user, ("item", root_id), graph=graph)
-    offered = {i["fix"]["id"]: i for i in rep["issues"] if i["fix"] is not None}
+    # Les issues tenant et anonyme d'une même dépendance partagent l'id `…:anonymous` : on retient
+    # celle dont l'audience est celle de l'id (jamais l'ordre de la liste).
+    offered: dict[str, dict[str, Any]] = {}
+    for i in rep["issues"]:
+        fix = i["fix"]
+        if fix is None:
+            continue
+        own = i.get("audience") and fix["id"].endswith(f":{_audience_key(i['audience'])}")
+        if own or fix["id"] not in offered:
+            offered[fix["id"]] = i
     applied: list[str] = []
     skipped: list[dict[str, str]] = []
     for fix_id in dict.fromkeys(fix_ids):
