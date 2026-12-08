@@ -5,7 +5,7 @@ par requête : cf. design §3.2 et ce plan, Global Constraints)."""
 
 from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import croniter
@@ -358,7 +358,9 @@ def _run_preview(
         raise ApiError(400, ErrorCode.PIPELINE_PREVIEW_FAILED, str(exc)) from exc
 
 
-_DUCKDB_TO_SQL = {
+_DUCKDB_TO_SQL: dict[
+    str, Literal["text", "integer", "bigint", "double precision", "boolean", "date", "timestamptz"]
+] = {
     "VARCHAR": "text",
     "BOOLEAN": "boolean",
     "TINYINT": "integer",

@@ -7,6 +7,7 @@ import { t } from "../../i18n";
 import { Button } from "../../ui/kit/Button";
 import "../../i18n/domains/automation";
 import { NativeSelect } from "../../ui/kit/NativeSelect";
+import { Checkbox } from "../../ui/kit/Checkbox";
 
 const FUNCTION_LABELS: Record<MetricFunction, string> = {
   count: t("querySummaryBuilder.functionCount"),
@@ -80,12 +81,10 @@ export function QuerySummaryBuilder({
       <p className="text-xs font-medium text-ink-2">{t("querySummaryBuilder.groupByHeading")}</p>
       {schema.fields.map((f) => (
         <label key={f.name} className="flex items-center gap-2 text-xs">
-          {/* eslint-disable-next-line geostudio/label-no-aria-label -- le nom accessible contient le texte visible et ajoute le contexte dynamique (champ/ligne) */}
-          <input
-            type="checkbox"
+          <Checkbox
             aria-label={t("querySummaryBuilder.groupByAria", { name: f.name })}
             checked={value.groupBy.includes(f.name)}
-            onChange={(e) => toggleGroupBy(f.name, e.target.checked)}
+            onCheckedChange={(checked) => toggleGroupBy(f.name, checked)}
           />
           {f.name}
         </label>
@@ -95,7 +94,7 @@ export function QuerySummaryBuilder({
         <div key={i} className="flex items-center gap-2">
           <NativeSelect
             aria-label={t("querySummaryBuilder.metricFunctionAria", { n: i + 1 })}
-            className="h-9 rounded border border-control bg-surface px-2 text-xs text-ink w-auto"
+            className="text-xs w-auto"
             value={metric.function}
             onChange={(e) => updateMetric(i, { function: e.target.value as MetricFunction })}
           >
@@ -108,7 +107,7 @@ export function QuerySummaryBuilder({
           {metric.function !== "count" && (
             <NativeSelect
               aria-label={t("querySummaryBuilder.metricColumnAria", { n: i + 1 })}
-              className="h-9 rounded border border-control bg-surface px-2 text-xs text-ink w-auto"
+              className="text-xs w-auto"
               value={metric.sourceColumn ?? ""}
               onChange={(e) => updateMetric(i, { sourceColumn: e.target.value })}
             >

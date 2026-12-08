@@ -50,11 +50,7 @@ export function DataSourceSelect({
   return (
     <label className="flex flex-col gap-1 text-sm">
       {t("dataSourceSelect.label")}
-      <NativeSelect
-        className="h-9 rounded-md border border-control bg-surface px-2 text-sm w-auto"
-        value={value}
-        onChange={(e) => handleChange(e.target.value)}
-      >
+      <NativeSelect className="w-auto" value={value} onChange={(e) => handleChange(e.target.value)}>
         <option value="">{t("dataSourceSelect.noneOption")}</option>
         {dataSources.map((s) => (
           <option key={s.id} value={s.id}>

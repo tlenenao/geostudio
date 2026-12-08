@@ -9,6 +9,7 @@ que la sérialisation par espaces de noms ne déclarerait pas."""
 import re
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Any
 from xml.sax.saxutils import escape, quoteattr
 
 from app.collections.introspection import ColumnInfo, TableInfo
@@ -190,7 +191,10 @@ def geojson_to_gml(geom: dict, *, srs: str, swap: bool, gid: str) -> str:
     def line(cs: list) -> str:
         return f"<gml:LineString{ident()}>{posl(cs)}</gml:LineString>"
 
-    t, c = geom["type"], geom.get("coordinates")
+    t = geom["type"]
+    # GeoJSON : la forme de `coordinates` dépend de `type` (absente d'une
+    # GeometryCollection, qui ne passe par aucune branche).
+    c: Any = geom.get("coordinates")
     s = f" srsName={_a(srs)}"
     if t == "Point":
         out = point(c)

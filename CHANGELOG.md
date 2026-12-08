@@ -217,6 +217,10 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
   (backup active by default, RPO 24 h) and verifies the release's digest-pinned compose and cosign
   signatures by default (`GEOSTUDIO_VERIFY_SIGNATURES=0` to opt out, persisted).
 
+- **Workers start through `python -m scripts.run_worker`** (OPS-14; same options as `procrastinate worker`).
+  Compose and Helm are updated. A custom deployment overriding the worker command must switch to it: the
+  liveness probe now reads a local heartbeat file written by `scripts.run_worker` and fails otherwise.
+
 ### Removed (breaking) — pipeline operations (v0.6-J)
 
 - **11 pipeline operations removed** (DATA-08): `writer.trello`, `writer.sns`, `writer.kinesis`,
@@ -319,6 +323,65 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 - **Costly MCP tools share the budget of their REST route** (P6): `create_collection` (`collections_empty`),
   `export_collection` (`jobs`) and `render_map` (`ogc-read`), same caller key, shared counter with the
   Postgres limiter backend.
+
+### Changed (v0.6-L)
+
+- **Default request-body cap of 32 MiB** on `/v1` writes (413 `request too large`, CORE-10); route-specific
+  caps (all smaller) still apply first. Large files go through presigned S3 uploads, never the API body.
+- **Worker liveness no longer queries the database** (OPS-14): the probe reads a heartbeat file refreshed
+  every 10 s by the worker process, so a database outage no longer restarts every worker.
+- **Third-party images are pinned by digest** (OPS-18): the nine third-party images of `docker-compose.yml`,
+  the production overlay, the Tailscale ingress, the PITR image and the Helm chart; a test refuses a tag
+  without digest. Dependabot groups `uv` updates weekly and no longer scans the frozen desktop sidecar.
+- **Imports are read from the worker's disk in a stream** (DATA-17): the uploaded object is copied to a
+  temporary file in 1 MiB blocks (bounded by the declared size) instead of being loaded in memory;
+  `POST /v1/uploads/inspect` also works on a temporary file.
+- **Lake compaction trashes merged files** (DATA-10): merged CDC files move to `cdc-trash/` and are deleted
+  one hour later (`TRASH_GRACE_SECONDS = 3600`), so a reader that listed a partition before the merge no
+  longer fails; a reader that still hits a vanished file retries once (aggregate, profile, SQL sandbox,
+  snapshot, pipeline reader).
+- **Orphan working directories are swept at startup** (API, `worker`, `etl-worker`): `ingest-*`, `inspect-*`
+  and other temporary directories left by a killed process older than 24 h (or the pipeline run timeout) are
+  removed.
+- The synchronous job-queue pool is closed at API shutdown and in the child of an isolated pipeline run
+  (`close_sync_pool`), and there is one pool per base URL.
+- OpenAPI title is `GeoStudio API` (was `Builder Service`).
+- Shell: every native form control (`<input>`, `<select>`, `<textarea>`) now goes through the UI kit
+  (`Input`, `NativeSelect`, `Textarea`, `Checkbox`, `Slider`, `ColorField`, `FileInput`, `Radio`); sliders
+  and checkboxes are Radix controls (keyboard: arrows, PageUp/PageDown, Home/End). A guard refuses new raw
+  controls (`RAW_CONTROL_EXCEPTIONS` is empty).
+- Shell: item thumbnails and image/gallery widgets load lazily; the raster and 3D-terrain upload buttons
+  share one component.
+
+### Fixed (v0.6-L)
+
+- The kit `Radio` gave the same DOM id to radios sharing a value: clicking the label of one group could
+  change another group's choice (e.g. the notification preference). Ids are now unique (`useId`).
+- The `core` image did not ship `refresh_csp_dynamic_conf`, which the worker runs.
+- A pipeline run no longer fails when a lake file is compacted away between listing and reading.
+- Desktop sidecar: a join with `withCollectionId` (no core database there) now fails with a readable error instead of an internal one.
+
+### Internal (v0.6-L)
+
+- `create_app` is split into `app/bootstrap/` (middleware, OpenAPI, wiring); the route table is unchanged.
+- One door to the job queue: `app.jobs.enqueue()` / `enqueue_after_commit()` (3 attempts, 503 or best
+  effort); an AST test refuses any other `.defer()`.
+- One clock: `app.clock` (`utcnow`, `naive_utcnow`); no local copy remains.
+- mypy baseline down to 76 errors (ratchet: a stale baseline fails); `app/items`, `app/sharing`,
+  `app/clock` and `app/jobs/enqueue` are checked with `--strict`; `app/pipelines` has no frozen error.
+- The core suite runs on the shipped defaults (no permissive environment); permissiveness is an explicit
+  fixture; a test boots the app with production defaults.
+- SPDX headers are checked by a pre-commit hook and `test_license_headers.py`.
+- Nightly mutation testing (`mutmut`) on five security modules; floors start at 0 (0.5 for
+  `egress_guard`) until the first real nightly run.
+- Shell: React Query keys through the `qk` factory (147 local literals remain, ratcheted), the form widget is
+  split into modules, 19 files over 600 lines are frozen by a ratchet, E2E specs are type-checked
+  (`npm run typecheck:e2e`) and mocks go through `fulfillTyped` against the generated OpenAPI.
+- `CLAUDE.md` is shortened: the delivered-work log moved to `docs/superpowers/livre.md` (size guard
+  `--entries`); feature-inventory domains are canonical; README screenshots are reproducible
+  (`GS_SCREENSHOTS=1`).
+- ADR 0036 (proposed): rebasing the Alembic chain on the v0.2.0 schema is postponed after 1.0; the v0.2.0
+  snapshot (`core/alembic/baseline/`, revision 0163) is proven identical to the chain but not wired in.
 
 ### Upgrade notes
 

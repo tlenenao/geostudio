@@ -96,3 +96,12 @@ def test_sigabrt_is_memory_only_when_a_cap_is_set():
     assert (capped.reason, capped.exitcode) == ("memory", -6)
     uncapped = isolation.run_in_subprocess(targets.sigabrt_self, (), timeout_s=30)
     assert uncapped.reason == "error"
+
+
+def test_child_closes_its_sync_pool_even_on_out_of_memory(tmp_path):
+    marker = tmp_path / "closed"
+    out = isolation.run_in_subprocess(
+        targets.sync_pool_then_oom, (str(marker),), timeout_s=60, memory_mb=0
+    )
+    assert out.reason == "memory"
+    assert marker.read_text() == "closed"

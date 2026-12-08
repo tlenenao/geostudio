@@ -65,7 +65,7 @@ def env(core_db, monkeypatch):
             last_name="",
         )
         # created_at/updated_at/attachment_fields n'ont pas de défaut SQL
-        # (seulement Python-side via l'ORM, cf. app.collections.models._now
+        # (seulement Python-side via l'ORM, cf. app.clock.utcnow
         # et attachment_fields=list — SP-40) : un INSERT brut doit les
         # fournir explicitement, sans quoi la base lève NOT NULL. Même chose
         # pour license/license_uri/producer/contact/update_frequency/

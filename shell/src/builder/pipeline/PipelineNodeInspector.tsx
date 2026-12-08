@@ -8,6 +8,9 @@ import { CollectionParamSelect } from "./CollectionParamSelect";
 import { SecretParamSelect } from "./SecretParamSelect";
 import "../../i18n/domains/automation";
 import { NativeSelect } from "../../ui/kit/NativeSelect";
+import { Input } from "../../ui/kit/Input";
+import { Textarea } from "../../ui/kit/Textarea";
+import { Checkbox } from "../../ui/kit/Checkbox";
 
 type LimitKey =
   | "maxRows"
@@ -53,9 +56,9 @@ function KeyValueField({
       <span className="text-xs font-medium text-ink-2">{name}</span>
       {rows.map(([key, val], i) => (
         <div key={i} className="flex gap-1">
-          <input
+          <Input
             aria-label={t("pipelineInspector.keyAria", { name, n: i + 1 })}
-            className="h-9 w-1/2 rounded border border-control bg-surface px-2 text-xs text-ink"
+            className="w-1/2 text-xs"
             value={key}
             disabled={readOnly}
             onChange={(e) => {
@@ -65,9 +68,9 @@ function KeyValueField({
               onChange(next);
             }}
           />
-          <input
+          <Input
             aria-label={`${name} valeur ${i + 1}`}
-            className="h-9 w-1/2 rounded border border-control bg-surface px-2 text-xs text-ink"
+            className="w-1/2 text-xs"
             value={val ?? ""}
             disabled={readOnly}
             onChange={(e) => {
@@ -146,8 +149,8 @@ function JsonField({
   return (
     <label className="flex flex-col gap-1 text-xs">
       {name}
-      <textarea
-        className="h-24 w-full rounded-md border border-control bg-surface p-2 font-mono text-xs text-ink"
+      <Textarea
+        className="h-24 p-2 font-mono text-xs"
         value={draft}
         disabled={readOnly}
         onChange={(e) => setDraft(e.target.value)}
@@ -190,8 +193,7 @@ function StringListField({
   return (
     <label className="flex flex-col gap-1 text-xs">
       {name}
-      <input
-        className="h-9 rounded border border-control bg-surface px-2 text-ink"
+      <Input
         value={text}
         disabled={readOnly}
         onChange={(e) => {
@@ -285,7 +287,7 @@ export function PipelineNodeInspector({
         <label key={name} className="flex flex-col gap-1 text-xs">
           {name}
           <NativeSelect
-            className="h-9 rounded-md border border-control bg-surface px-2 text-sm text-ink w-auto"
+            className="w-auto"
             value={String(params[name] ?? prop.default ?? "")}
             onChange={(e) => setField(name, e.target.value)}
             disabled={readOnly}
@@ -305,10 +307,9 @@ export function PipelineNodeInspector({
     if (prop.type === "boolean") {
       return (
         <label key={name} className="flex items-center gap-2 text-xs">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={Boolean(params[name])}
-            onChange={(e) => setField(name, e.target.checked)}
+            onCheckedChange={(checked) => setField(name, checked)}
             disabled={readOnly}
           />
           {name}
@@ -364,9 +365,8 @@ export function PipelineNodeInspector({
     return (
       <label key={name} className="flex flex-col gap-1 text-xs">
         {name}
-        <input
+        <Input
           type={prop.type === "number" || prop.type === "integer" ? "number" : "text"}
-          className="h-9 rounded border border-control bg-surface px-2 text-ink"
           value={String(params[name] ?? "")}
           onChange={(e) =>
             setField(

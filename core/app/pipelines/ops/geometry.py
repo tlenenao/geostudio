@@ -1061,7 +1061,38 @@ def _exec_convert_crs_description(conn, *, input_view, view_name, params) -> Non
 # Contrats
 # --------------------------------------------------------------------------------------
 
-_SHAPELY = {"engine": "shapely", "engine_license": "BSD-3-Clause (Shapely)"}
+_SHAPELY_OPS: list[tuple[str, type[BaseModel], Callable[..., None]]] = [
+    (
+        "transform.triangulatePolygon",
+        TransformTriangulatePolygonParams,
+        _exec_triangulate_polygon,
+    ),
+    ("transform.removeVertices", TransformRemoveVerticesParams, _exec_remove_vertices),
+    ("transform.removeSpikes", TransformRemoveSpikesParams, _exec_remove_spikes),
+    (
+        "transform.cleanAreaGapsOverlaps",
+        TransformCleanAreaGapsOverlapsParams,
+        _exec_clean_gaps_overlaps,
+    ),
+    ("transform.amalgamateAreas", TransformAmalgamateAreasParams, _exec_amalgamate_areas),
+    ("transform.buildAreas", TransformBuildAreasParams, _exec_build_areas),
+    ("transform.intersector", TransformIntersectorParams, _exec_intersector),
+    (
+        "transform.lineOnAreaOverlayer",
+        TransformLineOnAreaOverlayerParams,
+        _exec_line_on_area_overlayer,
+    ),
+    ("transform.combineLines", TransformCombineLinesParams, _exec_combine_lines),
+    (
+        "transform.extractDonutHoles",
+        TransformExtractDonutHolesParams,
+        _exec_extract_donut_holes,
+    ),
+    ("transform.chop", TransformChopParams, _exec_chop),
+    ("transform.coerceGeometry", TransformCoerceGeometryParams, _exec_coerce_geometry),
+    ("transform.affineWarp", TransformAffineWarpParams, _exec_affine_warp),
+    ("transform.rubberSheet", TransformRubberSheetParams, _exec_rubber_sheet),
+]
 
 _METRIC = {"transform.cleanAreaGapsOverlaps", "transform.amalgamateAreas", "transform.chop"}
 
@@ -1082,40 +1113,10 @@ CONTRACTS += [
         if op in _METRIC
         else fn,
         needs_runtime_context=op in _METRIC,
-        **_SHAPELY,
+        engine="shapely",
+        engine_license="BSD-3-Clause (Shapely)",
     )
-    for op, schema, fn in [
-        (
-            "transform.triangulatePolygon",
-            TransformTriangulatePolygonParams,
-            _exec_triangulate_polygon,
-        ),
-        ("transform.removeVertices", TransformRemoveVerticesParams, _exec_remove_vertices),
-        ("transform.removeSpikes", TransformRemoveSpikesParams, _exec_remove_spikes),
-        (
-            "transform.cleanAreaGapsOverlaps",
-            TransformCleanAreaGapsOverlapsParams,
-            _exec_clean_gaps_overlaps,
-        ),
-        ("transform.amalgamateAreas", TransformAmalgamateAreasParams, _exec_amalgamate_areas),
-        ("transform.buildAreas", TransformBuildAreasParams, _exec_build_areas),
-        ("transform.intersector", TransformIntersectorParams, _exec_intersector),
-        (
-            "transform.lineOnAreaOverlayer",
-            TransformLineOnAreaOverlayerParams,
-            _exec_line_on_area_overlayer,
-        ),
-        ("transform.combineLines", TransformCombineLinesParams, _exec_combine_lines),
-        (
-            "transform.extractDonutHoles",
-            TransformExtractDonutHolesParams,
-            _exec_extract_donut_holes,
-        ),
-        ("transform.chop", TransformChopParams, _exec_chop),
-        ("transform.coerceGeometry", TransformCoerceGeometryParams, _exec_coerce_geometry),
-        ("transform.affineWarp", TransformAffineWarpParams, _exec_affine_warp),
-        ("transform.rubberSheet", TransformRubberSheetParams, _exec_rubber_sheet),
-    ]
+    for op, schema, fn in _SHAPELY_OPS
 ] + [
     # Pas de géométrie en jeu : pyproj (MIT), pas Shapely.
     OperationContract(

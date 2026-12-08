@@ -40,7 +40,10 @@ def test_run_compaction_cycle_task_wires_env_and_report(monkeypatch, caplog):
     assert make_s3_client_calls == [("http://minio:9000", "ak", "sk")]
     assert ensure_bucket_calls == [(fake_client, "custom-bucket")]
     assert run_cycle_calls == [(fake_client, "custom-bucket")]
-    assert "3 partitions scanned, 2 compacted, 5 files removed, 1 failed" in caplog.text
+    assert (
+        "3 partitions scanned, 2 compacted, 5 files removed, 0 files purged, 1 failed"
+        in caplog.text
+    )
 
 
 def test_run_compaction_cycle_task_defaults_bucket_when_unset(monkeypatch):

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { t } from "../../i18n";
 import "../../i18n/domains/widgets";
 import { Button } from "../../ui/kit/Button";
+import { Input } from "../../ui/kit/Input";
 
 export type Position = [number, number];
 export type GeometryIssue = "incomplete" | null;
@@ -229,23 +230,11 @@ export function GeometryInput({
       <div className="flex items-end gap-2">
         <label className="flex flex-1 flex-col gap-1">
           {t("widgetForm.longitude")}
-          <input
-            type="number"
-            step="any"
-            className="h-9 rounded-md border border-rule px-2 text-sm"
-            value={lon}
-            onChange={(e) => setLon(e.target.value)}
-          />
+          <Input type="number" step="any" value={lon} onChange={(e) => setLon(e.target.value)} />
         </label>
         <label className="flex flex-1 flex-col gap-1">
           {t("widgetForm.latitude")}
-          <input
-            type="number"
-            step="any"
-            className="h-9 rounded-md border border-rule px-2 text-sm"
-            value={lat}
-            onChange={(e) => setLat(e.target.value)}
-          />
+          <Input type="number" step="any" value={lat} onChange={(e) => setLat(e.target.value)} />
         </label>
         <Button type="button" variant="outline" onClick={addTyped}>
           {t("widgetForm.geometryAddPoint")}

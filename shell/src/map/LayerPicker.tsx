@@ -12,6 +12,7 @@ import { FRENCH_REFERENCE_LAYERS, referenceLayer, type ReferenceLayerId } from "
 import { plural, t, type MessageKey } from "../i18n";
 import "../i18n/domains/map";
 import { NativeSelect } from "../ui/kit/NativeSelect";
+import { Input } from "../ui/kit/Input";
 
 const KIND_LABEL_KEYS = {
   vector: "layerPicker.kindVector",
@@ -138,12 +139,12 @@ export function LayerPicker({ onAdd }: { onAdd: (layer: MapLayer) => void }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <input
+      <Input
         type="search"
         role="searchbox"
         aria-label={t("layerPicker.searchAria")}
         placeholder={t("layerPicker.searchPlaceholder")}
-        className="h-9 rounded-md border border-control bg-surface px-2 text-sm text-ink"
+
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
@@ -211,19 +212,19 @@ export function LayerPicker({ onAdd }: { onAdd: (layer: MapLayer) => void }) {
           {t("layerPicker.addTileset3dHeading")}
         </p>
         <div className="flex flex-col gap-1">
-          <input
+          <Input
             aria-label={t("layerPicker.tileset3dTitleAria")}
             type="text"
             placeholder={t("layerPicker.titlePlaceholder")}
-            className="h-9 rounded-md border border-control bg-surface px-2 text-sm text-ink"
+
             value={tiles3dTitle}
             onChange={(e) => setTiles3dTitle(e.target.value)}
           />
-          <input
+          <Input
             aria-label={t("layerPicker.tileset3dUrlAria")}
             type="text"
             placeholder={t("layerPicker.tileset3dUrlPlaceholder")}
-            className="h-9 rounded-md border border-control bg-surface px-2 text-sm text-ink"
+
             value={tiles3dUrl}
             onChange={(e) => setTiles3dUrl(e.target.value)}
           />
@@ -241,11 +242,11 @@ export function LayerPicker({ onAdd }: { onAdd: (layer: MapLayer) => void }) {
       <div className="border-t border-rule pt-2">
         <p className="mb-1 text-xs font-medium text-ink-2">{t("layerPicker.addDeckHeading")}</p>
         <div className="flex flex-col gap-1">
-          <input
+          <Input
             aria-label={t("layerPicker.deckTitleAria")}
             type="text"
             placeholder={t("layerPicker.titlePlaceholder")}
-            className="h-9 rounded-md border border-control bg-surface px-2 text-sm text-ink"
+
             value={deckTitle}
             onChange={(e) => setDeckTitle(e.target.value)}
           />
@@ -259,11 +260,11 @@ export function LayerPicker({ onAdd }: { onAdd: (layer: MapLayer) => void }) {
             <option value="hexbin">{t("layerPicker.deckHexbinOption")}</option>
             <option value="column">{t("layerPicker.deckColumnOption")}</option>
           </NativeSelect>
-          <input
+          <Input
             aria-label={t("layerPicker.deckUrlAria")}
             type="text"
             placeholder={t("layerPicker.geojsonUrlPlaceholder")}
-            className="h-9 rounded-md border border-control bg-surface px-2 text-sm text-ink"
+
             value={deckUrl}
             onChange={(e) => setDeckUrl(e.target.value)}
           />
@@ -281,19 +282,19 @@ export function LayerPicker({ onAdd }: { onAdd: (layer: MapLayer) => void }) {
       <div className="border-t border-rule pt-2">
         <p className="mb-1 text-xs font-medium text-ink-2">{t("layerPicker.addFeatureHeading")}</p>
         <div className="flex flex-col gap-1">
-          <input
+          <Input
             aria-label={t("layerPicker.featureTitleAria")}
             type="text"
             placeholder={t("layerPicker.titlePlaceholder")}
-            className="h-9 rounded-md border border-control bg-surface px-2 text-sm text-ink"
+
             value={featureTitle}
             onChange={(e) => setFeatureTitle(e.target.value)}
           />
-          <input
+          <Input
             aria-label={t("layerPicker.featureUrlAria")}
             type="text"
             placeholder={t("layerPicker.geojsonUrlPlaceholder")}
-            className="h-9 rounded-md border border-control bg-surface px-2 text-sm text-ink"
+
             value={featureUrl}
             onChange={(e) => setFeatureUrl(e.target.value)}
           />

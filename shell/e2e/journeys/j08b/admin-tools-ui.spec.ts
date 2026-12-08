@@ -34,7 +34,7 @@ test("un clic sur Grafana demande un lancement au cœur et ouvre l'URL de sessio
   await page.getByRole("button", { name: "Grafana", exact: true }).click();
   expect((await launch).status()).toBe(200);
   const popup = await popupPromise;
-  await popup.waitForLoadState("commit");
+  await popup.waitForLoadState("domcontentloaded");
   expect(popup.url()).toMatch(/\/admin\/grafana\/|\/v1\/admin-tools\/session\/grafana/);
   await popup.close();
 });

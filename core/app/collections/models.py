@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 
 import sqlalchemy as sa
 from pgvector.sqlalchemy import Vector
@@ -17,11 +17,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.clock import utcnow
 from app.db import Base
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 class Collection(Base):
@@ -108,8 +105,8 @@ class Collection(Base):
     inspire_theme: Mapped[str] = mapped_column(
         String, default="", server_default="", nullable=False
     )
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
 
 
 class CollectionTileVersion(Base):
@@ -125,7 +122,7 @@ class CollectionTileVersion(Base):
     # Tenant de l'écrivain (GUC app.tenant_id), sinon celui de la dernière ligne de la table.
     tenant_id: Mapped[str] = mapped_column(String, nullable=False)
     n: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
 
 
 class CollectionIndex(Base):
@@ -153,5 +150,5 @@ class CollectionIndex(Base):
     )  # pending | building | ready | failed | dropping
     error: Mapped[str | None] = mapped_column(String, nullable=True)
     created_by: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)

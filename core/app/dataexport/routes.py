@@ -20,7 +20,7 @@ from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.ingestion.routes import get_s3_client  # même dépendance que export/routes.py
 from app.ingestion.storage import generate_presigned_get_url
-from app.jobs.defer import defer_resilient
+from app.jobs.enqueue import enqueue
 from app.roles.guards import has_privilege
 from app.roles.privileges import Privilege
 from app.users.models import User
@@ -30,7 +30,7 @@ router = APIRouter()
 
 
 def defer_export(job_id: str, tenant_id: str) -> None:
-    defer_resilient(lambda: run_collection_export.defer(job_id=job_id, tenant_id=tenant_id))
+    enqueue(run_collection_export, job_id=job_id, tenant_id=tenant_id)
 
 
 def start_export(

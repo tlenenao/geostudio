@@ -69,8 +69,8 @@ test("renders one field per manifest prop, typed accordingly", () => {
   expect(screen.getByLabelText("Valeur initiale")).toHaveValue(3);
   expect(screen.getByLabelText("Titre")).toHaveAttribute("type", "text");
   expect(screen.getByLabelText("Titre")).toHaveValue("X");
-  expect(screen.getByLabelText("Bruyant")).toHaveAttribute("type", "checkbox");
-  expect(screen.getByLabelText("Bruyant")).toBeChecked();
+  // Checkbox du kit (Radix) : bouton role=checkbox, plus un <input type=checkbox>.
+  expect(screen.getByRole("checkbox", { name: "Bruyant" })).toBeChecked();
 });
 
 test("editing a number field calls onChange with a coerced number", async () => {

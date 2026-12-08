@@ -1,22 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0
-import logging
 from datetime import datetime
 
-import procrastinate
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.collections.models import Collection
 from app.collections.schemas import CollectionPermissions
-from app.jobs.after_commit import run_after_commit
+from app.jobs.enqueue import enqueue_after_commit
 from app.quotas.service import check_quota_or_raise
 from app.search.providers import get_embedding_provider
 from app.search.ranking import hybrid_search_ids
 from app.sharing.authorization import AccessFacts, Action, decide
 from app.sharing.models import CollectionShare, Group, GroupMember, share_active
 from app.sharing.repository import roles_for_collections
-
-logger = logging.getLogger(__name__)
 
 _RRF_CANDIDATE_LIMIT = 200
 
@@ -40,17 +36,10 @@ def enqueue_embedding(session: Session, collection_id: str, tenant_id: str) -> N
     # repository pour la porter, contrairement à items).
     from app.collections.jobs import embed_collection_task
 
-    def _defer() -> None:
-        try:
-            embed_collection_task.defer(collection_id=collection_id, tenant_id=tenant_id)
-        except procrastinate.exceptions.ProcrastinateException:
-            logger.exception(
-                "échec de l'enqueue du job d'embedding pour la collection %s (l'écriture "
-                "n'est pas affectée ; sweep_missing_collection_embeddings_task le reprendra)",
-                collection_id,
-            )
-
-    run_after_commit(session, _defer)
+    # Best effort après commit : un échec est repris par sweep_missing_collection_embeddings_task.
+    enqueue_after_commit(
+        session, embed_collection_task, collection_id=collection_id, tenant_id=tenant_id
+    )
 
 
 def get_access_facts(col: Collection) -> AccessFacts:

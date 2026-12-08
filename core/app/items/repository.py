@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
-import logging
 import uuid
 from collections import Counter
-from datetime import UTC, datetime
+from collections.abc import Callable
+from typing import Any
 
-import procrastinate
 from opentelemetry import metrics
 from sqlalchemy import and_, case, cast, func, or_, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session, defer
+from sqlalchemy.sql import ColumnElement, Select
 
 from app.items.models import Item
 from app.items.schemas import (
@@ -21,8 +21,9 @@ from app.items.schemas import (
     StatusFacet,
 )
 from app.items.slug import InvalidSlugError, SlugCollisionError, is_valid_slug, slugify
-from app.jobs.after_commit import run_after_commit
+from app.jobs.enqueue import enqueue_after_commit
 from app.outbox.emit import emit
+from app.outbox.models import OutboundWebhook
 from app.quotas.service import check_quota_or_raise
 from app.roles.kind_registry import privilege_for_kind
 from app.roles.privileges import Privilege
@@ -35,8 +36,6 @@ from app.sharing.models import GroupMember, ItemShare, share_active
 from app.sharing.repository import roles_for_items
 from app.tenants.repository import DEFAULT_TENANT_SLUG
 from app.users.models import User
-
-logger = logging.getLogger(__name__)
 
 _RRF_CANDIDATE_LIMIT = 200
 
@@ -53,10 +52,6 @@ _items_published_counter = _meter.create_counter(
 )
 
 
-def _now() -> datetime:
-    return datetime.now(UTC)
-
-
 def _enqueue_embedding(session: Session, item_id: str, tenant_id: str) -> None:
     # Déféré APRÈS le commit de `session` (REV-346).
     # Best-effort : le calcul d'embedding est déjà fail-open (app.items.jobs.
@@ -70,17 +65,8 @@ def _enqueue_embedding(session: Session, item_id: str, tenant_id: str) -> None:
     # app.db.core_table_names().
     from app.items.jobs import embed_item_task
 
-    def _defer() -> None:
-        try:
-            embed_item_task.defer(item_id=item_id, tenant_id=tenant_id)
-        except procrastinate.exceptions.ProcrastinateException:
-            logger.exception(
-                "échec de l'enqueue du job d'embedding pour l'item %s (l'écriture "
-                "n'est pas affectée ; sweep_missing_embeddings_task le reprendra)",
-                item_id,
-            )
-
-    run_after_commit(session, _defer)
+    # Best effort après commit : un échec est repris par sweep_missing_embeddings_task.
+    enqueue_after_commit(session, embed_item_task, item_id=item_id, tenant_id=tenant_id)
 
 
 # Repli conservateur, servi partout où l'appelant ne fournit pas d'utilisateur :
@@ -181,7 +167,11 @@ def _to_read(
         categories=item.categories or [],
         bbox=(
             [item.bbox_min_x, item.bbox_min_y, item.bbox_max_x, item.bbox_max_y]
+            # Les 4 colonnes sont écrites ensemble (app.configs.bbox) : toutes ou aucune.
             if item.bbox_min_x is not None
+            and item.bbox_min_y is not None
+            and item.bbox_max_x is not None
+            and item.bbox_max_y is not None
             else None
         ),
         permissions=permissions,
@@ -275,11 +265,13 @@ def get_item(
     return _to_read(item, owner_username, permissions)
 
 
-def _readers_of(session: Session, tenant_id: str, item_id: str):
+def _readers_of(
+    session: Session, tenant_id: str, item_id: str
+) -> Callable[[OutboundWebhook], bool]:
     """P5 : webhooks dont le créateur peut lire l'item. Paresseux : aucune requête sans
     webhook abonné."""
 
-    def check(hook) -> bool:
+    def check(hook: OutboundWebhook) -> bool:
         facts = get_access_facts(session, tenant_id=tenant_id, item_id=item_id)
         return creator_can_read(session, facts)(hook)
 
@@ -341,7 +333,7 @@ def get_access_facts_by_ids(
     }
 
 
-_SORT_CLAUSES = {
+_SORT_CLAUSES: dict[str, ColumnElement[Any]] = {
     "date_desc": Item.created_at.desc(),
     "date_asc": Item.created_at.asc(),
     "updated_desc": Item.updated_at.desc(),
@@ -380,7 +372,7 @@ def _visible_items_base_query(
     current_user_id: str,
     scope: str,
     resource_type: str | tuple[str, ...] | None,
-):
+) -> Select[tuple[Item, str]]:
     """Requête de base (Item, owner_username) filtrée tenant+type+scope/can() —
     partagée par `list_items` et `get_facets` (spec §1.1 : mêmes filtres
     d'entrée sauf pagination). N'inclut PAS `q`/`owner`/`keywords`/tri :
@@ -430,7 +422,9 @@ def _visible_items_base_query(
     return query
 
 
-def _apply_status(query, *, scope: str, status: str | None):
+def _apply_status(
+    query: Select[tuple[Item, str]], *, scope: str, status: str | None
+) -> Select[tuple[Item, str]]:
     """ARC-05 : filtre `status` ; le catalogue public (scope=public) exclut les
     items dépréciés sauf demande explicite `status=deprecated`."""
     if status:
@@ -445,7 +439,7 @@ def _apply_status(query, *, scope: str, status: str | None):
 MAX_PAGE_SIZE = 200
 
 
-def _bbox_clause(bbox: tuple[float, float, float, float]):
+def _bbox_clause(bbox: tuple[float, float, float, float]) -> ColumnElement[bool]:
     """Intersection de rectangles sur les 4 colonnes persistées (spec §2.4, REV-364 a :
     ouest > est = rectangle à cheval sur l'antiméridien). Un item sans bbox est exclu."""
     minx, miny, maxx, maxy = bbox
@@ -630,7 +624,7 @@ def get_facets(
         KeywordFacet(keyword=keyword, count=count)
         for keyword, count in keyword_counts.most_common(_MAX_FACET_KEYWORDS)
     ]
-    statuses = [StatusFacet(status=st, count=n) for st, n in status_counts.most_common()]  # type: ignore[arg-type]
+    statuses = [StatusFacet(status=st, count=n) for st, n in status_counts.most_common()]
     return ItemFacets(owners=owners, keywords=keywords, statuses=statuses)
 
 

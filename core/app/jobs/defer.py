@@ -5,6 +5,8 @@ import logging
 import time
 from collections.abc import Callable
 
+from procrastinate.exceptions import AppNotOpen
+
 from app.error_codes import ErrorCode
 from app.errors import ApiError
 
@@ -16,6 +18,9 @@ def defer_resilient(call: Callable[[], object], *, attempts: int = 3, delay: flo
         try:
             call()
             return
+        except AppNotOpen:
+            logger.warning("defer impossible : app procrastinate non ouverte", exc_info=True)
+            break  # non transitoire : réessayer ne ferait qu'attendre
         except Exception:
             logger.warning("defer échoué (tentative %d/%d)", i + 1, attempts, exc_info=True)
             if i + 1 < attempts:

@@ -21,7 +21,7 @@ from app.public_submit.models import Submission, SubmissionToken
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
-pytestmark = pytest.mark.postgis
+pytestmark = [pytest.mark.postgis, pytest.mark.usefixtures("pow_disabled")]  # QDC-08
 
 MARK = "ZZ-PENDING-MARK"
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
@@ -196,7 +196,13 @@ def test_only_whitelisted_modules_touch_the_staging_table():
     """Garde structurelle des jumelles (MCP, DuckDB/lac, moissonnage, exports, STAC,
     DCAT, tuiles) : aucun chemin de lecture des features ne référence la file."""
     allowed_dirs = {"public_submit", "compliance"}
-    allowed_files = {"db.py", "main.py", "settings.py", "collect/pow.py"}  # relatifs à app/
+    allowed_files = {
+        "db.py",
+        "bootstrap/middleware.py",
+        "bootstrap/wiring.py",
+        "settings.py",
+        "collect/pow.py",
+    }  # relatifs à app/
     root = pathlib.Path(__file__).resolve().parent.parent / "app"
     offenders = []
     for path in root.rglob("*.py"):

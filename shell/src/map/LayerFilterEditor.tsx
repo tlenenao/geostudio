@@ -4,6 +4,7 @@ import type { LayerFilterClause, MapLayer } from "../api/types";
 import { t } from "../i18n";
 import "../i18n/domains/map";
 import { NativeSelect } from "../ui/kit/NativeSelect";
+import { Input } from "../ui/kit/Input";
 
 type Scalar = string | number | boolean;
 const OPS: LayerFilterClause["op"][] = ["eq", "ne", "gt", "gte", "lt", "lte", "in"];
@@ -45,9 +46,9 @@ export function LayerFilterEditor({
       <legend className="text-xs font-medium">{t("layersPanel.filter")}</legend>
       {clauses.map((c, i) => (
         <div key={i} className="flex flex-wrap items-center gap-1 text-xs">
-          <input
+          <Input
             aria-label={t("layersPanel.filterField")}
-            className="h-9 w-28 rounded border border-rule bg-surface px-1"
+            className="w-28"
             value={c.field}
             onChange={(e) => patch(i, { field: e.target.value })}
           />
@@ -66,9 +67,9 @@ export function LayerFilterEditor({
               </option>
             ))}
           </NativeSelect>
-          <input
+          <Input
             aria-label={t("layersPanel.filterValue")}
-            className="h-9 w-28 rounded border border-rule bg-surface px-1"
+            className="w-28"
             defaultValue={show(c.value)}
             onBlur={(e) => patch(i, { value: parseFilterValue(c.op, e.target.value) })}
           />

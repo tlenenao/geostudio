@@ -8,6 +8,7 @@ import { HelpHint } from "../ui/kit/HelpHint";
 import { BindingEditor } from "./BindingEditor";
 import { t } from "../i18n";
 import "../i18n/domains/widgets";
+import { Textarea } from "../ui/kit/Textarea";
 
 // REV-183 : lazy — n'alourdit pas la charge initiale (marge de bundle).
 const VisibleWhenGenerator = lazy(() =>
@@ -55,9 +56,9 @@ export function PropsPanel({
           </HelpHint>
         </span>
         {/* eslint-disable-next-line geostudio/label-no-aria-label -- le label englobe un bouton d'aide et une alerte : le nom accessible doit les exclure */}
-        <textarea
+        <Textarea
           aria-label={t("propsPanel.visibleWhenAria")}
-          className="rounded-md border border-rule p-2 font-mono text-xs"
+          className="p-2 font-mono text-xs"
           value={visibleWhen}
           onChange={(e) => onVisibleWhenChange(e.target.value)}
         />

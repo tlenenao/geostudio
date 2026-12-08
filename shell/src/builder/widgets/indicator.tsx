@@ -24,6 +24,9 @@ import { LoadingState } from "../../ui/kit/LoadingState";
 import "../../i18n/domains/widgets";
 import { refreshIntervalMs, useDatasets } from "../DataContext";
 import { NativeSelect } from "../../ui/kit/NativeSelect";
+import { qk } from "../../api/queryKeys";
+import { Input } from "../../ui/kit/Input";
+import { Checkbox } from "../../ui/kit/Checkbox";
 
 const EChart = lazy(() => import("../EChart").then((m) => ({ default: m.EChart })));
 
@@ -66,7 +69,7 @@ function useKpiComparison(
   const wantsComparison = Boolean(referencePeriod || sparklineEnabled);
 
   const datasetQuery = useQuery({
-    queryKey: ["dataset", datasetId],
+    queryKey: qk.dataset(datasetId),
     queryFn: () => client.getDatasetConfig(datasetId as string),
     enabled: Boolean(wantsComparison && datasetId),
   });
@@ -276,8 +279,7 @@ export function registerIndicatorWidget(): void {
         />
         <label className="flex flex-col gap-1">
           {t("widgetIndicator.labelAria")}
-          <input
-            className="h-9 rounded-md border border-rule px-2"
+          <Input
             value={String(props.label ?? "")}
             onChange={(e) => onChange({ ...props, label: e.target.value })}
           />
@@ -285,7 +287,7 @@ export function registerIndicatorWidget(): void {
         <label className="flex flex-col gap-1">
           {t("widgetIndicator.aggConfig")}
           <NativeSelect
-            className="h-9 rounded-md border border-rule px-2 w-auto"
+            className="w-auto"
             value={String(props.agg ?? "count")}
             onChange={(e) => onChange({ ...props, agg: e.target.value })}
           >
@@ -295,8 +297,7 @@ export function registerIndicatorWidget(): void {
         </label>
         <label className="flex flex-col gap-1">
           {t("widgetIndicator.fieldLabel")}
-          <input
-            className="h-9 rounded-md border border-rule px-2"
+          <Input
             value={String(props.field ?? "")}
             onChange={(e) => onChange({ ...props, field: e.target.value })}
           />
@@ -304,7 +305,7 @@ export function registerIndicatorWidget(): void {
         <label className="flex flex-col gap-1">
           {t("widgetIndicator.compareToLabel")}
           <NativeSelect
-            className="h-9 rounded-md border border-rule px-2 w-auto"
+            className="w-auto"
             value={String(props.referencePeriod ?? "")}
             onChange={(e) => onChange({ ...props, referencePeriod: e.target.value || undefined })}
           >
@@ -314,25 +315,22 @@ export function registerIndicatorWidget(): void {
           </NativeSelect>
         </label>
         <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={Boolean(props.sparkline)}
-            onChange={(e) => onChange({ ...props, sparkline: e.target.checked })}
+            onCheckedChange={(checked) => onChange({ ...props, sparkline: checked })}
           />
           {t("widgetIndicator.sparklineToggle")}
         </label>
         <label className="flex flex-col gap-1">
           {t("widgetIndicator.criticalThreshold")}
-          <input
-            className="h-9 rounded-md border border-rule px-2"
+          <Input
             value={String(props.criticalWhen ?? "")}
             onChange={(e) => onChange({ ...props, criticalWhen: e.target.value })}
           />
         </label>
         <label className="flex flex-col gap-1">
           {t("widgetIndicator.warningThreshold")}
-          <input
-            className="h-9 rounded-md border border-rule px-2"
+          <Input
             value={String(props.warningWhen ?? "")}
             onChange={(e) => onChange({ ...props, warningWhen: e.target.value })}
           />

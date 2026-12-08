@@ -14,6 +14,7 @@ import { CEL_DRAFT_TOOL } from "./celClientTools";
 import { useMcpToken } from "./useMcpToken";
 import "../../i18n/domains/automation";
 import "../../i18n/domains/widgets";
+import { Textarea } from "../../ui/kit/Textarea";
 
 export type CelGeneratorContext = "visibleWhen" | "computedColumn" | "actionCondition" | "binding";
 
@@ -79,13 +80,13 @@ export function CelGenerator({
     <details className="text-sm">
       <summary className="cursor-pointer text-xs text-ink-2">{t("celGen.summary")}</summary>
       <div className="mt-2 flex flex-col gap-2">
-        <textarea
+        <Textarea
           aria-label={t(
             context === "computedColumn" || context === "binding"
               ? "celGen.questionAriaExpr"
               : "celGen.questionAria",
           )}
-          className="rounded-md border border-rule p-2 text-xs"
+          className="p-2 text-xs"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
         />

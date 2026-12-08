@@ -61,8 +61,8 @@ def test_failed_defer_marks_run_failed_and_does_not_block_next_run(core_db, monk
     )
     session.commit()
 
-    def down(run_id, tenant_id):
-        raise RuntimeError("down")
+    def down(run_id, tenant_id):  # = default_task_deferrer quand enqueue() abandonne
+        raise HTTPException(503, "File de jobs indisponible, réessayez.")
 
     with pytest.raises(HTTPException) as e:
         service.run_pipeline_service(session, user=user, item_id=item.id, defer_task=down)
@@ -75,3 +75,19 @@ def test_failed_defer_marks_run_failed_and_does_not_block_next_run(core_db, monk
         session, user=user, item_id=item.id, defer_task=lambda *_: None
     )
     assert session.get(PipelineRun, run_id).status == "queued"
+
+
+def test_default_deferrer_gives_503_after_retries(monkeypatch):
+    """Le deferrer de production passe par enqueue() : 3 essais puis 503 (que _defer_or_fail
+    convertit en run `failed`)."""
+    monkeypatch.setattr("app.jobs.defer.time.sleep", lambda _s: None)
+    calls = []
+
+    def down(**kw):
+        calls.append(kw)
+        raise RuntimeError("down")
+
+    monkeypatch.setattr(service.run_pipeline_task, "defer", down)
+    with pytest.raises(HTTPException) as e:
+        service.default_task_deferrer()("r", "t")
+    assert e.value.status_code == 503 and len(calls) == 3

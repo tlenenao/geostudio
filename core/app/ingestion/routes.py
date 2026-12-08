@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
+import tempfile
 import uuid
 from collections.abc import Callable
+from pathlib import Path
 
 from botocore.exceptions import ClientError
 from fastapi import APIRouter, Depends, HTTPException
@@ -36,15 +38,15 @@ from app.ingestion.schemas import (
 )
 from app.ingestion.storage import (
     ObjectTooLarge,
-    download_object,
     download_object_head,
+    download_object_to_file,
     ensure_uploads_bucket,
     generate_presigned_put_url,
     max_upload_bytes,
 )
 from app.ingestion.tasks import run_ingestion_task
 from app.items.models import Item
-from app.jobs.defer import defer_resilient
+from app.jobs.enqueue import enqueue
 from app.quotas.service import check_quota_or_raise, enforce_storage_quota
 from app.roles.guards import has_privilege, require_privilege
 from app.roles.privileges import Privilege
@@ -63,19 +65,12 @@ def get_uploads_bucket() -> str:
     return get_settings().s3_uploads_bucket
 
 
-# Hors périmètre SP-7 (revue finale de branche, finding Important) : ce
-# `.defer(...)` suppose que le connecteur de app.jobs.app est ouvert, ce qui
-# n'est pas garanti dans le process FastAPI du cœur (contrairement au worker,
-# rien n'ouvre explicitement l'App procrastinate dans core/app/main.py) — un
-# déploiement réel peut voir POST /uploads échouer avec AppNotOpen. SP-7 a
-# rencontré et corrigé le même risque pour les nouveaux enqueues d'embedding
-# (voir le wrapper fail-open app/items/repository.py::_enqueue_embedding),
-# mais n'a pas touché ce call site pré-existant de SP-6a : le fixer (ouvrir
-# app.jobs.app dans le lifespan, ou appliquer le même wrapper fail-open ici)
-# est un changement de comportement distinct, à traiter séparément.
+# L'App procrastinate est ouverte dans le lifespan de l'API (`open_sync_defer`, app.main) :
+# plus d'`AppNotOpen` en fonctionnement normal. `enqueue()` réessaie puis lève un 503 ;
+# un job `pending` au defer perdu est repris par `sweep_ingestion_jobs_task` (piège n°14).
 def get_task_deferrer() -> Callable[[str, str], None]:
     def deferrer(job_id: str, tenant_id: str) -> None:
-        defer_resilient(lambda: run_ingestion_task.defer(job_id=job_id, tenant_id=tenant_id))
+        enqueue(run_ingestion_task, job_id=job_id, tenant_id=tenant_id)
 
     return deferrer
 
@@ -117,14 +112,37 @@ def inspect_upload(
 ) -> InspectResponse:
     require_privilege(session, user, Privilege.DATA_MANAGE.value)
     _check_upload_key(user, body.key)
-    try:
-        # REV-268 : JSON Lines n'est inspecté que sur ses premières lignes.
-        load = download_object_head if body.filename.lower().endswith(".jsonl") else download_object
-        content = load(s3, bucket=bucket, key=body.key, max_bytes=max_upload_bytes())
-    except ObjectTooLarge as exc:
-        raise ApiError(413, ErrorCode.UPLOAD_TOO_LARGE, str(exc)) from exc
-    except ClientError as exc:
-        raise ApiError(404, ErrorCode.OBJET_INTROUVABLE, "objet introuvable") from exc
+    # Suivi revue t3 : copie sur disque comme l'import (jamais 512 Mo en mémoire) ; le
+    # répertoire disparaît à la sortie du bloc, erreur comprise.
+    with tempfile.TemporaryDirectory(prefix="inspect-") as workdir:
+        try:
+            if body.filename.lower().endswith(".jsonl"):
+                # REV-268 : JSON Lines n'est inspecté que sur ses premières lignes.
+                head = download_object_head(
+                    s3, bucket=bucket, key=body.key, max_bytes=max_upload_bytes()
+                )
+            else:
+                path = download_object_to_file(
+                    s3,
+                    bucket=bucket,
+                    key=body.key,
+                    dest=Path(workdir) / "source",  # nom fixe : le format vient de `filename`
+                    max_bytes=max_upload_bytes(),
+                )
+        except ObjectTooLarge as exc:
+            raise ApiError(413, ErrorCode.UPLOAD_TOO_LARGE, str(exc)) from exc
+        except ClientError as exc:
+            raise ApiError(404, ErrorCode.OBJET_INTROUVABLE, "objet introuvable") from exc
+        if body.filename.lower().endswith(".jsonl"):
+            try:
+                fields = read_jsonlines_header_fields(head)
+            except IngestionParseError as exc:
+                raise ApiError(422, ErrorCode.INGESTION_PARSE_ERROR, str(exc)) from exc
+            return InspectResponse(layers=[], fields=fields)
+        return _inspect(body, path)
+
+
+def _inspect(body: InspectRequest, content: Path) -> InspectResponse:
     if body.filename.lower().endswith(".xlsx"):
         try:
             if body.layerName is not None:
@@ -141,12 +159,6 @@ def inspect_upload(
                     ]
                 )
             fields = read_xlsx_header_fields(content)
-        except IngestionParseError as exc:
-            raise ApiError(422, ErrorCode.INGESTION_PARSE_ERROR, str(exc)) from exc
-        return InspectResponse(layers=[], fields=fields)
-    if body.filename.lower().endswith(".jsonl"):
-        try:
-            fields = read_jsonlines_header_fields(content)
         except IngestionParseError as exc:
             raise ApiError(422, ErrorCode.INGESTION_PARSE_ERROR, str(exc)) from exc
         return InspectResponse(layers=[], fields=fields)

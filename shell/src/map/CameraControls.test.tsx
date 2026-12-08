@@ -1,40 +1,66 @@
 // SPDX-License-Identifier: Apache-2.0
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test, vi } from "vitest";
+import { expect, test, vi, beforeEach } from "vitest";
 import { CameraControls } from "./CameraControls";
+
+// Radix (kit : Checkbox, Slider) appelle ResizeObserver, absent de jsdom : stub local au fichier.
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
 
 test("renders the current pitch and bearing", () => {
   render(<CameraControls pitch={30} bearing={120} onChange={vi.fn()} />);
-  expect(screen.getByLabelText(/Inclinaison/)).toHaveValue("30");
-  expect(screen.getByLabelText(/Orientation \(bearing\)/)).toHaveValue("120");
+  expect(screen.getByRole("slider", { name: /Inclinaison/ })).toHaveAttribute(
+    "aria-valuenow",
+    "30",
+  );
+  expect(screen.getByRole("slider", { name: /Orientation \(bearing\)/ })).toHaveAttribute(
+    "aria-valuenow",
+    "120",
+  );
 });
 
-test("moving the pitch slider reports the new pitch and keeps bearing", () => {
+test("moving the pitch slider reports the new pitch and keeps bearing", async () => {
   const onChange = vi.fn();
   render(<CameraControls pitch={30} bearing={120} onChange={onChange} />);
-  fireEvent.change(screen.getByLabelText(/Inclinaison/), { target: { value: "45" } });
-  expect(onChange).toHaveBeenCalledWith({ pitch: 45, bearing: 120 });
+  screen.getByRole("slider", { name: /Inclinaison/ }).focus();
+  await userEvent.keyboard("{ArrowRight}");
+  expect(onChange).toHaveBeenCalledWith({ pitch: 31, bearing: 120 });
 });
 
-test("moving the bearing slider reports the new bearing and keeps pitch", () => {
+test("moving the bearing slider reports the new bearing and keeps pitch", async () => {
   const onChange = vi.fn();
   render(<CameraControls pitch={30} bearing={120} onChange={onChange} />);
-  fireEvent.change(screen.getByLabelText(/Orientation \(bearing\)/), { target: { value: "200" } });
-  expect(onChange).toHaveBeenCalledWith({ pitch: 30, bearing: 200 });
+  screen.getByRole("slider", { name: /Orientation \(bearing\)/ }).focus();
+  await userEvent.keyboard("{PageUp}");
+  expect(onChange).toHaveBeenCalledWith({ pitch: 30, bearing: 130 });
 });
 
 test("normalizes a negative bearing from MapLibre into [0, 360) for display", () => {
   // map.getBearing() returns (-180, 180]: rotating past north yields -170,
   // which the [0, 360] slider would clamp to 0 while the label printed -170.
   render(<CameraControls pitch={0} bearing={-170} onChange={vi.fn()} />);
-  expect(screen.getByLabelText(/Orientation \(bearing\)/)).toHaveValue("190");
+  expect(screen.getByRole("slider", { name: /Orientation \(bearing\)/ })).toHaveAttribute(
+    "aria-valuenow",
+    "190",
+  );
   expect(screen.getByText(/Orientation \(bearing\)/)).toHaveTextContent("190°");
 });
 
 test("normalizes a bearing beyond a full turn for display", () => {
   render(<CameraControls pitch={0} bearing={400} onChange={vi.fn()} />);
-  expect(screen.getByLabelText(/Orientation \(bearing\)/)).toHaveValue("40");
+  expect(screen.getByRole("slider", { name: /Orientation \(bearing\)/ })).toHaveAttribute(
+    "aria-valuenow",
+    "40",
+  );
 });
 
 test("the reset button reports pitch 0 and bearing 0", async () => {

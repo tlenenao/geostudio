@@ -24,6 +24,7 @@ import { LoadingState } from "../ui/kit/LoadingState";
 import { PageTitle } from "../ui/kit/PageTitle";
 import { Textarea } from "../ui/kit/Textarea";
 import "../i18n/domains/admin";
+import { Checkbox } from "../ui/kit/Checkbox";
 
 function RegisterForm({ disabled }: { disabled: boolean }) {
   const create = useCreateExtension();
@@ -275,13 +276,12 @@ export function AdminExtensionsPage() {
                           )}
                         </td>
                         <td className="py-2">
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             aria-label={t("extensions.activeAria", { label: ext.label })}
                             checked={ext.enabled}
                             disabled={setEnabled.isPending || readOnly}
-                            onChange={(e) =>
-                              setEnabled.mutate({ id: ext.type, enabled: e.target.checked })
+                            onCheckedChange={(checked) =>
+                              setEnabled.mutate({ id: ext.type, enabled: checked })
                             }
                           />
                         </td>

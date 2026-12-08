@@ -1,16 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
-from datetime import UTC, datetime
+from datetime import datetime
 
 import sqlalchemy as sa
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import JSON
 
+from app.clock import utcnow
 from app.db import Base
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 class Extension(Base):
@@ -53,4 +50,4 @@ class Extension(Base):
     enabled: Mapped[bool] = mapped_column(
         Boolean, default=True, nullable=False, server_default=sa.true()
     )
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

@@ -52,7 +52,7 @@ services:
         -c max_slot_wal_keep_size=${PG_MAX_SLOT_WAL_KEEP_SIZE:-4GB}
 
   pgbouncer:
-    image: edoburu/pgbouncer:v1.26.1-p0
+    image: edoburu/pgbouncer:v1.26.1-p0@sha256:488422e38cff912895d0d65d8963fcd306e6ac589a724398b6eb8e294e94d624
     environment:
       DB_HOST: postgis
       DB_NAME: gis
@@ -592,11 +592,9 @@ services:
     # AUD-027 : défaut Compose = 10 s puis SIGKILL d'un job long ; procrastinate
     # attend --shutdown-graceful-timeout (< stop_grace_period, marge 30 s).
     stop_grace_period: ${CORE_WORKER_STOP_GRACE:-300}s
-    # `python -m procrastinate` (pas le script `procrastinate` du PATH) : ce
-    # dernier ne met jamais le cwd (/app, où vit le paquet `app`) sur
-    # sys.path — seule l'invocation via `-m` (comme `-c`) le fait. Sans ça,
-    # le chargement de `app.jobs.app` échoue ("Could not load app from
-    # app.jobs.app") avant même d'atteindre le connecteur.
+    # `python -m scripts.run_worker` (OPS-14) : mêmes options que `procrastinate worker`,
+    # plus un fichier de battement local lu par la liveness Helm. Toujours via `-m` :
+    # seule cette invocation met le cwd (/app, où vit le paquet `app`) sur sys.path.
     # `-q` DOIT rester sur la même ligne que `worker` : une ligne plus indentée
     # garde son saut de ligne dans le scalaire plié, le shell coupe alors la
     # commande et le worker écoute TOUTES les files — `export` comprise, volée à
@@ -606,7 +604,7 @@ services:
     command: >
       sh -c "python -m scripts.ensure_procrastinate_schema &&
              env -u CORE_MIGRATION_DATABASE_URL python -m scripts.refresh_csp_dynamic_conf &&
-             exec env -u CORE_MIGRATION_DATABASE_URL python -m procrastinate --app app.jobs.app worker -c ${CORE_WORKER_CONCURRENCY:-2} --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q ingestion,search,cdc,maintenance,tileset3d,terrain3d,raster,appexport,harvest,dataexport"
+             exec env -u CORE_MIGRATION_DATABASE_URL python -m scripts.run_worker -c ${CORE_WORKER_CONCURRENCY:-2} --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q ingestion,search,cdc,maintenance,tileset3d,terrain3d,raster,appexport,harvest,dataexport"
     # Ancre réutilisée par `etl-worker` (parité d'environnement, RC-2) : toute variable ajoutée
     # ici lui parvient sans recopie.
     environment: &worker-env
@@ -800,10 +798,12 @@ services:
     # d'abord les jobs des workers morts. Docker Compose n'autorise qu'un seul
     # `healthcheck.test` par service : les deux commandes sont chaînées dans le même
     # CMD-SHELL.
+    # OPS-14 : en compose, un `unhealthy` ne redémarre rien (statut lisible : base, jobs bloqués) ;
+    # la liveness Helm ne lit que le battement local.
     healthcheck:
       test: [
           "CMD-SHELL",
-          "python -m procrastinate --app app.jobs.app healthchecks && python -m scripts.healthcheck_worker_stalled",
+          "python -m scripts.healthcheck_worker_alive && python -m procrastinate --app app.jobs.app healthchecks && python -m scripts.healthcheck_worker_stalled",
         ]
       interval: 30s
       timeout: 10s
@@ -829,7 +829,7 @@ services:
     # le lancer en même temps.
     command: >
       sh -c "python -m scripts.ensure_procrastinate_schema &&
-             exec env -u CORE_MIGRATION_DATABASE_URL python -m procrastinate --app app.jobs.app worker -c ${CORE_ETL_WORKER_CONCURRENCY:-1} --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q etl"
+             exec env -u CORE_MIGRATION_DATABASE_URL python -m scripts.run_worker -c ${CORE_ETL_WORKER_CONCURRENCY:-1} --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q etl"
     environment:
       <<: *worker-env
       OTEL_SERVICE_NAME: geostudio-etl-worker
@@ -866,10 +866,12 @@ services:
       db-init:
         condition: service_completed_successfully
     restart: unless-stopped
+    # OPS-14 : en compose, un `unhealthy` ne redémarre rien (statut lisible : base, jobs bloqués) ;
+    # la liveness Helm ne lit que le battement local.
     healthcheck:
       test: [
           "CMD-SHELL",
-          "python -m procrastinate --app app.jobs.app healthchecks && python -m scripts.healthcheck_worker_stalled",
+          "python -m scripts.healthcheck_worker_alive && python -m procrastinate --app app.jobs.app healthchecks && python -m scripts.healthcheck_worker_stalled",
         ]
       interval: 30s
       timeout: 10s
@@ -904,7 +906,7 @@ services:
     profiles: ["export"]
     # AUD-027 : SIGTERM = fin gracieuse (jobs en cours menés à terme) avant SIGKILL.
     stop_grace_period: ${CORE_WORKER_STOP_GRACE:-300}s
-    command: python -m procrastinate --app app.jobs.app worker --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q export
+    command: python -m scripts.run_worker --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q export
     mem_limit: ${EXPORT_WORKER_MEM_LIMIT:-1g}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
     cpus: ${EXPORT_WORKER_CPUS:-1}
@@ -957,8 +959,13 @@ services:
       db-init:
         condition: service_completed_successfully
     restart: unless-stopped
+    # OPS-14 : en compose, un `unhealthy` ne redémarre rien (statut lisible : base, jobs bloqués) ;
+    # la liveness Helm ne lit que le battement local.
     healthcheck:
-      test: ["CMD", "python", "-m", "scripts.healthcheck_worker_stalled"]
+      test: [
+          "CMD-SHELL",
+          "python -m scripts.healthcheck_worker_alive && python -m procrastinate --app app.jobs.app healthchecks && python -m scripts.healthcheck_worker_stalled",
+        ]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -1014,7 +1021,7 @@ services:
   # construites au premier démarrage (long : start_period large). Jamais exposé : réseau
   # interne seulement, le cœur est le seul client (garde d'egress sur CORE_ROUTING_URL).
   valhalla:
-    image: ghcr.io/gis-ops/docker-valhalla/valhalla:3.5.1
+    image: ghcr.io/gis-ops/docker-valhalla/valhalla:3.5.1@sha256:d154396aa2499f463f3d5419ef3f107063247a4ffbed80dbcdf952aa53172d97
     profiles: ["routing"]
     environment:
       tile_urls: ${VALHALLA_TILE_URLS:-}
@@ -1043,7 +1050,7 @@ services:
   # défaut du collecteur embarqué (pas de fusion partielle) et lui ajoute
   # le scraping Prometheus de postgres-exporter (cf. Task 2).
   otel-lgtm:
-    image: grafana/otel-lgtm:0.42.0
+    image: grafana/otel-lgtm:0.42.0@sha256:4985d774edb38c05314eb517b929af7464340d8e025e4aff789d395ca74281f1
     profiles: ["observability"]
     restart: unless-stopped
     healthcheck:
@@ -1103,7 +1110,7 @@ services:
       - traefik.http.services.grafana.loadbalancer.server.port=3000
 
   postgres-exporter:
-    image: prometheuscommunity/postgres-exporter:v0.20.1
+    image: prometheuscommunity/postgres-exporter:v0.20.1@sha256:ac5ec343104fae0e2d84a27bb8d69b38430a11910c5382cad85d478d2bab713e
     profiles: ["observability"]
     restart: unless-stopped
     healthcheck:
@@ -1139,7 +1146,7 @@ services:
     # session). `worker` (ci-dessous) attend explicitement la fin de ce
     # service avant de démarrer, ce qui fixe la propriété une fois pour
     # toutes avant que quiconque d'autre ne touche au volume.
-    image: busybox:1.38.0
+    image: busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
     command: ["chown", "1001:1001", "/csp-dynamic"]
     volumes:
       - csp-dynamic-conf:/csp-dynamic
@@ -1149,7 +1156,7 @@ services:
   # ou par Docker (root:root au premier montage) lui serait illisible. Même patron que
   # `csp-dynamic-conf-init` : ce service n'est lancé qu'une fois, avant `minio`.
   minio-data-init:
-    image: busybox:1.38.0
+    image: busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
     user: "0:0"
     command: ["chown", "-R", "10001:10001", "/data"]
     volumes: [minio-data:/data]
@@ -1158,7 +1165,7 @@ services:
   # ─── Auth ──────────────────────────────────────────────
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43
     mem_limit: ${KEYCLOAK_MEM_LIMIT:-1024m}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
     cpus: ${KEYCLOAK_CPUS:-1}
@@ -1297,7 +1304,7 @@ services:
     # problème. v3.7.13 vérifiée empiriquement (déploiement Proxmox réel,
     # 2026-09-19) : provider Docker fonctionnel, aucune régression sur
     # providers.file/ACME/entrypoints (mêmes flags, syntaxe inchangée).
-    image: traefik:v3.7.13
+    image: traefik:v3.7.13@sha256:24841fe2de7304c149343d877d2923b4c8800a38ba015dea9174c23b20e344a0
     command:
       - --providers.docker=true
       - --providers.docker.exposedbydefault=false

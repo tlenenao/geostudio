@@ -12,6 +12,7 @@ import { RasterUploadButton } from "./RasterUploadButton";
 import { t } from "../i18n";
 import "../i18n/domains/map";
 import { NativeSelect } from "../ui/kit/NativeSelect";
+import { Input } from "../ui/kit/Input";
 
 export const RASTER_COLORMAPS = ["viridis", "magma", "terrain", "greys", "rdylgn"] as const;
 
@@ -96,17 +97,17 @@ export function RasterLayerForm({ onAdd }: { onAdd: (layer: MapLayer) => void })
           ))}
         </NativeSelect>
         <div className="flex gap-1">
-          <input
+          <Input
             aria-label={t("rasterLayer.minAria")}
             type="number"
-            className="h-9 w-full rounded-md border border-control bg-surface px-2 text-sm text-ink"
+
             value={min}
             onChange={(e) => setMin(e.target.value)}
           />
-          <input
+          <Input
             aria-label={t("rasterLayer.maxAria")}
             type="number"
-            className="h-9 w-full rounded-md border border-control bg-surface px-2 text-sm text-ink"
+
             value={max}
             onChange={(e) => setMax(e.target.value)}
           />

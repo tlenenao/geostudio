@@ -3,9 +3,10 @@ import { registerWidget } from "../registry";
 import type { WidgetPropsOf } from "../widgetProps";
 import { t } from "../../i18n";
 import "../../i18n/domains/widgets";
+import { NativeSelect } from "../../ui/kit/NativeSelect";
+import { Input } from "../../ui/kit/Input";
 
 const labelCls = "flex flex-col gap-1";
-const inputCls = "h-9 rounded-md border border-rule px-2";
 
 const SAFE_HREF_SCHEMES = new Set(["http:", "https:", "mailto:"]);
 
@@ -54,54 +55,42 @@ export function registerHeroWidget(): void {
         <div className="flex flex-col gap-2 text-sm">
           <label className={labelCls}>
             {t("widgetHero.titleBanner")}
-            <input
-              className={inputCls}
-              value={props.title ?? ""}
-              onChange={(e) => set({ title: e.target.value })}
-            />
+            <Input value={props.title ?? ""} onChange={(e) => set({ title: e.target.value })} />
           </label>
           <label className={labelCls}>
             {t("widgetHero.subtitleConfig")}
-            <input
-              className={inputCls}
+            <Input
               value={props.subtitle ?? ""}
               onChange={(e) => set({ subtitle: e.target.value })}
             />
           </label>
           <label className={labelCls}>
             {t("widgetHero.bgImageLabel")}
-            <input
-              className={inputCls}
+            <Input
               value={props.backgroundImageUrl ?? ""}
               onChange={(e) => set({ backgroundImageUrl: e.target.value })}
             />
           </label>
           <label className={labelCls}>
             {t("widgetHero.ctaLabelText")}
-            <input
-              className={inputCls}
+            <Input
               value={props.ctaLabel ?? ""}
               onChange={(e) => set({ ctaLabel: e.target.value })}
             />
           </label>
           <label className={labelCls}>
             {t("widgetHero.ctaHrefText")}
-            <input
-              className={inputCls}
-              value={props.ctaHref ?? ""}
-              onChange={(e) => set({ ctaHref: e.target.value })}
-            />
+            <Input value={props.ctaHref ?? ""} onChange={(e) => set({ ctaHref: e.target.value })} />
           </label>
           <label className={labelCls}>
             {t("widgetHero.alignConfig")}
-            <select
-              className={inputCls}
+            <NativeSelect
               value={props.align ?? "left"}
               onChange={(e) => set({ align: e.target.value })}
             >
               <option value="left">{t("widgetHero.alignLeft")}</option>
               <option value="center">{t("widgetHero.alignCenter")}</option>
-            </select>
+            </NativeSelect>
           </label>
         </div>
       );

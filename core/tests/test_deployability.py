@@ -740,7 +740,7 @@ def test_every_service_validating_settings_receives_core_env():
     """CORE-06 : un process qui charge app.jobs/app.main/app.cdc.main valide Settings au démarrage
     (`reject_example_values`). Sans CORE_ENV il se croit « hors développement » et refuse les
     valeurs d'exemple que `core` accepte — boucle de redémarrage sur une stack de dev."""
-    entry_points = ("app.jobs", "app.main", "app.cdc.main")
+    entry_points = ("app.jobs", "app.main", "app.cdc.main", "scripts.run_worker")  # run_worker -> app.jobs
     checked = []
     for name, svc in services(BASE).items():
         command = svc.get("command")
@@ -964,7 +964,7 @@ def test_long_running_services_have_resolved_cpu_and_pids_limits(service):
         assert var in documented_env_vars(include_commented=True), var
 
 
-OTEL_ENTRYPOINTS = ("app.main", "app.jobs", "app.cdc")
+OTEL_ENTRYPOINTS = ("app.main", "app.jobs", "app.cdc", "scripts.run_worker")  # run_worker importe app.jobs
 
 
 def test_every_otel_process_exports_telemetry():
@@ -1026,7 +1026,7 @@ def test_worker_listens_on_explicit_queues_without_export():
     le worker générique doit lister ses files avec `-q` sur la MÊME ligne shell."""
     argv = shlex.split(services(BASE)["worker"]["command"])
     script = argv[2]
-    line = next(ln for ln in script.splitlines() if "procrastinate" in ln and " worker" in ln)
+    line = next(ln for ln in script.splitlines() if "scripts.run_worker" in ln)
     assert re.search(r"\s-q\s+\S+", line), line
     queues = re.search(r"\s-q\s+(\S+)", line).group(1).split(",")  # type: ignore[union-attr]
     assert "export" not in queues
@@ -1307,6 +1307,56 @@ def test_prod_compose_has_no_latest_fallback():
     assert text.count(GEOSTUDIO_VERSION_REQUIRED) >= 14
 
 
+def _is_third_party(image: str) -> bool:
+    """Hors `ghcr.io/tlenenao/` (nos images, pinnées par le tag de release) et hors `:local`."""
+    return not image.startswith("ghcr.io/tlenenao/") and not image.endswith(":local")
+
+
+def test_helm_third_party_images_are_pinned_by_digest():
+    """REV-392 : les images tierces du chart (otel-lgtm, valhalla) portent aussi un digest, sous
+    `image: dépôt:tag@sha256:…` comme sous `repository:` + `tag:` (+ `digest:`). La clé `digest:`
+    est acceptée ici mais n'est pas lue par Dependabot helm."""
+    values = yaml.safe_load((REPO / "deploy/helm/geostudio/values.yaml").read_text())
+    assert len(_helm_third_party_images(values)) >= 2
+    assert [i for i in _helm_third_party_images(values) if not _DIGEST_END.search(i)] == []
+
+
+_DIGEST_END = re.compile(r"@sha256:[0-9a-f]{64}$")
+
+
+def _helm_third_party_images(node) -> list[str]:
+    found: list[str] = []
+    if isinstance(node, dict):
+        img, repo, tag = node.get("image"), node.get("repository"), node.get("tag")
+        if isinstance(img, str):
+            found.append(img)
+        if isinstance(repo, str) and isinstance(tag, str):
+            digest = node.get("digest")
+            found.append(f"{repo}:{tag}" + (f"@{digest}" if isinstance(digest, str) else ""))
+        for v in node.values():
+            found += _helm_third_party_images(v)
+    elif isinstance(node, list):
+        for v in node:
+            found += _helm_third_party_images(v)
+    return [i for i in found if _is_third_party(i)]
+
+
+def test_helm_pin_check_also_reads_repository_and_tag():
+    pinned = "sha256:" + "a" * 64
+    values = {
+        "a": {"image": {"repository": "busybox", "tag": "1.38.0"}},
+        "b": {"image": {"repository": "busybox", "tag": "1.38.0", "digest": pinned}},
+        "c": [{"repository": "redis", "tag": f"8.0@{pinned}"}],
+    }
+    images = _helm_third_party_images(values)
+    assert [i for i in images if not _DIGEST_END.search(i)] == ["busybox:1.38.0"]
+    assert len(images) == 3
+
+
+def test_dependabot_no_longer_watches_frozen_desktop():
+    assert "/desktop-etl" not in (REPO / ".github/dependabot.yml").read_text()
+
+
 def test_images_are_pinned():
     """Une image sans tag, en `latest`, en tag mouvant (`stable`/`edge`/…),
     ou pinnée au majeur/mineur, change sous les pieds de l'opérateur : deux
@@ -1318,12 +1368,14 @@ def test_images_are_pinned():
     que par ce fichier — une image tierce derrière une substitution reste un
     tag fourni par l'opérateur, invérifiable ici, et donc signalée."""
     unpinned = {}
-    for path in (BASE, PROD, *INGRESS.values()):
+    for path in (BASE, PROD, PITR_OVERLAY, *INGRESS.values()):
         for name, service in services(path).items():
             image = service.get("image")
             if not image:
                 continue
             reason = unpinned_reason(image)
+            if reason is None and _is_third_party(image) and "@sha256:" not in image:
+                reason = f"{image} (image tierce sans digest, OPS-18)"
             if reason:
                 unpinned[f"{path.name}:{name}"] = reason
     assert not unpinned, (
@@ -2799,7 +2851,10 @@ def test_every_caller_of_build_and_push_grants_at_least_its_permissions():
 
 
 # ─── Câblage du worker (RC-2, P02) ───────────────────────────────────────
-_WORKER_Q_RE = re.compile(r"procrastinate\s+--app\s+app\.jobs\.app\s+worker\b[^\"]*?-q\s+([a-z0-9,]+)")
+# OPS-14 : les workers passent par scripts.run_worker (mêmes options que le CLI procrastinate).
+_WORKER_Q_RE = re.compile(
+    r"(?:procrastinate\s+--app\s+app\.jobs\.app\s+worker|scripts\.run_worker)\b[^\"]*?-q\s+([a-z0-9,]+)"
+)
 
 
 def _task_decorators() -> list[tuple[pathlib.Path, str, dict]]:
@@ -2912,17 +2967,19 @@ def test_workers_get_a_long_stop_grace_period_and_a_shorter_graceful_timeout(nam
 def test_sh_c_worker_commands_exec_procrastinate_so_sigterm_reaches_it():
     """AUD-027 : sans `exec`, `sh` reste PID 1 et ignore SIGTERM -> l'arrêt gracieux
     ne s'applique jamais (SIGKILL au bout du délai)."""
-    offenders = []
+    offenders, checked = [], set()
     for compose in (BASE, PROD):
         for name, svc in services(compose).items():
             cmd = svc.get("command")
             if not isinstance(cmd, str):
                 continue
             argv = shlex.split(cmd)
-            if argv[:2] == ["sh", "-c"] and "python -m procrastinate" in argv[2]:
-                if not re.search(r"exec (env -u \S+ )*python -m procrastinate", argv[2]):
+            if argv[:2] == ["sh", "-c"] and "scripts.run_worker" in argv[2]:
+                checked.add(name)
+                if not re.search(r"exec (env -u \S+ )*python -m scripts\.run_worker", argv[2]):
                     offenders.append(f"{compose.name}:{name}")
     assert not offenders, offenders
+    assert {"worker", "etl-worker"} <= checked, checked  # jamais vacant (OPS-14)
 
 
 MIGRATOR_ENV = "CORE_MIGRATION_DATABASE_URL"
@@ -3514,7 +3571,7 @@ def test_pitr_overlay_keeps_every_base_postgres_flag_and_archives_wal():
     assert "-c archive_mode=on" in cmd and "/wal-archive/%f" in cmd
     assert "pg-wal-archive:/wal-archive" in pitr["postgis"]["volumes"]
     init = pitr["pg-wal-archive-init"]
-    assert init["image"] == "busybox:1.38.0"
+    assert init["image"].startswith("busybox:1.38.0@sha256:")
     assert (
         pitr["postgis"]["depends_on"]["pg-wal-archive-init"]["condition"]
         == "service_completed_successfully"

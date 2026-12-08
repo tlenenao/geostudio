@@ -2,16 +2,13 @@
 """Consommation LLM par appel (AUD-106) et fournisseur LLM propre à un tenant (AUD-149)."""
 
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime
 
 from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, LargeBinary, String
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.clock import naive_utcnow
 from app.db import Base
-
-
-def _now() -> datetime:
-    return datetime.now(UTC).replace(tzinfo=None)  # datetimes naïfs UTC (convention du dépôt)
 
 
 class LlmUsage(Base):
@@ -28,7 +25,7 @@ class LlmUsage(Base):
     model: Mapped[str] = mapped_column(String(128), default="", server_default="")
     prompt_tokens: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     completion_tokens: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=naive_utcnow)
 
 
 class TenantLlmSettings(Base):
@@ -45,4 +42,6 @@ class TenantLlmSettings(Base):
     key_ciphertext: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     key_nonce: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     daily_token_limit: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=naive_utcnow, onupdate=naive_utcnow
+    )

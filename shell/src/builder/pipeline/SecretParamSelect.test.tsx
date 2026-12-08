@@ -10,6 +10,16 @@ import { ApiError } from "../../api/ApiError";
 import { SecretParamSelect } from "./SecretParamSelect";
 import { expectAriaWired } from "../../test/expectAriaWired";
 
+// Radix (Checkbox/Slider du kit) appelle ResizeObserver, absent de jsdom : stub local au fichier.
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
+
 const SECRETS: SecretSummary[] = [
   { id: "s1", name: "arcgis", kind: "api_key", createdAt: "", updatedAt: "" },
   { id: "s2", name: "pg", kind: "postgres_dsn", createdAt: "", updatedAt: "" },

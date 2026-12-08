@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { _resetRegistry, getWidget, type WidgetContext } from "../registry";
 import { registerSliderFilterWidget } from "./sliderFilter";
@@ -12,6 +13,16 @@ import {
 } from "../AnalyticsContext";
 import type { ItemClient } from "../../api/types";
 import { expectTokenizedClasses } from "../../ui/kit/testUtils";
+
+// Radix (Checkbox/Slider du kit) appelle ResizeObserver, absent de jsdom : stub local au fichier.
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
 
 beforeEach(() => {
   _resetRegistry();
@@ -80,6 +91,12 @@ test("shows a discreet message when not bound to a dataset source", () => {
   expect(queryDataSource).not.toHaveBeenCalled();
 });
 
+// Radix Slider ne réagit pas à `fireEvent.change` : on pilote le pouce au clavier.
+async function moveBy(thumb: HTMLElement, key: string, times: number) {
+  thumb.focus();
+  for (let i = 0; i < times; i++) await userEvent.keyboard(key);
+}
+
 test("fetches min/max via a two-measure statistics query and renders the bounds", async () => {
   const queryDataSource = vi
     .fn()
@@ -105,8 +122,8 @@ test("moving the min handle sets a range cross-filter", async () => {
     .fn()
     .mockResolvedValue([{ id: "Total", properties: { group: "Total", min: 10, max: 90 } }]);
   renderSlider(queryDataSource);
-  const minInput = (await screen.findByLabelText("Borne minimale")) as HTMLInputElement;
-  fireEvent.change(minInput, { target: { value: "50" } });
+  const minInput = await screen.findByRole("slider", { name: "Borne minimale" });
+  await moveBy(minInput, "{PageUp}", 4); // 10 -> 50 (PageUp = 10 pas)
   expect(await screen.findByText(/"value":\{"from":"50","to":"90"\}/)).toBeInTheDocument();
 });
 
@@ -115,10 +132,10 @@ test("moving back to the full bounds clears the filter", async () => {
     .fn()
     .mockResolvedValue([{ id: "Total", properties: { group: "Total", min: 10, max: 90 } }]);
   renderSlider(queryDataSource);
-  const minInput = (await screen.findByLabelText("Borne minimale")) as HTMLInputElement;
-  fireEvent.change(minInput, { target: { value: "50" } });
+  const minInput = await screen.findByRole("slider", { name: "Borne minimale" });
+  await moveBy(minInput, "{PageUp}", 4); // 10 -> 50 (PageUp = 10 pas)
   await screen.findByText(/"from":"50"/);
-  fireEvent.change(minInput, { target: { value: "10" } });
+  await moveBy(minInput, "{PageDown}", 4); // 50 -> 10
   expect(await screen.findByText("crossFilter:{}")).toBeInTheDocument();
 });
 
@@ -175,8 +192,8 @@ test("resets the displayed range to the full bounds when the cross-filter is cle
       </ItemClientProvider>
     </QueryClientProvider>,
   );
-  const minInput = (await screen.findByLabelText("Borne minimale")) as HTMLInputElement;
-  fireEvent.change(minInput, { target: { value: "50" } });
+  const minInput = await screen.findByRole("slider", { name: "Borne minimale" });
+  await moveBy(minInput, "{PageUp}", 4); // 10 -> 50 (PageUp = 10 pas)
   expect(await screen.findByText("Score (50 – 90)")).toBeInTheDocument();
   fireEvent.click(screen.getByText("Effacer (externe)"));
   expect(await screen.findByText("crossFilter:{}")).toBeInTheDocument();

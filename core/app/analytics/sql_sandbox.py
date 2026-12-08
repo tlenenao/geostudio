@@ -11,6 +11,7 @@ Correction empirique reportée du spike (Task 1) : `duckdb.Exception` n'existe
 pas en DuckDB 1.5.4 (AttributeError à l'exécution) — la base commune réelle
 de toutes les exceptions DuckDB est `duckdb.Error`, utilisée ci-dessous."""
 
+import functools
 import json
 import math
 import threading
@@ -22,6 +23,7 @@ from typing import Any
 import duckdb
 
 from app.analytics.aggregate import _EXCLUDED_PROPERTIES, _dedup_cte, _has_any_file, lake_as_of
+from app.analytics.duckdb_conn import retry_on_vanished_file
 from app.collections.introspection import TableInfo
 from app.sql_ident import quote_ident_duckdb as _qi
 
@@ -273,14 +275,19 @@ def run_analyst_sql(
     masked_by_collection = masked_fields_by_collection or {}
     try:
         for name in sorted(refs & set(allowed)):
-            _materialize(
-                conn,
-                name=name,
-                table_info=allowed[name],
-                base_uri=base_uri,
-                tenant_id=tenant_id,
-                masked_fields=masked_by_collection.get(name, frozenset()),
-                needed=needed,
+            # DATA-10 : seule la matérialisation lit le lac (la requête de l'analyste
+            # tourne ensuite sur les tables temporaires, accès externe coupé).
+            retry_on_vanished_file(
+                functools.partial(
+                    _materialize,
+                    conn,
+                    name=name,
+                    table_info=allowed[name],
+                    base_uri=base_uri,
+                    tenant_id=tenant_id,
+                    masked_fields=masked_by_collection.get(name, frozenset()),
+                    needed=needed,
+                )
             )
             if as_of_out is not None:
                 # DATA-03 : fraîcheur lue tant que l'accès fichier est ouvert (avant _lock_down).

@@ -8,6 +8,8 @@ import { useItemClient } from "../../api/ItemClientProvider";
 import { plural, t } from "../../i18n";
 import { LoadingState } from "../../ui/kit/LoadingState";
 import "../../i18n/domains/widgets";
+import { Input } from "../../ui/kit/Input";
+import { Checkbox } from "../../ui/kit/Checkbox";
 
 export function registerDatasetCardWidget(): void {
   registerWidget<WidgetPropsOf<"datasetCard">>({
@@ -39,17 +41,15 @@ export function registerDatasetCardWidget(): void {
         />
         <label className="flex flex-col gap-1">
           {t("widgetDatasetCard.titleOptional")}
-          <input
-            className="h-9 rounded-md border border-rule px-2"
+          <Input
             value={props.title ?? ""}
             onChange={(e) => onChange({ ...props, title: e.target.value })}
           />
         </label>
         <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={props.showDownload !== false}
-            onChange={(e) => onChange({ ...props, showDownload: e.target.checked })}
+            onCheckedChange={(checked) => onChange({ ...props, showDownload: checked })}
           />
           {t("widgetDatasetCard.showDownload")}
         </label>

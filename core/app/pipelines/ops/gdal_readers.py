@@ -501,7 +501,7 @@ MAX_PRODUCT_LAYER_CELLS = 8_000_000  # cellules x couches (bandes + qualité) en
 MAX_META_BYTES = 5 * 1024 * 1024
 
 
-def _legacy(p: _ProductParams) -> bool:
+def _legacy(p: ReaderSentinel2Params | ReaderLandsat8Params) -> bool:
     """Ancien comportement (une bande brute, colonne `value`) : aucune option produit."""
     return not (
         p.bands or p.reflectance or p.includeQuality or p.includeMetadata
@@ -951,7 +951,7 @@ def read_cityjson(conn, *, session, tenant_id, node_id, params, view_name, user,
 # --------------------------------------------------------------------------- WMS / WCS
 
 
-def _fetch_image(op: str, url: str, query: dict) -> bytes:
+def _fetch_image(op: str, url: str, query: dict | list[tuple[str, str]]) -> bytes:
     if not re.match(r"^https?://", url, re.IGNORECASE):
         raise PipelineRuntimeError(f"{op}: URL http(s) requise")
     deadline = time.monotonic() + WEB_DEADLINE_S
@@ -1069,6 +1069,7 @@ def read_wms(conn, *, session, tenant_id, node_id, params, view_name, user, base
 def read_wcs(conn, *, session, tenant_id, node_id, params, view_name, user, base_uri) -> int:
     p = ReaderWcsParams.model_validate(params)
     minx, miny, maxx, maxy = p.bbox
+    query: dict | list[tuple[str, str]]
     if p.version == "1.0.0":
         query = {
             "service": "WCS", "version": "1.0.0", "request": "GetCoverage",
@@ -1082,7 +1083,7 @@ def read_wcs(conn, *, session, tenant_id, node_id, params, view_name, user, base
             ("subset", f"y({miny},{maxy})"), ("scalesize", f"x({p.width}),y({p.height})"),
             ("format", "image/tiff"),
         ]  # fmt: skip
-    body = _fetch_image("reader.wcs", p.url, query)  # type: ignore[arg-type]
+    body = _fetch_image("reader.wcs", p.url, query)
     if not _magic_tiff(body[:4]):
         raise PipelineRuntimeError("reader.wcs: response is not a GeoTIFF (service exception?)")
     frame, srid = _image_frame("reader.wcs", body, p.bbox, p.srid, p.width, p.height)

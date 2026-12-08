@@ -125,13 +125,20 @@ class ReprojectArgs(BaseModel):
     targetCrs: str = Field(..., pattern=r"^EPSG:\d+$", description="CRS cible, ex. EPSG:2154.")
 
 
+_ZonalStat = Literal["count", "min", "max", "mean", "sum", "std"]
+
+
+def _default_zonal_stats() -> list[_ZonalStat]:
+    return ["count", "mean", "min", "max"]
+
+
 class ZonalStatsArgs(BaseModel):
     rasterItemId: str = Field(
         ..., min_length=1, title="Raster", description="Raster (COG hébergé) à résumer."
     )
     band: int = Field(1, ge=1, title="Bande", description="Bande du raster.")
-    stats: list[Literal["count", "min", "max", "mean", "sum", "std"]] = Field(
-        default_factory=lambda: ["count", "mean", "min", "max"],
+    stats: list[_ZonalStat] = Field(
+        default_factory=_default_zonal_stats,
         title="Statistiques",
         min_length=1,
         max_length=6,
@@ -421,7 +428,9 @@ def _payload(
     edges = []
     prev = "r1"
     for n in nodes[1:]:
-        edges.append(PipelineEdge(id=f"e_{prev}_{n.id}", **{"from": prev}, to=n.id))
+        edges.append(
+            PipelineEdge.model_validate({"id": f"e_{prev}_{n.id}", "from": prev, "to": n.id})
+        )
         prev = n.id
     return PipelinePayload(nodes=nodes, edges=edges), result_node
 

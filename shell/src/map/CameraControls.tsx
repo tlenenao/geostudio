@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Button } from "../ui/kit/Button";
+import { Slider } from "../ui/kit/Slider";
 import { t } from "../i18n";
 import "../i18n/domains/map";
 
@@ -21,28 +22,28 @@ export function CameraControls({
   return (
     <div className="flex flex-col gap-2">
       <p className="mb-1 mt-3 text-xs font-medium text-ink-2">{t("cameraControls.heading")}</p>
-      <label className="flex flex-col gap-1 text-sm">
+      <div className="flex flex-col gap-1 text-sm">
         {t("cameraControls.pitchLabel", { pitch })}
-        <input
-          type="range"
+        <Slider
+          aria-label={t("cameraControls.pitchLabel", { pitch })}
           min={0}
           max={60}
           step={1}
-          value={pitch}
-          onChange={(e) => onChange({ pitch: Number(e.target.value), bearing })}
+          value={[pitch]}
+          onValueChange={([v]) => onChange({ pitch: v, bearing })}
         />
-      </label>
-      <label className="flex flex-col gap-1 text-sm">
+      </div>
+      <div className="flex flex-col gap-1 text-sm">
         {t("cameraControls.bearingLabel", { bearing: displayBearing })}
-        <input
-          type="range"
+        <Slider
+          aria-label={t("cameraControls.bearingLabel", { bearing: displayBearing })}
           min={0}
           max={360}
           step={1}
-          value={displayBearing}
-          onChange={(e) => onChange({ pitch, bearing: Number(e.target.value) })}
+          value={[displayBearing]}
+          onValueChange={([v]) => onChange({ pitch, bearing: v })}
         />
-      </label>
+      </div>
       <Button
         type="button"
         size="sm"

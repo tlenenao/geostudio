@@ -8,6 +8,7 @@ import { LoadingState } from "../ui/kit/LoadingState";
 import "../i18n/domains/admin";
 import "../i18n/domains/misc";
 import { NativeSelect } from "../ui/kit/NativeSelect";
+import { Checkbox } from "../ui/kit/Checkbox";
 
 export function RegisterCollectionPanel({ onClose }: { onClose: () => void }) {
   const candidatesQuery = useCandidateTables();
@@ -73,11 +74,7 @@ export function RegisterCollectionPanel({ onClose }: { onClose: () => void }) {
             <Input value={description} onChange={(e) => setDescription(e.target.value)} />
           </label>
           <label className="flex items-center gap-2 text-sm text-ink">
-            <input
-              type="checkbox"
-              checked={isPublic}
-              onChange={(e) => setIsPublic(e.target.checked)}
-            />
+            <Checkbox checked={isPublic} onCheckedChange={(checked) => setIsPublic(checked)} />
             {t("collectionsAdmin.columnPublic")}
           </label>
           {createCollection.isError && (

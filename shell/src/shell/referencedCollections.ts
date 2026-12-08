@@ -4,6 +4,7 @@ import { useAppConfig, useMapConfig } from "../api/hooks";
 import { useItemClient } from "../api/ItemClientProvider";
 import type { Item, MapConfig } from "../api/types";
 import { mapItemIdsOf } from "../builder/widgets/mapWidgetConfig";
+import { qk } from "../api/queryKeys";
 
 const APP_KINDS = new Set(["app", "dashboard", "site"]);
 
@@ -34,7 +35,7 @@ export function useReferencedCollectionIds(item: Item, enabled = true): string[]
   // Clé `["map", pk]` = cache du widget carte (cf. AppRuntimePage).
   const referencedMaps = useQueries({
     queries: mapItemIdsOf(app.data).map((pk) => ({
-      queryKey: ["map", pk],
+      queryKey: qk.map(pk),
       queryFn: () => client.getMapConfig(pk),
       enabled,
     })),

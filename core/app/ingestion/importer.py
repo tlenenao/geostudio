@@ -34,6 +34,8 @@ from app.ingestion.parsers import (
     EmptyImportError,
     GeometryMode,
     IngestionParseError,
+    Source,
+    _head,
     _is_geoparquet_from_bytes,
     _rename_reserved_property_keys,
     parse_csv_latlon,
@@ -272,7 +274,7 @@ class _Scan:
 
 def _open_rows(
     filename: str,
-    content: bytes,
+    content: Source,
     *,
     lat_field: str | None,
     lon_field: str | None,
@@ -323,10 +325,10 @@ def _open_rows(
 
     decimal_comma = False
     if fmt == "csv":
-        try:
-            decimal_comma = sniff_delimiter(content.decode("utf-8-sig")) != ","
-        except UnicodeDecodeError:
-            pass  # parse_csv_latlon lève le message utilisateur au premier passage
+        # DATA-17 : sur la tête seulement ; un encodage invalide est signalé par
+        # parse_csv_latlon au premier passage.
+        head = _head(content, 65536).decode("utf-8-sig", errors="ignore")
+        decimal_comma = sniff_delimiter(head) != ","
     csv_kinds = _CsvKinds(decimal_comma)
     # Type d'une colonne = celui de sa première valeur non nulle, colonnes rangées dans
     # l'ordre de cette première valeur ; toujours nulles : « text », en fin (même ordre
@@ -382,7 +384,7 @@ def run_import(
     tenant_id: str,
     created_by: str,
     filename: str,
-    content: bytes,
+    content: Source,
     collection_title: str,
     lat_field: str | None,
     lon_field: str | None,
@@ -617,7 +619,7 @@ def run_append(
     user,
     collection_id: str,
     filename: str,
-    content: bytes,
+    content: Source,
     lat_field: str | None,
     lon_field: str | None,
     layer_name: str | None = None,

@@ -11,6 +11,18 @@ import { t } from "../i18n";
 import { LayersPanel } from "./LayersPanel";
 import { publishViewport } from "./viewportTiles";
 
+// Radix (kit : Checkbox, Slider) appelle ResizeObserver, absent de jsdom : stub local au fichier.
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
+
 // P30.03 : le client de test relaie fetchUrl vers le `fetch` global stubbé ; les
 // options (`authenticated`) sont transmises telles quelles pour être assertées.
 const fetchUrl = (url: string, opts?: unknown) => fetch(url, opts as RequestInit);
@@ -181,15 +193,16 @@ test("a raster layer has no popup editor", () => {
   ).not.toBeInTheDocument();
 });
 
-test("une couche raster expose un contrôle d'opacité (GAP-35)", () => {
+test("une couche raster expose un contrôle d'opacité (GAP-35)", async () => {
   const rasterLayers: MapLayer[] = [
     { id: "r1", title: "Ortho", visible: true, kind: "raster", tilesUrl: "https://t", opacity: 1 },
   ];
   const onChange = vi.fn();
   renderPanel(rasterLayers, onChange);
   const slider = screen.getByRole("slider", { name: /opacité/i });
-  fireEvent.change(slider, { target: { value: "0.4" } });
-  expect(onChange).toHaveBeenCalledWith([expect.objectContaining({ id: "r1", opacity: 0.4 })]);
+  slider.focus();
+  await userEvent.keyboard("{ArrowLeft}");
+  expect(onChange).toHaveBeenCalledWith([expect.objectContaining({ id: "r1", opacity: 0.95 })]);
 });
 
 test("un éditeur JSON avancé permet d'écrire layer.paint (GAP-45)", async () => {

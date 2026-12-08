@@ -55,6 +55,8 @@ uv run lint-imports   # enforces the module-boundary contracts in pyproject.toml
 
 Local test pitfalls (`DATABASE_URL`, `--basetemp`, stale `gis_test`, missing `helm`):
 see [`docs/runbooks/2026-10-19-environnement-de-test.md`](docs/runbooks/2026-10-19-environnement-de-test.md).
+`test_baseline_schema` runs `pg_dump`, which must match the server's major version: set
+`PG_DUMP` (e.g. `PG_DUMP="docker exec -i gs-test-db pg_dump"`); the test fails, never skips, without it.
 Core tests need a PostGIS database (`CORE_TEST_DATABASE_URL`, `core_db` fixture); SQLite is no longer supported.
 
 All five commands (`npm run test`, `npm run e2e`, `npm run build`, `uv run
@@ -100,9 +102,12 @@ to submit it under Apache-2.0. The `dco` CI check enforces it. See [GOVERNANCE.m
 - [`CLAUDE.md`](CLAUDE.md) — the project's working guide: architecture rules,
   frozen decisions, current state.
 - [`docs/vision/`](docs/vision/) — roadmap and product vision documents.
-- [`docs/superpowers/specs/`](docs/superpowers/specs/) and
-  [`docs/superpowers/plans/`](docs/superpowers/plans/) — dated spec/plan pairs
-  for each sub-project.
+- [`docs/guides/`](docs/guides/) and the documentation site — user and operator
+  documentation.
+- [`docs/adr/`](docs/adr/) — architecture decisions.
+
+`docs/superpowers/` holds the internal history of agent sessions (specs, plans,
+execution logs); you do not need it to contribute.
 
 ## Release process
 
@@ -160,14 +165,14 @@ Open a [GitHub issue](https://github.com/tlenenao/geostudio/issues). Include:
 ## License headers
 
 New source files under `core/app/`, `core/tests/`, or `shell/src/` (excluding
-generated files under `shell/src/api/generated/`) should start with an SPDX
+generated files under `shell/src/api/generated/`) must start with an SPDX
 header:
 
 - Python: `# SPDX-License-Identifier: Apache-2.0`
 - TypeScript/TSX: `// SPDX-License-Identifier: Apache-2.0`
 
-This is a reviewer convention, not an automated check — please add the header
-by hand when creating a new file in these directories.
+This is checked by the `spdx` pre-commit hook and CI;
+`python3 scripts/add-license-headers.py` adds missing headers.
 
 ## Code of Conduct
 

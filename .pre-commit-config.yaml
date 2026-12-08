@@ -8,6 +8,13 @@ default_install_hook_types: [pre-commit, commit-msg]
 repos:
   - repo: local
     hooks:
+      # QDC-23 : en-tête SPDX vérifié (scripts/add-license-headers.py l'ajoute).
+      - id: spdx
+        name: en-têtes SPDX
+        entry: python3 scripts/add-license-headers.py --check
+        language: system
+        files: ^(core/app|core/tests|shell/src)/.*\.(py|ts|tsx)$
+        exclude: ^shell/src/api/generated/
       # SP-22, résidu de revue finale : `uv run --project core ruff …` avec
       # cwd = racine du dépôt (le cwd réel de pre-commit) et un chemin passé
       # en argument relatif à la racine (`core/tests/....py`) ne respecte
@@ -72,14 +79,14 @@ repos:
         language: system
         stages: [commit-msg]
       # Garde-fou posé le 2026-09-17 après une dérive vécue pendant ~35 SP :
-      # la règle « une ligne par chantier sous ### Livré, le récit va dans
+      # la règle « une ligne par chantier dans docs/superpowers/livre.md, le récit va dans
       # l'archive » existait déjà en prose et a été ignorée jusqu'à ce que
       # CLAUDE.md atteigne 2324 lignes. Python stdlib seul, aucune dépendance.
       - id: claude-md-size
         name: taille de CLAUDE.md
-        entry: python3 scripts/check_claude_md_size.py CLAUDE.md .claude-md-size-threshold
+        entry: python3 scripts/check_claude_md_size.py CLAUDE.md .claude-md-size-threshold --entries docs/superpowers/livre.md
         language: system
-        files: ^CLAUDE\.md$
+        files: ^(CLAUDE\.md|docs/superpowers/livre\.md)$
         pass_filenames: false
       # REV-281e : les workflows n'étaient validés que par yaml.safe_load.
       # Image Docker (et non le hook Go distant) : elle embarque shellcheck,

@@ -7,6 +7,7 @@ import type {
   GeoLimitTarget,
   Sharing,
 } from "../types";
+import { qk } from "../queryKeys";
 
 export function useCollectionsAdmin(options?: {
   q?: string;
@@ -78,7 +79,7 @@ export function useDeleteCollection() {
 export function useCollectionSharing(id: string, options?: { enabled?: boolean }) {
   const client = useItemClientInternal();
   return useQuery({
-    queryKey: ["collection-sharing", id],
+    queryKey: qk.collectionSharing(id),
     queryFn: () => client.getCollectionSharing(id),
     enabled: options?.enabled ?? true,
   });
@@ -90,7 +91,7 @@ export function useSetCollectionSharing(id: string) {
   return useMutation({
     mutationFn: (sharing: Sharing) => client.setCollectionSharing(id, sharing),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["collection-sharing", id] });
+      void queryClient.invalidateQueries({ queryKey: qk.collectionSharing(id) });
     },
   });
 }

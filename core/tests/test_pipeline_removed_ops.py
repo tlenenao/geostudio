@@ -82,8 +82,9 @@ def test_proprietary_warehouses_are_removed():
 
 def test_blob_only_reads_s3():
     from app.pipelines import connector_runtime
+    from app.secrets.schemas import S3CredentialsPayload
 
-    assert connector_runtime._BLOB_SCHEME_KINDS == {"s3": "s3_credentials"}
+    assert connector_runtime._BLOB_SCHEME_PAYLOADS == {"s3": S3CredentialsPayload}
     assert contracts.OPTIONAL_DRIVERS["reader.connector.blob"] == ("s3fs", "aiohttp")
 
 

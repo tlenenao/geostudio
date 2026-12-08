@@ -32,8 +32,11 @@ from app.mcp.tools.identity import (
     without_thumbnail_url,
 )
 from app.mcp.tools.write_tools import write_tool
-from app.pipelines.jobs import run_pipeline_task
-from app.pipelines.service import require_pipeline_access, require_pipeline_config
+from app.pipelines.service import (
+    default_task_deferrer,
+    require_pipeline_access,
+    require_pipeline_config,
+)
 from app.pipelines.service import run_pipeline_service as _run_pipeline_service
 
 
@@ -102,15 +105,12 @@ def register(server: FastMCP, session_factory) -> None:
         with request_scoped_session(session_factory) as session:
             user = resolve_actor(session, access_token)
 
-            def defer_task(run_id: str, tenant_id: str) -> None:
-                run_pipeline_task.defer(run_id=run_id, tenant_id=tenant_id)
-
             try:
                 run_id = _run_pipeline_service(
                     session,
                     user=user,
                     item_id=pipelineId,
-                    defer_task=defer_task,
+                    defer_task=default_task_deferrer(),
                     actor_kind="agent",
                     params=params,
                 )

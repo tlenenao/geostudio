@@ -152,3 +152,25 @@ def test_health_floors_hold():
     )
     assert low == [], f"fonctionnalités de priorité haute sous le plancher : {low}"
     assert statistics.median(measured) >= thresholds.floor_median
+
+
+DOMAINES = (
+    "Catalogue",
+    "Cartes",
+    "Apps et builder",
+    "Données",
+    "Analytique",
+    "Automatisation",
+    "Fédération et standards",
+    "IA",
+    "Extensions et SDK",
+    "Identité et accès",
+    "Administration",
+    "Navigation et paramètres",
+    "Exploitation",
+)
+
+
+def test_every_feature_uses_a_canonical_domain():
+    bad = sorted({f.domain for f in load_inventory(INVENTORY)} - set(DOMAINES))
+    assert bad == []

@@ -10,7 +10,7 @@ import json
 import logging
 import time
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 
 import requests
 from sqlalchemy import delete, func, select, update
@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.alerts.egress import EgressBlockedError, build_guarded_session
 from app.audit.writer import write_audit
+from app.clock import naive_utcnow
 from app.collections import repository as collections_repo
 from app.items import repository as items_repo
 from app.notifications import repository as notifications_repo
@@ -49,10 +50,6 @@ Poster = Callable[[str, bytes, dict], None]
 
 class DeliveryError(Exception):
     """Livraison impossible (jamais propagée : transformée en échec d'outbox)."""
-
-
-def _now() -> datetime:
-    return datetime.now(UTC).replace(tzinfo=None)
 
 
 sign = sign_v1  # nom historique conservé
@@ -135,7 +132,7 @@ def deliver_one(
     except Exception as exc:  # noqa: BLE001 — DeliveryError ou imprévu (déchiffrement…) : l'échec reste sur CETTE destination
         if not isinstance(exc, DeliveryError):
             logger.exception("livraison %s : échec inattendu", event.id)
-        now = _now()
+        now = naive_utcnow()
         event.attempts += 1
         event.last_error = str(exc)[:500]
         event.next_attempt_at = now + timedelta(
@@ -165,7 +162,7 @@ def deliver_one(
     event.status = "delivered"
     event.attempts += 1
     event.last_error = None
-    event.delivered_at = _now()
+    event.delivered_at = naive_utcnow()
     session.refresh(hook, with_for_update=True)
     hook.consecutive_failures = 0
     session.flush()
@@ -210,7 +207,7 @@ def _claim(session: Session, limit: int) -> list[str]:
     commit : un balayage concurrent ne les voit plus dus, sans qu'aucun verrou ne
     soit tenu pendant les appels HTTP. Tourniquet par tenant (rang dans le tenant
     d'abord) : un backlog d'un tenant n'affame pas les autres (I6)."""
-    now = _now()
+    now = naive_utcnow()
     due = (
         OutboxEvent.status == "pending",
         OutboxEvent.next_attempt_at <= now,
@@ -293,7 +290,7 @@ def purge_outbox(session: Session) -> int:
     vieux de plus de MAX_EVENT_AGE (l'âge n'abandonne qu'un événement en échec)."""
     res = session.execute(
         delete(OutboxEvent).where(
-            OutboxEvent.created_at < _now() - timedelta(days=OUTBOX_RETENTION_DAYS),
+            OutboxEvent.created_at < naive_utcnow() - timedelta(days=OUTBOX_RETENTION_DAYS),
         )
     )
     session.commit()

@@ -5,6 +5,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CollectionAdmin } from "../api/types";
 import { EditCollectionPanel } from "./EditCollectionPanel";
 
+// Radix (kit : Checkbox, Slider) appelle ResizeObserver, absent de jsdom : stub local au fichier.
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
+
 // jsdom n'implémente pas ces API navigateur consommées par Radix Select
 // (piège n°10) — stub local à ce fichier.
 if (!Element.prototype.hasPointerCapture) {

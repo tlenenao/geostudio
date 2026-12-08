@@ -88,7 +88,7 @@ def _build_zip_bytes(
     """Retourne (zip, avertissements) — ex. troncature à 50 000 enregistrements."""
     warnings: list[str] = []
     if mode == "standalone":
-        with tempfile.TemporaryDirectory() as snapshot_dir:
+        with tempfile.TemporaryDirectory(prefix="appexport-") as snapshot_dir:
             write_snapshot(
                 session,
                 tenant_id=tenant_id,

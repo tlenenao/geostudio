@@ -27,6 +27,7 @@ import { QueryErrorState } from "../ui/kit/QueryErrorState";
 import { PageTitle } from "../ui/kit/PageTitle";
 import "../i18n/domains/admin";
 import "../i18n/domains/misc";
+import { qk } from "../api/queryKeys";
 
 type PanelKind = "edit" | "thumbnail" | "share" | null;
 
@@ -328,7 +329,7 @@ function ItemFacts({
 function DatasetFacts({ pk }: { pk: string }) {
   const client = useItemClient();
   const config = useQuery({
-    queryKey: ["dataset", pk],
+    queryKey: qk.dataset(pk),
     queryFn: () => client.getDatasetConfig(pk),
     retry: false,
   });

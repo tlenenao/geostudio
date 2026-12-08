@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Garde-fou du lot D de clôture des 38 REV : l'orchestrateur et le runbook ne dérivent pas."""
 
 import re

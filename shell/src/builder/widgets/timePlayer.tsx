@@ -11,6 +11,7 @@ import { useSetTimeRange } from "../AnalyticsContext";
 import { t } from "../../i18n";
 import "../../i18n/domains/widgets";
 import { NativeSelect } from "../../ui/kit/NativeSelect";
+import { Input } from "../../ui/kit/Input";
 
 const DAY_MS = 86_400_000;
 const SPEEDS = [0.5, 1, 2];
@@ -61,9 +62,8 @@ export function registerTimePlayerWidget(): void {
         {DATE_FIELDS.map((f) => (
           <label key={f.key} className="flex flex-col gap-1">
             {t(f.label)}
-            <input
+            <Input
               type="date"
-              className="h-9 rounded-md border border-rule px-2"
               value={String(props[f.key] ?? "")}
               onChange={(e) => onChange({ ...props, [f.key]: e.target.value || undefined })}
             />
@@ -72,12 +72,11 @@ export function registerTimePlayerWidget(): void {
         {NUMBER_FIELDS.map((f) => (
           <label key={f.key} className="flex flex-col gap-1">
             {t(f.label)}
-            <input
+            <Input
               type="number"
               min={f.min}
               max={f.max}
               step={1}
-              className="h-9 rounded-md border border-rule px-2"
               value={props[f.key] === undefined ? "" : String(props[f.key])}
               onChange={(e) =>
                 onChange({
@@ -147,7 +146,7 @@ export function registerTimePlayerWidget(): void {
           </button>
           <NativeSelect
             aria-label={t("widgetTimePlayer.speed")}
-            className="h-9 rounded-md border border-[var(--gs-color-border)] px-2 w-auto"
+            className="border-[var(--gs-color-border)] w-auto"
             value={String(speed)}
             onChange={(e) => setSpeed(Number(e.target.value))}
           >

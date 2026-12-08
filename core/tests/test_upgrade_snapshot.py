@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Empreintes de montée (porte V5) : une table dont une seule valeur change est détectée ;
 une colonne ajoutée par migration ne l'est pas (empreinte sur les colonnes d'avant)."""
 

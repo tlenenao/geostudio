@@ -18,6 +18,8 @@ import { t, type MessageKey } from "../../i18n";
 import { Button } from "../../ui/kit/Button";
 import { useMcpToken } from "./useMcpToken";
 import "../../i18n/domains/automation";
+import { qk } from "../../api/queryKeys";
+import { Textarea } from "../../ui/kit/Textarea";
 
 // Bornes du cœur (core/app/copilot/routes.py : MAX_MESSAGE_CHARS,
 // MAX_HISTORY_MESSAGES, MAX_HISTORY_MESSAGE_CHARS) — au-delà, 422 (P07.04).
@@ -160,7 +162,7 @@ export function CopilotChat({
       }
       // Les écritures confirmables (create_item, create_form_app) CRÉENT un
       // item : la liste du catalogue est périmée.
-      void queryClient?.invalidateQueries({ queryKey: ["items"] });
+      void queryClient?.invalidateQueries({ queryKey: qk.items() });
     } catch {
       setError(t("copilot.requestFailed"));
     } finally {
@@ -244,9 +246,9 @@ export function CopilotChat({
         ))}
       </div>
       <div className="flex flex-col gap-1">
-        <textarea
+        <Textarea
           aria-label={t("copilot.messageAria")}
-          className="min-h-16 rounded-md border border-rule bg-surface p-2 text-sm text-ink"
+          className="min-h-16 p-2"
           value={input}
           disabled={disabled}
           maxLength={MAX_MESSAGE_CHARS}

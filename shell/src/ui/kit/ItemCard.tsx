@@ -30,6 +30,10 @@ export function ItemCard({
         <img
           src={item.thumbnailUrl}
           alt={item.title}
+          loading="lazy"
+          decoding="async"
+          width={320}
+          height={96}
           className="h-24 w-full rounded object-cover"
         />
       )}

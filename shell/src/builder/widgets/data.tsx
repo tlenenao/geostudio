@@ -19,6 +19,7 @@ import { SourceMissing } from "./SourceMissing";
 import { t } from "../../i18n";
 import { LoadingState } from "../../ui/kit/LoadingState";
 import "../../i18n/domains/widgets";
+import { Input } from "../../ui/kit/Input";
 
 // REV-183 : lazy — n'alourdit pas la charge initiale (marge de bundle).
 const CelGenerator = lazy(() =>
@@ -116,8 +117,7 @@ export function registerDataWidgets(): void {
         />
         <label className="flex flex-col gap-1">
           {t("widgetData.titleField")}
-          <input
-            className="h-9 rounded-md border border-rule px-2"
+          <Input
             value={String(props.titleField ?? "")}
             onChange={(e) => onChange({ ...props, titleField: e.target.value })}
           />
@@ -233,8 +233,7 @@ export function registerDataWidgets(): void {
           />
           <label className="flex flex-col gap-1">
             {t("widgetData.columnsLabel")}
-            <input
-              className="h-9 rounded-md border border-rule px-2"
+            <Input
               value={plainColumns.join(",")}
               onChange={(e) =>
                 setPlainColumns(
@@ -251,9 +250,8 @@ export function registerDataWidgets(): void {
               <label className="flex flex-col gap-1">
                 {t("widgetData.calcColumnLabelText")}
                 {/* eslint-disable-next-line geostudio/label-no-aria-label -- le nom accessible contient le texte visible et ajoute le contexte dynamique (champ/ligne) */}
-                <input
+                <Input
                   aria-label={t("widgetData.calcColumnLabelAria", { n: i + 1 })}
-                  className="h-9 rounded-md border border-rule px-2"
                   value={col.label}
                   onChange={(e) => updateCalculatedColumn(i, { label: e.target.value })}
                 />
@@ -261,9 +259,9 @@ export function registerDataWidgets(): void {
               <label className="flex flex-col gap-1">
                 {t("widgetData.calcColumnExprText")}
                 {/* eslint-disable-next-line geostudio/label-no-aria-label -- le nom accessible contient le texte visible et ajoute le contexte dynamique (champ/ligne) */}
-                <input
+                <Input
                   aria-label={t("widgetData.calcColumnExprAria", { n: i + 1 })}
-                  className="h-9 rounded-md border border-rule px-2 font-mono"
+                  className="font-mono"
                   value={col.expr}
                   onChange={(e) => updateCalculatedColumn(i, { expr: e.target.value })}
                 />

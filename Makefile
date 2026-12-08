@@ -3,7 +3,9 @@
 SHELL := /bin/bash
 DB_URL ?= postgresql+psycopg://gis:gis@localhost:5433/gis_test
 # CORE_REQUIRE_DB=1 : sans base réelle, les tests postgis échouent au lieu de sauter en silence.
-TEST_ENV := CORE_TEST_DATABASE_URL=$(DB_URL) CORE_REQUIRE_DB=1
+# PG_DUMP : pg_dump du conteneur, même version que le serveur (test_baseline_schema.py, CORE-24).
+PG_DUMP ?= docker exec -i gs-test-db pg_dump
+TEST_ENV := CORE_TEST_DATABASE_URL=$(DB_URL) CORE_REQUIRE_DB=1 PG_DUMP="$(PG_DUMP)"
 .PHONY: help setup test-db test test-core test-shell lint docs stack
 
 help:

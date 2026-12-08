@@ -10,6 +10,7 @@ import { formatCelError } from "./celError";
 import { validateExpression } from "./expr";
 import "../i18n/domains/widgets";
 import { NativeSelect } from "../ui/kit/NativeSelect";
+import { Textarea } from "../ui/kit/Textarea";
 
 const CelGenerator = lazy(() =>
   import("./copilot/VisibleWhenGenerator").then((m) => ({ default: m.CelGenerator })),
@@ -52,7 +53,7 @@ export function BindingEditor({
       <div className="mt-2 flex flex-col gap-2">
         <NativeSelect
           aria-label={t("bindingEditor.propAria")}
-          className="h-9 rounded border border-rule bg-surface text-xs w-auto"
+          className="text-xs w-auto"
           value={selected}
           onChange={(e) => {
             setKey(e.target.value);
@@ -65,9 +66,9 @@ export function BindingEditor({
             </option>
           ))}
         </NativeSelect>
-        <textarea
+        <Textarea
           aria-label={t("bindingEditor.exprAria")}
-          className="rounded-md border border-rule p-2 font-mono text-xs"
+          className="p-2 font-mono text-xs"
           value={value}
           onChange={(e) => setExpr(e.target.value)}
         />

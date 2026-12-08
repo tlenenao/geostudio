@@ -37,10 +37,12 @@ def _compact(recent_days: int | None) -> None:
     storage.ensure_cdc_bucket(client, bucket)
     report = compaction.run_compaction_cycle(client, bucket=bucket, recent_days=recent_days)
     logger.info(
-        "compaction cycle: %s partitions scanned, %s compacted, %s files removed, %s failed",
+        "compaction cycle: %s partitions scanned, %s compacted, %s files removed, "
+        "%s files purged, %s failed",
         report.partitions_scanned,
         report.partitions_compacted,
         report.files_removed,
+        report.files_purged,
         report.partitions_failed,
     )
 

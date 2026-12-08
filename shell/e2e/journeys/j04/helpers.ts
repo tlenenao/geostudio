@@ -34,7 +34,7 @@ export function seedNotifications(readerId: string, itemId: string, appId: strin
   return { okId: `md5('${tag}ok')`, koId: `md5('${tag}ko')` };
 }
 
-import { loginOidc, type PersonaName } from "../_fixtures/env";
+import { loginOidc, spaGo, type PersonaName } from "../_fixtures/env";
 
 export async function openBuilder(page: Page, id: string, persona: PersonaName = "creator") {
   await loginOidc(page, persona);

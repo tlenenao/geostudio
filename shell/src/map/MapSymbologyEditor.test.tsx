@@ -1,10 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test, vi } from "vitest";
+import { expect, test, vi, beforeEach } from "vitest";
 import { MapSymbologyEditor } from "./MapSymbologyEditor";
 import { expectAriaWired } from "../test/expectAriaWired";
 import { t } from "../i18n";
+
+// Radix (kit : Checkbox, Slider) appelle ResizeObserver, absent de jsdom : stub local au fichier.
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
 
 test("no color field selected: shows the field picker only", () => {
   render(
@@ -413,11 +425,12 @@ const baseProps = {
   sampleField: vi.fn(),
 };
 
-test("l'opacité écrit une valeur fixe 0-100", () => {
+test("l'opacité écrit une valeur fixe 0-100", async () => {
   const onChange = vi.fn();
   render(<MapSymbologyEditor {...baseProps} value={undefined} onChange={onChange} />);
-  fireEvent.change(screen.getByLabelText("Opacité"), { target: { value: "60" } });
-  expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ opacity: 60 }));
+  screen.getByRole("slider", { name: "Opacité" }).focus();
+  await userEvent.keyboard("{Home}");
+  expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ opacity: 0 }));
 });
 
 test("« Ajouter un contour » crée un contour fixe par défaut", async () => {

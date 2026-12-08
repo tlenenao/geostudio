@@ -1,16 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import cast
 
 import sqlalchemy as sa
 from sqlalchemy import Boolean, DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.clock import utcnow
 from app.db import Base
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 class User(Base):
@@ -39,8 +36,8 @@ class User(Base):
     is_admin: Mapped[bool] = mapped_column(
         Boolean, default=False, nullable=False, server_default=sa.false()
     )
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
     # Additive, nullable (SP-58 Tâche 6, migration 0039) : horodatage de
     # l'anonymisation (app.compliance.service::anonymize_user, Tâche 7).
     # None = compte jamais anonymisé. Sert à l'idempotence (un second appel

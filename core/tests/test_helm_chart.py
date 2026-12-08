@@ -150,12 +150,23 @@ def test_every_workload_is_non_root_hardened_and_probed(docs):
         assert "readinessProbe" in c or "startupProbe" in c, kind_suffix
 
 
-@pytest.mark.parametrize("service", ["worker", "cdc-worker", "export-worker"])
+@pytest.mark.parametrize("service", ["cdc-worker"])
 def test_exec_probes_run_the_compose_healthcheck_command(docs, service):
     compose_test = COMPOSE[service]["healthcheck"]["test"]
     expected = compose_test[1:] if compose_test[0] == "CMD" else ["sh", "-c", compose_test[1]]
     probe = _container(docs, service)["livenessProbe"]["exec"]["command"]
     assert probe == expected
+
+
+@pytest.mark.parametrize("service", ["worker", "etl-worker", "export-worker"])
+def test_worker_liveness_is_the_local_heartbeat_and_the_compose_status_includes_it(docs, service):
+    """OPS-14 : liveness = battement local seul (une panne Postgres ne redémarre pas tous les
+    workers) ; le healthcheck compose (statut, ne redémarre rien) le contient en plus."""
+    alive = ["python", "-m", "scripts.healthcheck_worker_alive"]
+    c = _container(docs, service)
+    assert c["livenessProbe"]["exec"]["command"] == alive
+    assert c["startupProbe"]["exec"]["command"] == alive
+    assert "scripts.healthcheck_worker_alive" in " ".join(COMPOSE[service]["healthcheck"]["test"])
 
 
 def test_http_probes_target_the_compose_healthcheck_endpoints(docs):
@@ -429,11 +440,12 @@ def test_workers_render_a_termination_grace_period_above_the_graceful_timeout(do
     assert graceful < grace
 
 
-def test_worker_sh_c_execs_procrastinate_so_sigterm_reaches_it(docs):
-    """AUD-027 : `sh -c "a && python -m procrastinate …"` laisse sh en PID 1 (SIGTERM ignoré)."""
-    cmd = _container(docs, "worker")["command"]
+@pytest.mark.parametrize("workload", ["worker", "etl-worker"])
+def test_worker_sh_c_execs_procrastinate_so_sigterm_reaches_it(docs, workload):
+    """AUD-027 : `sh -c "a && python -m scripts.run_worker …"` laisse sh en PID 1 (SIGTERM ignoré)."""
+    cmd = _container(docs, workload)["command"]
     assert cmd[:2] == ["sh", "-c"]
-    assert re.search(r"&& exec (env -u \S+ )*python -m procrastinate", cmd[2])
+    assert re.search(r"&& exec (env -u \S+ )*python -m scripts\.run_worker", cmd[2])
 
 
 @pytest.mark.parametrize("workload", ["worker", "etl-worker"])

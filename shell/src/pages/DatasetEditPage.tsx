@@ -36,6 +36,9 @@ import "../i18n/domains/misc";
 import { formatDateTime } from "../lib/format";
 import { NativeSelect } from "../ui/kit/NativeSelect";
 import { Textarea } from "../ui/kit/Textarea";
+import { qk } from "../api/queryKeys";
+import { Input } from "../ui/kit/Input";
+import { Checkbox } from "../ui/kit/Checkbox";
 
 // DATA-13 : filtre de présentation, une condition `champ=valeur` par ligne (sans `=` ou à valeur vide : ignorée).
 function parseFilters(text: string): Record<string, string> {
@@ -97,7 +100,7 @@ export function DatasetEditPage({ pk }: { pk: string }) {
 
   const draftCollectionId = draft && draft.source === "collection" ? draft.collectionId : undefined;
   const schemaQuery = useQuery({
-    queryKey: ["collection-schema", draftCollectionId],
+    queryKey: qk.collectionSchema(draftCollectionId),
     queryFn: () => client.getCollectionSchema(draftCollectionId!),
     enabled: Boolean(draftCollectionId),
   });
@@ -280,25 +283,25 @@ export function DatasetEditPage({ pk }: { pk: string }) {
                         <tr key={f.name} className="border-t border-rule">
                           <td className="p-1 font-mono text-xs">{f.name}</td>
                           <td className="p-1">
-                            <input
+                            <Input
                               aria-label={t("datasetEdit.labelAria", { name: f.name })}
-                              className="h-9 w-full rounded border border-control bg-surface px-2 text-xs text-ink"
+                              className="text-xs"
                               value={f.label ?? ""}
                               onChange={(e) => setColumn(f.name, { label: e.target.value })}
                             />
                           </td>
                           <td className="p-1">
-                            <input
+                            <Input
                               aria-label={t("datasetEdit.descriptionAria", { name: f.name })}
-                              className="h-9 w-full rounded border border-control bg-surface px-2 text-xs text-ink"
+                              className="text-xs"
                               value={f.description ?? ""}
                               onChange={(e) => setColumn(f.name, { description: e.target.value })}
                             />
                           </td>
                           <td className="p-1">
-                            <input
+                            <Input
                               aria-label={t("datasetEdit.formatAria", { name: f.name })}
-                              className="h-9 w-full rounded border border-control bg-surface px-2 text-xs text-ink"
+                              className="text-xs"
                               value={f.format ?? ""}
                               onChange={(e) => setColumn(f.name, { format: e.target.value })}
                             />
@@ -326,11 +329,10 @@ export function DatasetEditPage({ pk }: { pk: string }) {
                   </NativeSelect>
                 </label>
                 <label className="flex items-center gap-2 text-xs">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={Boolean(draft.reactsToExtent)}
-                    onChange={(e) =>
-                      updateDraft((d) => (d ? { ...d, reactsToExtent: e.target.checked } : d))
+                    onCheckedChange={(checked) =>
+                      updateDraft((d) => (d ? { ...d, reactsToExtent: checked } : d))
                     }
                   />
                   {t("datasetEdit.reactsToExtentLabel")}

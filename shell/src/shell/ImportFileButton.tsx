@@ -14,6 +14,8 @@ import { plural, t } from "../i18n";
 import "../i18n/domains/admin";
 import "../i18n/domains/misc";
 import { NativeSelect } from "../ui/kit/NativeSelect";
+import { FileInput } from "../ui/kit/FileInput";
+import { Radio } from "../ui/kit/Radio";
 
 type Phase = "form" | "uploading" | "selecting-layer" | "selecting-geometry" | "polling" | "error";
 type LayerInfo = { name: string; featureCount: number; geometryType: string };
@@ -514,33 +516,14 @@ export function ImportFileButton() {
           <form onSubmit={(e) => void confirmGeometry(e)} className="flex flex-col gap-3">
             <fieldset className="flex flex-col gap-2">
               <legend className="text-sm text-ink">{t("importFile.geometryModeLegend")}</legend>
-              <label className="flex items-center gap-2 text-sm text-ink">
-                <input
-                  type="radio"
-                  name="geometryChoice"
-                  checked={geometryChoice === "latlon"}
-                  onChange={() => setGeometryChoice("latlon")}
-                />
-                {t("importFile.geometryModeLatLon")}
-              </label>
-              <label className="flex items-center gap-2 text-sm text-ink">
-                <input
-                  type="radio"
-                  name="geometryChoice"
-                  checked={geometryChoice === "wkt"}
-                  onChange={() => setGeometryChoice("wkt")}
-                />
-                {t("importFile.geometryModeWkt")}
-              </label>
-              <label className="flex items-center gap-2 text-sm text-ink">
-                <input
-                  type="radio"
-                  name="geometryChoice"
-                  checked={geometryChoice === "none"}
-                  onChange={() => setGeometryChoice("none")}
-                />
-                {t("importFile.geometryModeNone")}
-              </label>
+              <Radio.Group
+                value={geometryChoice}
+                onValueChange={(v) => setGeometryChoice(v as GeometryChoice)}
+              >
+                <Radio.Item value="latlon">{t("importFile.geometryModeLatLon")}</Radio.Item>
+                <Radio.Item value="wkt">{t("importFile.geometryModeWkt")}</Radio.Item>
+                <Radio.Item value="none">{t("importFile.geometryModeNone")}</Radio.Item>
+              </Radio.Group>
             </fieldset>
             {geometryChoice === "latlon" && (
               <>
@@ -639,8 +622,7 @@ export function ImportFileButton() {
           <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
             <label className="flex flex-col gap-1 text-sm text-ink">
               {t("importFile.fileToImport")}
-              <input
-                type="file"
+              <FileInput
                 accept=".geojson,.json,.csv,.xlsx,.kml,.kmz,.gpkg,.zip,.parquet,.jsonl,.gml,.xml,.dxf,.dgn,.fgb"
                 onChange={(e) => void onFileChange(e)}
               />

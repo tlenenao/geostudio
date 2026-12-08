@@ -87,10 +87,11 @@ class _RowError(Exception):
 class _Run:
     def __init__(self, op: str, resolver, preview: bool) -> None:
         self.op, self.preview = op, preview
-        self.session = getattr(resolver, "session", None)
-        self.user = getattr(resolver, "user", None)
-        if self.session is None or self.user is None:
+        session = getattr(resolver, "session", None)
+        user = getattr(resolver, "user", None)
+        if session is None or user is None:
             raise PipelineRuntimeError(f"{op}: aucun acteur pour lire le raster")
+        self.session, self.user = session, user
         self.deadline = time.monotonic() + MAX_SECONDS
         self.stack = ExitStack()
         self.tmp = self.stack.enter_context(
@@ -447,7 +448,7 @@ class TransformRasterCalcParams(_ItemColumn):
     otherBand: int = Field(1, ge=1)
 
 
-_CALC = {
+_CALC: dict[str, Callable[..., Any]] = {
     "add": np.ma.add,
     "subtract": np.ma.subtract,
     "multiply": np.ma.multiply,

@@ -24,18 +24,18 @@ from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.items import repository as items_repo
 from app.jobs.common import resolve_owner_user
-from app.jobs.defer import defer_resilient
+from app.jobs.enqueue import enqueue
 from app.pipelines import repository as pipelines_repo
 from app.pipelines.jobs import run_pipeline_task
 from app.pipelines.models import PipelineWebhookToken
 from app.roles.guards import require_privilege
 from app.roles.kind_registry import privilege_for_kind
 from app.roles.privileges import Privilege
-from app.sharing.authorization import can
+from app.sharing.authorization import Action, can
 from app.users.models import User
 
 
-def require_pipeline_access(session: Session, *, user: User, item_id: str, action: str) -> None:
+def require_pipeline_access(session: Session, *, user: User, item_id: str, action: Action) -> None:
     facts = items_repo.get_access_facts(session, tenant_id=user.tenant_id, item_id=item_id)
     if facts is None or not can(session, user_id=user.id, action="read", item=facts):
         raise ApiError(404, ErrorCode.PIPELINE_NOT_FOUND, "pipeline not found")
@@ -75,7 +75,7 @@ def require_data_manage_if_pipeline_writes_dataset(
 
 def default_task_deferrer() -> Callable[[str, str], None]:
     def deferrer(run_id: str, tenant_id: str) -> None:
-        run_pipeline_task.defer(run_id=run_id, tenant_id=tenant_id)
+        enqueue(run_pipeline_task, run_id=run_id, tenant_id=tenant_id)
 
     return deferrer
 
@@ -84,9 +84,14 @@ def _defer_or_fail(
     session: Session, run_id: str, tenant_id: str, defer_task: Callable[[str, str], None]
 ) -> None:
     """AUD-025 : un échec définitif de mise en file marque le run `failed` tout de
-    suite (sinon il resterait `pending` et bloquerait tout nouveau run en 409)."""
+    suite (sinon il resterait `pending` et bloquerait tout nouveau run en 409).
+
+    Contrat du deferrer injecté : c'est `enqueue()` (cf. `default_task_deferrer`), qui
+    réessaie lui-même puis lève une `HTTPException` (503). Toute autre exception n'est PAS
+    rattrapée ici : le run resterait `queued` (409 ensuite) — un deferrer de remplacement
+    (tests) doit donc lever une `HTTPException` en cas d'échec."""
     try:
-        defer_resilient(lambda: defer_task(run_id, tenant_id))
+        defer_task(run_id, tenant_id)
     except HTTPException:
         pipelines_repo.mark_failed_if_queued(
             session, run_id=run_id, error="mise en file impossible : file de jobs indisponible"

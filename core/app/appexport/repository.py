@@ -1,17 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, timedelta
 
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.appexport.models import AppExportJob
+from app.clock import utcnow
 from app.job_timeouts import running_reclaim_minutes
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
-
 
 # Même discipline de reclaim-par-âge que app.export.repository (anchored on
 # started_at, jamais created_at — un job resté "pending" en file avant de
@@ -54,7 +50,7 @@ def mark_running(session: Session, *, job_id: str) -> bool:
     result = session.execute(
         update(AppExportJob)
         .where(AppExportJob.id == job_id, AppExportJob.status == "pending")
-        .values(status="running", started_at=_now())
+        .values(status="running", started_at=utcnow())
     )
     session.flush()
     return bool(result.rowcount)  # type: ignore[attr-defined]
@@ -81,7 +77,7 @@ def mark_done(
             result_key=result_key,
             byte_size=byte_size,
             error=warning,
-            finished_at=_now(),
+            finished_at=utcnow(),
         )
     )
     session.flush()
@@ -92,7 +88,7 @@ def mark_error(session: Session, *, job_id: str, error: str) -> None:
     session.execute(
         update(AppExportJob)
         .where(AppExportJob.id == job_id, AppExportJob.status.notin_(_TERMINAL))
-        .values(status="error", error=error, finished_at=_now())
+        .values(status="error", error=error, finished_at=utcnow())
     )
     session.flush()
 
@@ -106,7 +102,7 @@ def mark_enqueue_failed(session: Session, *, job_id: str) -> bool:
         .values(
             status="error",
             error="mise en file impossible : file de jobs indisponible",
-            finished_at=_now(),
+            finished_at=utcnow(),
         )
     )
     session.flush()
@@ -114,7 +110,7 @@ def mark_enqueue_failed(session: Session, *, job_id: str) -> bool:
 
 
 def reclaim_stuck_jobs(session: Session, *, older_than_minutes: int | None = None) -> list[str]:
-    threshold = _now() - timedelta(minutes=older_than_minutes or running_reclaim_minutes())
+    threshold = utcnow() - timedelta(minutes=older_than_minutes or running_reclaim_minutes())
     rows = (
         session.execute(select(AppExportJob).where(AppExportJob.status.in_(("pending", "running"))))
         .scalars()
@@ -139,7 +135,7 @@ def reclaim_stuck_jobs(session: Session, *, older_than_minutes: int | None = Non
             .values(
                 status="error",
                 error="app export timed out (worker crashed or hung)",
-                finished_at=_now(),
+                finished_at=utcnow(),
             )
         )
         if claimed.rowcount:  # type: ignore[attr-defined]

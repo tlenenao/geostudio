@@ -35,7 +35,7 @@ test("un widget hébergé sur une origine distincte (CORS) se charge, respecte l
   const widget = page.locator("external-example-widget");
   await expect(widget.getByText("0", { exact: true })).toBeVisible();
 
-  await page.getByLabel("Couleur du texte").fill("#0000ff");
+  await page.getByLabel("Couleur du texte", { exact: true }).fill("#0000ff");
 
   await page.getByRole("button", { name: "Bouton" }).click();
   await page.getByRole("button", { name: "Texte", exact: true }).click();

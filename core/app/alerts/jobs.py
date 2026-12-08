@@ -45,6 +45,7 @@ from app.job_errors import INTERNAL_ERROR_MESSAGE
 from app.jobs import app
 from app.jobs.common import notify_best_effort, resolve_owner_user
 from app.jobs.common import session_factory as _session_factory
+from app.jobs.enqueue import enqueue
 from app.outbox.emit import emit
 from app.settings import get_settings
 from app.sharing.authorization import can
@@ -662,9 +663,14 @@ def sweep_alert_rules_task(timestamp: int) -> None:
             )
             # Commit avant de déférer — même raison que run_pipeline_sweep_task.
             session.commit()
-            try:
-                evaluate_alert_task.defer(evaluation_id=evaluation.id, tenant_id=tenant_id)
-            except Exception:
-                # Une règle dont le defer échoue (évaluation `pending` reprise après
-                # _PENDING_RECLAIM_MINUTES) ne doit pas priver les suivantes de leur tour.
-                logger.exception("alerte %s : defer échoué, règle suivante", item_id)
+            # Defer en échec : file indisponible, on arrête le balayage ; cette évaluation
+            # (`pending`) revient après _PENDING_RECLAIM_MINUTES, les règles restantes au
+            # tick suivant.
+            if not enqueue(
+                evaluate_alert_task,
+                best_effort=True,
+                attempts=1,
+                evaluation_id=evaluation.id,
+                tenant_id=tenant_id,
+            ):
+                break  # file indisponible : les lignes restantes attendent le tick suivant

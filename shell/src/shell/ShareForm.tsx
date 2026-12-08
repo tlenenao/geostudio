@@ -29,6 +29,7 @@ import "../i18n/domains/misc";
 import { NativeSelect } from "../ui/kit/NativeSelect";
 import { Input } from "../ui/kit/Input";
 import { Textarea } from "../ui/kit/Textarea";
+import { Checkbox } from "../ui/kit/Checkbox";
 
 const MAX_SHARE_LINK_TTL_DAYS = 30;
 
@@ -163,12 +164,12 @@ function ShareLinksPanel({ itemId }: { itemId: string }) {
       <div className="flex items-center gap-2">
         <label className="flex items-center gap-1 text-xs text-ink">
           {/* eslint-disable-next-line geostudio/label-no-aria-label -- le texte visible n'est que l'unité (jours) ; le nom accessible la contient */}
-          <input
+          <Input
             type="number"
             aria-label={t("shareForm.ttlAria")}
             min={1}
             max={MAX_SHARE_LINK_TTL_DAYS}
-            className="h-9 w-16 rounded-md border border-control bg-surface px-2 text-xs text-ink"
+            className="w-16 text-xs"
             value={ttlDays}
             onChange={(e) => setTtlDays(Number(e.target.value))}
           />
@@ -249,10 +250,10 @@ function ShareLinksPanel({ itemId }: { itemId: string }) {
                   </span>
                 )}
               </p>
-              <textarea
+              <Textarea
                 readOnly
                 aria-label={t("shareForm.embedSnippetAria")}
-                className="h-20 w-full rounded-md border border-rule bg-surface p-2 font-mono text-xs text-ink"
+                className="h-20 font-mono text-xs"
                 value={embedSnippet}
               />
             </div>
@@ -281,11 +282,11 @@ function AddGroupMemberControl({ groupId, groupTitle }: { groupId: string; group
 
   return (
     <div className="flex flex-col gap-1">
-      <input
+      <Input
         type="search"
         aria-label={t("shareForm.memberSearchAria", { group: groupTitle })}
         placeholder={t("shareForm.memberSearchPlaceholder")}
-        className="h-9 rounded-md border border-control bg-surface px-2 text-xs text-ink"
+        className="text-xs"
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
@@ -477,11 +478,7 @@ export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) 
       {ready && (
         <>
           <label className="flex items-center gap-2 text-sm text-ink">
-            <input
-              type="checkbox"
-              checked={isPublic}
-              onChange={(e) => setIsPublic(e.target.checked)}
-            />
+            <Checkbox checked={isPublic} onCheckedChange={(checked) => setIsPublic(checked)} />
             {t("sharePanel.publicLabel")}
           </label>
           <p className="text-xs text-ink-2">
@@ -494,15 +491,14 @@ export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) 
               <div key={g.id} className="flex flex-col gap-1 border-b border-rule pb-2 text-sm">
                 <div className="flex items-center justify-between gap-2">
                   <label className="flex items-center gap-2 text-ink">
-                    {/* eslint-disable-next-line geostudio/label-no-aria-label -- le nom accessible contient le texte visible et ajoute le contexte dynamique (champ/ligne) */}
-                    <input
-                      type="checkbox"
+                    {}
+                    <Checkbox
                       aria-label={t("sharePanel.groupAria", { group: g.title })}
                       checked={!!roles[g.id]}
-                      onChange={(e) =>
+                      onCheckedChange={(checked) =>
                         setRoles((r) => ({
                           ...r,
-                          [g.id]: e.target.checked ? (r[g.id] ?? "viewer") : undefined,
+                          [g.id]: checked ? (r[g.id] ?? "viewer") : undefined,
                         }))
                       }
                     />
@@ -535,11 +531,11 @@ export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) 
           <div className="flex flex-col gap-1 border-t border-rule pt-2">
             <p className="text-xs font-medium text-ink-2">{t("shareForm.createGroupHelp")}</p>
             <div className="flex items-center gap-2">
-              <input
+              <Input
                 type="text"
                 aria-label={t("shareForm.newGroupNameLabel")}
                 placeholder={t("shareForm.newGroupNameLabel")}
-                className="h-9 flex-1 rounded-md border border-control bg-surface px-2 text-sm text-ink"
+                className="flex-1"
                 value={newGroupName}
                 onChange={(e) => setNewGroupName(e.target.value)}
               />

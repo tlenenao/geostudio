@@ -30,6 +30,8 @@ import { registerFeatureReportWidget } from "./featureReport";
 import { registerSwipeWidget } from "./swipe";
 import { t } from "../../i18n";
 import "../../i18n/domains/widgets";
+import { Input } from "../../ui/kit/Input";
+import { Textarea } from "../../ui/kit/Textarea";
 
 // Replaces {{var:nom}} tokens from ctx.variables (always, regardless of any
 // bound source), then {{champ}} tokens from the record's properties (only
@@ -82,8 +84,8 @@ export function registerBuiltinWidgets(): void {
       <div className="flex flex-col gap-2 text-sm">
         <label className="flex flex-col gap-1">
           {t("widgetIndex.textAria")}
-          <textarea
-            className="rounded-md border border-rule p-2 text-sm"
+          <Textarea
+            className="p-2"
             value={String(props.text ?? "")}
             onChange={(e) => onChange({ ...props, text: e.target.value })}
           />
@@ -116,16 +118,14 @@ export function registerBuiltinWidgets(): void {
       <div className="flex flex-col gap-2 text-sm">
         <label className="flex flex-col gap-1">
           {t("widgetIndex.urlAria")}
-          <input
-            className="h-9 rounded-md border border-rule px-2"
+          <Input
             value={String(props.src ?? "")}
             onChange={(e) => onChange({ ...props, src: e.target.value })}
           />
         </label>
         <label className="flex flex-col gap-1">
           {t("widgetIndex.altConfig")}
-          <input
-            className="h-9 rounded-md border border-rule px-2"
+          <Input
             value={String(props.alt ?? "")}
             onChange={(e) => onChange({ ...props, alt: e.target.value })}
           />
@@ -138,6 +138,10 @@ export function registerBuiltinWidgets(): void {
           className="h-full w-full object-cover"
           src={String(props.src)}
           alt={String(props.alt ?? "")}
+          loading="lazy"
+          decoding="async"
+          width={640}
+          height={360}
         />
       ) : (
         <div className="flex h-full items-center justify-center bg-sunken text-xs text-ink-2">
@@ -160,16 +164,14 @@ export function registerBuiltinWidgets(): void {
       <div className="flex flex-col gap-2 text-sm">
         <label className="flex flex-col gap-1">
           {t("widgetIndex.labelAria")}
-          <input
-            className="h-9 rounded-md border border-rule px-2"
+          <Input
             value={String(props.label ?? "")}
             onChange={(e) => onChange({ ...props, label: e.target.value })}
           />
         </label>
         <label className="flex flex-col gap-1">
           {t("widgetIndex.hrefAria")}
-          <input
-            className="h-9 rounded-md border border-rule px-2"
+          <Input
             value={String(props.href ?? "")}
             onChange={(e) => onChange({ ...props, href: e.target.value })}
           />

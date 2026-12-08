@@ -650,7 +650,8 @@ _MAX_WORK = 16_000_000  # caractères accumulés au total (tous éléments ouver
 class _Extractor(html.parser.HTMLParser):
     def __init__(self, p: TransformHtmlExtractorParams) -> None:
         super().__init__(convert_charrefs=True)
-        self.p, self.out = p, []
+        self.p = p
+        self.out: list[str] = []
         self.skip = 0  # profondeur script/style
         self.work = 0
         self.open: list[list[str]] = []  # éléments `tag` ouverts : fragments de texte
@@ -662,8 +663,8 @@ class _Extractor(html.parser.HTMLParser):
             return
         a = dict(attrs)
         if self.p.mode == "attribute":
-            if a.get(self.p.attribute) is not None:
-                self.out.append(a[self.p.attribute])
+            if (value := a.get(self.p.attribute)) is not None:
+                self.out.append(value)
         elif tag not in _VOID and (
             not self.p.className or self.p.className in (a.get("class") or "").split()
         ):

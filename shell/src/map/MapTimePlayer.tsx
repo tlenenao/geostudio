@@ -11,6 +11,7 @@ import { Button } from "../ui/kit/Button";
 import { t } from "../i18n";
 import "../i18n/domains/map";
 import "../i18n/domains/widgets";
+import { Input } from "../ui/kit/Input";
 
 type Range = { from: string; to: string };
 
@@ -63,9 +64,9 @@ export function MapTimePlayer({
       <div className="flex flex-wrap items-end gap-2 text-sm" aria-label={t("mapTimePlayer.title")}>
         <label className="flex flex-col gap-1">
           {t("widgetTimePlayer.from")}
-          <input
+          <Input
             type="date"
-            className="h-9 rounded-md border border-rule px-2"
+
             value={start}
             onChange={(ev) => {
               setStart(ev.target.value);
@@ -75,9 +76,9 @@ export function MapTimePlayer({
         </label>
         <label className="flex flex-col gap-1">
           {t("widgetTimePlayer.to")}
-          <input
+          <Input
             type="date"
-            className="h-9 rounded-md border border-rule px-2"
+
             value={end}
             onChange={(ev) => {
               setEnd(ev.target.value);

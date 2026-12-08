@@ -33,6 +33,7 @@ from app.ingestion.storage import ensure_uploads_bucket, make_s3_client
 from app.job_errors import public_error
 from app.jobs import app
 from app.jobs.common import notify_best_effort, session_factory
+from app.jobs.enqueue import enqueue
 from app.settings import get_settings
 from app.sharing.geo_limits import resolve_geo_limits
 from app.users.models import User
@@ -220,10 +221,10 @@ def sweep_collection_exports_task(timestamp: int) -> None:
     for job in reclaimed:  # REV-323 B : l'abandon d'un export est notifié
         _notify(factory, job, title=job.collection_id, status="failure", error=job.error)
     for job_id, tenant_id in pending:
-        try:
-            run_collection_export.defer(job_id=job_id, tenant_id=tenant_id)
-        except Exception:
-            logger.exception("collection export %s : redefer impossible", job_id)
+        if not enqueue(
+            run_collection_export, best_effort=True, attempts=1, job_id=job_id, tenant_id=tenant_id
+        ):
+            break  # file indisponible : les lignes restantes attendent le tick suivant
 
 
 @app.periodic(cron="17 * * * *")

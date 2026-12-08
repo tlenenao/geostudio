@@ -21,6 +21,7 @@ import { Banner } from "../ui/kit/Banner";
 import { PageTitle } from "../ui/kit/PageTitle";
 import "../i18n/domains/admin";
 import "../i18n/domains/misc";
+import { Input } from "../ui/kit/Input";
 
 // GET /collections pagine déjà côté cœur (limit/offset, SP-50) mais tronquait
 // silencieusement au-delà de sa limite par défaut (100) sans exposer de
@@ -137,12 +138,12 @@ export function CollectionsAdminPage() {
                   </Button>
                 )}
               </div>
-              <input
+              <Input
                 type="search"
                 role="searchbox"
                 aria-label={t("collectionsAdmin.searchAria")}
                 placeholder={t("collectionsAdmin.searchPlaceholder")}
-                className="h-9 rounded-md border border-control bg-surface px-3 text-sm text-ink"
+
                 value={q}
                 onChange={(e) => {
                   setQ(e.target.value);

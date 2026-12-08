@@ -14,6 +14,7 @@ import "../../i18n/domains/map";
 import { toMapLayer } from "../LayerPicker";
 import { applyMapClientOp } from "./applyMapClientOp";
 import { MAP_CLIENT_TOOLS } from "./mapClientTools";
+import { qk } from "../../api/queryKeys";
 
 type Change = MapConfig | ((current: MapConfig) => MapConfig);
 
@@ -40,7 +41,7 @@ export function MapCopilotPanel({
   ];
   const schemas = useQueries({
     queries: collectionIds.map((id) => ({
-      queryKey: ["collection-schema", id],
+      queryKey: qk.collectionSchema(id),
       queryFn: () => client.getCollectionSchema(id),
       enabled,
       staleTime: 60_000,

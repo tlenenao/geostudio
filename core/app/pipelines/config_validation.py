@@ -148,7 +148,8 @@ def _validate_node(session: Session, node: PipelineNode, edges: list, user: User
                 ErrorCode.REQUIRES_A_PRIMARY_INPUT_EDGE,
                 f"{node.op}: requires a primary input edge",
             )
-        collection_id = getattr(params, field)
+        # BINARY_OPS ⊂ _COLLECTION_PARAM_FIELD (union ci-dessus) : la clé existe.
+        collection_id = getattr(params, _COLLECTION_PARAM_FIELD[node.op])
         if has_secondary_edge and collection_id is not None:
             raise ApiError(
                 422,

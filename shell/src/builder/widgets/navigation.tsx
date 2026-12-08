@@ -24,7 +24,7 @@ export function registerNavigationWidget(): void {
         <label className="flex flex-col gap-1">
           {t("widgetNavigation.orientationLabel")}
           <NativeSelect
-            className="h-9 rounded-md border border-rule px-2 w-auto"
+            className="w-auto"
             value={props.direction ?? "horizontal"}
             onChange={(e) => onChange({ ...props, direction: e.target.value })}
           >

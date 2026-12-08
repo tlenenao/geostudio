@@ -6,6 +6,8 @@ import { Terrain3DUploadButton } from "./Terrain3DUploadButton";
 import { t } from "../i18n";
 import "../i18n/domains/map";
 import { NativeSelect } from "../ui/kit/NativeSelect";
+import { Checkbox } from "../ui/kit/Checkbox";
+import { Input } from "../ui/kit/Input";
 
 export function TerrainPanel({
   value,
@@ -71,7 +73,7 @@ export function TerrainPanel({
     <div className="flex flex-col gap-2">
       <p className="mb-1 mt-3 text-xs font-medium text-ink-2">{t("terrainPanel.heading")}</p>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={enabled} onChange={(e) => toggle(e.target.checked)} />
+        <Checkbox checked={enabled} onCheckedChange={(checked) => toggle(checked)} />
         {t("terrainPanel.enableLabel")}
       </label>
       {enabled && value && (
@@ -103,7 +105,7 @@ export function TerrainPanel({
           )}
           <label className="flex flex-col gap-1 text-sm">
             {t("terrainPanel.tilesUrlLabel")}
-            <input
+            <Input
               type="text"
               placeholder="https://…/{z}/{x}/{y}.png"
               value={value.tilesUrl}
@@ -112,7 +114,7 @@ export function TerrainPanel({
           </label>
           <label className="flex flex-col gap-1 text-sm">
             {t("terrainPanel.exaggerationLabel")}
-            <input
+            <Input
               type="number"
               step={0.1}
               min={0}

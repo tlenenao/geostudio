@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Cliquet mypy (AUD-125) : `mypy app/` ne doit jamais avoir plus d'erreurs par fichier que
-`.mypy-baseline.json`. Usage :
+`.mypy-baseline.json`, et la base suit toute baisse : elle ne peut que descendre (CORE-19 ;
+un compte inférieur à la base sans `--write` est un échec). Usage :
 `uv run mypy app/ | python scripts/mypy_ratchet.py .mypy-baseline.json`
-(`--write` réécrit la base, à faire quand le compte baisse)."""
+(`--write` réécrit la base)."""
 
 import json
 import re
@@ -25,6 +26,14 @@ def regressions(current: dict[str, int], baseline: dict[str, int]) -> list[str]:
     ]
 
 
+def stale(current: dict[str, int], baseline: dict[str, int]) -> list[str]:
+    return [
+        f"{f}: {current.get(f, 0)} erreurs (base : {n}) — réécrire la base (--write)"
+        for f, n in sorted(baseline.items())
+        if current.get(f, 0) < n
+    ]
+
+
 def main(argv: list[str]) -> int:
     write = "--write" in argv
     path = Path([a for a in argv if not a.startswith("--")][0])
@@ -33,8 +42,11 @@ def main(argv: list[str]) -> int:
         path.write_text(json.dumps(dict(sorted(current.items())), indent=1) + "\n")
         print(f"base réécrite : {sum(current.values())} erreurs / {len(current)} fichiers")
         return 0
-    bad = regressions(current, json.loads(path.read_text()))
-    print("\n".join(bad) or f"mypy : {sum(current.values())} erreurs, aucune régression")
+    base = json.loads(path.read_text())
+    bad = regressions(current, base) + stale(current, base)
+    print(
+        "\n".join(bad) or f"mypy : {sum(current.values())} erreurs, aucune régression, base à jour"
+    )
     return 1 if bad else 0
 
 

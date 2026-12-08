@@ -2,12 +2,13 @@
 // Hors du barrel hooks.ts : importé seulement par le code chargé en lazy() (budget du chunk initial).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useItemClient as useItemClientInternal } from "../ItemClientProvider";
+import { qk } from "../queryKeys";
 
 /** DEPS : analyse des dépendances d'un item (remplace useLineage sur la page d'item). */
 export function useDependencies(itemId: string) {
   const client = useItemClientInternal();
   return useQuery({
-    queryKey: ["dependencies", itemId],
+    queryKey: qk.dependencies(itemId),
     queryFn: () => client.getDependencies(itemId),
     retry: false,
   });

@@ -805,31 +805,19 @@ test("a slider filter cross-filters a table by range, resetting to full bounds c
   await expect(page.getByRole("cell", { name: "10" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "90" })).toBeVisible();
 
-  const minInput = page.getByLabel("Borne minimale");
-  await expect(minInput).toHaveValue("10");
+  const minInput = page.getByRole("slider", { name: "Borne minimale" });
+  await expect(minInput).toHaveAttribute("aria-valuenow", "10");
   const filteredReq = page.waitForRequest(
     (r) => r.url().includes("/collections/mesures/items") && r.url().includes("score__gte=50"),
   );
-  await minInput.evaluate((el: HTMLInputElement) => {
-    const setter = Object.getOwnPropertyDescriptor(
-      window.HTMLInputElement.prototype,
-      "value",
-    )!.set!;
-    setter.call(el, "50");
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  // Slider Radix : pilotage clavier (PageUp = +10 pas) de 10 à 50.
+  await minInput.focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("PageUp");
   await filteredReq;
   await expect(page.getByRole("cell", { name: "10" })).toBeHidden();
   await expect(page.getByRole("cell", { name: "90" })).toBeVisible();
 
-  await minInput.evaluate((el: HTMLInputElement) => {
-    const setter = Object.getOwnPropertyDescriptor(
-      window.HTMLInputElement.prototype,
-      "value",
-    )!.set!;
-    setter.call(el, "10");
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await page.keyboard.press("Home");
   await expect(page.getByRole("cell", { name: "10" })).toBeVisible();
 });
 

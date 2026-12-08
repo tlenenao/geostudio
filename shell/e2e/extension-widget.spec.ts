@@ -35,7 +35,7 @@ test("un widget d'extension chargé dynamiquement par URL se pose dans le builde
   const gauge = page.locator("gauge-extension-widget");
   await expect(gauge.getByText("0", { exact: true })).toBeVisible();
 
-  await page.getByLabel("Couleur du texte").fill("#ff0000");
+  await page.getByLabel("Couleur du texte", { exact: true }).fill("#ff0000");
 
   // Bouton (déclenchera reset) et Texte (affichera la variable count).
   await page.getByRole("button", { name: "Bouton" }).click();

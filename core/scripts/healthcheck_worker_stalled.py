@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Sonde de vivacité pour worker/export-worker : détecte un job resté en
+"""Sonde de **statut** (healthcheck compose), jamais une liveness (OPS-14 : elle interroge
+la base et voit les jobs de tous les réplicas ; la liveness est scripts.healthcheck_worker_alive).
+Détecte un job resté en
 'doing' sur un worker sans battement depuis un seuil, contrairement à `procrastinate
 healthchecks` (connexion+schéma seulement) — même limite documentée que
 pour cdc-worker avant sa propre sonde dédiée (GAP-76, SP-49).

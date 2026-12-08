@@ -74,3 +74,4 @@ plus.
 | [0031](0031-sdk-ouvert-sandbox-iframe.md) | SDK d'extensions ouvert aux tiers : sandbox iframe, mode de confiance réservé à l'opérateur | acceptée | D6, GEO-20, SEC-09 |
 | [0032](0032-perimetre-ogc-1-0.md) | Périmètre OGC 1.0 : on n'annonce que ce qui est vérifié | acceptée | couloir v0.6-I |
 | [0033](0033-standards-ogc-en-lecture-par-defaut.md) | Standards OGC en lecture actifs par défaut | acceptée | GEO-11 |
+| [0036](0036-rebasage-alembic-sur-v0-2-0.md) | Rebasage Alembic sur le schéma de v0.2.0 (`0163`) : instantané prouvé en 1.0, révision de base reportée | proposée | CORE-24, D-L1 ; REV-532 |

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Jumelles de `defer_resilient` (L1b/L6, piège n°14) : un `.defer()` qui échoue donne un 503
-propre aux routes, et ne prive jamais les éléments suivants d'un balayage."""
+propre aux routes ; un balayage fait UN essai par ligne et s'arrête au premier échec (la file
+est indisponible pour toutes : les lignes restantes attendent le tick suivant, suivi revue t9)."""
 
 import pytest
 from fastapi import HTTPException
@@ -28,7 +29,7 @@ def test_harvest_run_deferrer_gives_503_when_the_queue_is_down(monkeypatch):
     assert e.value.status_code == 503
 
 
-def test_alert_sweep_goes_on_after_one_failed_defer(core_db, monkeypatch):
+def test_alert_sweep_stops_at_first_failed_defer(core_db, monkeypatch):
     from app.tenants.repository import get_or_create_default_tenant
     from app.users.repository import get_or_create_user
 
@@ -58,10 +59,11 @@ def test_alert_sweep_goes_on_after_one_failed_defer(core_db, monkeypatch):
     monkeypatch.setattr(alert_jobs, "_session_factory", lambda: Session)
     monkeypatch.setattr(alert_jobs, "is_read_only_mode", lambda: False)
     alert_jobs.sweep_alert_rules_task(timestamp=0)
-    assert len(calls) == 2
+    # un seul essai, puis arrêt : la 2e règle n'est pas tentée (reste due au tick suivant)
+    assert len(calls) == 1
 
 
-def test_sweeps_of_harvest_and_quality_swallow_a_failed_defer_per_item(core_db, monkeypatch):
+def test_sweeps_of_harvest_and_quality_stop_at_first_failed_defer(core_db, monkeypatch):
     Session = _make_session(core_db)
     monkeypatch.setattr(harvest_jobs, "_session_factory", lambda: Session)
     monkeypatch.setattr(harvest_jobs, "is_read_only_mode", lambda: False)
@@ -82,7 +84,7 @@ def test_sweeps_of_harvest_and_quality_swallow_a_failed_defer_per_item(core_db, 
 
     monkeypatch.setattr(harvest_jobs.run_harvest_task, "defer", flaky)
     harvest_jobs.run_harvest_sweep_task(timestamp=0)
-    assert seen == ["a", "b"]
+    assert seen == ["a"]  # un essai, puis arrêt du lot
 
     monkeypatch.setattr(quality_jobs, "session_factory", lambda: Session)
     monkeypatch.setattr(quality_jobs, "is_read_only_mode", lambda: False)
@@ -99,4 +101,4 @@ def test_sweeps_of_harvest_and_quality_swallow_a_failed_defer_per_item(core_db, 
 
     monkeypatch.setattr(quality_jobs.run_quality_check_task, "defer", flaky_q)
     quality_jobs.sweep_quality_reports_task(timestamp=0)
-    assert seen == ["r1", "r2"]
+    assert seen == ["r1"]

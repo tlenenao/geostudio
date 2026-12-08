@@ -24,7 +24,7 @@ from app.collections.routes import get_introspector
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
-from app.jobs.defer import defer_resilient
+from app.jobs.enqueue import enqueue
 
 router = APIRouter(tags=["collection-indexes"])
 
@@ -65,7 +65,7 @@ def get_index_task_deferrer() -> Callable[[str, str, str], None]:  # overridé e
 
     def defer(action: str, index_id: str, tenant_id: str) -> None:
         task = build_collection_index_task if action == "build" else drop_collection_index_task
-        task.defer(index_id=index_id, tenant_id=tenant_id)
+        enqueue(task, index_id=index_id, tenant_id=tenant_id)
 
     return defer
 
@@ -152,7 +152,7 @@ def create_collection_index(
         payload={"field": body.field, "kind": body.kind},
     )
     session.commit()
-    defer_resilient(lambda: defer("build", row.id, user.tenant_id))
+    defer("build", row.id, user.tenant_id)
     return _read(row)
 
 
@@ -188,5 +188,5 @@ def delete_collection_index(
         payload={"field": row.field, "kind": row.kind},
     )
     session.commit()
-    defer_resilient(lambda: defer("drop", row.id, user.tenant_id))
+    defer("drop", row.id, user.tenant_id)
     return _read(row)

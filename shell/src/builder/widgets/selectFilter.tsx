@@ -7,6 +7,8 @@ import { useAnalyticsContext, useClearCrossFilter, useSetCrossFilter } from "../
 import { t } from "../../i18n";
 import { LoadingState } from "../../ui/kit/LoadingState";
 import "../../i18n/domains/widgets";
+import { Input } from "../../ui/kit/Input";
+import { Checkbox } from "../../ui/kit/Checkbox";
 
 type SelectOption = { value: string; count: number };
 
@@ -40,16 +42,14 @@ export function registerSelectFilterWidget(): void {
         />
         <label className="flex flex-col gap-1">
           {t("widgetSelectFilter.fieldAria")}
-          <input
-            className="h-9 rounded-md border border-rule px-2"
+          <Input
             value={String(props.field ?? "")}
             onChange={(e) => onChange({ ...props, field: e.target.value })}
           />
         </label>
         <label className="flex flex-col gap-1">
           {t("widgetSelectFilter.labelAria")}
-          <input
-            className="h-9 rounded-md border border-rule px-2"
+          <Input
             value={String(props.label ?? "")}
             onChange={(e) => onChange({ ...props, label: e.target.value })}
           />
@@ -113,10 +113,9 @@ export function registerSelectFilterWidget(): void {
           <legend>{String(props.label ?? "Filtrer")}</legend>
           {query.data.map((opt) => (
             <label key={opt.value} className="flex items-center gap-2">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={checked.includes(opt.value)}
-                onChange={(e) => toggle(opt.value, e.target.checked)}
+                onCheckedChange={(checked) => toggle(opt.value, checked)}
               />
               {opt.value} ({opt.count})
             </label>

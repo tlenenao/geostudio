@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useState } from "react";
+import { Input } from "../ui/kit/Input";
 
 // Champ centile en état local, partagé par les deux surfaces qui laissent
 // saisir `p` : l'assistant de requête visuelle (QuerySummaryBuilder) et le
@@ -20,7 +21,7 @@ export function PercentileInput({
   label,
   value,
   onCommit,
-  className = "h-9 w-20 rounded border border-control bg-surface px-2 text-xs text-ink",
+  className = "w-20 text-xs",
   placeholder,
 }: {
   label: string;
@@ -44,7 +45,7 @@ export function PercentileInput({
   }
 
   return (
-    <input
+    <Input
       aria-label={label}
       type="number"
       min={1}

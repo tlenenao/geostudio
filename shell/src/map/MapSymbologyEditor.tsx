@@ -16,11 +16,17 @@ import { ConfirmDialog } from "../ui/kit/ConfirmDialog";
 import { usePanelTrigger } from "../ui/kit/usePanelTrigger";
 import { AdvancedSymbologyEditor } from "./AdvancedSymbologyEditor";
 import { FieldClassificationPicker, type ClassifiedEncoding } from "./FieldClassificationPicker";
-import { labelCls, inputCls } from "./formFieldStyles";
+import { labelCls } from "./formFieldStyles";
 import type { ThemeColors } from "../api/types";
 import { t } from "../i18n";
 import { formatDateTime } from "../lib/format";
 import "../i18n/domains/map";
+import { Input } from "../ui/kit/Input";
+import { ColorField } from "../ui/kit/ColorField";
+import { Slider } from "../ui/kit/Slider";
+import { NativeSelect } from "../ui/kit/NativeSelect";
+import { FileInput } from "../ui/kit/FileInput";
+import { Textarea } from "../ui/kit/Textarea";
 
 // gs-raw-color-ok: contour par défaut de symbologie utilisateur (valeur de donnée, pas un style)
 const DEFAULT_STROKE_COLOR = "#000000";
@@ -354,9 +360,8 @@ export function MapSymbologyEditor({
       )}
       <label className={labelCls}>
         {t("mapSymbology.sizeFieldLabel")}
-        <input
+        <Input
           list={`${listId}-fields`}
-          className={inputCls}
           value={size?.field ?? ""}
           onChange={(e) => {
             // SP-42 F-shell-carte-02 : même invalidation que la couleur/le
@@ -417,18 +422,17 @@ export function MapSymbologyEditor({
           )}
         </>
       )}
-      <label className={labelCls}>
+      <div className={labelCls}>
         {t("mapSymbology.opacityLabel")}
-        <input
-          type="range"
+        <Slider
+          aria-label={t("mapSymbology.opacityLabel")}
           min={0}
           max={100}
           step={5}
-          className="w-full"
-          value={value?.opacity ?? 100}
-          onChange={(e) => onChange({ ...value, opacity: Number(e.target.value) })}
+          value={[value?.opacity ?? 100]}
+          onValueChange={([opacity]) => onChange({ ...value, opacity })}
         />
-      </label>
+      </div>
       {!stroke && (
         <Button
           type="button"
@@ -497,14 +501,14 @@ export function MapSymbologyEditor({
             </button>
           </div>
           {strokeColorIsFixed ? (
-            <label className={labelCls}>
+            <div className={labelCls}>
               {t("mapSymbology.strokeColorLabel")}
-              <input
-                type="color"
+              <ColorField
+                aria-label={t("mapSymbology.strokeColorLabel")}
                 value={"fixed" in stroke.color ? stroke.color.fixed : DEFAULT_STROKE_COLOR}
-                onChange={(e) => setStroke({ color: { fixed: e.target.value } })}
+                onValueChange={(fixed) => setStroke({ color: { fixed } })}
               />
-            </label>
+            </div>
           ) : (
             <FieldClassificationPicker
               // Libellés structurellement distincts de ceux de l'usage
@@ -535,26 +539,24 @@ export function MapSymbologyEditor({
           )}
           <label className={labelCls}>
             {t("mapSymbology.strokeWidthLabel")}
-            <input
+            <Input
               type="number"
               min={0}
               max={20}
-              className={inputCls}
               value={"fixed" in stroke.width ? stroke.width.fixed : 1}
               onChange={(e) => setStroke({ width: { fixed: Number(e.target.value) } })}
             />
           </label>
           <label className={labelCls}>
             {t("mapSymbology.strokeStyleLabel")}
-            <select
-              className={inputCls}
+            <NativeSelect
               value={stroke.style}
               onChange={(e) => setStroke({ style: e.target.value as StrokeStyle })}
             >
               <option value="solid">{t("mapSymbology.strokeStyleSolidOption")}</option>
               <option value="dashed">{t("mapSymbology.strokeStyleDashedOption")}</option>
               <option value="dotted">{t("mapSymbology.strokeStyleDottedOption")}</option>
-            </select>
+            </NativeSelect>
           </label>
           <button
             type="button"
@@ -584,9 +586,8 @@ export function MapSymbologyEditor({
         >
           <label className={labelCls}>
             {t("mapSymbology.iconFieldLabel")}
-            <input
+            <Input
               list={`${listId}-fields`}
-              className={inputCls}
               value={iconField}
               onChange={(e) => setIconField(e.target.value)}
             />
@@ -716,8 +717,7 @@ export function MapSymbologyEditor({
           {uploadCustomIcon && (
             <label className={labelCls}>
               {t("mapSymbology.uploadIconLabel")}
-              <input
-                type="file"
+              <FileInput
                 className="w-full"
                 accept="image/png,image/svg+xml"
                 onChange={(e) => {
@@ -787,8 +787,7 @@ export function MapSymbologyEditor({
         <div className="flex flex-col gap-2 border-l-2 border-rule-2 pl-2">
           <label className={labelCls}>
             {t("mapSymbology.labelTemplateLabel")}
-            <textarea
-              className={inputCls}
+            <Textarea
               rows={2}
               value={value.label.template}
               onChange={(e) =>
@@ -799,11 +798,11 @@ export function MapSymbologyEditor({
           <p className="text-xs text-ink-3">{t("mapSymbology.labelSyntaxHint")}</p>
           <label className={labelCls}>
             {t("mapSymbology.labelSizeLabel")}
-            <input
+            <Input
               type="number"
               min={8}
               max={32}
-              className={inputCls}
+
               value={value.label.size}
               onChange={(e) =>
                 onChange({
@@ -813,16 +812,14 @@ export function MapSymbologyEditor({
               }
             />
           </label>
-          <label className={labelCls}>
+          <div className={labelCls}>
             {t("mapSymbology.labelColorLabel")}
-            <input
-              type="color"
+            <ColorField
+              aria-label={t("mapSymbology.labelColorLabel")}
               value={value.label.color}
-              onChange={(e) =>
-                onChange({ ...value, label: { ...value.label!, color: e.target.value } })
-              }
+              onValueChange={(color) => onChange({ ...value, label: { ...value.label!, color } })}
             />
-          </label>
+          </div>
           <button
             type="button"
             className="self-start text-xs text-danger underline"

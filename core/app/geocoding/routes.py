@@ -3,8 +3,6 @@
 géocodage. Le navigateur ne parle qu'au cœur (pas de changement CSP
 connect-src) ; groupe de rate limit dédié « geocode »."""
 
-import logging
-
 import httpx
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
@@ -18,6 +16,7 @@ from app.geocoding import jobs as geocode_jobs
 from app.geocoding.batch import MAX_BATCH, BatchBusy, BatchRow, geocode_batch
 from app.geocoding.egress import EgressBlockedError
 from app.geocoding.provider import Geocoder, GeocodeResult, get_geocoder
+from app.jobs.enqueue import enqueue
 from app.roles.guards import require_privilege
 from app.roles.privileges import Privilege
 from app.users.models import User
@@ -179,10 +178,7 @@ def create_geocode_job(
     )
     out = _job_out(job)
     session.commit()  # commit avant defer ; sinon le balayage reprend le job `pending`
-    try:
-        geocode_jobs.run_geocode_job.defer(job_id=job.id, tenant_id=user.tenant_id)
-    except Exception:
-        logging.getLogger(__name__).exception("geocode job %s : defer échoué", job.id)
+    enqueue(geocode_jobs.run_geocode_job, best_effort=True, job_id=job.id, tenant_id=user.tenant_id)
     return out
 
 

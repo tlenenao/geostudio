@@ -8,6 +8,7 @@ from sqlalchemy import case, delete, func, or_, select, update
 from sqlalchemy.orm import Session, aliased
 
 from app.audit.models import AuditLog
+from app.clock import utcnow
 from app.configs import repository as configs_repo
 from app.configs.models import Config, ConfigRevision
 from app.items.models import Item
@@ -18,10 +19,6 @@ from app.users.models import User
 
 # AUD-084 : N échecs consécutifs ouvrent le circuit (plus de run planifié).
 CIRCUIT_BREAKER_FAILURES = 3
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 _RUNNING_RECLAIM_MINUTES = 60
@@ -94,7 +91,7 @@ def create_run_unless_active(
     INSERT nu laisserait passer deux requêtes simultanées). Un run périmé
     (plus vieux que le seuil de reprise) est ignoré, comme reclaim_stuck_runs."""
     session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(pipeline_item_id, 0))))
-    threshold = _now() - timedelta(minutes=stale_minutes)
+    threshold = utcnow() - timedelta(minutes=stale_minutes)
     active = session.execute(
         select(PipelineRun.id)
         .where(
@@ -227,7 +224,7 @@ def mark_running(session: Session, *, run_id: str) -> bool:
         .where(PipelineRun.id == run_id, PipelineRun.status.in_(("queued", "pending", "retrying")))
         .values(
             status="running",
-            started_at=_now(),
+            started_at=utcnow(),
             heartbeat_at=None,  # AUD-026 : pas de battement périmé d'une tentative précédente
             finished_at=None,
             error=None,
@@ -254,8 +251,8 @@ def request_cancel(session: Session, run: PipelineRun) -> str:
         )
         return bool(res.rowcount)  # type: ignore[attr-defined]
 
-    terminal = _transition("queued", status="cancelled", finished_at=_now()) or _transition(
-        "retrying", status="cancelled", finished_at=_now(), next_retry_at=None
+    terminal = _transition("queued", status="cancelled", finished_at=utcnow()) or _transition(
+        "retrying", status="cancelled", finished_at=utcnow(), next_retry_at=None
     )
     if not terminal:
         _transition("running", status="cancel_requested")
@@ -278,7 +275,7 @@ def mark_cancelled(session: Session, *, run_id: str) -> None:
         return
     previous = _stored_status(session, run_id)
     run.status = "cancelled"
-    run.finished_at = _now()
+    run.finished_at = utcnow()
     session.flush()
     _emit_run_finished(session, run, previous=previous)
 
@@ -312,7 +309,7 @@ def mark_succeeded(session: Session, *, run_id: str, node_stats: dict) -> None:
     previous = _stored_status(session, run_id)
     run.status = "succeeded_with_rejects" if rejected else "succeeded"
     run.error = None  # run vivant clos à tort par reclaim_stuck_runs : la fin réelle prime
-    run.finished_at = _now()
+    run.finished_at = utcnow()
     run.node_stats = node_stats
     session.flush()
     _emit_run_finished(session, run, previous=previous)
@@ -326,7 +323,7 @@ def mark_failed(
         return
     previous = _stored_status(session, run_id)
     run.status = "failed"
-    run.finished_at = _now()
+    run.finished_at = utcnow()
     run.error = error
     run.failed_node_id = failed_node_id
     session.flush()
@@ -339,7 +336,7 @@ def mark_failed_if_queued(session: Session, *, run_id: str, error: str) -> bool:
     result = session.execute(
         update(PipelineRun)
         .where(PipelineRun.id == run_id, PipelineRun.status.in_(("queued", "pending")))
-        .values(status="failed", finished_at=_now(), error=error)
+        .values(status="failed", finished_at=utcnow(), error=error)
     )
     session.flush()
     if not result.rowcount:  # type: ignore[attr-defined]
@@ -357,7 +354,7 @@ def mark_retrying(
     """F5 : `running -> retrying` (UPDATE conditionnel : un run annulé entre-temps
     n'est pas relancé), attempt+1, échéance posée. Retourne l'échéance, ou None
     si le run n'était plus `running`."""
-    due = _now() + timedelta(seconds=delay_seconds)
+    due = utcnow() + timedelta(seconds=delay_seconds)
     result = session.execute(
         update(PipelineRun)
         .where(PipelineRun.id == run_id, PipelineRun.status == "running")
@@ -399,7 +396,7 @@ def requeue_overdue_retries(
     (defer perdu — piège n°14) : repousse l'échéance (la grâce repart) et
     retourne (run_id, tenant_id) à re-déférer. `mark_running` conditionnel rend
     un doublon de défer inoffensif. Cross-tenant, appelée par le balayage cron."""
-    now = now or _now()
+    now = now or utcnow()
     rows = session.execute(
         select(PipelineRun.id, PipelineRun.tenant_id).where(
             PipelineRun.status == "retrying",
@@ -420,7 +417,7 @@ def touch_heartbeat(session: Session, *, run_id: str) -> None:
     session.execute(
         update(PipelineRun)
         .where(PipelineRun.id == run_id, PipelineRun.status.in_(("running", "cancel_requested")))
-        .values(heartbeat_at=_now())
+        .values(heartbeat_at=utcnow())
     )
 
 
@@ -435,7 +432,7 @@ def reclaim_stuck_runs(
     # AUD-026 : un run `running` est ancré sur son dernier battement de cœur
     # (`heartbeat_at`, thread du worker) ; sans battement, sur `started_at`.
     # ponytail: seuil = worker mort ; un worker gelé mais battant n'est pas clos."""
-    threshold = _now() - timedelta(minutes=older_than_minutes)
+    threshold = utcnow() - timedelta(minutes=older_than_minutes)
     anchor = case(
         (
             PipelineRun.status.in_(("running", "cancel_requested")),
@@ -455,7 +452,7 @@ def reclaim_stuck_runs(
     ).all()
     for run in runs:
         run.status = "failed"
-        run.finished_at = _now()
+        run.finished_at = utcnow()
         run.error = "run périmé : jamais terminé, clos par le balayage de planification"
         session.flush()
         _emit_run_finished(session, run)  # F6 : une fois par run touché, même transaction
@@ -507,7 +504,7 @@ def list_due_pipelines(session: Session, *, now: datetime | None = None) -> list
     now = now or datetime.now(UTC)
     due: list[tuple[str, str]] = []
     candidates = [
-        (item_id, tenant_id, config)
+        (item_id, tenant_id, config.pipeline.refreshPolicy)
         for item_id, tenant_id, config in configs_repo.list_configs_by_kind(
             session, kind="pipeline", refresh_enabled_only=True
         )
@@ -533,9 +530,7 @@ def list_due_pipelines(session: Session, *, now: datetime | None = None) -> list
     # REV-312 : sans run antérieur, le curseur est la création/activation de la
     # config (révision courante) — un cron annuel n'est pas dû au 1er balayage.
     config_anchor = _config_anchor_by_item(session, [c[0] for c in candidates])
-    for item_id, tenant_id, config in candidates:
-        payload = config.pipeline
-        policy = payload.refreshPolicy
+    for item_id, tenant_id, policy in candidates:
         tz = ZoneInfo(policy.timezone)
         if _circuit_open(recent_by_item.get(item_id, [])):
             # AUD-084 : circuit ouvert — plus de run planifié tant qu'un run manuel n'a pas
@@ -710,7 +705,7 @@ def delete_webhook_token(session: Session, token: PipelineWebhookToken) -> None:
 
 
 def touch_webhook_token(session: Session, token: PipelineWebhookToken) -> None:
-    token.last_used_at = _now()
+    token.last_used_at = utcnow()
     session.flush()
 
 
@@ -771,7 +766,7 @@ def upsert_reader_states(
             )
         else:
             row.cursor_value = value
-            row.updated_at = _now()
+            row.updated_at = utcnow()
     session.flush()
 
 

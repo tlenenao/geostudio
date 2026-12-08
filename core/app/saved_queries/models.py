@@ -1,16 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """Requêtes SQL Lab enregistrées (AUD-062) : privées à leur auteur, par tenant."""
 
-from datetime import UTC, datetime
+from datetime import datetime
 
 from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.clock import utcnow
 from app.db import Base
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 class SavedQuery(Base):
@@ -26,5 +23,5 @@ class SavedQuery(Base):
     )
     name: Mapped[str] = mapped_column(String, nullable=False)
     sql: Mapped[str] = mapped_column(Text, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)

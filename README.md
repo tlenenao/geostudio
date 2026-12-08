@@ -65,9 +65,11 @@ guides ci-dessous.
 
 ## Aperçu
 
-Pas de capture d'écran figée dans ce dépôt (elles vieillissent plus vite que le
-code) : l'interface se découvre en lançant la stack locale ci-dessous, puis le seed
-de démonstration qui crée une carte, une app et un dashboard prêts à ouvrir. Un mode démo en lecture seule existe
+| ![Catalogue : liste d'items avec filtres et facettes](docs/assets/screenshots/catalogue.png) | ![Éditeur de carte avec panneau de couches et fond de carte](docs/assets/screenshots/carte.png) |
+|---|---|
+| ![App publiée affichant un widget texte](docs/assets/screenshots/app.png) | ![Éditeur de pipeline no-code : lecture, filtre, écriture](docs/assets/screenshots/pipeline.png) |
+
+Captures générées par `shell/e2e/readme-screenshots.spec.ts` (données de démonstration simulées). Un mode démo en lecture seule existe
 (`CORE_READ_ONLY_MODE=true`) pour montrer une instance sans risquer
 d'écriture ; voir la variable dans `.env.example`.
 
