@@ -204,3 +204,36 @@ def test_assert_unique_ignores_nulls(conn):
     conn.execute("CREATE TABLE src AS SELECT * FROM (VALUES (NULL), (NULL), (1)) t(id)")
     params = {"uniqueColumns": ["id"]}
     quality.execute_assert(conn, input_view="src", view_name="out", params=params)
+
+
+def _fresh(conn, max_age_hours):
+    quality.execute_assert(
+        conn,
+        input_view="src",
+        view_name="out",
+        params={"freshness": {"column": "maj", "maxAgeHours": max_age_hours}},
+    )
+
+
+def test_assert_freshness_accepts_a_fractional_hour(conn):
+    """Suivi revue t18 : 0,5 h = 30 min (pas d'arrondi à l'heure entière)."""
+    conn.execute("CREATE TABLE src AS SELECT now() - INTERVAL 20 MINUTE AS maj")
+    _fresh(conn, 0.5)
+    conn.execute("CREATE OR REPLACE TABLE src AS SELECT now() - INTERVAL 40 MINUTE AS maj")
+    with pytest.raises(PipelineRuntimeError, match="freshness"):
+        _fresh(conn, 0.5)
+
+
+@pytest.mark.parametrize("sql", ["SELECT 1 AS maj", "SELECT 'hier' AS maj"])
+def test_assert_freshness_on_a_non_temporal_column_is_explicit(conn, sql):
+    """Suivi revue t18 : jamais de BinderException brute, la colonne et le type attendu."""
+    conn.execute(f"CREATE TABLE src AS {sql}")
+    with pytest.raises(PipelineRuntimeError, match=r"freshness\(maj\).*DATE ou TIMESTAMP"):
+        _fresh(conn, 1)
+
+
+def test_assert_freshness_on_an_empty_table_says_so(conn):
+    """Suivi revue t18 : table vide → échec, avec un message qui dit pourquoi."""
+    conn.execute("CREATE TABLE src (maj TIMESTAMP)")
+    with pytest.raises(PipelineRuntimeError, match="aucune ligne pour évaluer la fraîcheur"):
+        _fresh(conn, 1)

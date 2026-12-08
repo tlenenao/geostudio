@@ -288,13 +288,24 @@ def execute_assert(conn, *, input_view: str, view_name: str, params: dict) -> No
     if p.maxRows is not None and rows > p.maxRows:
         failures.append(f"maxRows={p.maxRows} : {rows} ligne(s)")
     if p.freshness:
-        fresh = conn.execute(
-            f"SELECT max({_qi(p.freshness.column)}) >= now() - to_seconds(CAST(? AS DOUBLE)) "
-            f"FROM {src}",
-            [p.freshness.maxAgeHours * 3600],
+        col = p.freshness.column
+        col_type = conn.execute(
+            f"SELECT column_type FROM (DESCRIBE {src}) WHERE column_name = ?", [col]
         ).fetchone()[0]
-        if not fresh:
-            failures.append(f"freshness({p.freshness.column}) > {p.freshness.maxAgeHours} h")
+        if not (col_type == "DATE" or col_type.startswith("TIMESTAMP")):
+            raise PipelineRuntimeError(
+                f"transform.assert: freshness({col}) attend une colonne DATE ou TIMESTAMP "
+                f"(type : {col_type})"
+            )
+        if rows == 0:
+            failures.append(f"freshness({col}) : aucune ligne pour évaluer la fraîcheur")
+        else:
+            fresh = conn.execute(
+                f"SELECT max({_qi(col)}) >= now() - to_seconds(CAST(? AS DOUBLE)) FROM {src}",
+                [p.freshness.maxAgeHours * 3600],
+            ).fetchone()[0]
+            if not fresh:
+                failures.append(f"freshness({col}) > {p.freshness.maxAgeHours} h")
     if failures:
         raise PipelineRuntimeError("transform.assert: " + " ; ".join(failures))
     _create_view(conn, view_name, f"SELECT * FROM {src}")
