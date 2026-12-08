@@ -1014,7 +1014,7 @@ def parse_parquet_tabular(
             raise IngestionParseError(f"fichier Parquet illisible : {exc}") from exc
 
 
-def read_parquet_header_fields(content: bytes) -> list[str]:
+def read_parquet_header_fields(content: Source) -> list[str]:
     with _temp_file(content, ".parquet") as path:
         try:
             schema = pyarrow.parquet.read_schema(path)
@@ -1127,7 +1127,7 @@ def parse_xml_generic(
         raise IngestionParseError(f"XML invalide : {exc}") from exc
 
 
-def read_xml_header_fields(content: bytes) -> list[str]:
+def read_xml_header_fields(content: Source) -> list[str]:
     fields: dict[str, None] = {}
     for _geom, props in parse_xml_generic(content, GeometryMode(kind="none")):
         for key in props:
@@ -1135,7 +1135,7 @@ def read_xml_header_fields(content: bytes) -> list[str]:
     return list(fields.keys())
 
 
-def list_layers(content: bytes, filename: str) -> list[LayerInfo]:
+def list_layers(content: Source, filename: str) -> list[LayerInfo]:
     lower = filename.lower()
     if lower.endswith(".gpkg"):
         suffix, wrap = ".gpkg", (lambda p: p)

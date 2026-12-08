@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
+import tempfile
 import uuid
 from collections.abc import Callable
+from pathlib import Path
 
 from botocore.exceptions import ClientError
 from fastapi import APIRouter, Depends, HTTPException
@@ -36,8 +38,8 @@ from app.ingestion.schemas import (
 )
 from app.ingestion.storage import (
     ObjectTooLarge,
-    download_object,
     download_object_head,
+    download_object_to_file,
     ensure_uploads_bucket,
     generate_presigned_put_url,
     max_upload_bytes,
@@ -117,14 +119,37 @@ def inspect_upload(
 ) -> InspectResponse:
     require_privilege(session, user, Privilege.DATA_MANAGE.value)
     _check_upload_key(user, body.key)
-    try:
-        # REV-268 : JSON Lines n'est inspecté que sur ses premières lignes.
-        load = download_object_head if body.filename.lower().endswith(".jsonl") else download_object
-        content = load(s3, bucket=bucket, key=body.key, max_bytes=max_upload_bytes())
-    except ObjectTooLarge as exc:
-        raise ApiError(413, ErrorCode.UPLOAD_TOO_LARGE, str(exc)) from exc
-    except ClientError as exc:
-        raise ApiError(404, ErrorCode.OBJET_INTROUVABLE, "objet introuvable") from exc
+    # Suivi revue t3 : copie sur disque comme l'import (jamais 512 Mo en mémoire) ; le
+    # répertoire disparaît à la sortie du bloc, erreur comprise.
+    with tempfile.TemporaryDirectory(prefix="inspect-") as workdir:
+        try:
+            if body.filename.lower().endswith(".jsonl"):
+                # REV-268 : JSON Lines n'est inspecté que sur ses premières lignes.
+                head = download_object_head(
+                    s3, bucket=bucket, key=body.key, max_bytes=max_upload_bytes()
+                )
+            else:
+                path = download_object_to_file(
+                    s3,
+                    bucket=bucket,
+                    key=body.key,
+                    dest=Path(workdir) / "source",  # nom fixe : le format vient de `filename`
+                    max_bytes=max_upload_bytes(),
+                )
+        except ObjectTooLarge as exc:
+            raise ApiError(413, ErrorCode.UPLOAD_TOO_LARGE, str(exc)) from exc
+        except ClientError as exc:
+            raise ApiError(404, ErrorCode.OBJET_INTROUVABLE, "objet introuvable") from exc
+        if body.filename.lower().endswith(".jsonl"):
+            try:
+                fields = read_jsonlines_header_fields(head)
+            except IngestionParseError as exc:
+                raise ApiError(422, ErrorCode.INGESTION_PARSE_ERROR, str(exc)) from exc
+            return InspectResponse(layers=[], fields=fields)
+        return _inspect(body, path)
+
+
+def _inspect(body: InspectRequest, content: Path) -> InspectResponse:
     if body.filename.lower().endswith(".xlsx"):
         try:
             if body.layerName is not None:
@@ -141,12 +166,6 @@ def inspect_upload(
                     ]
                 )
             fields = read_xlsx_header_fields(content)
-        except IngestionParseError as exc:
-            raise ApiError(422, ErrorCode.INGESTION_PARSE_ERROR, str(exc)) from exc
-        return InspectResponse(layers=[], fields=fields)
-    if body.filename.lower().endswith(".jsonl"):
-        try:
-            fields = read_jsonlines_header_fields(content)
         except IngestionParseError as exc:
             raise ApiError(422, ErrorCode.INGESTION_PARSE_ERROR, str(exc)) from exc
         return InspectResponse(layers=[], fields=fields)
