@@ -32,7 +32,7 @@ from app.configs import repository as configs_repo
 from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.items import repository as items_repo
-from app.jobs.defer import defer_resilient
+from app.jobs.enqueue import enqueue
 from app.sharing.authorization import can
 from app.users.models import User
 
@@ -74,9 +74,5 @@ def evaluate_alert_now_service(session: Session, *, user: User, item_id: str) ->
     session.commit()
     # AUD-025 (jumelle) : 503 propre plutôt qu'un 500 ; l'évaluation `pending` est reprise par
     # list_due_rules après _PENDING_RECLAIM_MINUTES.
-    defer_resilient(
-        lambda: alerts_jobs.evaluate_alert_task.defer(
-            evaluation_id=evaluation.id, tenant_id=user.tenant_id
-        )
-    )
+    enqueue(alerts_jobs.evaluate_alert_task, evaluation_id=evaluation.id, tenant_id=user.tenant_id)
     return evaluation.id, True

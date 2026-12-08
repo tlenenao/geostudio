@@ -36,6 +36,7 @@ from app.compliance.service import (
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
+from app.jobs.enqueue import enqueue
 from app.roles.guards import require_privilege
 from app.roles.privileges import Privilege
 from app.tenants.models import Tenant
@@ -173,8 +174,11 @@ def get_purge_task_deferrer() -> Callable[[str, str, str], None]:  # overridden 
     def deferrer(purge_id: str, tenant_id: str, requested_by_user_id: str) -> None:
         from app.compliance.jobs import purge_tenant_task
 
-        purge_tenant_task.defer(
-            purge_id=purge_id, tenant_id=tenant_id, requested_by_user_id=requested_by_user_id
+        enqueue(
+            purge_tenant_task,
+            purge_id=purge_id,
+            tenant_id=tenant_id,
+            requested_by_user_id=requested_by_user_id,
         )
 
     return deferrer

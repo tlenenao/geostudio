@@ -24,7 +24,7 @@ from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.items import repository as items_repo
 from app.jobs.common import resolve_owner_user
-from app.jobs.defer import defer_resilient
+from app.jobs.enqueue import enqueue
 from app.pipelines import repository as pipelines_repo
 from app.pipelines.jobs import run_pipeline_task
 from app.pipelines.models import PipelineWebhookToken
@@ -75,7 +75,7 @@ def require_data_manage_if_pipeline_writes_dataset(
 
 def default_task_deferrer() -> Callable[[str, str], None]:
     def deferrer(run_id: str, tenant_id: str) -> None:
-        run_pipeline_task.defer(run_id=run_id, tenant_id=tenant_id)
+        enqueue(run_pipeline_task, run_id=run_id, tenant_id=tenant_id)
 
     return deferrer
 
@@ -86,7 +86,7 @@ def _defer_or_fail(
     """AUD-025 : un échec définitif de mise en file marque le run `failed` tout de
     suite (sinon il resterait `pending` et bloquerait tout nouveau run en 409)."""
     try:
-        defer_resilient(lambda: defer_task(run_id, tenant_id))
+        defer_task(run_id, tenant_id)  # deferrer = enqueue() : 503 après 3 essais
     except HTTPException:
         pipelines_repo.mark_failed_if_queued(
             session, run_id=run_id, error="mise en file impossible : file de jobs indisponible"

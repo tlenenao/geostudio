@@ -58,7 +58,8 @@ def test_alert_sweep_goes_on_after_one_failed_defer(core_db, monkeypatch):
     monkeypatch.setattr(alert_jobs, "_session_factory", lambda: Session)
     monkeypatch.setattr(alert_jobs, "is_read_only_mode", lambda: False)
     alert_jobs.sweep_alert_rules_task(timestamp=0)
-    assert len(calls) == 2
+    # 1er essai échoué puis réessayé par enqueue(), puis la 2e règle
+    assert len(calls) == 3 and len({c["evaluation_id"] for c in calls}) == 2
 
 
 def test_sweeps_of_harvest_and_quality_swallow_a_failed_defer_per_item(core_db, monkeypatch):
@@ -82,7 +83,7 @@ def test_sweeps_of_harvest_and_quality_swallow_a_failed_defer_per_item(core_db, 
 
     monkeypatch.setattr(harvest_jobs.run_harvest_task, "defer", flaky)
     harvest_jobs.run_harvest_sweep_task(timestamp=0)
-    assert seen == ["a", "b"]
+    assert seen == ["a"] * 3 + ["b"]  # 3 essais par enqueue(), puis la source suivante
 
     monkeypatch.setattr(quality_jobs, "session_factory", lambda: Session)
     monkeypatch.setattr(quality_jobs, "is_read_only_mode", lambda: False)
@@ -99,4 +100,4 @@ def test_sweeps_of_harvest_and_quality_swallow_a_failed_defer_per_item(core_db, 
 
     monkeypatch.setattr(quality_jobs.run_quality_check_task, "defer", flaky_q)
     quality_jobs.sweep_quality_reports_task(timestamp=0)
-    assert seen == ["r1", "r2"]
+    assert seen == ["r1"] * 3 + ["r2"]

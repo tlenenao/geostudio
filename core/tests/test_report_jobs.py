@@ -380,10 +380,12 @@ def test_trigger_continues_to_next_report_when_one_raises_an_unexpected_error(co
         s.commit()
 
     attempts = []
+    monkeypatch.setattr("app.jobs.defer.time.sleep", lambda _s: None)
 
     def _defer(**kw):
+        # Échec définitif (3 essais d'enqueue()) pour le premier rapport seulement.
         attempts.append(kw)
-        if len(attempts) == 1:
+        if kw["job_id"] == attempts[0]["job_id"]:
             raise Exception("procrastinate indisponible")
 
     monkeypatch.setattr(
@@ -396,7 +398,7 @@ def test_trigger_continues_to_next_report_when_one_raises_an_unexpected_error(co
 
     # Les DEUX rapports dus ont été traités : avant le correctif, l'exception
     # du premier remontait et le second n'était jamais atteint.
-    assert len(attempts) == 2
+    assert len(attempts) == 4 and len({a["job_id"] for a in attempts}) == 2
     with Session() as s:
         failures = (
             s.execute(

@@ -1,10 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-import logging
 import uuid
 from collections import Counter
 from datetime import UTC, datetime
 
-import procrastinate
 from opentelemetry import metrics
 from sqlalchemy import and_, case, cast, func, or_, select
 from sqlalchemy.dialects.postgresql import JSONB
@@ -21,7 +19,7 @@ from app.items.schemas import (
     StatusFacet,
 )
 from app.items.slug import InvalidSlugError, SlugCollisionError, is_valid_slug, slugify
-from app.jobs.after_commit import run_after_commit
+from app.jobs.enqueue import enqueue_after_commit
 from app.outbox.emit import emit
 from app.quotas.service import check_quota_or_raise
 from app.roles.kind_registry import privilege_for_kind
@@ -35,8 +33,6 @@ from app.sharing.models import GroupMember, ItemShare, share_active
 from app.sharing.repository import roles_for_items
 from app.tenants.repository import DEFAULT_TENANT_SLUG
 from app.users.models import User
-
-logger = logging.getLogger(__name__)
 
 _RRF_CANDIDATE_LIMIT = 200
 
@@ -70,17 +66,8 @@ def _enqueue_embedding(session: Session, item_id: str, tenant_id: str) -> None:
     # app.db.core_table_names().
     from app.items.jobs import embed_item_task
 
-    def _defer() -> None:
-        try:
-            embed_item_task.defer(item_id=item_id, tenant_id=tenant_id)
-        except procrastinate.exceptions.ProcrastinateException:
-            logger.exception(
-                "échec de l'enqueue du job d'embedding pour l'item %s (l'écriture "
-                "n'est pas affectée ; sweep_missing_embeddings_task le reprendra)",
-                item_id,
-            )
-
-    run_after_commit(session, _defer)
+    # Best effort après commit : un échec est repris par sweep_missing_embeddings_task.
+    enqueue_after_commit(session, embed_item_task, item_id=item_id, tenant_id=tenant_id)
 
 
 # Repli conservateur, servi partout où l'appelant ne fournit pas d'utilisateur :

@@ -14,7 +14,7 @@ from app.configs.geo_limits_dep import get_request_geo_limits
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
-from app.jobs.defer import defer_resilient
+from app.jobs.enqueue import enqueue
 from app.quality import repository as repo
 from app.quality.jobs import run_quality_check_task
 from app.sharing.authorization import can
@@ -92,9 +92,7 @@ def start_quality_check(
     )
     session.commit()  # visible avant le defer (piège n°14)
     # Rapport `pending` repris par sweep_quality_reports_task ; 503 propre sinon un 500.
-    defer_resilient(
-        lambda: run_quality_check_task.defer(report_id=report.id, tenant_id=col.tenant_id)
-    )
+    enqueue(run_quality_check_task, report_id=report.id, tenant_id=col.tenant_id)
     return _out(report)
 
 

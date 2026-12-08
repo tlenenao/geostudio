@@ -13,6 +13,7 @@ from app.collections.models import Collection, CollectionIndex
 from app.db import request_scoped_session
 from app.jobs import app
 from app.jobs.engine import session_factory as common_session_factory
+from app.jobs.enqueue import enqueue
 from app.search.providers import get_embedding_provider
 
 logger = logging.getLogger(__name__)
@@ -65,7 +66,12 @@ def sweep_missing_collection_embeddings_task(timestamp: int) -> None:
             .limit(_SWEEP_BATCH)
         ).all()
     for collection_id, tenant_id in rows:
-        embed_collection_task.defer(collection_id=collection_id, tenant_id=tenant_id)
+        enqueue(
+            embed_collection_task,
+            best_effort=True,
+            collection_id=collection_id,
+            tenant_id=tenant_id,
+        )
 
 
 @app.periodic(cron="*/5 * * * *")
@@ -225,7 +231,5 @@ def sweep_collection_indexes_task(timestamp: int) -> None:
             _drop_index(factory, name)
         _set_status(factory, row_id, "building", "failed", _INDEX_FAILED)
     for action, ident, tenant_id in todo:
-        if action == "build":
-            build_collection_index_task.defer(index_id=ident, tenant_id=tenant_id)
-        else:
-            drop_collection_index_task.defer(index_id=ident, tenant_id=tenant_id)
+        task = build_collection_index_task if action == "build" else drop_collection_index_task
+        enqueue(task, best_effort=True, index_id=ident, tenant_id=tenant_id)

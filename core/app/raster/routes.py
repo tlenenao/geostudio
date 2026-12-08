@@ -37,7 +37,7 @@ from app.ingestion.storage import (
     generate_presigned_get_url,
     generate_presigned_put_url,
 )
-from app.jobs.defer import defer_resilient
+from app.jobs.enqueue import enqueue
 from app.quotas.service import enforce_storage_quota
 from app.raster import repository as repo
 from app.raster import zonal
@@ -86,7 +86,7 @@ def get_task_deferrer() -> Callable[[str, str], None]:  # overridden in tests
     def deferrer(job_id: str, tenant_id: str) -> None:
         from app.raster.jobs import ingest_raster_task
 
-        defer_resilient(lambda: ingest_raster_task.defer(job_id=job_id, tenant_id=tenant_id))
+        enqueue(ingest_raster_task, job_id=job_id, tenant_id=tenant_id)
 
     return deferrer
 

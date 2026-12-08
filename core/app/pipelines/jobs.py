@@ -27,6 +27,7 @@ from app.job_errors import public_error
 from app.jobs import app
 from app.jobs.common import notify_best_effort, resolve_owner_user
 from app.jobs.common import session_factory as _session_factory
+from app.jobs.enqueue import enqueue
 from app.pipelines import checkpoints, isolation
 from app.pipelines import repository as pipelines_repo
 from app.pipelines.errors import PipelineCancelledError, PipelineTerminatedError
@@ -206,12 +207,14 @@ def _schedule_retry(
         return False
     if due is None:  # annulé entre-temps : l'annulation suit son cours
         return False
-    try:
-        run_pipeline_task.configure(schedule_in={"seconds": delay}).defer(
-            run_id=run_id, tenant_id=tenant_id
-        )
-    except Exception:
-        logger.exception("pipeline run %s : defer de reprise perdu, le balayage reprendra", run_id)
+    # Échec : la ligne `retrying` est reprise par run_pipeline_sweep_task (piège n°14).
+    enqueue(
+        run_pipeline_task,
+        best_effort=True,
+        schedule_in={"seconds": delay},
+        run_id=run_id,
+        tenant_id=tenant_id,
+    )
     return True
 
 
@@ -626,12 +629,13 @@ def run_pipeline_sweep_task(timestamp: int) -> None:
         overdue = pipelines_repo.requeue_overdue_retries(session)
         session.commit()
         for overdue_run_id, overdue_tenant_id in overdue:
-            try:
-                run_pipeline_task.defer(run_id=overdue_run_id, tenant_id=overdue_tenant_id)
-            except Exception:  # le tick suivant reprendra la ligne (piège n°14)
-                logger.exception(
-                    "defer de reprise %s échoué, le balayage reprendra", overdue_run_id
-                )
+            # Échec : le tick suivant reprendra la ligne (piège n°14).
+            enqueue(
+                run_pipeline_task,
+                best_effort=True,
+                run_id=overdue_run_id,
+                tenant_id=overdue_tenant_id,
+            )
         try:
             expired = checkpoints.purge_expired()
             if expired:  # plus de points de reprise : ne plus proposer « Reprendre »
@@ -671,11 +675,9 @@ def run_pipeline_sweep_task(timestamp: int) -> None:
             # l'intérieur de la boucle car chaque run doit être visible avant
             # SON propre defer, pas seulement le dernier de la file.
             session.commit()
-            try:
-                run_pipeline_task.defer(run_id=run.id, tenant_id=tenant_id)
-            except Exception:
+            if not enqueue(run_pipeline_task, best_effort=True, run_id=run.id, tenant_id=tenant_id):
                 # AUD-025 : run non orphelin (sinon `pending` + 409 jusqu'au balayage).
-                logger.exception("defer du run planifié %s échoué", run.id)
+                logger.error("defer du run planifié %s échoué", run.id)
                 pipelines_repo.mark_failed_if_queued(
                     session,
                     run_id=run.id,

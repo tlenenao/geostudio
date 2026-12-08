@@ -20,7 +20,7 @@ from app.errors import ApiError
 from app.ingestion.routes import get_s3_client
 from app.ingestion.storage import generate_presigned_get_url
 from app.items import repository as items_repo
-from app.jobs.defer import defer_resilient
+from app.jobs.enqueue import enqueue
 from app.roles.guards import has_privilege
 from app.roles.privileges import Privilege
 from app.settings import get_settings
@@ -60,7 +60,7 @@ def get_appexports_bucket() -> str:
 
 def get_task_deferrer() -> Callable[[str, str], None]:  # overridden in tests
     def deferrer(job_id: str, tenant_id: str) -> None:
-        defer_resilient(lambda: build_app_export_task.defer(job_id=job_id, tenant_id=tenant_id))
+        enqueue(build_app_export_task, job_id=job_id, tenant_id=tenant_id)
 
     return deferrer
 

@@ -362,8 +362,8 @@ def test_queue_unavailable_is_not_reported_as_a_trigger_config_error(db, monkeyp
     _pipeline(db, tenant_id, user_id)
     now = datetime.now(UTC).replace(tzinfo=None)
 
-    def down(run_id, tn):
-        raise RuntimeError("down")
+    def down(run_id, tn):  # = default_task_deferrer quand enqueue() abandonne
+        raise HTTPException(503, "File de jobs indisponible, réessayez.")
 
     with db() as s:
         t = s.get(FileTrigger, "t1")

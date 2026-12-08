@@ -24,6 +24,7 @@ from app.geocoding.provider import get_geocoder
 from app.job_errors import public_error
 from app.jobs import app
 from app.jobs.engine import session_factory
+from app.jobs.enqueue import enqueue
 
 logger = logging.getLogger(__name__)
 
@@ -198,7 +199,4 @@ def sweep_geocode_jobs_task(timestamp: int) -> None:
     if purged:
         logger.info("geocode : %d lot(s) terminé(s) purgé(s)", purged)
     for job_id, tenant_id in stale:
-        try:
-            run_geocode_job.defer(job_id=job_id, tenant_id=tenant_id)
-        except Exception:
-            logger.exception("geocode job %s : redefer impossible", job_id)
+        enqueue(run_geocode_job, best_effort=True, job_id=job_id, tenant_id=tenant_id)
