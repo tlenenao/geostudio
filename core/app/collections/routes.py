@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
+import contextlib
 import dataclasses
 import logging
-import os
 from collections.abc import Callable
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
@@ -43,13 +43,17 @@ from app.collections.schemas import (
     EmptyCollectionCreate,
 )
 from app.collections.sensitive import has_sensitive_privilege, is_owner, may_read_sensitive
+from app.collections.sharing import require_collection_share, set_collection_sharing_service
 from app.configs import repository as configs_repo
 from app.configs.geo_limits_dep import get_request_geo_limits
 from app.configs.guest_access import GuestActor, get_share_link_actor
 from app.db import core_table_names, get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.ogc_crs import collection_crs_fields
 from app.roles.guards import has_privilege, privilege_required_error, require_privilege
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.sharing import repository as sharing_repo
 from app.sharing.authorization import can
 from app.sharing.geo_limits import resolve_geo_limits, set_geo_limits_guc
@@ -225,45 +229,51 @@ def get_attachments_bucket() -> str:
     # Duplique app.attachments.routes.get_attachments_bucket (même raison
     # que get_s3_client ci-dessus : éviter une exemption de couches pour un
     # simple accès à une variable d'environnement).
-    return os.environ.get("S3_ATTACHMENTS_BUCKET", "geostudio-attachments")
+    return get_settings().s3_attachments_bucket
 
 
 def get_extent_provider(geo_limits=Depends(get_request_geo_limits)):
     """Défaut : emprise réelle sous rls_scope. app.collections ne peut pas
     importer app.features (couche supérieure) — le scope RLS vit donc en
-    double minimal ici : les deux SET sont inline (3 lignes), pas d'import."""
+    double minimal ici : les deux SET sont inline (3 lignes), pas d'import.
+    `provider.many` : emprises d'une page de collections en une requête."""
     from sqlalchemy import text as _text
 
-    from app.collections.extent import table_extent
+    from app.collections.extent import bounded_table_extent, table_extents
 
-    def provider(session, info, tenant_id):
-        if session.get_bind().dialect.name != "postgresql":
-            return None
+    @contextlib.contextmanager
+    def scope(session, tenant_id):
         session.execute(_text("SELECT set_config('app.tenant_id', :tid, true)"), {"tid": tenant_id})
         set_geo_limits_guc(session, geo_limits)  # GAP-27 : l'emprise est celle du visible
         session.execute(_text("SET LOCAL ROLE gis_rls"))
         try:
-            return table_extent(session, info)
+            yield
         finally:
             session.info.pop("geo_limits", None)  # cf. app.features.rls.rls_scope
             try:
                 session.execute(_text("RESET ROLE"))
             except DBAPIError as exc:
-                # Transaction avortée par l'échec de table_extent (25P02) : le
+                # Transaction avortée par l'échec de l'emprise (25P02) : le
                 # RESET échouerait et masquerait l'erreur d'origine ; le
                 # rollback rend le rôle. Tout autre échec remonte (même
                 # discipline que app/features/rls.py).
                 if getattr(exc.orig, "sqlstate", None) != "25P02":
                     raise
 
+    def provider(session, info, tenant_id):
+        with scope(session, tenant_id):
+            return bounded_table_extent(session, info)
+
+    def many(session, cols, tenant_id):
+        with scope(session, tenant_id):
+            return table_extents(session, cols)
+
+    provider.many = many
     return provider
 
 
 def get_feature_counter():
-    """Défaut : COUNT(*) réel sur la table backing. None hors PostgreSQL
-    (tests SQLite) : la collection reste avec feature_count=None, cohérent
-    avec le comportement documenté pour les collections pré-SP-6c non
-    encore backfillées. Pas de scope RLS ici (contrairement à
+    """Défaut : COUNT(*) réel sur la table backing. Pas de scope RLS ici (contrairement à
     get_extent_provider) : à l'enregistrement, on veut le compte physique
     total de la table, pas une vue filtrée par tenant — RLS ne s'applique
     de toute façon qu'après apply_ddl, déjà passé à ce stade."""
@@ -272,8 +282,6 @@ def get_feature_counter():
     from app.sql_ident import quote_ident
 
     def counter(session, table_name):
-        if session.get_bind().dialect.name != "postgresql":
-            return None
         t = quote_ident(session, table_name)
         return session.execute(_text(f"SELECT count(*) FROM public.{t}")).scalar_one()
 
@@ -395,7 +403,7 @@ def get_readable_collection(
         tenant = get_or_create_default_tenant(session)
         col = repo.get_collection(session, tenant_id=tenant.id, collection_id=collection_id)
     if col is None:
-        raise HTTPException(status_code=404, detail="collection not found")
+        raise ApiError(404, ErrorCode.COLLECTION_NOT_FOUND, "collection not found")
 
     if user is None and guest is not None and authorize_guest_collection_read(guest, collection_id):
         delegated = can(
@@ -407,7 +415,7 @@ def get_readable_collection(
             actor_is_admin=False,
         )
         if not delegated:
-            raise HTTPException(status_code=404, detail="collection not found")
+            raise ApiError(404, ErrorCode.COLLECTION_NOT_FOUND, "collection not found")
         return col
 
     readable = can_manage_collections or can(
@@ -419,7 +427,7 @@ def get_readable_collection(
         actor_is_admin=bool(user and user.acts_as_admin()),
     )
     if not readable:
-        raise HTTPException(status_code=404, detail="collection not found")
+        raise ApiError(404, ErrorCode.COLLECTION_NOT_FOUND, "collection not found")
     return col
 
 
@@ -454,9 +462,11 @@ def register_collection(
     if body.isPublic:
         require_privilege(session, user, Privilege.ITEMS_PUBLISH.value)  # ARC-07
     if body.tableName in _core_tables() or _is_system_table(body.tableName):
-        raise HTTPException(status_code=400, detail="core table cannot be registered")
+        raise ApiError(
+            400, ErrorCode.CORE_TABLE_CANNOT_BE_REGISTERED, "core table cannot be registered"
+        )
     if repo.get_collection(session, tenant_id=user.tenant_id, collection_id=body.tableName):
-        raise HTTPException(status_code=409, detail="table already registered")
+        raise ApiError(409, ErrorCode.TABLE_ALREADY_REGISTERED, "table already registered")
     # REV-011 : la vérification ci-dessus est tenant-scopée, donc aveugle à un
     # id (== nom de table) déjà pris par un AUTRE tenant — `Collection.id` est
     # une PK globale, distincte de la contrainte unique (tenant_id,
@@ -464,17 +474,23 @@ def register_collection(
     # cette PK et lèverait une IntegrityError non rattrapée (500) au lieu d'un
     # 409 explicite.
     if repo.get_collection_by_id_any_tenant(session, collection_id=body.tableName) is not None:
-        raise HTTPException(status_code=409, detail="table id already registered by another tenant")
+        raise ApiError(
+            409,
+            ErrorCode.TABLE_ID_ALREADY_REGISTERED_BY_ANOTHER_TENANT,
+            "table id already registered by another tenant",
+        )
     try:
         info = introspect(session, body.tableName)
     except TableNotFound as exc:
-        raise HTTPException(status_code=400, detail="table not found in schema public") from exc
+        raise ApiError(
+            400, ErrorCode.TABLE_NOT_FOUND_IN_SCHEMA_PUBLIC, "table not found in schema public"
+        ) from exc
     except UnsupportedTable as exc:
-        raise HTTPException(status_code=400, detail=exc.reason) from exc
+        raise ApiError(400, ErrorCode.UNSUPPORTED_TABLE, exc.reason) from exc
     try:
         apply_ddl(session, info.table_name, tenant_id=user.tenant_id)
     except TenantColumnMismatch as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise ApiError(400, ErrorCode.TENANT_COLUMN_MISMATCH, str(exc)) from exc
     col = repo.create_collection(
         session,
         tenant_id=user.tenant_id,
@@ -551,9 +567,13 @@ def create_empty_collection_route(
     return _collection_json(col, permissions, reveal_sensitive=True)
 
 
-def _ogc_links(base: str, cid: str) -> list[dict]:
+def _serves_tiles(col) -> bool:
+    return get_settings().core_ows_enabled and bool(col.ows_enabled)
+
+
+def _ogc_links(base: str, cid: str, tiles: bool = False) -> list[dict]:
     """Liens OGC d'une collection (AUD-044), partagés liste/détail."""
-    return [
+    links = [
         {"rel": "self", "type": "application/json", "href": f"{base}/collections/{cid}"},
         {"rel": "items", "type": "application/geo+json", "href": f"{base}/collections/{cid}/items"},
         {
@@ -567,6 +587,15 @@ def _ogc_links(base: str, cid: str) -> list[dict]:
             "href": f"{base}/collections/{cid}/metadata",
         },
     ]
+    if tiles:  # OGC API Tiles req. 13 : lien vers la liste des tilesets (GEO-01)
+        links.append(
+            {
+                "rel": "http://www.opengis.net/def/rel/ogc/1.0/tilesets-vector",
+                "type": "application/json",
+                "href": f"{base}/collections/{cid}/tiles",
+            }
+        )
+    return links
 
 
 @router.get("/collections")
@@ -578,6 +607,7 @@ def list_collections(
     user=Depends(get_current_user_optional),
     session: Session = Depends(get_session, scope="function"),
     geo_limits=Depends(get_request_geo_limits),
+    extent_provider=Depends(get_extent_provider),
 ):
     from app.tenants.repository import get_or_create_default_tenant
     from app.users.models import User
@@ -631,6 +661,7 @@ def list_collections(
             }
         )
     reveal_sensitive = _may_see_sensitive(session, user)
+    extents = _page_extents(session, cols_page, tenant_id, extent_provider)
     collections = []
     for c in cols_page:
         body = _collection_json(
@@ -641,7 +672,12 @@ def list_collections(
             geo_limited=c.table_name in geo_limits,
         )
         body["itemType"] = "feature"
-        body["links"] = _ogc_links(base, c.id)
+        body["links"] = _ogc_links(base, c.id, _serves_tiles(c))
+        # Mêmes extent/crs que GET /collections/{id} (OGC /req/core/sfc-md-items, ETS).
+        if c.geometry_column:
+            body.update(collection_crs_fields(c.srid))
+        bbox = extents.get(c.table_name)
+        body["extent"] = {"spatial": {"bbox": [bbox]}} if bbox else None
         collections.append(body)
     return {
         "collections": collections,
@@ -727,20 +763,49 @@ def get_collection(
     # request.base_url ne porte jamais /v1 (juste scheme://host/) — ce
     # routeur est nesté sous /v1 (SP-57b), l'ajouter explicitement ici.
     base = str(request.base_url).rstrip("/") + "/v1"
-    body["links"] = _ogc_links(base, col.id)
+    body["links"] = _ogc_links(base, col.id, _serves_tiles(col))
+    body.update(_extent_and_crs(session, col, introspect, extent_provider))
+    return body
+
+
+def _page_extents(session, cols, tenant_id, extent_provider) -> dict:
+    """Emprises de la page en une requête (pas de N+1) ; un provider de test sans `many`
+    est appelé collection par collection. Échec SQL : page servie sans emprise (journal)."""
+    many = getattr(extent_provider, "many", None)
     try:
-        info = introspect(session, col.table_name)
+        with session.begin_nested():  # un échec n'avorte pas la transaction de la requête
+            if many is not None:
+                return many(session, cols, tenant_id)
+            return {
+                c.table_name: extent_provider(session, c, tenant_id)
+                for c in cols
+                if c.geometry_column
+            }
+    except DBAPIError as exc:
+        logger.warning("extent lookup failed for collections page: %s", exc)
+        return {}
+
+
+def _extent_and_crs(session, col, introspect, extent_provider) -> dict:
+    """`extent` + `crs`/`storageCrs` d'une collection : mêmes valeurs dans /collections et
+    /collections/{id} (OGC /req/core/sfc-md-items, vérifié par l'ETS Features)."""
+    out: dict = {}
+    try:
+        # Emprise et crs du même SRID (`Collection.srid`, comme la liste) : la bbox CRS84 et le
+        # storageCrs annoncé ne peuvent pas diverger.
+        info = dataclasses.replace(introspect(session, col.table_name), srid=col.srid)
         bbox = extent_provider(session, info, col.tenant_id)
         # REV-367 a : OGC Features Part 2, `crs` + `storageCrs` de la collection.
-        if info.geometry_column:
-            body.update(collection_crs_fields(info.srid))
+        # Même source que la liste (`Collection.srid`) : les deux descriptions concordent.
+        if col.geometry_column:
+            out.update(collection_crs_fields(col.srid))
     except (TableNotFound, UnsupportedTable, DBAPIError) as exc:
         # Table disparue/mutée ou erreur SQL : la description reste servie
         # sans extent ; un bug de code, lui, doit remonter (pas d'except large).
         logger.warning("extent lookup failed for collection %s: %s", col.id, exc)
         bbox = None
-    body["extent"] = {"spatial": {"bbox": [bbox]}} if bbox else None
-    return body
+    out["extent"] = {"spatial": {"bbox": [bbox]}} if bbox else None
+    return out
 
 
 @router.get("/collections/{collection_id}/schema")
@@ -760,9 +825,9 @@ def get_collection_schema(
     try:
         info = introspect(session, col.table_name)
     except TableNotFound as exc:
-        raise HTTPException(status_code=404, detail="backing table not found") from exc
+        raise ApiError(404, ErrorCode.BACKING_TABLE_NOT_FOUND, "backing table not found") from exc
     except UnsupportedTable as exc:
-        raise HTTPException(status_code=409, detail=exc.reason) from exc
+        raise ApiError(409, ErrorCode.UNSUPPORTED_TABLE, exc.reason) from exc
     info = with_attribute_rules(info, col)
     if not _may_see_sensitive(session, user, col):
         info = hide_sensitive_columns(info, col.sensitive_fields)
@@ -807,9 +872,10 @@ def _reject_attachment_field_collisions(
     collisions = sorted({spec.key for spec in attachment_fields if spec.key in reserved})
     if collisions:
         joined = ", ".join(collisions)
-        raise HTTPException(
-            status_code=422,
-            detail=f"attachmentFields key(s) collide with an existing column: {joined}",
+        raise ApiError(
+            422,
+            ErrorCode.ATTACHMENTFIELDS_KEY_S_COLLIDE_WITH_AN_EXISTING_COLUMN,
+            f"attachmentFields key(s) collide with an existing column: {joined}",
         )
 
 
@@ -828,9 +894,10 @@ def _reject_invalid_sensitive_fields(
     valid = {c.name for c in info.columns} - {info.pk_column, "tenant_id", info.geometry_column}
     unknown = sorted(set(sensitive_fields) - valid)
     if unknown:
-        raise HTTPException(
-            status_code=422,
-            detail=f"sensitiveFields must be real, non-reserved column(s): {', '.join(unknown)}",
+        raise ApiError(
+            422,
+            ErrorCode.SENSITIVEFIELDS_MUST_BE_REAL_NON_RESERVED_COLUMN_S,
+            f"sensitiveFields must be real, non-reserved column(s): {', '.join(unknown)}",
         )
 
 
@@ -865,9 +932,10 @@ def _reject_sensitive_relation_keys(session: Session, col, sensitive_fields: lis
     clash = sorted((f, used[f]) for f in set(sensitive_fields) if f in used)
     if clash:
         joined = ", ".join(f"'{f}' (relation '{n}')" for f, n in clash)
-        raise HTTPException(
-            status_code=409,
-            detail=f"sensitiveFields would hide relation key(s): {joined}; remove it first",
+        raise ApiError(
+            409,
+            ErrorCode.SENSITIVEFIELDS_WOULD_HIDE_RELATION_KEY_S_REMOVE_IT_FIRST,
+            f"sensitiveFields would hide relation key(s): {joined}; remove it first",
         )
 
 
@@ -883,7 +951,7 @@ def _reject_invalid_domains(
     except (TableNotFound, UnsupportedTable):
         return
     if problems := check_domain_config(info, field_domains, subtypes):
-        raise HTTPException(status_code=422, detail="; ".join(problems))
+        raise ApiError(422, ErrorCode.INVALID_FIELD_DOMAINS, "; ".join(problems))
 
 
 def _reject_invalid_rules(session: Session, col, rules: list, introspect: Introspector) -> None:
@@ -892,7 +960,7 @@ def _reject_invalid_rules(session: Session, col, rules: list, introspect: Intros
     except (TableNotFound, UnsupportedTable):
         return
     if problems := check_rules_config(info, rules):
-        raise HTTPException(status_code=422, detail="; ".join(problems))
+        raise ApiError(422, ErrorCode.INVALID_ATTRIBUTE_RULES, "; ".join(problems))
 
 
 @router.patch("/collections/{collection_id}")
@@ -919,9 +987,9 @@ def patch_collection(
         kind="collection",
         actor_is_admin=user.acts_as_admin(),
     ):
-        raise HTTPException(status_code=403, detail="write access required")
+        raise ApiError(403, ErrorCode.WRITE_ACCESS_REQUIRED, "write access required")
     if body.isPublic is not None and body.isPublic != col.is_public:
-        _require_share(session, user, col)  # même garde que PUT /sharing
+        require_collection_share(session, user, col)  # même garde que PUT /sharing
         require_privilege(session, user, Privilege.ITEMS_PUBLISH.value)  # ARC-07
     if body.attachmentFields is not None:
         _reject_attachment_field_collisions(session, col, body.attachmentFields, introspect)
@@ -930,9 +998,10 @@ def patch_collection(
         and body.sensitiveFields != col.sensitive_fields
         and not _may_see_sensitive(session, user, col)
     ):
-        raise HTTPException(
-            status_code=403,
-            detail="data.view_sensitive or admin.collections.manage required for sensitiveFields",
+        raise ApiError(
+            403,
+            ErrorCode.DATA_VIEW_SENSITIVE_OR_ADMIN_COLLECTIONS_MANAGE_REQUIRED_FOR_SEN,
+            "data.view_sensitive or admin.collections.manage required for sensitiveFields",
         )
     if body.sensitiveFields is not None:
         _reject_invalid_sensitive_fields(session, col, body.sensitiveFields, introspect)
@@ -977,7 +1046,11 @@ def patch_collection(
     )
     eff_end = body.temporalEnd if "temporalEnd" in body.model_fields_set else col.temporal_end
     if eff_start and eff_end and eff_end < eff_start:
-        raise HTTPException(status_code=422, detail="temporalEnd must not precede temporalStart")
+        raise ApiError(
+            422,
+            ErrorCode.TEMPORALEND_MUST_NOT_PRECEDE_TEMPORALSTART,
+            "temporalEnd must not precede temporalStart",
+        )
     text_changed = (body.title is not None and body.title != col.title) or (
         body.description is not None and body.description != col.description
     )
@@ -1079,18 +1152,20 @@ def unregister_collection(
         session, tenant_id=col.tenant_id, collection_id=col.id
     )
     if referencing:
-        raise HTTPException(
-            status_code=409,
-            detail=configs_repo.referencing_message(referencing),
+        raise ApiError(
+            409,
+            ErrorCode.REFERENCED_BY_OTHER_ITEMS,
+            configs_repo.referencing_message(referencing),
         )
     # AUD-167 : la FK `collection_relations` est ON DELETE CASCADE — sans cette garde, supprimer
     # une collection effaçait ses relations sans contrôle ni audit. 409 : on supprime d'abord la
     # relation (route dédiée, auditée `relation.delete`).
     if relations := _relations_touching(session, col):
         names = ", ".join(sorted({r["name"] for r in relations}))
-        raise HTTPException(
-            status_code=409,
-            detail=f"collection is used by relation(s): {names}; remove them first",
+        raise ApiError(
+            409,
+            ErrorCode.COLLECTION_IS_USED_BY_RELATION_S_REMOVE_THEM_FIRST,
+            f"collection is used by relation(s): {names}; remove them first",
         )
     remove_table_from_publication(session, col.table_name)
     # SP-42/F-securite-tenant-rls-03 : sans cette purge explicite (lignes +
@@ -1111,7 +1186,7 @@ def unregister_collection(
     # ligne catalogue : un échec S3 annule la requête sans rien avoir supprimé.
     lake_purge.purge_prefix(
         s3,
-        bucket=os.environ.get("S3_CDC_BUCKET", "geostudio-cdc"),
+        bucket=get_settings().s3_cdc_bucket,
         prefix=lake_purge.lake_prefix(col.tenant_id, col.id),
     )
     repo.delete_collection(session, col)
@@ -1128,18 +1203,6 @@ def unregister_collection(
     )
 
 
-def _require_share(session, user, col) -> None:
-    if not can(
-        session,
-        user_id=user.id,
-        action="share",
-        item=repo.get_access_facts(col),
-        kind="collection",
-        actor_is_admin=user.acts_as_admin(),
-    ):
-        raise HTTPException(status_code=403, detail="share access required")
-
-
 @router.get("/collections/{collection_id}/sharing", response_model=Sharing)
 def get_sharing(
     collection_id: str,
@@ -1150,7 +1213,7 @@ def get_sharing(
     col = get_readable_collection(
         session, user, collection_id, can_manage_collections=can_manage_collections
     )
-    _require_share(session, user, col)
+    require_collection_share(session, user, col)
     shares = repo.get_collection_sharing(session, tenant_id=user.tenant_id, collection_id=col.id)
     names = sharing_repo.group_names(
         session, tenant_id=user.tenant_id, group_ids=[s.group_id for s in shares]
@@ -1180,34 +1243,7 @@ def put_sharing(
     col = get_readable_collection(
         session, user, collection_id, can_manage_collections=can_manage_collections
     )
-    _require_share(session, user, col)
-    if body.public != col.is_public:
-        require_privilege(session, user, Privilege.ITEMS_PUBLISH.value)  # ARC-07
-    ok = repo.set_collection_sharing(
-        session,
-        tenant_id=user.tenant_id,
-        collection_id=col.id,
-        groups=[(g.groupId, g.role, sharing_repo.to_naive_utc(g.expiresAt)) for g in body.groups],
-    )
-    if not ok:
-        # Même statut/détail que le chemin items (items/routes.py) : ne jamais
-        # révéler l'existence d'un groupe d'un autre tenant. is_public n'est
-        # muté qu'après validation — rien n'a changé à ce stade.
-        raise HTTPException(status_code=404, detail="group not found")
-    col.is_public = body.public
-    write_audit(
-        session,
-        tenant_id=user.tenant_id,
-        actor_id=user.id,
-        actor_kind="user",
-        action="collection.share",
-        object_type="collection",
-        object_id=col.id,
-        payload={
-            "public": body.public,
-            "groups": [g.model_dump(exclude={"name"}) for g in body.groups],
-        },
-    )
+    set_collection_sharing_service(session, user=user, col=col, sharing=body)
     return {
         "public": col.is_public,
         "groups": [{"groupId": g.groupId, "role": g.role} for g in body.groups],

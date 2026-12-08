@@ -7,12 +7,13 @@ permission existantes (list_visible_collections, get_readable_collection,
 import base64
 import json
 import logging
+import re
 from datetime import UTC, datetime
+from typing import Any, Protocol
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import APIRouter, Depends, Query, Request
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
@@ -22,8 +23,13 @@ from app.collections.introspection import TableNotFound, UnsupportedTable, hide_
 from app.collections.repository import list_visible_collections
 from app.collections.routes import get_introspector, get_readable_collection
 from app.collections.sensitive import unmask_for_owner
+from app.configs.geo_limits_dep import get_request_geo_limits
+from app.configs.guest_access import GuestActor, get_share_link_actor
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.features.routes import (
+    GeoJSONResponse,
     _parse_geom_intersects,
     get_features_repo,
     get_masked_for_user,
@@ -33,26 +39,45 @@ from app.roles.guards import has_privilege
 from app.roles.privileges import Privilege
 from app.stac import serializers
 from app.stac.extent import rls_scoped_bbox_4326
+from app.stac.serializers import RASTER_COLLECTION_ID
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/stac", tags=["stac"])
 
 
-class GeoJSONResponse(JSONResponse):
-    """stac-api-validator (REV-098/GAP-04) exige application/geo+json — pas le
-    application/json que FastAPI applique par défaut à un dict — sur toute
-    réponse FeatureCollection/Feature (Features + Item Search conformance
-    classes)."""
+class RasterCatalog(Protocol):
+    """Fourni par app.raster.stac (couche supérieure) via override de dépendance (app.main)."""
 
-    media_type = "application/geo+json"
+    def collection(self, *, base: str) -> dict: ...
+
+    def items(
+        self,
+        session,
+        user,
+        guest,
+        limits,
+        *,
+        base: str,
+        bbox,
+        ids,
+        limit: int,
+        offset: int,
+        window=None,
+    ) -> tuple[list[dict], int]: ...
+
+    def item(self, session, user, guest, limits, *, base: str, item_id: str) -> dict | None: ...
+
+
+def get_raster_catalog() -> RasterCatalog | None:  # overridé par app.main si CORE_RASTER_ENABLED
+    return None
 
 
 MAX_LIMIT = 1000
 DEFAULT_LIMIT = 100
 
 
-def get_bbox_provider():  # overridé en test SQLite (ST_EstimatedExtent absent)
+def get_bbox_provider():  # overridable en test
     return rls_scoped_bbox_4326
 
 
@@ -119,10 +144,12 @@ def landing(
     request: Request,
     user=Depends(get_current_user_optional),
     session: Session = Depends(get_session, scope="function"),
+    raster=Depends(get_raster_catalog),
 ):
     cols = _visible_collections(session, user)
     root = str(request.base_url).rstrip("/")
-    return serializers.catalog(base=_base(request), root=root, collection_ids=[c.id for c in cols])
+    ids = [c.id for c in cols] + ([RASTER_COLLECTION_ID] if raster else [])
+    return serializers.catalog(base=_base(request), root=root, collection_ids=ids)
 
 
 @router.get("/conformance")
@@ -133,20 +160,26 @@ def conformance():
 @router.get("/collections")
 def list_collections(
     request: Request,
-    limit: int = Query(DEFAULT_LIMIT, ge=1),
+    limit: str | None = None,
     offset: int = Query(0, ge=0),
     user=Depends(get_current_user_optional),
     session: Session = Depends(get_session, scope="function"),
     introspect=Depends(get_introspector),
     bbox_provider=Depends(get_bbox_provider),
     rls=Depends(get_rls_scope),
+    raster=Depends(get_raster_catalog),
 ):
-    limit = min(limit, MAX_LIMIT)
-    cols = _visible_collections(session, user)
-    total = len(cols)
-    cols_page = cols[offset : offset + limit]
+    lim = _parse_limit(limit)
+    entries = [c for c in _visible_collections(session, user)]
+    if raster:
+        entries.append(None)  # None = la collection raster, toujours la dernière
+    total = len(entries)
+    cols_page = entries[offset : offset + lim]
     docs = []
     for col in cols_page:
+        if col is None:
+            docs.append(raster.collection(base=_base(request)))
+            continue
         try:
             info = introspect(session, col.table_name)
             with rls(session, col.tenant_id):
@@ -168,7 +201,7 @@ def list_collections(
             {
                 "rel": "next",
                 "type": "application/json",
-                "href": str(request.url.include_query_params(limit=limit, offset=offset + limit)),
+                "href": str(request.url.include_query_params(limit=lim, offset=offset + lim)),
             }
         )
     return {
@@ -186,7 +219,10 @@ def get_collection(
     introspect=Depends(get_introspector),
     bbox_provider=Depends(get_bbox_provider),
     rls=Depends(get_rls_scope),
+    raster=Depends(get_raster_catalog),
 ):
+    if raster is not None and collection_id == RASTER_COLLECTION_ID:
+        return raster.collection(base=_base(request))
     col = get_readable_collection(
         session,
         user,
@@ -205,18 +241,40 @@ def get_collection(
     return _collection_doc(request, col, bbox)
 
 
+def _bbox_2d(parts: list[str]) -> str:
+    """bbox 3D (6 valeurs) ramenée à son emprise 2D : minx,miny,maxx,maxy."""
+    return ",".join(parts if len(parts) != 6 else [parts[0], parts[1], parts[3], parts[4]])
+
+
 def _parse_bbox(raw: str | None):
+    if raw is None:
+        return None
     try:
-        return parse_bbox_floats(raw)
+        return parse_bbox_floats(_bbox_2d(raw.split(",")))
     except ValueError:
-        raise HTTPException(status_code=400, detail="bbox must be minx,miny,maxx,maxy") from None
+        raise ApiError(
+            400, ErrorCode.BBOX_MUST_BE_MINX_MINY_MAXX_MAXY, "bbox must be minx,miny,maxx,maxy"
+        ) from None
+
+
+def _parse_limit(raw: str | int | None) -> int:
+    """STAC API : limit invalide = 400 (jamais le 422 de Pydantic) ; au-delà du plafond, borné."""
+    if raw is None:
+        return DEFAULT_LIMIT
+    try:
+        value = raw if isinstance(raw, int) else int(str(raw), 10)
+    except ValueError:
+        value = 0
+    if value < 1:
+        raise ApiError(400, ErrorCode.BAD_REQUEST, "limit must be a positive integer")
+    return min(value, MAX_LIMIT)
 
 
 @router.get("/collections/{collection_id}/items", response_class=GeoJSONResponse)
 def list_items(
     collection_id: str,
     request: Request,
-    limit: int = Query(DEFAULT_LIMIT, ge=1),
+    limit: str | None = None,
     offset: int = Query(0, ge=0),
     bbox: str | None = None,
     user=Depends(get_current_user_optional),
@@ -225,7 +283,36 @@ def list_items(
     repo=Depends(get_features_repo),
     rls=Depends(get_rls_scope),
     masked=Depends(get_masked_for_user),
+    raster=Depends(get_raster_catalog),
+    guest: GuestActor | None = Depends(get_share_link_actor),
+    limits=Depends(get_request_geo_limits),
 ):
+    if raster is not None and collection_id == RASTER_COLLECTION_ID:
+        lim = _parse_limit(limit)
+        r_items, matched = raster.items(
+            session,
+            user,
+            guest,
+            limits,
+            base=_base(request),
+            bbox=_parse_bbox(bbox),
+            ids=None,
+            limit=lim,
+            offset=offset,
+        )
+        r_links = [
+            {"rel": "self", "type": "application/geo+json", "href": str(request.url)},
+            {"rel": "root", "type": "application/json", "href": f"{_base(request)}/stac"},
+        ]
+        if offset + len(r_items) < matched:
+            r_links.append(
+                {
+                    "rel": "next",
+                    "type": "application/geo+json",
+                    "href": str(request.url.include_query_params(limit=lim, offset=offset + lim)),
+                }
+            )
+        return serializers.item_collection(items=r_items, links=r_links, number_matched=matched)
     col = get_readable_collection(
         session,
         user,
@@ -238,11 +325,11 @@ def list_items(
     info = introspect(session, col.table_name)
     if masked:
         info = hide_sensitive_columns(info, col.sensitive_fields)
-    limit = min(limit, MAX_LIMIT)
+    lim = _parse_limit(limit)
     parsed_bbox = _parse_bbox(bbox)
     with rls(session, col.tenant_id, masked=masked):
         page = repo.select_features(
-            session, info, limit=limit, offset=offset, bbox=parsed_bbox, filters=None
+            session, info, limit=lim, offset=offset, bbox=parsed_bbox, filters=None
         )
     dtv, dte = _item_datetimes(col)
     base = _base(request)
@@ -261,7 +348,7 @@ def list_items(
             {
                 "rel": "next",
                 "type": "application/geo+json",
-                "href": str(request.url.include_query_params(limit=limit, offset=offset + limit)),
+                "href": str(request.url.include_query_params(limit=lim, offset=offset + lim)),
             }
         )
     return serializers.item_collection(items=items, links=links, number_matched=page.number_matched)
@@ -278,7 +365,15 @@ def get_item(
     repo=Depends(get_features_repo),
     rls=Depends(get_rls_scope),
     masked=Depends(get_masked_for_user),
+    raster=Depends(get_raster_catalog),
+    guest: GuestActor | None = Depends(get_share_link_actor),
+    limits=Depends(get_request_geo_limits),
 ):
+    if raster is not None and collection_id == RASTER_COLLECTION_ID:
+        doc = raster.item(session, user, guest, limits, base=_base(request), item_id=feature_id)
+        if doc is None:
+            raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
+        return doc
     col = get_readable_collection(
         session,
         user,
@@ -294,7 +389,7 @@ def get_item(
     with rls(session, col.tenant_id, masked=masked):
         feature = repo.get_feature(session, info, fid=feature_id)
     if feature is None:
-        raise HTTPException(status_code=404, detail="item not found")
+        raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
     return serializers.item(
         base=_base(request),
         collection_id=col.id,
@@ -307,12 +402,12 @@ def get_item(
 class SearchBody(BaseModel):
     model_config = ConfigDict(extra="forbid")  # AUD-140 : champ inconnu = 422, pas ignoré
 
-    bbox: list[float] | None = None
+    bbox: list[Any] | None = None  # validé par _parse_bbox (400, pas le 422 Pydantic)
     intersects: dict | None = None
     datetime: str | None = None
     collections: list[str] | None = None
     ids: list[str] | None = None
-    limit: int = Field(DEFAULT_LIMIT, ge=1)
+    limit: Any = None  # validé par _parse_limit (400)
     token: str | None = None
 
 
@@ -321,9 +416,13 @@ _SEARCH_PARAMS = {"bbox", "intersects", "datetime", "collections", "ids", "limit
 
 def _check_search(bbox, intersects, ids) -> None:
     if bbox is not None and intersects is not None:
-        raise HTTPException(status_code=400, detail="bbox and intersects are mutually exclusive")
+        raise ApiError(
+            400,
+            ErrorCode.BBOX_AND_INTERSECTS_ARE_MUTUALLY_EXCLUSIVE,
+            "bbox and intersects are mutually exclusive",
+        )
     if ids is not None and len(ids) > MAX_LIMIT:
-        raise HTTPException(status_code=400, detail=f"at most {MAX_LIMIT} ids")
+        raise ApiError(400, ErrorCode.AT_MOST_IDS, f"at most {MAX_LIMIT} ids")
 
 
 def _encode_token(collection_id: str, offset: int) -> str:
@@ -338,31 +437,46 @@ def _decode_token(token: str | None):
         d = json.loads(base64.urlsafe_b64decode(token.encode()))
         return str(d["c"]), int(d["o"])
     except Exception:
-        raise HTTPException(status_code=400, detail="invalid pagination token") from None
+        raise ApiError(
+            400, ErrorCode.INVALID_PAGINATION_TOKEN, "invalid pagination token"
+        ) from None
+
+
+# RFC 3339 §5.6 (date-time) : fuseau obligatoire, `T`/`Z` insensibles à la casse.
+_RFC3339 = re.compile(r"^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})$")
+
+
+def _bad_datetime() -> ApiError:
+    return ApiError(
+        400,
+        ErrorCode.DATETIME_MUST_BE_AN_RFC_3339_INSTANT_OR_INTERVAL,
+        "datetime must be an RFC 3339 instant or interval",
+    )
 
 
 def _parse_dt(value: str):
+    if not _RFC3339.match(value):
+        raise _bad_datetime()
     try:
-        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return datetime.fromisoformat(value.upper().replace("Z", "+00:00"))
     except ValueError:
-        raise HTTPException(
-            status_code=400, detail="datetime must be an RFC 3339 instant or interval"
-        ) from None
-    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+        raise _bad_datetime() from None
 
 
 def _parse_datetime_param(datetime_param: str | None):
-    """-> (start, end) ; None = borne ouverte. Lève 400 si invalide."""
+    """-> (start, end) ; None = borne ouverte. 400 si invalide, si les deux bornes sont
+    ouvertes, ou si début > fin."""
     if not datetime_param:
         return None
-    if "/" in datetime_param:
-        start_s, end_s = datetime_param.split("/", 1)
-        return (
-            None if start_s in ("", "..") else _parse_dt(start_s),
-            None if end_s in ("", "..") else _parse_dt(end_s),
-        )
-    instant = _parse_dt(datetime_param)
-    return instant, instant
+    if "/" not in datetime_param:
+        instant = _parse_dt(datetime_param)
+        return instant, instant
+    start_s, end_s = datetime_param.split("/", 1)
+    start = None if start_s in ("", "..") else _parse_dt(start_s)
+    end = None if end_s in ("", "..") else _parse_dt(end_s)
+    if (start is None and end is None) or (start and end and start > end):
+        raise _bad_datetime()
+    return start, end
 
 
 def _collection_in_datetime(col, window) -> bool:
@@ -399,8 +513,10 @@ def _run_search(
     repo,
     rls,
     masked,
+    raster=None,
+    guest=None,
+    limits=None,
 ):
-    limit = min(limit, MAX_LIMIT)
     cols = _visible_collections(session, user)
     if collections:
         wanted = set(collections)
@@ -414,14 +530,42 @@ def _run_search(
     base = _base(request)
     results, next_token = [], None
 
-    for col in cols:
+    sources = list(cols)
+    # intersects : rasters exclus (ADR 0032) ; la collection raster est la dernière source.
+    if (
+        raster is not None
+        and intersects is None
+        and (not collections or RASTER_COLLECTION_ID in collections)
+    ):
+        sources.append(None)
+    for col in sources:
+        cid = RASTER_COLLECTION_ID if col is None else col.id
         if not started:
-            if col.id != start_c:
+            if cid != start_c:
                 continue
             started = True
             offset = start_o
         else:
             offset = 0
+        if col is None:
+            page_items, matched = raster.items(
+                session,
+                user,
+                guest,
+                limits,
+                base=base,
+                bbox=bbox,
+                ids=ids,
+                limit=limit - len(results),
+                offset=offset,
+                window=window,
+            )
+            results.extend(page_items)
+            consumed = offset + len(page_items)
+            if len(results) >= limit and consumed < matched:
+                next_token = _encode_token(cid, consumed)
+                break
+            continue
         try:
             info = introspect(session, col.table_name)
         except (TableNotFound, UnsupportedTable) as exc:
@@ -486,7 +630,7 @@ def search_get(
     collections: str | None = None,
     ids: str | None = None,
     intersects: str | None = None,
-    limit: int = Query(DEFAULT_LIMIT, ge=1),
+    limit: str | None = None,
     token: str | None = None,
     user=Depends(get_current_user_optional),
     session: Session = Depends(get_session, scope="function"),
@@ -494,11 +638,16 @@ def search_get(
     repo=Depends(get_features_repo),
     rls=Depends(get_rls_scope),
     masked=Depends(get_masked_for_user),
+    raster=Depends(get_raster_catalog),
+    guest: GuestActor | None = Depends(get_share_link_actor),
+    limits=Depends(get_request_geo_limits),
 ):
     unknown = set(request.query_params) - _SEARCH_PARAMS
     if unknown:
-        raise HTTPException(
-            status_code=400, detail=f"unsupported parameter(s): {', '.join(sorted(unknown))}"
+        raise ApiError(
+            400,
+            ErrorCode.UNSUPPORTED_PARAMETER_S,
+            f"unsupported parameter(s): {', '.join(sorted(unknown))}",
         )
     parsed_intersects = _parse_geom_intersects(intersects)
     id_list = ids.split(",") if ids else None
@@ -512,12 +661,15 @@ def search_get(
         datetime_param=datetime,
         collections=collections.split(",") if collections else None,
         ids=id_list,
-        limit=limit,
+        limit=_parse_limit(limit),
         token=token,
         introspect=introspect,
         repo=repo,
         rls=rls,
         masked=masked,
+        raster=raster,
+        guest=guest,
+        limits=limits,
     )
 
 
@@ -532,9 +684,14 @@ def search_post(
     repo=Depends(get_features_repo),
     rls=Depends(get_rls_scope),
     masked=Depends(get_masked_for_user),
+    raster=Depends(get_raster_catalog),
+    guest: GuestActor | None = Depends(get_share_link_actor),
+    limits=Depends(get_request_geo_limits),
 ):
-    if body.bbox is not None and len(body.bbox) != 4:
-        raise HTTPException(status_code=400, detail="bbox must be minx,miny,maxx,maxy")
+    if body.bbox is not None and len(body.bbox) not in (4, 6):
+        raise ApiError(
+            400, ErrorCode.BBOX_MUST_BE_MINX_MINY_MAXX_MAXY, "bbox must be minx,miny,maxx,maxy"
+        )
     # même validation GeoJSON que la forme GET (évite une erreur PostGIS en 500)
     parsed_intersects = (
         _parse_geom_intersects(json.dumps(body.intersects)) if body.intersects is not None else None
@@ -544,15 +701,18 @@ def search_post(
         request,
         session,
         user,
-        bbox=tuple(body.bbox) if body.bbox else None,
+        bbox=_parse_bbox(",".join(str(v) for v in body.bbox)) if body.bbox else None,
         intersects=parsed_intersects,
         datetime_param=body.datetime,
         collections=body.collections,
         ids=body.ids,
-        limit=body.limit,
+        limit=_parse_limit(body.limit),
         token=body.token,
         introspect=introspect,
         repo=repo,
         rls=rls,
         masked=masked,
+        raster=raster,
+        guest=guest,
+        limits=limits,
     )

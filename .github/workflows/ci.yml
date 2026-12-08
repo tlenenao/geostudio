@@ -13,6 +13,7 @@ concurrency:
 
 jobs:
   migrations:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -47,6 +48,7 @@ jobs:
   # puis dépassait les 75 min (49-68 min mesurés, annulée à 1h15 le
   # 2026-10-13). Chaque shard a sa propre base postgis.
   core-tests:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -58,6 +60,8 @@ jobs:
         working-directory: core
     env:
       CORE_TEST_DATABASE_URL: postgresql+psycopg://gis:gis@localhost:5432/gis_test
+      # CORE-24 : pg_dump de la même version majeure que le serveur (test_baseline_schema.py).
+      PG_DUMP: docker exec -i ci-postgres pg_dump
       # P27.01 : base réelle obligatoire en CI — sans elle les tests postgis
       # échouent au lieu de skipper en vert (core/tests/conftest.py).
       CORE_REQUIRE_DB: "1"
@@ -102,13 +106,18 @@ jobs:
   # Test MinIO réel (CORS, bucket, URL présignées) : l'image est construite depuis les sources
   # AGPL (deploy/minio), le skip est interdit (CORE_REQUIRE_S3).
   core-s3-real:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 30
     defaults:
       run:
         working-directory: core
     env:
       CORE_REQUIRE_S3: "1"
+      CORE_REQUIRE_REAL_SERVICES: "1"
+      CORE_TEST_DATABASE_URL: postgresql+psycopg://gis:gis@localhost:5432/gis_test
       CORE_TEST_S3_ENDPOINT: http://localhost:9000
       CORE_TEST_S3_KEY: ci-minio-user
       CORE_TEST_S3_SECRET: ci-minio-password
@@ -118,6 +127,17 @@ jobs:
         with:
           dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
           dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build postgis+pgvector image
+        run: docker build -t geostudio-postgis-ci:latest ../deploy/postgis
+      - name: Start Postgres
+        run: |
+          docker run -d --name ci-postgres \
+            -e POSTGRES_USER=gis -e POSTGRES_PASSWORD=gis -e POSTGRES_DB=gis_test \
+            -p 5432:5432 geostudio-postgis-ci:latest
+          for _ in $(seq 1 30); do
+            docker exec ci-postgres pg_isready -U gis && break
+            sleep 2
+          done
       - name: Build MinIO
         run: docker build -t geostudio-minio-ci:latest ../deploy/minio
       - name: Start MinIO
@@ -131,7 +151,7 @@ jobs:
           done
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - run: uv sync
-      - run: uv run pytest --no-cov tests/test_s3_public_storage.py
+      - run: uv run pytest --no-cov tests/test_s3_public_storage.py tests/realservice/test_real_blob.py
 
   # Job d'agrégation : garde le nom `core` (check requis par la protection de
   # branche, runbook 2026-10-10-release-v0.1.1) et porte les portes qui ne
@@ -140,7 +160,7 @@ jobs:
   # (`api-types-drift`, `feature-health`) ne sont plus sautés en silence.
   core:
     needs: [core-tests, core-s3-real]
-    if: always()
+    if: ${{ always() && !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -159,7 +179,7 @@ jobs:
       - run: uv sync
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run mypy --strict app/auth app/secrets app/analytics app/copilot app/admin_tools app/roles app/net_pin.py app/ratelimit app/sql_ident.py app/bbox.py app/errors.py app/filter_values.py app/cell_safety.py app/job_timeouts.py app/ogc_crs.py app/egress_guard.py app/job_errors.py app/jobs/engine.py app/jobs/after_commit.py
+      - run: uv run mypy --strict app/auth app/secrets app/analytics app/copilot app/admin_tools app/roles app/net_pin.py app/ratelimit app/sql_ident.py app/bbox.py app/errors.py app/filter_values.py app/cell_safety.py app/job_timeouts.py app/ogc_crs.py app/egress_guard.py app/job_errors.py app/jobs/engine.py app/jobs/after_commit.py app/jobs/enqueue.py app/settings.py app/error_codes.py app/clock.py app/items app/sharing
       # P27.09 : retention.py (rotation des sauvegardes) vit hors de
       # `testpaths = ["tests"]` — sans cette ligne, aucun job ne le garde.
       - run: uv run pytest --no-cov ../deploy/backup/test_retention.py
@@ -180,43 +200,23 @@ jobs:
         run: (uv run mypy app/ || true) | uv run python scripts/mypy_ratchet.py .mypy-baseline.json
       - run: uv run lint-imports
 
-  # A20 (feuille de route §8) promet une conformité STAC « vérifiée par
-  # stac-api-validator en CI » — jamais mis en place jusqu'ici (SP-12a avait
-  # tranché pour un smoke non bloquant faute de temps, REV-098/GAP-04).
-  # Démarre un vrai process `core` (mock auth, sans Traefik/Keycloak/MinIO —
-  # aucun des trois n'est nécessaire pour le seul chemin de lecture STAC) et
-  # l'interroge avec l'outil réel plutôt qu'un smoke test maison.
-  #
-  # Conformité vérifiée pour de vrai (uvx --from stac-api-validator, version
-  # verrouillée par ../uv.lock — piège CLAUDE.md n°3 : la syntaxe CLI a été
-  # relue depuis le --help réel de l'outil, jamais supposée) :
-  #   - core/collections/features : bloquant, premier passage propre après
-  #     2 correctifs légers (2026-09-06) — landing page sans lien
-  #     service-desc/service-doc (ajoutés, app/stac/serializers.py) et les 4
-  #     endpoints GeoJSON répondaient en application/json au lieu
-  #     d'application/geo+json (GeoJSONResponse dédiée, app/stac/routes.py).
-  #   - item-search : NON bloquant (continue-on-error) — le premier passage
-  #     réel a trouvé ~25 erreurs de conformité réelles et non triviales,
-  #     pas des faux positifs : validation RFC 3339 de `datetime` bien plus
-  #     laxiste que le spec STAC (accepte des formats invalides, renvoie 500
-  #     au lieu de 400 sur plusieurs entrées malformées), `bbox` n'est pas
-  #     validé (lat1>lat2 accepté), `limit` négatif renvoie 422 (Pydantic)
-  #     au lieu de 400, bbox+intersects combinés ensemble sans rejet. Fermer
-  #     ça est un chantier à part entière (réécriture de _parse_dt/
-  #     _collection_in_datetime/_parse_bbox dans app/stac/routes.py) — hors
-  #     périmètre de ce câblage CI. Le job reste vert (erreurs visibles dans
-  #     les logs, jamais bloquantes) jusqu'à ce chantier ; à repasser en
-  #     bloquant une fois fermé.
-  stac-conformance:
+  # GEO-01 / ADR 0032 : conformité vérifiée par les outils officiels (TeamEngine en conteneurs
+  # épinglés par digest, stac-api-validator, SHACL DCAT-AP, XSD ISO 19139) contre un vrai process
+  # `core` (auth mock, OWS/WMS allumés, sans Traefik/Keycloak/MinIO). Toute classe annoncée par
+  # app/features/conformance.py doit être couverte ici (tests/test_conformance_registry.py).
+  ogc-conformance:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: core
     env:
-      DATABASE_URL: postgresql+psycopg://gis:gis@localhost:5432/gis_stac
+      DATABASE_URL: postgresql+psycopg://gis:gis@localhost:5432/gis_conf
       CORE_AUTH_MODE: mock
       CORE_ENV: development
+      CORE_OWS_ENABLED: "true"
+      CORE_OWS_WMS_ENABLED: "true"
       CORE_SECRETS_MASTER_KEY: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -229,7 +229,7 @@ jobs:
       - name: Start Postgres
         run: |
           docker run -d --name ci-postgres \
-            -e POSTGRES_USER=gis -e POSTGRES_PASSWORD=gis -e POSTGRES_DB=gis_stac \
+            -e POSTGRES_USER=gis -e POSTGRES_PASSWORD=gis -e POSTGRES_DB=gis_conf \
             -p 5432:5432 geostudio-postgis-ci:latest
           for _ in $(seq 1 30); do
             docker exec ci-postgres pg_isready -U gis && break
@@ -238,48 +238,34 @@ jobs:
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - run: uv sync
       - run: uv run alembic upgrade head
-      - name: Créer une table physique et une collection STAC de démonstration
-        run: |
-          docker exec ci-postgres psql -U gis -d gis_stac -c "
-            CREATE TABLE stac_ci_demo (id serial PRIMARY KEY, name text, geom geometry(Point, 4326));
-            INSERT INTO stac_ci_demo (name, geom) VALUES
-              ('a', ST_SetSRID(ST_MakePoint(1.0, 44.0), 4326)),
-              ('b', ST_SetSRID(ST_MakePoint(2.0, 45.0), 4326)),
-              ('c', ST_SetSRID(ST_MakePoint(3.0, 46.0), 4326));
-          "
       - name: Démarrer core en arrière-plan (mode mock — pas de Keycloak/Traefik/MinIO)
         run: |
           nohup uv run uvicorn app.main:app --host 0.0.0.0 --port 8200 \
-            > core-stac.log 2>&1 &
+            > core-conformance.log 2>&1 &
           for _ in $(seq 1 30); do
             curl -sf http://localhost:8200/health > /dev/null && break
             sleep 2
           done
           curl -sf http://localhost:8200/health
-      - name: Enregistrer la collection publique via l'API (mode mock = admin)
-        run: |
-          curl -sf -X POST http://localhost:8200/v1/collections \
-            -H "Authorization: Bearer ci-stac-validator" \
-            -H "Content-Type: application/json" \
-            -d '{"tableName":"stac_ci_demo","isPublic":true}'
-      - name: stac-api-validator — core/collections/features (bloquant)
-        run: |
-          uvx --from stac-api-validator stac-api-validator \
-            --root-url http://localhost:8200/v1/stac \
-            --conformance core --conformance collections --conformance features \
-            --collection stac_ci_demo
-      - name: stac-api-validator — item-search (non bloquant, cf. commentaire du job)
-        continue-on-error: true
-        run: |
-          uvx --from stac-api-validator stac-api-validator \
-            --root-url http://localhost:8200/v1/stac \
-            --conformance item-search \
-            --collection stac_ci_demo
+      - name: Conformité (stac-api-validator, SHACL, XSD, TeamEngine)
+        working-directory: .
+        env:
+          PG_CONTAINER: ci-postgres
+          PG_DB: gis_conf
+        run: scripts/ci/ogc-conformance.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: conformance-results
+          path: .conformance-results/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Logs de core en cas d'échec
         if: failure()
-        run: cat core-stac.log
+        run: cat core-conformance.log
 
   core-deps-audit:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -289,29 +275,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - run: uv sync
-      # PYSEC-2026-4114 (oauthlib, timing PKCE) : ne touche que la grant
-      # serveur `AuthorizationCode`, jamais utilisée ici (oauthlib n'entre que
-      # comme client via databricks-sql-connector, qui épingle <4). À retirer
-      # dès que databricks-sql-connector accepte oauthlib>=4.
-      # filelock <4.2.1 — CVE-2026-112940 et -112913 (`ReadWriteLock` SQLite, ce dernier Windows
-      # seulement), CVE-2026-112907 (verrous « soft », Windows seulement) : ni le cœur ni
-      # snowflake-connector-python n'appellent `ReadWriteLock`, et nos conteneurs sont Linux ; le
-      # correctif exige filelock 4.x, que snowflake-connector-python 4.x plafonne (`<4`). À retirer
-      # avec la montée vers snowflake-sqlalchemy 2 / connector 5 (connecteur non rejouable sans compte).
-      # 2026-10-31 : 10 avis filelock de plus (mêmes classes : verrous « soft »/`ReadWriteLock`/`mode`
-      # Windows, tous exploitables par un utilisateur LOCAL ayant l'écriture sur le répertoire de
-      # verrou ; filelock n'est tiré que par snowflake-connector-python, pour ses caches locaux dans un
-      # conteneur mono-utilisateur) et CVE-2026-49272 (oauthlib : endpoint de jeton SERVEUR
-      # `device_code`, oauthlib n'est ici que client via databricks). Mêmes plafonds `<4` que ci-dessus.
-      - run: >-
-          uv run pip-audit --strict --ignore-vuln PYSEC-2026-4114
-          --ignore-vuln CVE-2026-112940 --ignore-vuln CVE-2026-112913 --ignore-vuln CVE-2026-112907
-          --ignore-vuln CVE-2026-112938 --ignore-vuln CVE-2026-112936 --ignore-vuln CVE-2026-112910 --ignore-vuln CVE-2026-112909 --ignore-vuln CVE-2026-112911 --ignore-vuln CVE-2026-112939 --ignore-vuln CVE-2026-112915 --ignore-vuln CVE-2026-112935 --ignore-vuln CVE-2026-112912 --ignore-vuln CVE-2026-112908
-          --ignore-vuln CVE-2026-49272
+      - run: uv run pip-audit --strict
       # AUD-111 : GPL/AGPL refusées, LGPL seulement si déclarée dans license-exceptions.json.
       - run: uv run python scripts/check_licenses.py license-exceptions.json
 
   api-types-drift:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: core
@@ -332,9 +301,42 @@ jobs:
         working-directory: shell
       - run: npm run gen:api-types
         working-directory: shell
-      - run: git diff --exit-code -- shell/src/api/generated/core-schema.d.ts
+      # CORE-02 : le contrat committé est celui de l'export (tous flags allumés), types TS compris.
+      - run: git diff --exit-code -- core/openapi.json shell/src/api/generated/core-schema.d.ts
+      - name: références générées fraîches (QDC-15)
+        run: uv run python scripts/gen_reference_docs.py --check
+        working-directory: core
+        env:
+          PYTHONPATH: .
+          CORE_SECRETS_MASTER_KEY: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+
+
+  # GEO-03 / CORE-16 (ADR 0030) : aucune rupture du contrat REST sans ligne assumée.
+  api-breaking:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: api-types-drift
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0 # tags nécessaires à `git describe`
+      - name: Installer oasdiff (version et empreinte épinglées)
+        env:
+          OASDIFF_VERSION: "1.42.0"
+          OASDIFF_SHA256: "38e86350eac8a1cb6e0dfe2e87b0fee04ebb44f552e2db693ce7284cbaed9462"
+        run: |
+          curl -fsSL -o /tmp/oasdiff.tgz \
+            "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          echo "${OASDIFF_SHA256}  /tmp/oasdiff.tgz" | sha256sum -c -
+          tar -xzf /tmp/oasdiff.tgz -C /tmp oasdiff
+          sudo install /tmp/oasdiff /usr/local/bin/oasdiff
+      - run: scripts/check_api_breaking.sh
 
   shell:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
@@ -348,6 +350,11 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run format:check
+      - run: node --test scripts/check-e2e-quarantine.test.mjs scripts/check-e2e-waits.test.mjs scripts/check-nightly-journeys.test.mjs scripts/check-bundle-size.test.mjs scripts/check-dto-parity.test.mjs scripts/check-persona-gates.test.mjs
+      - run: npx vitest run --config scripts/vitest.scripts.config.mjs
+      - run: node --test ../sdk/build.test.mjs
+      - run: npm pack --dry-run
+        working-directory: sdk
       - run: npm run test -- --coverage
       - run: node scripts/check-coverage.mjs coverage/coverage-summary.json .coverage-threshold
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -358,9 +365,10 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
       - run: npm run build
-      - run: node scripts/check-bundle-size.mjs dist/.vite/manifest.json .bundle-size-threshold
+      - run: node scripts/check-bundle-size.mjs dist/.vite/manifest.json .bundle-size-threshold .bundle-chunk-budgets.json
 
   shell-e2e-oidc:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -375,6 +383,11 @@ jobs:
         run: |
           cat > .env <<EOF
           PG_PASSWORD=ci-postgres-password
+          PG_APP_PASSWORD=ciapppassword
+          PG_MIGRATOR_PASSWORD=cimigratorpassword
+          PG_CDC_PASSWORD=cicdcpassword
+          PG_MONITOR_PASSWORD=cimonitorpassword
+          KC_DB_PASSWORD=cikeycloakdbpassword
           MINIO_USER=ci-minio-user
           MINIO_PASSWORD=ci-minio-password
           KC_PASSWORD=ci-keycloak-password
@@ -386,6 +399,9 @@ jobs:
           VITE_AUTH_MODE=oidc
           CORE_LLM_PROVIDER=fake
           S3_PUBLIC_ENDPOINT_URL=http://localhost:9000
+          CORE_DEFAULT_ROLE=creator
+          GEOSTUDIO_VERSION=dev
+          COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml
           EOF
           docker compose build core shell
           docker compose up -d postgis keycloak core shell
@@ -395,6 +411,18 @@ jobs:
             curl -sf http://localhost:8300/ > /dev/null && break
             sleep 5
           done
+      # Le shell fait la découverte OIDC au chargement sans réessayer : Keycloak (~45 s au
+      # démarrage) doit servir le realm avant le premier test, sinon redirection jamais faite.
+      - name: Wait for Keycloak realm to be served
+        run: |
+          for _ in $(seq 1 60); do
+            curl -sf http://localhost:8180/realms/geostudio/.well-known/openid-configuration \
+              > /dev/null && exit 0
+            sleep 2
+          done
+          echo "Keycloak n'a pas servi le realm geostudio en 120 s" >&2
+          docker compose logs --tail=100 keycloak
+          exit 1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -417,8 +445,11 @@ jobs:
   # l'API et export d'app contre les vrais conteneurs (auth mock : l'OIDC est
   # couvert par shell-e2e-oidc).
   stack-smoke:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/docker-mirror
@@ -429,6 +460,11 @@ jobs:
         run: |
           cat > .env <<EOF
           PG_PASSWORD=ci-postgres-password
+          PG_APP_PASSWORD=ciapppassword
+          PG_MIGRATOR_PASSWORD=cimigratorpassword
+          PG_CDC_PASSWORD=cicdcpassword
+          PG_MONITOR_PASSWORD=cimonitorpassword
+          KC_DB_PASSWORD=cikeycloakdbpassword
           MINIO_USER=ci-minio-user
           MINIO_PASSWORD=ci-minio-password
           KC_PASSWORD=ci-keycloak-password
@@ -441,20 +477,26 @@ jobs:
           CORE_EXPORT_TOKEN_SECRET=ci-export-token-secret-0123456789abcdef
           S3_PUBLIC_ENDPOINT_URL=http://localhost:9000
           CORE_LLM_PROVIDER=
+          GEOSTUDIO_VERSION=dev
+          COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml
           EOF
-      - name: Build et démarrage (core, worker, cdc-worker, shell, MinIO, PostGIS)
+      - name: Build et démarrage (core, worker, etl-worker, cdc-worker, shell, MinIO, PostGIS)
         run: |
-          docker compose build core worker cdc-worker shell
-          docker compose up -d core worker cdc-worker shell
+          docker compose build core worker etl-worker cdc-worker shell
+          docker compose up -d core worker etl-worker cdc-worker shell
       - name: Runtime d'export d'app (one-shot, profil appexport)
         run: docker compose --profile appexport run --rm appexport-runtime-builder
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - name: Fumée de bout en bout
         run: scripts/ci/stack-smoke.sh
+      - name: DAST de l'API (schemathesis, SEC-12)
+        run: scripts/ci/dast.sh
       - name: Journaux des services en cas d'échec
         if: failure()
-        run: docker compose ps -a && docker compose logs --tail=200 core worker cdc-worker shell minio
+        run: docker compose ps -a && docker compose logs --tail=200 core worker etl-worker cdc-worker shell minio
 
   shell-deps-audit:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -472,6 +514,7 @@ jobs:
       - run: node --test scripts/check-licenses.test.mjs
 
   feature-health:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [core, shell]
@@ -560,7 +603,26 @@ jobs:
       - name: commitlint (plage de commits de la PR)
         run: npx --prefix shell commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }}
 
+  # Feuille de route 1.0 § 3 : pendant le gel (.github/release-freeze.json présent),
+  # correctifs seulement, aucune migration, 0 rupture contre la 1.0-rc. Sans le fichier : no-op.
+  # Plancher calculé depuis la tête jugée (check_freeze.floor) : la lignée dev depuis le gel est
+  # jugée à l'identique sur push dev, push main (1re promotion comprise) et PR dev -> main (pas de
+  # reprise du verdict push : un feat suivi d'un fix ne s'absout pas). Sur PR, la tête jugée est
+  # le sha de la branche, pas la ref de fusion éphémère. release.yml rejuge la plage au tag majeur.
+  release-freeze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Gel de release (correctifs seulement)
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/release/check_freeze.py "${PR_HEAD_SHA:-HEAD}"
+
   claude-md-size:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     # Miroir CI du hook local `claude-md-size` (.pre-commit-config.yaml) —
     # garde-fou posé le 2026-09-17 après une dérive vécue pendant ~35 SP
     # (CLAUDE.md gonflé à 2324 lignes malgré une règle déjà écrite en prose).
@@ -569,4 +631,34 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - run: python3 scripts/check_claude_md_size.py CLAUDE.md .claude-md-size-threshold
+      - run: python3 scripts/check_claude_md_size.py CLAUDE.md .claude-md-size-threshold --entries docs/superpowers/livre.md
+      - run: python3 scripts/check_versions.py
+
+  # REV-400 : la PR dev → main ne rejoue pas la CI ; elle reprend le verdict du run `push` du
+  # même SHA sur dev (ce run existe : push sur dev conservé). Les checks requis de main doivent
+  # inclure ce job (réglage GitHub, cf. backlog REV-400). Run push absent (PR d'un fork nommée
+  # `dev`, SHA jamais poussé sur dev) ou en cours : on attend, borné ; échoué/annulé : échec.
+  dev-push-verdict:
+    if: github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      actions: read
+    steps:
+      - name: Verdict du run push de dev pour ce SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          for _ in $(seq 1 85); do
+            line="$(gh run list --workflow ci.yml --commit "$SHA" --event push --limit 1 --json status,conclusion,url \
+              --jq '.[0] | "\(.status) \(.conclusion) \(.url)"')" || line="error (gh run list en échec, nouvel essai)"
+            echo "$line"
+            case "$line" in
+              "completed success "*) exit 0 ;;
+              completed*) echo "::error::run push de dev en échec : ${line##* }"; exit 1 ;;
+            esac
+            sleep 60
+          done
+          echo "::error::aucun run push terminé pour ${SHA}"; exit 1

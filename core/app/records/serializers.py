@@ -2,18 +2,12 @@
 """OGC API Records Part 1 (OGC 20-004r1) : un item du catalogue = un record GeoJSON."""
 
 from app.catalog.metadata import resolve_license
+from app.features.conformance import announced
 from app.items.schemas import ItemRead
 
 SPEC = "http://www.opengis.net/spec/ogcapi-records-1/1.0/conf"
 RECORD_CORE = f"{SPEC}/record-core"
-CONFORMANCE = [
-    RECORD_CORE,
-    f"{SPEC}/record-collection",
-    f"{SPEC}/records-api",  # libellé de l'annexe A.3 (le texte §8 écrit « record-api »)
-    f"{SPEC}/json",
-    "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/core",
-    "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/geojson",
-]
+CONFORMANCE = announced("records")
 CATALOG_ID = "catalog"
 
 

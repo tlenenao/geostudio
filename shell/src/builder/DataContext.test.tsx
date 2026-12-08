@@ -511,3 +511,63 @@ test("REV-104 : la plage temporelle du contexte atteint l'URL de couche (feature
     ),
   );
 });
+
+test("SHELL-04 : un filtre garde les lignes affichées pendant le rechargement (pas de spinner)", async () => {
+  let release: (v: unknown) => void = () => {};
+  const queryDataSource = vi
+    .fn()
+    .mockResolvedValueOnce([{ id: 1, properties: {} }])
+    .mockImplementationOnce(() => new Promise((r) => (release = r)));
+  const client = {
+    queryDataSource,
+    featuresUrl: vi.fn().mockReturnValue("https://fs/parcs/items.json"),
+  } as unknown as ItemClient;
+  function Filter() {
+    const setFilter = useSetFilter();
+    return <button onClick={() => setFilter("ds1", { q: "x" })}>filtrer</button>;
+  }
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={qc}>
+      <ItemClientProvider client={client}>
+        <DataProvider sources={sources}>
+          <Probe />
+          <Filter />
+        </DataProvider>
+      </ItemClientProvider>
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(screen.getByText(/records:1/)).toBeInTheDocument());
+  await userEvent.click(screen.getByText("filtrer"));
+  await waitFor(() => expect(queryDataSource).toHaveBeenCalledTimes(2));
+  expect(screen.queryByText("loading")).toBeNull();
+  expect(screen.getByText(/records:1/)).toBeInTheDocument();
+  release([]);
+});
+
+test("deux sources de même id sur des couches différentes ne partagent pas le cache", async () => {
+  const queryDataSource = vi.fn((s: DataSource) =>
+    s.layer === "parcs"
+      ? Promise.resolve([{ id: 1, properties: {} }])
+      : new Promise<never>(() => {}),
+  );
+  const client = {
+    queryDataSource,
+    featuresUrl: vi.fn().mockReturnValue("u"),
+  } as unknown as ItemClient;
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const app = (layer: string) => (
+    <QueryClientProvider client={qc}>
+      <ItemClientProvider client={client}>
+        <DataProvider sources={[{ ...sources[0], layer }]}>
+          <Probe />
+        </DataProvider>
+      </ItemClientProvider>
+    </QueryClientProvider>
+  );
+  const { unmount } = render(app("parcs"));
+  await waitFor(() => expect(screen.getByText(/records:1/)).toBeInTheDocument());
+  unmount();
+  render(app("routes"));
+  expect(screen.getByText("loading")).toBeInTheDocument();
+});

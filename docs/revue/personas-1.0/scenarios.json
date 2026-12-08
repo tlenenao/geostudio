@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "base": "docs/revue/audit-2026-10-16/parcours/*.md (moyenne 5,2/10)",
+  "personas": [
+    {
+      "id": "admin-systeme", "titre": "Administrateur système", "compte": "administrateur créé par install.sh", "appareil": "poste de travail",
+      "steps": [
+        {"id": "adm-1", "titre": "Installation sur machine vierge", "attendu": "install.sh (entrée ACME ou reverse-proxy existant) sur images publiées ; instance joignable en HTTPS en moins de 15 min, sans commande hors installeur", "preuve": ".github/workflows/cold-install.yml"},
+        {"id": "adm-2", "titre": "Première connexion administrateur", "attendu": "connexion OIDC avec OTP, realm durci, aucun compte de démonstration", "preuve": "shell/e2e-oidc/"},
+        {"id": "adm-3", "titre": "État de l'instance et utilisation", "attendu": "version affichée = tag, état PostgreSQL/S3/CDC/jobs, jauges d'utilisation"},
+        {"id": "adm-4", "titre": "Sauvegarde active par défaut", "attendu": "dernière archive chiffrée visible, échec notifié au webhook configuré", "preuve": ".github/workflows/restore-drill.yml"},
+        {"id": "adm-5", "titre": "Restauration", "attendu": "restore.sh sur une instance jetable puis reconnexion OIDC, sans étape non documentée"},
+        {"id": "adm-6", "titre": "Montée de version", "attendu": "scripts/upgrade.sh N-1 → N en suivant le guide, données intactes, version affichée à jour", "preuve": ".github/workflows/upgrade-test.yml"},
+        {"id": "adm-7", "titre": "Quotas et plafonds", "attendu": "plafonds modifiés depuis l'UI, valeur invalide refusée proprement"},
+        {"id": "adm-8", "titre": "Rotation de la clé maître des secrets", "attendu": "guide suivi à la lettre, pipelines à secret fonctionnels ensuite"},
+        {"id": "adm-9", "titre": "Désactiver un compte", "attendu": "clés, liens et planifications du compte révoqués en moins d'une minute", "preuve": "core/tests/test_account_disable.py"}
+      ]
+    },
+    {
+      "id": "analyste-sig", "titre": "Analyste SIG", "compte": "Créateur", "appareil": "poste de travail",
+      "steps": [
+        {"id": "ana-1", "titre": "Connexion", "attendu": "OIDC, retour sur l'Accueil"},
+        {"id": "ana-2", "titre": "Import d'un GeoPackage de 50 000 entités", "attendu": "depuis l'espace Données, progression visible, erreurs lisibles, carte prête"},
+        {"id": "ana-3", "titre": "Symbologie", "attendu": "symbologie catégorielle ou classée, persistée au rechargement"},
+        {"id": "ana-4", "titre": "Popups", "attendu": "titre et champs choisis, persistés"},
+        {"id": "ana-5", "titre": "Publication", "attendu": "carte publiée lisible par un visiteur anonyme"},
+        {"id": "ana-6", "titre": "Partage à un groupe", "attendu": "un membre du groupe ouvre la carte et ses données"},
+        {"id": "ana-7", "titre": "Export PDF de la carte", "attendu": "PDF conforme à la vue, en moins d'une minute"},
+        {"id": "ana-8", "titre": "Atlas d'impression", "attendu": "atlas configuré dans l'UI et produit"},
+        {"id": "ana-9", "titre": "Mesures en mètres", "attendu": "distance et surface mesurées en unités explicites, chiffres justes (V1)"}
+      ]
+    },
+    {
+      "id": "data-engineer", "titre": "Data engineer", "compte": "Créateur", "appareil": "poste de travail",
+      "steps": [
+        {"id": "de-1", "titre": "Connexion", "attendu": "OIDC fluide"},
+        {"id": "de-2", "titre": "Créer un pipeline", "attendu": "depuis « Nouveau », titre conservé, canevas ouvert"},
+        {"id": "de-3", "titre": "Préparer la collection cible", "attendu": "collection vide créée depuis l'UI, sans import imposé"},
+        {"id": "de-4", "titre": "Poser lecteur REST, transformations et writer.collection", "attendu": "palette « Essentiels », inspecteur en libellés lisibles, nœuds non superposés"},
+        {"id": "de-5", "titre": "Prévisualiser", "attendu": "aperçu par nœud, erreurs d'expression lisibles (pas de 500)"},
+        {"id": "de-6", "titre": "Exécuter et diagnostiquer", "attendu": "écart de schéma détecté avant l'écriture, message actionnable"},
+        {"id": "de-7", "titre": "Secret de connexion", "attendu": "secret créé dans l'inspecteur, lié au baseUrl"},
+        {"id": "de-8", "titre": "Planifier", "attendu": "cron accepté, prochaine échéance exacte, tir réel conforme"},
+        {"id": "de-9", "titre": "Reprendre après échec", "attendu": "reprendre ou relancer un run échoué depuis l'UI"},
+        {"id": "de-10", "titre": "Lineage", "attendu": "vue d'impact et de lignage d'un item"},
+        {"id": "de-11", "titre": "Webhook entrant", "attendu": "jeton affiché une fois, déclenchement accepté (202)"}
+      ]
+    },
+    {
+      "id": "decideur", "titre": "Élu / décideur", "compte": "Lecteur (rôle par défaut)", "appareil": "mobile 360×740 (Chromium) et un téléphone réel",
+      "steps": [
+        {"id": "dec-1", "titre": "Connexion mobile", "attendu": "rôle Lecteur, accueil orienté consultation, cibles ≥ 24 px"},
+        {"id": "dec-2", "titre": "Ouvrir le tableau de bord partagé", "attendu": "trouvé depuis l'Accueil en moins de 3 gestes, ouvert sans erreur de données", "preuve": "shell/e2e/journeys/j14/wow.spec.ts"},
+        {"id": "dec-3", "titre": "Lire le tableau de bord", "attendu": "chiffres justes, badge si agrégat partiel, libellés et légendes lisibles"},
+        {"id": "dec-4", "titre": "Filtrer par période", "attendu": "plages prédéfinies, effet sur tous les widgets"},
+        {"id": "dec-5", "titre": "Filtrer par emprise", "attendu": "filtre déclenché par un geste explicite, appliqué à tous les widgets concernés"},
+        {"id": "dec-6", "titre": "Exporter les données (CSV)", "attendu": "respecte période et emprise, menu adapté au mobile"},
+        {"id": "dec-7", "titre": "Exporter la vue (PDF/PNG)", "attendu": "export réussi avec période et emprise"},
+        {"id": "dec-8", "titre": "Enregistrer et partager la vue", "attendu": "signet avec emprise, lien partageable"},
+        {"id": "dec-9", "titre": "Recevoir une alerte", "attendu": "le décideur abonné reçoit l'alerte"},
+        {"id": "dec-10", "titre": "Cloche de notifications", "attendu": "panneau dans l'écran, messages compréhensibles"},
+        {"id": "dec-11", "titre": "Poser une question au copilote", "attendu": "réponse fondée sur les données visibles, sans écriture"}
+      ]
+    },
+    {
+      "id": "dev-tiers", "titre": "Développeur tiers", "compte": "Créateur + clé de service", "appareil": "poste de travail",
+      "steps": [
+        {"id": "dev-1", "titre": "Obtenir un jeton", "attendu": "procédure d'authentification documentée et suivie sans aide"},
+        {"id": "dev-2", "titre": "Découvrir l'API", "attendu": "OpenAPI complète avec securitySchemes et descriptions, Swagger fonctionnel derrière le proxy"},
+        {"id": "dev-3", "titre": "Hello world REST", "attendu": "créer un item avec le JSON Schema publié du kind, au plus une erreur 422 lisible"},
+        {"id": "dev-4", "titre": "Clé de service", "attendu": "clé à portée limitée, utilisable en REST"},
+        {"id": "dev-5", "titre": "Agent MCP externe", "attendu": "découverte OAuth, lecture puis écriture avec le scope mcp:write"},
+        {"id": "dev-6", "titre": "Embedding", "attendu": "lien de partage affiché en iframe sur un site tiers"},
+        {"id": "dev-7", "titre": "Extension widget", "attendu": "extension chargée en sandbox iframe en suivant le guide SDK"},
+        {"id": "dev-8", "titre": "Contribuer", "attendu": "devcontainer ou make test opérationnel en moins de 30 min", "preuve": ".github/workflows/contributor-cold-start.yml"}
+      ]
+    },
+    {
+      "id": "auditeur-securite", "titre": "Auditeur sécurité", "compte": "Lecteur, Créateur et Administrateur", "appareil": "poste de travail",
+      "steps": [
+        {"id": "aud-1", "titre": "Authentification", "attendu": "jetons forgés (alg=none, HS256, sub altéré, expiré, clé bidon) refusés en 401"},
+        {"id": "aud-2", "titre": "Escalade de privilèges", "attendu": "routes admin refusées, actions destructives re-confirmées"},
+        {"id": "aud-3", "titre": "Cloisonnement entre utilisateurs", "attendu": "404 uniforme, aucun oracle d'existence"},
+        {"id": "aud-4", "titre": "SSRF", "attendu": "variantes d'encodage et d'hôte bloquées par la garde unique"},
+        {"id": "aud-5", "titre": "Fichiers piégés", "attendu": "XXE, SVG, formules CSV neutralisés, aucune fuite SQL dans les erreurs"},
+        {"id": "aud-6", "titre": "XSS", "attendu": "aucun HTML actif conservé dans popups, gabarits, widgets ; extensions isolées en sandbox"},
+        {"id": "aud-7", "titre": "Fuites MCP, STAC, tuiles, masquage", "attendu": "masquage appliqué sur toutes les surfaces de lecture"},
+        {"id": "aud-8", "titre": "Limites et en-têtes HTTP", "attendu": "par l'entrée de production : limiteur non contournable, en-têtes de sécurité présents"},
+        {"id": "aud-9", "titre": "Auto-évaluation", "attendu": "modèle de menace, ASVS et écarts connus cohérents avec ce qui est observé", "preuve": "docs/securite/auto-evaluation-1.0.md"}
+      ]
+    }
+  ]
+}

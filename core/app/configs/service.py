@@ -25,7 +25,6 @@ risque de régression que cette séparation évite."""
 
 from dataclasses import dataclass
 
-from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.auth.dependency import is_etl_enabled, is_export_enabled
@@ -38,6 +37,7 @@ from app.configs.extension_permissions import (
     ExtensionPermissionError,
     validate_extension_permissions,
 )
+from app.configs.map_widgets import validate_map_references
 from app.configs.pipeline_validation import validate_pipeline_payload
 from app.configs.report_validation import validate_report_payload
 from app.configs.repository import ConfigRead
@@ -45,6 +45,8 @@ from app.configs.schemas import BuilderConfig
 from app.configs.terrain3d_validation import validate_terrain3d_payload
 from app.configs.tileset3d_validation import validate_tileset3d_payload
 from app.configs.widget_registry import validate_widget_types
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.items import repository as items_repo
 from app.items.models import Item
 from app.items.slug import InvalidSlugError, SlugCollisionError
@@ -69,7 +71,11 @@ class CreatedConfig:
 # créateurs) que pour le chemin update (PUT /configs/{id}, /rollback).
 def _require_etl_enabled_for_pipeline(config: BuilderConfig) -> None:
     if config.kind == "pipeline" and not is_etl_enabled():
-        raise HTTPException(status_code=403, detail="ETL capability disabled on this instance")
+        raise ApiError(
+            403,
+            ErrorCode.ETL_CAPABILITY_DISABLED_ON_THIS_INSTANCE,
+            "ETL capability disabled on this instance",
+        )
 
 
 def _require_export_enabled_for_report(config: BuilderConfig) -> None:
@@ -79,14 +85,18 @@ def _require_export_enabled_for_report(config: BuilderConfig) -> None:
     # `export`, et export_repo.reclaim_stuck_jobs ne récupère que les
     # "running". Mieux vaut refuser la création tout de suite.
     if config.kind == "report" and not is_export_enabled():
-        raise HTTPException(status_code=403, detail="Export capability disabled on this instance")
+        raise ApiError(
+            403,
+            ErrorCode.EXPORT_CAPABILITY_DISABLED_ON_THIS_INSTANCE,
+            "Export capability disabled on this instance",
+        )
 
 
 def _validate_extension_scope(session: Session, config: BuilderConfig, *, tenant_id: str) -> None:
     try:
         validate_extension_permissions(session, config, tenant_id=tenant_id)
     except ExtensionPermissionError as err:
-        raise HTTPException(status_code=400, detail=str(err)) from err
+        raise ApiError(400, ErrorCode.EXTENSION_PERMISSION_DENIED, str(err)) from err
 
 
 def create_config_service(
@@ -108,6 +118,7 @@ def create_config_service(
     _require_export_enabled_for_report(config)
     validate_document(config)
     validate_widget_types(session, config, tenant_id=user.tenant_id)
+    validate_map_references(session, config, user_id=user.id, tenant_id=user.tenant_id)
     _validate_extension_scope(session, config, tenant_id=user.tenant_id)
     validate_dataset_payload(session, config, user=user)
     validate_bookmark_payload(session, config, user=user)
@@ -126,8 +137,8 @@ def create_config_service(
             slug=slug,
         )
     except SlugCollisionError as err:
-        raise HTTPException(status_code=409, detail=str(err)) from err
+        raise ApiError(409, ErrorCode.SLUG_ALREADY_TAKEN, str(err)) from err
     except InvalidSlugError as err:
-        raise HTTPException(status_code=422, detail=str(err)) from err
+        raise ApiError(422, ErrorCode.INVALID_SLUG, str(err)) from err
     result = repo.create_config(session, config, item_id=item.id, tenant_id=user.tenant_id)
     return CreatedConfig(item=item, config=result)

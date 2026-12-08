@@ -33,6 +33,8 @@ import { useIsExportRender } from "../shell/useIsExportRender";
 import { markExportReady } from "../shell/exportReady";
 import { useDirtyGuard } from "../lib/useDirtyGuard";
 import { useUrlSyncedState } from "../lib/useUrlSyncedState";
+import { MapCopilotPanel } from "../map/copilot/MapCopilotPanel";
+import { DeriveDashboardButton } from "../shell/DeriveDashboardButton";
 import { t } from "../i18n";
 import { LoadingState } from "../ui/kit/LoadingState";
 import { QueryErrorState } from "../ui/kit/QueryErrorState";
@@ -304,6 +306,14 @@ export function MapEditorPage({ pk }: { pk: string }) {
                 bearing={draft.view.bearing ?? 0}
                 onChange={setCamera}
               />
+              {!readOnly && (
+                <MapCopilotPanel
+                  config={draft}
+                  onChange={(next) =>
+                    updateDraft(typeof next === "function" ? (d) => (d ? next(d) : d) : next)
+                  }
+                />
+              )}
               <Button
                 variant="outline"
                 size="sm"
@@ -316,6 +326,7 @@ export function MapEditorPage({ pk }: { pk: string }) {
               >
                 {t("mapEditor.fitToDataButton")}
               </Button>
+              <DeriveDashboardButton mapPk={pk} />
               <PrintLayoutPanel value={draft.printLayout ?? null} onChange={setPrintLayout} />
               <ConfigHistoryPanel
                 pk={pk}

@@ -22,7 +22,7 @@ from tests.test_public_submit_postgis import (  # noqa: F401
     ready,
 )
 
-pytestmark = pytest.mark.postgis
+pytestmark = [pytest.mark.postgis, pytest.mark.usefixtures("pow_disabled")]  # QDC-08
 
 OP = "33333333-3333-4333-8333-333333333333"
 EXE = b"MZ\x90\x00" + bytes(64)

@@ -22,10 +22,10 @@ def admin_tools_secret(monkeypatch):
 
 
 def test_launch_token_round_trip():
-    token = mint_launch_token(sub="u1", tool="martin")
+    token = mint_launch_token(sub="u1", tool="titiler")
     claims = decode_launch_token(token)
     assert claims.sub == "u1"
-    assert claims.tool == "martin"
+    assert claims.tool == "titiler"
 
 
 def test_session_token_round_trip():
@@ -37,7 +37,7 @@ def test_session_token_round_trip():
 def test_decode_launch_token_rejects_expired(monkeypatch):
     now = int(time.time())
     expired = jwt.encode(
-        {"typ": "admin_launch", "sub": "u1", "tool": "martin", "iat": now - 120, "exp": now - 60},
+        {"typ": "admin_launch", "sub": "u1", "tool": "titiler", "iat": now - 120, "exp": now - 60},
         _SECRET,
         algorithm="HS256",
     )
@@ -46,7 +46,7 @@ def test_decode_launch_token_rejects_expired(monkeypatch):
 
 
 def test_decode_launch_token_rejects_tampered_signature(monkeypatch):
-    token = mint_launch_token(sub="u1", tool="martin")
+    token = mint_launch_token(sub="u1", tool="titiler")
     monkeypatch.setenv("CORE_ADMIN_TOOLS_TOKEN_SECRET", "a-different-secret-padding-0123456")
     with pytest.raises(AdminToolsTokenError):
         decode_launch_token(token)
@@ -59,7 +59,7 @@ def test_decode_launch_token_rejects_wrong_typ():
 
 
 def test_decode_session_token_rejects_wrong_typ():
-    launch_like = mint_launch_token(sub="u1", tool="martin")
+    launch_like = mint_launch_token(sub="u1", tool="titiler")
     with pytest.raises(AdminToolsTokenError):
         decode_session_token(launch_like)
 
@@ -82,7 +82,7 @@ def test_decode_raises_clean_error_when_secret_unset(monkeypatch):
     # qui n'a jamais activé la capacité).
     monkeypatch.delenv("CORE_ADMIN_TOOLS_TOKEN_SECRET", raising=False)
     forged = jwt.encode(
-        {"typ": "admin_launch", "sub": "u1", "tool": "martin"},
+        {"typ": "admin_launch", "sub": "u1", "tool": "titiler"},
         "attacker-controlled-secret-of-their-choosing",
         algorithm="HS256",
     )

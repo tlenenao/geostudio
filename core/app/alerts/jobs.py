@@ -10,7 +10,6 @@ Constraints)."""
 
 import hashlib
 import logging
-import os
 from datetime import UTC, datetime
 
 from sqlalchemy import select
@@ -21,7 +20,7 @@ from app.analytics.aggregate import (
     UnknownAggregateField,
     _measure_label,
     _measures_for,
-    resolve_metrics,
+    apply_dataset,
     run_collection_aggregate,
 )
 from app.analytics.duckdb_conn import open_connection
@@ -32,7 +31,12 @@ from app.collections.introspection_pg import introspect_table
 from app.collections.sensitive import masked_fields_for
 from app.configs import repository as configs_repo
 from app.configs.alert_condition import evaluate_condition
-from app.configs.schemas import AlertChannelEmail, AlertChannelWebhook, AlertRulePayload
+from app.configs.schemas import (
+    AlertChannelEmail,
+    AlertChannelWebhook,
+    AlertRulePayload,
+    render_message_template,
+)
 from app.db import request_scoped_session
 from app.i18n_core import format_local, tr, with_default_tz
 from app.items import repository as items_repo
@@ -41,7 +45,11 @@ from app.job_errors import INTERNAL_ERROR_MESSAGE
 from app.jobs import app
 from app.jobs.common import notify_best_effort, resolve_owner_user
 from app.jobs.common import session_factory as _session_factory
+from app.jobs.enqueue import enqueue
+from app.outbox.emit import emit
+from app.settings import get_settings
 from app.sharing.authorization import can
+from app.sharing.emit_filter import creator_can_read
 from app.sharing.geo_limits import resolve_geo_limits
 from app.sharing.repository import share_recipient_ids
 from app.users.models import User
@@ -79,6 +87,8 @@ def _previous_terminal_evaluation(evaluations, *, current_evaluation_id: str):
             continue
         if evaluation.state not in _TERMINAL_STATES:
             continue
+        if evaluation.error == alerts_repo.STALE_EVALUATION_ERROR:
+            continue
         return evaluation
     return None
 
@@ -115,10 +125,10 @@ def _analytics_base_uri() -> str:
     # same fallback) — S3_CDC_BUCKET_BASE_URI is the test seam that points
     # run_collection_aggregate at local-disk GeoParquet fixtures instead of
     # a real S3/MinIO endpoint (see test_alert_jobs.py's `env` fixture).
-    override = os.environ.get("S3_CDC_BUCKET_BASE_URI")  # test seam, local-disk fixtures
+    override = get_settings().s3_cdc_bucket_base_uri  # test seam, local-disk fixtures
     if override:
         return override
-    bucket = os.environ.get("S3_CDC_BUCKET", "geostudio-cdc")
+    bucket = get_settings().s3_cdc_bucket
     return f"s3://{bucket}/cdc"
 
 
@@ -162,7 +172,7 @@ def _measure_value(session, *, user: User, payload: AlertRulePayload) -> float:
 
     # REV-119 : résout les mesures {metric} sur les métriques nommées du dataset.
     try:
-        query = resolve_metrics(payload.query, dataset.metrics)
+        query = apply_dataset(payload.query, dataset)
     except UnknownAggregateField as exc:
         raise AlertEvaluationError(f"métrique inconnue : {exc.message}") from exc
 
@@ -201,9 +211,9 @@ def _measure_value(session, *, user: User, payload: AlertRulePayload) -> float:
     masked_fields = masked_fields_for(session, user, col)
 
     conn = open_connection(
-        endpoint_url=os.environ["S3_ENDPOINT_URL"],
-        access_key=os.environ["S3_ACCESS_KEY"],
-        secret_key=os.environ["S3_SECRET_KEY"],
+        endpoint_url=get_settings().required("s3_endpoint_url"),
+        access_key=get_settings().required("s3_access_key"),
+        secret_key=get_settings().required("s3_secret_key"),
     )
     try:
         try:
@@ -266,13 +276,16 @@ def _measure_value(session, *, user: User, payload: AlertRulePayload) -> float:
 
 
 def _render_message(payload: AlertRulePayload, *, rule_name: str, value: float, state: str) -> str:
-    # Keyword shape (ruleName/value/state/datasetName) must stay in sync
-    # with AlertRulePayload._require_valid_message_template's save-time
-    # `.format(...)` probe in app.configs.schemas — that validator can't
-    # import this function (app.configs sits below app.alerts in the
-    # layers contract), so it re-derives the same call shape by hand.
-    return payload.messageTemplate.format(
-        ruleName=rule_name, value=value, state=state, datasetName=payload.datasetItemId
+    # REV-444 : même fonction que la sonde de validation ; un gabarit ancien
+    # refusé lève ValueError sans allocation (filet de _notify plus bas).
+    return render_message_template(
+        payload.messageTemplate,
+        {
+            "ruleName": rule_name,
+            "value": value,
+            "state": state,
+            "datasetName": payload.datasetItemId,
+        },
     )
 
 
@@ -366,7 +379,7 @@ def _notify(
     return "delivered", None, channels
 
 
-@app.task(queue="etl")
+@app.task(queue="maintenance")
 def evaluate_alert_task(evaluation_id: str, tenant_id: str) -> None:
     if is_read_only_mode():
         # c02-008 : mode lecture seule/démo — même court-circuit que le balayage.
@@ -395,9 +408,9 @@ def evaluate_alert_task(evaluation_id: str, tenant_id: str) -> None:
             value = _measure_value(session, user=user, payload=payload)
 
             conn = open_connection(
-                endpoint_url=os.environ["S3_ENDPOINT_URL"],
-                access_key=os.environ["S3_ACCESS_KEY"],
-                secret_key=os.environ["S3_SECRET_KEY"],
+                endpoint_url=get_settings().required("s3_endpoint_url"),
+                access_key=get_settings().required("s3_access_key"),
+                secret_key=get_settings().required("s3_secret_key"),
             )
             try:
                 condition_holds = evaluate_condition(conn, payload.condition.expr, value)
@@ -445,6 +458,16 @@ def evaluate_alert_task(evaluation_id: str, tenant_id: str) -> None:
                 state=new_state,
                 transitioned=transitioned,
             )
+            if transitioned and new_state == "firing":
+                # GEO-22 / P5 : sans `value` ; livré aux seuls créateurs pouvant lire la règle.
+                facts = items_repo.get_access_facts(session, tenant_id=tenant_id, item_id=item_id)
+                emit(
+                    session,
+                    tenant_id=tenant_id,
+                    event_type="alert.fired",
+                    payload={"itemId": item_id},
+                    only_if=creator_can_read(session, facts),
+                )
             write_audit(
                 session,
                 tenant_id=tenant_id,
@@ -553,7 +576,7 @@ def evaluate_alert_task(evaluation_id: str, tenant_id: str) -> None:
             except Exception:
                 # _notify itself already catches NotifyError per-channel and
                 # audits per-channel; this is the backstop for anything else
-                # (e.g. _render_message's `.format()` on a malformed
+                # (e.g. _render_message on a malformed
                 # template — save-time validation in
                 # AlertRulePayload._require_valid_message_template makes this
                 # unreachable for new rules, but pre-existing rules saved
@@ -626,7 +649,7 @@ def _share_recipients(*, tenant_id: str, item_id: str) -> set[str]:
 
 
 @app.periodic(cron="*/5 * * * *")
-@app.task(queue="etl", queueing_lock="sweep_alert_rules_task")
+@app.task(queue="maintenance", queueing_lock="sweep_alert_rules_task")
 def sweep_alert_rules_task(timestamp: int) -> None:
     if is_read_only_mode():
         logger.info("mode lecture seule : balayage d'alertes ignoré")
@@ -640,9 +663,14 @@ def sweep_alert_rules_task(timestamp: int) -> None:
             )
             # Commit avant de déférer — même raison que run_pipeline_sweep_task.
             session.commit()
-            try:
-                evaluate_alert_task.defer(evaluation_id=evaluation.id, tenant_id=tenant_id)
-            except Exception:
-                # Une règle dont le defer échoue (évaluation `pending` reprise après
-                # _PENDING_RECLAIM_MINUTES) ne doit pas priver les suivantes de leur tour.
-                logger.exception("alerte %s : defer échoué, règle suivante", item_id)
+            # Defer en échec : file indisponible, on arrête le balayage ; cette évaluation
+            # (`pending`) revient après _PENDING_RECLAIM_MINUTES, les règles restantes au
+            # tick suivant.
+            if not enqueue(
+                evaluate_alert_task,
+                best_effort=True,
+                attempts=1,
+                evaluation_id=evaluation.id,
+                tenant_id=tenant_id,
+            ):
+                break  # file indisponible : les lignes restantes attendent le tick suivant

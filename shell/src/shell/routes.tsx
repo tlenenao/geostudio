@@ -1,12 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 import { editorPath } from "./editorPath";
+import {
+  loadMapEditor,
+  loadAppBuilder,
+  loadAppRuntime,
+  loadDatasetEdit,
+  loadItemDetail,
+} from "./routePreload";
 import { lazy, Suspense } from "react";
 import {
   Routes,
   Route,
   Outlet,
+  Navigate,
   useNavigate,
   useParams,
+  useSearchParams,
   useLocation,
   createBrowserRouter,
   createMemoryRouter,
@@ -22,9 +31,8 @@ import { resolvePipelineEditorPath } from "./resolvePipelineEditorPath";
 import { useItemClient } from "../api/ItemClientProvider";
 import { AppErrorFallback } from "../AppErrorBoundary";
 import { RouteTitle } from "./RouteTitle";
+import type { CatalogTabId } from "../pages/catalog/CatalogTabs";
 import { LoadingState } from "../ui/kit/LoadingState";
-// Statique (REV-267) : /public est la page d'atterrissage non authentifiée ; un chunk lazy y ajoute un aller-retour réseau avant le premier contenu.
-import { PublicCatalogPage } from "../pages/PublicCatalogPage";
 
 // Découpage par route (Task 8, SP-60/GAP-68) : chaque page lourde part dans
 // son propre chunk, chargé seulement quand sa route est visitée — le chunk
@@ -35,21 +43,29 @@ import { PublicCatalogPage } from "../pages/PublicCatalogPage";
 // protégées) et un second autour du retour de AppRoutes() pour les 4 routes
 // hors layout protégé (cf. plus bas) : React affiche le fallback pour
 // n'importe quel enfant suspendu, pas seulement le premier rendu.
+const AccessibilityStatementPage = lazy(() =>
+  import("../pages/AccessibilityStatementPage").then((m) => ({
+    default: m.AccessibilityStatementPage,
+  })),
+);
+const PublicCatalogPage = lazy(() =>
+  import("../pages/PublicCatalogPage").then((m) => ({ default: m.PublicCatalogPage })),
+);
+const DataPage = lazy(() => import("../pages/DataPage").then((m) => ({ default: m.DataPage })));
+const CreatePage = lazy(() =>
+  import("../pages/CreatePage").then((m) => ({ default: m.CreatePage })),
+);
 const CatalogPage = lazy(() =>
   import("../pages/CatalogPage").then((m) => ({ default: m.CatalogPage })),
 );
-const ItemDetailPage = lazy(() =>
-  import("../pages/ItemDetailPage").then((m) => ({ default: m.ItemDetailPage })),
+// Même chunk que CatalogPage (réexporté par elle) : hors de la charge initiale (SHELL-02).
+const CatalogTabs = lazy(() =>
+  import("../pages/CatalogPage").then((m) => ({ default: m.CatalogTabs })),
 );
-const MapEditorPage = lazy(() =>
-  import("../pages/MapEditorPage").then((m) => ({ default: m.MapEditorPage })),
-);
-const AppBuilderPage = lazy(() =>
-  import("../pages/AppBuilderPage").then((m) => ({ default: m.AppBuilderPage })),
-);
-const AppRuntimePage = lazy(() =>
-  import("../pages/AppRuntimePage").then((m) => ({ default: m.AppRuntimePage })),
-);
+const ItemDetailPage = lazy(() => loadItemDetail().then((m) => ({ default: m.ItemDetailPage })));
+const MapEditorPage = lazy(() => loadMapEditor().then((m) => ({ default: m.MapEditorPage })));
+const AppBuilderPage = lazy(() => loadAppBuilder().then((m) => ({ default: m.AppBuilderPage })));
+const AppRuntimePage = lazy(() => loadAppRuntime().then((m) => ({ default: m.AppRuntimePage })));
 const SitePublicPage = lazy(() =>
   import("../pages/SitePublicPage").then((m) => ({ default: m.SitePublicPage })),
 );
@@ -59,9 +75,7 @@ const PublicItemPage = lazy(() =>
 const DatasetPage = lazy(() =>
   import("../pages/DatasetPage").then((m) => ({ default: m.DatasetPage })),
 );
-const DatasetEditPage = lazy(() =>
-  import("../pages/DatasetEditPage").then((m) => ({ default: m.DatasetEditPage })),
-);
+const DatasetEditPage = lazy(() => loadDatasetEdit().then((m) => ({ default: m.DatasetEditPage })));
 const PipelineBuilderPage = lazy(() =>
   import("../pages/PipelineBuilderPage").then((m) => ({ default: m.PipelineBuilderPage })),
 );
@@ -98,9 +112,11 @@ const LlmGovernancePage = lazy(() =>
 const UsersAdminPage = lazy(() =>
   import("../pages/UsersAdminPage").then((m) => ({ default: m.UsersAdminPage })),
 );
-const KitGalleryPage = lazy(() =>
-  import("../pages/KitGalleryPage").then((m) => ({ default: m.KitGalleryPage })),
-);
+// UX-10 : galerie de développement absente du build de production. Vite remplace
+// import.meta.env.DEV statiquement : la branche et le chunk disparaissent du bundle.
+const KitGalleryPage = import.meta.env.DEV
+  ? lazy(() => import("../pages/KitGalleryPage").then((m) => ({ default: m.KitGalleryPage })))
+  : null;
 const UsagePage = lazy(() => import("../pages/UsagePage").then((m) => ({ default: m.UsagePage })));
 const SettingsPage = lazy(() =>
   import("../pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
@@ -111,22 +127,29 @@ const CollectPage = lazy(() =>
 const EmbedPage = lazy(() => import("../pages/EmbedPage").then((m) => ({ default: m.EmbedPage })));
 
 function CatalogRoute() {
-  const { onOpenItem, openError } = useOpenItem();
+  const [params] = useSearchParams();
+  const raw = params.get("tab");
+  const tab: CatalogTabId = raw === "views" || raw === "reports" ? raw : "all";
+  const fixedType = tab === "views" ? "bookmark" : tab === "reports" ? "report" : undefined;
+  const { onOpenItem, prefetchItem, openError } = useOpenItem();
+  const errorKey =
+    tab === "views"
+      ? "routes.openBookmarkError"
+      : tab === "reports"
+        ? "routes.openReportError"
+        : "routes.openItemError";
   return (
     <CatalogPage
+      key={tab}
       onOpenItem={onOpenItem}
-      openError={openError ? t("routes.openItemError") : undefined}
-    />
-  );
-}
-
-function BookmarksRoute() {
-  const { onOpenItem, openError } = useOpenItem();
-  return (
-    <CatalogPage
-      onOpenItem={onOpenItem}
-      fixedType="bookmark"
-      openError={openError ? t("routes.openBookmarkError") : undefined}
+      onPrefetchItem={prefetchItem}
+      fixedType={fixedType}
+      tabs={
+        <Suspense fallback={null}>
+          <CatalogTabs active={tab} />
+        </Suspense>
+      }
+      openError={openError ? t(errorKey) : undefined}
     />
   );
 }
@@ -204,6 +227,16 @@ function VisualQueryWizardEditRoute() {
   return <VisualQueryWizardPage pipelinePk={pipelinePk!} />;
 }
 
+function RedirectPreservingState({ to }: { to: string }) {
+  const location = useLocation();
+  return <Navigate to={to} replace state={location.state} />;
+}
+
+function VisualQueryLegacyRedirect() {
+  const { pipelinePk = "" } = useParams();
+  return <Navigate to={`/pipelines/${encodeURIComponent(pipelinePk)}/visual`} replace />;
+}
+
 function ReportNewRoute() {
   const location = useLocation();
   const bookmarkItemId = (location.state as { bookmarkItemId?: string } | null)?.bookmarkItemId;
@@ -213,17 +246,6 @@ function ReportNewRoute() {
 function ReportEditRoute() {
   const { pk } = useParams();
   return <ReportEditPage pk={pk!} />;
-}
-
-function ReportsRoute() {
-  const { onOpenItem, openError } = useOpenItem();
-  return (
-    <CatalogPage
-      onOpenItem={onOpenItem}
-      fixedType="report"
-      openError={openError ? t("routes.openReportError") : undefined}
-    />
-  );
 }
 
 function AppRuntimeRoute() {
@@ -277,19 +299,44 @@ function routeElements() {
     <>
       <Route element={<ProtectedLayout />}>
         <Route path="/" element={<CatalogRoute />} />
+        <Route
+          path="/data"
+          element={
+            <RequirePrivilege privilege="data.view" deniedMessage={t("routes.dataOnly")}>
+              <DataPage />
+            </RequirePrivilege>
+          }
+        />
+        <Route
+          path="/create"
+          element={
+            <RequirePrivilege
+              privilege={["maps.manage", "apps.manage"]}
+              deniedMessage={t("routes.createOnly")}
+            >
+              <CreatePage />
+            </RequirePrivilege>
+          }
+        />
         <Route path="/items/:pk" element={<ItemDetailRoute />} />
-        <Route path="/bookmarks" element={<BookmarksRoute />} />
+        <Route path="/bookmarks" element={<Navigate to="/?tab=views" replace />} />
+        <Route path="/reports" element={<Navigate to="/?tab=reports" replace />} />
+        <Route path="/tasks" element={<Navigate to="/activity" replace />} />
         <Route path="/maps/:pk" element={<MapEditorRoute />} />
         <Route path="/apps/:pk/edit" element={<AppBuilderRoute />} />
         <Route path="/datasets/:pk/edit" element={<DatasetEditRoute />} />
         <Route path="/pipelines/new" element={<PipelineNewRoute />} />
+        <Route path="/pipelines/new/visual" element={<VisualQueryWizardNewRoute />} />
         <Route path="/pipelines/:pk/edit" element={<PipelineEditRoute />} />
-        <Route path="/datasets/visual-query/new" element={<VisualQueryWizardNewRoute />} />
+        <Route path="/pipelines/:pipelinePk/visual" element={<VisualQueryWizardEditRoute />} />
+        <Route
+          path="/datasets/visual-query/new"
+          element={<RedirectPreservingState to="/pipelines/new/visual" />}
+        />
         <Route
           path="/datasets/visual-query/:pipelinePk/edit"
-          element={<VisualQueryWizardEditRoute />}
+          element={<VisualQueryLegacyRedirect />}
         />
-        <Route path="/reports" element={<ReportsRoute />} />
         <Route path="/reports/new" element={<ReportNewRoute />} />
         <Route path="/reports/:pk/edit" element={<ReportEditRoute />} />
         <Route
@@ -385,9 +432,9 @@ function routeElements() {
             </RequirePrivilege>
           }
         />
-        <Route path="/internal/kit-gallery" element={<KitGalleryPage />} />
+        {KitGalleryPage && <Route path="/internal/kit-gallery" element={<KitGalleryPage />} />}
         <Route
-          path="/tasks"
+          path="/activity"
           element={
             <RequirePrivilege privilege="tasks.view" deniedMessage={t("routes.tasksOnly")}>
               <UsagePage />
@@ -400,6 +447,7 @@ function routeElements() {
       <Route path="/embed/:token" element={<EmbedRoute />} />
       <Route path="/collect/:token" element={<CollectRoute />} />
       <Route path="/sites/:slug" element={<SitePublicRoute />} />
+      <Route path="/accessibilite" element={<AccessibilityStatementPage />} />
       <Route path="/public" element={<PublicCatalogPage />} />
       <Route path="/public/items/:pk" element={<PublicItemRoute />} />
       <Route path="/public/datasets/:collectionId" element={<DatasetRoute />} />

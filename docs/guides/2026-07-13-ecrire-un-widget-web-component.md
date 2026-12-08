@@ -4,7 +4,7 @@ Un widget GeoStudio peut être écrit sans toucher au dépôt du shell : un
 custom element standard (Web Component) + un manifeste JSON, hébergés où
 vous voulez, activés par un administrateur de la plateforme depuis
 `/admin/extensions`. Cette page prend pour exemple
-[`examples/external-widget/`](../../examples/external-widget/), le widget de
+[`examples/external-widget/`](https://github.com/tlenenao/geostudio/blob/main/examples/external-widget/), le widget de
 référence utilisé par les tests de bout en bout du projet — copiez-le comme
 point de départ.
 
@@ -34,7 +34,7 @@ point de départ.
 > versionné (`sdkVersion`), mais il peut encore évoluer entre versions mineures de GeoStudio
 > tant que la v1 n'est pas déclarée stable. Un manifeste qui demande une `sdkVersion` que
 > l'instance ne connaît pas est refusé (422). Types TypeScript du contrat :
-> [`examples/external-widget/sdk.d.ts`](../../examples/external-widget/sdk.d.ts).
+> [`examples/external-widget/sdk.d.ts`](https://github.com/tlenenao/geostudio/blob/main/examples/external-widget/sdk.d.ts).
 
 - `id` : identifiant unique de votre widget côté tenant (ex. `acme.gauge`) —
   c'est aussi le `widget` référencé dans les configs qui l'utilisent.
@@ -56,8 +56,11 @@ point de départ.
   vers une collection hors de cette liste est rejetée, HTTP 400). Ce n'est
   **pas** une sandbox, voir « Le contrat de confiance ».
 - `sdkVersion` : version du contrat DOM (défaut et seule valeur acceptée : `1`).
-- `integrity` (facultatif, recommandé) : condensat SRI de votre module
-  (`sha256-`, `sha384-` ou `sha512-` + base64). Le navigateur refuse
+- `integrity` (**obligatoire** depuis la v0.4, SEC-09) : condensat SRI de votre module
+  (`sha256-`, `sha384-` ou `sha512-` + base64 ; le condensat décodé doit faire 32, 48 ou
+  64 octets selon l'algorithme, sinon l'enregistrement est refusé). Une extension
+  enregistrée sans `integrity` avant la v0.4 continue de se charger mais ne peut plus
+  être réactivée ni modifiée sans en recevoir un (voir le `CHANGELOG`). Le navigateur refuse
   d'exécuter un fichier dont le condensat diffère : un fichier remplacé chez
   votre hébergeur ne s'exécute plus. Calcul :
   `openssl dgst -sha384 -binary widget.js | openssl base64 -A`. Le serveur doit
@@ -77,7 +80,7 @@ GeoStudio monte votre élément puis lui assigne, comme **propriétés DOM**
 
 - `props` : l'objet de props tel que configuré dans le builder.
 - `data` : l'état de la source de données référencée par `props.dataSourceId`
-  (`{ loading, error, records, … }`) ; `undefined` sans source. Ce n'est
+  (`{ loading, error, records, total, stale }` en sandbox) ; `undefined` sans source. Ce n'est
   **pas** le contexte de l'app.
 - `user` : l'utilisateur courant (`{ name }`).
 - `navigate` : une fonction de navigation entre pages de l'app.
@@ -136,39 +139,57 @@ span.style.color = "var(--gs-color-text, #0f172a)";
 
 ## Hébergement et CORS
 
-Sans `integrity`, votre module JS est chargé par un `import()` dynamique **cross-origin**
-(avec `integrity` : balise `<script type="module" crossorigin>`, mêmes règles CORS)
-(votre domaine, pas celui du shell). Le navigateur applique les règles CORS
-à ce chargement : votre serveur doit répondre avec un en-tête
-`Access-Control-Allow-Origin` qui autorise l'origine du shell (`*` convient
-pour un widget public). Sans cet en-tête, le chargement échoue silencieusement
-et GeoStudio affiche un placeholder « Extension indisponible ».
+Votre module JS est chargé par une balise `<script type="module" crossorigin>` munie de son
+`integrity`, toujours **cross-origin** (votre domaine, pas celui du shell). En sandbox, le chargement
+se fait depuis une origine opaque (`Origin: null`) : votre serveur doit répondre
+`Access-Control-Allow-Origin: *` (recommandé ; `Access-Control-Allow-Origin: null` fonctionne aussi, mais
+une origine précise comme celle du shell ne convient pas). Sans cet en-tête, le chargement
+échoue et GeoStudio affiche un placeholder « Extension indisponible ».
 
-## Le contrat de confiance
+## Sandbox et mode de confiance
 
-Il n'y a **pas de sandbox** en v1 : une extension activée s'exécute avec les
-mêmes droits que le reste de la page, donc avec la session de l'utilisateur
-(elle peut appeler l'API du cœur en son nom). C'est un compromis assumé
-(ADR 0013, `SECURITY.md`) : l'admin qui active votre widget vous fait confiance,
-exactement comme pour un widget interne.
+Votre widget s'exécute par défaut dans une iframe isolée (`<iframe sandbox="allow-scripts">`, origine
+opaque) : il reçoit exactement le contrat DOM v1 (`props`, `data`, `user`, `navigate`, `variables`,
+`theme`, `mode`, `breakpoint`, `sdkVersion`, `setVariable`, `setFilter`, événement `gs:ready`), mais n'a
+accès ni au DOM de la page, ni au stockage, ni aux cookies, ni à l'API GeoStudio (aucun jeton ne lui est
+transmis). Ce contrat est **gelé** : il ne perdra aucune propriété avant une v2 annoncée, et un test
+vérifie que l'hôte in-DOM, le pont de sandbox et `examples/external-widget/sdk.d.ts` restent identiques
+(ADR 0031).
 
-`permissions.collections` est **un garde-fou de configuration, pas une
-frontière de sécurité** : il empêche d'*enregistrer* une config qui route vers
-votre widget une source hors de la liste (props `dataSource` déclarées **et**
-`dataSourceId`, widgets imbriqués compris, source `datasetId` jugée sur la
-collection du dataset ; une valeur liée par expression est refusée). Votre
-code reste libre de faire ses propres requêtes réseau, dans la limite de ce
-que le jeton de l'utilisateur autorise déjà côté cœur (RLS/`can()`, inchangés
-par les extensions) et de la CSP (`connectHosts`). Seules l'intégrité
-(`integrity`) et la confiance accordée à l'hébergeur protègent contre un code
-substitué.
+Ce qui change pour vous en sandbox :
+
+- **Réseau.** Pour appeler un service externe, déclarez son origine dans `connectHosts` ; pour une image
+  distante, dans `imgHosts` (sinon `connect-src 'none'`, images `data:`/`blob:` seulement).
+- **Données.** `data` ne contient que `loading`, `error`, `records`, `total` et `stale` (pas `lake` ni
+  `hasGeometry`, qui existent seulement en mode de confiance).
+- **Canal.** Vos événements (`events`) et actions (`actions`) passent par `postMessage` : leur charge
+  utile doit être sérialisable en JSON. `setVariable` est refusé pour une variable non déclarée ou d'un
+  type incompatible ; `setVariable`, `setFilter` et vos événements sont limités à 10 par seconde (le
+  surplus est ignoré) et un appel à valeur égale à l'état courant est sans effet.
+- **Intégrité.** Le SRI (`integrity`) est obligatoire à l'enregistrement. Seules les extensions
+  enregistrées avant cette règle peuvent encore ne pas en avoir ; elles sont chargées sans vérification.
+- **Hébergement.** `Access-Control-Allow-Origin: *` (voir ci-dessus).
+- **Pas de popups ni de formulaires** dans la frame.
+
+La sandbox protège le jeton, le DOM et l'API du shell. Elle n'empêche pas un module hostile
+de faire fuir les données qu'il reçoit (par exemple en naviguant sa propre frame) : ces données sont
+bornées par vos droits et par `permissions.collections`, qui reste **un garde-fou de configuration** (il
+empêche d'*enregistrer* une config qui route vers votre widget une source hors de la liste ; une valeur
+liée par expression est refusée) et non une frontière de sécurité. Seules l'intégrité et la confiance
+accordée à l'hébergeur protègent contre un code substitué.
+
+Le mode in-DOM (`"isolation": "trusted"`) n'est accordé que pour une origine que l'**opérateur** de
+l'instance a inscrite dans `CORE_EXTENSIONS_TRUSTED_ORIGINS` (sinon 422 à l'enregistrement, et retour
+immédiat en sandbox si la confiance est retirée). Une extension de confiance s'exécute avec la session de
+l'utilisateur et appelle l'API en son nom : réservez ce mode à du code que vous maîtrisez. Une extension
+sans champ `isolation` est traitée comme isolée.
 
 ## Activation
 
 > Tester en local : le cœur n'accepte qu'une `moduleUrl` HTTPS. Servez
 > `widget.js` derrière un certificat de confiance (mkcert, tunnel HTTPS) ou
 > enregistrez-le sur une instance de test publiée ; le module doit aussi
-> autoriser l'origine du shell (CORS) puisqu'il est chargé par `import()`.
+> autoriser l'origine du shell (CORS) puisqu'il est chargé cross-origin.
 
 Un administrateur enregistre votre extension depuis `/admin/extensions`
 (« Importer un manifeste (JSON) » : collez le manifeste complet ; le bouton

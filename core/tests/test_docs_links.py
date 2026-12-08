@@ -10,6 +10,7 @@ import pytest
 REPO = pathlib.Path(__file__).resolve().parents[2]
 DOCS = [
     REPO / "README.md",
+    REPO / "README.en.md",
     REPO / "docs/supply-chain.md",
     *sorted((REPO / "docs/guides").glob("*.md")),
 ]

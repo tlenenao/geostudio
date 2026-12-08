@@ -115,3 +115,147 @@ def test_absent_slot_is_created(monkeypatch):
     monkeypatch.setattr(consumer, "_connect", lambda dsn: (_FakeConn(), _FakeCur(calls)))
     assert consumer.ensure_replication_slot("dsn") is True
     assert calls == [("create", consumer.SLOT_NAME, "wal2json")]
+
+
+class _ReplCur:
+    def __init__(self, messages=()):
+        self.started = None
+        self.wal_end = 1000
+        self.feedback = []
+        self.messages = list(messages)
+
+    def start_replication(self, slot_name, options):
+        self.started = slot_name
+
+    def read_message(self):
+        return self.messages.pop(0) if self.messages else None
+
+    def send_feedback(self, flush_lsn, reply, force):
+        self.feedback.append(flush_lsn)
+
+    def close(self):
+        pass
+
+
+def _stop_after(n):
+    calls = {"n": 0}
+
+    def should_stop():
+        calls["n"] += 1
+        return calls["n"] > n
+
+    return should_stop
+
+
+def test_stream_changes_uses_the_requested_slot(monkeypatch):
+    cur = _ReplCur()
+    monkeypatch.setattr(consumer, "_connect", lambda dsn: (_FakeConn(), cur))
+    monkeypatch.setattr(consumer.select, "select", lambda *a: ([], [], []))
+    consumer.stream_changes(
+        "dsn",
+        on_message=lambda p, lsn: None,
+        is_flush_due=lambda: False,
+        do_flush=lambda: None,
+        should_stop=_stop_after(1),
+        slot_name="geostudio_cdc_measure_slot",
+    )
+    assert cur.started == "geostudio_cdc_measure_slot"
+
+
+class _Msg:
+    def __init__(self, payload):
+        self.payload = payload
+
+
+def _no_wait(monkeypatch):
+    monkeypatch.setattr(consumer.select, "select", lambda *a: ([], [], []))
+
+
+def test_idle_stream_acknowledges_the_wal_end_when_nothing_is_pending(monkeypatch):
+    """DATA-03 : flux calme, rien en attente -> wal_end acquitté, au plus 1/s."""
+    cur = _ReplCur()
+    cur.wal_end = 4242
+    monkeypatch.setattr(consumer, "_connect", lambda dsn: (_FakeConn(), cur))
+    _no_wait(monkeypatch)
+    ticks = iter([0.0, 0.5, 1.2, 1.3])
+    consumer.stream_changes(
+        "dsn",
+        on_message=lambda p, lsn: None,
+        is_flush_due=lambda: False,
+        do_flush=lambda: None,
+        should_stop=_stop_after(4),
+        has_pending=lambda: False,
+        clock=lambda: next(ticks),
+    )
+    assert cur.feedback == [4242, 4242]  # t=0 et t=1.2 ; t=0.5 et t=1.3 limités à 1/s
+
+
+def test_no_idle_ack_by_default(monkeypatch):
+    cur = _ReplCur()
+    monkeypatch.setattr(consumer, "_connect", lambda dsn: (_FakeConn(), cur))
+    _no_wait(monkeypatch)
+    consumer.stream_changes(
+        "dsn",
+        on_message=lambda p, lsn: None,
+        is_flush_due=lambda: False,
+        do_flush=lambda: None,
+        should_stop=_stop_after(3),
+    )
+    assert cur.feedback == []
+
+
+def test_never_acknowledges_past_a_received_but_unflushed_row(monkeypatch):
+    """Garde de non-perte : une ligne reçue mais pas encore écrite dans le lac
+    bloque l'acquittement à vide ; seul le flush acquitte, borné par safe_ack_lsn."""
+    from app.cdc.buffer import CdcBufferManager
+    from app.cdc.parquet_writer import ChangeRow
+
+    cur = _ReplCur([_Msg("row")])
+    cur.wal_end = 5000
+    monkeypatch.setattr(consumer, "_connect", lambda dsn: (_FakeConn(), cur))
+    _no_wait(monkeypatch)
+    buffer = CdcBufferManager()
+    flush = {"due": False}
+
+    def on_message(payload, lsn):
+        row = ChangeRow(
+            op="insert",
+            lsn=lsn,
+            ts=0.0,
+            pk_column="id",
+            pk_value=1,
+            columns={"id": 1},
+            geometry_column=None,
+            geometry_wkb_hex=None,
+        )
+        buffer.add("t", row)
+
+    def do_flush():
+        buffer.drain("t", flush_ts=1.0)
+        return buffer.safe_ack_lsn(last_seen_lsn=cur.wal_end)
+
+    stops = iter([False] * 5 + [True])
+    consumer.stream_changes(
+        "dsn",
+        on_message=on_message,
+        is_flush_due=lambda: flush["due"],
+        do_flush=do_flush,
+        should_stop=lambda: next(stops),
+        has_pending=buffer.has_pending,
+    )
+    assert cur.feedback == []  # 5 itérations, ligne toujours en attente
+    assert buffer.has_pending()
+
+    flush["due"] = True
+    cur.wal_end = 6000  # le serveur a avancé (keepalive) pendant l'attente
+    stops = iter([False, True])
+    cur.messages = []
+    consumer.stream_changes(
+        "dsn",
+        on_message=on_message,
+        is_flush_due=lambda: flush["due"],
+        do_flush=do_flush,
+        should_stop=lambda: next(stops),
+        has_pending=buffer.has_pending,
+    )
+    assert cur.feedback == [6000]  # acquitté seulement après l'écriture de la ligne

@@ -6,6 +6,8 @@ import { t } from "../../i18n";
 import { formatDateTime } from "../../lib/format";
 import "../../i18n/domains/automation";
 import { NativeSelect } from "../../ui/kit/NativeSelect";
+import { Input } from "../../ui/kit/Input";
+import { Checkbox } from "../../ui/kit/Checkbox";
 
 export type ScheduleForm =
   | { mode: "interval"; minutes: string }
@@ -132,11 +134,10 @@ export function PipelineScheduleEditor({
   return (
     <div className="flex flex-col gap-2 border-t border-rule pt-2">
       <label className="flex items-center gap-2 text-xs font-medium text-ink-2">
-        <input
-          type="checkbox"
+        <Checkbox
           className="h-6 w-6"
           checked={enabled}
-          onChange={(e) => setEnabled(e.target.checked)}
+          onCheckedChange={(checked) => setEnabled(checked)}
           disabled={readOnly}
         />
         {t("pipelineSchedule.autoSchedulingLabel")}
@@ -146,7 +147,7 @@ export function PipelineScheduleEditor({
           <label className="flex flex-col gap-1">
             {t("pipelineSchedule.modeAria")}
             <NativeSelect
-              className="h-9 rounded border border-control bg-surface px-2 text-ink w-auto"
+              className="w-auto"
               value={form.mode}
               onChange={(e) => {
                 const mode = e.target.value as ScheduleForm["mode"];
@@ -167,7 +168,7 @@ export function PipelineScheduleEditor({
           <label className="flex flex-col gap-1">
             {t("pipelineSchedule.timezone")}
             <NativeSelect
-              className="h-9 rounded border border-control bg-surface px-2 text-ink w-auto"
+              className="w-auto"
               value={timezone}
               onChange={(e) => setTimezone(e.target.value)}
               disabled={readOnly}
@@ -194,10 +195,9 @@ export function PipelineScheduleEditor({
           {form.mode === "interval" && (
             <label className="flex flex-col gap-1">
               {t("pipelineSchedule.intervalLabel")}
-              <input
+              <Input
                 type="number"
                 min={5}
-                className="h-9 rounded border border-control bg-surface px-2 text-ink"
                 value={form.minutes}
                 onChange={(e) => handleSetForm({ mode: "interval", minutes: e.target.value })}
                 disabled={readOnly}
@@ -207,9 +207,8 @@ export function PipelineScheduleEditor({
           {form.mode === "daily" && (
             <label className="flex flex-col gap-1">
               {t("pipelineSchedule.executionTimeLabel")}
-              <input
+              <Input
                 type="time"
-                className="h-9 rounded border border-control bg-surface px-2 text-ink"
                 value={form.time}
                 onChange={(e) => handleSetForm({ mode: "daily", time: e.target.value })}
                 disabled={readOnly}
@@ -221,7 +220,7 @@ export function PipelineScheduleEditor({
               <label className="flex flex-col gap-1">
                 {t("pipelineSchedule.dayAria")}
                 <NativeSelect
-                  className="h-9 rounded border border-control bg-surface px-2 text-ink w-auto"
+                  className="w-auto"
                   value={form.day}
                   onChange={(e) =>
                     handleSetForm({ mode: "weekly", day: e.target.value, time: form.time })
@@ -237,9 +236,8 @@ export function PipelineScheduleEditor({
               </label>
               <label className="flex flex-col gap-1">
                 {t("pipelineSchedule.executionTimeLabel")}
-                <input
+                <Input
                   type="time"
-                  className="h-9 rounded border border-control bg-surface px-2 text-ink"
                   value={form.time}
                   onChange={(e) =>
                     handleSetForm({ mode: "weekly", day: form.day, time: e.target.value })
@@ -253,10 +251,10 @@ export function PipelineScheduleEditor({
             <div className="flex flex-col gap-1">
               <label className="flex flex-col gap-1">
                 {t("pipelineSchedule.cronExpressionLabel")}
-                <input
+                <Input
                   aria-invalid={!ADVANCED_CRON_RE.test(form.raw)}
                   aria-describedby={!ADVANCED_CRON_RE.test(form.raw) ? `${cronErrorId}` : undefined}
-                  className="h-9 rounded border border-control bg-surface px-2 font-mono text-ink"
+                  className="font-mono"
                   value={form.raw}
                   onChange={(e) => handleSetForm({ mode: "advanced", raw: e.target.value })}
                   disabled={readOnly}

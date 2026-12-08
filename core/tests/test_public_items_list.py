@@ -16,8 +16,8 @@ from app.users.repository import get_or_create_user
 
 
 @pytest.fixture()
-def client():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def client(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as setup_session:
@@ -94,6 +94,16 @@ def test_filters_by_type(client):
     assert response.status_code == 200
     titles = [i["title"] for i in response.json()["items"]]
     assert titles == ["Un dashboard"]
+
+
+def test_filters_by_type_list(client):
+    for title, kind in (("Une app", "app"), ("Un dashboard", "dashboard")):
+        _publish(client, _create_item(client, title, kind=kind))
+
+    del client.app.dependency_overrides[get_current_user]
+    response = client.get("/v1/public/items?type=app,dashboard")
+    assert response.status_code == 200
+    assert sorted(i["title"] for i in response.json()["items"]) == ["Un dashboard", "Une app"]
 
 
 def test_filters_by_tag(client):

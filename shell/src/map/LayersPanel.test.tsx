@@ -5,10 +5,23 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { ItemClient, MapLayer } from "../api/types";
+import { ApiError } from "../api/ApiError";
 import { ItemClientProvider } from "../api/ItemClientProvider";
 import { t } from "../i18n";
 import { LayersPanel } from "./LayersPanel";
 import { publishViewport } from "./viewportTiles";
+
+// Radix (kit : Checkbox, Slider) appelle ResizeObserver, absent de jsdom : stub local au fichier.
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
 
 // P30.03 : le client de test relaie fetchUrl vers le `fetch` global stubbé ; les
 // options (`authenticated`) sont transmises telles quelles pour être assertées.
@@ -60,8 +73,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderPanel(current: MapLayer[], onChange: (l: MapLayer[]) => void) {
+function renderPanel(
+  current: MapLayer[],
+  onChange: (l: MapLayer[]) => void,
+  extraClient: Partial<ItemClient> = {},
+) {
   const client = {
+    ...extraClient,
     fetchUrl,
     listLayerSources: vi.fn().mockResolvedValue([]),
     getCollectionSchema: vi.fn().mockResolvedValue({ fields: [] }),
@@ -175,15 +193,16 @@ test("a raster layer has no popup editor", () => {
   ).not.toBeInTheDocument();
 });
 
-test("une couche raster expose un contrôle d'opacité (GAP-35)", () => {
+test("une couche raster expose un contrôle d'opacité (GAP-35)", async () => {
   const rasterLayers: MapLayer[] = [
     { id: "r1", title: "Ortho", visible: true, kind: "raster", tilesUrl: "https://t", opacity: 1 },
   ];
   const onChange = vi.fn();
   renderPanel(rasterLayers, onChange);
   const slider = screen.getByRole("slider", { name: /opacité/i });
-  fireEvent.change(slider, { target: { value: "0.4" } });
-  expect(onChange).toHaveBeenCalledWith([expect.objectContaining({ id: "r1", opacity: 0.4 })]);
+  slider.focus();
+  await userEvent.keyboard("{ArrowLeft}");
+  expect(onChange).toHaveBeenCalledWith([expect.objectContaining({ id: "r1", opacity: 0.95 })]);
 });
 
 test("un éditeur JSON avancé permet d'écrire layer.paint (GAP-45)", async () => {
@@ -627,4 +646,100 @@ test("AUD-051 : la plage de zoom d'une couche s'édite et se vide", () => {
   expect(onChange).toHaveBeenLastCalledWith([expect.objectContaining({ id: "a", minZoom: 6 })]);
   fireEvent.change(screen.getByLabelText(t("layersPanel.maxZoom")), { target: { value: "12" } });
   expect(onChange).toHaveBeenLastCalledWith([expect.objectContaining({ maxZoom: 12 })]);
+});
+
+test("UX-24 : un SLD importé pose le paint et retire la symbologie", async () => {
+  const importSldPaint = vi
+    .fn()
+    .mockResolvedValue({ paint: { "fill-color": "#00aa00" }, skipped: ["règle 2"] });
+  const onChange = vi.fn();
+  const vectorLayers: MapLayer[] = [
+    {
+      id: "v1",
+      title: "V",
+      visible: true,
+      kind: "vector",
+      tilesUrl: "https://t",
+      sourceLayer: "s",
+      symbology: { color: { field: "x", mode: "categorical", palette: "categorical-b" } },
+    } as MapLayer,
+  ];
+  renderPanel(vectorLayers, onChange, { importSldPaint });
+  await userEvent.click(screen.getByRole("button", { name: /avancé/i, expanded: false }));
+  const file = new File(["<StyledLayerDescriptor/>"], "s.sld", { type: "application/xml" });
+  await userEvent.upload(await screen.findByLabelText(/Importer un style SLD/), file);
+  await waitFor(() => expect(onChange).toHaveBeenCalled());
+  expect(importSldPaint).toHaveBeenCalledWith("<StyledLayerDescriptor/>", "polygon");
+  const next = onChange.mock.calls.at(-1)![0][0];
+  expect(next.paint).toEqual({ "fill-color": "#00aa00" });
+  expect(next.symbology).toBeUndefined();
+  expect(await screen.findByRole("status")).toHaveTextContent("1 règle");
+});
+
+type ImportSld = NonNullable<ItemClient["importSldPaint"]>;
+async function uploadSld(layer: MapLayer, importSldPaint: ImportSld) {
+  renderPanel([layer], vi.fn(), { importSldPaint });
+  await userEvent.click(screen.getByRole("button", { name: /avancé/i, expanded: false }));
+  return async () => {
+    const file = new File(["<S/>"], "s.sld", { type: "application/xml" });
+    await userEvent.upload(await screen.findByLabelText(/Importer un style SLD/), file);
+  };
+}
+const sldOk = () => vi.fn<ImportSld>().mockResolvedValue({ paint: {}, skipped: [] });
+const vectorOf = (extra: object) =>
+  ({
+    id: "v",
+    title: "V",
+    visible: true,
+    kind: "vector",
+    tilesUrl: "t",
+    sourceLayer: "s",
+    ...extra,
+  }) as MapLayer;
+const featureOf = (extra: object) =>
+  ({
+    id: "f",
+    title: "F",
+    visible: true,
+    kind: "feature",
+    url: "https://x/f.geojson",
+    ...extra,
+  }) as MapLayer;
+
+test.each([
+  ["vector geometryKind line", vectorOf({ geometryKind: "line" }), "line"],
+  ["feature renderAs fill", featureOf({ renderAs: "fill" }), "polygon"],
+  ["feature renderAs circle", featureOf({ renderAs: "circle" }), "point"],
+  ["feature renderAs line", featureOf({ renderAs: "line" }), "line"],
+])("suivi revue t5 : SLD sur %s -> géométrie déduite, sans sélecteur", async (_, layer, kind) => {
+  const importSldPaint = sldOk();
+  const upload = await uploadSld(layer, importSldPaint);
+  await upload();
+  await waitFor(() => expect(importSldPaint).toHaveBeenCalledWith("<S/>", kind));
+  expect(screen.queryByLabelText(t("layersPanel.sldGeometryAria"))).toBeNull();
+});
+
+test("suivi revue t5 : géométrie inconnue -> le sélecteur sert de repli", async () => {
+  const importSldPaint = sldOk();
+  const upload = await uploadSld(vectorOf({}), importSldPaint);
+  await userEvent.selectOptions(
+    await screen.findByLabelText(t("layersPanel.sldGeometryAria")),
+    "point",
+  );
+  await upload();
+  await waitFor(() => expect(importSldPaint).toHaveBeenCalledWith("<S/>", "point"));
+});
+
+test("suivi revue t5 : 422 = SLD illisible, autre erreur = message générique", async () => {
+  const importSldPaint = vi
+    .fn<ImportSld>()
+    .mockRejectedValueOnce(new ApiError(422, { detail: "x" }))
+    .mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  const upload = await uploadSld(vectorOf({ geometryKind: "polygon" }), importSldPaint);
+  await upload();
+  expect(await screen.findByRole("status")).toHaveTextContent(t("layersPanel.sldInvalid"));
+  await upload();
+  await waitFor(() =>
+    expect(screen.getByRole("status")).toHaveTextContent(t("layersPanel.sldImportFailed")),
+  );
 });

@@ -3,6 +3,7 @@ import pytest
 from sqlalchemy import text
 
 from app.collections.ddl import sync_masked_role_grants
+from app.db import make_engine, make_session_factory
 from app.features.rls import rls_scope
 
 pytestmark = pytest.mark.postgis
@@ -148,3 +149,17 @@ def test_scope_sets_then_restores_statement_timeout(pg_rls_table, pg_session_fac
         with rls_scope(session, "default"):
             assert session.execute(text("SHOW statement_timeout")).scalar() == "4321ms"
         assert session.execute(text("SHOW statement_timeout")).scalar() == before
+
+
+def test_scope_restores_the_engine_statement_timeout(pg_rls_table, test_db_url, monkeypatch):
+    """CORE-14 : en sortie de scope RLS, la borne du moteur revient (et non la valeur du
+    serveur, 0, comme avec SET LOCAL … = DEFAULT)."""
+    monkeypatch.setenv("CORE_DB_STATEMENT_TIMEOUT_MS", "60000")
+    engine = make_engine(test_db_url, statement_timeout_ms=4321)
+    try:
+        with make_session_factory(engine)() as session:
+            with rls_scope(session, "default"):
+                assert session.execute(text("SHOW statement_timeout")).scalar_one() == "1min"
+            assert session.execute(text("SHOW statement_timeout")).scalar_one() == "4321ms"
+    finally:
+        engine.dispose()

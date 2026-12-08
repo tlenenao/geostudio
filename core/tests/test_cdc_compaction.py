@@ -1,14 +1,20 @@
 # SPDX-License-Identifier: Apache-2.0
+import json
+import time
 from io import BytesIO
 
 import geopandas as gpd
+import pytest
 from shapely.geometry import Point
 
 from app.cdc.compaction import (
+    TRASH_GRACE_SECONDS,
+    TRASH_PREFIX,
     CompactionReport,
     compact_partition,
     group_by_partition,
     merge_geoparquet,
+    purge_trash,
     run_compaction_cycle,
     select_files_to_merge,
 )
@@ -19,6 +25,9 @@ class _FakeS3Client:
         self.objects: dict[str, bytes] = {}
         self.deleted: list[str] = []
         self.delete_should_fail = False
+        self.trash_put_should_fail = False
+        self.delete_refused: set[str] = set()
+        self.get_should_fail: set[str] = set()
 
     def list_objects_v2(self, Bucket, Prefix, ContinuationToken=None):  # noqa: N803
         matching = sorted(k for k in self.objects if k.startswith(Prefix))
@@ -28,17 +37,26 @@ class _FakeS3Client:
         }
 
     def get_object(self, Bucket, Key):  # noqa: N803
+        if Key in self.get_should_fail:
+            raise RuntimeError("lecture S3 transitoire en échec")
         return {"Body": BytesIO(self.objects[Key])}
 
     def put_object(self, Bucket, Key, Body):  # noqa: N803
+        if self.trash_put_should_fail and Key.startswith(TRASH_PREFIX):
+            raise RuntimeError("simulated crash between upload and trash manifest")
         self.objects[Key] = Body
 
     def delete_objects(self, Bucket, Delete):  # noqa: N803
         if self.delete_should_fail:
             raise RuntimeError("simulated crash between upload and delete")
+        errors = []
         for o in Delete["Objects"]:
+            if o["Key"] in self.delete_refused:
+                errors.append({"Key": o["Key"], "Code": "AccessDenied"})
+                continue
             self.objects.pop(o["Key"], None)
             self.deleted.append(o["Key"])
+        return {"Errors": errors} if errors else {}
 
 
 def _geoparquet_bytes(rows: list[dict]) -> bytes:
@@ -102,29 +120,63 @@ def test_merge_geoparquet_concatenates_and_preserves_crs():
     assert sorted(gdf["id"]) == [1, 2]
 
 
-def test_compact_partition_merges_eligible_files_and_removes_originals():
+def _row(i: int) -> bytes:
+    row = {"id": i, "titre": str(i), "_op": "insert", "_lsn": i, "_ts": 1.0}
+    return _geoparquet_bytes([{**row, "geometry": Point(i, i)}])
+
+
+def test_compact_partition_keeps_originals_until_the_trash_is_purged():
     client = _FakeS3Client()
-    client.objects[f"{PARTITION}part-a.parquet"] = _geoparquet_bytes(
-        [{"id": 1, "titre": "a", "_op": "insert", "_lsn": 1, "_ts": 1.0, "geometry": Point(0, 0)}]
-    )
-    client.objects[f"{PARTITION}part-b.parquet"] = _geoparquet_bytes(
-        [{"id": 1, "titre": "b", "_op": "update", "_lsn": 2, "_ts": 2.0, "geometry": Point(1, 1)}]
-    )
+    prefix = "cdc/tenant_id=t/collection_id=c/dt=2026-12-01/"
+    for i in range(3):
+        client.objects[f"{prefix}part-{i}.parquet"] = _row(i)
     files = [{"key": k, "size": len(v)} for k, v in client.objects.items()]
 
-    merged_count = compact_partition(
-        client,
-        bucket="b",
-        partition_prefix=PARTITION,
-        files=files,
-        size_threshold_bytes=20000,
+    merged = compact_partition(
+        client, bucket="b", partition_prefix=prefix, files=files, size_threshold_bytes=10**9
     )
 
-    assert merged_count == 2
-    remaining = list(client.objects.keys())
-    assert len(remaining) == 1  # les 2 originaux ont disparu, remplacés par 1 fichier fusionné
-    assert remaining[0].startswith(PARTITION) and remaining[0] not in {f["key"] for f in files}
-    assert _read_all_current(client, remaining) == [(1, "b")]  # lsn max gagne, résultat inchangé
+    assert merged == 3
+    assert client.deleted == []  # rien d'effacé pendant la grâce
+    manifests = [k for k in client.objects if k.startswith(TRASH_PREFIX)]
+    assert len(manifests) == 1
+    listed = json.loads(client.objects[manifests[0]])["keys"]
+    assert sorted(listed) == sorted(f["key"] for f in files)
+    assert sum(k.startswith(prefix) for k in client.objects) == 4  # 3 entrées + 1 fusionné
+    lake = [k for k in client.objects if k.startswith(prefix)]
+    assert _read_all_current(client, lake) == [(0, "0"), (1, "1"), (2, "2")]  # doublons réduits
+
+
+def test_purge_trash_deletes_only_manifests_older_than_the_grace():
+    client = _FakeS3Client()
+    client.objects["cdc/x/old.parquet"] = b"1"
+    client.objects["cdc/x/new.parquet"] = b"2"
+    client.objects[f"{TRASH_PREFIX}1000-a.json"] = json.dumps(
+        {"keys": ["cdc/x/old.parquet"]}
+    ).encode()
+    client.objects[f"{TRASH_PREFIX}9000-b.json"] = json.dumps(
+        {"keys": ["cdc/x/new.parquet"]}
+    ).encode()
+
+    removed = purge_trash(client, bucket="b", now=5000.0, grace_seconds=3600)
+
+    assert removed == 1
+    assert "cdc/x/old.parquet" not in client.objects
+    assert f"{TRASH_PREFIX}1000-a.json" not in client.objects
+    assert "cdc/x/new.parquet" in client.objects  # 9000 > 5000 - 3600 : encore en grâce
+
+
+def test_run_compaction_cycle_purges_the_expired_trash_first():
+    client = _FakeS3Client()
+    client.objects["cdc/x/old.parquet"] = b"1"
+    client.objects[f"{TRASH_PREFIX}1000-a.json"] = json.dumps(
+        {"keys": ["cdc/x/old.parquet"]}
+    ).encode()
+
+    report = run_compaction_cycle(client, bucket="b")
+
+    assert report.files_purged == 1
+    assert client.objects == {}
 
 
 def test_compact_partition_skips_when_nothing_eligible():
@@ -144,9 +196,9 @@ def test_compact_partition_skips_when_nothing_eligible():
 
 
 def test_compact_partition_writes_merged_file_before_deleting_originals_on_crash():
-    """Sûreté à l'interruption : si delete_objects crashe APRÈS l'upload
-    (simulé ici), le fichier fusionné doit déjà exister aux côtés des
-    originaux — jamais de perte, juste des doublons inoffensifs (réduits
+    """Sûreté à l'interruption : si l'écriture du manifeste de corbeille crashe
+    APRÈS l'upload (simulé ici), le fichier fusionné doit déjà exister aux côtés
+    des originaux — jamais de perte, juste des doublons inoffensifs (réduits
     par (pk, max(_lsn)) à la lecture, Task 6)."""
     client = _FakeS3Client()
     client.objects[f"{PARTITION}part-a.parquet"] = _geoparquet_bytes(
@@ -156,7 +208,7 @@ def test_compact_partition_writes_merged_file_before_deleting_originals_on_crash
         [{"id": 2, "titre": "b", "_op": "insert", "_lsn": 2, "_ts": 2.0, "geometry": Point(1, 1)}]
     )
     files = [{"key": k, "size": len(v)} for k, v in client.objects.items()]
-    client.delete_should_fail = True
+    client.trash_put_should_fail = True
 
     try:
         compact_partition(
@@ -268,3 +320,118 @@ def test_recent_cycle_lists_only_recent_partitions():
 
     assert report.partitions_scanned == 1 and report.files_removed == 2
     assert f"{PARTITION}old-a.parquet" in client.objects
+
+
+def _total_rows(client, prefix: str) -> int:
+    """Lignes brutes (sans dédoublonnage) de tous les fichiers sous `prefix`."""
+    return sum(
+        len(gpd.read_parquet(BytesIO(v))) for k, v in client.objects.items() if k.startswith(prefix)
+    )
+
+
+def test_successive_cycles_never_remerge_trashed_entries():
+    """Suivi revue t2 : une entrée à la corbeille reste sous `cdc/` pendant la grâce ; un
+    cycle suivant ne doit jamais la refusionner (le volume doublait à chaque passage)."""
+    import time
+
+    client = _FakeS3Client()
+    prefix = "cdc/tenant_id=t/collection_id=c/dt=2026-12-01/"
+    for i in range(3):
+        client.objects[f"{prefix}part-{i}.parquet"] = _row(i)
+    for cycle in range(4):
+        if cycle == 2:  # une écriture CDC arrive entre deux cycles
+            client.objects[f"{prefix}part-new.parquet"] = _row(9)
+        run_compaction_cycle(client, bucket="b", size_threshold_bytes=10**9)
+
+    purge_trash(client, bucket="b", now=time.time() + 10 * TRASH_GRACE_SECONDS)
+
+    assert _total_rows(client, prefix) == 4
+    assert not [k for k in client.objects if k.startswith(TRASH_PREFIX)]
+
+
+def test_purge_keeps_refused_keys_in_the_manifest_for_the_next_cycle():
+    client = _FakeS3Client()
+    client.objects["cdc/x/a.parquet"] = b"1"
+    client.objects["cdc/x/b.parquet"] = b"2"
+    manifest = f"{TRASH_PREFIX}1000-a.json"
+    client.objects[manifest] = json.dumps({"keys": ["cdc/x/a.parquet", "cdc/x/b.parquet"]}).encode()
+    client.delete_refused = {"cdc/x/b.parquet"}
+
+    pending: set[str] = set()
+    assert purge_trash(client, bucket="b", now=5000.0, grace_seconds=3600, pending=pending) == 1
+    assert json.loads(client.objects[manifest])["keys"] == ["cdc/x/b.parquet"]
+    assert pending == {"cdc/x/b.parquet"}
+
+    client.delete_refused = set()
+    assert purge_trash(client, bucket="b", now=5000.0, grace_seconds=3600) == 1
+    assert client.objects == {}
+
+
+def test_an_unreadable_manifest_is_logged_once_and_set_aside(caplog):
+    client = _FakeS3Client()
+    client.objects[f"{TRASH_PREFIX}1000-a.json"] = b"{pas du json"
+
+    for _ in range(2):
+        assert purge_trash(client, bucket="b", now=5000.0, grace_seconds=3600) == 0
+
+    assert sum("illisible" in r.getMessage() for r in caplog.records) == 1
+    assert list(client.objects) == [f"{TRASH_PREFIX}unreadable/1000-a.json"]
+
+
+def test_cycle_is_skipped_when_a_trash_manifest_cannot_be_read():
+    """Suivi revue t3 : sans les clés d'un manifeste en grâce, compacter refusionnerait
+    ses entrées ; le cycle est sauté, rejoué au suivant."""
+    client = _FakeS3Client()
+    prefix = "cdc/tenant_id=t/collection_id=c/dt=2026-12-01/"
+    for i in range(3):
+        client.objects[f"{prefix}part-{i}.parquet"] = _row(i)
+    manifest = f"{TRASH_PREFIX}{int(time.time())}-a.json"
+    client.objects[manifest] = json.dumps({"keys": [f"{prefix}part-0.parquet"]}).encode()
+    client.get_should_fail = {manifest}
+    before = dict(client.objects)
+
+    report = run_compaction_cycle(client, bucket="b", size_threshold_bytes=10**9)
+
+    assert report.partitions_scanned == 0 and report.partitions_compacted == 0
+    assert client.objects == before
+
+
+def test_a_manifest_unread_for_more_than_a_day_is_set_aside_and_the_cycle_resumes(caplog):
+    """Suivi revue t4 : un échec de lecture durable ne saute plus la compaction à vie."""
+    client = _FakeS3Client()
+    old = int(time.time()) - 24 * 3600 - 1
+    manifest = f"{TRASH_PREFIX}{old}-a.json"
+    client.objects[manifest] = b'{"keys": []}'
+    client.get_should_fail = {manifest}
+
+    run_compaction_cycle(client, bucket="b")
+
+    assert manifest not in client.objects
+    assert f"{TRASH_PREFIX}unreadable/{old}-a.json" in client.objects
+    assert any(r.levelname == "ERROR" and "24 h" in r.getMessage() for r in caplog.records)
+
+
+def test_a_skipped_cycle_still_reports_what_the_purge_removed():
+    client = _FakeS3Client()
+    client.objects["cdc/x/old.parquet"] = b"1"
+    client.objects[f"{TRASH_PREFIX}1000-a.json"] = json.dumps(
+        {"keys": ["cdc/x/old.parquet"]}
+    ).encode()
+    unread = f"{TRASH_PREFIX}{int(time.time())}-b.json"
+    client.objects[unread] = b'{"keys": []}'
+    client.get_should_fail = {unread}
+
+    report = run_compaction_cycle(client, bucket="b")
+
+    assert report.partitions_scanned == 0 and report.files_purged == 1
+    assert "cdc/x/old.parquet" not in client.objects and unread in client.objects
+
+
+@pytest.mark.parametrize("keys", ["cdc/x/a.parquet", {"cdc/x/a.parquet": 1}, [1]])
+def test_a_manifest_whose_keys_are_not_a_list_of_strings_is_unreadable(keys):
+    client = _FakeS3Client()
+    client.objects["cdc/x/a.parquet"] = b"1"
+    client.objects[f"{TRASH_PREFIX}1000-a.json"] = json.dumps({"keys": keys}).encode()
+
+    assert purge_trash(client, bucket="b", now=5000.0, grace_seconds=3600) == 0
+    assert set(client.objects) == {"cdc/x/a.parquet", f"{TRASH_PREFIX}unreadable/1000-a.json"}

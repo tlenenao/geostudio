@@ -443,7 +443,7 @@ test("hideLegend suppresses the built-in MapLegend", () => {
   expect(document.body.textContent).not.toContain("Communes");
 });
 
-test("mounts a Deck.gl overlay and adds a HeatmapLayer for a heatmap deck layer", () => {
+test("mounts a Deck.gl overlay and adds a HeatmapLayer for a heatmap deck layer", async () => {
   const cfg: MapConfig = {
     ...config,
     layers: [
@@ -459,6 +459,7 @@ test("mounts a Deck.gl overlay and adds a HeatmapLayer for a heatmap deck layer"
     ],
   };
   render(<MapView config={cfg} />);
+  await waitForDeckOverlay();
   const map = mapInstances[0];
   expect(map.controls).toContain(overlayInstances[0]);
   expect(overlayInstances).toHaveLength(1);
@@ -472,7 +473,7 @@ test("mounts a Deck.gl overlay and adds a HeatmapLayer for a heatmap deck layer"
   });
 });
 
-test("maps hexbin to HexagonLayer and column to ColumnLayer, excluding hidden deck layers", () => {
+test("maps hexbin to HexagonLayer and column to ColumnLayer, excluding hidden deck layers", async () => {
   const cfg: MapConfig = {
     ...config,
     layers: [
@@ -503,6 +504,7 @@ test("maps hexbin to HexagonLayer and column to ColumnLayer, excluding hidden de
     ],
   };
   render(<MapView config={cfg} />);
+  await waitForDeckOverlay();
   const layers = overlayInstances[0].props.layers;
   expect(layers.map((l) => l.deckType)).toEqual(["HexagonLayer", "ColumnLayer"]);
   expect(layers.map((l) => l.props.id)).toEqual(["hex", "col"]);
@@ -521,7 +523,7 @@ test("isolates a failing layer and still renders the others", () => {
   expect(map.getLayer("bad")).toBeUndefined();
 });
 
-test("re-applies deck layers when config.layers changes", () => {
+test("re-applies deck layers when config.layers changes", async () => {
   const first: MapConfig = {
     ...config,
     layers: [
@@ -536,6 +538,7 @@ test("re-applies deck layers when config.layers changes", () => {
     ],
   };
   const { rerender } = render(<MapView config={first} />);
+  await waitForDeckOverlay();
   const overlay = overlayInstances[0];
   expect(overlay.props.layers.map((l) => l.props.id)).toEqual(["d1"]);
 
@@ -556,6 +559,27 @@ test("re-applies deck layers when config.layers changes", () => {
   expect(overlay.props.layers.map((l) => l.props.id)).toEqual(["d2"]);
   expect(overlay.props.layers[0].deckType).toBe("ColumnLayer");
 });
+
+test("SHELL-01 : masquer la dernière couche deck vide l'overlay déjà monté", async () => {
+  const heat: MapLayer = {
+    id: "h",
+    title: "H",
+    visible: true,
+    kind: "deck",
+    deckType: "heatmap",
+    dataUrl: "d",
+  };
+  const { rerender } = render(<MapView config={{ ...config, layers: [heat] }} />);
+  await waitForDeckOverlay();
+  rerender(<MapView config={{ ...config, layers: [{ ...heat, visible: false }] }} />);
+  expect(overlayInstances).toHaveLength(1);
+  expect(overlayInstances[0].props.layers).toHaveLength(0);
+});
+
+// SHELL-01 : l'overlay deck.gl est monté après l'import dynamique de mapDeckOverlay.
+async function waitForDeckOverlay() {
+  await waitFor(() => expect(overlayInstances).toHaveLength(1));
+}
 
 function mockMatchMedia(matches: boolean) {
   vi.stubGlobal(
@@ -718,7 +742,7 @@ test("defaults pitch and bearing to 0 when absent from the view", () => {
   expect(mapInstances[0].opts.bearing).toBe(0);
 });
 
-test("mounts a Tile3DLayer for a visible tiles3d layer", () => {
+test("mounts a Tile3DLayer for a visible tiles3d layer", async () => {
   const cfg: MapConfig = {
     ...config,
     layers: [
@@ -732,13 +756,14 @@ test("mounts a Tile3DLayer for a visible tiles3d layer", () => {
     ],
   };
   render(<MapView config={cfg} />);
+  await waitForDeckOverlay();
   const layers = overlayInstances[0].props.layers;
   expect(layers).toHaveLength(1);
   expect(layers[0].deckType).toBe("Tile3DLayer");
   expect(layers[0].props).toMatchObject({ id: "bldg", data: "https://example.test/tileset.json" });
 });
 
-test("excludes a hidden tiles3d layer from the overlay", () => {
+test("excludes a hidden tiles3d layer from the overlay", async () => {
   const cfg: MapConfig = {
     ...config,
     layers: [
@@ -752,7 +777,9 @@ test("excludes a hidden tiles3d layer from the overlay", () => {
     ],
   };
   render(<MapView config={cfg} />);
-  expect(overlayInstances[0].props.layers).toHaveLength(0);
+  // SHELL-01 : aucune couche deck/tiles3d visible, deck.gl n'est ni chargé ni monté.
+  await new Promise((r) => setTimeout(r, 0));
+  expect(overlayInstances).toHaveLength(0);
 });
 
 test("skips tiles3d layers in the MapLibre-native layer path", () => {
@@ -887,7 +914,7 @@ test("picks up a terrain tilesUrl typed after the terrain was enabled, without a
   expect(map.terrain).toEqual({ source: "__terrain__", exaggeration: 2 });
 });
 
-test("applies terrain and a tiles3d layer together without interfering", () => {
+test("applies terrain and a tiles3d layer together without interfering", async () => {
   const cfg: MapConfig = {
     ...config,
     layers: [
@@ -906,6 +933,7 @@ test("applies terrain and a tiles3d layer together without interfering", () => {
     },
   };
   render(<MapView config={cfg} />);
+  await waitForDeckOverlay();
   const map = mapInstances[0];
   expect(map.getSource("__terrain__")).toMatchObject({
     spec: { type: "raster-dem", tiles: ["https://example.test/dem/{z}/{x}/{y}.png"] },
@@ -917,8 +945,15 @@ test("applies terrain and a tiles3d layer together without interfering", () => {
   expect(layers[0].props).toMatchObject({ id: "bldg", data: "https://example.test/tileset.json" });
 });
 
-test("mounts the Deck.gl overlay in interleaved mode", () => {
-  render(<MapView config={config} />);
+test("mounts the Deck.gl overlay in interleaved mode", async () => {
+  const cfg: MapConfig = {
+    ...config,
+    layers: [
+      { id: "h", title: "H", visible: true, kind: "deck", deckType: "heatmap", dataUrl: "d" },
+    ],
+  };
+  render(<MapView config={cfg} />);
+  await waitForDeckOverlay();
   expect(overlayInstances[0].constructorProps.interleaved).toBe(true);
 });
 
@@ -927,7 +962,7 @@ function fireTilesetLoad(layerIndex = 0) {
   (layer.props.onTilesetLoad as () => void)();
 }
 
-test("holds onReady until a tiles3d layer's tileset has loaded", () => {
+test("holds onReady until a tiles3d layer's tileset has loaded", async () => {
   const onReady = vi.fn();
   const cfg: MapConfig = {
     ...config,
@@ -942,13 +977,14 @@ test("holds onReady until a tiles3d layer's tileset has loaded", () => {
     ],
   };
   render(<MapView config={cfg} onReady={onReady} />);
+  await waitForDeckOverlay();
   mapInstances[0].fire("idle");
   expect(onReady).not.toHaveBeenCalled();
   fireTilesetLoad();
   expect(onReady).toHaveBeenCalledTimes(1);
 });
 
-test("does not call onReady on tileset load alone, before the map is idle", () => {
+test("does not call onReady on tileset load alone, before the map is idle", async () => {
   const onReady = vi.fn();
   const cfg: MapConfig = {
     ...config,
@@ -963,13 +999,14 @@ test("does not call onReady on tileset load alone, before the map is idle", () =
     ],
   };
   render(<MapView config={cfg} onReady={onReady} />);
+  await waitForDeckOverlay();
   fireTilesetLoad();
   expect(onReady).not.toHaveBeenCalled();
   mapInstances[0].fire("idle");
   expect(onReady).toHaveBeenCalledTimes(1);
 });
 
-test("waits for every visible tiles3d tileset before onReady", () => {
+test("waits for every visible tiles3d tileset before onReady", async () => {
   const onReady = vi.fn();
   const cfg: MapConfig = {
     ...config,
@@ -986,6 +1023,7 @@ test("waits for every visible tiles3d tileset before onReady", () => {
     ],
   };
   render(<MapView config={cfg} onReady={onReady} />);
+  await waitForDeckOverlay();
   mapInstances[0].fire("idle");
   fireTilesetLoad(0);
   expect(onReady).not.toHaveBeenCalled();
@@ -1010,6 +1048,7 @@ test("attaches a bearer token to a hosted (/tileset3d/) tiles3d layer's requests
   render(
     <MapView config={cfg} getAuthToken={() => token} getCoreUrl={() => "https://core.test"} />,
   );
+  await waitForDeckOverlay();
   const layers = overlayInstances[0].props.layers;
   // AUD-053 : `fetch` est une fonction qui relit le jeton à chaque requête.
   const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}"));
@@ -1045,6 +1084,7 @@ test("a guest (share link) presents X-Share-Link-Token on a hosted tiles3d layer
       getShareLinkToken={() => "share-abc"}
     />,
   );
+  await waitForDeckOverlay();
   const layers = overlayInstances[0].props.layers;
   const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}"));
   await (layers[0].props.loadOptions as { fetch: (u: string) => Promise<Response> }).fetch(
@@ -1056,7 +1096,7 @@ test("a guest (share link) presents X-Share-Link-Token on a hosted tiles3d layer
   fetchSpy.mockRestore();
 });
 
-test("does not attach a bearer token to an external tiles3d layer even when getAuthToken is provided", () => {
+test("does not attach a bearer token to an external tiles3d layer even when getAuthToken is provided", async () => {
   const cfg: MapConfig = {
     ...config,
     layers: [
@@ -1076,11 +1116,12 @@ test("does not attach a bearer token to an external tiles3d layer even when getA
       getCoreUrl={() => "https://core.test"}
     />,
   );
+  await waitForDeckOverlay();
   const layers = overlayInstances[0].props.layers;
   expect(layers[0].props.loadOptions).toBeUndefined();
 });
 
-test("does not attach a bearer token when the URL merely contains /tileset3d/ on a different origin", () => {
+test("does not attach a bearer token when the URL merely contains /tileset3d/ on a different origin", async () => {
   const cfg: MapConfig = {
     ...config,
     layers: [
@@ -1100,11 +1141,12 @@ test("does not attach a bearer token when the URL merely contains /tileset3d/ on
       getCoreUrl={() => "https://core.test"}
     />,
   );
+  await waitForDeckOverlay();
   const layers = overlayInstances[0].props.layers;
   expect(layers[0].props.loadOptions).toBeUndefined();
 });
 
-test("does not attach a header for a hosted tileset when getAuthToken is absent", () => {
+test("does not attach a header for a hosted tileset when getAuthToken is absent", async () => {
   const cfg: MapConfig = {
     ...config,
     layers: [
@@ -1118,6 +1160,7 @@ test("does not attach a header for a hosted tileset when getAuthToken is absent"
     ],
   };
   render(<MapView config={cfg} />);
+  await waitForDeckOverlay();
   const layers = overlayInstances[0].props.layers;
   expect(layers[0].props.loadOptions).toBeUndefined();
 });

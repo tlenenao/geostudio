@@ -5,7 +5,8 @@ from datetime import timedelta
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
-from app.dataexport.models import CollectionExportJob, _now
+from app.clock import utcnow
+from app.dataexport.models import CollectionExportJob
 from app.job_timeouts import running_reclaim_minutes
 
 _TERMINAL = ("done", "failed", "cancelled")  # cancelled : D6, annulation par le demandeur
@@ -51,7 +52,7 @@ def mark_running(session: Session, job_id: str) -> bool:
     result = session.execute(
         update(CollectionExportJob)
         .where(CollectionExportJob.id == job_id, CollectionExportJob.status == "pending")
-        .values(status="running", started_at=_now())
+        .values(status="running", started_at=utcnow())
     )
     session.flush()
     return bool(result.rowcount)  # type: ignore[attr-defined]
@@ -62,7 +63,7 @@ def mark_done(session: Session, job_id: str, *, result_key: str, filename: str) 
     result = session.execute(
         update(CollectionExportJob)
         .where(CollectionExportJob.id == job_id, CollectionExportJob.status.notin_(_TERMINAL))
-        .values(status="done", result_key=result_key, filename=filename, finished_at=_now())
+        .values(status="done", result_key=result_key, filename=filename, finished_at=utcnow())
     )
     session.flush()
     return bool(result.rowcount)  # type: ignore[attr-defined]
@@ -73,7 +74,7 @@ def mark_failed(session: Session, job_id: str, error: str) -> bool:
     result = session.execute(
         update(CollectionExportJob)
         .where(CollectionExportJob.id == job_id, CollectionExportJob.status.notin_(_TERMINAL))
-        .values(status="failed", error=error, finished_at=_now())
+        .values(status="failed", error=error, finished_at=utcnow())
     )
     session.flush()
     return bool(result.rowcount)  # type: ignore[attr-defined]
@@ -89,7 +90,7 @@ def request_cancel(session: Session, job_id: str) -> bool:
             CollectionExportJob.id == job_id,
             CollectionExportJob.status.in_(("pending", "running")),
         )
-        .values(status="cancelled", finished_at=_now())
+        .values(status="cancelled", finished_at=utcnow())
     )
     session.flush()
     return bool(result.rowcount)  # type: ignore[attr-defined]
@@ -101,7 +102,7 @@ PENDING_RETRY_MINUTES = 5
 
 def stale_pending_ids(session: Session, *, older_than_minutes: int = PENDING_RETRY_MINUTES):
     """Jobs `pending` dont le defer a échoué ou s'est perdu (commit puis defer)."""
-    threshold = _now() - timedelta(minutes=older_than_minutes)
+    threshold = utcnow() - timedelta(minutes=older_than_minutes)
     rows = session.execute(
         select(CollectionExportJob.id, CollectionExportJob.tenant_id)
         .where(CollectionExportJob.status == "pending", CollectionExportJob.created_at < threshold)
@@ -114,7 +115,7 @@ def reclaim_stuck_running(session: Session, *, older_than_minutes: int | None = 
     """`running` sans fin depuis trop longtemps (worker tué) -> `failed`.
     Compare-and-swap sur started_at : un job terminé ou repris entre-temps
     n'est pas écrasé."""
-    threshold = _now() - timedelta(minutes=older_than_minutes or running_reclaim_minutes())
+    threshold = utcnow() - timedelta(minutes=older_than_minutes or running_reclaim_minutes())
     rows = session.execute(
         select(CollectionExportJob.id, CollectionExportJob.started_at)
         .where(CollectionExportJob.status == "running", CollectionExportJob.started_at < threshold)
@@ -132,7 +133,7 @@ def reclaim_stuck_running(session: Session, *, older_than_minutes: int | None = 
             .values(
                 status="failed",
                 error="export timed out (worker crashed or hung)",
-                finished_at=_now(),
+                finished_at=utcnow(),
             )
         )
         if claimed.rowcount:  # type: ignore[attr-defined]
@@ -146,7 +147,7 @@ def expired_terminal_jobs(session: Session) -> list[tuple[str, str | None]]:
     `pending`/`running` (un job récent encore actif ne doit pas être purgé)."""
     rows = session.execute(
         select(CollectionExportJob.id, CollectionExportJob.result_key)
-        .where(CollectionExportJob.status.in_(_TERMINAL), CollectionExportJob.expires_at < _now())
+        .where(CollectionExportJob.status.in_(_TERMINAL), CollectionExportJob.expires_at < utcnow())
         .limit(BATCH)
     ).all()
     return [(r.id, r.result_key) for r in rows]

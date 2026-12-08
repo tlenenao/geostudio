@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Contrat unique par op de pipeline (schéma/moteur/licence/modèle
 d'exécution/compilateur/règle de SRID de sortie) — design
-docs/superpowers/specs/2026-09-16-operation-contract-design.md.
+docs/archive/v0/superpowers/specs/2026-09-16-operation-contract-design.md.
 
 Remplace, pour les 19 op de pipeline déjà livrées, les 5 structures
 parallèles indexées par nom d'op qui existaient jusqu'ici
@@ -18,6 +18,7 @@ généralisation de la décision SP-15d déjà en vigueur pour QGIS — un moteu
 copyleft (is_copyleft=True) exige un modèle d'exécution sidecar, jamais de
 bindings in-process."""
 
+import importlib.util
 from collections.abc import Iterable
 from dataclasses import replace
 from types import ModuleType
@@ -35,13 +36,13 @@ from app.pipelines.ops import (
     attrs,
     cloudfiles,
     dbio,
-    dbio2,
-    geom2,
+    gdal_readers,
+    geometry,
     messaging,
+    mongodb,
     quality,
-    raster2,
-    readers2,
-    reliquats,
+    raster_processing,
+    srid_join_topojson,
 )
 from app.pipelines.ops import database as _database
 from app.pipelines.ops import execute as _execute
@@ -53,14 +54,11 @@ from app.pipelines.ops import wfs as _wfs
 from app.pipelines.ops.operation_contract import OperationContract
 from app.pipelines.ops.schemas import (
     ReaderCollectionParams,
-    ReaderConnectorBigQueryParams,
     ReaderConnectorBlobParams,
-    ReaderConnectorDatabricksParams,
     ReaderConnectorMssqlParams,
     ReaderConnectorOracleParams,
     ReaderConnectorPostgresParams,
     ReaderConnectorRestParams,
-    ReaderConnectorSnowflakeParams,
     ReaderFileParams,
     TransformAggregateParams,
     TransformBoundingGeometryParams,
@@ -114,6 +112,7 @@ from app.pipelines.ops.schemas import (
     WriterExportParams,
     WriterFileParams,
 )
+from app.pipelines.units import metric_execute
 
 # Registre « socle » (ops livrées avant la fermeture FME 2026-10-15) : figé, les nouvelles
 # ops vivent dans un module de voie (cf. LANE_MODULES ci-dessous), jamais ici.
@@ -201,6 +200,7 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
         engine_license="MIT (DuckDB)",
         compile=_compiler._compile_count_within,
         needs_columns=True,
+        needs_order=True,
         output_srid=_compiler._output_srid_reconcile_join,
     ),
     "transform.h3Aggregate": OperationContract(
@@ -261,16 +261,6 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
         kind="reader",
         params_schema=ReaderConnectorPostgresParams,
     ),
-    "reader.connector.snowflake": OperationContract(
-        op="reader.connector.snowflake",
-        kind="reader",
-        params_schema=ReaderConnectorSnowflakeParams,
-    ),
-    "reader.connector.bigquery": OperationContract(
-        op="reader.connector.bigquery",
-        kind="reader",
-        params_schema=ReaderConnectorBigQueryParams,
-    ),
     "reader.connector.mssql": OperationContract(
         op="reader.connector.mssql",
         kind="reader",
@@ -281,18 +271,13 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
         kind="reader",
         params_schema=ReaderConnectorOracleParams,
     ),
-    "reader.connector.databricks": OperationContract(
-        op="reader.connector.databricks",
-        kind="reader",
-        params_schema=ReaderConnectorDatabricksParams,
-    ),
     "reader.connector.blob": OperationContract(
         op="reader.connector.blob",
         kind="reader",
         params_schema=ReaderConnectorBlobParams,
         # Écart au brief de Task 15 (même écart, même rationale que Task
         # 12/13/14) : aucun des 6 autres readers déjà livrés
-        # (rest/postgres/snowflake/bigquery/mssql/oracle) ne pose
+        # (rest/postgres/mssql/oracle) ne pose
         # `engine`/`engine_license` sur son OperationContract — ces deux
         # champs ne sont utilisés que par les transforms DuckDB dans ce
         # registre (vérifié par grep sur ce module, aucune autre occurrence
@@ -502,6 +487,7 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
         engine="duckdb",
         engine_license="MIT (DuckDB)",
         compile=_compiler._compile_sort,
+        needs_order=True,  # ex-aequo des clés départagés par l'ordre amont (sortie stable)
     ),
     "transform.detectChanges": OperationContract(
         op="transform.detectChanges",
@@ -522,6 +508,7 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
         engine="duckdb",
         engine_license="MIT (DuckDB)",
         compile=_compiler._compile_merge_children,
+        needs_order=True,
     ),
     "transform.mapSchema": OperationContract(
         op="transform.mapSchema",
@@ -564,7 +551,8 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
         params_schema=TransformDensifyParams,
         engine="shapely",
         engine_license="BSD-3-Clause (Shapely)",
-        execute=_execute._execute_densify,
+        execute=metric_execute("transform.densify", _execute._execute_densify, keep_untouched=True),
+        needs_runtime_context=True,
     ),
     "transform.minimumBoundingCircle": OperationContract(
         op="transform.minimumBoundingCircle",
@@ -654,6 +642,7 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
         engine="duckdb",
         engine_license="MIT (DuckDB)",
         compile=_filtering.compile_sampler,
+        needs_order=True,
     ),
     "transform.neighborFinder": OperationContract(
         op="transform.neighborFinder",
@@ -662,6 +651,7 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
         engine="duckdb",
         engine_license="MIT (DuckDB)",
         compile=_filtering.compile_neighbor_finder,
+        needs_order=True,
         pre_check=_filtering.pre_check_neighbor_finder,
     ),
     "transform.sqlExecutor": OperationContract(
@@ -683,7 +673,8 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
     ),
 }
 
-# Couture anti-conflit (plan docs/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md
+# Couture anti-conflit (plan
+# docs/archive/v0/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md
 # §1.2) : chaque voie déclare ses ops dans son propre module (`CONTRACTS`, + `READERS`/
 # `WRITERS` agrégés par app.pipelines.registries) ; ce tuple est la seule ligne partagée.
 # Un module de voie n'importe JAMAIS ce module (ni runtime/registries) au niveau module :
@@ -691,13 +682,13 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
 LANE_MODULES: tuple[ModuleType, ...] = (
     attrs,
     dbio,
-    geom2,
+    geometry,
     cloudfiles,
     messaging,
-    raster2,
-    readers2,
-    dbio2,
-    reliquats,
+    raster_processing,
+    gdal_readers,
+    mongodb,
+    srid_join_topojson,
     quality,
 )
 
@@ -721,42 +712,32 @@ def _aggregate(
 # elles sont masquées du catalogue et refusées à l'écriture et à l'exécution.
 EXPERIMENTAL_OPS: frozenset[str] = frozenset(
     {
-        # messagerie et notifications (doubles uniquement)
-        "writer.email",
-        "writer.slack",
-        "writer.trello",
-        "writer.servicebus",
-        "writer.azurequeue",
-        "reader.azurequeue",
-        "writer.sns",
-        "writer.kinesis",
-        "reader.kinesis",
-        "writer.rabbitmq",
-        "transform.mcpCall",
-        # fichiers cloud / portails / FTP
-        "reader.cloudfile",
-        "reader.ckan",
-        "reader.arcgisonline",
-        "reader.ftp",
-        "writer.ftp",
-        "reader.connector.googlesheets",
-        # entrepôts et bases externes
-        "reader.connector.snowflake",
-        "reader.connector.bigquery",
-        "reader.connector.mssql",
-        "reader.connector.oracle",
-        "reader.connector.databricks",
-        "reader.connector.blob",
-        "reader.mongodb",
-        # services géospatiaux tiers (OGC, STAC, tuiles, routage, géocodage)
-        "reader.wms",
-        "reader.wcs",
+        # messagerie, FTP, OGC (WMS/WCS/WFS, imageFetch, webMapTiler) : tous gradués (DATA-08)
+    }
+)
+
+# Palette « Essentiels » du builder (v0.6) : ce qui couvre « fichier → carte/tableau de bord »
+# sans ouvrir les 140 op. Servi par ops_catalog() (clé `essential`) au shell et aux agents MCP.
+ESSENTIAL_OPS: frozenset[str] = frozenset(
+    {
+        "reader.collection",
+        "reader.connector.rest",
+        "reader.connector.postgres",
         "reader.wfs",
-        "transform.imageFetch",
-        "transform.webMapTiler",
+        "transform.filter",
+        "transform.select",
+        "transform.derive",
+        "transform.join",
+        "transform.spatialJoin",
+        "transform.aggregate",
+        "transform.sort",
+        "transform.buffer",
+        "transform.reproject",
+        "transform.validateGeometry",
         "transform.geocode",
-        "transform.isochrone",
-        "transform.route",
+        "writer.collection",
+        "writer.export",
+        "writer.email",
     }
 )
 
@@ -771,8 +752,89 @@ def _flag_experimental(operations: dict[str, OperationContract]) -> dict[str, Op
     }
 
 
-OPERATIONS: dict[str, OperationContract] = _flag_experimental(
-    _aggregate(_BASE_OPERATIONS, LANE_MODULES)
+# DATA-02 : op qui conservent les lignes (ou en filtrent) sans modifier les valeurs des
+# colonnes existantes hors géométrie — l'ordre déclaré amont (transform.sort) les traverse.
+# Tout ajout ici doit le vérifier dans le compilateur : une op qui réécrit une colonne lue par
+# l'ordre (clé de tri, clé stable) rendrait l'ordre hérité faux.
+ORDER_PRESERVING_OPS: frozenset[str] = frozenset(
+    {
+        "transform.assert",
+        "transform.filter",
+        "transform.testFilter",
+        "transform.attributeRangeFilter",
+        "transform.featureTypeFilter",
+        "transform.geometryFilter",
+        "transform.derive",
+        "transform.countVertices",
+        "transform.extractSrid",
+        "transform.buffer",
+        "transform.simplify",
+        "transform.reproject",
+        "transform.centroid",
+        "transform.convexHull",
+        "transform.roundCoordinates",
+        "transform.rotateGeometry",
+        "transform.scaleGeometry",
+        "transform.translateGeometry",
+        "transform.swapCoordinates",
+        "transform.setSrid",
+        "transform.removeSrid",
+    }
+)
+# Sous-ensemble qui réécrit la géométrie : un ordre amont qui LIT la géométrie (sort
+# bySpatialHilbert) n'y est pas recalculé (il le serait sur la nouvelle géométrie) mais figé —
+# le runtime compile l'op sur la vue triée de son entrée et matérialise sa sortie, dont l'ordre
+# d'insertion (rowid) porte alors l'ordre demandé au tri (revue T7/T8, I-A).
+GEOMETRY_REWRITING_OPS: frozenset[str] = frozenset(
+    {
+        "transform.buffer",
+        "transform.simplify",
+        "transform.reproject",
+        "transform.centroid",
+        "transform.convexHull",
+        "transform.roundCoordinates",
+        "transform.rotateGeometry",
+        "transform.scaleGeometry",
+        "transform.translateGeometry",
+        "transform.swapCoordinates",
+    }
+)
+assert GEOMETRY_REWRITING_OPS <= ORDER_PRESERVING_OPS
+# DATA-02 : op `execute` et writers dont le résultat dépend de l'ordre de lecture (octets du
+# fichier, ordre des messages, dernière valeur gagnante, dernière géométrie gravée). Les op
+# `compile` le déclarent elles-mêmes (`needs_order=True` dans leur contrat).
+ORDER_NEEDING_OPS: frozenset[str] = frozenset(
+    {
+        "transform.vectorOnRaster",
+        "writer.collection",  # upsert/update : la 1re occurrence d'une clé dupliquée gagne
+        "writer.export",  # octets du fichier exporté
+        "writer.file",
+        "writer.topojson",
+        "writer.ftp",
+        "writer.connector.postgres.update",
+        "writer.connector.postgres.delete",
+        "writer.email",
+        "writer.rabbitmq",
+    }
+)
+
+
+def _flag_ordering(operations: dict[str, OperationContract]) -> dict[str, OperationContract]:
+    unknown = (ORDER_PRESERVING_OPS | ORDER_NEEDING_OPS) - operations.keys()
+    if unknown:
+        raise ValueError(f"ordre DATA-02 : op inconnues {sorted(unknown)}")
+    return {
+        op: replace(
+            c,
+            preserves_order=c.preserves_order or op in ORDER_PRESERVING_OPS,
+            needs_order=c.needs_order or op in ORDER_NEEDING_OPS,
+        )
+        for op, c in operations.items()
+    }
+
+
+OPERATIONS: dict[str, OperationContract] = _flag_ordering(
+    _flag_experimental(_aggregate(_BASE_OPERATIONS, LANE_MODULES))
 )
 # Ops apportées par les modules de voie : les tests à liste figée comparent
 # `set(...) - LANE_OPS` à la liste socle, chaque voie teste ses ops dans son propre fichier.
@@ -827,7 +889,121 @@ def experimental_refusal(blocked: list[str]) -> str:
     )
 
 
+# DATA-08 (v0.6) : op supprimées faute de rejeu possible contre le vrai service. Une config
+# stockée qui en contient une reste lisible, mais est refusée à l'écriture et à l'exécution
+# avec ce remplacement conseillé (docs/revue/2026-10-16-ops-experimentales.md).
+REMOVED_OPS: dict[str, str] = {
+    "writer.slack": "transform.httpCall vers un webhook entrant, ou writer.email",
+    "writer.trello": "transform.httpCall vers l'API REST du service",
+    "writer.sns": "transform.httpCall, ou writer.rabbitmq",
+    "writer.kinesis": "writer.rabbitmq",
+    "reader.kinesis": "reader.connector.rest",
+    "writer.servicebus": "writer.rabbitmq",
+    "writer.azurequeue": "writer.rabbitmq",
+    "reader.azurequeue": "reader.connector.rest",
+    "reader.cloudfile": "reader.ftp, ou reader.connector.blob (s3://)",
+    "transform.mcpCall": "transform.httpCall",
+    "reader.arcgisonline": "reader.wfs, ou le moissonnage ArcGIS (app.harvest)",
+    "reader.connector.googlesheets": "reader.connector.rest (export CSV publié)",
+    "reader.ckan": "le moissonnage CKAN (app.harvest), ou reader.connector.rest",
+    "reader.connector.snowflake": (
+        "reader.connector.postgres (entrepôt compatible), "
+        "ou un export Parquet vers s3:// lu par reader.connector.blob"
+    ),
+    "reader.connector.bigquery": "un export Parquet vers s3:// lu par reader.connector.blob",
+    "reader.connector.databricks": "un export Parquet vers s3:// lu par reader.connector.blob",
+}
+
+
+def removed_ops(ops: Iterable[str]) -> list[str]:
+    """Op supprimées parmi `ops`, triées."""
+    return sorted({op for op in ops if op in REMOVED_OPS})
+
+
+def removed_refusal(removed: list[str]) -> str:
+    hints = " ; ".join(f"{op} → {REMOVED_OPS[op]}" for op in removed)
+    return (
+        f"Opération supprimée en v0.6 (jamais rejouable contre le vrai service) : "
+        f"{', '.join(removed)}. Remplacement : {hints}."
+    )
+
+
+# CORE-07 : pilotes absents de l'image par défaut, apportés par l'extra `connectors`
+# (image construite avec `--build-arg CORE_EXTRAS=connectors`, ou `uv sync`).
+OPTIONAL_DRIVERS: dict[str, tuple[str, ...]] = {
+    "reader.connector.mssql": ("pymssql",),
+    "reader.connector.oracle": ("oracledb",),
+    "reader.connector.blob": ("s3fs", "aiohttp"),
+    "reader.mongodb": ("pymongo",),
+    "writer.rabbitmq": ("pika",),
+}
+
+
+def _importable(module: str) -> bool:
+    try:
+        return importlib.util.find_spec(module) is not None
+    except ModuleNotFoundError:  # paquet parent absent (a.b sans a)
+        return False
+
+
+def missing_drivers(ops: Iterable[str]) -> list[str]:
+    """Op, triées, dont un pilote optionnel manque dans ce processus."""
+    return sorted({op for op in ops for m in OPTIONAL_DRIVERS.get(op, ()) if not _importable(m)})
+
+
+def missing_drivers_refusal(missing: list[str]) -> str:
+    return (
+        f"Pilote absent de cette image pour : {', '.join(missing)}. L'administrateur doit "
+        "utiliser une image construite avec l'extra « connectors » "
+        "(--build-arg CORE_EXTRAS=connectors)."
+    )
+
+
+def op_limits() -> dict[str, dict[str, float]]:
+    """DATA-15 : bornes d'exécution par op, lues sur les constantes des modules."""
+    from app.pipelines.ops import execute as py_exec
+    from app.pipelines.ops import filtering, geocode, routing
+    from app.pipelines.ops import geometry as geom
+    from app.pipelines.ops import raster_processing as rproc
+    from app.raster import zonal
+
+    out: dict[str, dict[str, float]] = {}
+    for op, c in OPERATIONS.items():
+        if c.execute is not None and c.execute.__module__ == py_exec.__name__:
+            out[op] = {
+                "maxRows": py_exec.MAX_GEOMETRY_ROWS,
+                "maxVertices": py_exec.MAX_GEOMETRY_VERTICES,
+            }
+    for c in geom.CONTRACTS:
+        out[c.op] = {
+            "maxFeatures": geom.MAX_FEATURES,
+            "maxVertices": geom.MAX_VERTICES,
+            "timeoutSeconds": geom.TIMEOUT_S,
+            "maxOutputRows": geom.MAX_OUTPUT_ROWS,
+        }
+    # transform.intersector : faces en O(n²), borné plus bas que les autres.
+    out["transform.intersector"] = {
+        **out["transform.intersector"],
+        "maxFeatures": geom.MAX_AREA_FEATURES,
+    }
+    for c in rproc.CONTRACTS:
+        out[c.op] = {
+            "maxRows": rproc.MAX_ROWS,
+            "maxPixels": rproc.MAX_PIXELS,
+            "timeoutSeconds": rproc.MAX_SECONDS,
+        }
+    for op in ("transform.route", "transform.isochrone"):
+        out[op] = {"maxRows": routing.MAX_ROWS}
+    out["transform.neighborFinder"] = {
+        "maxRowsWithoutDistance": filtering.NEIGHBOR_FINDER_MAX_ROWS_WITHOUT_DISTANCE
+    }
+    out["transform.zonalStats"] = {"maxPolygons": zonal.MAX_POLYGONS}
+    out["transform.geocode"] = {"maxAddresses": geocode.MAX_ADDRESSES}
+    return {op: v for op, v in out.items() if op in OPERATIONS}
+
+
 def ops_catalog() -> dict[str, dict]:
+    limits = op_limits()
     catalog: dict[str, dict] = {}
     for op, model in OP_PARAMS.items():
         contract = OPERATIONS[op]
@@ -843,5 +1019,8 @@ def ops_catalog() -> dict[str, dict]:
             "paramsSchema": schema,
             "acceptsSecondaryInput": op in BINARY_OPS,
             "experimental": contract.experimental,
+            "essential": op in ESSENTIAL_OPS,
         }
+        if op in limits:
+            catalog[op]["limits"] = limits[op]
     return catalog

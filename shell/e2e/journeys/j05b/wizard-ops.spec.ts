@@ -16,7 +16,6 @@ test.describe("j05b requête visuelle — opérateurs, métriques, schéma", () 
     test.setTimeout(240_000);
     const title = stamp("j05b");
     await loginOidc(page, "creator");
-    await page.waitForTimeout(800);
     await fillWizard(page, { title, base: seed.ventes });
     const res = await submitWizard(page, title);
     expect(res.run.status).toBe("succeeded");
@@ -27,7 +26,6 @@ test.describe("j05b requête visuelle — opérateurs, métriques, schéma", () 
   }) => {
     test.setTimeout(300_000);
     await loginOidc(page, "creator");
-    await page.waitForTimeout(800);
     const count = async (value: string) => {
       const title = stamp("j05b");
       await fillWizard(page, {
@@ -52,7 +50,6 @@ test.describe("j05b requête visuelle — opérateurs, métriques, schéma", () 
   }) => {
     test.setTimeout(240_000);
     await loginOidc(page, "creator");
-    await page.waitForTimeout(800);
     const title = stamp("j05b");
     await fillWizard(page, {
       title,
@@ -66,7 +63,6 @@ test.describe("j05b requête visuelle — opérateurs, métriques, schéma", () 
   test("filtre sur colonne date (timestamptz) et sur colonne numérique", async ({ page }) => {
     test.setTimeout(300_000);
     await loginOidc(page, "creator");
-    await page.waitForTimeout(800);
     const t1 = stamp("j05b");
     await fillWizard(page, {
       title: t1,
@@ -97,7 +93,6 @@ test.describe("j05b requête visuelle — opérateurs, métriques, schéma", () 
     test.setTimeout(300_000);
     const title = stamp("j05b");
     await loginOidc(page, "creator");
-    await page.waitForTimeout(800);
     await fillWizard(page, {
       title,
       base: seed.ventes,
@@ -144,7 +139,6 @@ test.describe("j05b requête visuelle — opérateurs, métriques, schéma", () 
     test.setTimeout(240_000);
     const title = stamp("j05b");
     await loginOidc(page, "creator");
-    await page.waitForTimeout(800);
     await fillWizard(page, {
       title,
       base: seed.ventes,

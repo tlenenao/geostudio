@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Matérialisation dlt des op reader.connector.* (design SP-15f §3 ; 5 op à
-ce jour — rest/postgres/snowflake/bigquery/mssql/oracle, cf. GAP-16 et Vague 2
-§6.1) —
+"""Matérialisation dlt des op reader.connector.* (design SP-15f §3 ; op rest/postgres/mssql/oracle,
+cf. GAP-16 et Vague 2 §6.1) —
 chaque appel exécute un vrai pipeline dlt vers un fichier DuckDB scratch
 dédié, l'ATTACH en lecture seule dans la connexion du runtime, sélectionne
 la table racine "records" en TEMP TABLE, puis nettoie (finally). Aucun état
@@ -10,30 +9,28 @@ ensemble)."""
 
 import os
 
+from app.settings import get_settings
+
 # Doit précéder `import dlt` : la télémétrie anonyme de dlt est activée par
 # défaut (design SP-15f Global Constraints) — un worker ne doit jamais
 # téléphoner à l'extérieur par variable d'environnement oubliée.
 os.environ.setdefault("RUNTIME__DLTHUB_TELEMETRY", "false")
 
 import io
-import json
 import re
 import shutil
 import tempfile
 import threading
 import time
 import uuid
-from typing import Protocol
+from collections.abc import Callable
+from typing import Any, Protocol
 from urllib.parse import unquote, urlsplit
 
 import dlt
 import duckdb
 import sqlalchemy as sa
-from dlt.common.configuration.specs import (
-    AwsCredentials,
-    AzureCredentialsWithoutDefaults,
-    GcpServiceAccountCredentials,
-)
+from dlt.common.configuration.specs import AwsCredentials
 from dlt.sources.filesystem import filesystem, read_csv, read_jsonl, read_parquet
 from dlt.sources.helpers.rest_client import RESTClient
 from dlt.sources.helpers.rest_client.auth import (
@@ -48,12 +45,12 @@ from dlt.sources.helpers.rest_client.paginators import (
     PageNumberPaginator,
     SinglePagePaginator,
 )
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.analytics.sql_sandbox import SqlSandboxError, parse_ast, validate_external_select
 from app.pipelines.egress import (
     EgressBlockedError,
-    PinnedAioResolver,
     assert_dsn_egress_allowed,
     assert_egress_allowed,
     build_guarded_session,
@@ -61,37 +58,41 @@ from app.pipelines.egress import (
     pin_dsn_host,
 )
 from app.pipelines.ops.schemas import (
-    ReaderConnectorBigQueryParams,
     ReaderConnectorBlobParams,
-    ReaderConnectorDatabricksParams,
     ReaderConnectorMssqlParams,
     ReaderConnectorOracleParams,
     ReaderConnectorPostgresParams,
     ReaderConnectorRestParams,
-    ReaderConnectorSnowflakeParams,
 )
 from app.secrets import repository as secrets_repo
-from app.secrets.schemas import SecretPayload
+from app.secrets.schemas import (
+    ApiKeyPayload,
+    BasicAuthPayload,
+    BearerTokenPayload,
+    MssqlDsnPayload,
+    OAuth2ClientCredentialsPayload,
+    OracleDsnPayload,
+    PostgresDsnPayload,
+    S3CredentialsPayload,
+    SecretPayload,
+)
 from app.sql_ident import quote_ident_duckdb as _qi
 from app.users.models import User
 
-# Dialectes dont l'hôte n'est pas un nom DNS contrôlable (compte Snowflake,
-# projet BigQuery) : pas de garde d'egress sur le DSN.
-_NO_HOST_BACKENDS = {"snowflake", "bigquery"}
-_REST_SECRET_KINDS = {"api_key", "bearer_token", "basic_auth", "oauth2_client_credentials"}
+_REST_PAYLOADS = (
+    ApiKeyPayload,
+    BearerTokenPayload,
+    BasicAuthPayload,
+    OAuth2ClientCredentialsPayload,
+)
 
-# reader.connector.blob (Task 15) : fournisseur résolu depuis le schéma d'URL
-# de `params.path` — "az" et "gs" sont les protocoles fsspec canoniques
-# enregistrés respectivement par adlfs/gcsfs (vérifié par introspection de
-# `fsspec.registry.known_implementations`, piège CLAUDE.md n°3 : adlfs
-# s'enregistre aussi sous "abfs"/"abfss"/"adl", non couverts ici par choix,
-# un seul alias par fournisseur).
-_BLOB_SCHEME_KINDS = {
-    "s3": "s3_credentials",
-    "az": "azure_blob_credentials",
-    "gs": "gcs_credentials",
+# reader.connector.blob : s3:// seul (DATA-08 : Azure Blob et GCS retirés, jamais rejoués).
+_BLOB_SCHEME_PAYLOADS = {"s3": S3CredentialsPayload}
+_BLOB_READERS: dict[str, Callable[[], Any]] = {
+    "csv": read_csv,
+    "jsonl": read_jsonl,
+    "parquet": read_parquet,
 }
-_BLOB_READERS = {"csv": read_csv, "jsonl": read_jsonl, "parquet": read_parquet}
 
 
 class SecretResolver(Protocol):
@@ -142,38 +143,36 @@ class PostgresSecretResolver:
         return payload
 
 
-def _env_int(name: str, default: int) -> int:
-    raw = os.environ.get(name, "").strip()
-    value = int(raw) if raw else default
-    return value if value > 0 else default
+def _limit(name: str) -> int:
+    return int(getattr(get_settings(), name.lower()))
 
 
 def _connect_timeout_s() -> int:
-    return _env_int("CORE_PIPELINES_CONNECT_TIMEOUT_S", 10)
+    return _limit("CORE_PIPELINES_CONNECT_TIMEOUT_S")
 
 
 def _query_timeout_s() -> int:
-    return _env_int("CORE_PIPELINES_QUERY_TIMEOUT_S", 60)
+    return _limit("CORE_PIPELINES_QUERY_TIMEOUT_S")
 
 
 def _max_rows() -> int:
-    return _env_int("CORE_PIPELINES_CONNECTOR_MAX_ROWS", 1_000_000)
+    return _limit("CORE_PIPELINES_CONNECTOR_MAX_ROWS")
 
 
 def _max_pages() -> int:
-    return _env_int("CORE_PIPELINES_CONNECTOR_MAX_PAGES", 1000)
+    return _limit("CORE_PIPELINES_CONNECTOR_MAX_PAGES")
 
 
 def _blob_max_files() -> int:
-    return _env_int("CORE_PIPELINES_BLOB_MAX_FILES", 100)
+    return _limit("CORE_PIPELINES_BLOB_MAX_FILES")
 
 
 def _blob_max_bytes() -> int:
-    return _env_int("CORE_PIPELINES_BLOB_MAX_BYTES", 1_073_741_824)
+    return _limit("CORE_PIPELINES_BLOB_MAX_BYTES")
 
 
 def _blob_timeout_s() -> int:
-    return _env_int("CORE_PIPELINES_BLOB_TIMEOUT_S", 600)
+    return _limit("CORE_PIPELINES_BLOB_TIMEOUT_S")
 
 
 class _CappedReader(io.RawIOBase):
@@ -273,18 +272,13 @@ def _blob_resource(files, reader, *, seekable: bool = False):
 
 
 def _blob_fs_kwargs(payload) -> dict:
-    """Délais réseau fsspec par fournisseur (P16.03, REV-273b) : s3fs
-    `config_kwargs` → botocore Config ; adlfs `connection_timeout`/`read_timeout` ;
-    gcsfs `requests_timeout`."""
-    t, q = _connect_timeout_s(), _query_timeout_s()
-    if payload.kind == "s3_credentials":
-        cfg: dict = {"connect_timeout": t, "read_timeout": q}
-        if payload.endpointUrl:  # cible réseau libre : épingler la résolution (REV-273d)
-            cfg["connector_args"] = {"resolver": PinnedAioResolver()}
-        return {"kwargs": {"config_kwargs": cfg}}
-    if payload.kind == "azure_blob_credentials":
-        return {"kwargs": {"connection_timeout": t, "read_timeout": q}}
-    return {"kwargs": {"requests_timeout": q}}
+    """Délais réseau s3fs (P16.03, REV-273b) : `config_kwargs` → botocore Config."""
+    cfg: dict = {"connect_timeout": _connect_timeout_s(), "read_timeout": _query_timeout_s()}
+    if payload.endpointUrl:  # cible réseau libre : épingler la résolution (REV-273d)
+        from app.pipelines.egress_aio import PinnedAioResolver  # CORE-07 : aiohttp optionnel
+
+        cfg["connector_args"] = {"resolver": PinnedAioResolver()}
+    return {"kwargs": {"config_kwargs": cfg}}
 
 
 _REDSHIFT_HOST = re.compile(r"\.redshift(-serverless)?\.amazonaws\.com(\.cn)?$", re.IGNORECASE)
@@ -298,28 +292,25 @@ def _is_redshift(backend: str, host: str | None) -> bool:
 
 
 def _timeout_connect_args(backend: str, host: str | None = None) -> dict:
-    """Délais de connexion/requête par pilote (P16.03). BigQuery : aucun
-    réglage équivalent côté dialecte, borné par le plafond de lignes.
+    """Délais de connexion/requête par pilote (P16.03).
     Redshift (REV-110) : pas de paramètre de démarrage `options` (rejeté par
     le serveur) ; le délai passe par `SET statement_timeout` (cf. `_stream_sql`).
     Support non vérifié sur un cluster réel."""
     t, q = _connect_timeout_s(), _query_timeout_s()
-    pg = {"connect_timeout": t}
+    pg: dict[str, object] = {"connect_timeout": t}
     if not _is_redshift(backend, host):
         pg["options"] = f"-c statement_timeout={q * 1000}"
-    return {
+    by_backend: dict[str, dict[str, object]] = {
         "postgresql": pg,
         "mssql": {"login_timeout": t, "timeout": q},
         "oracle": {"tcp_connect_timeout": float(t)},
-        "snowflake": {"login_timeout": t, "network_timeout": q},
-        # databricks-sql-connector : délai de socket (s) appliqué à chaque appel Thrift/HTTP.
-        "databricks": {"_socket_timeout": q},
-    }.get(backend, {})
+    }
+    return by_backend.get(backend, {})
 
 
 def _stream_sql(dsn: str, query: str, *, expected_backend: str):
-    """Lecture SQL externe commune aux readers postgres/mssql/oracle/
-    snowflake/bigquery : garde d'egress sur l'hôte du DSN (P16.02), délais
+    """Lecture SQL externe commune aux readers postgres/mssql/oracle :
+    garde d'egress sur l'hôte du DSN (P16.02), délais
     de connexion/requête et plafond de lignes (P16.03). AUD-081 : le kind du
     secret fixe le dialecte, et la session est en lecture seule là où le
     pilote le permet (Postgres hors Redshift, Oracle)."""
@@ -328,9 +319,8 @@ def _stream_sql(dsn: str, query: str, *, expected_backend: str):
         raise ConnectorRuntimeError(
             f"DSN de dialecte '{backend}' refusé pour un secret {expected_backend}"
         )
-    if backend not in _NO_HOST_BACKENDS:
-        assert_dsn_egress_allowed(dsn)
-        dsn = pin_dsn_host(dsn)  # REV-273d : mssql/oracle visent l'IP validée
+    assert_dsn_egress_allowed(dsn)
+    dsn = pin_dsn_host(dsn)  # REV-273d : mssql/oracle visent l'IP validée
     host = sa.engine.make_url(dsn).host
     connect_args = {**_timeout_connect_args(backend, host), **dsn_pin_connect_args(dsn)}
     if "options" in connect_args:  # Postgres hors Redshift (lecture seule ici, pas aux writers)
@@ -361,7 +351,7 @@ def _stream_sql(dsn: str, query: str, *, expected_backend: str):
     limit = _max_rows()
     try:
         with engine.connect() as db_conn:
-            rows = db_conn.execution_options(yield_per=1000).exec_driver_sql(query)
+            rows = _execute_read(db_conn, query)
             for n, row in enumerate(rows, 1):
                 if n > limit:
                     raise ConnectorRuntimeError(f"plafond de {limit} lignes dépassé")
@@ -370,10 +360,49 @@ def _stream_sql(dsn: str, query: str, *, expected_backend: str):
         engine.dispose()
 
 
+def _execute_read(db_conn, query: str):
+    """ORA-01466 : une transaction READ ONLY (AUD-081) refuse pendant ~1 s (granularité SCN↔temps
+    d'Oracle) une table dont le DDL vient d'être commité — cas d'un pipeline déclenché juste après
+    la reconstruction de sa table source. Erreur levée à l'exécution, avant toute ligne : on
+    réessaie dans une transaction neuve, au plus 3 fois, plutôt que de lever la lecture seule."""
+    for attempt in range(3):
+        try:
+            return db_conn.execution_options(yield_per=1000).exec_driver_sql(query)
+        except sa.exc.DatabaseError as exc:
+            if attempt == 2 or "ORA-01466" not in str(exc.orig):
+                raise
+            db_conn.rollback()
+            time.sleep(1)
+
+
 class ConnectorRuntimeError(Exception):
     """Traduite en PipelineRuntimeError par runtime.py (Task 5) — définie
     ici plutôt qu'importée de runtime.py pour éviter un import circulaire
     (runtime.py importe ce module)."""
+
+
+def _kind_of(cls: type[BaseModel]) -> str:
+    return str(cls.model_fields["kind"].default)
+
+
+def _payload_as[P: BaseModel](
+    payload: SecretPayload | None,
+    cls: type[P] | tuple[type[P], ...],
+    op: str,
+    message: str | None = None,
+) -> P:
+    """Rétrécit le secret résolu au type attendu par l'opération (CORE-19) ; même refus
+    qu'avant pour un secret d'un autre type (`{kind}` dans `message` = genre reçu)."""
+    if isinstance(payload, cls):
+        return payload
+    kind = getattr(payload, "kind", None)
+    kinds = sorted(_kind_of(c) for c in (cls if isinstance(cls, tuple) else (cls,)))
+    expected = kinds[0] if len(kinds) == 1 else f"one of {kinds}"
+    raise ConnectorRuntimeError(
+        (message or "secret has kind '{kind}', not usable by {op} (expected {expected})").format(
+            kind=kind, op=op, expected=expected
+        )
+    )
 
 
 def _resolve_secret(
@@ -409,7 +438,7 @@ def _assert_url_within_secret_scope(payload: SecretPayload | None, params) -> No
     `https://a.example/api` ne couvre pas `https://a.example/api-evil`), et
     `params.path` ne doit pas être une URL absolue (dlt l'utiliserait à la place
     de `baseUrl`) ni contenir `..`."""
-    if payload is None or payload.kind not in _REST_SECRET_KINDS:
+    if not isinstance(payload, _REST_PAYLOADS):
         return
     scope = payload.baseUrl
     if not scope:
@@ -448,17 +477,14 @@ class _LockedOAuth2ClientCredentials(OAuth2ClientCredentials):
 def _build_auth(payload: SecretPayload | None, op: str = "reader.connector.rest"):
     if payload is None:
         return None
-    if payload.kind not in _REST_SECRET_KINDS:
-        raise ConnectorRuntimeError(
-            f"secret has kind '{payload.kind}', not usable by {op} "
-            f"(expected one of {sorted(_REST_SECRET_KINDS)})"
-        )
-    if payload.kind == "bearer_token":
+    _payload_as(payload, _REST_PAYLOADS, op)
+    if isinstance(payload, BearerTokenPayload):
         return BearerTokenAuth(token=payload.token)
-    if payload.kind == "api_key":
+    if isinstance(payload, ApiKeyPayload):
         return APIKeyAuth(name=payload.key, api_key=payload.value, location=payload.location)
-    if payload.kind == "basic_auth":
+    if isinstance(payload, BasicAuthPayload):
         return HttpBasicAuth(payload.username, payload.password)
+    payload = _payload_as(payload, OAuth2ClientCredentialsPayload, op)
     return _LockedOAuth2ClientCredentials(
         access_token_url=payload.tokenUrl,
         client_id=payload.clientId,
@@ -646,12 +672,11 @@ def materialize_postgres_connector(
     except SqlSandboxError as exc:
         raise ConnectorRuntimeError(f"reader.connector.postgres query rejected: {exc}") from exc
 
-    payload = _resolve_secret(secret_resolver, params.secretName)
-    if payload.kind != "postgres_dsn":
-        raise ConnectorRuntimeError(
-            f"secret has kind '{payload.kind}', not usable by reader.connector.postgres "
-            "(expected postgres_dsn)"
-        )
+    payload = _payload_as(
+        _resolve_secret(secret_resolver, params.secretName),
+        PostgresDsnPayload,
+        "reader.connector.postgres",
+    )
 
     @dlt.resource(name="records", write_disposition="replace")
     def _records():
@@ -668,74 +693,33 @@ def materialize_mssql_connector(
     params: ReaderConnectorMssqlParams,
     view_name: str,
 ) -> None:
-    # Pendant exact de materialize_postgres_connector/
-    # materialize_snowflake_connector (Vague 2 §6.1) — même heuristique
+    # Pendant exact de materialize_postgres_connector (Vague 2 §6.1) — même heuristique
     # SELECT-only, même défense en profondeur documentée : `params.query`
     # cible Microsoft SQL Server (T-SQL) mais est parsée avec le dialecte
     # SQL de DuckDB, pas le T-SQL réel (même limite documentée, dans
-    # l'autre sens que Snowflake, cf. ReaderConnectorMssqlParams).
+    # cf. ReaderConnectorMssqlParams).
     try:
         validate_external_select(parse_ast(conn, params.query))
     except SqlSandboxError as exc:
         raise ConnectorRuntimeError(f"reader.connector.mssql query rejected: {exc}") from exc
 
-    payload = _resolve_secret(secret_resolver, params.secretName)
-    if payload.kind != "mssql_dsn":
-        raise ConnectorRuntimeError(
-            f"secret has kind '{payload.kind}', not usable by reader.connector.mssql "
-            "(expected mssql_dsn)"
-        )
+    payload = _payload_as(
+        _resolve_secret(secret_resolver, params.secretName),
+        MssqlDsnPayload,
+        "reader.connector.mssql",
+    )
 
     @dlt.resource(name="records", write_disposition="replace")
     def _records():
-        # Aucun import de pymssql ici : contrairement à
-        # snowflake-sqlalchemy/sqlalchemy-bigquery (dialectes tiers
-        # enregistrés via leurs propres entry points), le dialecte
+        # Aucun import de pymssql ici : le dialecte
         # "mssql+pymssql" est intégré à SQLAlchemy elle-même
         # (sqlalchemy/dialects/mssql/pymssql.py, vérifié contre le code
         # source réel) — sa.create_engine() se charge d'importer pymssql en
         # interne (`MSDialect_pymssql.import_dbapi`), le paquet n'a besoin
-        # que d'être installé. Comme postgres/snowflake (et contrairement à
-        # bigquery) : sa.create_engine() reste paresseux pour ce dialecte,
+        # que d'être installé. Comme postgres : sa.create_engine() reste paresseux pour ce dialecte,
         # aucun appel réseau avant .connect() (vérifié empiriquement, cf.
         # MssqlDsnPayload).
         yield from _stream_sql(payload.dsn, params.query, expected_backend="mssql")
-
-    _run_dlt_and_attach(conn, _records, node_id=node_id, view_name=view_name)
-
-
-def materialize_snowflake_connector(
-    conn,
-    *,
-    secret_resolver: SecretResolver | None,
-    node_id: str,
-    params: ReaderConnectorSnowflakeParams,
-    view_name: str,
-) -> None:
-    # Pendant exact de materialize_postgres_connector (GAP-16 design §3.1) —
-    # même heuristique SELECT-only, même défense en profondeur documentée :
-    # `params.query` cible Snowflake mais est parsée avec le dialecte SQL de
-    # DuckDB, pas SnowSQL (limites vérifiées empiriquement, design §5.3).
-    try:
-        validate_external_select(parse_ast(conn, params.query))
-    except SqlSandboxError as exc:
-        raise ConnectorRuntimeError(f"reader.connector.snowflake query rejected: {exc}") from exc
-
-    payload = _resolve_secret(secret_resolver, params.secretName)
-    if payload.kind != "snowflake_dsn":
-        raise ConnectorRuntimeError(
-            f"secret has kind '{payload.kind}', not usable by reader.connector.snowflake "
-            "(expected snowflake_dsn)"
-        )
-
-    @dlt.resource(name="records", write_disposition="replace")
-    def _records():
-        # Aucun import de snowflake.sqlalchemy : le paquet s'enregistre
-        # comme dialecte SQLAlchemy via ses entry points au moment de
-        # l'installation (vérifié empiriquement, design §3.3) — même
-        # patron que le dialecte "postgresql" ci-dessus, jamais importé
-        # explicitement non plus.
-        yield from _stream_sql(payload.dsn, params.query, expected_backend="snowflake")
 
     _run_dlt_and_attach(conn, _records, node_id=node_id, view_name=view_name)
 
@@ -748,8 +732,8 @@ def materialize_oracle_connector(
     params: ReaderConnectorOracleParams,
     view_name: str,
 ) -> None:
-    # Pendant exact de materialize_postgres_connector/materialize_snowflake_connector/
-    # materialize_mssql_connector (Vague 2 §6.1) — même heuristique
+    # Pendant exact de materialize_postgres_connector/materialize_mssql_connector
+    # (Vague 2 §6.1) — même heuristique
     # SELECT-only, même défense en profondeur documentée : `params.query`
     # cible Oracle Database (PL/SQL) mais est parsée avec le dialecte SQL de
     # DuckDB, pas le vrai SQL Oracle (cf. ReaderConnectorOracleParams).
@@ -758,12 +742,11 @@ def materialize_oracle_connector(
     except SqlSandboxError as exc:
         raise ConnectorRuntimeError(f"reader.connector.oracle query rejected: {exc}") from exc
 
-    payload = _resolve_secret(secret_resolver, params.secretName)
-    if payload.kind != "oracle_dsn":
-        raise ConnectorRuntimeError(
-            f"secret has kind '{payload.kind}', not usable by reader.connector.oracle "
-            "(expected oracle_dsn)"
-        )
+    payload = _payload_as(
+        _resolve_secret(secret_resolver, params.secretName),
+        OracleDsnPayload,
+        "reader.connector.oracle",
+    )
 
     @dlt.resource(name="records", write_disposition="replace")
     def _records():
@@ -774,87 +757,11 @@ def materialize_oracle_connector(
         # oracledb en interne (`OracleDialect_oracledb.import_dbapi`), le
         # paquet n'a besoin que d'être installé. Mode thin (pur Python) par
         # défaut, aucune initialisation supplémentaire requise (cf.
-        # OracleDsnPayload, vérifié empiriquement). Comme postgres/snowflake/
-        # mssql (et contrairement à bigquery) : sa.create_engine() reste
+        # OracleDsnPayload, vérifié empiriquement). Comme postgres/mssql :
+        # sa.create_engine() reste
         # paresseux pour ce dialecte, aucun appel réseau avant .connect()
         # (vérifié empiriquement).
         yield from _stream_sql(payload.dsn, params.query, expected_backend="oracle")
-
-    _run_dlt_and_attach(conn, _records, node_id=node_id, view_name=view_name)
-
-
-def materialize_databricks_connector(
-    conn,
-    *,
-    secret_resolver: SecretResolver | None,
-    node_id: str,
-    params: ReaderConnectorDatabricksParams,
-    view_name: str,
-) -> None:
-    # Pendant de materialize_snowflake_connector (REV-110) : même heuristique
-    # SELECT-only (dialecte DuckDB, pas Spark SQL), même garde d'egress par
-    # l'hôte du workspace dans _stream_sql.
-    try:
-        validate_external_select(parse_ast(conn, params.query))
-    except SqlSandboxError as exc:
-        raise ConnectorRuntimeError(f"reader.connector.databricks query rejected: {exc}") from exc
-
-    payload = _resolve_secret(secret_resolver, params.secretName)
-    if payload.kind != "databricks_dsn":
-        raise ConnectorRuntimeError(
-            f"secret has kind '{payload.kind}', not usable by reader.connector.databricks "
-            "(expected databricks_dsn)"
-        )
-
-    @dlt.resource(name="records", write_disposition="replace")
-    def _records():
-        # Dialecte "databricks" enregistré par entry point (databricks-sqlalchemy),
-        # jamais importé explicitement ; create_engine reste paresseux.
-        yield from _stream_sql(payload.dsn, params.query, expected_backend="databricks")
-
-    _run_dlt_and_attach(conn, _records, node_id=node_id, view_name=view_name)
-
-
-def materialize_bigquery_connector(
-    conn,
-    *,
-    secret_resolver: SecretResolver | None,
-    node_id: str,
-    params: ReaderConnectorBigQueryParams,
-    view_name: str,
-) -> None:
-    # Pendant exact de materialize_postgres_connector/materialize_snowflake_connector
-    # (Vague 2 §6.1) — même heuristique SELECT-only, même défense en
-    # profondeur documentée : `params.query` cible BigQuery (GoogleSQL) mais
-    # est parsée avec le dialecte SQL de DuckDB, pas GoogleSQL (même limite
-    # documentée que pour Snowflake, cf. ReaderConnectorBigQueryParams).
-    try:
-        validate_external_select(parse_ast(conn, params.query))
-    except SqlSandboxError as exc:
-        raise ConnectorRuntimeError(f"reader.connector.bigquery query rejected: {exc}") from exc
-
-    payload = _resolve_secret(secret_resolver, params.secretName)
-    if payload.kind != "bigquery_dsn":
-        raise ConnectorRuntimeError(
-            f"secret has kind '{payload.kind}', not usable by reader.connector.bigquery "
-            "(expected bigquery_dsn)"
-        )
-
-    @dlt.resource(name="records", write_disposition="replace")
-    def _records():
-        # Aucun import de sqlalchemy_bigquery : le paquet s'enregistre comme
-        # dialecte SQLAlchemy via ses entry points au moment de
-        # l'installation (vérifié empiriquement contre le setup.py réel du
-        # paquet, design Vague 2 §6.1) — même patron que "postgresql"/
-        # "snowflake" ci-dessus, jamais importé explicitement non plus.
-        # Différence vérifiée empiriquement par rapport à postgres/snowflake
-        # (cf. BigQueryDsnPayload) : cet appel construit localement un
-        # client BigQuery/des Credentials à partir du JSON de compte de
-        # service embarqué dans le DSN (`credentials_base64`) — aucun appel
-        # réseau tant que .connect()/l'exécution de la requête n'a pas lieu,
-        # mais un JSON de compte de service malformé y échoue ici plutôt
-        # qu'à l'exécution de la requête.
-        yield from _stream_sql(payload.dsn, params.query, expected_backend="bigquery")
 
     _run_dlt_and_attach(conn, _records, node_id=node_id, view_name=view_name)
 
@@ -913,46 +820,33 @@ def materialize_blob_connector(
     file_glob-littéral sélectionne effectivement le fichier visé, y compris
     sous plusieurs niveaux de préfixe (vérifié avec un `file_glob` contenant
     lui-même un `/`)."""
-    payload = _resolve_secret(secret_resolver, params.secretName)
+    resolved = _resolve_secret(secret_resolver, params.secretName)
     parsed = urlsplit(params.path)
-    expected_kind = _BLOB_SCHEME_KINDS.get(parsed.scheme)
-    if expected_kind is None:
+    expected_cls = _BLOB_SCHEME_PAYLOADS.get(parsed.scheme)
+    if expected_cls is None:
         raise ConnectorRuntimeError(
             f"reader.connector.blob: unsupported path scheme in '{params.path}' "
-            f"(expected one of {sorted(f'{s}://' for s in _BLOB_SCHEME_KINDS)})"
+            f"(expected one of {sorted(f'{s}://' for s in _BLOB_SCHEME_PAYLOADS)})"
         )
-    if payload.kind != expected_kind:
-        raise ConnectorRuntimeError(
-            f"secret has kind '{payload.kind}', not usable for this path scheme "
-            f"(expected {expected_kind})"
-        )
+    payload = _payload_as(
+        resolved,
+        expected_cls,
+        "reader.connector.blob",
+        "secret has kind '{kind}', not usable for this path scheme (expected {expected})",
+    )
     _assert_path_within_bucket(payload, params.path)
     if "**" in params.path:
         # REV-273b : fs.glob(detail=True) matérialise tout le listing avant le
         # moindre plafond ; un `**` sur un gros bucket est non borné.
         raise ConnectorRuntimeError("file_glob : le joker récursif '**' est refusé")
 
-    if payload.kind == "s3_credentials":
-        if payload.endpointUrl:  # endpoint S3 compatible = cible réseau libre (P16.02)
-            assert_egress_allowed(payload.endpointUrl)
-        credentials = AwsCredentials(
-            aws_access_key_id=payload.awsAccessKeyId,
-            aws_secret_access_key=payload.awsSecretAccessKey,
-            endpoint_url=payload.endpointUrl,
-        )
-    elif payload.kind == "azure_blob_credentials":
-        credentials = AzureCredentialsWithoutDefaults(
-            azure_storage_account_name=payload.accountName,
-            azure_storage_account_key=payload.accountKey,
-        )
-    else:
-        credentials = GcpServiceAccountCredentials()
-        # parse_native_representation accepte une chaîne JSON de compte de
-        # service et ignore silencieusement les champs qu'elle ne reprend
-        # pas dans son dataclass — vérifié empiriquement (cf. docstring de
-        # GcsCredentialsPayload), donc un JSON collé tel quel depuis la
-        # console GCP fonctionne sans filtrage manuel côté cœur.
-        credentials.parse_native_representation(json.dumps(payload.serviceAccountInfo))
+    if payload.endpointUrl:  # endpoint S3 compatible = cible réseau libre (P16.02)
+        assert_egress_allowed(payload.endpointUrl)
+    credentials = AwsCredentials(
+        aws_access_key_id=payload.awsAccessKeyId,
+        aws_secret_access_key=payload.awsSecretAccessKey,
+        endpoint_url=payload.endpointUrl,
+    )
 
     bucket_url = f"{parsed.scheme}://{parsed.netloc}"
     file_glob = parsed.path.lstrip("/")

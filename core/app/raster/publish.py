@@ -26,6 +26,7 @@ from app.raster.models import RasterAsset
 from app.raster.service import raster_bucket
 from app.roles.guards import has_privilege
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.terrain3d.storage import upload_file
 
 # Clés S3 des COG publiés pendant le run courant (posé par `run_pipeline`) ; None hors run.
@@ -48,9 +49,9 @@ def _upload(session: Session, tenant_id: str, key: str, path: str) -> None:
     """Couture de test : téléverse le COG puis applique le quota de stockage (qui supprime
     l'objet en cas de refus)."""
     s3 = make_s3_client(
-        endpoint_url=os.environ["S3_ENDPOINT_URL"],
-        access_key=os.environ["S3_ACCESS_KEY"],
-        secret_key=os.environ["S3_SECRET_KEY"],
+        endpoint_url=get_settings().required("s3_endpoint_url"),
+        access_key=get_settings().required("s3_access_key"),
+        secret_key=get_settings().required("s3_secret_key"),
     )
     bucket = raster_bucket()
     upload_file(s3, bucket=bucket, key=key, src_path=path)
@@ -61,9 +62,9 @@ def delete_key(key: str) -> None:
     """Couture de test : suppression best-effort d'un COG publié (annulation d'un run)."""
     try:
         s3 = make_s3_client(
-            endpoint_url=os.environ["S3_ENDPOINT_URL"],
-            access_key=os.environ["S3_ACCESS_KEY"],
-            secret_key=os.environ["S3_SECRET_KEY"],
+            endpoint_url=get_settings().required("s3_endpoint_url"),
+            access_key=get_settings().required("s3_access_key"),
+            secret_key=get_settings().required("s3_secret_key"),
         )
         s3.delete_object(Bucket=raster_bucket(), Key=key)
     except Exception:

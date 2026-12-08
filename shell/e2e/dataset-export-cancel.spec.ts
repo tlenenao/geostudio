@@ -19,7 +19,7 @@ async function createApp(page: Page, title: string) {
 test("annuler un export asynchrone depuis le menu Explorer", async ({ page }) => {
   await mockCore(page);
 
-  await page.route("**/collections/analytics/schema", (route) =>
+  await page.route("https://core.test/**/collections/analytics/schema", (route) =>
     route.fulfill({
       json: {
         collection: "analytics",
@@ -29,12 +29,12 @@ test("annuler un export asynchrone depuis le menu Explorer", async ({ page }) =>
       },
     }),
   );
-  await page.route("**/collections/analytics/items*", (route) =>
+  await page.route("https://core.test/**/collections/analytics/items*", (route) =>
     route.fulfill({
       json: { type: "FeatureCollection", features: [{ id: 1, properties: { region: "Nord" } }] },
     }),
   );
-  await page.route("**/configs/by-item/dataset-1", (route) =>
+  await page.route("https://core.test/**/configs/by-item/dataset-1", (route) =>
     route.fulfill({
       json: {
         id: "cfg-dataset",
@@ -53,14 +53,14 @@ test("annuler un export asynchrone depuis le menu Explorer", async ({ page }) =>
       },
     }),
   );
-  await page.route("**/collections/analytics/export/items*", (route) =>
+  await page.route("https://core.test/**/collections/analytics/export/items*", (route) =>
     route.fulfill({ status: 202, json: { jobId: "j1" } }),
   );
-  await page.route("**/collections/analytics/export/jobs/j1", (route) =>
+  await page.route("https://core.test/**/collections/analytics/export/jobs/j1", (route) =>
     route.fulfill({ json: { id: "j1", status: "running" } }),
   );
   let cancelCalls = 0;
-  await page.route("**/collections/analytics/export/jobs/j1/cancel", (route) => {
+  await page.route("https://core.test/**/collections/analytics/export/jobs/j1/cancel", (route) => {
     cancelCalls += 1;
     return route.fulfill({ json: { id: "j1", status: "cancelled" } });
   });

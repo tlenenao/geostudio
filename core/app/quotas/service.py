@@ -11,8 +11,8 @@ tileset3d/terrain3d/ingestion routes)."""
 from __future__ import annotations
 
 import logging
-import os
 
+from botocore.exceptions import ClientError
 from fastapi import HTTPException
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
@@ -22,6 +22,7 @@ from app.collections.models import Collection
 from app.export.models import ExportJob
 from app.items.models import Item
 from app.quotas.models import TenantLimits
+from app.settings import get_settings
 from app.users.models import User
 
 
@@ -68,7 +69,13 @@ def tenant_prefixed_storage_bytes(
         kwargs: dict = {"Bucket": bucket, "Prefix": prefix}
         if continuation_token is not None:
             kwargs["ContinuationToken"] = continuation_token
-        page = s3.list_objects_v2(**kwargs)
+        try:
+            page = s3.list_objects_v2(**kwargs)
+        except ClientError as exc:
+            # Buckets créés paresseusement : absent sur stack neuve = rien de stocké.
+            if exc.response["Error"]["Code"] == "NoSuchBucket":
+                return 0
+            raise
         for obj in page.get("Contents", []):
             total += obj["Size"]
         if page.get("IsTruncated"):
@@ -104,13 +111,13 @@ def job_output_storage_bytes(session: Session, tenant_id: str) -> int:
     return export_total + appexport_total
 
 
-_TENANT_PREFIXED_BUCKET_ENV_VARS_AND_DEFAULTS = (
-    ("S3_UPLOADS_BUCKET", "geostudio-uploads"),
-    ("S3_ATTACHMENTS_BUCKET", "geostudio-attachments"),
-    ("S3_TILESET3D_BUCKET", "geostudio-tileset3d"),
-    ("S3_TERRAIN3D_BUCKET", "geostudio-terrain3d"),
-    ("S3_RASTER_BUCKET", "geostudio-raster"),
-    ("S3_MAPICONS_BUCKET", "geostudio-mapicons"),
+_TENANT_PREFIXED_BUCKET_ENV_VARS = (
+    "S3_UPLOADS_BUCKET",
+    "S3_ATTACHMENTS_BUCKET",
+    "S3_TILESET3D_BUCKET",
+    "S3_TERRAIN3D_BUCKET",
+    "S3_RASTER_BUCKET",
+    "S3_MAPICONS_BUCKET",
 )
 
 
@@ -144,25 +151,25 @@ def usage_for_tenant(session: Session, s3, tenant_id: str) -> UsageSnapshot:
     # collections, miniatures et icônes — non mesurées, donc jamais bloquantes.
     storage += tenant_prefixed_storage_bytes(
         s3,
-        os.environ.get("S3_EXPORTS_BUCKET", "geostudio-exports"),
+        get_settings().s3_exports_bucket,
         tenant_id,
         prefix=f"{tenant_id}/pipelines/",
     )
     # REV-283e : exports de collection asynchrones (TTL 24 h, mais comptés).
     storage += tenant_prefixed_storage_bytes(
         s3,
-        os.environ.get("S3_EXPORTS_BUCKET", "geostudio-exports"),
+        get_settings().s3_exports_bucket,
         tenant_id,
         prefix=f"{tenant_id}/data-exports/",
     )
     storage += tenant_prefixed_storage_bytes(
         s3,
-        os.environ.get("S3_CDC_BUCKET", "geostudio-cdc"),
+        get_settings().s3_cdc_bucket,
         tenant_id,
         prefix=f"cdc/tenant_id={tenant_id}/",
     )
-    for env_var, default_bucket in _TENANT_PREFIXED_BUCKET_ENV_VARS_AND_DEFAULTS:
-        bucket = os.environ.get(env_var, default_bucket)
+    for env_var in _TENANT_PREFIXED_BUCKET_ENV_VARS:
+        bucket = getattr(get_settings(), env_var.lower())
         storage += tenant_prefixed_storage_bytes(s3, bucket, tenant_id)
     return UsageSnapshot(
         item_count=count_items_for_tenant(session, tenant_id),
@@ -221,26 +228,8 @@ def max_active_runs_per_tenant(
 
 
 def _limit(var: str) -> int | None:
-    raw = os.environ.get(var, "").strip()
-    if not raw:
-        return None
-    try:
-        return int(raw)
-    except ValueError:
-        # AUD-132 : « 10GB » donnait un 500 sur /v1/admin/usage, jamais au démarrage.
-        raise RuntimeError(
-            f"{var}={raw!r} : entier attendu (nombre d'éléments, ou octets pour le "
-            "stockage, ex. 10737418240 pour 10 Gio)"
-        ) from None
-
-
-def validate_quota_settings() -> None:
-    """Échec rapide au démarrage (create_app) sur une limite mal formée."""
-    max_items_per_tenant()
-    max_collections_per_tenant()
-    max_storage_bytes_per_tenant()
-    max_users_per_tenant()
-    max_active_runs_per_tenant()
+    # CORE-06 : Settings valide les cinq plafonds au démarrage (« 10GB » refusé).
+    return getattr(get_settings(), var.lower())
 
 
 class QuotaExceededError(HTTPException):
@@ -259,18 +248,17 @@ class QuotaExceededError(HTTPException):
 def quotas_enabled() -> bool:
     """Même lecture que app.auth.dependency.is_quotas_enabled (ce module ne
     peut pas importer app.auth, cf. docstring de tête)."""
-    return os.environ.get("CORE_QUOTAS_ENABLED", "false").lower() == "true"
+    return get_settings().core_quotas_enabled
 
 
 def _lock_tenant_kind(session: Session, tenant_id: str, kind: str) -> None:
     """Sérialise compte-puis-insère par (tenant, kind) jusqu'à la fin de la
     transaction (verrou consultatif PostgreSQL) : deux créations simultanées
     au plafond ne passent plus toutes les deux (TOCTOU, c02-014)."""
-    if session.get_bind().dialect.name == "postgresql":
-        session.execute(
-            text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"),
-            {"k": f"quota:{kind}:{tenant_id}"},
-        )
+    session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"),
+        {"k": f"quota:{kind}:{tenant_id}"},
+    )
 
 
 def check_quota_or_raise(session: Session, *, tenant_id: str, kind: str) -> None:

@@ -27,11 +27,13 @@ DNS-rebinding TOCTOU fermé par REV-273d (comme `app.harvest.egress`) : le
 transport connecte sur l'IP validée (`app.net_pin.send_pinned_async`)."""
 
 import logging
+from urllib.parse import urlparse
 
 import httpx
 
 from app.egress_guard import check_url
 from app.net_pin import ValidatedIp, send_pinned_async
+from app.settings import get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -43,22 +45,47 @@ class EgressBlockedError(Exception):
     """Cible réseau interdite (plage interne ou hors allowlist)."""
 
 
-def assert_egress_allowed(url: str) -> ValidatedIp:
+def _private_llm_endpoints() -> frozenset[tuple[str, int]]:
+    """D7b : le couple (hôte, port effectif) de CORE_LLM_API_URL, si l'opérateur a opté pour un
+    point d'accès privé (vLLM auto-hébergé). Aucun autre hôte ni port n'en bénéficie."""
+    settings = get_settings()
+    if not settings.core_llm_allow_private_endpoint:
+        return frozenset()
+    parsed = urlparse(settings.core_llm_api_url or "")
+    if not parsed.hostname:
+        return frozenset()
+    return frozenset({(parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80))})
+
+
+def assert_egress_allowed(url: str, *, instance: bool = False) -> ValidatedIp:
+    """`instance=True` : fournisseur d'instance seul (CORE_LLM_API_URL, posée par l'opérateur) ;
+    un fournisseur par tenant (URL saisie par un admin de tenant) n'a jamais l'exception privée."""
     # AUD-124 : logique commune dans app.egress_guard ; seule l'allowlist est propre au domaine.
-    return check_url(url, allowlist_env=_ALLOWLIST_ENV, error=EgressBlockedError)
+    return check_url(
+        url,
+        allowlist_env=_ALLOWLIST_ENV,
+        error=EgressBlockedError,
+        allow_internal_endpoints=_private_llm_endpoints() if instance else frozenset(),
+    )
 
 
 class _GuardedAsyncTransport(httpx.AsyncBaseTransport):
-    def __init__(self, inner: httpx.AsyncBaseTransport):
+    def __init__(self, inner: httpx.AsyncBaseTransport, *, instance: bool = False):
         self._inner = inner
+        self._instance = instance
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         return await send_pinned_async(
-            self._inner.handle_async_request, request, assert_egress_allowed(str(request.url))
+            self._inner.handle_async_request,
+            request,
+            assert_egress_allowed(str(request.url), instance=self._instance),
         )
 
 
-def build_guarded_async_client(timeout: float = _DEFAULT_TIMEOUT_SECONDS) -> httpx.AsyncClient:
+def build_guarded_async_client(
+    timeout: float = _DEFAULT_TIMEOUT_SECONDS, *, instance: bool = False
+) -> httpx.AsyncClient:
     return httpx.AsyncClient(
-        transport=_GuardedAsyncTransport(httpx.AsyncHTTPTransport()), timeout=timeout
+        transport=_GuardedAsyncTransport(httpx.AsyncHTTPTransport(), instance=instance),
+        timeout=timeout,
     )

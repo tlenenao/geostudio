@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Contrat de sérialisation de _collection_json — SP-43 Étape 3. Sert
 d'oracle pour shell/e2e/mocks.ts::mockCollection() : si une clé est ajoutée
 ou retirée ici sans mise à jour miroir côté fixture E2E, ce test continue de

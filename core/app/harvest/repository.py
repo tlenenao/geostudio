@@ -6,14 +6,11 @@ from sqlalchemy import delete as sa_delete
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
+from app.clock import utcnow
 from app.harvest.models import HarvestRecord, HarvestSource
 from app.harvest.schemas import normalize_source_url
 from app.items.models import Item
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
-
+from app.users.models import User
 
 _RUNNING_RECLAIM_MINUTES = 60
 
@@ -159,7 +156,7 @@ def _is_stale_running(source: HarvestSource, now: datetime) -> bool:
 
 def is_run_active(source: HarvestSource) -> bool:
     """Source « running » et non périmée : un nouveau run serait un no-op."""
-    return source.last_status == "running" and not _is_stale_running(source, _now())
+    return source.last_status == "running" and not _is_stale_running(source, utcnow())
 
 
 def _refresh(session: Session, source_id: str) -> None:
@@ -188,7 +185,7 @@ def mark_running(session: Session, *, tenant_id: str, source_id: str) -> bool:
         _refresh(session, source_id)
         return True
     source = get_source(session, tenant_id=tenant_id, source_id=source_id)
-    if source is None or not _is_stale_running(source, _now()):
+    if source is None or not _is_stale_running(source, utcnow()):
         return False
     # compare-and-swap : seul le worker dont la lecture périmée est encore
     # exacte (updated_at inchangé) reprend la source.
@@ -333,6 +330,8 @@ _BACKOFF_CAP = timedelta(hours=24)
 
 def _effective_interval(source: HarvestSource) -> timedelta:
     """REV-276d : intervalle × 2^échecs consécutifs, plafonné à max(intervalle, 24 h)."""
+    # Invariant : list_due_sources ne retient que interval_minutes IS NOT NULL.
+    assert source.interval_minutes is not None
     base = timedelta(minutes=source.interval_minutes)
     failures = source.consecutive_failures or 0
     if failures <= 0:
@@ -341,11 +340,15 @@ def _effective_interval(source: HarvestSource) -> timedelta:
 
 
 def list_due_sources(session: Session) -> list[HarvestSource]:
-    now = _now()
+    now = utcnow()
     candidates = session.scalars(
         select(HarvestSource).where(
             HarvestSource.enabled.is_(True),
             HarvestSource.interval_minutes.is_not(None),
+            # SEC-05 : propriétaire anonymisé ou désactivé = plus de moissonnage planifié.
+            HarvestSource.owner_id.in_(
+                select(User.id).where(User.erased_at.is_(None), User.disabled_at.is_(None))
+            ),
         )
     ).all()
     due = []

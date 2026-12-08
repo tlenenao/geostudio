@@ -18,7 +18,7 @@ pytestmark = pytest.mark.postgis
 
 
 @pytest.fixture()
-def pg_app(pg_engine):
+def pg_app(core_db, pg_engine):
     Base.metadata.create_all(pg_engine)
     with pg_engine.begin() as conn:
         conn.execute(text("DROP TABLE IF EXISTS stac_roads"))
@@ -110,3 +110,19 @@ def test_anonymous_sees_public_only_no_leak(pg_app):
     assert client.get("/v1/stac/search").json()["features"] == []
     # Une collection inexistante renvoie le même 404.
     assert client.get("/v1/stac/collections/does-not-exist").status_code == 404
+
+
+def test_item_data_asset_href_is_served_as_geojson_under_can(pg_app):
+    app, client = pg_app
+    _seed(app, client, public=False)
+    item = client.get("/v1/stac/collections/stac_roads/items?limit=1").json()["features"][0]
+    asset = item["assets"]["data"]
+    href = asset["href"].replace("http://testserver", "")
+    r = client.get(href)
+    assert r.status_code == 200
+    # le type annoncé par l'asset est celui que le serveur répond réellement
+    assert r.headers["content-type"].split(";")[0] == asset["type"] == "application/geo+json"
+    # collection privée : 404 non fuyant pour un anonyme sur l'href de l'asset
+    app.dependency_overrides.pop(get_current_user)
+    app.dependency_overrides.pop(get_current_user_optional)
+    assert client.get(href).status_code == 404

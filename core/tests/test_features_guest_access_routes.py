@@ -18,6 +18,15 @@ from app.main import create_app
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
+
+def _no_count():
+    return lambda session, table_name: None
+
+
+def _no_extent():
+    return lambda session, info, tenant_id: None
+
+
 _SECRET = "test-features-guest-access-secret-pad"
 
 FEAT = {"type": "Feature", "id": 1, "geometry": None, "properties": {"titre": "a"}}
@@ -83,8 +92,8 @@ def share_link_secret(monkeypatch):
 
 
 @pytest.fixture()
-def env(tmp_path):
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def env(core_db, tmp_path):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -113,6 +122,9 @@ def env(tmp_path):
         return conn
 
     app.dependency_overrides[db.get_session] = override_session
+    # PostGIS : la table de l'introspecteur factice n'existe pas (SQLite : None).
+    app.dependency_overrides[collections_routes.get_feature_counter] = _no_count
+    app.dependency_overrides[collections_routes.get_extent_provider] = _no_extent
     app.dependency_overrides[collections_routes.get_introspector] = lambda: fake_introspector
     app.dependency_overrides[collections_routes.get_ddl_applier] = lambda: (
         lambda session, table, tenant_id=None: None
@@ -221,3 +233,40 @@ def test_export_routes_still_require_a_real_user_even_with_a_guest_token(env):
         headers={"X-Share-Link-Token": token},
     )
     assert r.status_code == 401
+
+
+def test_guest_reaches_a_map_item_layer_through_the_app_with_masking_applied(env):
+    # D13 : la collection d'une couche de la carte référencée (props.mapItemId) est lisible
+    # par l'invité, toujours sous masquage GAP-22 (lecteur anonyme : colonnes sensibles cachées).
+    from app.collections.models import Collection
+
+    app, client, _owner, _tmp_path, _tenant_id = env
+    _register(client, "incidents")
+    with client.session_factory() as s:
+        s.get(Collection, "incidents").sensitive_fields = ["titre"]
+        s.commit()
+    map_body = {
+        "kind": "map",
+        "map": {
+            "basemap": {"style": "s.json"},
+            "view": {"center": [0, 0], "zoom": 3},
+            "layers": [{"id": "l", "title": "t", "kind": "vector", "collectionId": "incidents"}],
+        },
+    }
+    map_id = client.post("/v1/configs", json={"title": "M", "config": map_body}).json()["itemId"]
+    widget = {"id": "w", "widget": "map", "x": 0, "y": 0, "w": 4, "h": 4}
+    app_body = {
+        "kind": "app",
+        "layout": {"type": "grid", "items": [{**widget, "props": {"mapItemId": map_id}}]},
+    }
+    item_id = client.post("/v1/configs", json={"title": "A", "config": app_body}).json()["itemId"]
+    token = _mint_token(client, item_id)
+
+    app.dependency_overrides.pop(get_current_user)
+    app.dependency_overrides.pop(get_current_user_optional)
+    headers = {"X-Share-Link-Token": token}
+
+    assert client.get(f"/v1/configs/by-item/{map_id}", headers=headers).status_code == 200
+    r = client.get("/v1/collections/incidents/queryables", headers=headers)
+    assert r.status_code == 200
+    assert "titre" not in r.json()["properties"]

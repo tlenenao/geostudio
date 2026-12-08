@@ -129,6 +129,8 @@ test.describe("j10b export d'apps : pipeline API -> job -> zip", () => {
       label: "Jauge tierce",
       moduleUrl: "https://example.org/never-loaded.js",
       defaultSize: { w: 4, h: 2 },
+      // SEC-09 : SRI obligatoire ; module jamais chargé, empreinte sha384 au bon format.
+      integrity: "sha384-" + "A".repeat(64),
     });
     expect(made.status).toBe(201);
     const id = await createApp(

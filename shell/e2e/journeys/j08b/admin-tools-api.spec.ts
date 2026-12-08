@@ -1,4 +1,3 @@
-import { bug } from "../_fixtures/verify";
 import { test, expect, request } from "@playwright/test";
 import { stamp } from "../_fixtures/env";
 import { CORE_URL, apiFor, makeUser, roleIdBySlug, simulateLockout, type Api } from "./helpers";
@@ -35,7 +34,7 @@ async function gateway(path: string, cookie?: string): Promise<{ status: number;
 }
 
 test("lancement : admin reçoit l'URL de session des 3 outils ; lecteur/créateur/analyste 403 ; anonyme 401", async () => {
-  for (const tool of ["martin", "titiler", "grafana"]) {
+  for (const tool of ["titiler", "grafana"]) {
     const r = await admin.send("POST", `/v1/admin-tools/launch/${tool}`);
     expect(r.status).toBe(200);
     expect(r.body.url).toContain(`/v1/admin-tools/session/${tool}?_at=`);
@@ -50,16 +49,16 @@ test("lancement : admin reçoit l'URL de session des 3 outils ; lecteur/créateu
 });
 
 test("cookie de session : HttpOnly, Secure, SameSite=Strict, Path=/admin, 30 min ; jeton d'un autre outil ou falsifié refusé", async () => {
-  const s = await session("martin");
+  const s = await session("titiler");
   expect(s.setCookie).toMatch(/HttpOnly/i);
   expect(s.setCookie).toMatch(/Secure/i);
   expect(s.setCookie).toMatch(/SameSite=strict/i);
   expect(s.setCookie).toMatch(/Path=\/admin/);
   expect(s.setCookie).toMatch(/Max-Age=1800/);
-  const launch = await admin.send("POST", "/v1/admin-tools/launch/martin");
-  const wrongTool = (launch.body.url as string).replace("/session/martin", "/session/grafana");
+  const launch = await admin.send("POST", "/v1/admin-tools/launch/titiler");
+  const wrongTool = (launch.body.url as string).replace("/session/titiler", "/session/grafana");
   expect((await fetch(wrongTool, { redirect: "manual" })).status).toBe(401);
-  expect((await fetch(`${CORE_URL}/v1/admin-tools/session/martin?_at=x`)).status).toBe(401);
+  expect((await fetch(`${CORE_URL}/v1/admin-tools/session/titiler?_at=x`)).status).toBe(401);
   expect((await fetch(`${CORE_URL}/v1/admin-tools/verify`)).status).toBe(403);
   expect(
     (
@@ -70,8 +69,8 @@ test("cookie de session : HttpOnly, Secure, SameSite=Strict, Path=/admin, 30 min
   ).toBe(403);
 });
 
-test("passerelle Traefik : Martin et Grafana répondent 200 avec le cookie, 403 sans", async () => {
-  for (const tool of ["martin", "grafana"]) {
+test("passerelle Traefik : TiTiler et Grafana répondent 200 avec le cookie, 403 sans", async () => {
+  for (const tool of ["titiler", "grafana"]) {
     const s = await session(tool);
     expect((await gateway(`/admin/${tool}/`)).status).toBe(403);
     expect((await gateway(`/admin/${tool}/`, s.cookie)).status).toBe(200);
@@ -121,7 +120,7 @@ test("j08b-006 : suivre l'URL de lancement aboutit à l'outil, pas à un 404 du 
 
 // Finding j08b-004 : un compte anonymisé garde son rôle et compte comme titulaire : la garde
 // anti-lockout ne se déclenche plus et le dernier administrateur actif peut être anonymisé.
-bug("j08b-004 : le dernier administrateur actif ne peut pas être anonymisé", async () => {
+test("j08b-004 : le dernier administrateur actif ne peut pas être anonymisé", async () => {
   const out = simulateLockout(`audj08bs${Date.now().toString(36)}`);
   expect(out.erase_a2_ok).toBe(true);
   expect(out.erase_last_active_admin).toBe("refused");

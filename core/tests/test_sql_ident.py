@@ -20,37 +20,37 @@ def test_quote_ident_duckdb_doubles_internal_double_quotes():
     assert quote_ident_duckdb('has"quote') == '"has""quote"'
 
 
-def test_quote_ident_only_quotes_when_the_dialect_requires_it():
+def test_quote_ident_only_quotes_when_the_dialect_requires_it(core_db):
     """Contrairement à quote_ident_duckdb, quote_ident délègue au preparer du
     dialecte : un identifiant simple, tout en minuscules, sans caractère
     spécial ni mot réservé, ressort NON quoté — écart de comportement
     assumé entre les deux fonctions (cf. docstring du module)."""
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     session_factory = make_session_factory(engine)
     with session_factory() as session:
         assert quote_ident(session, "simple") == "simple"
 
 
-def test_quote_ident_quotes_a_reserved_word():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_quote_ident_quotes_a_reserved_word(core_db):
+    engine = make_engine(core_db)
     session_factory = make_session_factory(engine)
     with session_factory() as session:
         assert quote_ident(session, "select") == '"select"'
 
 
-def test_quote_ident_quotes_and_escapes_special_characters():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_quote_ident_quotes_and_escapes_special_characters(core_db):
+    engine = make_engine(core_db)
     session_factory = make_session_factory(engine)
     with session_factory() as session:
         assert quote_ident(session, "weird name") == '"weird name"'
         assert quote_ident(session, 'has"quote') == '"has""quote"'
 
 
-def test_quote_ident_round_trips_a_reserved_word_column():
+def test_quote_ident_round_trips_a_reserved_word_column(core_db):
     """Test caractéristique (pas seulement unitaire) : l'identifiant quoté est
     réellement utilisable dans une requête SQL contre la colonne qu'il
     désigne."""
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     session_factory = make_session_factory(engine)
     with session_factory() as session:
         session.execute(text('CREATE TABLE t ("select" text)'))

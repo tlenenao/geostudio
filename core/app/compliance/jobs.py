@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Job procrastinate de purge de tenant (SP-58 Tâche 10). Queue "etl" —
-réutilisée par analogie avec reports/alerts/pipelines (même famille de
-jobs longs, rares, non temps-réel) : une queue dédiée "compliance"
+"""Job procrastinate de purge de tenant (SP-58 Tâche 10). Queue "maintenance" —
+celle des balayages et purges consommée par le service `worker` (les runs de
+pipeline ont leur propre file `etl`, sur `etl-worker`) : une queue dédiée "compliance"
 demanderait d'ajouter cette file à la liste `-q ...` du service `worker`
 (docker-compose.yml) — un oubli à cet endroit laisserait le job déféré
 mais jamais consommé par aucun worker (piège CLAUDE.md n°2, classe de
@@ -9,7 +9,6 @@ défaut déjà payée plusieurs fois dans ce dépôt), risque qu'évite le choix
 de réutiliser une file déjà dans cette liste."""
 
 import logging
-import os
 
 from app.collect.repository import purge_expired as purge_expired_client_ops
 from app.compliance.models import PurgeReceipt
@@ -22,13 +21,14 @@ from app.job_errors import public_error
 from app.jobs import app
 from app.jobs.common import session_factory as _session_factory
 from app.notifications.repository import purge_expired_notifications
+from app.settings import get_settings
 
 
 def s3_client_from_env():
     return make_s3_client(
-        endpoint_url=os.environ["S3_ENDPOINT_URL"],
-        access_key=os.environ["S3_ACCESS_KEY"],
-        secret_key=os.environ["S3_SECRET_KEY"],
+        endpoint_url=get_settings().required("s3_endpoint_url"),
+        access_key=get_settings().required("s3_access_key"),
+        secret_key=get_settings().required("s3_secret_key"),
     )
 
 
@@ -42,7 +42,7 @@ def _set_receipt_status(factory, purge_id: str, status: str, *, error: str | Non
             session.commit()
 
 
-@app.task(queue="etl")
+@app.task(queue="maintenance")
 def purge_tenant_task(*, purge_id: str, tenant_id: str, requested_by_user_id: str) -> None:
     factory = _session_factory()
     _set_receipt_status(factory, purge_id, "running")
@@ -68,13 +68,13 @@ def purge_tenant_task(*, purge_id: str, tenant_id: str, requested_by_user_id: st
 
 
 @app.periodic(cron="23 3 * * *")
-@app.task(queue="etl", queueing_lock="sweep_orphan_job_objects_task")
+@app.task(queue="maintenance", queueing_lock="sweep_orphan_job_objects_task")
 def sweep_orphan_job_objects_task(timestamp: int) -> None:
     """Supprime les fichiers de résultat d'export/appexport dont le job a
     disparu (suppression d'item en CASCADE) et les objets des buckets
     uploads/attachments sans ligne vivante (REV-268). Quotidien, plafonné par passe.
     Pas de garde de flag : un bucket absent (capacité éteinte) est ignoré."""
-    if not os.environ.get("S3_ENDPOINT_URL"):
+    if not get_settings().s3_endpoint_url:
         return
     factory = _session_factory()
     with request_scoped_session(factory) as session:
@@ -84,7 +84,7 @@ def sweep_orphan_job_objects_task(timestamp: int) -> None:
 
 
 @app.periodic(cron="41 3 * * *")
-@app.task(queue="etl", queueing_lock="purge_entity_history_task")
+@app.task(queue="maintenance", queueing_lock="purge_entity_history_task")
 def purge_entity_history_task(timestamp: int) -> None:
     """Rétention du journal d'entité (ARC-15, 365 j)."""
     with request_scoped_session(_session_factory()) as session:
@@ -95,7 +95,7 @@ def purge_entity_history_task(timestamp: int) -> None:
 
 
 @app.periodic(cron="53 3 * * *")
-@app.task(queue="etl", queueing_lock="purge_collect_client_ops_task")
+@app.task(queue="maintenance", queueing_lock="purge_collect_client_ops_task")
 def purge_collect_client_ops_task(timestamp: int) -> None:
     """Rétention de 30 j des clés d'idempotence de collecte (L8, AUD-004)."""
     with request_scoped_session(_session_factory()) as session:
@@ -106,10 +106,10 @@ def purge_collect_client_ops_task(timestamp: int) -> None:
 
 
 @app.periodic(cron="17 * * * *")
-@app.task(queue="etl", queueing_lock="retry_pending_s3_purges_task")
+@app.task(queue="maintenance", queueing_lock="retry_pending_s3_purges_task")
 def retry_pending_s3_purges_task(timestamp: int) -> None:
     """Reprend le nettoyage S3 d'une purge de tenant restée `done_with_s3_pending` (AUD-121)."""
-    if not os.environ.get("S3_ENDPOINT_URL"):
+    if not get_settings().s3_endpoint_url:
         return
     with request_scoped_session(_session_factory()) as session:
         n = retry_pending_s3_purges(session, s3_client_from_env())
@@ -119,7 +119,7 @@ def retry_pending_s3_purges_task(timestamp: int) -> None:
 
 
 @app.periodic(cron="* * * * *")
-@app.task(queue="etl", queueing_lock="seal_audit_chain_task")
+@app.task(queue="maintenance", queueing_lock="seal_audit_chain_task")
 def seal_audit_chain_task(timestamp: int) -> None:
     """Scelle (chaîne de hachage) les lignes d'audit non scellées, par tenant (AUD-092)."""
     from sqlalchemy import select
@@ -137,13 +137,13 @@ def seal_audit_chain_task(timestamp: int) -> None:
 
 
 @app.periodic(cron="53 3 * * *")
-@app.task(queue="etl", queueing_lock="audit_retention_task")
+@app.task(queue="maintenance", queueing_lock="audit_retention_task")
 def audit_retention_task(timestamp: int) -> None:
     """Archive sur S3 puis supprime l'audit plus vieux que `CORE_AUDIT_RETENTION_DAYS` (AUD-092).
     Sans effet tant que la variable vaut 0 (défaut : conservation illimitée)."""
     from app.audit.retention import apply_retention, retention_days
 
-    if retention_days() <= 0 or not os.environ.get("S3_ENDPOINT_URL"):
+    if retention_days() <= 0 or not get_settings().s3_endpoint_url:
         return
     with request_scoped_session(_session_factory()) as session:
         n = apply_retention(session, s3_client_from_env())
@@ -153,7 +153,7 @@ def audit_retention_task(timestamp: int) -> None:
 
 
 @app.periodic(cron="57 3 * * *")
-@app.task(queue="etl", queueing_lock="purge_notifications_task")
+@app.task(queue="maintenance", queueing_lock="purge_notifications_task")
 def purge_notifications_task(timestamp: int) -> None:
     """Rétention des notifications in-app : lues 90 j, non lues 365 j (REV-401)."""
     with request_scoped_session(_session_factory()) as session:
@@ -161,3 +161,34 @@ def purge_notifications_task(timestamp: int) -> None:
         session.commit()
     if n:
         logging.getLogger(__name__).info("%d notification(s) expirée(s) purgée(s)", n)
+
+
+@app.periodic(cron="* * * * *")
+@app.task(queue="maintenance", queueing_lock="sync_identity_states_task")
+def sync_identity_states_task(timestamp: int) -> None:
+    """SEC-05 : un compte désactivé ou supprimé dans Keycloak est désactivé ici en ≤ 1 tick.
+    Pas de balayage de reprise à part : le tick suivant rejoue l'état complet."""
+    import httpx
+
+    from app.compliance import identity_sync
+
+    settings = get_settings()
+    secret = settings.core_identity_sync_client_secret
+    base = identity_sync.realm_base_from_jwks(settings.core_oidc_jwks_url or "")
+    if not secret or base is None:
+        return
+    with httpx.Client(timeout=10) as client:
+        token = identity_sync.fetch_admin_token(client, base, secret)
+        disabled = identity_sync.fetch_disabled_subs(client, base, token)
+        with request_scoped_session(_session_factory()) as session:
+            candidates = identity_sync.credential_holder_subs(session)
+            candidates |= identity_sync.idp_disabled_subs(session)
+            deleted = identity_sync.fetch_deleted_subs(client, base, token, candidates - disabled)
+            counts = identity_sync.sync_identity_states(
+                session, disabled_subs=disabled, deleted_subs=deleted
+            )
+            session.commit()
+    if any(counts):
+        logging.getLogger(__name__).info(
+            "synchro identité : %d désactivé(s), %d réactivé(s)", *counts
+        )

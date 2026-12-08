@@ -18,7 +18,8 @@ import zipfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any, Literal
+from pathlib import Path
+from typing import IO, Any, Literal
 
 import defusedxml.ElementTree
 import numpy as np
@@ -44,6 +45,38 @@ from app.cell_safety import unsanitize_cell
 
 class IngestionParseError(Exception):
     """Message affiché tel quel comme ingestion_jobs.error_message."""
+
+
+class EmptyImportError(IngestionParseError):
+    """Le fichier ne contient aucune entité."""
+
+
+# DATA-17 : un fichier à importer arrive en octets (inspection, tests) ou en chemin sur
+# le disque du worker (import), jamais chargé en mémoire dans ce second cas.
+Source = bytes | Path
+
+
+def _head(src: Source, n: int = 4096) -> bytes:
+    if isinstance(src, Path):
+        with src.open("rb") as f:
+            return f.read(n)
+    return src[:n]
+
+
+def _size(src: Source) -> int:
+    return src.stat().st_size if isinstance(src, Path) else len(src)
+
+
+def _binary(src: Source) -> IO[bytes]:
+    """Flux binaire à fermer par l'appelant (`with`)."""
+    return src.open("rb") if isinstance(src, Path) else io.BytesIO(src)
+
+
+def _open_text(src: Source) -> IO[str]:
+    """Texte UTF-8 (BOM toléré) ligne à ligne, depuis un fichier ou des octets."""
+    if isinstance(src, Path):
+        return src.open(encoding="utf-8-sig", newline="")
+    return io.StringIO(src.decode("utf-8-sig"), newline="")
 
 
 _DIM = {
@@ -274,9 +307,15 @@ def _geojson_feature(i: int, feature: object) -> tuple[BaseGeometry, dict]:
     return geom, dict(properties or {})
 
 
-def parse_geojson(content: bytes) -> Iterator[tuple[BaseGeometry, dict]]:
+def parse_geojson(content: Source) -> Iterator[tuple[BaseGeometry, dict]]:
+    # ponytail: GeoJSON décodé en une str (1 copie au lieu de 2) ; un scanner sur mmap si un
+    # import le justifie
     try:
-        text = content.decode("utf-8-sig")
+        text = (
+            content.read_text(encoding="utf-8-sig")
+            if isinstance(content, Path)
+            else content.decode("utf-8-sig")
+        )
     except UnicodeDecodeError as exc:
         raise IngestionParseError("encodage invalide, attendu UTF-8") from exc
     try:
@@ -287,14 +326,22 @@ def parse_geojson(content: bytes) -> Iterator[tuple[BaseGeometry, dict]]:
 
 
 def parse_csv_latlon(
-    content: bytes,
+    content: Source,
     mode: GeometryMode,
 ) -> Iterator[tuple[BaseGeometry | None, dict]]:
+    # DATA-17 : séparateur deviné sur la tête du fichier (sniff_delimiter ne lit que la
+    # 1re ligne), puis lecture ligne à ligne ; un octet non UTF-8 n'est vu qu'en le lisant.
+    delimiter = sniff_delimiter(_head(content, 65536).decode("utf-8-sig", errors="ignore"))
     try:
-        text = content.decode("utf-8-sig")
+        with _open_text(content) as stream:
+            yield from _parse_csv_rows(csv.DictReader(stream, delimiter=delimiter), mode)
     except UnicodeDecodeError as exc:
         raise IngestionParseError("encodage invalide, attendu UTF-8") from exc
-    reader = csv.DictReader(io.StringIO(text), delimiter=sniff_delimiter(text))
+
+
+def _parse_csv_rows(
+    reader: csv.DictReader, mode: GeometryMode
+) -> Iterator[tuple[BaseGeometry | None, dict]]:
     try:
         fieldnames = [unsanitize_cell(f) for f in reader.fieldnames or []]
         reader.fieldnames = fieldnames
@@ -336,14 +383,17 @@ def _xlsx_header(name: object) -> str:
 
 
 def parse_xlsx_sheet(
-    content: bytes,
+    content: Source,
     sheet_name: str | None,
     mode: GeometryMode,
 ) -> Iterator[tuple[BaseGeometry | None, dict]]:
-    try:
-        wb = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
-    except _XLSX_ERRORS as exc:
-        raise IngestionParseError(f"fichier XLSX illisible : {exc}") from exc
+    with _open_workbook(content) as wb:
+        yield from _parse_xlsx_rows(wb, sheet_name, mode)
+
+
+def _parse_xlsx_rows(
+    wb: Any, sheet_name: str | None, mode: GeometryMode
+) -> Iterator[tuple[BaseGeometry | None, dict]]:
     if sheet_name is not None:
         try:
             ws = wb[sheet_name]
@@ -375,28 +425,25 @@ def parse_xlsx_sheet(
             raise IngestionParseError(f"ligne {i} : {exc}") from exc
 
 
-def read_xlsx_header_fields(content: bytes, sheet_name: str | None = None) -> list[str]:
+def read_xlsx_header_fields(content: Source, sheet_name: str | None = None) -> list[str]:
     """Lit uniquement la première ligne (en-têtes) d'une feuille XLSX, sans
     charger tout le classeur — utilisé par POST /uploads/inspect. `sheet_name`
     précise la feuille (2e appel d'inspection après choix en selecting-layer,
     cf. Task 5) ; None lit la feuille active (comportement mono-feuille
     inchangé)."""
-    try:
-        wb = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
-    except _XLSX_ERRORS as exc:
-        raise IngestionParseError(f"fichier XLSX illisible : {exc}") from exc
-    if sheet_name is not None:
+    with _open_workbook(content) as wb:
+        if sheet_name is not None:
+            try:
+                ws = wb[sheet_name]
+            except KeyError:
+                raise IngestionParseError(f"feuille '{sheet_name}' introuvable") from None
+        else:
+            ws = wb.active
         try:
-            ws = wb[sheet_name]
-        except KeyError:
-            raise IngestionParseError(f"feuille '{sheet_name}' introuvable") from None
-    else:
-        ws = wb.active
-    try:
-        header_row = next(ws.iter_rows(max_row=1, values_only=True))
-    except StopIteration:
-        raise IngestionParseError("classeur XLSX vide") from None
-    return [_xlsx_header(name) for name in header_row]
+            header_row = next(ws.iter_rows(max_row=1, values_only=True))
+        except StopIteration:
+            raise IngestionParseError("classeur XLSX vide") from None
+        return [_xlsx_header(name) for name in header_row]
 
 
 @dataclass
@@ -406,17 +453,18 @@ class LayerInfo:
     geometry_type: str
 
 
-def list_xlsx_sheets(content: bytes) -> list[LayerInfo]:
+def list_xlsx_sheets(content: Source) -> list[LayerInfo]:
     """Une entrée par feuille du classeur — même dataclass LayerInfo que
     GPKG/KML, pour réutiliser telle quelle la phase selecting-layer côté
     shell (GAP-29). geometry_type="Tabular" : une feuille Excel n'a pas de
     type de géométrie OGC, cette valeur n'est jamais interprétée ailleurs
     que par le libellé de l'option dans le sélecteur (qui n'affiche pas
     geometryType)."""
-    try:
-        wb = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
-    except _XLSX_ERRORS as exc:
-        raise IngestionParseError(f"fichier XLSX illisible : {exc}") from exc
+    with _open_workbook(content) as wb:
+        return _list_sheets(wb)
+
+
+def _list_sheets(wb: Any) -> list[LayerInfo]:
     sheets = []
     for name in wb.sheetnames:
         ws = wb[name]
@@ -440,38 +488,74 @@ def list_xlsx_sheets(content: bytes) -> list[LayerInfo]:
 _ALLOWED_TEMP_SUFFIXES = frozenset(
     {".gpkg", ".zip", ".kml", ".kmz", ".parquet", ".gml", ".dxf", ".dgn", ".fgb"}
 )
-_SQLITE_MAGIC = b"SQLite format 3\x00"
+_GPKG_MAGIC = b"SQLite format 3\x00"
 _FGB_MAGIC = b"fgb"  # AUD-143 : FlatGeobuf = « fgb » + version + « fgb » + 0
 _MAX_ZIP_UNCOMPRESSED = 2 * 1024**3  # garde anti zip-bomb (ARC-23)
+# REV-450 : ratio et nombre de membres, en plus de la taille totale. Le ratio ne s'applique
+# qu'au-delà d'un plancher (un petit classeur très répétitif reste admis) ; deflate plafonne
+# vers 1000:1, une bombe se situe donc bien au-dessus de 200.
+_MAX_ZIP_RATIO = 200
+_ZIP_RATIO_FLOOR = 16 * 1024**2
+_MAX_ZIP_MEMBERS = 10_000  # ponytail: plafond fixe, une FileGDB de >1000 tables dépasserait
 _GDB_DIR_RE = re.compile(r"^[\w. -]+\.gdb$")
 
 
-def _reject_vrt_and_check_signature(content: bytes, suffix: str) -> None:
+def _reject_vrt_and_check_signature(content: Source, suffix: str) -> None:
     """REV-333 : pyogrio choisit le driver sur le contenu, pas sur l'extension —
     un VRT OGR déguisé référence des fichiers du serveur. Refusé par signature
-    (en-tête) et, pour un zip, par nom de membre. GPKG : en-tête SQLite exigé."""
-    if b"ogrvrtdatasource" in content[:4096].lower():
+    (en-tête) et, pour un zip, par nom de membre. GPKG : en-tête `_GPKG_MAGIC` exigé."""
+    head = _head(content)
+    if b"ogrvrtdatasource" in head.lower():
         raise IngestionParseError("fichier VRT refusé")
-    if suffix == ".gpkg" and not content.startswith(_SQLITE_MAGIC):
+    if suffix == ".gpkg" and not head.startswith(_GPKG_MAGIC):
         raise IngestionParseError(_UNREADABLE)
-    if suffix == ".fgb" and not content.startswith(_FGB_MAGIC):
+    if suffix == ".fgb" and not head.startswith(_FGB_MAGIC):
         raise IngestionParseError(_UNREADABLE)
-    if suffix == ".zip":
-        try:
-            with zipfile.ZipFile(io.BytesIO(content)) as z:
-                infos = z.infolist()
-        except zipfile.BadZipFile as exc:
-            raise IngestionParseError(_UNREADABLE) from exc
+    if suffix in (".zip", ".kmz"):
+        infos = _check_zip_archive(content)
         if any(i.filename.lower().endswith(".vrt") for i in infos):
             raise IngestionParseError("fichier VRT refusé")
-        if sum(i.file_size for i in infos) > _MAX_ZIP_UNCOMPRESSED:
-            raise IngestionParseError("archive trop volumineuse une fois décompressée")
 
 
-def _zip_dataset_path(tmp_path: str, content: bytes, *, require_gdb: bool = False) -> str:
+def _check_zip_archive(content: Source) -> list[zipfile.ZipInfo]:
+    """REV-450 : garde anti-bombe de tout conteneur zip (zip, KMZ, XLSX), avant toute
+    extraction ou analyse — lit seulement le répertoire central. Les tailles déclarées
+    bornent la décompression de `zipfile` (openpyxl) ; GDAL `/vsizip` s'y fie aussi."""
+    try:
+        with _binary(content) as f, zipfile.ZipFile(f) as z:
+            infos = z.infolist()
+    except zipfile.BadZipFile as exc:
+        raise IngestionParseError(_UNREADABLE) from exc
+    if len(infos) > _MAX_ZIP_MEMBERS:
+        raise IngestionParseError(f"archive de plus de {_MAX_ZIP_MEMBERS} fichiers")
+    total = sum(i.file_size for i in infos)
+    if total > _MAX_ZIP_UNCOMPRESSED or (
+        total > _ZIP_RATIO_FLOOR and total > _MAX_ZIP_RATIO * _size(content)
+    ):
+        raise IngestionParseError("archive trop volumineuse une fois décompressée")
+    return infos
+
+
+@contextmanager
+def _open_workbook(content: Source) -> Iterator[Any]:
+    """Classeur ouvert en lecture seule, fichier fermé en sortie (openpyxl refuse un
+    chemin sans extension .xlsx : on lui passe toujours un flux)."""
+    _check_zip_archive(content)
+    with _binary(content) as f:
+        try:
+            wb = load_workbook(f, read_only=True, data_only=True)
+        except _XLSX_ERRORS as exc:
+            raise IngestionParseError(f"fichier XLSX illisible : {exc}") from exc
+        try:
+            yield wb
+        finally:
+            wb.close()
+
+
+def _zip_dataset_path(tmp_path: str, content: Source, *, require_gdb: bool = False) -> str:
     """Chemin GDAL d'un zip : racine, ou le dossier `X.gdb` de premier niveau
     (FileGDB, que GDAL n'ouvre pas depuis la racine du zip)."""
-    with zipfile.ZipFile(io.BytesIO(content)) as z:
+    with _binary(content) as f, zipfile.ZipFile(f) as z:
         tops = {n.split("/", 1)[0] for n in z.namelist() if "/" in n}
     gdbs = sorted(t for t in tops if _GDB_DIR_RE.match(t))
     if gdbs:  # ponytail: un seul .gdb par archive (le premier), pas de .gdb imbriqué
@@ -482,7 +566,7 @@ def _zip_dataset_path(tmp_path: str, content: bytes, *, require_gdb: bool = Fals
 
 
 @contextmanager
-def _temp_file(content: bytes, suffix: str) -> Iterator[str]:
+def _temp_file(content: Source, suffix: str) -> Iterator[str]:
     """Écrit `content` dans un fichier temporaire portant `suffix` — GDAL
     sélectionne son driver depuis l'extension, d'où le besoin d'un vrai
     fichier nommé.
@@ -497,6 +581,13 @@ def _temp_file(content: bytes, suffix: str) -> Iterator[str]:
     if suffix not in _ALLOWED_TEMP_SUFFIXES:
         raise ValueError(f"suffixe de fichier temporaire non autorisé : {suffix!r}")
     _reject_vrt_and_check_signature(content, suffix)
+    if isinstance(content, Path):
+        # DATA-17 : fichier déjà sur disque — lien symbolique portant le suffixe, sans copie.
+        with tempfile.TemporaryDirectory(prefix="gs-ingest-link-") as d:
+            link = Path(d) / f"source{suffix}"
+            link.symlink_to(content.resolve())
+            yield str(link)
+        return
     with tempfile.NamedTemporaryFile(suffix=suffix) as tmp:
         tmp.write(content)
         tmp.flush()
@@ -641,7 +732,7 @@ def _read_features(
 
 
 def parse_gpkg(
-    content: bytes,
+    content: Source,
     layer_name: str | None = None,
 ) -> Iterator[tuple[BaseGeometry, dict]]:
     with _temp_file(content, ".gpkg") as path:
@@ -649,7 +740,7 @@ def parse_gpkg(
 
 
 def parse_flatgeobuf(
-    content: bytes,
+    content: Source,
     layer_name: str | None = None,
 ) -> Iterator[tuple[BaseGeometry, dict]]:
     """AUD-143 : FlatGeobuf (une seule couche, lue par le driver GDAL/pyogrio)."""
@@ -658,7 +749,7 @@ def parse_flatgeobuf(
 
 
 def parse_shapefile_zip(
-    content: bytes,
+    content: Source,
     layer_name: str | None = None,
 ) -> Iterator[tuple[BaseGeometry, dict]]:
     with _temp_file(content, ".zip") as path:
@@ -666,7 +757,7 @@ def parse_shapefile_zip(
 
 
 def parse_filegdb_zip(
-    content: bytes,
+    content: Source,
     layer_name: str | None = None,
 ) -> Iterator[tuple[BaseGeometry, dict]]:
     """File Geodatabase (OpenFileGDB, lecture seule) : zip d'un dossier `X.gdb`."""
@@ -674,13 +765,17 @@ def parse_filegdb_zip(
         yield from _read_features(_zip_dataset_path(path, content, require_gdb=True), layer_name)
 
 
-def parse_dxf(content: bytes, layer_name: str | None = None) -> Iterator[tuple[BaseGeometry, dict]]:
+def parse_dxf(
+    content: Source, layer_name: str | None = None
+) -> Iterator[tuple[BaseGeometry, dict]]:
     with _temp_file(content, ".dxf") as path:
         for geom, props in _read_features(path, layer_name, cad=True):
             yield geom, _rename_reserved_property_keys(props, "dxf")
 
 
-def parse_dgn(content: bytes, layer_name: str | None = None) -> Iterator[tuple[BaseGeometry, dict]]:
+def parse_dgn(
+    content: Source, layer_name: str | None = None
+) -> Iterator[tuple[BaseGeometry, dict]]:
     """DGN v7 uniquement (le V8 n'a pas de driver libre)."""
     with _temp_file(content, ".dgn") as path:
         for geom, props in _read_features(path, layer_name, cad=True):
@@ -714,7 +809,7 @@ def _rename_reserved_property_keys(props: dict, prefix: str) -> dict:
 
 
 def parse_kml(
-    content: bytes,
+    content: Source,
     layer_name: str | None = None,
 ) -> Iterator[tuple[BaseGeometry, dict]]:
     # Un .kmz est un zip contenant un doc.kml, mais GDAL/pyogrio le détecte
@@ -730,8 +825,8 @@ def parse_kml(
             yield geom, _rename_reserved_property_keys(props, "kml")
 
 
-def _looks_like_zip(content: bytes) -> bool:
-    return content[:2] == b"PK"
+def _looks_like_zip(content: Source) -> bool:
+    return _head(content, 2) == b"PK"
 
 
 # Vérifié empiriquement sur archsites.gml (EPSG:26713, driver GML de GDAL) :
@@ -744,7 +839,7 @@ def _looks_like_zip(content: bytes) -> bool:
 # profondeur (une autre source GML pourrait légitimement porter un champ
 # "id"), sans effet réel sur ce fixture.
 def parse_gml(
-    content: bytes,
+    content: Source,
     layer_name: str | None = None,
 ) -> Iterator[tuple[BaseGeometry, dict]]:
     """GML/INSPIRE traité exactement comme KML (GAP-29, §2.6 de la spec) :
@@ -757,7 +852,7 @@ def parse_gml(
 
 
 def parse_jsonlines(
-    content: bytes,
+    content: Source,
     mode: GeometryMode,
 ) -> Iterator[tuple[BaseGeometry | None, dict]]:
     """Une ligne = un objet JSON. Valeurs imbriquées (dict/list) sérialisées
@@ -772,11 +867,17 @@ def parse_jsonlines(
     ("lat/lon invalide ('None', 'None')") sur ce chemin, le plus courant en
     pratique."""
     try:
-        text = content.decode("utf-8-sig")
+        with _open_text(content) as stream:
+            yield from _parse_jsonlines_rows(stream, mode)
     except UnicodeDecodeError as exc:
         raise IngestionParseError("encodage invalide, attendu UTF-8") from exc
+
+
+def _parse_jsonlines_rows(
+    stream: IO[str], mode: GeometryMode
+) -> Iterator[tuple[BaseGeometry | None, dict]]:
     effective_mode: GeometryMode | None = None
-    for i, line in enumerate(text.splitlines(), start=1):
+    for i, line in enumerate(stream, start=1):
         if not line.strip():
             continue
         try:
@@ -835,7 +936,7 @@ def read_jsonlines_header_fields(content: bytes, sample_lines: int = 20) -> list
     return list(fields.keys())
 
 
-def parse_geoparquet(content: bytes) -> Iterator[tuple[BaseGeometry, dict]]:
+def parse_geoparquet(content: Source) -> Iterator[tuple[BaseGeometry, dict]]:
     # PAS pyogrio : pyogrio.list_drivers()["Parquet"] vaut None dans ce build
     # (aucun driver OGR Parquet) — vérifié par exécution réelle (spec SP-56
     # §3). geopandas.read_parquet() lit correctement un GeoParquet 1.0,
@@ -880,7 +981,7 @@ def _is_geoparquet(path: str) -> bool:
     return b"geo" in (schema.metadata or {})
 
 
-def _is_geoparquet_from_bytes(content: bytes) -> bool:
+def _is_geoparquet_from_bytes(content: Source) -> bool:
     """Variante bytes de _is_geoparquet, pour tout appelant qui n'a pas déjà
     de fichier temporaire ouvert sur ce contenu — routes.py (POST
     /uploads/inspect) et, depuis la revue finale GAP-29 (M5), run_import
@@ -896,7 +997,7 @@ def _is_geoparquet_from_bytes(content: bytes) -> bool:
 
 
 def parse_parquet_tabular(
-    content: bytes,
+    content: Source,
     mode: GeometryMode,
 ) -> Iterator[tuple[BaseGeometry | None, dict]]:
     with _temp_file(content, ".parquet") as path:
@@ -917,7 +1018,7 @@ def parse_parquet_tabular(
             raise IngestionParseError(f"fichier Parquet illisible : {exc}") from exc
 
 
-def read_parquet_header_fields(content: bytes) -> list[str]:
+def read_parquet_header_fields(content: Source) -> list[str]:
     with _temp_file(content, ".parquet") as path:
         try:
             schema = pyarrow.parquet.read_schema(path)
@@ -933,7 +1034,12 @@ def _local_name(tag: str) -> str:
     return tag.rsplit("}", 1)[-1] if "}" in tag else tag
 
 
-def _find_repeated_path(content: bytes):
+def _xml_source(content: Source) -> Path | io.BytesIO:
+    # iterparse ouvre et ferme lui-même un chemin ; seuls les octets passent par BytesIO.
+    return content if isinstance(content, Path) else io.BytesIO(content)
+
+
+def _find_repeated_path(content: Source):
     """Premier passage en flux (AUD-014) : même règle que l'ancien BFS DOM — le premier parent
     (profondeur croissante, puis ordre du document) dont un même nom d'enfant apparaît >= 2
     fois. Retourne (chemin du parent, numéro d'ordre du parent, tag répété) ou None.
@@ -941,7 +1047,7 @@ def _find_repeated_path(content: bytes):
     best = None  # (profondeur, ordre, chemin, tag)
     stack: list[tuple[str, int, dict[str, int]]] = []
     seq = 0
-    for event, elem in defusedxml.ElementTree.iterparse(io.BytesIO(content), ("start", "end")):
+    for event, elem in defusedxml.ElementTree.iterparse(_xml_source(content), ("start", "end")):
         if event == "start":
             tag = _local_name(elem.tag)
             if stack:
@@ -961,7 +1067,7 @@ def _find_repeated_path(content: bytes):
 
 
 def parse_xml_generic(
-    content: bytes,
+    content: Source,
     mode: GeometryMode,
 ) -> Iterator[tuple[BaseGeometry | None, dict]]:
     """Aucun schéma n'est supposé : le premier élément dont un même nom
@@ -991,7 +1097,7 @@ def parse_xml_generic(
         stack: list[tuple[str, int, Any]] = []
         seq = 0
         i = 0
-        for event, elem in defusedxml.ElementTree.iterparse(io.BytesIO(content), ("start", "end")):
+        for event, elem in defusedxml.ElementTree.iterparse(_xml_source(content), ("start", "end")):
             if event == "start":
                 stack.append((_local_name(elem.tag), seq, elem))
                 seq += 1
@@ -1025,7 +1131,7 @@ def parse_xml_generic(
         raise IngestionParseError(f"XML invalide : {exc}") from exc
 
 
-def read_xml_header_fields(content: bytes) -> list[str]:
+def read_xml_header_fields(content: Source) -> list[str]:
     fields: dict[str, None] = {}
     for _geom, props in parse_xml_generic(content, GeometryMode(kind="none")):
         for key in props:
@@ -1033,7 +1139,7 @@ def read_xml_header_fields(content: bytes) -> list[str]:
     return list(fields.keys())
 
 
-def list_layers(content: bytes, filename: str) -> list[LayerInfo]:
+def list_layers(content: Source, filename: str) -> list[LayerInfo]:
     lower = filename.lower()
     if lower.endswith(".gpkg"):
         suffix, wrap = ".gpkg", (lambda p: p)

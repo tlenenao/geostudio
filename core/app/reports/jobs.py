@@ -12,7 +12,6 @@ rendu) plutôt que de faire planter le sweep ou de rendre silencieusement
 avec des droits élevés."""
 
 import logging
-import os
 from datetime import UTC, datetime
 
 from sqlalchemy import select
@@ -37,8 +36,10 @@ from app.job_errors import INTERNAL_ERROR_MESSAGE
 from app.jobs import app
 from app.jobs.common import notify_best_effort, resolve_owner_user
 from app.jobs.common import session_factory as _session_factory
+from app.jobs.enqueue import enqueue
 from app.reports import repository as reports_repo
 from app.reports.ctx import encode_analytics_context
+from app.settings import get_settings
 from app.sharing.authorization import can
 from app.users.models import User
 from app.users.repository import user_locale, user_timezone
@@ -250,9 +251,9 @@ def _trigger_due_reports(session_factory) -> None:
                     payload={"reportItemId": item_id, "exportJobId": job.id, "success": True},
                 )
                 session.commit()
-                try:
-                    render_export_task.defer(job_id=job.id, tenant_id=tenant_id)
-                except Exception:
+                if not enqueue(
+                    render_export_task, best_effort=True, job_id=job.id, tenant_id=tenant_id
+                ):
                     # Le run et son export_jobs sont déjà committés (patron
                     # commit-avant-defer) : si la mise en file échoue, plus
                     # personne ne dépilera jamais ce job, il resterait
@@ -260,7 +261,7 @@ def _trigger_due_reports(session_factory) -> None:
                     # récupère que les "running". On le clôt en erreur pour
                     # que l'étape de notification le voie au tick suivant et
                     # notifie l'échec, comme pour n'importe quel rendu raté.
-                    logger.exception("rapport %s : mise en file du rendu impossible", item_id)
+                    logger.error("rapport %s : mise en file du rendu impossible", item_id)
                     export_repo.mark_error(
                         session,
                         job_id=job.id,
@@ -314,7 +315,7 @@ _NOTIFICATION_URL_TTL_SECONDS = 604_800
 def _presigned_url_for_job(job) -> str | None:
     if job.status != "done" or not job.result_key:
         return None
-    bucket = os.environ.get("S3_EXPORTS_BUCKET", "geostudio-exports")
+    bucket = get_settings().s3_exports_bucket
     return generate_presigned_get_url(
         s3_client_from_env(),
         bucket=bucket,
@@ -486,7 +487,7 @@ def _notify_pending_reports(session_factory) -> None:
 
 
 @app.periodic(cron="*/5 * * * *")
-@app.task(queue="etl", queueing_lock="sweep_report_schedules_task")
+@app.task(queue="maintenance", queueing_lock="sweep_report_schedules_task")
 def sweep_report_schedules_task(timestamp: int) -> None:
     if is_read_only_mode():
         logger.info("mode lecture seule : balayage de rapports planifiés ignoré")

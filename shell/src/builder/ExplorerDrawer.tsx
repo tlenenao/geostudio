@@ -12,6 +12,7 @@ import { LoadingState } from "../ui/kit/LoadingState";
 import { defaultBasemapStyle } from "../map/basemaps";
 import { useExternalBasemapsEnabled } from "../map/useBasemaps";
 import "../i18n/domains/widgets";
+import { qk } from "../api/queryKeys";
 
 const MapView = lazy(() => import("../map/MapView").then((m) => ({ default: m.MapView })));
 const EXPLORER_LIMIT = 200;
@@ -46,7 +47,7 @@ export function ExplorerDrawer() {
   }, [target, close]);
 
   const datasetQuery = useQuery({
-    queryKey: ["dataset", target?.datasetId],
+    queryKey: qk.dataset(target?.datasetId),
     queryFn: () => client.getDatasetConfig(target!.datasetId),
     enabled: Boolean(target),
   });

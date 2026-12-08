@@ -35,6 +35,27 @@ import { useUrlTab } from "../lib/useUrlTab";
 import "../i18n/domains/misc";
 import { formatDateTime } from "../lib/format";
 import { NativeSelect } from "../ui/kit/NativeSelect";
+import { Textarea } from "../ui/kit/Textarea";
+import { qk } from "../api/queryKeys";
+import { Input } from "../ui/kit/Input";
+import { Checkbox } from "../ui/kit/Checkbox";
+
+// DATA-13 : filtre de présentation, une condition `champ=valeur` par ligne (sans `=` ou à valeur vide : ignorée).
+function parseFilters(text: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const line of text.split("\n")) {
+    const i = line.indexOf("=");
+    if (i <= 0) continue;
+    const key = line.slice(0, i).trim();
+    const value = line.slice(i + 1).trim();
+    if (key && value) out[key] = value; // valeur vide : refusée par le cœur (422), ignorée ici
+  }
+  return out;
+}
+const formatFilters = (filters: Record<string, string> | undefined) =>
+  Object.entries(filters ?? {})
+    .map(([k, v]) => `${k}=${v}`)
+    .join("\n");
 
 export function DatasetEditPage({ pk }: { pk: string }) {
   const tabProps = useUrlTab("dataset");
@@ -58,6 +79,8 @@ export function DatasetEditPage({ pk }: { pk: string }) {
   // l'effet de synchronisation initiale ci-dessous passe volontairement par
   // le `setDraft` brut pour ne pas marquer le brouillon sale au chargement.
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  // Texte brut du filtre en cours de saisie (null = dérivé du brouillon).
+  const [filtersText, setFiltersText] = useState<string | null>(null);
   const updateDraft: typeof setDraft = (next) => {
     setHasUnsavedChanges(true);
     setDraft(next);
@@ -77,7 +100,7 @@ export function DatasetEditPage({ pk }: { pk: string }) {
 
   const draftCollectionId = draft && draft.source === "collection" ? draft.collectionId : undefined;
   const schemaQuery = useQuery({
-    queryKey: ["collection-schema", draftCollectionId],
+    queryKey: qk.collectionSchema(draftCollectionId),
     queryFn: () => client.getCollectionSchema(draftCollectionId!),
     enabled: Boolean(draftCollectionId),
   });
@@ -107,6 +130,7 @@ export function DatasetEditPage({ pk }: { pk: string }) {
     client.invalidateDatasetCache(pk); // sinon getDatasetConfig relit le cache (5 min)
     const latest = await client.getDatasetConfig(pk);
     setDraft(latest);
+    setFiltersText(null);
     baseVersionRef.current = latest.baseVersion;
     setHasUnsavedChanges(false);
     save.reset();
@@ -154,7 +178,9 @@ export function DatasetEditPage({ pk }: { pk: string }) {
   const merged = schemaQuery.data ? mergeDatasetSchema(schemaQuery.data, draft.columns) : [];
 
   const hasGeometry = draft.source === "arcgis" ? true : Boolean(schemaQuery.data?.geometry);
-  const exportFormats = hasGeometry ? ["csv", "xlsx", "geojson", "gpkg"] : ["csv", "xlsx"];
+  const exportFormats = hasGeometry
+    ? ["csv", "xlsx", "geojson", "gpkg", "parquet", "fgb"]
+    : ["csv", "xlsx"];
 
   async function handleExport(format: string) {
     const source = {
@@ -257,25 +283,25 @@ export function DatasetEditPage({ pk }: { pk: string }) {
                         <tr key={f.name} className="border-t border-rule">
                           <td className="p-1 font-mono text-xs">{f.name}</td>
                           <td className="p-1">
-                            <input
+                            <Input
                               aria-label={t("datasetEdit.labelAria", { name: f.name })}
-                              className="h-9 w-full rounded border border-control bg-surface px-2 text-xs text-ink"
+                              className="text-xs"
                               value={f.label ?? ""}
                               onChange={(e) => setColumn(f.name, { label: e.target.value })}
                             />
                           </td>
                           <td className="p-1">
-                            <input
+                            <Input
                               aria-label={t("datasetEdit.descriptionAria", { name: f.name })}
-                              className="h-9 w-full rounded border border-control bg-surface px-2 text-xs text-ink"
+                              className="text-xs"
                               value={f.description ?? ""}
                               onChange={(e) => setColumn(f.name, { description: e.target.value })}
                             />
                           </td>
                           <td className="p-1">
-                            <input
+                            <Input
                               aria-label={t("datasetEdit.formatAria", { name: f.name })}
-                              className="h-9 w-full rounded border border-control bg-surface px-2 text-xs text-ink"
+                              className="text-xs"
                               value={f.format ?? ""}
                               onChange={(e) => setColumn(f.name, { format: e.target.value })}
                             />
@@ -303,11 +329,10 @@ export function DatasetEditPage({ pk }: { pk: string }) {
                   </NativeSelect>
                 </label>
                 <label className="flex items-center gap-2 text-xs">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={Boolean(draft.reactsToExtent)}
-                    onChange={(e) =>
-                      updateDraft((d) => (d ? { ...d, reactsToExtent: e.target.checked } : d))
+                    onCheckedChange={(checked) =>
+                      updateDraft((d) => (d ? { ...d, reactsToExtent: checked } : d))
                     }
                   />
                   {t("datasetEdit.reactsToExtentLabel")}
@@ -336,6 +361,22 @@ export function DatasetEditPage({ pk }: { pk: string }) {
                     {t("datasetEdit.addLink")}
                   </Button>
                 </div>
+                <label className="mt-2 flex flex-col gap-1 text-xs">
+                  {t("datasetEdit.filtersLabel")}
+                  <Textarea
+                    aria-describedby="dataset-filters-help"
+                    className="font-mono text-xs"
+                    value={filtersText ?? formatFilters(draft.filters)}
+                    onChange={(e) => {
+                      setFiltersText(e.target.value);
+                      const filters = parseFilters(e.target.value);
+                      updateDraft((d) => (d ? { ...d, filters } : d));
+                    }}
+                  />
+                </label>
+                <p id="dataset-filters-help" className="text-xs text-ink-2">
+                  {t("datasetEdit.filtersHelp")}
+                </p>
                 <DatasetMetricsEditor
                   metrics={draft.metrics ?? {}}
                   fieldNames={merged.map((f) => f.name)}
@@ -379,6 +420,7 @@ export function DatasetEditPage({ pk }: { pk: string }) {
                 onRestored={async () => {
                   const restored = await client.getDatasetConfig(pk);
                   updateDraft(restored);
+                  setFiltersText(null);
                   baseVersionRef.current = restored.baseVersion;
                 }}
               />
@@ -388,9 +430,7 @@ export function DatasetEditPage({ pk }: { pk: string }) {
                   size="sm"
                   variant="outline"
                   className="w-fit"
-                  onClick={() =>
-                    void navigate(`/datasets/visual-query/${draft.sourcePipelineId}/edit`)
-                  }
+                  onClick={() => void navigate(`/pipelines/${draft.sourcePipelineId}/visual`)}
                 >
                   {t("datasetEdit.editQuery")}
                 </Button>

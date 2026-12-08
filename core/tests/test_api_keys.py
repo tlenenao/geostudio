@@ -25,10 +25,10 @@ from app.users.repository import get_or_create_user, set_user_role
 
 
 @pytest.fixture()
-def env(monkeypatch):
+def env(core_db, monkeypatch):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")  # jeton non-clé -> mockuser
     monkeypatch.setenv("CORE_ENV", "development")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -105,7 +105,7 @@ def test_expired_key_is_401(env):
     client, Session, (_, admin_id, _) = env
     key_id, token = _mint(Session, admin_id)
     with Session() as s:
-        s.get(ApiKey, key_id).expires_at = service._utcnow() - timedelta(seconds=1)
+        s.get(ApiKey, key_id).expires_at = service.naive_utcnow() - timedelta(seconds=1)
         s.commit()
     assert _get(client, token).status_code == 401
 
@@ -219,7 +219,7 @@ def test_usage_is_audited_and_throttled(env):
     with Session() as s:
         uses = s.scalars(select(AuditLog).where(AuditLog.action == "api_key.use")).all()
         assert len(uses) == 1 and uses[0].object_id == key_id and uses[0].actor_kind == "api_key"
-        s.get(ApiKey, key_id).last_used_at = service._utcnow() - timedelta(minutes=5)
+        s.get(ApiKey, key_id).last_used_at = service.naive_utcnow() - timedelta(minutes=5)
         s.commit()
     _get(client, token)
     with Session() as s:
@@ -321,7 +321,7 @@ def test_scopes_cannot_exceed_creator_privileges(env):
         ("post", "/v1/compliance/tenants/t1/purge"),
     ],
 )
-def test_sensitive_routes_refuse_an_api_key(env, method, path, monkeypatch):
+def test_sensitive_routes_refuse_an_api_key(core_db, env, method, path, monkeypatch):
     # AUD-094 : jumelles de forbid_api_key, même avec une clé admin valide.
     _client, Session, (_, admin_id, _) = env
     from app.main import create_app

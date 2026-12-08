@@ -166,11 +166,23 @@ class SmtpCredentialsPayload(BaseModel):
 SMTP_LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 
 
+def smtp_local_exempt(host: str) -> bool:
+    """Relais de dev local : exemption d'egress ET de TLS, honorée seulement en
+    CORE_ENV=development. En production, `localhost` serait une SSRF aveugle vers les ports
+    locaux du conteneur (revue T8)."""
+    from app.settings import get_settings
+
+    return host.lower() in SMTP_LOCAL_HOSTS and get_settings().core_env == "development"
+
+
 def smtp_tls_violation(payload: SmtpCredentialsPayload) -> str | None:
     """REV-273e : sans TLS, identifiants et courrier transitent en clair —
-    toléré uniquement vers la machine locale (relais de dev)."""
-    if not payload.useTls and payload.host.lower() not in SMTP_LOCAL_HOSTS:
-        return "useTls=false n'est autorisé que pour localhost : activez TLS (STARTTLS ou SMTPS)"
+    toléré uniquement vers la machine locale (relais de dev, CORE_ENV=development)."""
+    if not payload.useTls and not smtp_local_exempt(payload.host):
+        return (
+            "useTls=false n'est autorisé que pour localhost en développement : "
+            "activez TLS (STARTTLS ou SMTPS)"
+        )
     return None
 
 
@@ -183,8 +195,9 @@ def _check_smtp_payload(payload: object) -> None:
 
 class SnowflakeDsnPayload(BaseModel):
     """DSN SQLAlchemy complet vers un entrepôt Snowflake (GAP-16), forme
-    `snowflake://user:password@account/database/schema?warehouse=...&role=...`
-    (vérifiée contre le README du dépôt snowflake-sqlalchemy, design §2.2).
+    `snowflake://user:password@account/database/schema?warehouse=...&role=...`.
+    Kind RETIRÉ (DATA-08) : le pilote n'est plus livré et la création est refusée
+    (422 `retired_secret_kind`) ; la classe subsiste pour lire/lister les secrets existants.
     Comme postgres_dsn : le cœur ne parse ni ne valide ce DSN, il le passe
     tel quel à sa.create_engine().
     AUD-081 : aucune session en lecture seule n'est imposée côté pilote pour ce
@@ -407,8 +420,9 @@ class AzureBlobCredentialsPayload(BaseModel):
     (`azure_storage_account_name`/`azure_storage_account_key`, vérifié par
     introspection du paquet `dlt` installé) : ce module construit un
     `AzureCredentialsWithoutDefaults(...)` à partir de ces 2 champs — c'est
-    cette classe qui produit ensuite les kwargs adlfs réels
-    (`.to_adlfs_credentials()` → `account_name`/`account_key`).
+    cette classe qui produisait les kwargs adlfs.
+    Kind RETIRÉ (DATA-08) : `reader.connector.blob` est restreint à s3:// ; la création est
+    refusée (422 `retired_secret_kind`), la classe subsiste pour lire les secrets existants.
 
     `bucketUrl` lie le secret à un bucket/préfixe : `params.path` d'un
     `reader.connector.blob` doit en porter le préfixe (REV-197)."""
@@ -504,6 +518,19 @@ SECRET_PAYLOAD_ADAPTER: TypeAdapter[
     | GcsCredentialsPayload
     | MongoDbUriPayload
 ] = TypeAdapter(SecretPayload)
+
+# DATA-08 (v0.6) : kinds dont plus aucune op ne se sert. Un secret existant reste lisible et
+# supprimable (aucune donnée perdue) ; la création est refusée (422 `retired_secret_kind`).
+RETIRED_SECRET_KINDS: frozenset[str] = frozenset(
+    {
+        "oauth2_client",
+        "snowflake_dsn",
+        "bigquery_dsn",
+        "databricks_dsn",
+        "azure_blob_credentials",
+        "gcs_credentials",
+    }
+)
 
 
 def _require_bucket_url(payload: Any) -> Any:

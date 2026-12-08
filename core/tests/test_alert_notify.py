@@ -99,11 +99,11 @@ def test_guarded_session_used_by_send_webhook_blocks_before_connection():
 
 
 @pytest.fixture()
-def smtp_secret_session(monkeypatch):
+def smtp_secret_session(core_db, monkeypatch):
     monkeypatch.setenv("CORE_SECRETS_MASTER_KEY", TEST_KEY_B64)
     # REV-338 : l'hôte SMTP factice ne se résout pas ; la garde d'egress a ses propres tests.
     monkeypatch.setattr("app.alerts.notify.assert_egress_allowed", lambda url: None)
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -267,12 +267,12 @@ def test_secret_references_include_webhook_signing_secret():
 
 
 @pytest.fixture()
-def smtp_variant_session(monkeypatch, request):
+def smtp_variant_session(core_db, monkeypatch, request):
     """Comme smtp_secret_session mais host/port/useTls pilotés par request.param."""
     host, port, use_tls = request.param
     monkeypatch.setenv("CORE_SECRETS_MASTER_KEY", TEST_KEY_B64)
     monkeypatch.setattr("app.alerts.notify.assert_egress_allowed", lambda url: None)  # REV-338
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -370,3 +370,24 @@ def test_send_email_allows_plain_smtp_on_localhost(smtp_variant_session):
         _send(*smtp_variant_session)
     server.starttls.assert_not_called()
     server.send_message.assert_called_once()
+
+
+@pytest.mark.parametrize(("env", "guarded"), [("development", False), ("staging", True)])
+@pytest.mark.parametrize("smtp_variant_session", [("localhost", 587, True)], indirect=True)
+def test_send_email_local_relay_exemption_is_development_only(
+    smtp_variant_session, env, guarded, monkeypatch
+):
+    """Revue T8 : hors CORE_ENV=development, localhost passe par la garde d'egress."""
+    from app.settings import reset_settings
+
+    calls: list[str] = []
+    monkeypatch.setattr("app.alerts.notify.assert_egress_allowed", calls.append)
+    monkeypatch.setenv("CORE_ENV", env)
+    reset_settings()
+    try:
+        with patch("app.alerts.notify.smtplib.SMTP"):
+            _send(*smtp_variant_session)
+    finally:
+        monkeypatch.setenv("CORE_ENV", "development")
+        reset_settings()
+    assert bool(calls) is guarded

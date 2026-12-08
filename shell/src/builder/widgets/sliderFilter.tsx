@@ -7,6 +7,8 @@ import { useAnalyticsContext, useClearCrossFilter, useSetCrossFilter } from "../
 import { t } from "../../i18n";
 import { LoadingState } from "../../ui/kit/LoadingState";
 import "../../i18n/domains/widgets";
+import { Input } from "../../ui/kit/Input";
+import { Slider } from "../../ui/kit/Slider";
 
 type Bounds = { min: number; max: number };
 
@@ -40,16 +42,14 @@ export function registerSliderFilterWidget(): void {
         />
         <label className="flex flex-col gap-1">
           {t("widgetSliderFilter.fieldAria")}
-          <input
-            className="h-9 rounded-md border border-rule px-2"
+          <Input
             value={String(props.field ?? "")}
             onChange={(e) => onChange({ ...props, field: e.target.value })}
           />
         </label>
         <label className="flex flex-col gap-1">
           {t("widgetSliderFilter.labelAria")}
-          <input
-            className="h-9 rounded-md border border-rule px-2"
+          <Input
             value={String(props.label ?? "")}
             onChange={(e) => onChange({ ...props, label: e.target.value })}
           />
@@ -130,21 +130,19 @@ export function registerSliderFilterWidget(): void {
             {String(props.label ?? "Filtrer")} ({from} – {to})
           </span>
           <div className="flex gap-2">
-            <input
-              type="range"
+            <Slider
               aria-label={t("widgetSliderFilter.minAria")}
               min={min}
               max={max}
-              value={from}
-              onChange={(e) => commit(Math.min(Number(e.target.value), to), to)}
+              value={[from]}
+              onValueChange={([v]) => commit(Math.min(v, to), to)}
             />
-            <input
-              type="range"
+            <Slider
               aria-label={t("widgetSliderFilter.maxAria")}
               min={min}
               max={max}
-              value={to}
-              onChange={(e) => commit(from, Math.max(Number(e.target.value), from))}
+              value={[to]}
+              onValueChange={([v]) => commit(from, Math.max(v, from))}
             />
           </div>
         </div>

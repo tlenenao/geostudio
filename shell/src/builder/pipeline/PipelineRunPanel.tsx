@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useItemClient } from "../../api/hooks";
 import { ApiError } from "../../api/ApiError";
-import type { PipelineParameter, PipelineRun } from "../../api/types";
+import type { PipelineNodeStat, PipelineParameter, PipelineRun } from "../../api/types";
 import { t } from "../../i18n";
 import { jobStatusLabel } from "../../lib/jobStatusLabel";
 import { Button } from "../../ui/kit/Button";
@@ -10,6 +10,7 @@ import { RunNodeWriteReport } from "./RunNodeWriteReport";
 import { usePanelTrigger } from "../../ui/kit/usePanelTrigger";
 import { formatDateTime } from "../../lib/format";
 import "../../i18n/domains/automation";
+import { Input } from "../../ui/kit/Input";
 
 // GET /pipelines/{id}/runs pagine déjà côté cœur (limit/offset, SP-50) mais ce
 // panneau tronquait silencieusement l'historique à la limite par défaut du
@@ -139,6 +140,7 @@ function RunRow({
             <li key={stat.nodeId}>
               {stat.op} : {stat.rowCount ?? "—"}
               <RunNodeWriteReport stat={stat} />
+              <RunNodeLakeAsOf stat={stat} />
             </li>
           ))}
         </ul>
@@ -313,8 +315,7 @@ export function PipelineRunPanel({
           {parameters.map((p) => (
             <label key={p.name} className="flex flex-col gap-0.5">
               {p.required ? t("pipelineRun.paramRequired", { name: p.name }) : p.name}
-              <input
-                className="h-9 rounded border border-rule bg-surface px-2"
+              <Input
                 type={
                   p.type === "number" || p.type === "integer"
                     ? "number"
@@ -362,5 +363,19 @@ export function PipelineRunPanel({
         </Button>
       )}
     </div>
+  );
+}
+
+// DATA-03 : de quand datent les données lues au lac (lecteur ou seconde entrée).
+function RunNodeLakeAsOf({ stat }: { stat: PipelineNodeStat }) {
+  const key = "lakeAsOf" in stat ? "lakeAsOf" : "joinLakeAsOf" in stat ? "joinLakeAsOf" : null;
+  if (key === null) return null;
+  const asOf = stat[key];
+  return (
+    <span className="ml-1">
+      {asOf
+        ? t("pipelineRun.lakeAsOf", { date: formatDateTime(asOf) })
+        : t("pipelineRun.lakePending")}
+    </span>
   );
 }

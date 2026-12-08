@@ -13,9 +13,22 @@ secrets:
   # Secret existant, clés = noms des variables d'environnement. Obligatoires : DATABASE_URL (via
   # pgbouncer ou direct), CORE_SECRETS_MASTER_KEY, S3_ACCESS_KEY, S3_SECRET_KEY, et CDC_DATABASE_URL
   # (connexion DIRECTE au primaire, pas de pgbouncer : réplication logique) si cdcWorker.enabled.
+  # Obligatoire si observability.enabled : GRAFANA_ADMIN_PASSWORD (Grafana, accès anonyme désactivé).
   # Optionnelles : CORE_EXPORT_TOKEN_SECRET (obligatoire si export.enabled), CORE_SHARE_LINK_TOKEN_SECRET,
-  # CORE_ADMIN_TOOLS_TOKEN_SECRET, CORE_LLM_API_KEY, CORE_EMBEDDING_API_KEY, CORE_MIGRATION_DATABASE_URL
-  # (connexion DIRECTE au primaire pour le verrou des migrations : requis si DATABASE_URL passe par pgbouncer).
+  # CORE_ADMIN_TOOLS_TOKEN_SECRET, CORE_LLM_API_KEY, CORE_EMBEDDING_API_KEY, CORE_IDENTITY_SYNC_CLIENT_SECRET (SEC-05 :
+  # synchro Keycloak du worker, absente = coupée), CORE_MIGRATION_DATABASE_URL
+  # (connexion DIRECTE au primaire pour le verrou des migrations : requis si DATABASE_URL passe par pgbouncer ;
+  # OBLIGATOIRE dès que DATABASE_URL = geostudio_app : sans elle le Job de migrations et le worker
+  # (DDL alembic/procrastinate) échouent en permission denied ; jamais montée dans le pod core).
+  # SEC-02 (v0.4) : rôles Postgres à moindre privilège attendus sur le Postgres externe (le chart
+  # n'en crée aucun ; recette : core/scripts/db_roles.py, exécutable en superutilisateur par
+  # `python -m scripts.db_roles bootstrap` avec CORE_DB_SUPERUSER_URL et PG_*_PASSWORD) :
+  #   DATABASE_URL                -> geostudio_app (NOSUPERUSER NOBYPASSRLS, DML seul, membre de
+  #                                  gis_rls et gis_rls_masked) ;
+  #   CORE_MIGRATION_DATABASE_URL -> geostudio_migrator (propriétaire des tables), lu par le Job de
+  #                                  migrations ET par le worker (schéma procrastinate) ;
+  #   CDC_DATABASE_URL            -> geostudio_cdc (REPLICATION BYPASSRLS, lecture seule).
+  # Keycloak, s'il partage le serveur, utilise sa propre base et son propre rôle (keycloak).
   existingSecret: ""
 
 # Réglages non secrets : ConfigMap partagé par core, worker, cdc-worker et export-worker. Mêmes noms et
@@ -27,6 +40,7 @@ secrets:
 config:
   APPEXPORT_RUNTIME_DIR: "/export-runtime"
   CORE_ADMIN_SUBS: ""
+  CORE_DEFAULT_ROLE: "reader"
   CORE_ADMIN_TOOLS_ENABLED: "false"
   CORE_ALERTS_EGRESS_ALLOWLIST: ""
   CORE_ANALYSIS_MAX_FEATURES: ""
@@ -35,8 +49,13 @@ config:
   CORE_AUTH_MODE: "oidc"
   CORE_CDC_COMPACTION_MONTHLY: "false"
   CORE_CDC_COMPACTION_RECENT_DAYS: "7"
+  CORE_JOBS_RETENTION_DAYS: "30"
   CORE_CSP_MODE: "report-only"
+  CORE_DB_API_IDLE_TX_TIMEOUT_MS: "300000"
+  CORE_DB_API_STATEMENT_TIMEOUT_MS: "60000"
+  CORE_DB_STATEMENT_TIMEOUT_MS: "60000"
   CORE_DUCKDB_MAX_TEMP_SIZE: "5GB"
+  CORE_EXTENSIONS_TRUSTED_ORIGINS: ""   # D6 : origines https des extensions in-DOM, séparées par des virgules
   CORE_DUCKDB_MEMORY_LIMIT: "512MB"   # par connexion DuckDB : nettement sous core/worker.resources.limits.memory
   CORE_DUCKDB_STATEMENT_TIMEOUT_S: "30"
   CORE_DUCKDB_THREADS: "4"
@@ -45,7 +64,7 @@ config:
   CORE_EMBEDDING_MODEL: "text-embedding-3-small"
   CORE_EMBEDDING_PROVIDER: "fake"
   CORE_ENV: ""
-  CORE_ETL_ENABLED: "false"
+  CORE_ETL_ENABLED: "true"
   CORE_EXPORT_EGRESS_ALLOWLIST: ""    # hôtes publics joignables par le Chromium d'export (vide = tous)
   CORE_EXPORT_ENABLED: "false"
   CORE_EXPORT_ITEMS_MAX: "100000"
@@ -69,6 +88,7 @@ config:
   CORE_LAKE_SNAPSHOT_MIN_DELTA_FILES: "20"
   CORE_LLM_API_URL: ""
   CORE_LLM_EGRESS_ALLOWLIST: ""
+  CORE_LLM_ALLOW_PRIVATE_ENDPOINT: "false"
   CORE_LLM_DAILY_TOKENS: ""
   CORE_LLM_MODEL: "gpt-4o-mini"
   CORE_LLM_PROVIDER: ""
@@ -78,8 +98,8 @@ config:
   CORE_OIDC_GROUPS_CLAIM: "groups"
   CORE_OIDC_ISSUER: "http://localhost:8180/realms/geostudio"
   CORE_OIDC_JWKS_URL: "http://keycloak:8080/realms/geostudio/protocol/openid-connect/certs"
-  CORE_OWS_ENABLED: "false"
-  CORE_OWS_WMS_ENABLED: "false"
+  CORE_OWS_ENABLED: "true"
+  CORE_OWS_WMS_ENABLED: "true"
   CORE_PIPELINES_BLOB_MAX_BYTES: "1073741824"
   CORE_PIPELINES_BLOB_MAX_FILES: "100"
   CORE_PIPELINES_BLOB_TIMEOUT_S: "600"
@@ -93,7 +113,7 @@ config:
   CORE_PIPELINES_PREVIEW_TIMEOUT_S: "30"
   CORE_PIPELINES_RUN_TIMEOUT_S: "21600"
   CORE_PIPELINES_QUERY_TIMEOUT_S: "60"
-  # points de reprise F5 : sous /scratch (emptyDir du worker, perdus au redémarrage du pod)
+  # points de reprise F5 : sous /scratch (emptyDir d'etl-worker, perdus au redémarrage du pod)
   CORE_PIPELINE_CHECKPOINT_DIR: "/scratch/pipeline-checkpoints"
   CORE_PIPELINE_CHECKPOINT_RETENTION_HOURS: "24"
   CORE_PIPELINE_FILE_IO_ENABLED: "false"
@@ -125,6 +145,7 @@ config:
   CORE_TILESET3D_MAX_PROXY_READ_BYTES: "134217728"
   CORE_TILESET3D_MAX_TOTAL_BYTES: "21474836480"
   CORE_TILE_AGG_MAX_ZOOM: "7"
+  CORE_TILE_CACHE_BYTES: "67108864"
   # AUD-101 : en production, restreindre au sous-réseau du reverse-proxy ; toute machine de cette plage peut forger X-Forwarded-For.
   CORE_TRUSTED_PROXIES: "127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
   CORE_UPLOAD_MAX_BYTES: ""
@@ -155,19 +176,32 @@ migrations:                         # Job hook pré-install/pré-upgrade `alembi
   activeDeadlineSeconds: 1800
 
 core:
-  replicas: 2                      # HA (ARC-32) : limiteur partagé Postgres, `core` sans état
+  replicas: 1                      # CORE-08 : mono-réplica supporté en 1.0 ; N > 1 = préversion HA (ARC-32), hors support
   pdb: {minAvailable: 1}            # PodDisruptionBudget (rendu si replicas > 1)
   resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {memory: 2Gi}}
   podSecurityUid: 1001
 
 worker:
   replicas: 1
-  concurrency: 4                    # CORE_WORKER_CONCURRENCY du compose
+  concurrency: 4                    # = préréglage compose « standard » (mini : 2)
   terminationGracePeriodSeconds: 300  # CORE_WORKER_STOP_GRACE du compose (AUD-027)
   gracefulTimeoutSeconds: 270       # CORE_WORKER_GRACEFUL : --shutdown-graceful-timeout
-  queues: [ingestion, search, cdc, etl, tileset3d, terrain3d, raster, appexport, harvest, dataexport]
+  queues: [ingestion, search, cdc, maintenance, tileset3d, terrain3d, raster, appexport, harvest, dataexport]
   scratchSizeLimit: 5Gi             # emptyDir /scratch (volume etl-scratch du compose)
   resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {memory: 2Gi}}  # WORKER_MEM_LIMIT=2g
+  podSecurityUid: 1001
+
+etlWorker:                          # AUD-029 : runs de pipeline isolés (file etl seule), cf. compose etl-worker
+  replicas: 1
+  concurrency: 1                    # CORE_ETL_WORKER_CONCURRENCY
+  runMemoryMb: 0                    # CORE_ETL_RUN_MEMORY_MB : 0 = pas de RLIMIT_DATA, le cgroup tient le budget
+  duckdbMemoryLimit: "1GB"          # préréglage compose « standard » (mini : 512MB) ; ≤ moitié du budget
+  duckdbThreads: 2                  # CORE_DUCKDB_THREADS = cpus du compose etl-worker (ETL_WORKER_CPUS)
+  killGraceSeconds: 30              # CORE_ETL_KILL_GRACE_S
+  terminationGracePeriodSeconds: 300
+  gracefulTimeoutSeconds: 270
+  scratchSizeLimit: 5Gi             # points de reprise (CORE_PIPELINE_CHECKPOINT_DIR, emptyDir : perdus au redémarrage du pod)
+  resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {memory: 2560Mi}}  # = standard.ETL_WORKER_MEM_LIMIT
   podSecurityUid: 1001
 
 cdcWorker:
@@ -203,13 +237,13 @@ shell:
 
 observability:                      # profil compose « observability » (otel-lgtm ; dashboards non provisionnés par le chart)
   enabled: false
-  image: grafana/otel-lgtm:0.42.0
+  image: grafana/otel-lgtm:0.42.0@sha256:4985d774edb38c05314eb517b929af7464340d8e025e4aff789d395ca74281f1
   existingClaim: ""                 # PVC monté sur /data (métriques, logs, traces, base Grafana) ; vide = emptyDir, perdu au redémarrage
   resources: {requests: {cpu: 250m, memory: 1Gi}, limits: {memory: 3Gi}}
 
 valhalla:                           # profil compose « routing » (ARC-34, ADR 0025) ; données OSM fournies par l'opérateur
   enabled: false
-  image: ghcr.io/gis-ops/docker-valhalla/valhalla:3.5.1
+  image: ghcr.io/gis-ops/docker-valhalla/valhalla:3.5.1@sha256:d154396aa2499f463f3d5419ef3f107063247a4ffbed80dbcdf952aa53172d97
   tileUrls: ""                      # URL(s) de .pbf séparées par des espaces ; sinon un extrait déposé dans le volume
   existingClaim: ""                 # PVC contenant /custom_files (extrait .pbf + tuiles) ; vide = emptyDir (tuiles reconstruites)
   serverThreads: 2

@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { registerServiceWorker } from "../offline/registerSw";
 import { Button } from "../ui/kit/Button";
 import { t } from "../i18n";
-import "../i18n/domains/misc";
 
 // L8 : nouvelle version du shell prête (service worker en attente) : proposée, jamais imposée.
 export function UpdateBanner() {

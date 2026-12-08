@@ -50,6 +50,14 @@ def child_text(elem: Element, name: str) -> str | None:
     return None
 
 
+def number(text: str | None) -> float:
+    """``float(text)`` typé : ``None`` lève ``TypeError`` comme ``float(None)``,
+    que les appelants rattrapent déjà pour retomber sur l'emprise monde."""
+    if text is None:
+        raise TypeError("valeur numérique absente")
+    return float(text)
+
+
 def descendants(elem: Element, name: str) -> Iterator[Element]:
     for c in elem.iter():
         if local(c.tag) == name:

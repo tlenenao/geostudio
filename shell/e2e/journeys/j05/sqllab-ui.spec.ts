@@ -21,13 +21,13 @@ async function typeSql(page: Page, sql: string) {
 }
 
 test.describe("j05 SQL Lab — UI", () => {
-  test("Analyste : SQL Lab atteignable par « Analytique », exécution, résultat, historique, erreur DuckDB lisible", async ({
+  test("Analyste : SQL Lab (route directe), exécution, résultat, historique, erreur DuckDB lisible", async ({
     page,
   }) => {
     await loginOidc(page, "analyst");
-    await page.waitForTimeout(800);
-    await page.getByRole("link", { name: "Analytique" }).click();
-    await page.getByRole("link", { name: /SQL Lab/ }).click();
+    // UX-01 : l'entrée SQL Lab de l'espace Données arrive avec la tâche T4 du couloir ;
+    // d'ici là (et sans dépendre de la mise en page de l'espace), route directe.
+    await spaGo(page, "/analytics/sql");
     await expect(page.getByRole("heading", { name: "SQL Lab" })).toBeVisible();
     await typeSql(page, `select zone, count(*) n from ${seed.ventes} group by zone order by zone`);
     await page.getByRole("button", { name: "Exécuter" }).click();
@@ -52,8 +52,7 @@ test.describe("j05 SQL Lab — UI", () => {
 
   test("Lecteur : /analytics/sql affiche le refus et aucun éditeur", async ({ page }) => {
     await loginOidc(page, "reader");
-    await page.waitForTimeout(800);
-    await spaGo(page, "/analytics/sql", 1500);
+    await spaGo(page, "/analytics/sql");
     await expect(page.getByText("Accès réservé aux analystes.")).toBeVisible();
     await expect(editor(page)).toHaveCount(0);
   });
@@ -63,8 +62,7 @@ test.describe("j05 SQL Lab — UI", () => {
     page,
   }) => {
     await loginOidc(page, "analyst");
-    await page.waitForTimeout(800);
-    await spaGo(page, "/analytics/sql", 2000);
+    await spaGo(page, "/analytics/sql");
     await editor(page).click();
     await page.keyboard.type(`select * from ${seed.ventes.slice(0, 8)}`);
     const list = page.locator(".cm-tooltip-autocomplete");
@@ -76,8 +74,7 @@ test.describe("j05 SQL Lab — UI", () => {
     page,
   }) => {
     await loginOidc(page, "analyst");
-    await page.waitForTimeout(800);
-    await spaGo(page, "/analytics/sql", 2000);
+    await spaGo(page, "/analytics/sql");
     await typeSql(page, "select cast(null as varchar) a, '' b");
     await page.getByRole("button", { name: "Exécuter" }).click();
     const cells = page.locator("table tbody tr td");
@@ -91,8 +88,7 @@ test.describe("j05 SQL Lab — UI", () => {
   // compte, jamais la clé nue ni « anonymous ».
   test("j05-016 : l'historique SQL est cloisonné par utilisateur", async ({ page }) => {
     await loginOidc(page, "analyst");
-    await page.waitForTimeout(800);
-    await spaGo(page, "/analytics/sql", 2000);
+    await spaGo(page, "/analytics/sql");
     await typeSql(page, "select 42 as secret_de_l_analyste");
     await page.getByRole("button", { name: "Exécuter" }).click();
     await expect(page.locator("table")).toBeVisible();
@@ -109,11 +105,10 @@ test.describe("j05 SQL Lab — UI", () => {
     page,
   }) => {
     await loginOidc(page, "analyst");
-    await page.waitForTimeout(800);
-    await spaGo(page, "/analytics/sql", 2000);
+    await spaGo(page, "/analytics/sql");
     await editor(page).click();
     await page.keyboard.type("select cat");
-    await page.waitForTimeout(400);
+    await expect(page.locator(".cm-tooltip-autocomplete")).toBeVisible();
     await page.keyboard.press("Enter");
     await expect(editor(page)).not.toContainText("catalog");
   });

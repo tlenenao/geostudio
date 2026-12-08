@@ -3,24 +3,19 @@
 (importable depuis app.items/app.collections sans violer le contrat de couches)."""
 
 import logging
-import os
 from typing import Any
 
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import make_engine, make_session_factory
+from app.settings import get_settings
 
 _engines: dict[str, Engine] = {}
 
 
 def _engine(url: str) -> Engine:
-    """Un Engine par URL et par process worker, créé paresseusement (c02-013) :
-    avant, chaque exécution de tâche en créait un (pool compris), jamais libéré.
-    SQLite mémoire exclu du cache : chaque appel y est volontairement une base
-    neuve (tests)."""
-    if "memory" in url:
-        return make_engine(url)
+    """Un Engine par URL et par process worker, créé paresseusement (c02-013)."""
     if url not in _engines:
         _engines[url] = make_engine(url)
     return _engines[url]
@@ -30,11 +25,12 @@ logger = logging.getLogger(__name__)
 
 
 def session_factory() -> sessionmaker[Session]:
-    """Engine + session factory depuis `DATABASE_URL` (repli SQLite mémoire pour ne
-    jamais casser la collecte pytest sur un process sans cette variable)."""
-    return make_session_factory(
-        _engine(os.environ.get("DATABASE_URL", "sqlite+pysqlite:///:memory:"))
-    )
+    """Engine + session factory depuis `DATABASE_URL`. Sans elle : RuntimeError (CORE-04),
+    jamais de repli."""
+    url = get_settings().database_url or ""
+    if not url:
+        raise RuntimeError("DATABASE_URL est requise pour le worker : refus de démarrer sans base")
+    return make_session_factory(_engine(url))
 
 
 def database_reachable() -> bool:

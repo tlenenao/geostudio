@@ -10,7 +10,7 @@ import json
 import logging
 import time
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 
 import requests
 from sqlalchemy import delete, func, select, update
@@ -18,9 +18,13 @@ from sqlalchemy.orm import Session
 
 from app.alerts.egress import EgressBlockedError, build_guarded_session
 from app.audit.writer import write_audit
+from app.clock import naive_utcnow
+from app.collections import repository as collections_repo
+from app.items import repository as items_repo
 from app.notifications import repository as notifications_repo
 from app.outbox.models import OutboundWebhook, OutboxEvent
 from app.secrets import repository as secrets_repo
+from app.sharing.emit_filter import creator_can_read
 from app.users.models import User
 from app.webhook_signing import sign_v1, signature_headers
 
@@ -48,10 +52,6 @@ class DeliveryError(Exception):
     """Livraison impossible (jamais propagée : transformée en échec d'outbox)."""
 
 
-def _now() -> datetime:
-    return datetime.now(UTC).replace(tzinfo=None)
-
-
 sign = sign_v1  # nom historique conservé
 
 
@@ -75,17 +75,45 @@ def _http_status(exc: BaseException) -> int | None:
     return getattr(response, "status_code", None)
 
 
+def _creator_still_reads(session: Session, event: OutboxEvent, hook: OutboundWebhook) -> bool:
+    """P5 réévalué à la livraison : le créateur a pu perdre la lecture de l'objet depuis
+    l'émission. `item.deleted` : l'objet n'existe plus, le filtre de l'émission fait foi."""
+    if event.event_type == "item.deleted":
+        return True
+    payload = event.payload or {}
+    item_id = payload.get("itemId") or payload.get("pipelineItemId")
+    if item_id:
+        facts = items_repo.get_access_facts(session, tenant_id=hook.tenant_id, item_id=item_id)
+        return creator_can_read(session, facts)(hook)
+    if collection_id := payload.get("collectionId"):
+        col = collections_repo.get_collection(
+            session, tenant_id=hook.tenant_id, collection_id=collection_id
+        )
+        facts = collections_repo.get_access_facts(col) if col is not None else None
+        table = (
+            col.table_name if col is not None and event.event_type == "feature.changed" else None
+        )
+        return creator_can_read(session, facts, "collection", table_name=table)(hook)
+    return True
+
+
 def deliver_one(
     session: Session, event: OutboxEvent, hook: OutboundWebhook, *, post: Poster = _http_post
 ) -> bool:
     """Livre `event` ; met à jour l'outbox et le compteur d'échecs de `hook`."""
+    if not _creator_still_reads(session, event, hook):
+        # Abandon sans nouvel essai ni échec compté contre la destination.
+        event.status = "forbidden"
+        event.last_error = "abandonné : le créateur du webhook ne peut plus lire l'objet"
+        session.flush()
+        return False
     try:
         owner = session.get(User, hook.created_by)
         secret = (
             secrets_repo.get_secret_payload(
                 session, tenant_id=hook.tenant_id, name=hook.secret_name, user=owner
             )
-            if owner is not None and owner.erased_at is None  # revue SP-L2 I3
+            if owner is not None and owner.is_active  # revue SP-L2 I3, SEC-05
             else None
         )
         if secret is None or secret.kind != "bearer_token":
@@ -104,7 +132,7 @@ def deliver_one(
     except Exception as exc:  # noqa: BLE001 — DeliveryError ou imprévu (déchiffrement…) : l'échec reste sur CETTE destination
         if not isinstance(exc, DeliveryError):
             logger.exception("livraison %s : échec inattendu", event.id)
-        now = _now()
+        now = naive_utcnow()
         event.attempts += 1
         event.last_error = str(exc)[:500]
         event.next_attempt_at = now + timedelta(
@@ -134,7 +162,7 @@ def deliver_one(
     event.status = "delivered"
     event.attempts += 1
     event.last_error = None
-    event.delivered_at = _now()
+    event.delivered_at = naive_utcnow()
     session.refresh(hook, with_for_update=True)
     hook.consecutive_failures = 0
     session.flush()
@@ -179,7 +207,7 @@ def _claim(session: Session, limit: int) -> list[str]:
     commit : un balayage concurrent ne les voit plus dus, sans qu'aucun verrou ne
     soit tenu pendant les appels HTTP. Tourniquet par tenant (rang dans le tenant
     d'abord) : un backlog d'un tenant n'affame pas les autres (I6)."""
-    now = _now()
+    now = naive_utcnow()
     due = (
         OutboxEvent.status == "pending",
         OutboxEvent.next_attempt_at <= now,
@@ -262,7 +290,7 @@ def purge_outbox(session: Session) -> int:
     vieux de plus de MAX_EVENT_AGE (l'âge n'abandonne qu'un événement en échec)."""
     res = session.execute(
         delete(OutboxEvent).where(
-            OutboxEvent.created_at < _now() - timedelta(days=OUTBOX_RETENTION_DAYS),
+            OutboxEvent.created_at < naive_utcnow() - timedelta(days=OUTBOX_RETENTION_DAYS),
         )
     )
     session.commit()

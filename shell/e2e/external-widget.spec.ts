@@ -6,6 +6,8 @@ const EXTERNAL_MANIFEST = {
   tag: "external-example-widget",
   label: "Compteur externe (exemple)",
   moduleUrl: "http://localhost:4174/widget.js",
+  // mode in-DOM (origine de confiance) : contrat v1 testé dans le DOM du shell
+  isolation: "trusted",
   props: [{ name: "initial", type: "number", label: "Valeur initiale", default: 0 }],
   events: ["changed"],
   actions: ["reset"],
@@ -17,7 +19,7 @@ test("un widget hébergé sur une origine distincte (CORS) se charge, respecte l
   page,
 }) => {
   await mockCore(page);
-  await page.route("**/extensions*", async (route) => {
+  await page.route("https://core.test/**/extensions*", async (route) => {
     await route.fulfill({ json: { extensions: [EXTERNAL_MANIFEST] } });
   });
   await page.goto("/");
@@ -33,7 +35,7 @@ test("un widget hébergé sur une origine distincte (CORS) se charge, respecte l
   const widget = page.locator("external-example-widget");
   await expect(widget.getByText("0", { exact: true })).toBeVisible();
 
-  await page.getByLabel("Couleur du texte").fill("#0000ff");
+  await page.getByLabel("Couleur du texte", { exact: true }).fill("#0000ff");
 
   await page.getByRole("button", { name: "Bouton" }).click();
   await page.getByRole("button", { name: "Texte", exact: true }).click();

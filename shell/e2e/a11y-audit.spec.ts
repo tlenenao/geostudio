@@ -50,7 +50,10 @@ const EXCLUSIONS: Exclusion[] = [];
 
 async function runAxeAudit(page: Page, pageName: string) {
   const results = await new AxeBuilder({ page }).analyze();
-  const relevant = results.violations.filter(
+  // UX-14 / WCAG 2.5.8 : la règle target-size (24 px) est désactivée par défaut dans axe-core,
+  // elle est jouée explicitement sur chaque page de l'échantillon.
+  const targets = await new AxeBuilder({ page }).withRules(["target-size"]).analyze();
+  const relevant = [...results.violations, ...targets.violations].filter(
     (v) => v.impact === "critical" || v.impact === "serious",
   );
   const unexcluded = relevant.filter((v) => {
@@ -210,6 +213,20 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     await runAxeAudit(page, "SqlLabPage");
   });
 
+  test("DataPage (espace Données)", async ({ page }) => {
+    await mockCore(page);
+    await page.goto("/data");
+    await expect(page.getByRole("heading", { level: 1, name: "Données" })).toBeVisible();
+    await runAxeAudit(page, "DataPage");
+  });
+
+  test("CreatePage (espace Créer)", async ({ page }) => {
+    await mockCore(page);
+    await page.goto("/create");
+    await expect(page.getByRole("heading", { level: 1, name: "Créer" })).toBeVisible();
+    await runAxeAudit(page, "CreatePage");
+  });
+
   test("SitePublicPage (page publique, hors authentification)", async ({ page }) => {
     await mockCore(page);
     // Consultation publique directe — pas de flux création+publication
@@ -297,7 +314,7 @@ test.describe("audit d'accessibilité (axe-core)", () => {
         json: { byActor: [{ actorId: "u-mock", count: 1 }], byResource: [] },
       });
     });
-    await page.goto("/tasks");
+    await page.goto("/activity");
     await expect(page.getByText("Tâches du tenant")).toBeVisible();
     await runAxeAudit(page, "UsagePage");
   });
@@ -394,7 +411,7 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     await page.route("https://core.test/v1/instance", async (route) => {
       await route.fulfill({ json: { readOnly: false, etlEnabled: true } });
     });
-    await page.goto("/datasets/visual-query/new");
+    await page.goto("/pipelines/new/visual");
     await expect(page.getByRole("heading", { name: "Nouvelle requête visuelle" })).toBeVisible();
     await runAxeAudit(page, "VisualQueryWizardPage");
   });
@@ -520,14 +537,14 @@ test.describe("audit d'accessibilité (axe-core)", () => {
 
   test("BookmarksRoute (CatalogPage filtré sur les signets, état vide)", async ({ page }) => {
     await mockCore(page);
-    await page.goto("/bookmarks");
+    await page.goto("/?tab=views");
     await expect(page.getByText("Aucune vue enregistrée pour l'instant")).toBeVisible();
     await runAxeAudit(page, "BookmarksRoute");
   });
 
   test("ReportsRoute (CatalogPage filtré sur les rapports, état vide)", async ({ page }) => {
     await mockCore(page);
-    await page.goto("/reports");
+    await page.goto("/?tab=reports");
     await expect(page.getByText("Aucun rapport pour l'instant")).toBeVisible();
     await runAxeAudit(page, "ReportsRoute");
   });
@@ -718,6 +735,15 @@ test.describe("audit d'accessibilité (axe-core)", () => {
     await runAxeAudit(page, "PublicItemRoute");
   });
 
+  test("AccessibilityStatementPage (déclaration RGAA, consultation anonyme)", async ({ page }) => {
+    await mockCore(page);
+    await page.goto("/accessibilite");
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Déclaration d'accessibilité" }),
+    ).toBeVisible();
+    await runAxeAudit(page, "AccessibilityStatementPage");
+  });
+
   test("PublicCatalogPage (catalogue public, consultation anonyme)", async ({ page }) => {
     await mockCore(page);
     await page.route("https://core.test/v1/public/items?*", async (route) => {
@@ -783,7 +809,7 @@ test.describe("audit d'accessibilité (axe-core)", () => {
 
   test("MapEditorPage avec popup d'entité ouvert", async ({ page }) => {
     await mockCore(page);
-    await page.route("**/collections/communes/tiles/**", async (route) => {
+    await page.route("https://core.test/**/collections/communes/tiles/**", async (route) => {
       await route.fulfill({
         status: 200,
         contentType: "application/vnd.mapbox-vector-tile",
@@ -905,7 +931,7 @@ test.describe("audit d'accessibilité (axe-core)", () => {
         },
       });
     });
-    await page.goto("/datasets/visual-query/pipe-vq-1/edit");
+    await page.goto("/pipelines/pipe-vq-1/visual");
     await expect(page.getByRole("heading", { name: "Modifier la requête" })).toBeVisible();
     await runAxeAudit(page, "VisualQueryWizardEditPage");
   });

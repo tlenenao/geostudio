@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
+from collections.abc import Callable
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -27,6 +28,8 @@ from app.auth.dependency import (
     is_tileset3d_enabled,
 )
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.roles.guards import (
     require_privilege,
     require_privileges_within_ceiling,
@@ -84,6 +87,15 @@ class MeResponse(BaseModel):
     privileges: list[str]
     version: str
     capabilities: MeCapabilities
+    # SEC-22 : hôte du fournisseur LLM effectif (null = copilote sans fournisseur réel).
+    # Au premier niveau : les capacités restent des booléens égaux à `GET /instance`.
+    copilotProviderHost: str | None = None
+
+
+def get_provider_host_resolver() -> Callable[[Session, str], str | None]:
+    """SEC-22 : câblé dans main.py (app.copilot.governance) — app.auth est sous app.copilot
+    dans le contrat de couches : pas d'arête vers le haut (patron de get_export_job_starter)."""
+    return lambda _session, _tenant_id: None
 
 
 @router.get("/me", response_model=MeResponse)
@@ -91,6 +103,7 @@ def get_me(
     request: Request,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
+    provider_host: Callable[[Session, str], str | None] = Depends(get_provider_host_resolver),
 ) -> MeResponse:
     tenant = session.get(Tenant, user.tenant_id)
     role = get_role(session, tenant_id=user.tenant_id, role_id=user.role_id)
@@ -122,6 +135,7 @@ def get_me(
             externalBasemapsEnabled=is_external_basemaps_enabled(),
             experimentalOpsEnabled=is_pipeline_experimental_ops_enabled(),
         ),
+        copilotProviderHost=provider_host(session, user.tenant_id),
     )
 
 
@@ -147,8 +161,8 @@ def put_preferences(
     if body.timezone is not None:
         try:
             ZoneInfo(body.timezone)
-        except (ZoneInfoNotFoundError, ValueError) as exc:
-            raise HTTPException(status_code=422, detail="unknown timezone") from exc
+        except (ZoneInfoNotFoundError, ValueError, OSError) as exc:  # OSError : nom trop long
+            raise ApiError(422, ErrorCode.UNKNOWN_TIMEZONE, "unknown timezone") from exc
     user.locale = body.locale
     user.timezone = body.timezone
     session.flush()
@@ -169,6 +183,7 @@ def _user_json(user: User, role_slug: str) -> dict[str, Any]:
         "lastName": user.last_name,
         "createdAt": user.created_at.isoformat(),
         "erasedAt": user.erased_at.isoformat() if user.erased_at else None,
+        "disabledAt": user.disabled_at.isoformat() if user.disabled_at else None,
     }
 
 
@@ -238,12 +253,12 @@ def patch_user(
         select(User).where(User.tenant_id == user.tenant_id, User.id == user_id)
     )
     if target is None:
-        raise HTTPException(status_code=404, detail="user not found")
+        raise ApiError(404, ErrorCode.USER_NOT_FOUND, "user not found")
     if target.erased_at is not None:
-        raise HTTPException(status_code=409, detail="user already erased")
+        raise ApiError(409, ErrorCode.USER_ALREADY_ERASED, "user already erased")
     new_role = get_role(session, tenant_id=user.tenant_id, role_id=body.roleId)
     if new_role is None:
-        raise HTTPException(status_code=400, detail="role not found")
+        raise ApiError(400, ErrorCode.ROLE_NOT_FOUND, "role not found")
     require_privileges_within_ceiling(session, user, new_role.privileges)
     needed = [Privilege.ADMIN_USERS_MANAGE.value, Privilege.ADMIN_ROLES_MANAGE.value]
     current_role = get_role(session, tenant_id=user.tenant_id, role_id=target.role_id)
@@ -252,7 +267,7 @@ def patch_user(
     # inerte dès qu'ils vivent sur deux rôles distincts (cas normal avec des
     # rôles sur mesure granulaires). Chaque privilège anti-lockout est donc
     # protégé indépendamment, quel que soit le rôle qui le porte.
-    if current_role is not None:
+    if current_role is not None and target.is_active:  # un inactif ne compte pas (revue T10 m1)
         for privilege in needed:
             if (
                 privilege in current_role.privileges
@@ -262,8 +277,10 @@ def patch_user(
                 )
                 == 1
             ):
-                raise HTTPException(
-                    status_code=409, detail="cannot leave the tenant without an admin"
+                raise ApiError(
+                    409,
+                    ErrorCode.CANNOT_LEAVE_THE_TENANT_WITHOUT_AN_ADMIN,
+                    "cannot leave the tenant without an admin",
                 )
     # REV-366 : les clés d'API suivent le rôle courant de leur créateur ; si le nouveau rôle
     # perd des privilèges, elles sont révoquées (le créateur en recrée sous son nouveau rôle).
@@ -290,5 +307,5 @@ def patch_user(
         select(User).where(User.tenant_id == user.tenant_id, User.id == user_id)
     )
     if target is None:  # pragma: no cover - existence already proven above
-        raise HTTPException(status_code=404, detail="user not found")
+        raise ApiError(404, ErrorCode.USER_NOT_FOUND, "user not found")
     return _user_json(target, new_role.slug)

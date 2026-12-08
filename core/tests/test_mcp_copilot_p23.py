@@ -155,7 +155,10 @@ MCP = "mcp"
 PARITY: dict[str, tuple[str, object]] = {
     "items": (MCP, ["list_items", "search_catalog", "get_item", "get_sharing", "set_sharing"]),
     "configs": (MCP, ["get_app_config", "save_app_config", "create_item"]),
-    "collections": (MCP, ["search_collections", "query_features"]),
+    "collections": (
+        MCP,
+        ["search_collections", "query_features", "create_feature", "update_feature"],
+    ),
     "datasets": (
         MCP,
         ["explain_dataset", "run_analytics_query", "profile_dataset", "create_dataset"],
@@ -182,6 +185,14 @@ PARITY: dict[str, tuple[str, object]] = {
     ),
     "routing": (MCP, ["route", "isochrone", "service_area", "travel_matrix"]),
     "harvest": ("excluded", "sources de moissonnage externes : humain uniquement (SSRF)"),
+    "samples": (
+        "excluded",
+        "jeux d'exemple fictifs du parcours de démarrage : action de l'interface (écart 7 du plan)",
+    ),
+    "templates": (
+        "excluded",
+        "gabarits vedettes du parcours de démarrage : action de l'interface (écart 7 du plan)",
+    ),
     "analysis": ("excluded", "catalogue d'outils du widget Analyse, exécuté par l'UI (ARC-25)"),
     "relations": ("excluded", "modèle de données : administration humaine (ARC-21, ADR 0021)"),
     "styles": ("excluded", "conversion de style SLD pour l'UI (ARC-28)"),
@@ -207,6 +218,19 @@ PARITY: dict[str, tuple[str, object]] = {
     "usage": ("excluded", "consommation/audit : réservé aux administrateurs via l'UI"),
     "users": ("excluded", "annuaire et rôles : humain uniquement"),
     "v1": ("excluded", "racine de l'API"),
+    "api": ("excluded", "document OpenAPI 3.0 du sous-ensemble OGC, pour les validateurs (GEO-01)"),
+    # Groupes derrière un interrupteur, visibles depuis l'export du contrat toutes capacités
+    # allumées (REV-520, couloir H) ; décisions posées à la fusion du couloir H dans dev.
+    "pipelines": (MCP, ["list_pipeline_ops"]),
+    "raster": (MCP, ["raster_zonal_stats"]),
+    "ows": ("excluded", "WFS/WMS/WMTS/OGC Tiles : services publics pour SIG clients, pas agents"),
+    "tileMatrixSets": ("excluded", "découverte OGC Tiles, sans objet pour un agent MCP"),
+    "admin-tools": ("excluded", "passerelle d'outils d'administration : humain uniquement"),
+    "export": ("excluded", "production de fichiers (CSV/XLSX/PDF) à télécharger : UI"),
+    "app-exports": ("excluded", "export d'app en archive/conteneur : action humaine (SP-18)"),
+    "tileset3d": ("excluded", "téléversement binaire de tuiles 3D : pas de canal MCP"),
+    "terrain3d": ("excluded", "téléversement binaire de MNT : pas de canal MCP"),
+    "referentiels": ("excluded", "import IGN déclenché par un humain depuis l'espace Données"),
 }
 
 
@@ -430,6 +454,16 @@ def test_confirm_write_rejects_another_users_token(client, monkeypatch):  # noqa
     assert r.status_code == 403
 
 
+@pytest.mark.parametrize("surface", ["reader", "map_editor"])
+def test_confirm_write_refused_on_read_only_surface(client, surface):  # noqa: F811
+    r = _turn(
+        client,
+        surface=surface,
+        confirmWrite={"name": "create_item", "arguments": {"kind": "app"}, "confirmToken": "1.x"},
+    )
+    assert r.status_code == 403 and "hors de la surface" in r.json()["detail"]
+
+
 def test_confirmation_token_expires():
     from app.copilot.confirm_token import (
         ConfirmTokenError,
@@ -533,3 +567,12 @@ def test_oversized_confirm_arguments_and_client_tool_are_rejected(client):  # no
     body = {"name": "create_item", "arguments": big, "confirmToken": "x"}
     assert _turn(client, confirmWrite=body).status_code == 422
     assert _turn(client, clientTools=[{"name": "t", "x": "a" * 20_000}]).status_code == 422
+
+
+def test_confirmed_create_returns_open_created_item(client, monkeypatch):  # noqa: F811
+    args = _proposal(client, monkeypatch)
+    r = _turn(client, confirmWrite=args)
+    assert r.status_code == 200
+    ops = r.json()["clientOps"]
+    assert [o["op"] for o in ops] == ["openCreatedItem"]
+    assert ops[0]["args"]["itemId"] and ops[0]["args"]["resourceType"] == "app"

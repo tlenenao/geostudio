@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useItemClient as useItemClientInternal } from "../ItemClientProvider";
 import type {
   CreateBookmarkInput,
@@ -11,12 +11,14 @@ import type {
   Sharing,
   UpdatePatch,
 } from "../types";
+import { qk } from "../queryKeys";
 
 export function useItems(params: ListItemsParams, opts?: { enabled?: boolean }) {
   const client = useItemClientInternal();
   return useQuery({
-    queryKey: ["items", params],
+    queryKey: qk.items(params),
     queryFn: () => client.listItems(params),
+    placeholderData: keepPreviousData,
     enabled: opts?.enabled ?? true,
   });
 }
@@ -29,6 +31,7 @@ export function useItemFacets(
   return useQuery<ItemFacets>({
     queryKey: ["item-facets", params],
     queryFn: () => client.getItemFacets(params),
+    placeholderData: keepPreviousData,
     enabled: opts?.enabled ?? true,
   });
 }
@@ -36,7 +39,7 @@ export function useItemFacets(
 export function useItem(pk: string, options?: { enabled?: boolean }) {
   const client = useItemClientInternal();
   return useQuery({
-    queryKey: ["item", pk],
+    queryKey: qk.item(pk),
     queryFn: () => client.getItem(pk),
     enabled: options?.enabled ?? true,
   });
@@ -74,7 +77,7 @@ export function useCreateItem() {
       bindings?: Record<string, string>;
     }) => client.createConfigItem(input),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["items"] });
+      void queryClient.invalidateQueries({ queryKey: qk.items() });
     },
   });
 }
@@ -85,9 +88,9 @@ export function useDeleteItem() {
   return useMutation({
     mutationFn: (pk: string) => client.deleteItem(pk),
     onMutate: async (pk: string) => {
-      await queryClient.cancelQueries({ queryKey: ["items"] });
-      const previous = queryClient.getQueriesData<ItemPage>({ queryKey: ["items"] });
-      queryClient.setQueriesData<ItemPage>({ queryKey: ["items"] }, (old) => {
+      await queryClient.cancelQueries({ queryKey: qk.items() });
+      const previous = queryClient.getQueriesData<ItemPage>({ queryKey: qk.items() });
+      queryClient.setQueriesData<ItemPage>({ queryKey: qk.items() }, (old) => {
         if (!old) return old;
         const items = old.items.filter((i) => i.pk !== pk);
         // Only decrement total on the page that actually contained the item.
@@ -100,8 +103,8 @@ export function useDeleteItem() {
       ctx?.previous.forEach(([key, data]) => queryClient.setQueryData(key, data));
     },
     onSettled: (_data, _err, pk) => {
-      void queryClient.invalidateQueries({ queryKey: ["items"] });
-      void queryClient.invalidateQueries({ queryKey: ["item", pk] });
+      void queryClient.invalidateQueries({ queryKey: qk.items() });
+      void queryClient.invalidateQueries({ queryKey: qk.item(pk) });
     },
   });
 }
@@ -112,17 +115,17 @@ export function useUpdateItem(pk: string) {
   return useMutation({
     mutationFn: (patch: UpdatePatch) => client.updateItem(pk, patch),
     onMutate: async (patch: UpdatePatch) => {
-      await queryClient.cancelQueries({ queryKey: ["item", pk] });
-      await queryClient.cancelQueries({ queryKey: ["items"] });
+      await queryClient.cancelQueries({ queryKey: qk.item(pk) });
+      await queryClient.cancelQueries({ queryKey: qk.items() });
       const prevItem = queryClient.getQueryData<Item>(["item", pk]);
-      const prevLists = queryClient.getQueriesData<ItemPage>({ queryKey: ["items"] });
+      const prevLists = queryClient.getQueriesData<ItemPage>({ queryKey: qk.items() });
       const merge = (i: Item): Item => ({
         ...i,
         ...(patch.title !== undefined ? { title: patch.title } : {}),
         ...(patch.abstract !== undefined ? { abstract: patch.abstract } : {}),
       });
       queryClient.setQueryData<Item>(["item", pk], (old) => (old ? merge(old) : old));
-      queryClient.setQueriesData<ItemPage>({ queryKey: ["items"] }, (old) =>
+      queryClient.setQueriesData<ItemPage>({ queryKey: qk.items() }, (old) =>
         old ? { ...old, items: old.items.map((i) => (i.pk === pk ? merge(i) : i)) } : old,
       );
       return { prevItem, prevLists };
@@ -134,8 +137,8 @@ export function useUpdateItem(pk: string) {
       }
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: ["item", pk] });
-      void queryClient.invalidateQueries({ queryKey: ["items"] });
+      void queryClient.invalidateQueries({ queryKey: qk.item(pk) });
+      void queryClient.invalidateQueries({ queryKey: qk.items() });
     },
   });
 }
@@ -146,8 +149,8 @@ export function useUploadThumbnail(pk: string) {
   return useMutation({
     mutationFn: (file: File) => client.uploadThumbnail(pk, file),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["item", pk] });
-      void queryClient.invalidateQueries({ queryKey: ["items"] });
+      void queryClient.invalidateQueries({ queryKey: qk.item(pk) });
+      void queryClient.invalidateQueries({ queryKey: qk.items() });
     },
   });
 }
@@ -276,7 +279,8 @@ export function useSetSharing(pk: string) {
     mutationFn: (sharing: Sharing) => client.setSharing(pk, sharing),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["sharing", pk] });
-      void queryClient.invalidateQueries({ queryKey: ["items"] });
+      void queryClient.invalidateQueries({ queryKey: qk.dependencies() });
+      void queryClient.invalidateQueries({ queryKey: qk.items() });
     },
   });
 }
@@ -294,7 +298,8 @@ export function useCreateShareLink(itemId: string) {
   const client = useItemClientInternal();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (ttlDays: number) => client.createShareLink(itemId, ttlDays),
+    mutationFn: (v: { ttlDays: number; allowedOrigins?: string[] }) =>
+      client.createShareLink(itemId, v.ttlDays, v.allowedOrigins),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["shareLinks", itemId] });
     },
@@ -318,7 +323,7 @@ export function useCreateBookmark() {
   return useMutation({
     mutationFn: (input: CreateBookmarkInput) => client.createBookmarkItem(input),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["items"] });
+      void queryClient.invalidateQueries({ queryKey: qk.items() });
     },
   });
 }

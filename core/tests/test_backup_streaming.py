@@ -90,3 +90,15 @@ def test_refuses_to_package_when_archives_disk_is_too_small(tmp_path):
     assert "espace" in r.stderr.lower()
     assert "age " not in log.read_text()
     assert not list(archives.glob("*.age*"))
+
+
+REVOKED = "age17n65zwd5drve2uahu22lcsd9s83x820mrhmdzyd9mku7rtm0wptsvgndy6"
+
+
+def test_refuses_the_revoked_sec01_recipient_before_dumping(tmp_path):
+    """SEC-01 : la clé privée de ce destinataire est publique (historique git) ; une
+    archive chiffrée pour elle serait lisible par tous."""
+    r, _archives, log = _run(tmp_path, BACKUP_AGE_RECIPIENT=REVOKED)
+    assert r.returncode == 1
+    assert "révoquée" in r.stderr
+    assert "pg_dump" not in log.read_text()

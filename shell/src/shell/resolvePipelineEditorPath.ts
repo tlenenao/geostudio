@@ -14,7 +14,7 @@ export async function resolvePipelineEditorPath(client: ItemClient, pk: string):
       await import("../builder/visualQuery/compilePipeline");
     const config = await client.getPipelineConfig(pk);
     const wizardState = decompilePipelineToWizardState(config);
-    return wizardState !== null ? `/datasets/visual-query/${pk}/edit` : `/pipelines/${pk}/edit`;
+    return wizardState !== null ? `/pipelines/${pk}/visual` : `/pipelines/${pk}/edit`;
   } catch {
     return `/pipelines/${pk}/edit`;
   }

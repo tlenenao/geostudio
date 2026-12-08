@@ -3,20 +3,17 @@
 contrôle lui-même est commun (`app.egress_guard`, AUD-124) ; ce module porte
 l'allowlist du domaine et les points d'application propres aux pipelines :
 dlt.sources.rest_api utilise `requests`, pas `httpx` (adaptateur épinglé),
-plus les DSN et le résolveur aiohttp."""
+plus les DSN (le résolveur aiohttp vit dans egress_aio, CORE-07)."""
 
-import asyncio
 import ipaddress
 import logging
-import os
-import socket
 
 import requests
-from aiohttp.abc import AbstractResolver, ResolveResult
 from sqlalchemy.engine import make_url
 
 from app.egress_guard import check_url
-from app.net_pin import ValidatedIp, candidate_ips, pinned_adapter
+from app.net_pin import ValidatedIp, pinned_adapter
+from app.settings import get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -26,11 +23,11 @@ _ALLOWLIST_ENV = "CORE_PIPELINES_EGRESS_ALLOWLIST"
 
 
 def _connect_timeout_s() -> int:
-    return int(os.environ.get("CORE_PIPELINES_CONNECT_TIMEOUT_S") or 10)
+    return get_settings().core_pipelines_connect_timeout_s
 
 
 def _read_timeout_s() -> int:
-    return int(os.environ.get("CORE_PIPELINES_QUERY_TIMEOUT_S") or 60)
+    return get_settings().core_pipelines_query_timeout_s
 
 
 class EgressBlockedError(Exception):
@@ -152,34 +149,3 @@ def build_guarded_session() -> requests.Session:
     session.mount("http://", adapter)
     session.mount("https://", adapter)
     return session
-
-
-class PinnedAioResolver(AbstractResolver):
-    """Résolveur aiohttp (donc aiobotocore/s3fs, endpoint S3 compatible) qui
-    n'accepte que les adresses validées par la garde d'egress au moment même de
-    la connexion (REV-273d). `hostname` reste le nom d'origine : SNI et
-    vérification de certificat inchangés. aiohttp (connector._resolve_host)
-    n'appelle pas le résolveur pour un littéral IP : celui-ci est validé en
-    amont par assert_egress_allowed(endpointUrl). Le cache DNS d'aiohttp
-    (use_dns_cache, 10 s) ne réutilise que des réponses déjà validées."""
-
-    async def resolve(
-        self, host: str, port: int = 0, family: socket.AddressFamily = socket.AF_INET
-    ) -> list[ResolveResult]:
-        ip = await asyncio.to_thread(_pin_ip, host)  # getaddrinfo bloquant hors boucle
-        # Toutes les adresses validées : aiohttp essaie la suivante si la 1re
-        # est injoignable (double pile, REV-273d).
-        return [
-            {
-                "hostname": host,
-                "host": addr,
-                "port": port,
-                "family": socket.AF_INET6 if ":" in addr else socket.AF_INET,
-                "proto": 0,
-                "flags": socket.AI_NUMERICHOST,
-            }
-            for addr in candidate_ips(ip)
-        ]
-
-    async def close(self) -> None:
-        return None

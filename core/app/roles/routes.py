@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
 from app.auth.dependency import forbid_api_key, get_current_user
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.roles.guards import require_privilege, require_privileges_within_ceiling
 from app.roles.models import Role
 from app.roles.privileges import ALL_PRIVILEGE_VALUES, Privilege
@@ -44,7 +46,7 @@ def _require_free_name(
     wanted = name.casefold()
     for r in list_roles(session, tenant_id=tenant_id):
         if r.id != except_role_id and r.name.casefold() == wanted:
-            raise HTTPException(status_code=409, detail="Un rôle porte déjà ce nom.")
+            raise ApiError(409, ErrorCode.UN_R_LE_PORTE_D_J_CE_NOM, "Un rôle porte déjà ce nom.")
 
 
 @router.get("/roles/catalog", response_model=list[PrivilegeCatalogEntry])
@@ -79,7 +81,7 @@ def post_role(
     require_privilege(session, user, Privilege.ADMIN_ROLES_MANAGE.value)
     unknown = set(body.privileges) - set(ALL_PRIVILEGE_VALUES)
     if unknown:
-        raise HTTPException(status_code=400, detail=f"unknown privileges: {sorted(unknown)}")
+        raise ApiError(400, ErrorCode.UNKNOWN_PRIVILEGES, f"unknown privileges: {sorted(unknown)}")
     require_privileges_within_ceiling(session, user, body.privileges)
     _require_free_name(session, user.tenant_id, body.name)
     role = create_role(
@@ -112,15 +114,19 @@ def patch_role(
     require_privilege(session, user, Privilege.ADMIN_ROLES_MANAGE.value)
     role = get_role(session, tenant_id=user.tenant_id, role_id=role_id)
     if role is None:
-        raise HTTPException(status_code=404, detail="role not found")
+        raise ApiError(404, ErrorCode.ROLE_NOT_FOUND, "role not found")
     if role.is_built_in:
-        raise HTTPException(status_code=400, detail="a built-in role cannot be edited")
+        raise ApiError(
+            400, ErrorCode.A_BUILT_IN_ROLE_CANNOT_BE_EDITED, "a built-in role cannot be edited"
+        )
     if body.name is not None:
         _require_free_name(session, user.tenant_id, body.name, except_role_id=role.id)
     if body.privileges is not None:
         unknown = set(body.privileges) - set(ALL_PRIVILEGE_VALUES)
         if unknown:
-            raise HTTPException(status_code=400, detail=f"unknown privileges: {sorted(unknown)}")
+            raise ApiError(
+                400, ErrorCode.UNKNOWN_PRIVILEGES, f"unknown privileges: {sorted(unknown)}"
+            )
         require_privileges_within_ceiling(session, user, body.privileges)
         # Évalué privilège par privilège (SP-42/F-securite-autorisation-07) :
         # cf. le même correctif sur PATCH /users/{id} (app/auth/routes.py) —
@@ -134,12 +140,11 @@ def patch_role(
                 role_id=role.id,
                 new_privileges=body.privileges,
             ):
-                raise HTTPException(
-                    status_code=409,
-                    detail=(
-                        "Modification impossible : plus personne ne pourrait gérer "
-                        "les utilisateurs et les rôles."
-                    ),
+                raise ApiError(
+                    409,
+                    ErrorCode.MODIFICATION_IMPOSSIBLE_PLUS_PERSONNE_NE_POURRAIT_G_RER_LES_UTIL,
+                    "Modification impossible : plus personne ne pourrait gérer "
+                    "les utilisateurs et les rôles.",
                 )
     updated = update_role(
         session,
@@ -149,7 +154,7 @@ def patch_role(
         privileges=body.privileges,
     )
     if updated is None:  # pragma: no cover - existence already proven above
-        raise HTTPException(status_code=404, detail="role not found")
+        raise ApiError(404, ErrorCode.ROLE_NOT_FOUND, "role not found")
     write_audit(
         session,
         tenant_id=user.tenant_id,
@@ -176,17 +181,17 @@ def delete_role_route(
     require_privilege(session, user, Privilege.ADMIN_ROLES_MANAGE.value)
     role = get_role(session, tenant_id=user.tenant_id, role_id=role_id)
     if role is None:
-        raise HTTPException(status_code=404, detail="role not found")
+        raise ApiError(404, ErrorCode.ROLE_NOT_FOUND, "role not found")
     if role.is_built_in:
-        raise HTTPException(status_code=400, detail="a built-in role cannot be deleted")
+        raise ApiError(
+            400, ErrorCode.A_BUILT_IN_ROLE_CANNOT_BE_DELETED, "a built-in role cannot be deleted"
+        )
     holders = count_role_holders(session, tenant_id=user.tenant_id, role_id=role_id)
     if holders > 0:
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                f"{holders} utilisateur(s) ont encore ce rôle. "
-                "Réaffectez-les avant de le supprimer."
-            ),
+        raise ApiError(
+            409,
+            ErrorCode.UTILISATEUR_S_ONT_ENCORE_CE_R_LE_R_AFFECTEZ_LES_AVANT_DE_LE_SUPP,
+            f"{holders} utilisateur(s) ont encore ce rôle. Réaffectez-les avant de le supprimer.",
         )
     delete_role(session, tenant_id=user.tenant_id, role_id=role_id)
     write_audit(

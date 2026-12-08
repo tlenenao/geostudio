@@ -51,7 +51,7 @@ test("add a layer by GeoJSON URL and style it categorically from its own data", 
   await page.getByLabel("Titre de la couche GeoJSON").fill("Points d'intérêt");
   await page.getByLabel("URL du GeoJSON").fill("https://external.test/poi.geojson");
   await page.getByRole("button", { name: "Ajouter la couche" }).click();
-  // SP-36 (docs/superpowers/specs/2026-09-03-sp36-layerspanel-titre-flex-wrap-design.md) :
+  // SP-36 (docs/archive/v0/superpowers/specs/2026-09-03-sp36-layerspanel-titre-flex-wrap-design.md) :
   // le <span class="truncate"> du titre de couche s'effondrait à une largeur
   // de 0px pour les couches vector/feature (flex-wrap manquant sur le <li>
   // parent de LayersPanel.tsx) — corrigé. L'assertion est scopée à la ligne

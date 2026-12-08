@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+# Démarrage à froid du contributeur (QDC-12, porte P5/V12) : setup + base de test + tests d'un module,
+# chronométrés. Hebdomadaire et manuel ; ne bloque aucune PR.
+name: contributor-cold-start
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cold-start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - name: make setup
+        run: make setup
+      - name: make test-db
+        run: make test-db
+      - name: make test-core MOD=items (budget 600 s)
+        run: |
+          start=$(date +%s)
+          make test-core MOD=items
+          elapsed=$(( $(date +%s) - start ))
+          echo "test-core MOD=items : ${elapsed} s" >> "$GITHUB_STEP_SUMMARY"
+          [ "$elapsed" -le 600 ] || { echo "::error::test-core a pris ${elapsed} s (> 600 s)"; exit 1; }

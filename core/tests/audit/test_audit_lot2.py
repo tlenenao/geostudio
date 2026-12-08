@@ -30,17 +30,15 @@ def test_s3_secret_not_readable_after_lock_down():
     assert leaked != "SUPERSECRET"
 
 
-def test_rollback_config_locks_the_row(monkeypatch, tmp_path):
+def test_rollback_config_locks_the_row(core_db, monkeypatch):
     from fastapi.testclient import TestClient
 
     from app.configs.repository import rollback_config
     from app.db import init_db, make_engine, make_session_factory
     from app.main import create_app
 
-    url = f"sqlite+pysqlite:///{tmp_path / 'rb.db'}"
-    monkeypatch.setenv("DATABASE_URL", url)
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
-    engine = make_engine(url)
+    engine = make_engine(core_db)
     init_db(engine)
     c = TestClient(create_app())
     c.headers["Authorization"] = "Bearer mock:alice"
@@ -79,7 +77,7 @@ def test_tileset3d_has_periodic_reclaim():
     assert "periodic" in inspect.getsource(m)
 
 
-def test_purge_task_failure_is_recorded_not_just_raised(tmp_path, monkeypatch):
+def test_purge_task_failure_is_recorded_not_just_raised(core_db, monkeypatch):
     """REV-344 b : l'échec est consigné sur le reçu (`failed` + message), jamais un 202 éternel."""
     from datetime import UTC, datetime
 
@@ -87,7 +85,7 @@ def test_purge_task_failure_is_recorded_not_just_raised(tmp_path, monkeypatch):
     from app.compliance.models import PurgeReceipt
     from app.db import init_db, make_engine, make_session_factory
 
-    engine = make_engine(f"sqlite+pysqlite:///{tmp_path / 'purge.db'}")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:

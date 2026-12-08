@@ -1,0 +1,123 @@
+{
+  "alert": null,
+  "bookmark": null,
+  "dataSources": [
+    {
+      "datasetId": null,
+      "id": "tpl-obs-ds",
+      "layer": "indicateurs",
+      "query": {},
+      "refreshSeconds": null,
+      "service": "core",
+      "type": "features"
+    }
+  ],
+  "dataset": null,
+  "interactions": "auto",
+  "itemId": null,
+  "kind": "site",
+  "layout": {
+    "breakpoints": {},
+    "items": [
+      {
+        "h": 2,
+        "id": "tpl-obs-hero",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "align": "left",
+          "backgroundImageUrl": "",
+          "ctaHref": "",
+          "ctaLabel": "",
+          "subtitle": "Indicateurs et jeux de données ouverts du territoire.",
+          "title": "Observatoire"
+        },
+        "visibleWhen": null,
+        "w": 12,
+        "widget": "hero",
+        "x": 0,
+        "y": 0
+      },
+      {
+        "h": 2,
+        "id": "tpl-obs-kpi-1",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "agg": "count",
+          "dataSourceId": "tpl-obs-ds",
+          "field": "",
+          "label": "Jeux de données"
+        },
+        "visibleWhen": null,
+        "w": 4,
+        "widget": "indicator",
+        "x": 0,
+        "y": 2
+      },
+      {
+        "h": 4,
+        "id": "tpl-obs-chart",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "categoryField": "",
+          "chartType": "line",
+          "dataSourceId": "tpl-obs-ds",
+          "valueField": ""
+        },
+        "visibleWhen": null,
+        "w": 8,
+        "widget": "chart",
+        "x": 4,
+        "y": 2
+      },
+      {
+        "h": 4,
+        "id": "tpl-obs-gallery",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "columns": 3,
+          "limit": 12,
+          "tag": "",
+          "type": ""
+        },
+        "visibleWhen": null,
+        "w": 12,
+        "widget": "gallery",
+        "x": 0,
+        "y": 6
+      },
+      {
+        "h": 4,
+        "id": "tpl-obs-card",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "dataSourceId": "tpl-obs-ds",
+          "showDownload": true,
+          "title": ""
+        },
+        "visibleWhen": null,
+        "w": 12,
+        "widget": "datasetCard",
+        "x": 0,
+        "y": 10
+      }
+    ],
+    "type": "grid"
+  },
+  "map": null,
+  "messages": [],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": null,
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}

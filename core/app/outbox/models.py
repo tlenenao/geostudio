@@ -4,17 +4,14 @@
 (importable par les écrivains (items, pipelines, soumissions) pour `emit`), la livraison et les
 routes sont dans `app.webhooks` (couche haute)."""
 
-from datetime import UTC, datetime
+from datetime import datetime
 
 import sqlalchemy as sa
 from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.clock import utcnow
 from app.db import Base
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 class OutboundWebhook(Base):
@@ -34,7 +31,7 @@ class OutboundWebhook(Base):
     )
     disabled_reason: Mapped[str | None] = mapped_column(String, nullable=True)
     created_by: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class OutboxEvent(Base):
@@ -51,12 +48,13 @@ class OutboxEvent(Base):
     )
     event_type: Mapped[str] = mapped_column(String, nullable=False)
     payload: Mapped[dict] = mapped_column(sa.JSON, nullable=False)
-    # pending | delivered | failed (abandonné : destination désactivée)
+    # pending | delivered | failed (abandonné : destination désactivée) | forbidden (P5 :
+    # le créateur ne lit plus l'objet à la livraison, jamais rejoué)
     status: Mapped[str] = mapped_column(String, nullable=False, default="pending")
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
-    next_attempt_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=_now)
+    next_attempt_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
     last_error: Mapped[str | None] = mapped_column(String, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
@@ -77,7 +75,7 @@ class FileTrigger(Base):
         Boolean, nullable=False, default=True, server_default=sa.true()
     )
     created_by: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     last_error: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
@@ -95,4 +93,4 @@ class FileTriggerSeen(Base):
     object_key: Mapped[str] = mapped_column(String, nullable=False)
     etag: Mapped[str] = mapped_column(String, nullable=False)
     run_id: Mapped[str | None] = mapped_column(String, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

@@ -4,7 +4,7 @@
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -16,9 +16,11 @@ from app.collections.sensitive import may_read_sensitive
 from app.dataexport import repository as repo
 from app.dataexport.jobs import exports_bucket, run_collection_export
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.ingestion.routes import get_s3_client  # même dépendance que export/routes.py
 from app.ingestion.storage import generate_presigned_get_url
-from app.jobs.defer import defer_resilient
+from app.jobs.enqueue import enqueue
 from app.roles.guards import has_privilege
 from app.roles.privileges import Privilege
 from app.users.models import User
@@ -28,7 +30,7 @@ router = APIRouter()
 
 
 def defer_export(job_id: str, tenant_id: str) -> None:
-    defer_resilient(lambda: run_collection_export.defer(job_id=job_id, tenant_id=tenant_id))
+    enqueue(run_collection_export, job_id=job_id, tenant_id=tenant_id)
 
 
 def start_export(
@@ -115,18 +117,20 @@ def cancel_collection_export_job(
     `data.manage` (pas `tasks.view_all`) ; idempotent ; 409 si déjà terminé."""
     job = repo.get_job(session, job_id, user.tenant_id)
     if job is None or job.collection_id != collection_id or not _may_see(session, user, job):
-        raise HTTPException(status_code=404, detail="export job not found")
+        raise ApiError(404, ErrorCode.EXPORT_JOB_NOT_FOUND, "export job not found")
     # Annuler n'est pas lire : demandeur ou data.manage (comme l'annulation d'import),
     # jamais un simple tasks.view_all.
     if job.requested_by != user.id and not has_privilege(
         session, user, Privilege.DATA_MANAGE.value
     ):
-        raise HTTPException(status_code=404, detail="export job not found")
+        raise ApiError(404, ErrorCode.EXPORT_JOB_NOT_FOUND, "export job not found")
     get_collection_for_read(session, user, collection_id)
     if job.status != "cancelled":
         if job.status in ("done", "failed") or not repo.request_cancel(session, job_id):
             session.rollback()  # terminé entre-temps : rien annulé, pas d'audit
-            raise HTTPException(status_code=409, detail="export job already finished")
+            raise ApiError(
+                409, ErrorCode.EXPORT_JOB_ALREADY_FINISHED, "export job already finished"
+            )
         write_audit(
             session,
             tenant_id=user.tenant_id,
@@ -157,7 +161,7 @@ def get_collection_export_job(
 ) -> CollectionExportJobStatus:
     job = repo.get_job(session, job_id, user.tenant_id)
     if job is None or job.collection_id != collection_id or not _may_see(session, user, job):
-        raise HTTPException(status_code=404, detail="export job not found")
+        raise ApiError(404, ErrorCode.EXPORT_JOB_NOT_FOUND, "export job not found")
     # Lecture de la collection revérifiée (404 si le droit a été retiré depuis).
     get_collection_for_read(session, user, collection_id)
     url = None

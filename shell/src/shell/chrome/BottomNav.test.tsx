@@ -42,13 +42,13 @@ const PROFILE: Profile = {
   },
 };
 
-test("affiche toujours les quatre entrées fixes", () => {
+test("affiche les trois espaces fixes et Plus", () => {
   render(
     <MemoryRouter>
       <BottomNav profile={PROFILE} />
     </MemoryRouter>,
   );
-  for (const label of ["Catalogue", "Cartes", "Tâches", "Plus"]) {
+  for (const label of ["Accueil", "Créer", "Données", "Plus"]) {
     expect(screen.getByRole("button", { name: label })).toBeInTheDocument();
   }
 });
@@ -71,45 +71,40 @@ test(
       </MemoryRouter>,
     );
     await userEvent.click(screen.getByRole("button", { name: "Plus" }));
-    expect(screen.getByRole("link", { name: "Paramètres" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Données" })).toBeInTheDocument();
+    // Le profil de test est administrateur : l'espace se lit « Administration ».
+    expect(screen.getByRole("link", { name: "Administration" })).toHaveAttribute(
+      "href",
+      "/settings",
+    );
+    expect(screen.queryByRole("link", { name: "Données" })).not.toBeInTheDocument();
   },
   OPEN_TIMEOUT,
 );
 
 test(
-  "le menu Plus ne marque qu'une seule entrée active même si plusieurs domaines partagent /",
+  "le menu Plus marque Administration actif sur /activity",
   async () => {
-    // Régression (Finding 6) : le menu "Plus" rendait ses domaines restants
-    // via NavLink, dont la détection d'actif ignore la recherche d'URL —
-    // Données/Apps & sites/Automatisation (tous "/") auraient tous porté
-    // aria-current="page" en même temps sur "/?type=dataset".
     render(
-      <MemoryRouter initialEntries={["/?type=dataset"]}>
+      <MemoryRouter initialEntries={["/activity"]}>
         <BottomNav profile={PROFILE} />
       </MemoryRouter>,
     );
     await userEvent.click(screen.getByRole("button", { name: "Plus" }));
-    expect(screen.getByRole("link", { name: "Données" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Apps & sites" })).not.toHaveAttribute("aria-current");
-    expect(screen.getByRole("link", { name: "Automatisation" })).not.toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Administration" })).toHaveAttribute(
       "aria-current",
+      "page",
     );
-    expect(screen.getByRole("link", { name: "Paramètres" })).not.toHaveAttribute("aria-current");
   },
   OPEN_TIMEOUT,
 );
 
-test("marque l'entrée fixe active via aria-current, y compris sur une route en ?type=", () => {
+test("marque l'entrée fixe active via aria-current", () => {
   render(
-    <MemoryRouter initialEntries={["/?type=map"]}>
+    <MemoryRouter initialEntries={["/data?tab=pipelines"]}>
       <BottomNav profile={PROFILE} />
     </MemoryRouter>,
   );
-  const cartes = screen.getByRole("button", { name: "Cartes" });
-  const catalogue = screen.getByRole("button", { name: "Catalogue" });
-  const taches = screen.getByRole("button", { name: "Tâches" });
-  expect(cartes).toHaveAttribute("aria-current", "page");
-  expect(catalogue).not.toHaveAttribute("aria-current");
-  expect(taches).not.toHaveAttribute("aria-current");
+  expect(screen.getByRole("button", { name: "Données" })).toHaveAttribute("aria-current", "page");
+  expect(screen.getByRole("button", { name: "Accueil" })).not.toHaveAttribute("aria-current");
+  expect(screen.getByRole("button", { name: "Créer" })).not.toHaveAttribute("aria-current");
 });

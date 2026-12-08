@@ -14,7 +14,7 @@
 # CORE_ADMIN_SUBS / CORE_ANALYST_SUBS (lus dans personas.env) ne s'appliquent qu'à
 # la CRÉATION de la ligne `users` (core/app/auth/dependency.py, bootstrap_admin /
 # bootstrap_analyst) : le reset --auth oidc doit donc précéder la première
-# connexion. Un nouvel utilisateur OIDC reçoit par défaut le rôle `creator`.
+# connexion. Un nouvel utilisateur OIDC reçoit par défaut le rôle `CORE_DEFAULT_ROLE` (`reader`).
 # Course connue du cœur : la première connexion peut produire un 500 sur une
 # requête (get_or_create_user, UniqueViolation, core/app/users/repository.py:58) ;
 # se reconnecter / réessayer avant de lancer --set-roles.
@@ -57,6 +57,22 @@ K="docker compose exec -T keycloak /opt/keycloak/bin/kcadm.sh"
 $K config credentials --server http://localhost:8080 --realm master \
   --user admin --password "$KC_PASSWORD" >/dev/null
 
+# Client public dédié aux parcours API (grant password, j02/j03/j04/j08/j11) : le realm
+# livré coupe ROPC sur geostudio-shell (SEC-08) et ne contient jamais ce client. Créé
+# ici seulement, sur la stack d'audit/dev ; même audience (geostudio-core) et mêmes
+# scopes optionnels MCP que geostudio-shell, sans flux navigateur.
+if [ -z "$($K get clients -r geostudio -q clientId=geostudio-e2e --fields id --format csv --noquotes | tr -d '\r')" ]; then
+  $K create clients -r geostudio -f - <<'JSON'
+{"clientId":"geostudio-e2e","enabled":true,"publicClient":true,"standardFlowEnabled":false,
+ "implicitFlowEnabled":false,"directAccessGrantsEnabled":true,"serviceAccountsEnabled":false,
+ "defaultClientScopes":["web-origins","acr","roles","profile","email"],
+ "optionalClientScopes":["offline_access","geostudio-mcp-audience","mcp:write"],
+ "protocolMappers":[{"name":"geostudio-core-audience","protocol":"openid-connect",
+  "protocolMapper":"oidc-audience-mapper","consentRequired":false,
+  "config":{"included.client.audience":"geostudio-core","id.token.claim":"false","access.token.claim":"true"}}]}
+JSON
+fi
+
 sub_of() { $K get users -r geostudio -q exact=true -q "username=$1" --fields id --format csv --noquotes | tr -d '\r'; }
 
 for u in audit-admin audit-creator audit-analyst audit-reader; do
@@ -64,7 +80,7 @@ for u in audit-admin audit-creator audit-analyst audit-reader; do
     $K create users -r geostudio -s "username=$u" -s enabled=true \
       -s "email=$u@audit.local" -s emailVerified=true -s firstName=Audit -s "lastName=$u"
   fi
-  $K set-password -r geostudio --username "$u" --new-password 'Demo1234!'
+  $K set-password -r geostudio --username "$u" --new-password 'Demo1234!Audit'  # politique du realm : 12 caractères min.
 done
 
 ADMIN_SUB=$(sub_of audit-admin); ANALYST_SUB=$(sub_of audit-analyst)

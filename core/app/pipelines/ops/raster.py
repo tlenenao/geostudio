@@ -23,6 +23,7 @@ from app.audit.writer import write_audit
 from app.auth.dependency import is_raster_enabled
 from app.items import repository as items_repo
 from app.pipelines.errors import PipelineRuntimeError
+from app.pipelines.ordering import STABLE_ROW_NUMBER, STABLE_SRC, numbered
 from app.raster import repository as raster_repo
 from app.raster import zonal
 from app.raster.models import RasterAsset
@@ -109,6 +110,10 @@ def read_raster(
 ZonalStatName = Literal["count", "min", "max", "mean", "sum", "std"]
 
 
+def _default_zonal_stats() -> list[ZonalStatName]:
+    return ["count", "mean", "min", "max"]
+
+
 class TransformZonalStatsParams(BaseModel):
     """Statistiques d'une bande raster (item `raster`) sous chaque polygone de l'entrée : ajoute
     une colonne `zonal_<stat>` par statistique (géométries non polygonales : NULL). Mêmes
@@ -118,7 +123,7 @@ class TransformZonalStatsParams(BaseModel):
     itemId: str = Field(..., min_length=1)
     band: int = Field(1, ge=1)
     stats: list[ZonalStatName] = Field(
-        default_factory=lambda: ["count", "mean", "min", "max"], min_length=1, max_length=6
+        default_factory=_default_zonal_stats, min_length=1, max_length=6
     )
 
 
@@ -149,8 +154,8 @@ def execute_zonal_stats(
     if clash:
         raise PipelineRuntimeError(f"transform.zonalStats: input already has column(s) {clash}")
     rows = conn.execute(
-        f"SELECT row_number() OVER () AS rn, ST_AsGeoJSON(geometry) FROM {_qi(input_view)} "
-        f"LIMIT {zonal.MAX_POLYGONS + 1}"
+        f"SELECT {STABLE_ROW_NUMBER} AS rn, ST_AsGeoJSON(geometry) FROM {_qi(input_view)} "
+        f"{STABLE_SRC} LIMIT {zonal.MAX_POLYGONS + 1}"
     ).fetchall()
     if len(rows) > zonal.MAX_POLYGONS:
         raise PipelineRuntimeError(
@@ -198,7 +203,7 @@ def execute_zonal_stats(
         sel = "".join(f", r.{_qi(c)}" for c in out_cols)
         conn.execute(
             f"CREATE TEMP TABLE {_qi(view_name)} AS SELECT s.* EXCLUDE (_rn){sel} "
-            f"FROM (SELECT *, row_number() OVER () AS _rn FROM {_qi(input_view)}) s "
+            f"FROM {numbered(_qi(input_view), '_rn')} s "
             "LEFT JOIN _zonal_results r ON r.rn = s._rn ORDER BY s._rn"
         )
     finally:

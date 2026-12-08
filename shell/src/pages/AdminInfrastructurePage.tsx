@@ -15,7 +15,6 @@ import { PageTitle } from "../ui/kit/PageTitle";
 import "../i18n/domains/admin";
 
 const PROTECTED_TOOLS: { tool: AdminToolName; label: string }[] = [
-  { tool: "martin", label: "Martin" },
   { tool: "titiler", label: "Titiler" },
   { tool: "grafana", label: "Grafana" },
 ];
@@ -52,6 +51,8 @@ export function AdminInfrastructurePage() {
   const instanceQuery = useInstanceInfo();
   const launch = useLaunchAdminTool();
   const adminToolsEnabled = instanceQuery.data?.adminToolsEnabled === true;
+  // TiTiler ne tourne qu'avec le profil compose `raster` (OPS-09) : sans lui la passerelle mène à un 502.
+  const rasterEnabled = instanceQuery.data?.rasterEnabled === true;
   const usageQuery = useQuotaUsage();
   const statusQuery = useInstanceStatus();
   const status = statusQuery.data;
@@ -79,24 +80,26 @@ export function AdminInfrastructurePage() {
               )}
               {adminToolsEnabled && (
                 <div className="flex flex-wrap gap-2">
-                  {PROTECTED_TOOLS.map(({ tool, label }) => (
-                    <Button
-                      key={tool}
-                      variant="outline"
-                      disabled={launch.isPending}
-                      title={t("infrastructure.newTab")}
-                      onClick={() => {
-                        launch.mutateAsync(tool).then(
-                          ({ url }) => {
-                            window.open(url, "_blank", "noopener");
-                          },
-                          () => {},
-                        );
-                      }}
-                    >
-                      {label}
-                    </Button>
-                  ))}
+                  {PROTECTED_TOOLS.filter(({ tool }) => tool !== "titiler" || rasterEnabled).map(
+                    ({ tool, label }) => (
+                      <Button
+                        key={tool}
+                        variant="outline"
+                        disabled={launch.isPending}
+                        title={t("infrastructure.newTab")}
+                        onClick={() => {
+                          launch.mutateAsync(tool).then(
+                            ({ url }) => {
+                              window.open(url, "_blank", "noopener");
+                            },
+                            () => {},
+                          );
+                        }}
+                      >
+                        {label}
+                      </Button>
+                    ),
+                  )}
                 </div>
               )}
               {status && (

@@ -1,6 +1,6 @@
 # Provisioning automatisé Proxmox (SP-Deploy-e)
 
-> Spec : `docs/superpowers/specs/2026-07-25-sp-deploy-e-provisioning-proxmox-design.md`.
+> Spec : `docs/archive/v0/superpowers/specs/2026-07-25-sp-deploy-e-provisioning-proxmox-design.md`.
 > Automatise la création de la VM qui fait tourner GeoStudio en dogfood réel
 > (SP-Deploy-a/b/c) sur un hyperviseur Proxmox VE déjà installé. Trois étapes
 > séquentielles : template cloud-init (une fois, manuel) → OpenTofu (VM) →
@@ -97,14 +97,21 @@ ansible-playbook -i inventory.ini --ask-vault-pass ../../ansible/playbook.yml
 À la fin, le résumé imprimé par `scripts/install.sh` (URL publique, compte
 admin) s'affiche dans la sortie Ansible (tâche « Afficher le résumé »).
 Les deux tâches d'installation sont en `no_log` (leur sortie porte le mot de passe
-temporaire de l'admin) : en cas d'échec, Ansible ne montre pas le détail — relancez
-`./scripts/install.sh` en SSH sur la VM pour le lire.
+temporaire de l'admin et, au premier passage, la **clé privée age** de la sauvegarde) : le
+résumé est réaffiché à la fin, et en cas d'échec un `rescue` affiche la sortie complète avant
+d'arrêter le play. Dans les deux cas cette clé figure donc dans la sortie Ansible (terminal,
+AWX, journaux de CI) : la copier dans votre coffre, puis purger ou restreindre ces journaux.
+**Hôte injoignable** en cours d'installation (coupure SSH, redémarrage) : le `rescue` ne
+s'exécute pas (Ansible n'attrape pas `unreachable`) et la clé privée générée n'a été vue par
+personne, alors que la relance répondra « déjà configurée ». Avant toute sauvegarde utile, sur
+l'hôte : retirer la ligne `BACKUP_AGE_RECIPIENT=` de `.env`, puis relancer le playbook — une
+nouvelle paire est générée et affichée.
 
 ## 3. Vérifications réelles (critères §8 de la spec)
 
 Une fois la stack en ligne :
 1. `curl -I https://<GEOSTUDIO_PUBLIC_HOST>/` → répond en HTTPS.
-2. `ssh geostudio@<vm_ip> 'cd geostudio && docker compose -f docker-compose.yml -f docker-compose.prod.yml restart'` → tous les services remontent (`worker` ne boucle pas — bloqueur corrigé en SP-Deploy-a).
+2. `ssh geostudio@<vm_ip> 'cd geostudio && docker compose restart'` → tous les services remontent (`worker` ne boucle pas — bloqueur corrigé en SP-Deploy-a).
 3. Connexion réelle sur l'URL publique avec le compte admin, écriture d'une donnée, relecture.
 4. `tofu destroy` puis `tofu apply` + re-run Ansible → cycle rejouable de bout en bout sans intervention manuelle au-delà de ce README.
 

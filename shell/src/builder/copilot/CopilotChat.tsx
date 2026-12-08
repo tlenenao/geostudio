@@ -6,6 +6,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { ApiError } from "../../api/ApiError";
+import { useMe } from "../../api/hooks";
 import { useItemClient } from "../../api/ItemClientProvider";
 import type {
   CopilotClientOp,
@@ -13,10 +14,12 @@ import type {
   CopilotSurface,
   CopilotToolSchema,
 } from "../../api/types";
-import { t } from "../../i18n";
+import { t, type MessageKey } from "../../i18n";
 import { Button } from "../../ui/kit/Button";
 import { useMcpToken } from "./useMcpToken";
 import "../../i18n/domains/automation";
+import { qk } from "../../api/queryKeys";
+import { Textarea } from "../../ui/kit/Textarea";
 
 // Bornes du cœur (core/app/copilot/routes.py : MAX_MESSAGE_CHARS,
 // MAX_HISTORY_MESSAGES, MAX_HISTORY_MESSAGE_CHARS) — au-delà, 422 (P07.04).
@@ -56,6 +59,30 @@ export function boundHistory(history: CopilotMessage[]): CopilotMessage[] {
   return history
     .slice(-MAX_HISTORY_MESSAGES)
     .map((m) => ({ ...m, content: m.content.slice(0, MAX_HISTORY_MESSAGE_CHARS) }));
+}
+
+// Libellé lisible de l'étape annoncée (aussi lue par les lecteurs d'écran), jamais le nom
+// technique de l'outil MCP. Outils de lecture de core/app/copilot/tools_allowlist.py ; les
+// outils d'écriture ne sont jamais annoncés en étape (confirmation par clic).
+const TOOL_LABEL_KEYS: Record<string, MessageKey> = {
+  search_catalog: "copilot.toolSearchCatalog",
+  list_items: "copilot.toolListItems",
+  explain_dataset: "copilot.toolExplainDataset",
+  run_analytics_query: "copilot.toolRunAnalyticsQuery",
+  generate_sql_query: "copilot.toolGenerateSqlQuery",
+  generate_visual_query: "copilot.toolGenerateVisualQuery",
+  generate_cel_expression: "copilot.toolGenerateCelExpression",
+};
+
+function toolLabelKey(tool: string): MessageKey {
+  return Object.hasOwn(TOOL_LABEL_KEYS, tool) ? TOOL_LABEL_KEYS[tool] : "copilot.toolGeneric";
+}
+
+// SEC-22 : hôte auquel partent les messages. Monté seulement sous un QueryClientProvider
+// (useQuery lèverait sans lui, cf. REV-287(a)).
+function ProviderNotice() {
+  const host = useMe().data?.copilotProviderHost;
+  return host ? <p className="text-xs text-ink-2">{t("copilot.dataNotice", { host })}</p> : null;
 }
 
 export function CopilotChat({
@@ -98,6 +125,10 @@ export function CopilotChat({
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // GEO-19 : dernier outil annoncé par le flux ; le tour en cours est annulé au démontage.
+  const [step, setStep] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => abortRef.current?.abort(), []);
   const [lastOpsSummary, setLastOpsSummary] = useState<string[]>([]);
   // j11-012 : écriture proposée par le copilote, en attente d'un clic humain.
   const [pendingWrite, setPendingWrite] = useState<PendingWrite | null>(null);
@@ -117,9 +148,21 @@ export function CopilotChat({
         confirmWrite: write,
       });
       setHistory((h) => [...h, { role: "assistant", content: result.reply }]);
+      // UX-07 : le résultat confirmé porte `openCreatedItem` — à appliquer.
+      if (result.clientOps.length > 0) {
+        const applied = onClientOps(result.clientOps);
+        setLastOpsSummary(
+          result.clientOps.map((o, i) => {
+            const outcome = Array.isArray(applied) ? applied[i] : true;
+            if (typeof outcome === "string") return outcome;
+            if (outcome !== true) return t("copilot.opDropped", { op: o.op });
+            return opLabels[o.op] ?? t("copilot.opUnknownIgnored", { op: o.op });
+          }),
+        );
+      }
       // Les écritures confirmables (create_item, create_form_app) CRÉENT un
       // item : la liste du catalogue est périmée.
-      void queryClient?.invalidateQueries({ queryKey: ["items"] });
+      void queryClient?.invalidateQueries({ queryKey: qk.items() });
     } catch {
       setError(t("copilot.requestFailed"));
     } finally {
@@ -136,16 +179,26 @@ export function CopilotChat({
     const priorHistory = history;
     const nextHistory: CopilotMessage[] = [...priorHistory, { role: "user", content: message }];
     setHistory(nextHistory);
+    const ac = new AbortController();
+    abortRef.current = ac;
     try {
       const mcpToken = await getMcpToken();
-      const result = await client.copilotTurn(itemId, {
-        message,
-        history: boundHistory(priorHistory),
-        mcpToken,
-        currentConfig: contextPayloadRef.current,
-        clientTools,
-        surface,
-      });
+      const result = await client.copilotTurn(
+        itemId,
+        {
+          message,
+          history: boundHistory(priorHistory),
+          mcpToken,
+          currentConfig: contextPayloadRef.current,
+          clientTools,
+          surface,
+        },
+        (tool) => {
+          if (!ac.signal.aborted) setStep(tool);
+        },
+        ac.signal,
+      );
+      if (ac.signal.aborted) return;
       setHistory([...nextHistory, { role: "assistant", content: result.reply }]);
       const writeOp = result.clientOps.find((o) => o.op === "confirmWrite");
       if (writeOp) setPendingWrite(writeOp.args as PendingWrite);
@@ -169,6 +222,7 @@ export function CopilotChat({
       }
       onExchange?.({ message, opsCount: result.clientOps.length, status: "ok" });
     } catch (e) {
+      if (ac.signal.aborted) return;
       setError(
         e instanceof ApiError && e.status === 422 && /trop volumineuse/.test(e.detail ?? "")
           ? t("copilot.contextTooLarge")
@@ -176,12 +230,14 @@ export function CopilotChat({
       );
       onExchange?.({ message, opsCount: 0, status: "error" });
     } finally {
+      setStep(null);
       setSending(false);
     }
   }
 
   return (
     <div className="flex flex-col gap-2 text-sm">
+      {queryClient && <ProviderNotice />}
       <div className="flex max-h-64 flex-col gap-2 overflow-auto">
         {history.map((m, i) => (
           <p key={i} className={m.role === "user" ? "font-medium" : "text-ink-2"}>
@@ -190,9 +246,9 @@ export function CopilotChat({
         ))}
       </div>
       <div className="flex flex-col gap-1">
-        <textarea
+        <Textarea
           aria-label={t("copilot.messageAria")}
-          className="min-h-16 rounded-md border border-rule bg-surface p-2 text-sm text-ink"
+          className="min-h-16 p-2"
           value={input}
           disabled={disabled}
           maxLength={MAX_MESSAGE_CHARS}
@@ -202,6 +258,9 @@ export function CopilotChat({
       <Button size="sm" disabled={disabled || sending || !input.trim()} onClick={() => void send()}>
         {t("copilot.send")}
       </Button>
+      <p aria-live="polite" className="text-xs text-ink-2">
+        {sending && step ? t("copilot.stepRunning", { tool: t(toolLabelKey(step)) }) : null}
+      </p>
       {disabled && <p className="text-xs text-ink-2">{t("copilot.readOnly")}</p>}
       {pendingWrite && (
         <div role="alert" className="flex flex-col gap-1 rounded-md border border-rule p-2 text-xs">

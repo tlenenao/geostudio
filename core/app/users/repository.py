@@ -2,15 +2,16 @@
 import hashlib
 import uuid
 
-from fastapi import HTTPException
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.db import retry_on_sqlite_row_corruption
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.i18n_core import normalize_locale
 from app.quotas.service import check_quota_or_raise
 from app.roles.repository import ensure_built_in_roles
+from app.settings import get_settings
 from app.users.models import User
 
 
@@ -20,6 +21,20 @@ def erased_sub(oidc_sub: str) -> str:
     du compte au prochain jeton valide (le sub Keycloak est un UUID aléatoire :
     pas de remontée possible, pas de colonne ni de migration dédiée)."""
     return "erased:" + hashlib.sha256(oidc_sub.encode()).hexdigest()
+
+
+DEFAULT_ROLE_CHOICES = ("reader", "analyst", "creator")
+
+
+def default_role_slug() -> str:
+    """SEC-06/D3 : rôle prédéfini d'un compte créé à sa première connexion, hors bootstraps
+    CORE_ADMIN_SUBS/CORE_ANALYST_SUBS. Lecteur par défaut ; jamais admin (un IdP fédéré
+    donnerait l'administration à tout agent)."""
+    slug = get_settings().core_default_role.strip() or "reader"
+    if slug not in DEFAULT_ROLE_CHOICES:
+        choices = ", ".join(DEFAULT_ROLE_CHOICES)
+        raise RuntimeError(f"CORE_DEFAULT_ROLE={slug!r} invalide : attendu l'un de {choices}")
+    return slug
 
 
 def get_or_create_user(
@@ -36,10 +51,8 @@ def get_or_create_user(
     locale: str | None = None,
 ) -> User:
     roles = ensure_built_in_roles(session, tenant_id=tenant_id)
-    user = retry_on_sqlite_row_corruption(
-        lambda: session.scalar(
-            select(User).where(User.tenant_id == tenant_id, User.oidc_sub == oidc_sub)
-        )
+    user = session.scalar(
+        select(User).where(User.tenant_id == tenant_id, User.oidc_sub == oidc_sub)
     )
     just_created = False
     if user is None:
@@ -49,13 +62,15 @@ def get_or_create_user(
             )
         )
         if tombstone is not None:
-            raise HTTPException(status_code=403, detail="this account has been erased")
+            raise ApiError(
+                403, ErrorCode.THIS_ACCOUNT_HAS_BEEN_ERASED, "this account has been erased"
+            )
         if bootstrap_admin:
             initial_role = roles["admin"]
         elif bootstrap_analyst:
             initial_role = roles["analyst"]
         else:
-            initial_role = roles["creator"]
+            initial_role = roles[default_role_slug()]
         check_quota_or_raise(session, tenant_id=tenant_id, kind="users")  # AUD-098
         new_user = User(
             id=uuid.uuid4().hex,
@@ -85,14 +100,14 @@ def get_or_create_user(
             # (InvalidRequestError « not present in this Session » sinon).
             if new_user in session:
                 session.expunge(new_user)
-            user = retry_on_sqlite_row_corruption(
-                lambda: session.scalar(
-                    select(User).where(User.tenant_id == tenant_id, User.oidc_sub == oidc_sub)
-                )
+            user = session.scalar(
+                select(User).where(User.tenant_id == tenant_id, User.oidc_sub == oidc_sub)
             )
             if user is None:
                 raise
     if not just_created:
+        if user.disabled_at is not None:  # SEC-05 : aussi l'identité MCP (même fonction)
+            raise ApiError(403, ErrorCode.THIS_ACCOUNT_IS_DISABLED, "this account is disabled")
         user.username = username
         user.email = email
         user.first_name = first_name
@@ -113,8 +128,7 @@ def get_or_create_user(
             # construction du elif.
             user.role_id = roles["analyst"].id
     session.flush()
-    # Même artefact de curseur partagé que les lectures ci-dessus (harnais SQLite en mémoire).
-    retry_on_sqlite_row_corruption(lambda: session.refresh(user))
+    session.refresh(user)
     return user
 
 
@@ -143,6 +157,7 @@ def search_directory(session: Session, *, tenant_id: str, q: str, limit: int = 2
             .where(
                 User.tenant_id == tenant_id,
                 User.erased_at.is_(None),
+                User.disabled_at.is_(None),  # SEC-05
                 or_(
                     User.username.ilike(like, escape="\\"),
                     User.email.ilike(like, escape="\\"),

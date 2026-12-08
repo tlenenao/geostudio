@@ -52,7 +52,7 @@ def _write_partition(base_dir, *, tenant_id, collection_id, rows):
 
 
 @pytest.fixture()
-def env(monkeypatch, pg_engine, tmp_path):
+def env(core_db, monkeypatch, pg_engine, tmp_path):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.setenv("CORE_LLM_PROVIDER", "fake")
     monkeypatch.setenv("CORE_BASE_URL", "http://localhost:8200")

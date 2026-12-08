@@ -2,6 +2,7 @@
 import { Blob as NodeBlob } from "node:buffer";
 import { http, HttpResponse } from "msw";
 import { server } from "../test/msw/server";
+import { ApiError } from "./ApiError";
 import {
   createItemClient,
   FeatureValidationError,
@@ -11,6 +12,7 @@ import {
 } from "./itemClient";
 import type { DataSource } from "./types";
 import { OWNER_PERMISSIONS } from "../auth/permissions";
+import { exactStatisticsSource } from "../builder/widgets/exactAggregate";
 
 // Les tests qui stubbent `fetch` (copilotTurn…) ne doivent pas fuir sur les suivants.
 afterEach(() => vi.unstubAllGlobals());
@@ -1237,6 +1239,7 @@ test("getDatasetConfig reads the dataset payload from the by-item config", async
     reactsToExtent: false,
     crossFilterLinks: [],
     metrics: {},
+    filters: {},
     sourcePipelineId: null,
   });
 });
@@ -1309,7 +1312,7 @@ test("createBookmarkItem posts a bookmark payload and returns a bookmark Item", 
     http.post("https://core.test/v1/configs", async ({ request }) => {
       const body = (await request.json()) as { title: string; config: unknown };
       expect(body.config).toEqual({
-        version: 1,
+        schemaVersion: 2,
         kind: "bookmark",
         bookmark: {
           appId: "app-1",
@@ -1623,6 +1626,123 @@ test("queryDataSourcePage reports total null when the page is keyset (no numberM
     query: {},
   });
   expect(page.total).toBeNull();
+});
+
+test("queryDataSourcePage flags a capped total as a lower bound (numberMatchedLowerBound)", async () => {
+  server.use(
+    http.get("https://core.test/v1/collections/gros/items", () =>
+      HttpResponse.json({
+        numberMatched: 100000,
+        numberMatchedLowerBound: true,
+        features: [{ id: 1, properties: { nom: "A" } }],
+      }),
+    ),
+  );
+  const page = await makeClient().queryDataSourcePage!({
+    id: "s1",
+    type: "features",
+    service: "core",
+    layer: "gros",
+    query: {},
+  });
+  expect(page.total).toBe(100000);
+  expect(page.totalIsLowerBound).toBe(true);
+});
+
+test("a features source forwards its bbox (extent / spatial cross-filter) to /items", async () => {
+  let seen = "";
+  server.use(
+    http.get("https://core.test/v1/collections/gros/items", ({ request }) => {
+      seen = new URL(request.url).searchParams.get("bbox") ?? "";
+      return HttpResponse.json({ numberMatched: 0, features: [] });
+    }),
+  );
+  await makeClient().queryDataSourcePage!({
+    id: "s1",
+    type: "features",
+    service: "core",
+    layer: "gros",
+    query: { bbox: "4,45,5,46", limit: 10, offset: 20, sortby: "-nom" },
+  });
+  expect(seen).toBe("4,45,5,46");
+});
+
+// Revue T14 (I2) : la page features (et son total) et l'agrégat exact de l'indicateur
+// appliquent la même emprise — sinon la valeur « exacte » ne porte pas le filtre de la page.
+test("an indicator's page and its exact aggregate receive the same bbox", async () => {
+  let pageBbox = "";
+  let aggBody: Record<string, unknown> = {};
+  server.use(
+    http.get("https://core.test/v1/collections/gros/items", ({ request }) => {
+      pageBbox = new URL(request.url).searchParams.get("bbox") ?? "";
+      return HttpResponse.json({ numberMatched: 5000, features: [] });
+    }),
+    http.post("https://core.test/v1/collections/gros/aggregate", async ({ request }) => {
+      aggBody = (await request.json()) as Record<string, unknown>;
+      return HttpResponse.json({ categoryKey: "group", rows: [{ group: "Total", value: 1 }] });
+    }),
+  );
+  const source: DataSource = {
+    id: "s1",
+    type: "features",
+    service: "core",
+    layer: "gros",
+    query: { bbox: "4,45,5,46", commune: "Lyon" },
+  };
+  const client = makeClient();
+  await client.queryDataSourcePage!(source);
+  await client.queryDataSource(exactStatisticsSource(source, "sum", "pop")!);
+  expect(pageBbox).toBe("4,45,5,46");
+  expect(aggBody.bbox).toEqual([4, 45, 5, 46]);
+  expect(aggBody.filters).toEqual({ commune: "Lyon" });
+});
+
+// I1 (revue finale v1/data) : l'emprise d'une carte dézoomée ou à cheval sur l'antiméridien
+// (`map.getBounds()` non replié) est normalisée au point unique partagé par la page, le total,
+// l'agrégat exact et l'export — jamais de longitude hors ±180 envoyée au cœur (400).
+test("an unwrapped map extent is normalized for /items and the exact aggregate", async () => {
+  const pageBboxes: string[] = [];
+  const aggBboxes: unknown[] = [];
+  server.use(
+    http.get("https://core.test/v1/collections/gros/items", ({ request }) => {
+      pageBboxes.push(new URL(request.url).searchParams.get("bbox") ?? "");
+      return HttpResponse.json({ numberMatched: 0, features: [] });
+    }),
+    http.post("https://core.test/v1/collections/gros/aggregate", async ({ request }) => {
+      aggBboxes.push(((await request.json()) as Record<string, unknown>).bbox);
+      return HttpResponse.json({ categoryKey: "group", rows: [{ group: "Total", value: 1 }] });
+    }),
+  );
+  const client = makeClient();
+  for (const bbox of ["-212,-60,212,80", "170,0,190,10"]) {
+    const source: DataSource = {
+      id: "s1",
+      type: "features",
+      service: "core",
+      layer: "gros",
+      query: { bbox },
+    };
+    await client.queryDataSourcePage!(source);
+    await client.queryDataSource(exactStatisticsSource(source, "sum", "pop")!);
+    expect(client.featuresUrl(source)).not.toMatch(/bbox=[^&]*(212|190)/);
+  }
+  expect(pageBboxes).toEqual(["-180,-60,180,80", "170,0,-170,10"]);
+  expect(aggBboxes).toEqual([
+    [-180, -60, 180, 80],
+    [170, 0, -170, 10],
+  ]);
+  // Un bbox projeté (`bbox-crs`) n'est pas en degrés : jamais replié.
+  await client.queryDataSourcePage!({
+    id: "s2",
+    type: "features",
+    service: "core",
+    layer: "gros",
+    query: {
+      bbox: "650000,6800000,660000,6810000",
+      "bbox-crs": "http://www.opengis.net/def/crs/EPSG/0/2154",
+    },
+  });
+  expect(pageBboxes.at(-1)).toBe("650000,6800000,660000,6810000");
 });
 
 test("featuresUrl routes an arcgis-sourced dataset to /datasets/{datasetItemId}/arcgis/items", async () => {
@@ -2964,12 +3084,12 @@ test("setExtensionEnabled PATCHes the extension with the new enabled value", asy
 
 test("launchAdminTool POSTs to /admin-tools/launch/{tool} and returns the url", async () => {
   server.use(
-    http.post("https://core.test/v1/admin-tools/launch/martin", () =>
-      HttpResponse.json({ url: "https://core.test/admin-tools/session/martin?_at=abc" }),
+    http.post("https://core.test/v1/admin-tools/launch/titiler", () =>
+      HttpResponse.json({ url: "https://core.test/admin-tools/session/titiler?_at=abc" }),
     ),
   );
-  const result = await makeClient().launchAdminTool("martin");
-  expect(result.url).toBe("https://core.test/admin-tools/session/martin?_at=abc");
+  const result = await makeClient().launchAdminTool("titiler");
+  expect(result.url).toBe("https://core.test/admin-tools/session/titiler?_at=abc");
 });
 
 test("listCollections returns the admin collection shape including owner", async () => {
@@ -3534,7 +3654,7 @@ test("createPipelineItem posts a pipeline payload and returns a pipeline Item", 
     owner: "alice",
     pipeline: payload,
   });
-  expect(body.config).toEqual({ version: 1, kind: "pipeline", pipeline: payload });
+  expect(body.config).toEqual({ schemaVersion: 2, kind: "pipeline", pipeline: payload });
   expect(item).toMatchObject({
     pk: "p-1",
     resourceType: "pipeline",
@@ -3593,7 +3713,7 @@ test("savePipelineConfig PUTs the pipeline payload wrapped in a kind=pipeline en
   const payload = { nodes: [], edges: [] };
   await makeClient().savePipelineConfig("p-4", payload);
   expect(method).toBe("PUT");
-  expect(body).toEqual({ version: 1, kind: "pipeline", pipeline: payload });
+  expect(body).toEqual({ schemaVersion: 2, kind: "pipeline", pipeline: payload });
 });
 
 test("getPipelineOps returns the op catalogue as-is", async () => {
@@ -3735,7 +3855,7 @@ test("createAlertRuleItem posts a kind=alert config and returns the item", async
     owner: "alice",
     alert,
   });
-  expect(body.config).toEqual({ version: 1, kind: "alert", alert });
+  expect(body.config).toEqual({ schemaVersion: 2, kind: "alert", alert });
   expect(item).toMatchObject({
     pk: "a-1",
     resourceType: "alert",
@@ -3796,7 +3916,7 @@ test("saveAlertRuleConfig PUTs the alert payload wrapped in a kind=alert envelop
   };
   await makeClient().saveAlertRuleConfig("a-4", alert);
   expect(method).toBe("PUT");
-  expect(body).toEqual({ version: 1, kind: "alert", alert });
+  expect(body).toEqual({ schemaVersion: 2, kind: "alert", alert });
 });
 
 test("listAlertRulesForDataset calls GET /datasets/{id}/alerts", async () => {
@@ -3917,6 +4037,8 @@ test("exportDataSource GETs the items-export route for a non-statistics source",
     http.get("https://core.test/v1/collections/parcs/export/items", ({ request }) => {
       const url = new URL(request.url);
       expect(url.searchParams.get("format")).toBe("geojson");
+      // DATA-06 (jumelle de /items) : l'export porte l'emprise de la source.
+      expect(url.searchParams.get("bbox")).toBe("4,45,5,46");
       return new HttpResponse('{"type":"FeatureCollection","features":[]}', {
         headers: {
           "Content-Type": "application/geo+json",
@@ -3930,7 +4052,7 @@ test("exportDataSource GETs the items-export route for a non-statistics source",
     type: "features",
     service: "core",
     layer: "parcs",
-    query: {},
+    query: { bbox: "4,45,5,46" },
   };
   const { filename } = await makeClient("tok").exportDataSource(source, "geojson");
   expect(filename).toBe("parcs.geojson");
@@ -3978,7 +4100,7 @@ test("exportDataSource falls back to a generic filename when Content-Disposition
     type: "features",
     service: "core",
     layer: "parcs",
-    query: {},
+    query: { bbox: "4,45,5,46" },
   };
   const { filename } = await makeClient("tok").exportDataSource(source, "geojson");
   expect(filename).toBe("export");
@@ -4867,7 +4989,7 @@ test("REV-271 : getPipelineConfig expose la version, savePipelineConfig l'envoie
   expect(loaded.baseVersion).toBe(6);
   expect(await client.savePipelineConfig("p-71", loaded)).toBe(7);
   expect(ifMatch).toBe('"6"');
-  expect(putBody).toEqual({ version: 1, kind: "pipeline", pipeline: graph });
+  expect(putBody).toEqual({ schemaVersion: 2, kind: "pipeline", pipeline: graph });
   await client.previewPipeline("p-71", "n1", loaded);
   expect(previewBody).toEqual({ pipeline: graph });
   await client.savePipelineConfig("p-71", { ...loaded, baseVersion: undefined });
@@ -4903,7 +5025,7 @@ test("REV-271 : getReportScheduleConfig expose la version, saveReportScheduleCon
   expect(loaded.baseVersion).toBe(2);
   expect(await client.saveReportScheduleConfig("r-71", loaded)).toBe(3);
   expect(ifMatch).toBe('"2"');
-  expect(body).toEqual({ version: 1, kind: "report", report });
+  expect(body).toEqual({ schemaVersion: 2, kind: "report", report });
   await client.saveReportScheduleConfig("r-71", { ...loaded, baseVersion: undefined });
   expect(ifMatch).toBe("*"); // REV-383 : écrasement explicite
 });
@@ -4940,7 +5062,7 @@ test("REV-271 : getAlertRuleConfig expose la version, saveAlertRuleConfig l'envo
   expect(loaded.baseVersion).toBe(5);
   expect(await client.saveAlertRuleConfig("a-71", loaded)).toBe(6);
   expect(ifMatch).toBe('"5"');
-  expect(body).toEqual({ version: 1, kind: "alert", alert });
+  expect(body).toEqual({ schemaVersion: 2, kind: "alert", alert });
 });
 
 test("REV-317 : updateItem envoie baseUpdatedAt en If-Match (hors corps) ; sans lui, `*` (REV-383) ; 412 -> ApiError", async () => {
@@ -5085,4 +5207,138 @@ test("getDatasetConfig lit metrics et queryDataSource résout une mesure {metric
     query: { measures: [{ metric: "rec" }] },
   });
   expect(posted!.measures).toEqual([{ field: "montant", agg: "sum", label: "rec" }]);
+});
+
+test("DATA-13 : le filtre du dataset survit au rechargement et s'applique à l'agrégat, /items et l'export", async () => {
+  server.use(
+    http.get("https://core.test/v1/configs/by-item/ds-f", () =>
+      HttpResponse.json({
+        id: "cfg-f",
+        itemId: "ds-f",
+        kind: "dataset",
+        config: {
+          version: 1,
+          kind: "dataset",
+          dataset: {
+            source: "collection",
+            collectionId: "villes",
+            columns: {},
+            filters: { statut: "ouvert" },
+          },
+        },
+      }),
+    ),
+  );
+  const client = makeClient("tok");
+  expect((await client.getDatasetConfig("ds-f")).filters).toEqual({ statut: "ouvert" });
+  let posted: Record<string, unknown> | undefined;
+  let exported: URL | undefined;
+  server.use(
+    http.post("https://core.test/v1/collections/villes/aggregate", async ({ request }) => {
+      posted = (await request.json()) as Record<string, unknown>;
+      return HttpResponse.json({ categoryKey: "group", rows: [] });
+    }),
+    http.get("https://core.test/v1/collections/villes/export/items", ({ request }) => {
+      exported = new URL(request.url);
+      return new HttpResponse("a\n", {
+        headers: {
+          "Content-Type": "text/csv",
+          "Content-Disposition": 'attachment; filename="v.csv"',
+        },
+      });
+    }),
+  );
+  const stats: DataSource = {
+    id: "s",
+    type: "statistics",
+    service: "core",
+    layer: "",
+    datasetId: "ds-f",
+    query: { statut: "clos" },
+  };
+  await client.queryDataSource(stats);
+  expect((posted!.filters as Record<string, string>).statut).toBe("ouvert");
+  const feats: DataSource = { ...stats, type: "features" };
+  expect(new URL(client.featuresUrl(feats)).searchParams.get("statut")).toBe("ouvert");
+  await client.exportDataSource(feats, "csv");
+  expect(exported!.searchParams.get("statut")).toBe("ouvert");
+});
+
+test("exportDataSource résout une mesure {metric} du dataset pour un export statistics (REV-119)", async () => {
+  server.use(
+    http.get("https://core.test/v1/configs/by-item/ds-me", () =>
+      HttpResponse.json({
+        id: "cfg-me",
+        itemId: "ds-me",
+        kind: "dataset",
+        config: {
+          version: 1,
+          kind: "dataset",
+          dataset: {
+            source: "collection",
+            collectionId: "villes",
+            columns: {},
+            metrics: { rec: { field: "montant", agg: "sum" } },
+          },
+        },
+      }),
+    ),
+  );
+  let posted: Record<string, unknown> | undefined;
+  server.use(
+    http.post("https://core.test/v1/collections/villes/export", async ({ request }) => {
+      posted = (await request.json()) as Record<string, unknown>;
+      return new HttpResponse("a\n", {
+        headers: {
+          "Content-Type": "text/csv",
+          "Content-Disposition": 'attachment; filename="v.csv"',
+        },
+      });
+    }),
+  );
+  await makeClient("tok").exportDataSource(
+    {
+      id: "s",
+      type: "statistics",
+      service: "core",
+      layer: "",
+      datasetId: "ds-me",
+      query: { measures: [{ metric: "rec" }] },
+    },
+    "csv",
+  );
+  expect(posted!.measures).toEqual([{ field: "montant", agg: "sum", label: "rec" }]);
+});
+
+// Re-revue T10-12 m4 : les jumelles qui reconstruisent ou relaient l'ApiError gardent `code`/quota.
+test.each([
+  ["uploadMapIcon", "https://core.test/v1/map-icons"],
+  ["importXlsForm", "https://core.test/v1/xlsform/import"],
+])("%s keeps the problem+json code and quota", async (method, url) => {
+  server.use(
+    http.post(url, () =>
+      HttpResponse.json(
+        {
+          type: "quota-exceeded",
+          title: "Quota",
+          status: 413,
+          detail: "quota dépassé",
+          code: "quota_exceeded",
+          quota: "storage",
+          current: 2,
+          limit: 1,
+        },
+        { status: 413, headers: { "Content-Type": "application/problem+json" } },
+      ),
+    ),
+  );
+  const client = makeClient("abc") as unknown as Record<
+    string,
+    (...a: unknown[]) => Promise<unknown>
+  >;
+  const file = new File(["x"], "f.png", { type: "image/png" });
+  const error = await client[method](file, "Logo", "generic").catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(ApiError);
+  expect((error as ApiError).code).toBe("quota_exceeded");
+  expect((error as ApiError).quota).toEqual({ kind: "storage", current: 2, limit: 1 });
 });

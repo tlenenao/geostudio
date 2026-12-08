@@ -7,13 +7,15 @@ une ligne d'audit par appel accepté par le limiteur (un service absent est trac
 from collections.abc import Callable
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.roles.guards import privilege_required_error
 from app.roles.privileges import Privilege
 from app.routing.client import (
@@ -103,15 +105,17 @@ def serve(
     try:
         return call(get_routing(throttle))
     except RateLimited:
-        raise HTTPException(
-            status_code=429, detail="Trop de requêtes de routage, réessayez dans une minute."
+        raise ApiError(
+            429,
+            ErrorCode.TROP_DE_REQU_TES_DE_ROUTAGE_R_ESSAYEZ_DANS_UNE_MINUTE,
+            "Trop de requêtes de routage, réessayez dans une minute.",
         ) from None
     except RoutingUnavailable as exc:
         audit_once()  # service absent : tracé aussi
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        raise ApiError(503, ErrorCode.ROUTING_UNAVAILABLE, str(exc)) from exc
     except (RoutingError, ValueError) as exc:
         audit_once()
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise ApiError(422, ErrorCode.ROUTING_FAILED, str(exc)) from exc
 
 
 def _pts(points: list[Point]) -> list[dict]:

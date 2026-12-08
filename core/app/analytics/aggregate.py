@@ -21,7 +21,7 @@ import math
 import re
 import threading
 from collections import OrderedDict
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import duckdb
 from pydantic import BaseModel, field_validator
 
-from app.analytics.duckdb_conn import StatementTimeout, statement_timeout
+from app.analytics.duckdb_conn import StatementTimeout, retry_on_vanished_file, statement_timeout
 from app.analytics.snapshot import cut_seconds, latest_per_key, latest_snapshot
 from app.collections.introspection import TableInfo
 from app.filter_values import split_in_values
@@ -316,6 +316,16 @@ def resolve_metrics(
     return request.model_copy(update={"measures": resolved})
 
 
+def apply_dataset(request: AggregateRequestBody, dataset: Any) -> AggregateRequestBody:
+    """DATA-13 : métriques nommées puis filtre du dataset (prioritaire sur la requête).
+    Duck-typé (`dataset` vient d'app.configs, plus haut dans le contrat de couches)."""
+    request = resolve_metrics(request, getattr(dataset, "metrics", None) or {})
+    filters = getattr(dataset, "filters", None) or {}
+    if not filters:
+        return request
+    return request.model_copy(update={"filters": {**request.filters, **filters}})
+
+
 def _measure_label(m: AggregateMeasure) -> str:
     """Libellé de colonne d'une mesure, dérivé quand l'auteur n'en donne pas.
 
@@ -374,7 +384,6 @@ def _build_where(request: AggregateRequestBody, table_info: TableInfo) -> tuple[
             clauses.append(f"{_qi(name)} = ?")
             params.append(value)
     if request.bbox is not None:
-        minx, miny, maxx, maxy = request.bbox
         # _validate_fields refuse déjà bbox sans colonne géométrie (appelé
         # avant _build_where par le seul appelant, run_collection_aggregate)
         # — narrowing explicite, pas une nouvelle règle.
@@ -382,10 +391,10 @@ def _build_where(request: AggregateRequestBody, table_info: TableInfo) -> tuple[
         # Native GEOMETRY : la colonne géométrie du GeoParquet CDC est déjà
         # lue par DuckDB comme un type GEOMETRY (spike Task 1, vérifié
         # contre MinIO réel) — pas de ST_GeomFromWKB(...) ici.
-        clauses.append(
-            f"ST_Intersects({_qi(table_info.geometry_column)}, ST_MakeEnvelope(?, ?, ?, ?))"
-        )
-        params.extend([minx, miny, maxx, maxy])
+        geom = _qi(table_info.geometry_column)
+        sql, bparams = bbox_intersects_sql(geom, request.bbox)
+        clauses.append(sql)
+        params.extend(bparams)
     if request.geomIntersects is not None:
         # Même invariant que ci-dessus, pour geomIntersects.
         assert table_info.geometry_column is not None
@@ -396,6 +405,20 @@ def _build_where(request: AggregateRequestBody, table_info: TableInfo) -> tuple[
         clauses.append(f"ST_Intersects({_qi(table_info.geometry_column)}, ST_GeomFromGeoJSON(?))")
         params.append(json.dumps(request.geomIntersects))
     return (f"WHERE {' AND '.join(clauses)}" if clauses else ""), params
+
+
+def bbox_intersects_sql(geom: str, bbox: Sequence[float]) -> tuple[str, list[float]]:
+    """Clause DuckDB `ST_Intersects` pour un bbox 4326. Ouest > est = à cheval sur
+    l'antiméridien (REV-364 a, même sémantique que /items) : deux enveloppes, car
+    DuckDB réordonnerait sinon l'enveloppe en [est, ouest]. Partagée avec le mini-serveur."""
+    minx, miny, maxx, maxy = bbox
+    if minx > maxx:
+        return (
+            f"(ST_Intersects({geom}, ST_MakeEnvelope(?, ?, 180, ?))"
+            f" OR ST_Intersects({geom}, ST_MakeEnvelope(-180, ?, ?, ?)))",
+            [minx, miny, maxy, miny, maxx, maxy],
+        )
+    return f"ST_Intersects({geom}, ST_MakeEnvelope(?, ?, ?, ?))", [minx, miny, maxx, maxy]
 
 
 def _top_n_sql(
@@ -760,38 +783,43 @@ def run_collection_aggregate(
     """Garde commune (P25.01) de toute requête d'agrégat : budget de temps
     (interruption DuckDB) et valeur de filtre non convertible -> erreur
     métier (400) au lieu d'un 500. Mémoire/threads : open_connection."""
-    try:
-        with statement_timeout(conn):
-            key = _cache_key(
-                _lake_files(conn, base_uri, tenant_id, collection_id),
+
+    def attempt() -> tuple[str | list[str], list[dict[str, Any]]]:
+        key = _cache_key(
+            _lake_files(conn, base_uri, tenant_id, collection_id),
+            tenant_id=tenant_id,
+            collection_id=collection_id,
+            table_info=table_info,
+            request=request,
+            masked_fields=masked_fields,
+        )
+        with _cache_lock:
+            hit = _result_cache.get(key)
+            if hit is not None:
+                _result_cache.move_to_end(key)
+        if hit is not None:
+            return hit[0], copy.deepcopy(hit[1])
+        with _tenant_slot(tenant_id):
+            result = _run_collection_aggregate(
+                conn,
+                base_uri=base_uri,
                 tenant_id=tenant_id,
                 collection_id=collection_id,
                 table_info=table_info,
                 request=request,
                 masked_fields=masked_fields,
             )
+        if len(result[1]) <= _CACHE_MAX_ROWS:
             with _cache_lock:
-                hit = _result_cache.get(key)
-                if hit is not None:
-                    _result_cache.move_to_end(key)
-            if hit is not None:
-                return hit[0], copy.deepcopy(hit[1])
-            with _tenant_slot(tenant_id):
-                result = _run_collection_aggregate(
-                    conn,
-                    base_uri=base_uri,
-                    tenant_id=tenant_id,
-                    collection_id=collection_id,
-                    table_info=table_info,
-                    request=request,
-                    masked_fields=masked_fields,
-                )
-            if len(result[1]) <= _CACHE_MAX_ROWS:
-                with _cache_lock:
-                    _result_cache[key] = (result[0], copy.deepcopy(result[1]))
-                    while len(_result_cache) > _CACHE_MAX_ENTRIES:
-                        _result_cache.popitem(last=False)
-            return result
+                _result_cache[key] = (result[0], copy.deepcopy(result[1]))
+                while len(_result_cache) > _CACHE_MAX_ENTRIES:
+                    _result_cache.popitem(last=False)
+        return result
+
+    try:
+        with statement_timeout(conn):
+            # DATA-10 : relecture unique (liste du lac et clé de cache comprises).
+            return retry_on_vanished_file(attempt)
     except StatementTimeout as exc:
         raise UnknownAggregateField("query", str(exc)) from exc
     except (duckdb.ConversionException, duckdb.InvalidInputException) as exc:
@@ -823,10 +851,12 @@ def lake_as_of(
     glob = f"{base_uri}/tenant_id={tenant_id}/collection_id={collection_id}/dt=*/*.parquet"
     try:
         with statement_timeout(conn):  # même budget que l'agrégat lui-même
-            row = conn.execute(
-                f"SELECT max(_ts) FROM read_parquet({_sql_lit(glob)}, "
-                f"hive_partitioning=true, union_by_name=true)"
-            ).fetchone()
+            row = retry_on_vanished_file(
+                lambda: conn.execute(
+                    f"SELECT max(_ts) FROM read_parquet({_sql_lit(glob)}, "
+                    f"hive_partitioning=true, union_by_name=true)"
+                ).fetchone()
+            )
     except (duckdb.Error, StatementTimeout):
         return None
     if not row or row[0] is None:

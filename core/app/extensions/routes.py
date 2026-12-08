@@ -1,17 +1,36 @@
 # SPDX-License-Identifier: Apache-2.0
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user, get_current_user_optional
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.extensions import repository as repo
-from app.extensions.schemas import ExtensionCreate, ExtensionPatch
+from app.extensions.schemas import (
+    ExtensionCreate,
+    ExtensionPatch,
+    effective_isolation,
+    is_valid_integrity,
+    module_origin,
+    trusted_extension_origins,
+)
 from app.roles.guards import has_privilege, require_privilege
 from app.roles.privileges import Privilege
 from app.tenants.repository import get_or_create_default_tenant
 
 router = APIRouter()
+
+
+def _require_trust(isolation: str | None, module_url: str) -> None:
+    if isolation == "trusted" and module_origin(module_url) not in trusted_extension_origins():
+        raise ApiError(
+            422,
+            ErrorCode.EXTENSION_TRUSTED_ORIGIN_NOT_ALLOWED,
+            "isolation 'trusted' requires the module origin in "
+            "CORE_EXTENSIONS_TRUSTED_ORIGINS (D6)",
+        )
 
 
 def _extension_json(ext) -> dict:
@@ -29,6 +48,7 @@ def _extension_json(ext) -> dict:
         "integrity": ext.integrity,
         "connectHosts": ext.connect_hosts,
         "imgHosts": ext.img_hosts,
+        "isolation": effective_isolation(ext),
         "enabled": ext.enabled,
     }
 
@@ -41,7 +61,8 @@ def register_extension(
 ):
     require_privilege(session, user, Privilege.ADMIN_EXTENSIONS_MANAGE.value)
     if repo.get_extension(session, tenant_id=user.tenant_id, extension_id=body.id):
-        raise HTTPException(status_code=409, detail="extension already registered")
+        raise ApiError(409, ErrorCode.EXTENSION_ALREADY_REGISTERED, "extension already registered")
+    _require_trust(body.isolation, body.moduleUrl)
     ext = repo.create_extension(
         session,
         tenant_id=user.tenant_id,
@@ -59,6 +80,7 @@ def register_extension(
         integrity=body.integrity,
         connect_hosts=body.connectHosts,
         img_hosts=body.imgHosts,
+        isolation=body.isolation,
     )
     write_audit(
         session,
@@ -68,7 +90,7 @@ def register_extension(
         action="extension.create",
         object_type="extension",
         object_id=ext.id,
-        payload={"moduleUrl": ext.module_url},
+        payload={"moduleUrl": ext.module_url, "isolation": ext.isolation},
     )
     return _extension_json(ext)
 
@@ -83,8 +105,37 @@ def patch_extension(
     require_privilege(session, user, Privilege.ADMIN_EXTENSIONS_MANAGE.value)
     ext = repo.get_extension(session, tenant_id=user.tenant_id, extension_id=extension_id)
     if not ext:
-        raise HTTPException(status_code=404, detail="extension not found")
+        raise ApiError(404, ErrorCode.EXTENSION_NOT_FOUND, "extension not found")
+    loads_new_code = body.enabled is True or "moduleUrl" in body.model_fields_set
+    if loads_new_code and not (body.integrity or is_valid_integrity(ext.integrity)):
+        # SEC-09 : une extension héritée sans SRI (ou à SRI invalide, revue T14 m5) ne peut ni
+        # être réactivée ni changer de module (jumelle, revue finale sec).
+        raise ApiError(
+            422,
+            ErrorCode.EXTENSION_INTEGRITY_REQUIRED,
+            "integrity is required to enable an extension or change its module (SEC-09)",
+        )
     fields = body.model_dump(exclude_unset=True)
+    # SEC-12 (DAST) : null explicite sur une colonne NOT NULL sans défaut -> 422, pas 500.
+    required = (
+        "tag",
+        "label",
+        "moduleUrl",
+        "props",
+        "defaultSize",
+        "permissions",
+        "enabled",
+        "isolation",
+    )
+    if nulls := [k for k in required if k in fields and fields[k] is None]:
+        raise ApiError(422, ErrorCode.VALIDATION_FAILED, f"null not allowed: {', '.join(nulls)}")
+    # D6 : trusted (demandé ou conservé) exige l'origine du module (nouvelle ou actuelle) dans
+    # l'allowlist opérateur ; déplacer un module trusted hors de l'allowlist est aussi refusé.
+    # Une édition qui ne touche ni l'un ni l'autre reste permise même si l'opérateur a retiré sa
+    # confiance (l'isolation effective est alors déjà sandbox) ; un `moduleUrl` renvoyé inchangé
+    # (éditeur JSON du manifeste) n'est pas un changement (revue finale m1).
+    if "isolation" in fields or ("moduleUrl" in fields and body.moduleUrl != ext.module_url):
+        _require_trust(body.isolation or ext.isolation, body.moduleUrl or ext.module_url)
     if "defaultSize" in fields:
         fields["default_size"] = fields.pop("defaultSize")
     if "moduleUrl" in fields:
@@ -109,7 +160,7 @@ def patch_extension(
         action="extension.update",
         object_type="extension",
         object_id=ext.id,
-        payload={"fields": list(fields)},
+        payload={"fields": list(fields), "isolation": ext.isolation},
     )
     return _extension_json(ext)
 
@@ -118,12 +169,12 @@ def patch_extension(
 def delete_extension(
     extension_id: str,
     user=Depends(get_current_user),
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_session, scope="function"),
 ) -> None:
     require_privilege(session, user, Privilege.ADMIN_EXTENSIONS_MANAGE.value)
     ext = repo.get_extension(session, tenant_id=user.tenant_id, extension_id=extension_id)
     if not ext:
-        raise HTTPException(status_code=404, detail="extension not found")
+        raise ApiError(404, ErrorCode.EXTENSION_NOT_FOUND, "extension not found")
     repo.delete_extension(session, ext)
     write_audit(
         session,

@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 export const SHELL_URL = process.env.SHELL_URL ?? "http://localhost:8300";
 export const CORE_URL = process.env.CORE_URL ?? "http://localhost:8200";
@@ -6,13 +6,17 @@ export const CORE_URL = process.env.CORE_URL ?? "http://localhost:8200";
 // Personas de rôle : créées par scripts/audit/seed-personas.sh (mode oidc).
 // En mode mock, il n'existe qu'un utilisateur admin implicite (`mockuser`).
 export const PERSONAS = {
-  admin: { username: "audit-admin", password: "Demo1234!" },
-  creator: { username: "audit-creator", password: "Demo1234!" },
-  analyst: { username: "audit-analyst", password: "Demo1234!" },
-  reader: { username: "audit-reader", password: "Demo1234!" },
+  admin: { username: "audit-admin", password: "Demo1234!Audit" },
+  creator: { username: "audit-creator", password: "Demo1234!Audit" },
+  analyst: { username: "audit-analyst", password: "Demo1234!Audit" },
+  reader: { username: "audit-reader", password: "Demo1234!Audit" },
 } as const;
 
 export type PersonaName = keyof typeof PERSONAS;
+
+// Client public des parcours API (grant password) : créé par scripts/audit/seed-personas.sh
+// sur la stack d'audit seulement. Le realm livré n'a ROPC sur aucun client (SEC-08).
+export const E2E_CLIENT_ID = "geostudio-e2e";
 
 export async function loginOidc(page: Page, persona: PersonaName): Promise<void> {
   const { username, password } = PERSONAS[persona];
@@ -32,6 +36,31 @@ export async function loginOidc(page: Page, persona: PersonaName): Promise<void>
   // preuve que le callback a abouti est la réponse 2xx de /v1/me ci-dessous.
   await page.waitForURL((url) => url.origin === new URL(SHELL_URL).origin);
   await me;
+  await waitForAppReady(page);
+}
+
+// SHELL-11 : l'app est prête quand son repère <main> est rendu et qu'aucun état de
+// chargement (LoadingState : role=status « Chargement… ») n'y reste — jamais un délai fixe.
+export async function waitForAppReady(page: Page): Promise<void> {
+  await expect(page.locator("main").first()).toBeVisible();
+  await expect(
+    page
+      .locator("main")
+      .getByRole("status")
+      .filter({ hasText: /Chargement/ }),
+  ).toHaveCount(0);
+}
+
+// Navigation client (pas de rechargement) : l'authentification OIDC du shell vit en
+// mémoire, un `page.goto` la perd (finding j02-004). Attend l'URL puis l'app prête.
+export async function spaGo(page: Page, path: string): Promise<void> {
+  await page.evaluate((p) => {
+    window.history.pushState({}, "", p);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, path);
+  const want = new URL(path, "http://x");
+  await page.waitForURL((u) => u.pathname === want.pathname && u.search === want.search);
+  await waitForAppReady(page);
 }
 
 // Préfixe unique pour tout objet qu'un agent crée (traçabilité dans les logs

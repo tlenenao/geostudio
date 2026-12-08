@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { CONFIG_SCHEMA_VERSION } from "../configSchemaVersion";
 import type {
   FeatureLayerSource,
   InstanceInfo,
@@ -31,6 +32,7 @@ type LayersMethods = Pick<
   | "listTenantBasemaps"
   | "deleteMapIcon"
   | "fetchMapIconBlob"
+  | "importSldPaint"
 >;
 
 export function createLayersMethods(base: ItemClientBase): LayersMethods {
@@ -51,7 +53,7 @@ export function createLayersMethods(base: ItemClientBase): LayersMethods {
         view: { center: [2.4, 46.6], zoom: 5 },
         layers: [],
       };
-      const config = { version: 1, kind: "map", map };
+      const config = { schemaVersion: CONFIG_SCHEMA_VERSION, kind: "map", map };
       const data = await request<{ id: string | number; kind: string; itemId: string | null }>(
         "POST",
         `/configs`,
@@ -131,7 +133,12 @@ export function createLayersMethods(base: ItemClientBase): LayersMethods {
       const saved = await request<{ version?: number }>(
         "PUT",
         `/configs/by-item/${pk}`,
-        { version: 1, kind: "map", map, printLayout: printLayout ?? null },
+        {
+          schemaVersion: CONFIG_SCHEMA_VERSION,
+          kind: "map",
+          map,
+          printLayout: printLayout ?? null,
+        },
         undefined,
         ifMatchHeader(baseVersion),
       );
@@ -196,6 +203,9 @@ export function createLayersMethods(base: ItemClientBase): LayersMethods {
           detail: e.errors?.[0]?.message ?? e.detail,
           retryAfter: e.retryAfter,
           errors: e.errors,
+          code: e.code,
+          problemType: e.problemType,
+          quota: e.quota,
         });
       }
       return (await res.json()) as MapIconOut;
@@ -213,6 +223,11 @@ export function createLayersMethods(base: ItemClientBase): LayersMethods {
       await request<void>("DELETE", `/map-icons/${encodeURIComponent(iconId)}`);
     },
 
+    importSldPaint: (sld: string, geometryKind: "point" | "line" | "polygon") =>
+      request<{ paint: Record<string, unknown>; skipped: string[] }>("POST", "/styles/sld/import", {
+        sld,
+        geometryKind,
+      }),
     async fetchMapIconBlob(iconId: string) {
       // `request()` fait toujours res.json() : cette route renvoie des
       // octets, donc fetch direct, avec le même en-tête d'autorisation.

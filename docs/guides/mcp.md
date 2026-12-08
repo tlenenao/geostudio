@@ -14,6 +14,9 @@ appel d'outil est **audité** (`mcp.tool_call`).
   Keycloak et présente un jeton dont l'audience est `CORE_MCP_AUDIENCE`
   (`geostudio-mcp`). Les jetons de l'API REST ne sont **pas** valides ici, et
   inversement.
+- **Écriture** : un agent doit demander le scope `mcp:write` (écran de consentement
+  Keycloak) ; sans lui, seuls les outils de lecture répondent (`[403] scope OAuth
+  « mcp:write » requis`). Le copilote intégré le demande d'office.
 - **URL publique** : `CORE_BASE_URL` / `PUBLIC_BASE_URL` doivent être l'URL
   joignable de l'extérieur, sinon la découverte OAuth échoue.
 
@@ -56,3 +59,28 @@ Dans le builder, le **copilote** orchestre un sous-ensemble allowlisté de ces
 outils (lecture/recherche, création, génération de requêtes) en rappelant `/mcp`
 avec le jeton de l'utilisateur. Il est activé par `CORE_LLM_PROVIDER` ; les écritures
 qu'il propose sont **confirmées par un clic** avant d'être appliquées.
+
+## Variantes de réponse tolérées
+
+Le client LLM accepte les écarts courants des serveurs « compatibles OpenAI » : `arguments` d'appel
+d'outil déjà en objet (forme de l'API native `/api/chat` d'Ollama ; son point `/v1` compatible
+renvoie une chaîne), `id` d'appel absent (Mistral, identifiant de repli de 9 caractères
+alphanumériques), `content` en liste de segments ou nul. Toute autre forme est refusée en 502
+lisible. Formes figées par `core/tests/test_llm_provider_compat.py` (réponses enregistrées, sans réseau) ;
+non rejouées sur un fournisseur réel.
+
+## Fournisseur LLM auto-hébergé (vLLM)
+
+Le copilote et les générateurs MCP parlent à toute API **compatible OpenAI**. Pour un modèle servi
+par [vLLM](https://docs.vllm.ai) sur votre réseau :
+
+1. lancer vLLM avec l'appel d'outils activé :
+   `vllm serve <modèle> --enable-auto-tool-choice --tool-call-parser <parseur>` (parseur selon la
+   famille du modèle, cf. documentation vLLM) ;
+2. dans `.env` : `CORE_LLM_PROVIDER=openai`, `CORE_LLM_API_URL=http://<hôte>:8000/v1/chat/completions`,
+   `CORE_LLM_MODEL=<modèle>`, `CORE_LLM_API_KEY=` (vide si vLLM est lancé sans `--api-key`),
+   `CORE_LLM_ALLOW_PRIVATE_ENDPOINT=true` (l'hôte est privé : l'exception vaut pour l'hôte exact de
+   `CORE_LLM_API_URL`, jamais pour une adresse link-local ni pour un autre hôte).
+
+La qualité dépend du modèle : le banc agentique (`core/scripts/agentic_bench.py`) mesure le taux de
+réussite d'un modèle avant de le recommander.

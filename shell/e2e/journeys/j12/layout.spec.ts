@@ -29,7 +29,7 @@ test.describe("j12 gabarit triptyque : seuils de viewport", () => {
       [VIEWPORTS.desktop, false],
     ] as const) {
       await page.setViewportSize(vp);
-      await go(page, "/", 1200);
+      await go(page, "/");
       await expect(page.getByRole("tablist")).toHaveCount(narrow ? 1 : 0);
       await expect(page.getByRole("navigation", { name: /domaines/i })).toHaveCount(narrow ? 0 : 1);
     }
@@ -44,7 +44,7 @@ test.describe("j12 chrome sur téléphone (360 px)", () => {
     page,
   }) => {
     await openAs(page, "creator");
-    await go(page, "/", 1500);
+    await go(page, "/");
     const acc = await page.getByRole("button", { name: "Compte" }).boundingBox();
     expect(acc!.x + acc!.width).toBeLessThanOrEqual(360);
     const sw = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -56,7 +56,7 @@ test.describe("j12 chrome sur téléphone (360 px)", () => {
     page,
   }) => {
     await openAs(page, "creator");
-    await go(page, "/", 2500);
+    await go(page, "/");
     const top = await page
       .getByRole("navigation", { name: /navigation/i })
       .last()
@@ -69,7 +69,7 @@ test.describe("j12 chrome sur téléphone (360 px)", () => {
     page,
   }) => {
     await openAs(page, "creator");
-    await go(page, "/", 1500);
+    await go(page, "/");
     const small = (await smallTargets(page)).filter(
       (t) => t.h < 44 && /Catalogue|Cartes|Tâches|Plus|Filtrer|Résumé/.test(t.text),
     );
@@ -81,7 +81,7 @@ test.describe("j12 chrome sur téléphone (360 px)", () => {
     page,
   }) => {
     await openAs(page, "creator");
-    await go(page, "/", 1500);
+    await go(page, "/");
     const tabs = page.getByRole("tab");
     await tabs.nth(1).focus();
     await page.keyboard.press("ArrowRight");
@@ -92,7 +92,7 @@ test.describe("j12 chrome sur téléphone (360 px)", () => {
     page,
   }) => {
     await openAs(page, "creator");
-    await go(page, "/", 1500);
+    await go(page, "/");
     const tabs = page.getByRole("tab");
     await expect(tabs).toHaveCount(3);
     await expect(page.getByRole("tabpanel")).toHaveCount(1);
@@ -108,7 +108,10 @@ test.describe("j12 chrome sur téléphone (360 px)", () => {
     await openAs(page, "creator");
     await page.setViewportSize({ width: 360, height: 300 });
     await page.getByRole("button", { name: "Actions", exact: true }).click(); // actions repliées sous 640 px
-    await page.getByRole("button", { name: "Importer un fichier" }).click({ force: true });
+    await page
+      .getByRole("banner")
+      .getByRole("button", { name: "Importer un fichier" })
+      .click({ force: true });
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await dialog.getByLabel("Titre de la collection").focus();
@@ -129,7 +132,7 @@ test.describe("j12 thèmes et mouvement", () => {
       await page.setViewportSize(VIEWPORTS.phone);
       await openAs(page, "admin");
       for (const route of ["/", "/tasks", "/admin/users", "/settings", "/analytics/sql"]) {
-        await go(page, route, 1800);
+        await go(page, route);
         const res = await new AxeBuilder({ page })
           .withRules(["color-contrast", "target-size"])
           .analyze();
@@ -166,7 +169,7 @@ test.describe("j12 carte : hauteur de la mise en page large", () => {
     const m = await getMapSeed();
     await page.setViewportSize(VIEWPORTS.desktop);
     await openAs(page, "creator");
-    await go(page, `/maps/${m.pk}`, 4000);
+    await go(page, `/maps/${m.pk}`);
     const h = await page.evaluate(() => document.documentElement.scrollHeight);
     expect(h).toBeLessThanOrEqual(800 + 2);
   });

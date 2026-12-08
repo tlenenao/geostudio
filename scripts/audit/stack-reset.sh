@@ -52,7 +52,7 @@ cmd_reset() {
   # le WAL (il ne « ignore » rien) ; le worker recrée son slot au démarrage
   # (consumer.ensure_replication_slot, idempotent) puis refait un backfill.
   # On supprime donc le slot inactif avant de relancer, pour repartir propre.
-  docker compose stop shell core worker cdc-worker keycloak
+  docker compose stop shell core worker etl-worker cdc-worker keycloak
   psql_admin() {
     docker compose exec -T -e PGPASSWORD="$PG_PASSWORD" postgis \
       psql -h localhost -U gis -d gis -v ON_ERROR_STOP=1 -q -tA -c "$1" 2>&1 \
@@ -100,13 +100,13 @@ cmd_reset() {
     set +a
   fi
   CORE_AUTH_MODE="$auth" VITE_AUTH_MODE="$auth" CORE_ENV=development \
-    docker compose up -d keycloak core worker cdc-worker shell
-  # Remonte aussi tout service arrêté par un agent (ex. martin/minio par t02) :
+    docker compose up -d keycloak core worker etl-worker cdc-worker shell
+  # Remonte aussi tout service arrêté par un agent (ex. worker/minio par t02) :
   # le `up` ciblé ci-dessus ne redémarre que ses cinq services.
   CORE_AUTH_MODE="$auth" VITE_AUTH_MODE="$auth" CORE_ENV=development \
     docker compose up -d
 
-  for svc in core worker cdc-worker shell keycloak; do
+  for svc in core worker etl-worker cdc-worker shell keycloak; do
     for _ in $(seq 1 60); do
       state=$(docker inspect "$(docker compose ps -q "$svc")" --format '{{.State.Health.Status}}' 2>/dev/null || echo none)
       [ "$state" = "healthy" ] && break

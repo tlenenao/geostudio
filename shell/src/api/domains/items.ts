@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { CONFIG_SCHEMA_VERSION } from "../configSchemaVersion";
 import type {
   BookmarkPayload,
   ConfigRevisionInfo,
@@ -17,12 +18,14 @@ import type {
   ListItemsParams,
   MetadataCatalog,
   ResourceType,
+  ResourceTypeFilter,
   Sharing,
   UpdatePatch,
 } from "../types";
+import { APP_KINDS } from "../appKinds";
 import type { ItemClientBase } from "../base";
+import type { components } from "../generated/core-schema";
 import { ensureOk, parseErrorResponse } from "../base";
-import { bindDataSources, getTemplate } from "../../builder/templates";
 import { ApiError } from "../ApiError";
 import { OWNER_PERMISSIONS } from "../../auth/permissions";
 import { t } from "../../i18n";
@@ -63,11 +66,14 @@ type ItemsMethods = Pick<
   | "getBookmarkConfig"
 >;
 
-type GroupWire = { id: string; name: string; createdBy?: string; canManage?: boolean };
+// SHELL-09 : forme réseau dérivée du schéma (GET/POST/PATCH /groups) ; `Group` est le modèle de vue.
+type GroupWire = components["schemas"]["GroupRead"];
 
 function toGroup(g: GroupWire): Group {
   return { id: g.id, title: g.name, createdBy: g.createdBy, canManage: g.canManage };
 }
+
+const typeParam = (t: ResourceTypeFilter): string => (t === "apps" ? APP_KINDS.join(",") : t);
 
 export function createItemsMethods(base: ItemClientBase): ItemsMethods {
   const { request, coreUrl, authFetch } = base;
@@ -75,7 +81,7 @@ export function createItemsMethods(base: ItemClientBase): ItemsMethods {
     async listItems(params: ListItemsParams = {}): Promise<ItemPage> {
       const q = new URLSearchParams();
       if (params.q) q.set("q", params.q);
-      if (params.type) q.set("type", params.type);
+      if (params.type) q.set("type", typeParam(params.type));
       if (params.scope) q.set("scope", params.scope);
       q.set("page", String(params.page ?? 1));
       q.set("pageSize", String(params.pageSize ?? 12));
@@ -92,7 +98,7 @@ export function createItemsMethods(base: ItemClientBase): ItemsMethods {
     ): Promise<ItemFacets> {
       const q = new URLSearchParams();
       if (params.q) q.set("q", params.q);
-      if (params.type) q.set("type", params.type);
+      if (params.type) q.set("type", typeParam(params.type));
       if (params.scope) q.set("scope", params.scope);
       if (params.owner) q.set("owner", params.owner);
       if (params.status) q.set("status", params.status);
@@ -116,10 +122,10 @@ export function createItemsMethods(base: ItemClientBase): ItemsMethods {
     },
 
     async listPublicItems(
-      params: { type?: ResourceType; tag?: string; page?: number; pageSize?: number } = {},
+      params: { type?: ResourceTypeFilter; tag?: string; page?: number; pageSize?: number } = {},
     ): Promise<ItemPage> {
       const q = new URLSearchParams();
-      if (params.type) q.set("type", params.type);
+      if (params.type) q.set("type", typeParam(params.type));
       if (params.tag) q.set("tag", params.tag);
       q.set("page", String(params.page ?? 1));
       q.set("pageSize", String(params.pageSize ?? 12));
@@ -138,10 +144,12 @@ export function createItemsMethods(base: ItemClientBase): ItemsMethods {
       slug?: string;
       bindings?: Record<string, string>;
     }): Promise<Item> {
+      // t03-006 : gabarits chargés à la création seulement (hors charge initiale).
+      const { bindDataSources, getTemplate } = await import("../../builder/templates");
       const template = input.templateId ? getTemplate(input.templateId) : undefined;
       const firstPageLayout = template?.pages?.[0]?.layout;
       const config = {
-        version: 1,
+        schemaVersion: CONFIG_SCHEMA_VERSION,
         kind: input.kind,
         theme: template?.theme ?? {},
         dataSources: bindDataSources(template?.dataSources ?? [], input.bindings ?? {}),
@@ -276,11 +284,12 @@ export function createItemsMethods(base: ItemClientBase): ItemsMethods {
     async createShareLink(
       itemId: string,
       ttlDays: number,
+      allowedOrigins?: string[],
     ): Promise<{ url: string; expiresAt: string; token: string }> {
       return request<{ url: string; expiresAt: string; token: string }>(
         "POST",
         `/items/${itemId}/share-links`,
-        { ttlDays },
+        { ttlDays, allowedOrigins: allowedOrigins ?? [] },
       );
     },
 
@@ -316,7 +325,7 @@ export function createItemsMethods(base: ItemClientBase): ItemsMethods {
         extent: input.extent,
         crossFilter: input.crossFilter,
       };
-      const config = { version: 1, kind: "bookmark", bookmark };
+      const config = { schemaVersion: CONFIG_SCHEMA_VERSION, kind: "bookmark", bookmark };
       const data = await request<{ id: string | number; kind: string; itemId: string | null }>(
         "POST",
         `/configs`,

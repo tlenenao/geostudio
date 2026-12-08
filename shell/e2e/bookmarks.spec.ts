@@ -13,7 +13,7 @@ test("save a view with a cross-filter and a time range, find it in Mes vues, reo
   let bookmarkCreated = false;
   let bookmarkConfigBody: Record<string, unknown> = {};
 
-  await page.route("**/collections", async (route) => {
+  await page.route("https://core.test/**/collections", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     await route.fulfill({
       json: {
@@ -32,7 +32,7 @@ test("save a view with a cross-filter and a time range, find it in Mes vues, reo
       },
     });
   });
-  await page.route("**/collections/events/schema", async (route) => {
+  await page.route("https://core.test/**/collections/events/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "events",
@@ -49,7 +49,7 @@ test("save a view with a cross-filter and a time range, find it in Mes vues, reo
   // "score" (numérique) porte le cross-filter : le curseur ("Curseur" widget)
   // le filtre par plage (score__gte/score__lte), en plus de la plage
   // temporelle sur "date" déjà exercée par ce test.
-  await page.route("**/collections/events/items*", async (route) => {
+  await page.route("https://core.test/**/collections/events/items*", async (route) => {
     const url = new URL(route.request().url());
     const gte = url.searchParams.get("date__gte");
     const lte = url.searchParams.get("date__lte");
@@ -69,12 +69,12 @@ test("save a view with a cross-filter and a time range, find it in Mes vues, reo
     await route.fulfill({ json: { type: "FeatureCollection", features } });
   });
   // Bornes min/max du curseur (requête statistics du widget sliderFilter).
-  await page.route("**/collections/events/aggregate", async (route) => {
+  await page.route("https://core.test/**/collections/events/aggregate", async (route) => {
     await route.fulfill({
       json: { categoryKey: "group", rows: [{ group: "Total", min: 10, max: 90 }] },
     });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     await route.fulfill({
       json: {
         id: "cfg-dataset",
@@ -106,7 +106,7 @@ test("save a view with a cross-filter and a time range, find it in Mes vues, reo
 
   // App "9" : builder crée un dataset partagé, un widget de plage de dates lié
   // à son timeField, et active interactions="auto".
-  await page.route("**/configs", async (route) => {
+  await page.route("https://core.test/**/configs", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     const body = await route.request().postDataJSON();
     if (body?.config?.kind === "dataset") {
@@ -185,19 +185,14 @@ test("save a view with a cross-filter and a time range, find it in Mes vues, reo
   await expect(page.getByRole("cell", { name: "Ancien" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Récent" })).toBeVisible();
 
-  const minInput = page.getByLabel("Borne minimale");
-  await expect(minInput).toHaveValue("10");
+  const minInput = page.getByRole("slider", { name: "Borne minimale" });
+  await expect(minInput).toHaveAttribute("aria-valuenow", "10");
   const crossFilteredReq = page.waitForRequest(
     (r) => r.url().includes("/collections/events/items") && r.url().includes("score__gte=50"),
   );
-  await minInput.evaluate((el: HTMLInputElement) => {
-    const setter = Object.getOwnPropertyDescriptor(
-      window.HTMLInputElement.prototype,
-      "value",
-    )!.set!;
-    setter.call(el, "50");
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  // Slider Radix : pilotage clavier (PageUp = +10 pas) de 10 à 50.
+  await minInput.focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("PageUp");
   await crossFilteredReq;
   await expect(page.getByRole("cell", { name: "Ancien" })).toBeHidden();
   await expect(page.getByRole("cell", { name: "Récent" })).toBeVisible();
@@ -234,7 +229,7 @@ test("save a view with a cross-filter and a time range, find it in Mes vues, reo
   ]);
 
   // 3. La vue apparaît dans /bookmarks.
-  await page.route("**/items*", async (route) => {
+  await page.route("https://core.test/**/items*", async (route) => {
     const url = new URL(route.request().url());
     if (url.searchParams.get("type") !== "bookmark") return route.fallback();
     await route.fulfill({
@@ -295,7 +290,7 @@ test("a non-shared view is invisible to a second user of the same tenant", async
   // bookmark; scope=mine already returns [] for every non-owned fixture item
   // (see mocks.ts's "**/items*" comment) — reused here unmodified to prove a
   // bookmark obeys the exact same generic sharing default as any other kind.
-  await page.route("**/items*", async (route) => {
+  await page.route("https://core.test/**/items*", async (route) => {
     const url = new URL(route.request().url());
     if (url.searchParams.get("type") !== "bookmark" || url.searchParams.get("scope") !== "mine") {
       return route.fallback();

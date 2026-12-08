@@ -3,7 +3,6 @@
 CORE_EXPORT_ENABLED est actif (app.main, à la construction de l'app, jamais
 par requête — même patron que app.pipelines.routes)."""
 
-import os
 from collections.abc import Callable
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -14,6 +13,8 @@ from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
 from app.configs import repository as configs_repo
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.export import repository as export_repo
 from app.export.jobs import render_export_task
 
@@ -26,9 +27,10 @@ from app.export.jobs import render_export_task
 from app.ingestion.routes import get_s3_client
 from app.ingestion.storage import generate_presigned_get_url
 from app.items import repository as items_repo
-from app.jobs.defer import defer_resilient
+from app.jobs.enqueue import enqueue
 from app.roles.guards import has_privilege
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.sharing.authorization import can
 from app.users.models import User
 
@@ -61,16 +63,16 @@ class ExportJobStatus(BaseModel):
 def _require_export_read_access(session: Session, *, user: User, item_id: str) -> None:
     facts = items_repo.get_access_facts(session, tenant_id=user.tenant_id, item_id=item_id)
     if facts is None or not can(session, user_id=user.id, action="read", item=facts):
-        raise HTTPException(status_code=404, detail="item not found")
+        raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
 
 
 def get_exports_bucket() -> str:
-    return os.environ.get("S3_EXPORTS_BUCKET", "geostudio-exports")
+    return get_settings().s3_exports_bucket
 
 
 def get_task_deferrer() -> Callable[[str, str], None]:  # overridden in tests
     def deferrer(job_id: str, tenant_id: str) -> None:
-        defer_resilient(lambda: render_export_task.defer(job_id=job_id, tenant_id=tenant_id))
+        enqueue(render_export_task, job_id=job_id, tenant_id=tenant_id)
 
     return deferrer
 
@@ -83,17 +85,25 @@ def create_export_route(
     defer_task: Callable[[str, str], None] = Depends(get_task_deferrer),
 ) -> CreateExportResponse:
     if body.format not in ("png", "pdf", "svg"):
-        raise HTTPException(status_code=422, detail="format must be 'png', 'pdf' or 'svg'")
+        raise ApiError(
+            422, ErrorCode.FORMAT_MUST_BE_PNG_PDF_OR_SVG, "format must be 'png', 'pdf' or 'svg'"
+        )
     _require_export_read_access(session, user=user, item_id=body.itemId)
     scope = f"entity:{body.entityId}" if body.entityId else ("atlas" if body.atlas else None)
     if scope is not None:
         if body.format != "pdf":
-            raise HTTPException(status_code=422, detail="entityId/atlas require format 'pdf'")
+            raise ApiError(
+                422,
+                ErrorCode.ENTITYID_ATLAS_REQUIRE_FORMAT_PDF,
+                "entityId/atlas require format 'pdf'",
+            )
         config = configs_repo.get_config_by_item(session, body.itemId)
         layout = getattr(config.config, "printLayout", None) if config else None
         if config is None or config.kind == "map" or layout is None or layout.atlas is None:
-            raise HTTPException(
-                status_code=422, detail="entityId/atlas require an app with printLayout.atlas"
+            raise ApiError(
+                422,
+                ErrorCode.ENTITYID_ATLAS_REQUIRE_AN_APP_WITH_PRINTLAYOUT_ATLAS,
+                "entityId/atlas require an app with printLayout.atlas",
             )
     job = export_repo.create_job(
         session,
@@ -137,7 +147,7 @@ def get_export_job_route(
     if job is None or (
         job.user_id != user.id and not has_privilege(session, user, Privilege.DATA_MANAGE.value)
     ):
-        raise HTTPException(status_code=404, detail="export job not found")
+        raise ApiError(404, ErrorCode.EXPORT_JOB_NOT_FOUND, "export job not found")
     _require_export_read_access(session, user=user, item_id=job.item_id)
     result_url = None
     if job.status == "done" and job.result_key:
@@ -157,12 +167,14 @@ def cancel_export_job_route(
     if job is None or (
         job.user_id != user.id and not has_privilege(session, user, Privilege.DATA_MANAGE.value)
     ):
-        raise HTTPException(status_code=404, detail="export job not found")
+        raise ApiError(404, ErrorCode.EXPORT_JOB_NOT_FOUND, "export job not found")
     if job.status in ("cancelled", "cancel_requested"):
         return ExportJobStatus(id=job.id, status=job.status, resultUrl=None, error=job.error)
     new_status = export_repo.request_cancel(session, job_id=job_id)
     if new_status is None:
-        raise HTTPException(status_code=409, detail=f"job is {job.status}, cannot be cancelled")
+        raise ApiError(
+            409, ErrorCode.JOB_IS_CANNOT_BE_CANCELLED, f"job is {job.status}, cannot be cancelled"
+        )
     write_audit(
         session,
         tenant_id=user.tenant_id,

@@ -13,8 +13,12 @@ const XlsFormImportButton = lazy(() =>
 const Tileset3DUploadButton = lazy(() =>
   import("../Tileset3DUploadButton").then((m) => ({ default: m.Tileset3DUploadButton })),
 );
+// Budget de la charge initiale (SHELL-02) : la cloche (requêtes, flux SSE, popover) arrive
+// juste après le premier rendu ; le repli garde sa place (bouton rond de 32 px).
+const NotificationBell = lazy(() =>
+  import("./NotificationBell").then((m) => ({ default: m.NotificationBell })),
+);
 import { AccountMenu } from "./AccountMenu";
-import { NotificationBell } from "./NotificationBell";
 import { SyncStatusPill } from "../../offline/SyncStatusPill";
 import { Kbd } from "../../ui/kit/Kbd";
 import { t } from "../../i18n";
@@ -81,7 +85,15 @@ export function TopBar({
           {t("topbar.help")}
         </a>
         <SyncStatusPill />
-        <NotificationBell />
+        <Suspense
+          fallback={
+            <span aria-hidden="true" className="inline-block p-2">
+              <span className="block h-4 w-4" />
+            </span>
+          }
+        >
+          <NotificationBell />
+        </Suspense>
         <AccountMenu />
       </div>
     </header>

@@ -1,7 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
-from typing import Annotated, Literal
+import base64
+import binascii
+import re
+from typing import Annotated, Any, Literal
+from urllib.parse import urlsplit
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
+
+from app.settings import get_settings
 
 # Grammaire des custom elements (tiret obligatoire) ; module chargé via
 # import() dans le shell : https uniquement (j08-008).
@@ -11,12 +17,77 @@ Label = Annotated[str, Field(min_length=1)]
 # AUD-109 : origine https seule (pas de chemin, pas de joker) injectée dans la CSP ;
 # SRI (sha256/384/512 en base64) vérifié par le navigateur avant exécution du module.
 Origin = Annotated[str, Field(max_length=253, pattern=r"^https://[a-z0-9.-]+(:[0-9]{1,5})?$")]
+_SRI_DIGEST_BYTES = {"sha256": 32, "sha384": 48, "sha512": 64}
+_SRI_PATTERN = r"^sha(256|384|512)-[A-Za-z0-9+/]+={0,2}$"
+
+
+def _check_sri_digest(value: str) -> str:
+    # Revue T13 : un SRI de longueur invalide est ignoré par le navigateur, qui charge alors le
+    # module sans vérification ; l'empreinte décodée doit avoir la taille de son algorithme.
+    algo, _, digest = value.partition("-")
+    if len(digest) % 4:
+        # Revue T14 m6 : la valeur est transmise telle quelle au navigateur ; on refuse plutôt
+        # que de normaliser une forme dont l'acceptation par tous les navigateurs n'est pas prouvée.
+        raise ValueError("integrity digest must be padded base64 ('=' padding expected)")
+    try:
+        raw = base64.b64decode(digest, validate=True)
+    except binascii.Error as exc:
+        raise ValueError("integrity digest is not valid base64") from exc
+    if len(raw) != _SRI_DIGEST_BYTES[algo]:
+        raise ValueError(f"integrity digest must be {_SRI_DIGEST_BYTES[algo]} bytes for {algo}")
+    return value
+
+
+def is_valid_integrity(value: str | None) -> bool:
+    """Revue T14 m5 : une valeur héritée (enregistrée avant la vérification de longueur) peut être
+    invalide ; le navigateur l'ignore et charge le module sans vérification."""
+    if not value or not re.fullmatch(_SRI_PATTERN, value):
+        return False
+    try:
+        _check_sri_digest(value)
+    except ValueError:
+        return False
+    return True
+
+
 Integrity = Annotated[
-    str, Field(max_length=200, pattern=r"^sha(256|384|512)-[A-Za-z0-9+/]+={0,2}$")
+    str,
+    Field(max_length=200, pattern=_SRI_PATTERN),
+    AfterValidator(_check_sri_digest),
 ]
 # AUD-110 : version du contrat DOM du SDK (préversion, D5). Seule la v1 existe ; une
 # valeur supérieure est refusée tant que le shell ne sait pas la servir.
 SdkVersion = Literal[1]
+
+# D6 / SEC-09 : mode d'exécution du widget. `trusted` (même realm JS que le shell, jeton compris)
+# n'est accordé que si l'origine du module figure dans l'allowlist de l'OPÉRATEUR.
+Isolation = Literal["sandbox", "trusted"]
+
+
+def trusted_extension_origins() -> frozenset[str]:
+    # Liste déjà validée et normalisée au démarrage (Settings._https_origins).
+    raw = get_settings().core_extensions_trusted_origins
+    return frozenset(o for o in raw.split(",") if o)
+
+
+def module_origin(module_url: str) -> str:
+    parts = urlsplit(module_url)
+    return f"{parts.scheme}://{parts.netloc}".lower()
+
+
+def effective_isolation(ext: Any) -> Isolation:
+    """Confiance retirée par l'opérateur = sandbox immédiatement, sans réécriture en base."""
+    if ext.isolation == "trusted" and module_origin(ext.module_url) in trusted_extension_origins():
+        return "trusted"
+    return "sandbox"
+
+
+_DEFAULT_TYPES: dict[str, tuple[type, ...]] = {
+    "string": (str,),
+    "number": (int, float),
+    "boolean": (bool,),
+    "dataSource": (str,),
+}
 
 
 class ExtensionProp(BaseModel):
@@ -24,6 +95,27 @@ class ExtensionProp(BaseModel):
     type: Literal["string", "number", "boolean", "dataSource"]
     label: str
     default: object = None
+
+    @model_validator(mode="after")
+    def _default_matches_type(self) -> "ExtensionProp":
+        # Revue T10 m1 : un défaut mal typé pré-remplirait au builder une prop refusée en 422.
+        bad_bool = isinstance(self.default, bool) and self.type != "boolean"
+        if self.default is not None and (
+            bad_bool or not isinstance(self.default, _DEFAULT_TYPES[self.type])
+        ):
+            raise ValueError(f"default of prop '{self.name}' must be of type {self.type}")
+        return self
+
+
+def _unique_prop_names(props: list[ExtensionProp] | None) -> list[ExtensionProp] | None:
+    # Revue T10 m2 : deux descripteurs de même nom, le dernier imposerait son type en silence.
+    names = [p.name for p in props or []]
+    if dups := sorted({n for n in names if names.count(n) > 1}):
+        raise ValueError(f"duplicate prop names: {', '.join(dups)}")
+    return props
+
+
+PropList = Annotated[list[ExtensionProp], AfterValidator(_unique_prop_names)]
 
 
 class ExtensionPermissions(BaseModel):
@@ -40,22 +132,25 @@ class ExtensionCreate(BaseModel):
     tag: Tag
     label: Label
     moduleUrl: ModuleUrl
-    props: list[ExtensionProp] = []
+    props: PropList = []
     events: list[str] | None = None
     actions: list[str] | None = None
     defaultSize: ExtensionSize
     permissions: ExtensionPermissions = ExtensionPermissions()
     sdkVersion: SdkVersion = 1
-    integrity: Integrity | None = None
+    # SEC-09 (v0.4) : SRI obligatoire tant que les widgets tiers ne sont pas isolés
+    # (sandbox iframe, v0.6).
+    integrity: Integrity
     connectHosts: list[Origin] = Field(default_factory=list, max_length=20)
     imgHosts: list[Origin] = Field(default_factory=list, max_length=20)
+    isolation: Isolation = "sandbox"
 
 
 class ExtensionPatch(BaseModel):
     tag: Tag | None = None
     label: Label | None = None
     moduleUrl: ModuleUrl | None = None
-    props: list[ExtensionProp] | None = None
+    props: PropList | None = None
     events: list[str] | None = None
     actions: list[str] | None = None
     defaultSize: ExtensionSize | None = None
@@ -64,4 +159,13 @@ class ExtensionPatch(BaseModel):
     integrity: Integrity | None = None
     connectHosts: list[Origin] | None = Field(default=None, max_length=20)
     imgHosts: list[Origin] | None = Field(default=None, max_length=20)
+    isolation: Isolation | None = None
     enabled: bool | None = None
+
+    @field_validator("integrity", mode="before")
+    @classmethod
+    def _integrity_cannot_be_cleared(cls, value: object) -> object:
+        # SEC-09 : `null` explicite retirerait le SRI d'une extension enregistrée.
+        if value is None:
+            raise ValueError("integrity cannot be removed (SEC-09)")
+        return value

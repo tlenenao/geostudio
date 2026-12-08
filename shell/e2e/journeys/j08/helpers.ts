@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { CORE_URL, SHELL_URL } from "../_fixtures/env";
+import { CORE_URL, SHELL_URL, E2E_CLIENT_ID } from "../_fixtures/env";
 import { psql } from "../j02/helpers";
 import type { Api } from "../j03/api";
 
@@ -13,7 +13,7 @@ export { spaGoto } from "../j06/helpers";
 export type { Api };
 
 const KC = process.env.KC_URL ?? "http://localhost:8180";
-export const PASSWORD = "Demo1234!";
+export const PASSWORD = "Demo1234!Audit"; // politique du realm : 12 caractères min.
 
 function kcAdminPassword(): string {
   if (process.env.KC_PASSWORD) return process.env.KC_PASSWORD;
@@ -58,7 +58,7 @@ export async function tokenFor(username: string): Promise<string> {
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       grant_type: "password",
-      client_id: "geostudio-shell",
+      client_id: E2E_CLIENT_ID,
       username,
       password: PASSWORD,
     }),

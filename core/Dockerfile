@@ -47,7 +47,10 @@ COPY pyproject.toml uv.lock ./
 # premier import manquant) — une seule source de vérité désormais.
 # P01.02 : versions figées par uv.lock (la CI teste ce même lockfile) — sans lui
 # l'image résolvait la dernière version de chaque dépendance (j03-018).
-RUN uv export --frozen --no-dev --no-hashes --no-emit-project -o /tmp/requirements.txt \
+# CORE-07 : pilotes des op expérimentales hors image par défaut. Image « connecteurs » :
+# docker build --build-arg CORE_EXTRAS=connectors core/
+ARG CORE_EXTRAS=""
+RUN uv export --frozen --no-dev --no-hashes --no-emit-project ${CORE_EXTRAS:+--extra $CORE_EXTRAS} -o /tmp/requirements.txt \
   && uv pip install --system --no-cache -r /tmp/requirements.txt
 
 # Pré-installe les extensions DuckDB httpfs/spatial (SP-11b, module
@@ -71,7 +74,8 @@ COPY alembic.ini ./alembic.ini
 # *_cli.py, qui n'ont rien à faire dans une image de production.
 COPY scripts/__init__.py scripts/ensure_procrastinate_schema.py scripts/healthcheck_worker_stalled.py \
      scripts/healthcheck_cdc.py scripts/rotate_secrets_master_key.py scripts/seed_demo.py \
-     scripts/backfill_item_bbox.py ./scripts/
+     scripts/backfill_item_bbox.py scripts/db_roles.py scripts/run_worker.py \
+     scripts/healthcheck_worker_alive.py scripts/refresh_csp_dynamic_conf.py ./scripts/
 
 # /scratch (revue finale SP-26, C1) : cette même image sert aussi le service
 # `worker` de docker-compose.yml, qui monte le volume nommé `etl-scratch` sur

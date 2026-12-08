@@ -34,6 +34,7 @@ from app.configs.extension_permissions import (
     ExtensionPermissionError,
     validate_extension_permissions,
 )
+from app.configs.map_widgets import map_item_ids, validate_map_references
 from app.configs.pipeline_validation import validate_pipeline_payload as _validate_pipeline_payload
 from app.configs.report_validation import validate_report_payload as _validate_report_payload
 from app.configs.repository import ConfigRead
@@ -109,7 +110,9 @@ def _require_capabilities_for_save(config: BuilderConfig) -> None:
         raise http_exception_to_value_error(exc) from exc
 
 
-def _validate_payload_by_kind(session, config: BuilderConfig, *, user: User) -> None:
+def _validate_payload_by_kind(
+    session, config: BuilderConfig, *, user: User, previous_maps: set[str]
+) -> None:
     """REV-174 : mirrors the 7 per-kind payload validators that
     update_config_by_item runs before writing, in the same order, imported
     from the same modules as app.configs.routes — save_app_config used to
@@ -119,6 +122,9 @@ def _validate_payload_by_kind(session, config: BuilderConfig, *, user: User) -> 
     try:
         validate_document(config)
         validate_widget_types(session, config, tenant_id=user.tenant_id)
+        validate_map_references(
+            session, config, user_id=user.id, tenant_id=user.tenant_id, previous=previous_maps
+        )
         _validate_dataset_payload(session, config, user=user)
         _validate_bookmark_payload(session, config, user=user)
         _validate_pipeline_payload(session, config, user=user)
@@ -179,7 +185,9 @@ def register(server: FastMCP, session_factory) -> None:
         """Save (and version) the app/dashboard config for an item — mirrors
         PUT /configs/by-item/{id}. `expectedVersion` is REQUIRED (the `version`
         read with get_app_config): the write is refused when someone else saved
-        in between (same guard as the REST If-Match header, REV-383)."""
+        in between (same guard as the REST If-Match header, REV-383). Validate the
+        document against the resource `schema://config/{kind}` first and set
+        `schemaVersion` to the value that schema publishes."""
         if is_read_only_mode():
             raise ValueError("Mode démo : lecture seule, écritures désactivées.")
         access_token = get_access_token()
@@ -193,7 +201,9 @@ def register(server: FastMCP, session_factory) -> None:
             _require_config_privilege(session, config, user=user)
             _require_capabilities_for_save(config)
             _validate_extension_scope(session, config, tenant_id=user.tenant_id)
-            _validate_payload_by_kind(session, config, user=user)
+            _validate_payload_by_kind(
+                session, config, user=user, previous_maps=set(map_item_ids(existing.config))
+            )
             try:
                 result = configs_repo.update_config(
                     session,
@@ -235,7 +245,9 @@ def register(server: FastMCP, session_factory) -> None:
         its privilege guard (apps.manage, app.roles.kind_registry::
         privilege_for_kind). The item's owner is always the
         authenticated caller; there is no owner parameter to accept from
-        the agent. Pass exactly one of `config` (full document) or
+        the agent. `config` must validate against the resource
+        `schema://config/{kind}` (set `schemaVersion` to the value of that
+        schema). Pass exactly one of `config` (full document) or
         `template` (id of a builder gallery template of the same kind, e.g.
         "tableau-de-bord-territorial" for a dashboard, "suivi-de-chantier" or
         "atlas-par-entite" for an app — the same document the builder creates

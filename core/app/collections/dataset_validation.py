@@ -5,12 +5,13 @@ its side effect by app.main, which is the only layer allowed to know about
 both app.collections and app.configs.
 """
 
-from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.collections import repository as collections_repo
 from app.configs.dataset_validation import register_dataset_validator
 from app.configs.schemas import BuilderConfig
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.sharing.authorization import can
 from app.users.models import User
 
@@ -24,7 +25,7 @@ def _validate_dataset_payload(session: Session, config: BuilderConfig, user: Use
         collection_id=payload.collectionId,
     )
     if collection is None:
-        raise HTTPException(status_code=422, detail="collection not found")
+        raise ApiError(422, ErrorCode.COLLECTION_NOT_FOUND, "collection not found")
     readable = can(
         session,
         user_id=user.id,
@@ -35,7 +36,7 @@ def _validate_dataset_payload(session: Session, config: BuilderConfig, user: Use
     )
     if not readable:
         # Same message as the not-found branch: don't leak collection existence.
-        raise HTTPException(status_code=422, detail="collection not found")
+        raise ApiError(422, ErrorCode.COLLECTION_NOT_FOUND, "collection not found")
 
 
 register_dataset_validator("collection", _validate_dataset_payload)

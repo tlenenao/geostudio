@@ -1,0 +1,94 @@
+{
+  "alert": null,
+  "bookmark": null,
+  "dataSources": [
+    {
+      "datasetId": null,
+      "id": "tpl-incident-ds",
+      "layer": "incidents",
+      "query": {},
+      "refreshSeconds": null,
+      "service": "core",
+      "type": "features"
+    }
+  ],
+  "dataset": null,
+  "interactions": "auto",
+  "itemId": null,
+  "kind": "app",
+  "layout": {
+    "breakpoints": {},
+    "items": [
+      {
+        "h": 6,
+        "id": "tpl-incident-form",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "dataSourceId": "tpl-incident-ds",
+          "fields": [],
+          "geometryType": null,
+          "submitLabel": "Déclarer l'incident"
+        },
+        "visibleWhen": null,
+        "w": 4,
+        "widget": "form",
+        "x": 0,
+        "y": 0
+      },
+      {
+        "h": 4,
+        "id": "tpl-incident-map",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "dataSourceId": "tpl-incident-ds"
+        },
+        "visibleWhen": null,
+        "w": 8,
+        "widget": "map",
+        "x": 4,
+        "y": 0
+      },
+      {
+        "h": 2,
+        "id": "tpl-incident-table",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "columns": [],
+          "dataSourceId": "tpl-incident-ds",
+          "pageSize": 10
+        },
+        "visibleWhen": null,
+        "w": 8,
+        "widget": "table",
+        "x": 4,
+        "y": 4
+      }
+    ],
+    "type": "grid"
+  },
+  "map": null,
+  "messages": [
+    {
+      "action": "loadRecord",
+      "event": "itemSelected",
+      "from": "tpl-incident-table",
+      "id": "tpl-incident-msg",
+      "payload": null,
+      "to": "tpl-incident-form",
+      "when": null
+    }
+  ],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": null,
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}

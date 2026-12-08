@@ -7,7 +7,8 @@ L'instance procrastinate.App vit dans app.jobs (SP-7 Task 1) — partagée avec
 les tâches d'embedding d'app.items/app.collections."""
 
 import logging
-import os
+import tempfile
+from pathlib import Path
 
 from app.auth.dependency import is_read_only_mode
 from app.db import request_scoped_session
@@ -17,7 +18,7 @@ from app.ingestion.models import IngestionJob
 from app.ingestion.parsers import IngestionParseError
 from app.ingestion.storage import (
     ObjectTooLarge,
-    download_object,
+    download_object_to_file,
     make_s3_client,
     max_upload_bytes,
 )
@@ -25,6 +26,7 @@ from app.job_errors import INTERNAL_ERROR_MESSAGE, public_error
 from app.jobs import app
 from app.jobs.common import notify_best_effort, session_factory
 from app.quotas.service import QuotaExceededError
+from app.settings import get_settings
 from app.users.models import User
 
 logger = logging.getLogger(__name__)
@@ -62,14 +64,14 @@ def _notify(
 
 def _make_s3_client_from_env():
     return make_s3_client(
-        endpoint_url=os.environ["S3_ENDPOINT_URL"],
-        access_key=os.environ["S3_ACCESS_KEY"],
-        secret_key=os.environ["S3_SECRET_KEY"],
+        endpoint_url=get_settings().required("s3_endpoint_url"),
+        access_key=get_settings().required("s3_access_key"),
+        secret_key=get_settings().required("s3_secret_key"),
     )
 
 
 def _uploads_bucket() -> str:
-    return os.environ.get("S3_UPLOADS_BUCKET", "geostudio-uploads")
+    return get_settings().s3_uploads_bucket
 
 
 def _delete_source(s3, key: str) -> None:
@@ -89,6 +91,9 @@ def run_ingestion_task(job_id: str, tenant_id: str) -> None:
     # (ce que la valeur None encode alors : « destinataire inconnu »).
     created_by: str | None = None
     collection_title: str | None = None
+    # DATA-17 : source copiée en flux sur le disque du worker, jamais en mémoire ; dossier
+    # supprimé dans le `finally` quoi qu'il arrive (succès, annulation, erreur).
+    workdir: tempfile.TemporaryDirectory[str] | None = None
 
     try:
         with request_scoped_session(factory) as session:
@@ -124,8 +129,13 @@ def run_ingestion_task(job_id: str, tenant_id: str) -> None:
             )
 
         s3 = _make_s3_client_from_env()
-        content = download_object(
-            s3, bucket=_uploads_bucket(), key=source_key, max_bytes=max_upload_bytes()
+        workdir = tempfile.TemporaryDirectory(prefix="ingest-")
+        content = download_object_to_file(
+            s3,
+            bucket=_uploads_bucket(),
+            key=source_key,
+            dest=Path(workdir.name) / "source",  # nom fixe : le format vient de `filename`
+            max_bytes=max_upload_bytes(),
         )
         with request_scoped_session(factory) as session:
             # D6 : annulation demandée pendant le téléchargement — dernier point
@@ -142,7 +152,7 @@ def run_ingestion_task(job_id: str, tenant_id: str) -> None:
         if target_collection_id is not None:  # ARC-13 : ajout + rapport de rejet
             with request_scoped_session(factory) as session:
                 author = session.get(User, created_by)
-                if author is None:
+                if author is None or not author.is_active:  # SEC-05
                     raise IngestionParseError("auteur de l'import introuvable")
                 report = run_append(
                     session,
@@ -244,6 +254,9 @@ def run_ingestion_task(job_id: str, tenant_id: str) -> None:
             )
         else:
             logger.info("ingestion job %s : notification ignorée (destinataire inconnu)", job_id)
+    finally:
+        if workdir is not None:
+            workdir.cleanup()
 
 
 @app.periodic(cron="*/15 * * * *")

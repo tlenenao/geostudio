@@ -30,8 +30,8 @@ from app.users.repository import get_or_create_user, set_user_role
 
 
 @pytest.fixture()
-def env():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def env(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -531,3 +531,15 @@ def test_editor_share_without_domain_privilege_cannot_delete_a_map(env):
     _as(app, creator)
     resp_owner = client.delete(f"/v1/items/{item_id}")
     assert resp_owner.status_code == 204, resp_owner.text
+
+
+def test_alert_template_with_format_spec_is_422_even_for_a_reader(env):
+    # REV-444 : le corps est validé avant la garde de privilège ; un Lecteur
+    # ne doit pas pouvoir y déclencher une allocation par `{value:>300000000}`.
+    app, client, _creator, reader = env
+    _as(app, reader)
+    body = _body("alert")
+    body["alert"]["messageTemplate"] = "{value:>300000000}"
+    r = client.post("/v1/configs", json={"title": "x", "config": body})
+    assert r.status_code == 422, r.text
+    assert r.json()["code"] == "validation_failed"

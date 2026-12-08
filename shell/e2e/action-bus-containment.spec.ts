@@ -6,6 +6,8 @@ const GAUGE_MANIFEST = {
   tag: "gauge-extension-widget",
   label: "Jauge (extension)",
   moduleUrl: "/fixtures/gauge-extension-widget.js",
+  // mode in-DOM (origine de confiance) : contrat v1 testé dans le DOM du shell
+  isolation: "trusted",
   props: [{ name: "initial", type: "number", label: "Valeur initiale", default: 0 }],
   events: ["changed"],
   actions: ["reset"],
@@ -18,6 +20,8 @@ const THROWING_MANIFEST = {
   tag: "throwing-extension-widget",
   label: "Widget qui plante",
   moduleUrl: "/fixtures/throwing-extension-widget.js",
+  // mode in-DOM (origine de confiance) : contrat v1 testé dans le DOM du shell
+  isolation: "trusted",
   props: [],
   events: [],
   actions: ["boom"],
@@ -29,7 +33,7 @@ test("une extension dont l'action lève une exception ne bloque pas le message c
   page,
 }) => {
   await mockCore(page);
-  await page.route("**/extensions*", async (route) => {
+  await page.route("https://core.test/**/extensions*", async (route) => {
     await route.fulfill({ json: { extensions: [GAUGE_MANIFEST, THROWING_MANIFEST] } });
   });
   await page.goto("/");

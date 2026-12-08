@@ -115,3 +115,11 @@ export function breakpointForWidth(width: number): Breakpoint {
   if (width >= 640) return "md";
   return "sm";
 }
+
+// UX-15 : largeur du cadre d'aperçu du canevas par palier (iPhone 14 ≈ 390 px, iPad Air ≈ 820 px).
+export const DEVICE_FRAME_WIDTH: Record<Breakpoint, number | null> = { sm: 390, md: 820, lg: null };
+
+export function deviceFrameStyle(bp: Breakpoint): CSSProperties {
+  const width = DEVICE_FRAME_WIDTH[bp];
+  return width === null ? {} : { maxWidth: width, marginInline: "auto" };
+}

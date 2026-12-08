@@ -21,7 +21,7 @@ from app.analytics.aggregate import (
     _run_binned_histogram,
     _valid_column_names,
 )
-from app.analytics.duckdb_conn import StatementTimeout, statement_timeout
+from app.analytics.duckdb_conn import StatementTimeout, retry_on_vanished_file, statement_timeout
 from app.collections.introspection import TableInfo
 from app.sql_ident import quote_ident_duckdb as _qi
 
@@ -86,6 +86,8 @@ class CollectionProfileResponse(BaseModel):
     geometry: GeometryProfile | None = None
     asOf: str | None = None
     pending: bool = False
+    # REV-280f / DATA-03 : retard slot-global, exploitants seulement.
+    lagBytes: int | None = None
 
 
 _ISO = "'%Y-%m-%dT%H:%M:%SZ'"
@@ -124,7 +126,9 @@ def run_collection_profile(
 ) -> dict[str, Any]:
     try:
         with statement_timeout(conn):
-            return _profile(conn, base_uri, tenant_id, collection_id, table_info, masked_fields)
+            # DATA-10 : relecture unique si un fichier listé a disparu.
+            args = (conn, base_uri, tenant_id, collection_id, table_info, masked_fields)
+            return retry_on_vanished_file(lambda: _profile(*args))
     except StatementTimeout as exc:
         raise UnknownAggregateField("query", str(exc)) from exc
 

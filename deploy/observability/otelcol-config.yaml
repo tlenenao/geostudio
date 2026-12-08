@@ -15,23 +15,27 @@ receivers:
           scrape_interval: 1s
           static_configs:
             - targets: ["127.0.0.1:8888"]
-  # Ajouté par SP-10b : scrape de Martin (/_/metrics, disponible depuis
-  # v0.18.0 — cf. Task 1 Step 2) et de postgres-exporter. Nommé
-  # `prometheus/geostudio` (pas un `prometheus:` nu) pour rester cohérent
-  # avec la convention type/instance déjà utilisée par `prometheus/collector`
-  # ci-dessus — les deux sont des instances distinctes du même receiver type.
+  # Ajouté par SP-10b : scrape de postgres-exporter. Nommé `prometheus/geostudio`
+  # (convention type/instance, comme `prometheus/collector` ci-dessus).
   prometheus/geostudio:
     config:
       scrape_configs:
-        - job_name: martin
-          scrape_interval: 15s
-          metrics_path: /_/metrics
-          static_configs:
-            - targets: ["martin:3000"]
         - job_name: postgres
           scrape_interval: 15s
           static_configs:
             - targets: ["postgres-exporter:9187"]
+  # OPS-11 : disponibilité vue du réseau interne. core/worker poussent en OTLP (pas de `up`
+  # Prometheus) : une cible injoignable donne httpcheck.status{http.status_class=2xx} = 0.
+  # Vérifié dans otel-lgtm 0.42.0 (otelcol-contrib 0.166) : `httpcheck` est accepté (alias de `http_check`).
+  httpcheck/geostudio:
+    collection_interval: 30s
+    targets:
+      - endpoint: http://core:8200/health
+        method: GET
+      - endpoint: http://shell:8300/
+        method: GET
+      - endpoint: http://minio:9000/minio/health/live
+        method: GET
 
 extensions:
   health_check:
@@ -75,7 +79,7 @@ service:
     metrics:
       # prometheus/geostudio ajouté par SP-10b, à côté de otlp et
       # prometheus/collector déjà présents par défaut.
-      receivers: [otlp, prometheus/collector, prometheus/geostudio]
+      receivers: [otlp, prometheus/collector, prometheus/geostudio, httpcheck/geostudio]
       processors: [batch]
       exporters: [otlp_http/metrics]
     logs:

@@ -50,6 +50,8 @@ export const widgets = {
   // AppRuntimePage
   "appRuntime.accessDenied": "Accès refusé.",
   "appRuntime.notFound": "Application introuvable.",
+  "appRuntime.back": "Retour",
+  "appRuntime.ask": "Poser une question",
   "appRuntime.saveView": "Enregistrer la vue",
   "appRuntime.viewNameLabel": "Nom de la vue",
 
@@ -153,8 +155,11 @@ export const widgets = {
   "widgetData.previous": "Précédent",
   "widgetData.truncated": "Lignes affichées : {count} sur {total}",
   "widgetData.sampled": "Échantillon : {count} sur {total}",
+  "widgetData.sampledUnknownTotal": "Échantillon : {count} lignes chargées (total inconnu)",
   "widgetData.next": "Suivant",
   "widgetData.pageOf": "Page {page} / {totalPages}",
+  "widgetData.serverTotal": "{count} lignes au total",
+  "widgetData.serverTotalLowerBound": "Au moins {count} lignes",
   // Valeur initiale d'une colonne calculée nouvellement ajoutée — littéral de
   // code source (pas du contenu d'app déjà enregistré), détecté par le
   // vérificateur de couverture i18n : migré pour cette seule raison, la
@@ -179,6 +184,11 @@ export const widgets = {
   "widgetDateRangeFilter.labelAria": "Libellé de la plage de dates",
   "widgetDateRangeFilter.startDate": "Date de début",
   "widgetDateRangeFilter.endDate": "Date de fin",
+  "widgetDateRangeFilter.presetsAria": "Plages prédéfinies",
+  "widgetDateRangeFilter.presetLast7": "7 derniers jours",
+  "widgetDateRangeFilter.presetLast30": "30 derniers jours",
+  "widgetDateRangeFilter.presetMonthToDate": "Mois en cours",
+  "widgetDateRangeFilter.presetYearToDate": "Année en cours",
   // Idem : valeur initiale du libellé (defaultProps/configSchema.default),
   // détectée par le vérificateur — reste un défaut renommable, pas figé.
   "widgetDateRangeFilter.periodDefault": "Période",
@@ -413,6 +423,13 @@ export const widgets = {
   "widgetMap.dataSourceConfig": "Source de données",
   "widgetMap.layerTitle": "Données",
   "widgetMap.loadingFallback": "Carte…",
+  "widgetMap.mapItemLabel": "Carte",
+  "widgetMap.noMapItem": "Aucune (vue par défaut)",
+  "widgetMap.editMapItem": "Modifier la carte",
+  "widgetMap.convertInline": "Convertir ces réglages en carte",
+  "widgetMap.createMapItem": "Nouvelle carte",
+  "widgetMap.newMapTitle": "Carte de l'app",
+  "widgetMap.mapItemError": "Carte introuvable ou non partagée.",
   "widgetMap.sampleFieldUnavailable": "sampleDataSourceField indisponible",
   "widgetMap.additionalLayersHeading": "Couches additionnelles",
   "widgetMap.defaultCenterLngAria": "Longitude par défaut",
@@ -752,8 +769,10 @@ export const widgets = {
   "widgetHost.crashedFallback": "Erreur du widget",
   "widgetHost.lakePending":
     "Réplication en cours : les agrégats de cette collection ne sont pas encore à jour.",
+  "widgetHost.refreshing": "Mise à jour…",
   "widgetHost.lakeStale": "Agrégats à jour au {date} (réplication en retard).",
   "widgetHost.unknownWidget": "Widget inconnu : {widget}",
+  "extensionSandbox.unavailable": "Extension indisponible",
   "chartCompare.offsetLabel": "{unit} {n}",
   "chartCompare.unitHour": "Heure",
   "chartCompare.unitDay": "Jour",

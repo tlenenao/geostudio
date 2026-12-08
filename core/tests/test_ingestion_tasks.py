@@ -29,10 +29,12 @@ class _FakeS3Client:
     def get_object(self, Bucket, Key):  # noqa: N803 - signature boto3
         class _Body:
             def __init__(self, data: bytes):
-                self._data = data
+                self._data, self._pos = data, 0
 
-            def read(self) -> bytes:
-                return self._data
+            def read(self, n: int = -1) -> bytes:  # lu par blocs (DATA-17)
+                end = len(self._data) if n < 0 else self._pos + n
+                chunk, self._pos = self._data[self._pos : end], min(end, len(self._data))
+                return chunk
 
         return {"Body": _Body(self._objects[Key])}
 
@@ -343,11 +345,14 @@ def test_redelivery_on_a_done_job_executes_nothing(env, monkeypatch):
         assert ingestion_repo.get_job(s, tenant_id=tenant.id, job_id=job_id).status == "done"
 
 
-def test_cancel_requested_during_download_stops_before_the_import(env, monkeypatch):
+def test_cancel_requested_during_download_stops_before_the_import(env, monkeypatch, tmp_path):
     """D6 : l'annulation demandée pendant le téléchargement évite l'import (aucune
     collection créée), le job finit `cancelled`, la source est supprimée, aucune
-    notification d'échec."""
+    notification d'échec ; la copie locale disparaît aussi (suivi revue t3)."""
+    import tempfile
+
     app, Session, tenant, user = env
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     touched, deleted = [], []
 
     class _S3(_FakeS3Client):
@@ -377,6 +382,7 @@ def test_cancel_requested_during_download_stops_before_the_import(env, monkeypat
     ingestion_tasks.run_ingestion_task(job_id=job_id, tenant_id=tenant.id)
 
     assert touched == [] and deleted == ["k-c"]
+    assert list(tmp_path.glob("ingest-*")) == []
     with Session() as s:
         assert ingestion_repo.get_job(s, tenant_id=tenant.id, job_id=job_id).status == "cancelled"
         assert s.scalars(select(Notification)).all() == []
@@ -427,3 +433,134 @@ def test_append_job_reports_rejected_rows(env, monkeypatch):
         fetched = ingestion_repo.get_job(s, tenant_id=tenant.id, job_id=job_id)
         assert fetched.status == "done" and fetched.collection_id == cid
         assert fetched.report["inserted"] == 1 and fetched.report["rejectedCount"] == 1
+
+
+def test_append_job_of_a_disabled_author_is_refused(env, monkeypatch):
+    """SEC-05 (revue finale sec, I3) : un ajout déjà en file n'écrit plus rien une fois
+    son auteur désactivé. Même run : auteur actif (contrôle positif) et auteur désactivé."""
+    from datetime import UTC, datetime
+
+    from app.ingestion.importer import run_import
+
+    app, Session, tenant, user = env
+    with Session() as s:
+        res = run_import(
+            s, tenant_id=tenant.id, created_by=user.id, filename="seed.csv",
+            content=b"nom,lat,lon\nPont,48.8,2.3\n", collection_title="Ponts",
+            lat_field=None, lon_field=None,
+        )  # fmt: skip
+        bob = get_or_create_user(
+            s, tenant_id=tenant.id, oidc_sub="b", username="bob", email=None,
+            first_name="", last_name="",
+        )  # fmt: skip
+        bob.disabled_at = datetime.now(UTC).replace(tzinfo=None)
+        bob.disabled_source = "admin"
+        jobs = {
+            author.id: ingestion_repo.create_job(
+                s, tenant_id=tenant.id, created_by=author.id, source_key="k",
+                filename="more.csv", collection_title="Ponts", lat_field=None,
+                lon_field=None, target_collection_id=res.collection_id,
+            ).id
+            for author in (user, bob)
+        }  # fmt: skip
+        s.commit()
+    appended: list[str] = []
+
+    def _append(session, *, user, **kw):
+        appended.append(user.id)
+        return {"inserted": 0, "rejectedCount": 0}
+
+    monkeypatch.setattr(ingestion_tasks, "run_append", _append)
+    monkeypatch.setattr(
+        ingestion_tasks, "_make_s3_client_from_env", lambda: _FakeS3Client({"k": b"nom\nA\n"})
+    )
+    for job_id in jobs.values():
+        ingestion_tasks.run_ingestion_task.defer(job_id=job_id, tenant_id=tenant.id)
+    app.run_worker(wait=False, queues=["ingestion"])
+    with Session() as s:
+        status = {a: ingestion_repo.get_job(s, tenant_id=tenant.id, job_id=j).status
+                  for a, j in jobs.items()}  # fmt: skip
+    assert status == {user.id: "done", bob.id: "error"}
+    assert appended == [user.id]
+
+
+@pytest.mark.parametrize(
+    ("content", "status"),
+    [
+        (
+            b'{"type":"FeatureCollection","features":[{"type":"Feature","properties":{},'
+            b'"geometry":{"type":"Point","coordinates":[1.0,45.0]}}]}',
+            "done",
+        ),
+        (b"not json", "error"),
+    ],
+)
+def test_source_is_read_from_disk_and_removed_afterwards(
+    env, monkeypatch, tmp_path, content, status
+):
+    """DATA-17 : le parseur reçoit un chemin (pas des octets) ; le dossier temporaire
+    disparaît après le succès comme après l'échec."""
+    import tempfile
+
+    from app.ingestion import importer
+
+    app, Session, tenant, user = env
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    seen = []
+    real_open_rows = importer._open_rows
+
+    def spy(filename, content, **kw):
+        seen.append(type(content).__name__)
+        return real_open_rows(filename, content, **kw)
+
+    monkeypatch.setattr(importer, "_open_rows", spy)
+    monkeypatch.setattr(
+        ingestion_tasks, "_make_s3_client_from_env", lambda: _FakeS3Client({"k-d": content})
+    )
+    with Session() as s:
+        job = ingestion_repo.create_job(
+            s, tenant_id=tenant.id, created_by=user.id, source_key="k-d", filename="x.geojson",
+            collection_title="D", lat_field=None, lon_field=None,
+        )  # fmt: skip
+        s.commit()
+        job_id = job.id
+
+    ingestion_tasks.run_ingestion_task(job_id=job_id, tenant_id=tenant.id)
+
+    assert seen == ["PosixPath"]
+    assert list(tmp_path.glob("ingest-*")) == []
+    with Session() as s:
+        assert ingestion_repo.get_job(s, tenant_id=tenant.id, job_id=job_id).status == status
+
+
+def test_object_growing_past_the_cap_during_the_copy_leaves_no_local_file(
+    env, monkeypatch, tmp_path
+):
+    """Suivi revue t3 : l'objet grossit entre HEAD et GET (ObjectTooLarge pendant la
+    copie) : job en erreur, copie partielle supprimée."""
+    import tempfile
+
+    app, Session, tenant, user = env
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setenv("CORE_UPLOAD_MAX_BYTES", "10")
+
+    class _S3(_FakeS3Client):
+        def head_object(self, Bucket, Key):  # noqa: N803
+            return {"ContentLength": 5}  # taille annoncée avant le remplacement de l'objet
+
+    monkeypatch.setattr(
+        ingestion_tasks, "_make_s3_client_from_env", lambda: _S3({"k-g": b"x" * 50})
+    )
+    with Session() as s:
+        job = ingestion_repo.create_job(
+            s, tenant_id=tenant.id, created_by=user.id, source_key="k-g", filename="x.geojson",
+            collection_title="G", lat_field=None, lon_field=None,
+        )  # fmt: skip
+        s.commit()
+        job_id = job.id
+
+    ingestion_tasks.run_ingestion_task(job_id=job_id, tenant_id=tenant.id)
+
+    assert list(tmp_path.glob("ingest-*")) == []
+    with Session() as s:
+        assert ingestion_repo.get_job(s, tenant_id=tenant.id, job_id=job_id).status == "error"

@@ -9,7 +9,6 @@ import { KitUnavailableError, loadKit } from "../offline/kitCache";
 import type { CollectKit } from "../api/types";
 import {
   applyDomains,
-  fieldInputCls,
   FieldInput,
   MultiChoiceInput,
   mediaAttrs,
@@ -28,6 +27,8 @@ import { OutboxLimitError } from "../offline/outbox";
 import { OutboxList } from "../offline/OutboxList";
 import { publicTransport } from "../offline/transport";
 import { useOutboxEngine, type OutboxApi } from "../offline/useOutbox";
+import { FileInput } from "../ui/kit/FileInput";
+import { Input } from "../ui/kit/Input";
 
 // Route publique hors `<ProtectedLayout>` : aucune session, la configuration est relue de
 // l'environnement comme pour EmbedPage.
@@ -284,10 +285,9 @@ function CollectForm({
             <label key={f.name} className="flex flex-col gap-1">
               {f.label}
               {f.required ? " *" : ""}
-              <input
+              <FileInput
                 id={id}
-                type="file"
-                className="text-sm"
+
                 {...mediaAttrs(f.kind)}
                 aria-required={f.required ? "true" : undefined}
                 aria-invalid={err ? "true" : undefined}
@@ -375,20 +375,20 @@ function CollectForm({
           <div className="flex gap-2">
             <label className="flex flex-1 flex-col gap-1">
               {t("widgetForm.longitude")}
-              <input
+              <Input
                 type="number"
                 step="any"
-                className={fieldInputCls}
+
                 value={lon}
                 onChange={(e) => setLon(e.target.value)}
               />
             </label>
             <label className="flex flex-1 flex-col gap-1">
               {t("widgetForm.latitude")}
-              <input
+              <Input
                 type="number"
                 step="any"
-                className={fieldInputCls}
+
                 value={lat}
                 onChange={(e) => setLat(e.target.value)}
               />
@@ -408,7 +408,7 @@ function CollectForm({
       )}
       {/* Piège à robots : hors écran, hors tabulation, jamais annoncé. */}
       <div aria-hidden="true" style={{ position: "absolute", left: "-10000px" }}>
-        <input
+        <Input
           type="text"
           name="website"
           tabIndex={-1}

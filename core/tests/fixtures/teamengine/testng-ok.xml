@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testng-results skipped="1" failed="0" total="3" passed="2">
+  <suite name="ogcapi-features-1.0">
+    <test name="Core">
+      <class name="org.opengis.cite.ogcapifeatures10.conformance.SuitePreconditions">
+        <test-method status="PASS" is-config="true" name="verifyTestSubject"/>
+      </class>
+      <class name="org.opengis.cite.ogcapifeatures10.conformance.core.landingpage.LandingPage">
+        <test-method status="PASS" name="validateLandingPageIsAvailable"/>
+        <test-method status="PASS" name="validateLandingPageLinks"/>
+        <test-method status="SKIP" name="validateOptionalThing"/>
+      </class>
+    </test>
+  </suite>
+</testng-results>

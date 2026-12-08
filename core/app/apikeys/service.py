@@ -9,13 +9,14 @@ import hashlib
 import hmac
 import secrets
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.apikeys.models import ApiKey
 from app.audit.writer import write_audit
+from app.clock import naive_utcnow
 from app.users.models import User
 
 TOKEN_PREFIX = "gsk_"
@@ -24,10 +25,6 @@ _PREFIX_LEN = len(TOKEN_PREFIX) + 12
 MAX_LIFETIME_DAYS = 365
 # Trace d'usage au plus 1 fois/min/clé : borne l'écriture sur les lectures chaudes.
 USE_AUDIT_INTERVAL = timedelta(seconds=60)
-
-
-def _utcnow() -> datetime:
-    return datetime.now(UTC).replace(tzinfo=None)
 
 
 def is_api_key(token: str) -> bool:
@@ -63,7 +60,7 @@ def create_api_key(
         name=name,
         key_prefix=prefix,
         key_hash=_hash(token),
-        expires_at=_utcnow() + timedelta(days=expires_in_days),
+        expires_at=naive_utcnow() + timedelta(days=expires_in_days),
         scopes=scopes,
         read_only=read_only,
     )
@@ -111,7 +108,7 @@ def revoke_api_key(
     if key is None:
         return None
     if key.revoked_at is None:
-        key.revoked_at = _utcnow()
+        key.revoked_at = naive_utcnow()
         session.flush()
         write_audit(
             session,
@@ -135,7 +132,7 @@ def revoke_all_for_user(session: Session, *, tenant_id: str, user_id: str) -> No
             ApiKey.created_by == user_id,
             ApiKey.revoked_at.is_(None),
         )
-        .values(revoked_at=_utcnow())
+        .values(revoked_at=naive_utcnow())
     )
 
 
@@ -151,11 +148,11 @@ def authenticate(session: Session, *, token: str, tenant_id: str) -> User | None
     expected = key.key_hash if key is not None else "0" * 64
     if not hmac.compare_digest(_hash(token), expected) or key is None:
         return None
-    now = _utcnow()
+    now = naive_utcnow()
     if key.tenant_id != tenant_id or key.revoked_at is not None or key.expires_at <= now:
         return None
     user = session.get(User, key.created_by)
-    if user is None or user.erased_at is not None:
+    if user is None or not user.is_active:  # AUD-094, SEC-05
         return None
     if key.last_used_at is None or now - key.last_used_at >= USE_AUDIT_INTERVAL:
         _record_use(

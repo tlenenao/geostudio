@@ -5,11 +5,11 @@ applicative (hors liste `layers` du contrat import-linter, comme
 d'allowlist (périmètres de confiance distincts) et sa classe d'exception."""
 
 import ipaddress
-import os
 import socket
 from urllib.parse import urlparse
 
 from app.net_pin import ValidatedIp
+from app.settings import get_settings
 
 IP = ipaddress.IPv4Address | ipaddress.IPv6Address
 
@@ -46,13 +46,18 @@ def is_internal(ip: IP) -> bool:
     )
 
 
-def allowlist(env: str, default: str = "") -> set[str]:
-    raw = os.environ.get(env, default)
+def allowlist(env: str) -> set[str]:
+    # Défaut = celui du champ de Settings ; vide gardé (app/settings.py `_KEEP_EMPTY`).
+    raw = getattr(get_settings(), env.lower())
     return {h.strip() for h in raw.split(",") if h.strip()}
 
 
 def check_url(
-    url: str, *, allowlist_env: str, default_allowlist: str = "", error: type[Exception]
+    url: str,
+    *,
+    allowlist_env: str,
+    error: type[Exception],
+    allow_internal_endpoints: frozenset[tuple[str, int]] = frozenset(),
 ) -> ValidatedIp:
     parsed = urlparse(url)
     if parsed.scheme.lower() not in {"http", "https"}:
@@ -70,10 +75,19 @@ def check_url(
         addresses = [ipaddress.ip_address(info[4][0]) for info in infos]
     if not addresses:
         raise error(f"hôte non résoluble : {host!r}")
+    port = parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
     for ip in addresses:
+        # D7b : le couple (hôte, port) nommé explicitement par l'opérateur (fournisseur LLM
+        # auto-hébergé) peut être privé ; jamais link-local (métadonnées cloud), multicast ni
+        # réservé — y compris quand l'adresse est une IPv4 portée par une IPv6 (::ffff:a.b.c.d).
+        probe = embedded_ipv4(ip) or ip
+        if (host, port) in allow_internal_endpoints and not (
+            probe.is_link_local or probe.is_multicast or probe.is_reserved or probe.is_unspecified
+        ):
+            continue
         if is_internal(ip):
             raise error(f"cible réseau interne bloquée : {host!r}")
-    allowed = allowlist(allowlist_env, default_allowlist)
+    allowed = allowlist(allowlist_env)
     if allowed and host not in allowed:
         raise error(f"hôte hors allowlist d'egress : {host!r}")
     return ValidatedIp(str(addresses[0]), [str(a) for a in addresses])  # REV-273d

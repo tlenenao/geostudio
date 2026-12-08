@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Chiffrement applicatif AES-256-GCM des secrets connecteurs (design
 SP-15e §2/§4 —
-docs/superpowers/specs/2026-08-06-sp15e-connector-secrets-store-design.md).
+docs/archive/v0/superpowers/specs/2026-08-06-sp15e-connector-secrets-store-design.md).
 La clé maître ne doit JAMAIS être loguée, incluse dans un message d'erreur,
 un span OTel ou une entrée audit_log."""
 
@@ -11,6 +11,8 @@ import os
 from typing import Any
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+from app.settings import get_settings
 
 _NONCE_SIZE_BYTES = 12
 _KEY_SIZE_BYTES = 32
@@ -35,7 +37,7 @@ def load_master_key() -> bytes:
     """Lit CORE_SECRETS_MASTER_KEY (32 octets encodés base64). Lève
     `KeyError` si absente, `RuntimeError` si mal formée — échec rapide,
     jamais un défaut silencieux (design §4)."""
-    raw = os.environ["CORE_SECRETS_MASTER_KEY"]
+    raw = get_settings().required("core_secrets_master_key")
     return decode_key_material(raw, source="CORE_SECRETS_MASTER_KEY")
 
 

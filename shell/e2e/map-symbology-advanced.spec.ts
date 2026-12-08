@@ -20,9 +20,9 @@ test("un contour, une opacité et une étiquette survivent à l'enregistrement e
   await mockCore(page);
   // La bibliothèque d'icônes du tenant est interrogée par l'éditeur dès son
   // montage : sans cette route, la requête part vers un hôte non routé.
-  await page.route("**/map-icons", (route) => route.fulfill({ json: [] }));
+  await page.route("https://core.test/**/map-icons", (route) => route.fulfill({ json: [] }));
   // Tuiles de la couche : même fixture que map-symbology.spec.ts.
-  await page.route("**/collections/communes/tiles/**", (route) =>
+  await page.route("https://core.test/**/collections/communes/tiles/**", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/vnd.mapbox-vector-tile",
@@ -53,8 +53,12 @@ test("un contour, une opacité et une étiquette survivent à l'enregistrement e
   await page.getByLabel("Épaisseur de contour (px)").fill("3");
   await page.getByLabel("Style de contour").selectOption("dashed");
 
-  // Opacité : un input[type=range], Playwright gère `.fill()` sur un range.
-  await page.getByLabel("Opacité").fill("60");
+  // Opacité : Slider Radix (pas 5) piloté au clavier : Home, PageUp (+50), deux flèches (+10).
+  await page.getByRole("slider", { name: "Opacité" }).focus();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("PageUp");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
 
   // Étiquette.
   await page.getByRole("button", { name: "Ajouter une étiquette" }).click();
@@ -71,6 +75,9 @@ test("un contour, une opacité et une étiquette survivent à l'enregistrement e
   // affichées d'emblée (pas de bouton "Ajouter…" à recliquer).
   await expect(page.getByLabel("Épaisseur de contour (px)")).toHaveValue("3");
   await expect(page.getByLabel("Style de contour")).toHaveValue("dashed");
-  await expect(page.getByLabel("Opacité")).toHaveValue("60");
+  await expect(page.getByRole("slider", { name: "Opacité" })).toHaveAttribute(
+    "aria-valuenow",
+    "60",
+  );
   await expect(page.getByLabel("Gabarit d'étiquette")).toHaveValue("${record.nom}");
 });

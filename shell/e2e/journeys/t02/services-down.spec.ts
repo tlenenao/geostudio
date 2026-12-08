@@ -5,7 +5,7 @@ import { apiFor } from "../j03/api";
 import { psql } from "../j02/helpers";
 import { docker, go, newSession, serviceHealth, withServiceStopped } from "./helpers";
 
-// Exception à la règle 6 (prompt t02) : docker stop/start des SEULS services `worker` et `martin`,
+// Exception à la règle 6 (prompt t02) : docker stop/start des SEUL service `worker`,
 // avec confirmation `healthy` avant de rendre la main (cf. withServiceStopped).
 
 test.describe.configure({ mode: "serial" });
@@ -27,9 +27,7 @@ async function putCsv(name: string, csv: string): Promise<string> {
 
 test.afterAll(() => {
   // Filet : jamais de service laissé arrêté en fin de fichier.
-  for (const svc of ["worker", "martin"] as const) {
-    if (serviceHealth(svc).startsWith("exited")) docker("start", `geostudio-${svc}-1`);
-  }
+  if (serviceHealth("worker").startsWith("exited")) docker("start", "geostudio-worker-1");
 });
 
 test.describe("t02 : worker arrêté", () => {
@@ -54,7 +52,7 @@ test.describe("t02 : worker arrêté", () => {
         create.body?.jobId ??
         psql(`SELECT id FROM ingestion_jobs WHERE source_key='${key}'`).trim();
       expect(jobId).toBeTruthy();
-      await go(s.page, "/", 2000);
+      await go(s.page, "/");
       const catalog = await creator.get("/v1/items");
       const health = await fetch(`${CORE_URL}/health`);
       await new Promise((r) => setTimeout(r, 12_000));
@@ -98,42 +96,5 @@ test.describe("t02 : worker arrêté", () => {
     expect(before.status).toBe("ok");
     expect(res.health.status).toBe("ok"); // liveness inchangée
     expect(res.health.jobsBacklog).toHaveProperty("todo"); // la file est observable (âge par file)
-  });
-});
-
-test.describe("t02 : martin arrêté", () => {
-  test("les tuiles vectorielles du cœur et le catalogue ne dépendent pas de martin", async ({
-    browser,
-  }) => {
-    test.setTimeout(240_000);
-    const creator = await apiFor("creator");
-    const cols = await creator.get("/v1/collections");
-    const id = cols.body.collections[0].id as string;
-    const s = await newSession(browser, "creator");
-    const res = await withServiceStopped("martin", async () => {
-      await go(s.page, "/", 2500);
-      const tile = await fetch(`${CORE_URL}/v1/collections/${id}/tiles/0/0/0.mvt`, {
-        headers: { authorization: `Bearer ${await (await import("../j03/api")).token("creator")}` },
-      });
-      const health = await fetch(`${CORE_URL}/health`);
-      const banner = await s.page.getByText(/Connexion au serveur perdue/).count();
-      const listed = await s.page.locator("body").innerText();
-      // Le healthcheck Docker finit par constater l'arrêt (conteneur « exited »).
-      const state = serviceHealth("martin");
-      return {
-        tile: tile.status,
-        health: health.status,
-        banner,
-        listedOk: listed.length > 100,
-        state,
-      };
-    });
-    expect(res.tile).toBe(200);
-    expect(res.health).toBe(200);
-    expect(res.banner).toBe(0);
-    expect(res.listedOk).toBe(true);
-    expect(res.state).toMatch(/^exited/);
-    expect(serviceHealth("martin")).toBe("running/healthy");
-    await s.ctx.close();
   });
 });

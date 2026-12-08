@@ -268,7 +268,7 @@ Postgres/Keycloak/MinIO — réutilise le moteur analytique de SP-11) et
 hébergeur statique). Dépend de SP-11 pour le mode Autoporté (moteur DuckDB/
 GeoParquet) ; indépendant de SP-12/SP-14/SP-16/SP-17, peut s'exécuter dès
 SP-11 terminé. Chantier **orthogonal à SP-Deploy**
-(`docs/superpowers/specs/2026-07-23-sp-deploy-strategies-design.md`, qui
+(`docs/archive/v0/superpowers/specs/2026-07-23-sp-deploy-strategies-design.md`, qui
 déploie toute la plateforme GeoStudio) : ici on exporte une app unique pour
 qu'elle tourne seule, ailleurs. Voir
 [la spec dédiée](../superpowers/specs/2026-08-05-export-apps-standalone-design.md).
@@ -1112,7 +1112,7 @@ pénible), CKAN en dernier (métadonnées géo pauvres).
 > même incrément — deux connecteurs distincts au registre (`csw` et
 > `ogc-records`), tous deux référencement pur. Ne redéfinit pas l'ordre ni le
 > périmètre des cinq connecteurs, documente ce que ③ couvre concrètement (cf.
-> `docs/superpowers/specs/2026-07-24-sp12f-connecteurs-csw-ogc-records-design.md`
+> `docs/archive/v0/superpowers/specs/2026-07-24-sp12f-connecteurs-csw-ogc-records-design.md`
 > §9).
 
 > **Extension 2026-07-24 (SP-12g)** : le connecteur ④ (CKAN/data.gouv.fr)
@@ -1123,7 +1123,7 @@ pénible), CKAN en dernier (métadonnées géo pauvres).
 > après SP-12g** — les cinq connecteurs retenus sont tous livrés ; tout
 > connecteur additionnel futur serait un nouvel arbitrage, pas une suite
 > implicite (cf.
-> `docs/superpowers/specs/2026-07-24-sp12g-connecteur-ckan-design.md` §9).
+> `docs/archive/v0/superpowers/specs/2026-07-24-sp12g-connecteur-ckan-design.md` §9).
 
 ### A23 — Mode de moissonnage (SP-12)
 
@@ -1189,6 +1189,10 @@ print professionnel.
 | (b) Sources privées par app (statu quo étendu) | Zéro nouveau concept | Chaque dashboard redéfinit ses métriques ; aucune réutilisation ; dérive sémantique silencieuse |
 
 **Décision (Q-A1, 2026-07-09) : (a).**
+
+**Amendement proposé 2026-12-08 (DATA-13, couloir K) — à valider par Tanguy** : en 1.0, un dataset = source + filtre de présentation +
+métriques nommées (agrégats simples, sans CEL libre). Le filtre n'est pas une frontière d'accès (RLS, limites géographiques, GAP-22).
+Métriques dérivées (ratio), dimensions et datasets alimentés par pipeline exportables : post-1.0.
 
 ### A29 — Réactivité des datasets à l'emprise carte (SP-14)
 

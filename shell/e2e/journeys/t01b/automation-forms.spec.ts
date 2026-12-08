@@ -16,7 +16,7 @@ test.describe("t01b rapports et alertes : formulaires", () => {
       `/reports/${s.reportId}/edit`,
       `/datasets/${s.datasetId}/edit`,
     ]) {
-      await go(page, r, 2500);
+      await go(page, r);
       expect(await seriousViolations(page), r).toEqual([]);
     }
     await ctx.close();
@@ -29,7 +29,7 @@ test.describe("t01b rapports et alertes : formulaires", () => {
   }) => {
     const s = await getA11ySeed();
     const { ctx, page } = await session(browser, "creator");
-    await go(page, `/reports/${s.reportId}/edit`, 2500);
+    await go(page, `/reports/${s.reportId}/edit`);
     await page.getByRole("checkbox", { name: /planification automatique/i }).check();
     await page.getByRole("combobox", { name: /mode/i }).selectOption("advanced");
     const field = page.getByLabel("Expression cron", { exact: false }).last();
@@ -40,13 +40,13 @@ test.describe("t01b rapports et alertes : formulaires", () => {
     await ctx.close();
   });
 
-  // Réfute j06-010 (domaine verrouillé = <span aria-disabled> quand l'ETL est coupé).
-  test("ETL allumé : « Automatisation » est un vrai lien clavier, plus un span aria-disabled (réfute j06-010)", async ({
+  // Réfute j06-010 : plus aucun espace n'est un <span aria-disabled> (UX-01, quatre espaces).
+  test("espace « Créer » : vrai lien clavier, aucun élément aria-disabled dans la barre (réfute j06-010)", async ({
     browser,
   }) => {
     const { ctx, page } = await session(browser, "creator");
     const nav = page.getByRole("navigation", { name: /domaines/i });
-    const link = nav.getByRole("link", { name: "Automatisation" });
+    const link = nav.getByRole("link", { name: "Créer" });
     await expect(link).toBeVisible();
     await link.focus();
     await expect(link).toBeFocused();

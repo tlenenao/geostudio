@@ -1,0 +1,22 @@
+# Ruptures du contrat REST acceptées depuis le dernier tag (ADR 0030).
+# Une ligne = « MÉTHODE /chemin message » tel que le rapporte oasdiff 1.42 (--format json : operation, path, text).
+# Chaque ligne a son entrée « Breaking » au CHANGELOG. Fichier vidé à chaque tag de release.
+# Depuis v0.2.0 : /v1/extensions (SDK) et /v1/routing/ passent en préversion (alpha), hors gel ;
+# l'obligation de `integrity` à l'enregistrement d'une extension (SEC-09) n'est plus signalée de ce fait.
+GET /v1/extensions endpoint stability level decreased from `stable` to `alpha`
+POST /v1/extensions endpoint stability level decreased from `stable` to `alpha`
+DELETE /v1/extensions/{extension_id} endpoint stability level decreased from `stable` to `alpha`
+PATCH /v1/extensions/{extension_id} endpoint stability level decreased from `stable` to `alpha`
+POST /v1/routing/isochrone endpoint stability level decreased from `stable` to `alpha`
+POST /v1/routing/matrix endpoint stability level decreased from `stable` to `alpha`
+POST /v1/routing/route endpoint stability level decreased from `stable` to `alpha`
+POST /v1/routing/service-area endpoint stability level decreased from `stable` to `alpha`
+# Couloir v0.6-I (STD, GEO-01), signalé à la fusion du couloir H : le maximum de `limit` (1000) déjà appliqué est
+# désormais documenté ; `limit` STAC lu en chaîne pour répondre 400 (ETS) au lieu de 422 — CHANGELOG « Breaking ».
+GET /v1/collections/{collection_id}/items for the `query` request parameter `limit`, the max was set to `1000.00`
+GET /v1/stac/collections `query` request parameter `limit` list-of-types was narrowed by removing types `integer`
+GET /v1/stac/collections/{collection_id}/items `query` request parameter `limit` list-of-types was narrowed by removing types `integer`
+GET /v1/stac/search `query` request parameter `limit` list-of-types was narrowed by removing types `integer`
+# DAST stack-smoke : `srid` hors de la plage PostGIS cassait le DDL en 500, désormais 422 — CHANGELOG « Breaking ».
+POST /v1/collections/empty the `srid/anyOf[subschema #1]` request property's max was set to `998999.00`
+POST /v1/collections/empty the `srid/anyOf[subschema #1]` request property's min was set to `1.00`

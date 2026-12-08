@@ -18,7 +18,7 @@ ENV HOME=/opt/geostudio-home
 # AUD-111 : versions figées par uv.lock (même fichier que core/Dockerfile, donc couvertes
 # par le `pip-audit` de la CI) — plus de résolution flottante à chaque rebuild.
 COPY pyproject.toml uv.lock ./
-RUN uv export --frozen --no-dev --no-hashes --no-emit-project -o /tmp/requirements.txt \
+RUN uv export --frozen --no-dev --no-hashes --no-emit-project --extra export -o /tmp/requirements.txt \
   && uv pip install --system --no-cache -r /tmp/requirements.txt
 RUN python -c "import duckdb; c = duckdb.connect(); c.execute('INSTALL httpfs'); c.execute('INSTALL spatial'); c.execute('INSTALL h3 FROM community')"
 RUN python -m playwright install --with-deps chromium
@@ -27,7 +27,8 @@ COPY app ./app
 COPY alembic ./alembic
 COPY alembic.ini ./alembic.ini
 # AUD-187 : liste blanche (cf. core/Dockerfile) ; pas de spike_*/measure_*/audit_*.
-COPY scripts/__init__.py scripts/healthcheck_worker_stalled.py scripts/ensure_procrastinate_schema.py ./scripts/
+COPY scripts/__init__.py scripts/healthcheck_worker_stalled.py scripts/ensure_procrastinate_schema.py \
+     scripts/run_worker.py scripts/healthcheck_worker_alive.py ./scripts/
 
 # Playwright/Chromium écrit son cache sous $HOME/.cache par défaut au
 # premier lancement si absent — installé ci-dessus alors que HOME est déjà
@@ -36,4 +37,4 @@ COPY scripts/__init__.py scripts/healthcheck_worker_stalled.py scripts/ensure_pr
 RUN chown -R app:app /opt/geostudio-home /app
 USER app
 
-CMD ["python", "-m", "procrastinate", "--app", "app.jobs.app", "worker", "-q", "export"]
+CMD ["python", "-m", "scripts.run_worker", "-q", "export"]

@@ -1,5 +1,4 @@
 import { execFileSync } from "node:child_process";
-import type { Page } from "@playwright/test";
 
 export function psql(sql: string): string {
   return execFileSync(
@@ -22,15 +21,7 @@ export function psql(sql: string): string {
   ).toString();
 }
 
-// Navigation client (pas de rechargement) : l'authentification OIDC du shell
-// vit en mémoire, un `page.goto` la perd (cf. finding j02-004).
-export async function spaGo(page: Page, path: string, settleMs = 1500): Promise<void> {
-  await page.evaluate((p) => {
-    window.history.pushState({}, "", p);
-    window.dispatchEvent(new PopStateEvent("popstate"));
-  }, path);
-  await page.waitForTimeout(settleMs);
-}
+export { spaGo } from "../_fixtures/env";
 
 export function seedNotifications(readerId: string, itemId: string, appId: string, tag: string) {
   psql(`DELETE FROM notifications WHERE recipient_user_id='${readerId}'`);

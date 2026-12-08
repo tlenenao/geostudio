@@ -113,7 +113,7 @@ test("SP-55 : filtre le catalogue par mot-clé", async ({ page }) => {
       json: { owners: [], keywords: [{ keyword: "important", count: 1 }] },
     });
   });
-  await page.route("**/items*", async (route) => {
+  await page.route("https://core.test/**/items*", async (route) => {
     const url = new URL(route.request().url());
     const keywords = url.searchParams.getAll("keyword");
     if (keywords.includes("important")) {
@@ -155,7 +155,7 @@ test("SP-55 : dessine un rectangle et ne garde que les items dont la bbox inters
   page,
 }) => {
   await mockCore(page);
-  await page.route("**/items*", async (route) => {
+  await page.route("https://core.test/**/items*", async (route) => {
     const url = new URL(route.request().url());
     const bbox = url.searchParams.get("bbox");
     // La valeur exacte dépend de la résolution du canvas de test et du

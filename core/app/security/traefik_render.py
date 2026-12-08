@@ -8,9 +8,11 @@ usage n'a pas été jugé justifié (spec SP-48 §2.4). Les origines sont
 filtrées par `csp_hosts._origin` (hôte `[a-z0-9.-]`, port valide, AUD-089) et
 chaque valeur est émise via `json.dumps` (une chaîne JSON est un scalaire
 YAML double-quoté valide) — vérifié par les tests via yaml.safe_load (import
-réservé aux tests). Deux middlewares : `csp-dynamic` (avec
-`frame-ancestors 'self'`) et `csp-dynamic-embed` (routeur `/embed/`, sans
-`frame-ancestors` : ces pages sont faites pour être intégrées)."""
+réservé aux tests). Deux middlewares : `csp-dynamic` (avec `frame-ancestors 'self'`)
+et `csp-dynamic-sandbox` (routeur `/sandbox/`, frame des extensions isolées, D6).
+La CSP de `/embed/` ne passe plus par Traefik (P10/SEC-17) : `customResponseHeaders`
+remplacerait le `frame-ancestors` propre au lien que le cœur fournit à nginx
+(`app/security/routes.py`)."""
 
 import json
 
@@ -22,7 +24,7 @@ _HEADER_NAMES = {
 }
 
 
-def _build_csp_value(allowlist: CspAllowlist, *, frame_ancestors: bool) -> str:
+def build_csp_value(allowlist: CspAllowlist, *, frame_ancestors: bool) -> str:
     img = " ".join(sorted({"'self'", "data:", "blob:", *allowlist.img_hosts}))
     connect = " ".join(sorted({"'self'", *allowlist.connect_hosts}))
     # Blocage 3 (spec SP-48 §4) tranché par Tanguy : Option A retenue —
@@ -57,13 +59,38 @@ def _build_csp_value(allowlist: CspAllowlist, *, frame_ancestors: bool) -> str:
     )
 
 
-def render_dynamic_conf(allowlist: CspAllowlist, *, mode: str) -> str:
+def _build_sandbox_csp(allowlist: CspAllowlist, shell_origin: str) -> str:
+    """D6 : CSP de /sandbox/ (document des extensions isolées, origine opaque). Origines
+    explicites : `'self'` n'y est pas fiable. Pas de frame-ancestors : la sandbox est aussi
+    cadrée par /embed/ chez un tiers (frame-ancestors vérifie TOUS les ancêtres, `'self'`
+    casserait l'embed). `sandbox allow-scripts` force l'origine opaque même hors iframe (ignoré
+    en report-only). La CSP propre à chaque extension (ses seuls hôtes) est posée par
+    bridge.js en meta ; celle-ci en est l'enveloppe (union des extensions isolées)."""
+    script = " ".join(sorted({shell_origin, *allowlist.sandbox_script_hosts}))
+    connect = " ".join(sorted(allowlist.sandbox_connect_hosts)) or "'none'"
+    img = " ".join(["data:", "blob:", *sorted(allowlist.sandbox_img_hosts)])
+    return (
+        "default-src 'none'; "
+        f"script-src {script}; "
+        "style-src 'unsafe-inline'; "
+        f"connect-src {connect}; "
+        f"img-src {img}; "
+        "font-src data:; base-uri 'none'; form-action 'none'; object-src 'none'; "
+        "sandbox allow-scripts"
+    )
+
+
+def render_dynamic_conf(allowlist: CspAllowlist, *, mode: str, shell_origin: str) -> str:
     if mode not in _HEADER_NAMES:
         raise ValueError(f"mode CSP inconnu : {mode!r} (attendu enforce|report-only)")
     header = json.dumps(_HEADER_NAMES[mode])
+    values = {
+        "csp-dynamic": build_csp_value(allowlist, frame_ancestors=True),
+        "csp-dynamic-sandbox": _build_sandbox_csp(allowlist, shell_origin),
+    }
     lines = ["http:", "  middlewares:"]
-    for name, frame in (("csp-dynamic", True), ("csp-dynamic-embed", False)):
-        value = json.dumps(_build_csp_value(allowlist, frame_ancestors=frame))
+    for name, csp in values.items():
+        value = json.dumps(csp)
         lines += [
             f"    {name}:",
             "      headers:",

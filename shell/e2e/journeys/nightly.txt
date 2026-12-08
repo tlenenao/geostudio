@@ -1,0 +1,37 @@
+# Parcours exécutés chaque nuit sur stack réelle OIDC (QDC-05, .github/workflows/nightly-journeys.yml).
+# Chemins relatifs à shell/. Plancher : 30 % des fichiers de parcours (scripts/check-nightly-journeys.mjs).
+e2e/journeys/j01/anonymous.spec.ts
+e2e/journeys/j01/embed-share-link.spec.ts
+e2e/journeys/j02/reader-api.spec.ts
+e2e/journeys/j02/reader-data.spec.ts
+e2e/journeys/j02/reader-notifications.spec.ts
+e2e/journeys/j02/reader-ui.spec.ts
+e2e/journeys/j03/import-api.spec.ts
+e2e/journeys/j03/map-api.spec.ts
+e2e/journeys/j03/map-ui.spec.ts
+e2e/journeys/j04/builder-ui.spec.ts
+e2e/journeys/j04/data-runtime.spec.ts
+e2e/journeys/j04/form-map.spec.ts
+e2e/journeys/j04/wiring-ui.spec.ts
+e2e/journeys/j04/rights-history.spec.ts
+e2e/journeys/j05/aggregate-api.spec.ts
+e2e/journeys/j05/sql-api.spec.ts
+e2e/journeys/j05/sqllab-ui.spec.ts
+e2e/journeys/j05b/context.spec.ts
+e2e/journeys/j05b/wizard-exec.spec.ts
+e2e/journeys/j06b/run-api.spec.ts
+e2e/journeys/j06b/preview-authz-api.spec.ts
+e2e/journeys/j06b/ui-builder.spec.ts
+e2e/journeys/j07/stac-dcat-api.spec.ts
+e2e/journeys/j10/site-api.spec.ts
+e2e/journeys/j10/site-public-ui.spec.ts
+e2e/journeys/j10/story-ui.spec.ts
+e2e/journeys/j12/builder-touch.spec.ts
+e2e/journeys/j12/layout.spec.ts
+e2e/journeys/j13/sharing-api.spec.ts
+e2e/journeys/j13/sharing-ui.spec.ts
+e2e/journeys/t01/structure.spec.ts
+e2e/journeys/t02/api-errors.spec.ts
+e2e/journeys/t03/lcp-routes.spec.ts
+e2e/journeys/j08/admin-ui.spec.ts
+e2e/journeys/t03/inp-dashboard.spec.ts

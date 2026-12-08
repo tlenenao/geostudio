@@ -44,8 +44,8 @@ def test_iso_utc_marks_naive_datetimes_as_utc():
     assert iso_utc(datetime(2026, 1, 2, 3, 4, 5)) == "2026-01-02T03:04:05+00:00"
 
 
-def test_unsaved_draft_preview_route(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_unsaved_draft_preview_route(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     seen = {}
 
     def fake(*, payload, **kw):
@@ -57,13 +57,13 @@ def test_unsaved_draft_preview_route(monkeypatch):
     assert r.status_code == 200 and seen["c"] == "y"
 
 
-def test_unsaved_draft_preview_requires_a_body(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_unsaved_draft_preview_requires_a_body(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     assert client.post("/v1/pipelines/preview?upTo=r1", json={}).status_code == 422
 
 
-def test_preview_maps_sandbox_and_value_errors_to_400(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_preview_maps_sandbox_and_value_errors_to_400(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_preview_pipeline(client)
     for exc in (SqlSandboxError("fonction interdite"), ValueError("param invalide")):
 

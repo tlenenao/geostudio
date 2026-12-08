@@ -5,7 +5,6 @@ téléverse dans le bucket des exports, notifie (best-effort, bloc séparé du
 commit de statut — SP-39). Toute erreur finit `failed`, jamais zombie."""
 
 import logging
-import os
 import tempfile
 from contextlib import ExitStack
 from pathlib import Path
@@ -34,6 +33,8 @@ from app.ingestion.storage import ensure_uploads_bucket, make_s3_client
 from app.job_errors import public_error
 from app.jobs import app
 from app.jobs.common import notify_best_effort, session_factory
+from app.jobs.enqueue import enqueue
+from app.settings import get_settings
 from app.sharing.geo_limits import resolve_geo_limits
 from app.users.models import User
 
@@ -43,14 +44,14 @@ PAGE_SIZE = 1000
 
 
 def exports_bucket() -> str:
-    return os.environ.get("S3_EXPORTS_BUCKET", "geostudio-exports")
+    return get_settings().s3_exports_bucket
 
 
 def s3_client_from_env():
     return make_s3_client(
-        endpoint_url=os.environ["S3_ENDPOINT_URL"],
-        access_key=os.environ["S3_ACCESS_KEY"],
-        secret_key=os.environ["S3_SECRET_KEY"],
+        endpoint_url=get_settings().required("s3_endpoint_url"),
+        access_key=get_settings().required("s3_access_key"),
+        secret_key=get_settings().required("s3_secret_key"),
     )
 
 
@@ -64,7 +65,7 @@ def _build_file(factory, job, scratch: Path) -> tuple[Path | bytes, str, str]:
     # ExitStack : `sink` est fermé même si la boucle de pages lève.
     with request_scoped_session(factory) as session, ExitStack() as stack:
         user = session.get(User, job.requested_by)
-        if user is None:
+        if user is None or not user.is_active:  # SEC-05
             raise LookupError("requesting user not found")
         col = collections_repo.get_collection(
             session, tenant_id=job.tenant_id, collection_id=job.collection_id
@@ -121,8 +122,8 @@ def _build_file(factory, job, scratch: Path) -> tuple[Path | bytes, str, str]:
         title = col.title
     if writer is not None:
         return scratch, export_filename(title, format=job.format), title
-    # ponytail: gpkg/xlsx en mémoire, plafonnés par CORE_EXPORT_JOB_MAX ; passer en flux
-    # si gpkg/xlsx dépassent la RAM du worker.
+    # ponytail: gpkg/xlsx/parquet/fgb en mémoire, plafonnés par CORE_EXPORT_JOB_MAX ; passer en flux
+    # si ces formats dépassent la RAM du worker.
     if job.format == "gpkg":
         conn = open_spatial_connection()
         try:
@@ -220,10 +221,10 @@ def sweep_collection_exports_task(timestamp: int) -> None:
     for job in reclaimed:  # REV-323 B : l'abandon d'un export est notifié
         _notify(factory, job, title=job.collection_id, status="failure", error=job.error)
     for job_id, tenant_id in pending:
-        try:
-            run_collection_export.defer(job_id=job_id, tenant_id=tenant_id)
-        except Exception:
-            logger.exception("collection export %s : redefer impossible", job_id)
+        if not enqueue(
+            run_collection_export, best_effort=True, attempts=1, job_id=job_id, tenant_id=tenant_id
+        ):
+            break  # file indisponible : les lignes restantes attendent le tick suivant
 
 
 @app.periodic(cron="17 * * * *")

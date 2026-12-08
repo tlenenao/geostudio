@@ -66,3 +66,15 @@ test("renders the French label for other types", () => {
   render(<ItemCard item={{ ...item, resourceType: "map" }} onOpen={() => {}} />);
   expect(screen.getByText("Carte")).toBeInTheDocument();
 });
+
+test("SHELL-03 : le survol et le focus du bouton Ouvrir signalent l'intention", async () => {
+  const onIntent = vi.fn();
+  render(<ItemCard item={item} onOpen={() => {}} onIntent={onIntent} />);
+  const btn = screen.getByRole("button", { name: /ouvrir/i });
+  await userEvent.hover(btn);
+  expect(onIntent).toHaveBeenCalledWith("42", "dashboard", item);
+  const n = onIntent.mock.calls.length;
+  btn.blur();
+  btn.focus();
+  expect(onIntent.mock.calls.length).toBeGreaterThan(n);
+});

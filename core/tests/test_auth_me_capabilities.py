@@ -35,8 +35,8 @@ CAPABILITY_KEYS = {
 
 
 @pytest.fixture()
-def client():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def client(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -162,3 +162,18 @@ def test_me_and_instance_move_together_for_every_capability(
     assert instance is False, (
         f"{field} devrait être faux avec {env_var}={false_value!r} (/instance)"
     )
+
+
+def test_me_exposes_the_copilot_provider_host_at_top_level(client, monkeypatch):
+    """SEC-22 : l'utilisateur voit à quel hôte partent ses messages au copilote."""
+    from app.settings import reset_settings
+
+    monkeypatch.setenv("CORE_LLM_PROVIDER", "openai")
+    monkeypatch.setenv("CORE_LLM_API_URL", "https://api.mistral.ai/v1/chat/completions")
+    reset_settings()  # get_settings est mis en cache
+    body = client.get("/v1/me").json()
+    assert body["copilotProviderHost"] == "api.mistral.ai"
+    assert "copilotProviderHost" not in body["capabilities"]  # capacités : booléens seulement
+    monkeypatch.setenv("CORE_LLM_PROVIDER", "")
+    reset_settings()
+    assert client.get("/v1/me").json()["copilotProviderHost"] is None

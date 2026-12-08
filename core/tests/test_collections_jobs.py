@@ -18,7 +18,9 @@ pytestmark = pytest.mark.postgis
 
 
 @pytest.fixture()
-def env(pg_engine, monkeypatch):
+def env(core_db, pg_engine, monkeypatch):
+    # core_db vide les tables AVANT le test : les tests sur core_db ne nettoient pas après eux,
+    # une collection `incidents` restante cassait create_collection (UniqueViolation, CI shard 2).
     Base.metadata.create_all(pg_engine)
     Session = make_session_factory(pg_engine)
     with Session() as s:

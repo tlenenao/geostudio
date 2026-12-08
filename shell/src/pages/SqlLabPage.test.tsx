@@ -124,6 +124,27 @@ test("affiche l'avis de troncature quand le résultat a été plafonné", async 
   expect(await screen.findByText("Résultat tronqué aux 1 premières lignes.")).toBeInTheDocument();
 });
 
+test("dit de quand datent les données du lac interrogées (DATA-03)", async () => {
+  server.use(
+    http.post("https://core.test/v1/analytics/sql", () =>
+      HttpResponse.json({
+        columns: ["n"],
+        rows: [[3]],
+        truncated: false,
+        asOf: { parcs: "2026-12-06T08:00:00+00:00", arbres: null },
+        lagBytes: null,
+      }),
+    ),
+  );
+  render(<Harness />);
+  const textarea = await screen.findByRole("textbox", { name: "Requête SQL" });
+  await userEvent.type(textarea, "select count(*) as n from parcs, arbres");
+  await userEvent.click(screen.getByRole("button", { name: "Exécuter" }));
+  expect(
+    await screen.findByText(/Données du lac à jour au .* — pas encore répliquée : arbres/),
+  ).toBeInTheDocument();
+});
+
 test("affiche le message d'erreur du serveur et conserve le texte SQL en cas d'échec", async () => {
   server.use(
     http.post("https://core.test/v1/analytics/sql", () =>
@@ -401,11 +422,17 @@ test("affiche le panneau copilote et insère le brouillon SQL généré sans l'e
     http.get("https://core.test/v1/instance", () =>
       HttpResponse.json({ readOnly: false, copilotEnabled: true }),
     ),
-    http.post("https://core.test/v1/copilot/turn", () =>
-      HttpResponse.json({
-        reply: "Voici un brouillon.",
-        clientOps: [{ op: "applySqlDraft", args: { sql: "select 1" } }],
-      }),
+    // GEO-19 (couloir K) : le panneau consomme la route en flux.
+    http.post(
+      "https://core.test/v1/copilot/turn/stream",
+      () =>
+        new HttpResponse(
+          `event: result\ndata: ${JSON.stringify({
+            reply: "Voici un brouillon.",
+            clientOps: [{ op: "applySqlDraft", args: { sql: "select 1" } }],
+          })}\n\n`,
+          { headers: { "Content-Type": "text/event-stream" } },
+        ),
     ),
     http.post("https://core.test/v1/analytics/sql", async ({ request }) => {
       executed = true;
@@ -415,7 +442,10 @@ test("affiche le panneau copilote et insère le brouillon SQL généré sans l'e
   render(<Harness />);
   await userEvent.type(await screen.findByLabelText("Message au copilote"), "une requête simple");
   await userEvent.click(screen.getByRole("button", { name: "Envoyer" }));
-  expect(await screen.findByRole("textbox", { name: "Requête SQL" })).toHaveTextContent("select 1");
+  // Le flux se lit en plusieurs microtâches : attendre l'insertion plutôt que le premier rendu.
+  await waitFor(() =>
+    expect(screen.getByRole("textbox", { name: "Requête SQL" })).toHaveTextContent("select 1"),
+  );
   expect(executed).toBe(false);
 });
 
@@ -434,9 +464,11 @@ test("transmet au copilote la liste des collections visibles dans le contexte", 
     http.get("https://core.test/v1/instance", () =>
       HttpResponse.json({ readOnly: false, copilotEnabled: true }),
     ),
-    http.post("https://core.test/v1/copilot/turn", async ({ request }) => {
+    http.post("https://core.test/v1/copilot/turn/stream", async ({ request }) => {
       payload = (await request.json()) as typeof payload;
-      return HttpResponse.json({ reply: "ok", clientOps: [] });
+      return new HttpResponse(`event: result\ndata: {"reply": "ok", "clientOps": []}\n\n`, {
+        headers: { "Content-Type": "text/event-stream" },
+      });
     }),
   );
   render(<Harness />);

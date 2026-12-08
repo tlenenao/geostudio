@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """REV-280e : balayage mensuel optionnel des anciennes partitions CDC."""
 
+import time
 from io import BytesIO
 from pathlib import Path
 
@@ -26,18 +27,18 @@ INFO = TableInfo(
 
 
 class _DirS3:
-    """Faux client S3 adossé à un dossier : la clé `cdc/x` vit en `root/x`."""
+    """Faux client S3 adossé à un dossier : la clé `cdc/x` vit en `root/x`, et toute autre
+    clé (corbeille `cdc-trash/…`) à côté de `root`, sous son parent."""
 
     def __init__(self, root: Path):
         self.root = root
+        self.base = root.parent
 
     def _p(self, key: str) -> Path:
-        return self.root / key.removeprefix("cdc/")
+        return self.base / key
 
     def list_objects_v2(self, Bucket, Prefix, ContinuationToken=None):  # noqa: N803
-        keys = sorted(
-            "cdc/" + str(p.relative_to(self.root)) for p in self.root.rglob("*") if p.is_file()
-        )
+        keys = sorted(str(p.relative_to(self.base)) for p in self.base.rglob("*") if p.is_file())
         return {
             "Contents": [
                 {"Key": k, "Size": self._p(k).stat().st_size} for k in keys if k.startswith(Prefix)
@@ -97,9 +98,13 @@ def test_sweep_preserves_reads_with_snapshot_and_old_partitions(tmp_path):
     snaps = sorted((root / f"tenant_id={T}" / f"collection_id={C}" / "snapshot").iterdir())
     before = _live(conn, root)
 
-    report = compaction.run_compaction_cycle(_DirS3(root), bucket="b", recent_days=None)
+    s3 = _DirS3(root)
+    report = compaction.run_compaction_cycle(s3, bucket="b", recent_days=None)
 
     assert report.files_removed >= 3  # la vieille partition a bien été fusionnée
+    assert _live(conn, root) == before  # originaux encore en corbeille : lecture inchangée
+    # Les originaux ne disparaissent qu'à la purge de la corbeille, après la grâce (DATA-10).
+    compaction.purge_trash(s3, bucket="b", now=time.time() + 10 * compaction.TRASH_GRACE_SECONDS)
     assert len(list(root.glob(f"tenant_id={T}/collection_id={C}/dt=2020-01-01/*"))) == 1
     assert sorted((root / f"tenant_id={T}" / f"collection_id={C}" / "snapshot").iterdir()) == snaps
     assert _live(conn, root) == before

@@ -37,6 +37,7 @@ from sqlalchemy.orm import Session
 
 from app.configs import repository as configs_repo
 from app.configs.document_validation import widget_nodes
+from app.configs.map_widgets import load_readable_map, map_item_ids
 from app.db import get_session
 from app.items import repository as items_repo
 from app.sharing import repository as sharing_repo
@@ -46,6 +47,7 @@ from app.sharing.share_links import (
     ShareLinkTokenError,
     decode_share_link_token,
 )
+from app.users.models import User
 
 
 @dataclass(frozen=True)
@@ -71,6 +73,9 @@ def resolve_guest_scope(
 ) -> GuestActor | None:
     facts = items_repo.get_access_facts(session, tenant_id=claims.tenant_id, item_id=claims.item_id)
     if facts is None:
+        return None
+    creator = session.get(User, created_by)  # SEC-05 : le lien meurt avec le compte qui l'a créé
+    if creator is None or not creator.is_active:
         return None
     # c01-005 : la délégation ne survit pas à la perte de droits du créateur
     # du lien sur l'item racine (retrait du partage, rétrogradation).
@@ -113,6 +118,20 @@ def resolve_guest_scope(
         for layer in (node.get("props") or {}).get("layers") or []:
             if isinstance(layer, dict) and isinstance(layer.get("collectionId"), str):
                 allowed_collection_ids.add(layer["collectionId"])
+    # D13 : cartes référencées par les widgets (props.mapItemId) et collections de leurs
+    # couches. Une carte d'un autre tenant ou que le créateur du lien ne peut pas lire n'entre
+    # pas dans la portée (ni ses couches) ; les collections restent recoupées par
+    # can(created_by) et masquées (GAP-22) au point de lecture, comme ci-dessus.
+    for map_id in map_item_ids(root.config):
+        map_config = load_readable_map(
+            session, tenant_id=claims.tenant_id, user_id=created_by, item_id=map_id
+        )
+        if map_config is None:
+            continue
+        allowed_item_ids.add(map_id)
+        for map_layer in map_config.layers:
+            if map_layer.collectionId:
+                allowed_collection_ids.add(map_layer.collectionId)
 
     return GuestActor(
         tenant_id=claims.tenant_id,
@@ -158,10 +177,16 @@ def read_tenant_id(session: Session, user, guest: GuestActor | None) -> str:
     return get_or_create_default_tenant(session).id
 
 
+def anonymous_can_read(facts) -> bool:
+    """Anonyme = item publié seulement : `is_public` ouvre au tenant authentifié, jamais à
+    l'anonyme (`can(user_id="")` l'accepterait). Règle unique des lectures sans jeton."""
+    return facts is not None and facts.is_published
+
+
 def can_read_item(session: Session, user, guest: GuestActor | None, item_id: str) -> bool:
     """REV-359 : `can(read)` pour l'utilisateur, le délégant d'un jeton invité
-    (portée recoupée, comme GET /configs/by-item) ou l'anonyme (`user_id=""` :
-    seul un item public passe). Faux = l'appelant répond 404."""
+    (portée recoupée, comme GET /configs/by-item) ou l'anonyme (item publié seulement).
+    Faux = l'appelant répond 404."""
     tenant_id = read_tenant_id(session, user, guest)
     facts = items_repo.get_access_facts(session, tenant_id=tenant_id, item_id=item_id)
     if facts is None:
@@ -174,4 +199,4 @@ def can_read_item(session: Session, user, guest: GuestActor | None, item_id: str
         return item_id == guest.item_id or can(
             session, user_id=guest.created_by, action="read", item=facts
         )
-    return can(session, user_id="", action="read", item=facts)
+    return anonymous_can_read(facts)

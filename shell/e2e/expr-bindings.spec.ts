@@ -8,7 +8,7 @@ import { mockCore } from "./mocks";
 // the seeded widget round-trips normally through the rest of the test.
 async function seedExprBoundButton(page: Page) {
   let seeded = false;
-  await page.route("**/configs/by-item/**", async (route: Route) => {
+  await page.route("https://core.test/**/configs/by-item/**", async (route: Route) => {
     if (seeded || route.request().method() !== "GET" || !route.request().url().endsWith("/9")) {
       await route.fallback();
       return;

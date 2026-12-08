@@ -21,13 +21,13 @@ entrée utilisateur, seulement de cette constante Python, donc son
 interpolation directe dans SET LOCAL ROLE (qui n'accepte pas de paramètre
 lié) ne présente aucun risque d'injection."""
 
-import os
 from contextlib import contextmanager
 
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
+from app.settings import get_settings
 from app.sharing.geo_limits import GeoLimits, set_geo_limits_guc
 
 
@@ -50,8 +50,14 @@ def rls_scope(
     session.execute(text(f"SET LOCAL ROLE {role}"))
     # AUD-099 : plafond par requête SQL sous RLS (lectures de GET /items, tuiles, agrégats...).
     # CORE_DB_STATEMENT_TIMEOUT_MS=0 le désactive ; remis à la valeur du serveur en sortie de scope.
-    timeout_ms = int(os.environ.get("CORE_DB_STATEMENT_TIMEOUT_MS", "60000"))
+    timeout_ms = get_settings().core_db_statement_timeout_ms
+    previous_timeout = None
     if timeout_ms > 0:
+        # CORE-14 : la borne du moteur (SET LOCAL de début de transaction) est restaurée en
+        # sortie, pas la valeur du serveur.
+        previous_timeout = session.execute(
+            text("SELECT current_setting('statement_timeout')")
+        ).scalar_one()
         session.execute(text(f"SET LOCAL statement_timeout = {timeout_ms}"))
     try:
         yield
@@ -62,7 +68,10 @@ def rls_scope(
         try:
             session.execute(text("RESET ROLE"))
             if timeout_ms > 0:
-                session.execute(text("SET LOCAL statement_timeout = DEFAULT"))
+                session.execute(
+                    text("SELECT set_config('statement_timeout', :v, true)"),
+                    {"v": previous_timeout},
+                )
         except DBAPIError as exc:
             # Seul cas légitime : transaction déjà avortée par une erreur SQL
             # dans le scope (25P02 in_failed_sql_transaction) — le RESET

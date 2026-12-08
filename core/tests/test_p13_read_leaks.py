@@ -22,9 +22,9 @@ from app.users.repository import get_or_create_user
 
 
 @pytest.fixture()
-def client(monkeypatch):
+def client(core_db, monkeypatch):
     monkeypatch.setenv("CORE_ETL_ENABLED", "true")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -139,6 +139,7 @@ def test_extension_schema_validation():
         "tag": "my-widget",
         "label": "L",
         "moduleUrl": "https://x.test/m.js",
+        "integrity": "sha384-" + "A" * 64,
         "defaultSize": {"w": 2, "h": 2},
     }
     ExtensionCreate(**ok)

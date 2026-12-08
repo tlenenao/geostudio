@@ -5,7 +5,6 @@ l'app, même patron que app.pipelines/app.export). Le proxy de lecture
 (GET /tileset3d/{item_id}/{path}) est ajouté dans ce même module en Task 6."""
 
 import logging
-import os
 import threading
 import time
 import uuid
@@ -22,13 +21,16 @@ from app.auth.dependency import get_current_user, get_current_user_optional
 from app.configs import repository as configs_repo
 from app.configs.guest_access import GuestActor, can_read_item, get_share_link_actor
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.ingestion.routes import get_s3_client
 from app.ingestion.storage import ensure_uploads_bucket, generate_presigned_part_url
-from app.jobs.defer import defer_resilient
+from app.jobs.enqueue import enqueue
 from app.quotas.service import enforce_storage_quota
 from app.roles.guards import has_privilege, require_privilege
 from app.roles.kind_registry import privilege_for_kind
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.tileset3d import repository as repo
 from app.tileset3d.schemas import (
     Tileset3DCompleteRequest,
@@ -99,7 +101,7 @@ def _content_type_for(path: str) -> str:
 
 
 def get_tileset3d_bucket() -> str:
-    return os.environ.get("S3_TILESET3D_BUCKET", "geostudio-tileset3d")
+    return get_settings().s3_tileset3d_bucket
 
 
 def _max_proxy_read_bytes() -> int:
@@ -113,7 +115,7 @@ def _max_proxy_read_bytes() -> int:
     # fait typiquement quelques Mio ; ce plafond n'a donc pas besoin
     # d'approcher le plafond de validation pour rester généreux en usage
     # légitime.
-    return int(os.environ.get("CORE_TILESET3D_MAX_PROXY_READ_BYTES", str(128 * 1024 * 1024)))
+    return get_settings().core_tileset3d_max_proxy_read_bytes
 
 
 _READ_CHUNK_BYTES = 1024 * 1024  # 1 Mio
@@ -123,7 +125,7 @@ def get_task_deferrer() -> Callable[[str, str], None]:  # overridden in tests
     def deferrer(job_id: str, tenant_id: str) -> None:
         from app.tileset3d.jobs import finalize_tileset3d_task
 
-        defer_resilient(lambda: finalize_tileset3d_task.defer(job_id=job_id, tenant_id=tenant_id))
+        enqueue(finalize_tileset3d_task, job_id=job_id, tenant_id=tenant_id)
 
     return deferrer
 
@@ -188,7 +190,11 @@ def presign_tileset3d_part(
     bucket: str = Depends(get_tileset3d_bucket),
 ) -> Tileset3DPartPresignResponse:
     if not 1 <= part_number <= 10_000:  # plafond S3 du multipart (revue SP-L2)
-        raise HTTPException(status_code=422, detail="partNumber must be between 1 and 10000")
+        raise ApiError(
+            422,
+            ErrorCode.PARTNUMBER_MUST_BE_BETWEEN_1_AND_10000,
+            "partNumber must be between 1 and 10000",
+        )
     # REV-002 : cette route ne consultait jusqu'ici que get_current_user +
     # tenant — aucun privilège, aucune vérification que l'appelant est le
     # créateur du job — alors que create_tileset3d_upload/
@@ -199,7 +205,7 @@ def presign_tileset3d_part(
     require_privilege(session, user, privilege_for_kind("tileset3d"))
     job = repo.get_job(session, tenant_id=user.tenant_id, job_id=job_id)
     if job is None or job.created_by != user.id:
-        raise HTTPException(status_code=404, detail="job not found")
+        raise ApiError(404, ErrorCode.JOB_NOT_FOUND, "job not found")
     url = generate_presigned_part_url(
         s3, bucket=bucket, key=job.source_key, upload_id=job.upload_id, part_number=part_number
     )
@@ -226,7 +232,7 @@ def complete_tileset3d_upload(
     # Même contrôle d'initiateur que presign_tileset3d_part : sinon un autre
     # utilisateur du tenant finaliserait (et déférerait) le job d'autrui.
     if job is None or job.created_by != user.id:
-        raise HTTPException(status_code=404, detail="job not found")
+        raise ApiError(404, ErrorCode.JOB_NOT_FOUND, "job not found")
     s3.complete_multipart_upload(
         Bucket=bucket,
         Key=job.source_key,
@@ -275,7 +281,7 @@ def get_tileset3d_upload_job(
     if job is None or (
         job.created_by != user.id and not has_privilege(session, user, Privilege.DATA_MANAGE.value)
     ):
-        raise HTTPException(status_code=404, detail="job not found")
+        raise ApiError(404, ErrorCode.JOB_NOT_FOUND, "job not found")
     return Tileset3DJobStatus(status=job.status, errorMessage=job.error_message, itemId=job.item_id)
 
 
@@ -290,7 +296,7 @@ def read_tileset3d_entry(
     bucket: str = Depends(get_tileset3d_bucket),
 ) -> Response:
     if not can_read_item(session, user, guest, item_id):
-        raise HTTPException(status_code=404, detail="item not found")
+        raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
     now = time.monotonic()
     with _proxy_lock:
         hit = _source_key_cache.get(item_id)
@@ -299,7 +305,7 @@ def read_tileset3d_entry(
     else:
         config = configs_repo.get_config_by_item(session, item_id)
         if config is None or config.config.tileset3d is None:
-            raise HTTPException(status_code=404, detail="tileset not found")
+            raise ApiError(404, ErrorCode.TILESET_NOT_FOUND, "tileset not found")
         source_key = config.config.tileset3d.sourceKey
         tileset_json_path = config.config.tileset3d.tilesetJsonPath
         with _proxy_lock:
@@ -330,7 +336,7 @@ def read_tileset3d_entry(
         # (RuntimeError « File is encrypted ») ou méthode de compression non
         # supportée (NotImplementedError) : réponse propre plutôt qu'un 500
         # non typé du gestionnaire par défaut de FastAPI.
-        raise HTTPException(status_code=422, detail="cannot read entry") from exc
+        raise ApiError(422, ErrorCode.CANNOT_READ_ENTRY, "cannot read entry") from exc
 
     try:
         # `file_size` du répertoire central est le plafond que zipfile
@@ -342,13 +348,13 @@ def read_tileset3d_entry(
         info = zf.getinfo(entry_name)
         entry = zf.open(entry_name)
     except KeyError as exc:
-        raise HTTPException(status_code=404, detail="entry not found") from exc
+        raise ApiError(404, ErrorCode.ENTRY_NOT_FOUND, "entry not found") from exc
     except (zipfile.BadZipFile, RuntimeError, NotImplementedError) as exc:
-        raise HTTPException(status_code=422, detail="cannot read entry") from exc
+        raise ApiError(422, ErrorCode.CANNOT_READ_ENTRY, "cannot read entry") from exc
 
     if info.file_size > max_bytes:
         entry.close()
-        raise HTTPException(status_code=413, detail="entry too large")
+        raise ApiError(413, ErrorCode.ENTRY_TOO_LARGE, "entry too large")
 
     try:
         # Première tranche lue synchronement : c'est elle qui déclenche la
@@ -358,7 +364,7 @@ def read_tileset3d_entry(
         first_chunk = entry.read(_READ_CHUNK_BYTES)
     except (zipfile.BadZipFile, RuntimeError, NotImplementedError) as exc:
         entry.close()
-        raise HTTPException(status_code=422, detail="cannot read entry") from exc
+        raise ApiError(422, ErrorCode.CANNOT_READ_ENTRY, "cannot read entry") from exc
     except BaseException:
         entry.close()
         raise

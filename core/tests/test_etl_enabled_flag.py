@@ -23,8 +23,8 @@ def test_is_etl_enabled_reads_env_var(monkeypatch):
 
 
 @pytest.fixture()
-def env():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def env(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -68,7 +68,7 @@ def test_instance_reports_etl_disabled_by_default(env):
         "quotasEnabled": False,
         "rasterEnabled": False,
         "routingEnabled": False,
-        "experimentalOpsEnabled": True,  # conftest.py allume le flag pour la suite
+        "experimentalOpsEnabled": False,  # défaut livré (QDC-08)
     }
 
 
@@ -89,5 +89,5 @@ def test_instance_reports_etl_enabled(env, monkeypatch):
         "quotasEnabled": False,
         "rasterEnabled": False,
         "routingEnabled": False,
-        "experimentalOpsEnabled": True,  # conftest.py allume le flag pour la suite
+        "experimentalOpsEnabled": False,  # défaut livré (QDC-08)
     }

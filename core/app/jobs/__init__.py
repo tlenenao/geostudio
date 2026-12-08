@@ -18,14 +18,17 @@ importe ces chemins lui-même, paresseusement, via `App.perform_import_paths()`
 au démarrage du worker (et de `configure_task`) — voir
 `tests/test_jobs.py::test_import_paths_registers_all_domain_tasks`."""
 
+import atexit
 import contextlib
-import os
+import threading
 from collections.abc import Iterator
+from typing import Any, cast
 
 import procrastinate
 import psycopg_pool
 
 from app import observability
+from app.settings import get_settings, reject_example_values
 
 # Le worker réel (docker-compose.yml, `python -m procrastinate --app
 # app.jobs.app worker ...`) n'exécute jamais app.main/create_app() — la même
@@ -37,17 +40,14 @@ from app import observability
 # (_configured), donc sans risque même si create_app() l'appelle aussi dans
 # le même process (API + worker co-localisés, tests, etc.).
 observability.setup()
+# CORE-06 : le worker ne passe jamais par create_app() — même validation à l'import.
+reject_example_values(get_settings())
 
 
 def _conninfo() -> str:
-    # .get() avec repli, jamais os.environ[...] : ce module est importé
-    # transitivement par app.main dans toute la suite de tests, y compris
-    # les tests SQLite qui ne définissent jamais DATABASE_URL — un KeyError
-    # ici casserait la collecte pytest entière. Le repli n'est jamais
-    # utilisé pour de vrai (le worker/cœur déployés reçoivent toujours
-    # DATABASE_URL via docker-compose).
-    database_url = os.environ.get("DATABASE_URL", "postgresql://localhost/geostudio_dev")
-    return database_url.replace("postgresql+psycopg://", "postgresql://")
+    # Jamais KeyError : ce module est importé par app.main dès la collecte pytest. Chaîne vide
+    # = connecteur jamais ouvert (create_app() et le worker refusent de démarrer sans base).
+    return (get_settings().database_url or "").replace("postgresql+psycopg://", "postgresql://")
 
 
 # PgBouncer en pool transaction (docker-compose.yml, POOL_MODE=transaction) :
@@ -79,7 +79,15 @@ app = procrastinate.App(
     # async) : tant qu'il n'est pas ouvert explicitement en async, il crée un
     # SyncPsycopgConnector interne à la demande (get_sync_connector()).
     connector=procrastinate.PsycopgConnector(
-        conninfo=_conninfo(), kwargs=dict(CONNECTION_KWARGS), configure=_utc_async
+        conninfo=_conninfo(),
+        kwargs=dict(CONNECTION_KWARGS),
+        configure=_utc_async,
+        # ponytail: pool async du worker laissé au `timeout` par défaut de psycopg_pool (30 s) :
+        # il sert aussi la boucle de fetch de procrastinate, qu'un délai court ferait échouer
+        # sous charge. Les balayages s'arrêtent au premier échec : un essai (≤ 30 s par tick)
+        # en général, mais 3 essais sur reports/jobs.py et pipelines/jobs.py (balayage
+        # planifié), soit jusqu'à ~90 s par élément dû ; passer `timeout=` ici si cette
+        # attente devient gênante.
     ),
     import_paths=[
         "app.ingestion.tasks",
@@ -107,31 +115,74 @@ app = procrastinate.App(
 )
 
 
+# Un pool par conninfo (suivi revue plan t1) : un pool figé sur la première URL lue (dans
+# la suite de tests, l'adresse injoignable par défaut) servirait tous les `defer` suivants.
+_SYNC_POOLS: dict[str, psycopg_pool.ConnectionPool] = {}
+_SYNC_POOL_LOCK = threading.Lock()
+
+
+def _sync_pool() -> psycopg_pool.ConnectionPool:
+    """Pool SYNC des `task.defer(...)` des routes (threadpool FastAPI), un par process et
+    par conninfo. Ouvert SANS attendre (`wait=False`) : une base momentanément injoignable
+    au démarrage ne bloque ni ne fait tomber l'API, les `defer` échouent seulement le temps
+    de l'indisponibilité. Fermé à la sortie du process (le connecteur ne ferme jamais un
+    pool qu'on lui a fourni). Verrouillé : deux threads ne créent jamais deux pools."""
+    conninfo = _conninfo()
+    with _SYNC_POOL_LOCK:
+        pool = _SYNC_POOLS.get(conninfo)
+        if pool is None:
+            pool = _SYNC_POOLS[conninfo] = psycopg_pool.ConnectionPool(
+                conninfo=conninfo,
+                kwargs=dict(CONNECTION_KWARGS),
+                configure=_utc_sync,
+                open=False,
+                check=psycopg_pool.ConnectionPool.check_connection,
+                # Suivi revue t9 : attente d'une connexion bornée (défaut psycopg_pool 30 s) ;
+                # 3 essais d'enqueue() rendent alors le 503 en ~15 s au pire, pas ~90 s.
+                timeout=5.0,
+            )
+            pool.open(wait=False)
+        return pool
+
+
+def close_sync_pool() -> None:
+    """Ferme tous les pools SYNC (idempotent ; l'atexit reste le filet). Le connecteur de
+    `app` ne tient que `_CURRENT_SYNC_POOL` : l'usage suivant recrée un pool."""
+    with _SYNC_POOL_LOCK:
+        pools = list(_SYNC_POOLS.values())
+        _SYNC_POOLS.clear()
+    for pool in pools:
+        pool.close()
+
+
+atexit.register(close_sync_pool)
+
+
+class _CurrentSyncPool:
+    """Ce que le connecteur SYNC de `app` adopte à la place d'un pool : il garde à vie le
+    premier pool fourni (`App.open` suivant sans effet, `App.close` sans effet sur un pool
+    externe, CORE-13 interdit d'y toucher autrement). Fermer ce pool-là rendrait tout
+    `defer` ultérieur du process en `PoolClosed` (deux lifespans successifs dans la suite
+    de tests) ; ici chaque connexion est prise sur le pool courant, recréé après
+    `close_sync_pool()`. Le connecteur n'appelle que `connection()`."""
+
+    def connection(self, *args: Any, **kwargs: Any) -> Any:
+        return _sync_pool().connection(*args, **kwargs)
+
+
+_CURRENT_SYNC_POOL = cast(psycopg_pool.ConnectionPool, _CurrentSyncPool())
+
+
 @contextlib.contextmanager
 def open_sync_defer() -> Iterator[None]:
-    """Ouvre le connecteur SYNC de `app` pour les `task.defer(...)` des routes
-    FastAPI (threadpool) — sans cela `AppNotOpen` (RC-1). Pool ouvert SANS
-    attendre (`wait=False`, contrairement à `SyncPsycopgConnector.open()` qui
-    bloque 30 s puis lève) : une base momentanément injoignable au démarrage
-    ne bloque ni ne fait tomber l'API, les `defer` échouent seulement le temps
-    de l'indisponibilité. Le worker, lui, ouvre l'App via le CLI procrastinate.
-    # ponytail: pose le pool sur `_pool`/`_pool_args` (privés procrastinate) —
-    # `open(pool=...)` marquerait le pool « externe » et `close()` ne le
-    # libérerait plus ; à revoir à chaque montée de version de procrastinate."""
-    if not os.environ.get("DATABASE_URL", "").startswith("postgresql"):
-        # Process sans base Postgres (tests unitaires SQLite) : ouvrir un pool vers un
-        # conninfo inutilisable ferait attendre chaque `defer` 30 s au lieu d'échouer.
-        yield
-        return
-    connector = app.connector.get_sync_connector()
-    pool = psycopg_pool.ConnectionPool(
-        **{**connector._pool_args, "configure": _utc_sync},  # type: ignore[attr-defined]
-        open=False,
-        check=psycopg_pool.ConnectionPool.check_connection,
-    )
-    pool.open()
-    connector._pool = pool  # type: ignore[attr-defined]
+    """Ouvre le connecteur SYNC de `app` pour les `task.defer(...)` des routes (RC-1,
+    sans quoi `AppNotOpen`) et ferme les pools SYNC à la sortie (arrêt du lifespan de
+    l'API, fin du sous-processus d'un run). Réentrant : un second appel (create_app()
+    rappelé par la suite de tests) retrouve un pool neuf. Le worker, lui, ouvre l'App
+    via `scripts.run_worker`."""
+    app.open(_CURRENT_SYNC_POOL)
+    _sync_pool()  # ouverture sans attente dès l'entrée, comme avant
     try:
         yield
     finally:
-        connector.close()  # type: ignore[attr-defined]
+        close_sync_pool()

@@ -27,11 +27,10 @@ test("changing the primary color emits an updated theme, other fields untouched"
   const onChange = vi.fn();
   const theme: Theme = { colors: { primary: "#2563eb" }, radius: "1rem" };
   render(<ThemePanel theme={theme} onChange={onChange} />);
-  await userEvent.click(screen.getByLabelText("Couleur primaire"));
-  // jsdom's <input type="color"> doesn't support user-event typing directly;
-  // fire the change event with fireEvent instead.
-  const { fireEvent } = await import("@testing-library/react");
-  fireEvent.change(screen.getByLabelText("Couleur primaire"), { target: { value: "#ff0000" } });
+  // ColorField du kit : champ texte hexadécimal (le sélecteur natif porte « (sélecteur) »).
+  const field = screen.getByLabelText("Couleur primaire");
+  await userEvent.clear(field);
+  await userEvent.type(field, "#ff0000");
   expect(onChange).toHaveBeenCalledWith({ colors: { primary: "#ff0000" }, radius: "1rem" });
 });
 

@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
 import type { ReactNode } from "react";
 import { http, HttpResponse } from "msw";
-import { vi } from "vitest";
+import { vi, beforeEach } from "vitest";
 import { server } from "../test/msw/server";
 import { createItemClient } from "../api/itemClient";
 import { ItemClientProvider } from "../api/ItemClientProvider";
@@ -13,6 +13,18 @@ import { ImportFileButton } from "./ImportFileButton";
 import * as ToastPrimitive from "@radix-ui/react-toast";
 import { ToastProvider } from "../ui/kit/ToastProvider";
 import { expectAriaWired } from "../test/expectAriaWired";
+
+// Radix (kit : Checkbox, Slider) appelle ResizeObserver, absent de jsdom : stub local au fichier.
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
 
 function MapProbe() {
   const { pk } = useParams();

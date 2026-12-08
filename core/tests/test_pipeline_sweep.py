@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """run_pipeline_sweep_task (SP-15h) : balayage périodique des pipelines
-planifiés. Pure SQLite (pas de postgis) — ce test vérifie la décision
+planifiés. Base core_db — ce test vérifie la décision
 "faut-il créer/déferer un run", pas l'exécution réelle d'un pipeline
 (déjà couverte par test_pipeline_jobs.py::run_pipeline_task, postgis-marqué).
 run_pipeline_task.defer est monkeypatché : le sweep n'a besoin de PROUVER
@@ -22,8 +22,8 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _make_session():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _make_session(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     return make_session_factory(engine)
 
@@ -77,8 +77,8 @@ def _backdate_config(session, item_id, when):
     )
 
 
-def test_sweep_defers_run_pipeline_task_for_a_due_pipeline(monkeypatch):
-    Session = _make_session()
+def test_sweep_defers_run_pipeline_task_for_a_due_pipeline(core_db, monkeypatch):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -110,8 +110,8 @@ def test_sweep_defers_run_pipeline_task_for_a_due_pipeline(monkeypatch):
         assert run.id == deferred[0]["run_id"]
 
 
-def test_sweep_defers_nothing_when_no_pipeline_is_due(monkeypatch):
-    Session = _make_session()
+def test_sweep_defers_nothing_when_no_pipeline_is_due(core_db, monkeypatch):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -145,8 +145,8 @@ def test_sweep_defers_nothing_when_no_pipeline_is_due(monkeypatch):
     assert deferred == []
 
 
-def test_sweep_short_circuits_in_read_only_mode(monkeypatch):
-    Session = _make_session()
+def test_sweep_short_circuits_in_read_only_mode(core_db, monkeypatch):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -171,15 +171,11 @@ def test_sweep_short_circuits_in_read_only_mode(monkeypatch):
     assert deferred == []
 
 
-def test_sweep_commits_run_before_deferring(monkeypatch, tmp_path):
-    # sqlite ":memory:" partage UNE connexion physique unique via StaticPool
-    # (cf. _make_session/app.db.make_engine) : une seconde Session() issue de
-    # la même factory verrait alors la MÊME transaction non validée, ce qui
-    # rendrait ce test aveugle au bug (il passerait même sans le fix). On
-    # utilise donc un fichier sqlite temporaire avec DEUX engines distincts
-    # (deux vraies connexions) pour obtenir une isolation transactionnelle
-    # réelle, comparable à deux connexions Postgres séparées en production.
-    db_url = f"sqlite+pysqlite:///{tmp_path / 'sweep.db'}"
+def test_sweep_commits_run_before_deferring(core_db, monkeypatch, tmp_path):
+    # DEUX engines distincts (deux vraies connexions Postgres) : une seconde
+    # Session() ne voit le run que s'il a été commité avant defer(), pas
+    # seulement flushé dans la même transaction.
+    db_url = core_db
 
     main_engine = make_engine(db_url)
     init_db(main_engine)
@@ -222,8 +218,8 @@ def test_sweep_commits_run_before_deferring(monkeypatch, tmp_path):
     assert seen_from_separate_session == [True]
 
 
-def test_sweep_short_circuits_when_etl_disabled(monkeypatch):
-    Session = _make_session()
+def test_sweep_short_circuits_when_etl_disabled(core_db, monkeypatch):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -248,7 +244,7 @@ def test_sweep_short_circuits_when_etl_disabled(monkeypatch):
     assert deferred == []
 
 
-def test_sweep_fails_the_stale_running_run_it_replaces(monkeypatch):
+def test_sweep_fails_the_stale_running_run_it_replaces(core_db, monkeypatch):
     """c02-005 : le run « running » périmé ne reste pas zombie à côté du nouveau."""
     from datetime import UTC, datetime, timedelta
 
@@ -256,7 +252,7 @@ def test_sweep_fails_the_stale_running_run_it_replaces(monkeypatch):
 
     from app.pipelines.models import PipelineRun
 
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -290,13 +286,13 @@ def test_sweep_fails_the_stale_running_run_it_replaces(monkeypatch):
     assert sorted(r.status for r in runs.values()) == ["failed", "queued"]
 
 
-def test_sweep_writes_pipeline_run_audit_with_schedule_actor(monkeypatch):
+def test_sweep_writes_pipeline_run_audit_with_schedule_actor(core_db, monkeypatch):
     # c03-003 : un run planifié laisse la même trace audit que POST /run.
     from sqlalchemy import select
 
     from app.audit.models import AuditLog
 
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -323,11 +319,13 @@ def test_sweep_writes_pipeline_run_audit_with_schedule_actor(monkeypatch):
         assert row.payload == {"pipelineItemId": item_id}
 
 
-def test_sweep_does_not_create_a_run_when_one_became_active_after_the_due_check(monkeypatch):
+def test_sweep_does_not_create_a_run_when_one_became_active_after_the_due_check(
+    core_db, monkeypatch
+):
     """REV-310 (jumelle cron) : le balayage passe par la même création atomique
     que POST /run — un run actif apparu entre le calcul « dû » et l'insertion
     (déclenchement manuel concurrent) est respecté, pas doublé."""
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -361,11 +359,11 @@ def test_sweep_does_not_create_a_run_when_one_became_active_after_the_due_check(
         assert len(runs) == 1
 
 
-def test_never_run_yearly_cron_waits_for_its_first_occurrence_not_the_first_sweep():
+def test_never_run_yearly_cron_waits_for_its_first_occurrence_not_the_first_sweep(core_db):
     """REV-312 (j06b-013) : « 1er janvier 3h », horloge figée — un pipeline sans run
     antérieur n'est pas exécuté au premier balayage mais à son échéance, comptée
     depuis la création/activation de la config."""
-    Session = _make_session()
+    Session = _make_session(core_db)
     created = datetime(2026, 10, 10, 12, 0, tzinfo=UTC)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
@@ -393,11 +391,11 @@ def test_never_run_yearly_cron_waits_for_its_first_occurrence_not_the_first_swee
         assert due(s, now=datetime(2027, 1, 1, 3, 0, 1, tzinfo=UTC)) == [(item.id, tenant.id)]
 
 
-def test_sweep_keeps_stale_reclaim_when_first_due_pipeline_conflicts(monkeypatch):
+def test_sweep_keeps_stale_reclaim_when_first_due_pipeline_conflicts(core_db, monkeypatch):
     """Le rollback sur PipelineRunActive n'annule pas la clôture des runs périmés."""
     from app.pipelines.models import PipelineRun
 
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(

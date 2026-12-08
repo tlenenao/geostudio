@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { CONFIG_SCHEMA_VERSION } from "../configSchemaVersion";
 import { getTimeZone } from "../../lib/format";
 import { ifMatchHeader } from "../ifMatch";
 import type {
@@ -15,7 +16,8 @@ import type {
 import type { ItemClientBase } from "../base";
 import { requestBlob, type ExportedFile, type ExportJobHandler } from "../base";
 import { OWNER_PERMISSIONS } from "../../auth/permissions";
-import { resolveMetricMeasures } from "../../lib/datasetMetrics";
+import { applyDatasetFilters, resolveMetricMeasures } from "../../lib/datasetMetrics";
+import { normalizeWgs84Bbox } from "../../lib/geometryBbox";
 
 // Statistics config keys carried in DataSource.query; excluded from the fetch
 // URL (they configure aggregation, not the feature request).
@@ -26,7 +28,7 @@ type StatMeasure = { field?: string; agg: string; label?: string; p?: number; me
 // supprimée par cette migration (groupBy/split/agg/field/measures), plus
 // toute autre clé de query non reconnue traitée comme un filtre attributaire
 // (même convention que buildFeaturesUrl pour une source "features").
-const STAT_KEYS = new Set([
+export const STAT_KEYS: ReadonlySet<string> = new Set([
   "groupBy",
   "split",
   "agg",
@@ -39,11 +41,18 @@ const STAT_KEYS = new Set([
   "p",
 ]);
 
-function parseBboxQueryValue(value: unknown): [number, number, number, number] | undefined {
+function parseBboxQueryValue(
+  query: Record<string, unknown>,
+): [number, number, number, number] | undefined {
+  const value = query.bbox;
   if (typeof value !== "string" || !value) return undefined;
   const parts = value.split(",").map(Number);
   if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n))) return undefined;
-  return parts as [number, number, number, number];
+  // `bbox-crs` (projeté) : coordonnées hors degrés, transmises telles quelles.
+  if (query["bbox-crs"]) return parts as [number, number, number, number];
+  // I1 : point unique (page, total, agrégat exact, export, ArcGIS) — jamais de bbox hors
+  // bornes WGS84 envoyé au cœur (400 sur /items), cf. normalizeWgs84Bbox.
+  return normalizeWgs84Bbox(parts as [number, number, number, number]) ?? undefined;
 }
 
 function buildAggregateBody(query: Record<string, unknown>): Record<string, unknown> {
@@ -68,7 +77,7 @@ function buildAggregateBody(query: Record<string, unknown>): Record<string, unkn
       p: m.p !== undefined ? m.p : undefined,
     }));
   }
-  const bbox = parseBboxQueryValue(query.bbox);
+  const bbox = parseBboxQueryValue(query);
   if (bbox) body.bbox = bbox;
   if (query.geomIntersects && typeof query.geomIntersects === "object") {
     body.geomIntersects = query.geomIntersects;
@@ -102,6 +111,12 @@ function _queryParams(query: Record<string, unknown>): string {
       params.set(k, String(v));
     }
   }
+  // DATA-06 : `bbox` (emprise, cross-filter spatial) est dans STAT_KEYS pour l'agrégat
+  // (corps JSON) — il doit AUSSI filtrer les lectures GET (/items, ArcGIS, export/items),
+  // sinon la page, l'export et le total ignorent l'emprise que l'agrégat applique.
+  const bbox = parseBboxQueryValue(query);
+  if (bbox) params.set("bbox", bbox.join(","));
+  params.sort();
   return params.toString();
 }
 
@@ -149,14 +164,19 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
     fetchGeoJsonPage,
   } = base;
   // P29.05 : une seule logique de lecture ; `total` = numberMatched du cœur.
-  async function queryPage(
-    source: DataSource,
-  ): Promise<{ records: DataRecord[]; total: number | null; lake?: LakeFreshness }> {
+  async function queryPage(source: DataSource): Promise<{
+    records: DataRecord[];
+    total: number | null;
+    lake?: LakeFreshness;
+    totalIsLowerBound?: boolean;
+  }> {
     const asPage = (records: DataRecord[]) => ({ records, total: null });
     const cachedDataset = source.datasetId ? await resolveDataset(source.datasetId) : null;
+    // DATA-13 : le filtre du dataset s'applique partout où ses métriques le font.
+    const query = applyDatasetFilters(source.query, cachedDataset?.filters);
     if (cachedDataset?.source === "arcgis" && source.datasetId) {
       if (source.type === "statistics") {
-        const body = buildAggregateBody(resolveMetricMeasures(source.query, cachedDataset.metrics));
+        const body = buildAggregateBody(resolveMetricMeasures(query, cachedDataset.metrics));
         const data = await request<{
           categoryKey: string | string[];
           rows: Record<string, unknown>[];
@@ -169,11 +189,11 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
         );
       }
       return asPage(
-        await fetchGeoJsonFeatures(buildArcgisItemsUrl(coreUrl, source.datasetId, source.query)),
+        await fetchGeoJsonFeatures(buildArcgisItemsUrl(coreUrl, source.datasetId, query)),
       );
     }
     const resolved = source.datasetId
-      ? { ...source, layer: cachedDataset?.collectionId ?? source.layer }
+      ? { ...source, query, layer: cachedDataset?.collectionId ?? source.layer }
       : source;
     if (resolved.type === "static") {
       return asPage((resolved.query.records as DataRecord[] | undefined) ?? []);
@@ -205,7 +225,7 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
         input.source === "arcgis"
           ? { source: "arcgis", arcgisItemId: input.arcgisItemId, columns: {} }
           : { source: "collection", collectionId: input.collectionId, columns: {} };
-      const config = { version: 1, kind: "dataset", dataset };
+      const config = { schemaVersion: CONFIG_SCHEMA_VERSION, kind: "dataset", dataset };
       const data = await request<{ id: string | number; kind: string; itemId: string | null }>(
         "POST",
         `/configs`,
@@ -221,6 +241,7 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
         reactsToExtent: false,
         crossFilterLinks: [],
         metrics: {},
+        filters: {},
         sourcePipelineId: null,
       });
       return {
@@ -251,6 +272,7 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
           reactsToExtent: resolved.reactsToExtent,
           crossFilterLinks: resolved.crossFilterLinks,
           metrics: resolved.metrics,
+          filters: resolved.filters,
           sourcePipelineId: resolved.sourcePipelineId ?? null,
           baseVersion: resolved.version,
         };
@@ -263,6 +285,7 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
         reactsToExtent: resolved.reactsToExtent,
         crossFilterLinks: resolved.crossFilterLinks,
         metrics: resolved.metrics,
+        filters: resolved.filters,
         sourcePipelineId: resolved.sourcePipelineId ?? null,
         baseVersion: resolved.version,
       };
@@ -273,7 +296,7 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
       const saved = await request<{ version?: number }>(
         "PUT",
         `/configs/by-item/${pk}`,
-        { version: 1, kind: "dataset", dataset },
+        { schemaVersion: CONFIG_SCHEMA_VERSION, kind: "dataset", dataset },
         undefined,
         ifMatchHeader(baseVersion),
       );
@@ -286,6 +309,7 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
         reactsToExtent: config.reactsToExtent ?? false,
         crossFilterLinks: config.crossFilterLinks ?? [],
         metrics: config.metrics ?? {},
+        filters: config.filters ?? {},
         sourcePipelineId: config.sourcePipelineId ?? null,
         version: saved?.version,
       });
@@ -295,11 +319,13 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
     featuresUrl(source: DataSource): string {
       if (source.datasetId) {
         const cached = datasetCache.get(source.datasetId);
+        const query = applyDatasetFilters(source.query, cached?.filters); // DATA-13
         if (cached?.source === "arcgis") {
-          return buildArcgisItemsUrl(coreUrl, source.datasetId, source.query);
+          return buildArcgisItemsUrl(coreUrl, source.datasetId, query);
         }
         return buildFeaturesUrl(coreUrl, {
           ...source,
+          query,
           layer: cached?.collectionId ?? source.layer,
         });
       }
@@ -323,10 +349,11 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
     ): Promise<number[]> {
       const resolved = source.datasetId ? await resolveDataset(source.datasetId) : null;
       const collectionId = resolved?.collectionId ?? source.layer;
+      const filters = resolved?.filters ?? {}; // DATA-13
       const data = await request<{ categoryKey: string | string[]; rows: { value: number }[] }>(
         "POST",
         `/collections/${collectionId}/aggregate`,
-        { field, sample: limit },
+        Object.keys(filters).length ? { field, sample: limit, filters } : { field, sample: limit },
       );
       return data.rows.map((r) => Number(r.value));
     },
@@ -339,8 +366,10 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
     ): Promise<ExportedFile> {
       const cachedDataset = source.datasetId ? await resolveDataset(source.datasetId) : null;
       const isArcgis = cachedDataset?.source === "arcgis" && Boolean(source.datasetId);
+      const query = applyDatasetFilters(source.query, cachedDataset?.filters); // DATA-13
       if (source.type === "statistics") {
-        const body = buildAggregateBody(source.query);
+        // Métriques nommées résolues aussi à l'export (jumelle de queryPage, REV-119).
+        const body = buildAggregateBody(resolveMetricMeasures(query, cachedDataset?.metrics));
         const path = isArcgis
           ? `/datasets/${source.datasetId}/arcgis/export?format=${format}`
           : `/collections/${cachedDataset?.collectionId ?? source.layer}/export?format=${format}`;
@@ -357,7 +386,7 @@ export function createDatasetsMethods(base: ItemClientBase): DatasetsMethods {
         );
       }
       const resolved = source.datasetId
-        ? { ...source, layer: cachedDataset?.collectionId ?? source.layer }
+        ? { ...source, query, layer: cachedDataset?.collectionId ?? source.layer }
         : source;
       const qs = _queryParams(resolved.query);
       const suffix = qs ? `&${qs}` : "";

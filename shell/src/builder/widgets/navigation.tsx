@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { registerWidget } from "../registry";
+import type { WidgetPropsOf } from "../widgetProps";
 import { t } from "../../i18n";
 import "../../i18n/domains/widgets";
 import { NativeSelect } from "../../ui/kit/NativeSelect";
 
 export function registerNavigationWidget(): void {
-  registerWidget({
+  registerWidget<WidgetPropsOf<"nav">>({
     type: "nav",
     label: t("widgetNavigation.paletteLabel"),
     defaultProps: { direction: "horizontal" },
@@ -23,8 +24,8 @@ export function registerNavigationWidget(): void {
         <label className="flex flex-col gap-1">
           {t("widgetNavigation.orientationLabel")}
           <NativeSelect
-            className="h-9 rounded-md border border-rule px-2 w-auto"
-            value={String(props.direction ?? "horizontal")}
+            className="w-auto"
+            value={props.direction ?? "horizontal"}
             onChange={(e) => onChange({ ...props, direction: e.target.value })}
           >
             <option value="horizontal">{t("widgetNavigation.horizontal")}</option>

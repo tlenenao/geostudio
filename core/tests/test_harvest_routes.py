@@ -21,9 +21,9 @@ SOURCE_BODY = {
 
 
 @pytest.fixture()
-def env(monkeypatch):
+def env(core_db, monkeypatch):
     monkeypatch.delenv("CORE_READ_ONLY_MODE", raising=False)
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -474,3 +474,14 @@ def test_concurrent_duplicate_hits_the_unique_index_as_409(env, monkeypatch):
     assert r.status_code == 409 and r.json()["detail"] == "harvest source already exists"
     r = client.patch(f"/v1/harvest/sources/{other.json()['id']}", json={"url": SOURCE_BODY["url"]})
     assert r.status_code == 409
+
+
+@pytest.mark.parametrize("field", ["url", "mode", "enabled"])
+def test_patch_null_on_required_field_is_422_not_409_t14_m3(env, field):
+    """Revue T14 m3 : null explicite sur une colonne NOT NULL -> 422, pas 409 « already exists »."""
+    app, client, _, admin, _regular = env
+    _as(app, admin)
+    created = client.post("/v1/harvest/sources", json=SOURCE_BODY).json()
+    r = client.patch(f"/v1/harvest/sources/{created['id']}", json={field: None})
+    assert r.status_code == 422, r.text
+    assert r.json()["code"] == "validation_failed"

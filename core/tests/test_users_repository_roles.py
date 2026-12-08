@@ -6,14 +6,14 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user, set_user_role
 
 
-def _session():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _session(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     return make_session_factory(engine)
 
 
-def test_new_user_without_bootstrap_gets_the_creator_role():
-    Session = _session()
+def test_new_user_without_bootstrap_gets_the_creator_role(core_db):
+    Session = _session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -30,8 +30,8 @@ def test_new_user_without_bootstrap_gets_the_creator_role():
         assert user.is_admin is False
 
 
-def test_bootstrap_admin_assigns_the_admin_role_and_never_demotes():
-    Session = _session()
+def test_bootstrap_admin_assigns_the_admin_role_and_never_demotes(core_db):
+    Session = _session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -62,8 +62,8 @@ def test_bootstrap_admin_assigns_the_admin_role_and_never_demotes():
         assert again.id == user.id and again.is_admin is True
 
 
-def test_bootstrap_analyst_assigns_the_analyst_role_but_never_demotes_an_admin():
-    Session = _session()
+def test_bootstrap_analyst_assigns_the_analyst_role_but_never_demotes_an_admin(core_db):
+    Session = _session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         admin = get_or_create_user(
@@ -103,8 +103,8 @@ def test_bootstrap_analyst_assigns_the_analyst_role_but_never_demotes_an_admin()
         assert role is not None and role.slug == "analyst"
 
 
-def test_bootstrap_analyst_never_overwrites_a_custom_role():
-    Session = _session()
+def test_bootstrap_analyst_never_overwrites_a_custom_role(core_db):
+    Session = _session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         custom = create_role(
@@ -150,8 +150,8 @@ def test_bootstrap_analyst_never_overwrites_a_custom_role():
         assert again.role_id == custom.id
 
 
-def test_set_user_role_updates_role_id_and_synced_is_admin():
-    Session = _session()
+def test_set_user_role_updates_role_id_and_synced_is_admin(core_db):
+    Session = _session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         roles = ensure_built_in_roles(s, tenant_id=tenant.id)

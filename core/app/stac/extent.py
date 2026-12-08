@@ -51,25 +51,20 @@ def rls_scoped_bbox_4326(session: Session, info: TableInfo) -> list[float] | Non
         return None
     srid = info.srid or 4326
     g = quote_ident(session, info.geometry_column)
-    postgres = session.get_bind().dialect.name == "postgresql"
     try:
         with session.begin_nested():  # le SAVEPOINT borne l'échec à ce seul calcul
-            previous = None
-            if postgres:
-                previous = session.scalar(text("SELECT current_setting('statement_timeout')"))
-                session.execute(
-                    text("SELECT set_config('statement_timeout', :ms, true)"),
-                    {"ms": str(EXTENT_STATEMENT_TIMEOUT_MS)},
-                )
+            previous = session.scalar(text("SELECT current_setting('statement_timeout')"))
+            session.execute(
+                text("SELECT set_config('statement_timeout', :ms, true)"),
+                {"ms": str(EXTENT_STATEMENT_TIMEOUT_MS)},
+            )
             # Sous limite géographique : emprise de la géométrie DÉCOUPÉE (aucune autre colonne).
             with geo_source(session, info, columns=()) as src:
                 box = _box_4326(session, f"SELECT ST_Extent({g}) FROM {src}", {"srid": srid})
-            if previous is not None:  # le délai ne déborde pas sur le reste de la requête
-                session.execute(
-                    text("SELECT set_config('statement_timeout', :v, true)"), {"v": previous}
-                )
+            # le délai ne déborde pas sur le reste de la requête
+            session.execute(
+                text("SELECT set_config('statement_timeout', :v, true)"), {"v": previous}
+            )
             return box
     except DBAPIError:
-        if not postgres:
-            raise
         return None

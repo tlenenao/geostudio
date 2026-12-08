@@ -2,7 +2,10 @@
 """ARC-11 : WFS 2.0 (lecture) + OGC API Tiles servis par le cœur (ADR 0018).
 PostGIS réel, vraie RLS. Critères : droits identiques à l'API Features, masquage
 GAP-22 respecté, capacité absente quand le flag est éteint, activation par
-collection."""
+collection.
+
+Preuve de conformité (ADR 0032) : http://www.opengis.net/spec/tms/2.0/conf/tilematrixset,
+http://www.opengis.net/spec/tms/2.0/conf/json-tilematrixset"""
 
 import xml.etree.ElementTree as ET
 
@@ -33,12 +36,12 @@ def _kvp(**kw):
 
 
 @pytest.fixture()
-def env(pg_engine, monkeypatch):
+def env(core_db, pg_engine, monkeypatch):
     monkeypatch.setenv("CORE_OWS_ENABLED", "true")
-    return _build(pg_engine)
+    return _build(core_db, pg_engine)
 
 
-def _build(pg_engine):
+def _build(core_db, pg_engine):
     Base.metadata.create_all(pg_engine)
     with pg_engine.begin() as conn:
         conn.execute(text("DROP TABLE IF EXISTS demo_ows"))
@@ -118,9 +121,9 @@ def _names(root):
     return [e.text.split(":")[-1] for e in root.iter(f"{{{WFS}}}Name")]
 
 
-def test_flag_off_capability_is_absent(pg_engine, monkeypatch):
-    monkeypatch.delenv("CORE_OWS_ENABLED", raising=False)
-    c, _login, _admin = _build(pg_engine)
+def test_flag_off_capability_is_absent(core_db, pg_engine, monkeypatch):
+    monkeypatch.setenv("CORE_OWS_ENABLED", "false")
+    c, _login, _admin = _build(core_db, pg_engine)
     assert c.get(BASE, params=_kvp(request="GetCapabilities")).status_code == 404
     assert c.get("/v1/collections/demo_ows/tiles/WebMercatorQuad/0/0/0").status_code == 404
 
@@ -233,6 +236,18 @@ def test_private_collection_is_invisible_to_anonymous(env):
         assert c.get("/v1/collections/demo_ows/items").status_code == r.status_code
 
 
+def test_public_but_unpublished_collection_is_invisible_to_anonymous(env):
+    """ADR 0033 : public sans `owsEnabled` = rien pour l'anonyme (WFS et Tiles)."""
+    c, login, _admin = env
+    assert c.patch("/v1/collections/demo_ows", json={"isPublic": True}).status_code == 200
+    login(None)
+    root = ET.fromstring(c.get(BASE, params=_kvp(request="GetCapabilities")).text)
+    assert "demo_ows" not in _names(root)
+    for req in ("GetFeature", "DescribeFeatureType"):
+        assert c.get(BASE, params=_kvp(request=req, typenames="demo_ows")).status_code == 404
+    assert c.get("/v1/collections/demo_ows/tiles/WebMercatorQuad/0/0/0").status_code == 404
+
+
 def test_bad_requests_are_ows_exceptions(env):
     c, _login, _admin = env
     _enable(c)
@@ -295,9 +310,28 @@ def test_ogc_tile_path_is_matrix_row_col(env):
     assert ogc.status_code == 200 and ogc.content == legacy.content
 
 
-def test_tiles_conformance_absent_when_ows_off(pg_engine, monkeypatch):
-    monkeypatch.delenv("CORE_OWS_ENABLED", raising=False)
-    c, _login, _admin = _build(pg_engine)
+def test_tiles_are_discoverable_from_collection_and_openapi(env):
+    """ETS Tiles req. 13 (lien tilesets-vector du collection) et 'tileMatrix/tileRow/tileCol
+    definition' (variables du chemin dans l'OpenAPI) : reproduit les assertions de TeamEngine."""
+    c, _login, _admin = env
+    before = c.get("/v1/collections/demo_ows").json()["links"]
+    assert not any(link["rel"].endswith("/tilesets-vector") for link in before)
+    _enable(c)
+    rel = "http://www.opengis.net/def/rel/ogc/1.0/tilesets-vector"
+    for body in (
+        c.get("/v1/collections/demo_ows").json(),
+        c.get("/v1/collections").json()["collections"][0],
+    ):
+        link = next(link for link in body["links"] if link["rel"] == rel)
+        assert link["href"].endswith("/v1/collections/demo_ows/tiles")
+    path = "/v1/collections/{collection_id}/tiles/{tms}/{tileMatrix}/{tileRow}/{tileCol}"
+    params = c.get("/openapi.json").json()["paths"][path]["get"]["parameters"]
+    assert {"tileMatrix", "tileRow", "tileCol"} <= {p["name"] for p in params}
+
+
+def test_tiles_conformance_absent_when_ows_off(core_db, pg_engine, monkeypatch):
+    monkeypatch.setenv("CORE_OWS_ENABLED", "false")
+    c, _login, _admin = _build(core_db, pg_engine)
     assert TILES_CORE not in c.get("/v1/conformance").json()["conformsTo"]
 
 
@@ -363,3 +397,78 @@ def test_getfeature_resourceid(env):
         outputformat="application/json",
     )
     assert c.get(BASE, params=q2).status_code == 400
+
+
+def test_service_desc_is_a_valid_openapi_30_features_document(env):
+    """ADR 0032 : l'ETS Features valide le document `service-desc` en OpenAPI 3.0 (échec T7 :
+    « Value 'null' does not match required pattern » sur le 3.1). Méta-schéma officiel 3.0
+    (tests/fixtures/openapi-3.0-schema.json, OAI, Apache-2.0) ; /openapi.json reste en 3.1."""
+    import json
+    from pathlib import Path
+
+    import jsonschema
+
+    c, _login, _admin = env
+    link = next(x for x in c.get("/v1/").json()["links"] if x["rel"] == "service-desc")
+    assert link["type"] == "application/vnd.oai.openapi+json;version=3.0"
+    r = c.get(link["href"])
+    assert r.status_code == 200 and r.headers["content-type"].startswith(link["type"])
+    doc = r.json()
+    meta = json.loads((Path(__file__).parent / "fixtures/openapi-3.0-schema.json").read_text())
+    jsonschema.Draft4Validator(meta).validate(doc)
+    assert doc["openapi"] == "3.0.3" and doc["servers"][0]["url"].endswith("/v1")
+    assert "null" not in json.dumps(doc).replace('"nullable"', "")  # aucun type null 3.1
+    assert {
+        "/",
+        "/conformance",
+        "/collections",
+        "/collections/{collection_id}/items/{fid}",
+        "/collections/{collection_id}/tiles/{tms}/{tileMatrix}/{tileRow}/{tileCol}",
+    } <= set(doc["paths"])
+    assert "post" in doc["paths"]["/collections/{collection_id}/items"]  # Part 4
+    assert "post" not in doc["paths"]["/collections"]  # registre d'administration exclu
+    assert not any(p.startswith("/v1") or "/sharing" in p for p in doc["paths"])
+    assert c.get("/openapi.json").json()["openapi"].startswith("3.1")
+
+
+def test_features_ets_assertions_hold(env):
+    """Échecs du rejeu réel de l'ETS Features (2026-12-07), un par assertion reproduite."""
+    c, _login, _admin = env
+    doc = c.get("/v1/api").json()
+    items = doc["paths"]["/collections/{collection_id}/items"]["get"]["parameters"]
+    by_name = {p["name"]: p for p in items}
+    # FeaturesLimit/Time/BBox *ParameterDefinition : style form, explode false, maximum publié.
+    for name in ("limit", "bbox", "datetime"):
+        assert (by_name[name]["style"], by_name[name]["explode"]) == ("form", False)
+    assert by_name["limit"]["schema"]["maximum"] == 1000
+    assert (
+        by_name["bbox"]["schema"]["type"] == "array"
+    )  # FeaturesBBox.boundingBoxParameterDefinition
+    assert '{"nullable": true}]' not in __import__("json").dumps(doc)  # null mal converti
+    # FeaturesErrorConditions.validateFeaturesOperation_QueryParamInvalid : 400, pas 422.
+    assert c.get("/v1/collections/demo_ows/items", params={"limit": "unknown"}).status_code == 400
+    assert c.get("/v1/collections", params={"limit": "unknown"}).status_code == 422
+    # Feature*CrsParameterDefault : Content-Crs même sans paramètre crs.
+    crs84 = "<http://www.opengis.net/def/crs/OGC/1.3/CRS84>"
+    page = c.get("/v1/collections/demo_ows/items")
+    assert page.headers["Content-Crs"] == crs84
+    fid = page.json()["features"][0]["id"]
+    one = c.get(f"/v1/collections/demo_ows/items/{fid}")
+    assert one.headers["Content-Crs"] == crs84
+    # Feature.validateFeatureResponse : liens self et collection.
+    rels = {link["rel"]: link for link in one.json()["links"]}
+    assert rels["self"]["type"] == "application/geo+json"
+    assert rels["collection"]["href"].endswith("/v1/collections/demo_ows")
+    # FeatureCollection.validateFeatureCollectionMetadataResponse : même extent dans la liste.
+    listed = next(
+        x for x in c.get("/v1/collections").json()["collections"] if x["id"] == "demo_ows"
+    )
+    detail = c.get("/v1/collections/demo_ows").json()
+    assert detail["extent"] and listed["extent"] == detail["extent"]
+    assert listed["storageCrs"] == detail["storageCrs"]
+    # ETS Tiles ApiDefinition.apiDefinitionOperationIdValidation : operationId « .getTile ».
+    assert any(
+        ".getTile" in (o.get("operationId") or "")
+        for p in doc["paths"].values()
+        for o in p.values()
+    )

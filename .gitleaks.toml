@@ -37,15 +37,15 @@ regexes = [
 description = "Identifiants par défaut de Grafana en local (admin:admin) dans des exemples curl du runbook d'observabilité SP-10b/SP-26 — identifiant par défaut documenté, pas un secret déployé. Bloc séparé et targetRules dédié : condition par défaut OR sur un [[allowlists]] s'applique à tout le bloc, donc mettre ce chemin dans le bloc ci-dessus exempterait N'IMPORTE QUELLE règle sur tout ce fichier, pas seulement les hits admin:admin réellement triés."
 targetRules = ["curl-auth-user"]
 paths = [
-  '''docs/superpowers/plans/2026-07-17-sp10b-observabilite-dashboards-slo\.md''',
-  '''docs/superpowers/plans/2026-08-23-sp26-durcissement\.md''',
+  '''docs/(archive/v0/)?superpowers/plans/2026-07-17-sp10b-observabilite-dashboards-slo\.md''',
+  '''docs/(archive/v0/)?superpowers/plans/2026-08-23-sp26-durcissement\.md''',
 ]
 
 [[allowlists]]
 description = "Secrets HS256 factices dans le texte de test littéral du plan SP-32 (Traefik /admin/*) — signature de jeton volontairement fausse (« wrong-secret-padding-… ») et secret alternatif de test (« a-different-secret-padding-… »), jamais des identifiants réels. Bloc séparé (pas fusionné dans le premier) : une regex globale ici exempterait la règle sur tout le dépôt, pas seulement ce fichier."
 targetRules = ["generic-api-key"]
 paths = [
-  '''docs/superpowers/plans/2026-09-01-traefik-admin-tools\.md''',
+  '''docs/(archive/v0/)?superpowers/plans/2026-09-01-traefik-admin-tools\.md''',
 ]
 regexes = [
   '''wrong-secret-padding-0123456789012''',
@@ -59,8 +59,8 @@ condition = "AND"
 paths = [
   '''core/tests/test_attachments_read_routes\.py''',
   '''core/tests/test_deployability\.py''',
-  '''docs/superpowers/plans/2026-09-04-sp40-pieces-jointes\.md''',
-  '''docs/superpowers/plans/2026-09-06-sp60-perf-frontend\.md''',
+  '''docs/(archive/v0/)?superpowers/plans/2026-09-04-sp40-pieces-jointes\.md''',
+  '''docs/(archive/v0/)?superpowers/plans/2026-09-06-sp60-perf-frontend\.md''',
 ]
 # Ces regexes sont comparées au SECRET capturé par la règle, pas à la ligne
 # (`regexTarget` vaut "secret" par défaut) — d'où deux identifiants nus et
@@ -72,14 +72,29 @@ regexes = [
 ]
 
 [[allowlists]]
-description = "Faux positif `curl-auth-header` sur le jeton de test en dur `ci-stac-validator` (job `stac-conformance` de .github/workflows/ci.yml, introduit par e050d33f/SP-61 — vérifie la conformité STAC en CI) : ce n'est pas un identifiant réel mais une valeur bidon acceptée uniquement en `CORE_AUTH_MODE=mock`, jamais utilisable contre une instance réelle. Bloc séparé et `condition = \"AND\"` (même patron que les blocs ci-dessus) : sans eux, un `paths` ou une regex seuls exempteraient curl-auth-header sur tout le dépôt, ou toute règle sur ce seul fichier."
+description = "Faux positif `curl-auth-header` sur les jetons de test en dur `ci-stac-validator` (ancien job `stac-conformance` de .github/workflows/ci.yml, e050d33f/SP-61, encore lisible dans l'historique scanné par gitleaks.yml) et `ci-conformance` (scripts/ci/ogc-conformance.sh, job `ogc-conformance`, GEO-01, et son plan 2026-12-06-v06-i-standards-tuiles.md) : valeurs bidon acceptées uniquement en `CORE_AUTH_MODE=mock`, jamais utilisables contre une instance réelle. Bloc séparé et `condition = \"AND\"` (même patron que les blocs ci-dessus) : sans eux, un `paths` ou une regex seuls exempteraient curl-auth-header sur tout le dépôt, ou toute règle sur ces fichiers."
 targetRules = ["curl-auth-header"]
 condition = "AND"
 paths = [
   '''^\.github/workflows/ci\.yml$''',
+  '''^scripts/ci/ogc-conformance\.sh$''',
+  '''^docs/superpowers/plans/2026-12-06-v06-i-standards-tuiles\.md$''',
 ]
 regexes = [
   '''^ci-stac-validator$''',
+  '''^ci-conformance$''',
+]
+
+[[allowlists]]
+description = "Faux positif `curl-auth-user` sur `ogctest:ogctest` (scripts/ci/ogc-conformance.sh et son plan 2026-12-06-v06-i-standards-tuiles.md, GEO-01) : compte par défaut public des images `ogccite/ets-*` (TeamEngine éphémère lancé en local par le job `ogc-conformance`, détruit en fin de run), documenté par l'OGC, aucun secret. Bloc séparé et `condition = \"AND\"` (même patron que les blocs ci-dessus)."
+targetRules = ["curl-auth-user"]
+condition = "AND"
+paths = [
+  '''^scripts/ci/ogc-conformance\.sh$''',
+  '''^docs/superpowers/plans/2026-12-06-v06-i-standards-tuiles\.md$''',
+]
+regexes = [
+  '''^ogctest:ogctest$''',
 ]
 
 [[allowlists]]
@@ -110,3 +125,33 @@ regexes = [
   '''gsk_0123456789ab_SECRET''',
   '''ha-limiter-probe''',
 ]
+
+[[allowlists]]
+description = "SEC-01 (D4, 2026-12-06) : clé privée age de TEST générée le 2026-07-24 pour un exercice de restauration, commitée dans un rapport d'exécution (0b4733a1) puis dans le texte d'un plan (merge b4402f6c). Historique non réécrit par décision D4 : la clé est RÉVOQUÉE (deploy/backup/backup.sh refuse son destinataire, SECURITY.md). Borné à la règle age et à ces deux seuls commits : une nouvelle clé age, dans tout autre commit, reste bloquante."
+targetRules = ["age-secret-key"]
+commits = [
+  "0b4733a11b8a616ed964d6ed042f0a8d7827b364",
+  "b4402f6c4c335481de13dcc622727bc0420d26db",
+]
+
+[[allowlists]]
+description = "SEC-11 (triage de l'historique complet, 2026-12-06) : faux positifs `generic-api-key` dans les rapports d'exécution .superpowers/sdd/task-2-report.md (clé PUBLIQUE age `age1…`, non secrète) et task-3-report.md (mots de passe générés par install.sh dans un clone jetable, jamais déployés). Borné à la règle et aux six commits qui les portent."
+targetRules = ["generic-api-key"]
+commits = [
+  "afce89e7d0f164df5c86f49b21e844ad77e2ef2e",
+  "1b6f2ec20f79584805f17e4f0e2b735b62868cec",
+  "0b4733a11b8a616ed964d6ed042f0a8d7827b364",
+  "36a90e0ea8394da7db8b18e2de86c452caf4a8b9",
+  "df7ad4048339d68811facb772f7317730d1d2d83",
+  "1d6973a3e471a9ca6a25ddc31c6263f1e1f3e519",
+]
+
+[[allowlists]]
+description = "SEC-11 (triage, 2026-12-06) : faux positif `jwt` — jeton de fixture E2E (payload {\"share_link_id\":\"x\"}, signature \"signature-bidon\") dans shell/e2e/journeys/j01/anonymous.spec.ts, commit e22a8ba7c23ec10f619717145036960f97b31fa1. Borné à la règle et à ce commit."
+targetRules = ["jwt"]
+commits = ["e22a8ba7c23ec10f619717145036960f97b31fa1"]
+
+[[allowlists]]
+description = "SEC-11 (triage, 2026-12-06) : faux positif `curl-auth-user` — `curl -u admin:admin` vers un Grafana local de démonstration dans .superpowers/sdd/task-8-brief.md, commit 81102459a27421e375090856e7f30c61a3836d96. Borné à la règle et à ce commit."
+targetRules = ["curl-auth-user"]
+commits = ["81102459a27421e375090856e7f30c61a3836d96"]

@@ -7,8 +7,8 @@ from app.db import init_db, make_engine, make_session_factory
 from app.tenants.repository import get_or_create_default_tenant
 
 
-def test_write_audit_persists_a_row():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_write_audit_persists_a_row(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     try:

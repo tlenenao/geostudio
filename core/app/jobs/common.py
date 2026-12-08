@@ -40,8 +40,7 @@ SessionFactory = sessionmaker[Session]
 def session_factory() -> SessionFactory:
     """Identique aux 5 `_session_factory()` d'origine (reports/pipelines/
     appexport/export/alerts jobs.py) : engine + session factory depuis
-    `DATABASE_URL`, repli SQLite mémoire pour ne jamais casser la collecte
-    pytest sur un process qui n'a jamais défini cette variable."""
+    `DATABASE_URL` (RuntimeError si absente, jamais de repli)."""
     return _engine_session_factory()
 
 
@@ -59,7 +58,7 @@ def resolve_owner_user(session: Session, *, tenant_id: str, item_id: str) -> Use
     if owner_id is None:
         raise LookupError(f"item '{item_id}' not found")
     user = session.get(User, owner_id)
-    if user is None or user.erased_at is not None:
+    if user is None or not user.is_active:
         # AUD-094 : un compte effacé n'agit plus (cron, alertes, rapports, webhook).
         raise LookupError(f"owner of item '{item_id}' is unavailable (owner anonymized or missing)")
     return user

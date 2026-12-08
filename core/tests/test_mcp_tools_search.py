@@ -25,7 +25,9 @@ def test_search_catalog_returns_items_matching_q(app_client):  # noqa: F811
             "create_item",
             {
                 "kind": "dashboard",
-                "title": "Ventes",
+                # Aucun trigramme commun avec « incidents » : sous Postgres la recherche hybride
+                # garde les similarités trigram > 0.05, et « Ventes » partage « ent » (0.0625).
+                "title": "Budget",
                 "config": {"kind": "dashboard", "layout": {"type": "grid", "items": []}},
             },
         )

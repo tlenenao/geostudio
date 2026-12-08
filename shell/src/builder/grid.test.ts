@@ -9,6 +9,8 @@ import {
   duplicateItem,
   nextOrdinal,
   breakpointForWidth,
+  DEVICE_FRAME_WIDTH,
+  deviceFrameStyle,
   type Breakpoint,
 } from "./grid";
 
@@ -120,4 +122,13 @@ test("nextOrdinal : config mixte (widgets sans ordinal) part du rang effectif", 
   const mixed = [...items, { ...baseItem, id: "c", widget: "table", ordinal: 3 }];
   expect(nextOrdinal(mixed, "table")).toBe(4);
   expect(duplicateItem(items[0]!, items).ordinal).toBe(3);
+});
+
+test("UX-15 : le cadre d'aperçu a la largeur d'un téléphone et d'une tablette", () => {
+  expect(DEVICE_FRAME_WIDTH).toEqual({ sm: 390, md: 820, lg: null });
+  expect(deviceFrameStyle("sm")).toEqual({ maxWidth: 390, marginInline: "auto" });
+  expect(deviceFrameStyle("lg")).toEqual({});
+  // La largeur du cadre retombe bien dans le palier qu'il prétend montrer.
+  expect(breakpointForWidth(DEVICE_FRAME_WIDTH.sm!)).toBe("sm");
+  expect(breakpointForWidth(DEVICE_FRAME_WIDTH.md!)).toBe("md");
 });

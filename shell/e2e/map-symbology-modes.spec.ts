@@ -10,11 +10,11 @@ const TILE = readFileSync(fileURLToPath(new URL("./fixtures/world-tile.mvt", imp
 // cartes, apparaissent dans la légende, et survivent à save → reload.
 test("mode bivarié + effets : légende, enregistrement et rechargement", async ({ page }) => {
   await mockCore(page);
-  await page.route("**/map-icons", (route) => route.fulfill({ json: [] }));
-  await page.route("**/collections/communes/tiles/**", (route) =>
+  await page.route("https://core.test/**/map-icons", (route) => route.fulfill({ json: [] }));
+  await page.route("https://core.test/**/collections/communes/tiles/**", (route) =>
     route.fulfill({ status: 200, contentType: "application/vnd.mapbox-vector-tile", body: TILE }),
   );
-  await page.route("**/collections/communes/schema", (route) =>
+  await page.route("https://core.test/**/collections/communes/schema", (route) =>
     route.fulfill({
       json: {
         collection: "communes",
@@ -27,7 +27,7 @@ test("mode bivarié + effets : légende, enregistrement et rechargement", async 
       },
     }),
   );
-  await page.route("**/collections/communes/aggregate", (route) =>
+  await page.route("https://core.test/**/collections/communes/aggregate", (route) =>
     route.fulfill({ json: { rows: [{ properties: { min: 0, max: 90 } }] } }),
   );
 

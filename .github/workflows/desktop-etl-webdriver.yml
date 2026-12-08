@@ -1,17 +1,8 @@
 name: desktop-etl WebDriver E2E
 
+# Gelé (feuille de route v1.0) : desktop-etl hors périmètre v1, rejouable à la main seulement.
 on:
-  workflow_dispatch: {}
-  push:
-    paths:
-      - "desktop-etl/**"
-      - "shell/src/desktop/**"
-      - "shell/src/builder/pipeline/**"
-      - "core/app/pipelines/**"
-      - "core/scripts/pipeline_sidecar*.py"
-      - "core/scripts/pipeline_sidecar.pyinstaller-args.txt"
-      - "core/scripts/pyinstaller_hooks/**"
-      - ".github/workflows/desktop-etl-webdriver.yml"
+  workflow_dispatch:
 
 jobs:
   e2e-windows:

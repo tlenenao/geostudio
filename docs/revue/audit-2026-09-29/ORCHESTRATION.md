@@ -1,6 +1,6 @@
 # Orchestration de l'audit — 2026-09-29
 
-Spec : `docs/superpowers/specs/2026-09-29-audit-multi-agents-design.md`. Plan vague 0 : `docs/superpowers/plans/2026-09-29-audit-multi-agents-vague0.md`.
+Spec : `docs/archive/v0/superpowers/specs/2026-09-29-audit-multi-agents-design.md`. Plan vague 0 : `docs/archive/v0/superpowers/plans/2026-09-29-audit-multi-agents-vague0.md`.
 
 ## Pré-requis (une fois)
 

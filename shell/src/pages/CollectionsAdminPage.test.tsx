@@ -11,6 +11,18 @@ import { createItemClient } from "../api/itemClient";
 import { ItemClientProvider } from "../api/ItemClientProvider";
 import { CollectionsAdminPage } from "./CollectionsAdminPage";
 
+// Radix (kit : Checkbox, Slider) appelle ResizeObserver, absent de jsdom : stub local au fichier.
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
+
 // jsdom n'implémente pas window.matchMedia (piège n°10) ; TriptychLayout
 // l'appelle via useNarrowViewport. Stub local, avec vi.unstubAllGlobals()
 // en afterEach dès son introduction (même patron que SqlLabPage.test.tsx,

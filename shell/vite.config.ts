@@ -65,6 +65,8 @@ export default defineConfig({
         "e2e-oidc/**",
         "node_modules/**",
         "src/api/generated/**",
+        // SHELL-24 : desktop-etl gelé (v0.4-C tâche 19), hors périmètre 1.0 ; dégel = retirer cette ligne
+        "src/desktop/**",
         "**/*.test.{ts,tsx}",
       ],
     },

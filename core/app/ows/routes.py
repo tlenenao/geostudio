@@ -9,7 +9,6 @@ exposition par collection (`Collection.ows_enabled`, faux par défaut)."""
 
 import json
 import math
-import os
 from datetime import UTC, datetime
 from urllib.parse import urlencode
 
@@ -24,6 +23,8 @@ from app.collections.routes import get_collection_for_read, get_introspector
 from app.collections.sensitive import unmask_for_owner
 from app.configs.guest_access import GuestActor, get_share_link_actor
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.features.repository import CursorError, FilterError
 from app.features.routes import (
     MAX_LIMIT,
@@ -37,6 +38,7 @@ from app.features.tiles import apply_tile_statement_timeout, get_collection_tile
 from app.ows import wfs, wms
 from app.roles.guards import has_privilege
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 
 router = APIRouter()
 TMS = "WebMercatorQuad"
@@ -48,8 +50,9 @@ STATEMENT_TIMEOUT_MS = 5000
 
 def is_ows_enabled() -> bool:
     """CORE_OWS_ENABLED — capacité instance-wide optionnelle, lue à chaque appel
-    (même convention que is_tileset3d_enabled). Faux : aucune route montée."""
-    return os.environ.get("CORE_OWS_ENABLED", "false").lower() == "true"
+    (même convention que is_tileset3d_enabled). Défaut vrai (ADR 0033) ; publication par
+    collection (`owsEnabled`). Faux : aucune route montée."""
+    return get_settings().core_ows_enabled
 
 
 class _OwsError(Exception):
@@ -313,7 +316,8 @@ def _tileset(request: Request, col) -> dict:
     }
 
 
-@router.get("/tileMatrixSets")
+# operationId : OGC API Tiles, /req/oas30/operation-id (tableau 11), vérifié par l'ETS Tiles.
+@router.get("/tileMatrixSets", operation_id="getTileMatrixSetsList")
 def list_tile_matrix_sets(request: Request):
     base = f"{str(request.base_url).rstrip('/')}/v1"
     return {
@@ -328,14 +332,14 @@ def list_tile_matrix_sets(request: Request):
     }
 
 
-@router.get("/tileMatrixSets/{tms_id}")
+@router.get("/tileMatrixSets/{tms_id}", operation_id="getTileMatrixSet")
 def get_tile_matrix_set(tms_id: str):
     if tms_id != TMS:
-        raise HTTPException(status_code=404, detail="unknown tile matrix set")
+        raise ApiError(404, ErrorCode.UNKNOWN_TILE_MATRIX_SET, "unknown tile matrix set")
     return wms.tile_matrix_set_json()
 
 
-@router.get("/collections/{collection_id}/tiles")
+@router.get("/collections/{collection_id}/tiles", operation_id="collection.vector.getTileSetsList")
 def list_tilesets(
     collection_id: str,
     request: Request,
@@ -347,7 +351,7 @@ def list_tilesets(
     return {"tilesets": [_tileset(request, col)]}
 
 
-@router.get("/collections/{collection_id}/tiles/{tms}")
+@router.get("/collections/{collection_id}/tiles/{tms}", operation_id="collection.vector.getTileSet")
 def get_tileset(
     collection_id: str,
     tms: str,
@@ -358,7 +362,7 @@ def get_tileset(
 ):
     col = _tiles_collection(session, user, guest, collection_id)
     if tms != TMS:
-        raise HTTPException(status_code=404, detail="unknown tile matrix set")
+        raise ApiError(404, ErrorCode.UNKNOWN_TILE_MATRIX_SET, "unknown tile matrix set")
     return _tileset(request, col)
 
 
@@ -366,16 +370,19 @@ def _tiles_collection(session, user, guest, collection_id: str):
     try:
         return _readable(session, user, guest, collection_id, "collectionId")
     except _OwsError as e:
-        raise HTTPException(status_code=e.status, detail=e.message) from e
+        raise ApiError(e.status, ErrorCode.OWS_EXCEPTION, e.message) from e
 
 
-@router.get("/collections/{collection_id}/tiles/{tms}/{tile_matrix}/{tile_row}/{tile_col}")
+@router.get(
+    "/collections/{collection_id}/tiles/{tms}/{tileMatrix}/{tileRow}/{tileCol}",
+    operation_id="collection.vector.getTile",
+)
 def get_ogc_tile(
     collection_id: str,
     tms: str,
-    tile_matrix: int,
-    tile_row: int,
-    tile_col: int,
+    tileMatrix: int,  # noqa: N803 — noms de variables imposés par OGC API Tiles (ETS)
+    tileRow: int,  # noqa: N803
+    tileCol: int,  # noqa: N803
     request: Request,
     user=Depends(get_current_user_optional),
     guest: GuestActor | None = Depends(get_share_link_actor),
@@ -388,12 +395,12 @@ def get_ogc_tile(
     `/tiles/{z}/{x}/{y}.mvt` : délégation directe, aucune seconde requête SQL."""
     _tiles_collection(session, user, guest, collection_id)
     if tms != TMS:
-        raise HTTPException(status_code=404, detail="unknown tile matrix set")
+        raise ApiError(404, ErrorCode.UNKNOWN_TILE_MATRIX_SET, "unknown tile matrix set")
     return get_collection_tile(
         collection_id,
-        tile_matrix,
-        tile_col,  # x
-        tile_row,  # y
+        tileMatrix,
+        tileCol,  # x
+        tileRow,  # y
         request,
         bin=None,  # le binning ARC-22 reste propre à la route `.mvt`
         stat="count",

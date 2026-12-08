@@ -40,23 +40,23 @@ test.describe("états d'erreur (le cœur répond 500 aux lectures)", () => {
       `/apps/${seed.appId}/edit`,
       `/maps/${seed.mapId}`,
     ]) {
-      await go(creator.page, p, 3000);
+      await go(creator.page, p);
       items[p] = await stateSnap(creator.page);
     }
-    await go(creator.page, "/bookmarks", 3000);
+    await go(creator.page, "/bookmarks");
     catalog = await stateSnap(creator.page);
     await creator.ctx.close();
 
     admin = await newSession(browser, "admin");
     await failCoreReads(admin.page);
     for (const p of ADMIN_LISTS) {
-      await go(admin.page, p, 3000);
+      await go(admin.page, p);
       lists[p] = await stateSnap(admin.page);
     }
     await admin.page.route(`${CORE_URL}/v1/notifications/preference`, (r) =>
       r.fulfill({ status: 500, contentType: "application/json", body: '{"detail":"boom"}' }),
     );
-    await go(admin.page, "/settings", 3000);
+    await go(admin.page, "/settings");
     settings = await stateSnap(admin.page);
     await admin.ctx.close();
   });
@@ -94,7 +94,7 @@ test.describe("états de chargement (lectures retardées de 5 s)", () => {
     const admin = await newSession(browser, "admin");
     await slowCoreReads(admin.page, 5000);
     for (const p of ADMIN_LISTS) {
-      await go(admin.page, p, 900);
+      await go(admin.page, p);
       snaps[p] = await stateSnap(admin.page);
     }
     await admin.ctx.close();
@@ -123,7 +123,7 @@ test.describe("accès refusé (reader)", () => {
     browser,
   }) => {
     const s = await newSession(browser, "reader");
-    await go(s.page, "/admin/users", 2000);
+    await go(s.page, "/admin/users");
     const text = await s.page.locator("body").innerText();
     expect(text).toContain("Accès réservé à la gestion des utilisateurs.");
     expect(text).not.toMatch(/forbidden|403|privilege/i);

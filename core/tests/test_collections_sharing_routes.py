@@ -14,6 +14,15 @@ from app.sharing.models import Group, GroupMember
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
+
+def _no_count():
+    return lambda session, table_name: None
+
+
+def _no_extent():
+    return lambda session, info, tenant_id: None
+
+
 INCIDENTS = TableInfo(
     table_name="incidents",
     pk_column="id",
@@ -31,8 +40,8 @@ def fake_introspector(session, table_name):
 
 
 @pytest.fixture()
-def env():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def env(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -69,6 +78,9 @@ def env():
             yield session
 
     app.dependency_overrides[db.get_session] = override_session
+    # PostGIS : la table de l'introspecteur factice n'existe pas (SQLite : None).
+    app.dependency_overrides[collections_routes.get_feature_counter] = _no_count
+    app.dependency_overrides[collections_routes.get_extent_provider] = _no_extent
     app.dependency_overrides[collections_routes.get_introspector] = lambda: fake_introspector
     app.dependency_overrides[collections_routes.get_ddl_applier] = lambda: (
         lambda session, table, tenant_id=None: None
@@ -244,3 +256,33 @@ def test_get_sharing_returns_group_names_for_existing_shares(env):
     assert body["groups"] == [
         {"groupId": group_id, "role": "viewer", "expiresAt": None, "name": "equipe"}
     ]
+
+
+def test_put_sharing_with_expiry_keeps_response_and_audits_iso_string(env):
+    from sqlalchemy import select
+
+    from app.audit.models import AuditLog
+
+    app, client, Session, admin, _regular, group_id = env
+    _as(app, admin)
+    client.post("/v1/collections", json={"tableName": "incidents"})
+    r = client.put(
+        "/v1/collections/incidents/sharing",
+        json={
+            "public": False,
+            "groups": [
+                {"groupId": group_id, "role": "viewer", "expiresAt": "2099-01-01T00:00:00Z"}
+            ],
+        },
+    )
+    assert r.status_code == 200
+    # Forme historique : la réponse ne renvoie que groupId/role (le modèle ajoute les défauts).
+    assert r.json()["public"] is False
+    assert [(g["groupId"], g["role"]) for g in r.json()["groups"]] == [(group_id, "viewer")]
+    with Session() as s:
+        audit = s.scalars(
+            select(AuditLog)
+            .where(AuditLog.action == "collection.share")
+            .order_by(AuditLog.id.desc())
+        ).first()
+        assert isinstance(audit.payload["groups"][0]["expiresAt"], str)

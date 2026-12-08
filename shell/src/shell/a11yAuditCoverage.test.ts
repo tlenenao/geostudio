@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// Filet anti-régression D43 (docs/superpowers/specs/
-// 2026-09-27-vague-c-polish-a11y-onboarding-design.md, SP-C2) :
+// Filet anti-régression D43
+// (docs/archive/v0/superpowers/specs/2026-09-27-vague-c-polish-a11y-onboarding-design.md, SP-C2) :
 // shell/e2e/a11y-audit.spec.ts n'auditait que 17 des 29 routes déclarées
 // dans routes.tsx (12 manquantes, trouvées en revue de code — le diagnostic
 // d'origine ne les comptait pas). Même patron d'extraction mécanique que
@@ -23,6 +23,13 @@ const A11Y_AUDIT_FILE = join(__dirname, "..", "..", "e2e", "a11y-audit.spec.ts")
 const ALLOWLIST: Record<string, string> = {
   "/internal/kit-gallery":
     "galerie interne de développement (SP-29b), jamais exposée en production",
+  "/bookmarks": "redirection vers /?tab=views (v0.5-F), auditée via l'Accueil",
+  "/reports": "redirection vers /?tab=reports (v0.5-F), auditée via l'Accueil",
+  "/tasks": "redirection vers /activity (v0.5-F), auditée via /activity",
+  "/datasets/visual-query/new":
+    "redirection vers /pipelines/new/visual (v0.5-F), auditée via cette route",
+  "/datasets/visual-query/:pipelinePk/edit":
+    "redirection vers /pipelines/:pk/visual (v0.5-F), auditée via /pipelines/new/visual",
 };
 
 function extractDeclaredRoutePaths(): string[] {

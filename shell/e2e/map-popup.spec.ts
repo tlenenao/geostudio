@@ -14,7 +14,7 @@ test("un lecteur clique une entité tuilée et voit ses attributs", async ({ pag
   // Toute tuile demandée renvoie la même fixture : un polygone couvrant
   // presque toute la tuile, donc un clic au centre du canvas le touche
   // quel que soit le niveau de zoom courant.
-  await page.route("**/collections/communes/tiles/**", (route) =>
+  await page.route("https://core.test/**/collections/communes/tiles/**", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/vnd.mapbox-vector-tile",
@@ -58,7 +58,7 @@ test("un lecteur clique une entité tuilée et voit ses attributs", async ({ pag
 test("la requête de tuile porte le jeton de session", async ({ page }) => {
   await mockCore(page);
   const tileRequest = page.waitForRequest((r) => r.url().includes("/collections/communes/tiles/"));
-  await page.route("**/collections/communes/tiles/**", (route) =>
+  await page.route("https://core.test/**/collections/communes/tiles/**", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/vnd.mapbox-vector-tile",

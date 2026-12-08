@@ -5,11 +5,12 @@ toujours un item de resourceType "bookmark", et app.configs importe déjà
 app.items, donc aucune dépendance croisée interdite entre modules à
 contourner (design SP-17b §Modèle de données)."""
 
-from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.configs import repository as configs_repo
 from app.configs.schemas import BuilderConfig
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.items import repository as items_repo
 from app.sharing.authorization import can
 from app.users.models import User
@@ -24,9 +25,10 @@ def validate_report_payload(session: Session, config: BuilderConfig, *, user: Us
     if len(payload.refreshPolicy.cron.split()) != 5:
         # REV-275 : jumelle de P18.08 — le balayage tourne toutes les 5 min, un cron
         # à 6 champs n'a aucun sens. Écriture seulement (configs existantes relisibles).
-        raise HTTPException(
-            status_code=422,
-            detail=f"cron must have exactly 5 fields: {payload.refreshPolicy.cron!r}",
+        raise ApiError(
+            422,
+            ErrorCode.CRON_MUST_HAVE_EXACTLY_5_FIELDS,
+            f"cron must have exactly 5 fields: {payload.refreshPolicy.cron!r}",
         )
 
     facts = items_repo.get_access_facts(
@@ -35,12 +37,12 @@ def validate_report_payload(session: Session, config: BuilderConfig, *, user: Us
     if facts is None or not can(session, user_id=user.id, action="read", item=facts):
         # Même message pour non-trouvé et non-lisible : ne pas divulguer
         # l'existence du bookmark, même convention que app.configs.alert_validation.
-        raise HTTPException(status_code=422, detail="bookmark not found")
+        raise ApiError(422, ErrorCode.BOOKMARK_NOT_FOUND, "bookmark not found")
 
     target = items_repo.get_item(session, tenant_id=user.tenant_id, item_id=payload.bookmarkItemId)
     assert target is not None  # get_access_facts vient d'en confirmer l'existence
     if target.resourceType != "bookmark":
-        raise HTTPException(status_code=422, detail="bookmark not found")
+        raise ApiError(422, ErrorCode.BOOKMARK_NOT_FOUND, "bookmark not found")
 
     # c01-014 : le rendu s'exécute avec les droits du propriétaire du rapport ; qui modifie
     # destinataires/canaux doit donc lui-même pouvoir lire l'app rendue (pas seulement le bookmark).
@@ -51,4 +53,4 @@ def validate_report_payload(session: Session, config: BuilderConfig, *, user: Us
             session, tenant_id=user.tenant_id, item_id=bookmark.appId
         )
         if app_facts is None or not can(session, user_id=user.id, action="read", item=app_facts):
-            raise HTTPException(status_code=422, detail="target app not readable")
+            raise ApiError(422, ErrorCode.TARGET_APP_NOT_READABLE, "target app not readable")

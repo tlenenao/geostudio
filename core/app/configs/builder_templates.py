@@ -8,6 +8,7 @@ obtient en choisissant le gabarit dans le catalogue du builder."""
 import json
 from pathlib import Path
 
+from app.configs.document_validation import widget_nodes
 from app.configs.schemas import BuilderConfig
 
 _TEMPLATES: dict[str, dict] = {
@@ -43,8 +44,36 @@ def template_data_sources(template_id: str) -> list[str]:
     return found
 
 
+def template_sample(template_id: str) -> dict | None:
+    """Bloc `sample` d'un gabarit vedette (UX-05), None pour les autres."""
+    tpl = _template(template_id)
+    return tpl.get("sample") if tpl.get("featured") else None
+
+
+def _apply_sample_props(raw: dict, props_by_widget: dict, sample_maps: dict[str, str]) -> None:
+    """Pose les props d'exemple ; une référence `$map:<jeu>` dont la carte n'existe plus
+    (supprimée par l'utilisateur, `map_item_id` NULL) est omise : le widget garde sa valeur
+    par défaut du gabarit au lieu de bloquer l'instanciation."""
+    for node in widget_nodes(raw):
+        extra = props_by_widget.get(node.get("id"))
+        if not extra:
+            continue
+        resolved = {}
+        for k, v in extra.items():
+            if isinstance(v, str) and v.startswith("$map:"):
+                target = sample_maps.get(v.removeprefix("$map:"))
+                if target is None:
+                    continue
+                v = target
+            resolved[k] = v
+        node["props"] = {**(node.get("props") or {}), **resolved}
+
+
 def build_config_from_template(
-    template_id: str, bindings: dict[str, str] | None = None
+    template_id: str,
+    bindings: dict[str, str] | None = None,
+    *,
+    sample_maps: dict[str, str] | None = None,
 ) -> BuilderConfig:
     """Config complète du gabarit. ValueError si l'id est inconnu. Reproduit ce
     que fait `createConfigItem` côté shell (page 1 d'un gabarit à pages).
@@ -62,7 +91,6 @@ def build_config_from_template(
     ]
     pages = tpl.get("pages") or []
     raw = {
-        "version": 1,
         "kind": tpl["kind"],
         "theme": tpl.get("theme") or {},
         "dataSources": data_sources,
@@ -74,4 +102,7 @@ def build_config_from_template(
     }
     if tpl.get("printLayout"):
         raw["printLayout"] = tpl["printLayout"]
+    if sample_maps is not None and (sample := template_sample(template_id)):
+        raw = json.loads(json.dumps(raw))  # copie profonde : _TEMPLATES reste intact
+        _apply_sample_props(raw, sample.get("props") or {}, sample_maps)
     return BuilderConfig.model_validate(raw)

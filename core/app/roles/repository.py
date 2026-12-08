@@ -2,22 +2,19 @@
 import uuid
 from collections.abc import Sequence
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.db import retry_on_sqlite_row_corruption
 from app.roles.models import Role
 from app.roles.privileges import BUILT_IN_ROLE_NAMES, BUILT_IN_ROLE_PRIVILEGES, PRIVILEGE_METADATA
 from app.users.models import User
 
 
 def _existing_built_in_roles(session: Session, *, tenant_id: str) -> dict[str, Role]:
-    roles = retry_on_sqlite_row_corruption(
-        lambda: session.scalars(
-            select(Role).where(Role.tenant_id == tenant_id, Role.is_built_in.is_(True))
-        ).all()
-    )
+    roles = session.scalars(
+        select(Role).where(Role.tenant_id == tenant_id, Role.is_built_in.is_(True))
+    ).all()
     return {role.slug: role for role in roles}
 
 
@@ -163,11 +160,17 @@ def count_role_holders(session: Session, *, tenant_id: str, role_id: str) -> int
 def count_users_with_privileges(
     session: Session, *, tenant_id: str, privileges: Sequence[str]
 ) -> int:
+    """Compte les titulaires actifs. Garde anti-lockout : verrou consultatif par tenant jusqu'à
+    la fin de la transaction, pour que deux retraits croisés (désactivation, effacement,
+    changement de rôle) ne lisent pas tous les deux « 2 » et laissent le tenant sans admin."""
+    session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"anti-lockout:{tenant_id}"}
+    )
     needed = set(privileges)
     rows = session.execute(
         select(User.id, Role.privileges)
         .join(Role, Role.id == User.role_id)
-        .where(User.tenant_id == tenant_id, User.erased_at.is_(None))
+        .where(User.tenant_id == tenant_id, User.erased_at.is_(None), User.disabled_at.is_(None))
     ).all()
     return sum(1 for _, role_privileges in rows if needed.issubset(set(role_privileges)))
 
@@ -187,7 +190,7 @@ def would_orphan_privilege_holders(
     rows = session.execute(
         select(User.id, User.role_id, Role.privileges)
         .join(Role, Role.id == User.role_id)
-        .where(User.tenant_id == tenant_id, User.erased_at.is_(None))
+        .where(User.tenant_id == tenant_id, User.erased_at.is_(None), User.disabled_at.is_(None))
     ).all()
     for _, holder_role_id, role_privileges in rows:
         effective = set(new_privileges) if holder_role_id == role_id else set(role_privileges)

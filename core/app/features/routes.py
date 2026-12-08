@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """Routes OGC API Features (Part 1 lecture, Part 4 écriture).
-Le repository et le scope RLS sont injectables : les tests SQLite substituent
+Le repository et le scope RLS sont injectables : les tests peuvent substituer
 un fake et un scope nul ; le vrai chemin est PostGIS-only."""
 
 import functools
 import json
-import os
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from typing import Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
 from opentelemetry import metrics
 from pydantic import BaseModel
@@ -55,13 +55,17 @@ from app.collections.routes import (
 from app.collections.sensitive import (
     has_sensitive_privilege,
     masked_fields_for,
+    may_read_sensitive,
     unmask_for_owner,
 )
 from app.configs.geo_limits_dep import get_request_geo_limits
 from app.configs.guest_access import GuestActor, get_share_link_actor
 from app.db import get_session
-from app.errors import ValidationHTTPException
+from app.error_codes import ErrorCode
+from app.errors import ApiError, ValidationHTTPException
+from app.features.conformance import announced
 from app.features.etag import feature_etag, if_match_satisfied
+from app.features.oas30 import derive_oas30
 from app.features.repository import CursorError, FilterError, _property_columns
 from app.features.validation import validate_for_write
 from app.filter_values import fold_query_filters
@@ -70,10 +74,19 @@ from app.i18n_core import with_default_tz
 from app.ogc_crs import SUPPORTED_EPSG, crs_uri
 from app.roles.guards import has_privilege, require_privilege
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.sharing.authorization import can
 from app.sharing.geo_limits import refuse_if_geo_limited
 
 router = APIRouter()
+
+
+class GeoJSONResponse(JSONResponse):
+    """OGC API Features Part 1 : une entité se sert en `application/geo+json` (celui que
+    l'asset STAC `data` annonce, GEO-10)."""
+
+    media_type = "application/geo+json"
+
 
 _meter = metrics.get_meter(__name__)
 _sql_queries_counter = _meter.create_counter(
@@ -85,6 +98,25 @@ _sql_queries_counter = _meter.create_counter(
 
 class SqlQueryBody(BaseModel):
     sql: str
+
+
+class SqlQueryResponse(BaseModel):
+    """DATA-03 : `asOf` = par collection lue, dernier flush CDC présent dans le lac (None :
+    pas encore répliquée) ; `lagBytes` = retard slot-global en octets de WAL, exposé aux
+    seuls exploitants (settings.instance.manage)."""
+
+    columns: list[str]
+    rows: list[list[Any]]
+    truncated: bool
+    asOf: dict[str, str | None] = {}
+    lagBytes: int | None = None
+
+
+def _instance_lag(session: Session, user) -> int | None:
+    # Retard slot-global de l'instance : réservé aux exploitants authentifiés.
+    if user is None or not has_privilege(session, user, Privilege.SETTINGS_INSTANCE_MANAGE.value):
+        return None
+    return lake_lag_bytes(session)
 
 
 RESERVED_QUERY_PARAMS = {
@@ -108,24 +140,6 @@ MAX_LIMIT = 1000
 MAX_OFFSET = 100_000
 READ_STATEMENT_TIMEOUT_MS = 15_000
 
-CONFORMANCE_CLASSES = [
-    "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/core",
-    # Pas de `conf/oas30` (REV-364 b) : le document de définition est servi en
-    # OpenAPI 3.1.0, et Features Part 1 ne définit pas de classe oas31.
-    "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/geojson",
-    "http://www.opengis.net/spec/ogcapi-features-2/1.0/conf/crs",
-    "http://www.opengis.net/spec/ogcapi-features-4/1.0/conf/create-replace-delete",
-    # ARC-12 : CQL2-text en sous-ensemble (cf. app/features/cql2.py)
-    "http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/filter",
-    "http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/features-filter",
-    "http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/queryables",
-    "http://www.opengis.net/spec/cql2/1.0/conf/cql2-text",
-    "http://www.opengis.net/spec/cql2/1.0/conf/basic-cql2",
-    "http://www.opengis.net/spec/cql2/1.0/conf/advanced-comparison-operators",
-    "http://www.opengis.net/spec/cql2/1.0/conf/basic-spatial-functions",
-    "http://www.opengis.net/spec/cql2/1.0/conf/temporal-functions",
-]
-
 
 @router.get("/")
 def landing_page(request: Request):
@@ -145,8 +159,10 @@ def landing_page(request: Request):
             {"rel": "data", "type": "application/json", "href": f"{v1}/collections"},
             {
                 "rel": "service-desc",
-                "type": "application/vnd.oai.openapi+json;version=3.0",
-                "href": f"{base}/openapi.json",
+                # ADR 0032 : document 3.0 dédié aux Features (dérivé de l'OpenAPI 3.1 générale,
+                # /openapi.json inchangé) ; les ETS TeamEngine valident du 3.0.
+                "type": OAS30_MEDIA_TYPE,
+                "href": f"{v1}/api",
             },
         ],
     }
@@ -161,27 +177,27 @@ def landing_page(request: Request):
     return body
 
 
-# AUD-042 : annoncées seulement quand les routes Tiles/TMS sont montées (CORE_OWS_ENABLED,
-# lu une fois par create_app -> app.state.ogc_tiles_enabled ; app.ows est au-dessus de
-# app.features dans le contrat de couches, d'où l'état plutôt qu'un import).
-TILES_CONFORMANCE_CLASSES = [
-    "http://www.opengis.net/spec/ogcapi-tiles-1/1.0/conf/core",
-    "http://www.opengis.net/spec/ogcapi-tiles-1/1.0/conf/tileset",
-    "http://www.opengis.net/spec/ogcapi-tiles-1/1.0/conf/tilesets-list",
-    "http://www.opengis.net/spec/ogcapi-tiles-1/1.0/conf/geodata-tilesets",
-    "http://www.opengis.net/spec/ogcapi-tiles-1/1.0/conf/mvt",
-    "http://www.opengis.net/spec/tms/2.0/conf/tilematrixset",
-    "http://www.opengis.net/spec/tms/2.0/conf/json-tilematrixset",
-]
+OAS30_MEDIA_TYPE = "application/vnd.oai.openapi+json;version=3.0"
+
+
+@router.get("/api", response_class=JSONResponse)
+def api_definition(request: Request):
+    """OpenAPI 3.0.3 de l'API Features (sous-ensemble OGC de /openapi.json, ADR 0032)."""
+    cache = request.app.state
+    if getattr(cache, "oas30_document", None) is None:  # le 3.1 est figé après le démarrage
+        cache.oas30_document = derive_oas30(request.app.openapi())
+    base = str(request.base_url).rstrip("/")
+    body = {**cache.oas30_document, "servers": [{"url": f"{base}/v1"}]}
+    return JSONResponse(body, media_type=OAS30_MEDIA_TYPE)
 
 
 @router.get("/conformance")
 def conformance(request: Request):
     tiles = getattr(request.app.state, "ogc_tiles_enabled", False)
-    return {"conformsTo": CONFORMANCE_CLASSES + (TILES_CONFORMANCE_CLASSES if tiles else [])}
+    return {"conformsTo": announced("features") + (announced("tiles") if tiles else [])}
 
 
-def get_features_repo():  # overridé en test SQLite
+def get_features_repo():  # overridable en test
     from app.features import repository
 
     return repository
@@ -190,7 +206,7 @@ def get_features_repo():  # overridé en test SQLite
 @contextmanager
 def null_rls_scope(
     session, tenant_id, *, masked: bool = False, geo_limits=None
-):  # pour SQLite (pas de rôles/GUC)
+):  # scope nul (tests sans rôles/GUC)
     yield
 
 
@@ -213,7 +229,7 @@ def get_relation_hooks():  # overridé dans main.py
     return _NoRelationHooks()
 
 
-def get_rls_scope(geo_limits=Depends(get_request_geo_limits)):  # overridé en test SQLite
+def get_rls_scope(geo_limits=Depends(get_request_geo_limits)):  # overridable en test
     """Scope RLS lié aux limites géographiques de la requête (GAP-27) : chaque
     `rls(session, tenant, ...)` des routes (features, tuiles, STAC, DCAT) est
     donc limité sans que le site d'appel ait à y penser (fail-closed)."""
@@ -432,11 +448,13 @@ def _page_links(request: Request, *, limit: int, offset: int, page, cursor=None)
     return links
 
 
-@router.get("/collections/{collection_id}/items")
+@router.get("/collections/{collection_id}/items", response_class=GeoJSONResponse)
 def list_features(
     collection_id: str,
     request: Request,
-    limit: int = Query(100, ge=1),
+    # Au-delà de MAX_LIMIT : ramené au plafond (pas de 422), plafond publié dans l'OpenAPI
+    # (l'ETS Features pagine au maximum annoncé).
+    limit: int = Query(100, ge=1, json_schema_extra={"maximum": MAX_LIMIT}),
     # AUD-099 : plafond d'offset (au-delà, le curseur keyset est la voie).
     # ponytail: 100 000 ; à ajuster si un client légitime pagine plus loin par offset.
     offset: int = Query(0, ge=0, le=MAX_OFFSET),
@@ -501,13 +519,12 @@ def list_features(
     }
     try:
         with rls(session, col.tenant_id, masked=masked):
-            if session.get_bind().dialect.name == "postgresql":
-                # AUD-099 : une lecture n'occupe jamais le pool au-delà de ce budget
-                # (CQL2/sortby libres, offset profond).
-                session.execute(
-                    text("SELECT set_config('statement_timeout', :ms, true)"),
-                    {"ms": str(READ_STATEMENT_TIMEOUT_MS)},
-                )
+            # AUD-099 : une lecture n'occupe jamais le pool au-delà de ce budget
+            # (CQL2/sortby libres, offset profond).
+            session.execute(
+                text("SELECT set_config('statement_timeout', :ms, true)"),
+                {"ms": str(READ_STATEMENT_TIMEOUT_MS)},
+            )
             page = repo.select_features(
                 session,
                 info,
@@ -531,9 +548,11 @@ def list_features(
     except DBAPIError as exc:
         if getattr(exc.orig, "sqlstate", None) != "57014":  # query_canceled
             raise
-        raise HTTPException(status_code=503, detail="query timed out; narrow the filter") from exc
-    if out_srid is not None:
-        response.headers["Content-Crs"] = f"<{crs_uri(out_srid)}>"
+        raise ApiError(
+            503, ErrorCode.QUERY_TIMED_OUT_NARROW_THE_FILTER, "query timed out; narrow the filter"
+        ) from exc
+    # Part 2 (/req/crs/ogc-crs-header) : Content-Crs sur toute réponse, CRS84 par défaut.
+    response.headers["Content-Crs"] = f"<{crs_uri(out_srid or 4326)}>"
     body: dict = {"type": "FeatureCollection", "features": page.features}
     if page.number_matched is not None:
         body["numberMatched"] = page.number_matched
@@ -550,16 +569,16 @@ def get_duckdb_connection_factory():  # overridé en test
 
     def factory():
         return open_connection(
-            endpoint_url=os.environ["S3_ENDPOINT_URL"],
-            access_key=os.environ["S3_ACCESS_KEY"],
-            secret_key=os.environ["S3_SECRET_KEY"],
+            endpoint_url=get_settings().required("s3_endpoint_url"),
+            access_key=get_settings().required("s3_access_key"),
+            secret_key=get_settings().required("s3_secret_key"),
         )
 
     return factory
 
 
 def get_analytics_base_uri():  # overridé en test (pointe un répertoire tmp_path local)
-    bucket = os.environ.get("S3_CDC_BUCKET", "geostudio-cdc")
+    bucket = get_settings().s3_cdc_bucket
     return f"s3://{bucket}/cdc"
 
 
@@ -602,13 +621,7 @@ def aggregate_features(
         as_of = lake_as_of(conn, base_uri, col.tenant_id, col.id)
     finally:
         conn.close()
-    # Retard slot-global de l'instance : reserve aux exploitants authentifies.
-    lag_bytes = (
-        lake_lag_bytes(session)
-        if user is not None
-        and has_privilege(session, user, Privilege.SETTINGS_INSTANCE_MANAGE.value)
-        else None
-    )
+    lag_bytes = _instance_lag(session, user)
     return AggregateResponse(
         categoryKey=category_key,
         rows=rows,
@@ -654,7 +667,9 @@ def profile_collection(
         as_of = lake_as_of(conn, base_uri, col.tenant_id, col.id)
     finally:
         conn.close()
-    return CollectionProfileResponse(**result, asOf=as_of, pending=as_of is None)
+    return CollectionProfileResponse(
+        **result, asOf=as_of, pending=as_of is None, lagBytes=_instance_lag(session, user)
+    )
 
 
 EXPORT_FORMATS_AGGREGATE = {"csv", "xlsx"}
@@ -725,12 +740,12 @@ def export_collection_aggregate(
     )
 
 
-EXPORT_FORMATS_ITEMS = {"csv", "xlsx", "geojson", "gpkg"}
+EXPORT_FORMATS_ITEMS = {"csv", "xlsx", "geojson", "gpkg", "parquet", "fgb"}
 # P29.04 : plafond mémoire de l'export synchrone, réglable (CORE_EXPORT_ITEMS_MAX).
 # Export de collection : synchrone jusqu'à CORE_EXPORT_SYNC_MAX, puis job (écriture en
 # flux, analytics/export.py). Ce plafond-ci borne l'export en mémoire du moissonnage
 # (harvest/routes.py l'importe : un seul réglage, REV-283c).
-EXPORT_ITEMS_CAP = int(os.environ.get("CORE_EXPORT_ITEMS_MAX", "100000"))
+EXPORT_ITEMS_CAP = get_settings().core_export_items_max
 
 
 def get_export_job_starter():  # câblé dans main.py (app.dataexport) : pas d'arête vers le haut
@@ -801,8 +816,10 @@ def export_collection_items(
             ) from exc
         if cursor is None and page.number_matched is not None:
             if page.number_matched_lower_bound or page.number_matched > job_max:
-                raise HTTPException(
-                    status_code=413, detail="too many entities matched, refine your filters"
+                raise ApiError(
+                    413,
+                    ErrorCode.TOO_MANY_ENTITIES_MATCHED_REFINE_YOUR_FILTERS,
+                    "too many entities matched, refine your filters",
                 )
             if page.number_matched > sync_max:
                 job_id = start_job(
@@ -825,8 +842,10 @@ def export_collection_items(
                 )
         features.extend(page.features)
         if len(features) > sync_max:
-            raise HTTPException(
-                status_code=413, detail="too many entities matched, refine your filters"
+            raise ApiError(
+                413,
+                ErrorCode.TOO_MANY_ENTITIES_MATCHED_REFINE_YOUR_FILTERS,
+                "too many entities matched, refine your filters",
             )
         cursor = page.next_cursor
         if cursor is None:
@@ -858,7 +877,7 @@ def export_collection_items(
     )
 
 
-@router.post("/analytics/sql")
+@router.post("/analytics/sql", response_model=SqlQueryResponse)
 def analytics_sql(
     body: SqlQueryBody,
     user=Depends(get_current_user),
@@ -892,6 +911,7 @@ def analytics_sql(
             if sensitive_ok or col.owner_id == user.id
             else frozenset(col.sensitive_fields)
         )
+    as_of: dict[str, str | None] = {}
     conn = conn_factory()
     try:
         columns, rows, truncated = run_analyst_sql(
@@ -901,6 +921,7 @@ def analytics_sql(
             base_uri=base_uri,
             tenant_id=user.tenant_id,
             masked_fields_by_collection=masked_fields_by_collection,
+            as_of_out=as_of,
         )
     except SqlSandboxError as exc:
         _sql_queries_counter.add(1, {"outcome": "error"})
@@ -925,6 +946,7 @@ def analytics_sql(
     finally:
         conn.close()
     _sql_queries_counter.add(1, {"outcome": "success"})
+    lag_bytes = _instance_lag(session, user)
     write_audit(
         session,
         tenant_id=user.tenant_id,
@@ -935,13 +957,16 @@ def analytics_sql(
         object_id="sql",
         payload={"sql": body.sql[:500], "outcome": "success"},
     )
-    return {"columns": columns, "rows": rows, "truncated": truncated}
+    return SqlQueryResponse(
+        columns=columns, rows=rows, truncated=truncated, asOf=as_of, lagBytes=lag_bytes
+    )
 
 
-@router.get("/collections/{collection_id}/items/{fid}")
+@router.get("/collections/{collection_id}/items/{fid}", response_class=GeoJSONResponse)
 def get_single_feature(
     collection_id: str,
     fid: str,
+    request: Request,
     response: Response,
     crs: str | None = None,
     user=Depends(get_current_user_optional),
@@ -966,12 +991,17 @@ def get_single_feature(
             else feature
         )
     if feature is None or projected is None:
-        raise HTTPException(status_code=404, detail="feature not found")
+        raise ApiError(404, ErrorCode.FEATURE_NOT_FOUND, "feature not found")
     # ETag sur la vue de stockage : If-Match reste valable d'un CRS à l'autre.
     response.headers["ETag"] = feature_etag(feature)
-    if out_srid is not None:
-        response.headers["Content-Crs"] = f"<{crs_uri(out_srid)}>"
-    return projected
+    response.headers["Content-Crs"] = f"<{crs_uri(out_srid or 4326)}>"
+    # /req/core/f-links : self + collection (l'ETS Features les exige).
+    collection_url = str(request.base_url).rstrip("/") + f"/v1/collections/{collection_id}"
+    links = [
+        {"rel": "self", "type": "application/geo+json", "href": str(request.url)},
+        {"rel": "collection", "type": "application/json", "href": collection_url},
+    ]
+    return {**projected, "links": links}
 
 
 def _enforce_if_match(session, repo, view_info, fid, if_match):
@@ -983,10 +1013,12 @@ def _enforce_if_match(session, repo, view_info, fid, if_match):
     repo.lock_feature(session, view_info, fid=fid)
     current = repo.get_feature(session, view_info, fid=fid)
     if current is None:
-        raise HTTPException(status_code=404, detail="feature not found")
+        raise ApiError(404, ErrorCode.FEATURE_NOT_FOUND, "feature not found")
     if not if_match_satisfied(if_match, feature_etag(current)):
-        raise HTTPException(
-            status_code=412, detail="precondition failed: the feature changed since it was read"
+        raise ApiError(
+            412,
+            ErrorCode.PRECONDITION_FAILED_THE_FEATURE_CHANGED_SINCE_IT_WAS_READ,
+            "precondition failed: the feature changed since it was read",
         )
 
 
@@ -1000,8 +1032,10 @@ def _raise_if_outside_geo_limit(exc: DBAPIError) -> None:
     """WITH CHECK de la policy `geo_limit` (GAP-27) : SQLSTATE 42501 sur une
     écriture dont la géométrie sort de la limite de l'appelant → 403 explicite."""
     if getattr(exc.orig, "sqlstate", None) == "42501":
-        raise HTTPException(
-            status_code=403, detail="outside_geo_limit: geometry is outside your geographic limit"
+        raise ApiError(
+            403,
+            ErrorCode.OUTSIDE_GEO_LIMIT_GEOMETRY_IS_OUTSIDE_YOUR_GEOGRAPHIC_LIMIT,
+            "outside_geo_limit: geometry is outside your geographic limit",
         ) from exc
 
 
@@ -1015,9 +1049,9 @@ def _get_writable(session, user, collection_id):
         kind="collection",
         actor_is_admin=user.acts_as_admin(),
     ):
-        raise HTTPException(status_code=403, detail="write access required")
+        raise ApiError(403, ErrorCode.WRITE_ACCESS_REQUIRED, "write access required")
     if not col.editable:
-        raise HTTPException(status_code=403, detail="collection is not editable")
+        raise ApiError(403, ErrorCode.COLLECTION_IS_NOT_EDITABLE, "collection is not editable")
     return col
 
 
@@ -1028,12 +1062,77 @@ def _snapshot(session, repo, info, fid):
     return history.snapshot(repo.get_feature(session, info, fid=str(fid)))
 
 
-def _validated(introspect, session, col, payload):
+def insert_feature_core(
+    session,
+    user,
+    col,
+    payload: dict,
+    *,
+    introspect,
+    repo,
+    rls,
+    relations,
+    response: Response | None = None,
+    audit_extra: dict | None = None,
+):
+    """Écriture d'une entité partagée REST <-> MCP (GEO-15) : validation, relations, insertion
+    sous RLS, journal ARC-15 (donc webhook `feature.changed`), compteur, audit. L'idempotence
+    (L8) et l'en-tête `Location` restent à la route."""
     info = with_attribute_rules(introspect(session, col.table_name), col)
-    errors = validate_for_write(info, payload)
-    if errors:
+    full_info = info  # journal ARC-15 : instantané complet (masqué à la lecture), comme PUT/DELETE
+    # GAP-22 : comme le PUT, un éditeur masqué ne voit ni n'écrit les colonnes sensibles
+    # (refusées à la validation) ; l'ETag est calculé sur sa vue, celle que compare If-Match.
+    if not may_read_sensitive(session, user, col):
+        info = hide_sensitive_columns(info, col.sensitive_fields)
+    if errors := validate_for_write(info, payload):
         raise _validation_error(errors)
-    return info
+    relations.check_write(session, user, col, payload.get("properties") or {}, None, rls)
+    try:
+        with rls(session, col.tenant_id):
+            fid = repo.insert_feature(
+                session,
+                info,
+                properties=payload.get("properties") or {},
+                geometry=payload.get("geometry"),
+            )
+            if response is not None:
+                _set_etag(response, session, repo, info, fid)
+        after = _snapshot(session, repo, full_info, fid)
+    except IntegrityError as exc:
+        raise ApiError(
+            409,
+            ErrorCode.FEATURE_CONFLICTS_WITH_AN_EXISTING_ROW,
+            "feature conflicts with an existing row",
+        ) from exc
+    except DBAPIError as exc:
+        _raise_if_outside_geo_limit(exc)
+        raise
+    history.record_change(  # ARC-15 : même transaction que l'écriture
+        session,
+        tenant_id=col.tenant_id,
+        collection_id=col.id,
+        fid=str(fid),
+        op="create",
+        before=None,
+        after=after,
+        actor_id=user.id,
+    )
+    session.execute(
+        text("UPDATE collections SET feature_count = feature_count + 1 WHERE id = :id"),
+        {"id": col.id},
+    )
+    # REV-016 : aligné sur col.tenant_id — même patron que les write_audit voisins.
+    write_audit(
+        session,
+        tenant_id=col.tenant_id,
+        actor_id=user.id,
+        actor_kind="user",
+        action="feature.create",
+        object_type="feature",
+        object_id=str(fid),
+        payload={"collection": col.id, "fid": str(fid), **(audit_extra or {})},
+    )
+    return fid
 
 
 @router.post("/collections/{collection_id}/items", status_code=201)
@@ -1069,66 +1168,36 @@ def create_feature(
         if replay:
             fid = (claimed.result or {}).get("fid")
             if fid is None:  # réservation sans résultat : ne peut pas être committée
-                raise HTTPException(status_code=409, detail="idempotent operation in progress")
+                raise ApiError(
+                    409,
+                    ErrorCode.IDEMPOTENT_OPERATION_IN_PROGRESS,
+                    "idempotent operation in progress",
+                )
             response.status_code = 200
             response.headers["Idempotent-Replay"] = "true"
             response.headers["Location"] = str(
                 request.url_for("get_single_feature", collection_id=col.id, fid=str(fid))
             )
             return {"id": fid}
-    info = _validated(introspect, session, col, payload)
-    relations.check_write(session, user, col, payload.get("properties") or {}, None, rls)
-    try:
-        with rls(session, col.tenant_id):
-            fid = repo.insert_feature(
-                session,
-                info,
-                properties=payload.get("properties") or {},
-                geometry=payload.get("geometry"),
-            )
-            _set_etag(response, session, repo, info, fid)
-        after = _snapshot(session, repo, info, fid)
-    except IntegrityError as exc:
-        raise HTTPException(
-            status_code=409, detail="feature conflicts with an existing row"
-        ) from exc
-    except DBAPIError as exc:
-        _raise_if_outside_geo_limit(exc)
-        raise
-    history.record_change(  # ARC-15 : même transaction que l'écriture
+    audit_extra: dict = {}
+    if op_key:
+        audit_extra["clientOpId"] = op_key
+    if x_gs_offline_created_at:  # informatif, jamais fiable (horodatage client)
+        audit_extra["offline"] = {"createdAt": x_gs_offline_created_at[:40]}
+    fid = insert_feature_core(
         session,
-        tenant_id=col.tenant_id,
-        collection_id=col.id,
-        fid=str(fid),
-        op="create",
-        before=None,
-        after=after,
-        actor_id=user.id,
+        user,
+        col,
+        payload,
+        introspect=introspect,
+        repo=repo,
+        rls=rls,
+        relations=relations,
+        response=response,
+        audit_extra=audit_extra,
     )
     if claimed is not None:
         collect_ops.record_result(session, claimed, {"fid": fid})
-    session.execute(
-        text("UPDATE collections SET feature_count = feature_count + 1 WHERE id = :id"),
-        {"id": col.id},
-    )
-    audit_payload: dict = {"collection": col.id, "fid": str(fid)}
-    if op_key:
-        audit_payload["clientOpId"] = op_key
-    if x_gs_offline_created_at:  # informatif, jamais fiable (horodatage client)
-        audit_payload["offline"] = {"createdAt": x_gs_offline_created_at[:40]}
-    # REV-016 : aligné sur col.tenant_id — même patron que les write_audit
-    # voisins de ce fichier (export.run, analytics.sql exceptés, ceux-là
-    # n'ont pas de collection résolue en amont).
-    write_audit(
-        session,
-        tenant_id=col.tenant_id,
-        actor_id=user.id,
-        actor_kind="user",
-        action="feature.create",
-        object_type="feature",
-        object_id=str(fid),
-        payload=audit_payload,
-    )
     response.headers["Location"] = str(
         request.url_for("get_single_feature", collection_id=col.id, fid=str(fid))
     )
@@ -1151,7 +1220,7 @@ def put_feature(
     relations=Depends(get_relation_hooks),
 ):
     col = _get_writable(session, user, collection_id)
-    _replace(
+    replace_feature_core(
         col,
         fid,
         payload,
@@ -1168,7 +1237,7 @@ def put_feature(
     )
 
 
-def _replace(
+def replace_feature_core(
     col,
     fid,
     payload,
@@ -1220,14 +1289,16 @@ def _replace(
     except IntegrityError as exc:
         # Même réponse qu'à la création : une collision avec une ligne cachée par une
         # limite géographique est indiscernable d'une collision avec une ligne visible.
-        raise HTTPException(
-            status_code=409, detail="feature conflicts with an existing row"
+        raise ApiError(
+            409,
+            ErrorCode.FEATURE_CONFLICTS_WITH_AN_EXISTING_ROW,
+            "feature conflicts with an existing row",
         ) from exc
     except DBAPIError as exc:
         _raise_if_outside_geo_limit(exc)
         raise
     if not ok:
-        raise HTTPException(status_code=404, detail="feature not found")
+        raise ApiError(404, ErrorCode.FEATURE_NOT_FOUND, "feature not found")
     history.record_change(
         session,
         tenant_id=col.tenant_id,
@@ -1277,9 +1348,11 @@ def restore_feature_version(
         session, tenant_id=col.tenant_id, collection_id=col.id, fid=fid, version_id=version_id
     )
     if version is None:
-        raise HTTPException(status_code=404, detail="version not found")
+        raise ApiError(404, ErrorCode.VERSION_NOT_FOUND, "version not found")
     if version.after is None:
-        raise HTTPException(status_code=409, detail="a deletion cannot be restored")
+        raise ApiError(
+            409, ErrorCode.A_DELETION_CANNOT_BE_RESTORED, "a deletion cannot be restored"
+        )
     hidden = (
         frozenset() if not unmask_for_owner(masked, user, col) else frozenset(col.sensitive_fields)
     )
@@ -1294,7 +1367,7 @@ def restore_feature_version(
         "properties": {k: v for k, v in (target.get("properties") or {}).items() if k in writable},
         "geometry": target.get("geometry"),
     }
-    _replace(
+    replace_feature_core(
         col,
         fid,
         payload,
@@ -1336,7 +1409,7 @@ def remove_feature(
     with rls(session, col.tenant_id):
         ok = repo.delete_feature(session, info, fid=fid)
     if not ok:
-        raise HTTPException(status_code=404, detail="feature not found")
+        raise ApiError(404, ErrorCode.FEATURE_NOT_FOUND, "feature not found")
     history.record_change(
         session,
         tenant_id=col.tenant_id,

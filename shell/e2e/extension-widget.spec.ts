@@ -6,6 +6,8 @@ const GAUGE_MANIFEST = {
   tag: "gauge-extension-widget",
   label: "Jauge (extension)",
   moduleUrl: "/fixtures/gauge-extension-widget.js",
+  // mode in-DOM (origine de confiance) : contrat v1 testé dans le DOM du shell
+  isolation: "trusted",
   props: [{ name: "initial", type: "number", label: "Valeur initiale", default: 0 }],
   events: ["changed"],
   actions: ["reset"],
@@ -17,7 +19,7 @@ test("un widget d'extension chargé dynamiquement par URL se pose dans le builde
   page,
 }) => {
   await mockCore(page);
-  await page.route("**/extensions*", async (route) => {
+  await page.route("https://core.test/**/extensions*", async (route) => {
     await route.fulfill({ json: { extensions: [GAUGE_MANIFEST] } });
   });
   await page.goto("/");
@@ -33,7 +35,7 @@ test("un widget d'extension chargé dynamiquement par URL se pose dans le builde
   const gauge = page.locator("gauge-extension-widget");
   await expect(gauge.getByText("0", { exact: true })).toBeVisible();
 
-  await page.getByLabel("Couleur du texte").fill("#ff0000");
+  await page.getByLabel("Couleur du texte", { exact: true }).fill("#ff0000");
 
   // Bouton (déclenchera reset) et Texte (affichera la variable count).
   await page.getByRole("button", { name: "Bouton" }).click();
@@ -77,7 +79,7 @@ test("désactiver une extension affiche un placeholder au lieu de casser une app
   page,
 }) => {
   await mockCore(page);
-  await page.route("**/extensions*", async (route) => {
+  await page.route("https://core.test/**/extensions*", async (route) => {
     await route.fulfill({ json: { extensions: [GAUGE_MANIFEST] } });
   });
   await page.goto("/");
@@ -90,8 +92,8 @@ test("désactiver une extension affiche un placeholder au lieu de casser une app
   await page.getByRole("button", { name: "Enregistrer" }).click();
 
   // L'admin désactive l'extension : /extensions ne la renvoie plus.
-  await page.unroute("**/extensions*");
-  await page.route("**/extensions*", async (route) => {
+  await page.unroute("https://core.test/**/extensions*");
+  await page.route("https://core.test/**/extensions*", async (route) => {
     await route.fulfill({ json: { extensions: [] } });
   });
 

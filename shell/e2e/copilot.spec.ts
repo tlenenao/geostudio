@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test, expect } from "@playwright/test";
-import { mockCore } from "./mocks";
+import { mockCopilotTurn, mockCore } from "./mocks";
 
 test("copilot panel is absent without copilotEnabled", async ({ page }) => {
   await mockCore(page);
@@ -23,19 +23,14 @@ test("copilot: explain prompt makes no changes, add-widget prompt adds and is un
   await page.route("https://core.test/v1/instance", async (route) => {
     await route.fulfill({ json: { readOnly: false, copilotEnabled: true } });
   });
-  await page.route("https://core.test/v1/copilot/turn", async (route) => {
-    const body = route.request().postDataJSON() as { message: string };
-    if (body.message.includes("indicateur")) {
-      await route.fulfill({
-        json: {
+  await mockCopilotTurn(page, (message) =>
+    message.includes("indicateur")
+      ? {
           reply: "J'ai ajouté un indicateur.",
           clientOps: [{ op: "addWidget", args: { type: "indicator" } }],
-        },
-      });
-    } else {
-      await route.fulfill({ json: { reply: "Ce dataset contient des incidents.", clientOps: [] } });
-    }
-  });
+        }
+      : { reply: "Ce dataset contient des incidents.", clientOps: [] },
+  );
 
   await page.goto("/");
   await page.getByRole("button", { name: "Nouveau" }).click();

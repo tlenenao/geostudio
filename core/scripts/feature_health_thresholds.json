@@ -3,5 +3,11 @@
   "plancher_priorite_haute": 90,
   "plancher_priorite_moyenne": 89.9,
   "plancher_sante_mediane": 96,
-  "exceptions_priorite_moyenne": []
+  "exceptions_priorite_moyenne": [],
+  "oracle_requis": [
+    "analytique-agregation-de-donnees-d-une-collection-groupby-multi-champs-mesures-c",
+    "automatisation-construire-un-pipeline-etl-no-code-graphe-reader-transform-writer",
+    "features-ogc-api-tuiles-vectorielles-mvt-servies-par-le-cur-avec-rls",
+    "features-ogc-api-lister-lire-les-entites-d-une-collection-bbox-filtres-d-attribu"
+  ]
 }

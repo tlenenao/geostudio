@@ -5,8 +5,9 @@ from datetime import timedelta
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from app.clock import utcnow
 from app.job_timeouts import running_reclaim_minutes
-from app.quality.models import QualityReport, _now
+from app.quality.models import QualityReport
 
 _TERMINAL = ("done", "failed")
 BATCH = 100
@@ -58,7 +59,7 @@ def mark_running(session: Session, report_id: str) -> bool:
     result = session.execute(
         update(QualityReport)
         .where(QualityReport.id == report_id, QualityReport.status == "pending")
-        .values(status="running", started_at=_now())
+        .values(status="running", started_at=utcnow())
     )
     session.flush()
     return bool(result.rowcount)  # type: ignore[attr-defined]
@@ -75,7 +76,7 @@ def mark_done(
             checked=checked,
             summary=summary,
             violations=violations,
-            finished_at=_now(),
+            finished_at=utcnow(),
         )
     )
     session.flush()
@@ -86,7 +87,7 @@ def mark_failed(session: Session, report_id: str, error: str) -> bool:
     result = session.execute(
         update(QualityReport)
         .where(QualityReport.id == report_id, QualityReport.status.notin_(_TERMINAL))
-        .values(status="failed", error=error, finished_at=_now())
+        .values(status="failed", error=error, finished_at=utcnow())
     )
     session.flush()
     return bool(result.rowcount)  # type: ignore[attr-defined]
@@ -94,7 +95,7 @@ def mark_failed(session: Session, report_id: str, error: str) -> bool:
 
 def stale_pending_ids(session: Session) -> list[tuple[str, str]]:
     """`pending` dont le defer a été perdu (commit puis defer, piège n°14)."""
-    threshold = _now() - timedelta(minutes=PENDING_RETRY_MINUTES)
+    threshold = utcnow() - timedelta(minutes=PENDING_RETRY_MINUTES)
     rows = session.execute(
         select(QualityReport.id, QualityReport.tenant_id)
         .where(QualityReport.status == "pending", QualityReport.created_at < threshold)
@@ -106,7 +107,7 @@ def stale_pending_ids(session: Session) -> list[tuple[str, str]]:
 def reclaim_stuck_running(session: Session) -> list[str]:
     """`running` sans fin depuis trop longtemps (worker tué) -> `failed`, compare-and-swap
     sur started_at."""
-    threshold = _now() - timedelta(minutes=running_reclaim_minutes())
+    threshold = utcnow() - timedelta(minutes=running_reclaim_minutes())
     rows = session.execute(
         select(QualityReport.id, QualityReport.started_at)
         .where(QualityReport.status == "running", QualityReport.started_at < threshold)
@@ -124,7 +125,7 @@ def reclaim_stuck_running(session: Session) -> list[str]:
             .values(
                 status="failed",
                 error="quality check timed out (worker crashed or hung)",
-                finished_at=_now(),
+                finished_at=utcnow(),
             )
         )
         if claimed.rowcount:  # type: ignore[attr-defined]

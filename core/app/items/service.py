@@ -8,10 +8,11 @@ surfaces (SP-43 Étape 8). Les fonctions ci-dessous lèvent HTTPException
 retraduit en ValueError, même patron que les validateurs partagés déjà
 existants (dataset_validation, bookmark_validation, ...)."""
 
-from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.items import repository as repo
 from app.items.schemas import ItemRead, ItemUpdatePatch
 from app.items.slug import InvalidSlugError, SlugCollisionError
@@ -38,7 +39,9 @@ def require_publish_rights(session: Session, user: User, facts: ItemAccessFacts)
     le privilège `items.publish`. Appelée par PATCH /items (isPublished) et par
     set_sharing_service (public) — donc aussi par le tool MCP `set_sharing`."""
     if not can(session, user_id=user.id, action="share", item=facts):
-        raise HTTPException(status_code=403, detail="share access required to publish")
+        raise ApiError(
+            403, ErrorCode.SHARE_ACCESS_REQUIRED_TO_PUBLISH, "share access required to publish"
+        )
     require_privilege(session, user, Privilege.ITEMS_PUBLISH.value)
 
 
@@ -48,6 +51,9 @@ def link_creator_can_still_share(
     """c01-005 : un lien de partage ne vaut que tant que son créateur peut
     encore partager l'item racine (même recoupement que
     configs.guest_access.resolve_guest_scope)."""
+    creator = session.get(User, created_by)  # SEC-05 : le lien meurt avec le compte qui l'a créé
+    if creator is None or not creator.is_active:
+        return False
     return can(session, user_id=created_by, action="share", item=facts)
 
 
@@ -55,12 +61,12 @@ def get_item_service(session: Session, *, item_id: str, user: User) -> ItemRead:
     """Extrait de GET /items/{id} (app/items/routes.py::get_item)."""
     facts = repo.get_access_facts(session, tenant_id=user.tenant_id, item_id=item_id)
     if facts is None or not can(session, user_id=user.id, action="read", item=facts):
-        raise HTTPException(status_code=404, detail="item not found")
+        raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
     result = repo.get_item(
         session, tenant_id=user.tenant_id, item_id=item_id, current_user_id=user.id
     )
     if result is None:
-        raise HTTPException(status_code=404, detail="item not found")
+        raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
     return result
 
 
@@ -68,9 +74,11 @@ def get_sharing_service(session: Session, *, item_id: str, user: User) -> Sharin
     """Extrait de GET /items/{id}/sharing (app/items/routes.py::get_sharing)."""
     facts = repo.get_access_facts(session, tenant_id=user.tenant_id, item_id=item_id)
     if facts is None or not can(session, user_id=user.id, action="read", item=facts):
-        raise HTTPException(status_code=404, detail="item not found")
+        raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
     if not can(session, user_id=user.id, action="share", item=facts):
-        raise HTTPException(status_code=403, detail="not allowed to share this item")
+        raise ApiError(
+            403, ErrorCode.NOT_ALLOWED_TO_SHARE_THIS_ITEM, "not allowed to share this item"
+        )
     require_kind_privilege(session, user, facts)
     shares = sharing_repo.list_shares(session, item_id=item_id)
     names = sharing_repo.group_names(
@@ -99,7 +107,7 @@ def parse_if_match(value: str | None) -> str | None:
     """`If-Match: "<updatedAt>"` (ou `W/"…"`). REV-383 : obligatoire (428 sinon,
     REST comme MCP `expectedUpdatedAt`) ; `*` = écrasement explicite."""
     if value is None:
-        raise HTTPException(status_code=428, detail=IF_MATCH_REQUIRED_DETAIL)
+        raise ApiError(428, ErrorCode.IF_MATCH_REQUIRED, IF_MATCH_REQUIRED_DETAIL)
     if value.strip() == "*":
         return None
     return value.strip().removeprefix("W/").strip('"')
@@ -113,15 +121,18 @@ def update_item_service(
     patch: ItemUpdatePatch,
     expected_updated_at: str | None = None,
     actor_kind: str = "user",
+    extra_payload: dict[str, object] | None = None,
 ) -> ItemRead:
     """Extrait de PATCH /items/{id} : métadonnées, publication, statut de contenu
     et catégories, avec garde de version optionnelle (`If-Match` REST /
     `expectedUpdatedAt` MCP, REV-367 h) ; audite l'écriture."""
     facts = repo.get_access_facts(session, tenant_id=user.tenant_id, item_id=item_id)
     if facts is None or not can(session, user_id=user.id, action="read", item=facts):
-        raise HTTPException(status_code=404, detail="item not found")
+        raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
     if not can(session, user_id=user.id, action="write", item=facts):
-        raise HTTPException(status_code=403, detail="not allowed to modify this item")
+        raise ApiError(
+            403, ErrorCode.NOT_ALLOWED_TO_MODIFY_THIS_ITEM, "not allowed to modify this item"
+        )
     require_kind_privilege(session, user, facts)
     if patch.isPublished is not None and patch.isPublished != facts.is_published:
         require_publish_rights(session, user, facts)
@@ -147,16 +158,17 @@ def update_item_service(
             expected_updated_at=expected_updated_at,
         )
     except repo.StaleItemVersion as err:
-        raise HTTPException(
-            status_code=412,
-            detail=f"stale version: the item is now at {err.current}",
+        raise ApiError(
+            412,
+            ErrorCode.STALE_VERSION_THE_ITEM_IS_NOW_AT,
+            f"stale version: the item is now at {err.current}",
         ) from None
     except SlugCollisionError as err:
-        raise HTTPException(status_code=409, detail=str(err)) from err
+        raise ApiError(409, ErrorCode.SLUG_ALREADY_TAKEN, str(err)) from err
     except InvalidSlugError as err:
-        raise HTTPException(status_code=422, detail=str(err)) from err
+        raise ApiError(422, ErrorCode.INVALID_SLUG, str(err)) from err
     if result is None:
-        raise HTTPException(status_code=404, detail="item not found")
+        raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
 
     if patch.isPublished is True:
         action = "item.publish"
@@ -172,7 +184,7 @@ def update_item_service(
         action=action,
         object_type="item",
         object_id=item_id,
-        payload={},
+        payload={**(extra_payload or {})},
     )
     return result
 
@@ -184,6 +196,7 @@ def set_sharing_service(
     user: User,
     sharing: Sharing,
     actor_kind: str = "user",
+    extra_payload: dict[str, object] | None = None,
 ) -> None:
     """Extrait de PUT /items/{id}/sharing (app/items/routes.py::set_sharing).
     `actor_kind` distingue seulement l'auteur de la ligne d'audit ("user"
@@ -191,9 +204,11 @@ def set_sharing_service(
     que pipelines/service.py::run_pipeline_service."""
     facts = repo.get_access_facts(session, tenant_id=user.tenant_id, item_id=item_id)
     if facts is None or not can(session, user_id=user.id, action="read", item=facts):
-        raise HTTPException(status_code=404, detail="item not found")
+        raise ApiError(404, ErrorCode.ITEM_NOT_FOUND, "item not found")
     if not can(session, user_id=user.id, action="share", item=facts):
-        raise HTTPException(status_code=403, detail="not allowed to share this item")
+        raise ApiError(
+            403, ErrorCode.NOT_ALLOWED_TO_SHARE_THIS_ITEM, "not allowed to share this item"
+        )
     require_kind_privilege(session, user, facts)
     if sharing.public != facts.is_public:
         require_publish_rights(session, user, facts)
@@ -207,7 +222,7 @@ def set_sharing_service(
         ],
     )
     if not ok:
-        raise HTTPException(status_code=404, detail="group not found")
+        raise ApiError(404, ErrorCode.GROUP_NOT_FOUND, "group not found")
     repo.set_is_public(session, tenant_id=user.tenant_id, item_id=item_id, is_public=sharing.public)
 
     write_audit(
@@ -219,7 +234,8 @@ def set_sharing_service(
         object_type="item",
         object_id=item_id,
         payload={
+            **(extra_payload or {}),
             "public": sharing.public,
-            "groups": [g.model_dump(exclude={"name"}) for g in sharing.groups],
+            "groups": [g.model_dump(mode="json", exclude={"name"}) for g in sharing.groups],
         },
     )

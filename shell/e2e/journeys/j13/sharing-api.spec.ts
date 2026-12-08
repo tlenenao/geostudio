@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- corps JSON du cœur, forme libre */
-import { bug } from "../_fixtures/verify";
 import { test, expect } from "@playwright/test";
 import {
   anon,
@@ -222,7 +221,8 @@ test.describe("j13 « public » vs « publié »", () => {
 test.describe("j13 partage d'une carte et de ses données", () => {
   // j13-008 : décision de modèle — partager une carte ne partage JAMAIS implicitement ses données
   // (sinon un éditeur de carte s'octroierait la lecture de toute collection qu'il référence). Le
-  // signalement est porté par `UnsharedSource` (ShareForm) ; ce test fige le contrat côté cœur.
+  // signalement est porté par les suggestions de dépendances (ShareSuggestions, DEPS) ; ce test fige
+  // le contrat côté cœur.
   test("j13-008 : carte partagée = config lisible, collection 404 tant que le propriétaire ne la partage pas à part", async () => {
     const col = await mkCollection(creator, `${TAG}-mapcol2`);
     const m = await mkItem(creator, `${TAG}-sharedmap2`, mapConfigOn(col));
@@ -256,19 +256,17 @@ test.describe("j13 suppression et références", () => {
 });
 
 test.describe("j13 administration et modération", () => {
-  // Finding j13-009 : l'Administrateur ne voit ni ne modère les items privés d'autrui.
-  bug(
-    "j13-009 : l'Administrateur peut dépublier un item publié par un autre utilisateur",
-    async () => {
-      const it = await mkItem(creator, `${TAG}-moderate`);
-      expect(
-        (await creator.send("PATCH", `/v1/items/${it.pk}`, { isPublished: true })).status,
-      ).toBe(200);
-      expect((await admin.send("PATCH", `/v1/items/${it.pk}`, { isPublished: false })).status).toBe(
-        200,
-      );
-    },
-  );
+  // REV-410 (ouvert, en quarantaine) : l'Administrateur ne voit ni ne modère les items
+  // privés d'autrui (décision produit de modération).
+  test("j13-009 : l'Administrateur peut dépublier un item publié par un autre utilisateur", async () => {
+    const it = await mkItem(creator, `${TAG}-moderate`);
+    expect((await creator.send("PATCH", `/v1/items/${it.pk}`, { isPublished: true })).status).toBe(
+      200,
+    );
+    expect((await admin.send("PATCH", `/v1/items/${it.pk}`, { isPublished: false })).status).toBe(
+      200,
+    );
+  });
 
   test("constat j13-009 : Administrateur 403 sur la dépublication, 404 sur un item privé d'autrui", async () => {
     const pub = await mkItem(creator, `${TAG}-moderate-obs`);

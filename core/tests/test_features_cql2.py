@@ -1,17 +1,23 @@
 # SPDX-License-Identifier: Apache-2.0
 """ARC-12 : CQL2-text (`filter`/`filter-lang`) sur GET /collections/{id}/items.
-Suite de référence (PostGIS réel) + injection + compilation paramétrée (SQLite)."""
+Suite de référence (PostGIS réel) + injection + compilation paramétrée.
+
+Preuve de conformité (ADR 0032) : http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/filter,
+http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/features-filter,
+http://www.opengis.net/spec/cql2/1.0/conf/cql2-text,
+http://www.opengis.net/spec/cql2/1.0/conf/basic-cql2,
+http://www.opengis.net/spec/cql2/1.0/conf/basic-spatial-functions"""
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app import db
 from app.attachments import routes as attachments_routes
 from app.auth.dependency import get_current_user, get_current_user_optional
 from app.collections.introspection import ColumnInfo, TableInfo
-from app.db import Base, make_session_factory, request_scoped_session
+from app.db import Base, make_engine, make_session_factory, request_scoped_session
 from app.features.cql2 import compile_cql2
 from app.features.repository import FilterError
 from app.main import create_app
@@ -100,7 +106,7 @@ BAD = [
 
 
 @pytest.fixture()
-def client(pg_engine):
+def client(core_db, pg_engine):
     Base.metadata.create_all(pg_engine)
     with pg_engine.begin() as conn:
         conn.execute(text("DROP TABLE IF EXISTS demo_cql"))
@@ -192,7 +198,7 @@ def test_unsupported_filter_lang_and_combination(client):
     assert [f["id"] for f in r.json()["features"]] == [2]
 
 
-def test_conformance_declares_cql2():
+def test_conformance_declares_cql2(core_db):
     conf = TestClient(create_app()).get("/v1/conformance").json()["conformsTo"]
     assert "http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/filter" in conf
     assert "http://www.opengis.net/spec/cql2/1.0/conf/cql2-text" in conf
@@ -207,11 +213,11 @@ def _info():
     return TableInfo("t", "id", "geom", "Point", 4326, cols)
 
 
-def test_compiled_sql_is_parameterised():
-    with Session(create_engine("sqlite://")) as s:
+def test_compiled_sql_is_parameterised(core_db):
+    with Session(make_engine(core_db)) as s:
         sql, params = compile_cql2(s, _info(), "nom = 'x'' OR 1=1 --' AND pop IN (1,2)")
     assert "OR 1=1" not in sql
     assert "x' OR 1=1 --" in params.values()
-    with Session(create_engine("sqlite://")) as s, pytest.raises(FilterError) as exc:
+    with Session(make_engine(core_db)) as s, pytest.raises(FilterError) as exc:
         compile_cql2(s, _info(), "pop = 1; DROP TABLE t")
     assert exc.value.code == "invalid_filter"

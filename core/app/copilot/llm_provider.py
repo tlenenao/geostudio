@@ -5,13 +5,14 @@ OpenAI pour la production, un provider déterministe sans réseau pour
 dev/test/mock (CORE_LLM_PROVIDER=fake, ou absent)."""
 
 import json
-import os
+import uuid
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 import httpx
 
 from app.copilot.egress import build_guarded_async_client
+from app.settings import get_settings
 
 # Plafond par appel, sous le budget global du tour (app.copilot.routes).
 LLM_CALL_TIMEOUT_SECONDS = 30.0
@@ -36,6 +37,38 @@ class LLMTurn:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     model: str = ""
+
+
+def parse_chat_message(message: dict[str, Any]) -> tuple[str, list[ToolCall]]:
+    """Tolère les variantes « compatibles » : `arguments` déjà objet (`/api/chat` natif d'Ollama),
+    `id` absent (Mistral), `content` en liste de segments ou null. Toute autre forme lève
+    `ValueError` (502 lisible côté route, jamais un 500 opaque)."""
+    if not isinstance(message, dict):
+        raise ValueError("message LLM illisible")
+    content = message.get("content")
+    if isinstance(content, list):
+        text = "".join(str(p.get("text", "")) for p in content if isinstance(p, dict))
+    elif content is None or isinstance(content, str):
+        text = content or ""
+    else:
+        raise ValueError("content LLM illisible")
+    raw_calls = message.get("tool_calls") or []
+    if not isinstance(raw_calls, list):
+        raise ValueError("tool_calls LLM illisible")
+    calls: list[ToolCall] = []
+    for tc in raw_calls:
+        fn = tc.get("function") if isinstance(tc, dict) else None
+        if not isinstance(fn, dict) or not isinstance(fn.get("name"), str):
+            raise ValueError("appel d'outil LLM illisible")
+        raw = fn.get("arguments")
+        args = raw if isinstance(raw, dict) else json.loads(raw or "{}")
+        if not isinstance(args, dict):
+            raise ValueError("arguments d'outil LLM non objet")
+        # Repli unique par appel : Mistral exige [a-zA-Z0-9]{9}, et un `call_{i}` se répétait
+        # d'un tour à l'autre dans l'historique réinjecté.
+        call_id = tc.get("id") or uuid.uuid4().hex[:9]
+        calls.append(ToolCall(id=call_id, name=fn["name"], arguments=args))
+    return text, calls
 
 
 class LLMProvider(Protocol):
@@ -74,7 +107,10 @@ class OpenAICompatibleLLMProvider:
         http_client: httpx.AsyncClient | None = None,
         temperature: float | None = None,
         max_tokens: int | None = None,
+        instance: bool = False,
     ):
+        # instance : fournisseur d'instance (CORE_LLM_*), seul éligible à l'exception privée.
+        self._instance = instance
         self._api_url = api_url
         self._api_key = api_key
         self._model = model
@@ -108,25 +144,20 @@ class OpenAICompatibleLLMProvider:
             payload["temperature"] = self._temperature
         if self._max_tokens is not None:
             payload["max_tokens"] = self._max_tokens
-        headers = {"Authorization": f"Bearer {self._api_key}"}
+        headers = {"Authorization": f"Bearer {self._api_key}"} if self._api_key else {}
         if self._client is not None:
             response = await self._client.post(self._api_url, headers=headers, json=payload)
         else:
-            async with build_guarded_async_client(timeout=LLM_CALL_TIMEOUT_SECONDS) as client:
+            async with build_guarded_async_client(
+                timeout=LLM_CALL_TIMEOUT_SECONDS, instance=self._instance
+            ) as client:
                 response = await client.post(self._api_url, headers=headers, json=payload)
         response.raise_for_status()
-        choice = response.json()["choices"][0]["message"]
-        tool_calls = [
-            ToolCall(
-                id=tc["id"],
-                name=tc["function"]["name"],
-                arguments=json.loads(tc["function"]["arguments"] or "{}"),
-            )
-            for tc in choice.get("tool_calls") or []
-        ]
-        usage = response.json().get("usage") or {}
+        body = response.json()
+        text, tool_calls = parse_chat_message(body["choices"][0]["message"])
+        usage = body.get("usage") or {}
         return LLMTurn(
-            text=choice.get("content") or "",
+            text=text,
             tool_calls=tool_calls,
             prompt_tokens=int(usage.get("prompt_tokens") or 0),
             completion_tokens=int(usage.get("completion_tokens") or 0),
@@ -144,6 +175,7 @@ class OpenAICompatibleLLMProvider:
             http_client=self._client,
             temperature=temperature,
             max_tokens=max_tokens,
+            instance=self._instance,
         )
 
     def with_model(self, model: str) -> "OpenAICompatibleLLMProvider":
@@ -154,11 +186,12 @@ class OpenAICompatibleLLMProvider:
             http_client=self._client,
             temperature=self._temperature,
             max_tokens=self._max_tokens,
+            instance=self._instance,
         )
 
 
 def get_llm_provider() -> LLMProvider:
-    kind = os.environ.get("CORE_LLM_PROVIDER")
+    kind = get_settings().core_llm_provider
     if kind == "":
         raise LLMNotConfiguredError(
             "fournisseur LLM non configuré : un administrateur doit définir "
@@ -168,8 +201,9 @@ def get_llm_provider() -> LLMProvider:
         return FakeLLMProvider()
     if kind == "openai":
         return OpenAICompatibleLLMProvider(
-            api_url=os.environ["CORE_LLM_API_URL"],
-            api_key=os.environ["CORE_LLM_API_KEY"],
-            model=os.environ.get("CORE_LLM_MODEL", "gpt-4o-mini"),
+            api_url=get_settings().required("core_llm_api_url"),
+            api_key=get_settings().core_llm_api_key or "",
+            model=get_settings().core_llm_model,
+            instance=True,
         )
     raise ValueError(f"unknown CORE_LLM_PROVIDER: {kind}")

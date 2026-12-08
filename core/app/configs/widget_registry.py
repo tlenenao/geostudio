@@ -7,17 +7,20 @@ un widget d'extension)."""
 
 import json
 import logging
-import os
 from pathlib import Path
 
-from fastapi import HTTPException
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.configs.document_validation import document_warnings, widget_nodes
 from app.configs.repository import ConfigRead
 from app.configs.schemas import BuilderConfig
+from app.configs.widget_props import extension_props_model
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.extensions.models import Extension
+from app.settings import get_settings
 
 _logger = logging.getLogger(__name__)
 
@@ -30,35 +33,52 @@ BUILTIN_WIDGET_TYPES: frozenset[str] = frozenset(
 EXAMPLE_WIDGET_TYPES: frozenset[str] = frozenset({"example.counter", "example.counter-wc"})
 
 
+def enabled_extension_props(
+    session: Session, tenant_id: str, ids: set[str] | None = None
+) -> dict[str, list[dict]]:
+    query = select(Extension.id, Extension.props).where(
+        Extension.tenant_id == tenant_id, Extension.enabled.is_(True)
+    )
+    if ids is not None:
+        query = query.where(Extension.id.in_(ids))
+    return {ext_id: props for ext_id, props in session.execute(query).all()}
+
+
 def widget_type_errors(session: Session, config: BuilderConfig, *, tenant_id: str) -> list[str]:
     layouts = ([config.layout] if config.layout else []) + [p.layout for p in config.pages]
     nodes = widget_nodes([lay.model_dump() for lay in layouts])
     known = BUILTIN_WIDGET_TYPES
-    if os.environ.get("CORE_AUTH_MODE", "oidc") == "mock":
+    if get_settings().core_auth_mode == "mock":
         known = known | EXAMPLE_WIDGET_TYPES
     unknown = [n for n in nodes if n["widget"] not in known]
     if not unknown:
         return []
-    registered = set(
-        session.scalars(
-            select(Extension.id).where(
-                Extension.tenant_id == tenant_id,
-                Extension.enabled.is_(True),
-                Extension.id.in_({n["widget"] for n in unknown}),
-            )
-        )
-    )
-    return [
+    registered = enabled_extension_props(session, tenant_id, {n["widget"] for n in unknown})
+    errors = [
         f"widget '{n.get('id') or '<sans id>'}': unknown widget type '{n['widget']}'"
         for n in unknown
         if n["widget"] not in registered
     ]
+    # SHELL-10 / D6 : props des widgets d'extension typées par leur manifeste.
+    for n in unknown:
+        if n["widget"] in registered:
+            try:
+                extension_props_model(n["widget"], registered[n["widget"]]).model_validate(
+                    n.get("props") or {}
+                )
+            except ValidationError as exc:
+                name = n.get("id") or n["widget"]
+                errors += [
+                    f"widget '{name}' props.{'.'.join(str(p) for p in e['loc'])}: {e['msg']}"
+                    for e in exc.errors()
+                ]
+    return errors
 
 
 def validate_widget_types(session: Session, config: BuilderConfig, *, tenant_id: str) -> None:
     errs = widget_type_errors(session, config, tenant_id=tenant_id)
     if errs:
-        raise HTTPException(status_code=422, detail="; ".join(errs))
+        raise ApiError(422, ErrorCode.INVALID_WIDGET_CONFIG, "; ".join(errs))
 
 
 def with_warnings(session: Session, read: ConfigRead, *, tenant_id: str) -> ConfigRead:

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+import io
 from pathlib import Path
 
 import pytest
@@ -45,23 +46,16 @@ class _FakeS3Client:
         if Key not in self.objects:
             raise ClientError({"Error": {"Code": "NoSuchKey", "Message": "not found"}}, "GetObject")
 
-        class _Body:
-            def __init__(self, data: bytes):
-                self._data = data
-
-            def read(self) -> bytes:
-                return self._data
-
         data = self.objects[Key]
         if Range:
             start, end = Range.removeprefix("bytes=").split("-")
             data = data[int(start) : int(end) + 1]
-        return {"Body": _Body(data)}
+        return {"Body": io.BytesIO(data)}  # lu par blocs (copie sur disque)
 
 
 @pytest.fixture()
-def env():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def env(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -845,3 +839,27 @@ def test_presign_refuses_oversized_or_unsized_upload(env, monkeypatch):
     body = {"filename": "a.csv", "contentType": "text/csv"}
     assert client.post("/v1/uploads/presign", json={**body, "size": 101}).status_code == 413
     assert client.post("/v1/uploads/presign", json=body).status_code == 422
+
+
+@pytest.mark.parametrize("payload, status", [("gpkg", 200), (b"pas un gpkg", 422)])
+def test_inspect_upload_streams_to_disk_and_cleans_up(env, tmp_path, monkeypatch, payload, status):
+    """Suivi revue t3 : l'inspection ne charge plus l'objet en mémoire (jusqu'à 512 Mo) ;
+    copie sur disque comme l'import, répertoire supprimé même en erreur."""
+    import app.ingestion.routes as routes
+
+    client, Session, tenant, alice, _deferred, fake_s3 = env
+    data = _tiny_gpkg_bytes(tmp_path) if payload == "gpkg" else payload
+    fake_s3.objects[f"{tenant.id}/k.gpkg"] = data
+    dests = []
+    real = routes.download_object_to_file
+
+    def spy(*a, **kw):
+        dests.append(kw["dest"])
+        return real(*a, **kw)
+
+    monkeypatch.setattr(routes, "download_object_to_file", spy)
+    r = client.post(
+        "/v1/uploads/inspect", json={"key": f"{tenant.id}/k.gpkg", "filename": "villes.gpkg"}
+    )
+    assert r.status_code == status
+    assert len(dests) == 1 and not dests[0].parent.exists()

@@ -15,7 +15,7 @@ test("mode démo lecture seule : bannière visible, Formulaire masqué, écritur
   await page.route("https://core.test/v1/instance", async (route) => {
     await route.fulfill({ json: { readOnly: true } });
   });
-  await page.route("**/collections/incidents/items*", async (route) => {
+  await page.route("https://core.test/**/collections/incidents/items*", async (route) => {
     if (route.request().method() === "POST") {
       await route.fulfill({
         status: 403,
@@ -39,6 +39,7 @@ test("mode démo lecture seule : bannière visible, Formulaire masqué, écritur
   const dialog = page.getByRole("dialog", { name: "Nouvel élément" });
   await dialog.getByLabel("Type").selectOption("app");
   await dialog.getByLabel("Modèle").selectOption("application-de-saisie");
+  await dialog.getByLabel("Avec des données d'exemple").uncheck();
   await bindTemplateSources(dialog);
   await dialog.getByLabel("Titre").fill("Démo lecture seule");
   await page.getByRole("button", { name: "Créer" }).click();

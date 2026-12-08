@@ -24,8 +24,14 @@ test.describe("j04 App Builder — édition", () => {
     await openBuilder(page, id);
     await page.getByRole("button", { name: "Texte", exact: true }).click();
     await page.getByLabel("Texte du widget").fill("Bonjour j04");
+    const putDone = page.waitForResponse(
+      (r) =>
+        /\/v1\/configs(\/by-item)?\/[^/]+$/.test(new URL(r.url()).pathname) &&
+        r.request().method() === "PUT" &&
+        r.ok(),
+    );
     await page.getByRole("button", { name: "Enregistrer" }).click();
-    await page.waitForTimeout(1500);
+    await putDone;
     await spaGo(page, `/apps/${id}`);
     await expect(page.getByText("Bonjour j04")).toBeVisible();
   });
@@ -107,13 +113,19 @@ test.describe("j04 App Builder — édition", () => {
     const id = await s.mkApp("garde-save");
     await openBuilder(page, id);
     await page.getByRole("button", { name: "Texte", exact: true }).click();
+    const putDone = page.waitForResponse(
+      (r) =>
+        /\/v1\/configs(\/by-item)?\/[^/]+$/.test(new URL(r.url()).pathname) &&
+        r.request().method() === "PUT" &&
+        r.ok(),
+    );
     await page.getByRole("button", { name: "Enregistrer" }).click();
-    await page.waitForTimeout(1500);
+    await putDone;
     await page
       .getByRole("link", { name: /Catalogue/ })
       .first()
       .click();
-    await page.waitForTimeout(800);
+    await expect(page).not.toHaveURL(/\/edit/);
     await expect(
       page.getByRole("alertdialog", { name: /Modifications non enregistrées/ }),
     ).toHaveCount(0);

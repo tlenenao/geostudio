@@ -1,0 +1,180 @@
+{
+  "alert": null,
+  "bookmark": null,
+  "dataSources": [
+    {
+      "datasetId": null,
+      "id": "ds-1",
+      "layer": "incidents",
+      "query": {},
+      "refreshSeconds": 30,
+      "service": "core",
+      "type": "features"
+    },
+    {
+      "datasetId": "ds-9",
+      "id": "ds-2",
+      "layer": "",
+      "query": {},
+      "refreshSeconds": null,
+      "service": "core",
+      "type": "dataset"
+    }
+  ],
+  "dataset": null,
+  "interactions": "manual",
+  "itemId": null,
+  "kind": "app",
+  "layout": {
+    "breakpoints": {},
+    "items": [
+      {
+        "h": 2,
+        "id": "w-text",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "text": {
+            "$expr": "'Bonjour ' + vars.nom"
+          }
+        },
+        "visibleWhen": null,
+        "w": 4,
+        "widget": "text",
+        "x": 0,
+        "y": 0
+      },
+      {
+        "h": 2,
+        "id": "w-ind",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "agg": "count",
+          "criticalWhen": {
+            "$expr": "value > vars.seuil"
+          },
+          "dataSourceId": "ds-1",
+          "label": {
+            "$expr": "vars.nom"
+          }
+        },
+        "visibleWhen": "vars.actif",
+        "w": 4,
+        "widget": "indicator",
+        "x": 4,
+        "y": 0
+      },
+      {
+        "h": 2,
+        "id": "w-modal",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "open": {
+            "$expr": "vars.actif"
+          },
+          "title": "Détail"
+        },
+        "visibleWhen": null,
+        "w": 4,
+        "widget": "modal",
+        "x": 0,
+        "y": 2
+      },
+      {
+        "h": 3,
+        "id": "w-ext",
+        "layouts": {
+          "sm": {
+            "h": 3,
+            "w": 12,
+            "x": 0,
+            "y": 0
+          }
+        },
+        "ordinal": 1,
+        "props": {
+          "dataSourceId": "ds-1",
+          "max": 100,
+          "unit": "%"
+        },
+        "visibleWhen": null,
+        "w": 4,
+        "widget": "acme-gauge",
+        "x": 4,
+        "y": 2
+      }
+    ],
+    "type": "grid"
+  },
+  "map": null,
+  "messages": [
+    {
+      "action": "open",
+      "event": "click",
+      "from": "w-ind",
+      "id": "m1",
+      "payload": {
+        "k": "v"
+      },
+      "to": "w-modal",
+      "when": "vars.actif"
+    }
+  ],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": null,
+  "report": null,
+  "terrain3d": null,
+  "theme": {
+    "font": "Inter",
+    "primary": "#0a5"
+  },
+  "tileset3d": null,
+  "variables": [
+    {
+      "id": "v1",
+      "initialValue": "Paris",
+      "name": "nom",
+      "type": "string"
+    },
+    {
+      "id": "v2",
+      "initialValue": 3.0,
+      "name": "seuil",
+      "type": "number"
+    },
+    {
+      "id": "v3",
+      "initialValue": true,
+      "name": "actif",
+      "type": "bool"
+    },
+    {
+      "id": "v4",
+      "initialValue": "2026-01-01",
+      "name": "jour",
+      "type": "date"
+    },
+    {
+      "id": "v5",
+      "initialValue": {
+        "a": 1
+      },
+      "name": "sel",
+      "type": "record"
+    },
+    {
+      "id": "v6",
+      "initialValue": [
+        "x",
+        "y"
+      ],
+      "name": "liste",
+      "type": "list"
+    }
+  ],
+  "version": 1
+}

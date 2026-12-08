@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.auth.dependency import is_external_basemaps_enabled
 from app.configs.models import Config, ConfigRevision
 from app.extensions.models import Extension
+from app.extensions.schemas import effective_isolation
 from app.harvest.models import HarvestSource
 from app.mapicons.models import TenantBasemap
 from app.security.csp_hosts import (
@@ -39,6 +40,11 @@ class CspAllowlist:
     img_hosts: set[str] = field(default_factory=set)
     connect_hosts: set[str] = field(default_factory=set)
     script_hosts: set[str] = field(default_factory=set)
+    # D6 : origines des extensions isolées — CSP de /sandbox/ seulement, jamais celle du shell
+    # (une origine dans le script-src du shell y serait exécutable avec le jeton, revue T11).
+    sandbox_script_hosts: set[str] = field(default_factory=set)
+    sandbox_connect_hosts: set[str] = field(default_factory=set)
+    sandbox_img_hosts: set[str] = field(default_factory=set)
 
 
 def _latest_map_config_bodies(session: Session) -> list[dict]:
@@ -76,9 +82,15 @@ def compute_csp_allowlist(session: Session) -> CspAllowlist:
     tile_hosts |= extract_basemap_hosts(list(session.scalars(select(TenantBasemap.style)).all()))
     if is_external_basemaps_enabled():
         tile_hosts |= BUILTIN_BASEMAP_ORIGINS
-    ext_connect, ext_img = extract_extension_declared_hosts(list(extensions))
+    trusted = [e for e in extensions if effective_isolation(e) == "trusted"]
+    boxed = [e for e in extensions if effective_isolation(e) != "trusted"]
+    ext_connect, ext_img = extract_extension_declared_hosts(trusted)
+    box_connect, box_img = extract_extension_declared_hosts(boxed)
     return CspAllowlist(
         img_hosts=set(tile_hosts) | ext_img,
         connect_hosts=set(tile_hosts) | ext_connect,
-        script_hosts=extract_extension_hosts(extensions),
+        script_hosts=extract_extension_hosts(trusted),
+        sandbox_script_hosts=extract_extension_hosts(boxed),
+        sandbox_connect_hosts=box_connect,
+        sandbox_img_hosts=box_img,
     )

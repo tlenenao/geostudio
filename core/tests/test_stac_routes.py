@@ -16,6 +16,15 @@ from app.stac import routes as stac_routes
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
+
+def _no_count():
+    return lambda session, table_name: None
+
+
+def _no_extent():
+    return lambda session, info, tenant_id: None
+
+
 INFO = TableInfo(
     table_name="incidents",
     pk_column="id",
@@ -33,8 +42,8 @@ def fake_introspector(session, table_name):
 
 
 @pytest.fixture()
-def env():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def env(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -66,6 +75,9 @@ def env():
             yield session
 
     app.dependency_overrides[db.get_session] = override_session
+    # PostGIS : la table de l'introspecteur factice n'existe pas (SQLite : None).
+    app.dependency_overrides[collections_routes.get_feature_counter] = _no_count
+    app.dependency_overrides[collections_routes.get_extent_provider] = _no_extent
     app.dependency_overrides[collections_routes.get_introspector] = lambda: fake_introspector
     app.dependency_overrides[collections_routes.get_ddl_applier] = lambda: (
         lambda session, table, tenant_id=None: None
@@ -123,6 +135,9 @@ def test_stac_collections_list_is_paginated(env):
             columns=[],
         )
 
+    # PostGIS : la table de l'introspecteur factice n'existe pas (SQLite : None).
+    app.dependency_overrides[collections_routes.get_feature_counter] = _no_count
+    app.dependency_overrides[collections_routes.get_extent_provider] = _no_extent
     app.dependency_overrides[collections_routes.get_introspector] = lambda: introspector_for_many
     _as(app, admin)
     for i in range(3):
@@ -157,6 +172,9 @@ def test_broken_collection_degrades_instead_of_failing_whole_catalog(env, caplog
             return info2
         return fake_introspector(session, table_name)
 
+    # PostGIS : la table de l'introspecteur factice n'existe pas (SQLite : None).
+    app.dependency_overrides[collections_routes.get_feature_counter] = _no_count
+    app.dependency_overrides[collections_routes.get_extent_provider] = _no_extent
     app.dependency_overrides[collections_routes.get_introspector] = lambda: (
         introspector_with_incidents2
     )
@@ -447,3 +465,34 @@ def test_stac_collection_temporal_start_falls_back_when_only_end_declared(env):
     interval = res["extent"]["temporal"]["interval"][0]
     assert interval[0] is not None  # repli sur created_at, pas perdu
     assert interval[1] == "2026-12-31T23:59:59Z"
+
+
+def test_stac_conformance_comes_from_the_registry(env):
+    from app.features.conformance import announced
+
+    _app, client, *_ = env
+    assert client.get("/v1/stac/conformance").json()["conformsTo"] == announced("stac")
+    assert client.get("/v1/stac").json()["conformsTo"] == announced("stac")
+
+
+def test_item_asset_href_is_served_by_ogc_features(env_repo):
+    app, client, admin, _repo = env_repo
+    _register(app, client, admin)
+    item = client.get("/v1/stac/collections/incidents/items/1").json()
+    href = item["assets"]["data"]["href"]
+    r = client.get(href.replace("http://testserver", ""))
+    assert r.status_code == 200 and r.json()["id"] in (1, "1")
+
+
+def test_item_hrefs_encode_the_feature_id(env_repo):
+    from app.stac import serializers
+
+    doc = serializers.item(
+        base="http://t/v1",
+        collection_id="c",
+        feature={"id": "a b/c", "geometry": None, "properties": {}},
+        datetime_value="2026-01-01T00:00:00Z",
+    )
+    assert doc["assets"]["data"]["href"] == "http://t/v1/collections/c/items/a%20b%2Fc"
+    self_link = next(link for link in doc["links"] if link["rel"] == "self")
+    assert self_link["href"] == "http://t/v1/stac/collections/c/items/a%20b%2Fc"

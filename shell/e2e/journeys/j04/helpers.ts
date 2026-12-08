@@ -22,15 +22,7 @@ export function psql(sql: string): string {
   ).toString();
 }
 
-// Navigation client (pas de rechargement) : l'authentification OIDC du shell
-// vit en mémoire, un `page.goto` la perd (cf. finding j02-004).
-export async function spaGo(page: Page, path: string, settleMs = 1500): Promise<void> {
-  await page.evaluate((p) => {
-    window.history.pushState({}, "", p);
-    window.dispatchEvent(new PopStateEvent("popstate"));
-  }, path);
-  await page.waitForTimeout(settleMs);
-}
+export { spaGo } from "../_fixtures/env";
 
 export function seedNotifications(readerId: string, itemId: string, appId: string, tag: string) {
   psql(`DELETE FROM notifications WHERE recipient_user_id='${readerId}'`);
@@ -42,18 +34,16 @@ export function seedNotifications(readerId: string, itemId: string, appId: strin
   return { okId: `md5('${tag}ok')`, koId: `md5('${tag}ko')` };
 }
 
-import { loginOidc, type PersonaName } from "../_fixtures/env";
+import { loginOidc, spaGo, type PersonaName } from "../_fixtures/env";
 
 export async function openBuilder(page: Page, id: string, persona: PersonaName = "creator") {
   await loginOidc(page, persona);
-  await page.waitForTimeout(800);
-  await spaGo(page, `/apps/${id}/edit`, 2500);
+  await spaGo(page, `/apps/${id}/edit`);
 }
 
 export async function openRuntime(page: Page, path: string, persona: PersonaName = "creator") {
   await loginOidc(page, persona);
-  await page.waitForTimeout(800);
-  await spaGo(page, path, 2500);
+  await spaGo(page, path);
 }
 
 export const widgetBtn = (page: Page) =>

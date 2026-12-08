@@ -26,3 +26,11 @@ export function resolveMetricMeasures(
     }),
   };
 }
+
+// DATA-13 : filtre de présentation du dataset, prioritaire sur celui de la source (même règle que le cœur).
+export function applyDatasetFilters(
+  query: Record<string, unknown>,
+  filters: Record<string, string> | undefined,
+): Record<string, unknown> {
+  return filters && Object.keys(filters).length > 0 ? { ...query, ...filters } : query;
+}

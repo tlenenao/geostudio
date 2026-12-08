@@ -11,7 +11,7 @@ test("create a dataset, edit a column label, then promote an app's inline source
   let datasetColumns: Record<string, unknown> = {};
   let promotePostedCollectionId: string | null = null;
 
-  await page.route("**/collections", async (route) => {
+  await page.route("https://core.test/**/collections", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     await route.fulfill({
       json: {
@@ -30,7 +30,7 @@ test("create a dataset, edit a column label, then promote an app's inline source
     });
   });
 
-  await page.route("**/collections/parcs/schema", async (route) => {
+  await page.route("https://core.test/**/collections/parcs/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "parcs",
@@ -41,7 +41,7 @@ test("create a dataset, edit a column label, then promote an app's inline source
     });
   });
 
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     if (route.request().method() === "PUT") {
       const body = await route.request().postDataJSON();
       datasetColumns = body.dataset.columns;
@@ -68,7 +68,7 @@ test("create a dataset, edit a column label, then promote an app's inline source
     configId: "cfg-dataset",
   });
 
-  await page.route("**/configs", async (route) => {
+  await page.route("https://core.test/**/configs", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     const body = await route.request().postDataJSON();
     if (body?.config?.kind === "dataset") {
@@ -107,7 +107,7 @@ test("create a dataset, edit a column label, then promote an app's inline source
   await dialog.getByRole("button", { name: "Créer" }).click();
   await expect(page).toHaveURL(/\/apps\/9\/edit$/);
 
-  await page.route("**/configs", async (route) => {
+  await page.route("https://core.test/**/configs", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     const body = await route.request().postDataJSON();
     if (body?.config?.kind === "dataset") {

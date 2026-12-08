@@ -17,13 +17,15 @@ from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.orm import Session
 
 from app.auth.dependency import is_read_only_mode
+from app.clock import utcnow
 from app.db import request_scoped_session
 from app.geocoding.batch import BatchBusy, geocode_batch
-from app.geocoding.models import GeocodeJob, _now
+from app.geocoding.models import GeocodeJob
 from app.geocoding.provider import get_geocoder
 from app.job_errors import public_error
 from app.jobs import app
 from app.jobs.engine import session_factory
+from app.jobs.enqueue import enqueue
 
 logger = logging.getLogger(__name__)
 
@@ -92,27 +94,21 @@ def _take(session: Session, job_id: str) -> bool:
     res = session.execute(
         update(GeocodeJob)
         .where(GeocodeJob.id == job_id, GeocodeJob.status == "pending")
-        .values(status="running", updated_at=_now())
+        .values(status="running", updated_at=utcnow())
     )
     return bool(res.rowcount)  # type: ignore[attr-defined]
 
 
 def _append_results(session: Session, job_id: str, new: list[dict]) -> None:
     """REV-398 : ajoute une tranche à `results` sans réécrire les précédentes (jsonb `||`
-    côté PostgreSQL, un UPDATE de la taille de la tranche) ; SQLite (tests) relit puis réécrit."""
-    if session.get_bind().dialect.name == "postgresql":
-        session.execute(
-            text(
-                "UPDATE geocode_jobs SET results = (results::jsonb || CAST(:new AS jsonb))::json, "
-                "updated_at = :now WHERE id = :id AND status = 'running'"
-            ),
-            {"new": json.dumps(new), "now": _now(), "id": job_id},
-        )
-        return
-    job = session.get(GeocodeJob, job_id)
-    if job is not None and job.status == "running":
-        job.results = [*job.results, *new]
-        job.updated_at = _now()
+    côté PostgreSQL, un UPDATE de la taille de la tranche)."""
+    session.execute(
+        text(
+            "UPDATE geocode_jobs SET results = (results::jsonb || CAST(:new AS jsonb))::json, "
+            "updated_at = :now WHERE id = :id AND status = 'running'"
+        ),
+        {"new": json.dumps(new), "now": utcnow(), "id": job_id},
+    )
 
 
 @app.task(queue="dataexport")
@@ -150,7 +146,7 @@ def run_geocode_job(job_id: str, tenant_id: str) -> None:
                 .values(
                     status="failed",
                     error=public_error(exc, user_errors=(GeocoderBusy,)),
-                    updated_at=_now(),
+                    updated_at=utcnow(),
                 )
             )
         return
@@ -158,14 +154,14 @@ def run_geocode_job(job_id: str, tenant_id: str) -> None:
         session.execute(
             update(GeocodeJob)
             .where(GeocodeJob.id == job_id, GeocodeJob.status == "running")
-            .values(status="succeeded", updated_at=_now())
+            .values(status="succeeded", updated_at=utcnow())
         )
 
 
 def requeue_stale(session: Session) -> list[tuple[str, str]]:
     """`pending` ou `running` sans battement depuis STALE_MINUTES -> (re)déférables.
     Les `running` périmés repassent `pending` (compare-and-swap sur updated_at)."""
-    threshold = _now() - timedelta(minutes=STALE_MINUTES)
+    threshold = utcnow() - timedelta(minutes=STALE_MINUTES)
     rows = session.execute(
         select(GeocodeJob.id, GeocodeJob.tenant_id, GeocodeJob.status, GeocodeJob.updated_at)
         .where(GeocodeJob.status.in_(("pending", "running")), GeocodeJob.updated_at < threshold)
@@ -181,13 +177,13 @@ def requeue_stale(session: Session) -> list[tuple[str, str]]:
                     GeocodeJob.status == "running",
                     GeocodeJob.updated_at == updated_at,
                 )
-                .values(status="pending", updated_at=_now())
+                .values(status="pending", updated_at=utcnow())
             )
             if not claimed.rowcount:  # type: ignore[attr-defined]
                 continue
         else:
             session.execute(
-                update(GeocodeJob).where(GeocodeJob.id == job_id).values(updated_at=_now())
+                update(GeocodeJob).where(GeocodeJob.id == job_id).values(updated_at=utcnow())
             )
         out.append((job_id, tenant_id))
     return out
@@ -200,11 +196,11 @@ def sweep_geocode_jobs_task(timestamp: int) -> None:
         return
     with request_scoped_session(session_factory()) as session:
         stale = requeue_stale(session)
-        purged = purge_finished_jobs(session, now=_now())
+        purged = purge_finished_jobs(session, now=utcnow())
     if purged:
         logger.info("geocode : %d lot(s) terminé(s) purgé(s)", purged)
     for job_id, tenant_id in stale:
-        try:
-            run_geocode_job.defer(job_id=job_id, tenant_id=tenant_id)
-        except Exception:
-            logger.exception("geocode job %s : redefer impossible", job_id)
+        if not enqueue(
+            run_geocode_job, best_effort=True, attempts=1, job_id=job_id, tenant_id=tenant_id
+        ):
+            break  # file indisponible : les lignes restantes reviennent après STALE_MINUTES

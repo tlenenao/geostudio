@@ -7,8 +7,8 @@ ensuite. Chaque classe ci-dessous est publiée en JSON Schema par
 registre par op (kind/moteur/licence/compilateur/catalogue) vit dans ce
 module contracts.py, pas ici : ce fichier ne fait plus que fournir les
 classes de forme des params, importées par contracts.py pour construire
-`OPERATIONS` (chantier OperationContract, docs/superpowers/specs/
-2026-09-16-operation-contract-design.md).
+`OPERATIONS` (chantier OperationContract,
+docs/archive/v0/superpowers/specs/2026-09-16-operation-contract-design.md).
 
 filter.expr/derive.expr/aggregate.metrics[*]/h3Aggregate.metrics[*] sont des
 chaînes SQL DuckDB bornées, PAS du CEL (correction du design SP-15a §5.1 —
@@ -22,6 +22,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, BeforeValidator, Field, field_validator, model_validator
 
 from app.pipelines.ops.operation_contract import OutputColumn
+from app.pipelines.units import DistanceUnit
 
 
 class IncrementalSpec(BaseModel):
@@ -44,6 +45,14 @@ class _IncrementalReader(BaseModel):
 
 class ReaderCollectionParams(BaseModel):
     collectionId: str = Field(..., json_schema_extra={"format": "collection-id"})
+    # DATA-03 : « lac à jour » — attendre (borné) que le lac contienne tout ce qui a été
+    # écrit en base avant le lancement du run ; échec explicite si le délai expire.
+    waitForLake: bool = Field(
+        False, description="Attendre que le lac ait rattrapé la base avant de lire."
+    )
+    maxWaitSeconds: int = Field(
+        120, ge=1, le=900, description="Attente maximale (secondes) si waitForLake."
+    )
 
 
 class TransformFilterParams(BaseModel):
@@ -265,57 +274,16 @@ class ReaderConnectorPostgresParams(_IncrementalReader):
     query: str
 
 
-class ReaderConnectorSnowflakeParams(_IncrementalReader):
-    """Lecture d'une requête SQL libre (SELECT uniquement) sur un entrepôt
-    Snowflake distant, via un secret de connexion dédié. Attention : la
-    plupart des requêtes SnowSQL courantes passent (QUALIFY, accesseur
-    semi-structuré `:`, LATERAL FLATTEN, ILIKE, UNION), mais SAMPLE (n)/
-    TOP n/MINUS sont rejetées — à reformuler en LIMIT/EXCEPT.
-
-    GAP-16, pendant de ReaderConnectorPostgresParams. `secretName` référence
-    toujours un secret snowflake_dsn — pas de notion de DSN non authentifié,
-    même contrat que reader.connector.postgres. `query` n'est validée
-    SELECT-only qu'à l'exécution (app.pipelines.connector_runtime), jamais
-    ici (forme seulement) ni à la sauvegarde (design §6) — même heuristique
-    que pour Postgres, avec la même limite documentée en §5.3 (le texte est
-    parsé avec le dialecte SQL DuckDB, pas le dialecte SnowSQL réel, d'où la
-    liste de constructions rejetées ci-dessus)."""
-
-    secretName: str = Field(..., json_schema_extra={"format": "secret-name"})
-    query: str
-
-
-class ReaderConnectorBigQueryParams(_IncrementalReader):
-    """Lecture d'une requête SQL libre (SELECT uniquement) sur Google
-    BigQuery, via un secret de connexion dédié (bigquery_dsn).
-
-    Vague 2 §6.1, pendant de ReaderConnectorPostgresParams/
-    ReaderConnectorSnowflakeParams. `secretName` référence toujours un
-    secret bigquery_dsn — même contrat (pas de notion de DSN non
-    authentifié). `query` n'est validée SELECT-only qu'à l'exécution
-    (app.pipelines.connector_runtime), jamais ici (forme seulement) ni à la
-    sauvegarde (design §6) — même heuristique dialecte DuckDB que
-    Postgres/Snowflake : GoogleSQL diverge du SQL standard sur plusieurs
-    points (backticks pour les identifiants, fonctions/opérateurs BigQuery
-    propriétaires) qu'un texte accepté ici peut malgré tout faire échouer
-    côté BigQuery avec une erreur explicite."""
-
-    secretName: str = Field(..., json_schema_extra={"format": "secret-name"})
-    query: str
-
-
 class ReaderConnectorMssqlParams(_IncrementalReader):
     """Lecture d'une requête SQL libre (SELECT uniquement) sur un Microsoft
     SQL Server distant, via un secret de connexion dédié (mssql_dsn).
 
-    Vague 2 §6.1, pendant de ReaderConnectorPostgresParams/
-    ReaderConnectorSnowflakeParams/ReaderConnectorBigQueryParams.
+    Vague 2 §6.1, pendant de ReaderConnectorPostgresParams.
     `secretName` référence toujours un secret mssql_dsn — même contrat (pas
     de notion de DSN non authentifié). `query` n'est validée SELECT-only
     qu'à l'exécution (app.pipelines.connector_runtime), jamais ici (forme
     seulement) ni à la sauvegarde (design §6) — même heuristique dialecte
-    DuckDB que Postgres/Snowflake/BigQuery, avec une limite documentée dans
-    l'autre sens que Snowflake : `TOP n` n'est pas reconnu par le parseur
+    DuckDB que Postgres, avec une limite documentée : `TOP n` n'est pas reconnu par le parseur
     DuckDB et est donc rejeté ici bien que valide sur un vrai SQL Server ;
     un identifiant entre crochets `[col]` (T-SQL) passe si sans espace
     (`[id]` accepté, `[my column]` rejeté) ; à l'inverse `LIMIT n` est
@@ -331,13 +299,12 @@ class ReaderConnectorOracleParams(_IncrementalReader):
     Oracle Database distante, via un secret de connexion dédié (oracle_dsn).
 
     Vague 2 §6.1, pendant de ReaderConnectorPostgresParams/
-    ReaderConnectorSnowflakeParams/ReaderConnectorBigQueryParams/
     ReaderConnectorMssqlParams. `secretName` référence toujours un secret
     oracle_dsn — même contrat (pas de notion de DSN non authentifié).
     `query` n'est validée SELECT-only qu'à l'exécution
     (app.pipelines.connector_runtime), jamais ici (forme seulement) ni à la
     sauvegarde (design §6) — même heuristique dialecte DuckDB que
-    Postgres/Snowflake/BigQuery/MSSQL : le SQL Oracle (PL/SQL) diverge du SQL
+    Postgres/MSSQL : le SQL Oracle (PL/SQL) diverge du SQL
     standard sur plusieurs points (`ROWNUM`, séquences `NEXTVAL`, jointure
     `(+)`) qu'un texte accepté ici peut malgré tout faire échouer côté Oracle
     avec une erreur explicite."""
@@ -346,30 +313,17 @@ class ReaderConnectorOracleParams(_IncrementalReader):
     query: str
 
 
-class ReaderConnectorDatabricksParams(_IncrementalReader):
-    """Lecture d'une requête SQL libre (SELECT uniquement) sur un entrepôt
-    Databricks SQL, via un secret de connexion dédié (databricks_dsn) — REV-110,
-    pendant de ReaderConnectorSnowflakeParams/ReaderConnectorOracleParams.
-    `query` n'est validée SELECT-only qu'à l'exécution, avec le dialecte DuckDB :
-    le Spark SQL de Databricks diverge (backticks, `LATERAL VIEW`…) et une
-    requête acceptée ici peut échouer côté serveur avec une erreur explicite."""
-
-    secretName: str = Field(..., json_schema_extra={"format": "secret-name"})
-    query: str
-
-
 class ReaderConnectorBlobParams(_IncrementalReader):
     """Lecture d'un fichier tabulaire unique (CSV/JSONL/Parquet) depuis un
-    objet de stockage cloud (S3, Azure Blob, GCS), résolu par un secret de
+    objet de stockage S3 (ou compatible), résolu par un secret de
     connexion lié à un bucket (champ `bucketUrl` du secret, REV-197) — jamais
     un upload ni une URL arbitraire : `path` doit être sous ce `bucketUrl`,
     sinon `ConnectorRuntimeError` à l'exécution (Task 15, Vague 2 §6.1). Diffère des autres
     `reader.connector.*` : pas de requête SQL, la source dlt `filesystem`
     (fsspec) fournie par le paquet `dlt` de base.
 
-    Le fournisseur est résolu depuis le préfixe de `path` (`s3://`, `az://`,
-    `gs://`) : `secretName` doit référencer un secret du kind correspondant
-    (`s3_credentials`/`azure_blob_credentials`/`gcs_credentials`), sinon
+    `path` doit commencer par `s3://` (Azure Blob et GCS retirés, DATA-08) :
+    `secretName` doit référencer un secret `s3_credentials`, sinon
     `materialize_blob_connector` rejette avant toute extraction.
     Un secret créé avant REV-197 (sans `bucketUrl`) reste lisible mais
     l'exécution échoue avec un message demandant de le renseigner.
@@ -396,6 +350,13 @@ class ReaderConnectorBlobParams(_IncrementalReader):
     secretName: str = Field(..., json_schema_extra={"format": "secret-name"})
     path: str
     format: Literal["csv", "jsonl", "parquet"]
+
+    @field_validator("path")
+    @classmethod
+    def _s3_only(cls, v: str) -> str:
+        if not v.startswith("s3://"):
+            raise ValueError("path doit commencer par s3:// (Azure Blob et GCS retirés, DATA-08)")
+        return v
 
 
 class TransformScaleGeometryParams(BaseModel):
@@ -444,12 +405,18 @@ class TransformCreateGeometryParams(BaseModel):
 
 class TransformRoundCoordinatesParams(BaseModel):
     """Réduit la précision des coordonnées de la géométrie à une taille de
-    grille donnée (ex. gridSize=0.0001 ≈ 11 m en EPSG:4326).
+    grille donnée (ex. gridSize=1 = grille de 1 m au sol ; `unit: "native"`
+    pour l'ancien sens, gridSize=0.0001 ≈ 11 m en EPSG:4326).
 
-    PAS un nombre de décimales : une taille de grille (mêmes unités que le
-    système de coordonnées courant)."""
+    PAS un nombre de décimales : une taille de grille (en mètres au sol par
+    défaut, unit='native' = unité du CRS). La grille est conservatrice : aux
+    hautes latitudes elle est plus fine que demandée en est-ouest (≈ 2× à 60°N)."""
 
     gridSize: float = Field(..., gt=0)
+    unit: DistanceUnit = Field(
+        "meters",
+        description="meters = mètres au sol (défaut) ; native = unité du CRS d'entrée.",
+    )
 
 
 class TransformConcatCoordinatesParams(BaseModel):
@@ -610,8 +577,11 @@ class SortKey(BaseModel):
 
 class TransformSortParams(BaseModel):
     """Trie les lignes par une liste de colonnes et/ou par proximité spatiale (courbe de
-    Hilbert sur la géométrie). Ordre garanti uniquement pour un nœud writer directement
-    connecté en aval — au-delà, best-effort (décision assumée, design §3.3)."""
+    Hilbert sur la géométrie). L'ordre est transmis en aval par les filtres, calculs
+    d'attributs et transformations géométriques 1→1, jusqu'aux writers et à l'échantillonnage
+    (premières lignes, une sur N) ; les ex-aequo sont départagés de façon stable (DATA-02).
+    L'ordre de Hilbert reste celui de la géométrie au moment du tri, même après une
+    transformation qui la réécrit (reprojection, tampon…)."""
 
     by: list[SortKey] = Field(default_factory=list)
     bySpatialHilbert: bool = False
@@ -697,9 +667,15 @@ class TransformConvexHullParams(BaseModel):
 
 class TransformSimplifyParams(BaseModel):
     """Réduit le nombre de sommets de la géométrie selon une tolérance spatiale.
-    preserveTopology=True (défaut) évite l'auto-intersection de polygones simplifiés."""
+    preserveTopology=True (défaut) évite l'auto-intersection de polygones simplifiés.
+    En mètres, le repère aeqd local a une erreur d'échelle ~0,4 % pour les très grandes
+    géométries (> 1000 km)."""
 
     tolerance: float = Field(ge=0, allow_inf_nan=False)
+    unit: DistanceUnit = Field(
+        "meters",
+        description="meters = mètres au sol (défaut) ; native = unité du CRS d'entrée.",
+    )
     preserveTopology: bool = True
 
 
@@ -712,12 +688,16 @@ class TransformBoundingGeometryParams(BaseModel):
 
 class TransformSnapToLayerParams(BaseModel):
     """Ajuste (« snap ») la géométrie sur l'union des géométries de l'entrée secondaire
-    dans une tolérance donnée. L'entrée secondaire est réduite à une seule géométrie
-    (`ST_Union_Agg`) : le nombre de lignes de sortie égale celui de l'entrée. Une entrée
-    secondaire vide laisse les géométries inchangées."""
+    dans une tolérance donnée (mètres au sol par défaut). L'entrée secondaire est réduite à
+    une seule géométrie (`ST_Union_Agg`) : le nombre de lignes de sortie égale celui de
+    l'entrée. Une entrée secondaire vide laisse les géométries inchangées."""
 
     withCollectionId: str | None = Field(None, json_schema_extra={"format": "collection-id"})
     tolerance: float = Field(gt=0, allow_inf_nan=False)
+    unit: DistanceUnit = Field(
+        "meters",
+        description="meters = mètres au sol (défaut) ; native = unité du CRS d'entrée.",
+    )
 
 
 class TransformResolveOverlapsParams(BaseModel):
@@ -738,9 +718,15 @@ class TransformTriangulateParams(BaseModel):
 
 class TransformDensifyParams(BaseModel):
     """Ajoute des sommets le long de chaque segment de la géométrie pour qu'aucun ne dépasse
-    la longueur donnée. Calculé en process via Shapely."""
+    la longueur donnée (mètres au sol par défaut). Calculé en process via Shapely. Une géométrie
+    déjà assez fine est rendue à l'identique ; sur une géométrie densifiée, les sommets
+    d'origine peuvent bouger d'environ 1e-14° (aller-retour de projection)."""
 
     maxSegmentLength: float
+    unit: DistanceUnit = Field(
+        "meters",
+        description="meters = mètres au sol (défaut) ; native = unité du CRS d'entrée.",
+    )
 
 
 class TransformMinimumBoundingCircleParams(BaseModel):

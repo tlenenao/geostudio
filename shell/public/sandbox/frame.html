@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- D6 / GEO-20 : document d'une extension isolée. Chargé dans <iframe sandbox="allow-scripts"> :
+     origine opaque, ni jeton, ni stockage, ni cookie, ni DOM du shell. Seul canal : postMessage. -->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Extension GeoStudio</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body > * {
+        display: block;
+        height: 100%;
+      }
+    </style>
+    <script src="./bridge.js"></script>
+  </head>
+  <body></body>
+</html>

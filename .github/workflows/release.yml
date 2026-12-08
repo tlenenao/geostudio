@@ -18,17 +18,19 @@ jobs:
     permissions:
       contents: read
       actions: read
+      security-events: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-      - name: GEOSTUDIO_VERSION de .env.example == tag
-        run: |
-          v="$(grep '^GEOSTUDIO_VERSION=' .env.example | cut -d= -f2-)"
-          if [ "$v" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::.env.example fixe GEOSTUDIO_VERSION=$v, le tag est $GITHUB_REF_NAME : bumper .env.example (et geostudio_version des group_vars Ansible) avant de tagguer."
-            exit 1
-          fi
+      - name: Toutes les sources de version == tag
+        # V3 : .env.example, pyproject, openapi.json, package.json/lock, Tauri, Cargo, Helm,
+        # group_vars Ansible (scripts/check_versions.py). Bumper avec CONTRIBUTING.md.
+        run: python3 scripts/check_versions.py "$GITHUB_REF_NAME"
+      - name: CHANGELOG.md a une section non vide pour ce tag
+        # Avant tout build/push : sans elle, github-release échouerait APRÈS la publication des
+        # images et du chart (tag mort, installeur sans digests).
+        run: python3 core/scripts/release_notes.py CHANGELOG.md "$GITHUB_REF_NAME" >/dev/null
       - name: Le commit est atteignable depuis main
         run: |
           git fetch origin main
@@ -39,6 +41,22 @@ jobs:
         run: |
           n="$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --status success --json databaseId --jq length)"
           [ "$n" -ge 1 ] || { echo "::error::aucune exécution ci.yml verte sur $GITHUB_SHA"; exit 1; }
+      - name: Portes de version majeure (feuille de route 1.0 § 2-3)
+        # vN.0.0 avec N >= 1 : gel d'au moins min_days jours, plage du gel rejugée sur le commit
+        # tagué, notes complètes, 12 portes vertes. Rapport des portes publié même si l'une est rouge.
+        # GATES_TOKEN (lecture seule) : les alertes Dependabot et secret scanning ne sont pas
+        # lisibles par le GITHUB_TOKEN ; sans lui V7 reste rouge/propriétaire, jamais verte.
+        if: ${{ endsWith(github.ref_name, '.0.0') && !startsWith(github.ref_name, 'v0.') }}
+        env:
+          GH_TOKEN: ${{ secrets.GATES_TOKEN || github.token }}
+        run: |
+          python3 scripts/release/check_freeze.py --require-elapsed
+          python3 scripts/release/check_freeze.py "$GITHUB_SHA"
+          python3 scripts/release/check_release_notes.py "$GITHUB_REF_NAME"
+          status=0
+          python3 scripts/release/check_gates.py --tag "$GITHUB_REF_NAME" --sha "$GITHUB_SHA" --out gates.md || status=$?
+          cat gates.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
 
   test-gate:
     needs: verify-tag
@@ -90,6 +108,7 @@ jobs:
         env:
           CORE_TEST_DATABASE_URL: postgresql+psycopg://gis:gis@localhost:5432/gis
           CORE_REQUIRE_DB: "1"
+          PG_DUMP: docker exec -i ci-postgres pg_dump  # CORE-24 : même version que le serveur
         run: |
           uv run pytest
           uv run lint-imports
@@ -172,6 +191,7 @@ jobs:
         env:
           CORE_TEST_DATABASE_URL: postgresql+psycopg://gis:gis@localhost:5432/gis
           CORE_REQUIRE_DB: "1"
+          PG_DUMP: docker exec -i ci-postgres pg_dump  # CORE-24 : même version que le serveur
         run: |
           uv run pytest
           uv run lint-imports
@@ -275,10 +295,130 @@ jobs:
           merge-multiple: true
       - name: Génère docker-compose.digests.yml
         working-directory: core
+        env:
+          IMAGE_TAG: ${{ github.ref_name }}
+        # Jamais la surcouche PITR : son service existerait sans elle (pin_pitr_overlay).
         run: |
           uv sync
-          uv run python scripts/pin_compose_digests.py ../docker-compose.prod.yml ../digests ../docker-compose.digests.yml
+          uv run python scripts/pin_compose_digests.py "$IMAGE_TAG" ../digests ../docker-compose.digests.yml ../docker-compose.yml ../docker-compose.prod.yml ../deploy/ingress/*.yml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: docker-compose.digests.yml
           path: docker-compose.digests.yml
+
+  # OPS-05/OPS-13 : chart publié en OCI (helm pull oci://ghcr.io/tlenenao/charts/geostudio),
+  # version = tag sans « v », appVersion = tag d'images.
+  helm-chart:
+    needs: verify-published
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Empaquette et pousse le chart (OCI)
+        env:
+          GH_ACTOR: ${{ github.actor }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          helm package deploy/helm/geostudio --version "${GITHUB_REF_NAME#v}" --app-version "$GITHUB_REF_NAME" -d dist
+          printf '%s' "$GH_TOKEN" | helm registry login ghcr.io -u "$GH_ACTOR" --password-stdin
+          helm push "dist/geostudio-${GITHUB_REF_NAME#v}.tgz" oci://ghcr.io/tlenenao/charts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: helm-chart
+          path: dist/geostudio-*.tgz
+
+  # D14 : montée supportée depuis v0.2.0 ET depuis la release précédente (dédoublonnées).
+  prev-tags:
+    needs: verify-tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      froms: ${{ steps.t.outputs.froms }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - id: t
+        run: |
+          prev="$(git tag --list 'v*' --sort=-v:refname | grep -v -- - | grep -vx "$GITHUB_REF_NAME" | head -n 1)"
+          froms="$(printf '%s\n' v0.2.0 "$prev" | sort -u | python3 -c 'import json,sys; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))')"
+          echo "froms=$froms" >> "$GITHUB_OUTPUT"
+
+  upgrade-test:
+    needs: [verify-published, prev-tags]
+    strategy:
+      fail-fast: false
+      matrix:
+        from: ${{ fromJSON(needs.prev-tags.outputs.froms) }}
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/upgrade-test.yml
+    secrets: inherit
+    with:
+      from: ${{ matrix.from }}
+      to: ${{ github.sha }}
+      image_tag: ${{ github.ref_name }}
+
+  # OPS-05 : la Release GitHub porte ce qu'un opérateur doit pouvoir vérifier sans CI :
+  # notes (CHANGELOG), compose épinglé par digest (consommé par install.sh/upgrade.sh), SBOM, chart.
+  # La porte de montée est consultative (son échec ne bloque pas) tant que la variable de dépôt
+  # UPGRADE_GATE_BLOCKING n'est pas 'true' (à poser après un premier passage vert sur main).
+  # Un job `uses:` n'accepte pas continue-on-error : d'où le `if:` explicite.
+  github-release:
+    needs: [pin-digests, helm-chart, upgrade-test]
+    if: >-
+      ${{ !cancelled() && needs.pin-digests.result == 'success'
+      && needs.helm-chart.result == 'success'
+      && (needs.upgrade-test.result == 'success'
+      || (needs.upgrade-test.result == 'failure' && vars.UPGRADE_GATE_BLOCKING != 'true')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Spécifier une permission met les autres à none : actions: write pour le dispatch ci-dessous.
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: docker-compose.digests.yml
+          path: assets
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "*-sbom.cdx.json"
+          path: assets
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: helm-chart
+          path: assets
+      - name: Assets complets (digests, SBOM, chart)
+        # download-artifact ne échoue pas quand `pattern` ne trouve rien : un SBOM manquant
+        # bloque la release ici plutôt que de partir sans.
+        run: |
+          [ -s assets/docker-compose.digests.yml ] || { echo "::error::compose épinglé absent"; exit 1; }
+          # Un SBOM par image publiée (9, cf. matrice de _build-and-push.yml).
+          [ "$(find assets -name '*-sbom.cdx.json' | wc -l)" -ge 9 ] || { echo "::error::SBOM manquant (9 attendus)"; exit 1; }
+          ls assets/geostudio-*.tgz >/dev/null || { echo "::error::chart Helm absent"; exit 1; }
+      - name: Notes de version
+        run: python3 core/scripts/release_notes.py CHANGELOG.md "$GITHUB_REF_NAME" > notes.md
+      - name: Crée la Release GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pre=""
+          case "$GITHUB_REF_NAME" in *-*) pre="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" --verify-tag $pre \
+            --title "GeoStudio $GITHUB_REF_NAME" --notes-file notes.md assets/*
+      # Une Release créée avec GITHUB_TOKEN ne déclenche aucun workflow (`release: published`
+      # de cold-install.yml reste muet) : seul workflow_dispatch fait exception (revue T17, I1).
+      - name: Installation à froid de la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run cold-install.yml --ref "$GITHUB_REF_NAME" -f tag="$GITHUB_REF_NAME"

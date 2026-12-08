@@ -50,7 +50,7 @@ test.describe("j09 instance et passerelle /admin-tools", () => {
       await instanceFlag("adminToolsEnabled"),
       "stack avec CORE_ADMIN_TOOLS_ENABLED=true : parcours « passerelle éteinte » sans objet",
     );
-    for (const tool of ["martin", "titiler", "grafana"]) {
+    for (const tool of ["titiler", "grafana"]) {
       expect((await admin.send("POST", `/v1/admin-tools/launch/${tool}`)).status).toBe(404);
       const session = await fetch(`${CORE_URL}/v1/admin-tools/session/${tool}?_at=x`, {
         redirect: "manual",

@@ -17,7 +17,9 @@ import { getWidget } from "../registry";
 export type RawClientOp = { op: string; args: Record<string, unknown> };
 
 function coerceProp(value: unknown, type: "string" | "number" | "boolean" | "dataSource"): unknown {
-  if (type === "number") return Number(value);
+  // Les champs numériques du configSchema sont tous entiers (limit, columns, pageSize, jours, ms) :
+  // le schéma cœur refuse 2.5 ; NaN/Infinity (sérialisé null) = valeur refusée (voir l'appelant).
+  if (type === "number") return Math.round(Number(value));
   if (type === "boolean") return Boolean(value);
   return String(value ?? ""); // "string" | "dataSource"
 }
@@ -58,7 +60,9 @@ export function applyClientOp(
       for (const [key, value] of Object.entries(patch)) {
         const type = allowed.get(key);
         if (!type) continue; // clé hors configSchema : jamais fusionnée telle quelle
-        safePatch[key] = coerceProp(value, type);
+        const coerced = coerceProp(value, type);
+        if (typeof coerced === "number" && !Number.isFinite(coerced)) continue; // op refusée, pas null
+        safePatch[key] = coerced;
       }
       return setPageLayout(config, activePageId, {
         ...layout,

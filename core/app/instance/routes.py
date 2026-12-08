@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0
-import os
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends
@@ -25,6 +24,7 @@ from app.auth.dependency import (
 from app.db import get_session
 from app.roles.guards import require_privilege
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.users.models import User
 
 router = APIRouter()
@@ -33,11 +33,8 @@ _STALLED_DEFAULT_MINUTES = 60
 
 
 def _stalled_minutes() -> int:
-    try:
-        value = int(os.environ.get("CORE_STALLED_JOB_MINUTES", ""))
-    except ValueError:
-        return _STALLED_DEFAULT_MINUTES
-    return value if value > 0 else _STALLED_DEFAULT_MINUTES
+    value = get_settings().core_stalled_job_minutes
+    return value if value and value > 0 else _STALLED_DEFAULT_MINUTES
 
 
 def get_s3_client():  # overridé dans main.py quand S3_* est configuré
@@ -135,7 +132,6 @@ def get_instance_status(
         # Console MinIO atteignable seulement si son port est publié sur
         # l'hôte (base: oui ; overlay prod: non) — P17.04, j08b-009. Ici et
         # non sur /instance : celui-ci est miroir de /me.capabilities.
-        "minioConsolePublished": os.environ.get("CORE_MINIO_CONSOLE_PUBLISHED", "false").lower()
-        == "true",
+        "minioConsolePublished": get_settings().core_minio_console_published,
         **results,
     }

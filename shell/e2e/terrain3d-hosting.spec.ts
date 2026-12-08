@@ -9,7 +9,7 @@ async function mockTerrain3DUploadFlow(page: Page) {
   });
   // Route dédiée terrain3d (jamais la générique **/uploads/presign) : c'est
   // la seule qui signe dans le bucket que le worker de conversion lit.
-  await page.route("**/terrain3d/uploads/presign", async (route) => {
+  await page.route("https://core.test/**/terrain3d/uploads/presign", async (route) => {
     await route.fulfill({
       json: { uploadUrl: "https://minio.test/terrain3d-raw", key: "t-mock/x/dem.tif" },
     });
@@ -17,11 +17,11 @@ async function mockTerrain3DUploadFlow(page: Page) {
   await page.route("https://minio.test/terrain3d-raw", async (route) => {
     await route.fulfill({ status: 200, body: "" });
   });
-  await page.route("**/terrain3d/uploads", async (route) => {
+  await page.route("https://core.test/**/terrain3d/uploads", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     await route.fulfill({ json: { jobId: "job-1" }, status: 201 });
   });
-  await page.route("**/terrain3d/uploads/job-1", async (route) => {
+  await page.route("https://core.test/**/terrain3d/uploads/job-1", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     jobPolls += 1;
     if (jobPolls < 2) {

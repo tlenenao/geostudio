@@ -6,6 +6,7 @@ import type { CrossFilterLink } from "../api/types";
 import { t } from "../i18n";
 import "../i18n/domains/widgets";
 import { NativeSelect } from "../ui/kit/NativeSelect";
+import { qk } from "../api/queryKeys";
 
 export function CrossFilterLinkEditor({
   link,
@@ -29,7 +30,7 @@ export function CrossFilterLinkEditor({
       ? targetConfigQuery.data.collectionId
       : undefined;
   const targetSchemaQuery = useQuery({
-    queryKey: ["collection-schema", targetCollectionId],
+    queryKey: qk.collectionSchema(targetCollectionId),
     queryFn: () => client.getCollectionSchema(targetCollectionId!),
     enabled: Boolean(targetCollectionId),
   });
@@ -57,7 +58,7 @@ export function CrossFilterLinkEditor({
       <label className="flex flex-col gap-1">
         {t("crossFilterLink.targetDatasetLabel")}
         <NativeSelect
-          className="h-9 rounded border border-control bg-surface px-2 text-ink w-auto"
+          className="w-auto"
           value={link.targetDatasetId}
           onChange={(e) => onChange({ ...link, targetDatasetId: e.target.value })}
         >
@@ -72,7 +73,7 @@ export function CrossFilterLinkEditor({
       <label className="flex flex-col gap-1">
         {t("crossFilterLink.modeLabel")}
         <NativeSelect
-          className="h-9 rounded border border-control bg-surface px-2 text-ink w-auto"
+          className="w-auto"
           value={link.mode}
           onChange={(e) => changeMode(e.target.value as "attribute" | "spatial")}
         >
@@ -85,7 +86,7 @@ export function CrossFilterLinkEditor({
           <label className="flex flex-col gap-1">
             {t("crossFilterLink.sourceFieldLabel")}
             <NativeSelect
-              className="h-9 rounded border border-control bg-surface px-2 text-ink w-auto"
+              className="w-auto"
               value={link.sourceField}
               onChange={(e) => onChange({ ...link, sourceField: e.target.value })}
             >
@@ -100,7 +101,7 @@ export function CrossFilterLinkEditor({
           <label className="flex flex-col gap-1">
             {t("crossFilterLink.targetFieldLabel")}
             <NativeSelect
-              className="h-9 rounded border border-control bg-surface px-2 text-ink w-auto"
+              className="w-auto"
               value={link.targetField}
               onChange={(e) => onChange({ ...link, targetField: e.target.value })}
             >
@@ -118,7 +119,7 @@ export function CrossFilterLinkEditor({
           <label className="flex flex-col gap-1">
             {t("crossFilterLink.precisionLabel")}
             <NativeSelect
-              className="h-9 rounded border border-control bg-surface px-2 text-ink w-auto"
+              className="w-auto"
               value={link.precision}
               onChange={(e) => onChange({ ...link, precision: e.target.value as "bbox" | "exact" })}
             >

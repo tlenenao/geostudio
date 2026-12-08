@@ -9,10 +9,11 @@ de révocation (consultation de la ligne share_link par son id, embarqué
 dans les claims) vit dans app.sharing.repository::get_active_share_link,
 pas ici : ce module ne connaît que le JWT lui-même, jamais la base."""
 
-import os
 import time
 
 import jwt
+
+from app.settings import get_settings
 
 _ALGORITHM = "HS256"
 _TYP = "share_link"
@@ -32,14 +33,14 @@ class ShareLinkTokenClaims:
 
 
 def _secret() -> str:
-    secret = os.environ.get("CORE_SHARE_LINK_TOKEN_SECRET")
+    secret = get_settings().core_share_link_token_secret
     if not secret:  # absent OU vide : une clé HMAC vide est forgeable (P08.06)
         raise KeyError("CORE_SHARE_LINK_TOKEN_SECRET")
     return secret
 
 
 def share_link_secret_configured() -> bool:
-    return bool(os.environ.get("CORE_SHARE_LINK_TOKEN_SECRET"))
+    return bool(get_settings().core_share_link_token_secret)
 
 
 def mint_share_link_token(

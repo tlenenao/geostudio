@@ -36,16 +36,18 @@ def anyio_backend():
     return "asyncio"
 
 
-def _make_copilot_app(monkeypatch):
+def _make_copilot_app(core_db, monkeypatch):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.setenv("CORE_LLM_PROVIDER", "fake")
     monkeypatch.setenv("CORE_BASE_URL", "http://localhost:8200")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     # Tenant par défaut persisté une fois pour toutes : une requête en lecture rollback sa session
     # et ne le conserve jamais, donc deux requêtes concurrentes se disputaient son insert (course
     # observée en CI sur test_synchronous_provider_call_does_not_block_the_event_loop).
+    # Utilisateur volontairement NON persisté : le premier tour d'un utilisateur neuf le crée
+    # (D1, test_first_turn_of_a_new_user_with_a_tool_call_does_not_deadlock).
     with Session() as seed_session:
         get_or_create_default_tenant(seed_session)
         seed_session.commit()
@@ -73,8 +75,8 @@ def _make_copilot_app(monkeypatch):
 
 
 @pytest.fixture()
-def client(monkeypatch):
-    app = _make_copilot_app(monkeypatch)
+def client(core_db, monkeypatch):
+    app = _make_copilot_app(core_db, monkeypatch)
     with TestClient(app) as test_client:
         test_client.headers["Authorization"] = "Bearer mock:alice"
         yield test_client
@@ -111,10 +113,10 @@ class CapturingLLMProvider:
         return turn
 
 
-def test_route_is_not_mounted_when_copilot_disabled(monkeypatch):
+def test_route_is_not_mounted_when_copilot_disabled(core_db, monkeypatch):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.delenv("CORE_LLM_PROVIDER", raising=False)
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     app = create_app()
     resp = TestClient(app).post(
@@ -286,6 +288,31 @@ def test_allowlisted_mcp_tool_call_is_executed_via_loopback(client, monkeypatch)
     assert resp.json() == {"reply": "Voici tes items.", "clientOps": []}
 
 
+def test_first_turn_of_a_new_user_with_a_tool_call_does_not_deadlock(client, monkeypatch):
+    """D1 : la requête du copilote crée l'utilisateur (JIT) ; si sa transaction reste ouverte
+    pendant le tour, l'outil MCP en loopback (autre connexion, même identité) bloque sur le même
+    INSERT users jusqu'à l'échéance du tour (504)."""
+    import app.copilot.routes as routes_module
+
+    monkeypatch.setattr(routes_module, "TURN_TIMEOUT_SECONDS", 5)
+    monkeypatch.setattr(
+        routes_module,
+        "get_llm_provider",
+        lambda: FakeLLMProvider(
+            responses=[
+                LLMTurn(text="", tool_calls=[ToolCall(id="1", name="list_items", arguments={})]),
+                LLMTurn(text="Voici tes items."),
+            ]
+        ),
+    )
+    resp = client.post(
+        "/v1/copilot/turn",
+        json={"message": "liste mes items", "history": [], "mcpToken": "x", "currentConfig": {}},
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == {"reply": "Voici tes items.", "clientOps": []}
+
+
 def test_hits_max_iterations_gracefully(client, monkeypatch):
     import app.copilot.routes as routes_module
     from app.copilot.routes import MAX_TOOL_ITERATIONS
@@ -385,12 +412,12 @@ def test_system_message_serialises_the_config_as_real_json(client, monkeypatch):
 
 
 @pytest.mark.anyio
-async def test_synchronous_provider_call_does_not_block_the_event_loop(monkeypatch):
+async def test_synchronous_provider_call_does_not_block_the_event_loop(core_db, monkeypatch):
     """`provider.chat` est synchrone (httpx.post bloquant) : appelé
     directement dans la coroutine, il gèle tout le process pour la latence
     du LLM et neutralise le `asyncio.wait_for` du tour. Deux requêtes
     concurrentes ne doivent donc pas se sérialiser."""
-    app = _make_copilot_app(monkeypatch)
+    app = _make_copilot_app(core_db, monkeypatch)
     import app.copilot.routes as routes_module
 
     delay = 0.4
@@ -410,18 +437,16 @@ async def test_synchronous_provider_call_does_not_block_the_event_loop(monkeypat
                 "currentConfig": {},
                 "clientTools": [],
             }
-            # Requête d'échauffement : la base SQLite en mémoire est
-            # partagée, et deux requêtes concurrentes se disputeraient la
-            # création du tenant par défaut (artefact de test, sans rapport
-            # avec ce qu'on mesure ici).
+            # Requête d'échauffement : deux premières requêtes concurrentes se
+            # disputeraient la création des rôles du tenant (artefact de test,
+            # sans rapport avec ce qu'on mesure ici).
             warmup = await http_client.post("/v1/copilot/turn", json=body)
             assert warmup.status_code == 200
 
-            # Artefact connu du harnais (StaticPool + SQLite en mémoire, voir
-            # app/db.py:make_engine) : sur une connexion partagée, une lecture
-            # de rôles concurrente échoue rarement en IntegrityError (≈ 1/25
-            # en local, jamais en prod/Postgres). On rejoue la paire — le
-            # recouvrement mesuré plus bas reste celui de la dernière paire.
+            # Historique (harnais SQLite à connexion partagée) : une lecture de
+            # rôles concurrente échouait rarement en IntegrityError. On rejoue
+            # la paire — le recouvrement mesuré plus bas reste celui de la
+            # dernière paire.
             for _attempt in range(3):
                 responses = await asyncio.gather(
                     http_client.post("/v1/copilot/turn", json=body),
@@ -499,7 +524,7 @@ def test_turn_rejects_an_unreadable_mcp_token(client, monkeypatch):
     assert provider.calls == []
 
 
-def test_route_is_not_mounted_in_read_only_mode(monkeypatch):
+def test_route_is_not_mounted_in_read_only_mode(core_db, monkeypatch):
     """I6 : `/copilot/turn` était explicitement exempté du garde
     lecture-seule (les écritures restaient bloquées par les outils MCP
     eux-mêmes), mais chaque tour consomme jusqu'à 6 appels LLM payés par
@@ -509,7 +534,7 @@ def test_route_is_not_mounted_in_read_only_mode(monkeypatch):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.setenv("CORE_LLM_PROVIDER", "fake")
     monkeypatch.setenv("CORE_READ_ONLY_MODE", "true")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     app = create_app()
     resp = TestClient(app).post(
@@ -711,6 +736,7 @@ def test_the_config_block_is_fenced_with_an_unpredictable_marker(client, monkeyp
 
 @pytest.mark.anyio
 async def test_turn_exceeding_the_global_budget_returns_504_without_waiting_for_the_llm(
+    core_db,
     monkeypatch,
 ):
     """0.2 du plan d'action 2026-08-20 : le budget de temps doit être
@@ -720,7 +746,7 @@ async def test_turn_exceeding_the_global_budget_returns_504_without_waiting_for_
     `abandon_on_cancel=False` par défaut), l'annulation n'est rendue qu'au
     retour du thread — le 504 arrive jusqu'à un aller-retour LLM entier
     après l'échéance, et six itérations d'outils peuvent l'empiler."""
-    app = _make_copilot_app(monkeypatch)
+    app = _make_copilot_app(core_db, monkeypatch)
     import app.copilot.routes as routes_module
 
     budget = 0.2
@@ -761,14 +787,14 @@ async def test_turn_exceeding_the_global_budget_returns_504_without_waiting_for_
 
 
 @pytest.mark.anyio
-async def test_llm_call_is_really_cancelled_when_the_budget_expires(monkeypatch):
+async def test_llm_call_is_really_cancelled_when_the_budget_expires(core_db, monkeypatch):
     """Le 504 est rendu à l'heure, mais l'appel LLM doit être **annulé**,
     pas abandonné : tant qu'il est exécuté dans un thread de travail
     (`anyio.to_thread`), l'échéance ne fait que cesser de l'attendre — le
     thread continue jusqu'au timeout httpx (30 s) en tenant un jeton du
     pool (40 par défaut, partagé avec tout le process). Répéter des tours
     lents suffirait à l'épuiser."""
-    app = _make_copilot_app(monkeypatch)
+    app = _make_copilot_app(core_db, monkeypatch)
     import app.copilot.routes as routes_module
 
     budget = 0.2
@@ -1024,3 +1050,78 @@ def test_turn_is_refused_with_429_once_the_daily_token_quota_is_reached(client, 
     )
     assert resp.status_code == 429
     assert "Quota" in resp.json()["detail"]
+
+
+@pytest.mark.parametrize("surface", ["create", "map_editor", "reader"])
+def test_new_surfaces_have_an_intro(surface):
+    from app.copilot.routes import _SURFACE_INTROS
+
+    assert _SURFACE_INTROS[surface]
+
+
+def _offered_tools(client, monkeypatch, surface):
+    captured = {}
+
+    class _Provider:
+        async def chat(self, messages, tools):
+            captured["names"] = {t["name"] for t in tools}
+            return LLMTurn(text="ok")
+
+    monkeypatch.setattr("app.copilot.routes.get_llm_provider", lambda: _Provider())
+    r = client.post(
+        "/v1/copilot/turn",
+        json={
+            "message": "x",
+            "history": [],
+            "mcpToken": "x",
+            "currentConfig": {},
+            "clientTools": [],
+            "surface": surface,
+        },
+    )
+    assert r.status_code == 200, r.text
+    return captured["names"]
+
+
+@pytest.mark.parametrize("surface", ["reader", "map_editor"])
+def test_read_only_surfaces_never_offer_write_tools(client, monkeypatch, surface):
+    from app.copilot.routes import _READER_TOOLS
+    from app.copilot.tools_allowlist import COPILOT_WRITE_TOOL_NAMES
+
+    offered = _offered_tools(client, monkeypatch, surface)
+    assert offered and offered <= _READER_TOOLS
+    assert not offered & COPILOT_WRITE_TOOL_NAMES
+
+
+def test_create_surface_offers_creation_tools(client, monkeypatch):
+    offered = _offered_tools(client, monkeypatch, "create")
+    assert {"create_item", "create_form_app"} <= offered
+    assert "generate_sql_query" not in offered
+
+
+def test_reader_surface_never_executes_a_write_tool_the_llm_hallucinates(client, monkeypatch):
+    monkeypatch.setattr(
+        "app.copilot.routes.get_llm_provider",
+        lambda: FakeLLMProvider(
+            responses=[
+                LLMTurn(
+                    text="",
+                    tool_calls=[ToolCall(id="1", name="create_item", arguments={"kind": "app"})],
+                )
+            ]
+        ),
+    )
+    r = client.post(
+        "/v1/copilot/turn",
+        json={
+            "message": "x",
+            "history": [],
+            "mcpToken": "x",
+            "currentConfig": {},
+            "clientTools": [],
+            "surface": "reader",
+        },
+    )
+    ops = r.json()["clientOps"]
+    # traité comme un nom inconnu : renvoyé au shell, jamais confirmWrite ni exécuté
+    assert [o["op"] for o in ops] == ["create_item"]

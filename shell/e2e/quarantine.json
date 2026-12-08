@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "file": "e2e/journeys/j13/sharing-api.spec.ts",
+      "title": "j13-009 : l'Administrateur peut dépublier un item publié par un autre utilisateur",
+      "owner": "tanguy",
+      "since": "2026-12-07",
+      "ticket": "REV-410",
+      "reason": "décision produit de modération attendue"
+    },
+    {
+      "file": "e2e/journeys/t03/bigdata.spec.ts",
+      "title": "t03-009 : la densité rendue à z5 distingue 50k de 500k entités",
+      "owner": "tanguy",
+      "since": "2026-12-07",
+      "ticket": "REV-412",
+      "reason": "correctif livré (rayon log + somme point_count), rejeu stack réelle à faire"
+    }
+  ]
+}

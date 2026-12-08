@@ -14,7 +14,7 @@ pytestmark = pytest.mark.postgis
 
 
 @pytest.fixture()
-def pg_app(pg_engine):
+def pg_app(core_db, pg_engine):
     Base.metadata.create_all(pg_engine)
     Session = make_session_factory(pg_engine)
     with Session() as s:
@@ -106,7 +106,66 @@ def test_rejects_an_unknown_sql_type_with_422(pg_app):
     assert resp.status_code == 422
 
 
-def test_reader_without_data_manage_cannot_create_an_empty_collection(pg_engine):
+_COL = {"name": "x", "sqlType": "text"}
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        # Noms de colonne : doublon (insensible à la casse, DuckDB l'est), NUL, contrôle,
+        # substitut isolé (non encodable en UTF-8), trop long en octets, réservé en majuscules.
+        {"title": "t", "columns": [_COL, {"name": "X", "sqlType": "integer"}]},
+        {"title": "t", "columns": [{"name": "a\x00b", "sqlType": "text"}]},
+        {"title": "t", "columns": [{"name": "a\nb", "sqlType": "text"}]},
+        {"title": "t", "columns": [{"name": "a\ud800", "sqlType": "text"}]},
+        {"title": "t", "columns": [{"name": "é" * 40, "sqlType": "text"}]},
+        {"title": "t", "columns": [{"name": "ID", "sqlType": "text"}]},
+        # Titre : NUL refusé par Postgres (text), substitut isolé non encodable.
+        {"title": "a\x00b", "columns": [_COL]},
+        {"title": "a\ud800", "columns": [_COL]},
+        # srid hors des valeurs PostGIS (1..998999) : un entier hors int32 cassait le DDL.
+        {"title": "t", "columns": [_COL], "geometryType": "Point", "srid": 0},
+        {"title": "t", "columns": [_COL], "geometryType": "Point", "srid": -4326},
+        {"title": "t", "columns": [_COL], "geometryType": "Point", "srid": 999000},
+        {"title": "t", "columns": [_COL], "geometryType": "Point", "srid": 2**31},
+    ],
+)
+def test_schema_rejects_bodies_that_used_to_break_the_ddl(body):
+    from pydantic import ValidationError
+
+    from app.collections.schemas import EmptyCollectionCreate
+
+    with pytest.raises(ValidationError):
+        EmptyCollectionCreate.model_validate(body)
+
+
+def test_schema_still_accepts_a_legit_body():
+    from app.collections.schemas import EmptyCollectionCreate
+
+    body = {
+        "title": "Équipements",
+        "columns": [{"name": "nom_é", "sqlType": "text"}, {"name": "Nom2", "sqlType": "integer"}],
+        "geometryType": "Point",
+        "srid": 2154,
+    }
+    assert EmptyCollectionCreate.model_validate(body).srid == 2154
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"title": "t", "columns": [_COL, {"name": "x", "sqlType": "integer"}]},
+        {"title": "t", "columns": [{"name": "a\x00b", "sqlType": "text"}]},
+        {"title": "t", "columns": [_COL], "geometryType": "Point", "srid": 2**40},
+    ],
+)
+def test_route_answers_422_problem_json_instead_of_500(pg_app, body):
+    resp = pg_app.post("/v1/collections/empty", json=body)
+    assert resp.status_code == 422, resp.text
+    assert resp.headers["content-type"].startswith("application/problem+json")
+
+
+def test_reader_without_data_manage_cannot_create_an_empty_collection(core_db, pg_engine):
     # SP-42, correctif 1 (F-securite-autorisation-01) : cette route exécute du
     # DDL (création de table PostGIS) — réservée à data.manage (Créateur
     # l'a, Lecteur non), même privilège que POST /uploads.

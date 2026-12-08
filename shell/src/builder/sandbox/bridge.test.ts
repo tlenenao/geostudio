@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: Apache-2.0
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { parseFrameMessage, sandboxCsp, type FrameManifest } from "./protocol";
+
+// Le pont tourne dans l'iframe ; sous jsdom, window.parent === window : on rejoue ses entrées par
+// des MessageEvent dont la source est `window`, et on lit ses sorties sur window.postMessage.
+const BRIDGE = readFileSync(resolve(process.cwd(), "public/sandbox/bridge.js"), "utf-8");
+const MANIFEST: FrameManifest = {
+  moduleUrl: "https://ext.example.org/w.js",
+  integrity: "sha384-AAAA",
+  tag: "probe-bridge-widget",
+  events: ["changed"],
+  actions: ["reset"],
+  connectHosts: [],
+  imgHosts: ["https://img.example.org"],
+};
+const STATE = {
+  props: { initial: 3 },
+  variables: { n: 1 },
+  mode: "runtime" as const,
+  user: { name: "u" },
+};
+
+let posted: unknown[];
+// Sous jsdom l'origine est http://localhost ; l'iframe sandbox réelle a une origine opaque.
+function runBridge(origin = "null") {
+  vi.spyOn(window, "origin", "get").mockReturnValue(origin);
+  new Function(BRIDGE)();
+}
+beforeEach(() => {
+  posted = [];
+  vi.spyOn(window, "postMessage").mockImplementation((m: unknown) => void posted.push(m));
+  document.head.innerHTML = "";
+  document.body.innerHTML = "";
+  runBridge();
+});
+afterEach(() => vi.restoreAllMocks());
+
+function fromParent(data: unknown) {
+  window.dispatchEvent(new MessageEvent("message", { data, source: window }));
+}
+
+// Chaque test réexécute le pont : un tag jamais défini ici évite qu'un pont d'un test précédent
+// ne monte un second élément quand le test suivant définit `probe-bridge-widget`.
+test("le pont salue le parent puis pose la CSP avant de charger le module (D6)", () => {
+  expect(posted).toContainEqual({ gs: 1, type: "hello" });
+  const neverDefined = { ...MANIFEST, tag: "never-defined-widget" };
+  fromParent({ gs: 1, type: "init", manifest: neverDefined, state: STATE });
+  const meta = document.head.querySelector('meta[http-equiv="Content-Security-Policy"]');
+  expect(meta?.getAttribute("content")).toBe(sandboxCsp(neverDefined));
+  const script = document.head.querySelector("script[type=module]") as HTMLScriptElement;
+  expect(script.src).toBe(MANIFEST.moduleUrl);
+  expect(script.integrity).toBe("sha384-AAAA");
+  expect(document.head.firstElementChild).toBe(meta);
+});
+
+test("le pont sert le contrat DOM v1 à l'élément et relaie ses sorties", async () => {
+  fromParent({ gs: 1, type: "init", manifest: MANIFEST, state: STATE });
+  const ready = vi.fn();
+  customElements.define(
+    "probe-bridge-widget",
+    class extends HTMLElement {
+      reset = vi.fn();
+      connectedCallback() {
+        this.addEventListener("gs:ready", ready);
+      }
+    },
+  );
+  await vi.waitFor(() => expect(document.querySelector("probe-bridge-widget")).not.toBeNull());
+  const el = document.querySelector("probe-bridge-widget") as HTMLElement & Record<string, any>;
+  expect(el.props).toEqual({ initial: 3 });
+  expect(el.sdkVersion).toBe(1);
+  expect(ready).toHaveBeenCalledTimes(1);
+
+  el.setVariable("n", 5);
+  el.setFilter("ds-1", { type: "feu" });
+  el.navigate("p2");
+  el.dispatchEvent(new CustomEvent("changed", { detail: { value: 4, fn: () => 1 } }));
+  expect(posted).toContainEqual({ gs: 1, type: "setVariable", name: "n", value: 5 });
+  expect(posted).toContainEqual({
+    gs: 1,
+    type: "setFilter",
+    sourceId: "ds-1",
+    query: { type: "feu" },
+  });
+  expect(posted).toContainEqual({ gs: 1, type: "navigate", pageId: "p2" });
+  expect(posted).toContainEqual({ gs: 1, type: "event", name: "changed", detail: { value: 4 } });
+
+  fromParent({ gs: 1, type: "action", name: "reset", payload: { to: 0 } });
+  fromParent({ gs: 1, type: "action", name: "notDeclared" });
+  expect(el.reset).toHaveBeenCalledWith({ to: 0 });
+
+  fromParent({ gs: 1, type: "state", state: { ...STATE, props: { initial: 9 } } });
+  expect(el.props).toEqual({ initial: 9 });
+  expect(ready).toHaveBeenCalledTimes(1);
+});
+
+test("le pont ignore les messages qui ne viennent pas du parent ou d'un autre protocole", () => {
+  window.dispatchEvent(
+    new MessageEvent("message", {
+      data: { gs: 1, type: "init", manifest: MANIFEST, state: STATE },
+    }),
+  );
+  fromParent({ gs: 2, type: "init", manifest: MANIFEST, state: STATE });
+  expect(document.head.querySelector("script[type=module]")).toBeNull();
+});
+
+test("le parent n'accepte que les messages du protocole et les événements déclarés", () => {
+  const m = { events: ["changed"] };
+  expect(parseFrameMessage({ gs: 1, type: "event", name: "changed", detail: 1 }, m)).not.toBeNull();
+  expect(parseFrameMessage({ gs: 1, type: "event", name: "other" }, m)).toBeNull();
+  expect(parseFrameMessage({ gs: 1, type: "setVariable", name: 3, value: 1 }, m)).toBeNull();
+  expect(parseFrameMessage({ gs: 1, type: "setFilter", sourceId: "a", query: [] }, m)).toBeNull();
+  expect(parseFrameMessage({ gs: 1, type: "fetch", url: "/v1/me" }, m)).toBeNull();
+  expect(parseFrameMessage("hello", m)).toBeNull();
+});
+
+test("la CSP de la sandbox interdit tout appel réseau non déclaré", () => {
+  const csp = sandboxCsp(MANIFEST);
+  expect(csp).toContain("default-src 'none'");
+  expect(csp).toContain("script-src https://ext.example.org");
+  expect(csp).toContain("connect-src 'none'");
+  expect(csp).toContain("img-src data: blob: https://img.example.org");
+});
+
+test("hors origine opaque (frame encadrée sans sandbox), le pont ne s'exécute pas", () => {
+  posted = [];
+  runBridge("http://localhost:3000");
+  expect(posted).toEqual([]);
+});
+
+test("un init ou un state mal formé est refusé par une erreur, sans lever", () => {
+  fromParent({ gs: 1, type: "state", state: "pas un objet" });
+  fromParent({ gs: 1, type: "init", manifest: { ...MANIFEST, events: "x" }, state: STATE });
+  fromParent({
+    gs: 1,
+    type: "init",
+    manifest: { ...MANIFEST, moduleUrl: "pas une url" },
+    state: STATE,
+  });
+  fromParent({ gs: 1, type: "init", manifest: MANIFEST, state: null });
+  expect(document.head.querySelector("script[type=module]")).toBeNull();
+  // Les ponts des tests précédents écoutent encore window : on vérifie la nature, pas le nombre.
+  expect(posted).toContainEqual({ gs: 1, type: "error", message: "malformed state message" });
+  expect(posted).toContainEqual({ gs: 1, type: "error", message: "malformed init message" });
+});

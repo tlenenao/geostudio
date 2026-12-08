@@ -2,7 +2,7 @@
 """Génération d'AppConfig pour create_form_app (SP-7 Task 10) — pure, sans
 DB. Sert aussi de test de non-régression structurel pour le mapping
 schéma->champs, dupliqué côté TS dans
-shell/src/builder/widgets/form.tsx::fieldsFromSchema (même risque de dérive
+shell/src/builder/widgets/form/formLogic.ts::fieldsFromSchema (même risque de dérive
 que CEL, arbitrage A8 — voir spec §Architecture MCP v1)."""
 
 import pytest
@@ -67,13 +67,13 @@ def test_build_config_without_form_has_only_map_and_table():
 
 
 @pytest.fixture()
-def env():
-    # Mirrors test_collections_authorization.py's `env` fixture: SQLite is
+def env(core_db):
+    # Mirrors test_collections_authorization.py's `env` fixture: core_db is
     # enough here, can_write_collection only reads ORM rows + calls can()
     # (no PostGIS/DDL involved) — that's reserved for the end-to-end test
     # in test_mcp_tools_create_form_app.py, which exercises the real MCP
     # tool call through apply_collection_ddl.
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as session:

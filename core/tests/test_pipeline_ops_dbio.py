@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Voie B FME : DatabaseUpdater/DatabaseDeleter (writer.connector.postgres.*),
-Google Sheets (reader.connector.googlesheets), TopoJSON (reader.file via GDAL)."""
+TopoJSON (reader.file via GDAL)."""
 
 import os
 
@@ -27,14 +27,13 @@ _REAL_EGRESS_GUARD = pipelines_egress.assert_egress_allowed
 LANE_OPS = {
     "writer.connector.postgres.update",
     "writer.connector.postgres.delete",
-    "reader.connector.googlesheets",
 }
 
 
 @pytest.fixture()
-def session(monkeypatch):
+def session(core_db, monkeypatch):
     monkeypatch.setenv("CORE_SECRETS_MASTER_KEY", TEST_MASTER_KEY)
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     with make_session_factory(engine)() as s:
         yield s
@@ -43,15 +42,20 @@ def session(monkeypatch):
 
 @pytest.fixture()
 def tenant(session):
-    return get_or_create_default_tenant(session)
+    # Commité : l'audit passe par une session séparée (FK audit_log.tenant_id).
+    t = get_or_create_default_tenant(session)
+    session.commit()
+    return t
 
 
 @pytest.fixture()
 def user(session, tenant):
-    return get_or_create_user(
+    u = get_or_create_user(
         session, tenant_id=tenant.id, oidc_sub="u1", username="u1",
         email=None, first_name="", last_name="",
     )  # fmt: skip
+    session.commit()
+    return u
 
 
 @pytest.fixture()
@@ -79,7 +83,7 @@ def _secret(session, tenant, user, name, payload):
 def test_lane_contracts_and_catalog():
     assert {c.op for c in dbio.CONTRACTS} == LANE_OPS
     assert set(dbio.WRITERS) == {o for o in LANE_OPS if o.startswith("writer.")}
-    assert set(dbio.READERS) == {"reader.connector.googlesheets"}
+    assert set(dbio.READERS) == set()
     exposed = set(ops_catalog())
     assert LANE_OPS <= exposed
     assert all(OPERATIONS[o].engine_license for o in LANE_OPS)
@@ -267,108 +271,6 @@ def test_audit_written_before_write(remote, conn, session, tenant, user):
     assert row.payload["table"] == "fme_b_t"
 
 
-# ------------------------------------------------------------------ Google Sheets
-
-SHEET_ID = "1AbCdEfGhIjKlMnOp"
-
-
-@pytest.fixture()
-def sheets(httpserver, monkeypatch):
-    monkeypatch.setattr(dbio, "_SHEETS_BASE", httpserver.url_for("/v4/spreadsheets"))
-    return httpserver
-
-
-def _read(conn, session, tenant, user, **p):
-    return dbio.read_googlesheets(
-        conn, session=session, tenant_id=tenant.id, node_id="g", view_name="node_g",
-        user=user, base_uri="",
-        params={"secretName": "gs", "spreadsheetId": SHEET_ID, **p},
-    )  # fmt: skip
-
-
-def test_googlesheets_reads_range_with_bearer(sheets, conn, session, tenant, user):
-    base = sheets.url_for("/v4/")
-    _secret(session, tenant, user, "gs", {"kind": "bearer_token", "token": "tok", "baseUrl": base})
-    sheets.expect_request(
-        f"/v4/spreadsheets/{SHEET_ID}/values/Feuil1!A:C", headers={"Authorization": "Bearer tok"}
-    ).respond_with_json({"values": [["id", "nom", "mix"], [1, "a", 1], [2, "b", "x"], [3]]})
-    assert _read(conn, session, tenant, user, range="Feuil1!A:C") == 4326
-    rows = conn.execute("SELECT id, nom, mix FROM node_g ORDER BY id").fetchall()
-    assert rows == [(1, "a", "1"), (2, "b", "x"), (3, None, None)]
-
-
-def test_googlesheets_api_key_query(sheets, conn, session, tenant, user):
-    """I3 : une clé Google `key` en query est envoyée en en-tête x-goog-api-key (jamais
-    dans l'URL) ; un autre nom de paramètre reste en query."""
-    _secret(session, tenant, user, "gs", {"kind": "api_key", "location": "query", "key": "key",
-            "value": "K", "baseUrl": sheets.url_for("/v4/")})  # fmt: skip
-    sheets.expect_request(
-        f"/v4/spreadsheets/{SHEET_ID}/values/A:ZZ",
-        query_string="valueRenderOption=UNFORMATTED_VALUE&majorDimension=ROWS",
-        headers={"x-goog-api-key": "K"},
-    ).respond_with_json({"values": [["x"], [1.5]]})
-    _read(conn, session, tenant, user)
-    assert conn.execute("SELECT x FROM node_g").fetchall() == [(1.5,)]
-    _secret(session, tenant, user, "gs2", {"kind": "api_key", "location": "query",
-            "key": "apikey", "value": "K2", "baseUrl": sheets.url_for("/v4/")})  # fmt: skip
-    sheets.expect_request(
-        f"/v4/spreadsheets/{SHEET_ID}/values/A:ZZ",
-        query_string="valueRenderOption=UNFORMATTED_VALUE&majorDimension=ROWS&apikey=K2",
-    ).respond_with_json({"values": [["y"], [2]]})
-    conn.execute("DROP TABLE node_g")
-    _read(conn, session, tenant, user, secretName="gs2")
-    assert conn.execute("SELECT y FROM node_g").fetchall() == [(2,)]
-
-
-def test_googlesheets_network_error_never_leaks_the_key(conn, session, tenant, user, monkeypatch):
-    """I3 : une erreur requests (connexion refusée, timeout) porte l'URL — donc une clé en
-    query — dans son message : seul le type d'erreur remonte, sans chaîne de cause."""
-    root = "http://127.0.0.1:1/v4/"  # port fermé : ConnectionError immédiate
-    monkeypatch.setattr(dbio, "_SHEETS_BASE", root + "spreadsheets")
-    _secret(session, tenant, user, "gs", {"kind": "api_key", "location": "query",
-            "key": "apikey", "value": "SECRETKEY123", "baseUrl": root})  # fmt: skip
-    with pytest.raises(PipelineRuntimeError, match="request failed: ConnectionError") as exc:
-        _read(conn, session, tenant, user)
-    assert "SECRETKEY123" not in str(exc.value)
-    assert exc.value.__suppress_context__ and exc.value.__cause__ is None
-
-
-def test_googlesheets_secret_scope_and_kind(sheets, conn, session, tenant, user):
-    _secret(session, tenant, user, "gs",
-            {"kind": "bearer_token", "token": "t", "baseUrl": "https://evil.example/"})  # fmt: skip
-    with pytest.raises(PipelineRuntimeError, match="baseUrl"):
-        _read(conn, session, tenant, user)
-    _secret(session, tenant, user, "pg", {"kind": "postgres_dsn", "dsn": "postgresql://u:p@h/d"})
-    with pytest.raises(PipelineRuntimeError, match="expected bearer_token or api_key"):
-        _read(conn, session, tenant, user, secretName="pg")
-    with pytest.raises(PipelineRuntimeError, match="not found"):
-        _read(conn, session, tenant, user, secretName="absent")
-
-
-@pytest.mark.parametrize(
-    "values, msg",
-    [([], "empty range"), ([["a", "a"], [1, 2]], "duplicate"), ([["a", ""], [1, 2]], "empty or")],
-)
-def test_googlesheets_degenerate_ranges(sheets, conn, session, tenant, user, values, msg):
-    _secret(session, tenant, user, "gs",
-            {"kind": "bearer_token", "token": "t", "baseUrl": sheets.url_for("/v4/")})  # fmt: skip
-    sheets.expect_request(f"/v4/spreadsheets/{SHEET_ID}/values/A:ZZ").respond_with_json(
-        {"values": values}
-    )
-    with pytest.raises(PipelineRuntimeError, match=msg):
-        _read(conn, session, tenant, user)
-
-
-def test_googlesheets_http_error_and_bad_id(sheets, conn, session, tenant, user):
-    _secret(session, tenant, user, "gs",
-            {"kind": "bearer_token", "token": "t", "baseUrl": sheets.url_for("/v4/")})  # fmt: skip
-    sheets.expect_request(f"/v4/spreadsheets/{SHEET_ID}/values/A:ZZ").respond_with_data("no", 403)
-    with pytest.raises(PipelineRuntimeError, match="HTTP 403"):
-        _read(conn, session, tenant, user)
-    with pytest.raises(ValidationError):
-        _read(conn, session, tenant, user, spreadsheetId="../../x")
-
-
 # ------------------------------------------------------------------ TopoJSON
 
 TOPO = (
@@ -441,11 +343,3 @@ def test_should_cancel_rolls_back(remote, conn, session, tenant, user):
             user=user, should_cancel=lambda: next(calls),
         )  # fmt: skip
     assert len(_table(remote)) == 3
-
-
-def test_googlesheets_invalid_json(sheets, conn, session, tenant, user):
-    _secret(session, tenant, user, "gs", {"kind": "bearer_token", "token": "t",
-            "baseUrl": sheets.url_for("/v4/")})  # fmt: skip
-    sheets.expect_request(f"/v4/spreadsheets/{SHEET_ID}/values/A:ZZ").respond_with_data("<html>")
-    with pytest.raises(PipelineRuntimeError, match="invalid JSON"):
-        _read(conn, session, tenant, user)

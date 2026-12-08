@@ -5,6 +5,7 @@ import { useItemClient as useItemClientInternal } from "../ItemClientProvider";
 import { useToast } from "../../ui/kit/ToastProvider";
 import { t } from "../../i18n";
 import type { PipelinePayload } from "../types";
+import { qk } from "../queryKeys";
 
 export function usePipelineConfig(pk: string, options?: { enabled?: boolean }) {
   const client = useItemClientInternal();
@@ -23,7 +24,7 @@ export function useCreatePipeline() {
     mutationFn: (input: { title: string; owner: string; pipeline: PipelinePayload }) =>
       client.createPipelineItem(input),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["items"] });
+      void queryClient.invalidateQueries({ queryKey: qk.items() });
       showToast(t("toast.pipelineCreated"));
     },
   });

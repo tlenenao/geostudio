@@ -21,8 +21,8 @@ def export_secret(monkeypatch):
     monkeypatch.delenv("CORE_AUTH_MODE", raising=False)
 
 
-def _session_with_user():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _session_with_user(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     session = Session()
@@ -41,15 +41,15 @@ def _session_with_user():
     return session, tenant, user
 
 
-def test_get_current_user_accepts_valid_export_token():
-    session, tenant, user = _session_with_user()
+def test_get_current_user_accepts_valid_export_token(core_db):
+    session, tenant, user = _session_with_user(core_db)
     token = mint_export_token(tenant_id=tenant.id, user_id=user.id, job_id="job-1", item_id="i1")
     resolved = get_current_user(authorization=f"Bearer {token}", session=session)
     assert resolved.id == user.id
 
 
-def test_get_current_user_rejects_expired_export_token():
-    session, tenant, user = _session_with_user()
+def test_get_current_user_rejects_expired_export_token(core_db):
+    session, tenant, user = _session_with_user(core_db)
     token = mint_export_token(
         tenant_id=tenant.id, user_id=user.id, job_id="job-1", item_id="i1", ttl_seconds=-1
     )
@@ -58,8 +58,8 @@ def test_get_current_user_rejects_expired_export_token():
     assert exc_info.value.status_code == 401
 
 
-def test_get_current_user_rejects_export_token_for_wrong_tenant():
-    session, tenant, user = _session_with_user()
+def test_get_current_user_rejects_export_token_for_wrong_tenant(core_db):
+    session, tenant, user = _session_with_user(core_db)
     token = mint_export_token(
         tenant_id="some-other-tenant", user_id=user.id, job_id="job-1", item_id="i1"
     )
@@ -68,8 +68,8 @@ def test_get_current_user_rejects_export_token_for_wrong_tenant():
     assert exc_info.value.status_code == 401
 
 
-def test_get_current_user_rejects_export_token_for_deleted_user():
-    session, tenant, user = _session_with_user()
+def test_get_current_user_rejects_export_token_for_deleted_user(core_db):
+    session, tenant, user = _session_with_user(core_db)
     token = mint_export_token(
         tenant_id=tenant.id, user_id="never-existed", job_id="job-1", item_id="i1"
     )
@@ -85,9 +85,9 @@ def _request(method: str):
 
 
 @pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE"])
-def test_export_token_is_read_only(method):
+def test_export_token_is_read_only(core_db, method):
     # AUD-024 : un jeton d'export ne fait que lire, quelle que soit la route.
-    session, tenant, user = _session_with_user()
+    session, tenant, user = _session_with_user(core_db)
     token = mint_export_token(tenant_id=tenant.id, user_id=user.id, job_id="job-1", item_id="i1")
     with pytest.raises(HTTPException) as exc_info:
         get_current_user(_request(method), authorization=f"Bearer {token}", session=session)
@@ -96,10 +96,10 @@ def test_export_token_is_read_only(method):
     assert resolved.id == user.id
 
 
-def test_export_token_of_an_erased_user_is_refused():
+def test_export_token_of_an_erased_user_is_refused(core_db):
     from datetime import UTC, datetime
 
-    session, tenant, user = _session_with_user()
+    session, tenant, user = _session_with_user(core_db)
     user.erased_at = datetime.now(UTC)
     session.commit()
     token = mint_export_token(tenant_id=tenant.id, user_id=user.id, job_id="job-1", item_id="i1")
@@ -108,14 +108,14 @@ def test_export_token_of_an_erased_user_is_refused():
     assert exc_info.value.status_code == 401
 
 
-def test_fastapi_injects_the_request_method():
+def test_fastapi_injects_the_request_method(core_db):
     # La garde de méthode n'a de valeur que si FastAPI injecte bien la requête.
     from fastapi import Depends, FastAPI
     from fastapi.testclient import TestClient
 
     from app.db import get_session
 
-    session, tenant, user = _session_with_user()
+    session, tenant, user = _session_with_user(core_db)
     app = FastAPI()
     app.dependency_overrides[get_session] = lambda: session
 
@@ -130,21 +130,21 @@ def test_fastapi_injects_the_request_method():
     assert client.delete("/x", headers=headers).status_code == 403
 
 
-def test_get_current_user_rejects_missing_bearer():
-    session, _tenant, _user = _session_with_user()
+def test_get_current_user_rejects_missing_bearer(core_db):
+    session, _tenant, _user = _session_with_user(core_db)
     with pytest.raises(HTTPException) as exc_info:
         get_current_user(authorization="", session=session)
     assert exc_info.value.status_code == 401
 
 
-def test_get_current_user_rejects_forged_hs256_token_when_export_secret_unset(monkeypatch):
+def test_get_current_user_rejects_forged_hs256_token_when_export_secret_unset(core_db, monkeypatch):
     # Régression du Critical de revue SP-17a : avec CORE_EXPORT_TOKEN_SECRET absente
     # (toute instance à ce jour), un attaquant non authentifié envoyant un JWT HS256
     # forgé de son cru (secret de son choix, aucune connaissance requise) ne doit
     # jamais faire planter get_current_user en 500 (KeyError non attrapée depuis
     # export_tokens._secret()) — il doit obtenir un 401 propre, comme n'importe quel
     # jeton d'export invalide.
-    session, _tenant, _user = _session_with_user()
+    session, _tenant, _user = _session_with_user(core_db)
     monkeypatch.delenv("CORE_EXPORT_TOKEN_SECRET", raising=False)
     forged = jwt.encode(
         {"typ": "export", "tenant_id": "t1", "user_id": "u1", "job_id": "j1"},
@@ -156,13 +156,13 @@ def test_get_current_user_rejects_forged_hs256_token_when_export_secret_unset(mo
     assert exc_info.value.status_code == 401
 
 
-def test_get_current_user_falls_through_to_oidc_path_for_non_hs256_garbage(monkeypatch):
+def test_get_current_user_falls_through_to_oidc_path_for_non_hs256_garbage(core_db, monkeypatch):
     # Un jeton qui n'est structurellement pas un jeton d'export (alg != HS256,
     # ou pas un JWT du tout) doit continuer vers le chemin OIDC existant, pas
     # planter — et échouer là avec le même 401/503 qu'avant cette tâche.
     monkeypatch.setenv("CORE_OIDC_ISSUER", "https://keycloak.example.test/realms/geostudio")
     monkeypatch.setenv("CORE_OIDC_AUDIENCE", "geostudio")
-    session, _tenant, _user = _session_with_user()
+    session, _tenant, _user = _session_with_user(core_db)
     with pytest.raises(HTTPException) as exc_info:
         get_current_user(authorization="Bearer not-a-jwt-at-all", session=session)
     assert exc_info.value.status_code in (401, 503)

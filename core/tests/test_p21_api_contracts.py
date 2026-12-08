@@ -29,11 +29,9 @@ _APP = {
 
 
 @pytest.fixture
-def client(monkeypatch, tmp_path):
-    url = f"sqlite+pysqlite:///{tmp_path / 'p21.db'}"
-    monkeypatch.setenv("DATABASE_URL", url)
+def client(core_db, monkeypatch):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
-    init_db(make_engine(url))
+    init_db(make_engine(core_db))
     c = TestClient(create_app())
     c.headers["Authorization"] = "Bearer mock:alice"
     return c

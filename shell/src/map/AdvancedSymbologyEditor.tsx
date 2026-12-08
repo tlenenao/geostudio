@@ -10,9 +10,13 @@ import {
   type StatQueryFn,
 } from "../builder/widgets/mapSymbology";
 import { Button } from "../ui/kit/Button";
-import { inputCls, labelCls } from "./formFieldStyles";
+import { labelCls } from "./formFieldStyles";
 import { t } from "../i18n";
 import "../i18n/domains/map";
+import { NativeSelect } from "../ui/kit/NativeSelect";
+import { Input } from "../ui/kit/Input";
+import { ColorField } from "../ui/kit/ColorField";
+import { Checkbox } from "../ui/kit/Checkbox";
 
 type Mode = "none" | AdvancedSymbology["kind"];
 const MODES: Mode[] = ["none", "dotDensity", "predominant", "bivariate", "compare"];
@@ -105,14 +109,14 @@ export function AdvancedSymbologyEditor({
   const fieldSelect = (label: string, current: string, onPick: (v: string) => void) => (
     <label className={labelCls}>
       {label}
-      <select className={inputCls} value={current} onChange={(e) => onPick(e.target.value)}>
+      <NativeSelect value={current} onChange={(e) => onPick(e.target.value)}>
         <option value="" />
         {availableFields.map((f) => (
           <option key={f} value={f}>
             {f}
           </option>
         ))}
-      </select>
+      </NativeSelect>
     </label>
   );
 
@@ -130,8 +134,7 @@ export function AdvancedSymbologyEditor({
     <div className="flex flex-col gap-2 border-t border-rule-2 pt-2">
       <label className={labelCls}>
         {t("mapSymbology.advancedModeLabel")}
-        <select
-          className={inputCls}
+        <NativeSelect
           value={adv?.kind ?? "none"}
           onChange={(e) => {
             const m = e.target.value as Mode;
@@ -144,7 +147,7 @@ export function AdvancedSymbologyEditor({
               {t(MODE_LABEL[m])}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </label>
 
       {adv && <p className="text-xs text-ink-3">{t("mapSymbology.advancedOverridesColorHint")}</p>}
@@ -154,22 +157,22 @@ export function AdvancedSymbologyEditor({
           {fieldSelect(t("mapSymbology.advancedFieldLabel"), adv.field, (v) => patch({ field: v }))}
           <label className={labelCls}>
             {t("mapSymbology.advancedValuePerDotLabel")}
-            <input
+            <Input
               type="number"
               min={1}
-              className={inputCls}
+
               value={adv.valuePerDot}
               onChange={(e) => patch({ valuePerDot: Number(e.target.value) })}
             />
           </label>
-          <label className={labelCls}>
+          <div className={labelCls}>
             {t("mapSymbology.advancedDotColorLabel")}
-            <input
-              type="color"
+            <ColorField
+              aria-label={t("mapSymbology.advancedDotColorLabel")}
               value={adv.color}
-              onChange={(e) => patch({ color: e.target.value })}
+              onValueChange={(color) => patch({ color })}
             />
-          </label>
+          </div>
           <p className="text-xs text-ink-3">{t("mapSymbology.advancedPolygonOnlyHint")}</p>
         </>
       )}
@@ -181,14 +184,11 @@ export function AdvancedSymbologyEditor({
           </legend>
           {availableFields.map((f) => (
             <label key={f} className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={adv.fields.includes(f)}
-                onChange={(e) =>
+                onCheckedChange={(checked) =>
                   patch({
-                    fields: e.target.checked
-                      ? [...adv.fields, f]
-                      : adv.fields.filter((x) => x !== f),
+                    fields: checked ? [...adv.fields, f] : adv.fields.filter((x) => x !== f),
                   })
                 }
               />
@@ -248,10 +248,9 @@ export function AdvancedSymbologyEditor({
             key={k}
             className="flex min-h-6 items-center gap-2 text-sm pointer-coarse:min-h-11"
           >
-            <input
-              type="checkbox"
+            <Checkbox
               checked={!!effects[k]}
-              onChange={(e) => toggleEffect(k, e.target.checked)}
+              onCheckedChange={(checked) => toggleEffect(k, checked)}
             />
             {t(
               k === "bloom"

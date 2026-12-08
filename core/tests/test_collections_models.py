@@ -6,14 +6,14 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _session_factory():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _session_factory(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     return make_session_factory(engine)
 
 
-def test_collection_row_roundtrip():
-    Session = _session_factory()
+def test_collection_row_roundtrip(core_db):
+    Session = _session_factory(core_db)
     with Session() as session:
         tenant = get_or_create_default_tenant(session)
         user = get_or_create_user(
@@ -43,8 +43,8 @@ def test_collection_row_roundtrip():
         assert row.is_public is False and row.editable is True
 
 
-def test_user_is_admin_defaults_false():
-    Session = _session_factory()
+def test_user_is_admin_defaults_false(core_db):
+    Session = _session_factory(core_db)
     with Session() as session:
         tenant = get_or_create_default_tenant(session)
         user = get_or_create_user(
@@ -59,7 +59,7 @@ def test_user_is_admin_defaults_false():
         assert user.is_admin is False
 
 
-def test_collection_share_composite_pk():
+def test_collection_share_composite_pk(core_db):
     # Pure class-level SQLAlchemy metadata assertion — no DB session/engine
     # needed (unlike every other test in this file, which reads through
     # SQLAlchemy metadata configured on the model, not through a live
@@ -70,8 +70,8 @@ def test_collection_share_composite_pk():
     }
 
 
-def test_collection_row_stores_feature_count():
-    Session = _session_factory()
+def test_collection_row_stores_feature_count(core_db):
+    Session = _session_factory(core_db)
     with Session() as session:
         tenant = get_or_create_default_tenant(session)
         user = get_or_create_user(
@@ -102,10 +102,10 @@ def test_collection_row_stores_feature_count():
         assert row.feature_count == 42
 
 
-def test_create_collection_defaults_feature_count_to_none():
+def test_create_collection_defaults_feature_count_to_none(core_db):
     from app.collections.repository import create_collection
 
-    Session = _session_factory()
+    Session = _session_factory(core_db)
     with Session() as session:
         tenant = get_or_create_default_tenant(session)
         user = get_or_create_user(
@@ -133,10 +133,10 @@ def test_create_collection_defaults_feature_count_to_none():
         assert col.feature_count is None
 
 
-def test_create_collection_stores_feature_count():
+def test_create_collection_stores_feature_count(core_db):
     from app.collections.repository import create_collection
 
-    Session = _session_factory()
+    Session = _session_factory(core_db)
     with Session() as session:
         tenant = get_or_create_default_tenant(session)
         user = get_or_create_user(

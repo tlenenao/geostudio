@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
-import logging
 import uuid
 from collections import Counter
-from datetime import UTC, datetime
+from collections.abc import Callable
+from typing import Any
 
-import procrastinate
 from opentelemetry import metrics
 from sqlalchemy import and_, case, cast, func, or_, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session, defer
+from sqlalchemy.sql import ColumnElement, Select
 
 from app.items.models import Item
 from app.items.schemas import (
@@ -21,8 +21,9 @@ from app.items.schemas import (
     StatusFacet,
 )
 from app.items.slug import InvalidSlugError, SlugCollisionError, is_valid_slug, slugify
-from app.jobs.after_commit import run_after_commit
+from app.jobs.enqueue import enqueue_after_commit
 from app.outbox.emit import emit
+from app.outbox.models import OutboundWebhook
 from app.quotas.service import check_quota_or_raise
 from app.roles.kind_registry import privilege_for_kind
 from app.roles.privileges import Privilege
@@ -30,12 +31,11 @@ from app.roles.repository import get_role
 from app.search.providers import get_embedding_provider
 from app.search.ranking import hybrid_search_ids
 from app.sharing.authorization import Action, ItemAccessFacts, decide
+from app.sharing.emit_filter import creator_can_read
 from app.sharing.models import GroupMember, ItemShare, share_active
 from app.sharing.repository import roles_for_items
 from app.tenants.repository import DEFAULT_TENANT_SLUG
 from app.users.models import User
-
-logger = logging.getLogger(__name__)
 
 _RRF_CANDIDATE_LIMIT = 200
 
@@ -52,10 +52,6 @@ _items_published_counter = _meter.create_counter(
 )
 
 
-def _now() -> datetime:
-    return datetime.now(UTC)
-
-
 def _enqueue_embedding(session: Session, item_id: str, tenant_id: str) -> None:
     # Déféré APRÈS le commit de `session` (REV-346).
     # Best-effort : le calcul d'embedding est déjà fail-open (app.items.jobs.
@@ -69,17 +65,8 @@ def _enqueue_embedding(session: Session, item_id: str, tenant_id: str) -> None:
     # app.db.core_table_names().
     from app.items.jobs import embed_item_task
 
-    def _defer() -> None:
-        try:
-            embed_item_task.defer(item_id=item_id, tenant_id=tenant_id)
-        except procrastinate.exceptions.ProcrastinateException:
-            logger.exception(
-                "échec de l'enqueue du job d'embedding pour l'item %s (l'écriture "
-                "n'est pas affectée ; sweep_missing_embeddings_task le reprendra)",
-                item_id,
-            )
-
-    run_after_commit(session, _defer)
+    # Best effort après commit : un échec est repris par sweep_missing_embeddings_task.
+    enqueue_after_commit(session, embed_item_task, item_id=item_id, tenant_id=tenant_id)
 
 
 # Repli conservateur, servi partout où l'appelant ne fournit pas d'utilisateur :
@@ -180,7 +167,11 @@ def _to_read(
         categories=item.categories or [],
         bbox=(
             [item.bbox_min_x, item.bbox_min_y, item.bbox_max_x, item.bbox_max_y]
+            # Les 4 colonnes sont écrites ensemble (app.configs.bbox) : toutes ou aucune.
             if item.bbox_min_x is not None
+            and item.bbox_min_y is not None
+            and item.bbox_max_x is not None
+            and item.bbox_max_y is not None
             else None
         ),
         permissions=permissions,
@@ -246,6 +237,7 @@ def create_item(
         tenant_id=tenant_id,
         event_type="item.created",
         payload={"itemId": item.id, "resourceType": resource_type},
+        only_if=_readers_of(session, tenant_id, item.id),
     )
     _enqueue_embedding(session, item.id, tenant_id)
     _items_created_counter.add(1)
@@ -271,6 +263,19 @@ def get_item(
         session, tenant_id=tenant_id, current_user_id=current_user_id, items=[item]
     )[item.id]
     return _to_read(item, owner_username, permissions)
+
+
+def _readers_of(
+    session: Session, tenant_id: str, item_id: str
+) -> Callable[[OutboundWebhook], bool]:
+    """P5 : webhooks dont le créateur peut lire l'item. Paresseux : aucune requête sans
+    webhook abonné."""
+
+    def check(hook: OutboundWebhook) -> bool:
+        facts = get_access_facts(session, tenant_id=tenant_id, item_id=item_id)
+        return creator_can_read(session, facts)(hook)
+
+    return check
 
 
 def get_access_facts(session: Session, *, tenant_id: str, item_id: str) -> ItemAccessFacts | None:
@@ -328,7 +333,7 @@ def get_access_facts_by_ids(
     }
 
 
-_SORT_CLAUSES = {
+_SORT_CLAUSES: dict[str, ColumnElement[Any]] = {
     "date_desc": Item.created_at.desc(),
     "date_asc": Item.created_at.asc(),
     "updated_desc": Item.updated_at.desc(),
@@ -367,7 +372,7 @@ def _visible_items_base_query(
     current_user_id: str,
     scope: str,
     resource_type: str | tuple[str, ...] | None,
-):
+) -> Select[tuple[Item, str]]:
     """Requête de base (Item, owner_username) filtrée tenant+type+scope/can() —
     partagée par `list_items` et `get_facets` (spec §1.1 : mêmes filtres
     d'entrée sauf pagination). N'inclut PAS `q`/`owner`/`keywords`/tri :
@@ -417,7 +422,9 @@ def _visible_items_base_query(
     return query
 
 
-def _apply_status(query, *, scope: str, status: str | None):
+def _apply_status(
+    query: Select[tuple[Item, str]], *, scope: str, status: str | None
+) -> Select[tuple[Item, str]]:
     """ARC-05 : filtre `status` ; le catalogue public (scope=public) exclut les
     items dépréciés sauf demande explicite `status=deprecated`."""
     if status:
@@ -432,7 +439,7 @@ def _apply_status(query, *, scope: str, status: str | None):
 MAX_PAGE_SIZE = 200
 
 
-def _bbox_clause(bbox: tuple[float, float, float, float]):
+def _bbox_clause(bbox: tuple[float, float, float, float]) -> ColumnElement[bool]:
     """Intersection de rectangles sur les 4 colonnes persistées (spec §2.4, REV-364 a :
     ouest > est = rectangle à cheval sur l'antiméridien). Un item sans bbox est exclu."""
     minx, miny, maxx, maxy = bbox
@@ -483,7 +490,7 @@ def list_items(
     # ILIKE) s'exécute ensuite (spec §Recherche hybride + permissions : le
     # filtre can()/scope passe TOUJOURS avant le scoring).
 
-    if q and session.get_bind().dialect.name == "postgresql":
+    if q:
         provider = get_embedding_provider()
         candidate_ids = hybrid_search_ids(
             session,
@@ -523,13 +530,8 @@ def list_items(
         ]
         return ItemPage(items=items, total=total, page=page, pageSize=page_size)
 
-    if q:
-        like = f"%{q}%"
-        query = query.where(or_(Item.title.ilike(like), Item.abstract.ilike(like)))
-
     if keywords:
-        # Item.keywords est une colonne JSON générique (pas JSONB) : pas
-        # d'opérateur de containment SQL portable SQLite/Postgres — filtre
+        # Item.keywords est une colonne JSON générique (pas JSONB) — filtre
         # en Python après avoir chargé toutes les lignes visibles, même
         # patron que list_published_items (petite échelle, recompute du
         # total après filtre acceptable — ne pas réinventer une deuxième
@@ -577,7 +579,7 @@ def get_facets(
     tenant_id: str,
     current_user_id: str,
     q: str | None,
-    resource_type: str | None,
+    resource_type: str | tuple[str, ...] | None,
     scope: str,
     owner: str | None = None,
     status: str | None = None,
@@ -622,7 +624,7 @@ def get_facets(
         KeywordFacet(keyword=keyword, count=count)
         for keyword, count in keyword_counts.most_common(_MAX_FACET_KEYWORDS)
     ]
-    statuses = [StatusFacet(status=st, count=n) for st, n in status_counts.most_common()]  # type: ignore[arg-type]
+    statuses = [StatusFacet(status=st, count=n) for st, n in status_counts.most_common()]
     return ItemFacets(owners=owners, keywords=keywords, statuses=statuses)
 
 
@@ -657,7 +659,7 @@ def list_published_items(
     session: Session,
     *,
     tenant_id: str = DEFAULT_TENANT_SLUG,
-    resource_type: str | None = None,
+    resource_type: str | tuple[str, ...] | None = None,
     tag: str | None = None,
     page: int = 1,
     page_size: int = 12,
@@ -678,7 +680,9 @@ def list_published_items(
             Item.resource_type.in_(PUBLIC_KINDS),
         )
     )
-    if resource_type:
+    if isinstance(resource_type, tuple):
+        query = query.where(Item.resource_type.in_(resource_type))
+    elif resource_type:
         query = query.where(Item.resource_type == resource_type)
     if q:
         # Records (AUD-048) : plein texte simple, sans recherche vectorielle (route anonyme,
@@ -690,36 +694,16 @@ def list_published_items(
 
     # id en départage : OFFSET SQL instable sinon sur created_at égaux (P24.05).
     order = (Item.created_at.desc(), Item.id)
-    if tag and session.get_bind().dialect.name == "postgresql":
-        # REV-279e : filtre en SQL sur Postgres (jsonb @>), pagination et total
-        # en SQL ; le chemin Python ci-dessous ne sert plus qu'à SQLite (tests).
-        query = query.where(cast(Item.keywords, JSONB).contains([tag]))
-        tag = None
     if tag:
-        # Tag en Python (SQLite seulement, Postgres filtre en SQL ci-dessus —
-        # REV-279e), sur (id, keywords) seulement : on ne charge
-        # les lignes complètes que pour la page demandée (P24.05).
-        tagged = session.execute(
-            query.with_only_columns(Item.id, Item.keywords).order_by(*order)
-        ).all()
-        ids = [i for i, kw in tagged if tag in (kw or [])]
-        total = len(ids)
-        page_ids = ids[(page - 1) * page_size : (page - 1) * page_size + page_size]
-        by_id = {
-            item.id: (item, owner)
-            for item, owner in session.execute(
-                query.where(Item.id.in_(page_ids)).options(defer(Item.embedding))
-            ).all()
-        }
-        page_rows = [by_id[i] for i in page_ids if i in by_id]
-    else:
-        total = session.scalar(select(func.count()).select_from(query.subquery())) or 0
-        page_rows = session.execute(
-            query.order_by(*order)
-            .offset((page - 1) * page_size)
-            .limit(page_size)
-            .options(defer(Item.embedding))
-        ).all()
+        # REV-279e : filtre en SQL (jsonb @>), pagination et total en SQL.
+        query = query.where(cast(Item.keywords, JSONB).contains([tag]))
+    total = session.scalar(select(func.count()).select_from(query.subquery())) or 0
+    page_rows = session.execute(
+        query.order_by(*order)
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+        .options(defer(Item.embedding))
+    ).all()
     items = [_to_public_read(item, owner_username) for item, owner_username in page_rows]
     return ItemPage(items=items, total=total, page=page, pageSize=page_size)
 
@@ -783,6 +767,7 @@ def update_item(
         item.abstract = abstract
     if keywords is not None:
         item.keywords = keywords
+    was_published = item.is_published
     if is_published is not None:
         item.is_published = is_published
     if is_published is True:
@@ -803,12 +788,22 @@ def update_item(
         item.categories = categories
     session.flush()
     session.refresh(item)
+    readers = _readers_of(session, tenant_id, item.id)
     emit(
         session,
         tenant_id=tenant_id,
         event_type="item.updated",
         payload={"itemId": item.id, "resourceType": item.resource_type},
+        only_if=readers,
     )
+    if is_published is True and not was_published:
+        emit(
+            session,
+            tenant_id=tenant_id,
+            event_type="item.published",
+            payload={"itemId": item.id, "resourceType": item.resource_type},
+            only_if=readers,
+        )
     owner_username = session.scalar(select(User.username).where(User.id == item.owner_id)) or ""
     _enqueue_embedding(session, item.id, tenant_id)
     if current_user_id is None:

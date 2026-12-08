@@ -53,21 +53,35 @@ const statusBody = (minioConsolePublished: boolean) => ({
 const minioPublished = (published: boolean) =>
   http.get("https://core.test/v1/instance/status", () => HttpResponse.json(statusBody(published)));
 
-test("affiche les trois boutons protégés et le lien MinIO quand la capacité est active", async () => {
+test("affiche les deux boutons protégés et le lien MinIO quand la capacité est active", async () => {
   server.use(
-    http.get("https://core.test/v1/instance", () => HttpResponse.json({ adminToolsEnabled: true })),
+    http.get("https://core.test/v1/instance", () =>
+      HttpResponse.json({ adminToolsEnabled: true, rasterEnabled: true }),
+    ),
     minioPublished(true),
   );
   render(<Harness />);
-  await screen.findByRole("button", { name: "Martin" });
+  await screen.findByRole("button", { name: "Titiler" });
   await screen.findByRole("link", { name: /MinIO/ });
   expect(screen.getByRole("button", { name: "Titiler" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Grafana" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Martin" })).not.toBeInTheDocument(); // GEO-23
   const minioLink = screen.getByRole("link", { name: /MinIO/ });
   expect(minioLink).toHaveAttribute("href", expect.stringContaining(":9001"));
 });
 
-test("masque les trois boutons protégés quand la capacité est désactivée, garde le lien MinIO", async () => {
+test("masque Titiler (et garde Grafana) quand le profil raster est absent", async () => {
+  server.use(
+    http.get("https://core.test/v1/instance", () =>
+      HttpResponse.json({ adminToolsEnabled: true, rasterEnabled: false }),
+    ),
+  );
+  render(<Harness />);
+  await screen.findByRole("button", { name: "Grafana" });
+  expect(screen.queryByRole("button", { name: "Titiler" })).not.toBeInTheDocument();
+});
+
+test("masque les deux boutons protégés quand la capacité est désactivée, garde le lien MinIO", async () => {
   server.use(
     http.get("https://core.test/v1/instance", () =>
       HttpResponse.json({ adminToolsEnabled: false }),
@@ -76,7 +90,7 @@ test("masque les trois boutons protégés quand la capacité est désactivée, g
   );
   render(<Harness />);
   await screen.findByRole("link", { name: /MinIO/ });
-  expect(screen.queryByRole("button", { name: "Martin" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Titiler" })).not.toBeInTheDocument();
 });
 
 test("affiche l'utilisation avec les plafonds configurés", async () => {
@@ -106,20 +120,22 @@ test("affiche l'utilisation avec les plafonds configurés", async () => {
   expect(screen.getByText(/simultanées : 4/)).toBeInTheDocument();
 });
 
-test("cliquer sur Martin appelle launch et ouvre l'URL retournée dans un nouvel onglet", async () => {
+test("cliquer sur Titiler appelle launch et ouvre l'URL retournée dans un nouvel onglet", async () => {
   const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
   server.use(
-    http.get("https://core.test/v1/instance", () => HttpResponse.json({ adminToolsEnabled: true })),
-    http.post("https://core.test/v1/admin-tools/launch/martin", () =>
-      HttpResponse.json({ url: "https://core.test/admin-tools/session/martin?_at=abc" }),
+    http.get("https://core.test/v1/instance", () =>
+      HttpResponse.json({ adminToolsEnabled: true, rasterEnabled: true }),
+    ),
+    http.post("https://core.test/v1/admin-tools/launch/titiler", () =>
+      HttpResponse.json({ url: "https://core.test/admin-tools/session/titiler?_at=abc" }),
     ),
   );
   render(<Harness />);
-  const button = await screen.findByRole("button", { name: "Martin" });
+  const button = await screen.findByRole("button", { name: "Titiler" });
   await userEvent.click(button);
   await waitFor(() =>
     expect(openSpy).toHaveBeenCalledWith(
-      "https://core.test/admin-tools/session/martin?_at=abc",
+      "https://core.test/admin-tools/session/titiler?_at=abc",
       "_blank",
       "noopener",
     ),
@@ -128,11 +144,13 @@ test("cliquer sur Martin appelle launch et ouvre l'URL retournée dans un nouvel
 
 test("masque le lien MinIO quand le port n'est pas publié", async () => {
   server.use(
-    http.get("https://core.test/v1/instance", () => HttpResponse.json({ adminToolsEnabled: true })),
+    http.get("https://core.test/v1/instance", () =>
+      HttpResponse.json({ adminToolsEnabled: true, rasterEnabled: true }),
+    ),
     minioPublished(false),
   );
   render(<Harness />);
-  await screen.findByRole("button", { name: "Martin" });
+  await screen.findByRole("button", { name: "Titiler" });
   await screen.findByText(/PostgreSQL/);
   expect(screen.queryByRole("link", { name: /MinIO/ })).not.toBeInTheDocument();
 });
@@ -176,7 +194,9 @@ test("affiche l'état de l'instance (santé, file de jobs)", async () => {
 
 test("affiche « non configuré » quand le slot CDC est absent (REV-274c)", async () => {
   server.use(
-    http.get("https://core.test/v1/instance", () => HttpResponse.json({ adminToolsEnabled: true })),
+    http.get("https://core.test/v1/instance", () =>
+      HttpResponse.json({ adminToolsEnabled: true, rasterEnabled: true }),
+    ),
     http.get("https://core.test/v1/instance/status", () =>
       HttpResponse.json({ ...statusBody(false), cdc: { ok: true, configured: false } }),
     ),

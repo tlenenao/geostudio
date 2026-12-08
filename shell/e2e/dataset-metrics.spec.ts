@@ -7,7 +7,7 @@ import { mockCore } from "./mocks";
 test("créer une métrique nommée sur un dataset et l'enregistrer", async ({ page }) => {
   await mockCore(page);
 
-  await page.route("**/collections/incidents/schema", async (route) => {
+  await page.route("https://core.test/**/collections/incidents/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "incidents",
@@ -18,7 +18,7 @@ test("créer une métrique nommée sur un dataset et l'enregistrer", async ({ pa
     });
   });
   let saved: { dataset?: { metrics?: unknown } } | null = null;
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     if (route.request().method() === "PUT") {
       saved = route.request().postDataJSON();
       await route.fulfill({ json: { version: 2 } });
@@ -54,7 +54,7 @@ test("créer une métrique nommée sur un dataset et l'enregistrer", async ({ pa
       },
     });
   });
-  await page.route("**/datasets/dataset-1/alerts", async (route) => {
+  await page.route("https://core.test/**/datasets/dataset-1/alerts", async (route) => {
     await route.fulfill({ json: [] });
   });
 

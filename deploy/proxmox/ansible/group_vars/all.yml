@@ -1,12 +1,16 @@
 geostudio_repo_url: "https://github.com/tlenenao/geostudio.git"
 geostudio_repo_dest: "/home/geostudio/geostudio"
 geostudio_public_host: ""
+# Entrée réseau (D5) : acme | proxy | tailscale. Tailscale = comportement des déploiements
+# existants ; acme exige geostudio_public_host (DNS) et geostudio_acme_email.
+geostudio_ingress: "tailscale"
+geostudio_acme_email: ""
 # Hôte S3 public (liens présignés exports/app-exports, REV-315) : à faire pointer
 # vers Traefik par DNS. Vide = non réglé (l'installeur avertit).
 geostudio_s3_public_host: ""
 geostudio_profiles: ""
 geostudio_seed_demo: false
-geostudio_core_etl_enabled: false
+geostudio_core_etl_enabled: true
 # Tag de release déployé : révision du dépôt cloné ET tag des images (.env). Doit
 # rester égal à GEOSTUDIO_VERSION de .env.example (garde : test_deployability).
-geostudio_version: "v0.2.0"
+geostudio_version: "v0.6.0"

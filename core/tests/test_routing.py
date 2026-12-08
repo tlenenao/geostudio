@@ -103,8 +103,8 @@ def _valhalla(handler, throttle=None) -> Valhalla:
 
 
 @pytest.fixture
-def api(monkeypatch, tmp_path):
-    url = f"sqlite+pysqlite:///{tmp_path / 'routing.db'}"
+def api(core_db, monkeypatch):
+    url = core_db
     monkeypatch.setenv("DATABASE_URL", url)
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.setenv("CORE_ROUTING_URL", "http://valhalla:8002")
@@ -266,6 +266,13 @@ def test_egress_refuses_metadata_even_when_configured(monkeypatch):
     monkeypatch.setenv("CORE_ROUTING_URL", "http://169.254.169.254")
     with pytest.raises(rc._EgressBlocked):
         rc.assert_egress_allowed("http://169.254.169.254/route")
+
+
+@pytest.mark.parametrize(("host", "ip"), [("127.0.0.1", "127.0.0.1"), ("[::1]", "::1")])
+def test_egress_allows_a_configured_loopback_in_ipv4_and_ipv6(monkeypatch, host, ip):
+    # `localhost` se résout aussi en ::1, que ipaddress classe `is_reserved` (::/8).
+    monkeypatch.setenv("CORE_ROUTING_URL", f"http://{host}:8002")
+    assert str(rc.assert_egress_allowed(f"http://{host}:8002/route")) == ip
 
 
 @pytest.mark.parametrize("host", ["[64:ff9b::a9fe:a9fe]", "[::a9fe:a9fe]"])

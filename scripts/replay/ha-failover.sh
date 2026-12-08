@@ -14,6 +14,8 @@
 # Ne lit ni ne modifie ./.env. Sortie : .replay-results/ha/result.json.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+# shellcheck source=scripts/lib/common.sh
+. scripts/lib/common.sh
 
 PROJECT="${HA_PROJECT:-arc1-ha}"
 OFF="${HA_PORT_OFFSET:-0}"
@@ -30,6 +32,7 @@ PG_PASSWORD=$(openssl rand -hex 12)
 MINIO_USER=ha-$(openssl rand -hex 4)
 MINIO_PASSWORD=$(openssl rand -hex 12)
 KC_PASSWORD=$(openssl rand -hex 12)
+$(role_password_lines)
 DOMAIN=localhost
 ACME_EMAIL=ha-test@example.org
 CORE_AUTH_MODE=mock
@@ -42,6 +45,7 @@ CORE_EXPORT_TOKEN_SECRET=ha-export-token-secret-0123456789abcdef
 CORE_BASE_URL=https://localhost:$HTTPS_PORT/api
 S3_PUBLIC_ENDPOINT_URL=http://localhost:$MINIO_PORT
 CORE_LLM_PROVIDER=
+GEOSTUDIO_VERSION=dev
 HA_PROJECT=$PROJECT
 HA_HTTP_PORT=$HTTP_PORT
 HA_HTTPS_PORT=$HTTPS_PORT
@@ -49,7 +53,7 @@ HA_MINIO_PORT=$MINIO_PORT
 HA_MINIO_CONSOLE_PORT=$MINIO_CONSOLE_PORT
 EOF
 
-BASE=(docker compose -p "$PROJECT" --env-file "$ENVF" -f docker-compose.yml -f deploy/ha/docker-compose.ha-test.yml)
+BASE=(docker compose -p "$PROJECT" --env-file "$ENVF" -f docker-compose.yml -f docker-compose.build.yml -f deploy/ha/docker-compose.ha-test.yml)
 # Labels des services routés (core, shell) SANS `traefik.enable=true` : sans cela, le Traefik de la
 # stack de référence (même docker.sock) importerait nos routeurs homonymes et les fusionnerait avec
 # les siens. Généré depuis la config résolue ; `$` ré-échappé en `$$` (regex des middlewares).
@@ -66,7 +70,7 @@ for name in ("core", "shell"):
 open(dest, "w").write(out)
 PY
 BASE+=(-f "$OUT/labels.yml")
-SERVICES=(postgis pgbouncer minio core worker cdc-worker shell traefik)
+SERVICES=(postgis pgbouncer minio core worker etl-worker cdc-worker shell traefik)
 RES="$OUT/result.json"
 FAILS=()
 fail() { echo "[ha] ÉCHEC : $*" >&2; FAILS+=("$*"); }
@@ -98,7 +102,7 @@ wait_healthy() { # wait_healthy <service> <nb attendu> [secondes]
 }
 
 echo "[ha] 0 : build + démarrage (core x2) — projet $PROJECT"
-"${BASE[@]}" build core worker cdc-worker shell postgis minio >/dev/null
+"${BASE[@]}" build core worker etl-worker cdc-worker shell postgis minio >/dev/null
 T0=$SECONDS
 "${BASE[@]}" up -d --scale core=2 --scale cdc-worker=2 "${SERVICES[@]}"
 wait_healthy core 2 420; wait_healthy cdc-worker 2 300; wait_healthy shell 1 300; wait_healthy traefik 1 120
