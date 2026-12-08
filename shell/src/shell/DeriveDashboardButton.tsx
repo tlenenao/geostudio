@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // UX-03 : « Créer un tableau de bord à partir de cette carte ».
 import { useNavigate } from "react-router-dom";
-import { useDeriveDashboard, useMe } from "../api/hooks";
+import { useMe } from "../api/hooks";
+import { useDeriveDashboard } from "../api/domains/starter.hooks";
 import { apiErrorMessage } from "../api/apiErrorMessage";
 import { Button } from "../ui/kit/Button";
 import { t } from "../i18n";

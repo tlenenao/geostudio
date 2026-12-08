@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // UX-03 : trois chemins vers une première app utile, pour un créateur qui n'a encore rien.
 import { Link, useNavigate } from "react-router-dom";
-import { useInstanceInfo, useInstantiateTemplate, useMe } from "../../api/hooks";
+import { useInstanceInfo, useMe } from "../../api/hooks";
+import { useInstantiateTemplate } from "../../api/domains/starter.hooks";
 import { apiErrorMessage } from "../../api/apiErrorMessage";
 import { Button } from "../../ui/kit/Button";
 import { Panel } from "../../ui/kit/Panel";

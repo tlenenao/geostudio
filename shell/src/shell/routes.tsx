@@ -31,7 +31,7 @@ import { resolvePipelineEditorPath } from "./resolvePipelineEditorPath";
 import { useItemClient } from "../api/ItemClientProvider";
 import { AppErrorFallback } from "../AppErrorBoundary";
 import { RouteTitle } from "./RouteTitle";
-import { CatalogTabs, type CatalogTabId } from "../pages/catalog/CatalogTabs";
+import type { CatalogTabId } from "../pages/catalog/CatalogTabs";
 import { LoadingState } from "../ui/kit/LoadingState";
 
 // Découpage par route (Task 8, SP-60/GAP-68) : chaque page lourde part dans
@@ -57,6 +57,10 @@ const CreatePage = lazy(() =>
 );
 const CatalogPage = lazy(() =>
   import("../pages/CatalogPage").then((m) => ({ default: m.CatalogPage })),
+);
+// Même chunk que CatalogPage (réexporté par elle) : hors de la charge initiale (SHELL-02).
+const CatalogTabs = lazy(() =>
+  import("../pages/CatalogPage").then((m) => ({ default: m.CatalogTabs })),
 );
 const ItemDetailPage = lazy(() => loadItemDetail().then((m) => ({ default: m.ItemDetailPage })));
 const MapEditorPage = lazy(() => loadMapEditor().then((m) => ({ default: m.MapEditorPage })));
@@ -140,7 +144,11 @@ function CatalogRoute() {
       onOpenItem={onOpenItem}
       onPrefetchItem={prefetchItem}
       fixedType={fixedType}
-      tabs={<CatalogTabs active={tab} />}
+      tabs={
+        <Suspense fallback={null}>
+          <CatalogTabs active={tab} />
+        </Suspense>
+      }
       openError={openError ? t(errorKey) : undefined}
     />
   );

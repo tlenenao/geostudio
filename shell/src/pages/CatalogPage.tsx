@@ -70,6 +70,7 @@ const SORT_ORDER: ItemSort[] = [
   "title_desc",
 ];
 
+export { CatalogTabs } from "./catalog/CatalogTabs";
 export function CatalogPage({
   onOpenItem,
   onPrefetchItem,

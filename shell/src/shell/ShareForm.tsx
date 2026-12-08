@@ -11,7 +11,6 @@ import {
   useGroupMembers,
   useRemoveGroupMember,
   useRenameGroup,
-  usePropagateSharing,
   useRevokeShareLink,
   useSetCollectionSharing,
   useSetSharing,
@@ -20,6 +19,7 @@ import {
   useUserDirectory,
   useMe,
 } from "../api/hooks";
+import { usePropagateSharing } from "../api/domains/starter.hooks";
 import type {
   Group,
   Item,

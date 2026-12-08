@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Link } from "react-router-dom";
 import { t, type MessageKey } from "../../i18n";
-import "../../i18n/domains/misc";
 
 export type CatalogTabId = "all" | "views" | "reports";
 

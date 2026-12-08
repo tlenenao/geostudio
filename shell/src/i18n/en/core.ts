@@ -289,4 +289,8 @@ export const coreEn: Record<keyof typeof fr, string> = {
   "outboxPill.many": "{count} entries to send",
   "outboxPill.conflictOne": "{count} entry to fix",
   "outboxPill.conflictMany": "{count} entries to fix",
+  "catalogTabs.label": "Catalog sections",
+  "catalogTabs.all": "All",
+  "catalogTabs.views": "Views",
+  "catalogTabs.reports": "Reports",
 };

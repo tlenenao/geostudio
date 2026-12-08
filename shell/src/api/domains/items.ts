@@ -21,7 +21,7 @@ import type {
   Sharing,
   UpdatePatch,
 } from "../types";
-import { APP_KINDS } from "../resourceTypes";
+import { APP_KINDS } from "../appKinds";
 import type { ItemClientBase } from "../base";
 import type { components } from "../generated/core-schema";
 import { ensureOk, parseErrorResponse } from "../base";

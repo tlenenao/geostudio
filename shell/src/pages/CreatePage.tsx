@@ -2,14 +2,8 @@
 // UX-01/UX-05 : espace Créer — carte, App depuis un des 5 gabarits vedettes (avec données
 // d'exemple), import, copilote ; plus les jeux d'exemple à charger seuls.
 import { useNavigate, useSearchParams } from "react-router-dom";
-import {
-  useCreateMap,
-  useInstanceInfo,
-  useInstantiateTemplate,
-  useLoadSample,
-  useMe,
-  useSamples,
-} from "../api/hooks";
+import { useCreateMap, useInstanceInfo, useMe } from "../api/hooks";
+import { useInstantiateTemplate, useLoadSample, useSamples } from "../api/domains/starter.hooks";
 import { apiErrorMessage } from "../api/apiErrorMessage";
 import { CreateCopilotDrawer } from "../builder/copilot/CreateCopilotDrawer";
 import { featuredTemplates } from "../builder/templates";

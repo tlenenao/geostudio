@@ -48,7 +48,7 @@ export const RESOURCE_TYPE_ORDER: ResourceType[] = [
   "external",
 ];
 
-export const APP_KINDS = ["app", "dashboard", "site"] as const;
+export { APP_KINDS } from "./appKinds";
 
 export const CATALOG_TYPE_FILTERS: { value: ResourceTypeFilter; label: string }[] = [
   { value: "apps", label: t("resourceType.app") },

@@ -36,10 +36,6 @@ export const misc = {
   "itemCard.openFor": "Ouvrir {title}",
 
   // Catalogue
-  "catalogTabs.label": "Sections du catalogue",
-  "catalogTabs.all": "Tout",
-  "catalogTabs.views": "Vues",
-  "catalogTabs.reports": "Rapports",
   "dataPage.tabDatasets": "Jeux de données",
   "dataPage.tabPipelines": "Pipelines",
   "dataPage.tabAlerts": "Alertes",
@@ -326,10 +322,6 @@ export const misc = {
     "contacter le délégué du Défenseur des droits dans votre région ;",
   "a11yStatement.recourseMail":
     "envoyer un courrier (gratuit, sans timbre) : Défenseur des droits, Libre réponse 71120, 75342 Paris CEDEX 07.",
-  "outbox.offlineBanner": "Mode hors-ligne : vos saisies seront envoyées au retour du réseau.",
-  "sw.updateReady":
-    "Une nouvelle version de GeoStudio est disponible. Terminez votre saisie en cours avant de l'appliquer.",
-  "sw.updateAction": "Mettre à jour",
   "derive.failed": "Impossible de créer le tableau de bord.",
   "derive.button": "Créer un tableau de bord à partir de cette carte",
 } as const;

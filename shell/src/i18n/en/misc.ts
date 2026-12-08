@@ -27,10 +27,6 @@ export const miscEn: Record<keyof typeof misc, string> = {
   "actions.publishFailed": "Publish failed.",
   "itemCard.open": "Open",
   "itemCard.openFor": "Open {title}",
-  "catalogTabs.label": "Catalog sections",
-  "catalogTabs.all": "All",
-  "catalogTabs.views": "Views",
-  "catalogTabs.reports": "Reports",
   "dataPage.tabDatasets": "Datasets",
   "dataPage.tabPipelines": "Pipelines",
   "dataPage.tabAlerts": "Alerts",
@@ -283,10 +279,6 @@ export const miscEn: Record<keyof typeof misc, string> = {
   "a11yStatement.recourseDelegate": "contact the Defender of Rights' delegate in your region;",
   "a11yStatement.recourseMail":
     "send a letter (free, no stamp needed): Défenseur des droits, Libre réponse 71120, 75342 Paris CEDEX 07.",
-  "outbox.offlineBanner": "Offline mode: your entries will be sent when the network returns.",
-  "sw.updateReady":
-    "A new version of GeoStudio is available. Finish your current entry before applying it.",
-  "sw.updateAction": "Update",
   "derive.failed": "Could not create the dashboard.",
   "derive.button": "Create a dashboard from this map",
 };

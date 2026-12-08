@@ -5,12 +5,12 @@ import {
   useCreateItem,
   useCreateMap,
   useCreateDataset,
-  useInstantiateTemplate,
   useCollectionsAdmin,
   useFeatureLayers,
   useInstanceInfo,
   useMe,
 } from "../api/hooks";
+import { useInstantiateTemplate } from "../api/domains/starter.hooks";
 import { useAuth } from "../auth/useAuth";
 import { Button } from "../ui/kit/Button";
 import { Input } from "../ui/kit/Input";

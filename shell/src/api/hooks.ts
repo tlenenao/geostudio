@@ -6,7 +6,8 @@ export * from "./domains/apiKeys.hooks";
 export * from "./domains/llmGovernance.hooks";
 export * from "./domains/notifications.hooks";
 export * from "./domains/savedQueries.hooks";
-export * from "./domains/starter.hooks";
+// starter.hooks (parcours de démarrage) n'est pas réexporté : ses consommateurs sont tous
+// paresseux, l'importer directement le garde hors de la charge initiale (SHELL-02).
 export * from "./domains/items.hooks";
 export * from "./domains/collectionsAdmin.hooks";
 export * from "./domains/impact.hooks";

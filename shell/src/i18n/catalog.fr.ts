@@ -329,4 +329,9 @@ export const fr = {
   "outboxPill.many": "{count} saisies à envoyer",
   "outboxPill.conflictOne": "{count} saisie à corriger",
   "outboxPill.conflictMany": "{count} saisies à corriger",
+  // Onglets du catalogue (chargés avec la page d'accueil : hors du domaine misc).
+  "catalogTabs.label": "Sections du catalogue",
+  "catalogTabs.all": "Tout",
+  "catalogTabs.views": "Vues",
+  "catalogTabs.reports": "Rapports",
 } as const;
