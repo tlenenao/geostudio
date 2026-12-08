@@ -70,6 +70,11 @@ def breaking_leads(changelog: str, *, floor: str, target: str) -> list[str]:
     return leads
 
 
+def _cites(text: str, surface: str) -> bool:
+    """Jeton exact : `/v1/export` n'est pas cité par `/v1/export/{id}` (pas de sous-chaîne)."""
+    return re.search(rf"(?<![\w/{{}}.-]){re.escape(surface)}(?![\w/{{}}-])", text) is not None
+
+
 def experimental_paths(openapi: dict) -> list[str]:
     return sorted(
         path
@@ -115,9 +120,9 @@ def problems(changelog: str, openapi: dict, fr_page: str, tag: str) -> list[str]
     preview_en = subs.get(HEADINGS_EN[2], "")
     preview_fr = _fr_section(fr_page, HEADINGS_FR[2])
     for surface in [*experimental_paths(openapi), *ALWAYS_PREVIEW]:
-        if surface not in preview_en:
+        if not _cites(preview_en, surface):
             found.append(f"CHANGELOG [{target}] Preview : {surface} non cité")
-        if surface not in preview_fr:
+        if not _cites(preview_fr, surface):
             found.append(f"page FR « Ce qui reste en préversion » : {surface} non cité")
     return found
 

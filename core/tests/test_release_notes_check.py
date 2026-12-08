@@ -97,6 +97,18 @@ def test_missing_experimental_route_is_reported_in_both_languages():
     assert sum("/v1/lab/other" in p for p in found) == 2
 
 
+def test_a_short_path_is_not_cited_by_a_longer_one_with_the_same_prefix():
+    openapi = {
+        "paths": {
+            "/v1/lab/thing": {"post": {"x-experimental": True}},
+            "/v1/lab": {"get": {"x-experimental": True}},
+        }
+    }
+    found = N["problems"](CHANGELOG, openapi, FR, "v1.0.0")
+    assert sum("/v1/lab non cité" in p for p in found) == 2  # EN + FR
+    assert not any("/v1/lab/thing non cité" in p for p in found)
+
+
 def test_missing_section_and_frozen_surfaces_are_reported():
     no_sec = CHANGELOG.replace("### Security (self-assessed)", "### Security")
     assert any(
