@@ -238,10 +238,12 @@ def _gauge(props: dict) -> dict:
 
 
 def test_extension_data_source_id_is_checked_without_a_declared_prop(client):
-    # AUD-108 (a) : WidgetHost lit dataSourceId quel que soit le manifeste.
+    # AUD-108 (a) : WidgetHost lit dataSourceId quel que soit le manifeste. Depuis D6 (couloir H),
+    # une prop non déclarée par le manifeste est refusée avant même le contrôle de collection.
     body = _ext_app([_gauge({"dataSourceId": "ds_b"})], [_ds("ds_b", "incidents")])
     r = client.post("/v1/configs", json={"title": "App", "config": body})
-    assert r.status_code == 400 and "dataSourceId" in r.json()["detail"]
+    assert r.status_code == 422 and r.json()["code"] == "invalid_widget_config"
+    assert "dataSourceId" in r.json()["detail"]
 
 
 def test_nested_extension_widget_is_checked(client):
@@ -297,10 +299,12 @@ def test_dataset_source_resolves_to_its_collection(client):
 
 
 def test_bound_expression_on_a_data_source_prop_is_refused(client):
-    # AUD-108 (d) : une expression n'est pas jugeable à l'écriture.
+    # AUD-108 (d) : une expression n'est pas jugeable à l'écriture. Depuis D6 (couloir H), une
+    # prop `dataSource` d'extension n'admet pas de liaison `$expr` : refus au schéma des props.
     body = _ext_app([_gauge({"source": {"$expr": "vars.ds"}})], [_ds("ds1", "communes")])
     r = client.post("/v1/configs", json={"title": "App", "config": body})
-    assert r.status_code == 400 and "<expression>" in r.json()["detail"]
+    assert r.status_code == 422 and r.json()["code"] == "invalid_widget_config"
+    assert "props.source" in r.json()["detail"]
 
 
 def test_static_source_is_accepted(client):

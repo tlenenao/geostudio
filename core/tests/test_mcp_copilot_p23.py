@@ -216,6 +216,17 @@ PARITY: dict[str, tuple[str, object]] = {
     "users": ("excluded", "annuaire et rôles : humain uniquement"),
     "v1": ("excluded", "racine de l'API"),
     "api": ("excluded", "document OpenAPI 3.0 du sous-ensemble OGC, pour les validateurs (GEO-01)"),
+    # Groupes derrière un interrupteur, visibles depuis l'export du contrat toutes capacités
+    # allumées (REV-520, couloir H) ; décisions posées à la fusion du couloir H dans dev.
+    "pipelines": (MCP, ["list_pipeline_ops"]),
+    "raster": (MCP, ["raster_zonal_stats"]),
+    "ows": ("excluded", "WFS/WMS/WMTS/OGC Tiles : services publics pour SIG clients, pas agents"),
+    "tileMatrixSets": ("excluded", "découverte OGC Tiles, sans objet pour un agent MCP"),
+    "admin-tools": ("excluded", "passerelle d'outils d'administration : humain uniquement"),
+    "export": ("excluded", "production de fichiers (CSV/XLSX/PDF) à télécharger : UI"),
+    "app-exports": ("excluded", "export d'app en archive/conteneur : action humaine (SP-18)"),
+    "tileset3d": ("excluded", "téléversement binaire de tuiles 3D : pas de canal MCP"),
+    "terrain3d": ("excluded", "téléversement binaire de MNT : pas de canal MCP"),
 }
 
 
