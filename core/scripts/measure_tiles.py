@@ -100,24 +100,6 @@ def _seed(engine, rows: int) -> None:
         conn.execute(text(f"ANALYZE {TABLE}"))
 
 
-def _journal(engine, tenant_id: str) -> None:
-    """Le cache ne sert que si la table a une version de données (journal GEO-06) ; une table
-    remplie en SQL nu n'en a pas (pas de trigger) : sans cette ligne, tout serait `bypass`."""
-    from sqlalchemy import text
-
-    with engine.begin() as conn:
-        conn.execute(
-            text("DELETE FROM collection_tile_versions WHERE table_name = :t"), {"t": TABLE}
-        )
-        conn.execute(
-            text(
-                "INSERT INTO collection_tile_versions (table_name, tenant_id, n, created_at) "
-                "VALUES (:t, :tenant, 1, now())"
-            ),
-            {"t": TABLE, "tenant": tenant_id},
-        )
-
-
 def _cleanup(engine) -> None:
     from sqlalchemy import text
 
@@ -196,7 +178,6 @@ def main(argv: list[str] | None = None) -> int:
     try:
         r = client.post("/v1/collections", json={"tableName": TABLE, "isPublic": True})
         assert r.status_code == 201, r.text
-        _journal(engine, tenant_id)
         paths = {
             z: [
                 f"/v1/collections/{TABLE}/tiles/{z}/{x}/{y}.mvt"

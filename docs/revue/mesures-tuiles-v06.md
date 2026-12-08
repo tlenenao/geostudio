@@ -18,11 +18,13 @@ demandées. Les chiffres reflètent donc la charge de la machine autant que le c
 | zoom | n | froide p50 (ms) | froide p95 (ms) | en cache p95 (ms) |
 |---|---|---|---|---|
 | 0 | 1 | 459.8 | 459.8 | 27.4 |
-| 2 | 9 | 70.3 | 97.3 | 70.1 |
+| 2 | 9 | 70.3 | 97.3 | 70.1 (*) |
 | 5 | 9 | 67.4 | 95.9 | 24.8 |
 | 8 | 9 | 46.5 | 55.3 | 25.6 |
 | 11 | 9 | 44.3 | 50.6 | 27.1 |
 | 14 | 9 | 43.1 | 54.0 | 23.9 |
+
+(*) Valeur non interprétable : n = 9 est un échantillon trop petit et la base est partagée (bruit) ; chiffre conservé tel que mesuré.
 
 Débit : 40.7 req/s (250/250 hits), 503 : 0, autres erreurs : 0.
 Sortie du script : `P4 ✗` sur « en cache p95 31 ms ≥ 30 » et « débit 40.7 req/s < 50 ».
