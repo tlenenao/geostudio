@@ -113,3 +113,47 @@ def test_mcp_exposes_one_schema_resource_per_kind(core_db):
     } <= uris
     contents = list(asyncio.run(server.read_resource("schema://config/pipeline")))
     assert json.loads(contents[0].content) == kind_json_schema("pipeline")
+
+
+def _unresolved_refs(root: dict) -> list[str]:
+    """`$ref` locaux (`#/…`) qui ne se résolvent pas depuis la racine du document."""
+    missing: list[str] = []
+
+    def resolve(ref: str) -> bool:
+        node: object = root
+        for part in ref.removeprefix("#/").split("/"):
+            part = part.replace("~1", "/").replace("~0", "~")
+            if not isinstance(node, dict) or part not in node:
+                return False
+            node = node[part]
+        return True
+
+    def walk(node: object) -> None:
+        if isinstance(node, dict):
+            ref = node.get("$ref")
+            if isinstance(ref, str) and ref.startswith("#") and not resolve(ref):
+                missing.append(ref)
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(root)
+    return missing
+
+
+def test_every_ref_resolves_from_the_document_root(core_db, monkeypatch):
+    # Revue finale m2 : les `$ref` de `x-widgetProps` pointaient vers `#/$defs/…` de la racine.
+    client = _client(core_db, monkeypatch)
+    from app.mcp.server import create_mcp_server
+
+    server = create_mcp_server("http://test", make_session_factory(make_engine(core_db)))
+    documents = {"/v1/schemas/app-config": client.get("/v1/schemas/app-config").json()}
+    for kind in CONFIG_KINDS:
+        documents[f"/v1/schemas/{kind}"] = client.get(f"/v1/schemas/{kind}").json()
+    for uri in ["schema://app-config", *(f"schema://config/{k}" for k in CONFIG_KINDS)]:
+        contents = list(asyncio.run(server.read_resource(uri)))
+        documents[uri] = json.loads(contents[0].content)
+    assert "x-widgetProps" in documents["schema://config/app"]
+    assert {name: refs for name, doc in documents.items() if (refs := _unresolved_refs(doc))} == {}

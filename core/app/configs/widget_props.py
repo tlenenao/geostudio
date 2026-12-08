@@ -327,7 +327,9 @@ def widget_props_errors(node: dict) -> list[str]:
 
 
 def widget_props_json_schema() -> dict:
-    return TypeAdapter(WidgetPropsCatalog).json_schema()
+    # Revue finale m2 : ce schéma est monté sous `x-widgetProps` d'un document ; ses `$ref`
+    # doivent se résoudre depuis la racine de ce document, pas depuis la sienne.
+    return TypeAdapter(WidgetPropsCatalog).json_schema(ref_template="#/x-widgetProps/$defs/{model}")
 
 
 def widget_props_openapi_components() -> dict[str, dict]:
