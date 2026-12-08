@@ -2185,6 +2185,16 @@ def test_prod_overlay_defaults_csp_mode_to_enforce():
     )
 
 
+def test_env_example_does_not_override_prod_csp_enforce():
+    """Revue t15 (a) : `.env` naît de `.env.example` (bootstrap-env.sh) ; une ligne active
+    `CORE_CSP_MODE=report-only` y écrasait le défaut `enforce` de l'overlay prod. Le mode reste
+    documenté en commentaire, chaque compose garde son défaut (base report-only, prod enforce)."""
+    active = documented_env_vars(include_commented=False)
+    assert "CORE_CSP_MODE" not in active, (
+        ".env.example ne doit pas fixer CORE_CSP_MODE (ligne commentée seulement)"
+    )
+
+
 def test_base_worker_defaults_csp_mode_to_report_only():
     env = services(BASE)["worker"].get("environment") or {}
     assert env.get("CORE_CSP_MODE") == "${CORE_CSP_MODE:-report-only}", (
