@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { expect, test, vi } from "vitest";
 import { ItemClientProvider } from "../ItemClientProvider";
-import { useApplyDependencyFixes } from "./impact.hooks";
+import { useApplyDependencyFixes } from "./dependencies.hooks";
 
 test("DEPS : appliquer un correctif invalide la config de chaque kind consommateur", async () => {
   const qc = new QueryClient();

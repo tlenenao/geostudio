@@ -14,6 +14,8 @@ type ImpactMethods = Pick<
   "getImpact" | "getLineage" | "getDependencies" | "applyDependencyFixes"
 >;
 
+const depsPath = (id: string) => `/items/${encodeURIComponent(id)}/dependencies`;
+
 export function createImpactMethods(base: ItemClientBase): ImpactMethods {
   const { request } = base;
   return {
@@ -25,14 +27,10 @@ export function createImpactMethods(base: ItemClientBase): ImpactMethods {
       return request<Lineage>("GET", `/items/${encodeURIComponent(itemId)}/lineage`);
     },
     async getDependencies(itemId: string): Promise<DependencyReport> {
-      return request<DependencyReport>("GET", `/items/${encodeURIComponent(itemId)}/dependencies`);
+      return request<DependencyReport>("GET", depsPath(itemId));
     },
     async applyDependencyFixes(itemId: string, fixIds: string[]): Promise<DependencyFixResult> {
-      return request<DependencyFixResult>(
-        "POST",
-        `/items/${encodeURIComponent(itemId)}/dependencies/fixes`,
-        { fixIds },
-      );
+      return request<DependencyFixResult>("POST", `${depsPath(itemId)}/fixes`, { fixIds });
     },
   };
 }

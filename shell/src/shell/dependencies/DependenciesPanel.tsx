@@ -3,7 +3,7 @@
 // recalcule l'analyse et n'applique qu'un correctif encore proposé, sous les droits de l'utilisateur.
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { useApplyDependencyFixes, useDependencies } from "../../api/domains/impact.hooks";
+import { useApplyDependencyFixes, useDependencies } from "../../api/domains/dependencies.hooks";
 import type { DependencyFixResult, DependencyIssue, LineageNode } from "../../api/types";
 import { Badge } from "../../ui/kit/Badge";
 import { Button } from "../../ui/kit/Button";
