@@ -241,6 +241,8 @@ services:
       # .env.prod si l'allowlist calculée s'avère avoir un faux positif
       # imprévu.
       CORE_CSP_MODE: ${CORE_CSP_MODE:-enforce}
+      # D6 : origine explicite du shell dans la CSP de /sandbox/ (même valeur que `core`).
+      PUBLIC_BASE_URL: https://${GEOSTUDIO_PUBLIC_HOST}
       # SEC-05 : synchro Keycloak (realm servi sous /auth en production).
       CORE_OIDC_JWKS_URL: http://keycloak:8080/auth/realms/geostudio/protocol/openid-connect/certs
       # P11.03 (j10b-009) : le compose des bundles autoportés épingle l'image
@@ -296,6 +298,13 @@ services:
       - traefik.http.routers.shell-embed.priority=5
       - traefik.http.routers.shell-embed.service=shell
       - traefik.http.routers.shell-embed.middlewares=security-headers-embed@docker,rate-limit@docker,compress@docker,csp-dynamic-embed@file
+      # D6 : /sandbox/ (frame des extensions isolées), même exemption que /embed/ (labels:
+      # !override : à redéclarer ici), CSP dédiée à origines explicites.
+      - traefik.http.routers.shell-sandbox.rule=Host(`${GEOSTUDIO_PUBLIC_HOST}`) && PathPrefix(`/sandbox/`)
+      - traefik.http.routers.shell-sandbox.entrypoints=web
+      - traefik.http.routers.shell-sandbox.priority=5
+      - traefik.http.routers.shell-sandbox.service=shell
+      - traefik.http.routers.shell-sandbox.middlewares=security-headers-embed@docker,rate-limit@docker,compress@docker,csp-dynamic-sandbox@file
       - traefik.http.middlewares.security-headers-embed.headers.stsSeconds=31536000
       - traefik.http.middlewares.security-headers-embed.headers.contentTypeNosniff=true
       - traefik.http.middlewares.security-headers-embed.headers.referrerPolicy=strict-origin-when-cross-origin
