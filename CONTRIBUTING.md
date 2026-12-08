@@ -55,6 +55,8 @@ uv run lint-imports   # enforces the module-boundary contracts in pyproject.toml
 
 Local test pitfalls (`DATABASE_URL`, `--basetemp`, stale `gis_test`, missing `helm`):
 see [`docs/runbooks/2026-10-19-environnement-de-test.md`](docs/runbooks/2026-10-19-environnement-de-test.md).
+`test_baseline_schema` runs `pg_dump`, which must match the server's major version: set
+`PG_DUMP` (e.g. `PG_DUMP="docker exec -i gs-test-db pg_dump"`); the test fails, never skips, without it.
 Core tests need a PostGIS database (`CORE_TEST_DATABASE_URL`, `core_db` fixture); SQLite is no longer supported.
 
 All five commands (`npm run test`, `npm run e2e`, `npm run build`, `uv run

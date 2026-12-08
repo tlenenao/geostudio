@@ -24,6 +24,7 @@ from __future__ import annotations
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import uuid
@@ -96,6 +97,11 @@ def dump_url(url: str) -> str:
 
 
 def dump(url: str, *, data: bool) -> str:
+    if shutil.which(_pg_dump()[0]) is None:
+        raise RuntimeError(
+            f"`{_pg_dump()[0]}` introuvable : poser PG_DUMP, p. ex. "
+            "PG_DUMP='docker exec -i gs-test-db pg_dump' (même version majeure que le serveur)."
+        )
     cmd = [
         *_pg_dump(),
         *(["--data-only", "--inserts"] if data else ["--schema-only"]),

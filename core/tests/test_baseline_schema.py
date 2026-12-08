@@ -52,6 +52,12 @@ def test_dump_url_targets_the_container_port_only_through_docker(monkeypatch):
     assert dbs.dump_url(url) == "postgresql://gis:gis@localhost:5432/base_x"
 
 
+def test_dump_fails_loudly_when_pg_dump_is_missing(monkeypatch):
+    monkeypatch.setenv("PG_DUMP", "pg_dump-introuvable-xyz")
+    with pytest.raises(RuntimeError, match="poser PG_DUMP"):
+        dbs.dump("postgresql+psycopg://gis:gis@localhost:5433/x", data=False)
+
+
 def _seeded(data: str) -> str:
     """Les lignes semées par les migrations portent des uuid4 et des now() : masqués."""
     data = re.sub(r"'[0-9a-f]{32}'", "'<uuid>'", data)
@@ -60,6 +66,8 @@ def _seeded(data: str) -> str:
 
 @pytest.mark.postgis
 def test_snapshot_equals_the_chain(test_db_url):
+    """À 0163, `public` ne contient ni politique RLS ni GRANT : ils sont créés à l'exécution sur
+    les tables de collection, donc absents de l'instantané comme de la chaîne."""
     with dbs.scratch_database(test_db_url, extensions=("postgis",)) as chain:
         command.upgrade(dbs.alembic_config(), dbs.HEAD)
         schema = dbs.normalize(dbs.dump(chain, data=False))
