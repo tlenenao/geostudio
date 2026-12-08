@@ -45,3 +45,22 @@ test("undo/redo: adding a widget can be undone and redone", async ({ page }) => 
   await page.keyboard.press("Control+Shift+z");
   await expect(page.getByRole("button", { name: /^Sélectionner / })).toBeVisible();
 });
+
+test("UX-15 : le palier mobile réduit le canevas à la largeur d'un téléphone", async ({ page }) => {
+  await mockCore(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nouveau" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nouvel élément" });
+  await dialog.getByLabel("Type").selectOption("app");
+  await page.getByLabel("Titre", { exact: true }).fill("Mon app");
+  await page.getByRole("button", { name: "Créer" }).click();
+  await expect(page).toHaveURL(/\/apps\/9\/edit$/);
+
+  const frame = page.getByTestId("device-frame");
+  await page
+    .getByRole("button", { name: /mobile/i })
+    .first()
+    .click();
+  const box = await frame.boundingBox();
+  expect(box!.width).toBeLessThanOrEqual(390);
+});
