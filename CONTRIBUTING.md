@@ -159,6 +159,26 @@ here) and no image is published. Fix the issue, then cut a new tag
 (`vX.Y.Z+1` or a corrected `vX.Y.Z`, whichever fits) rather than force-moving
 the existing one.
 
+### Major release (1.0.0 and later `vN.0.0`)
+
+A major tag is published only when, on the tagged commit:
+
+1. a release freeze has been active for at least `min_days` days (see "Release freeze");
+2. `python3 scripts/release/check_release_notes.py vN.0.0` passes: the `CHANGELOG.md` section and
+   `docs/guides/notes-de-version-N.0.md` list every breaking change since 0.2.0, the assumed boundaries and
+   everything still in preview;
+3. `python3 scripts/release/check_gates.py --tag vN.0.0` reports **GO**: the 12 gates of the 1.0 roadmap
+   (section 2), measured on real evidence (CI runs, 4 weekly restore drills, 7 nightly real-stack journeys,
+   security alerts, persona scores recorded by the maintainer).
+
+`release.yml` replays the three checks before building anything. Run them locally first (with your own
+`gh` login) and commit the report under `docs/revue/portes-1.0/`.
+
+Gate V7 reads code-scanning, Dependabot and secret-scanning alerts. The workflow `GITHUB_TOKEN` can only
+read code scanning (`security-events: read`); define the optional repository secret `GATES_TOKEN`, a
+fine-grained read-only token (Actions, Code scanning alerts, Dependabot alerts, Secret scanning alerts,
+Metadata). Without it V7 is red/unowned, never green by default.
+
 Note: the published `geostudio-shell` image renders its runtime configuration
 (`VITE_CORE_URL`, `VITE_OIDC_*`) at container start (`shell/docker-entrypoint.d/`), so it needs no rebuild per environment.
 
