@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import duckdb
 from pydantic import BaseModel, field_validator
 
-from app.analytics.duckdb_conn import StatementTimeout, statement_timeout
+from app.analytics.duckdb_conn import StatementTimeout, retry_on_vanished_file, statement_timeout
 from app.analytics.snapshot import cut_seconds, latest_per_key, latest_snapshot
 from app.collections.introspection import TableInfo
 from app.filter_values import split_in_values
@@ -773,38 +773,43 @@ def run_collection_aggregate(
     """Garde commune (P25.01) de toute requête d'agrégat : budget de temps
     (interruption DuckDB) et valeur de filtre non convertible -> erreur
     métier (400) au lieu d'un 500. Mémoire/threads : open_connection."""
-    try:
-        with statement_timeout(conn):
-            key = _cache_key(
-                _lake_files(conn, base_uri, tenant_id, collection_id),
+
+    def attempt() -> tuple[str | list[str], list[dict[str, Any]]]:
+        key = _cache_key(
+            _lake_files(conn, base_uri, tenant_id, collection_id),
+            tenant_id=tenant_id,
+            collection_id=collection_id,
+            table_info=table_info,
+            request=request,
+            masked_fields=masked_fields,
+        )
+        with _cache_lock:
+            hit = _result_cache.get(key)
+            if hit is not None:
+                _result_cache.move_to_end(key)
+        if hit is not None:
+            return hit[0], copy.deepcopy(hit[1])
+        with _tenant_slot(tenant_id):
+            result = _run_collection_aggregate(
+                conn,
+                base_uri=base_uri,
                 tenant_id=tenant_id,
                 collection_id=collection_id,
                 table_info=table_info,
                 request=request,
                 masked_fields=masked_fields,
             )
+        if len(result[1]) <= _CACHE_MAX_ROWS:
             with _cache_lock:
-                hit = _result_cache.get(key)
-                if hit is not None:
-                    _result_cache.move_to_end(key)
-            if hit is not None:
-                return hit[0], copy.deepcopy(hit[1])
-            with _tenant_slot(tenant_id):
-                result = _run_collection_aggregate(
-                    conn,
-                    base_uri=base_uri,
-                    tenant_id=tenant_id,
-                    collection_id=collection_id,
-                    table_info=table_info,
-                    request=request,
-                    masked_fields=masked_fields,
-                )
-            if len(result[1]) <= _CACHE_MAX_ROWS:
-                with _cache_lock:
-                    _result_cache[key] = (result[0], copy.deepcopy(result[1]))
-                    while len(_result_cache) > _CACHE_MAX_ENTRIES:
-                        _result_cache.popitem(last=False)
-            return result
+                _result_cache[key] = (result[0], copy.deepcopy(result[1]))
+                while len(_result_cache) > _CACHE_MAX_ENTRIES:
+                    _result_cache.popitem(last=False)
+        return result
+
+    try:
+        with statement_timeout(conn):
+            # DATA-10 : relecture unique (liste du lac et clé de cache comprises).
+            return retry_on_vanished_file(attempt)
     except StatementTimeout as exc:
         raise UnknownAggregateField("query", str(exc)) from exc
     except (duckdb.ConversionException, duckdb.InvalidInputException) as exc:
@@ -836,10 +841,12 @@ def lake_as_of(
     glob = f"{base_uri}/tenant_id={tenant_id}/collection_id={collection_id}/dt=*/*.parquet"
     try:
         with statement_timeout(conn):  # même budget que l'agrégat lui-même
-            row = conn.execute(
-                f"SELECT max(_ts) FROM read_parquet({_sql_lit(glob)}, "
-                f"hive_partitioning=true, union_by_name=true)"
-            ).fetchone()
+            row = retry_on_vanished_file(
+                lambda: conn.execute(
+                    f"SELECT max(_ts) FROM read_parquet({_sql_lit(glob)}, "
+                    f"hive_partitioning=true, union_by_name=true)"
+                ).fetchone()
+            )
     except (duckdb.Error, StatementTimeout):
         return None
     if not row or row[0] is None:

@@ -25,6 +25,7 @@ from collections.abc import Callable
 
 import duckdb
 
+from app.analytics.duckdb_conn import retry_on_vanished_file
 from app.sql_ident import quote_ident_duckdb as _qi
 
 logger = logging.getLogger(__name__)
@@ -149,7 +150,11 @@ def write_snapshot(
         f"WHERE _ts <= {cut_seconds(cut_ms)!r} {lower}"
     )
     try:
-        n, delta_lsn = conn.execute(f"SELECT count(*), max(_lsn) FROM ({delta})").fetchone()  # type: ignore[misc]
+        # DATA-10 : un fichier disparu (compaction) coûte une relecture ; une IOException
+        # qui y survit reste « lac vide ».
+        n, delta_lsn = retry_on_vanished_file(  # type: ignore[misc]
+            lambda: conn.execute(f"SELECT count(*), max(_lsn) FROM ({delta})").fetchone()
+        )
     except duckdb.IOException:  # aucun fichier brut : lac vide
         return None
     if not n:
@@ -175,7 +180,9 @@ def write_snapshot(
     if local:
         os.makedirs(os.path.dirname(uri), exist_ok=True)
     try:
-        conn.execute(f"COPY ({reduced}) TO {_lit(target)} (FORMAT PARQUET)")
+        retry_on_vanished_file(
+            lambda: conn.execute(f"COPY ({reduced}) TO {_lit(target)} (FORMAT PARQUET)")
+        )
         if not _readable(conn, target):
             raise OSError(f"snapshot illisible après écriture: {target}")
         if local:

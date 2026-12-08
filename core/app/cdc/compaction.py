@@ -6,14 +6,18 @@ append-only en sortie, aucune déduplication ni suppression de tombstone à
 l'écriture (cf. spec §Architecture, "approche A"). La réduction à l'état
 courant reste entièrement à la charge du lecteur (app.analytics).
 
-Sûreté à l'interruption : le fichier fusionné est TOUJOURS écrit avant la
-suppression des fichiers d'entrée (compact_partition), jamais l'inverse.
-Un crash entre les deux laisse des doublons inoffensifs (le lecteur réduit
-par (pk, max(_lsn))), jamais de perte ni de suppression partielle
+Sûreté à l'interruption : le fichier fusionné est TOUJOURS écrit d'abord, puis
+ses entrées sont inscrites à la corbeille (`cdc-trash/`) et effacées au premier
+cycle après `TRASH_GRACE_SECONDS` (DATA-10 : un lecteur qui a listé la partition
+avant la fusion ne lit jamais un fichier disparu). Un crash entre les deux, ou
+la grâce elle-même, laisse des doublons inoffensifs (le lecteur réduit par
+(pk, max(_lsn), _seq)), jamais de perte ni de suppression partielle
 dangereuse — aucun verrou ni coordination avec le worker CDC nécessaire."""
 
+import json
 import logging
 import re
+import time
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -30,6 +34,13 @@ logger = logging.getLogger(__name__)
 CDC_PREFIX = "cdc/"
 DEFAULT_SIZE_THRESHOLD_BYTES = 32 * 1024 * 1024
 
+# DATA-10 : les entrées fusionnées ne sont effacées qu'après une grâce, pour qu'un lecteur
+# qui a listé la partition avant la fusion ne lise jamais un fichier disparu. Hors de `cdc/` :
+# jamais listé comme partition. ponytail: grâce fixe ; un run plus long est couvert par
+# retry_on_vanished_file (une relecture), un vrai instantané = DuckLake (post-1.0).
+TRASH_PREFIX = "cdc-trash/"
+TRASH_GRACE_SECONDS = 3600
+
 _PARTITION_RE = re.compile(r"^cdc/tenant_id=[^/]+/collection_id=[^/]+/dt=[^/]+/")
 
 
@@ -39,6 +50,7 @@ class CompactionReport:
     partitions_compacted: int
     files_removed: int
     partitions_failed: int = 0
+    files_trashed: int = 0
 
 
 def group_by_partition(objects: list[dict]) -> dict[str, list[dict]]:
@@ -83,6 +95,33 @@ def list_recent_partition_objects(client, *, bucket: str, recent_days: int) -> l
     return objects
 
 
+def _trash(client, *, bucket: str, keys: list[str]) -> None:
+    name = f"{TRASH_PREFIX}{int(time.time())}-{uuid.uuid4().hex}.json"
+    storage.upload_bytes(client, bucket=bucket, key=name, data=json.dumps({"keys": keys}).encode())
+
+
+def purge_trash(
+    client, *, bucket: str, now: float, grace_seconds: int = TRASH_GRACE_SECONDS
+) -> int:
+    """Efface les entrées des manifestes plus vieux que la grâce, puis le manifeste
+    (dans cet ordre : un crash entre les deux rejoue la purge au cycle suivant)."""
+    removed = 0
+    for obj in storage.list_objects(client, bucket=bucket, prefix=TRASH_PREFIX):
+        stamp = obj["key"][len(TRASH_PREFIX) :].split("-", 1)[0]
+        if not stamp.isdigit() or int(stamp) > now - grace_seconds:
+            continue
+        try:
+            keys = json.loads(download_object(client, bucket=bucket, key=obj["key"]))["keys"]
+            storage.delete_objects(client, bucket=bucket, keys=keys)
+            storage.delete_objects(client, bucket=bucket, keys=[obj["key"]])
+        except Exception:
+            # Un manifeste illisible ne bloque ni les autres ni la compaction du cycle.
+            logger.exception("compaction: purge du manifeste %s impossible", obj["key"])
+            continue
+        removed += len(keys)
+    return removed
+
+
 def merge_geoparquet(byte_blobs: list[bytes]) -> bytes:
     frames = [gpd.read_parquet(BytesIO(b)) for b in byte_blobs]
     merged = gpd.GeoDataFrame(pd.concat(frames, ignore_index=True), crs=frames[0].crs)
@@ -115,9 +154,9 @@ def compact_partition(
         blobs = [download_object(client, bucket=bucket, key=f["key"]) for f in to_merge]
         merged_bytes = merge_geoparquet(blobs)
         new_key = f"{partition_prefix}part-{uuid.uuid4().hex}.parquet"
-        # Écriture AVANT suppression, jamais l'inverse (cf. docstring module).
+        # Écriture AVANT mise à la corbeille, jamais l'inverse (cf. docstring module).
         storage.upload_bytes(client, bucket=bucket, key=new_key, data=merged_bytes)
-        storage.delete_objects(client, bucket=bucket, keys=[f["key"] for f in to_merge])
+        _trash(client, bucket=bucket, keys=[f["key"] for f in to_merge])
         merged_keys = {f["key"] for f in to_merge}
         files = [f for f in files if f["key"] not in merged_keys]
         files.append({"key": new_key, "size": len(merged_bytes)})
@@ -132,6 +171,7 @@ def run_compaction_cycle(
     size_threshold_bytes: int = DEFAULT_SIZE_THRESHOLD_BYTES,
     recent_days: int | None = None,
 ) -> CompactionReport:
+    files_trashed = purge_trash(client, bucket=bucket, now=time.time())
     if recent_days is None:
         objects = storage.list_objects(client, bucket=bucket, prefix=CDC_PREFIX)
     else:
@@ -167,4 +207,5 @@ def run_compaction_cycle(
         partitions_compacted=partitions_compacted,
         files_removed=files_removed,
         partitions_failed=partitions_failed,
+        files_trashed=files_trashed,
     )

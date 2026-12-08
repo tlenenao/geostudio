@@ -15,13 +15,29 @@ Les valeurs SET ci-dessous viennent de variables d'environnement serveur
 cœur fait déjà confiance à ses propres variables d'environnement (ex.
 CORE_BASE_URL dans app/main.py)."""
 
+import logging
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
 import duckdb
 
 from app.settings import get_settings
+
+_VANISHED = ("no files found", "http 404", "nosuchkey", "not found")
+logger = logging.getLogger(__name__)
+
+
+def retry_on_vanished_file[T](fn: Callable[[], T]) -> T:
+    """DATA-10 : une compaction peut effacer un fichier listé par un glob en cours de
+    lecture (après sa grâce). Une seule relecture : le glob est réévalué."""
+    try:
+        return fn()
+    except duckdb.IOException as exc:
+        if not any(m in str(exc).lower() for m in _VANISHED):
+            raise
+        logger.info("lac : fichier disparu pendant la lecture, relecture unique (%s)", exc)
+        return fn()
 
 
 def open_connection(
