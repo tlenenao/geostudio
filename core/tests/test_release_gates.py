@@ -194,3 +194,93 @@ def test_main_is_go_when_every_requested_gate_is_green(tmp_path):
     args = ["--tag", "v1.0.0", "--sha", "c" * 40, "--root", str(tmp_path)]
     assert G["main"](args, gh=fake_gh(), now=NOW, gates=green) == 0
     assert G["main"](args + ["--only", "V5,V10"], gh=fake_gh(), now=NOW, gates={}) == 1
+
+
+V1_FILES = G["V1_FILES"]
+
+
+def ctx_for(root, *, ci=None, gh=None, tag="v1.0.0"):
+    return G["Context"](root=root, tag=tag, sha="c" * 40, now=NOW, gh=gh or fake_gh(), ci=ci)
+
+
+def touch(root, *paths, text="x"):
+    for p in paths:
+        (root / p).parent.mkdir(parents=True, exist_ok=True)
+        (root / p).write_text(text, encoding="utf-8")
+
+
+GREEN_CI = G["CiRun"](
+    1,
+    "success",
+    {
+        "core-tests (1, 4)": "success",
+        "api-breaking": "success",
+        "ogc-conformance": "success",
+        "stack-smoke": "success",
+        "shell": "success",
+    },
+)
+
+
+def test_v1_needs_oracle_files_and_green_core_tests(tmp_path):
+    touch(tmp_path, *V1_FILES)
+    assert G["gate_v1"](ctx_for(tmp_path, ci=GREEN_CI)).status == "vert"
+    (tmp_path / V1_FILES[0]).unlink()
+    assert G["gate_v1"](ctx_for(tmp_path, ci=GREEN_CI)).status == "rouge"
+
+
+def _v2_tree(root, version="1.0.0", accepted="# entête\n"):
+    touch(root, "docs/adr/0030-stabilite-et-depreciation-du-contrat.md")
+    touch(root, "core/openapi.json", text=json.dumps({"info": {"version": version}}))
+    touch(root, "core/api-breaking-accepted.txt", text=accepted)
+
+
+def test_v2_green_when_contract_frozen(tmp_path):
+    _v2_tree(tmp_path)
+    assert G["gate_v2"](ctx_for(tmp_path, ci=GREEN_CI)).status == "vert"
+
+
+def test_v2_red_on_accepted_breaking_change_or_wrong_version(tmp_path):
+    _v2_tree(tmp_path, accepted="# entête\nGET /v1/items removed\n")
+    gate = G["gate_v2"](ctx_for(tmp_path, ci=GREEN_CI))
+    assert gate.status == "rouge" and any("1 rupture" in e for e in gate.evidence)
+    _v2_tree(tmp_path, version="0.6.0")
+    assert G["gate_v2"](ctx_for(tmp_path, ci=GREEN_CI)).status == "rouge"
+
+
+def test_accepted_breaking_ignores_comments_and_blank_lines(tmp_path):
+    touch(tmp_path, "core/api-breaking-accepted.txt", text="# a\n\n  \nX\n")
+    assert G["accepted_breaking"](tmp_path) == ["X"]
+    assert G["accepted_breaking"](tmp_path / "absent") == []
+
+
+def test_v3_runs_check_versions_with_the_tag(tmp_path):
+    touch(
+        tmp_path,
+        "scripts/check_versions.py",
+        text="import sys\nprint(sys.argv[1])\nsys.exit(int(sys.argv[1] != 'v1.0.0'))\n",
+    )
+    assert G["gate_v3"](ctx_for(tmp_path)).status == "vert"
+    assert G["gate_v3"](ctx_for(tmp_path, tag="v1.0.1")).status == "rouge"
+
+
+def test_v6_and_v8(tmp_path):
+    touch(tmp_path, *G["V6_FILES"])
+    assert G["gate_v6"](ctx_for(tmp_path, ci=GREEN_CI)).status == "vert"
+    assert G["gate_v8"](ctx_for(tmp_path, ci=GREEN_CI)).status == "vert"
+    no_ogc = G["CiRun"](1, "success", {"core-tests (1, 4)": "success"})
+    assert G["gate_v8"](ctx_for(tmp_path, ci=no_ogc)).status == "rouge"
+
+
+def test_v12_needs_files_support_statement_and_green_workflows(tmp_path):
+    touch(tmp_path, *G["V12_FILES"])
+    touch(tmp_path, "SECURITY.md", text="There is no support commitment and no backporting.")
+    touch(tmp_path, "SUPPORT.md", text="GeoStudio : pas d'engagement de support.")
+    gh = fake_gh(runs={"docs.yml": [run_at(3)], "contributor-cold-start.yml": [run_at(3)]})
+    assert G["gate_v12"](ctx_for(tmp_path, gh=gh)).status == "vert"
+    touch(tmp_path, "SECURITY.md", text="Best effort support.")
+    assert G["gate_v12"](ctx_for(tmp_path, gh=gh)).status == "rouge"
+
+
+def test_registry_contains_static_gates():
+    assert {"V1", "V2", "V3", "V6", "V8", "V12"} <= set(G["GATES"])

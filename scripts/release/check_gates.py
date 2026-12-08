@@ -16,6 +16,7 @@ Bibliothèque standard seule (exécuté par le python3 du runner, comme scripts/
 import argparse
 import datetime as dt
 import json
+import re
 import subprocess
 import sys
 from collections.abc import Callable
@@ -208,8 +209,142 @@ def files_gate(gate_id: str, root: Path, paths: list[str]) -> Gate:
     return Gate(gate_id, VERT, [f"{len(paths)} fichier(s) de preuve présent(s)"])
 
 
+V1_FILES = [
+    "core/tests/test_oracle_aggregates.py",
+    "core/tests/test_oracle_time_buckets.py",
+    "core/tests/test_oracle_geodesy.py",
+    "core/tests/test_oracle_reprojection.py",
+    "core/tests/test_oracle_tiles_postgis.py",
+    "core/tests/test_oracle_filters.py",
+    "core/tests/test_pipeline_determinism.py",
+    "core/tests/test_pipeline_units.py",
+    "core/scripts/feature_health/oracle.py",
+]
+V2_ADR = "docs/adr/0030-stabilite-et-depreciation-du-contrat.md"
+ACCEPTED_BREAKING = "core/api-breaking-accepted.txt"
+V6_FILES = [
+    "core/scripts/db_roles.py",
+    "core/tests/test_db_roles_runtime.py",
+    "core/tests/test_account_disable.py",
+]
+V12_FILES = [
+    "README.en.md",
+    "docs/guides/demarrage.en.md",
+    "docs/guides/deploiement.en.md",
+    "GOVERNANCE.md",
+    "SUPPORT.md",
+    "Makefile",
+    ".devcontainer/devcontainer.json",
+    "mkdocs.yml",
+    "docs/reference/variables-environnement.md",
+    "docs/reference/operations-pipeline.md",
+    "docs/reference/cel.md",
+    "docs/guides/mcp-outils.md",
+]
+
+
+def accepted_breaking(root: Path) -> list[str]:
+    path = root / ACCEPTED_BREAKING
+    if not path.exists():
+        return []
+    return [
+        line.strip()
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+
+
+def gate_v1(ctx: Context) -> Gate:
+    return combine(
+        "V1", [files_gate("V1", ctx.root, V1_FILES), ci_gate("V1", ctx.ci, ["core-tests"])]
+    )
+
+
+def gate_v2(ctx: Context) -> Gate:
+    parts = [
+        files_gate("V2", ctx.root, [V2_ADR, ACCEPTED_BREAKING, "core/openapi.json"]),
+        ci_gate("V2", ctx.ci, ["api-breaking"]),
+    ]
+    openapi = ctx.root / "core/openapi.json"
+    if openapi.exists():
+        version = json.loads(openapi.read_text(encoding="utf-8"))["info"]["version"]
+        want = ctx.tag.removeprefix("v")
+        parts.append(
+            Gate(
+                "V2",
+                VERT if version == want else ROUGE,
+                [f"openapi info.version = {version} (attendu {want})"],
+            )
+        )
+    accepted = accepted_breaking(ctx.root)
+    parts.append(
+        Gate(
+            "V2",
+            ROUGE if accepted else VERT,
+            [f"{len(accepted)} rupture(s) acceptée(s) depuis le dernier tag ({ACCEPTED_BREAKING})"],
+        )
+    )
+    return combine("V2", parts)
+
+
+def gate_v3(ctx: Context) -> Gate:
+    proc = subprocess.run(
+        [sys.executable, str(ctx.root / "scripts/check_versions.py"), ctx.tag],
+        capture_output=True,
+        text=True,
+    )
+    lines = (proc.stdout + proc.stderr).strip().splitlines()
+    return Gate(
+        "V3", VERT if proc.returncode == 0 else ROUGE, lines[-5:] or ["check_versions.py muet"]
+    )
+
+
+def gate_v6(ctx: Context) -> Gate:
+    return combine(
+        "V6", [files_gate("V6", ctx.root, V6_FILES), ci_gate("V6", ctx.ci, ["core-tests"])]
+    )
+
+
+def gate_v8(ctx: Context) -> Gate:
+    return ci_gate("V8", ctx.ci, ["ogc-conformance"])
+
+
+def _contains(root: Path, path: str, pattern: str) -> Gate:
+    file = root / path
+    found = file.exists() and re.search(pattern, file.read_text(encoding="utf-8"), re.I) is not None
+    return Gate(
+        "V12",
+        VERT if found else ROUGE,
+        [f"{path} : « {pattern} » {'présent' if found else 'absent'}"],
+    )
+
+
+def gate_v12(ctx: Context) -> Gate:
+    def latest(workflow: str) -> Gate:
+        runs = workflow_runs(ctx.gh, workflow, branch=None)
+        return latest_gate("V12", workflow, runs, max_age_days=None, now=ctx.now)
+
+    return combine(
+        "V12",
+        [
+            files_gate("V12", ctx.root, V12_FILES),
+            _contains(ctx.root, "SECURITY.md", r"no support commitment"),
+            _contains(ctx.root, "SUPPORT.md", r"pas d.engagement de support"),
+            latest("docs.yml"),
+            latest("contributor-cold-start.yml"),
+        ],
+    )
+
+
 # Rempli par les tâches 2, 3, 5 et 7 du plan v1.0 « Sortie ».
-GATES: dict[str, Callable[[Context], Gate]] = {}
+GATES: dict[str, Callable[[Context], Gate]] = {
+    "V1": gate_v1,
+    "V2": gate_v2,
+    "V3": gate_v3,
+    "V6": gate_v6,
+    "V8": gate_v8,
+    "V12": gate_v12,
+}
 
 
 def run_gates(
