@@ -15,11 +15,21 @@ const FRAME_URL = `${import.meta.env.BASE_URL}${SANDBOX_FRAME_PATH}`;
 export const MOUNT_TIMEOUT_MS = 15_000;
 
 /** État servi à la sandbox : JSON pur (aucune fonction, aucun jeton ne traverse le canal). */
+/** Débit maximal de `setVariable` par instance (au-delà : ignoré). */
+export const SET_VARIABLE_MAX_PER_SECOND = 10;
+
+/** Seuls ces champs de l'état de source atteignent la frame : ni URL du cœur, ni `resolvedSource`. */
+function frameData(d: WidgetContext["data"]) {
+  if (!d) return undefined;
+  const { loading, error, records, total, stale } = d;
+  return { loading, error, records, total, stale };
+}
+
 export function toFrameState(props: Record<string, unknown>, ctx: WidgetContext): FrameState {
   return JSON.parse(
     JSON.stringify({
       props,
-      data: ctx.data,
+      data: frameData(ctx.data),
       user: ctx.user,
       variables: ctx.variables ?? {},
       theme: ctx.theme,
@@ -70,6 +80,9 @@ export function makeSandboxHost(manifest: ExtensionManifest) {
     const live = useRef({ props, ctx, sourceIds, variableDefs });
     live.current = { props, ctx, sourceIds, variableDefs };
     const initedRef = useRef(false);
+    // Dernier état sérialisé envoyé : un module qui renvoie sa variable à chaque `state` ne boucle pas.
+    const lastState = useRef("");
+    const writes = useRef<number[]>([]);
     const mountTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
     const [failed, setFailed] = useState(false);
 
@@ -90,10 +103,11 @@ export function makeSandboxHost(manifest: ExtensionManifest) {
             initedRef.current = true;
             clearTimeout(mountTimer.current);
             mountTimer.current = setTimeout(() => setFailed(true), MOUNT_TIMEOUT_MS);
-            win.postMessage(
-              { gs: 1, type: "init", manifest: shape, state: toFrameState(live.current.props, c) },
-              "*",
-            );
+            {
+              const state = toFrameState(live.current.props, c);
+              lastState.current = JSON.stringify(state);
+              win.postMessage({ gs: 1, type: "init", manifest: shape, state }, "*");
+            }
             return;
           case "mounted":
             clearTimeout(mountTimer.current);
@@ -112,6 +126,15 @@ export function makeSandboxHost(manifest: ExtensionManifest) {
             const declared = c.variables !== undefined && msg.name in c.variables;
             const def = defs.find((d) => d.name === msg.name);
             if (!declared || !fitsType(def, msg.value)) return reject(`setVariable "${msg.name}"`);
+            // Valeur déjà en place : rien à propager (coupe la boucle état → variable → état).
+            if (JSON.stringify(c.variables?.[msg.name] ?? null) === JSON.stringify(msg.value))
+              return;
+            const now = Date.now();
+            writes.current = writes.current.filter((at) => now - at < 1000);
+            if (writes.current.length >= SET_VARIABLE_MAX_PER_SECOND) {
+              return reject(`setVariable "${msg.name}" (rate limit)`);
+            }
+            writes.current.push(now);
             c.setVariable?.(msg.name, msg.value);
             return;
           }
@@ -128,6 +151,8 @@ export function makeSandboxHost(manifest: ExtensionManifest) {
         }
       }
       window.addEventListener("message", onMessage);
+      // Garde armée dès le montage : une iframe dont le pont ne dit jamais « hello » ne reste pas blanche.
+      mountTimer.current = setTimeout(() => setFailed(true), MOUNT_TIMEOUT_MS);
       return () => {
         window.removeEventListener("message", onMessage);
         clearTimeout(mountTimer.current);
@@ -137,7 +162,11 @@ export function makeSandboxHost(manifest: ExtensionManifest) {
     useEffect(() => {
       const win = frameRef.current?.contentWindow;
       if (initedRef.current && win) {
-        win.postMessage({ gs: 1, type: "state", state: toFrameState(props, ctx) }, "*");
+        const state = toFrameState(props, ctx);
+        const serialized = JSON.stringify(state);
+        if (serialized === lastState.current) return;
+        lastState.current = serialized;
+        win.postMessage({ gs: 1, type: "state", state }, "*");
       }
     });
 

@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 import { act, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { expect, test, vi } from "vitest";
 import type { ExtensionManifest, Variable } from "../../api/types";
 import type { WidgetContext } from "../registry";
-import { makeSandboxHost, MOUNT_TIMEOUT_MS, toFrameState } from "./SandboxHost";
+import {
+  makeSandboxHost,
+  MOUNT_TIMEOUT_MS,
+  SET_VARIABLE_MAX_PER_SECOND,
+  toFrameState,
+} from "./SandboxHost";
 
 // Sources déclarées par l'app (clés de l'état des sources) et définitions de variables typées.
 vi.mock("../DataContext", () => ({ useDataStates: () => ({ ds: {} }) }));
@@ -161,6 +167,115 @@ test("sans « mounted » dans le délai de garde, le repli s'affiche ; « mounte
   } finally {
     vi.useRealTimers();
   }
+});
+
+test("un état inchangé n'est pas renvoyé à la frame", () => {
+  const { win, fromFrame, view, ctx, Host } = setup();
+  const post = vi.spyOn(win, "postMessage");
+  fromFrame({ gs: 1, type: "hello" });
+  view.rerender(<Host props={{ initial: 3 }} ctx={{ ...ctx }} />);
+  view.rerender(<Host props={{ initial: 3 }} ctx={{ ...ctx }} />);
+  expect(post).toHaveBeenCalledTimes(1);
+});
+
+test("setVariable à valeur égale est ignoré, et le débit est plafonné", () => {
+  const setVariable = vi.fn();
+  const { fromFrame } = setup({ setVariable });
+  fromFrame({ gs: 1, type: "setVariable", name: "n", value: 1 }); // déjà 1
+  expect(setVariable).not.toHaveBeenCalled();
+  for (let i = 2; i < 40; i++) fromFrame({ gs: 1, type: "setVariable", name: "n", value: i });
+  expect(setVariable).toHaveBeenCalledTimes(SET_VARIABLE_MAX_PER_SECOND);
+});
+
+test("un module qui renvoie sa variable à chaque state ne provoque pas de boucle", () => {
+  const writes: unknown[] = [];
+  const Host = makeSandboxHost(MANIFEST);
+  function Parent() {
+    const [n, setN] = useState(1);
+    const ctx: WidgetContext = {
+      mode: "runtime",
+      variables: { n, free: null },
+      setVariable: (_name: string, v: unknown) => {
+        writes.push(v);
+        setN(v as number);
+      },
+    };
+    return <Host props={{}} ctx={ctx} />;
+  }
+  render(<Parent />);
+  const win = (screen.getByTitle("Jauge") as HTMLIFrameElement).contentWindow!;
+  const post = vi.spyOn(win, "postMessage");
+  const fromFrame = (data: unknown) =>
+    window.dispatchEvent(new MessageEvent("message", { data, source: win }));
+  fromFrame({ gs: 1, type: "hello" });
+  // Le module renvoie la variable qu'il vient de recevoir, à chaque message reçu.
+  for (let i = 0; i < 50; i++) {
+    void act(() => fromFrame({ gs: 1, type: "setVariable", name: "n", value: 7 }));
+  }
+  expect(writes).toEqual([7]);
+  expect(post.mock.calls.length).toBeLessThanOrEqual(2); // init + un state
+});
+
+test("la garde de montage est armée dès le montage de l'iframe, sans hello", () => {
+  vi.useFakeTimers();
+  try {
+    setup();
+    void act(() => vi.advanceTimersByTime(MOUNT_TIMEOUT_MS + 1));
+    expect(screen.getByText("Extension indisponible")).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("deux instances : chacune ignore les messages de l'autre iframe", () => {
+  const a = vi.fn();
+  const b = vi.fn();
+  const Host = makeSandboxHost(MANIFEST);
+  render(
+    <>
+      <Host props={{}} ctx={{ mode: "runtime", variables: { n: 1 }, setVariable: a }} />
+      <Host props={{}} ctx={{ mode: "runtime", variables: { n: 1 }, setVariable: b }} />
+    </>,
+  );
+  const [fa, fb] = screen.getAllByTitle("Jauge") as HTMLIFrameElement[];
+  window.dispatchEvent(
+    new MessageEvent("message", {
+      data: { gs: 1, type: "setVariable", name: "n", value: 5 },
+      source: fa.contentWindow,
+    }),
+  );
+  expect(a).toHaveBeenCalledOnce();
+  expect(b).not.toHaveBeenCalled();
+  expect(fb).toBeDefined();
+});
+
+test("l'écouteur est retiré au démontage", () => {
+  const setVariable = vi.fn();
+  const { win, view, fromFrame } = setup({ setVariable });
+  view.unmount();
+  fromFrame({ gs: 1, type: "setVariable", name: "n", value: 5 }, win);
+  expect(setVariable).not.toHaveBeenCalled();
+});
+
+test("aucune URL du cœur ni resolvedSource ne part vers la frame", () => {
+  const state = toFrameState(
+    {},
+    {
+      mode: "runtime",
+      data: {
+        loading: false,
+        error: false,
+        records: [{ a: 1 }],
+        total: 1,
+        url: "https://core.test/v1/collections/x/items",
+        resolvedSource: { id: "s", type: "features" },
+        pkColumn: "id",
+        collectionId: "c",
+      } as never,
+    },
+  );
+  expect(state.data).toEqual({ loading: false, error: false, records: [{ a: 1 }], total: 1 });
+  expect(JSON.stringify(state)).not.toMatch(/core\.test|resolvedSource/);
 });
 
 test("l'état envoyé est du JSON pur", () => {
