@@ -69,21 +69,19 @@ def test_every_openapi_operation_is_resolved_by_the_index():
     assert unresolved == []
 
 
-def test_flagged_routes_are_indexed_although_absent_from_openapi():
-    """`scripts/export_openapi.py` appelle `create_app` flags éteints : les 7
-    routeurs conditionnels de `main.py` ne figurent pas dans `openapi.json`.
-    Un inventaire qui n'aurait dérivé ses surfaces que d'`openapi.json`
-    ignorerait 26 routes réelles — dont tout le domaine Automatisation."""
+def test_flagged_routes_are_indexed_and_present_in_openapi():
+    """`scripts/export_openapi.py` appelle `create_app` avec tous les drapeaux
+    allumés (tâche 1 du couloir contrats gelés) : les routeurs conditionnels de
+    `main.py` figurent dans `openapi.json` ET dans l'index. Une route flaggée
+    absente de l'un ou de l'autre trahit un résolveur ou un export cassé."""
     facts = index_rest_routes(REPO)
     indexed = {(fact.method, fact.path) for fact in facts}
-    flagged = sorted(indexed - _openapi_operations())
-    # REV-291 b : plus de décompte épinglé — toute route que l'index rattache
-    # à un drapeau de capacité est absente d'openapi.json (les HEAD s'y
-    # ajoutent : OpenAPI ne les publie pas).
     behind_flag = {(f.method, f.path) for f in facts if f.flag}
     assert behind_flag
-    assert behind_flag <= set(flagged)
-    assert ("GET", "/v1/pipelines/{item_id}/runs") in flagged
+    # (les HEAD ne sont pas publiés par OpenAPI)
+    assert {op for op in behind_flag if op[0] != "HEAD"} <= _openapi_operations()
+    assert behind_flag <= indexed
+    assert ("GET", "/v1/pipelines/{item_id}/runs") in _openapi_operations()
 
 
 def test_router_prefix_is_composed_with_the_v1_prefix():
