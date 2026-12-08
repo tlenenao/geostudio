@@ -18,6 +18,7 @@ importe ces chemins lui-même, paresseusement, via `App.perform_import_paths()`
 au démarrage du worker (et de `configure_task`) — voir
 `tests/test_jobs.py::test_import_paths_registers_all_domain_tasks`."""
 
+import atexit
 import contextlib
 from collections.abc import Iterator
 
@@ -104,26 +105,34 @@ app = procrastinate.App(
 )
 
 
+_SYNC_POOL: psycopg_pool.ConnectionPool | None = None
+
+
+def _sync_pool() -> psycopg_pool.ConnectionPool:
+    """Pool SYNC des `task.defer(...)` des routes (threadpool FastAPI), un par process.
+    Ouvert SANS attendre (`wait=False`) : une base momentanément injoignable au démarrage
+    ne bloque ni ne fait tomber l'API, les `defer` échouent seulement le temps de
+    l'indisponibilité. Fermé à la sortie du process (le connecteur ne ferme jamais un
+    pool qu'on lui a fourni)."""
+    global _SYNC_POOL
+    if _SYNC_POOL is None:
+        _SYNC_POOL = psycopg_pool.ConnectionPool(
+            conninfo=_conninfo(),
+            kwargs=dict(CONNECTION_KWARGS),
+            configure=_utc_sync,
+            open=False,
+            check=psycopg_pool.ConnectionPool.check_connection,
+        )
+        _SYNC_POOL.open(wait=False)
+        atexit.register(_SYNC_POOL.close)
+    return _SYNC_POOL
+
+
 @contextlib.contextmanager
 def open_sync_defer() -> Iterator[None]:
-    """Ouvre le connecteur SYNC de `app` pour les `task.defer(...)` des routes
-    FastAPI (threadpool) — sans cela `AppNotOpen` (RC-1). Pool ouvert SANS
-    attendre (`wait=False`, contrairement à `SyncPsycopgConnector.open()` qui
-    bloque 30 s puis lève) : une base momentanément injoignable au démarrage
-    ne bloque ni ne fait tomber l'API, les `defer` échouent seulement le temps
-    de l'indisponibilité. Le worker, lui, ouvre l'App via le CLI procrastinate.
-    # ponytail: pose le pool sur `_pool`/`_pool_args` (privés procrastinate) —
-    # `open(pool=...)` marquerait le pool « externe » et `close()` ne le
-    # libérerait plus ; à revoir à chaque montée de version de procrastinate."""
-    connector = app.connector.get_sync_connector()
-    pool = psycopg_pool.ConnectionPool(
-        **{**connector._pool_args, "configure": _utc_sync},  # type: ignore[attr-defined]
-        open=False,
-        check=psycopg_pool.ConnectionPool.check_connection,
-    )
-    pool.open()
-    connector._pool = pool  # type: ignore[attr-defined]
-    try:
-        yield
-    finally:
-        connector.close()  # type: ignore[attr-defined]
+    """Ouvre le connecteur SYNC de `app` pour les `task.defer(...)` des routes (RC-1,
+    sans quoi `AppNotOpen`). API publique seulement (CORE-13) : `App.open(pool)` marque
+    le pool comme externe ; un second appel (create_app() rappelé par la suite de tests)
+    est sans effet. Le worker, lui, ouvre l'App via `scripts.run_worker`."""
+    app.open(_sync_pool())
+    yield
