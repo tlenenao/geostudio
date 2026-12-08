@@ -15,6 +15,18 @@ import { ExplorerProvider } from "../ExplorerContext";
 import { expectTokenizedClasses } from "../../ui/kit/testUtils";
 import { t } from "../../i18n";
 
+// Radix (kit : Checkbox, Slider des éditeurs de carte) appelle ResizeObserver, absent de jsdom.
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
+
 vi.mock("../../auth/useAuth", () => ({ useAuth: () => ({ username: "tester" }) }));
 
 const flyToSpy = vi.fn();
@@ -345,12 +357,14 @@ test("Component transmet props.terrain à MapView (GAP-52/terrain)", async () =>
   expect(lastMapConfig().terrain).toEqual(terrain);
 });
 
-test("PropsPanel expose les contrôles de caméra (GAP-52/camera)", () => {
+test("PropsPanel expose les contrôles de caméra (GAP-52/camera)", async () => {
   const onChange = vi.fn();
   renderPropsPanel({ props: { dataSourceId: "", zoom: 5 }, onChange });
   const pitchSlider = screen.getByRole("slider", { name: /Inclinaison/ });
-  fireEvent.change(pitchSlider, { target: { value: "30" } });
-  expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ cameraPitch: 30 }));
+  // Slider Radix : pilotage clavier (PageUp = +10 pas depuis 0).
+  pitchSlider.focus();
+  await userEvent.keyboard("{PageUp}");
+  expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ cameraPitch: 10 }));
 });
 
 test("Component transmet la caméra à la vue (GAP-52/camera)", async () => {
