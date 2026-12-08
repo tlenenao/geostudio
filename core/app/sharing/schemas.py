@@ -11,13 +11,15 @@ _MAX_SHARE_LINK_TTL_DAYS = 30
 
 # SEC-17 : origine exacte (ni chemin, ni joker, ni directive CSP) — recopiée telle quelle dans
 # `frame-ancestors`, d'où l'alphabet fermé.
-_ORIGIN = re.compile(r"^(https?)://([a-z0-9.-]+)(?::(\d{1,5}))?$")
+# Hôte : étiquettes ASCII non vides, sans tiret en tête (suivi revue t15) ; port en chiffres ASCII.
+_LABEL = r"[a-z0-9][a-z0-9-]*"
+_ORIGIN = re.compile(rf"(https?)://({_LABEL}(?:\.{_LABEL})*)(?::([0-9]{{1,5}}))?")
 _DEFAULT_PORTS = {"https": 443, "http": 80}
 MAX_ALLOWED_ORIGINS = 10
 
 
 def _normalize_origin(raw: str) -> str:
-    m = _ORIGIN.match(raw.strip().lower().rstrip("/"))
+    m = _ORIGIN.fullmatch(raw.strip().lower().rstrip("/"))
     if m is None:
         raise ValueError(f"invalid origin: {raw!r}")
     scheme, host, port = m.group(1), m.group(2), m.group(3)

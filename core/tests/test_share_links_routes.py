@@ -261,6 +261,13 @@ def test_frame_policy_when_the_creator_lost_sharing_rights_forbids_framing(clien
         "ftp://a.fr",
         "https://a.fr; frame-ancestors *",
         "https://a.fr:99999",
+        # suivi revue t15 : labels vides, tiret en tête, chiffres non ASCII
+        "https://..",
+        "https://-",
+        "https://-a.fr",
+        "https://a..fr",
+        "https://.a.fr",
+        "https://a.fr:\u0668\u0660",
     ],
 )
 def test_malformed_origin_is_refused(client, bad):
