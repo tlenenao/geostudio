@@ -8695,3 +8695,30 @@ shell nouvelle. Variables nouvelles : `PG_APP_PASSWORD`, `PG_MIGRATOR_PASSWORD`,
   session ouverte pendant la synchro, DML du runtime sur `alembic_version`, CDC sur toutes les tables
   de plateforme, secret de synchro regénéré, mineurs groupés). Ligne `### Livré` de `CLAUDE.md` et
   bilan de fonctionnalités laissés au contrôleur.
+
+## Couloir STD — v0.6-I « standards et tuiles » (feuille de route v1.0, 2026-12-08)
+
+17 tâches (plan `docs/superpowers/plans/2026-12-06-v06-i-standards-tuiles.md`), branche `v1/std`, migrations
+0280-0281 (à chaîner après 0250/0251 d'UX à la fusion). Revue par tâche systématique ; revue finale = tâche 17.
+
+- **Conformité (GEO-01/24, ADR 0032)** : stac-api-validator déjà en CI (le rapport GEO se trompait, piège n°12),
+  item-search rendu bloquant ; assets STAC et collection `geostudio-rasters` (GEO-10) ; XSD ISO 19139 vendorisés ;
+  job `ogc-conformance` (ETS TeamEngine Features/Tiles, WMS informatif, SHACL DCAT-AP). Premier passage Features
+  rouge (OpenAPI 3.1 face à l'ETS 3.0) : décision de Tanguy de servir un OpenAPI 3.0.3 dérivé pour Features
+  (`GET /v1/api`) ; rejeu local final Features 403 passés / 10 sautés / 0 échec, Tiles 15 / 1 / 0, WMS 127 / 12
+  (informatif). Défauts réels du cœur trouvés par les ETS et corrigés (`Content-Crs`, liens `self`/`collection`,
+  `extent`/`crs` de `/collections`, 422 -> 400, operationId des tuiles, lien `tilesets-vector`). Le vérificateur
+  de verdict a lui-même été corrigé en revue (SKIP ignorés, allowlist gitleaks).
+- **Cache de tuiles (GEO-06/07)** : journal append-only de versions d'écriture alimenté par trigger (migration 0280,
+  rôles séparés : la première version, `CREATE OR REPLACE FUNCTION` à chaque DDL, échouait en production sous
+  rôles séparés — Critical de revue T9, corrigée par un fixer dédié), cache par process dont la clé inclut rôle,
+  limites géographiques et version, `X-Tile-Cache`. Mesure rejouable `measure_tiles.py` : passage local 10^5
+  indicatif seulement (31 ms / 40,7 req/s), **porte P4 non attestée**.
+- **Index déclaratifs (GEO-08)** : `/v1/collections/{id}/indexes`, `CREATE INDEX CONCURRENTLY` en job
+  `maintenance` (prise `pending` atomique, balayage), onglet Index.
+- **t03-009 (REV-412)** : le diagnostic « plafond 5000 » était faux ; le cœur agrégeait déjà, le défaut était un
+  rayon linéaire saturé à 22 px côté shell et une spec qui comptait des objets ; rayon logarithmique + somme des
+  `point_count`. Entrée de quarantaine **conservée** (revue T16) : jamais rejoué sur stack réelle.
+- **Réserves** : workflows `ogc-conformance` et `tiles-bench` jamais joués sur runner ; check requis
+  `ogc-conformance` à poser sur `main` (propriétaire) ; t03-009 non rejoué ; ligne `### Livré` de `CLAUDE.md`, bilan de
+  fonctionnalités et seuil laissés au contrôleur (fusion). Reliquats : REV-491 à REV-495 (à vérifier à la fusion).

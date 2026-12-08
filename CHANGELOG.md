@@ -36,6 +36,19 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
   of the API (Features Part 1/2/4, queryables, Tiles) converted to OpenAPI 3.0.3; the landing page
   `service-desc` link now points to it (`application/vnd.oai.openapi+json;version=3.0`) and
   `/v1/conformance` announces `ogcapi-features-1/1.0/conf/oas30`. `/openapi.json` stays OpenAPI 3.1.
+- **STAC assets and raster collection** (GEO-10): vector items carry a `data` asset, hosted rasters appear in
+  the `geostudio-rasters` collection with `cog` assets; `GET /v1/raster/{item_id}/cog` serves a signed COG
+  link after `can()` and geographic limits. A vector collection named `geostudio-rasters` is masked in STAC
+  while rasters are enabled.
+- **Server-side vector tile cache** (GEO-06, AUD-056/099): `CORE_TILE_CACHE_BYTES` (default 64 MiB, 0 = off),
+  response header `X-Tile-Cache` (`hit`/`miss`/...), key = role + geographic limits + collection write
+  version (append-only journal fed by a trigger, migration 0280); the cache is per process.
+- **Declarative attribute indexes** (GEO-08, AUD-099): `GET/POST/DELETE /v1/collections/{id}/indexes`
+  (`CREATE INDEX CONCURRENTLY` by a `maintenance` job, migrations 0280-0281), "Indexes" tab in the collection
+  editor.
+- **CI `ogc-conformance` job** (GEO-01): official OGC TeamEngine suites (Features 1.0, Tiles 1.0; WMS 1.3
+  informative), ISO 19139 XSD, DCAT-AP SHACL against the live core; **`Tiles bench` workflow** (weekly,
+  P4 gate, GEO-07) with a replayable cold/cached/throughput measurement (`docs/revue/mesures-tuiles-v06.md`; the P4 gate was never attested).
 
 ### Changed
 
@@ -54,6 +67,9 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 
 ### Breaking changes
 
+- **`/v1/conformance` no longer announces** `cql2/advanced-comparison-operators` nor
+  `cql2/temporal-functions` (no official test, GEO-01). STAC: an invalid `limit` is now a 400 (was 422) and
+  `datetime` requires an RFC 3339 instant with a time zone (bare dates are refused).
 - **Extensions require `integrity`** (SEC-09, partial): the SRI hash is mandatory at registration and can no longer be
   removed by `PATCH`; an extension registered without SRI before v0.4 keeps loading but cannot be re-enabled until
   an `integrity` is set (422 `extension_integrity_required`). The digest length must match its algorithm

@@ -72,3 +72,14 @@ operationId OGC posés sur les routes de tuiles ; le SKIP restant porte sur la c
 
 `teamengine_verdict.py` : rouge sur tout FAIL non excepté, toute méthode de configuration sautée,
 zéro PASS, ou plus de SKIP que de PASS (cas « 3 PASS + 40 SKIP » du premier passage).
+
+## Réserves connues (clôture du couloir v0.6-I, 2026-12-08)
+
+- Les chiffres ci-dessus viennent de rejeux **locaux** (images ETS lancées par `docker run`) ; le job
+  `ogc-conformance` n'a **jamais été joué sur un runner** (REV-492). Un job rouge n'est jamais fusionné : le
+  premier passage CI décide, par défaut, du retrait de classe ou d'une exception documentée.
+- Action propriétaire : exiger le contexte `ogc-conformance` dans la protection de branche de `main`.
+- Les 12 échecs WMS 1.3 (informatif) ne sont pas analysés.
+- Le cache de tuiles (GEO-06) a une porte P4 **non attestée** (mesure indicative 10^5, `Tiles bench` jamais joué).
+- Aucune ETS publiée pour Records : preuve pytest ; WFS 2.0, cql2-json, STAC 1.1, TMS supplémentaires et PMTiles
+  restent des frontières gelées.
