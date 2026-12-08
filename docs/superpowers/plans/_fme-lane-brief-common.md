@@ -1,6 +1,6 @@
 # Brief commun des voies FME (à lire en premier)
 
-Tu es l'implémenteur d'UNE voie du plan `docs/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md`
+Tu es l'implémenteur d'UNE voie du plan `docs/archive/v0/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md`
 (lis §0 garde-fous mémoire, §2 définition de « fait » ; les décisions actées en tête priment).
 Lis aussi `CLAUDE.md` (pièges) et `docs/superpowers/plans/_fme-lane-template.md` (comment ajouter une op via ton module de voie :
 tu n'édites JAMAIS contracts.py / schemas.py / registries.py ni les tests existants à listes figées).

@@ -2,7 +2,7 @@
 """Métadonnées ouvertes sur Collection (licence, producteur, contact,
 fréquence, généalogie, langue, version, emprise temporelle) et sur Item
 (licence, langue) — chantier 4.9,
-docs/superpowers/specs/2026-09-04-sp41-metadonnees-licence-design.md
+docs/archive/v0/superpowers/specs/2026-09-04-sp41-metadonnees-licence-design.md
 
 Revision ID: 0033
 Revises: 0032

@@ -1,6 +1,6 @@
 # Audit de péremption de la matrice FME — 2026-10-15
 
-> Tâche 0.1 du plan `docs/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md`.
+> Tâche 0.1 du plan `docs/archive/v0/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md`.
 > Périmètre : les 120 lignes `planned_*`/`unknown` de `docs/revue/matrice-couverture-fme.jsonl`,
 > confrontées au registre réel (`core/app/pipelines/ops/contracts.py::OPERATIONS`, 71 ops
 > brutes / 67 exposées en CI) et aux capacités hors pipeline (import `core/app/ingestion`,

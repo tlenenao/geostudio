@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Contrat unique par op de pipeline (schéma/moteur/licence/modèle
 d'exécution/compilateur/règle de SRID de sortie) — design
-docs/superpowers/specs/2026-09-16-operation-contract-design.md.
+docs/archive/v0/superpowers/specs/2026-09-16-operation-contract-design.md.
 
 Remplace, pour les 19 op de pipeline déjà livrées, les 5 structures
 parallèles indexées par nom d'op qui existaient jusqu'ici
@@ -673,7 +673,8 @@ _BASE_OPERATIONS: dict[str, OperationContract] = {
     ),
 }
 
-# Couture anti-conflit (plan docs/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md
+# Couture anti-conflit (plan
+# docs/archive/v0/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md
 # §1.2) : chaque voie déclare ses ops dans son propre module (`CONTRACTS`, + `READERS`/
 # `WRITERS` agrégés par app.pipelines.registries) ; ce tuple est la seule ligne partagée.
 # Un module de voie n'importe JAMAIS ce module (ni runtime/registries) au niveau module :

@@ -1,6 +1,6 @@
 # V7 — relecture avant montée de version des images tierces (2026-12-05)
 
-Voie V7 du plan `docs/superpowers/plans/2026-10-31-cloture-dettes-backlog.md`. Règle du plan : un
+Voie V7 du plan `docs/archive/v0/superpowers/plans/2026-10-31-cloture-dettes-backlog.md`. Règle du plan : un
 rapport de relecture **avant** tout changement, puis un rejeu sur stack réelle pour chaque image.
 Toutes les affirmations ci-dessous ont été vérifiées contre l'image réelle (piège n°3), jamais
 contre la documentation amont.

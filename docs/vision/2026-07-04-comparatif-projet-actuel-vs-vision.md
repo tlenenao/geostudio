@@ -589,7 +589,7 @@ réels, Q10 — temps réel, Q11 — offline restent ouvertes) :
    injecté (`BuilderDataClient`) à la place d'un appel direct à `ItemClient`, pour
    être consommé par un second projet du même auteur (`finance`, dépôt tiers, via
    dépendance `file:`). Voir
-   `docs/superpowers/specs/2026-09-07-app-builder-package-extraction-design.md`.
+   `docs/archive/v0/superpowers/specs/2026-09-07-app-builder-package-extraction-design.md`.
 6. **Nom : GeoStudio** — consolidation documentaire à faire (README réécrit autour du
    produit, couches 1–2 archivées, OGE/GeoCore retirés ou renommés).
 7. **Amendement 2026-09-15 (Q2 répondue) : positionnement ETL/import face au

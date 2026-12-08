@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Module de voie B — bases de données & formats tabulaires.
-Plan : docs/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md.
+Plan : docs/archive/v0/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md.
 
 - `writer.connector.postgres.update` / `.delete` (FME DatabaseUpdater/DatabaseDeleter) :
   écriture ligne à ligne vers un Postgres externe, via un secret `postgres_dsn` du coffre.

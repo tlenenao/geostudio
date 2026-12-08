@@ -134,7 +134,7 @@ dev = [
     # `pip-audit --strict` (qui s'audite donc lui-même) refusait de passer.
     # Jamais embarqué dans une image : outil de dev/CI uniquement.
     "pip>=26.2",
-    "pyinstaller>=6.11",  # Spike desktop-etl (docs/superpowers/specs/2026-09-17-desktop-etl-standalone-design.md
+    "pyinstaller>=6.11",  # Spike desktop-etl (docs/archive/v0/superpowers/specs/2026-09-17-desktop-etl-standalone-design.md
     # §9) : outil de dev/build uniquement, jamais embarqué dans une image
     # core (même statut que ruff/mypy ci-dessus).
     "mutmut>=3.10.0",
@@ -460,7 +460,7 @@ ignore_imports = [
     # get_s3_client, lui, N'EST PAS importé d'app.ingestion.routes : il est
     # redéfini localement dans app.attachments.routes (Tâche 3) précisément
     # pour éviter une deuxième exemption sur ce module — cf.
-    # docs/superpowers/specs/2026-09-04-sp40-pieces-jointes-design.md §3.1.
+    # docs/archive/v0/superpowers/specs/2026-09-04-sp40-pieces-jointes-design.md §3.1.
     "app.attachments.routes -> app.ingestion.storage",
     # SP-42/F-securite-tenant-rls-03 : unregister_collection
     # (app.collections.routes, EN DESSOUS d'app.attachments dans ce contrat)

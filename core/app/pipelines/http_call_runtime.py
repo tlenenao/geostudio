@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """`transform.httpCall` (HTTPCaller FME) — un appel HTTP par ligne d'entrée.
 
-Design docs/superpowers/specs/2026-09-21-transform-http-call-design.md. Matérialise `view_name`
+Design
+docs/archive/v0/superpowers/specs/2026-09-21-transform-http-call-design.md. Matérialise `view_name`
 (mécanisme `OperationContract.execute`, jamais `compiler.py`). Les expressions SQL bornées sont
 évaluées UNE fois dans une table de staging (colonne `__rn`) ; les threads réseau ne touchent
 jamais la connexion DuckDB ; les résultats sont rejoints sur `__rn`, donc les colonnes d'entrée

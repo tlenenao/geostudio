@@ -18,4 +18,4 @@
 # ModuleNotFoundError/ImportError mentionnant "procrastinate", ajouter une
 # ligne "--collect-all procrastinate" ici et documenter l'erreur observée
 # dans ce fichier, même patron que la découverte "--collect-all dlt" du
-# spike D1 (docs/superpowers/specs/2026-09-17-desktop-etl-spike-01-findings.md).
+# spike D1 (docs/archive/v0/superpowers/specs/2026-09-17-desktop-etl-spike-01-findings.md).

@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 // SP-30l — corrigeait la pire famine mais laissait la colonne centrale de
 // TriptychLayout.tsx sans plancher réel entre ~641px et ce seuil, mesuré
 // clippé sur 6 des 8 écrans de référence) → 899px (SP-33, spec
-// docs/superpowers/specs/2026-09-02-sp33-triptychlayout-colonne-centrale-design.md).
+// docs/archive/v0/superpowers/specs/2026-09-02-sp33-triptychlayout-colonne-centrale-design.md).
 // SP-33 a donné à la colonne centrale un plancher CSS explicite
 // (minmax(360px,1fr), TriptychLayout.tsx) ; ce seuil est calé juste
 // au-dessus de la somme des trois planchers (browse 220 + centre 360 +

@@ -2706,7 +2706,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 ### Task 12 : index d'attribut déclaratifs — modèle, migration 0281, routes (spec 0181)
 
-**Constats :** GEO-08 (spec `docs/superpowers/specs/2026-10-19-couloir-c4-reliquats-specs-courtes.md:31-38`),
+**Constats :** GEO-08 (spec `docs/archive/v0/superpowers/specs/2026-10-19-couloir-c4-reliquats-specs-courtes.md:31-38`),
 partie « index d'attribut » de GEO-06/07 dans la feuille de route.
 
 **Files :**

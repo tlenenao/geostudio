@@ -8,7 +8,7 @@ Tâche 7), mais app.ingestion est au-dessus d'app.features — réutiliser
 ingestion_routes.get_s3_client demanderait une exemption ; le dupliquer
 localement n'en demande aucune ET permet à app.features de réutiliser CE
 stub pour la cascade de suppression avec la même clé d'override. Voir
-docs/superpowers/specs/2026-09-04-sp40-pieces-jointes-design.md §3.1."""
+docs/archive/v0/superpowers/specs/2026-09-04-sp40-pieces-jointes-design.md §3.1."""
 
 import logging
 import os

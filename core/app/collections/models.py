@@ -56,7 +56,7 @@ class Collection(Base):
     )
     # [{"key": str, "label": str}] — champs `attachment` déclarés (chantier
     # 4.12) ; pas de colonne SQL réelle par champ, cf.
-    # docs/superpowers/specs/2026-09-04-sp40-pieces-jointes-design.md §3.1.
+    # docs/archive/v0/superpowers/specs/2026-09-04-sp40-pieces-jointes-design.md §3.1.
     # server_default="[]" en chaîne nue (comme la migration 0032). Le
     # contournement du piège de comparaison décrit dans
     # test_model_alembic_parity.py vit uniquement côté test (comparateur JSON

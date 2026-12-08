@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Module de voie F2 — lecteurs raster/vecteur GDAL (NetCDF, GRIB, ERDAS IMAGINE, JPEG 2000,
 Sentinel-2 SAFE, Landsat-8, OSM, WMS, WCS) + CityJSON (Python pur : aucun pilote GDAL).
-Plan : docs/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md (décision D5 : pilote
+Plan :
+docs/archive/v0/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md (décision D5 : pilote
 GDAL absent de l'image => ligne `out_of_scope`, pas de build GDAL maison).
 
 Sécurité (leçons des revues précédentes) :

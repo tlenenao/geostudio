@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Chiffrement applicatif AES-256-GCM des secrets connecteurs (design
 SP-15e §2/§4 —
-docs/superpowers/specs/2026-08-06-sp15e-connector-secrets-store-design.md).
+docs/archive/v0/superpowers/specs/2026-08-06-sp15e-connector-secrets-store-design.md).
 La clé maître ne doit JAMAIS être loguée, incluse dans un message d'erreur,
 un span OTel ou une entrée audit_log."""
 
