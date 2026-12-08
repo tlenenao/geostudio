@@ -101,7 +101,12 @@ def sld_to_paint(
     # Règles de premier niveau seulement : des Rule imbriquées (hors schéma) feraient relire
     # chaque sous-arbre par chaque règle (coût quadratique) ; les sous-arbres restent disjoints.
     rules = [
-        r for fts in _find_all(root, "FeatureTypeStyle") for r in fts if _local(r.tag) == "Rule"
+        r
+        for us in _find_all(root, "UserStyle")
+        for fts in us
+        if _local(fts.tag) == "FeatureTypeStyle"
+        for r in fts
+        if _local(r.tag) == "Rule"
     ][:MAX_RULES]
     skipped: list[str] = []
     parsed: list[tuple[tuple, dict[str, Any]]] = []

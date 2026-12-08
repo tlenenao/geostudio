@@ -136,3 +136,17 @@ def test_nested_rules_are_ignored_to_bound_cost():
     paint, skipped = sld_to_paint(xml, "polygon")
     assert paint["fill-color"] == "#111111"
     assert skipped == []
+
+
+def test_feature_type_style_nested_in_a_rule_is_ignored():
+    """Suivi revue t5b : seuls les FeatureTypeStyle enfants directs de UserStyle sont lus."""
+    xml = (
+        '<StyledLayerDescriptor xmlns="http://www.opengis.net/sld"><NamedLayer><UserStyle>'
+        '<FeatureTypeStyle><Rule><PolygonSymbolizer><Fill><CssParameter name="fill">#111111'
+        "</CssParameter></Fill></PolygonSymbolizer>"
+        '<FeatureTypeStyle><Rule><PolygonSymbolizer><Fill><CssParameter name="fill">#222222'
+        "</CssParameter></Fill></PolygonSymbolizer></Rule></FeatureTypeStyle>"
+        "</Rule></FeatureTypeStyle></UserStyle></NamedLayer></StyledLayerDescriptor>"
+    )
+    paint, skipped = sld_to_paint(xml, "polygon")
+    assert paint["fill-color"] == "#111111" and skipped == []
