@@ -13,13 +13,17 @@ import argparse
 import asyncio
 import contextlib
 import logging
+import shutil
 import sys
+import tempfile
+import time
 from pathlib import Path
 
 from procrastinate.cli import cast_queues
 
 HEARTBEAT_FILE = Path("/tmp/geostudio-worker.alive")  # noqa: S108 (fichier local au conteneur)
 HEARTBEAT_INTERVAL_S = 10.0
+STALE_WORKDIR_S = 24 * 3600
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -41,10 +45,21 @@ async def beat(
             await asyncio.wait_for(stop.wait(), timeout=interval)
 
 
+def sweep_stale_dirs(root: Path, prefix: str, max_age: float, now: float) -> None:
+    """Suivi revue t3 : un worker tué laisse ses répertoires de travail (ingest-*).
+    ponytail: balayage au démarrage seulement ; un worker qui ne redémarre jamais garde
+    ses restes jusqu'au prochain redémarrage (balayage périodique si le disque en souffre)."""
+    for d in root.glob(f"{prefix}*"):
+        with contextlib.suppress(OSError):
+            if d.is_dir() and now - d.stat().st_mtime > max_age:
+                shutil.rmtree(d)
+
+
 async def _main(args: argparse.Namespace) -> None:
     from app.jobs import app
 
     logging.basicConfig(level=logging.INFO)  # comme le CLI (verbosité 0)
+    sweep_stale_dirs(Path(tempfile.gettempdir()), "ingest-", STALE_WORKDIR_S, time.time())
     async with app.open_async():
         heartbeat = asyncio.create_task(beat(HEARTBEAT_FILE))
         try:
