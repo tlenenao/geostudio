@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 import json
+import time
 from io import BytesIO
 
 import geopandas as gpd
+import pytest
 from shapely.geometry import Point
 
 from app.cdc.compaction import (
@@ -25,6 +27,7 @@ class _FakeS3Client:
         self.delete_should_fail = False
         self.trash_put_should_fail = False
         self.delete_refused: set[str] = set()
+        self.get_should_fail: set[str] = set()
 
     def list_objects_v2(self, Bucket, Prefix, ContinuationToken=None):  # noqa: N803
         matching = sorted(k for k in self.objects if k.startswith(Prefix))
@@ -34,6 +37,8 @@ class _FakeS3Client:
         }
 
     def get_object(self, Bucket, Key):  # noqa: N803
+        if Key in self.get_should_fail:
+            raise RuntimeError("lecture S3 transitoire en échec")
         return {"Body": BytesIO(self.objects[Key])}
 
     def put_object(self, Bucket, Key, Body):  # noqa: N803
@@ -371,3 +376,31 @@ def test_an_unreadable_manifest_is_logged_once_and_set_aside(caplog):
 
     assert sum("illisible" in r.getMessage() for r in caplog.records) == 1
     assert list(client.objects) == [f"{TRASH_PREFIX}unreadable/1000-a.json"]
+
+
+def test_cycle_is_skipped_when_a_trash_manifest_cannot_be_read():
+    """Suivi revue t3 : sans les clés d'un manifeste en grâce, compacter refusionnerait
+    ses entrées ; le cycle est sauté, rejoué au suivant."""
+    client = _FakeS3Client()
+    prefix = "cdc/tenant_id=t/collection_id=c/dt=2026-12-01/"
+    for i in range(3):
+        client.objects[f"{prefix}part-{i}.parquet"] = _row(i)
+    manifest = f"{TRASH_PREFIX}{int(time.time())}-a.json"
+    client.objects[manifest] = json.dumps({"keys": [f"{prefix}part-0.parquet"]}).encode()
+    client.get_should_fail = {manifest}
+    before = dict(client.objects)
+
+    report = run_compaction_cycle(client, bucket="b", size_threshold_bytes=10**9)
+
+    assert report.partitions_scanned == 0 and report.partitions_compacted == 0
+    assert client.objects == before
+
+
+@pytest.mark.parametrize("keys", ["cdc/x/a.parquet", {"cdc/x/a.parquet": 1}, [1]])
+def test_a_manifest_whose_keys_are_not_a_list_of_strings_is_unreadable(keys):
+    client = _FakeS3Client()
+    client.objects["cdc/x/a.parquet"] = b"1"
+    client.objects[f"{TRASH_PREFIX}1000-a.json"] = json.dumps({"keys": keys}).encode()
+
+    assert purge_trash(client, bucket="b", now=5000.0, grace_seconds=3600) == 0
+    assert set(client.objects) == {"cdc/x/a.parquet", f"{TRASH_PREFIX}unreadable/1000-a.json"}

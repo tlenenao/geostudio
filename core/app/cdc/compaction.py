@@ -103,6 +103,10 @@ def _trash(client, *, bucket: str, keys: list[str]) -> None:
     storage.upload_bytes(client, bucket=bucket, key=name, data=json.dumps({"keys": keys}).encode())
 
 
+class TrashManifestUnread(Exception):
+    """Lecture S3 d'un manifeste de corbeille en échec : ses clés en grâce sont inconnues."""
+
+
 def purge_trash(
     client,
     *,
@@ -113,7 +117,8 @@ def purge_trash(
 ) -> int:
     """Efface les entrées des manifestes plus vieux que la grâce, puis le manifeste
     (dans cet ordre : un crash entre les deux rejoue la purge au cycle suivant). Les
-    entrées encore en corbeille (grâce, ou effacement refusé) sont ajoutées à `pending`."""
+    entrées encore en corbeille (grâce, ou effacement refusé) sont ajoutées à `pending` ;
+    un manifeste illisible en S3 lève alors TrashManifestUnread (`pending` incomplet)."""
     removed = 0
     for obj in storage.list_objects(client, bucket=bucket, prefix=TRASH_PREFIX):
         name = obj["key"][len(TRASH_PREFIX) :]
@@ -122,12 +127,16 @@ def purge_trash(
             continue
         try:
             raw = download_object(client, bucket=bucket, key=obj["key"])
-        except Exception:
+        except Exception as exc:
             # Lecture S3 en échec (transitoire) : rejouée au cycle suivant.
             logger.exception("compaction: manifeste %s non lu", obj["key"])
+            if pending is not None:
+                raise TrashManifestUnread(obj["key"]) from exc
             continue
         try:
-            keys = list(json.loads(raw)["keys"])
+            keys = json.loads(raw)["keys"]
+            if not isinstance(keys, list) or not all(isinstance(k, str) for k in keys):
+                raise TypeError("keys n'est pas une liste de clés")
         except (ValueError, KeyError, TypeError):
             # Journalisé une seule fois : mis de côté, plus jamais relu.
             logger.error("compaction: manifeste %s illisible, déplacé", obj["key"])
@@ -204,7 +213,12 @@ def run_compaction_cycle(
     recent_days: int | None = None,
 ) -> CompactionReport:
     in_trash: set[str] = set()
-    files_purged = purge_trash(client, bucket=bucket, now=time.time(), pending=in_trash)
+    try:
+        files_purged = purge_trash(client, bucket=bucket, now=time.time(), pending=in_trash)
+    except TrashManifestUnread:
+        # Suivi revue t3 : sans ses clés, compacter refusionnerait des entrées en corbeille.
+        logger.warning("compaction: cycle sauté, manifeste de corbeille non lu")
+        return CompactionReport(partitions_scanned=0, partitions_compacted=0, files_removed=0)
     if recent_days is None:
         objects = storage.list_objects(client, bucket=bucket, prefix=CDC_PREFIX)
     else:
