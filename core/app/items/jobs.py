@@ -64,4 +64,7 @@ def sweep_missing_embeddings_task(timestamp: int) -> None:
             .limit(_SWEEP_BATCH)
         ).all()
     for item_id, tenant_id in rows:
-        enqueue(embed_item_task, best_effort=True, item_id=item_id, tenant_id=tenant_id)
+        if not enqueue(
+            embed_item_task, best_effort=True, attempts=1, item_id=item_id, tenant_id=tenant_id
+        ):
+            break  # file indisponible : les lignes restantes attendent le tick suivant

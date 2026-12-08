@@ -665,9 +665,11 @@ def sweep_alert_rules_task(timestamp: int) -> None:
             session.commit()
             # Une règle dont le defer échoue (évaluation `pending` reprise après
             # _PENDING_RECLAIM_MINUTES) ne doit pas priver les suivantes de leur tour.
-            enqueue(
+            if not enqueue(
                 evaluate_alert_task,
                 best_effort=True,
+                attempts=1,
                 evaluation_id=evaluation.id,
                 tenant_id=tenant_id,
-            )
+            ):
+                break  # file indisponible : les lignes restantes attendent le tick suivant

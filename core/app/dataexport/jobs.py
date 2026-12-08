@@ -221,7 +221,10 @@ def sweep_collection_exports_task(timestamp: int) -> None:
     for job in reclaimed:  # REV-323 B : l'abandon d'un export est notifié
         _notify(factory, job, title=job.collection_id, status="failure", error=job.error)
     for job_id, tenant_id in pending:
-        enqueue(run_collection_export, best_effort=True, job_id=job_id, tenant_id=tenant_id)
+        if not enqueue(
+            run_collection_export, best_effort=True, attempts=1, job_id=job_id, tenant_id=tenant_id
+        ):
+            break  # file indisponible : les lignes restantes attendent le tick suivant
 
 
 @app.periodic(cron="17 * * * *")

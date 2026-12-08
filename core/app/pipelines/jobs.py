@@ -629,13 +629,16 @@ def run_pipeline_sweep_task(timestamp: int) -> None:
         overdue = pipelines_repo.requeue_overdue_retries(session)
         session.commit()
         for overdue_run_id, overdue_tenant_id in overdue:
-            # Échec : le tick suivant reprendra la ligne (piège n°14).
-            enqueue(
+            # Échec : la file est indisponible pour toutes les lignes ; le tick suivant
+            # reprendra les restantes (piège n°14).
+            if not enqueue(
                 run_pipeline_task,
                 best_effort=True,
+                attempts=1,
                 run_id=overdue_run_id,
                 tenant_id=overdue_tenant_id,
-            )
+            ):
+                break
         try:
             expired = checkpoints.purge_expired()
             if expired:  # plus de points de reprise : ne plus proposer « Reprendre »

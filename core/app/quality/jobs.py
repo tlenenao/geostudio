@@ -69,6 +69,11 @@ def sweep_quality_reports_task(timestamp: int) -> None:
         quality_repo.reclaim_stuck_running(session)
         session.commit()
         for report_id, tenant_id in quality_repo.stale_pending_ids(session):
-            enqueue(
-                run_quality_check_task, best_effort=True, report_id=report_id, tenant_id=tenant_id
-            )
+            if not enqueue(
+                run_quality_check_task,
+                best_effort=True,
+                attempts=1,
+                report_id=report_id,
+                tenant_id=tenant_id,
+            ):
+                break  # file indisponible : les lignes restantes attendent le tick suivant

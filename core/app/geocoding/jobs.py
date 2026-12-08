@@ -200,4 +200,7 @@ def sweep_geocode_jobs_task(timestamp: int) -> None:
     if purged:
         logger.info("geocode : %d lot(s) terminé(s) purgé(s)", purged)
     for job_id, tenant_id in stale:
-        enqueue(run_geocode_job, best_effort=True, job_id=job_id, tenant_id=tenant_id)
+        if not enqueue(
+            run_geocode_job, best_effort=True, attempts=1, job_id=job_id, tenant_id=tenant_id
+        ):
+            break  # file indisponible : les lignes restantes attendent le tick suivant

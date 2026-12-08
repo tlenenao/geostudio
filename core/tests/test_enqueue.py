@@ -58,3 +58,14 @@ def test_no_raw_defer_outside_app_jobs():
             if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "defer_resilient":
                 offenders.append(f"{rel}:{node.lineno}")
     assert offenders == [], "passer par app.jobs.enqueue.enqueue / enqueue_after_commit"
+
+
+def test_enqueue_after_commit_tries_only_once(monkeypatch):
+    """Suivi revue t9 : N écritures au commit ne coûtent pas N×3 essais."""
+    monkeypatch.setattr("app.jobs.defer.time.sleep", lambda s: None)
+    fired = []
+    monkeypatch.setattr(enq, "run_after_commit", lambda _session, fn: fired.append(fn))
+    task = _Task(fail=9)
+    enq.enqueue_after_commit(object(), task, item_id="i")
+    fired[0]()
+    assert task.calls == [{"item_id": "i"}]

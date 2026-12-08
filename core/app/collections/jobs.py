@@ -66,12 +66,14 @@ def sweep_missing_collection_embeddings_task(timestamp: int) -> None:
             .limit(_SWEEP_BATCH)
         ).all()
     for collection_id, tenant_id in rows:
-        enqueue(
+        if not enqueue(
             embed_collection_task,
             best_effort=True,
+            attempts=1,
             collection_id=collection_id,
             tenant_id=tenant_id,
-        )
+        ):
+            break  # file indisponible : les lignes restantes attendent le tick suivant
 
 
 @app.periodic(cron="*/5 * * * *")
@@ -232,4 +234,5 @@ def sweep_collection_indexes_task(timestamp: int) -> None:
         _set_status(factory, row_id, "building", "failed", _INDEX_FAILED)
     for action, ident, tenant_id in todo:
         task = build_collection_index_task if action == "build" else drop_collection_index_task
-        enqueue(task, best_effort=True, index_id=ident, tenant_id=tenant_id)
+        if not enqueue(task, best_effort=True, attempts=1, index_id=ident, tenant_id=tenant_id):
+            break  # file indisponible : les lignes restantes attendent le tick suivant

@@ -78,7 +78,13 @@ app = procrastinate.App(
     # async) : tant qu'il n'est pas ouvert explicitement en async, il crée un
     # SyncPsycopgConnector interne à la demande (get_sync_connector()).
     connector=procrastinate.PsycopgConnector(
-        conninfo=_conninfo(), kwargs=dict(CONNECTION_KWARGS), configure=_utc_async
+        conninfo=_conninfo(),
+        kwargs=dict(CONNECTION_KWARGS),
+        configure=_utc_async,
+        # ponytail: pool async du worker laissé au `timeout` par défaut de psycopg_pool (30 s) :
+        # il sert aussi la boucle de fetch de procrastinate, qu'un délai court ferait échouer
+        # sous charge. Les balayages n'y font qu'un essai et s'arrêtent au premier échec
+        # (≤ 30 s par tick) ; passer `timeout=` ici si cette attente devient gênante.
     ),
     import_paths=[
         "app.ingestion.tasks",
@@ -128,6 +134,9 @@ def _sync_pool() -> psycopg_pool.ConnectionPool:
                 configure=_utc_sync,
                 open=False,
                 check=psycopg_pool.ConnectionPool.check_connection,
+                # Suivi revue t9 : attente d'une connexion bornée (défaut psycopg_pool 30 s) ;
+                # 3 essais d'enqueue() rendent alors le 503 en ~15 s au pire, pas ~90 s.
+                timeout=5.0,
             )
             pool.open(wait=False)
         return pool

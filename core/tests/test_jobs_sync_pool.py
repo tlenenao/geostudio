@@ -60,6 +60,7 @@ def test_open_sync_defer_is_reentrant_and_defers(core_db, fresh_sync_pool):
 def test_close_sync_pool_is_idempotent_and_lets_a_new_pool_be_created(fresh_sync_pool):
     jobs = fresh_sync_pool
     pool = jobs._sync_pool()
+    assert pool.timeout == 5.0  # suivi revue t9 : attente de connexion bornée
     jobs.close_sync_pool()
     jobs.close_sync_pool()
     assert pool.closed and jobs._SYNC_POOLS == {}
