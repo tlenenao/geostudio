@@ -10,6 +10,7 @@ import yaml
 
 from scripts.healthcheck_worker_alive import is_alive
 from scripts.run_worker import beat, parse_args, sweep_stale_dirs
+from tests.test_deployability import load_yaml
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 # Image -> Dockerfile qui la construit (liste blanche AUD-187 des scripts copiés).
@@ -102,11 +103,21 @@ def _copied_scripts(dockerfile: pathlib.Path) -> set[str]:
     return set(re.findall(r"scripts/(\w+)\.py", copy))
 
 
+def _services_with_prod_override():
+    """Compose de base + docker-compose.prod.yml (command/healthcheck remplacés par la fusion)."""
+    merged = {n: dict(svc) for n, svc in _services().items()}
+    prod = load_yaml(REPO / "docker-compose.prod.yml")["services"]  # balises !reset/!override
+    for name, svc in prod.items():
+        merged.setdefault(name, {}).update(svc or {})
+    return merged
+
+
 def test_every_script_a_service_runs_is_copied_into_its_image():
     """Liste blanche AUD-187 : un `python -m scripts.X` de commande ou de sonde dont le
-    fichier n'est pas copié dans l'image = service qui ne démarre pas (ou sonde rouge)."""
+    fichier n'est pas copié dans l'image = service qui ne démarre pas (ou sonde rouge).
+    Compose de base et de prod, templates Helm et CMD des Dockerfile (suivi revue t4)."""
     offenders = []
-    for name, svc in _services().items():
+    for name, svc in _services_with_prod_override().items():
         image = next((k for k in DOCKERFILES if f"/{k}:" in str(svc.get("image", ""))), None)
         if image is None:
             continue
@@ -114,6 +125,18 @@ def test_every_script_a_service_runs_is_copied_into_its_image():
         used = set(re.findall(r"scripts\.(\w+)", run))
         missing = used - _copied_scripts(DOCKERFILES[image])
         offenders += [f"{name}: scripts/{m}.py" for m in sorted(missing)]
+    helm_checked = 0
+    for tpl in sorted((REPO / "deploy/helm/geostudio/templates").glob("*.yaml")):
+        text = tpl.read_text()
+        images = {f"geostudio-{n}" for n in re.findall(r'"name" "([\w-]+)"', text)}
+        used = set(re.findall(r"scripts\.(\w+)", text))
+        if not used:
+            continue
+        assert len(images) == 1 and images <= set(DOCKERFILES), f"{tpl.name}: {images}"
+        helm_checked += 1
+        missing = used - _copied_scripts(DOCKERFILES[images.pop()])
+        offenders += [f"helm {tpl.name}: scripts/{m}.py" for m in sorted(missing)]
+    assert helm_checked >= 4  # worker, etl-worker, export-worker, cdc-worker
     for image, dockerfile in DOCKERFILES.items():
         cmd = next((ln for ln in dockerfile.read_text().splitlines() if ln.startswith("CMD")), "")
         used = set(re.findall(r"scripts\.(\w+)", cmd))
