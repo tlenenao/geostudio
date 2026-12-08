@@ -418,6 +418,17 @@ describe("anySignal — repli sans AbortSignal.any (Safari < 17.4, Firefox < 124
     expect(combined.reason).toBe("stop");
   });
 
+  it("détache ses écouteurs une fois le signal combiné annulé (suivi revue t15)", () => {
+    // @ts-expect-error -- navigateur sans AbortSignal.any
+    AbortSignal.any = undefined;
+    const caller = new AbortController();
+    const timeout = new AbortController();
+    const spy = vi.spyOn(caller.signal, "addEventListener");
+    const combined = anySignal([caller.signal, timeout.signal]);
+    // L'écouteur porte le signal combiné : annulé, il est retiré de `caller.signal`.
+    expect(spy.mock.calls[0][2]).toMatchObject({ signal: combined });
+  });
+
   it("un signal déjà annulé donne un signal annulé", () => {
     // @ts-expect-error -- navigateur sans AbortSignal.any
     AbortSignal.any = undefined;

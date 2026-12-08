@@ -31,7 +31,8 @@ export function anySignal(signals: AbortSignal[]): AbortSignal {
       ac.abort(s.reason);
       break;
     }
-    s.addEventListener("abort", () => ac.abort(s.reason), { once: true });
+    // `signal: ac.signal` : écouteurs détachés dès que le signal combiné est annulé (timeout).
+    s.addEventListener("abort", () => ac.abort(s.reason), { once: true, signal: ac.signal });
   }
   return ac.signal;
 }
