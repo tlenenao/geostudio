@@ -18,6 +18,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      security-events: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -40,6 +41,18 @@ jobs:
         run: |
           n="$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --status success --json databaseId --jq length)"
           [ "$n" -ge 1 ] || { echo "::error::aucune exécution ci.yml verte sur $GITHUB_SHA"; exit 1; }
+      - name: Portes de version majeure (feuille de route 1.0 § 2-3)
+        # vN.0.0 avec N >= 1 : gel d'au moins min_days jours, notes complètes, 12 portes vertes.
+        # GATES_TOKEN (lecture seule) : les alertes Dependabot et secret scanning ne sont pas
+        # lisibles par le GITHUB_TOKEN ; sans lui V7 reste rouge/propriétaire, jamais verte.
+        if: ${{ endsWith(github.ref_name, '.0.0') && !startsWith(github.ref_name, 'v0.') }}
+        env:
+          GH_TOKEN: ${{ secrets.GATES_TOKEN || github.token }}
+        run: |
+          python3 scripts/release/check_freeze.py --require-elapsed
+          python3 scripts/release/check_release_notes.py "$GITHUB_REF_NAME"
+          python3 scripts/release/check_gates.py --tag "$GITHUB_REF_NAME" --sha "$GITHUB_SHA" --out gates.md
+          cat gates.md >> "$GITHUB_STEP_SUMMARY"
 
   test-gate:
     needs: verify-tag
