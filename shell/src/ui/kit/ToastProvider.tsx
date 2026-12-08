@@ -1,14 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
-import * as ToastPrimitive from "@radix-ui/react-toast";
+import {
+  createContext,
+  lazy,
+  Suspense,
+  useCallback,
+  useContext,
+  useState,
+  type ReactNode,
+} from "react";
 import { t } from "../../i18n";
 
 type ToastVariant = "success" | "error";
-type ToastEntry = { id: string; message: string; variant: ToastVariant };
+export type ToastEntry = { id: string; message: string; variant: ToastVariant };
 
 type ToastContextValue = {
   showToast: (message: string, options?: { variant?: ToastVariant }) => void;
 };
+
+// Radix Toast (Provider, racines, viewport) chargé hors de la charge initiale (SHELL-02).
+const ToastLayer = lazy(() => import("./ToastLayer"));
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
@@ -36,23 +46,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      {toasts.map((toast) => (
-        <ToastPrimitive.Root
-          key={toast.id}
-          duration={4000}
-          onOpenChange={(open) => {
-            if (!open) dismiss(toast.id);
-          }}
-          role={toast.variant === "error" ? "alert" : "status"}
-          className={
-            toast.variant === "error"
-              ? "rounded-md border border-danger bg-surface px-4 py-3 text-sm text-danger shadow-md"
-              : "rounded-md border border-rule bg-surface px-4 py-3 text-sm text-ink shadow-md"
-          }
-        >
-          <ToastPrimitive.Description>{toast.message}</ToastPrimitive.Description>
-        </ToastPrimitive.Root>
-      ))}
+      <Suspense fallback={null}>
+        <ToastLayer toasts={toasts} dismiss={dismiss} />
+      </Suspense>
     </ToastContext.Provider>
   );
 }
