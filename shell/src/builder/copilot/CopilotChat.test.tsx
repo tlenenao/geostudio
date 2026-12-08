@@ -184,8 +184,36 @@ describe("CopilotChat", () => {
     );
     await userEvent.type(screen.getByLabelText("Message au copilote"), "x");
     await userEvent.click(screen.getByRole("button", { name: "Envoyer" }));
-    expect(await screen.findByText("Outil en cours : search_catalog…")).toBeInTheDocument();
+    // Libellé lisible, jamais le nom technique de l'outil (suivi revue t14).
+    expect(
+      await screen.findByText("Outil en cours : recherche dans le catalogue…"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/search_catalog/)).not.toBeInTheDocument();
     unmount();
     expect(signal?.aborted).toBe(true);
+  });
+
+  it("un outil sans libellé connu est annoncé par un libellé générique", async () => {
+    const copilotTurn = vi.fn((_i: unknown, _p: unknown, onStep: (t: string) => void) => {
+      onStep("future_tool");
+      return new Promise(() => {});
+    });
+    render(
+      <ItemClientProvider client={{ copilotTurn } as unknown as ItemClient}>
+        <CopilotChat
+          surface="sql_lab"
+          contextPayload={{}}
+          clientTools={[]}
+          opLabels={{}}
+          onClientOps={vi.fn()}
+        />
+      </ItemClientProvider>,
+    );
+    await userEvent.type(screen.getByLabelText("Message au copilote"), "x");
+    await userEvent.click(screen.getByRole("button", { name: "Envoyer" }));
+    expect(
+      await screen.findByText("Outil en cours : consultation des données…"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/future_tool/)).not.toBeInTheDocument();
   });
 });

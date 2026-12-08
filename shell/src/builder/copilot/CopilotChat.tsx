@@ -13,7 +13,7 @@ import type {
   CopilotSurface,
   CopilotToolSchema,
 } from "../../api/types";
-import { t } from "../../i18n";
+import { t, type MessageKey } from "../../i18n";
 import { Button } from "../../ui/kit/Button";
 import { useMcpToken } from "./useMcpToken";
 import "../../i18n/domains/automation";
@@ -56,6 +56,23 @@ export function boundHistory(history: CopilotMessage[]): CopilotMessage[] {
   return history
     .slice(-MAX_HISTORY_MESSAGES)
     .map((m) => ({ ...m, content: m.content.slice(0, MAX_HISTORY_MESSAGE_CHARS) }));
+}
+
+// Libellé lisible de l'étape annoncée (aussi lue par les lecteurs d'écran), jamais le nom
+// technique de l'outil MCP. Outils de lecture de core/app/copilot/tools_allowlist.py ; les
+// outils d'écriture ne sont jamais annoncés en étape (confirmation par clic).
+const TOOL_LABEL_KEYS: Record<string, MessageKey> = {
+  search_catalog: "copilot.toolSearchCatalog",
+  list_items: "copilot.toolListItems",
+  explain_dataset: "copilot.toolExplainDataset",
+  run_analytics_query: "copilot.toolRunAnalyticsQuery",
+  generate_sql_query: "copilot.toolGenerateSqlQuery",
+  generate_visual_query: "copilot.toolGenerateVisualQuery",
+  generate_cel_expression: "copilot.toolGenerateCelExpression",
+};
+
+function toolLabelKey(tool: string): MessageKey {
+  return Object.hasOwn(TOOL_LABEL_KEYS, tool) ? TOOL_LABEL_KEYS[tool] : "copilot.toolGeneric";
 }
 
 export function CopilotChat({
@@ -231,7 +248,7 @@ export function CopilotChat({
         {t("copilot.send")}
       </Button>
       <p aria-live="polite" className="text-xs text-ink-2">
-        {sending && step ? t("copilot.stepRunning", { tool: step }) : null}
+        {sending && step ? t("copilot.stepRunning", { tool: t(toolLabelKey(step)) }) : null}
       </p>
       {disabled && <p className="text-xs text-ink-2">{t("copilot.readOnly")}</p>}
       {pendingWrite && (
