@@ -21,6 +21,21 @@ import { getLocale } from "../i18n";
 // à une injoignabilité, pas à n'importe quel échec de requête.
 const DEFAULT_TIMEOUT_MS = 15_000;
 
+// `AbortSignal.any` manque à Safari < 17.4 et Firefox < 124 : sans repli, tout appel avec un
+// signal y lèverait un TypeError, emballé en CoreUnreachableError (bannière « injoignable » à tort).
+export function anySignal(signals: AbortSignal[]): AbortSignal {
+  if (typeof AbortSignal.any === "function") return AbortSignal.any(signals);
+  const ac = new AbortController();
+  for (const s of signals) {
+    if (s.aborted) {
+      ac.abort(s.reason);
+      break;
+    }
+    s.addEventListener("abort", () => ac.abort(s.reason), { once: true });
+  }
+  return ac.signal;
+}
+
 // `timeoutMs` : surcharge ponctuelle pour les appels réputés longs côté
 // cœur (ex. copilotTurn, domains/apps.ts) — tous les autres gardent 15s.
 export async function fetchWithTimeout(
@@ -32,7 +47,7 @@ export async function fetchWithTimeout(
     return await fetch(input, {
       ...init,
       signal: init.signal
-        ? AbortSignal.any([init.signal, AbortSignal.timeout(timeoutMs)])
+        ? anySignal([init.signal, AbortSignal.timeout(timeoutMs)])
         : AbortSignal.timeout(timeoutMs),
     });
   } catch (err) {
