@@ -82,3 +82,24 @@ def test_0280_on_populated_base_both_ways(throwaway_database_url):
     command.upgrade(_cfg(), "0280")
     assert _scalar(url, "SELECT count(*) FROM pg_trigger WHERE tgname='gs_tile_version'") == 1
     assert _version(url) == 1
+
+
+def test_0281_on_populated_base_both_ways(throwaway_database_url):
+    url = throwaway_database_url
+    command.upgrade(_cfg(), BEFORE)
+    _seed(url)
+    command.upgrade(_cfg(), "0281")
+    eng = sa.create_engine(url)
+    with eng.begin() as conn:
+        conn.execute(
+            sa.text(
+                "INSERT INTO collection_indexes (id, tenant_id, collection_id, field, kind, "
+                "index_name, status, created_by, created_at, updated_at) "
+                "VALUES ('i1','t1','mig_pts','n','btree','gsx_x','ready','u1',now(),now())"
+            )
+        )
+    eng.dispose()
+    command.downgrade(_cfg(), "0280")
+    assert _scalar(url, "SELECT to_regclass('public.collection_indexes') IS NULL") is True
+    assert _scalar(url, "SELECT count(*) FROM collections") == 1
+    command.upgrade(_cfg(), "0281")

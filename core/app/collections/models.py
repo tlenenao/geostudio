@@ -126,3 +126,32 @@ class CollectionTileVersion(Base):
     tenant_id: Mapped[str] = mapped_column(String, nullable=False)
     n: Mapped[int] = mapped_column(BigInteger, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=_now)
+
+
+class CollectionIndex(Base):
+    """Spec 0181 / GEO-08 : index d'attribut déclaré par un administrateur de collections,
+    construit hors transaction (`CREATE INDEX CONCURRENTLY`) par app.collections.jobs."""
+
+    __tablename__ = "collection_indexes"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id", "collection_id", "field", "kind", name="uq_collection_indexes_field_kind"
+        ),
+        Index("ix_collection_indexes_tenant_collection", "tenant_id", "collection_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), nullable=False)
+    collection_id: Mapped[str] = mapped_column(
+        ForeignKey("collections.id", ondelete="CASCADE"), nullable=False
+    )
+    field: Mapped[str] = mapped_column(String, nullable=False)
+    kind: Mapped[str] = mapped_column(String, nullable=False)  # btree | trgm
+    index_name: Mapped[str] = mapped_column(String, nullable=False)
+    status: Mapped[str] = mapped_column(
+        String, nullable=False, default="pending", server_default="pending"
+    )  # pending | building | ready | failed | dropping
+    error: Mapped[str | None] = mapped_column(String, nullable=True)
+    created_by: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
