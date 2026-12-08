@@ -597,8 +597,11 @@ services:
     # garde son saut de ligne dans le scalaire plié, le shell coupe alors la
     # commande et le worker écoute TOUTES les files — `export` comprise, volée à
     # export-worker (j05b-006, test_sh_c_commands_have_no_orphan_option_line).
+    # refresh_csp_dynamic_conf : CSP Traefik rendue avant de servir (après une montée, le créneau
+    # périodique courant a pu être pris par l'ancien worker ; revue t15 b). Jamais bloquant.
     command: >
       sh -c "python -m scripts.ensure_procrastinate_schema &&
+             env -u CORE_MIGRATION_DATABASE_URL python -m scripts.refresh_csp_dynamic_conf &&
              exec env -u CORE_MIGRATION_DATABASE_URL python -m procrastinate --app app.jobs.app worker -c ${CORE_WORKER_CONCURRENCY:-2} --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q ingestion,search,cdc,maintenance,tileset3d,terrain3d,raster,appexport,harvest,dataexport"
     # Ancre réutilisée par `etl-worker` (parité d'environnement, RC-2) : toute variable ajoutée
     # ici lui parvient sans recopie.

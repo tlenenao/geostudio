@@ -4127,3 +4127,12 @@ def test_etl_worker_duckdb_threads_is_a_whole_number_independent_of_fractional_c
     raw = str(services(BASE)["etl-worker"]["environment"]["CORE_DUCKDB_THREADS"])
     assert "ETL_WORKER_CPUS" not in raw
     assert raw.strip().isdigit() or re.fullmatch(r"\$\{CORE_ETL_DUCKDB_THREADS:-\d+\}", raw)
+
+
+def test_worker_renders_csp_dynamic_conf_before_serving():
+    """Revue t15 (b) : la tâche périodique n'est re-déférée qu'au créneau suivant (≤ 5 min) si
+    l'ancien worker a déjà pris le créneau courant ; après une montée, `csp-dynamic-sandbox`
+    manquerait à Traefik (routeur `/sandbox/` en erreur). Le worker rend la conf au démarrage."""
+    script = shlex.split(services(BASE)["worker"]["command"])[2]
+    render = script.find("python -m scripts.refresh_csp_dynamic_conf")
+    assert 0 <= render < script.find("exec env -u"), script

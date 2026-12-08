@@ -244,3 +244,16 @@ def test_refresh_task_passes_the_public_shell_origin(core_db, tmp_path, monkeypa
     headers = conf["http"]["middlewares"]["csp-dynamic-sandbox"]["headers"]
     csp = next(iter(headers["customResponseHeaders"].values()))
     assert _csp_directives(csp)["script-src"] == [SHELL]
+
+
+def test_boot_refresh_never_fails_the_worker_start(monkeypatch, caplog):
+    """Revue t15 (b) : le rendu au démarrage est un confort ; une erreur ne doit pas empêcher le
+    worker de démarrer (le balayage périodique réessaie)."""
+    from scripts import refresh_csp_dynamic_conf
+
+    def boom(timestamp: int) -> None:
+        raise RuntimeError("base indisponible")
+
+    monkeypatch.setattr(refresh_csp_dynamic_conf, "refresh_csp_dynamic_conf_task", boom)
+    assert refresh_csp_dynamic_conf.main() == 0
+    assert "base indisponible" in caplog.text
