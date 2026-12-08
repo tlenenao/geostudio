@@ -96,6 +96,8 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
   `CORE_OWS_WMS_ENABLED` now default to `true` (Settings, compose, Helm): WFS, OGC API Tiles, WMS and WMTS
   routes are mounted, anonymous-reachable for public collections with `owsEnabled`. Collections stay
   unpublished by default (`owsEnabled=false`). Set both to `false` to restore the previous behaviour.
+  A `.env` copied from an older `.env.example` still pins `CORE_OWS_ENABLED=false` (and possibly
+  `CORE_OWS_WMS_ENABLED=false`): remove those lines to get the new default.
 
 - **`/v1/conformance` no longer announces** `cql2/advanced-comparison-operators` nor
   `cql2/temporal-functions` (no official test, GEO-01). STAC: an invalid `limit` is now a 400 (was 422) and

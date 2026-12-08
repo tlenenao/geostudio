@@ -755,8 +755,8 @@ def test_every_service_validating_settings_receives_core_env():
 
 def test_ows_flag_is_wired_to_core_and_on_by_default():
     """ARC-11 / ADR 0018 : CORE_OWS_ENABLED est câblée sur `core` (qui monte les
-    routes WFS/Tiles) et la valeur RÉSOLUE sans .env est « false » : capacité
-    absente tant que l'opérateur ne l'allume pas (piège n°2, par valeur)."""
+    routes WFS/Tiles) et la valeur RÉSOLUE sans .env est « true » : services OGC en
+    lecture actifs par défaut (ADR 0033, piège n°2, par valeur)."""
     raw = services(BASE)["core"]["environment"]["CORE_OWS_ENABLED"]
     assert _resolve_effective_value(raw, "CORE_OWS_ENABLED") == "true"
 
