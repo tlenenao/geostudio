@@ -13,6 +13,7 @@ from app.configs.dataset_validation import validate_dataset_payload as _validate
 from app.configs.document_validation import validate_document
 from app.configs.guest_access import (
     GuestActor,
+    anonymous_can_read,
     authorize_guest_item_read,
     get_share_link_actor,
     read_tenant_id,
@@ -428,9 +429,7 @@ def _anonymous_can_read_map(session: Session, item_id: str) -> bool:
     facts = items_repo.get_access_facts(
         session, tenant_id=read_tenant_id(session, None, None), item_id=item_id
     )
-    # Anonyme = publié seulement : `is_public` ouvre au tenant authentifié, jamais à l'anonyme
-    # (can(read) l'accepterait ; même règle que /public/items et le moteur DEPS).
-    return facts is not None and facts.resource_type == "map" and facts.is_published
+    return facts is not None and anonymous_can_read(facts) and facts.resource_type == "map"
 
 
 @router.get("/configs/by-item/{item_id}", response_model=ConfigRead)

@@ -642,3 +642,24 @@ def test_read_tileset3d_entry_404_for_a_private_item_owned_by_another_user(env):
         s.commit()
     r = client.get(f"/v1/tileset3d/{item_id}/tileset.json")
     assert r.status_code == 404
+
+
+def test_anonymous_reads_a_published_tileset_only_never_a_merely_public_one(env):
+    """`is_public` ouvre au tenant authentifié, jamais à l'anonyme (suivi revue t5). Même garde
+    `can_read_item` que le raster et le terrain3d."""
+    from app.items.models import Item
+
+    client, Session, tenant, alice, _deferred, fake_s3 = env
+    with Session() as s:
+        item_id = _seed_hosted_tileset_item(
+            s, tenant_id=tenant.id, owner_id=alice.id, fake_s3=fake_s3
+        )
+        s.get(Item, item_id).is_public = True
+        s.commit()
+    client.app.dependency_overrides[get_current_user_optional] = lambda: None
+    url = f"/v1/tileset3d/{item_id}/tileset.json"
+    assert client.get(url).status_code == 404
+    with Session() as s:
+        s.get(Item, item_id).is_published = True
+        s.commit()
+    assert client.get(url).status_code == 200

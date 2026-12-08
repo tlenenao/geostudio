@@ -55,7 +55,7 @@ def env(core_db, monkeypatch, httpserver: HTTPServer):
             first_name="",
             last_name="",
         )
-        for name, public in (("pub", True), ("priv", False)):
+        for name, public in (("pub", True), ("pubonly", True), ("priv", False)):
             item = items_repo.create_item(
                 s, tenant_id=tenant.id, owner_id=alice.id, resource_type="terrain3d", title=name
             )
@@ -70,6 +70,8 @@ def env(core_db, monkeypatch, httpserver: HTTPServer):
             )
             if public:
                 items_repo.set_is_public(s, tenant_id=tenant.id, item_id=item.id, is_public=True)
+                if name == "pub":  # « pubonly » : public au tenant, non publié (suivi revue t5)
+                    item.is_published = True
             ids[name] = item.id
         # une icône citée seulement par l'item public ; une autre jamais citée
         for name in ("used", "unused"):
@@ -112,6 +114,11 @@ def test_anonymous_terrain_tile_of_public_item_is_served(env):
 def test_anonymous_terrain_tile_of_private_item_is_404(env):
     client, ids = env
     assert client.get(f"/v1/terrain3d/{ids['priv']}/tiles/0/0/0.png").status_code == 404
+
+
+def test_anonymous_terrain_tile_of_merely_public_item_is_404(env):
+    client, ids = env
+    assert client.get(f"/v1/terrain3d/{ids['pubonly']}/tiles/0/0/0.png").status_code == 404
 
 
 def test_anonymous_tileset_of_private_item_is_404_not_401(env):
