@@ -70,6 +70,7 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 
 ### Changed
 
+- Autonomous app export now refuses a source whose query carries a scalar attribute filter, whether a dataset filter or a widget filter. The mini-server does not apply these filters; they used to be dropped silently.
 - Shell: deck.gl and 3D Tiles are loaded only when a map has a `deck` or `tiles3d` layer; 2D maps no longer download them (SHELL-01).
 - Shell: per-chunk bundle budgets and a 5 % initial-load margin now fail CI; initial load is about 607 KB for a 640 KB threshold (SHELL-02, t03-006).
 - Shell: destination chunks are preloaded on hover/focus of an item card (SHELL-03).

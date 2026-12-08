@@ -23,3 +23,10 @@ def test_reserved_keys_cover_shell_stat_keys():
     assert m, "STAT_KEYS introuvable dans datasets.ts"
     shell_keys = set(re.findall(r'"([^"]+)"', m.group(1)))
     assert shell_keys and shell_keys <= DATASET_FILTER_RESERVED_KEYS
+    # Sens inverse : une clé propre au cœur doit être déclarée ici (paramètres OGC API
+    # Features que le shell ne traite jamais comme filtre), sinon elle a dérivé.
+    core_only = {
+        "limit", "offset", "cursor", "geom_intersects", "f", "format", "sortby", "datetime",
+        "datetime_field", "crs", "bbox-crs", "filter", "filter-lang", "filter-crs",
+    }  # fmt: skip
+    assert DATASET_FILTER_RESERVED_KEYS - shell_keys == core_only
