@@ -7,6 +7,9 @@ app.pipelines.service à la place). Enregistré en premier par
 tools/__init__.py::register_tools — les autres modules importent leurs
 helpers d'ici plutôt que de les recopier."""
 
+import functools
+import threading
+
 from fastapi import HTTPException
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.fastmcp import Context, FastMCP
@@ -18,6 +21,7 @@ from app.collections.sensitive import may_read_sensitive
 from app.db import request_scoped_session
 from app.items import repository as items_repo
 from app.items.schemas import ItemPage, ItemRead
+from app.ratelimit.limiter import PgRateLimiter, RateLimiter, shared_engine
 from app.roles.guards import has_privilege
 from app.roles.privileges import Privilege
 from app.sharing.authorization import ItemAccessFacts, can
@@ -149,6 +153,32 @@ def visible_table_info(session, user: User, col, info):
     if may_read_sensitive(session, user, col):
         return info
     return hide_sensitive_columns(info, col.sensitive_fields)
+
+
+_LOCAL_LIMITER_LOCK = threading.Lock()
+
+
+@functools.cache
+def _limiter(engine) -> RateLimiter:
+    return PgRateLimiter(engine) if engine is not None else RateLimiter()
+
+
+def consume_rest_budget(group: str) -> None:
+    """P6 : un outil MCP coûteux consomme le budget du groupe de la route REST jumelle, sous la
+    même clé que `caller_key` (`user:<sujet vérifié>`). Backend Postgres : compteur partagé entre
+    réplicas et avec le middleware REST (ARC-32, ADR 0019) ; backend mémoire : compteur du
+    process (le middleware a le sien, comportement ADR 0019). Le corps d'un outil tourne déjà
+    dans un thread (harness) : appel bloquant direct."""
+    token = get_access_token()
+    key = f"user:{token.subject}" if token is not None and token.subject else "anon:mcp"
+    limiter = _limiter(shared_engine())
+    if isinstance(limiter, PgRateLimiter):
+        allowed = limiter.allow(key, group)
+    else:
+        with _LOCAL_LIMITER_LOCK:  # RateLimiter n'est pas thread-safe
+            allowed = limiter.allow(key, group)
+    if not allowed:
+        raise McpToolError(429, "Trop de requêtes, réessayez dans une minute.")
 
 
 def user_geo_limits(session, user: User) -> GeoLimits:

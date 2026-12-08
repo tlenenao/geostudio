@@ -26,6 +26,7 @@ from app.mcp.tools import (
     pipelines,
     query_generation,
     raster,
+    render_map,
     reports,
     routing,
     secrets,
@@ -64,6 +65,7 @@ def register_tools(server: FastMCP, session_factory) -> None:
         routing,
         secrets,
         raster,
+        render_map,
     ):
         module.register(tools_server, session_factory)
 

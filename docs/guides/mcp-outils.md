@@ -41,6 +41,7 @@
 | `profile_dataset` | lecture | Exploratory profile of a collection-sourced dataset (REV-117, X-rays): per-column null/distinct counts, min/max/quantiles/histogram, top values, geometry extent and types.… |
 | `query_features` | lecture | Read features from a collection — mirrors GET /collections/{id}/items (bbox, attribute filters, pagination), same permissions/RLS. No natural-language-to-filter translation:… |
 | `raster_zonal_stats` | lecture | Zonal statistics of a raster item (COG) over GeoJSON polygons (Polygon/MultiPolygon, Feature or FeatureCollection, WGS84, at most 1000). `stats` among count, min, max, mean,… |
+| `render_map` | lecture | Render a saved map item to a PNG (its visible collection layers with their symbology, white background, no third-party basemap) so you can check the result visually. Returns… |
 | `route` | lecture | Compute a route through 2-20 points (each {"lon", "lat"}, WGS84). costing: auto, bicycle, pedestrian, truck, bus or motor_scooter. Returns {"distance_km", "duration_s",… |
 | `run_alert_rule` | écriture | Defer an immediate evaluation of an AlertRule — mirrors, for a single rule, what sweep_alert_rules_task does for all due rules. Same route as REST since revue finale Vague C… |
 | `run_analytics_query` | lecture | Run a structured aggregate query against a dataset (source collection or arcgis) — mirrors POST /collections/{id}/aggregate and POST /datasets/{id}/arcgis/aggregate, same query… |
