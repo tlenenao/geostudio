@@ -1,6 +1,6 @@
 # Provisioning OCI (Oracle Cloud Infrastructure — Ampere A1 Flex, arm64)
 
-> Spec : `docs/superpowers/specs/2026-09-17-provisioning-oci-design.md`.
+> Spec : `docs/archive/v0/superpowers/specs/2026-09-17-provisioning-oci-design.md`.
 > Provisionne GeoStudio sur le tier gratuit Oracle Cloud (instance Ampere A1
 > Flex, arm64 — la seule offre « always free » avec assez de RAM pour la
 > pile par défaut). Deux étapes séquentielles : OpenTofu (réseau + instance)

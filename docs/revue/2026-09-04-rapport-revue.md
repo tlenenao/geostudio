@@ -1,7 +1,7 @@
 # Rapport de revue — SP-42, revue globale de GeoStudio
 
 **Date :** 2026-09-04 (rédigé 2026-09-05). **Tâche 14 de SP-42** (plan
-`docs/superpowers/plans/2026-09-04-sp42-revue-globale.md`, lignes 1086-1149).
+`docs/archive/v0/superpowers/plans/2026-09-04-sp42-revue-globale.md`, lignes 1086-1149).
 **Base de revue :** `dev` à `aef9e65e` ou plus récent (SP-41 figé et inclus
 dans le périmètre). Commit HEAD au moment d'écrire ce rapport : `d28412ba`.
 
@@ -10,8 +10,7 @@ méthode, comptes, ce qui a été corrigé et par quel commit, ce qui a été
 déclassé et pourquoi. Il ne porte pas ce qui reste à faire : c'est le rôle du
 backlog séparé, `docs/revue/2026-09-04-backlog.md` (les entrées `REV-nnn`).
 C'est un onzième livrable, ajouté par le plan d'exécution en écart assumé par
-rapport à la spec de référence (`docs/superpowers/specs/2026-09-04-sp42-revue-
-globale-design.md`), consigné comme tel plutôt que d'amender la spec.
+rapport à la spec de référence (`docs/archive/v0/superpowers/specs/2026-09-04-sp42-revue-globale-design.md`), consigné comme tel plutôt que d'amender la spec.
 
 Tous les comptes ci-dessous ont été **recalculés directement depuis
 `.superpowers/sdd/sp42-findings.jsonl` et `.superpowers/sdd/sp42-
@@ -28,7 +27,7 @@ La revue s'est déroulée en **trois vagues** :
    fonctionnalités, verbatim vérifiée `chemin:ligne` pour chaque ligne
    (« rien dérivé de `CLAUDE.md` » — `CLAUDE.md`, les specs et les plans sont
    des récits d'intention, jamais une source de vérité). Consolidée en
-   `docs/revue/2026-09-04-matrice-fonctionnalites.md` : **304 lignes**, 247
+   `docs/archive/v0/revue/2026-09-04-matrice-fonctionnalites.md` : **304 lignes**, 247
    `livre`, 38 `partiel`, 13 `inerte`, 3 `absent`, 3 `prévu`.
 2. **Revue par axe** — 16 réviseurs, chacun un axe (sécurité-autorisation,
    sécurité-tenant-RLS, sécurité-surfaces, cœur-contenu, cœur-fédération,
@@ -258,7 +257,7 @@ explicite**, pas par manque de temps :
 Ce rapport ne recopie pas ces documents ; il renvoie vers eux pour ce qui
 n'est pas de son ressort :
 
-- **`docs/revue/2026-09-04-matrice-fonctionnalites.md`** — l'état
+- **`docs/archive/v0/revue/2026-09-04-matrice-fonctionnalites.md`** — l'état
   fonctionnel réel du produit (304 lignes, `livre`/`partiel`/`inerte`/
   `absent`/`prévu`), source des 43 confirmées non corrigées et des gaps
   `GAP-56..69` du référentiel 3.

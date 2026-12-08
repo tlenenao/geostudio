@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Module de voie S — SRID, jointures, TopoJSON : ops FME qui dépendent du modèle de pipeline.
-Plan : docs/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md.
+Plan : docs/archive/v0/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md.
 
 - `transform.removeSrid` (CoordinateSystemRemover) et `transform.localCoordinateSystem`
   (LocalCoordinateSystemSetter) : introduisent le SRID 0 = « non défini » (convention PostGIS)

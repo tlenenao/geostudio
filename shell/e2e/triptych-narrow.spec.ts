@@ -6,7 +6,7 @@ const NARROW_WIDTH = 390;
 const NARROW_HEIGHT = 844;
 // Premier viewport "large" sous le seuil de useNarrowViewport.ts
 // (NARROW_QUERY = "(max-width: 899px)", relevé par SP-33 — cf.
-// docs/superpowers/specs/2026-09-02-sp33-triptychlayout-colonne-centrale-design.md)
+// docs/archive/v0/superpowers/specs/2026-09-02-sp33-triptychlayout-colonne-centrale-design.md)
 // — le point de vérification demandé par la revue transverse SP-30l
 // (finding 2), reconduit par SP-33 au nouveau seuil : le seuil seul ne
 // prouve rien, il faut vérifier que la grille triptyque tient bien juste
@@ -146,7 +146,7 @@ const AUTOMATISATION_OPS_CATALOG = {
   },
 };
 
-// SP-33 (docs/superpowers/specs/2026-09-02-sp33-triptychlayout-colonne-centrale-design.md)
+// SP-33 (docs/archive/v0/superpowers/specs/2026-09-02-sp33-triptychlayout-colonne-centrale-design.md)
 // a donné à la colonne centrale (work) de TriptychLayout.tsx un plancher
 // CSS explicite (minmax(360px,1fr), au lieu d'un `1fr` nu sans plancher
 // réel) et relevé le seuil de useNarrowViewport.ts en conséquence (899px)
@@ -199,7 +199,7 @@ const SCREENS: Array<{
     name: "Cartes",
     path: "/maps/map-1",
     // SP-36 a fermé le mécanisme (b) (titre de couche à largeur nulle).
-    // SP-37 (docs/superpowers/specs/2026-09-04-sp37-layerspanel-colonne-browse-design.md)
+    // SP-37 (docs/archive/v0/superpowers/specs/2026-09-04-sp37-layerspanel-colonne-browse-design.md)
     // ferme le mécanisme (a) restant (colonne browse trop étroite pour le
     // contenu de LayersPanel) : deux offenseurs distincts trouvés et
     // corrigés — la ligne d'ajout de champ de PopupEditor.tsx (flex-wrap
@@ -367,7 +367,7 @@ for (const screen of SCREENS) {
 // premier échantillon, la majorité de ces tests échouaient pour de vrai à
 // l'ancien seuil (640px).
 //
-// SP-33 (docs/superpowers/specs/2026-09-02-sp33-triptychlayout-colonne-centrale-design.md) :
+// SP-33 (docs/archive/v0/superpowers/specs/2026-09-02-sp33-triptychlayout-colonne-centrale-design.md) :
 // plancher explicite sur la colonne centrale + seuil relevé à 899px
 // (WIDE_BOUNDARY_WIDTH = 900 ci-dessus). SP-36 puis SP-37 ont depuis fermé
 // les deux défauts pré-existants et sans rapport de l'écran Cartes (cf.
@@ -426,7 +426,7 @@ test("700 px (bande 640-899) : chrome mobile, mais deux volets côte à côte", 
   await expectNoClippedContent(page);
 });
 
-// SP-37 (docs/superpowers/specs/2026-09-04-sp37-layerspanel-colonne-browse-design.md) :
+// SP-37 (docs/archive/v0/superpowers/specs/2026-09-04-sp37-layerspanel-colonne-browse-design.md) :
 // contrairement aux offenseurs génériques mesurés par les deux boucles
 // ci-dessus (déclenchés par le simple chargement de la page), celui-ci
 // n'apparaît qu'une fois la section "Ajouter des icônes" de

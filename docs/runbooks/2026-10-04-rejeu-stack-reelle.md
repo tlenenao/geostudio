@@ -1,7 +1,7 @@
 # Runbook — rejeu sur stack réelle (REV-164, 272 à 286)
 
 Orchestrateur : `scripts/replay/run.sh` (un stage à la fois, relançable). Journeys : `scripts/audit/run-suite.sh`.
-Rapport de la dernière exécution : `docs/revue/2026-10-04-rapport-rejeu-stack-reelle.md`.
+Rapport de la dernière exécution : `docs/archive/v0/revue/2026-10-04-rapport-rejeu-stack-reelle.md`.
 
 ## 1. Objet et règle de fermeture
 
@@ -71,7 +71,7 @@ La concurrence de l'`etl-worker` (`t03b-002`) n'est pas une variable : le parcou
 
 ## 7. Lettres manuelles
 
-REV-284 (d) et REV-286 (c) : voir `docs/revue/2026-10-04-rejeu-procedures-manuelles.md`. Non exécutées = `externe`.
+REV-284 (d) et REV-286 (c) : voir `docs/archive/v0/revue/2026-10-04-rejeu-procedures-manuelles.md`. Non exécutées = `externe`.
 
 ## 8. Nettoyage
 

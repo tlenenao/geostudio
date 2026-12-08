@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Implémentation "sidecar loopback" d'ItemClient pour le desktop-etl (Phase
-// G, docs/superpowers/plans/2026-09-18-desktop-etl-phase-fg.md, Tâche 4).
+// G, docs/archive/v0/superpowers/plans/2026-09-18-desktop-etl-phase-fg.md, Tâche 4).
 // Même repli que StaticItemClient.ts : `partialItemClient` (SHELL-08) rejette
 // tout ce qui n'a pas de sens sans backend cœur (catalogue, partage, harvest,
 // connecteurs, secrets, 3D, MCP…) ; implémentation réelle seulement pour les

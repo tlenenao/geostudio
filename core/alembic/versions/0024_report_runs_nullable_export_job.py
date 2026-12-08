@@ -44,5 +44,5 @@ def downgrade() -> None:
     fonctionnement, pas un cas limite) — documenté depuis 2026-08-22
     (migration 0028), corrigé par SP-49 : ce no-op est une décision assumée,
     pas un oubli. Voir
-    docs/superpowers/specs/2026-09-05-sp49-fiabilite-jobs-design.md §1.1.
+    docs/archive/v0/superpowers/specs/2026-09-05-sp49-fiabilite-jobs-design.md §1.1.
     """

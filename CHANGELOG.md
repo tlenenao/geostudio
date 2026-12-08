@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **1.0 release gates** (`scripts/release/check_gates.py`): the 12 go/no-go gates of the 1.0 roadmap checked
+  on real evidence (CI runs, weekly restore drills, nightly real-stack journeys, security alerts, persona scores).
+- **Release freeze** (`.github/release-freeze.json`, CI job `release-freeze`): fixes only before a major release.
+- **Security self-assessment** (`docs/securite/auto-evaluation-1.0.md`) and the persona evaluation protocol
+  (`docs/revue/personas-1.0/`).
+
 ## [0.6.0] - 2026-12-08
 
 **Security posture: self-assessed** (no external audit or third-party penetration test) — STRIDE
@@ -900,7 +908,7 @@ sections below.
   suites, the index-plan and memory probes and the restore-with-OIDC
   reconnection on a real stack (runbook
   `docs/runbooks/2026-10-04-rejeu-stack-reelle.md`, report
-  `docs/revue/2026-10-04-rapport-rejeu-stack-reelle.md`).
+  `docs/archive/v0/revue/2026-10-04-rapport-rejeu-stack-reelle.md`).
 - `actionlint` pre-commit hook (workflows fixed accordingly).
 - **Dense vector tiles aggregated at low zoom** (REV-283a): at zoom <=
   `CORE_TILE_AGG_MAX_ZOOM` (default 7, `0` disables, invalid value falls back to
@@ -997,7 +1005,7 @@ sections below.
   Pipeline authors relying on one of the 7 raster QGIS algorithms have no
   migration path in this release — raster support does not exist anywhere in
   the pipeline engine (architectural gap, not a technical one; see
-  `docs/superpowers/specs/2026-09-20-vague2-transformers-duckdb-design.md`
+  `docs/archive/v0/superpowers/specs/2026-09-20-vague2-transformers-duckdb-design.md`
   §8.6 and §7.5).
 
 ### Changed

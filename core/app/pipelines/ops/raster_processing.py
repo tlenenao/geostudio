@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Module de voie F1 — opérations raster (FME : Raster*, WebMapTiler, ImageFetcher,
 VectorOnRasterOverlayer, SurfaceDraper).
-Plan : docs/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md.
+Plan : docs/archive/v0/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md.
 
 Modèle de donnée raster dans un pipeline (le moteur DuckDB reste tabulaire, aucun changement du
 modèle partagé) : un raster n'est jamais une valeur de ligne mais une RÉFÉRENCE vers un item

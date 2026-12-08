@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Module de voie D — fichiers (FTPCaller) : `reader.ftp` / `writer.ftp`, FTPS explicite (TLS +
 vérification du certificat) seulement.
-Plan : docs/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md.
+Plan : docs/archive/v0/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md.
 
 Retirés en v0.6 (DATA-08, aucun rejeu possible contre le vrai service) : `reader.cloudfile`,
 `reader.arcgisonline` et la machinerie OAuth2 (`oauth2_client`) qui ne servait qu'à la première.

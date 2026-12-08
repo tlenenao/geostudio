@@ -34,3 +34,4 @@ e2e/journeys/t01/structure.spec.ts
 e2e/journeys/t02/api-errors.spec.ts
 e2e/journeys/t03/lcp-routes.spec.ts
 e2e/journeys/j08/admin-ui.spec.ts
+e2e/journeys/t03/inp-dashboard.spec.ts

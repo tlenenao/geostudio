@@ -2842,7 +2842,7 @@ brut d'une revue finale ou d'une déviation de plan.
   les sept), couche i18n (français seul, A12), tokens en deux ambiances
   (`styles/tokens.css`, contrat testé mécaniquement) et trois fontes
   empaquetées (Radix UI retenu pour SP-29b à l'issue d'un spike mesuré, doc
-  `docs/superpowers/plans/2026-08-29-sp29a-spike-primitives.md`). Aucun écran
+  `docs/archive/v0/superpowers/plans/2026-08-29-sp29a-spike-primitives.md`). Aucun écran
   modifié **sauf** `ItemActions`, qui cesse de proposer les actions produisant
   un 403 (exception assumée §10.1.7 ; suit le cœur, pas la maquette, sur
   Publier). E2E 112/4/0 → **113/4/0**. Revue finale de branche : 0 Critique,
@@ -3828,9 +3828,9 @@ bloqué par la seule vérification réelle des 5 tests `@pytest.mark.qgis`.
   failed. **10 commits au total.** **Ready to merge.**
 - **SP-36 — LayersPanel, titre de couche à largeur nulle** (3 tâches +
   vérification finale, spec
-  `docs/superpowers/specs/2026-09-03-sp36-layerspanel-titre-flex-wrap-design.md`,
+  `docs/archive/v0/superpowers/specs/2026-09-03-sp36-layerspanel-titre-flex-wrap-design.md`,
   plan
-  `docs/superpowers/plans/2026-09-03-sp36-layerspanel-titre-flex-wrap.md`
+  `docs/archive/v0/superpowers/plans/2026-09-03-sp36-layerspanel-titre-flex-wrap.md`
   — referme la partie « titre à largeur nulle » du lot **Carte** ouvert
   depuis SP-28) : `flex-wrap` ajouté au `<li>` de `LayersPanel.tsx:164` —
   sans lui, le bloc `basis-full` (édition inline, couches
@@ -3876,9 +3876,9 @@ bloqué par la seule vérification réelle des 5 tests `@pytest.mark.qgis`.
   cf. entrée SP-30l). **Ready to merge.**
 - **SP-37 — LayersPanel, colonne browse à 900px** (4 tâches + vérification
   finale, spec
-  `docs/superpowers/specs/2026-09-04-sp37-layerspanel-colonne-browse-design.md`,
+  `docs/archive/v0/superpowers/specs/2026-09-04-sp37-layerspanel-colonne-browse-design.md`,
   plan
-  `docs/superpowers/plans/2026-09-04-sp37-layerspanel-colonne-browse.md` —
+  `docs/archive/v0/superpowers/plans/2026-09-04-sp37-layerspanel-colonne-browse.md` —
   ferme le dernier mécanisme ouvert du lot **Carte** : la colonne `browse`
   de `TriptychLayout.tsx` qui clippait le contenu de `LayersPanel` à
   900px, tracké depuis SP-28, mesuré par SP-36/Task 3) : deux offenseurs
@@ -3900,7 +3900,7 @@ bloqué par la seule vérification réelle des 5 tests `@pytest.mark.qgis`.
   `triptych-narrow.spec.ts` (Task 4, écran Cartes) porte désormais le
   commentaire suivant, mot pour mot :
   « SP-36 a fermé le mécanisme (b) (titre de couche à largeur nulle).
-  SP-37 (docs/superpowers/specs/2026-09-04-sp37-layerspanel-colonne-browse-design.md)
+  SP-37 (docs/archive/v0/superpowers/specs/2026-09-04-sp37-layerspanel-colonne-browse-design.md)
   ferme le mécanisme (a) restant (colonne browse trop étroite pour le
   contenu de LayersPanel) : deux offenseurs distincts trouvés et
   corrigés — la ligne d'ajout de champ de PopupEditor.tsx (flex-wrap
@@ -3929,8 +3929,8 @@ bloqué par la seule vérification réelle des 5 tests `@pytest.mark.qgis`.
   réellement observé était donc 0 skip, strictement meilleur que la
   prédiction du plan, pas un échec. **Ready to merge.**
 - **SP-38 — page d'administration des utilisateurs** (4 tâches + vérification
-  finale, spec `docs/superpowers/specs/2026-09-04-sp38-admin-utilisateurs-design.md`,
-  plan `docs/superpowers/plans/2026-09-04-sp38-admin-utilisateurs.md` — ferme
+  finale, spec `docs/archive/v0/superpowers/specs/2026-09-04-sp38-admin-utilisateurs-design.md`,
+  plan `docs/archive/v0/superpowers/plans/2026-09-04-sp38-admin-utilisateurs.md` — ferme
   le chantier 4.21 de la vague 4
   (`docs/vision/2026-08-20-revue-projet-et-plan-daction.md`) : le cœur avait
   déjà `GET`/`PATCH /users` (livrés et testés par SP-31, sans que son entrée
@@ -4018,8 +4018,8 @@ bloqué par la seule vérification réelle des 5 tests `@pytest.mark.qgis`.
   partagent le même nom d'utilisateur. **Ready to merge.**
 
 - **SP-39 — notifications in-app** (12 tâches, spec
-  `docs/superpowers/specs/2026-09-04-sp39-notifications-in-app-design.md`,
-  plan `docs/superpowers/plans/2026-09-04-sp39-notifications-in-app.md` —
+  `docs/archive/v0/superpowers/specs/2026-09-04-sp39-notifications-in-app-design.md`,
+  plan `docs/archive/v0/superpowers/plans/2026-09-04-sp39-notifications-in-app.md` —
   ferme le chantier 4.19 de la vague 4
   (`docs/vision/2026-08-20-revue-projet-et-plan-daction.md`, document non
   modifié — même règle que SP-38 §2.7/§3.3) : un run de pipeline (ou tout
@@ -4112,8 +4112,8 @@ bloqué par la seule vérification réelle des 5 tests `@pytest.mark.qgis`.
 
 - **SP-40 — pièces jointes sur une entité** (20 tâches — 18 planifiées + 2
   ajoutées en cours d'exécution, spec
-  `docs/superpowers/specs/2026-09-04-sp40-pieces-jointes-design.md`, plan
-  `docs/superpowers/plans/2026-09-04-sp40-pieces-jointes.md` — ferme le
+  `docs/archive/v0/superpowers/specs/2026-09-04-sp40-pieces-jointes-design.md`, plan
+  `docs/archive/v0/superpowers/plans/2026-09-04-sp40-pieces-jointes.md` — ferme le
   chantier 4.12) : une photo (ou tout autre fichier) attachée à une entité
   depuis le widget Formulaire est visible d'un lecteur autorisé et
   invisible des autres, consultable dans le popup de la carte (éditeur
@@ -4263,8 +4263,8 @@ bloqué par la seule vérification réelle des 5 tests `@pytest.mark.qgis`.
 
 - **SP-41 — métadonnées éditables et licence par jeu** (9 tâches + 1 lot de
   correctifs de revue finale, spec
-  `docs/superpowers/specs/2026-09-04-sp41-metadonnees-licence-design.md`,
-  plan `docs/superpowers/plans/2026-09-04-sp41-metadonnees-licence.md` —
+  `docs/archive/v0/superpowers/specs/2026-09-04-sp41-metadonnees-licence-design.md`,
+  plan `docs/archive/v0/superpowers/plans/2026-09-04-sp41-metadonnees-licence.md` —
   ferme le chantier 4.9) : une collection peut déclarer une licence
   (résolue en URI DCAT-AP réelle et en identifiant SPDX pour STAC), un
   producteur, un contact, une fréquence de mise à jour, une généalogie,
@@ -4788,15 +4788,15 @@ surface déjà livrée.
 ### Livré (suite, SP-42 → IPC d'échange)
 
 - **SP-42** — revue globale du dépôt (spec
-  `docs/superpowers/specs/2026-09-04-sp42-revue-globale-design.md`, plan
-  `docs/superpowers/plans/2026-09-04-sp42-revue-globale.md`) : matrice de
-  fonctionnalités (`docs/revue/2026-09-04-matrice-fonctionnalites.md`),
+  `docs/archive/v0/superpowers/specs/2026-09-04-sp42-revue-globale-design.md`, plan
+  `docs/archive/v0/superpowers/plans/2026-09-04-sp42-revue-globale.md`) : matrice de
+  fonctionnalités (`docs/archive/v0/revue/2026-09-04-matrice-fonctionnalites.md`),
   analyse des manques (`docs/revue/2026-09-04-analyse-gaps.md`, 79
   `GAP-nn`), backlog unique (`docs/revue/2026-09-04-backlog.md`, 173
   `REV-nnn`), rapport de revue (`docs/revue/2026-09-04-rapport-revue.md`),
   feuille de route révisée
   (`docs/vision/2026-09-04-feuille-de-route-revisee.md`), spec SP-43
-  (`docs/superpowers/specs/2026-09-04-sp43-refactorisation-structurelle-design.md`),
+  (`docs/archive/v0/superpowers/specs/2026-09-04-sp43-refactorisation-structurelle-design.md`),
   `README.md` réécrit, ce `CLAUDE.md` dégonflé. **Fait marquant : le
   critical d'autorisation trouvé par la revue avait déjà été déclaré clos
   trois fois et rouvert trois fois avant elle (REST → MCP →
@@ -4937,8 +4937,8 @@ surface déjà livrée.
   (`nb_seconds` déprécié sur `get_stalled_jobs`).
 
 - **SP-46 — découvrabilité : navigation manquante** (5 tâches, spec
-  `docs/superpowers/specs/2026-09-05-sp46-navigation-manquante-design.md`,
-  plan `docs/superpowers/plans/2026-09-05-sp46-navigation-manquante.md`)
+  `docs/archive/v0/superpowers/specs/2026-09-05-sp46-navigation-manquante-design.md`,
+  plan `docs/archive/v0/superpowers/plans/2026-09-05-sp46-navigation-manquante.md`)
   — ferme GAP-30/GAP-32/GAP-39/GAP-67 identifiés par l'analyse de gaps
   SP-42 : quatre écrans complets et gardés côté serveur mais atteignables
   uniquement en tapant leur URL à la main deviennent atteignables par un
@@ -4976,8 +4976,8 @@ surface déjà livrée.
   nommées par le plan) 10/10 ; E2E complète sans régression de compte
   (piège n°6).
 - **SP-45 — durcissement sécurité immédiat** (5 tâches, spec
-  `docs/superpowers/specs/2026-09-05-sp45-durcissement-securite-design.md`,
-  plan `docs/superpowers/plans/2026-09-05-sp45-durcissement-securite.md`)
+  `docs/archive/v0/superpowers/specs/2026-09-05-sp45-durcissement-securite-design.md`,
+  plan `docs/archive/v0/superpowers/plans/2026-09-05-sp45-durcissement-securite.md`)
   — garde d'egress SSRF sur l'appel LLM sortant du copilote (GAP-02,
   `app/copilot/egress.py`, patron des 3 gardes d'egress déjà existantes) ;
   retrait de `MARTIN_SECRET`, réglée mais jamais consommée par `martin`
@@ -5105,8 +5105,8 @@ surface déjà livrée.
   correct, `PUBLIC_BASE_URL` résolu). À revérifier contre une stack Docker
   standard avant mise en production.
 - **SP-58** — conformité RGPD (spec
-  `docs/superpowers/specs/2026-09-05-sp58-conformite-rgpd-design.md`, plan
-  `docs/superpowers/plans/2026-09-05-sp58-conformite-rgpd.md`), 10 tâches :
+  `docs/archive/v0/superpowers/specs/2026-09-05-sp58-conformite-rgpd-design.md`, plan
+  `docs/archive/v0/superpowers/plans/2026-09-05-sp58-conformite-rgpd.md`), 10 tâches :
   compteurs et mesure de stockage par tenant (`GET /admin/usage`, 4
   buckets tenant-préfixés paginés + 2 buckets de sortie de job via
   `byte_size`, migration 0035) ; capacité `CORE_QUOTAS_ENABLED` + 3
@@ -5143,7 +5143,7 @@ surface déjà livrée.
   tenant externe réel est onboardé (question produit Q2, toujours
   ouverte) — livrer ce plan ne tranche pas cette question.
 - **SP-51** — parité carte App Builder / éditeur autonome (9 tâches, spec
-  `docs/superpowers/specs/2026-09-05-sp51-parite-carte-design.md`) : GAP-46
+  `docs/archive/v0/superpowers/specs/2026-09-05-sp51-parite-carte-design.md`) : GAP-46
   déjà résolu (vérification seule, aucun code touché) ; GAP-53 (outils de
   mesure/croquis montés en édition, `interactiveTools` sur `MapEditorPage`) ;
   GAP-35 (contrôle d'opacité raster) ; GAP-52 3 jumelles réelles fermées
@@ -5172,7 +5172,7 @@ surface déjà livrée.
   (`sampleDataSourceField`) — vérification croisée de l'absence de
   collision réelle avec SP-54 faite à la clôture de ce dernier.
 - **SP-54** — surfaces API shell (ItemClient) + partage avancé (7 tâches,
-  spec `docs/superpowers/specs/2026-09-05-sp54-itemclient-api-design.md`),
+  spec `docs/archive/v0/superpowers/specs/2026-09-05-sp54-itemclient-api-design.md`),
   exécuté après SP-51 (même recommandation de séquencement que les deux
   specs documentaient) : GAP-38 (schéma JSON `AppConfig` factorisé dans
   `app_config_json_schema()`, source unique pour la route REST et la
@@ -5227,9 +5227,7 @@ surface déjà livrée.
   entrées distinctes de l'interface `ItemClient`, `invalidateDatasetCache`
   est la seule méthode de SP-54 dans `base.ts`, jamais touché par SP-51).
 - **SP-59** — exploitation : rotation des secrets + restauration scriptée
-  (spec `docs/superpowers/specs/2026-09-06-sp59-exploitation-sauvegarde-
-  oidc-design.md`, plan `docs/superpowers/plans/2026-09-06-sp59-
-  exploitation-sauvegarde-oidc.md`), 8 tâches en deux volets. **Volet A
+  (spec `docs/archive/v0/superpowers/specs/2026-09-06-sp59-exploitation-sauvegarde-oidc-design.md`, plan `docs/archive/v0/superpowers/plans/2026-09-06-sp59-exploitation-sauvegarde-oidc.md`), 8 tâches en deux volets. **Volet A
   (GAP-75)** : `crypto.py` accepte une clé explicite (`encrypt`/`decrypt`,
   `key: bytes | None = None`, défaut inchangé) ; `list_all_secrets` —
   seule fonction cross-tenant d'`app/secrets/repository.py`, réservée au
@@ -5274,8 +5272,8 @@ surface déjà livrée.
   --strict (6 modules)/lint-imports tous verts. Aucune migration (spec
   §4, vérifié : `alembic heads` inchangé).
 - **SP-48 — bascule de la CSP en enforcing** (7 tâches, spec
-  `docs/superpowers/specs/2026-09-06-sp48-csp-enforcing-design.md`, plan
-  `docs/superpowers/plans/2026-09-06-sp48-csp-enforcing.md`) — ferme 3 des
+  `docs/archive/v0/superpowers/specs/2026-09-06-sp48-csp-enforcing-design.md`, plan
+  `docs/archive/v0/superpowers/plans/2026-09-06-sp48-csp-enforcing.md`) — ferme 3 des
   4 blocages de GAP-72 : allowlist CSP calculée depuis 3 sources déjà en
   base (`app/security/csp_hosts.py`/`service.py` — `HarvestSource.url`
   wms/wmts, `MapConfig.terrain`/`layers` externes, `Extension.module_url`),
@@ -5311,8 +5309,8 @@ surface déjà livrée.
   préexistant (`e2e/pipeline-builder.spec.ts:111`, sans rapport avec ce
   plan — shell/src non touché). Diff OpenAPI/types TS vide, vérifié.
 - **SP-50** — robustesse des surfaces publiques de fédération (spec
-  `docs/superpowers/specs/2026-09-06-sp50-robustesse-federation-design.md`,
-  plan `docs/superpowers/plans/2026-09-06-sp50-robustesse-federation.md`),
+  `docs/archive/v0/superpowers/specs/2026-09-06-sp50-robustesse-federation-design.md`,
+  plan `docs/archive/v0/superpowers/plans/2026-09-06-sp50-robustesse-federation.md`),
   9 tâches, ferme GAP-57/59/60/62 (revue SP-42) : GAP-60 (`GET
   /stac/collections/{id}/items` et `.../items/{feature_id}` passent
   désormais `can_manage_collections` à `get_readable_collection`, comme
@@ -5372,8 +5370,8 @@ surface déjà livrée.
   deux sur `app/dcat/routes.py`) s'enchaînaient sur les mêmes fonctions
   sans point de commit intermédiaire propre.
 - **SP-60** — performance frontend & filets de test (10 tâches, spec
-  `docs/superpowers/specs/2026-09-06-sp60-perf-frontend-design.md`, plan
-  `docs/superpowers/plans/2026-09-06-sp60-perf-frontend.md`) : ferme
+  `docs/archive/v0/superpowers/specs/2026-09-06-sp60-perf-frontend-design.md`, plan
+  `docs/archive/v0/superpowers/plans/2026-09-06-sp60-perf-frontend.md`) : ferme
   GAP-68 (perf) et le reliquat de GAP-69 (filets de test troués sur
   l'infra de qualité). **GAP-69** : plancher sur les 3 extracteurs de
   `test_deployability.py` (`core_env_vars()`/`compose_substitutions()`/
@@ -5416,7 +5414,7 @@ surface déjà livrée.
   Diff `openapi.json` vide, attendu (aucune route/modèle du cœur touché).
 - **SP-57b** — ferme GAP-14 volets 5.3 (contrat d'API `/v1/`) + 5.4 (ADR) +
   5.5 (guide de contribution), spec
-  `docs/superpowers/specs/2026-09-06-sp57b-api-v1-adr-contribution-design.md` :
+  `docs/archive/v0/superpowers/specs/2026-09-06-sp57b-api-v1-adr-contribution-design.md` :
   les 33 routeurs du cœur (26 inconditionnels + 7 derrière un flag de
   capacité) passent sous un routeur imbriqué `v1_router` — `/health`
   (`@app.get` direct) et le montage `/mcp` restent hors versionnement,
@@ -5464,8 +5462,8 @@ surface déjà livrée.
   à ce changement) : à revérifier contre une stack Docker standard avant
   mise en production.
 - **SP-57a** — i18n complète + audit d'accessibilité (vague 5, GAP-14,
-  spec `docs/superpowers/specs/2026-09-06-sp57a-i18n-a11y-design.md`,
-  plan `docs/superpowers/plans/2026-09-06-sp57a-i18n-a11y.md`), 11 tâches :
+  spec `docs/archive/v0/superpowers/specs/2026-09-06-sp57a-i18n-a11y-design.md`,
+  plan `docs/archive/v0/superpowers/plans/2026-09-06-sp57a-i18n-a11y.md`), 11 tâches :
   **volet i18n** — détecteur de couverture (`shell/scripts/
   check-i18n-coverage.mjs`, filtre commentaires/imports/argument littéral
   de `t(`, câblé en garde permanente dans `npm run lint`) posé et falsifié
@@ -5875,8 +5873,8 @@ surface déjà livrée.
   deux fois sans nouvelle régression imputable (flakes de parallélisme
   changeant de spec d'une exécution à l'autre, confirmés en isolation).
 - **GAP-29 (reste)** — 6 formats d'import supplémentaires (13 tâches, spec
-  `docs/superpowers/specs/2026-09-06-gap29-formats-import-design.md`, plan
-  `docs/superpowers/plans/2026-09-06-gap29-formats-import.md`) : Excel
+  `docs/archive/v0/superpowers/specs/2026-09-06-gap29-formats-import-design.md`, plan
+  `docs/archive/v0/superpowers/plans/2026-09-06-gap29-formats-import.md`) : Excel
   multi-feuilles (`list_xlsx_sheets`, réutilise `selecting-layer`), Parquet
   non-géo (`_is_geoparquet`/`parse_parquet_tabular`, sniff de la clé `"geo"`
   du footer plutôt qu'une inspection de schéma complète), JSON Lines
@@ -5983,8 +5981,8 @@ surface déjà livrée.
   produit nouvelle et reste ouvert tel quel ; la ligne `REV-123` du
   backlog (miroir exact) mise à jour dans le même commit.
 - **GAP-19** — SDK d'embedding App/Dashboard (14 tâches, spec
-  `docs/superpowers/specs/2026-09-06-gap19-embed-sdk-design.md`, plan
-  `docs/superpowers/plans/2026-09-06-gap19-embed-sdk.md`,
+  `docs/archive/v0/superpowers/specs/2026-09-06-gap19-embed-sdk-design.md`, plan
+  `docs/archive/v0/superpowers/plans/2026-09-06-gap19-embed-sdk.md`,
   subagent-driven-development) : route publique `/embed/:token`
   (`shell/src/pages/EmbedPage.tsx`) résout un lien de partage (`GET
   /share-links/{token}`, SP-54, inchangé), refuse tout `resourceType` hors
@@ -6071,9 +6069,7 @@ surface déjà livrée.
   couverts à 95-100 %). `feature_health_cli.py --check` : santé médiane
   97,2 (plancher 96,0), vert.
 - **GAP-22** — sécurité au niveau colonne : masquage de champ sensible par
-  collection (16 tâches, spec `docs/superpowers/specs/2026-09-06-gap22-
-  securite-colonne-design.md`, plan `docs/superpowers/plans/2026-09-06-
-  gap22-securite-colonne.md`, subagent-driven-development), sur les
+  collection (16 tâches, spec `docs/archive/v0/superpowers/specs/2026-09-06-gap22-securite-colonne-design.md`, plan `docs/archive/v0/superpowers/plans/2026-09-06-gap22-securite-colonne.md`, subagent-driven-development), sur les
   **trois** mécanismes de lecture réels du dépôt identifiés en amont
   (spec §1.1) : nouveau privilège global `Privilege.DATA_VIEW_SENSITIVE`
   (20e, rejoint `admin` par défaut, absent des 3 autres rôles prédéfinis) ;
@@ -6297,7 +6293,7 @@ surface déjà livrée.
   par un type unique `OperationContract` (schéma/moteur/licence/modèle
   d'exécution/compilateur/règle de SRID de sortie) et un registre unique
   `app.pipelines.ops.contracts::OPERATIONS` — spec
-  `docs/superpowers/specs/2026-09-16-operation-contract-design.md`. Règle
+  `docs/archive/v0/superpowers/specs/2026-09-16-operation-contract-design.md`. Règle
   généralisée et testée : licence copyleft ⇒ modèle d'exécution `sidecar`
   obligatoire (`transform.qgis`, seul moteur externe existant, vérifié
   conforme). Comportement externe inchangé, prouvé par la suite existante
@@ -6346,8 +6342,8 @@ surface déjà livrée.
 - **IPC d'échange DuckDB↔Arrow** — pose, côté `core` uniquement, le seam
   d'échange DuckDB↔futurs moteurs natifs que consommera le prochain
   chantier « premier moteur natif » (suite d'OperationContract, spec
-  `docs/superpowers/specs/2026-09-16-ipc-echange-duckdb-arrow-design.md`,
-  plan `docs/superpowers/plans/2026-09-16-ipc-echange-duckdb-arrow.md`,
+  `docs/archive/v0/superpowers/specs/2026-09-16-ipc-echange-duckdb-arrow-design.md`,
+  plan `docs/archive/v0/superpowers/plans/2026-09-16-ipc-echange-duckdb-arrow.md`,
   4 tâches, subagent-driven-development) : `app/pipelines/exchange.py`
   (`to_arrow_stream`/`from_arrow_stream` — chemin zéro-copie Arrow ;
   `to_geoparquet_file` — repli fichier) et `write_geoparquet_from_relation`/
@@ -6459,8 +6455,7 @@ surface déjà livrée.
   devra les lever avant de s'appuyer sur ce seam en production.
 - **Portage arm64 multi-arch** — ferme le préalable générique à tout hôte
   arm64 (évaluation Oracle Cloud Ampere A1 Flex, hors périmètre de ce
-  chantier) identifié par `docs/superpowers/specs/2026-09-15-portage-
-  arm64-multiarch-design.md` : `deploy/postgis/Dockerfile` rebasé sur
+  chantier) identifié par `docs/archive/v0/superpowers/specs/2026-09-15-portage-arm64-multiarch-design.md` : `deploy/postgis/Dockerfile` rebasé sur
   `postgres:16-bookworm` (multi-arch) + 4 paquets PGDG installés
   nous-mêmes (élimine au passage le flake `bullseye-security`) ;
   `deploy/titiler/Dockerfile` (nouveau) rapatrie la recette officielle de
@@ -6522,7 +6517,7 @@ surface déjà livrée.
   `scripts/run-qgis-tests.sh` réutilise une image `geostudio-postgis-ci`
   déjà présente sans forcer de rebuild, un développeur avec une image
   pré-correctif ne verrait pas le fix.
-- **Provisioning OCI** — plan `docs/superpowers/plans/2026-09-17-provisioning-oci.md`,
+- **Provisioning OCI** — plan `docs/archive/v0/superpowers/plans/2026-09-17-provisioning-oci.md`,
   exécuté en subagent-driven-development (4 tâches, directement sur `dev`,
   pas de worktree). Module OpenTofu `deploy/oci/terraform/` (provider
   `oracle/oci` ~> 5.0 : VCN, subnet, IGW, route table, security list
@@ -6782,7 +6777,7 @@ surface déjà livrée.
 
 
 - **Desktop ETL — Phase F+G** (2026-09-18, plan
-  `docs/superpowers/plans/2026-09-18-desktop-etl-phase-fg.md`, commits
+  `docs/archive/v0/superpowers/plans/2026-09-18-desktop-etl-phase-fg.md`, commits
   `d58ac5a2..dced8a5a`) — gel PyInstaller de l'entrypoint réel du sidecar
   (Phase F, GO au premier essai, `geopandas`/`shapely`/`pyproj` confirmés
   absents du graphe d'imports réel — risque anticipé ne s'est pas
@@ -6854,7 +6849,7 @@ surface déjà livrée.
     antérieures).
 
 - **Pipeline builder UX** — clos 2026-09-19, plan
-  `docs/superpowers/plans/2026-09-18-pipeline-builder-ux-improvements.md`,
+  `docs/archive/v0/superpowers/plans/2026-09-18-pipeline-builder-ux-improvements.md`,
   22 tâches en subagent-driven-development + 1 revue finale de branche +
   2 rondes de correctifs (dont un correctif de durcissement post-revue).
   Corrige 3 bugs réels (bannière/badge d'erreurs de graphe jamais rendus,
@@ -7013,7 +7008,7 @@ surface déjà livrée.
   existante, mais jamais consigné comme décision produit.
 - **Fiabilisation déploiement Proxmox + fraîcheur images** — clos
   2026-09-20, plan
-  `docs/superpowers/plans/2026-09-19-fiabilisation-deploiement-proxmox-fraicheur-images.md`,
+  `docs/archive/v0/superpowers/plans/2026-09-19-fiabilisation-deploiement-proxmox-fraicheur-images.md`,
   spec `2026-09-19-fiabilisation-deploiement-proxmox-fraicheur-images-design.md`
   (§1.5/§1.6/§1.7/§2). Quatre groupes indépendants, 11 tâches : (A)
   `install.sh` réapplique `redirectUris`/`webOrigins` **et**
@@ -7114,7 +7109,7 @@ surface déjà livrée.
   d'entrée requise dans l'inventaire de fonctionnalités ni de
   régénération du bilan.
 - **Page Paramètres fusionnée avec Administration** — clos 2026-09-20,
-  plan `docs/superpowers/plans/2026-09-20-settings-page-fusionnee.md`,
+  plan `docs/archive/v0/superpowers/plans/2026-09-20-settings-page-fusionnee.md`,
   5 tâches en subagent-driven-development + revue par tâche + revue
   finale de branche. Remplace l'écran `/settings` « bientôt disponible »
   (`SettingsComingSoonPage.tsx`, EmptyState statique) par une vraie page
@@ -7184,8 +7179,8 @@ surface déjà livrée.
   (Important, docs) + le commit suivant (Minor, commentaire
   `triptych-narrow.spec.ts`).
 - **Vague 2 — transformers, lecteurs, retrait complet du sidecar QGIS**
-  (spec `docs/superpowers/specs/2026-09-20-vague2-transformers-duckdb-design.md`,
-  plan `docs/superpowers/plans/2026-09-20-vague2-and-qgis-removal.md`, 31
+  (spec `docs/archive/v0/superpowers/specs/2026-09-20-vague2-transformers-duckdb-design.md`,
+  plan `docs/archive/v0/superpowers/plans/2026-09-20-vague2-and-qgis-removal.md`, 31
   tâches). Volet 1 (Tasks 1-10) : 11 nouvelles op `transform.*` (schéma
   dynamique + cardinalité/ordre), mécanisme `needs_columns`. Volet 2
   (Tasks 11-17) : 4 nouvelles op `reader.connector.*` (bigquery/mssql/
@@ -7257,7 +7252,7 @@ surface déjà livrée.
   build) réussi.
 
 - **Vague A diagnostic UI/UX** — clos 2026-09-25, plan
-  `docs/superpowers/plans/2026-09-24-vague-a-bloquants-decouvrabilite.md`
+  `docs/archive/v0/superpowers/plans/2026-09-24-vague-a-bloquants-decouvrabilite.md`
   (spec jumelle datée), 13 tâches en subagent-driven-development sur `dev`,
   sans worktree. Ferme `REV-201` à `REV-206` (D02 lien Site cassé, D03
   garde `automation.manage` + message d'indisponibilité sur la création de
@@ -7344,8 +7339,8 @@ surface déjà livrée.
 
 - **Vague C polish, a11y AA, perf perçue, onboarding** — clos 2026-09-29,
   plan/spec jumeaux
-  `docs/superpowers/plans/2026-09-27-vague-c-polish-a11y-onboarding.md` /
-  `docs/superpowers/specs/2026-09-27-vague-c-polish-a11y-onboarding-design.md`,
+  `docs/archive/v0/superpowers/plans/2026-09-27-vague-c-polish-a11y-onboarding.md` /
+  `docs/archive/v0/superpowers/specs/2026-09-27-vague-c-polish-a11y-onboarding-design.md`,
   40 tâches en subagent-driven-development sur `dev`, sans worktree. 27
   D-codes du diagnostic UI/UX fermés (SP-C1→SP-C6) :
 
@@ -7520,7 +7515,7 @@ surface déjà livrée.
   jeu de hooks après la dernière vérification de ce chiffre, sans
   incidence). Fichiers de clôture committés au-delà de la liste littérale
   du brief : le plan de la vague lui-même
-  (`docs/superpowers/plans/2026-09-27-vague-c-polish-a11y-onboarding.md`,
+  (`docs/archive/v0/superpowers/plans/2026-09-27-vague-c-polish-a11y-onboarding.md`,
   resté non tracké depuis son écriture), `docs/revue/2026-09-04-backlog.md`
   (REV-255/256/257) et `docs/revue/historique-sante.jsonl` (sous-produit
   de `--write`), en plus des 5 fichiers de correctifs E2E/unit ci-dessus.
@@ -7835,7 +7830,7 @@ Récit relu contre le code et les messages de commit (piège n°12).
 
 ## Backlog plan A — lots L0/L2/L3 (2026-10-03)
 
-Spec `docs/superpowers/specs/2026-10-03-backlog-lots-l0-l2-l3-design.md`, plan `docs/superpowers/plans/2026-10-03-backlog-lots-l0-l2-l3.md`, base `c33dd036`, exécution subagent-driven sur `dev` (ledger `.superpowers/sdd/backlogA-progress.md`).
+Spec `docs/archive/v0/superpowers/specs/2026-10-03-backlog-lots-l0-l2-l3-design.md`, plan `docs/archive/v0/superpowers/plans/2026-10-03-backlog-lots-l0-l2-l3.md`, base `c33dd036`, exécution subagent-driven sur `dev` (ledger `.superpowers/sdd/backlogA-progress.md`).
 
 - **L0 (documentaire)** : REV-111 (SP-62) et REV-116 (GAP-22 + P15) fermées, `analyse-gaps.md` aligné ; REV-187/188 reclassées `observation` — **à tort pour REV-188** (cf. revue finale) ; REV-239 fermée pour D56 (historique local + confirmation au clic). Sommaire du backlog recompté par script (première ligne `- **État` après chaque `### REV-nnn`) : 222/19/50/2 sur 293 après L0. L0-6 (checklist REV-269 : protection de `main`, release `v0.1.1`, Trusted Hosts Keycloak/MCP) proposée seulement, aucune action GitHub ni tag exécutée.
 - **L2a (autorisation, secrets blob)** : REV-185 — helper `get_collection_for_read` câblé sur les 5 lectures `features/routes.py`, les tuiles MVT et la lecture des pièces jointes ; relevé des jumelles : MCP (`require_collection_read`) et SQL analyste déjà alignés, `alerts/jobs._measure_value` laissé volontairement (porte = item dataset), `reader.collection` des pipelines non aligné → REV-296. REV-186 — `apply_collection_ddl(sensitive_fields=…)`. REV-197 — `bucketUrl` obligatoire sur les 3 secrets blob, préfixe imposé à `params.path`, champ shell, frontière `s3://bucket` vs `s3://bucket-evil` figée par un test ajouté après revue (`8618dd42`). Trouvaille de revue non traitée : `reader.connector.rest` envoie le secret à un `baseUrl` libre (même classe, préexistant, Important → REV-294). Portes : 274 passed.
@@ -7849,7 +7844,7 @@ Spec `docs/superpowers/specs/2026-10-03-backlog-lots-l0-l2-l3-design.md`, plan `
 
 ## Backlog plan B — lots L4/L5 (2026-10-04)
 
-Spec `docs/superpowers/specs/2026-10-03-backlog-lots-l4-l5-design.md`, plan `docs/superpowers/plans/2026-10-03-backlog-lots-l4-l5.md`, base `062815f0` (merge de `origin/main`), exécution subagent-driven sur `dev` (ledger `.superpowers/sdd/backlogB-progress.md`, rapports `backlogB-task-*-report.md`), 62 commits jusqu'à `d1fdbe63`.
+Spec `docs/archive/v0/superpowers/specs/2026-10-03-backlog-lots-l4-l5-design.md`, plan `docs/archive/v0/superpowers/plans/2026-10-03-backlog-lots-l4-l5.md`, base `062815f0` (merge de `origin/main`), exécution subagent-driven sur `dev` (ledger `.superpowers/sdd/backlogB-progress.md`, rapports `backlogB-task-*-report.md`), 62 commits jusqu'à `d1fdbe63`.
 
 - **L4 (26 tâches, reliquats backend)** : REV-274 (c) seuil de job bloqué configurable + CDC « non configuré », (d) ports d'outillage sur `127.0.0.1` ; REV-276 migration 0046 (unicité des sources de moissonnage, URL normalisée, 409 sur course, backoff) + panneau « enregistrements » ; REV-277 agrégat sur lac vide, migration 0047 (statut de livraison par canal, relance des seuls canaux en échec) ; REV-278 (c) refus des câblages vers cible inexistante, (e) `errors[]` affiché ; REV-279 (b) balayages planifiés en SQL, (d) cache d'introspection LRU sous verrou, (e) filtre `tag` en SQL ; REV-280 (c) Entrée SQL Lab (le correctif P25.16 était inopérant), (g) connexions du cœur en UTC ; REV-281 couverture par module, rotation hors-site + alerte webhook, hook `actionlint` (12 constats), entrypoint Traefik ; REV-282 import sans géométrie ouvre le dataset, virgule décimale, 409 lisible ; REV-283 ETag/304 des tuiles, plafond ArcGIS, vue de carte démontée ; REV-288 (a) quota dépassé pendant un run ; REV-289 index de sitemaps + `og:image` dérivée de `CORE_BASE_URL`.
 - **L5a (18 tâches, shell UX/accessibilité/copilote)** : REV-285 (c)(d)(f)(g) (détecteur de clés i18n inutilisées, détecteur de couleurs étendu aux `.ts`, titres d'usage résolus côté cœur, formats « — »), REV-254 mutations dans la bannière de connectivité, REV-265/184/251 (SQL Lab, copilote de requête visuelle, assistant), REV-287 (invalidation du catalogue, audit `copilot.turn` journalisé), REV-284 (b)(c)(e), REV-286 (d)(e)(f), REV-293 (mesure en `vite dev` : fuite résiduelle sous StrictMode acceptée et documentée, build de production sain).
@@ -7864,7 +7859,7 @@ Spec `docs/superpowers/specs/2026-10-03-backlog-lots-l4-l5-design.md`, plan `doc
 
 ## Clôture des 38 REV — lots A–E (2026-10-04 à 2026-10-07)
 
-Spec `docs/superpowers/specs/2026-10-04-cloture-backlog-38-rev-design.md`, plan `docs/superpowers/plans/2026-10-04-cloture-38-rev.md`, base `062815f0`, 227 commits sur `dev` (aucun push), ledger `.superpowers/sdd/cloture38-progress.md`. Rapport de rejeu : `docs/revue/2026-10-04-rapport-rejeu-stack-reelle.md`.
+Spec `docs/archive/v0/superpowers/specs/2026-10-04-cloture-backlog-38-rev-design.md`, plan `docs/archive/v0/superpowers/plans/2026-10-04-cloture-38-rev.md`, base `062815f0`, 227 commits sur `dev` (aucun push), ledger `.superpowers/sdd/cloture38-progress.md`. Rapport de rejeu : `docs/archive/v0/revue/2026-10-04-rapport-rejeu-stack-reelle.md`.
 
 - **Lot A (16 tâches + correctifs de revue de partie)** : egress (épinglage DNS dédoublonné, DSN mssql/oracle, refus de `?host=`/`hostaddr=`, pas de pin pour oracle `tcps`), lecteur blob borné (`_CappedReader` ferme l'`OpenFile`, objet vide), balayage d'orphelins S3 (garde sur référence vide ou désynchronisée), `CORE_TRUSTED_PROXIES`, avertissements de lecture `ConfigRead.warnings`, `If-Match`, reprise des jobs. Revue de partie : 2 Important corrigés (oracle tcps, orphelins).
 - **Lot B** : tuiles agrégées (`X-Tile-Aggregated`, `CORE_TILE_AGG_MAX_ZOOM`), export asynchrone `GET export/jobs/{id}` (migration 0048), CDC (`lagBytes`, compaction par niveaux, balayage mensuel), widgets inconnus refusés en 422, géocodage et NL→CEL (catalogue 57→58 exposées, 59→60 brutes). Revue de partie : 2 Important corrigés (export S3 orphelins après suppression de collection, `fetch()` sur URL présignée sous CSP).
@@ -7902,7 +7897,7 @@ Base `3105b98b`, 68 commits de voies + correctifs de revue finale sur `dev` (auc
 - **Z-core** : 9 tests périmés alignés sur REV-276/311 et le compteur de routes (`2a5f96b7`, `8c7a2055`, `7c0007e4`) ; pytest 4343 ok, couverture 95. Z-shell : vitest 3060 ok, couverture 92,35, bundle 569,5 Ko, e2e 252/253 (flake `publication.spec` vert isolé), `hGuard` (histogramme du profil admis).
 - **Rejeu sur stack réelle PARTIEL (Z3)** : `run.sh up` a re-snapshoté une base de référence déjà polluée (185 collections, 493 items, ~230 tables `ingest_*`/`query_*`) ; j01/j05/j05b non fiables, l'assainissement a été refusé par le classificateur de permissions. **Rien rejoué** de t03, j05b-006, j10-006, j05-009, REV-321 (`--workers=2`), LCP sur stack/OIDC, ni après les correctifs de revue finale : aucun `bug()` basculé sur preuve de rejeu, aucune REV fermée sur preuve de rejeu. Les `bug()` basculés par G3 l'ont été dans leur worktree sous `--verify` (annonce de leur commit). `bug()` restants : j02-005, j03-002, j05-009, j05b-006, j07-016, j08-009/012, j08b-002/004, j09b-009/011, j10-006, j11-007, j13-005/007/009, t03-006/009, t03b-002, j06-010 (certains corrigés en code, non rejoués).
 - **Écart récit/code** : le backlog affirmait `If-Match` absent côté cœur sur rapports/datasets/items : il y était déjà (seul `ItemDetailPage` shell manquait) ; `require_if_match` jamais factorisé ; REV-323 : `core/t.duckdb` et le worktree `agent-a805…` n'existaient plus ; 3 autres worktrees `agent-*` subsistent (dont 1 verrouillé).
-- **Pour Tanguy** : (1) push `dev` + PR `dev`→`main` pour `stack-smoke` et la signature cosign réelle (REV-281 b/d) ; (2) protection de `main`, release v0.1.1, Trusted Hosts DCR (REV-269), D4 statu quo à confirmer ; (3) lecteur d'écran et tactile (REV-284 d, REV-286 c, procédures `docs/revue/2026-10-04-rejeu-procedures-manuelles.md`) ; (4) autoriser l'assainissement de la base de référence puis rejouer `scripts/replay/run.sh journeys --lane all --verify` et t03/LCP ; (5) REV-119 : option A (`metrics` sur `DatasetPayload`) ou B (`Collection.metrics`) ou différer ; (6) j13-009 : réserver la dépublication d'un item d'autrui à `is_admin` audité (reco), statu quo ou privilège `catalog.moderate` ; (7) appexport freeze masque toujours même le propriétaire, à arbitrer ; (8) M10 posture de sécurité ; (9) suppression des 3 worktrees `agent-*`.
+- **Pour Tanguy** : (1) push `dev` + PR `dev`→`main` pour `stack-smoke` et la signature cosign réelle (REV-281 b/d) ; (2) protection de `main`, release v0.1.1, Trusted Hosts DCR (REV-269), D4 statu quo à confirmer ; (3) lecteur d'écran et tactile (REV-284 d, REV-286 c, procédures `docs/archive/v0/revue/2026-10-04-rejeu-procedures-manuelles.md`) ; (4) autoriser l'assainissement de la base de référence puis rejouer `scripts/replay/run.sh journeys --lane all --verify` et t03/LCP ; (5) REV-119 : option A (`metrics` sur `DatasetPayload`) ou B (`Collection.metrics`) ou différer ; (6) j13-009 : réserver la dépublication d'un item d'autrui à `is_admin` audité (reco), statu quo ou privilège `catalog.moderate` ; (7) appexport freeze masque toujours même le propriétaire, à arbitrer ; (8) M10 posture de sécurité ; (9) suppression des 3 worktrees `agent-*`.
 
 
 ## transform.httpCall (HTTPCaller FME) — 2026-10-11
@@ -7919,7 +7914,7 @@ Spec `2026-09-21-transform-http-call-design.md` (révisée 2026-10-11), plan `pl
 
 ## Vague 0 « quick wins » ARC-01 à ARC-09 (2026-10-12)
 
-Plan `docs/superpowers/plans/2026-10-11-arc-vague0-quick-wins.md`, exécuté en 5 voies parallèles (A OGC/features, B items/rôles, C carte, D clés d'API, E géocodage) + C3 (lecteur temps) après fusion d'ARC-02, chacune en worktree isolé sur sa base `postgis_test_<x>`.
+Plan `docs/archive/v0/superpowers/plans/2026-10-11-arc-vague0-quick-wins.md`, exécuté en 5 voies parallèles (A OGC/features, B items/rôles, C carte, D clés d'API, E géocodage) + C3 (lecteur temps) après fusion d'ARC-02, chacune en worktree isolé sur sa base `postgis_test_<x>`.
 
 - **Livré** : ARC-01 (clustering `MapLayer.cluster`), ARC-02 (`sortby`, `datetime`, `crs`, `bbox-crs`), ARC-04 (ETag/`If-Match` PUT/DELETE d'entité), ARC-05 (`content_status`, `categories`), ARC-06 (clés d'API, ADR 0016, module `apikeys`), ARC-07 (`items.publish`, 20→21 privilèges), ARC-08 (REV-352/353/359 ; REV-335 via voie B), ARC-09a/b (REV-356, `MapConfig.timePlayer`). Migrations chaînées 0052→0053→0054.
 - **Partiel / reporté** : ARC-03 sans job procrastinate (une table de job exigeait une migration interdite sur la voie) ni `transform.geocode` ; ARC-09a sans fonds de carte par tenant (table + migration) → `REV-367`.
@@ -7928,7 +7923,7 @@ Plan `docs/superpowers/plans/2026-10-11-arc-vague0-quick-wins.md`, exécuté en 
 
 ## Vagues 2-3 ARC (ARC-20 à ARC-30) — intégration des 5 voies (2026-10-13)
 
-Plan `docs/superpowers/plans/2026-10-12-arc-vagues-2-3-consolidation-parite.md`, 5 voies en worktrees isolés (F style/OWS, G builder/cartes, H données, I identité/collecte, J plateforme/analyse), fusionnées dans `dev` dans l'ordre F, J, H, I, G (`--no-ff`, un commit de fusion par voie).
+Plan `docs/archive/v0/superpowers/plans/2026-10-12-arc-vagues-2-3-consolidation-parite.md`, 5 voies en worktrees isolés (F style/OWS, G builder/cartes, H données, I identité/collecte, J plateforme/analyse), fusionnées dans `dev` dans l'ordre F, J, H, I, G (`--no-ff`, un commit de fusion par voie).
 
 - **Livré** : ARC-28 (SLD 1.1, style MapLibre), ARC-20 (WMS/WMTS, ADR 0020), ARC-26 (gabarits, swipe, galerie, fiche), ARC-30 (atlas), ARC-22 (binning), ARC-23 (FileGDB/DXF/DGN/MapInfo via GDAL, VRT refusés : ferme REV-333), ARC-21 (relations, ADR 0021), ARC-24 (groupes ← claims, ADR 0022), ARC-27 (XLSForm, collecte mobile, mes saisies), ARC-29 (chart Helm), ARC-25 (widget Analyse, 10 outils). ADR 0020-0022 en statut acceptée.
 - **Collision de migrations** : H=0060 (relations), G=0060 (`export_jobs.scope`), I=0061 (claims). Chaîne finale 0059 → 0060 relations → 0061 `export_jobs_scope` → 0062 `group_claim_mappings` (fichiers, revision ids, test de migration et commentaire INTÉGRATION renumérotés). Une seule tête Alembic ; `upgrade head` / `downgrade 0059` / `upgrade head` rejoués sur base fraîche, tests de migration 0060 et 0062 sur base non vide dans les deux sens.
@@ -7939,7 +7934,7 @@ Plan `docs/superpowers/plans/2026-10-12-arc-vagues-2-3-consolidation-parite.md`,
 
 ## Vague 4 ARC/FME (ETL robuste et ouverture) — intégration des voies M, L, K1, K2 (2026-10-13/14)
 
-Plan `docs/superpowers/plans/2026-10-13-arc-vagues-4-6-iso-esri-et-etl.md`, 4 voies en worktrees isolés fusionnées sur la branche d'intégration `arc4-integ-w4` (issue de `dev`) dans l'ordre M, L, K1, K2 (`--no-ff`, un commit de fusion par voie). Branche non poussée, aucun worktree supprimé.
+Plan `docs/archive/v0/superpowers/plans/2026-10-13-arc-vagues-4-6-iso-esri-et-etl.md`, 4 voies en worktrees isolés fusionnées sur la branche d'intégration `arc4-integ-w4` (issue de `dev`) dans l'ordre M, L, K1, K2 (`--no-ff`, un commit de fusion par voie). Branche non poussée, aucun worktree supprimé.
 
 - **Livré** : `writer.collection` modes `upsert`/`update`/`delete` (clés, journal d'entité) + quarantaine des lignes invalides dans `<cible>__rejected` et statut terminal `succeeded_with_rejects` (rapport par nœud dans le détail de run) ; paramètres de run `{{param.x}}` (liste blanche de clés, `path` refusé sur `reader.file`/`writer.file`) ; lecture incrémentale dlt (état de lecteur par pipeline) ; retry automatique et reprise par nœud depuis un checkpoint (statut `retrying`, refusé pour un writer `append`) ; webhooks sortants via outbox transactionnelle (ADR 0027, signature HMAC, egress gardé) + déclencheur de pipeline sur dépôt S3 ; lineage et vue d'impact avant suppression (filtrés par `decide()`, dépendants illisibles comptés sans être nommés, outil MCP `get_item_impact`) ; 6 op (`transform.geocode`, `reader.wfs`, `testFilter`, `sampler`, `neighborFinder`, `sqlExecutor` en lecture seule) — catalogue 65 op exposées / 67 brutes ; matrice FME : 8 lignes passées à `implemented` (128 implemented / 43 planned_duckdb / 44 planned_gdal).
 - **Migrations** : 0063 `pipeline_run_params`, 0064 `pipeline_reader_state`, 0065 `pipeline_run_retry`, 0066 `outbound_webhooks` (`down_revision` re-pointé de 0062 vers 0065 à la fusion de K2). Une seule tête ; `test_migration_0066` fait 0062 → 0066 → 0062 sur base non vide.
@@ -8073,7 +8068,7 @@ REV-304, REV-364 et REV-367 passent `fermé` : chaque point est fait ou décidé
 
 ## 2026-10-16 — Lot 8 : métriques nommées sur le dataset (REV-119 / GAP-25)
 
-Décision de Tanguy : « spécifier et implémenter » (constat Cas 2 du 2026-10-11, option A). Spec `docs/superpowers/specs/2026-10-16-metriques-nommees-dataset-design.md`, plan homonyme dans `plans/`. Branche `sp-cloture-lot8`.
+Décision de Tanguy : « spécifier et implémenter » (constat Cas 2 du 2026-10-11, option A). Spec `docs/archive/v0/superpowers/specs/2026-10-16-metriques-nommees-dataset-design.md`, plan homonyme dans `plans/`. Branche `sp-cloture-lot8`.
 
 - **Modèle** : `DatasetPayload.metrics: dict[str, DatasetMetric]` (`field`, `agg`, `p`, `label`, `format`, `unit`, `description`), clé `^[a-z][A-Za-z0-9_]{0,63}$`, ≤ 50 ; `agg` ∈ `METRIC_AGGS` (source unique dans `app/analytics/aggregate.py`, test de dérive contre `_agg_expr`). Pas de CEL libre (un seul moteur d'évaluation, évite le second dialecte du constat). Aucune migration : la config est du JSON, versionnement/rollback/`If-Match` gratuits.
 - **Résolution** : `AggregateMeasure.metric` + `resolve_metrics(request, metrics)` (pure, duck-typée pour respecter le contrat de couches) ; libellé de ligne = clé de la métrique. Une mesure `{metric}` non résolue est **refusée** (`_validate_fields`, 400) — jamais un `count` silencieux. Appelants : shell `queryPage` (collection et ArcGIS), MCP `run_analytics_query`, alertes (`_measure_value`, y compris le second site de libellé), routes ArcGIS aggregate/export (résolution serveur). Les garanties `can()`/GAP-22/limites géographiques/bornes DuckDB s'appliquent inchangées (la requête résolue est une requête ordinaire).
@@ -8115,14 +8110,14 @@ Décision de Tanguy : les vagues ARC/FME restent dans la release grand public, m
 
 ## SP-L4 — multi-tenant et gouvernance (2026-10-18)
 
-Spec/plan : `docs/superpowers/specs/2026-10-18-sp-l4-multi-tenant-gouvernance-design.md`. Fermés : AUD-011, 092, 093, 120, 121, 098 (périmètre livré) ; partiels : 095 (groupe de débit `discovery`, `statement_timeout`), 097 (`expires_at` des partages, lu par `share_active()` sur 6 lecteurs) ; différé : AUD-010 (D4, instance dédiée). Migrations 0120-0123 (re-chaînées derrière L7 au merge).
+Spec/plan : `docs/archive/v0/superpowers/specs/2026-10-18-sp-l4-multi-tenant-gouvernance-design.md`. Fermés : AUD-011, 092, 093, 120, 121, 098 (périmètre livré) ; partiels : 095 (groupe de débit `discovery`, `statement_timeout`), 097 (`expires_at` des partages, lu par `share_active()` sur 6 lecteurs) ; différé : AUD-010 (D4, instance dédiée). Migrations 0120-0123 (re-chaînées derrière L7 au merge).
 Défauts corrigés : `purge_receipts.tenant_id` → `purged_tenant_id`, exemptions import-linter, `S3_COMPLIANCE_BUCKET` sans câblage compose (exclu exprès de la sauvegarde), fixtures périmées.
 Limites assumées : `tenant_limits` sans API d'écriture (SQL opérateur) ; verrou de plafond de runs par pipeline ; pas de RLS par attribut ni de vues ; partage expiré encore listé dans GET sharing mais sans droit ; `/admin/usage` sans `maxUsers`/`maxActiveRuns`.
 Porte : ruff/mypy/lint-imports verts ; pytest 6108 passés, échecs restants = environnement (wal_level, rôle postgres), perf 100k, inventaire (réglé au merge) ; vitest/E2E non rejoués par l'agent (aucun fichier shell modifié) ; couverture non évaluée.
 
 ## Lot L7 — carte, 3D, tuiles, impression (2026-10-18)
 
-Spec/plan : `docs/superpowers/specs/2026-10-18-l7-carte-3d-tuiles-impression-design.md`. Fermées : AUD-049, 053, 054, 055, 058, 060, 061. Partielles : 051 (plage d'échelle faite ; filtre CEL par couche vers MapLibre/ST_AsMVT non fait), 056 (budget de tuiles, connexions libérées ; cache de tuiles et AsyncClient+Semaphore non faits), 057 (plafond/tri/bandeau d'atlas ; séries cartographiques, mise en page composable, pied de page PDF non faits), 059 (totaux/nuls du pivot, fenêtre de référence ; comparaison perd filtres et mesure, cross-filter à entrée unique, pas de filtre au clic), 099 (`statement_timeout` 15 s, `MAX_OFFSET`=100000 ; pré-agrégation/cache/backfill/index non faits). Reportée : 052 (contexte du popup CEL non câblé jusqu'à `MapView`, sanitisation markdown).
+Spec/plan : `docs/archive/v0/superpowers/specs/2026-10-18-l7-carte-3d-tuiles-impression-design.md`. Fermées : AUD-049, 053, 054, 055, 058, 060, 061. Partielles : 051 (plage d'échelle faite ; filtre CEL par couche vers MapLibre/ST_AsMVT non fait), 056 (budget de tuiles, connexions libérées ; cache de tuiles et AsyncClient+Semaphore non faits), 057 (plafond/tri/bandeau d'atlas ; séries cartographiques, mise en page composable, pied de page PDF non faits), 059 (totaux/nuls du pivot, fenêtre de référence ; comparaison perd filtres et mesure, cross-filter à entrée unique, pas de filtre au clic), 099 (`statement_timeout` 15 s, `MAX_OFFSET`=100000 ; pré-agrégation/cache/backfill/index non faits). Reportée : 052 (contexte du popup CEL non câblé jusqu'à `MapView`, sanitisation markdown).
 Changements de comportement : DPI d'export par défaut 150 (échelle 1,5625), pivot à cellules vides. Aucune migration.
 Défauts introduits puis corrigés : `promoteId` perdait l'id d'entité (régression `analytics-context.spec.ts`), mock E2E de fenêtre de référence, round-trip de config sans `minZoom`/`maxZoom`.
 Porte : ruff/mypy verts, vitest 3297 OK, build 620,1 Ko/640, E2E 321 passés / 1 flake (`ingestion-cancel`, 3/3 en isolation) ; pytest : aucun run complet propre (disque plein, tables résiduelles), couverture cœur non mesurée — à rejouer sur base fraîche. Revue finale faite par l'exécutant seul, pas d'agent indépendant. Non vérifié : format/retry de rapport côté MCP, atlas sur autres rendus, `ReportSchedulePayload.format` à l'export d'app.
@@ -8130,7 +8125,7 @@ Fusion L4+L7 : conflit unique `core/app/ratelimit/limiter.py` (groupes `discover
 
 ## Lot L11 — i18n et accessibilité (2026-10-18)
 
-Spec/plan : `docs/superpowers/specs/2026-10-18-l11-i18n-accessibilite-design.md`. Fermés : AUD-019 (locale `fr|en`, catalogue anglais ~1700 clés en chunk lazy 110 Ko typé `Record<keyof …>`, ordre `localStorage` > claim OIDC > `navigator.language` > fr), AUD-114 (graphiques aria/decal/tableau en surimpression, `MapFeatureList` au clavier). Partiels : 115 (formats centralisés `lib/format.ts` + ESLint, `AggregateRequestBody.timeZone`, `_label` XLSForm déterministe ; reportés : RTL, erreurs/e-mails/DCAT localisés, `users.locale`/`timezone` en base, Keycloak i18n, timeZone des alertes/rapports/exports), 119 (palette ⌘K accessible ; reportés : recherche d'items/récents, `HelpHint`), 126 (police `--font-ui`, états d'app selon la luminance ; reportés : fonds de carte thémés, 127 contrôles vers le kit). Reporté : AUD-116 (contenu utilisateur traduisible, D8). D11/D12 hors périmètre.
+Spec/plan : `docs/archive/v0/superpowers/specs/2026-10-18-l11-i18n-accessibilite-design.md`. Fermés : AUD-019 (locale `fr|en`, catalogue anglais ~1700 clés en chunk lazy 110 Ko typé `Record<keyof …>`, ordre `localStorage` > claim OIDC > `navigator.language` > fr), AUD-114 (graphiques aria/decal/tableau en surimpression, `MapFeatureList` au clavier). Partiels : 115 (formats centralisés `lib/format.ts` + ESLint, `AggregateRequestBody.timeZone`, `_label` XLSForm déterministe ; reportés : RTL, erreurs/e-mails/DCAT localisés, `users.locale`/`timezone` en base, Keycloak i18n, timeZone des alertes/rapports/exports), 119 (palette ⌘K accessible ; reportés : recherche d'items/récents, `HelpHint`), 126 (police `--font-ui`, états d'app selon la luminance ; reportés : fonds de carte thémés, 127 contrôles vers le kit). Reporté : AUD-116 (contenu utilisateur traduisible, D8). D11/D12 hors périmètre.
 Décisions : langue par défaut = navigateur si fr/en sinon fr ; fuseau Europe/Paris sans UI de fuseau.
 Défauts de revue finale corrigés : tableau de graphique réduisait la boîte (5 tests `analytics-context`), jumelles `vite.export/desktop` sans es2022, locator « Actions » non exact (flake `mobile-layout`).
 Pièges : `/tmp` saturé par d'autres sessions → `TMPDIR` hors `/tmp` ; tout ajout au chunk anglais reste lazy (bundle 626,5/640 Ko).
@@ -8138,11 +8133,11 @@ Porte : pytest 5702 passés / 1 échec d'environnement (rôle `postgres`) ; vite
 
 ## Lot L9 « IA gouvernée » (audit 2026-10-16), couloir B, 2026-10-19
 
-Spec/plan : `docs/superpowers/specs/2026-10-19-l9-ia-gouvernee-design.md`. 8 commits, migration 0170 (`llm_usage`, `tenant_llm_settings`). Fermés : AUD-102 (jeton de confirmation HMAC dérivé de la clé maître, TTL 10 min, résumé des arguments côté shell), 103 (audit complet du copilote), 105 (annotations d'outils, prompts `review_app_config`/`explain_collection`, outils `list_pipeline_ops`/`get_config_history`, parité MCP limitée à 2 outils de lecture). Partiels : 104 (validation/réparation SQL, fencing, jeu d'évaluation de 29 cas ; l'évaluation a trouvé que `read_csv(...)` passait la validation, fonctions de table désormais refusées ; résumé de contexte non fait, plafond 422 à 64 000 car. conservé), 106/149 (quota par jour et par tenant et fournisseur par tenant en API ; écran shell d'usage/réglages absent). Pièges : `CORE_LLM_DAILY_TOKENS` doit être câblé dans compose (`test_deployability`), toute route `/v1/copilot/*` exige une décision de parité MCP dans `test_mcp_copilot_p23.py`, `server_default` requis dans le modèle (parité Alembic). Portes : core 6171 passed (2 intermittents sous charge), E2E 323 passed / 1 failed (`analytics-context.spec.ts`, déjà documenté). Inventaire + bilan régénérés (343 fonctionnalités, 265 routes REST).
+Spec/plan : `docs/archive/v0/superpowers/specs/2026-10-19-l9-ia-gouvernee-design.md`. 8 commits, migration 0170 (`llm_usage`, `tenant_llm_settings`). Fermés : AUD-102 (jeton de confirmation HMAC dérivé de la clé maître, TTL 10 min, résumé des arguments côté shell), 103 (audit complet du copilote), 105 (annotations d'outils, prompts `review_app_config`/`explain_collection`, outils `list_pipeline_ops`/`get_config_history`, parité MCP limitée à 2 outils de lecture). Partiels : 104 (validation/réparation SQL, fencing, jeu d'évaluation de 29 cas ; l'évaluation a trouvé que `read_csv(...)` passait la validation, fonctions de table désormais refusées ; résumé de contexte non fait, plafond 422 à 64 000 car. conservé), 106/149 (quota par jour et par tenant et fournisseur par tenant en API ; écran shell d'usage/réglages absent). Pièges : `CORE_LLM_DAILY_TOKENS` doit être câblé dans compose (`test_deployability`), toute route `/v1/copilot/*` exige une décision de parité MCP dans `test_mcp_copilot_p23.py`, `server_default` requis dans le modèle (parité Alembic). Portes : core 6171 passed (2 intermittents sous charge), E2E 323 passed / 1 failed (`analytics-context.spec.ts`, déjà documenté). Inventaire + bilan régénérés (343 fonctionnalités, 265 routes REST).
 
 ## Lot L12 « docs, onboarding, supply chain » (audit 2026-10-16), couloir C, 2026-10-19
 
-Spec/plan : `docs/superpowers/specs/2026-10-19-l12-docs-onboarding-supply-chain-design.md`. 9 commits, aucune migration ni route. Fermés : AUD-111/112/113 (uv.lock export-worker, gardes de licences, Dependabot étendu, compose prod sans `latest` — `GEOSTUDIO_VERSION` obligatoire —, `mc` vérifié sha256, `verify-images.sh` cosign), 118/139 (README, `docs/guides/`, liens testés, seed de démo, lien Aide), 123, 125 (contrat de couches élargi aux feuilles, cliquet mypy 401 erreurs/86 fichiers), 137 (cause racine `analytics-context` : mock manquant du dataset promu). Partiels : 138 (filet de bundle nommé, marge 10 Ko/640 ; découpage MapView/deck.gl reporté), 150 (bornes du terrain ; désynchro `timePlayer` non traitée). Décisions par défaut : Trivy informatif, pas d'épinglage de digest, pas d'`examples/`. Pièges : cosign jamais rejoué sur une vraie release (AUD-177), `mc` arm64 non vérifié, test `.test.mjs` dans `shell/scripts/` à exclure de vitest. Portes : core 6199 passed (2 échecs d'environnement), E2E 324 passed / 0 failed.
+Spec/plan : `docs/archive/v0/superpowers/specs/2026-10-19-l12-docs-onboarding-supply-chain-design.md`. 9 commits, aucune migration ni route. Fermés : AUD-111/112/113 (uv.lock export-worker, gardes de licences, Dependabot étendu, compose prod sans `latest` — `GEOSTUDIO_VERSION` obligatoire —, `mc` vérifié sha256, `verify-images.sh` cosign), 118/139 (README, `docs/guides/`, liens testés, seed de démo, lien Aide), 123, 125 (contrat de couches élargi aux feuilles, cliquet mypy 401 erreurs/86 fichiers), 137 (cause racine `analytics-context` : mock manquant du dataset promu). Partiels : 138 (filet de bundle nommé, marge 10 Ko/640 ; découpage MapView/deck.gl reporté), 150 (bornes du terrain ; désynchro `timePlayer` non traitée). Décisions par défaut : Trivy informatif, pas d'épinglage de digest, pas d'`examples/`. Pièges : cosign jamais rejoué sur une vraie release (AUD-177), `mc` arm64 non vérifié, test `.test.mjs` dans `shell/scripts/` à exclure de vitest. Portes : core 6199 passed (2 échecs d'environnement), E2E 324 passed / 0 failed.
 
 ## Reliquats AUD, vague 1 (couloir C, 2e mission), 2026-10-19
 
@@ -8150,11 +8145,11 @@ Spec/plan : `docs/superpowers/specs/2026-10-19-l12-docs-onboarding-supply-chain-
 
 ## Lot L10 « SDK et extensions » + écran L9 (audit 2026-10-16), couloir B, 2026-10-19
 
-Spec/plan : `docs/superpowers/specs/2026-10-19-l10-sdk-extensions-design.md`. 5 commits, migration 0171 (`sdk_version`, `integrity`, `connect_hosts`, `img_hosts` sur `extensions`). Fermés : AUD-106/149 (écran `/admin/copilot`, clé jamais renvoyée, 422 sur URL bloquée), 107 (extensions sur surfaces publiques, `useRegisterExtensions`), 109 (SRI par `<script type="module" integrity crossorigin>`, échec = « Extension indisponible » non mis en cache), 110 (contrat DOM v1, import/édition du manifeste, `examples/external-widget/sdk.d.ts`). 108 : validation cœur déjà corrigée (`b8df35f0`), guide précisant que `permissions.collections` est une garde de config, pas un sandbox. Partiel : `DatasetPage` non branchée (config de prévisualisation générée). Décisions par défaut : CSP élargie seulement par `connectHosts`/`imgHosts` (l'origine du module reste dans `script-src`), `sdkVersion` = 1 seulement (422 sinon), `integrity` optionnelle avec badge « Sans intégrité », extensions publiques tirées du catalogue par défaut de l'instance. Portes : core 6181 passed, 7 échecs tous d'environnement (conteneur sans `wal_level=logical`, rôle `postgres` au lieu de `gis`) ou inventaire (corrigé à la fusion), E2E 328 passed / 0 failed.
+Spec/plan : `docs/archive/v0/superpowers/specs/2026-10-19-l10-sdk-extensions-design.md`. 5 commits, migration 0171 (`sdk_version`, `integrity`, `connect_hosts`, `img_hosts` sur `extensions`). Fermés : AUD-106/149 (écran `/admin/copilot`, clé jamais renvoyée, 422 sur URL bloquée), 107 (extensions sur surfaces publiques, `useRegisterExtensions`), 109 (SRI par `<script type="module" integrity crossorigin>`, échec = « Extension indisponible » non mis en cache), 110 (contrat DOM v1, import/édition du manifeste, `examples/external-widget/sdk.d.ts`). 108 : validation cœur déjà corrigée (`b8df35f0`), guide précisant que `permissions.collections` est une garde de config, pas un sandbox. Partiel : `DatasetPage` non branchée (config de prévisualisation générée). Décisions par défaut : CSP élargie seulement par `connectHosts`/`imgHosts` (l'origine du module reste dans `script-src`), `sdkVersion` = 1 seulement (422 sinon), `integrity` optionnelle avec badge « Sans intégrité », extensions publiques tirées du catalogue par défaut de l'instance. Portes : core 6181 passed, 7 échecs tous d'environnement (conteneur sans `wal_level=logical`, rôle `postgres` au lieu de `gis`) ou inventaire (corrigé à la fusion), E2E 328 passed / 0 failed.
 
 ## Lot L13 « parité long terme », tranche 1 (couloir B, 3e mission), 2026-10-19
 
-Spec/plan : `docs/superpowers/plans/2026-10-19-l13-parite-long-terme.md`, cadrage `docs/revue/audit-2026-10-16/102-l13-cadrage.md`. 7 commits, migration 0172. Fermés : AUD-063 (top-N, `__ne/__gt/__lt/__contains`, cache d'agrégat sans TTL : la clé est la liste des fichiers du lac), 062 (`/v1/analytics/sql/saved`, purge/export RGPD couverts), 131 (`refreshSeconds` 5–3600 s), 142 (`GET /v1/raster/{item_id}/point`, derrière `CORE_RASTER_ENABLED`). Partiel : 143 (FlatGeobuf seul). Non fait : SSE sur alertes (D7), projection de colonnes SQL Lab, rejeu stack réelle. Questions pour Tanguy (classe b) : PythonCaller, Airbyte, Postgres HA, commentaires, RGAA/ProConnect. Inventaire : 270 routes REST. Portes : ciblées seulement (shell 3311 verts, core ciblé 337 passed) ; suites complètes à rejouer.
+Spec/plan : `docs/archive/v0/superpowers/plans/2026-10-19-l13-parite-long-terme.md`, cadrage `docs/revue/audit-2026-10-16/102-l13-cadrage.md`. 7 commits, migration 0172. Fermés : AUD-063 (top-N, `__ne/__gt/__lt/__contains`, cache d'agrégat sans TTL : la clé est la liste des fichiers du lac), 062 (`/v1/analytics/sql/saved`, purge/export RGPD couverts), 131 (`refreshSeconds` 5–3600 s), 142 (`GET /v1/raster/{item_id}/point`, derrière `CORE_RASTER_ENABLED`). Partiel : 143 (FlatGeobuf seul). Non fait : SSE sur alertes (D7), projection de colonnes SQL Lab, rejeu stack réelle. Questions pour Tanguy (classe b) : PythonCaller, Airbyte, Postgres HA, commentaires, RGAA/ProConnect. Inventaire : 270 routes REST. Portes : ciblées seulement (shell 3311 verts, core ciblé 337 passed) ; suites complètes à rejouer.
 
 ## Reliquats AUD, vague 2 (couloir C, 3e mission), 2026-10-19
 
@@ -8170,7 +8165,7 @@ Spec/plan : `docs/superpowers/specs|plans/2026-10-18-l8-collecte-terrain-offline
 
 ## Reliquats AUD, vague 3 (couloir C, 4e mission), 2026-10-19
 
-9 commits, aucune migration, specs courtes dans `docs/superpowers/specs/2026-10-19-couloir-c4-reliquats-specs-courtes.md`. Fermés/avancés : AUD-014 (lecteurs ; reste le téléchargement S3 en mémoire), 051 (relu, confirmé), 099 (backfill CDC par segments de 50 000, 4 créneaux d'agrégat par processus, attente 10 s puis 429 `Retry-After: 5`), 115 (fuseau utilisateur : défaut du `timeZone` d'agrégat, heure des e-mails, XLSX ; DCAT `@en` dépend de D8, RTL à décider), 126/127 (cliquet `shell/src/test/rawControlGuard.test.ts` + baseline JSON ; restent 16 fichiers à `className` dynamique et ~240 `<input>`), 059 (comparaison). Ouverts : 029 (SP à part), 129 rapport par fid, cross-filter multi-entrées (modèle `Record<dataset, Record<origine, entrée>>` spécifié), cache de tuiles et `collection_indexes`. Conflits de fusion avec L8 : `form.tsx` (`mediaAttrs` + `localizeField` gardés) et `test_xlsform_parser.py` (tests des deux côtés gardés). Les 5 tests CDC échouent sans `wal2json`/`wal_level=logical` : limite d'environnement.
+9 commits, aucune migration, specs courtes dans `docs/archive/v0/superpowers/specs/2026-10-19-couloir-c4-reliquats-specs-courtes.md`. Fermés/avancés : AUD-014 (lecteurs ; reste le téléchargement S3 en mémoire), 051 (relu, confirmé), 099 (backfill CDC par segments de 50 000, 4 créneaux d'agrégat par processus, attente 10 s puis 429 `Retry-After: 5`), 115 (fuseau utilisateur : défaut du `timeZone` d'agrégat, heure des e-mails, XLSX ; DCAT `@en` dépend de D8, RTL à décider), 126/127 (cliquet `shell/src/test/rawControlGuard.test.ts` + baseline JSON ; restent 16 fichiers à `className` dynamique et ~240 `<input>`), 059 (comparaison). Ouverts : 029 (SP à part), 129 rapport par fid, cross-filter multi-entrées (modèle `Record<dataset, Record<origine, entrée>>` spécifié), cache de tuiles et `collection_indexes`. Conflits de fusion avec L8 : `form.tsx` (`mediaAttrs` + `localizeField` gardés) et `test_xlsform_parser.py` (tests des deux côtés gardés). Les 5 tests CDC échouent sans `wal2json`/`wal_level=logical` : limite d'environnement.
 
 
 ## V1 Relations (REV-371 à 375, 2026-10-31)

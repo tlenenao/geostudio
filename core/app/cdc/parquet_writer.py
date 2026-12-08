@@ -7,7 +7,7 @@ IDENTITY FULL). Pas de reprojection : le SRID source (Collection.srid) est
 passé tel quel par l'appelant et posé comme CRS de sortie.
 
 build_geodataframe_from_relation/write_geoparquet_from_relation (design
-docs/superpowers/specs/2026-09-16-ipc-echange-duckdb-arrow-design.md) :
+docs/archive/v0/superpowers/specs/2026-09-16-ipc-echange-duckdb-arrow-design.md) :
 chemin de repli GeoParquet consommé par app.pipelines.exchange.
 to_geoparquet_file, pour une relation DuckDB arbitraire — jamais un
 ChangeRow, dont les colonnes de plomberie CDC (_op/_lsn/_seq/_ts,

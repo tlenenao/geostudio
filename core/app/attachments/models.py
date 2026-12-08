@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Pièces jointes sur une entité de collection (chantier 4.12,
-docs/superpowers/specs/2026-09-04-sp40-pieces-jointes-design.md). `fid` est
+docs/archive/v0/superpowers/specs/2026-09-04-sp40-pieces-jointes-design.md). `fid` est
 toujours du texte (contrairement à app.features, qui coerce en int selon le
 type de la PK introspectée) et n'a AUCUNE FK Postgres vers la table dynamique
 de la collection — impossible génériquement, chaque collection est une vraie

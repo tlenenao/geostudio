@@ -603,6 +603,24 @@ jobs:
       - name: commitlint (plage de commits de la PR)
         run: npx --prefix shell commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }}
 
+  # Feuille de route 1.0 § 3 : pendant le gel (.github/release-freeze.json présent),
+  # correctifs seulement, aucune migration, 0 rupture contre la 1.0-rc. Sans le fichier : no-op.
+  # Plancher calculé depuis la tête jugée (check_freeze.floor) : la lignée dev depuis le gel est
+  # jugée à l'identique sur push dev, push main (1re promotion comprise) et PR dev -> main (pas de
+  # reprise du verdict push : un feat suivi d'un fix ne s'absout pas). Sur PR, la tête jugée est
+  # le sha de la branche, pas la ref de fusion éphémère. release.yml rejuge la plage au tag majeur.
+  release-freeze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Gel de release (correctifs seulement)
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/release/check_freeze.py "${PR_HEAD_SHA:-HEAD}"
+
   claude-md-size:
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
     # Miroir CI du hook local `claude-md-size` (.pre-commit-config.yaml) —

@@ -3,7 +3,7 @@
 
 Insère ou vérifie (`--check`) l'en-tête SPDX ; hook pre-commit `spdx` et CI (QDC-23).
 Idempotent : ignore les fichiers qui portent déjà l'en-tête. Voir
-docs/superpowers/specs/2026-07-15-sp9-gouvernance-legale-design.md.
+docs/archive/v0/superpowers/specs/2026-07-15-sp9-gouvernance-legale-design.md.
 """
 from __future__ import annotations
 

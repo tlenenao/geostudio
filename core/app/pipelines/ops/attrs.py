@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Module de voie A — attributs, filtres, SCR, texte, logique (transformers FME).
-Plan : docs/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md.
+Plan : docs/archive/v0/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md.
 
 Déclare ses ops ici (modèles `*Params` + `OperationContract`), agrégées par
 app.pipelines.ops.contracts.LANE_MODULES et app.pipelines.registries — gabarit :

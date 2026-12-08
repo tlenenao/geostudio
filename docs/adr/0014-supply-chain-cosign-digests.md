@@ -1,7 +1,7 @@
 # 0014 — Chaîne d'approvisionnement : cosign keyless, attestation SBOM, digests
 
 Statut: acceptée — points 1, 2 et 4 implémentés (2026-10-11) et exécutés sur une vraie release depuis v0.2.0 (2026-12-05) ; compose épinglé consommé par l'installeur depuis v0.4 ; point 3 (bases épinglées par digest) : voir test_every_base_image_is_pinned_by_digest
-Source : spec `docs/superpowers/specs/2026-10-04-cloture-backlog-38-rev-design.md` (arbitrage 281 b, QCM 2026-10-04) ; REV-281 (b) ; SP-22 (SBOM/Trivy/Dependabot), `core/scripts/check_published_images.py`.
+Source : spec `docs/archive/v0/superpowers/specs/2026-10-04-cloture-backlog-38-rev-design.md` (arbitrage 281 b, QCM 2026-10-04) ; REV-281 (b) ; SP-22 (SBOM/Trivy/Dependabot), `core/scripts/check_published_images.py`.
 
 ## Contexte
 

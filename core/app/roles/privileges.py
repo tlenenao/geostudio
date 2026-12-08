@@ -84,7 +84,8 @@ BUILT_IN_ROLE_NAMES: dict[str, str] = {
     "reader": "Lecteur",
 }
 
-# Reprend la matrice §6.7 de docs/superpowers/specs/2026-08-29-refonte-ui-triptyque-design.md,
+# Reprend la matrice §6.7 de
+# docs/archive/v0/superpowers/specs/2026-08-29-refonte-ui-triptyque-design.md,
 # traduite en privilèges concrets (design §3.3).
 BUILT_IN_ROLE_PRIVILEGES: dict[str, list[str]] = {
     # SP-58 Tâche 8 (spec §3.3, décision explicite) : compliance.manage est

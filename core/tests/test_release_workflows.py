@@ -502,3 +502,27 @@ def test_release_requires_one_sbom_per_published_image():
     )
     n = len(release_images())
     assert f"-ge {n}" in run and "sbom.cdx.json" in run
+
+
+def test_major_tags_replay_gates_freeze_and_release_notes():
+    job = _load("release.yml")["jobs"]["verify-tag"]
+    assert job["permissions"].get("security-events") == "read"
+    step = next(s for s in job["steps"] if "check_gates.py" in s.get("run", ""))
+    cond = step["if"]
+    assert (
+        "!startsWith(github.ref_name, 'v0.')" in cond
+        and "endsWith(github.ref_name, '.0.0')" in cond
+    )
+    run = step["run"]
+    assert "check_freeze.py --require-elapsed" in run
+    # plage du gel rejugée sur le commit tagué, avant toute publication (I1, revue finale REL)
+    assert 'check_freeze.py "$GITHUB_SHA"' in run
+    lines = [line.strip() for line in run.splitlines()]
+    gates = next(i for i, line in enumerate(lines) if "check_gates.py" in line)
+    # rapport publié même quand une porte est rouge, puis échec du job
+    assert lines[gates].endswith("|| status=$?")
+    assert lines[gates + 1] == 'cat gates.md >> "$GITHUB_STEP_SUMMARY"'
+    assert lines[gates + 2] == 'exit "$status"'
+    assert 'check_release_notes.py "$GITHUB_REF_NAME"' in run
+    assert 'check_gates.py --tag "$GITHUB_REF_NAME" --sha "$GITHUB_SHA"' in run
+    assert "GATES_TOKEN" in step["env"]["GH_TOKEN"] and "github.token" in step["env"]["GH_TOKEN"]

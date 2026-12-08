@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Limites géographiques de lecture/écriture (GAP-27, REV-121).
 
-Spec : docs/superpowers/specs/2026-10-10-sp-geo-limits-design.md.
+Spec : docs/archive/v0/superpowers/specs/2026-10-10-sp-geo-limits-design.md.
 
 Ce module ne DÉCIDE pas de l'accès à une collection (c'est `can()`/`decide()`,
 `app.sharing.authorization`) : il résout, pour un utilisateur, les géométries

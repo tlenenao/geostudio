@@ -134,7 +134,7 @@ dev = [
     # `pip-audit --strict` (qui s'audite donc lui-même) refusait de passer.
     # Jamais embarqué dans une image : outil de dev/CI uniquement.
     "pip>=26.2",
-    "pyinstaller>=6.11",  # Spike desktop-etl (docs/superpowers/specs/2026-09-17-desktop-etl-standalone-design.md
+    "pyinstaller>=6.11",  # Spike desktop-etl (docs/archive/v0/superpowers/specs/2026-09-17-desktop-etl-standalone-design.md
     # §9) : outil de dev/build uniquement, jamais embarqué dans une image
     # core (même statut que ruff/mypy ci-dessus).
     "mutmut>=3.10.0",
@@ -170,8 +170,9 @@ markers = [
 target-version = "py312"
 line-length = 100
 # SP-21 : tests/test_deployability.py est exclu du périmètre de tout le plan
-# SP-22 (décision actée dans docs/superpowers/plans/2026-08-20-sp22-filet-
-# qualite-statique.md, section Architecture) car modifié en direct par une
+# SP-22 (décision actée dans
+# docs/archive/v0/superpowers/plans/2026-08-20-sp22-filet-qualite-statique.md, section Architecture)
+# car modifié en direct par une
 # session SP-21 concurrente pendant l'exécution de SP-22 — l'exclure évite
 # tout conflit de merge sur un fichier en cours d'itération ailleurs. Non
 # compliant même à HEAD ; à retirer de cette liste une fois SP-21 mergé et
@@ -460,7 +461,7 @@ ignore_imports = [
     # get_s3_client, lui, N'EST PAS importé d'app.ingestion.routes : il est
     # redéfini localement dans app.attachments.routes (Tâche 3) précisément
     # pour éviter une deuxième exemption sur ce module — cf.
-    # docs/superpowers/specs/2026-09-04-sp40-pieces-jointes-design.md §3.1.
+    # docs/archive/v0/superpowers/specs/2026-09-04-sp40-pieces-jointes-design.md §3.1.
     "app.attachments.routes -> app.ingestion.storage",
     # SP-42/F-securite-tenant-rls-03 : unregister_collection
     # (app.collections.routes, EN DESSOUS d'app.attachments dans ce contrat)

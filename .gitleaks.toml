@@ -37,15 +37,15 @@ regexes = [
 description = "Identifiants par défaut de Grafana en local (admin:admin) dans des exemples curl du runbook d'observabilité SP-10b/SP-26 — identifiant par défaut documenté, pas un secret déployé. Bloc séparé et targetRules dédié : condition par défaut OR sur un [[allowlists]] s'applique à tout le bloc, donc mettre ce chemin dans le bloc ci-dessus exempterait N'IMPORTE QUELLE règle sur tout ce fichier, pas seulement les hits admin:admin réellement triés."
 targetRules = ["curl-auth-user"]
 paths = [
-  '''docs/superpowers/plans/2026-07-17-sp10b-observabilite-dashboards-slo\.md''',
-  '''docs/superpowers/plans/2026-08-23-sp26-durcissement\.md''',
+  '''docs/archive/v0/superpowers/plans/2026-07-17-sp10b-observabilite-dashboards-slo\.md''',
+  '''docs/archive/v0/superpowers/plans/2026-08-23-sp26-durcissement\.md''',
 ]
 
 [[allowlists]]
 description = "Secrets HS256 factices dans le texte de test littéral du plan SP-32 (Traefik /admin/*) — signature de jeton volontairement fausse (« wrong-secret-padding-… ») et secret alternatif de test (« a-different-secret-padding-… »), jamais des identifiants réels. Bloc séparé (pas fusionné dans le premier) : une regex globale ici exempterait la règle sur tout le dépôt, pas seulement ce fichier."
 targetRules = ["generic-api-key"]
 paths = [
-  '''docs/superpowers/plans/2026-09-01-traefik-admin-tools\.md''',
+  '''docs/archive/v0/superpowers/plans/2026-09-01-traefik-admin-tools\.md''',
 ]
 regexes = [
   '''wrong-secret-padding-0123456789012''',
@@ -59,8 +59,8 @@ condition = "AND"
 paths = [
   '''core/tests/test_attachments_read_routes\.py''',
   '''core/tests/test_deployability\.py''',
-  '''docs/superpowers/plans/2026-09-04-sp40-pieces-jointes\.md''',
-  '''docs/superpowers/plans/2026-09-06-sp60-perf-frontend\.md''',
+  '''docs/archive/v0/superpowers/plans/2026-09-04-sp40-pieces-jointes\.md''',
+  '''docs/archive/v0/superpowers/plans/2026-09-06-sp60-perf-frontend\.md''',
 ]
 # Ces regexes sont comparées au SECRET capturé par la règle, pas à la ligne
 # (`regexTarget` vaut "secret" par défaut) — d'où deux identifiants nus et

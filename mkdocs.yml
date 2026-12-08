@@ -41,6 +41,7 @@ nav:
       - Démarrer: guides/demarrage.md
       - Déployer: guides/deploiement.md
       - Monter de version: guides/montee-de-version.md
+      - Notes de version 1.0: guides/notes-de-version-1.0.md
       - Importer et cartographier: guides/importer-et-cartographier.md
       - Applications no-code: guides/applications-no-code.md
       - Pipelines: guides/pipelines.md
@@ -54,4 +55,8 @@ nav:
       - Expressions CEL: reference/cel.md
       - Outils MCP: guides/mcp-outils.md
   - Décisions (ADR): adr/README.md
+  - Sécurité:
+      - Auto-évaluation 1.0: securite/auto-evaluation-1.0.md
+      - Modèle de menace: securite/modele-de-menace.md
+      - Matrice ASVS niveau 2: securite/asvs-l2.md
   - Processus de développement: PROCESSUS.md
