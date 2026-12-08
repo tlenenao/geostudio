@@ -292,3 +292,131 @@ def test_routes_return_impact_and_404_for_unreadable_target(world):
     assert viewer.get("/v1/collections/absent/impact").status_code == 404
     lin = viewer.get(f"/v1/items/{ids['ds']}/lineage").json()
     assert {"from", "to"} <= set(lin["edges"][0])
+
+
+# --- DEPS (v0.6-M) : arêtes manquantes, drapeaux, références sans objet, borne ---------------
+
+
+def test_features_source_layer_is_an_edge_but_not_a_static_one(world):
+    _seed(world)
+    with world["Session"]() as s:
+        live = _add_item(
+            s,
+            world,
+            "app",
+            "Saisie",
+            {
+                "kind": "app",
+                "dataSources": [
+                    {"id": "d", "type": "features", "service": "core", "layer": "parcelles"}
+                ],
+            },
+        )
+        static = _add_item(
+            s,
+            world,
+            "app",
+            "Statique",
+            {
+                "kind": "app",
+                # service "core" exprès : seul `type == "static"` doit l'exclure (falsification).
+                "dataSources": [
+                    {"id": "d", "type": "static", "service": "core", "layer": "parcelles"}
+                ],
+            },
+        )
+        # Source externe (WMS) dont le nom de couche coïncide avec un id de collection : le shell ne
+        # lit une collection que pour service == "core" (DataContext.tsx, templates.ts).
+        external = _add_item(
+            s,
+            world,
+            "app",
+            "Externe",
+            {
+                "kind": "app",
+                "dataSources": [
+                    {"id": "d", "type": "features", "service": "wms", "layer": "parcelles"},
+                    {"id": "e", "type": "features", "service": "arcgis", "layer": "inconnue"},
+                ],
+            },
+        )
+        s.commit()
+        graph = service.build_graph(s, tenant_id=world["tenant"])
+    assert ("collection", "parcelles") in graph.uses[("item", live)]
+    assert graph.checked_refs[("item", live)] == {"parcelles"}
+    assert ("item", static) not in graph.uses
+    assert ("item", external) not in graph.uses
+    assert ("item", external) not in graph.checked_refs
+
+
+def test_hosted_url_layer_is_an_edge_and_external_url_is_ignored(world):
+    with world["Session"]() as s:
+        raster = _add_item(s, world, "raster", "MNT", {"kind": "raster"})
+        hosted = _add_item(
+            s,
+            world,
+            "map",
+            "Relief",
+            {
+                "kind": "map",
+                "map": {
+                    "layers": [
+                        {
+                            "id": "r",
+                            "url": f"https://h.test/api/v1/raster/{raster}/tiles/{{z}}/{{x}}/{{y}}",
+                        },
+                        {"id": "x", "url": "https://ext.test/v1/raster/inconnu/tiles/{z}/{x}/{y}"},
+                    ]
+                },
+            },
+        )
+        s.commit()
+        graph = service.build_graph(s, tenant_id=world["tenant"])
+    assert graph.uses[("item", hosted)] == {("item", raster)}
+    assert ("item", hosted) not in graph.checked_refs  # une URL n'est jamais vérifiée (C4)
+
+
+def test_checked_refs_are_recorded_for_consumers_but_not_for_pipelines(world):
+    with world["Session"]() as s:
+        broken = _add_item(s, world, "map", "Carte cassée", _map("disparue"))
+        pipe = _add_item(
+            s,
+            world,
+            "pipeline",
+            "Pipeline",
+            {
+                "kind": "pipeline",
+                "pipeline": {
+                    "nodes": [
+                        {
+                            "id": "w",
+                            "op": "writer.collection",
+                            "params": {"collectionId": "a_creer"},
+                        }
+                    ]
+                },
+            },
+        )
+        s.commit()
+        graph = service.build_graph(s, tenant_id=world["tenant"])
+    assert graph.checked_refs[("item", broken)] == {"disparue"}
+    assert ("item", pipe) not in graph.checked_refs
+
+
+def test_graph_carries_access_flags(world):
+    ids = _seed(world)
+    with world["Session"]() as s:
+        s.get(Item, ids["map1"]).is_published = True
+        s.commit()
+        graph = service.build_graph(s, tenant_id=world["tenant"])
+    assert graph.flags[("collection", "parcelles")] == (world["owner"], True, False)
+    assert graph.flags[("item", ids["map1"])] == (world["owner"], True, True)
+    assert graph.flags[("item", ids["secret"])] == (world["owner"], False, False)
+
+
+def test_walk_honours_max_depth_and_allowed():
+    a, b, c = ("item", "a"), ("item", "b"), ("item", "c")
+    adj = {a: {b}, b: {c}}
+    assert service._walk(adj, a) == {b: 1, c: 2}
+    assert service._walk(adj, a, max_depth=1) == {b: 1}
+    assert service._walk(adj, a, allowed={a, c}) == {}
