@@ -7,10 +7,9 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from app.api_contract import EXPERIMENTAL_PATH_PREFIXES
 from app.error_codes import ErrorCode
 from app.main import create_app
-from scripts.export_openapi import contract_env
+from scripts.export_openapi import FLAG_FUNCTIONS, contract_env
 
 PYPROJECT = Path(__file__).resolve().parent.parent / "pyproject.toml"
 
@@ -57,16 +56,47 @@ def _operations(schema: dict):
                 yield path, method, op
 
 
-def test_experimental_surfaces_are_flagged_and_only_them(core_db):
-    for path, method, op in _operations(_contract_schema()):
-        experimental = path.startswith(EXPERIMENTAL_PATH_PREFIXES)
-        assert op.get("x-experimental", False) is experimental, f"{method.upper()} {path}"
-        assert (op.get("x-stability-level") == "alpha") is experimental, f"{method.upper()} {path}"
+# Préversions déclarées (ADR 0030, « à valider par Tanguy ») : toujours montées, hors gel.
+PREVIEW_PREFIXES = ("/v1/extensions", "/v1/routing")
 
 
-def test_every_experimental_prefix_matches_a_published_path(core_db):
-    paths = _contract_schema()["paths"]
-    assert all(any(p.startswith(prefix) for p in paths) for prefix in EXPERIMENTAL_PATH_PREFIXES)
+def _segment_match(path: str, prefix: str) -> bool:
+    return path == prefix or path.startswith(prefix + "/")
+
+
+def _default_paths(monkeypatch) -> set[str]:
+    """Chemins montés par un déploiement par défaut : tous les interrupteurs éteints, ETL allumé
+    (défaut du compose, D8)."""
+    from app.settings import reset_settings
+
+    for name in FLAG_FUNCTIONS.values():
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("CORE_ETL_ENABLED", "true")
+    reset_settings()
+    try:
+        return set(TestClient(create_app()).get("/openapi.json").json()["paths"])
+    finally:
+        monkeypatch.undo()
+        reset_settings()
+
+
+def test_experimental_is_exactly_flag_gated_plus_declared_previews(core_db, monkeypatch):
+    """Critère de l'ADR 0030 : expérimental = montée seulement par un interrupteur éteint par
+    défaut, ou préversion déclarée. Un nouveau routeur sous interrupteur non marqué `experimental()`
+    fait échouer ce test."""
+    schema = _contract_schema()
+    flag_only = set(schema["paths"]) - _default_paths(monkeypatch)
+    assert flag_only, "le diff de montage est vide : le test ne prouve plus rien"
+    marked = set()
+    for path, method, op in _operations(schema):
+        is_marked = op.get("x-experimental", False)
+        assert (op.get("x-stability-level") == "alpha") is bool(is_marked), f"{method} {path}"
+        if is_marked:
+            marked.add(path)
+    expected = flag_only | {
+        p for p in schema["paths"] if any(_segment_match(p, q) for q in PREVIEW_PREFIXES)
+    }
+    assert marked == expected
 
 
 def test_error_catalogue_is_part_of_the_contract(core_db):

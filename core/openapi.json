@@ -18662,7 +18662,9 @@
         "summary": "List Tilesets",
         "tags": [
           "collections"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/collections/{collection_id}/tiles/{tms}": {
@@ -18737,7 +18739,9 @@
         "summary": "Get Tileset",
         "tags": [
           "collections"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/collections/{collection_id}/tiles/{tms}/{tile_matrix}/{tile_row}/{tile_col}": {
@@ -18840,7 +18844,9 @@
         "summary": "Get Ogc Tile",
         "tags": [
           "collections"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/collections/{collection_id}/tiles/{z}/{x}/{y}.mvt": {
@@ -20205,7 +20211,9 @@
         "summary": "Copilot Turn",
         "tags": [
           "copilot"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/copilot/usage": {
@@ -20794,7 +20802,9 @@
         "summary": "Create Export Route",
         "tags": [
           "export"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/export/jobs/{job_id}": {
@@ -20846,7 +20856,9 @@
         "summary": "Get Export Job Route",
         "tags": [
           "export"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/export/jobs/{job_id}/cancel": {
@@ -20899,7 +20911,9 @@
         "summary": "Cancel Export Job Route",
         "tags": [
           "export"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/extensions": {
@@ -20950,7 +20964,9 @@
         "summary": "List Extensions",
         "tags": [
           "extensions"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       },
       "post": {
         "operationId": "register_extension_v1_extensions_post",
@@ -20999,7 +21015,9 @@
         "summary": "Register Extension",
         "tags": [
           "extensions"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/extensions/{extension_id}": {
@@ -21044,7 +21062,9 @@
         "summary": "Delete Extension",
         "tags": [
           "extensions"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       },
       "patch": {
         "operationId": "patch_extension_v1_extensions__extension_id__patch",
@@ -21102,7 +21122,9 @@
         "summary": "Patch Extension",
         "tags": [
           "extensions"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/file-triggers": {
@@ -24514,7 +24536,9 @@
         "summary": "Wfs Endpoint",
         "tags": [
           "ows"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/ows/wms": {
@@ -24571,7 +24595,9 @@
         "summary": "Wms Endpoint",
         "tags": [
           "ows"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/ows/wmts": {
@@ -24628,7 +24654,9 @@
         "summary": "Wmts Endpoint",
         "tags": [
           "ows"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/ows/wmts/1.0.0/WMTSCapabilities.xml": {
@@ -24669,7 +24697,9 @@
         "summary": "Wmts Capabilities Rest",
         "tags": [
           "ows"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/ows/wmts/1.0.0/{layer}/{style}/{tms}/{z}/{row}/{col}.png": {
@@ -24780,7 +24810,9 @@
         "summary": "Wmts Tile Rest",
         "tags": [
           "ows"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/pipelines/next-run": {
@@ -26364,7 +26396,9 @@
         "summary": "Create Raster Upload",
         "tags": [
           "raster"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/raster/uploads/presign": {
@@ -26417,7 +26451,9 @@
         "summary": "Presign Raster Upload",
         "tags": [
           "raster"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/raster/uploads/{job_id}": {
@@ -26469,7 +26505,9 @@
         "summary": "Get Raster Upload Job",
         "tags": [
           "raster"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/raster/{item_id}": {
@@ -26537,7 +26575,9 @@
         "summary": "Get Raster Info",
         "tags": [
           "raster"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/raster/{item_id}/point": {
@@ -26628,7 +26668,9 @@
         "summary": "Read Raster Point",
         "tags": [
           "raster"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/raster/{item_id}/tiles/{z}/{x}/{y}": {
@@ -26769,7 +26811,9 @@
         "summary": "Read Raster Tile",
         "tags": [
           "raster"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/raster/{item_id}/zonal-stats": {
@@ -26847,7 +26891,9 @@
         "summary": "Raster Zonal Stats",
         "tags": [
           "raster"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/records": {
@@ -28924,7 +28970,9 @@
         "summary": "Create Terrain3D Upload",
         "tags": [
           "terrain3d"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/terrain3d/uploads/presign": {
@@ -28977,7 +29025,9 @@
         "summary": "Presign Terrain3D Upload",
         "tags": [
           "terrain3d"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/terrain3d/uploads/{job_id}": {
@@ -29029,7 +29079,9 @@
         "summary": "Get Terrain3D Upload Job",
         "tags": [
           "terrain3d"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/terrain3d/{item_id}/tiles/{z}/{x}/{y}.png": {
@@ -29122,7 +29174,9 @@
         "summary": "Read Terrain3D Tile",
         "tags": [
           "terrain3d"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/tileMatrixSets": {
@@ -29141,7 +29195,9 @@
         "summary": "List Tile Matrix Sets",
         "tags": [
           "tileMatrixSets"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/tileMatrixSets/{tms_id}": {
@@ -29181,7 +29237,9 @@
         "summary": "Get Tile Matrix Set",
         "tags": [
           "tileMatrixSets"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/tileset3d/uploads": {
@@ -29234,7 +29292,9 @@
         "summary": "Create Tileset3D Upload",
         "tags": [
           "tileset3d"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/tileset3d/uploads/{job_id}": {
@@ -29286,7 +29346,9 @@
         "summary": "Get Tileset3D Upload Job",
         "tags": [
           "tileset3d"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/tileset3d/uploads/{job_id}/complete": {
@@ -29341,7 +29403,9 @@
         "summary": "Complete Tileset3D Upload",
         "tags": [
           "tileset3d"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/tileset3d/uploads/{job_id}/parts/{part_number}/presign": {
@@ -29402,7 +29466,9 @@
         "summary": "Presign Tileset3D Part",
         "tags": [
           "tileset3d"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/tileset3d/{item_id}/{path}": {
@@ -29477,7 +29543,9 @@
         "summary": "Read Tileset3D Entry",
         "tags": [
           "tileset3d"
-        ]
+        ],
+        "x-experimental": true,
+        "x-stability-level": "alpha"
       }
     },
     "/v1/uploads": {
