@@ -31,11 +31,11 @@ from app.pipelines.models import PipelineWebhookToken
 from app.roles.guards import require_privilege
 from app.roles.kind_registry import privilege_for_kind
 from app.roles.privileges import Privilege
-from app.sharing.authorization import can
+from app.sharing.authorization import Action, can
 from app.users.models import User
 
 
-def require_pipeline_access(session: Session, *, user: User, item_id: str, action: str) -> None:
+def require_pipeline_access(session: Session, *, user: User, item_id: str, action: Action) -> None:
     facts = items_repo.get_access_facts(session, tenant_id=user.tenant_id, item_id=item_id)
     if facts is None or not can(session, user_id=user.id, action="read", item=facts):
         raise ApiError(404, ErrorCode.PIPELINE_NOT_FOUND, "pipeline not found")

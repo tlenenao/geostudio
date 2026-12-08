@@ -17,9 +17,9 @@ ce module lit la vue d'entrée DuckDB par lots et écrit dans la transaction UNI
 import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, cast
 
-from sqlalchemy import text
+from sqlalchemy import Table, text
 from sqlalchemy.orm import Session
 
 from app.analytics.profile import _stat_selects  # lecture seule : mêmes stats que le profil
@@ -215,7 +215,9 @@ def _store_rejects(session: Session, target, rejects: list[tuple], run_id: str |
     return qid
 
 
-def _snapshots(session: Session, info: TableInfo, tenant_id: str, pks: list) -> dict[Any, dict]:
+def _snapshots(
+    session: Session, info: TableInfo, tenant_id: str, pks: list
+) -> dict[Any, dict | None]:
     """pk -> instantané {properties, geometry} (jamais découpé : rôle courant, pas de géo-limite
     puisque ces modes sont refusés sous limite géographique)."""
     if not pks:
@@ -305,7 +307,7 @@ def _update_stmt(session: Session, info: TableInfo, cols: list[ColumnInfo], has_
     sets = [f"{q(c.name)} = v.{q(c.name)}" for c in cols]
     diffs = [f"t.{q(c.name)} IS DISTINCT FROM v.{q(c.name)}" for c in cols]
     extra = ""
-    if has_geom:
+    if has_geom and info.geometry_column:  # l'appelant garantit déjà la colonne
         defs.append('"__g" text')
         geom = _geometry_sql(info).replace(":__geom", 'x."__g"')
         extra = f', CASE WHEN x."__g" IS NULL THEN NULL ELSE {geom} END AS "__ng"'
@@ -326,7 +328,8 @@ def _journal(session, collection, ops: list[tuple], actor_id: str) -> None:
     if not ops:
         return
     session.execute(
-        EntityHistory.__table__.insert(),
+        # Classe déclarative à table unique : `__table__` est une Table (typé FromClause).
+        cast(Table, EntityHistory.__table__).insert(),
         [
             {
                 "tenant_id": collection.tenant_id,
@@ -487,11 +490,8 @@ def write_rows(
                     if p.onInvalid == "fail":
                         raise PipelineRuntimeError(f"writer.collection: invalid row: {errors}")
                     e = errors[0]
-                    reject(
-                        source,
-                        e.get("code", "invalid"),
-                        f"{e.get('field', '')} : {_FR.get(e.get('code'), e.get('message', ''))}",
-                    )
+                    label = _FR.get(e.get("code", ""), e.get("message", ""))
+                    reject(source, e.get("code", "invalid"), f"{e.get('field', '')} : {label}")
                     continue
             if key is not None:
                 seen.add(key)

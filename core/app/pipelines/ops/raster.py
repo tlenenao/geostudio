@@ -110,6 +110,10 @@ def read_raster(
 ZonalStatName = Literal["count", "min", "max", "mean", "sum", "std"]
 
 
+def _default_zonal_stats() -> list[ZonalStatName]:
+    return ["count", "mean", "min", "max"]
+
+
 class TransformZonalStatsParams(BaseModel):
     """Statistiques d'une bande raster (item `raster`) sous chaque polygone de l'entrée : ajoute
     une colonne `zonal_<stat>` par statistique (géométries non polygonales : NULL). Mêmes
@@ -119,7 +123,7 @@ class TransformZonalStatsParams(BaseModel):
     itemId: str = Field(..., min_length=1)
     band: int = Field(1, ge=1)
     stats: list[ZonalStatName] = Field(
-        default_factory=lambda: ["count", "mean", "min", "max"], min_length=1, max_length=6
+        default_factory=_default_zonal_stats, min_length=1, max_length=6
     )
 
 

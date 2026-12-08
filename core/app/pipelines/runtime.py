@@ -37,7 +37,7 @@ from collections.abc import Callable
 from contextvars import ContextVar
 from dataclasses import dataclass
 from functools import partial
-from typing import Any
+from typing import Any, Literal
 
 import duckdb
 from sqlalchemy.orm import Session
@@ -113,7 +113,8 @@ from app.sql_ident import quote_ident_duckdb as _qi
 from app.users.models import User
 
 # Dérivé de BINARY_OPS (REV-198) : une op binaire ajoutée au registre est ici d'office.
-_JOIN_PARAM_MODELS: dict[str, type] = {op: OP_PARAMS[op] for op in BINARY_OPS}
+# Modèles hétérogènes qui partagent tous `withCollectionId` (BINARY_OPS).
+_JOIN_PARAM_MODELS: dict[str, Any] = {op: OP_PARAMS[op] for op in BINARY_OPS}
 
 
 def _ql(value: str) -> str:
@@ -144,11 +145,23 @@ class NodeStat:
         return {"nodeId": self.nodeId, "op": self.op, "rowCount": self.rowCount, **self.extra}
 
 
+def _core_db(
+    session: Session | None, user: User | None, collection_id: str
+) -> tuple[Session, User]:
+    """Sidecar desktop (session=None) : aucune collection du cœur n'est lisible — refus
+    lisible et fermé plutôt qu'une AttributeError interne (CORE-19)."""
+    if session is None or user is None:
+        raise PipelineRuntimeError(
+            f"collection '{collection_id}' : lecture impossible sans la base du cœur"
+        )
+    return session, user
+
+
 def _require_readable_collection_id(
-    session: Session,
+    session: Session | None,
     *,
     tenant_id: str,
-    user: User,
+    user: User | None,
     collection_id: str,
 ) -> str:
     """Résout la table d'un `reader.collection` (nom de table) ou lève.
@@ -162,6 +175,7 @@ def _require_readable_collection_id(
     ne doit pas élargir silencieusement ce qu'un pipeline planifié peut lire.
     Figé par `tests/test_pipeline_reader_collection_scope.py` ; changer cette
     règle = mettre à jour la décision D3 du plan de clôture des 40 REV."""
+    session, user = _core_db(session, user, collection_id)
     collection = collections_repo.get_collection(
         session,
         tenant_id=tenant_id,
@@ -188,11 +202,12 @@ def _require_readable_collection_id(
 
 
 def _masked_fields(
-    session: Session, *, tenant_id: str, user: User, collection_id: str
+    session: Session | None, *, tenant_id: str, user: User | None, collection_id: str
 ) -> frozenset[str]:
     """GAP-22 : champs sensibles que `user` ne peut pas lire — le lac GeoParquet
     n'a pas de RLS par colonne, donc un reader.collection les laisserait fuiter
     vers l'aperçu ou un writer."""
+    session, user = _core_db(session, user, collection_id)
     collection = collections_repo.get_collection(
         session, tenant_id=tenant_id, collection_id=collection_id
     )
@@ -238,7 +253,12 @@ def access_facts(session: Session, payload: PipelinePayload, *, tenant_id: str, 
 
 
 def _readable_table_info(
-    session: Session, *, tenant_id: str, user: User, collection_id: str, table_name: str
+    session: Session | None,
+    *,
+    tenant_id: str,
+    user: User | None,
+    collection_id: str,
+    table_name: str,
 ) -> TableInfo:
     """TableInfo d'une collection lue par un reader/une jointure, sans les
     colonnes sensibles que `user` ne peut pas lire."""
@@ -270,7 +290,11 @@ def _require_writable_collection(
     return collection
 
 
-def _table_info_for_collection(session: Session, collection_id: str) -> TableInfo:
+def _table_info_for_collection(session: Session | None, collection_id: str) -> TableInfo:
+    if session is None:
+        raise PipelineRuntimeError(
+            f"collection '{collection_id}' : lecture impossible sans la base du cœur"
+        )
     try:
         return introspect_table(session, collection_id)
     except TableNotFound as exc:
@@ -633,28 +657,26 @@ def _lock_down(
 
 def _validate_node_exprs(conn: duckdb.DuckDBPyConnection, node: PipelineNode) -> None:
     if node.op == "transform.filter":
-        p = TransformFilterParams.model_validate(node.params)
-        validate_bounded_expr(conn, p.expr)
+        validate_bounded_expr(conn, TransformFilterParams.model_validate(node.params).expr)
     elif node.op == "transform.derive":
-        p = TransformDeriveParams.model_validate(node.params)
-        validate_bounded_expr(conn, p.expr)
+        validate_bounded_expr(conn, TransformDeriveParams.model_validate(node.params).expr)
     elif node.op == "transform.aggregate":
-        p = TransformAggregateParams.model_validate(node.params)
-        for metric_expr in p.metrics.values():
+        agg = TransformAggregateParams.model_validate(node.params)
+        for metric_expr in agg.metrics.values():
             validate_bounded_expr(conn, metric_expr)
     elif node.op == "transform.h3Aggregate":
-        p = TransformH3AggregateParams.model_validate(node.params)
-        for metric_expr in p.metrics.values():
+        h3 = TransformH3AggregateParams.model_validate(node.params)
+        for metric_expr in h3.metrics.values():
             validate_bounded_expr(conn, metric_expr)
 
 
 def _prepare(
     conn,
-    session: Session,
+    session: Session | None,
     payload: PipelinePayload,
     *,
     tenant_id: str,
-    user: User,
+    user: User | None,
     base_uri: str,
     reader_state: ReaderState | None = None,
     checkpoint: Checkpoint | None = None,
@@ -1263,7 +1285,7 @@ class _RunGuard:
         self._thread.start()
         return self
 
-    def __exit__(self, exc_type, exc, tb) -> bool:
+    def __exit__(self, exc_type, exc, tb) -> Literal[False]:
         self._stop.set()
         self._thread.join()
         if (
@@ -1817,11 +1839,11 @@ _SRID_REQUIRED_WRITERS = ("writer.collection", "writer.dataset", "writer.export"
 
 
 def run_pipeline(
-    session: Session,
+    session: Session | None,
     *,
     payload: PipelinePayload,
     tenant_id: str,
-    user: User,
+    user: User | None,
     endpoint_url: str,
     access_key: str,
     secret_key: str,
@@ -1934,9 +1956,10 @@ def run_pipeline(
                         conn, node=node, view_by_node=view_by_node, srid=srid_by_node[pred_id]
                     )
                 else:
-                    extra = {"on_progress": on_progress, "should_cancel": guard.should_stop} | (
-                        {"run_id": run_id} if run_id is not None and node.kind == "writer" else {}
-                    )
+                    extra: dict[str, object] = {
+                        "on_progress": on_progress,
+                        "should_cancel": guard.should_stop,
+                    } | ({"run_id": run_id} if run_id is not None and node.kind == "writer" else {})
                     if node.op in ("writer.collection", "writer.dataset"):
                         extra["srid"] = srid_by_node[
                             pred_id

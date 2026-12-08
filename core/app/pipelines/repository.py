@@ -504,7 +504,7 @@ def list_due_pipelines(session: Session, *, now: datetime | None = None) -> list
     now = now or datetime.now(UTC)
     due: list[tuple[str, str]] = []
     candidates = [
-        (item_id, tenant_id, config)
+        (item_id, tenant_id, config.pipeline.refreshPolicy)
         for item_id, tenant_id, config in configs_repo.list_configs_by_kind(
             session, kind="pipeline", refresh_enabled_only=True
         )
@@ -530,9 +530,7 @@ def list_due_pipelines(session: Session, *, now: datetime | None = None) -> list
     # REV-312 : sans run antérieur, le curseur est la création/activation de la
     # config (révision courante) — un cron annuel n'est pas dû au 1er balayage.
     config_anchor = _config_anchor_by_item(session, [c[0] for c in candidates])
-    for item_id, tenant_id, config in candidates:
-        payload = config.pipeline
-        policy = payload.refreshPolicy
+    for item_id, tenant_id, policy in candidates:
         tz = ZoneInfo(policy.timezone)
         if _circuit_open(recent_by_item.get(item_id, [])):
             # AUD-084 : circuit ouvert — plus de run planifié tant qu'un run manuel n'a pas

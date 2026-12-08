@@ -161,6 +161,7 @@ def _external_write(
         where = sa.and_(
             *(remote.c[k] == sa.bindparam(f"k_{i}") for i, k in enumerate(p.keyColumns))
         )
+        stmt: sa.Update | sa.Delete
         if update:
             stmt = (
                 sa.update(remote)

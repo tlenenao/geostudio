@@ -290,7 +290,9 @@ def _send_paginated(
             seen.append(resp.status_code)
             return resp
 
-        session.send = _recording_send  # dlt écrase les hooks de session : on enveloppe send()
+        # dlt écrase les hooks de session : on enveloppe send() sur l'instance (remplacement
+        # de méthode voulu, que les stubs de requests ne peuvent pas typer).
+        session.send = _recording_send  # type: ignore[method-assign,assignment]
         try:
             for page in client.paginate(
                 url,
@@ -352,7 +354,8 @@ def _make_row_caller(
         )
     payload = cr._resolve_secret(secret_resolver, p.secretName)
     auth = cr._build_auth(payload, "transform.httpCall")
-    scope = payload.baseUrl if payload is not None else None
+    # Un secret non REST a déjà été refusé par `_build_auth` : seuls les REST ont un scope.
+    scope = payload.baseUrl if isinstance(payload, cr._REST_PAYLOADS) else None
     if payload is not None and not scope:
         raise cr.ConnectorRuntimeError(
             "transform.httpCall : ce secret n'a pas de 'baseUrl' (exigé depuis REV-294) — "

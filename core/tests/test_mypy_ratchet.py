@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """AUD-125 : le cliquet mypy refuse toute régression par fichier."""
 
+import json
+import pathlib
+
 from scripts.mypy_ratchet import count_errors, regressions, stale
 
 OUT = (
@@ -30,3 +33,11 @@ def test_baseline_must_follow_a_drop():
     assert stale({}, {"app/gone.py": 3}) == [
         "app/gone.py: 0 erreurs (base : 3) — réécrire la base (--write)"
     ]
+
+
+BASELINE = pathlib.Path(__file__).resolve().parents[1] / ".mypy-baseline.json"
+
+
+def test_pipelines_are_out_of_the_mypy_baseline():
+    frozen = [f for f in json.loads(BASELINE.read_text()) if f.startswith("app/pipelines/")]
+    assert frozen == []

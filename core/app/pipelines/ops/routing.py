@@ -108,7 +108,7 @@ def _authorized_routing(secret_resolver, *, op: str, costing: str, calls: int) -
     budget partagé `rate_window` (le run attend un créneau plutôt que de saturer Valhalla)."""
     session = getattr(secret_resolver, "session", None)
     user = getattr(secret_resolver, "user", None)
-    if session is None or not can_route(session, user):
+    if session is None or user is None or not can_route(session, user):
         raise PipelineRuntimeError(f"{op}: privilège 'analytics.view' requis pour le routage")
     write_audit(
         session,
