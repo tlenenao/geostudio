@@ -2,7 +2,7 @@
 
 > Fichier **généré** par `core/scripts/gen_reference_docs.py` — ne pas l'éditer ; `core/tests/test_reference_docs.py` échoue s'il est périmé.
 
-139 opérations. Les schémas complets des paramètres sont servis par `GET /v1/pipelines/ops` et l'outil MCP `list_pipeline_ops`.
+140 opérations. Les schémas complets des paramètres sont servis par `GET /v1/pipelines/ops` et l'outil MCP `list_pipeline_ops`.
 
 ## Lecteurs
 
@@ -39,6 +39,7 @@
 | `transform.aggregate` |  | `groupBy`, `metrics` | essentielle |
 | `transform.aggregateFilter` | Garde (`passed`) ou écarte (`failed`) les lignes dont le groupe (`groupBy`, vide = tout le flux) satisfait la condition `having`, écrite sur les métriques (agrégats SQL nommés, ex. `{"n": "count(*)"}` et `n >= 2`). Les lignes ne sont pas fusionnées : chacune reçoit les colonnes de métrique de son groupe (équivalent d'un HAVING qui conserve le détail). | `groupBy`, `metrics`*, `having`*, `output` |  |
 | `transform.amalgamateAreas` | Généralise une couverture de polygones : relie les polygones distants d'au plus `distance`, fusionne les voisins et comble les trous de surface au plus `fillHolesBelowArea`. Une ligne par polygone résultant ; seules les colonnes `groupBy` sont conservées. `distance` en mètres et `fillHolesBelowArea` en m² par défaut (`unit`) ; ex. `{"distance": 25, "fillHolesBelowArea": 100}`. | `distance`, `fillHolesBelowArea`, `unit`, `groupBy` |  |
+| `transform.assert` | Contrôles de qualité de la sortie (à la dbt) : le run échoue avec le nom de chaque contrôle en défaut et le nombre de lignes fautives. Les lignes passent inchangées : à placer juste avant le writer. | `nonNullColumns`, `uniqueColumns`, `minRows`, `maxRows`, `freshness` |  |
 | `transform.attributeManager` | Ajoute/calcule, renomme, supprime et réordonne des attributs en un seul nœud. Les expressions `derive` lisent toutes les colonnes d'entrée (avant renommage) ; une colonne existante du même nom est remplacée. Ordre d'application : derive, rename, remove, order. | `derive`, `rename`, `remove`, `order` |  |
 | `transform.attributeRangeFilter` | Route les lignes selon la plage numérique [min, max[ où tombe la valeur de `column`. `passed` garde celles qui tombent dans au moins une plage, `failed` les autres (valeur hors plage, NULL ou non numérique) ; `annotate` garde tout et ajoute `rangeColumn` = rang (base 0) de la PREMIÈRE plage correspondante dans l'ordre de la liste (NULL si aucune) — la priorité de FME en cas de chevauchement. | `column`*, `ranges`*, `output`, `rangeColumn` |  |
 | `transform.boundingGeometry` | Remplace la géométrie par sa boîte englobante : rectangle aligné aux axes ("envelope") ou rectangle orienté minimal ("orientedRectangle"). | `mode` |  |

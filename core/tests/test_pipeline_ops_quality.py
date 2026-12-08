@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """SP-L5 Task 3 : validateGeometry, measure, spatialJoin (AUD-079, AUD-021)."""
 
+import re
+
 import duckdb
 import pytest
 
@@ -146,3 +148,59 @@ def test_spatial_join_refuses_reserved_mrid_on_the_join_side(conn):
             input_columns=["ref", "geometry"],
             join_columns=["__gs_mrid", "geometry"],
         )
+
+
+def test_assert_passes_rows_through(conn):
+    conn.execute("CREATE TABLE src AS SELECT * FROM (VALUES (1, 'a'), (2, 'b')) t(id, nom)")
+    quality.execute_assert(
+        conn,
+        input_view="src",
+        view_name="out",
+        params={"nonNullColumns": ["nom"], "uniqueColumns": ["id"], "minRows": 1, "maxRows": 10},
+    )
+    assert conn.execute("SELECT count(*) FROM out").fetchone()[0] == 2
+
+
+@pytest.mark.parametrize(
+    "params, message",
+    [
+        ({"nonNullColumns": ["nom"]}, "nonNull(nom) : 1 ligne"),
+        ({"uniqueColumns": ["id"]}, "unique(id) : 1 valeur"),
+        ({"minRows": 5}, "minRows=5"),
+        ({"maxRows": 1}, "maxRows=1"),
+    ],
+)
+def test_assert_failures_name_the_check(conn, params, message):
+    conn.execute("CREATE TABLE src AS SELECT * FROM (VALUES (1, 'a'), (1, NULL)) t(id, nom)")
+    with pytest.raises(PipelineRuntimeError, match=re.escape(message)):
+        quality.execute_assert(conn, input_view="src", view_name="out", params=params)
+
+
+def test_assert_freshness(conn):
+    conn.execute("CREATE TABLE src AS SELECT now() - INTERVAL 3 DAY AS maj")
+    with pytest.raises(PipelineRuntimeError, match="freshness"):
+        quality.execute_assert(
+            conn,
+            input_view="src",
+            view_name="out",
+            params={"freshness": {"column": "maj", "maxAgeHours": 24}},
+        )
+    quality.execute_assert(
+        conn,
+        input_view="src",
+        view_name="out",
+        params={"freshness": {"column": "maj", "maxAgeHours": 96.5}},
+    )
+
+
+def test_assert_is_registered_not_experimental_and_order_preserving():
+    from app.pipelines.ops.contracts import ORDER_PRESERVING_OPS
+
+    assert "transform.assert" in OPERATIONS and not OPERATIONS["transform.assert"].experimental
+    assert "transform.assert" in ORDER_PRESERVING_OPS
+
+
+def test_assert_unique_ignores_nulls(conn):
+    conn.execute("CREATE TABLE src AS SELECT * FROM (VALUES (NULL), (NULL), (1)) t(id)")
+    params = {"uniqueColumns": ["id"]}
+    quality.execute_assert(conn, input_view="src", view_name="out", params=params)

@@ -242,6 +242,64 @@ def compile_spatial_join(
     )
 
 
+# --------------------------------------------------------------------------- assert (DATA-12)
+
+
+class AssertFreshness(BaseModel):
+    column: str
+    maxAgeHours: float = Field(gt=0)
+
+
+class TransformAssertParams(BaseModel):
+    """Contrôles de qualité de la sortie (à la dbt) : le run échoue avec le nom de chaque
+    contrôle en défaut et le nombre de lignes fautives. Les lignes passent inchangées : à
+    placer juste avant le writer."""
+
+    nonNullColumns: list[str] = Field(default_factory=list)
+    uniqueColumns: list[str] = Field(default_factory=list)
+    minRows: int | None = Field(default=None, ge=0)
+    maxRows: int | None = Field(default=None, ge=0)
+    freshness: AssertFreshness | None = None
+
+
+def execute_assert(conn, *, input_view: str, view_name: str, params: dict) -> None:
+    p = TransformAssertParams.model_validate(params)
+    have = _columns(conn, input_view)
+    wanted = [*p.nonNullColumns, *p.uniqueColumns, *([p.freshness.column] if p.freshness else [])]
+    missing = [c for c in wanted if c not in have]
+    if missing:
+        raise PipelineRuntimeError(f"transform.assert: colonne(s) introuvable(s) : {missing}")
+    src = _qi(input_view)
+    failures: list[str] = []
+    for col in p.nonNullColumns:
+        n = conn.execute(f"SELECT count(*) FROM {src} WHERE {_qi(col)} IS NULL").fetchone()[0]
+        if n:
+            failures.append(f"nonNull({col}) : {n} ligne(s)")
+    for col in p.uniqueColumns:
+        n = conn.execute(
+            f"SELECT count(*) FROM (SELECT {_qi(col)} FROM {src} WHERE {_qi(col)} IS NOT NULL "
+            f"GROUP BY 1 HAVING count(*) > 1)"
+        ).fetchone()[0]
+        if n:
+            failures.append(f"unique({col}) : {n} valeur(s) en double")
+    rows = conn.execute(f"SELECT count(*) FROM {src}").fetchone()[0]
+    if p.minRows is not None and rows < p.minRows:
+        failures.append(f"minRows={p.minRows} : {rows} ligne(s)")
+    if p.maxRows is not None and rows > p.maxRows:
+        failures.append(f"maxRows={p.maxRows} : {rows} ligne(s)")
+    if p.freshness:
+        fresh = conn.execute(
+            f"SELECT max({_qi(p.freshness.column)}) >= now() - to_seconds(CAST(? AS DOUBLE)) "
+            f"FROM {src}",
+            [p.freshness.maxAgeHours * 3600],
+        ).fetchone()[0]
+        if not fresh:
+            failures.append(f"freshness({p.freshness.column}) > {p.freshness.maxAgeHours} h")
+    if failures:
+        raise PipelineRuntimeError("transform.assert: " + " ; ".join(failures))
+    _create_view(conn, view_name, f"SELECT * FROM {src}")
+
+
 def _c(op, schema, **kw) -> OperationContract:
     return OperationContract(
         op=f"transform.{op}",
@@ -255,6 +313,7 @@ def _c(op, schema, **kw) -> OperationContract:
 
 CONTRACTS.extend(
     [
+        _c("assert", TransformAssertParams, execute=execute_assert),
         _c(
             "validateGeometry",
             TransformValidateGeometryParams,

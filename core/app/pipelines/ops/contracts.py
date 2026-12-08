@@ -716,7 +716,7 @@ EXPERIMENTAL_OPS: frozenset[str] = frozenset(
 )
 
 # Palette « Essentiels » du builder (v0.6) : ce qui couvre « fichier → carte/tableau de bord »
-# sans ouvrir les 139 op. Servi par ops_catalog() (clé `essential`) au shell et aux agents MCP.
+# sans ouvrir les 140 op. Servi par ops_catalog() (clé `essential`) au shell et aux agents MCP.
 ESSENTIAL_OPS: frozenset[str] = frozenset(
     {
         "reader.collection",
@@ -757,6 +757,7 @@ def _flag_experimental(operations: dict[str, OperationContract]) -> dict[str, Op
 # l'ordre (clé de tri, clé stable) rendrait l'ordre hérité faux.
 ORDER_PRESERVING_OPS: frozenset[str] = frozenset(
     {
+        "transform.assert",
         "transform.filter",
         "transform.testFilter",
         "transform.attributeRangeFilter",
