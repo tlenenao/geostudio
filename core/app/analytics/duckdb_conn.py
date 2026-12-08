@@ -24,7 +24,7 @@ import duckdb
 
 from app.settings import get_settings
 
-_VANISHED = ("no files found", "http 404", "nosuchkey", "not found")
+_VANISHED = ("no files found", "http 404", "nosuchkey", "not found", "no such file or directory")
 logger = logging.getLogger(__name__)
 
 

@@ -12,7 +12,7 @@ import pytest
 from shapely.geometry import Point
 
 from app.analytics.duckdb_conn import retry_on_vanished_file
-from app.cdc.compaction import TRASH_GRACE_SECONDS, compact_partition, purge_trash
+from app.cdc.compaction import TRASH_GRACE_SECONDS, purge_trash, run_compaction_cycle
 from app.collections.introspection import ColumnInfo, TableInfo
 
 
@@ -23,6 +23,21 @@ def test_retries_once_on_a_vanished_file():
         calls.append(1)
         if len(calls) == 1:
             raise duckdb.IOException('IO Error: No files found that match the pattern "s3://b/x"')
+        return 42
+
+    assert retry_on_vanished_file(flaky) == 42
+    assert len(calls) == 2
+
+
+def test_retries_once_on_a_local_file_removed_after_the_glob():
+    calls = []
+
+    def flaky():
+        calls.append(1)
+        if len(calls) == 1:
+            raise duckdb.IOException(
+                'IO Error: Cannot open file "/lac/part-1.parquet": No such file or directory'
+            )
         return 42
 
     assert retry_on_vanished_file(flaky) == 42
@@ -74,48 +89,100 @@ class _DirS3Client:
             (self.root / o["Key"]).unlink(missing_ok=True)
 
 
-def test_a_reader_never_loses_a_listed_file_during_the_grace(tmp_path):
-    """Recouvrement réel, ordonné par événements (jamais par durée) : le lecteur liste,
-    la compaction passe, le lecteur lit sa liste ; puis la corbeille expire."""
+def _lake_with_three_entries(tmp_path) -> tuple[_DirS3Client, str]:
     client = _DirS3Client(tmp_path)
     prefix = "cdc/tenant_id=t/collection_id=c/dt=2026-12-01/"
     for i in range(3):
         gdf = gpd.GeoDataFrame(
-            [{"id": i, "_lsn": i, "geometry": Point(i, i)}], geometry="geometry", crs="EPSG:4326"
+            [{"id": i, "pop": i, "_op": "insert", "_lsn": i, "_ts": 1.0, "geometry": Point(i, i)}],
+            geometry="geometry",
+            crs="EPSG:4326",
         )
         buf = BytesIO()
         gdf.to_parquet(buf)
         client.put_object(Bucket="b", Key=f"{prefix}part-{i}.parquet", Body=buf.getvalue())
-    glob = str(tmp_path / prefix / "*.parquet")
-    conn = duckdb.connect()
+    return client, str(tmp_path / prefix / "*.parquet")
 
-    listed = [r[0] for r in conn.execute(f"SELECT file FROM glob('{glob}')").fetchall()]
-    files = [
-        {"key": o["Key"], "size": o["Size"]}
-        for o in client.list_objects_v2(Bucket="b", Prefix=prefix)["Contents"]
-    ]
-    started = time.time()
-    assert (
-        compact_partition(
-            client, bucket="b", partition_prefix=prefix, files=files, size_threshold_bytes=10**9
-        )
-        == 3
+
+def _count(conn, source: str) -> tuple:
+    """Lignes brutes, SANS dédoublonnage : un fichier refusionné se verrait."""
+    return conn.execute(f"SELECT count(*) FROM read_parquet({source})").fetchone()
+
+
+_LAKE_INFO = TableInfo(
+    table_name="villes",
+    pk_column="id",
+    geometry_column=None,
+    geometry_type=None,
+    srid=None,
+    columns=[ColumnInfo(name="pop", type="integer", required=False)],
+)
+
+
+class _StaleOnce:
+    """Connexion dont la PREMIÈRE requête d'agrégat lit une liste de fichiers périmée (un
+    lecteur qui a listé avant la purge) ; tout le reste, relecture comprise, est le vrai code."""
+
+    def __init__(self, conn, glob: str, listed: list[str]):
+        self._conn, self._glob, self._listed = conn, f"'{glob}'", listed
+        self.stale_reads = 0
+
+    def execute(self, sql, *args, **kwargs):
+        if self._listed is not None and "WITH raw AS" in sql and self._glob in sql:
+            sql, self._listed = sql.replace(self._glob, str(self._listed)), None
+            self.stale_reads += 1
+        return self._conn.execute(sql, *args, **kwargs)
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
+
+
+def _real_count(conn, base: str) -> list:
+    from app.analytics import aggregate
+
+    _key, rows = aggregate.run_collection_aggregate(
+        conn,
+        base_uri=base,
+        tenant_id="t",
+        collection_id="c",
+        table_info=_LAKE_INFO,
+        request=aggregate.AggregateRequestBody(agg="count"),
     )
-    dedup = "SELECT count(DISTINCT id) FROM read_parquet({})"
+    return [r["value"] for r in rows]
 
-    # Pendant la grâce : la liste du lecteur reste lisible, le glob voit entrées + fusionné.
-    assert conn.execute(dedup.format(listed)).fetchone() == (3,)
-    assert conn.execute(dedup.format(f"'{glob}'")).fetchone() == (3,)
+
+def test_a_reader_never_loses_a_listed_file_during_the_grace(tmp_path, monkeypatch):
+    """Recouvrement réel, ordonné par événements (jamais par durée) : le lecteur liste,
+    deux compactions passent, la corbeille expire ; la relecture passe par le vrai
+    `run_collection_aggregate` (liste réévaluée par le code de production)."""
+    from collections import OrderedDict
+
+    from app.analytics import aggregate
+
+    monkeypatch.setattr(aggregate, "_result_cache", OrderedDict())
+    client, glob = _lake_with_three_entries(tmp_path)
+    base = str(tmp_path / "cdc")
+    conn = duckdb.connect()
+    listed = [r[0] for r in conn.execute(f"SELECT file FROM glob('{glob}')").fetchall()]
+
+    started = time.time()
+    assert run_compaction_cycle(client, bucket="b", size_threshold_bytes=10**9).files_removed == 3
+    assert run_compaction_cycle(client, bucket="b", size_threshold_bytes=10**9).files_removed == 0
+
+    # Pendant la grâce : la liste du lecteur reste lisible, sans doublon.
+    assert _count(conn, str(listed)) == (3,)
+    assert _real_count(conn, base) == [3]
     assert purge_trash(client, bucket="b", now=time.time()) == 0
 
-    # Grâce écoulée : la liste périmée échoue, la relecture réévalue le glob.
+    # Grâce écoulée : seul le fusionné reste, et il ne porte que les 3 lignes réelles.
     assert purge_trash(client, bucket="b", now=started + TRASH_GRACE_SECONDS + 1) == 3
+    assert _count(conn, f"'{glob}'") == (3,)
     with pytest.raises(duckdb.IOException):
-        conn.execute(dedup.format(listed)).fetchone()
-    sources = iter([listed, f"'{glob}'"])
-    assert retry_on_vanished_file(lambda: conn.execute(dedup.format(next(sources))).fetchone()) == (
-        3,
-    )
+        _count(conn, str(listed))
+    monkeypatch.setattr(aggregate, "_result_cache", OrderedDict())
+    stale = _StaleOnce(conn, f"{base}/tenant_id=t/collection_id=c/dt=*/*.parquet", listed)
+    assert _real_count(stale, base) == [3]
+    assert stale.stale_reads == 1
 
 
 _INFO = TableInfo(

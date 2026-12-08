@@ -36,10 +36,13 @@ DEFAULT_SIZE_THRESHOLD_BYTES = 32 * 1024 * 1024
 
 # DATA-10 : les entrées fusionnées ne sont effacées qu'après une grâce, pour qu'un lecteur
 # qui a listé la partition avant la fusion ne lise jamais un fichier disparu. Hors de `cdc/` :
-# jamais listé comme partition. ponytail: grâce fixe ; un run plus long est couvert par
-# retry_on_vanished_file (une relecture), un vrai instantané = DuckLake (post-1.0).
+# jamais listé comme partition. Tant qu'elles sont en grâce, ces entrées sont exclues de la
+# compaction (sinon chaque cycle les refusionnerait). ponytail: grâce fixe, 4x le lecteur le
+# plus long (snapshot, 900 s) ; un run plus long est couvert par retry_on_vanished_file (une
+# relecture), un vrai instantané = DuckLake (post-1.0).
 TRASH_PREFIX = "cdc-trash/"
 TRASH_GRACE_SECONDS = 3600
+UNREADABLE_PREFIX = f"{TRASH_PREFIX}unreadable/"
 
 _PARTITION_RE = re.compile(r"^cdc/tenant_id=[^/]+/collection_id=[^/]+/dt=[^/]+/")
 
@@ -50,7 +53,7 @@ class CompactionReport:
     partitions_compacted: int
     files_removed: int
     partitions_failed: int = 0
-    files_trashed: int = 0
+    files_purged: int = 0
 
 
 def group_by_partition(objects: list[dict]) -> dict[str, list[dict]]:
@@ -101,24 +104,53 @@ def _trash(client, *, bucket: str, keys: list[str]) -> None:
 
 
 def purge_trash(
-    client, *, bucket: str, now: float, grace_seconds: int = TRASH_GRACE_SECONDS
+    client,
+    *,
+    bucket: str,
+    now: float,
+    grace_seconds: int = TRASH_GRACE_SECONDS,
+    pending: set[str] | None = None,
 ) -> int:
     """Efface les entrées des manifestes plus vieux que la grâce, puis le manifeste
-    (dans cet ordre : un crash entre les deux rejoue la purge au cycle suivant)."""
+    (dans cet ordre : un crash entre les deux rejoue la purge au cycle suivant). Les
+    entrées encore en corbeille (grâce, ou effacement refusé) sont ajoutées à `pending`."""
     removed = 0
     for obj in storage.list_objects(client, bucket=bucket, prefix=TRASH_PREFIX):
-        stamp = obj["key"][len(TRASH_PREFIX) :].split("-", 1)[0]
-        if not stamp.isdigit() or int(stamp) > now - grace_seconds:
+        name = obj["key"][len(TRASH_PREFIX) :]
+        stamp = name.split("-", 1)[0]
+        if not stamp.isdigit():  # UNREADABLE_PREFIX, ou objet étranger
             continue
         try:
-            keys = json.loads(download_object(client, bucket=bucket, key=obj["key"]))["keys"]
-            storage.delete_objects(client, bucket=bucket, keys=keys)
-            storage.delete_objects(client, bucket=bucket, keys=[obj["key"]])
+            raw = download_object(client, bucket=bucket, key=obj["key"])
         except Exception:
-            # Un manifeste illisible ne bloque ni les autres ni la compaction du cycle.
-            logger.exception("compaction: purge du manifeste %s impossible", obj["key"])
+            # Lecture S3 en échec (transitoire) : rejouée au cycle suivant.
+            logger.exception("compaction: manifeste %s non lu", obj["key"])
             continue
-        removed += len(keys)
+        try:
+            keys = list(json.loads(raw)["keys"])
+        except (ValueError, KeyError, TypeError):
+            # Journalisé une seule fois : mis de côté, plus jamais relu.
+            logger.error("compaction: manifeste %s illisible, déplacé", obj["key"])
+            storage.upload_bytes(client, bucket=bucket, key=f"{UNREADABLE_PREFIX}{name}", data=raw)
+            storage.delete_objects(client, bucket=bucket, keys=[obj["key"]])
+            continue
+        if int(stamp) > now - grace_seconds:
+            if pending is not None:
+                pending.update(keys)
+            continue
+        failed = storage.delete_objects(client, bucket=bucket, keys=keys)
+        removed += len(keys) - len(failed)
+        if failed:
+            # Effacement partiel : le manifeste garde les clés restantes (même nom, même
+            # horodatage), rejouées au cycle suivant.
+            logger.warning("compaction: %s entrées non effacées (%s)", len(failed), obj["key"])
+            storage.upload_bytes(
+                client, bucket=bucket, key=obj["key"], data=json.dumps({"keys": failed}).encode()
+            )
+            if pending is not None:
+                pending.update(failed)
+            continue
+        storage.delete_objects(client, bucket=bucket, keys=[obj["key"]])
     return removed
 
 
@@ -171,11 +203,14 @@ def run_compaction_cycle(
     size_threshold_bytes: int = DEFAULT_SIZE_THRESHOLD_BYTES,
     recent_days: int | None = None,
 ) -> CompactionReport:
-    files_trashed = purge_trash(client, bucket=bucket, now=time.time())
+    in_trash: set[str] = set()
+    files_purged = purge_trash(client, bucket=bucket, now=time.time(), pending=in_trash)
     if recent_days is None:
         objects = storage.list_objects(client, bucket=bucket, prefix=CDC_PREFIX)
     else:
         objects = list_recent_partition_objects(client, bucket=bucket, recent_days=recent_days)
+    # Suivi revue t2 : une entrée déjà à la corbeille n'est jamais refusionnée.
+    objects = [o for o in objects if o["key"] not in in_trash]
     groups = group_by_partition(objects)
     partitions_compacted = 0
     partitions_failed = 0
@@ -207,5 +242,5 @@ def run_compaction_cycle(
         partitions_compacted=partitions_compacted,
         files_removed=files_removed,
         partitions_failed=partitions_failed,
-        files_trashed=files_trashed,
+        files_purged=files_purged,
     )

@@ -6,6 +6,7 @@ import geopandas as gpd
 from shapely.geometry import Point
 
 from app.cdc.compaction import (
+    TRASH_GRACE_SECONDS,
     TRASH_PREFIX,
     CompactionReport,
     compact_partition,
@@ -23,6 +24,7 @@ class _FakeS3Client:
         self.deleted: list[str] = []
         self.delete_should_fail = False
         self.trash_put_should_fail = False
+        self.delete_refused: set[str] = set()
 
     def list_objects_v2(self, Bucket, Prefix, ContinuationToken=None):  # noqa: N803
         matching = sorted(k for k in self.objects if k.startswith(Prefix))
@@ -42,9 +44,14 @@ class _FakeS3Client:
     def delete_objects(self, Bucket, Delete):  # noqa: N803
         if self.delete_should_fail:
             raise RuntimeError("simulated crash between upload and delete")
+        errors = []
         for o in Delete["Objects"]:
+            if o["Key"] in self.delete_refused:
+                errors.append({"Key": o["Key"], "Code": "AccessDenied"})
+                continue
             self.objects.pop(o["Key"], None)
             self.deleted.append(o["Key"])
+        return {"Errors": errors} if errors else {}
 
 
 def _geoparquet_bytes(rows: list[dict]) -> bytes:
@@ -163,7 +170,7 @@ def test_run_compaction_cycle_purges_the_expired_trash_first():
 
     report = run_compaction_cycle(client, bucket="b")
 
-    assert report.files_trashed == 1
+    assert report.files_purged == 1
     assert client.objects == {}
 
 
@@ -308,3 +315,59 @@ def test_recent_cycle_lists_only_recent_partitions():
 
     assert report.partitions_scanned == 1 and report.files_removed == 2
     assert f"{PARTITION}old-a.parquet" in client.objects
+
+
+def _total_rows(client, prefix: str) -> int:
+    """Lignes brutes (sans dédoublonnage) de tous les fichiers sous `prefix`."""
+    return sum(
+        len(gpd.read_parquet(BytesIO(v))) for k, v in client.objects.items() if k.startswith(prefix)
+    )
+
+
+def test_successive_cycles_never_remerge_trashed_entries():
+    """Suivi revue t2 : une entrée à la corbeille reste sous `cdc/` pendant la grâce ; un
+    cycle suivant ne doit jamais la refusionner (le volume doublait à chaque passage)."""
+    import time
+
+    client = _FakeS3Client()
+    prefix = "cdc/tenant_id=t/collection_id=c/dt=2026-12-01/"
+    for i in range(3):
+        client.objects[f"{prefix}part-{i}.parquet"] = _row(i)
+    for cycle in range(4):
+        if cycle == 2:  # une écriture CDC arrive entre deux cycles
+            client.objects[f"{prefix}part-new.parquet"] = _row(9)
+        run_compaction_cycle(client, bucket="b", size_threshold_bytes=10**9)
+
+    purge_trash(client, bucket="b", now=time.time() + 10 * TRASH_GRACE_SECONDS)
+
+    assert _total_rows(client, prefix) == 4
+    assert not [k for k in client.objects if k.startswith(TRASH_PREFIX)]
+
+
+def test_purge_keeps_refused_keys_in_the_manifest_for_the_next_cycle():
+    client = _FakeS3Client()
+    client.objects["cdc/x/a.parquet"] = b"1"
+    client.objects["cdc/x/b.parquet"] = b"2"
+    manifest = f"{TRASH_PREFIX}1000-a.json"
+    client.objects[manifest] = json.dumps({"keys": ["cdc/x/a.parquet", "cdc/x/b.parquet"]}).encode()
+    client.delete_refused = {"cdc/x/b.parquet"}
+
+    pending: set[str] = set()
+    assert purge_trash(client, bucket="b", now=5000.0, grace_seconds=3600, pending=pending) == 1
+    assert json.loads(client.objects[manifest])["keys"] == ["cdc/x/b.parquet"]
+    assert pending == {"cdc/x/b.parquet"}
+
+    client.delete_refused = set()
+    assert purge_trash(client, bucket="b", now=5000.0, grace_seconds=3600) == 1
+    assert client.objects == {}
+
+
+def test_an_unreadable_manifest_is_logged_once_and_set_aside(caplog):
+    client = _FakeS3Client()
+    client.objects[f"{TRASH_PREFIX}1000-a.json"] = b"{pas du json"
+
+    for _ in range(2):
+        assert purge_trash(client, bucket="b", now=5000.0, grace_seconds=3600) == 0
+
+    assert sum("illisible" in r.getMessage() for r in caplog.records) == 1
+    assert list(client.objects) == [f"{TRASH_PREFIX}unreadable/1000-a.json"]
