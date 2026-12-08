@@ -74,7 +74,7 @@ COPY alembic.ini ./alembic.ini
 # *_cli.py, qui n'ont rien à faire dans une image de production.
 COPY scripts/__init__.py scripts/ensure_procrastinate_schema.py scripts/healthcheck_worker_stalled.py \
      scripts/healthcheck_cdc.py scripts/rotate_secrets_master_key.py scripts/seed_demo.py \
-     scripts/backfill_item_bbox.py scripts/db_roles.py ./scripts/
+     scripts/backfill_item_bbox.py scripts/db_roles.py scripts/refresh_csp_dynamic_conf.py ./scripts/
 
 # /scratch (revue finale SP-26, C1) : cette même image sert aussi le service
 # `worker` de docker-compose.yml, qui monte le volume nommé `etl-scratch` sur
