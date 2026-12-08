@@ -155,6 +155,8 @@ def _frame(features: list[dict[str, Any]]):
     import geopandas as gpd
 
     clean = json.loads(json.dumps(features, default=_json_default))  # dates/Decimal -> JSON
+    if not clean:  # from_features([]) n'a pas de colonne géométrie : CRS impossible
+        return gpd.GeoDataFrame(geometry=[], crs="EPSG:4326")
     return gpd.GeoDataFrame.from_features(clean, crs="EPSG:4326")
 
 
@@ -168,7 +170,15 @@ def features_to_geoparquet(features: list[dict[str, Any]]) -> bytes:
 def features_to_flatgeobuf(features: list[dict[str, Any]]) -> bytes:
     with tempfile.TemporaryDirectory() as scratch_dir:
         out = Path(scratch_dir) / "out.fgb"
-        _frame(features).to_file(out, driver="FlatGeobuf", engine="pyogrio")
+        frame = _frame(features)
+        # FlatGeobuf refuse une géométrie nulle avec l'index spatial : on le coupe dans ce cas.
+        has_null = bool(frame.geometry.isna().any())
+        frame.to_file(
+            out,
+            driver="FlatGeobuf",
+            engine="pyogrio",
+            **({"SPATIAL_INDEX": "NO"} if has_null else {}),
+        )
         return out.read_bytes()
 
 

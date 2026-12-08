@@ -54,3 +54,27 @@ def test_formats_are_routed_and_bounded(fmt):
     assert fmt in EXPORT_MEDIA_TYPES
     assert features_to_format(FEATURES, format=fmt)
     assert export_job_max(fmt) == 200_000  # en mémoire, comme gpkg/xlsx
+
+
+NULL_GEOM = [
+    FEATURES[0],
+    {"type": "Feature", "properties": {"nom": "C", "n": 3}, "geometry": None},
+]
+
+
+def test_empty_export_is_a_valid_file(tmp_path):
+    """Suivi revue t6 : zéro entité -> fichier valide vide, pas de 500 (comme gpkg)."""
+    assert pq.read_table(io.BytesIO(features_to_geoparquet([]))).num_rows == 0
+    path = tmp_path / "e.fgb"
+    path.write_bytes(features_to_flatgeobuf([]))
+    assert len(gpd.read_file(path, engine="pyogrio")) == 0
+
+
+def test_null_geometry_is_accepted_by_both_formats(tmp_path):
+    """Suivi revue t6 : une entité sans géométrie n'invalide pas l'export."""
+    table = pq.read_table(io.BytesIO(features_to_geoparquet(NULL_GEOM)))
+    assert sorted(table.column("nom").to_pylist()) == ["A", "C"]
+    path = tmp_path / "n.fgb"
+    path.write_bytes(features_to_flatgeobuf(NULL_GEOM))
+    frame = gpd.read_file(path, engine="pyogrio")
+    assert sorted(frame["nom"]) == ["A", "C"]

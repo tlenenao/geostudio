@@ -121,8 +121,8 @@ def _build_file(factory, job, scratch: Path) -> tuple[Path | bytes, str, str]:
         title = col.title
     if writer is not None:
         return scratch, export_filename(title, format=job.format), title
-    # ponytail: gpkg/xlsx en mémoire, plafonnés par CORE_EXPORT_JOB_MAX ; passer en flux
-    # si gpkg/xlsx dépassent la RAM du worker.
+    # ponytail: gpkg/xlsx/parquet/fgb en mémoire, plafonnés par CORE_EXPORT_JOB_MAX ; passer en flux
+    # si ces formats dépassent la RAM du worker.
     if job.format == "gpkg":
         conn = open_spatial_connection()
         try:
