@@ -13,6 +13,7 @@ from app.configs.dataset_validation import validate_dataset_payload as _validate
 from app.configs.document_validation import validate_document
 from app.configs.guest_access import (
     GuestActor,
+    anonymous_can_read,
     authorize_guest_item_read,
     get_share_link_actor,
     read_tenant_id,
@@ -428,11 +429,7 @@ def _anonymous_can_read_map(session: Session, item_id: str) -> bool:
     facts = items_repo.get_access_facts(
         session, tenant_id=read_tenant_id(session, None, None), item_id=item_id
     )
-    return (
-        facts is not None
-        and facts.resource_type == "map"
-        and can(session, user_id="", action="read", item=facts)
-    )
+    return facts is not None and anonymous_can_read(facts) and facts.resource_type == "map"
 
 
 @router.get("/configs/by-item/{item_id}", response_model=ConfigRead)
@@ -461,7 +458,7 @@ def get_config_by_item(
     # lui-même jamais eu le droit de lire.
     # C1 (revue finale v0.5-F) : un widget carte à `mapItemId` d'une app/d'un
     # site public lit sa carte ici, sans session ni jeton. Seule porte :
-    # can(anonyme, "read", carte) — jamais via l'app qui la référence (D13) —,
+    # carte publiée (`is_published`) — jamais via l'app qui la référence (D13) —,
     # et seulement pour kind="map" (aucun autre payload exposé en anonyme).
     anonymous_map = user is None and guest is None and _anonymous_can_read_map(session, item_id)
     if user is not None:
@@ -492,14 +489,17 @@ def get_config_by_item(
     return with_warnings(session, result, tenant_id=user.tenant_id)
 
 
-@router.put("/configs/by-item/{item_id}", response_model=ConfigRead)
-def update_config_by_item(
+def save_config_by_item(
+    session: Session,
+    *,
+    user: User,
     item_id: str,
     config: BuilderConfig,
-    session: Session = Depends(get_session, scope="function"),
-    user: User = Depends(get_current_user),
-    if_match: str | None = Header(default=None),
+    if_match: str | None,
+    actor_kind: str = "user",
+    extra_payload: dict[str, object] | None = None,
 ) -> ConfigRead:
+    """Corps de PUT /configs/by-item/{id}, réutilisé par les correctifs de dépendances (DEPS)."""
     _require_access(session, user=user, item_id=item_id, action="write")
     existing = repo.get_config_by_item(session, item_id)
     if existing is None:
@@ -534,13 +534,26 @@ def update_config_by_item(
         session,
         tenant_id=user.tenant_id,
         actor_id=user.id,
-        actor_kind="user",
+        actor_kind=actor_kind,
         action="config.update",
         object_type="config",
         object_id=existing.id,
-        payload={},
+        payload={**(extra_payload or {})},
     )
     return result
+
+
+@router.put("/configs/by-item/{item_id}", response_model=ConfigRead)
+def update_config_by_item(
+    item_id: str,
+    config: BuilderConfig,
+    session: Session = Depends(get_session, scope="function"),
+    user: User = Depends(get_current_user),
+    if_match: str | None = Header(default=None),
+) -> ConfigRead:
+    return save_config_by_item(
+        session, user=user, item_id=item_id, config=config, if_match=if_match
+    )
 
 
 @router.delete("/configs/by-item/{item_id}", status_code=status.HTTP_204_NO_CONTENT)

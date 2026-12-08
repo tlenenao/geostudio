@@ -18,6 +18,7 @@ from app.ingestion import routes as ingestion_routes
 from app.items import repository as items_repo
 from app.main import create_app
 from app.mapicons import repository as icons_repo
+from app.raster.models import RasterAsset
 from app.tenants.repository import get_or_create_default_tenant
 from app.terrain3d import routes as terrain3d_routes
 from app.users.repository import get_or_create_user
@@ -39,6 +40,7 @@ class _S3:
 def env(core_db, monkeypatch, httpserver: HTTPServer):
     monkeypatch.setenv("CORE_TERRAIN3D_ENABLED", "true")
     monkeypatch.setenv("CORE_TILESET3D_ENABLED", "true")
+    monkeypatch.setenv("CORE_RASTER_ENABLED", "true")
     engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
@@ -55,7 +57,7 @@ def env(core_db, monkeypatch, httpserver: HTTPServer):
             first_name="",
             last_name="",
         )
-        for name, public in (("pub", True), ("priv", False)):
+        for name, public in (("pub", True), ("pubonly", True), ("priv", False)):
             item = items_repo.create_item(
                 s, tenant_id=tenant.id, owner_id=alice.id, resource_type="terrain3d", title=name
             )
@@ -70,9 +72,11 @@ def env(core_db, monkeypatch, httpserver: HTTPServer):
             )
             if public:
                 items_repo.set_is_public(s, tenant_id=tenant.id, item_id=item.id, is_public=True)
+                if name == "pub":  # « pubonly » : public au tenant, non publié (suivi revue t5)
+                    item.is_published = True
             ids[name] = item.id
         # une icône citée seulement par l'item public ; une autre jamais citée
-        for name in ("used", "unused"):
+        for name in ("used", "unused", "usedpubonly"):
             icon = icons_repo.create_icon(
                 s,
                 tenant_id=tenant.id,
@@ -86,6 +90,24 @@ def env(core_db, monkeypatch, httpserver: HTTPServer):
         pub_cfg = configs_repo.get_config_by_item(s, ids["pub"])
         rev = s.scalars(select(ConfigRevision).where(ConfigRevision.config_id == pub_cfg.id)).one()
         rev.data = {**rev.data, "uses": ids["used"]}
+        po_cfg = configs_repo.get_config_by_item(s, ids["pubonly"])
+        rev2 = s.scalars(select(ConfigRevision).where(ConfigRevision.config_id == po_cfg.id)).one()
+        rev2.data = {**rev2.data, "uses": ids["usedpubonly"]}
+        for name in ("pub", "pubonly"):  # un raster par item, lisible ou non par l'anonyme
+            s.add(
+                RasterAsset(
+                    item_id=ids[name],
+                    tenant_id=ids["tenant"],
+                    source_key="k/r.tif",
+                    srid=4326,
+                    bounds=[0, 0, 1, 1],
+                    width=1,
+                    height=1,
+                    dtype="uint8",
+                    bands=[],
+                    size_bytes=1,
+                )
+            )
         s.commit()
     app = create_app()
 
@@ -112,6 +134,11 @@ def test_anonymous_terrain_tile_of_public_item_is_served(env):
 def test_anonymous_terrain_tile_of_private_item_is_404(env):
     client, ids = env
     assert client.get(f"/v1/terrain3d/{ids['priv']}/tiles/0/0/0.png").status_code == 404
+
+
+def test_anonymous_terrain_tile_of_merely_public_item_is_404(env):
+    client, ids = env
+    assert client.get(f"/v1/terrain3d/{ids['pubonly']}/tiles/0/0/0.png").status_code == 404
 
 
 def test_anonymous_tileset_of_private_item_is_404_not_401(env):
@@ -161,3 +188,14 @@ def test_guest_token_reads_only_icons_of_the_shared_resource(env):
     assert client.get(f"/v1/map-icons/{ids['unused']}/file").status_code == 404
     _as_guest(client, ids, ids["priv"])  # item partagé qui ne cite pas l'icône
     assert client.get(f"/v1/map-icons/{ids['used']}/file").status_code == 404
+
+
+def test_anonymous_icon_cited_only_by_merely_public_item_is_404(env):
+    client, ids = env
+    assert client.get(f"/v1/map-icons/{ids['usedpubonly']}/file").status_code == 404
+
+
+def test_anonymous_raster_of_published_item_is_served_but_merely_public_is_404(env):
+    client, ids = env
+    assert client.get(f"/v1/raster/{ids['pub']}").status_code == 200
+    assert client.get(f"/v1/raster/{ids['pubonly']}").status_code == 404

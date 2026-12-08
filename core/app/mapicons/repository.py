@@ -53,7 +53,7 @@ def is_used_by_public_item(
     icon_id: str,
     only_item_ids: frozenset[str] | None = None,
 ) -> bool:
-    """Une version courante de config d'un item public/publié cite l'id de l'icône.
+    """Une version courante de config d'un item publié cite l'id de l'icône.
     Avec `only_item_ids` (jeton invité, REV-367 b) : seuls ces items comptent,
     publics ou non — l'icône doit être liée à la ressource partagée.
     ponytail: recherche de sous-chaîne dans le JSON (id uuid, faux positif négligeable),
@@ -64,7 +64,7 @@ def is_used_by_public_item(
     scope = (
         Config.item_id.in_(only_item_ids)
         if only_item_ids is not None
-        else (Item.is_public.is_(True)) | (Item.is_published.is_(True))
+        else Item.is_published.is_(True)
     )
     return (
         session.scalar(

@@ -44,7 +44,7 @@ WRITE_TOOL_NAMES: set[str] = set()
 # AUD-105 : écritures qui détruisent ou remplacent un état existant (les autres
 # écritures ne font que créer ou déclencher).
 DESTRUCTIVE_TOOL_NAMES = frozenset(
-    {"delete_secret", "set_sharing", "save_app_config", "update_item"}
+    {"delete_secret", "set_sharing", "save_app_config", "update_item", "fix_item_dependencies"}
 )
 # Outils qui parlent à un service tiers (LLM, géocodeur, routage).
 OPEN_WORLD_TOOL_NAMES = frozenset(

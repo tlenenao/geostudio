@@ -43,6 +43,7 @@ from app.collections.schemas import (
     EmptyCollectionCreate,
 )
 from app.collections.sensitive import has_sensitive_privilege, is_owner, may_read_sensitive
+from app.collections.sharing import require_collection_share, set_collection_sharing_service
 from app.configs import repository as configs_repo
 from app.configs.geo_limits_dep import get_request_geo_limits
 from app.configs.guest_access import GuestActor, get_share_link_actor
@@ -988,7 +989,7 @@ def patch_collection(
     ):
         raise ApiError(403, ErrorCode.WRITE_ACCESS_REQUIRED, "write access required")
     if body.isPublic is not None and body.isPublic != col.is_public:
-        _require_share(session, user, col)  # même garde que PUT /sharing
+        require_collection_share(session, user, col)  # même garde que PUT /sharing
         require_privilege(session, user, Privilege.ITEMS_PUBLISH.value)  # ARC-07
     if body.attachmentFields is not None:
         _reject_attachment_field_collisions(session, col, body.attachmentFields, introspect)
@@ -1202,18 +1203,6 @@ def unregister_collection(
     )
 
 
-def _require_share(session, user, col) -> None:
-    if not can(
-        session,
-        user_id=user.id,
-        action="share",
-        item=repo.get_access_facts(col),
-        kind="collection",
-        actor_is_admin=user.acts_as_admin(),
-    ):
-        raise ApiError(403, ErrorCode.SHARE_ACCESS_REQUIRED, "share access required")
-
-
 @router.get("/collections/{collection_id}/sharing", response_model=Sharing)
 def get_sharing(
     collection_id: str,
@@ -1224,7 +1213,7 @@ def get_sharing(
     col = get_readable_collection(
         session, user, collection_id, can_manage_collections=can_manage_collections
     )
-    _require_share(session, user, col)
+    require_collection_share(session, user, col)
     shares = repo.get_collection_sharing(session, tenant_id=user.tenant_id, collection_id=col.id)
     names = sharing_repo.group_names(
         session, tenant_id=user.tenant_id, group_ids=[s.group_id for s in shares]
@@ -1254,34 +1243,7 @@ def put_sharing(
     col = get_readable_collection(
         session, user, collection_id, can_manage_collections=can_manage_collections
     )
-    _require_share(session, user, col)
-    if body.public != col.is_public:
-        require_privilege(session, user, Privilege.ITEMS_PUBLISH.value)  # ARC-07
-    ok = repo.set_collection_sharing(
-        session,
-        tenant_id=user.tenant_id,
-        collection_id=col.id,
-        groups=[(g.groupId, g.role, sharing_repo.to_naive_utc(g.expiresAt)) for g in body.groups],
-    )
-    if not ok:
-        # Même statut/détail que le chemin items (items/routes.py) : ne jamais
-        # révéler l'existence d'un groupe d'un autre tenant. is_public n'est
-        # muté qu'après validation — rien n'a changé à ce stade.
-        raise ApiError(404, ErrorCode.GROUP_NOT_FOUND, "group not found")
-    col.is_public = body.public
-    write_audit(
-        session,
-        tenant_id=user.tenant_id,
-        actor_id=user.id,
-        actor_kind="user",
-        action="collection.share",
-        object_type="collection",
-        object_id=col.id,
-        payload={
-            "public": body.public,
-            "groups": [g.model_dump(exclude={"name"}) for g in body.groups],
-        },
-    )
+    set_collection_sharing_service(session, user=user, col=col, sharing=body)
     return {
         "public": col.is_public,
         "groups": [{"groupId": g.groupId, "role": g.role} for g in body.groups],

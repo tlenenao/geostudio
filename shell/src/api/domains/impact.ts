@@ -1,8 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { Impact, ImpactTarget, ItemClient, Lineage } from "../types";
+import type {
+  DependencyFixResult,
+  DependencyReport,
+  Impact,
+  ImpactTarget,
+  ItemClient,
+  Lineage,
+} from "../types";
 import type { ItemClientBase } from "../base";
 
-type ImpactMethods = Pick<ItemClient, "getImpact" | "getLineage">;
+type ImpactMethods = Pick<
+  ItemClient,
+  "getImpact" | "getLineage" | "getDependencies" | "applyDependencyFixes"
+>;
+
+const depsPath = (id: string) => `/items/${encodeURIComponent(id)}/dependencies`;
 
 export function createImpactMethods(base: ItemClientBase): ImpactMethods {
   const { request } = base;
@@ -13,6 +25,12 @@ export function createImpactMethods(base: ItemClientBase): ImpactMethods {
     },
     async getLineage(itemId: string): Promise<Lineage> {
       return request<Lineage>("GET", `/items/${encodeURIComponent(itemId)}/lineage`);
+    },
+    async getDependencies(itemId: string): Promise<DependencyReport> {
+      return request<DependencyReport>("GET", depsPath(itemId));
+    },
+    async applyDependencyFixes(itemId: string, fixIds: string[]): Promise<DependencyFixResult> {
+      return request<DependencyFixResult>("POST", `${depsPath(itemId)}/fixes`, { fixIds });
     },
   };
 }

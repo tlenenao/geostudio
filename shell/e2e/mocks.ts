@@ -1088,7 +1088,7 @@ export async function mockFormApp(page: Page) {
  */
 export async function mockWowStarter(
   page: Page,
-  opts: { shared?: { value: boolean }; propagated?: { count: number } } = {},
+  opts: { shared?: { value: boolean }; fixed?: { count: number } } = {},
 ) {
   const MAP_ITEM = {
     pk: "map-chantiers",
@@ -1159,16 +1159,54 @@ export async function mockWowStarter(
   await page.route("https://core.test/v1/templates/*/instances", (r) =>
     r.fulfill({ status: 201, json: { itemId: "dash-wow", kind: "dashboard" } }),
   );
-  // Rapport non vide : la carte est partagée, une collection ne l'est pas (affiché à l'écran).
-  // `*` : l'aperçu du formulaire passe par `?dryRun=true` (rien d'écrit, non compté).
-  await page.route("https://core.test/v1/items/dash-wow/sharing/propagate*", (r) => {
-    const dryRun = new URL(r.request().url()).searchParams.has("dryRun");
-    if (opts.propagated && !dryRun) opts.propagated.count += 1;
-    return r.fulfill({
+  // DEPS (D13b) : après l'enregistrement, la carte est proposée au partage avec le groupe.
+  await page.route("https://core.test/v1/items/dash-wow/dependencies", (r) =>
+    r.fulfill({
       json: {
-        shared: [{ type: "item", id: "map-chantiers", title: "Chantiers" }],
-        skipped: [{ type: "collection", id: "chantiers", reason: "not_shareable" }],
+        target: {
+          type: "item",
+          id: "dash-wow",
+          title: "Chantiers — tableau de bord",
+          resourceType: "dashboard",
+        },
+        nodes: [],
+        edges: [],
+        hiddenCount: 0,
+        sharingChecked: true,
+        truncated: false,
+        issues:
+          opts.fixed && opts.fixed.count > 0
+            ? []
+            : [
+                {
+                  id: "missing_access:item:map-chantiers:group:g-terrain",
+                  code: "missing_access",
+                  consumer: { type: "item", id: "dash-wow" },
+                  dependency: {
+                    type: "item",
+                    id: "map-chantiers",
+                    title: "Chantiers",
+                    resourceType: "map",
+                  },
+                  ref: null,
+                  audience: { type: "group", id: "g-terrain", name: "Équipe terrain" },
+                  ownerName: null,
+                  fix: {
+                    id: "grant:item:map-chantiers:group:g-terrain",
+                    kind: "grant",
+                    broader: false,
+                    allowed: true,
+                    reason: null,
+                  },
+                },
+              ],
       },
+    }),
+  );
+  await page.route("https://core.test/v1/items/dash-wow/dependencies/fixes", (r) => {
+    if (opts.fixed) opts.fixed.count += 1;
+    return r.fulfill({
+      json: { applied: ["grant:item:map-chantiers:group:g-terrain"], skipped: [] },
     });
   });
   await page.route("https://core.test/v1/items/dash-wow/sharing", async (r) => {

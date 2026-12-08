@@ -156,8 +156,9 @@ def test_rest_surface_ids_feeds_the_reachability_facts():
     # +2 CORE (users/{id}/disable, users/{id}/enable) ;
     # +5 UX (samples 2, templates/instances, derived-dashboard, sharing/propagate) ;
     # +5 STD (collections/{id}/indexes 3, GET /v1/api, raster/{item_id}/cog) ;
-    # +2 GEO-14 (schemas index, schemas/{kind}) ; +1 SHELL-10 (schemas/widgets)
-    assert len(ids) == 292
+    # +2 GEO-14 (schemas index, schemas/{kind}) ; +1 SHELL-10 (schemas/widgets) ;
+    # +2 DEPS (items/{id}/dependencies, dependencies/fixes) ; -1 DEPS (sharing/propagate retiré)
+    assert len(ids) == 293
     # +16 vague 4 ARC (webhooks/déclencheurs 9, impact/lineage 4, retry + reader-state 3) ;
     # +5 lot 4b (basemaps 3, geocode jobs 2) ;
     # +2 lot 1 (admin api-keys, REV-366) ; +10 vague 5 ARC (raster 6, routage 4) ;

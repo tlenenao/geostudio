@@ -16,12 +16,16 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 - Extension widgets render in a sandboxed iframe (opaque origin, `postMessage` bridge serving the frozen DOM contract v1); in-DOM rendering only for operator-trusted origins (D6, GEO-20).
 - Declarative documents carry `schemaVersion` (current: 2); documents without it are treated as 0.2 documents and upgraded on every read and write; the legacy `version` key is deprecated and ignored (GEO-04, ADR 0030). A document newer than the server is refused with the new error code `unsupported_schema_version` (422 on write, 409 on read).
 - API contract: CI fails on any breaking change of `/v1` against the last release tag (oasdiff); accepted breaks are listed in `core/api-breaking-accepted.txt` (ADR 0030).
+- **Item dependency analysis** (DEPS, D13b): `GET /v1/items/{id}/dependencies` (read-only analysis, depth
+  <= 5: dependencies, dependents, access gaps per audience, unavailable references) and
+  `POST /v1/items/{id}/dependencies/fixes` (<= 100 fixes: share a dependency as `viewer`, remove a dead
+  map-layer / `mapItemId` reference; never removes a share), MCP tools `get_item_dependencies` and
+  `fix_item_dependencies` (widening fixes skipped unless `allowBroader: true`), dependencies panel and
+  keyboard-navigable graph on the item page, share suggestions after saving a share. No migration.
 - **Sample datasets and templates with data** (UX, migration 0250): `GET /v1/samples`,
   `POST /v1/samples/{id}/load` (three fictitious datasets, loaded once per user) and five featured
   templates with data (`POST /v1/templates/{id}/instances`).
 - **Dashboard from a map** (UX): `POST /v1/items/{id}/derived-dashboard`, "Create a dashboard from this map".
-- **Propagated sharing** (UX, D13): `POST /v1/items/{id}/sharing/propagate` shares the maps and data an
-  app uses (additive; sharing stays strict, no transitive read).
 - **Visible copilot** (UX, GEO-17): surfaces `create`, `map_editor` and `reader` (read-only) on the Create
   page, the map editor and app pages; the installer asks for the LLM provider (`INSTALL_LLM_*`).
 - **Disabled account state** (SEC-05, migration 0230): `users.disabled_at`/`disabled_source` and
@@ -107,6 +111,11 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 - **Stability levels in the REST contract** (ADR 0030): `/v1/extensions*` (SDK preview) and `/v1/routing/*` are
   now published as `x-experimental` / `x-stability-level: alpha`, outside the 1.0 freeze (the criterion is also applied to
   every router behind a switch that is off by default; **to be validated by Tanguy** for copilot and extensions).
+- **`POST /v1/items/{id}/sharing/propagate` removed** (DEPS, D13b; never part of a tagged release), with the "Also share the maps and data
+  it uses" checkbox and the unshared-source warning of the sharing form. Use
+  `GET /v1/items/{id}/dependencies` then `POST /v1/items/{id}/dependencies/fixes`: after saving a share,
+  the form now suggests sharing the dependencies the new audience cannot read (group shares pre-checked,
+  any widening to all users, anonymous visitors or a broader audience left unchecked).
 - **Extensions require `integrity`** (SEC-09, partial): the SRI hash is mandatory at registration and can no longer be
   removed by `PATCH`; an extension registered without SRI before v0.4 keeps loading but cannot be re-enabled until
   an `integrity` is set (422 `extension_integrity_required`). The digest length must match its algorithm
@@ -379,6 +388,8 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 
 ### Security
 
+- **Anonymous read leaks closed** (DEPS): a map with `is_public` set but not published, a raster, a terrain3d,
+  a tileset3d and a map icon were readable by anonymous visitors.
 - Revoked the test `age` key whose private part is readable in the public git history
   (`backup.sh` refuses its recipient; see `SECURITY.md`). gitleaks now scans the full history.
 - Removed Martin (connected as table owner: bypassed row-level security and field masking).

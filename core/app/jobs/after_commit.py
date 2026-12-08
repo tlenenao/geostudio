@@ -15,15 +15,37 @@ _KEY = "after_commit_callbacks"
 
 
 def run_after_commit(session: Session, callback: Callable[[], None]) -> None:
-    session.info.setdefault(_KEY, []).append(callback)
+    """Entrée = (callback, transaction courante, savepoint compris) : un savepoint annulé ne jette
+    que ses propres callbacks ; un savepoint libéré garde les siens jusqu'au commit externe."""
+    txn = session.get_nested_transaction() or session.get_transaction()
+    session.info.setdefault(_KEY, []).append((callback, txn))
 
 
 @event.listens_for(Session, "after_commit")
 def _fire(session: Session) -> None:
-    for callback in session.info.pop(_KEY, []):
+    if session.in_nested_transaction():  # RELEASE SAVEPOINT : le commit externe n'a pas eu lieu
+        return
+    for callback, _ in session.info.pop(_KEY, []):
         callback()
+
+
+def _within(txn, rolled_back) -> bool:
+    while txn is not None:
+        if txn is rolled_back:
+            return True
+        txn = txn.parent
+    return False
+
+
+@event.listens_for(Session, "after_soft_rollback")
+def _discard_savepoint(session: Session, previous_transaction) -> None:
+    if previous_transaction.nested and _KEY in session.info:
+        session.info[_KEY] = [
+            e for e in session.info[_KEY] if not _within(e[1], previous_transaction)
+        ]
 
 
 @event.listens_for(Session, "after_rollback")
 def _discard(session: Session) -> None:
-    session.info.pop(_KEY, None)
+    if not session.in_nested_transaction():  # rollback externe seulement
+        session.info.pop(_KEY, None)

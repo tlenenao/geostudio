@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// V11 : premier écran → carte d'exemple → tableau de bord dérivé → partage propagé → lecture
+// V11 : premier écran → carte d'exemple → tableau de bord dérivé → partage (+ suggestion) → lecture
 // sur mobile par un second compte. Budget : 15 clics côté créateur (compteur honnête : chaque
 // `click()` du créateur passe par `step`, aucune navigation par URL ne remplace un clic).
 import { devices, expect, test, type Browser, type Locator, type Page } from "@playwright/test";
@@ -15,25 +15,19 @@ async function shareThenReadOnMobile(
   clicks: () => number,
 ) {
   const shared = { value: false };
-  const propagated = { count: 0 };
-  await mockWowStarter(page, { shared, propagated });
+  const fixed = { count: 0 };
+  await mockWowStarter(page, { shared, fixed });
   await step(page.getByRole("link", { name: "Accueil" }).first());
   await expect(page.getByRole("heading", { name: "Chantiers — tableau de bord" })).toBeVisible();
   await step(page.getByRole("button", { name: /^Actions/ }).first());
   await step(page.getByRole("menuitem", { name: "Partager" }));
   await step(page.getByRole("checkbox", { name: /Équipe terrain/ }));
-  // I3 (à valider par Tanguy) : propagation décochée par défaut, opt-in explicite.
-  await step(
-    page.getByRole("checkbox", { name: "Partager aussi les cartes et données utilisées" }),
-  );
   await step(page.getByRole("button", { name: "Enregistrer" }));
   await expect.poll(() => shared.value).toBe(true);
-  // Propagation effectivement appelée, rapport affiché (collection non partageable), puis fermeture.
-  await expect.poll(() => propagated.count).toBe(1);
-  await expect(page.getByRole("status").filter({ hasText: "non partagé" })).toContainText(
-    "chantiers non partagé",
-  );
-  await step(page.getByRole("button", { name: "Fermer" }));
+  // DEPS : la carte illisible par le groupe est proposée (cochée), appliquée en un clic.
+  await expect(page.getByRole("checkbox", { name: /Partager « Chantiers »/ })).toBeChecked();
+  await step(page.getByRole("button", { name: "Appliquer (1)" }));
+  await expect.poll(() => fixed.count).toBe(1);
   console.log(`wow-parcours : ${clicks()} clics`);
   expect(clicks()).toBeLessThanOrEqual(BUDGET);
 

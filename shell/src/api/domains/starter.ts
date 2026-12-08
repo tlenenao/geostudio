@@ -1,17 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Parcours de démarrage (v0.5-F) : routes app.starter du cœur.
-import type {
-  CreatedItemRef,
-  ItemClient,
-  LoadedSample,
-  PropagationReport,
-  SampleInfo,
-} from "../types";
+import type { CreatedItemRef, ItemClient, LoadedSample, SampleInfo } from "../types";
 import type { ItemClientBase } from "../base";
 
 type StarterMethods = Pick<
   ItemClient,
-  "listSamples" | "loadSample" | "instantiateTemplate" | "deriveDashboard" | "propagateSharing"
+  "listSamples" | "loadSample" | "instantiateTemplate" | "deriveDashboard"
 >;
 
 export function createStarterMethods(base: ItemClientBase): StarterMethods {
@@ -36,14 +30,6 @@ export function createStarterMethods(base: ItemClientBase): StarterMethods {
         `/items/${encodeURIComponent(mapPk)}/derived-dashboard`,
         body,
       );
-    },
-    async propagateSharing(pk, preview): Promise<PropagationReport> {
-      // Re-revue v0.5-F (I-B) : `preview` = aperçu exact par le cœur (dryRun, rien n'est écrit)
-      // pour le partage proposé, pas encore enregistré.
-      const path = `/items/${encodeURIComponent(pk)}/sharing/propagate`;
-      return preview
-        ? request<PropagationReport>("POST", `${path}?dryRun=true`, preview)
-        : request<PropagationReport>("POST", path);
     },
   };
 }

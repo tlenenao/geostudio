@@ -207,8 +207,16 @@ Hors-ligne avancé (Background Sync). Connecteurs SaaS supplémentaires. RTL. Ce
 | D14 | Plancher de mise à jour | **Depuis ≥ v0.2.0** |
 | UX | App / Dashboard / Site | **Un seul type visible « App »** avec gabarits ; kinds conservés en interne pour API/MCP |
 
-Restent à trancher dans la spec de leur chantier : React Compiler, DuckLake, A28 (modèle dataset),
-allumage par défaut de WFS/Tiles/WMS en lecture, Helm « supporté » ou « communautaire ».
+Décisions du 2026-12-07 (Tanguy) :
+
+| # | Décision | Choix |
+|---|---|---|
+| D13b | Partage des dépendances | **Strict** : pas de lecture transitive (le widget affiche « accès refusé ») ; **suggestions de partage** et **moteur d'analyse et de visualisation des dépendances** sur chaque page d'item, avec correctifs confirmés (partage manquant, référence cassée, carte ou collection illisible par le public d'une app publiée). Dans la 1.0, avant le tag v0.6.0 : couloir **DEPS** (`docs/superpowers/specs/2026-12-07-v06-m-moteur-dependances-design.md`) |
+| ADR 0033 | OWS en lecture | **WFS, Tiles, WMS et WMTS actifs par défaut en lecture** (ADR 0033, couloir K, tâche 7) |
+| Helm | Statut du chart | **« Supporté »** |
+| Post-1.0 | React Compiler, DuckLake | **Reportés après la 1.0** |
+
+Reste à trancher dans la spec de son chantier : A28 (modèle dataset).
 
 ---
 

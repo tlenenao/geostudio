@@ -50,12 +50,3 @@ export function useDeriveDashboard() {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["items"] }),
   });
 }
-
-export function usePropagateSharing(pk: string) {
-  const client = useItemClientInternal();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => client.propagateSharing(pk),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["items"] }),
-  });
-}
