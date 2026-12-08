@@ -22,10 +22,10 @@ extensions tierces activées en mode `trusted` (ADR 0031 : réglage de l'opérat
 |---|---|---|---|
 | Modèle de menace STRIDE par surface | [modele-de-menace.md](modele-de-menace.md) | revue écrite | à chaque version majeure |
 | Matrice OWASP ASVS 5.0.0 niveau 2 | [asvs-l2.md](asvs-l2.md) | revue du code + tests cités | à chaque version majeure |
-| DAST sur le contrat OpenAPI | schemathesis 4.35.0 (`scripts/ci/dast.sh`), en mode d'authentification `mock` | job CI `stack-smoke` | chaque exécution de `ci.yml` |
+| DAST sur le contrat OpenAPI | schemathesis 4.35.0 (`scripts/ci/dast.sh`), en mode d'authentification `mock` | job CI `stack-smoke` | chaque push sur `dev`/`main` et chaque PR, sauf PR `dev` du même dépôt (condition `if:` du job) |
 | SAST | CodeQL | `.github/workflows/codeql.yml` | push, pull request, hebdomadaire |
 | Secrets dans l'historique atteignable | gitleaks (historique complet) | `.github/workflows/gitleaks.yml` | push et pull request |
-| Vulnérabilités des images | Trivy : rapport SARIF CRITICAL/HIGH informatif, puis porte bloquante CRITICAL corrigeable | `.github/workflows/_build-and-push.yml` | chaque release |
+| Vulnérabilités des images | Trivy : rapport SARIF CRITICAL/HIGH informatif, puis porte bloquante CRITICAL corrigeable | `.github/workflows/_build-and-push.yml` | chaque release (`release.yml`, `run_scans: true` ; coupé sur `publish-edge.yml`) |
 | Chaîne d'approvisionnement | SBOM CycloneDX, signature cosign par digest (ADR 0014) | `release.yml` | chaque tag |
 | Alertes GitHub (CodeQL, Dependabot, secret scanning) | `scripts/release/check_gates.py`, porte V7 | porte de release | chaque tag |
 

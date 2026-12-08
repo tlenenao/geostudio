@@ -1,4 +1,4 @@
-# Matrice OWASP ASVS 5.0.0 niveau 2 — GeoStudio (v0.4)
+# Matrice OWASP ASVS 5.0.0 niveau 2 — GeoStudio (1.0)
 
 - **Référentiel** : OWASP ASVS 5.0.0, exigences de niveau 1 et 2 (253), liste extraite de la release
   officielle (`docs/securite/asvs-5.0.0-l2-ids.txt`, empreinte sha256 du fichier source en tête).

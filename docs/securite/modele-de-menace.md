@@ -37,7 +37,7 @@ en cas d'écart, le code fait foi.
 | F6 | cdc-worker → PostGIS | — | base | rôle `geostudio_cdc` (réplication, BYPASSRLS assumé : le lac matérialise tous les tenants) |
 | F7 | worker → egress (connecteurs, webhooks, LLM, SMTP) | services tiers | worker | garde SSRF `egress_guard` (`core/app/egress_guard.py:55`) |
 | F8 | Keycloak → sa base `keycloak` | — | base séparée | rôle `keycloak` sans droit sur la base applicative |
-| F9 | navigateur ↔ extensions tierces | code JS tiers | page du shell (même origine) | SRI obligatoire, CSP `script-src` restreinte ; **pas de sandbox** avant v0.6 |
+| F9 | navigateur ↔ extensions tierces | code JS tiers | page du shell (même origine) | SRI obligatoire, CSP `script-src` restreinte ; iframe sandbox depuis v0.6 (ADR 0031), hôtes distincts post-1.0 |
 
 ## Menaces par surface
 
@@ -150,7 +150,7 @@ refusée pour un propriétaire inactif (`core/app/webhooks/delivery.py:88`).
 | STRIDE | Menace | Mitigation en place | Risque résiduel |
 |---|---|---|---|
 | A | Script d'extension remplacé sur son CDN | SRI obligatoire et de longueur vérifiée à l'enregistrement (`core/app/extensions/schemas.py:50`), réactivation d'une extension héritée sans SRI ou à SRI invalide refusée (`core/app/extensions/routes.py:89`) | Une extension héritée déjà active sans SRI valide continue de charger sans vérification jusqu'à sa désactivation (badge « SRI manquant » seulement si le champ est vide) |
-| É | Extension malveillante qui agit avec la session de l'utilisateur | enregistrement réservé aux administrateurs ; `script-src` limité aux origines des extensions activées (`core/app/security/csp_hosts.py:106`, `docs/adr/0013-script-src-extensions-origines-declarees.md`) | **Pas de sandbox** : même origine que le shell (`docs/guides/2026-07-13-ecrire-un-widget-web-component.md:149`, AUD-108) ; CSP = union de tous les tenants |
+| É | Extension malveillante qui agit avec la session de l'utilisateur | enregistrement réservé aux administrateurs ; `script-src` limité aux origines des extensions activées (`core/app/security/csp_hosts.py:106`, `docs/adr/0013-script-src-extensions-origines-declarees.md`) | iframe sandbox depuis v0.6 (ADR 0031) ; mode `trusted` in-DOM, réservé à l'opérateur (AUD-108) ; CSP = union de tous les tenants |
 | D | Exfiltration par l'extension | `connect-src`/`img-src` limités aux hôtes déclarés | Idem : code de confiance une fois activé |
 | U, R, DoS | Audit de l'enregistrement ; le reste relève du code tiers | — | — |
 

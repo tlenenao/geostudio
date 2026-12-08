@@ -63,11 +63,31 @@ def test_asvs_counts_match_the_matrix():
     assert expected in DOC.read_text(encoding="utf-8"), f"ligne attendue : {expected}"
 
 
+def _listed_gaps():
+    """req -> (statut, propriétaires) tels que déclarés dans le tableau des écarts."""
+    out = {}
+    for line in _section(DOC.read_text(encoding="utf-8"), "## Écarts connus").splitlines():
+        m = re.match(
+            r"^\|\s*((?:non conforme|partiel) :.+?)\s*\|\s*(REV-\S.*|post-1\.0)\s*\|$", line
+        )
+        if not m:
+            continue
+        owners = set(re.findall(r"REV-\d+|post-1\.0", m.group(2)))
+        for part in m.group(1).split(";"):
+            status, reqs = part.split(":", 1)
+            for req in re.findall(r"V\d+\.\d+\.\d+", reqs):
+                out[req] = (status.strip(), owners)
+    return out
+
+
 def test_every_asvs_gap_is_listed_with_its_owner():
-    gaps = _section(DOC.read_text(encoding="utf-8"), "## Écarts connus")
-    for req, status, _ in _rows():
+    listed = _listed_gaps()
+    for req, status, ev in _rows():
         if status in ("non conforme", "partiel"):
-            assert re.search(rf"\b{re.escape(req)}\b", gaps), f"{req} ({status}) absent des écarts"
+            assert req in listed, f"{req} ({status}) absent des écarts"
+            assert listed[req][0] == status, f"{req} : statut {listed[req][0]} != {status}"
+            expected = set(re.findall(r"REV-\d+", ev)) or {"post-1.0"}
+            assert listed[req][1] == expected, f"{req} : suivi {listed[req][1]} != {expected}"
 
 
 def test_no_gap_is_still_pinned_to_a_past_milestone():
