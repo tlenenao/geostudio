@@ -43,21 +43,65 @@ def test_enqueue_raises_503_unless_best_effort(monkeypatch):
     assert enq.enqueue(_Task(fail=9), best_effort=True, run_id="r") is False
 
 
-def test_no_raw_defer_outside_app_jobs():
+_DEFER_ATTRS = {"defer", "defer_async", "batch_defer", "batch_defer_async"}
+_GATE = {"app/jobs/enqueue.py", "app/jobs/defer.py"}
+
+
+def _raw_defer_offenders(rel: str, source: str) -> list[str]:
+    """Toute référence à `.defer*` (appel, `f = t.defer`, `partial(t.defer)`), tout nom
+    `"defer*"` en chaîne (`getattr(t, "defer")`), tout import de `app.jobs.defer` (alias de
+    `defer_resilient`) et tout usage du nom `defer_resilient`. Exception : `orm.defer`
+    (option de chargement SQLAlchemy, sans rapport avec la file)."""
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        hit = (
+            (
+                isinstance(node, ast.Attribute)
+                and node.attr in _DEFER_ATTRS | {"defer_resilient"}
+                and getattr(node.value, "id", None) != "orm"
+            )
+            or (isinstance(node, ast.Constant) and node.value in _DEFER_ATTRS)
+            or (isinstance(node, ast.Name) and node.id == "defer_resilient")
+            or (isinstance(node, ast.ImportFrom) and node.module == "app.jobs.defer")
+            or (isinstance(node, ast.alias) and node.name in {"app.jobs.defer", "defer_resilient"})
+        )
+        if hit:
+            found.append(f"{rel}:{getattr(node, 'lineno', '?')}")
+    return found
+
+
+def test_no_raw_defer_outside_the_gate():
     offenders = []
     for path in APP.rglob("*.py"):
         rel = path.relative_to(APP.parent).as_posix()
-        if rel.startswith("app/jobs/"):
-            continue
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-                if node.func.attr == "defer" or (
-                    isinstance(node.func, ast.Attribute) and node.func.attr == "defer_resilient"
-                ):
-                    offenders.append(f"{rel}:{node.lineno}")
-            if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "defer_resilient":
-                offenders.append(f"{rel}:{node.lineno}")
+        if rel not in _GATE:
+            offenders += _raw_defer_offenders(rel, path.read_text(encoding="utf-8"))
     assert offenders == [], "passer par app.jobs.enqueue.enqueue / enqueue_after_commit"
+
+
+@pytest.mark.parametrize(
+    "snippet",
+    [
+        "t.defer(a=1)",
+        "t.configure(schedule_in={}).defer(a=1)",
+        "t.defer_async(a=1)",
+        "t.batch_defer({})",
+        "t.batch_defer_async({})",
+        'getattr(t, "defer")(a=1)',
+        "f = t.defer",
+        "functools.partial(t.defer, a=1)",
+        "from app.jobs.defer import defer_resilient as dr",
+        "import app.jobs.defer",
+        "defer_resilient(lambda: None)",
+        "jobs.defer_resilient(lambda: None)",
+    ],
+)
+def test_raw_defer_guard_catches_bypasses(snippet):
+    assert _raw_defer_offenders("x.py", snippet)
+
+
+def test_raw_defer_guard_ignores_sqlalchemy_orm_defer():
+    assert _raw_defer_offenders("x.py", "q.options(orm.defer(Item.embedding))") == []
 
 
 def test_enqueue_after_commit_tries_only_once(monkeypatch):
