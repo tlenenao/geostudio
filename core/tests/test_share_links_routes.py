@@ -252,6 +252,39 @@ def test_frame_policy_when_the_creator_lost_sharing_rights_forbids_framing(clien
     assert headers["X-Embed-Frame-Ancestors"] == "frame-ancestors 'none'"
 
 
+def test_frame_policy_of_a_token_for_another_item_forbids_framing(client):
+    """Suivi revue t16 : jeton signé dont l'item ne correspond pas au lien → 'none'."""
+    from app.sharing.share_links import mint_share_link_token
+
+    client.post(
+        f"/v1/items/{client.item_id}/share-links", json={"ttlDays": 1, "allowedOrigins": ORIGINS}
+    )
+    link_id = client.get(f"/v1/items/{client.item_id}/share-links").json()[0]["id"]
+    with client.session_factory() as s:
+        other = items_repo.create_item(
+            s, tenant_id=client.tenant.id, owner_id=client.user.id, resource_type="app", title="B"
+        )
+        s.commit()
+        other_id = other.id
+    forged = mint_share_link_token(
+        share_link_id=link_id, tenant_id=client.tenant.id, item_id=other_id, ttl_seconds=3600
+    )
+    headers = client.get(f"/v1/share-links/{forged}/frame-policy").headers
+    assert headers["X-Embed-Frame-Ancestors"] == "frame-ancestors 'none'"
+
+
+def test_frame_policy_without_access_facts_forbids_framing(client, monkeypatch):
+    """Suivi revue t16 : item introuvable pour le tenant du jeton (facts None) → 'none'."""
+    from app.security import routes as security_routes
+
+    token = client.post(
+        f"/v1/items/{client.item_id}/share-links", json={"ttlDays": 1, "allowedOrigins": ORIGINS}
+    ).json()["token"]
+    monkeypatch.setattr(security_routes.items_repo, "get_access_facts", lambda *a, **k: None)
+    headers = client.get(f"/v1/share-links/{token}/frame-policy").headers
+    assert headers["X-Embed-Frame-Ancestors"] == "frame-ancestors 'none'"
+
+
 @pytest.mark.parametrize(
     "bad",
     [
