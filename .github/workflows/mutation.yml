@@ -1,0 +1,79 @@
+name: Mutation
+
+# QDC-21 : chaque nuit, mutation (mutmut 3.10) des cinq modules de sécurité (autorisation, egress,
+# épinglage réseau, sandbox SQL, quotas) ; le score par module ne peut pas passer sous le plancher de
+# core/scripts/mutation_thresholds.json. Un échec ouvre ou complète l'issue « mutation-nightly ».
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: mutation
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: core
+    env:
+      CORE_TEST_DATABASE_URL: postgresql+psycopg://gis:gis@localhost:5432/gis_test
+      CORE_REQUIRE_DB: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/docker-mirror
+        with:
+          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
+          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build postgis+pgvector image
+        run: docker build -t geostudio-postgis-ci:latest ../deploy/postgis
+      - name: Start Postgres
+        run: |
+          docker run -d --name ci-postgres \
+            -e POSTGRES_USER=gis -e POSTGRES_PASSWORD=gis -e POSTGRES_DB=gis_test \
+            -p 5432:5432 geostudio-postgis-ci:latest \
+            -c wal_level=logical \
+            -c output_plugin_libraries=wal2json,pgoutput,test_decoding
+          for _ in $(seq 1 30); do
+            docker exec ci-postgres pg_isready -U gis && break
+            sleep 2
+          done
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+      - run: uv sync
+      - run: uv run mutmut run --max-children 2
+      - name: Résultats par mutant
+        if: always()
+        run: uv run mutmut results --all true > results.txt
+      - name: Score par module contre les planchers
+        run: uv run python scripts/mutation_scores.py results.txt scripts/mutation_thresholds.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mutation-results
+          path: core/results.txt
+
+  notify:
+    needs: mutation
+    # always() : un timeout ou une annulation notifie aussi, failure() ne le voit pas.
+    if: always() && github.event_name == 'schedule' && needs.mutation.result != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Ouvrir ou compléter l'issue mutation-nightly
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          NOTIFY_LABEL: mutation-nightly
+          NOTIFY_TITLE: Nocturne de mutation en échec
+        run: scripts/ci/notify-drill-failure.sh

@@ -137,6 +137,7 @@ dev = [
     "pyinstaller>=6.11",  # Spike desktop-etl (docs/superpowers/specs/2026-09-17-desktop-etl-standalone-design.md
     # §9) : outil de dev/build uniquement, jamais embarqué dans une image
     # core (même statut que ruff/mypy ci-dessus).
+    "mutmut>=3.10.0",
 ]
 
 # `coverage xml` après `coverage combine` des shards CI (ci.yml) : mêmes fichiers
@@ -592,4 +593,26 @@ forbidden_modules = [
     "app.users",
     "app.webhooks",
     "app.xlsform",
+]
+
+[tool.mutmut]
+# QDC-21 : mutation des seuls modules de sécurité (nocturne, .github/workflows/mutation.yml).
+# source_paths = tout `app/` pour que `mutants/` contienne un paquet `app` complet (imports
+# de app.db, app.settings...) ; only_mutate restreint la génération aux 5 fichiers.
+source_paths = ["app/"]
+only_mutate = [
+    "app/sharing/authorization.py",
+    "app/egress_guard.py",
+    "app/net_pin.py",
+    "app/analytics/sql_sandbox.py",
+    "app/quotas/service.py",
+]
+also_copy = ["scripts/", "alembic/", "alembic.ini"]
+pytest_add_cli_args_test_selection = [
+    "tests/test_sharing_decide.py",
+    "tests/test_items_permissions.py",
+    "tests/test_egress_guard.py",
+    "tests/test_net_pin.py",
+    "tests/test_analytics_sql_sandbox.py",
+    "tests/test_quotas_service.py",
 ]
