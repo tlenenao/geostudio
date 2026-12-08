@@ -87,5 +87,5 @@ Réussite : moyenne des étapes ≥ 7/10 **et** aucune étape < 5. Barème : `do
 | `aud-6` XSS | aucun HTML actif conservé dans popups, gabarits, widgets ; extensions isolées en sandbox |  |  |  |
 | `aud-7` Fuites MCP, STAC, tuiles, masquage | masquage appliqué sur toutes les surfaces de lecture |  |  |  |
 | `aud-8` Limites et en-têtes HTTP | par l'entrée de production : limiteur non contournable, en-têtes de sécurité présents |  |  |  |
-| `aud-9` Auto-évaluation | modèle de menace, ASVS et écarts connus cohérents avec ce qui est observé | docs/securite/modele-de-menace.md |  |  |
+| `aud-9` Auto-évaluation | modèle de menace, ASVS et écarts connus cohérents avec ce qui est observé | docs/securite/auto-evaluation-1.0.md |  |  |
 

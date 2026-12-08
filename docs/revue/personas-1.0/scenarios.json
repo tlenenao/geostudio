@@ -86,7 +86,7 @@
         {"id": "aud-6", "titre": "XSS", "attendu": "aucun HTML actif conservé dans popups, gabarits, widgets ; extensions isolées en sandbox"},
         {"id": "aud-7", "titre": "Fuites MCP, STAC, tuiles, masquage", "attendu": "masquage appliqué sur toutes les surfaces de lecture"},
         {"id": "aud-8", "titre": "Limites et en-têtes HTTP", "attendu": "par l'entrée de production : limiteur non contournable, en-têtes de sécurité présents"},
-        {"id": "aud-9", "titre": "Auto-évaluation", "attendu": "modèle de menace, ASVS et écarts connus cohérents avec ce qui est observé", "preuve": "docs/securite/modele-de-menace.md"}
+        {"id": "aud-9", "titre": "Auto-évaluation", "attendu": "modèle de menace, ASVS et écarts connus cohérents avec ce qui est observé", "preuve": "docs/securite/auto-evaluation-1.0.md"}
       ]
     }
   ]
