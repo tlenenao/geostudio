@@ -3,10 +3,9 @@
 de battement local (OPS-14) : la liveness lit ce fichier, jamais la base ni les autres
 réplicas. Boucle d'événements bloquée = fichier périmé = redémarrage de CE worker.
 
-ponytail: la liveness ne détecte qu'une boucle asyncio gelée depuis plus de 60 s. Elle ne voit
-ni un job synchrone bloqué dans son thread, ni des créneaux de concurrence tous occupés : ces
-cas restent signalés par la sonde de statut `healthcheck_worker_stalled` (healthcheck compose)
-et repris par app.jobs.recovery.
+ponytail: la liveness ne détecte qu'une boucle asyncio gelée depuis plus de 60 s. Aucune sonde
+ne voit un job synchrone bloqué dans son fil ni des créneaux de concurrence saturés : la sonde de
+statut et app.jobs.recovery lisent aussi le battement de la boucle asyncio (recovery.py:27).
 
 Usage : python -m scripts.run_worker -c 4 --shutdown-graceful-timeout 270 -q ingestion,etl"""
 
