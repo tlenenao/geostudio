@@ -7,11 +7,6 @@
  */
 import type { components } from "./generated/core-schema";
 import type {
-  DependencyAudience,
-  DependencyFix,
-  DependencyFixResult,
-  DependencyIssue,
-  DependencyReport,
   AlertCondition,
   AlertRuleSummary,
   ApiKeyCreated,
@@ -19,6 +14,11 @@ import type {
   BaseMap,
   BookmarkCrossFilterEntry,
   DatasetMetric,
+  DependencyAudience,
+  DependencyFix,
+  DependencyFixResult,
+  DependencyIssue,
+  DependencyReport,
   EmptyCollectionColumn,
   FrequencyCatalogEntry,
   GeocodeResult,

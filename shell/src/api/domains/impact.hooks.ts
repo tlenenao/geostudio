@@ -43,7 +43,17 @@ export function useApplyDependencyFixes(itemId: string) {
   return useMutation({
     mutationFn: (fixIds: string[]) => client.applyDependencyFixes(itemId, fixIds),
     onSettled: () => {
-      for (const key of ["dependencies", "lineage", "sharing", "collection-sharing", "item", "app"])
+      for (const key of [
+        "dependencies",
+        "lineage",
+        "sharing",
+        "collection-sharing",
+        "item",
+        "app",
+        "map",
+        "pipeline",
+        "dataset",
+      ])
         void queryClient.invalidateQueries({ queryKey: [key] });
     },
   });
