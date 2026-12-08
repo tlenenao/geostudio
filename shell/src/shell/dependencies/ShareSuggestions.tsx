@@ -51,6 +51,12 @@ export function ShareSuggestions({ itemId, onDone }: { itemId: string; onDone: (
   useEffect(() => {
     if (!result && (q.isError || (ready && offers.length === 0))) finish();
   }, [result, q.isError, ready, offers.length, finish]);
+  // Le formulaire (et son bouton Enregistrer) a disparu : le focus va au titre des suggestions.
+  const shown = result !== null || (ready && offers.length > 0);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (shown) headingRef.current?.focus();
+  }, [shown]);
   if (!result && (!ready || offers.length === 0)) return <LoadingState label={t("deps.loading")} />;
   const titles = q.data ? titleIndex(q.data) : new Map<string, string>();
   const chosen = offers.filter(isChecked);
@@ -67,7 +73,12 @@ export function ShareSuggestions({ itemId, onDone }: { itemId: string; onDone: (
 
   return (
     <section aria-labelledby="deps-suggest-title" className="flex flex-col gap-3">
-      <h3 id="deps-suggest-title" className="text-sm font-semibold text-ink">
+      <h3
+        id="deps-suggest-title"
+        ref={headingRef}
+        tabIndex={-1}
+        className="text-sm font-semibold text-ink"
+      >
         {t("deps.suggestTitle")}
       </h3>
       <p className="text-xs text-ink-2">{t("deps.suggestIntro")}</p>

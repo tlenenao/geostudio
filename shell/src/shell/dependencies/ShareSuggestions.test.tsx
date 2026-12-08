@@ -188,3 +188,16 @@ it("racine publique et publiée : une seule case par correctif, publication anno
   expect(screen.getByText("Publier « Carte » (visiteurs anonymes)")).toBeInTheDocument();
   expect(screen.queryByText(/visible de tous les utilisateurs/)).toBeNull();
 });
+
+it("prend le focus à son apparition (le formulaire et son bouton Enregistrer disparaissent)", async () => {
+  // Revue finale DEPS m4.
+  const client = {
+    getDependencies: vi.fn().mockResolvedValue(rep([GRANT])),
+    applyDependencyFixes: vi.fn(),
+  };
+  renderIt(client);
+  const heading = await screen.findByRole("heading", {
+    name: "Pour que ces personnes voient tout",
+  });
+  expect(heading).toHaveFocus();
+});
