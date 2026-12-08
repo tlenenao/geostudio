@@ -14,6 +14,7 @@ import type {
 import { ApiError } from "../ApiError";
 import { ensureOk, toFrontLayer, type ItemClientBase, type RawMapLayer } from "../base";
 import { ifMatchHeader } from "../ifMatch";
+import { takeSseEvents } from "../sse";
 import { datasetPreviewConfig, mapRuntimeConfig } from "./publicSynth";
 
 type AppsMethods = Pick<
@@ -162,21 +163,23 @@ export function createAppsMethods(base: ItemClientBase): AppsMethods {
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
-        buffer += value;
-        const frames = buffer.split("\n\n");
-        buffer = frames.pop() ?? "";
-        for (const frame of frames) {
-          const event = /^event: (.*)$/m.exec(frame)?.[1];
-          const data = /^data: (.*)$/m.exec(frame)?.[1];
-          if (!event || data === undefined) continue; // battement ": keepalive"
+        const { events, rest } = takeSseEvents(buffer + value);
+        buffer = rest;
+        for (const { event, data } of events) {
           const parsed = JSON.parse(data) as Record<string, unknown>;
           if (event === "step") onStep(parsed.tool as string);
           else if (event === "result") {
             void reader.cancel();
             return parsed as unknown as CopilotTurnResult;
           } else if (event === "error") {
+            void reader.cancel();
             const detail = String(parsed.detail ?? "");
-            throw new ApiError(Number(parsed.status), { title: detail, detail });
+            throw new ApiError(Number(parsed.status), {
+              title: detail,
+              detail,
+              code: typeof parsed.code === "string" ? parsed.code : undefined,
+              retryAfter: typeof parsed.retryAfter === "number" ? parsed.retryAfter : undefined,
+            });
           }
         }
       }
