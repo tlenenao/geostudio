@@ -13,7 +13,9 @@ tel quel par le contrat courant (le document reste valide avant ou sans passage 
 """
 
 import copy
+import json
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 LEGACY_SCHEMA_VERSION = 1
@@ -34,11 +36,45 @@ class UnsupportedSchemaVersion(SchemaVersionError):
         self.version = version
 
 
+# Props déclarées par widget natif au gel des props (v0.6). FIGÉ : ne jamais régénérer ; une prop
+# retirée plus tard d'un modèle se migre par une étape 2→3.
+_V2_WIDGET_KEYS: dict[str, frozenset[str]] = {
+    widget: frozenset(keys)
+    for widget, keys in json.loads(
+        (Path(__file__).parent / "document_migrations_v2_widget_keys.json").read_text(
+            encoding="utf-8"
+        )
+    ).items()
+}
+
+
+def _widget_dicts(node: object) -> list[dict[str, Any]]:
+    """Nœuds widget d'un document, imbriqués compris (même heuristique que
+    document_validation.widget_nodes, recopiée : ce module ne doit rien importer de app.configs)."""
+    found: list[dict[str, Any]] = []
+    if isinstance(node, dict):
+        if isinstance(node.get("widget"), str):
+            found.append(node)
+        for value in node.values():
+            found += _widget_dicts(value)
+    elif isinstance(node, list):
+        for value in node:
+            found += _widget_dicts(value)
+    return found
+
+
 def _v1_to_v2(doc: dict[str, Any]) -> dict[str, Any]:
     # La clé `version` de la 0.2 valait toujours 1 et n'était jamais lue : elle prêtait à
     # confusion avec la révision stockée (`ConfigRead.version`, If-Match).
     # Remplacée par schemaVersion.
     doc.pop("version", None)
+    # SHELL-10 : gel des props. Une clé qu'aucun widget natif ne lit est retirée (les widgets
+    # d'extension, absents de l'instantané, sont laissés tels quels).
+    for node in _widget_dicts(doc):
+        keys = _V2_WIDGET_KEYS.get(node["widget"])
+        props = node.get("props")
+        if keys is not None and isinstance(props, dict):
+            node["props"] = {k: v for k, v in props.items() if k in keys}
     return doc
 
 

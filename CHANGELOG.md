@@ -72,6 +72,8 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 
 ### Breaking changes
 
+- Built-in widget props are now closed: unknown keys are rejected on write (422); 0.2 documents are cleaned on read (dead prop keys dropped by the 1→2 migrator) (SHELL-10, GEO-04).
+
 - **Stability levels in the REST contract** (ADR 0030): `/v1/extensions*` (SDK preview) and `/v1/routing/*` are
   now published as `x-experimental` / `x-stability-level: alpha`, outside the 1.0 freeze (the criterion is also applied to
   every router behind a switch that is off by default; **to be validated by Tanguy** for copilot and extensions).

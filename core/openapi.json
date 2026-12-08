@@ -1278,7 +1278,7 @@
         "type": "object"
       },
       "BasemapGalleryWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "title": {
             "anyOf": [
@@ -2004,7 +2004,7 @@
         "type": "object"
       },
       "ButtonWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "href": {
             "anyOf": [
@@ -2035,7 +2035,7 @@
         "type": "object"
       },
       "ChartWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "advancedOption": {
             "anyOf": [
@@ -3403,7 +3403,7 @@
         "type": "object"
       },
       "DatasetCardWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "dataSourceId": {
             "anyOf": [
@@ -3723,7 +3723,7 @@
         "type": "object"
       },
       "DateRangeFilterWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "label": {
             "anyOf": [
@@ -3899,7 +3899,7 @@
         "type": "object"
       },
       "DrawerWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "items": {
             "items": {
@@ -4041,7 +4041,7 @@
         "type": "object"
       },
       "EmptyWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "description": "addressSearch, analysis, directions : aucune prop configurable.",
         "properties": {},
         "title": "EmptyWidgetProps",
@@ -4921,7 +4921,7 @@
         "type": "object"
       },
       "FeatureReportWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "fields": {
             "items": {
@@ -5109,7 +5109,7 @@
         "type": "object"
       },
       "FilterWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "field": {
             "anyOf": [
@@ -5140,7 +5140,7 @@
         "type": "object"
       },
       "FormWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "dataSourceId": {
             "anyOf": [
@@ -5236,7 +5236,7 @@
         "type": "object"
       },
       "GalleryWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "columns": {
             "anyOf": [
@@ -5795,7 +5795,7 @@
         "type": "object"
       },
       "HeroWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "align": {
             "anyOf": [
@@ -5902,7 +5902,7 @@
         "type": "object"
       },
       "ImageWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "alt": {
             "anyOf": [
@@ -5958,7 +5958,7 @@
         "type": "object"
       },
       "IndicatorWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "agg": {
             "anyOf": [
@@ -7066,7 +7066,7 @@
         "type": "object"
       },
       "ListWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "dataSourceId": {
             "anyOf": [
@@ -7698,7 +7698,7 @@
         "type": "object"
       },
       "MapWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "description": "D13 : le widget carte r\u00e9f\u00e9rence un item `map`. `mapItemId` n'accepte PAS de liaison\n`$expr` : une r\u00e9f\u00e9rence calcul\u00e9e \u00e9chapperait \u00e0 `map_item_ids` (validate_map_references,\ngarde de suppression 409, port\u00e9e des liens invit\u00e9s). Les r\u00e9glages inline (configs import\u00e9es\nou \u00e9crites par un agent avant 0251) restent tol\u00e9r\u00e9s et typ\u00e9s.",
         "properties": {
           "basemapStyle": {
@@ -8133,7 +8133,7 @@
         "type": "object"
       },
       "ModalWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "items": {
             "items": {
@@ -8214,7 +8214,7 @@
         "type": "object"
       },
       "NavWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "direction": {
             "anyOf": [
@@ -8971,7 +8971,7 @@
         "type": "object"
       },
       "PivotWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "dataSourceId": {
             "anyOf": [
@@ -10373,7 +10373,7 @@
         "type": "object"
       },
       "RichSectionWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "markdown": {
             "anyOf": [
@@ -11348,7 +11348,7 @@
         "type": "object"
       },
       "SourceFilterWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "dataSourceId": {
             "anyOf": [
@@ -11548,7 +11548,7 @@
         "type": "object"
       },
       "SwipeWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "center": {
             "anyOf": [
@@ -11617,7 +11617,7 @@
         "type": "object"
       },
       "TableWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "columns": {
             "items": {
@@ -11666,7 +11666,7 @@
         "type": "object"
       },
       "TabsWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "tabs": {
             "items": {
@@ -11958,7 +11958,7 @@
         "type": "object"
       },
       "TextWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "dataSourceId": {
             "anyOf": [
@@ -12138,7 +12138,7 @@
         "type": "object"
       },
       "TimePlayerWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "from": {
             "anyOf": [
@@ -12738,7 +12738,7 @@
         "type": "object"
       },
       "VariableInputWidgetProps": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "label": {
             "anyOf": [

@@ -62,7 +62,24 @@ def test_1_to_2_only_swaps_version_for_schema_version(path):
     expected = {k: v for k, v in raw.items() if k != "version"} | {
         "schemaVersion": CURRENT_SCHEMA_VERSION
     }
-    assert upgrade_document(raw) == expected
+    assert upgrade_document(raw) == _strip_known_dead(expected)
+
+
+# Clés mortes retirées par l'étape 1→2 (gel des props, SHELL-10) : (widget, prop) que le corpus
+# porte et qu'aucun widget natif ne lit. `modal.open` : le modal s'ouvre par l'action de bus `open`.
+KNOWN_DEAD = {("modal", "open")}
+
+
+def _strip_known_dead(node):
+    if isinstance(node, dict):
+        out = {k: _strip_known_dead(v) for k, v in node.items()}
+        props = out.get("props")
+        if isinstance(out.get("widget"), str) and isinstance(props, dict):
+            out["props"] = {k: v for k, v in props.items() if (out["widget"], k) not in KNOWN_DEAD}
+        return out
+    if isinstance(node, list):
+        return [_strip_known_dead(v) for v in node]
+    return node
 
 
 def test_sparse_documents_migrate_to_frozen_expectation():

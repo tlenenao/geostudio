@@ -2,7 +2,7 @@
 """SHELL-10 : schéma des props de chaque widget natif du shell.
 
 Une prop scalaire accepte aussi une liaison `{"$expr": "<CEL>"}` évaluée côté shell
-(shell/src/builder/exprBindings.ts). v0.5 : clé inconnue tolérée (extra="allow") ; le gel
+(shell/src/builder/exprBindings.ts). v0.5 : clé inconnue tolérée (extra="forbid") ; le gel
 strict arrive avec le contrat 1.0 (v0.6). Validé à l'écriture par document_validation ;
 publié dans /schemas/app-config (x-widgetProps) et dans l'OpenAPI (types TS du shell).
 `map` : `mapItemId` sans liaison `$expr` (D13).
@@ -27,7 +27,7 @@ TableColumns = list[str | dict[str, Any]]  # shell: TableColumn = string | Calcu
 
 
 class WidgetProps(BaseModel):
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="forbid")
 
 
 class TextWidgetProps(WidgetProps):
@@ -114,7 +114,7 @@ class TimePlayerWidgetProps(WidgetProps):
     stepDays: BInt = 1
     windowDays: BInt = 7
     intervalMs: BInt = 1000
-    model_config = ConfigDict(extra="allow", populate_by_name=True)
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
 
 class VariableInputWidgetProps(WidgetProps):

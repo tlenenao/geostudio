@@ -4681,8 +4681,6 @@ export interface components {
              * @default
              */
             title: string | components["schemas"]["ExprBinding"];
-        } & {
-            [key: string]: unknown;
         };
         /** BasemapOut */
         BasemapOut: {
@@ -4955,8 +4953,6 @@ export interface components {
              * @default
              */
             label: string | components["schemas"]["ExprBinding"];
-        } & {
-            [key: string]: unknown;
         };
         /** ChartWidgetProps */
         ChartWidgetProps: {
@@ -5042,8 +5038,6 @@ export interface components {
              * @default false
              */
             zoom: boolean | components["schemas"]["ExprBinding"];
-        } & {
-            [key: string]: unknown;
         };
         /** ClaimMappingCreate */
         ClaimMappingCreate: {
@@ -5426,8 +5420,6 @@ export interface components {
              * @default
              */
             title: string | components["schemas"]["ExprBinding"];
-        } & {
-            [key: string]: unknown;
         };
         /** DatasetColumnMeta */
         DatasetColumnMeta: {
@@ -5532,8 +5524,6 @@ export interface components {
              * @default null
              */
             presets: ("last7" | "last30" | "monthToDate" | "yearToDate")[] | null;
-        } & {
-            [key: string]: unknown;
         };
         /** DeliveryRead */
         DeliveryRead: {
@@ -5593,8 +5583,6 @@ export interface components {
              * @default
              */
             title: string | components["schemas"]["ExprBinding"];
-        } & {
-            [key: string]: unknown;
         };
         /** EdgeRead */
         EdgeRead: {
@@ -5626,9 +5614,7 @@ export interface components {
          * EmptyWidgetProps
          * @description addressSearch, analysis, directions : aucune prop configurable.
          */
-        EmptyWidgetProps: {
-            [key: string]: unknown;
-        };
+        EmptyWidgetProps: Record<string, never>;
         /** EraseRequest */
         EraseRequest: {
             /** Confirmusername */
@@ -5791,8 +5777,6 @@ export interface components {
              * @default
              */
             titleTemplate: string | components["schemas"]["ExprBinding"];
-        } & {
-            [key: string]: unknown;
         };
         /**
          * FieldDomain
@@ -5853,8 +5837,6 @@ export interface components {
              * @default
              */
             label: string | components["schemas"]["ExprBinding"];
-        } & {
-            [key: string]: unknown;
         };
         /** FormWidgetProps */
         FormWidgetProps: {
@@ -5887,8 +5869,6 @@ export interface components {
              * @default
              */
             submitLabel: string | components["schemas"]["ExprBinding"];
-        } & {
-            [key: string]: unknown;
         };
         /** FrequencyCatalogEntry */
         FrequencyCatalogEntry: {
@@ -5919,8 +5899,6 @@ export interface components {
              * @default
              */
             type: string | components["schemas"]["ExprBinding"];
-        } & {
-            [key: string]: unknown;
         };
         /**
          * GcsCredentialsPayload
@@ -6141,8 +6119,6 @@ export interface components {
              * @default
              */
             title: string | components["schemas"]["ExprBinding"];
-        } & {
-            [key: string]: unknown;
         };
         /** HistogramBin */
         HistogramBin: {
@@ -6167,8 +6143,6 @@ export interface components {
              * @default
              */
             src: string | components["schemas"]["ExprBinding"];
-        } & {
-            [key: string]: unknown;
         };
         /** ImpactRead */
         ImpactRead: {
@@ -6220,8 +6194,6 @@ export interface components {
              * @default null
              */
             warningWhen: string | components["schemas"]["ExprBinding"] | null;
-        } & {
-            [key: string]: unknown;
         };
         /** IngestionJobCreate */
         IngestionJobCreate: {
@@ -6563,8 +6535,6 @@ export interface components {
              * @default
              */
             titleField: string | components["schemas"]["ExprBinding"];
-        } & {
-            [key: string]: unknown;
         };
         /** LlmSettingsRead */
         LlmSettingsRead: {
@@ -6809,8 +6779,6 @@ export interface components {
              * @default null
              */
             zoom: number | components["schemas"]["ExprBinding"] | null;
-        } & {
-            [key: string]: unknown;
         };
         /** MatrixRequest */
         MatrixRequest: {
@@ -6934,8 +6902,6 @@ export interface components {
              * @default false
              */
             wide: boolean | components["schemas"]["ExprBinding"];
-        } & {
-            [key: string]: unknown;
         };
         /**
          * MongoDbUriPayload
@@ -7006,8 +6972,6 @@ export interface components {
              * @default horizontal
              */
             direction: string | components["schemas"]["ExprBinding"];
-        } & {
-            [key: string]: unknown;
         };
         /** NextRunResponse */
         NextRunResponse: {
@@ -7375,8 +7339,6 @@ export interface components {
              * @default
              */
             title: string | components["schemas"]["ExprBinding"];
-        } & {
-            [key: string]: unknown;
         };
         /** Point */
         Point: {
@@ -7856,8 +7818,6 @@ export interface components {
              * @default
              */
             markdown: string | components["schemas"]["ExprBinding"];
-        } & {
-            [key: string]: unknown;
         };
         /** RoleCreate */
         RoleCreate: {
@@ -8209,8 +8169,6 @@ export interface components {
              * @default
              */
             label: string | components["schemas"]["ExprBinding"];
-        } & {
-            [key: string]: unknown;
         };
         /** SqlQueryBody */
         SqlQueryBody: {
@@ -8302,8 +8260,6 @@ export interface components {
              * @default null
              */
             zoom: number | components["schemas"]["ExprBinding"] | null;
-        } & {
-            [key: string]: unknown;
         };
         /** TableWidgetProps */
         TableWidgetProps: {
@@ -8321,8 +8277,6 @@ export interface components {
              * @default null
              */
             pageSize: number | components["schemas"]["ExprBinding"] | null;
-        } & {
-            [key: string]: unknown;
         };
         /** TabsWidgetProps */
         TabsWidgetProps: {
@@ -8330,8 +8284,6 @@ export interface components {
             tabs?: {
                 [key: string]: unknown;
             }[];
-        } & {
-            [key: string]: unknown;
         };
         /** TargetCollectionCreated */
         TargetCollectionCreated: {
@@ -8435,8 +8387,6 @@ export interface components {
              * @default
              */
             text: string | components["schemas"]["ExprBinding"];
-        } & {
-            [key: string]: unknown;
         };
         /** Tileset3DCompleteRequest */
         Tileset3DCompleteRequest: {
@@ -8514,8 +8464,6 @@ export interface components {
              * @default 7
              */
             windowDays: number | components["schemas"]["ExprBinding"];
-        } & {
-            [key: string]: unknown;
         };
         /** TokenCreate */
         TokenCreate: {
@@ -8692,8 +8640,6 @@ export interface components {
              * @default
              */
             variableId: string | components["schemas"]["ExprBinding"];
-        } & {
-            [key: string]: unknown;
         };
         /** WebhookCreate */
         WebhookCreate: {

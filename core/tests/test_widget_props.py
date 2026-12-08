@@ -33,8 +33,9 @@ def test_expression_binding_is_accepted_for_a_scalar() -> None:
     )
 
 
-def test_unknown_key_is_tolerated_in_v05() -> None:
-    assert widget_props_errors({"id": "t", "widget": "text", "props": {"legacy": 1}}) == []
+def test_unknown_prop_key_is_refused_once_frozen() -> None:
+    errs = widget_props_errors({"id": "t", "widget": "text", "props": {"legacy": 1}})
+    assert errs and "legacy" in errs[0]
 
 
 def test_extension_widget_is_not_validated_here() -> None:

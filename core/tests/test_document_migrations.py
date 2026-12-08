@@ -2,6 +2,8 @@
 """GEO-04 : les documents déclaratifs portent schemaVersion, migrés à toute lecture/écriture."""
 
 import copy
+import json
+import pathlib
 
 import pytest
 from pydantic import ValidationError
@@ -13,7 +15,9 @@ from app.configs.document_migrations import (
     SchemaVersionError,
     upgrade_document,
 )
+from app.configs.document_validation import document_warnings
 from app.configs.schemas import BuilderConfig
+from app.configs.widget_props import WIDGET_PROPS
 
 MAP = {
     "basemap": {"style": "https://example.org/style.json"},
@@ -89,3 +93,71 @@ def test_upgrade_is_idempotent():
 def test_current_document_is_returned_unchanged():
     current = {"schemaVersion": CURRENT_SCHEMA_VERSION, "kind": "map", "map": MAP}
     assert upgrade_document(current) is current
+
+
+SNAPSHOT = (
+    pathlib.Path(__file__).resolve().parents[1]
+    / "app/configs/document_migrations_v2_widget_keys.json"
+)
+
+
+def _app(props: dict, **top) -> dict:
+    return {
+        **top,
+        "kind": "app",
+        "layout": {
+            "type": "grid",
+            "items": [
+                {"id": "t1", "widget": "text", "x": 0, "y": 0, "w": 2, "h": 2, "props": props},
+                {
+                    "id": "d1",
+                    "widget": "drawer",
+                    "x": 2,
+                    "y": 0,
+                    "w": 2,
+                    "h": 2,
+                    "props": {
+                        "title": "Tiroir",
+                        "items": [
+                            {
+                                "id": "t2",
+                                "widget": "text",
+                                "x": 0,
+                                "y": 0,
+                                "w": 1,
+                                "h": 1,
+                                "props": {"text": "x", "obsolete": True},
+                            }
+                        ],
+                    },
+                },
+            ],
+        },
+    }
+
+
+def test_legacy_dead_widget_keys_are_dropped_nested_included():
+    cfg = BuilderConfig.model_validate(_app({"text": "a", "obsolete": True}))
+    dumped = cfg.model_dump(by_alias=True)
+    text, drawer = dumped["layout"]["items"]
+    assert "obsolete" not in text["props"]
+    assert "obsolete" not in drawer["props"]["items"][0]["props"]
+    assert document_warnings(cfg) == []
+
+
+def test_current_document_with_unknown_prop_is_reported():
+    cfg = BuilderConfig.model_validate(
+        _app({"text": "a", "obsolete": True}, schemaVersion=CURRENT_SCHEMA_VERSION)
+    )
+    assert any("obsolete" in w for w in document_warnings(cfg))
+
+
+def test_frozen_snapshot_never_names_a_prop_the_models_dropped():
+    """Retirer une prop d'un modèle après le gel exige une étape 2→3, pas une retouche."""
+    snapshot = json.loads(SNAPSHOT.read_text())
+    for widget, keys in snapshot.items():
+        model = WIDGET_PROPS[widget]
+        declared = set(model.model_fields) | {
+            f.alias for f in model.model_fields.values() if f.alias
+        }
+        assert set(keys) <= declared, widget
