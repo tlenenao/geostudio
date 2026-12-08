@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-08
+
 **Security posture: self-assessed** (no external audit or third-party penetration test) — STRIDE
 threat model (`docs/securite/modele-de-menace.md`), blocking DAST in CI (`scripts/ci/dast.sh`) and an
 OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instance per organisation.
@@ -1274,6 +1276,7 @@ history this summarizes.
   check enforced on the equivalent REST routes — found and fixed during
   SP-8c's branch-final review.
 
-[Unreleased]: https://github.com/tlenenao/geostudio/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/tlenenao/geostudio/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/tlenenao/geostudio/releases/tag/v0.6.0
 [0.2.0]: https://github.com/tlenenao/geostudio/releases/tag/v0.2.0
 [0.1.0]: https://github.com/tlenenao/geostudio/releases/tag/v0.1.0
