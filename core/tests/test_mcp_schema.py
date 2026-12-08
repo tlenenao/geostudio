@@ -1,9 +1,22 @@
 # SPDX-License-Identifier: Apache-2.0
+import asyncio
+import json
+import typing
+
+import pytest
 from fastapi.testclient import TestClient
 
 from app import db
+from app.configs.document_migrations import CURRENT_SCHEMA_VERSION
+from app.configs.schemas import (
+    CONFIG_KINDS,
+    KIND_PAYLOAD_FIELD,
+    BuilderConfig,
+    kind_json_schema,
+)
 from app.db import init_db, make_engine, make_session_factory, request_scoped_session
 from app.main import create_app
+from app.schemas_routes import router as schemas_router
 
 
 def test_schema_http_endpoint_returns_builder_config_json_schema(core_db, monkeypatch):
@@ -39,19 +52,11 @@ def test_rest_and_mcp_schema_never_diverge():
     assert get_app_config_schema() == app_config_json_schema()
 
 
-import asyncio  # noqa: E402
-import json  # noqa: E402
-import typing  # noqa: E402
-
-import pytest  # noqa: E402
-
-from app.configs.document_migrations import CURRENT_SCHEMA_VERSION  # noqa: E402
-from app.configs.schemas import (  # noqa: E402
-    CONFIG_KINDS,
-    KIND_PAYLOAD_FIELD,
-    BuilderConfig,
-    kind_json_schema,
-)
+def test_app_config_route_is_declared_before_the_kind_wildcard():
+    """`/schemas/app-config` doit être servi par sa route dédiée (schéma + x-widgetProps),
+    pas par `/schemas/{kind}` : l'ordre de déclaration décide."""
+    paths = [r.path for r in schemas_router.routes]
+    assert paths.index("/schemas/app-config") < paths.index("/schemas/{kind}")
 
 
 def test_kind_table_covers_the_kind_literal():
