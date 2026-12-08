@@ -172,10 +172,13 @@ export const misc = {
   "publish.privateCollections":
     "Cet élément lit des collections qui ne sont pas publiques : un visiteur anonyme verrait l'élément sans ses données.",
   "publish.privateMaps":
-    "Cet élément affiche des cartes qui ne sont pas publiées : un visiteur anonyme ne les verrait pas.",
+    "Cet élément affiche des cartes ni publiées ni publiques : un visiteur anonyme ne les verrait pas.",
   "publish.itemOnly": "Publier sans les dépendances",
   "publish.withDependencies": "Publier aussi les dépendances",
-  "publish.collectionsFailed": "Échec de la publication des dépendances.",
+  "publish.blockedDependencies":
+    "Dépendances que vous ne pouvez pas publier (à faire publier par leur propriétaire) :",
+  "publish.dependenciesFailed":
+    "L'élément n'a pas été publié : échec de la publication de {names}.",
 
   // ConfigHistoryPanel (builder)
   "configHistory.heading": "Historique",

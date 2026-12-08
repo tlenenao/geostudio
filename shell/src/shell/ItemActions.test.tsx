@@ -216,6 +216,9 @@ test.each(["app", "site"] as const)(
       http.get("https://core.test/v1/items/m-1", () =>
         HttpResponse.json({ ...item, pk: "m-1", resourceType: "map", title: "Carte des écoles" }),
       ),
+      http.get("https://core.test/v1/items/m-1/sharing", () =>
+        HttpResponse.json({ public: false, groups: [] }),
+      ),
       http.get("https://core.test/v1/collections/coll-2/sharing", () =>
         HttpResponse.json({ public: false, groups: [] }),
       ),
@@ -246,6 +249,139 @@ test.each(["app", "site"] as const)(
     expect(puts).toEqual([{ public: true, groups: [] }]);
   },
 );
+
+// Re-revue finale v0.5-F (I-A) : une dépendance non publiable (pas le droit) ou illisible
+// est listée à part, jamais PATCHée ; un échec est nommé et l'app n'est pas publiée.
+test("dépendances non publiables listées à part, échec nommé, app non publiée", async () => {
+  const patched: string[] = [];
+  const mapNode = (id: string, ref: string) => ({
+    id,
+    widget: "map",
+    x: 0,
+    y: 0,
+    w: 4,
+    h: 4,
+    props: { mapItemId: ref },
+  });
+  server.use(
+    http.get("https://core.test/v1/configs/by-item/7", () =>
+      HttpResponse.json({
+        version: 1,
+        config: {
+          kind: "app",
+          dataSources: [{ id: "ds", type: "features", layer: "coll-2" }],
+          layout: {
+            type: "grid",
+            items: [mapNode("a", "m-1"), mapNode("b", "m-2"), mapNode("c", "m-3")],
+          },
+        },
+      }),
+    ),
+    http.get("https://core.test/v1/configs/by-item/:pk", () =>
+      HttpResponse.json({
+        version: 1,
+        config: {
+          kind: "map",
+          map: { basemap: { style: "s" }, view: { center: [0, 0], zoom: 2 }, layers: [] },
+        },
+      }),
+    ),
+    http.get("https://core.test/v1/items/m-1", () =>
+      HttpResponse.json({ ...item, pk: "m-1", resourceType: "map", title: "Ma carte" }),
+    ),
+    http.get("https://core.test/v1/items/m-1/sharing", () =>
+      HttpResponse.json({ public: false, groups: [] }),
+    ),
+    http.get("https://core.test/v1/items/m-2", () =>
+      HttpResponse.json({
+        ...item,
+        pk: "m-2",
+        resourceType: "map",
+        title: "Carte du voisin",
+        permissions: { read: true, write: false, delete: false, share: false, publish: false },
+      }),
+    ),
+    http.get("https://core.test/v1/items/m-3", () => new HttpResponse(null, { status: 404 })),
+    http.get("https://core.test/v1/collections/coll-2/sharing", () =>
+      HttpResponse.json({ public: false, groups: [] }),
+    ),
+    http.put("https://core.test/v1/collections/coll-2/sharing", () =>
+      HttpResponse.json({ detail: "forbidden" }, { status: 403 }),
+    ),
+    http.patch("https://core.test/v1/items/:pk", ({ params }) => {
+      patched.push(String(params.pk));
+      return HttpResponse.json({ ...item, isPublished: true });
+    }),
+  );
+  render(
+    <Harness>
+      <ItemActions item={item} />
+    </Harness>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: /actions/i }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "Publier" }));
+  const dialog = await screen.findByRole("dialog");
+  const blocked = await within(dialog).findByRole("list", { name: /propriétaire/i });
+  expect(within(blocked).getByText("Carte du voisin")).toBeInTheDocument();
+  expect(await within(blocked).findByText("m-3")).toBeInTheDocument();
+  expect(within(dialog).getByText("Ma carte")).toBeInTheDocument();
+  await userEvent.click(
+    within(dialog).getByRole("button", { name: "Publier aussi les dépendances" }),
+  );
+  const alert = await within(dialog).findByRole("alert");
+  expect(alert).toHaveTextContent("coll-2");
+  expect(alert).toHaveTextContent(/n'a pas été publié/);
+  expect(patched).toEqual(["m-1"]);
+});
+
+// Re-revue Minor 1 : une carte publique (non publiée) est déjà lisible en anonyme.
+test("une carte publique non publiée n'est ni proposée ni bloquée", async () => {
+  server.use(
+    http.get("https://core.test/v1/configs/by-item/7", () =>
+      HttpResponse.json({
+        version: 1,
+        config: {
+          kind: "app",
+          dataSources: [],
+          layout: {
+            type: "grid",
+            items: [
+              { id: "w", widget: "map", x: 0, y: 0, w: 4, h: 4, props: { mapItemId: "m-1" } },
+            ],
+          },
+        },
+      }),
+    ),
+    http.get("https://core.test/v1/configs/by-item/m-1", () =>
+      HttpResponse.json({
+        version: 1,
+        config: {
+          kind: "map",
+          map: { basemap: { style: "s" }, view: { center: [0, 0], zoom: 2 }, layers: [] },
+        },
+      }),
+    ),
+    http.get("https://core.test/v1/items/m-1", () =>
+      HttpResponse.json({ ...item, pk: "m-1", resourceType: "map", title: "Carte ouverte" }),
+    ),
+    http.get("https://core.test/v1/items/m-1/sharing", () =>
+      HttpResponse.json({ public: true, groups: [] }),
+    ),
+  );
+  render(
+    <Harness>
+      <ItemActions item={item} />
+    </Harness>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: /actions/i }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "Publier" }));
+  const dialog = await screen.findByRole("dialog");
+  // Bouton désactivé tant que les vérifications chargent : attendre la fin.
+  await waitFor(() =>
+    expect(within(dialog).getByRole("button", { name: "Publier" })).toBeEnabled(),
+  );
+  expect(within(dialog).queryByText("Carte ouverte")).toBeNull();
+});
 
 // Revue finale SP-17b (I3) : la création d'un ReportSchedule est refusée en
 // 403 par le cœur quand la capacité export est coupée — l'entrée du menu suit
