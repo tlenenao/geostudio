@@ -5,7 +5,7 @@ Une prop scalaire accepte aussi une liaison `{"$expr": "<CEL>"}` évaluée côt�
 (shell/src/builder/exprBindings.ts). v0.5 : clé inconnue tolérée (extra="allow") ; le gel
 strict arrive avec le contrat 1.0 (v0.6). Validé à l'écriture par document_validation ;
 publié dans /schemas/app-config (x-widgetProps) et dans l'OpenAPI (types TS du shell).
-`map` est absent : D13 (le widget carte référence un item map), couloir v0.5-F.
+`map` : `mapItemId` sans liaison `$expr` (D13).
 """
 
 from typing import Any, Literal
@@ -194,6 +194,25 @@ class SwipeWidgetProps(WidgetProps):
     zoom: BNum | None = None
 
 
+class MapWidgetProps(WidgetProps):
+    """D13 : le widget carte référence un item `map`. `mapItemId` n'accepte PAS de liaison
+    `$expr` : une référence calculée échapperait à `map_item_ids` (validate_map_references,
+    garde de suppression 409, portée des liens invités). Les réglages inline (configs importées
+    ou écrites par un agent avant 0251) restent tolérés et typés."""
+
+    dataSourceId: BStr = ""
+    mapItemId: str | None = None
+    basemapStyle: BStr | None = None
+    terrain: dict[str, Any] | None = None
+    center: list[float] | None = None
+    zoom: BNum | None = None
+    cameraPitch: BNum | None = None
+    cameraBearing: BNum | None = None
+    layers: Objs = Field(default_factory=list)
+    popup: dict[str, Any] | None = None
+    symbology: dict[str, Any] | None = None
+
+
 class EmptyWidgetProps(WidgetProps):
     """addressSearch, analysis, directions : aucune prop configurable."""
 
@@ -216,6 +235,7 @@ WIDGET_PROPS: dict[str, type[WidgetProps]] = {
     "image": ImageWidgetProps,
     "indicator": IndicatorWidgetProps,
     "list": ListWidgetProps,
+    "map": MapWidgetProps,
     "modal": ModalWidgetProps,
     "nav": NavWidgetProps,
     "pivot": PivotWidgetProps,
@@ -243,7 +263,7 @@ WidgetPropsCatalog = type(
 
 def widget_props_errors(node: dict) -> list[str]:
     model = WIDGET_PROPS.get(str(node.get("widget")))
-    if model is None:  # type d'extension ou `map` : validé ailleurs
+    if model is None:  # type d'extension : validé ailleurs
         return []
     try:
         model.model_validate(node.get("props") or {})

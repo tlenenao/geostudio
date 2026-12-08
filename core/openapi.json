@@ -6979,6 +6979,160 @@
         "title": "MapView",
         "type": "object"
       },
+      "MapWidgetProps": {
+        "additionalProperties": true,
+        "description": "D13 : le widget carte r\u00e9f\u00e9rence un item `map`. `mapItemId` n'accepte PAS de liaison\n`$expr` : une r\u00e9f\u00e9rence calcul\u00e9e \u00e9chapperait \u00e0 `map_item_ids` (validate_map_references,\ngarde de suppression 409, port\u00e9e des liens invit\u00e9s). Les r\u00e9glages inline (configs import\u00e9es\nou \u00e9crites par un agent avant 0251) restent tol\u00e9r\u00e9s et typ\u00e9s.",
+        "properties": {
+          "basemapStyle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Basemapstyle"
+          },
+          "cameraBearing": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Camerabearing"
+          },
+          "cameraPitch": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Camerapitch"
+          },
+          "center": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Center"
+          },
+          "dataSourceId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              }
+            ],
+            "default": "",
+            "title": "Datasourceid"
+          },
+          "layers": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Layers",
+            "type": "array"
+          },
+          "mapItemId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Mapitemid"
+          },
+          "popup": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Popup"
+          },
+          "symbology": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Symbology"
+          },
+          "terrain": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Terrain"
+          },
+          "zoom": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/ExprBinding"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Zoom"
+          }
+        },
+        "title": "MapWidgetProps",
+        "type": "object"
+      },
       "MatrixRequest": {
         "properties": {
           "costing": {
@@ -11383,6 +11537,17 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/ListWidgetProps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "map": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MapWidgetProps"
               },
               {
                 "type": "null"

@@ -5719,6 +5719,77 @@ export interface components {
             /** Zoom */
             zoom: number;
         };
+        /**
+         * MapWidgetProps
+         * @description D13 : le widget carte référence un item `map`. `mapItemId` n'accepte PAS de liaison
+         *     `$expr` : une référence calculée échapperait à `map_item_ids` (validate_map_references,
+         *     garde de suppression 409, portée des liens invités). Les réglages inline (configs importées
+         *     ou écrites par un agent avant 0251) restent tolérés et typés.
+         */
+        MapWidgetProps: {
+            /**
+             * Basemapstyle
+             * @default null
+             */
+            basemapStyle: string | components["schemas"]["ExprBinding"] | null;
+            /**
+             * Camerabearing
+             * @default null
+             */
+            cameraBearing: number | components["schemas"]["ExprBinding"] | null;
+            /**
+             * Camerapitch
+             * @default null
+             */
+            cameraPitch: number | components["schemas"]["ExprBinding"] | null;
+            /**
+             * Center
+             * @default null
+             */
+            center: number[] | null;
+            /**
+             * Datasourceid
+             * @default
+             */
+            dataSourceId: string | components["schemas"]["ExprBinding"];
+            /** Layers */
+            layers?: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Mapitemid
+             * @default null
+             */
+            mapItemId: string | null;
+            /**
+             * Popup
+             * @default null
+             */
+            popup: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Symbology
+             * @default null
+             */
+            symbology: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Terrain
+             * @default null
+             */
+            terrain: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Zoom
+             * @default null
+             */
+            zoom: number | components["schemas"]["ExprBinding"] | null;
+        } & {
+            [key: string]: unknown;
+        };
         /** MatrixRequest */
         MatrixRequest: {
             /**
@@ -7393,6 +7464,8 @@ export interface components {
             indicator: components["schemas"]["IndicatorWidgetProps"] | null;
             /** @default null */
             list: components["schemas"]["ListWidgetProps"] | null;
+            /** @default null */
+            map: components["schemas"]["MapWidgetProps"] | null;
             /** @default null */
             modal: components["schemas"]["ModalWidgetProps"] | null;
             /** @default null */

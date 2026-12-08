@@ -8,7 +8,7 @@ import { beforeEach, expect, test } from "vitest";
 import { _resetRegistry, listWidgets } from "../registry";
 import { registerBuiltinWidgets } from "./index";
 
-const UNSCHEMATIZED = new Set(["map"]); // D13, couloir v0.5-F
+const UNSCHEMATIZED = new Set<string>();
 type Schema = { properties?: Record<string, unknown>; $ref?: string; anyOf?: Schema[] };
 const openapi = JSON.parse(readFileSync(resolve(process.cwd(), "../core/openapi.json"), "utf8"));
 const comps: Record<string, Schema> = openapi.components.schemas;
