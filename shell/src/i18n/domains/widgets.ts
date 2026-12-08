@@ -772,6 +772,7 @@ export const widgets = {
   "widgetHost.refreshing": "Mise à jour…",
   "widgetHost.lakeStale": "Agrégats à jour au {date} (réplication en retard).",
   "widgetHost.unknownWidget": "Widget inconnu : {widget}",
+  "extensionSandbox.unavailable": "Extension indisponible",
   "chartCompare.offsetLabel": "{unit} {n}",
   "chartCompare.unitHour": "Heure",
   "chartCompare.unitDay": "Jour",

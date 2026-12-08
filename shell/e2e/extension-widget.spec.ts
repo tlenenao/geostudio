@@ -6,6 +6,8 @@ const GAUGE_MANIFEST = {
   tag: "gauge-extension-widget",
   label: "Jauge (extension)",
   moduleUrl: "/fixtures/gauge-extension-widget.js",
+  // mode in-DOM (origine de confiance) : contrat v1 testé dans le DOM du shell
+  isolation: "trusted",
   props: [{ name: "initial", type: "number", label: "Valeur initiale", default: 0 }],
   events: ["changed"],
   actions: ["reset"],
