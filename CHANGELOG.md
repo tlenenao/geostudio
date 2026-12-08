@@ -20,6 +20,9 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
   Known limit: bulk writes (append import, `writer.collection`) emit no `feature.changed`.
 - **MCP tools `create_feature` / `update_feature`** (GEO-15, scope `mcp:write`): same checks as
   `POST`/`PUT /collections/{id}/items`; `update_feature` requires `expectedEtag` (`*` = explicit overwrite).
+- **`@geostudio/sdk` package** (GEO-21): TypeScript types of the extension widget DOM contract v1, built and
+  checked in CI (`npm pack --dry-run`), marked `private` and **not published to npm** (publication is a
+  pending owner decision).
 - **Sample datasets and templates with data** (UX, migration 0250): `GET /v1/samples`,
   `POST /v1/samples/{id}/load` (three fictitious datasets, loaded once per user) and five featured
   templates with data (`POST /v1/templates/{id}/instances`).
