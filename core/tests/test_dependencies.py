@@ -13,7 +13,7 @@ from app.configs.models import Config, ConfigRevision
 from app.db import init_db, make_engine, make_session_factory
 from app.items.models import Item
 from app.lineage import dependencies
-from app.roles.repository import ensure_built_in_roles
+from app.roles.repository import create_role, ensure_built_in_roles
 from app.sharing import repository as sharing_repo
 from app.sharing.models import CollectionShare, ItemShare
 from app.tenants.repository import get_or_create_default_tenant
@@ -316,6 +316,8 @@ def test_report_uses_a_constant_number_of_queries(world):
         )
         for i in range(1700):
             item(s, world, "map", f"Autre {i}", map_config("big"))
+        share_item(s, world, root)
+        s.get(Item, root).is_published = True
         s.commit()
         user = s.get(User, world["alice"])
         statements: list[str] = []
@@ -328,7 +330,166 @@ def test_report_uses_a_constant_number_of_queries(world):
         event.remove(s.get_bind(), "before_cursor_execute", _count)
     assert len([i for i in rep["issues"] if i["code"] == "unavailable_reference"]) == 300
     # Une durée mesure la machine (piège n°7) : on compte les requêtes.
-    assert len(statements) < 25, f"analyse sur 2 000 items : {len(statements)} requêtes"
+    assert len(statements) < 30, f"analyse sur 2 000 items : {len(statements)} requêtes"
+
+
+def access(rep):
+    return [
+        (i["dependency"]["id"], i["audience"]["type"], i["fix"]["allowed"], i["fix"]["reason"])
+        for i in rep["issues"]
+        if i["code"] == "missing_access"
+    ]
+
+
+def test_group_missing_access_on_map_and_collection_transitively(world):
+    with world["Session"]() as s:
+        collection(s, world, "parcelles")
+        m = item(s, world, "map", "Carte", map_config("parcelles"))
+        a = item(s, world, "app", "App", app_config(m))
+        share_item(s, world, a)
+        s.commit()
+    rep = report(world, "alice", a)
+    assert rep["sharingChecked"] is True
+    assert access(rep) == [(m, "group", True, None), ("parcelles", "group", True, None)]
+    issue = rep["issues"][0]
+    assert issue["audience"] == {"type": "group", "id": world["group"], "name": "terrain"}
+    assert issue["fix"]["id"] == f"grant:item:{m}:group:{world['group']}"
+    assert issue["consumer"]["id"] == a and issue["ownerName"] == "alice"
+
+
+def test_share_or_public_dependency_satisfies_the_group(world):
+    with world["Session"]() as s:
+        collection(s, world, "parcelles", public=True)
+        m = item(s, world, "map", "Carte", map_config("parcelles"))
+        share_item(s, world, m)
+        a = item(s, world, "app", "App", app_config(m))
+        share_item(s, world, a, role="editor")
+        s.commit()
+    assert access(report(world, "alice", a)) == []
+
+
+def test_tenant_and_anonymous_audiences(world):
+    with world["Session"]() as s:
+        collection(s, world, "parcelles")
+        m = item(s, world, "map", "Carte", map_config("parcelles"), public=True)
+        a = item(s, world, "app", "App", app_config(m), public=True, published=True)
+        s.commit()
+    rep = report(world, "alice", a)
+    assert access(rep) == [
+        (m, "anonymous", True, None),  # publique pour le tenant, pas publiée
+        ("parcelles", "tenant", True, None),
+        ("parcelles", "anonymous", True, None),
+    ]
+    broader = {i["fix"]["id"]: i["fix"]["broader"] for i in rep["issues"]}
+    assert broader["grant:collection:parcelles:tenant"] is True  # publique = anonyme aussi
+    assert broader[f"grant:item:{m}:anonymous"] is False
+
+
+def test_fix_not_allowed_without_share_right_on_the_dependency(world):
+    with world["Session"]() as s:
+        m = item(s, world, "map", "Carte de Carol", map_config(), owner="carol")
+        s.add(
+            ItemShare(item_id=m, group_id=world["group"], tenant_id=world["tenant"], role="viewer")
+        )
+        # alice lit la carte via un 2e groupe, sans pouvoir la partager
+        g2 = sharing_repo.create_group(
+            s, tenant_id=world["tenant"], name="lecteurs", created_by=world["carol"]
+        )
+        sharing_repo.add_member(
+            s,
+            tenant_id=world["tenant"],
+            group_id=g2.id,
+            user_id=world["alice"],
+            caller_id=world["carol"],
+        )
+        s.add(ItemShare(item_id=m, group_id=g2.id, tenant_id=world["tenant"], role="viewer"))
+        a = item(s, world, "app", "App", app_config(m), public=True)
+        s.commit()
+    rep = report(world, "alice", a)
+    assert access(rep) == [(m, "tenant", False, "share_required")]
+    assert rep["issues"][0]["ownerName"] == "carol"
+
+
+def custom_role(w, who, *privileges):
+    """Rôle sur mesure : isole un privilège (le Lecteur n'a ni apps.manage ni maps.manage, ce qui
+    masquerait le privilège testé derrière le contrôle de kind)."""
+    with w["Session"]() as s:
+        role = create_role(
+            s, tenant_id=w["tenant"], name=f"r-{uuid.uuid4().hex[:6]}", privileges=list(privileges)
+        )
+        set_user_role(
+            s, tenant_id=w["tenant"], user_id=w[who], role_id=role.id, role_slug=role.slug
+        )
+        s.commit()
+
+
+def test_publish_fix_requires_items_publish(world):
+    with world["Session"]() as s:
+        m = item(s, world, "map", "Carte", map_config(), owner="bob")
+        a = item(s, world, "app", "App de Bob", app_config(m), owner="bob", published=True)
+        s.commit()
+    # bob possède les deux et détient les privilèges de kind, mais pas items.publish
+    custom_role(world, "bob", "maps.manage", "apps.manage")
+    assert access(report(world, "bob", a)) == [(m, "anonymous", False, "publish_rights_required")]
+
+
+def test_grant_requires_the_kind_privilege_of_the_dependency(world):
+    """Comme set_sharing_service (require_kind_privilege) : partager une carte exige maps.manage,
+    sinon le correctif serait `allowed` puis finirait `rejected` (403 avalé)."""
+    with world["Session"]() as s:
+        m = item(s, world, "map", "Carte", map_config(), owner="bob")
+        a = item(s, world, "app", "App de Bob", app_config(m), owner="bob")
+        share_item(s, world, a)
+        s.commit()
+    custom_role(world, "bob", "apps.manage", "items.publish")
+    assert access(report(world, "bob", a)) == [(m, "group", False, "share_required")]
+
+
+def test_audiences_hidden_without_the_kind_privilege_on_root(world):
+    """GET /sharing exige le privilège de kind de la racine : sans lui, pas d'audiences."""
+    with world["Session"]() as s:
+        m = item(s, world, "map", "Carte", map_config(), owner="bob")
+        a = item(s, world, "app", "App de Bob", app_config(m), owner="bob")
+        share_item(s, world, a)
+        s.commit()
+    rep = report(world, "bob", a)  # bob Lecteur : propriétaire mais sans apps.manage
+    assert rep["sharingChecked"] is False and access(rep) == []
+    assert "terrain" not in json.dumps(rep)
+
+
+def test_audiences_hidden_without_share_right_on_root(world):
+    with world["Session"]() as s:
+        m = item(s, world, "map", "Carte", map_config())
+        a = item(s, world, "app", "App", app_config(m))
+        share_item(s, world, a)  # bob lit l'app (viewer) sans pouvoir la partager
+        share_item(s, world, m)
+        # Nom distinctif : jamais un mot qui est aussi une clé du schéma (« direction » l'est,
+        # sur chaque nœud du lignage).
+        g_secret = sharing_repo.create_group(
+            s, tenant_id=world["tenant"], name="Comité secret Zéphyr", created_by=world["alice"]
+        )
+        s.add(ItemShare(item_id=a, group_id=g_secret.id, tenant_id=world["tenant"], role="viewer"))
+        s.commit()
+    rep = report(world, "bob", a)
+    assert rep["sharingChecked"] is False and access(rep) == []
+    dumped = json.dumps(rep, ensure_ascii=False)
+    assert "Comité secret Zéphyr" not in dumped and g_secret.id not in dumped
+
+
+def test_pipeline_alert_report_edges_never_raise_access_issues(world):
+    with world["Session"]() as s:
+        collection(s, world, "parcelles")
+        ds = item(
+            s,
+            world,
+            "dataset",
+            "Jeu",
+            {"kind": "dataset", "dataset": {"source": "collection", "collectionId": "parcelles"}},
+        )
+        al = item(s, world, "alert", "Alerte", {"kind": "alert", "alert": {"datasetItemId": ds}})
+        share_item(s, world, al)
+        s.commit()
+    assert access(report(world, "alice", al)) == []
 
 
 def test_never_descends_downstream_through_an_unreadable_dependent(world):
