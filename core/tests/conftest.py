@@ -53,12 +53,10 @@ os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://no-core-db@127.0.0.1
 # quand tout nouveau compte était Créateur (fixtures qui créent des items avec un compte
 # neuf) : elle garde ce comportement explicitement ; test_default_role.py couvre le défaut.
 os.environ.setdefault("CORE_DEFAULT_ROLE", "creator")
-# Lot 9 : la suite exerce les op expérimentales ; les tests du flag éteint le
-# monkeypatchent explicitement (tests/test_pipeline_experimental_ops.py).
-os.environ.setdefault("CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED", "true")
-# L8 : preuve de travail de la soumission publique éteinte par défaut dans la suite (le flag est
-# réservé aux tests) ; tests/test_pow.py et test_collect_kit.py la rallument explicitement.
-os.environ.setdefault("CORE_PUBLIC_SUBMIT_POW_DISABLED", "1")
+# QDC-08 : op expérimentales et preuve de travail suivent les défauts LIVRÉS (éteintes / exigée) ;
+# un test qui a besoin du contraire le demande par fixture (`experimental_ops`, `pow_disabled`),
+# cf. tests/test_shipped_defaults.py. `CORE_ENV=development` reste global (seule voie du mode
+# mock, SP-26) et `If-Match: *` reste injecté (REV-383, marqueur `strict_if_match`).
 # AUD-029 : la suite exerce le corps du run en processus (monkeypatch) ; l'isolation réelle
 # est testée explicitement (tests/test_pipeline_isolation.py, test_pipeline_jobs_isolation.py).
 os.environ.setdefault("CORE_ETL_RUN_ISOLATION", "inline")
@@ -90,6 +88,20 @@ def _fresh_settings():
     reset_settings()
     yield
     reset_settings()
+
+
+@pytest.fixture
+def pow_disabled(monkeypatch):
+    """QDC-08 : la preuve de travail est exigée par défaut (comme en production) ; un test
+    qui n'exerce pas la PoW la coupe EXPLICITEMENT."""
+    monkeypatch.setenv("CORE_PUBLIC_SUBMIT_POW_DISABLED", "1")
+
+
+@pytest.fixture
+def experimental_ops(monkeypatch):
+    """QDC-08 : les op expérimentales sont éteintes par défaut (comme en production) ; un test
+    qui les exerce les allume EXPLICITEMENT."""
+    monkeypatch.setenv("CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED", "true")
 
 
 _WRITE_GUARDED = re.compile(r"^(/v1)?/(configs/(?!.*/rollback)[^/]+(/[^/]+)?|items/[^/]+)$")

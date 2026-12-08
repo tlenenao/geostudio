@@ -21,7 +21,7 @@ from app.public_submit.models import Submission, SubmissionToken
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
-pytestmark = pytest.mark.postgis
+pytestmark = [pytest.mark.postgis, pytest.mark.usefixtures("pow_disabled")]  # QDC-08
 
 MARK = "ZZ-PENDING-MARK"
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
