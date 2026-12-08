@@ -41,6 +41,13 @@ def build_bundle_zip(
             for name in os.listdir(assets_dir):
                 with open(os.path.join(assets_dir, name), "rb") as f:
                     zf.writestr(f"assets/{name}", f.read())
+        # Frame et pont de la sandbox des extensions (D6) : sans eux, un widget d'extension
+        # isolé ne se monte pas dans le zip exporté (publicDir de Vite → dist-export/sandbox).
+        sandbox_dir = os.path.join(runtime_dir, "sandbox")
+        if os.path.isdir(sandbox_dir):
+            for name in os.listdir(sandbox_dir):
+                with open(os.path.join(sandbox_dir, name), "rb") as f:
+                    zf.writestr(f"sandbox/{name}", f.read())
         zf.writestr("geostudio-app-config.json", config.model_dump_json(by_alias=True))
         if connection is not None:
             zf.writestr("geostudio-connection.json", json.dumps(connection))
