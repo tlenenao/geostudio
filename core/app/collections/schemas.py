@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import re
+import unicodedata
 from datetime import date
 from typing import Any, Literal
 from urllib.parse import urlsplit
@@ -289,8 +290,15 @@ class EmptyCollectionColumn(BaseModel):
         # (id serial PRIMARY KEY, tenant_id text NOT NULL, geom geometry(...))
         # — une collision produirait un DBAPIError Postgres non catché (500)
         # plutôt qu'un 422 propre.
-        if v in {"id", "tenant_id", "geom"}:
+        # Casse ignorée : DuckDB (lac, SQL Lab) l'ignore, « ID » y collisionnerait avec id.
+        if v.lower() in {"id", "tenant_id", "geom"}:
             raise ValueError(f"column name '{v}' is reserved")
+        # NUL/contrôles : refusés par Postgres ou illisibles ; 63 octets = NAMEDATALEN - 1
+        # (au-delà Postgres tronque, et deux noms tronqués peuvent collisionner).
+        if any(unicodedata.category(c) in ("Cc", "Cs") for c in v):
+            raise ValueError("column name must not contain control characters")
+        if len(v.encode("utf-8", "surrogatepass")) > 63:
+            raise ValueError("column name must not exceed 63 bytes")
         return v
 
 
@@ -308,4 +316,19 @@ class EmptyCollectionCreate(BaseModel):
         ]
         | None
     ) = None
-    srid: int | None = None
+    # Plage des SRID PostGIS (1..SRID_USER_MAXIMUM) : au-delà d'un int32 le DDL cassait en 500.
+    srid: int | None = Field(None, ge=1, le=998999)
+
+    @field_validator("title")
+    @classmethod
+    def _reject_nul_in_title(cls, v: str) -> str:
+        if "\x00" in v:
+            raise ValueError("title must not contain NUL characters")
+        return v
+
+    @model_validator(mode="after")
+    def _reject_duplicate_columns(self) -> "EmptyCollectionCreate":
+        names = [c.name.lower() for c in self.columns]
+        if len(names) != len(set(names)):
+            raise ValueError("column names must be unique (case-insensitive)")
+        return self
