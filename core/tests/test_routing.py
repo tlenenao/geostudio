@@ -268,6 +268,13 @@ def test_egress_refuses_metadata_even_when_configured(monkeypatch):
         rc.assert_egress_allowed("http://169.254.169.254/route")
 
 
+@pytest.mark.parametrize(("host", "ip"), [("127.0.0.1", "127.0.0.1"), ("[::1]", "::1")])
+def test_egress_allows_a_configured_loopback_in_ipv4_and_ipv6(monkeypatch, host, ip):
+    # `localhost` se résout aussi en ::1, que ipaddress classe `is_reserved` (::/8).
+    monkeypatch.setenv("CORE_ROUTING_URL", f"http://{host}:8002")
+    assert str(rc.assert_egress_allowed(f"http://{host}:8002/route")) == ip
+
+
 @pytest.mark.parametrize("host", ["[64:ff9b::a9fe:a9fe]", "[::a9fe:a9fe]"])
 def test_egress_refuses_metadata_behind_nat64_or_compat(monkeypatch, host):
     # AUD-124 : l'IPv4 embarquée est déballée avant le contrôle link-local.

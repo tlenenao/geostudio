@@ -77,7 +77,13 @@ def assert_egress_allowed(url: str) -> ValidatedIp:
         raise _EgressBlocked(f"hôte non résoluble : {host!r}")
     for ip in addresses:
         ip = embedded_ipv4(ip) or ip  # mappée ET NAT64/6to4/::/96 (AUD-124)
-        if ip.is_link_local or ip.is_multicast or ip.is_unspecified or ip.is_reserved:
+        # ::1 tombe dans ::/8 (`is_reserved`) : loopback admis comme en IPv4 (cf. docstring).
+        if (
+            ip.is_link_local
+            or ip.is_multicast
+            or ip.is_unspecified
+            or (ip.is_reserved and not ip.is_loopback)
+        ):
             raise _EgressBlocked(f"adresse interdite : {ip}")
     return ValidatedIp(str(addresses[0]), [str(a) for a in addresses])
 
