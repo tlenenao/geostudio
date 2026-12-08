@@ -5264,6 +5264,52 @@ test("DATA-13 : le filtre du dataset survit au rechargement et s'applique à l'a
   expect(exported!.searchParams.get("statut")).toBe("ouvert");
 });
 
+test("exportDataSource résout une mesure {metric} du dataset pour un export statistics (REV-119)", async () => {
+  server.use(
+    http.get("https://core.test/v1/configs/by-item/ds-me", () =>
+      HttpResponse.json({
+        id: "cfg-me",
+        itemId: "ds-me",
+        kind: "dataset",
+        config: {
+          version: 1,
+          kind: "dataset",
+          dataset: {
+            source: "collection",
+            collectionId: "villes",
+            columns: {},
+            metrics: { rec: { field: "montant", agg: "sum" } },
+          },
+        },
+      }),
+    ),
+  );
+  let posted: Record<string, unknown> | undefined;
+  server.use(
+    http.post("https://core.test/v1/collections/villes/export", async ({ request }) => {
+      posted = (await request.json()) as Record<string, unknown>;
+      return new HttpResponse("a\n", {
+        headers: {
+          "Content-Type": "text/csv",
+          "Content-Disposition": 'attachment; filename="v.csv"',
+        },
+      });
+    }),
+  );
+  await makeClient("tok").exportDataSource(
+    {
+      id: "s",
+      type: "statistics",
+      service: "core",
+      layer: "",
+      datasetId: "ds-me",
+      query: { measures: [{ metric: "rec" }] },
+    },
+    "csv",
+  );
+  expect(posted!.measures).toEqual([{ field: "montant", agg: "sum", label: "rec" }]);
+});
+
 // Re-revue T10-12 m4 : les jumelles qui reconstruisent ou relaient l'ApiError gardent `code`/quota.
 test.each([
   ["uploadMapIcon", "https://core.test/v1/map-icons"],
