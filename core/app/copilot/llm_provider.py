@@ -38,6 +38,23 @@ class LLMTurn:
     model: str = ""
 
 
+def parse_chat_message(message: dict[str, Any]) -> tuple[str, list[ToolCall]]:
+    """Tolère les variantes « compatibles » : `arguments` déjà objet (Ollama), `id` absent
+    (Mistral), `content` en liste de segments ou null. Hors périmètre : autres variantes."""
+    content = message.get("content")
+    if isinstance(content, list):
+        text = "".join(p.get("text", "") for p in content if isinstance(p, dict))
+    else:
+        text = content or ""
+    calls: list[ToolCall] = []
+    for i, tc in enumerate(message.get("tool_calls") or []):
+        fn = tc.get("function") or {}
+        raw = fn.get("arguments")
+        args = raw if isinstance(raw, dict) else json.loads(raw or "{}")
+        calls.append(ToolCall(id=tc.get("id") or f"call_{i}", name=fn["name"], arguments=args))
+    return text, calls
+
+
 class LLMProvider(Protocol):
     # Asynchrone par contrat : un `chat` bloquant gèlerait la boucle
     # d'événements de tout le process (la stack tourne sans `--workers`) et
@@ -120,18 +137,11 @@ class OpenAICompatibleLLMProvider:
             ) as client:
                 response = await client.post(self._api_url, headers=headers, json=payload)
         response.raise_for_status()
-        choice = response.json()["choices"][0]["message"]
-        tool_calls = [
-            ToolCall(
-                id=tc["id"],
-                name=tc["function"]["name"],
-                arguments=json.loads(tc["function"]["arguments"] or "{}"),
-            )
-            for tc in choice.get("tool_calls") or []
-        ]
-        usage = response.json().get("usage") or {}
+        body = response.json()
+        text, tool_calls = parse_chat_message(body["choices"][0]["message"])
+        usage = body.get("usage") or {}
         return LLMTurn(
-            text=choice.get("content") or "",
+            text=text,
             tool_calls=tool_calls,
             prompt_tokens=int(usage.get("prompt_tokens") or 0),
             completion_tokens=int(usage.get("completion_tokens") or 0),

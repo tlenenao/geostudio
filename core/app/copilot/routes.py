@@ -404,7 +404,8 @@ async def _run_turn(
         messages.append(
             {
                 "role": "assistant",
-                "content": turn.text,
+                # `content: ""` à côté de tool_calls est refusé par certains serveurs compatibles.
+                "content": turn.text or None,
                 "tool_calls": [
                     # arguments doit être une **chaîne** JSON : le schéma de
                     # message OpenAI rejette un objet à la réinjection du tour
