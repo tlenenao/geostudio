@@ -237,13 +237,13 @@ shell:
 
 observability:                      # profil compose « observability » (otel-lgtm ; dashboards non provisionnés par le chart)
   enabled: false
-  image: grafana/otel-lgtm:0.42.0
+  image: grafana/otel-lgtm:0.42.0@sha256:4985d774edb38c05314eb517b929af7464340d8e025e4aff789d395ca74281f1
   existingClaim: ""                 # PVC monté sur /data (métriques, logs, traces, base Grafana) ; vide = emptyDir, perdu au redémarrage
   resources: {requests: {cpu: 250m, memory: 1Gi}, limits: {memory: 3Gi}}
 
 valhalla:                           # profil compose « routing » (ARC-34, ADR 0025) ; données OSM fournies par l'opérateur
   enabled: false
-  image: ghcr.io/gis-ops/docker-valhalla/valhalla:3.5.1
+  image: ghcr.io/gis-ops/docker-valhalla/valhalla:3.5.1@sha256:d154396aa2499f463f3d5419ef3f107063247a4ffbed80dbcdf952aa53172d97
   tileUrls: ""                      # URL(s) de .pbf séparées par des espaces ; sinon un extrait déposé dans le volume
   existingClaim: ""                 # PVC contenant /custom_files (extrait .pbf + tuiles) ; vide = emptyDir (tuiles reconstruites)
   serverThreads: 2

@@ -66,6 +66,9 @@ update `.env`, and delete every archive encrypted for the old key: anyone can de
 
 Accepted and documented trade-offs, not vulnerabilities to report:
 
+- **The `postgis` container starts as root (REV-393).** The official upstream entrypoint `chown`s the data
+  volume then drops to `postgres` through `gosu`; changing it without a replay on existing volumes is riskier
+  than the current state. `minio` and `titiler` run as non-root.
 - **Extensions run in a sandboxed iframe (ADR 0031).** Third-party widgets get an opaque origin, no
   access to the shell DOM, storage, cookies or token, and a CSP limiting network access to their declared
   `connectHosts`. In-DOM execution (`isolation: "trusted"`) is only granted to origins listed by the

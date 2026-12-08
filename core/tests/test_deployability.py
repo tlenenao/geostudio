@@ -1307,6 +1307,33 @@ def test_prod_compose_has_no_latest_fallback():
     assert text.count(GEOSTUDIO_VERSION_REQUIRED) >= 14
 
 
+def _is_third_party(image: str) -> bool:
+    """Hors `ghcr.io/tlenenao/` (nos images, pinnées par le tag de release) et hors `:local`."""
+    return not image.startswith("ghcr.io/tlenenao/") and not image.endswith(":local")
+
+
+def test_helm_third_party_images_are_pinned_by_digest():
+    """REV-392 : les images tierces du chart (otel-lgtm, valhalla) portent aussi un digest."""
+    values = yaml.safe_load((REPO / "deploy/helm/geostudio/values.yaml").read_text())
+    third = []
+
+    def walk(node):
+        if isinstance(node, dict):
+            img = node.get("image")
+            if isinstance(img, str) and _is_third_party(img):
+                third.append(img)
+            for v in node.values():
+                walk(v)
+
+    walk(values)
+    assert len(third) >= 2
+    assert [i for i in third if not re.search(r"@sha256:[0-9a-f]{64}$", i)] == []
+
+
+def test_dependabot_no_longer_watches_frozen_desktop():
+    assert "/desktop-etl" not in (REPO / ".github/dependabot.yml").read_text()
+
+
 def test_images_are_pinned():
     """Une image sans tag, en `latest`, en tag mouvant (`stable`/`edge`/…),
     ou pinnée au majeur/mineur, change sous les pieds de l'opérateur : deux
@@ -1318,12 +1345,14 @@ def test_images_are_pinned():
     que par ce fichier — une image tierce derrière une substitution reste un
     tag fourni par l'opérateur, invérifiable ici, et donc signalée."""
     unpinned = {}
-    for path in (BASE, PROD, *INGRESS.values()):
+    for path in (BASE, PROD, PITR_OVERLAY, *INGRESS.values()):
         for name, service in services(path).items():
             image = service.get("image")
             if not image:
                 continue
             reason = unpinned_reason(image)
+            if reason is None and _is_third_party(image) and "@sha256:" not in image:
+                reason = f"{image} (image tierce sans digest, OPS-18)"
             if reason:
                 unpinned[f"{path.name}:{name}"] = reason
     assert not unpinned, (
@@ -3448,7 +3477,7 @@ def test_pitr_overlay_keeps_every_base_postgres_flag_and_archives_wal():
     assert "-c archive_mode=on" in cmd and "/wal-archive/%f" in cmd
     assert "pg-wal-archive:/wal-archive" in pitr["postgis"]["volumes"]
     init = pitr["pg-wal-archive-init"]
-    assert init["image"] == "busybox:1.38.0"
+    assert init["image"].startswith("busybox:1.38.0@sha256:")
     assert (
         pitr["postgis"]["depends_on"]["pg-wal-archive-init"]["condition"]
         == "service_completed_successfully"
