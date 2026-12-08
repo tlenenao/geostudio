@@ -76,6 +76,25 @@ def test_oracle_round_trip(rs_session, rs_tenant, rs_user, duck, loopback_egress
     assert [(int(a), b) for a, b in rows] == [(1, "Nord"), (2, "Sud")]
 
 
+def test_oracle_reads_a_table_created_just_before(loopback_egress):
+    """ORA-01466 : une transaction READ ONLY (AUD-081) refuse, pendant ~1 s, une table dont le DDL
+    est plus récent que la granularité SCN↔temps d'Oracle (10/10 échecs mesurés sans réessai). Un
+    pipeline déclenché juste après la reconstruction d'une table source tombait dessus."""
+    url = real_url("oracle")
+    _seed(
+        url,
+        [
+            "BEGIN EXECUTE IMMEDIATE 'DROP TABLE gs_fresh'; EXCEPTION WHEN OTHERS THEN NULL; END;",
+            "CREATE TABLE gs_fresh (id NUMBER(5))",
+            "INSERT INTO gs_fresh VALUES (7)",
+        ],
+    )
+    rows = list(
+        connector_runtime._stream_sql(url, "SELECT id FROM gs_fresh", expected_backend="oracle")
+    )
+    assert [int(r["id"]) for r in rows] == [7]
+
+
 @pytest.mark.parametrize(
     ("family", "materialize", "params_cls", "kind"),
     [
