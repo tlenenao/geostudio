@@ -417,6 +417,15 @@ export function createDesktopItemClient(connection: {
     async deleteGeoLimit(..._args: unknown[]) {
       return unsupported();
     },
+    async listCollectionIndexes(..._args: unknown[]) {
+      return unsupported();
+    },
+    async createCollectionIndex(..._args: unknown[]) {
+      return unsupported();
+    },
+    async deleteCollectionIndex(..._args: unknown[]) {
+      return unsupported();
+    },
     async createMapItem(..._args: unknown[]) {
       return unsupported();
     },

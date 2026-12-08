@@ -495,6 +495,15 @@ export type GeoLimit = {
   geometry: Record<string, unknown>;
   updatedAt: string;
 };
+export type CollectionIndexKind = "btree" | "trgm";
+export type CollectionIndex = {
+  id: string;
+  field: string;
+  kind: CollectionIndexKind;
+  status: "pending" | "building" | "ready" | "failed" | "dropping";
+  error: string | null;
+  createdAt: string;
+};
 export type Sharing = {
   public: boolean;
   groups: { groupId: string; role: ShareRole; name?: string | null }[];
@@ -1052,6 +1061,12 @@ export interface ItemClient {
     geometry: Record<string, unknown>,
   ): Promise<GeoLimit>;
   deleteGeoLimit(collectionId: string, targetType: GeoLimitTarget, targetId: string): Promise<void>;
+  listCollectionIndexes(collectionId: string): Promise<CollectionIndex[]>;
+  createCollectionIndex(
+    collectionId: string,
+    input: { field: string; kind: CollectionIndexKind },
+  ): Promise<CollectionIndex>;
+  deleteCollectionIndex(collectionId: string, indexId: string): Promise<CollectionIndex>;
   createMapItem(input: { title: string; owner: string }): Promise<Item>;
   getMapConfig(pk: string): Promise<MapConfig>;
   saveMapConfig(pk: string, config: MapConfig): Promise<number | undefined>;

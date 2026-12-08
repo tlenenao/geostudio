@@ -12,6 +12,7 @@ import { Input } from "../ui/kit/Input";
 import { Select } from "../ui/kit/Select";
 import { Tabs } from "../ui/kit/Tabs";
 import { Textarea } from "../ui/kit/Textarea";
+import { CollectionIndexesSection } from "./CollectionIndexesSection";
 import { t } from "../i18n";
 import { LoadingState } from "../ui/kit/LoadingState";
 import "../i18n/domains/admin";
@@ -355,6 +356,16 @@ export function EditCollectionPanel({
                     ))}
                   </ul>
                 </div>
+              ),
+            },
+            {
+              value: "indexes",
+              label: t("collectionIndexes.tab"),
+              content: (
+                <CollectionIndexesSection
+                  collectionId={collection.id}
+                  fields={schemaQuery.data?.fields ?? []}
+                />
               ),
             },
           ]}
