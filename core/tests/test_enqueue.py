@@ -43,7 +43,15 @@ def test_enqueue_raises_503_unless_best_effort(monkeypatch):
     assert enq.enqueue(_Task(fail=9), best_effort=True, run_id="r") is False
 
 
-_DEFER_ATTRS = {"defer", "defer_async", "batch_defer", "batch_defer_async"}
+_DEFER_ATTRS = {
+    "defer",
+    "defer_async",
+    "batch_defer",
+    "batch_defer_async",
+    "defer_job",
+    "defer_job_async",
+    "batch_defer_jobs",
+}
 _GATE = {"app/jobs/enqueue.py", "app/jobs/defer.py"}
 
 

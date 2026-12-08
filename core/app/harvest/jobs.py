@@ -66,7 +66,8 @@ def run_harvest_sweep_task(timestamp: int) -> None:
     with request_scoped_session(session_factory) as session:
         due = harvest_repo.list_due_sources(session)
         for source in due:
-            # Échec : la source reste due, reprise au balayage suivant, sans bloquer les autres.
+            # Échec : file indisponible, on arrête ; cette source et les suivantes restent dues
+            # et reviennent au balayage suivant.
             if not enqueue(
                 run_harvest_task,
                 best_effort=True,

@@ -203,4 +203,4 @@ def sweep_geocode_jobs_task(timestamp: int) -> None:
         if not enqueue(
             run_geocode_job, best_effort=True, attempts=1, job_id=job_id, tenant_id=tenant_id
         ):
-            break  # file indisponible : les lignes restantes attendent le tick suivant
+            break  # file indisponible : les lignes restantes reviennent après STALE_MINUTES

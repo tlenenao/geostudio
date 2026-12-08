@@ -83,8 +83,10 @@ app = procrastinate.App(
         configure=_utc_async,
         # ponytail: pool async du worker laissé au `timeout` par défaut de psycopg_pool (30 s) :
         # il sert aussi la boucle de fetch de procrastinate, qu'un délai court ferait échouer
-        # sous charge. Les balayages n'y font qu'un essai et s'arrêtent au premier échec
-        # (≤ 30 s par tick) ; passer `timeout=` ici si cette attente devient gênante.
+        # sous charge. Les balayages s'arrêtent au premier échec : un essai (≤ 30 s par tick)
+        # en général, mais 3 essais sur reports/jobs.py et pipelines/jobs.py (balayage
+        # planifié), soit jusqu'à ~90 s par élément dû ; passer `timeout=` ici si cette
+        # attente devient gênante.
     ),
     import_paths=[
         "app.ingestion.tasks",

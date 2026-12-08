@@ -70,7 +70,7 @@ _ROLE_CHECK = "role IN ('viewer', 'editor', 'manager')"
 
 def share_active(model):
     """AUD-097 : filtre SQL « partage non expiré » (expires_at NULL = sans échéance). Colonne
-    DateTime naïve en UTC, comparée à un utcnow naïf (cf. sharing.repository._naive_utc_now).
+    DateTime naïve en UTC, comparée à `datetime.now(UTC)` rendu naïf ci-dessous.
     Seul point de définition : TOUT lecteur de item_shares/collection_shares l'applique."""
     return or_(
         model.expires_at.is_(None), model.expires_at > datetime.now(UTC).replace(tzinfo=None)

@@ -663,8 +663,9 @@ def sweep_alert_rules_task(timestamp: int) -> None:
             )
             # Commit avant de déférer — même raison que run_pipeline_sweep_task.
             session.commit()
-            # Une règle dont le defer échoue (évaluation `pending` reprise après
-            # _PENDING_RECLAIM_MINUTES) ne doit pas priver les suivantes de leur tour.
+            # Defer en échec : file indisponible, on arrête le balayage ; cette évaluation
+            # (`pending`) revient après _PENDING_RECLAIM_MINUTES, les règles restantes au
+            # tick suivant.
             if not enqueue(
                 evaluate_alert_task,
                 best_effort=True,
