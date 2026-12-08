@@ -145,3 +145,40 @@ def test_main_without_freeze_file_is_a_noop(tmp_path, monkeypatch):
         json.dumps({"rc": "v0.6.0", "since": "2027-02-01", "min_days": 14})
     )
     assert F["load_freeze"](tmp_path)["rc"] == "v0.6.0"
+
+
+def test_freeze_file_present_but_not_in_history_fails_closed(tmp_path, capsys):
+    _repo(tmp_path)
+    _commit(tmp_path, "feat: x", "a")
+    (tmp_path / ".github").mkdir()  # fichier présent mais jamais commité : floor() vide
+    (tmp_path / ".github/release-freeze.json").write_text(
+        json.dumps({"rc": "v0.6.0", "since": "2027-02-01", "min_days": 14})
+    )
+    assert F["floor"](tmp_path) is None
+    assert F["main"](["--root", str(tmp_path)]) == 1
+    assert "introuvable" in capsys.readouterr().out
+
+
+def test_floor_survives_the_freeze_file_arriving_through_a_merge(tmp_path):
+    _repo(tmp_path)
+    _commit(tmp_path, "feat: avant", "a")
+    _git(tmp_path, "checkout", "-qb", "side")
+    _freeze(tmp_path)
+    _git(tmp_path, "checkout", "-q", "dev")
+    _commit(tmp_path, "feat: sur dev, avant la fusion", "b")
+    _git(tmp_path, "merge", "--no-ff", "-qm", "Merge side", "side")
+    merge = _git(tmp_path, "rev-parse", "HEAD")
+    assert F["floor"](tmp_path) == merge
+    assert F["main"](["--root", str(tmp_path)]) == 0
+    _commit(tmp_path, "feat: après", "c")
+    assert F["main"](["--root", str(tmp_path)]) == 1
+
+
+def test_head_argument_judges_the_given_ref_not_head(tmp_path):
+    _repo(tmp_path)
+    _freeze(tmp_path)
+    _commit(tmp_path, "fix: ok", "a")
+    good = _git(tmp_path, "rev-parse", "HEAD")
+    _commit(tmp_path, "feat: hors gel", "b")
+    assert F["main"](["--root", str(tmp_path), good]) == 0
+    assert F["main"](["--root", str(tmp_path), "HEAD"]) == 1

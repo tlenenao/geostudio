@@ -11,7 +11,8 @@ core/api-breaking-accepted.txt reste vide (ADR 0030 : 0 rupture contre la 1.0-rc
 portant le trailer « Gel-Exception: <raison> » est exempté des deux premières règles
 (décision du propriétaire, visible dans l'historique).
 
-Usage : check_freeze.py [head]                            (CI : job release-freeze)
+Usage : check_freeze.py [head]  (CI : job release-freeze ; head = sha de tête de la PR sur
+        pull_request, pour que le mode de fusion de main ne compte jamais ; HEAD sur push)
         check_freeze.py --require-elapsed [--today DATE]  (release.yml : min_days jours de gel)"""
 
 import argparse
@@ -89,7 +90,18 @@ def violations(commit_list: list[dict], accepted: list[str]) -> list[str]:
 
 def floor(root: Path) -> str | None:
     """Commit qui a ajouté le fichier de gel : borne basse de toute plage jugée (lui exclu)."""
-    out = _git(root, "log", "--diff-filter=A", "-1", "--format=%H", "--", FREEZE_FILE).strip()
+    # -m --first-parent : le fichier arrivé par un commit de fusion est vu comme ajouté par celui-ci
+    out = _git(
+        root,
+        "log",
+        "--diff-filter=A",
+        "-m",
+        "--first-parent",
+        "-1",
+        "--format=%H",
+        "--",
+        FREEZE_FILE,
+    ).strip()
     return out or None
 
 
@@ -123,7 +135,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     else:
         base = floor(root)
-        judged = commits(root, base, args.head) if base else []
+        if base is None:  # fail closed : jamais de verdict vert sans borne basse
+            print(
+                f"::error::{FREEZE_FILE} présent mais introuvable dans l'historique de {args.head}"
+            )
+            return 1
+        judged = commits(root, base, args.head)
         errors = violations(judged, accepted_breaking(root))
         print(f"gel depuis le {freeze['since']} (rc {freeze['rc']}) ; plage {base}..{args.head}")
     for error in errors:

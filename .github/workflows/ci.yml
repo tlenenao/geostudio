@@ -607,6 +607,7 @@ jobs:
   # correctifs seulement, aucune migration, 0 rupture contre la 1.0-rc. Sans le fichier : no-op.
   # Plage jugée toujours <commit qui a ajouté le fichier de gel>..HEAD, sur push dev/main comme sur
   # la PR dev -> main (pas de reprise du verdict push : un feat suivi d'un fix ne s'absout pas).
+  # Sur PR, la tête jugée est le sha de la branche (pas le commit de fusion éphémère).
   release-freeze:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -615,7 +616,9 @@ jobs:
         with:
           fetch-depth: 0
       - name: Gel de release (correctifs seulement)
-        run: python3 scripts/release/check_freeze.py HEAD
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/release/check_freeze.py "${PR_HEAD_SHA:-HEAD}"
 
   claude-md-size:
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
