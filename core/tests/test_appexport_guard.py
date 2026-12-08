@@ -463,3 +463,22 @@ def test_standalone_refuses_attribute_filters_but_static_allows_them(core_db):
         static = check_export_guard(s, tenant_id=tenant_id, config=config, mode="static")
     assert any("filtres attributaires" in r for r in standalone.reasons)
     assert static.allowed is True
+
+
+def test_standalone_refuses_non_string_attribute_filter(core_db):
+    Session = _session(core_db)
+    with Session() as s:
+        tenant_id, col = _public_collection(s)
+        config = _app_config(
+            data_sources=[
+                DataSource(
+                    id="s1",
+                    type="features",
+                    service="core",
+                    layer=col.id,
+                    query={"annee": 2024},
+                ),
+            ]
+        )
+        standalone = check_export_guard(s, tenant_id=tenant_id, config=config, mode="standalone")
+    assert any("filtres attributaires" in r for r in standalone.reasons)

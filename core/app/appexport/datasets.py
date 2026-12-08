@@ -12,20 +12,34 @@ from app.configs.schemas import _DATASET_FILTER_KEY, DATASET_FILTER_RESERVED_KEY
 from app.items import repository as items_repo
 
 
+def _filter_key(key: str) -> bool:
+    m = _DATASET_FILTER_KEY.match(key)
+    if m is None:
+        return False
+    return "__" not in m.group(1) and m.group(1) not in DATASET_FILTER_RESERVED_KEYS
+
+
 def attribute_filters(query: dict) -> dict[str, str]:
     """Filtres attributaires scalaires d'une source (égalité, `__in`, `__gte`, `__lte`) :
-    mêmes clés que le filtre d'un dataset (DATA-13), hors clés réservées."""
+    mêmes clés que le filtre d'un dataset (DATA-13), hors clés réservées. Même règle
+    que le shell (`_queryParams`) : chaîne non vide, nombre ou booléen, en texte."""
     out: dict[str, str] = {}
     for key, value in query.items():
-        m = _DATASET_FILTER_KEY.match(key)
-        if (
-            isinstance(value, str)
-            and m is not None
-            and "__" not in m.group(1)
-            and m.group(1) not in DATASET_FILTER_RESERVED_KEYS
-        ):
-            out[key] = value
+        if not _filter_key(key) or value is None or value == "":
+            continue
+        if isinstance(value, bool):
+            out[key] = "true" if value else "false"
+        elif isinstance(value, (str, int, float)):
+            out[key] = str(value)
     return out
+
+
+def has_attribute_filters(query: dict) -> bool:
+    """Garde de l'export autoporté : tout filtre scalaire, ou toute liste non vide sur une
+    clé de filtre (prudent : refusée même si le shell l'ignore à l'exécution)."""
+    return bool(attribute_filters(query)) or any(
+        _filter_key(k) and isinstance(v, list) and v for k, v in query.items()
+    )
 
 
 def resolve_dataset_sources(

@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 
 from sqlalchemy.orm import Session
 
-from app.appexport.datasets import attribute_filters, resolve_dataset_sources
+from app.appexport.datasets import has_attribute_filters, resolve_dataset_sources
 from app.collections import repository as collections_repo
 from app.configs.schemas import BuilderConfig
 
@@ -136,7 +136,7 @@ def check_export_guard(
         # en direct au runtime, autoporté le fige dans l'instantané et le
         # sert depuis le mini-serveur ; aucun des deux n'a besoin de figer
         # un résultat au moment de l'export lui-même.
-        if mode == "standalone" and attribute_filters(source.query):
+        if mode == "standalone" and has_attribute_filters(source.query):
             # Le mini-serveur ignore les filtres attributaires : le snapshot est par collection.
             reasons.append(
                 f"source '{source.id}' : l'export autoporté ne supporte pas les filtres "

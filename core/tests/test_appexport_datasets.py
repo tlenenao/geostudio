@@ -107,5 +107,27 @@ def test_dataset_filter_is_folded_into_the_frozen_source(core_db):
 def test_attribute_filters_keeps_only_scalar_filter_keys():
     from app.appexport.datasets import attribute_filters
 
-    q = {"statut": "ouvert", "annee__gte": "2024", "groupBy": "x", "measures": [{}], "n": 3}
-    assert attribute_filters(q) == {"statut": "ouvert", "annee__gte": "2024"}
+    q = {
+        "statut": "ouvert",
+        "annee__gte": "2024",
+        "groupBy": "x",
+        "measures": [{}],
+        "n": 3,
+        "actif": True,
+        "vide": "",
+        "code__in": ["a"],
+    }
+    assert attribute_filters(q) == {
+        "statut": "ouvert",
+        "annee__gte": "2024",
+        "n": "3",
+        "actif": "true",
+    }
+
+
+def test_has_attribute_filters_counts_non_string_and_lists():
+    from app.appexport.datasets import has_attribute_filters
+
+    assert has_attribute_filters({"annee": 2024})
+    assert has_attribute_filters({"code__in": ["a", "b"]})
+    assert not has_attribute_filters({"code__in": [], "groupBy": "x", "vide": ""})
