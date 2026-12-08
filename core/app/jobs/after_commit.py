@@ -9,7 +9,7 @@ Module sans dépendance interne : importable depuis les repositories sans cycle.
 from collections.abc import Callable
 
 from sqlalchemy import event
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, SessionTransaction
 
 _KEY = "after_commit_callbacks"
 
@@ -29,7 +29,7 @@ def _fire(session: Session) -> None:
         callback()
 
 
-def _within(txn, rolled_back) -> bool:
+def _within(txn: SessionTransaction | None, rolled_back: SessionTransaction) -> bool:
     while txn is not None:
         if txn is rolled_back:
             return True
@@ -38,7 +38,7 @@ def _within(txn, rolled_back) -> bool:
 
 
 @event.listens_for(Session, "after_soft_rollback")
-def _discard_savepoint(session: Session, previous_transaction) -> None:
+def _discard_savepoint(session: Session, previous_transaction: SessionTransaction) -> None:
     if previous_transaction.nested and _KEY in session.info:
         session.info[_KEY] = [
             e for e in session.info[_KEY] if not _within(e[1], previous_transaction)
