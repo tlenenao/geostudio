@@ -183,6 +183,20 @@ def test_private_collection_same_rights_as_features_api(env):
     assert "<Name>demo_ows</Name>" not in caps
 
 
+def test_public_but_unpublished_collection_is_invisible_to_anonymous(env):
+    """ADR 0033 (suivi revue t7) : public sans `owsEnabled` = rien pour l'anonyme (WMS, WMTS)."""
+    c, login, _admin = env
+    assert c.patch("/v1/collections/demo_ows", json={"isPublic": True}).status_code == 200
+    login(None)
+    assert c.get("/v1/collections/demo_ows/items").status_code == 200  # bien publique
+    assert c.get(WMS, params=_map()).status_code == 404
+    assert "<Name>demo_ows</Name>" not in c.get(WMS, params=_q(request="GetCapabilities")).text
+    tile = c.get(f"{WMTS}/1.0.0/demo_ows/default/WebMercatorQuad/0/0/0.png")
+    assert tile.status_code == 404
+    caps = c.get(f"{WMTS}/1.0.0/WMTSCapabilities.xml").text
+    assert "<ows:Identifier>demo_ows" not in caps
+
+
 def test_geographic_limit_applies_to_render_like_features_api(env, pg_engine):
     """Test croisé RLS : un utilisateur sous limite géographique voit au rendu EXACTEMENT les
     entités que l'API Features lui renvoie."""
