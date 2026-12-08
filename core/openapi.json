@@ -19606,9 +19606,7 @@
         "summary": "List Tilesets",
         "tags": [
           "collections"
-        ],
-        "x-experimental": true,
-        "x-stability-level": "alpha"
+        ]
       }
     },
     "/v1/collections/{collection_id}/tiles/{tms}": {
@@ -19683,9 +19681,7 @@
         "summary": "Get Tileset",
         "tags": [
           "collections"
-        ],
-        "x-experimental": true,
-        "x-stability-level": "alpha"
+        ]
       }
     },
     "/v1/collections/{collection_id}/tiles/{tms}/{tileMatrix}/{tileRow}/{tileCol}": {
@@ -19788,9 +19784,7 @@
         "summary": "Get Ogc Tile",
         "tags": [
           "collections"
-        ],
-        "x-experimental": true,
-        "x-stability-level": "alpha"
+        ]
       }
     },
     "/v1/collections/{collection_id}/tiles/{z}/{x}/{y}.mvt": {
@@ -25569,9 +25563,7 @@
         "summary": "Wfs Endpoint",
         "tags": [
           "ows"
-        ],
-        "x-experimental": true,
-        "x-stability-level": "alpha"
+        ]
       }
     },
     "/v1/ows/wms": {
@@ -25628,9 +25620,7 @@
         "summary": "Wms Endpoint",
         "tags": [
           "ows"
-        ],
-        "x-experimental": true,
-        "x-stability-level": "alpha"
+        ]
       }
     },
     "/v1/ows/wmts": {
@@ -25687,9 +25677,7 @@
         "summary": "Wmts Endpoint",
         "tags": [
           "ows"
-        ],
-        "x-experimental": true,
-        "x-stability-level": "alpha"
+        ]
       }
     },
     "/v1/ows/wmts/1.0.0/WMTSCapabilities.xml": {
@@ -25730,9 +25718,7 @@
         "summary": "Wmts Capabilities Rest",
         "tags": [
           "ows"
-        ],
-        "x-experimental": true,
-        "x-stability-level": "alpha"
+        ]
       }
     },
     "/v1/ows/wmts/1.0.0/{layer}/{style}/{tms}/{z}/{row}/{col}.png": {
@@ -25843,9 +25829,7 @@
         "summary": "Wmts Tile Rest",
         "tags": [
           "ows"
-        ],
-        "x-experimental": true,
-        "x-stability-level": "alpha"
+        ]
       }
     },
     "/v1/pipelines/next-run": {
@@ -30527,9 +30511,7 @@
         "summary": "List Tile Matrix Sets",
         "tags": [
           "tileMatrixSets"
-        ],
-        "x-experimental": true,
-        "x-stability-level": "alpha"
+        ]
       }
     },
     "/v1/tileMatrixSets/{tms_id}": {
@@ -30569,9 +30551,7 @@
         "summary": "Get Tile Matrix Set",
         "tags": [
           "tileMatrixSets"
-        ],
-        "x-experimental": true,
-        "x-stability-level": "alpha"
+        ]
       }
     },
     "/v1/tileset3d/uploads": {
