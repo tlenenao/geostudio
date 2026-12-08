@@ -164,7 +164,14 @@ def test_stream_quota_exhausted_is_a_429_event(harness, monkeypatch):
     monkeypatch.setenv("CORE_LLM_DAILY_TOKENS", "0")
     kind, data = _events(client.post(STREAM, json=_body("x")).text)[-1]
     assert kind == "error" and data["status"] == 429
+    assert data["code"]  # ErrorCode catalogué, comme le problem+json de la route non diffusée
     assert [p["outcome"] for p in audit_payloads()] == ["error"]
+
+
+def test_stream_openapi_declares_event_stream(harness):
+    _, app, _, _, _ = harness
+    spec = app.openapi()["paths"][STREAM]["post"]["responses"]["200"]
+    assert "text/event-stream" in spec["content"]
 
 
 def test_stream_writes_the_turn_audit(harness):
@@ -204,7 +211,8 @@ class _HangsAfterFirstTurn:
         raise AssertionError("jamais atteint")
 
 
-def test_disconnect_cancels_the_turn_but_keeps_quota_and_audit(harness, monkeypatch):
+@pytest.mark.parametrize("spec", ["2.3", "2.4"])
+def test_disconnect_cancels_the_turn_but_keeps_quota_and_audit(harness, monkeypatch, spec):
     """P8 : à la déconnexion, le tour est annulé ; quota consommé et audit sont écrits —
     et la réponse attend cet audit (session encore ouverte), même lent."""
     import app.copilot.routes as routes_module
@@ -236,15 +244,19 @@ def test_disconnect_cancels_the_turn_but_keeps_quota_and_audit(harness, monkeypa
             return {"type": "http.disconnect"}
 
         async def send(message: dict) -> None:
-            if first_frame.is_set():  # client parti : l'envoi suivant échoue, comme sous uvicorn
-                raise OSError("client disconnected")
+            if first_frame.is_set():  # client parti
+                if (
+                    spec == "2.3"
+                ):  # uvicorn : send silencieux, l'annulation vient de http.disconnect
+                    return
+                raise OSError("client disconnected")  # ASGI 2.4 : l'envoi échoue
             if message["type"] == "http.response.body" and message.get("body"):
                 chunks.append(message["body"])
                 first_frame.set()
 
         scope = {
             "type": "http",
-            "asgi": {"version": "3.0", "spec_version": "2.4"},
+            "asgi": {"version": "3.0", "spec_version": spec},
             "http_version": "1.1",
             "method": "POST",
             "scheme": "http",

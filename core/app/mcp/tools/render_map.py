@@ -118,6 +118,8 @@ def _render(session, user, item_id: str, width: int, height: int) -> list:
         bg=_WHITE,
     )  # fmt: skip
     skipped += [{"id": ids[i], "reason": "limit"} for i in unread]
+    order = {ly.id: n for n, ly in enumerate(mapcfg.layers)}
+    skipped.sort(key=lambda e: order[e["id"]])  # ordre des couches, pas celui des motifs
     return [
         Image(data=png, format="png"),
         {"skippedLayers": skipped, "truncatedLayers": [ids[i] for i in truncated]},

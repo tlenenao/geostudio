@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import asyncio
+import contextlib
 import hashlib
 import json
 import logging
@@ -10,7 +11,7 @@ from typing import Any, Literal
 
 import anyio
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
@@ -27,7 +28,8 @@ from app.copilot.mcp_token import McpTokenError, mcp_token_subject
 from app.copilot.tools_allowlist import ALLOWED_MCP_TOOL_NAMES, COPILOT_WRITE_TOOL_NAMES
 from app.db import get_session
 from app.error_codes import ErrorCode
-from app.errors import ApiError
+from app.errors import ApiError, code_for_status
+from app.i18n_core import negotiate_locale, translate_detail
 from app.users.models import User
 
 router = APIRouter()
@@ -36,10 +38,11 @@ logger = logging.getLogger(__name__)
 
 MAX_TOOL_ITERATIONS = 6
 TURN_TIMEOUT_SECONDS = 30.0
-# GEO-19 : commentaire SSE de maintien émis pendant un appel LLM silencieux — c'est l'envoi qui
-# révèle une déconnexion (ASGI >= 2.4 : OSError à l'envoi ; `request.is_disconnected()` ne voit
-# rien à travers les middlewares `@app.middleware("http")`). Délai laissé ensuite au tour annulé
-# pour écrire quota et audit avant la fermeture de la session (P8).
+# GEO-19 : commentaire SSE de maintien émis pendant un appel LLM silencieux. Déconnexion : sous
+# uvicorn (ASGI 2.3) c'est le `listen_for_disconnect` de Starlette qui annule le générateur ;
+# en ASGI >= 2.4 c'est l'échec (OSError) de l'envoi du maintien ; `request.is_disconnected()` ne
+# voit rien à travers les middlewares `@app.middleware("http")`. Délai laissé ensuite au tour
+# annulé pour écrire quota et audit avant la fermeture de la session (P8).
 STREAM_KEEPALIVE_SECONDS = 1.0
 STREAM_FINALIZE_SECONDS = 10.0
 
@@ -52,7 +55,9 @@ async def _in_thread_to_completion[T](fn: Callable[..., T], *args: Any) -> T:
     try:
         return await asyncio.shield(fut)
     except asyncio.CancelledError:
-        await asyncio.wait({fut})
+        while not fut.done():  # un second cancel() pendant l'attente est ignoré
+            with contextlib.suppress(asyncio.CancelledError):
+                await asyncio.wait({fut})
         raise
 
 
@@ -498,6 +503,20 @@ def _write_turn_audit(
     outcome: str,
     turn_id: str,
 ) -> None:
+    # Session propre : l'audit d'annulation peut survivre à la session de la requête (échéance de
+    # 10 s, générateur finalisé par le GC) ; il ne partage donc jamais celle d'un autre fil.
+    with Session(session.get_bind(), expire_on_commit=False) as own:
+        _write_turn_audit_in(own, user, body, tools, outcome, turn_id)
+
+
+def _write_turn_audit_in(
+    session: Session,
+    user: User,
+    body: CopilotTurnRequest,
+    tools: list[str],
+    outcome: str,
+    turn_id: str,
+) -> None:
     write_audit(
         session,
         tenant_id=user.tenant_id,
@@ -576,8 +595,13 @@ async def copilot_turn(
     return await _execute_turn(body, user, session)
 
 
-@router.post("/copilot/turn/stream", response_class=StreamingResponse)
+@router.post(
+    "/copilot/turn/stream",
+    response_class=StreamingResponse,
+    responses={200: {"content": {"text/event-stream": {}}}},
+)
 async def copilot_turn_stream(
+    request: Request,
     body: CopilotTurnRequest,
     user: User = Depends(get_current_user),
     # Portée « request » (défaut) : la session reste ouverte pendant la diffusion (quota,
@@ -589,6 +613,7 @@ async def copilot_turn_stream(
     d'itérations) ; chaque appel d'outil est annoncé avant exécution (`step`), puis le résultat
     (`result`) ou l'erreur (`error`). Déconnexion du client : tour annulé, quota et audit écrits."""
     queue: asyncio.Queue[str | None] = asyncio.Queue()
+    locale = negotiate_locale(request.headers.get("accept-language"))
 
     def frame(event: str, data: object) -> str:
         return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
@@ -601,7 +626,19 @@ async def copilot_turn_stream(
             result = await _execute_turn(body, user, session, on_step=on_step)
             await queue.put(frame("result", result.model_dump()))
         except HTTPException as exc:
-            await queue.put(frame("error", {"status": exc.status_code, "detail": str(exc.detail)}))
+            # Comme le problem+json de la route non diffusée : code, Retry-After, detail traduit.
+            source = exc.detail if isinstance(exc.detail, str) else "request failed"
+            data: dict[str, Any] = {
+                "status": exc.status_code,
+                "code": (
+                    exc.code if isinstance(exc, ApiError) else code_for_status(exc.status_code)
+                ).value,
+                "detail": translate_detail(source, locale),
+            }
+            retry_after = (getattr(exc, "headers", None) or {}).get("Retry-After")
+            if retry_after is not None:
+                data["retryAfter"] = int(retry_after)
+            await queue.put(frame("error", data))
         except Exception:
             logger.exception("copilot stream failed")
             await queue.put(frame("error", {"status": 500, "detail": "erreur interne"}))
