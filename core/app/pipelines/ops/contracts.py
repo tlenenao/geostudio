@@ -958,7 +958,51 @@ def missing_drivers_refusal(missing: list[str]) -> str:
     )
 
 
+def op_limits() -> dict[str, dict[str, float]]:
+    """DATA-15 : bornes d'exécution par op, lues sur les constantes des modules."""
+    from app.pipelines.ops import execute as py_exec
+    from app.pipelines.ops import filtering, geocode, routing
+    from app.pipelines.ops import geometry as geom
+    from app.pipelines.ops import raster_processing as rproc
+    from app.raster import zonal
+
+    out: dict[str, dict[str, float]] = {}
+    for op, c in OPERATIONS.items():
+        if c.execute is not None and c.execute.__module__ == py_exec.__name__:
+            out[op] = {
+                "maxRows": py_exec.MAX_GEOMETRY_ROWS,
+                "maxVertices": py_exec.MAX_GEOMETRY_VERTICES,
+            }
+    for c in geom.CONTRACTS:
+        out[c.op] = {
+            "maxFeatures": geom.MAX_FEATURES,
+            "maxVertices": geom.MAX_VERTICES,
+            "timeoutSeconds": geom.TIMEOUT_S,
+            "maxOutputRows": geom.MAX_OUTPUT_ROWS,
+        }
+    # transform.intersector : faces en O(n²), borné plus bas que les autres.
+    out["transform.intersector"] = {
+        **out["transform.intersector"],
+        "maxFeatures": geom.MAX_AREA_FEATURES,
+    }
+    for c in rproc.CONTRACTS:
+        out[c.op] = {
+            "maxRows": rproc.MAX_ROWS,
+            "maxPixels": rproc.MAX_PIXELS,
+            "timeoutSeconds": rproc.MAX_SECONDS,
+        }
+    for op in ("transform.route", "transform.isochrone"):
+        out[op] = {"maxRows": routing.MAX_ROWS}
+    out["transform.neighborFinder"] = {
+        "maxRowsWithoutDistance": filtering.NEIGHBOR_FINDER_MAX_ROWS_WITHOUT_DISTANCE
+    }
+    out["transform.zonalStats"] = {"maxPolygons": zonal.MAX_POLYGONS}
+    out["transform.geocode"] = {"maxAddresses": geocode.MAX_ADDRESSES}
+    return {op: v for op, v in out.items() if op in OPERATIONS}
+
+
 def ops_catalog() -> dict[str, dict]:
+    limits = op_limits()
     catalog: dict[str, dict] = {}
     for op, model in OP_PARAMS.items():
         contract = OPERATIONS[op]
@@ -976,4 +1020,6 @@ def ops_catalog() -> dict[str, dict]:
             "experimental": contract.experimental,
             "essential": op in ESSENTIAL_OPS,
         }
+        if op in limits:
+            catalog[op]["limits"] = limits[op]
     return catalog

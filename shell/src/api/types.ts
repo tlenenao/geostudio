@@ -1994,6 +1994,8 @@ export type PipelineOpEntry = {
   experimental?: boolean;
   /** v0.6 : op de la palette « Essentiels ». */
   essential?: boolean;
+  /** DATA-15 : bornes d'exécution de l'op (clés : maxRows, timeoutSeconds, …). */
+  limits?: Record<string, number>;
 };
 
 export type PipelineOpsCatalog = Record<string, PipelineOpEntry>;

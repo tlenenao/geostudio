@@ -57,6 +57,17 @@ export const automation = {
   "pipelineNodeInspector.optionalSection": "Paramètres optionnels",
   "pipelineNodeInspector.jsonNotArray": "JSON invalide : un tableau est attendu.",
   "pipelineNodeInspector.jsonNotObject": "JSON invalide : un objet est attendu.",
+  "pipelineNodeInspector.limits": "Limites d'exécution : {list}",
+  "pipelineNodeInspector.limitMaxRows": "lignes max.",
+  "pipelineNodeInspector.limitMaxVertices": "sommets max.",
+  "pipelineNodeInspector.limitMaxFeatures": "entités max.",
+  "pipelineNodeInspector.limitTimeout": "secondes max.",
+  "pipelineNodeInspector.limitMaxOutputRows": "lignes produites max.",
+  "pipelineNodeInspector.limitNoDistance": "lignes max. sans distance",
+  "pipelineNodeInspector.limitMaxPolygons": "polygones max.",
+  "pipelineNodeInspector.limitMaxAddresses": "adresses max.",
+  "pipelineNodeInspector.limitMaxPixels": "pixels max.",
+  "pipelineNodeInspector.limitOther": "borne",
 
   // ReportEditPage
   "reportEdit.defaultTitle": "Rapport planifié",
