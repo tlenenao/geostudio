@@ -37,7 +37,7 @@ function fullItem(
   };
 }
 
-type ConfigInput = Partial<BuilderConfig> & Pick<BuilderConfig, "kind">;
+export type ConfigInput = Partial<BuilderConfig> & Pick<BuilderConfig, "kind">;
 
 // Un document de config au sens du contrat `BuilderConfig` (défauts renvoyés par le cœur).
 function fullConfig(c: ConfigInput): BuilderConfig {
@@ -45,7 +45,7 @@ function fullConfig(c: ConfigInput): BuilderConfig {
 }
 
 // Une réponse `ConfigRead` complète (le cœur renvoie toujours version et warnings).
-function configRead(
+export function configRead(
   r: Pick<Schemas["ConfigRead"], "id" | "itemId" | "kind"> & {
     config: ConfigInput;
     version?: number;

@@ -87,7 +87,7 @@
   "e2e/quota-guard.spec.ts": 1,
   "e2e/raster-layer.spec.ts": 8,
   "e2e/read-only-demo.spec.ts": 2,
-  "e2e/readme-screenshots.spec.ts": 5,
+  "e2e/readme-screenshots.spec.ts": 1,
   "e2e/related-records.spec.ts": 2,
   "e2e/report-schedule.spec.ts": 7,
   "e2e/secret-edit.spec.ts": 8,
