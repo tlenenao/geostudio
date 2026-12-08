@@ -166,7 +166,8 @@ def test_ops_catalog_never_exposes_the_exchange_field():
 
     catalog = ops_catalog()
     for op, entry in catalog.items():
-        assert set(entry) == {"kind", "paramsSchema", "acceptsSecondaryInput", "experimental"}, op
+        keys = {"kind", "paramsSchema", "acceptsSecondaryInput", "experimental", "essential"}
+        assert set(entry) == keys, op
 
 
 def test_operations_registry_has_68_base_entries_plus_lane_contracts():
