@@ -4573,10 +4573,21 @@
             "type": "string"
           },
           "kind": {
+            "enum": [
+              "btree",
+              "trgm"
+            ],
             "title": "Kind",
             "type": "string"
           },
           "status": {
+            "enum": [
+              "pending",
+              "building",
+              "ready",
+              "failed",
+              "dropping"
+            ],
             "title": "Status",
             "type": "string"
           }

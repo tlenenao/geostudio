@@ -9,7 +9,7 @@ import hashlib
 import uuid
 from collections.abc import Callable
 from datetime import UTC
-from typing import Literal
+from typing import Literal, cast
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
@@ -30,6 +30,7 @@ router = APIRouter(tags=["collection-indexes"])
 
 MAX_INDEXES_PER_COLLECTION = 8
 IndexKind = Literal["btree", "trgm"]
+IndexStatus = Literal["pending", "building", "ready", "failed", "dropping"]
 
 
 class IndexCreate(BaseModel):
@@ -41,8 +42,8 @@ class IndexCreate(BaseModel):
 class IndexRead(BaseModel):
     id: str
     field: str
-    kind: str
-    status: str
+    kind: IndexKind
+    status: IndexStatus
     error: str | None
     createdAt: str
 
@@ -74,8 +75,8 @@ def _read(row: CollectionIndex) -> IndexRead:
     return IndexRead(
         id=row.id,
         field=row.field,
-        kind=row.kind,
-        status=row.status,
+        kind=cast(IndexKind, row.kind),  # colonne String ; valeurs bornées par l'écriture
+        status=cast(IndexStatus, row.status),
         error=row.error,
         createdAt=ts.isoformat(),
     )

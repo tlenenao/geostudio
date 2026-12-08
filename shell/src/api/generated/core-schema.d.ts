@@ -4825,10 +4825,16 @@ export interface components {
             field: string;
             /** Id */
             id: string;
-            /** Kind */
-            kind: string;
-            /** Status */
-            status: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "btree" | "trgm";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "building" | "ready" | "failed" | "dropping";
         };
         /** IngestionJobCreate */
         IngestionJobCreate: {

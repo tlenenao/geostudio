@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ExportedFile, ExportJobHandler } from "./base";
 import type { ItemPermissions } from "../auth/permissions";
+import type { components } from "./generated/core-schema";
 
 export type ResourceType =
   | "app"
@@ -495,15 +496,9 @@ export type GeoLimit = {
   geometry: Record<string, unknown>;
   updatedAt: string;
 };
-export type CollectionIndexKind = "btree" | "trgm";
-export type CollectionIndex = {
-  id: string;
-  field: string;
-  kind: CollectionIndexKind;
-  status: "pending" | "building" | "ready" | "failed" | "dropping";
-  error: string | null;
-  createdAt: string;
-};
+// GEO-08 : dérivés du schéma généré (IndexRead : kind/status sont des Literal côté cœur).
+export type CollectionIndex = components["schemas"]["IndexRead"];
+export type CollectionIndexKind = CollectionIndex["kind"];
 export type Sharing = {
   public: boolean;
   groups: { groupId: string; role: ShareRole; name?: string | null }[];
