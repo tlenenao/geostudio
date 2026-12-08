@@ -351,6 +351,7 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: node --test scripts/check-e2e-quarantine.test.mjs scripts/check-e2e-waits.test.mjs scripts/check-nightly-journeys.test.mjs scripts/check-bundle-size.test.mjs scripts/check-dto-parity.test.mjs scripts/check-persona-gates.test.mjs
+      - run: npx vitest run --config scripts/vitest.scripts.config.mjs
       - run: node --test ../sdk/build.test.mjs
       - run: npm pack --dry-run
         working-directory: sdk
