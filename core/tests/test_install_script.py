@@ -462,6 +462,47 @@ def test_install_writes_the_llm_provider_with_its_egress_allowlist(install_workd
     assert "sk-test-secret" not in result.stdout + result.stderr + log
 
 
+_VLLM = {
+    "INSTALL_LLM_PROVIDER": "vllm",
+    "INSTALL_LLM_API_URL": "http://vllm:8000/v1/chat/completions",
+    "INSTALL_LLM_MODEL": "qwen-test",
+}
+
+
+def test_install_configures_a_self_hosted_vllm_provider(install_workdir, fake_bin_path):
+    # REV-487 (D7b) : vLLM = API compatible OpenAI sur le réseau privé, clé facultative.
+    result, _ = _run_install(install_workdir, fake_bin_path, extra_env=_VLLM)
+
+    assert result.returncode == 0, result.stderr
+    lines = (install_workdir / ".env").read_text().splitlines()
+    assert "CORE_LLM_PROVIDER=openai" in lines
+    assert "CORE_LLM_API_URL=http://vllm:8000/v1/chat/completions" in lines
+    assert "CORE_LLM_API_KEY=" in lines
+    assert "CORE_LLM_MODEL=qwen-test" in lines
+    assert "CORE_LLM_ALLOW_PRIVATE_ENDPOINT=true" in lines
+    assert "CORE_LLM_EGRESS_ALLOWLIST=vllm" in lines
+
+
+def test_install_keeps_private_llm_endpoints_refused_outside_vllm(install_workdir, fake_bin_path):
+    # Repasser de vllm à openai puis à none referme l'exception d'adresse privée.
+    _run_install(install_workdir, fake_bin_path, extra_env=_VLLM)
+    result, _ = _run_install(install_workdir, fake_bin_path, extra_env=_LLM)
+    assert result.returncode == 0, result.stderr
+    assert (
+        "CORE_LLM_ALLOW_PRIVATE_ENDPOINT=false"
+        in (install_workdir / ".env").read_text().splitlines()
+    )
+
+    _run_install(install_workdir, fake_bin_path, extra_env=_VLLM)
+    result, _ = _run_install(
+        install_workdir, fake_bin_path, extra_env={"INSTALL_LLM_PROVIDER": "none"}
+    )
+    assert result.returncode == 0, result.stderr
+    lines = (install_workdir / ".env").read_text().splitlines()
+    assert "CORE_LLM_PROVIDER=" in lines
+    assert "CORE_LLM_ALLOW_PRIVATE_ENDPOINT=false" in lines
+
+
 def test_install_leaves_the_llm_off_by_default_and_keeps_an_existing_choice(
     install_workdir, fake_bin_path
 ):

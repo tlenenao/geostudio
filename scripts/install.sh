@@ -460,14 +460,16 @@ url_host() {
 
 prompt_llm_provider() {
   # D7 (v0.5-F) : le copilote IA reste éteint (CORE_LLM_PROVIDER vide) tant qu'aucun fournisseur
-  # n'est déclaré. INSTALL_LLM_PROVIDER=none|openai (+ INSTALL_LLM_API_URL/_API_KEY/_MODEL) ;
-  # « openai » = toute API compatible OpenAI (Mistral, vLLM, Ollama…), d'où l'URL obligatoire.
+  # n'est déclaré. INSTALL_LLM_PROVIDER=none|openai|vllm (+ INSTALL_LLM_API_URL/_API_KEY/_MODEL) ;
+  # « openai » = toute API compatible OpenAI (Mistral, Ollama…), d'où l'URL obligatoire ;
+  # « vllm » (D7b) = même protocole, auto-hébergé sur le réseau privé : clé facultative et
+  # CORE_LLM_ALLOW_PRIVATE_ENDPOINT=true (l'allowlist d'hôte reste appliquée).
   # Sans variable : on garde la configuration déjà dans .env ; sinon question (INSTALL_YES=1 : éteint).
   echo ""
   local provider="${INSTALL_LLM_PROVIDER:-}"
   local url="${INSTALL_LLM_API_URL:-}" key="${INSTALL_LLM_API_KEY:-}" model="${INSTALL_LLM_MODEL:-}"
   if [ -z "$provider" ] && { [ -n "$url" ] || [ -n "$key" ] || [ -n "$model" ]; }; then
-    echo "⚠ INSTALL_LLM_API_URL/_API_KEY/_MODEL ignorées : INSTALL_LLM_PROVIDER n'est pas défini (none|openai)." >&2
+    echo "⚠ INSTALL_LLM_API_URL/_API_KEY/_MODEL ignorées : INSTALL_LLM_PROVIDER n'est pas défini (none|openai|vllm)." >&2
     url="" key="" model=""
   fi
   if [ -z "$provider" ]; then
@@ -477,9 +479,15 @@ prompt_llm_provider() {
       return 0
     fi
     if [ "${INSTALL_YES:-0}" != "1" ] && confirm "Activer le copilote IA (API compatible OpenAI : URL, clé, modèle) ?"; then
-      provider=openai
-      read -r -p "URL de l'API (ex. https://api.mistral.ai/v1) : " url
-      read -r -s -p "Clé d'API (saisie masquée) : " key
+      if confirm "Fournisseur vLLM auto-hébergé (réseau privé, clé facultative) ?"; then
+        provider=vllm
+        read -r -p "URL chat completions (ex. http://vllm:8000/v1/chat/completions) : " url
+        read -r -s -p "Clé d'API (facultative, Entrée pour aucune ; saisie masquée) : " key
+      else
+        provider=openai
+        read -r -p "URL de l'API (ex. https://api.mistral.ai/v1) : " url
+        read -r -s -p "Clé d'API (saisie masquée) : " key
+      fi
       echo ""
       read -r -p "Modèle : " model
     else
@@ -489,11 +497,12 @@ prompt_llm_provider() {
   case "$provider" in
     none)
       set_env_var CORE_LLM_PROVIDER ""
+      set_env_var CORE_LLM_ALLOW_PRIVATE_ENDPOINT false
       echo "Copilote IA désactivé (réactivable : CORE_LLM_* dans .env)."
       ;;
-    openai)
+    openai | vllm)
       if [ -z "$url" ] || [ -z "$model" ]; then
-        echo "✗ INSTALL_LLM_API_URL et INSTALL_LLM_MODEL sont requis avec INSTALL_LLM_PROVIDER=openai." >&2
+        echo "✗ INSTALL_LLM_API_URL et INSTALL_LLM_MODEL sont requis avec INSTALL_LLM_PROVIDER=${provider}." >&2
         exit 1
       fi
       # La garde d'egress compare le nom d'hôte seul (sans schéma, identifiants, port ni chemin).
@@ -506,10 +515,16 @@ prompt_llm_provider() {
       chmod 600 .env
       set_env_var CORE_LLM_MODEL "$model"
       set_env_var CORE_LLM_EGRESS_ALLOWLIST "$host"
+      # vLLM : CORE_LLM_PROVIDER reste « openai » (même protocole) ; seule l'exception privée change.
+      if [ "$provider" = vllm ]; then
+        set_env_var CORE_LLM_ALLOW_PRIVATE_ENDPOINT true
+      else
+        set_env_var CORE_LLM_ALLOW_PRIVATE_ENDPOINT false
+      fi
       echo "✓ Copilote IA : ${model} via ${host}"
       ;;
     *)
-      echo "✗ INSTALL_LLM_PROVIDER inconnu : ${provider} (attendu : none ou openai)." >&2
+      echo "✗ INSTALL_LLM_PROVIDER inconnu : ${provider} (attendu : none, openai ou vllm)." >&2
       exit 1
       ;;
   esac

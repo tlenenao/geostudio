@@ -34,8 +34,9 @@ profils optionnels (`raster`, `routing`, `export`, `appexport`, `observability`)
 `docker compose …` sans `-f` vise ensuite la même configuration. Variables non interactives :
 `INSTALL_YES=1`, `INSTALL_INGRESS`, `INSTALL_ACME_EMAIL`, `INSTALL_HTTP_BIND`,
 `INSTALL_TRUSTED_PROXY_IPS`, `INSTALL_PROFILES`, `INSTALL_SEED_DEMO`, `INSTALL_CORE_ETL_ENABLED`,
-`INSTALL_LLM_PROVIDER` (`none` ou `openai`, API compatible OpenAI), `INSTALL_LLM_API_URL`,
-`INSTALL_LLM_API_KEY`, `INSTALL_LLM_MODEL`,
+`INSTALL_LLM_PROVIDER` (`none`, `openai` = API compatible OpenAI, ou `vllm` = vLLM auto-hébergé
+sur le réseau privé, clé facultative, cf. [guide MCP](mcp.md#fournisseur-llm-auto-hébergé-vllm)),
+`INSTALL_LLM_API_URL`, `INSTALL_LLM_API_KEY`, `INSTALL_LLM_MODEL`,
 `INSTALL_ADMIN_EMAIL`, `GEOSTUDIO_PUBLIC_HOST`, `GEOSTUDIO_S3_PUBLIC_HOST`, `GEOSTUDIO_VERSION`,
 `TS_AUTHKEY` (mode `tailscale` seulement) et `BACKUP_S3_ENDPOINT`/`_ACCESS_KEY`/`_SECRET_KEY`/`_BUCKET`
 (sauvegarde hors-site, optionnelle) — c'est ce que le playbook Ansible de Proxmox/OCI passe

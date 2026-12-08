@@ -35,6 +35,9 @@ Keycloak, enables the optional profiles (`raster`, `routing`, `export`,
 afterwards targets the same configuration. Non-interactive variables:
 `INSTALL_YES=1`, `INSTALL_INGRESS`, `INSTALL_ACME_EMAIL`, `INSTALL_HTTP_BIND`,
 `INSTALL_TRUSTED_PROXY_IPS`, `INSTALL_PROFILES`, `INSTALL_SEED_DEMO`, `INSTALL_CORE_ETL_ENABLED`,
+`INSTALL_LLM_PROVIDER` (`none`, `openai` = any OpenAI-compatible API, or `vllm` = self-hosted vLLM
+on the private network, optional key, see the [MCP guide](mcp.md#fournisseur-llm-auto-hébergé-vllm)),
+`INSTALL_LLM_API_URL`, `INSTALL_LLM_API_KEY`, `INSTALL_LLM_MODEL`,
 `INSTALL_ADMIN_EMAIL`, `GEOSTUDIO_PUBLIC_HOST`, `GEOSTUDIO_S3_PUBLIC_HOST`, `GEOSTUDIO_VERSION`,
 `TS_AUTHKEY` (`tailscale` mode only) and `BACKUP_S3_ENDPOINT`/`_ACCESS_KEY`/`_SECRET_KEY`/`_BUCKET`
 (off-site backup, optional) — this is what the Proxmox/OCI Ansible playbook passes
