@@ -760,6 +760,7 @@ def update_item(
         item.abstract = abstract
     if keywords is not None:
         item.keywords = keywords
+    was_published = item.is_published
     if is_published is not None:
         item.is_published = is_published
     if is_published is True:
@@ -786,6 +787,13 @@ def update_item(
         event_type="item.updated",
         payload={"itemId": item.id, "resourceType": item.resource_type},
     )
+    if is_published is True and not was_published:
+        emit(
+            session,
+            tenant_id=tenant_id,
+            event_type="item.published",
+            payload={"itemId": item.id, "resourceType": item.resource_type},
+        )
     owner_username = session.scalar(select(User.username).where(User.id == item.owner_id)) or ""
     _enqueue_embedding(session, item.id, tenant_id)
     if current_user_id is None:

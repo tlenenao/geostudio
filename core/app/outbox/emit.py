@@ -8,6 +8,7 @@ Le payload ne porte que des identifiants (jamais de valeur de champ : GAP-22, ni
 ligne `pending`, ADR 0017)."""
 
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 from sqlalchemy import select
@@ -18,13 +19,25 @@ from app.outbox.models import OutboundWebhook, OutboxEvent
 EVENT_TYPES = (
     "item.created",
     "item.updated",
+    "item.deleted",
+    "item.published",
+    "feature.changed",
+    "alert.fired",
     "pipeline.run.finished",
     "submission.pending",
 )
 
 
-def emit(session: Session, *, tenant_id: str, event_type: str, payload: dict) -> int:
-    """Retourne le nombre de destinations abonnées (une ligne d'outbox chacune)."""
+def emit(
+    session: Session,
+    *,
+    tenant_id: str,
+    event_type: str,
+    payload: dict,
+    only_if: Callable[[OutboundWebhook], bool] | None = None,
+) -> int:
+    """`only_if` (P5) : filtre par destination, ex. « son créateur peut lire l'entité ».
+    Retourne le nombre de destinations abonnées (une ligne d'outbox chacune)."""
     hooks = session.scalars(
         select(OutboundWebhook).where(
             OutboundWebhook.tenant_id == tenant_id, OutboundWebhook.enabled.is_(True)
@@ -38,7 +51,7 @@ def emit(session: Session, *, tenant_id: str, event_type: str, payload: dict) ->
     }
     n = 0
     for hook in hooks:
-        if event_type in hook.event_types:
+        if event_type in hook.event_types and (only_if is None or only_if(hook)):
             session.add(
                 OutboxEvent(
                     id=uuid.uuid4().hex,

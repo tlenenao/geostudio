@@ -45,8 +45,10 @@ from app.job_errors import INTERNAL_ERROR_MESSAGE
 from app.jobs import app
 from app.jobs.common import notify_best_effort, resolve_owner_user
 from app.jobs.common import session_factory as _session_factory
+from app.outbox.emit import emit
 from app.settings import get_settings
 from app.sharing.authorization import can
+from app.sharing.emit_filter import creator_can_read
 from app.sharing.geo_limits import resolve_geo_limits
 from app.sharing.repository import share_recipient_ids
 from app.users.models import User
@@ -455,6 +457,16 @@ def evaluate_alert_task(evaluation_id: str, tenant_id: str) -> None:
                 state=new_state,
                 transitioned=transitioned,
             )
+            if transitioned and new_state == "firing":
+                # GEO-22 / P5 : sans `value` ; livré aux seuls créateurs pouvant lire la règle.
+                facts = items_repo.get_access_facts(session, tenant_id=tenant_id, item_id=item_id)
+                emit(
+                    session,
+                    tenant_id=tenant_id,
+                    event_type="alert.fired",
+                    payload={"itemId": item_id},
+                    only_if=creator_can_read(session, facts) if facts else None,
+                )
             write_audit(
                 session,
                 tenant_id=tenant_id,

@@ -43,6 +43,28 @@ Les nouvelles livraisons après un échec sont re-signées avec un horodatage fr
 rejeu dans la fenêtre, mémorisez `X-GeoStudio-Delivery` (outbox) ou le couple
 horodatage+signature.
 
+## Événements
+
+Le corps JSON porte toujours `event`, `tenantId`, `occurredAt`, puis des identifiants seuls
+(jamais de valeur de champ : les champs sensibles ne sortent jamais). Un événement portant un
+identifiant d'objet n'est délivré qu'à un webhook dont le créateur peut lire cet objet au moment
+de l'émission.
+
+| Événement | Champs | Émis quand |
+|---|---|---|
+| `item.created` | `itemId`, `resourceType` | création d'un item |
+| `item.updated` | `itemId`, `resourceType` | modification d'un item |
+| `item.deleted` | `itemId` | suppression d'un item |
+| `item.published` | `itemId`, `resourceType` | passage de non publié à publié (pas de répétition) |
+| `feature.changed` | `collectionId`, `fid`, `op` (`create`/`update`/`restore`/`delete`) | écriture d'une entité : API OGC Features, formulaire, soumission approuvée, cascade de relation |
+| `alert.fired` | `itemId` | une règle d'alerte passe à `firing` (sans la valeur mesurée) |
+| `pipeline.run.finished` | voir ADR 0027 | fin d'un run de pipeline |
+| `submission.pending` | voir ADR 0027 | soumission publique en attente |
+
+Limite : les écritures en masse (import en ajout, `writer.collection`) n'émettent pas
+`feature.changed` (un événement par ligne saturerait l'outbox) ; abonnez-vous à
+`pipeline.run.finished` pour ces flux.
+
 ## Migration
 
 Aucune action n'est requise : les récepteurs qui ne vérifient que la v1 continuent de

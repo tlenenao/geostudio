@@ -18,7 +18,9 @@ from app.configs import repository as configs_repo
 from app.configs.schemas import BuilderConfig
 from app.db import Base, make_session_factory
 from app.items import repository as items_repo  # noqa: F401 -- registers Item on Base.metadata
+from app.items.models import Item
 from app.job_errors import INTERNAL_ERROR_MESSAGE
+from app.outbox.models import OutboundWebhook, OutboxEvent
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
@@ -159,6 +161,18 @@ def env(pg_engine, monkeypatch, tmp_path):
 
 def test_evaluate_alert_task_transitions_ok_to_firing_and_notifies(env, monkeypatch):
     app, Session, tenant, alert_item_id = env
+    with Session() as s:
+        s.add(
+            OutboundWebhook(
+                id="hk",
+                tenant_id=tenant.id,
+                url="https://example.invalid/h",
+                event_types=["alert.fired"],
+                secret_name="x",
+                created_by=s.scalar(select(Item.owner_id).where(Item.id == alert_item_id)),
+            )
+        )
+        s.commit()
     sent = []
     monkeypatch.setattr(
         alert_jobs, "send_webhook", lambda channel, payload, **_kw: sent.append(payload)
@@ -183,6 +197,11 @@ def test_evaluate_alert_task_transitions_ok_to_firing_and_notifies(env, monkeypa
         assert latest.transitioned is True
     assert len(sent) == 1
     assert sent[0]["state"] == "firing"
+    # GEO-22 / P5 : alert.fired part dans l'outbox, sans `value`.
+    with Session() as s:
+        evs = s.scalars(select(OutboxEvent).where(OutboxEvent.event_type == "alert.fired")).all()
+        assert [(e.webhook_id, e.payload["itemId"]) for e in evs] == [("hk", alert_item_id)]
+        assert "value" not in evs[0].payload
 
 
 def test_evaluate_alert_task_does_not_renotify_while_state_is_stable(env, monkeypatch):

@@ -7727,7 +7727,7 @@ export interface components {
         /** WebhookCreate */
         WebhookCreate: {
             /** Eventtypes */
-            eventTypes: ("item.created" | "item.updated" | "pipeline.run.finished" | "submission.pending")[];
+            eventTypes: ("item.created" | "item.updated" | "item.deleted" | "item.published" | "feature.changed" | "alert.fired" | "pipeline.run.finished" | "submission.pending")[];
             /** Secretname */
             secretName: string;
             /** Url */
@@ -7757,7 +7757,7 @@ export interface components {
             /** Enabled */
             enabled?: boolean | null;
             /** Eventtypes */
-            eventTypes?: ("item.created" | "item.updated" | "pipeline.run.finished" | "submission.pending")[] | null;
+            eventTypes?: ("item.created" | "item.updated" | "item.deleted" | "item.published" | "feature.changed" | "alert.fired" | "pipeline.run.finished" | "submission.pending")[] | null;
         };
         /**
          * WidgetPropsCatalog

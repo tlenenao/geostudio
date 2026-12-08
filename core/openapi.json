@@ -11412,6 +11412,10 @@
               "enum": [
                 "item.created",
                 "item.updated",
+                "item.deleted",
+                "item.published",
+                "feature.changed",
+                "alert.fired",
                 "pipeline.run.finished",
                 "submission.pending"
               ],
@@ -11526,6 +11530,10 @@
                   "enum": [
                     "item.created",
                     "item.updated",
+                    "item.deleted",
+                    "item.published",
+                    "feature.changed",
+                    "alert.fired",
                     "pipeline.run.finished",
                     "submission.pending"
                   ],
