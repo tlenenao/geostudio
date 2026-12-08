@@ -25,7 +25,6 @@
  "app/ingestion/tasks.py": 2,
  "app/jobs/common.py": 1,
  "app/lineage/service.py": 1,
- "app/main.py": 1,
  "app/mcp/form_app.py": 1,
  "app/mcp/server.py": 2,
  "app/mcp/tools/alerts.py": 4,

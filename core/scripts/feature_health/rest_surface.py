@@ -84,13 +84,14 @@ def rest_surface_ids(routes: tuple[RouteFact, ...]) -> frozenset[str]:
 
 
 def _router_modules(repo: pathlib.Path) -> list[pathlib.Path]:
-    """Tout module de `core/app` qui construit un `APIRouter`, sauf `main.py`.
+    """Tout module de `core/app` qui construit un `APIRouter`, sauf le montage
+    (`main.py`, `bootstrap/wiring.py`, CORE-10).
 
     Un glob sur `routes.py` en manquerait deux, mesurés : `app/features/tiles.py`
     (la route `.mvt`) et `app/schemas_routes.py`."""
     modules = []
     for path in sorted((repo / "core/app").rglob("*.py")):
-        if path.name == "main.py":
+        if path.name == "main.py" or path.parts[-2:] == ("bootstrap", "wiring.py"):
             continue
         if "APIRouter(" in path.read_text(encoding="utf-8"):
             modules.append(path)
@@ -164,7 +165,7 @@ def _capability_flags(repo: pathlib.Path) -> dict[str, str]:
     de `create_app()`, plus la table d'alias d'import
     (`from app.pipelines import routes as pipelines_routes`) pour retomber sur
     un chemin de module."""
-    main = repo / "core/app/main.py"
+    main = repo / "core/app/bootstrap/wiring.py"  # CORE-10 : gardes de montage déplacées
     tree = ast.parse(main.read_text(encoding="utf-8"))
     aliases: dict[str, str] = {}
     for node in ast.walk(tree):

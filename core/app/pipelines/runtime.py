@@ -43,7 +43,7 @@ import duckdb
 from sqlalchemy.orm import Session
 
 from app.analytics.aggregate import _dedup_cte, _has_any_file, lake_as_of
-from app.analytics.duckdb_conn import open_connection
+from app.analytics.duckdb_conn import open_connection, retry_on_vanished_file
 from app.analytics.lake_lag import LakeWaitRefusedError, lake_lag_bytes, wait_for_lake
 from app.audit.writer import write_audit
 from app.auth.dependency import is_pipeline_file_io_enabled
@@ -303,7 +303,13 @@ def _table_info_for_collection(session: Session | None, collection_id: str) -> T
         raise PipelineRuntimeError(exc.reason) from exc
 
 
-def _materialize_reader(
+def _materialize_reader(conn, **kwargs: Any) -> None:
+    # DATA-10 : une compaction CDC peut effacer un fichier listé avant sa lecture ;
+    # relecture unique, listage du lac compris (le widget Analyse passe aussi par ici).
+    retry_on_vanished_file(partial(_materialize_reader_once, conn, **kwargs))
+
+
+def _materialize_reader_once(
     conn,
     *,
     view_name: str,

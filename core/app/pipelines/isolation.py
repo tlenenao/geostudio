@@ -15,6 +15,7 @@ import multiprocessing
 import os
 import resource
 import signal
+import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -75,7 +76,22 @@ def _child_main(target: Callable[..., None], args: tuple, memory_mb: int) -> Non
         target(*args)
     except (MemoryError, duckdb.OutOfMemoryException):
         # sous RLIMIT_DATA, DuckDB lève OutOfMemoryException (OperationalError), pas MemoryError
+        _close_sync_pool_quietly()  # os._exit saute l'atexit qui l'aurait fait
         os._exit(EXIT_OUT_OF_MEMORY)
+    finally:
+        _close_sync_pool_quietly()
+
+
+def _close_sync_pool_quietly() -> None:
+    """Rend à PgBouncer les connexions du pool SYNC ouvert par un `defer` de l'enfant.
+    Jamais d'import ici (sous plafond mémoire, après un OOM) : pas de module, pas de pool."""
+    jobs = sys.modules.get("app.jobs")
+    if jobs is None:
+        return
+    try:
+        jobs.close_sync_pool()
+    except Exception:  # noqa: BLE001 — la sortie de l'enfant ne doit jamais en dépendre
+        pass
 
 
 def _safe(probe: Callable[[], bool]) -> bool:

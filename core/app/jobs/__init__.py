@@ -22,6 +22,7 @@ import atexit
 import contextlib
 import threading
 from collections.abc import Iterator
+from typing import Any, cast
 
 import procrastinate
 import psycopg_pool
@@ -145,9 +146,8 @@ def _sync_pool() -> psycopg_pool.ConnectionPool:
 
 
 def close_sync_pool() -> None:
-    """Ferme tous les pools SYNC (idempotent ; l'atexit reste le filet). À n'appeler qu'à
-    l'arrêt du process : le connecteur de `app` garde le pool fourni (API publique, CORE-13),
-    un pool fermé n'est pas réouvrable, donc tout `defer` ultérieur du process échouerait."""
+    """Ferme tous les pools SYNC (idempotent ; l'atexit reste le filet). Le connecteur de
+    `app` ne tient que `_CURRENT_SYNC_POOL` : l'usage suivant recrée un pool."""
     with _SYNC_POOL_LOCK:
         pools = list(_SYNC_POOLS.values())
         _SYNC_POOLS.clear()
@@ -158,11 +158,31 @@ def close_sync_pool() -> None:
 atexit.register(close_sync_pool)
 
 
+class _CurrentSyncPool:
+    """Ce que le connecteur SYNC de `app` adopte à la place d'un pool : il garde à vie le
+    premier pool fourni (`App.open` suivant sans effet, `App.close` sans effet sur un pool
+    externe, CORE-13 interdit d'y toucher autrement). Fermer ce pool-là rendrait tout
+    `defer` ultérieur du process en `PoolClosed` (deux lifespans successifs dans la suite
+    de tests) ; ici chaque connexion est prise sur le pool courant, recréé après
+    `close_sync_pool()`. Le connecteur n'appelle que `connection()`."""
+
+    def connection(self, *args: Any, **kwargs: Any) -> Any:
+        return _sync_pool().connection(*args, **kwargs)
+
+
+_CURRENT_SYNC_POOL = cast(psycopg_pool.ConnectionPool, _CurrentSyncPool())
+
+
 @contextlib.contextmanager
 def open_sync_defer() -> Iterator[None]:
     """Ouvre le connecteur SYNC de `app` pour les `task.defer(...)` des routes (RC-1,
-    sans quoi `AppNotOpen`). API publique seulement (CORE-13) : `App.open(pool)` marque
-    le pool comme externe ; un second appel (create_app() rappelé par la suite de tests)
-    est sans effet. Le worker, lui, ouvre l'App via `scripts.run_worker`."""
-    app.open(_sync_pool())
-    yield
+    sans quoi `AppNotOpen`) et ferme les pools SYNC à la sortie (arrêt du lifespan de
+    l'API, fin du sous-processus d'un run). Réentrant : un second appel (create_app()
+    rappelé par la suite de tests) retrouve un pool neuf. Le worker, lui, ouvre l'App
+    via `scripts.run_worker`."""
+    app.open(_CURRENT_SYNC_POOL)
+    _sync_pool()  # ouverture sans attente dès l'entrée, comme avant
+    try:
+        yield
+    finally:
+        close_sync_pool()

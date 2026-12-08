@@ -2,9 +2,9 @@
 """Export du contrat OpenAPI (CORE-02, GEO-02).
 
 Le document publié décrit TOUTES les surfaces : chaque garde `if is_x_enabled():` de
-`app/main.py` est allumée le temps de l'export (test_export_openapi vérifie que la liste est
-complète). Aucun lien présigné n'est signé et rien ne se connecte : les valeurs posées ici ne
-servent qu'à franchir les gardes de démarrage et sont retirées après l'export.
+`app/bootstrap/wiring.py` est allumée le temps de l'export (test_export_openapi vérifie que la
+liste est complète). Aucun lien présigné n'est signé et rien ne se connecte : les valeurs posées
+ici ne servent qu'à franchir les gardes de démarrage et sont retirées après l'export.
 """
 
 import contextlib
@@ -13,7 +13,7 @@ import os
 import sys
 from collections.abc import Iterator
 
-# Expression de garde telle qu'écrite dans app/main.py → variable qui l'allume.
+# Expression de garde telle qu'écrite dans app/bootstrap/wiring.py → variable qui l'allume.
 FLAG_FUNCTIONS: dict[str, str] = {
     "is_etl_enabled": "CORE_ETL_ENABLED",
     "is_export_enabled": "CORE_EXPORT_ENABLED",

@@ -238,3 +238,19 @@ def test_aggregate_profile_and_sql_lab_read_sites_retry(monkeypatch, tmp_path):
     )
     assert (cols, rows) == (["pop"], [[7]])
     assert len(mat_calls) == 2
+
+
+def test_pipeline_reader_retries_on_a_vanished_file(monkeypatch):
+    """Lecteur de pipeline (`reader.collection`, jointure, widget Analyse) : un fichier
+    disparu entre listage et lecture coûte une relecture, listage du lac compris."""
+    from app.pipelines import runtime
+
+    conn = duckdb.connect()
+    monkeypatch.setattr(runtime, "_has_any_file", lambda *a, **k: True)
+    cte, calls = _vanishing_once(lambda *a, **k: "WITH live AS (SELECT 1 AS id, 7 AS pop)")
+    monkeypatch.setattr(runtime, "_dedup_cte", cte)
+    runtime._materialize_reader(
+        conn, view_name="v", base_uri="s3://b", tenant_id="t", collection_id="c", table_info=_INFO
+    )
+    assert conn.execute("SELECT id, pop FROM v").fetchall() == [(1, 7)]
+    assert len(calls) == 2

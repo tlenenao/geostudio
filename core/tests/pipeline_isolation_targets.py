@@ -84,3 +84,16 @@ def checkpoint_then_block(run_id: str, tenant_id: str) -> None:
 def sigabrt_self() -> None:
     """std::terminate d'une lib C++ (DuckDB, GEOS) sur échec d'allocation : SIGABRT."""
     os.kill(os.getpid(), signal.SIGABRT)
+
+
+def sync_pool_then_oom(marker: str) -> None:
+    """Pool SYNC ouvert dans l'enfant (un `defer`) puis OOM : le pool doit être fermé avant
+    `os._exit`, qui saute l'atexit."""
+    from app import jobs
+
+    class _Pool:
+        def close(self) -> None:
+            Path(marker).write_text("closed")
+
+    jobs._SYNC_POOLS["fake"] = _Pool()  # type: ignore[assignment]
+    raise MemoryError

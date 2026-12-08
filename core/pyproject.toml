@@ -243,6 +243,8 @@ name = "layered architecture"
 type = "layers"
 layers = [
     "app.main",
+    # app.bootstrap (CORE-10) : handlers, middlewares et montage des routeurs de create_app.
+    "app.bootstrap",
     # app.xlsform (ARC-27) : import XLSForm + « mes saisies » ; compose l'App de collecte avec
     # app.mcp.form_app (d'où sa place au-dessus d'app.mcp).
     "app.xlsform",
@@ -528,6 +530,7 @@ source_modules = [
     "app.filter_values",
     "app.cell_safety",
     "app.job_timeouts",
+    "app.tmp_sweep",
     "app.ogc_crs",
     "app.api_contract",
     "app.egress_guard",

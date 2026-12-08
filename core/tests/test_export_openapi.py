@@ -51,9 +51,10 @@ def test_export_publishes_every_flagged_surface(tmp_path):
 
 
 def test_every_router_guard_of_main_is_turned_on_by_the_export():
-    """Un nouveau `if is_x_enabled(): v1_router.include_router(...)` dans main.py sans entrée
-    dans FLAG_FUNCTIONS ferait disparaître sa surface du contrat publié (CORE-02)."""
-    tree = ast.parse((CORE / "app/main.py").read_text())
+    """Un nouveau `if is_x_enabled(): v1_router.include_router(...)` dans le montage des
+    routeurs (app/bootstrap/wiring.py, CORE-10) sans entrée dans FLAG_FUNCTIONS ferait
+    disparaître sa surface du contrat publié (CORE-02)."""
+    tree = ast.parse((CORE / "app/bootstrap/wiring.py").read_text())
     guards: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.If) and any("include_router" in ast.unparse(s) for s in node.body):
