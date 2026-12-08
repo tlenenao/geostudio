@@ -57,17 +57,29 @@ def validate(scenarios: dict, results: dict) -> list[str]:
         errors.append("version rejouée absente (tag ou sha)")
     known = {p["id"]: p for p in scenarios["personas"]}
     got = results.get("personas", {})
+    if not isinstance(got, dict):
+        return [*errors, "personas : objet attendu"]
     errors += [f"persona inconnu : {pid}" for pid in got if pid not in known]
     for pid, persona in known.items():
-        steps = got.get(pid, {}).get("steps", {})
+        entry = got.get(pid, {})
+        steps = entry.get("steps", {}) if isinstance(entry, dict) else None
+        if not isinstance(steps, dict):
+            errors.append(f"{pid} : objet steps attendu")
+            continue
         step_ids = {s["id"] for s in persona["steps"]}
         errors += [f"{pid} : étape inconnue {sid}" for sid in steps if sid not in step_ids]
         for s in persona["steps"]:
-            note = steps.get(s["id"], {}).get("note")
+            step = steps.get(s["id"], {})
+            if not isinstance(step, dict):
+                errors.append(f"{pid}/{s['id']} : objet attendu")
+                continue
+            note = step.get("note")
             if note is None:
                 errors.append(f"{pid}/{s['id']} : {MISSING}")
             elif not _valid_note(note):
                 errors.append(f"{pid}/{s['id']} : note {note!r} hors entiers 0-10")
+            elif note < PASS_MEAN and not str(step.get("commentaire", "")).strip():
+                errors.append(f"{pid}/{s['id']} : commentaire obligatoire pour une note < 7")
     return errors
 
 
@@ -125,7 +137,14 @@ def main(argv: list[str] | None = None) -> int:
             json.dumps(template(scenarios, args.role), ensure_ascii=False, indent=2) + "\n"
         )
         return 0
-    results = load(args.results)
+    try:
+        results = load(args.results)
+    except (OSError, ValueError) as exc:
+        print(f"::error::résultats illisibles ({args.results}) : {exc}")
+        return 1
+    if not isinstance(results, dict):
+        print("::error::résultats : objet JSON attendu")
+        return 1
     errors = validate(scenarios, results)
     for error in errors:
         print(f"::error::{error}")

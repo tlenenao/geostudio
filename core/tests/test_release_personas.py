@@ -42,6 +42,11 @@ def test_scenarios_cover_the_six_audited_personas():
     )
 
 
+def _first(results):
+    first = SCENARIOS["personas"][0]
+    return results["personas"][first["id"]], first["steps"][0]["id"]
+
+
 def test_owner_scores_pass():
     results = filled(8)
     assert P["validate"](SCENARIOS, results) == []
@@ -92,3 +97,52 @@ def test_cli_check_exit_codes(tmp_path):
     bad.write_text(json.dumps(filled(6)), encoding="utf-8")
     assert P["main"](["check", str(good)]) == 0
     assert P["main"](["check", str(bad)]) == 1
+
+
+def test_unknown_persona_and_step_are_rejected():
+    results = filled(8)
+    results["personas"]["fantome"] = {"steps": {}}
+    persona, _ = _first(results)
+    persona["steps"]["zzz"] = {"note": 8, "commentaire": ""}
+    errors = P["validate"](SCENARIOS, results)
+    assert any("persona inconnu : fantome" in e for e in errors)
+    assert any("étape inconnue zzz" in e for e in errors)
+
+
+def test_invalid_date_and_version_are_rejected():
+    results = filled(8)
+    results.update(date="01/03/2027", version=" ")
+    errors = P["validate"](SCENARIOS, results)
+    assert any("date" in e for e in errors) and any("version" in e for e in errors)
+
+
+def test_note_below_seven_requires_a_comment():
+    results = filled(8)
+    persona, sid = _first(results)
+    persona["steps"][sid]["note"] = 6
+    assert any("commentaire" in e for e in P["validate"](SCENARIOS, results))
+    persona["steps"][sid]["commentaire"] = "lent"
+    assert P["validate"](SCENARIOS, results) == []
+
+
+def test_malformed_results_report_errors_instead_of_raising():
+    first = SCENARIOS["personas"][0]
+    for personas in (
+        [],
+        {first["id"]: []},
+        {first["id"]: {"steps": []}},
+        {first["id"]: {"steps": {first["steps"][0]["id"]: 8}}},
+    ):
+        results = filled(8)
+        results["personas"] = personas
+        assert P["validate"](SCENARIOS, results)
+
+
+def test_cli_check_missing_or_invalid_json_exits_1(tmp_path, capsys):
+    bad = tmp_path / "bad.json"
+    bad.write_text("{", encoding="utf-8")
+    arr = tmp_path / "arr.json"
+    arr.write_text("[]", encoding="utf-8")
+    for path in (tmp_path / "absent.json", bad, arr):
+        assert P["main"](["check", str(path)]) == 1
+    assert "::error::" in capsys.readouterr().out
