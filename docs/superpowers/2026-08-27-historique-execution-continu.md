@@ -8813,3 +8813,28 @@ Plan `docs/superpowers/plans/2026-12-06-v05-f-parcours-navigation.md`, 22 tâche
   - `/sandbox/` sans `frame-ancestors 'self'` (embed tiers) : risque résiduel de présentation.
   - Encodages `chart`/`pivot` laissés `dict` libres au gel (les typer ensuite = rupture).
 - **Non exécuté** : `feature_health_cli --check` (exige les artefacts de couverture de la suite complète ; `--check-snapshot` vert, médiane 98,7) ; Helm non rendu (pas de `helm` local) ; `/sandbox/` jamais rejoué derrière Traefik réel.
+- **Relecture finale (2026-12-08)** : prêt à fusionner, aucun Critical ; double falsification de la sandbox faite (iframe
+  `allow-same-origin` et garde `window.origin` de `bridge.js`, un test rouge chacune). Suivis sur la branche :
+  m1 (`42dadc8c`, l'origine de confiance n'est vérifiée que si `moduleUrl` change ; le manifeste JSON affiche
+  l'isolation effective, message dédié au 422 `extension_trusted_origin_not_allowed`), m2 (`f7ffbdee`, `$ref` de
+  `x-widgetProps` résolus depuis la racine du document, test sur `/v1/schemas/*` et les resources MCP, falsifié),
+  m5/m6 (`6e5470eb`, `PUBLIC_BASE_URL` d'etl-worker en prod, note CSP de `/sandbox/` dans `.env.example`), m3/m4
+  consignés (REV-530/531).
+- **Fusion dans `dev` (2026-12-08, `8cd046db`)** : 5 fichiers en conflit (CHANGELOG en union ; `main.py` : code
+  400/422 de STD combiné au code `unsupported_schema_version` de H, routeur raster sous `experimental()` ; compte
+  de routes **292** et **30** publiques, recalculés par le test ; backlog et historique en union). **I1** : migration
+  d'isolation renumérotée `0270` → **`0282`** au-dessus de `0281` (une seule tête), montée/descente rejouées sur une
+  base peuplée déjà en 0281 (`gs_v1_merge_h_1`) ; **m4 tranché** : `DROPPED_COLUMNS["0282"]` refuse la descente
+  s'il reste une extension `trusted` (REV-531 fermée, test dédié). L'instantané de montée lit les colonnes
+  dynamiquement : rien à déclarer. OpenAPI/types TS régénérés (le JSON fusionné par git était périmé : operationId
+  OGC des tuiles de STD). oasdiff contre v0.2.0 : 4 ruptures venues de STD (`limit` max 1000 sur `/items`, `limit`
+  STAC en chaîne) ajoutées à `api-breaking-accepted.txt` (`08bf9a61`). Défauts de croisement trouvés par les portes
+  et **déjà rouges sur la branche H** (sa clôture ne jouait que 16 fichiers) : parité REST/MCP sans décision pour
+  les 9 groupes que l'export toutes capacités allumées fait apparaître, et 2 tests AUD-108 attendant 400 alors que
+  les props d'extension fermées refusent en 422 (`3fa919fe`). Portes : ruff/format, mypy strict 61 fichiers,
+  cliquet 323 sans régression, lint-imports ; pytest ciblé 1520 tests (3 échecs corrigés ci-dessus, rejoués verts) ;
+  vitest 413 fichiers / 3665 tests, couverture 90,34/83,35/87,51/92,57 ; build, charge initiale **607,9 Ko** (marge
+  32,1 Ko pour 32 exigés) ; E2E 351 passés / 4 sautés / 0 échec ; pre-commit vert ; `--check-snapshot` vert
+  (médiane 98,7). Bilan `--write` non relancé (pas de suite complète avec couverture). Décisions « à valider par
+  Tanguy » : celles de la clôture T17 ci-dessus, plus les décisions MCP posées à la fusion (`pipelines` et `raster`
+  couverts par `list_pipeline_ops`/`raster_zonal_stats`, 7 groupes exclus) et l'acceptation des 4 ruptures `limit`.
