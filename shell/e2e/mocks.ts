@@ -77,6 +77,48 @@ const TILED_MAP_CONFIG = {
   },
 } as const;
 
+// SHELL-24 : une couche de données GeoJSON (polygone rouge opaque au centre de
+// la vue), pour prouver que le canvas WebGL dessine réellement une donnée.
+const RED_GEOJSON = {
+  type: "FeatureCollection",
+  features: [
+    {
+      type: "Feature",
+      properties: {},
+      geometry: {
+        type: "Polygon",
+        coordinates: [
+          [
+            [-60, -40],
+            [60, -40],
+            [60, 40],
+            [-60, 40],
+            [-60, -40],
+          ],
+        ],
+      },
+    },
+  ],
+};
+const RED_MAP_CONFIG = {
+  kind: "map",
+  map: {
+    basemap: { style: "https://demotiles.maplibre.org/style.json" },
+    view: { center: [0, 0], zoom: 1 },
+    layers: [
+      {
+        id: "red",
+        title: "Rouge",
+        visible: true,
+        kind: "feature",
+        url: "https://core.test/fixtures/red.geojson",
+        renderAs: "fill",
+        paint: { "fill-color": "#ff0000", "fill-opacity": 1 },
+      },
+    ],
+  },
+} as const;
+
 const DEFAULT_APP_CONFIG = {
   kind: "app",
   theme: {},
@@ -603,7 +645,20 @@ export async function mockCore(page: Page) {
   // d'une config « app » plausible — c'est ainsi que le test pipeline-builder
   // a hang des mois (CLAUDE.md). Une spec qui a besoin d'un autre item mocke
   // sa propre route (prioritaire) ou ajoute son id ici.
-  const KNOWN_CONFIG_ITEM_IDS = new Set(["1", "2", "3", "8", "9", "77", "map-1", "site-1"]);
+  const KNOWN_CONFIG_ITEM_IDS = new Set([
+    "1",
+    "2",
+    "3",
+    "8",
+    "9",
+    "77",
+    "map-1",
+    "map-geojson-red",
+    "site-1",
+  ]);
+  await page.route("https://core.test/fixtures/red.geojson", (route) =>
+    route.fulfill({ json: RED_GEOJSON }),
+  );
   await page.route("https://core.test/**/configs/by-item/**", async (route) => {
     const method = route.request().method();
     // .split("?")[0] before .pop(): AppRuntimePage appends "?mode=runtime"
@@ -634,6 +689,10 @@ export async function mockCore(page: Page) {
             kind: "map",
             config: stored ?? DEFAULT_MAP_CONFIG,
           },
+        });
+      } else if (itemId === "map-geojson-red") {
+        await route.fulfill({
+          json: { id: "cfg-red", itemId, kind: "map", config: RED_MAP_CONFIG },
         });
       } else if (itemId === "map-1") {
         // Published map with a tiled layer + popup (Task 16, SP-24 output

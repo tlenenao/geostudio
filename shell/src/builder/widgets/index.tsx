@@ -138,6 +138,10 @@ export function registerBuiltinWidgets(): void {
           className="h-full w-full object-cover"
           src={String(props.src)}
           alt={String(props.alt ?? "")}
+          loading="lazy"
+          decoding="async"
+          width={640}
+          height={360}
         />
       ) : (
         <div className="flex h-full items-center justify-center bg-sunken text-xs text-ink-2">

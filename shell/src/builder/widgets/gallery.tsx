@@ -116,6 +116,10 @@ export function registerGalleryWidget(): void {
                 <img
                   src={publicThumbnailSrc(item.thumbnailUrl) ?? ""}
                   alt=""
+                  loading="lazy"
+                  decoding="async"
+                  width={320}
+                  height={128}
                   className="h-32 w-full object-cover"
                 />
               ) : (
