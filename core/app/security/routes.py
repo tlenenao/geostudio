@@ -13,6 +13,8 @@ from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 
 from app.db import get_session
+from app.items import repository as items_repo
+from app.items.service import link_creator_can_still_share
 from app.security.service import compute_csp_allowlist
 from app.security.traefik_render import build_csp_value
 from app.settings import get_settings
@@ -54,6 +56,18 @@ def share_link_frame_policy(
         )
     except ShareLinkTokenError:
         link = None
+    # Suivi revue t15 : même recoupement que resolve_share_link_route (c01-005), sinon la
+    # politique publiée divergerait de celle de la résolution.
+    if link is not None:
+        facts = items_repo.get_access_facts(
+            session, tenant_id=claims.tenant_id, item_id=claims.item_id
+        )
+        if (
+            link.item_id != claims.item_id
+            or facts is None
+            or not link_creator_can_still_share(session, created_by=link.created_by, facts=facts)
+        ):
+            link = None
     ancestors = "'none'" if link is None else " ".join(link.allowed_origins or [])
     headers = {
         "X-Embed-Csp": _embed_base_csp(session),

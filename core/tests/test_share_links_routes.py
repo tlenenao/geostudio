@@ -235,6 +235,23 @@ def test_frame_policy_of_a_revoked_link_forbids_framing(client):
     assert headers["X-Embed-Frame-Ancestors"] == "frame-ancestors 'none'"
 
 
+def test_frame_policy_when_the_creator_lost_sharing_rights_forbids_framing(client):
+    """Suivi revue t15 : même recoupement que la résolution du lien (c01-005, SEC-05)."""
+    from datetime import UTC, datetime
+
+    from app.users.models import User
+
+    token = client.post(
+        f"/v1/items/{client.item_id}/share-links", json={"ttlDays": 1, "allowedOrigins": ORIGINS}
+    ).json()["token"]
+    with client.session_factory() as s:
+        creator = s.get(User, client.user.id)
+        creator.disabled_at, creator.disabled_source = datetime.now(UTC), "admin"
+        s.commit()
+    headers = client.get(f"/v1/share-links/{token}/frame-policy").headers
+    assert headers["X-Embed-Frame-Ancestors"] == "frame-ancestors 'none'"
+
+
 @pytest.mark.parametrize(
     "bad",
     [
