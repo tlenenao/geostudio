@@ -29,10 +29,12 @@ class _FakeS3Client:
     def get_object(self, Bucket, Key):  # noqa: N803 - signature boto3
         class _Body:
             def __init__(self, data: bytes):
-                self._data = data
+                self._data, self._pos = data, 0
 
-            def read(self) -> bytes:
-                return self._data
+            def read(self, n: int = -1) -> bytes:  # lu par blocs (DATA-17)
+                end = len(self._data) if n < 0 else self._pos + n
+                chunk, self._pos = self._data[self._pos : end], min(end, len(self._data))
+                return chunk
 
         return {"Body": _Body(self._objects[Key])}
 
@@ -476,3 +478,52 @@ def test_append_job_of_a_disabled_author_is_refused(env, monkeypatch):
                   for a, j in jobs.items()}  # fmt: skip
     assert status == {user.id: "done", bob.id: "error"}
     assert appended == [user.id]
+
+
+@pytest.mark.parametrize(
+    ("content", "status"),
+    [
+        (
+            b'{"type":"FeatureCollection","features":[{"type":"Feature","properties":{},'
+            b'"geometry":{"type":"Point","coordinates":[1.0,45.0]}}]}',
+            "done",
+        ),
+        (b"not json", "error"),
+    ],
+)
+def test_source_is_read_from_disk_and_removed_afterwards(
+    env, monkeypatch, tmp_path, content, status
+):
+    """DATA-17 : le parseur reçoit un chemin (pas des octets) ; le dossier temporaire
+    disparaît après le succès comme après l'échec."""
+    import tempfile
+
+    from app.ingestion import importer
+
+    app, Session, tenant, user = env
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    seen = []
+    real_open_rows = importer._open_rows
+
+    def spy(filename, content, **kw):
+        seen.append(type(content).__name__)
+        return real_open_rows(filename, content, **kw)
+
+    monkeypatch.setattr(importer, "_open_rows", spy)
+    monkeypatch.setattr(
+        ingestion_tasks, "_make_s3_client_from_env", lambda: _FakeS3Client({"k-d": content})
+    )
+    with Session() as s:
+        job = ingestion_repo.create_job(
+            s, tenant_id=tenant.id, created_by=user.id, source_key="k-d", filename="x.geojson",
+            collection_title="D", lat_field=None, lon_field=None,
+        )  # fmt: skip
+        s.commit()
+        job_id = job.id
+
+    ingestion_tasks.run_ingestion_task(job_id=job_id, tenant_id=tenant.id)
+
+    assert seen == ["PosixPath"]
+    assert list(tmp_path.glob("ingest-*")) == []
+    with Session() as s:
+        assert ingestion_repo.get_job(s, tenant_id=tenant.id, job_id=job_id).status == status

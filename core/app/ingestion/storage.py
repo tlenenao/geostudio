@@ -4,6 +4,7 @@ direct navigateur→bucket (arbitrage A6 — le cœur ne doit pas être sur le
 chemin des octets pour les uploads de données) et lecture par le worker."""
 
 import logging
+from pathlib import Path
 
 from botocore.exceptions import ClientError
 
@@ -171,6 +172,26 @@ def download_object(client, *, bucket: str, key: str, max_bytes: int | None = No
             raise ObjectTooLarge(f"fichier trop volumineux ({size} > {max_bytes} octets)")
     obj = client.get_object(Bucket=bucket, Key=key)
     return obj["Body"].read()
+
+
+def download_object_to_file(
+    client, *, bucket: str, key: str, dest: Path, max_bytes: int | None = None
+) -> Path:
+    """DATA-17 : copie par blocs de 1 Mio vers `dest` (jamais tout le fichier en mémoire).
+    Le flux reste borné par `max_bytes` même si l'objet change entre HEAD et GET."""
+    if max_bytes is not None:
+        size = client.head_object(Bucket=bucket, Key=key)["ContentLength"]
+        if size > max_bytes:
+            raise ObjectTooLarge(f"fichier trop volumineux ({size} > {max_bytes} octets)")
+    body = client.get_object(Bucket=bucket, Key=key)["Body"]
+    written = 0
+    with dest.open("wb") as out:
+        while chunk := body.read(1024 * 1024):
+            written += len(chunk)
+            if max_bytes is not None and written > max_bytes:
+                raise ObjectTooLarge(f"fichier trop volumineux (> {max_bytes} octets)")
+            out.write(chunk)
+    return dest
 
 
 # REV-268 : l'inspection d'un fichier ligne à ligne (JSONL) n'a besoin que de
