@@ -1254,6 +1254,8 @@ services:
       # pas la peine de le mettre à false). P10/SEC-17 : aucune CSP Traefik ici
       # (customResponseHeaders écraserait celle, propre au lien, que nginx
       # obtient du cœur — vérifié sur traefik:v3.7.13).
+      # Chemins /embed/ hors alphabet du jeton : 404 fermé posé par nginx (CSP
+      # frame-ancestors 'none' + X-Frame-Options DENY, shell/nginx.conf).
       - traefik.http.routers.shell-embed.rule=Host(`${DOMAIN}`) && PathPrefix(`/embed/`)
       - traefik.http.routers.shell-embed.entrypoints=websecure
       - traefik.http.routers.shell-embed.tls.certresolver=letsencrypt

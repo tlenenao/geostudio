@@ -2203,7 +2203,23 @@ def test_shell_nginx_conf_no_longer_hardcodes_its_own_csp():
     # toujours une variable alimentée par le cœur (auth_request_set).
     csp_lines = [ln.strip() for ln in content.splitlines() if "Content-Security-Policy" in ln]
     csp_lines = [ln for ln in csp_lines if not ln.startswith("#")]
-    assert csp_lines == ["add_header Content-Security-Policy $gs_embed_frame_ancestors always;"]
+    # Suivi revue t15 : + repli FERMÉ, constant, pour /embed/ hors alphabet du jeton.
+    assert csp_lines == [
+        "add_header Content-Security-Policy $gs_embed_frame_ancestors always;",
+        "add_header Content-Security-Policy \"default-src 'none'; frame-ancestors 'none'\" always;",
+    ]
+
+
+def test_embed_paths_outside_the_token_alphabet_fall_back_closed():
+    """Suivi revue t15 : sous compose, le routeur Traefik `shell-embed` ne pose ni CSP ni
+    X-Frame-Options ; un /embed/<x>/<y> qui ne passe pas par auth_request doit répondre
+    fermé (404, CSP `frame-ancestors 'none'`, X-Frame-Options DENY). Vérifié sur nginx réel."""
+    conf = (REPO / "shell" / "nginx.conf").read_text()
+    block = conf[conf.index("location /embed/ {") :]
+    block = block[: block.index("\n  }\n")]
+    assert "add_header X-Frame-Options DENY always;" in block
+    assert "frame-ancestors 'none'" in block
+    assert "return 404;" in block
 
 
 def test_shell_nginx_serves_mjs_cache_and_404_for_assets():
