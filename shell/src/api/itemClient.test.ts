@@ -1239,6 +1239,7 @@ test("getDatasetConfig reads the dataset payload from the by-item config", async
     reactsToExtent: false,
     crossFilterLinks: [],
     metrics: {},
+    filters: {},
     sourcePipelineId: null,
   });
 });
@@ -5206,6 +5207,61 @@ test("getDatasetConfig lit metrics et queryDataSource résout une mesure {metric
     query: { measures: [{ metric: "rec" }] },
   });
   expect(posted!.measures).toEqual([{ field: "montant", agg: "sum", label: "rec" }]);
+});
+
+test("DATA-13 : le filtre du dataset survit au rechargement et s'applique à l'agrégat, /items et l'export", async () => {
+  server.use(
+    http.get("https://core.test/v1/configs/by-item/ds-f", () =>
+      HttpResponse.json({
+        id: "cfg-f",
+        itemId: "ds-f",
+        kind: "dataset",
+        config: {
+          version: 1,
+          kind: "dataset",
+          dataset: {
+            source: "collection",
+            collectionId: "villes",
+            columns: {},
+            filters: { statut: "ouvert" },
+          },
+        },
+      }),
+    ),
+  );
+  const client = makeClient("tok");
+  expect((await client.getDatasetConfig("ds-f")).filters).toEqual({ statut: "ouvert" });
+  let posted: Record<string, unknown> | undefined;
+  let exported: URL | undefined;
+  server.use(
+    http.post("https://core.test/v1/collections/villes/aggregate", async ({ request }) => {
+      posted = (await request.json()) as Record<string, unknown>;
+      return HttpResponse.json({ categoryKey: "group", rows: [] });
+    }),
+    http.get("https://core.test/v1/collections/villes/export/items", ({ request }) => {
+      exported = new URL(request.url);
+      return new HttpResponse("a\n", {
+        headers: {
+          "Content-Type": "text/csv",
+          "Content-Disposition": 'attachment; filename="v.csv"',
+        },
+      });
+    }),
+  );
+  const stats: DataSource = {
+    id: "s",
+    type: "statistics",
+    service: "core",
+    layer: "",
+    datasetId: "ds-f",
+    query: { statut: "clos" },
+  };
+  await client.queryDataSource(stats);
+  expect((posted!.filters as Record<string, string>).statut).toBe("ouvert");
+  const feats: DataSource = { ...stats, type: "features" };
+  expect(new URL(client.featuresUrl(feats)).searchParams.get("statut")).toBe("ouvert");
+  await client.exportDataSource(feats, "csv");
+  expect(exported!.searchParams.get("statut")).toBe("ouvert");
 });
 
 // Re-revue T10-12 m4 : les jumelles qui reconstruisent ou relaient l'ApiError gardent `code`/quota.

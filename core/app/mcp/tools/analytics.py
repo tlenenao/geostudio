@@ -13,8 +13,8 @@ from app.analytics.aggregate import (
     AggregateRequestBody,
     UnknownAggregateField,
     _measure_label,
+    apply_dataset,
     lake_as_of,
-    resolve_metrics,
     run_collection_aggregate,
 )
 from app.analytics.profile import CollectionProfileResponse, run_collection_profile
@@ -104,7 +104,7 @@ def register(server: FastMCP, session_factory) -> None:
             payload = _resolve_dataset_payload(session, user=user, dataset_item_id=datasetId)
             # REV-119 : mesures {metric} -> métriques nommées du dataset.
             try:
-                query = resolve_metrics(query, payload.metrics)
+                query = apply_dataset(query, payload)
             except UnknownAggregateField as exc:
                 raise McpToolError(
                     422,
@@ -257,6 +257,7 @@ def register(server: FastMCP, session_factory) -> None:
                 "reactsToExtent": payload.reactsToExtent,
                 "columns": {k: v.model_dump() for k, v in payload.columns.items()},
                 "metrics": {k: v.model_dump() for k, v in payload.metrics.items()},
+                "filters": dict(payload.filters),
             }
 
             if payload.source == "collection":

@@ -42,10 +42,12 @@ def register(server: FastMCP, session_factory) -> None:
         timeField: str | None = None,
         reactsToExtent: bool = False,
         metrics: dict[str, DatasetMetric] | None = None,
+        filters: dict[str, str] | None = None,
     ) -> ItemRead:
         """Create a shared dataset (source collection or arcgis) — mirrors
         POST /configs with kind="dataset" (the path
-        itemClient.ts::createDatasetItem uses). SP-14l."""
+        itemClient.ts::createDatasetItem uses). SP-14l. `filters` (DATA-13) is a
+        presentation filter (equality, __in, __gte, __lte), never an access boundary."""
         if is_read_only_mode():
             raise ValueError("Mode démo : lecture seule, écritures désactivées.")
         access_token = get_access_token()
@@ -59,6 +61,7 @@ def register(server: FastMCP, session_factory) -> None:
                 timeField=timeField,
                 reactsToExtent=reactsToExtent,
                 metrics=metrics or {},
+                filters=filters or {},  # DATA-13 : filtre de présentation, pas d'accès
             )
             config = BuilderConfig(version=1, kind="dataset", dataset=payload)
             try:

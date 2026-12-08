@@ -4777,6 +4777,10 @@ export interface components {
             };
             /** Crossfilterlinks */
             crossFilterLinks?: (components["schemas"]["DatasetCrossFilterLinkAttribute"] | components["schemas"]["DatasetCrossFilterLinkSpatial"])[];
+            /** Filters */
+            filters?: {
+                [key: string]: string;
+            };
             /** Metrics */
             metrics?: {
                 [key: string]: components["schemas"]["DatasetMetric"];

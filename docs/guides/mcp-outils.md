@@ -10,7 +10,7 @@
 | `create_alert_rule` | écriture | Create an AlertRule — mirrors POST /configs with kind="alert". Registered unconditionally (alerts are not gated by CORE_ETL_ENABLED, unlike pipelines). SP-53. |
 | `create_bookmark` | écriture | Save a named analytics view (time range/extent/cross-filter) on an app page — mirrors POST /configs with kind="bookmark". SP-14m. |
 | `create_collection` | écriture | Create an empty collection (PostGIS table) — mirrors POST /collections/empty. columns: [{"name", "sqlType"}] with sqlType one of text, integer, bigint, double precision,… |
-| `create_dataset` | écriture | Create a shared dataset (source collection or arcgis) — mirrors POST /configs with kind="dataset" (the path itemClient.ts::createDatasetItem uses). SP-14l. |
+| `create_dataset` | écriture | Create a shared dataset (source collection or arcgis) — mirrors POST /configs with kind="dataset" (the path itemClient.ts::createDatasetItem uses). SP-14l. `filters` (DATA-13)… |
 | `create_feature` | écriture | Create one feature (GeoJSON Feature: properties + geometry in WGS84) — mirrors POST /collections/{id}/items: same permissions, validation, relations and audit. Returns {"id",… |
 | `create_form_app` | écriture | Compose a Carte+Table(+Formulaire if the caller can write) app on an existing collection, from its introspected schema — same shape as the builder's "Application de saisie"… |
 | `create_group` | écriture | Create a sharing group — mirrors POST /groups. |

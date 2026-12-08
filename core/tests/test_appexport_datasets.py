@@ -85,3 +85,20 @@ def test_named_metric_measure_is_refused_with_explicit_reason(core_db):
         app.dataSources[0].query = {"measures": [{"metric": "total_pop"}]}
         _, reasons = resolve_dataset_sources(s, tenant_id=tenant.id, config=app)
     assert len(reasons) == 1 and "s1" in reasons[0] and "métriques nommées" in reasons[0]
+
+
+def test_dataset_filter_is_folded_into_the_frozen_source(core_db):
+    """DATA-13 : le gel en `layer=collectionId` garde le filtre du dataset (prioritaire)."""
+    with _env(core_db)() as s:
+        tenant, owner = _owner(s)
+        ds = _dataset(
+            s,
+            tenant,
+            owner,
+            {"source": "collection", "collectionId": "col-1", "filters": {"statut": "ouvert"}},
+        )
+        app = _app(ds)
+        app.dataSources[0].query = {"statut": "clos", "zone": "A"}
+        cfg, reasons = resolve_dataset_sources(s, tenant_id=tenant.id, config=app)
+    assert reasons == []
+    assert cfg.dataSources[0].query == {"statut": "ouvert", "zone": "A"}

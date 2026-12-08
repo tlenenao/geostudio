@@ -44,7 +44,11 @@ def resolve_dataset_sources(
             )
             sources.append(source)
         else:
+            # DATA-13 : le filtre du dataset suit la source gelée (prioritaire, comme le shell).
+            query = {**source.query, **payload.filters}
             sources.append(
-                source.model_copy(update={"layer": payload.collectionId, "datasetId": None})
+                source.model_copy(
+                    update={"layer": payload.collectionId, "datasetId": None, "query": query}
+                )
             )
     return config.model_copy(update={"dataSources": sources}), reasons

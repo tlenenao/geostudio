@@ -269,6 +269,8 @@ export type ResolvedDataset = {
   reactsToExtent: boolean;
   crossFilterLinks: CrossFilterLink[];
   metrics: Record<string, DatasetMetric>;
+  // DATA-13 : filtre de présentation du dataset, appliqué avec ses métriques.
+  filters: Record<string, string>;
   sourcePipelineId: string | null;
   version?: number;
 };
@@ -516,6 +518,7 @@ export function createBase(opts: {
           reactsToExtent?: boolean;
           crossFilterLinks?: CrossFilterLink[];
           metrics?: Record<string, DatasetMetric>;
+          filters?: Record<string, string>;
           sourcePipelineId?: string | null;
         } | null;
       };
@@ -531,6 +534,7 @@ export function createBase(opts: {
       reactsToExtent: dataset.reactsToExtent ?? false,
       crossFilterLinks: dataset.crossFilterLinks ?? [],
       metrics: dataset.metrics ?? {},
+      filters: dataset.filters ?? {},
       sourcePipelineId: dataset.sourcePipelineId ?? null,
       version: data.version,
     };

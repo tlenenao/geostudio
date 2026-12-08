@@ -1106,3 +1106,22 @@ def test_alert_unknown_metric_is_an_error_state(env, monkeypatch):
         s.commit()
     evaluation = _run_eval(env)
     assert evaluation.state == "error"
+
+
+def test_alert_on_filtered_dataset_counts_only_filtered_rows(env, monkeypatch):
+    """DATA-13 : le filtre de présentation du dataset s'applique à l'évaluation."""
+    _, Session, tenant, alert_item_id = env
+    monkeypatch.setattr(alert_jobs, "send_webhook", lambda *a, **k: None)
+    with Session() as s:
+        cfg = configs_repo.get_config_by_item(s, alert_item_id)
+        dataset_item_id = cfg.config.alert.datasetItemId
+        dcfg = configs_repo.get_config_by_item(s, dataset_item_id)
+        dbody = dcfg.config.model_dump()
+        dbody["dataset"]["filters"] = {"category__in": "a,b"}
+        configs_repo.update_config(
+            s, dcfg.id, BuilderConfig.model_validate(dbody), tenant_id=tenant.id
+        )
+        s.commit()
+    evaluation = _run_eval(env)
+    assert evaluation.value == 2.0
+    assert evaluation.state == "ok"  # 2 > 2 faux

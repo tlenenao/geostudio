@@ -20,7 +20,7 @@ from app.analytics.aggregate import (
     UnknownAggregateField,
     _measure_label,
     _measures_for,
-    resolve_metrics,
+    apply_dataset,
     run_collection_aggregate,
 )
 from app.analytics.duckdb_conn import open_connection
@@ -171,7 +171,7 @@ def _measure_value(session, *, user: User, payload: AlertRulePayload) -> float:
 
     # REV-119 : résout les mesures {metric} sur les métriques nommées du dataset.
     try:
-        query = resolve_metrics(payload.query, dataset.metrics)
+        query = apply_dataset(payload.query, dataset)
     except UnknownAggregateField as exc:
         raise AlertEvaluationError(f"métrique inconnue : {exc.message}") from exc
 

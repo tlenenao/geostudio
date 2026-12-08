@@ -1570,6 +1570,8 @@ export type DatasetConfig = (
       reactsToExtent?: boolean;
       crossFilterLinks?: CrossFilterLink[];
       metrics?: Record<string, DatasetMetric>;
+      // DATA-13 : filtre de présentation (pas une frontière d'accès).
+      filters?: Record<string, string>;
       sourcePipelineId?: string | null;
     }
   | {
@@ -1580,6 +1582,8 @@ export type DatasetConfig = (
       reactsToExtent?: boolean;
       crossFilterLinks?: CrossFilterLink[];
       metrics?: Record<string, DatasetMetric>;
+      // DATA-13 : filtre de présentation (pas une frontière d'accès).
+      filters?: Record<string, string>;
       sourcePipelineId?: string | null;
     }
 ) & {

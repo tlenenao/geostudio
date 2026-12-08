@@ -3380,6 +3380,13 @@
             "title": "Crossfilterlinks",
             "type": "array"
           },
+          "filters": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Filters",
+            "type": "object"
+          },
           "metrics": {
             "additionalProperties": {
               "$ref": "#/components/schemas/DatasetMetric"
