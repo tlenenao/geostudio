@@ -151,7 +151,7 @@ def features_to_gpkg(features: list[dict[str, Any]], conn: duckdb.DuckDBPyConnec
         return out_path.read_bytes()
 
 
-def _frame(features: list[dict[str, Any]]):
+def _frame(features: list[dict[str, Any]]) -> Any:  # GeoDataFrame (geopandas sans stubs)
     import geopandas as gpd
 
     clean = json.loads(json.dumps(features, default=_json_default))  # dates/Decimal -> JSON
