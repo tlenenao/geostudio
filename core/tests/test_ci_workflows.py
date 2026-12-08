@@ -182,3 +182,14 @@ def test_tiles_bench_runs_weekly_with_the_p4_gate():
     runs = " ".join(s.get("run", "") for s in job["steps"])
     assert "scripts/measure_tiles.py" in runs and "--gate" in runs
     assert "${{" not in runs  # entrées libres jamais réinjectées dans un run:
+
+
+def test_release_freeze_job_checks_the_pushed_range():
+    job = _load("ci.yml")["jobs"]["release-freeze"]
+    steps = job["steps"]
+    checkout = next(s for s in steps if str(s.get("uses", "")).startswith("actions/checkout@"))
+    assert checkout["with"]["fetch-depth"] == 0
+    run = " ".join(s.get("run", "") for s in steps)
+    assert "scripts/release/check_freeze.py" in run
+    env = next(s for s in steps if "check_freeze.py" in s.get("run", ""))["env"]
+    assert "github.event.before" in env["BASE"] and "github.base_ref" in env["BASE"]

@@ -109,6 +109,15 @@ to submit it under Apache-2.0. The `dco` CI check enforces it. See [GOVERNANCE.m
 `docs/superpowers/` holds the internal history of agent sessions (specs, plans,
 execution logs); you do not need it to contribute.
 
+## Release freeze
+
+Before a major release, `.github/release-freeze.json` declares a freeze (`rc`, `since`, `min_days`). While
+it exists, the `release-freeze` CI job only accepts commit types `fix`, `perf`, `test`, `docs`, `ci`,
+`build`, `revert`, `chore(deps…)` and `chore(release)`, refuses any new Alembic migration and any line in
+`core/api-breaking-accepted.txt` (0 breaking change against the release candidate). A commit can be exempted
+only by the maintainer, with a `Gel-Exception: <reason>` trailer in its body. The release workflow refuses a
+major tag before `min_days` days of freeze (`scripts/release/check_freeze.py --require-elapsed`).
+
 ## Release process
 
 Releases are manual and tag-driven — there is no automated versioning tool
