@@ -23,7 +23,8 @@ import tempfile
 import threading
 import time
 import uuid
-from typing import Protocol
+from collections.abc import Callable
+from typing import Any, Protocol
 from urllib.parse import unquote, urlsplit
 
 import dlt
@@ -44,6 +45,7 @@ from dlt.sources.helpers.rest_client.paginators import (
     PageNumberPaginator,
     SinglePagePaginator,
 )
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.analytics.sql_sandbox import SqlSandboxError, parse_ast, validate_external_select
@@ -63,15 +65,34 @@ from app.pipelines.ops.schemas import (
     ReaderConnectorRestParams,
 )
 from app.secrets import repository as secrets_repo
-from app.secrets.schemas import SecretPayload
+from app.secrets.schemas import (
+    ApiKeyPayload,
+    BasicAuthPayload,
+    BearerTokenPayload,
+    MssqlDsnPayload,
+    OAuth2ClientCredentialsPayload,
+    OracleDsnPayload,
+    PostgresDsnPayload,
+    S3CredentialsPayload,
+    SecretPayload,
+)
 from app.sql_ident import quote_ident_duckdb as _qi
 from app.users.models import User
 
-_REST_SECRET_KINDS = {"api_key", "bearer_token", "basic_auth", "oauth2_client_credentials"}
+_REST_PAYLOADS = (
+    ApiKeyPayload,
+    BearerTokenPayload,
+    BasicAuthPayload,
+    OAuth2ClientCredentialsPayload,
+)
 
 # reader.connector.blob : s3:// seul (DATA-08 : Azure Blob et GCS retirés, jamais rejoués).
-_BLOB_SCHEME_KINDS = {"s3": "s3_credentials"}
-_BLOB_READERS = {"csv": read_csv, "jsonl": read_jsonl, "parquet": read_parquet}
+_BLOB_SCHEME_PAYLOADS = {"s3": S3CredentialsPayload}
+_BLOB_READERS: dict[str, Callable[[], Any]] = {
+    "csv": read_csv,
+    "jsonl": read_jsonl,
+    "parquet": read_parquet,
+}
 
 
 class SecretResolver(Protocol):
@@ -276,14 +297,15 @@ def _timeout_connect_args(backend: str, host: str | None = None) -> dict:
     le serveur) ; le délai passe par `SET statement_timeout` (cf. `_stream_sql`).
     Support non vérifié sur un cluster réel."""
     t, q = _connect_timeout_s(), _query_timeout_s()
-    pg = {"connect_timeout": t}
+    pg: dict[str, object] = {"connect_timeout": t}
     if not _is_redshift(backend, host):
         pg["options"] = f"-c statement_timeout={q * 1000}"
-    return {
+    by_backend: dict[str, dict[str, object]] = {
         "postgresql": pg,
         "mssql": {"login_timeout": t, "timeout": q},
         "oracle": {"tcp_connect_timeout": float(t)},
-    }.get(backend, {})
+    }
+    return by_backend.get(backend, {})
 
 
 def _stream_sql(dsn: str, query: str, *, expected_backend: str):
@@ -344,6 +366,30 @@ class ConnectorRuntimeError(Exception):
     (runtime.py importe ce module)."""
 
 
+def _kind_of(cls: type[BaseModel]) -> str:
+    return str(cls.model_fields["kind"].default)
+
+
+def _payload_as[P: BaseModel](
+    payload: SecretPayload | None,
+    cls: type[P] | tuple[type[P], ...],
+    op: str,
+    message: str | None = None,
+) -> P:
+    """Rétrécit le secret résolu au type attendu par l'opération (CORE-19) ; même refus
+    qu'avant pour un secret d'un autre type (`{kind}` dans `message` = genre reçu)."""
+    if isinstance(payload, cls):
+        return payload
+    kind = getattr(payload, "kind", None)
+    kinds = sorted(_kind_of(c) for c in (cls if isinstance(cls, tuple) else (cls,)))
+    expected = kinds[0] if len(kinds) == 1 else f"one of {kinds}"
+    raise ConnectorRuntimeError(
+        (message or "secret has kind '{kind}', not usable by {op} (expected {expected})").format(
+            kind=kind, op=op, expected=expected
+        )
+    )
+
+
 def _resolve_secret(
     resolver: SecretResolver | None, secret_name: str | None
 ) -> SecretPayload | None:
@@ -377,7 +423,7 @@ def _assert_url_within_secret_scope(payload: SecretPayload | None, params) -> No
     `https://a.example/api` ne couvre pas `https://a.example/api-evil`), et
     `params.path` ne doit pas être une URL absolue (dlt l'utiliserait à la place
     de `baseUrl`) ni contenir `..`."""
-    if payload is None or payload.kind not in _REST_SECRET_KINDS:
+    if not isinstance(payload, _REST_PAYLOADS):
         return
     scope = payload.baseUrl
     if not scope:
@@ -416,17 +462,14 @@ class _LockedOAuth2ClientCredentials(OAuth2ClientCredentials):
 def _build_auth(payload: SecretPayload | None, op: str = "reader.connector.rest"):
     if payload is None:
         return None
-    if payload.kind not in _REST_SECRET_KINDS:
-        raise ConnectorRuntimeError(
-            f"secret has kind '{payload.kind}', not usable by {op} "
-            f"(expected one of {sorted(_REST_SECRET_KINDS)})"
-        )
-    if payload.kind == "bearer_token":
+    _payload_as(payload, _REST_PAYLOADS, op)
+    if isinstance(payload, BearerTokenPayload):
         return BearerTokenAuth(token=payload.token)
-    if payload.kind == "api_key":
+    if isinstance(payload, ApiKeyPayload):
         return APIKeyAuth(name=payload.key, api_key=payload.value, location=payload.location)
-    if payload.kind == "basic_auth":
+    if isinstance(payload, BasicAuthPayload):
         return HttpBasicAuth(payload.username, payload.password)
+    payload = _payload_as(payload, OAuth2ClientCredentialsPayload, op)
     return _LockedOAuth2ClientCredentials(
         access_token_url=payload.tokenUrl,
         client_id=payload.clientId,
@@ -614,12 +657,11 @@ def materialize_postgres_connector(
     except SqlSandboxError as exc:
         raise ConnectorRuntimeError(f"reader.connector.postgres query rejected: {exc}") from exc
 
-    payload = _resolve_secret(secret_resolver, params.secretName)
-    if payload.kind != "postgres_dsn":
-        raise ConnectorRuntimeError(
-            f"secret has kind '{payload.kind}', not usable by reader.connector.postgres "
-            "(expected postgres_dsn)"
-        )
+    payload = _payload_as(
+        _resolve_secret(secret_resolver, params.secretName),
+        PostgresDsnPayload,
+        "reader.connector.postgres",
+    )
 
     @dlt.resource(name="records", write_disposition="replace")
     def _records():
@@ -646,12 +688,11 @@ def materialize_mssql_connector(
     except SqlSandboxError as exc:
         raise ConnectorRuntimeError(f"reader.connector.mssql query rejected: {exc}") from exc
 
-    payload = _resolve_secret(secret_resolver, params.secretName)
-    if payload.kind != "mssql_dsn":
-        raise ConnectorRuntimeError(
-            f"secret has kind '{payload.kind}', not usable by reader.connector.mssql "
-            "(expected mssql_dsn)"
-        )
+    payload = _payload_as(
+        _resolve_secret(secret_resolver, params.secretName),
+        MssqlDsnPayload,
+        "reader.connector.mssql",
+    )
 
     @dlt.resource(name="records", write_disposition="replace")
     def _records():
@@ -686,12 +727,11 @@ def materialize_oracle_connector(
     except SqlSandboxError as exc:
         raise ConnectorRuntimeError(f"reader.connector.oracle query rejected: {exc}") from exc
 
-    payload = _resolve_secret(secret_resolver, params.secretName)
-    if payload.kind != "oracle_dsn":
-        raise ConnectorRuntimeError(
-            f"secret has kind '{payload.kind}', not usable by reader.connector.oracle "
-            "(expected oracle_dsn)"
-        )
+    payload = _payload_as(
+        _resolve_secret(secret_resolver, params.secretName),
+        OracleDsnPayload,
+        "reader.connector.oracle",
+    )
 
     @dlt.resource(name="records", write_disposition="replace")
     def _records():
@@ -765,19 +805,20 @@ def materialize_blob_connector(
     file_glob-littéral sélectionne effectivement le fichier visé, y compris
     sous plusieurs niveaux de préfixe (vérifié avec un `file_glob` contenant
     lui-même un `/`)."""
-    payload = _resolve_secret(secret_resolver, params.secretName)
+    resolved = _resolve_secret(secret_resolver, params.secretName)
     parsed = urlsplit(params.path)
-    expected_kind = _BLOB_SCHEME_KINDS.get(parsed.scheme)
-    if expected_kind is None:
+    expected_cls = _BLOB_SCHEME_PAYLOADS.get(parsed.scheme)
+    if expected_cls is None:
         raise ConnectorRuntimeError(
             f"reader.connector.blob: unsupported path scheme in '{params.path}' "
-            f"(expected one of {sorted(f'{s}://' for s in _BLOB_SCHEME_KINDS)})"
+            f"(expected one of {sorted(f'{s}://' for s in _BLOB_SCHEME_PAYLOADS)})"
         )
-    if payload.kind != expected_kind:
-        raise ConnectorRuntimeError(
-            f"secret has kind '{payload.kind}', not usable for this path scheme "
-            f"(expected {expected_kind})"
-        )
+    payload = _payload_as(
+        resolved,
+        expected_cls,
+        "reader.connector.blob",
+        "secret has kind '{kind}', not usable for this path scheme (expected {expected})",
+    )
     _assert_path_within_bucket(payload, params.path)
     if "**" in params.path:
         # REV-273b : fs.glob(detail=True) matérialise tout le listing avant le

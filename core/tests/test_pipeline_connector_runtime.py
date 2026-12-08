@@ -1781,3 +1781,24 @@ def test_postgres_reader_session_is_read_only_on_a_real_server(
     q = "SELECT current_setting('transaction_read_only') AS ro"
     _run_pg(conn, session, tenant, user, _pg_params(q))
     assert conn.execute("SELECT ro FROM node_slow").fetchall() == [("on",)]
+
+
+def test_payload_as_narrows_and_keeps_kind_error_messages():
+    """CORE-19 : `_payload_as` rétrécit le secret au type attendu ; refus inchangé sinon."""
+    from app.secrets.schemas import BearerTokenPayload, PostgresDsnPayload
+
+    pg = PostgresDsnPayload(dsn="postgresql://u:p@h/db")
+    bearer = BearerTokenPayload(token="t", baseUrl="https://a.example")
+    assert connector_runtime._payload_as(pg, PostgresDsnPayload, "reader.connector.postgres") is pg
+    with pytest.raises(connector_runtime.ConnectorRuntimeError) as exc:
+        connector_runtime._payload_as(bearer, PostgresDsnPayload, "reader.connector.postgres")
+    assert str(exc.value) == (
+        "secret has kind 'bearer_token', not usable by reader.connector.postgres "
+        "(expected postgres_dsn)"
+    )
+    with pytest.raises(connector_runtime.ConnectorRuntimeError) as exc:
+        connector_runtime._build_auth(pg)
+    assert str(exc.value) == (
+        "secret has kind 'postgres_dsn', not usable by reader.connector.rest "
+        "(expected one of ['api_key', 'basic_auth', 'bearer_token', 'oauth2_client_credentials'])"
+    )
