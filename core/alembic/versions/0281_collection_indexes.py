@@ -33,8 +33,8 @@ def upgrade() -> None:
         sa.Column("status", sa.String(), nullable=False, server_default="pending"),
         sa.Column("error", sa.String(), nullable=True),
         sa.Column("created_by", sa.String(), sa.ForeignKey("users.id"), nullable=False),
-        sa.Column("created_at", sa.DateTime(), nullable=True),
-        sa.Column("updated_at", sa.DateTime(), nullable=True),
+        sa.Column("created_at", sa.DateTime(), nullable=False),
+        sa.Column("updated_at", sa.DateTime(), nullable=False),
         sa.UniqueConstraint(
             "tenant_id", "collection_id", "field", "kind", name="uq_collection_indexes_field_kind"
         ),

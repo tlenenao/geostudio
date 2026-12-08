@@ -5,7 +5,7 @@ Journal append-only : le trigger statement-level `gs_tile_version` INSÈRE une l
 instruction d'écriture (jamais d'UPDATE d'une ligne commune : ni verrou partagé entre écrivains,
 ni deadlock A/B–B/A). Version d'une table = somme de `n` sur ses lignes visibles (un compteur :
 une transaction lente validée après une rapide la fait encore monter, contrairement à un
-`max(séquence)`). La compaction (app.collections.tile_versions) replie les lignes en une ligne
+`max(séquence)`). La compaction (app.collections.ddl) replie les lignes en une ligne
 de cumul par (table, tenant) dans une seule instruction : la somme vue par un lecteur ne change
 pas.
 

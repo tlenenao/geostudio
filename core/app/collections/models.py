@@ -115,7 +115,7 @@ class Collection(Base):
 class CollectionTileVersion(Base):
     """GEO-06 : journal append-only des écritures d'une table physique de collection (trigger
     statement-level `gs_tile_version`, migration 0280). Version = somme de `n` des lignes visibles
-    (app.collections.tile_versions) ; clé de cache des tuiles."""
+    (app.collections.ddl) ; clé de cache des tuiles."""
 
     __tablename__ = "collection_tile_versions"
     __table_args__ = (Index("ix_collection_tile_versions_table_id", "table_name", "id"),)
