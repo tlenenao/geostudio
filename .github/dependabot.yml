@@ -69,8 +69,13 @@ updates:
   # AUD-112 : images `image:` des compose (Keycloak, pgbouncer, traefik…) et du chart Helm.
   # desktop-etl gelé (v0.4-C tâche 19) : ses entrées cargo/npm sont retirées, leurs PR
   # Dependabot étaient la moitié des runs CI rouges (OPS-20).
+  # Dependabot ne lit que les fichiers `(docker-)compose*.y(a)ml` (FILENAME_REGEX de
+  # dependabot-core) : deploy/ingress/tailscale.yml n'est pas reconnu, son image se met à jour
+  # à la main (REV-392). Le chart Helm (entrée suivante) couvre les `image:` de values.yaml.
   - package-ecosystem: "docker-compose"
-    directory: "/"
+    directories:
+      - "/"
+      - "/deploy/pitr"
     target-branch: "dev"
     schedule:
       interval: "weekly"
