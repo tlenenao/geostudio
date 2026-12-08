@@ -11,7 +11,8 @@ from pathlib import Path
 
 # Fonctions : `app.m.x_fn__mutmut_N` ; méthodes de classe : `app.m.xǁClasseǁméthode__mutmut_N`.
 _LINE = re.compile(r"^\s*(?P<name>[\w.]+?)\.(?:x_|xǁ)\S*__mutmut_\d+:\s*(?P<status>.+?)\s*$")
-_KILLED = {"killed", "timeout"}
+# `skipped` (non testé) compte au dénominateur sans être tué : il tire le score vers le bas.
+_KILLED = {"killed", "timeout", "segfault"}
 
 
 def parse_results(text: str) -> dict[str, tuple[int, int]]:

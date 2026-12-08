@@ -1,6 +1,6 @@
 {
   "app.sharing.authorization": 0.0,
-  "app.egress_guard": 0.0,
+  "app.egress_guard": 0.5,
   "app.net_pin": 0.0,
   "app.analytics.sql_sandbox": 0.0,
   "app.quotas.service": 0.0

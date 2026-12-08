@@ -61,7 +61,8 @@ jobs:
 
   notify:
     needs: mutation
-    # always() : un timeout ou une annulation notifie aussi, failure() ne le voit pas.
+    # Schedule seulement, voulu : un lancement manuel (workflow_dispatch) se lit à l'écran, sans
+    # ouvrir d'issue. always() : un timeout ou une annulation notifie aussi, failure() ne le voit pas.
     if: always() && github.event_name == 'schedule' && needs.mutation.result != 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
