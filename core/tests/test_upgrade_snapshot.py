@@ -210,6 +210,7 @@ COMPARED_TABLES = {
     "purge_receipts",
     "raster_assets",
     "roles",
+    "sample_datasets",
     "saved_queries",
     "share_link",
     "submission_files",
