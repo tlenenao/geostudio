@@ -589,11 +589,9 @@ services:
     # AUD-027 : défaut Compose = 10 s puis SIGKILL d'un job long ; procrastinate
     # attend --shutdown-graceful-timeout (< stop_grace_period, marge 30 s).
     stop_grace_period: ${CORE_WORKER_STOP_GRACE:-300}s
-    # `python -m procrastinate` (pas le script `procrastinate` du PATH) : ce
-    # dernier ne met jamais le cwd (/app, où vit le paquet `app`) sur
-    # sys.path — seule l'invocation via `-m` (comme `-c`) le fait. Sans ça,
-    # le chargement de `app.jobs.app` échoue ("Could not load app from
-    # app.jobs.app") avant même d'atteindre le connecteur.
+    # `python -m scripts.run_worker` (OPS-14) : mêmes options que `procrastinate worker`,
+    # plus un fichier de battement local lu par la liveness Helm. Toujours via `-m` :
+    # seule cette invocation met le cwd (/app, où vit le paquet `app`) sur sys.path.
     # `-q` DOIT rester sur la même ligne que `worker` : une ligne plus indentée
     # garde son saut de ligne dans le scalaire plié, le shell coupe alors la
     # commande et le worker écoute TOUTES les files — `export` comprise, volée à
@@ -603,7 +601,7 @@ services:
     command: >
       sh -c "python -m scripts.ensure_procrastinate_schema &&
              env -u CORE_MIGRATION_DATABASE_URL python -m scripts.refresh_csp_dynamic_conf &&
-             exec env -u CORE_MIGRATION_DATABASE_URL python -m procrastinate --app app.jobs.app worker -c ${CORE_WORKER_CONCURRENCY:-2} --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q ingestion,search,cdc,maintenance,tileset3d,terrain3d,raster,appexport,harvest,dataexport"
+             exec env -u CORE_MIGRATION_DATABASE_URL python -m scripts.run_worker -c ${CORE_WORKER_CONCURRENCY:-2} --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q ingestion,search,cdc,maintenance,tileset3d,terrain3d,raster,appexport,harvest,dataexport"
     # Ancre réutilisée par `etl-worker` (parité d'environnement, RC-2) : toute variable ajoutée
     # ici lui parvient sans recopie.
     environment: &worker-env
@@ -797,10 +795,12 @@ services:
     # d'abord les jobs des workers morts. Docker Compose n'autorise qu'un seul
     # `healthcheck.test` par service : les deux commandes sont chaînées dans le même
     # CMD-SHELL.
+    # OPS-14 : en compose, un `unhealthy` ne redémarre rien (statut lisible : base, jobs bloqués) ;
+    # la liveness Helm ne lit que le battement local.
     healthcheck:
       test: [
           "CMD-SHELL",
-          "python -m procrastinate --app app.jobs.app healthchecks && python -m scripts.healthcheck_worker_stalled",
+          "python -m scripts.healthcheck_worker_alive && python -m procrastinate --app app.jobs.app healthchecks && python -m scripts.healthcheck_worker_stalled",
         ]
       interval: 30s
       timeout: 10s
@@ -826,7 +826,7 @@ services:
     # le lancer en même temps.
     command: >
       sh -c "python -m scripts.ensure_procrastinate_schema &&
-             exec env -u CORE_MIGRATION_DATABASE_URL python -m procrastinate --app app.jobs.app worker -c ${CORE_ETL_WORKER_CONCURRENCY:-1} --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q etl"
+             exec env -u CORE_MIGRATION_DATABASE_URL python -m scripts.run_worker -c ${CORE_ETL_WORKER_CONCURRENCY:-1} --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q etl"
     environment:
       <<: *worker-env
       OTEL_SERVICE_NAME: geostudio-etl-worker
@@ -863,10 +863,12 @@ services:
       db-init:
         condition: service_completed_successfully
     restart: unless-stopped
+    # OPS-14 : en compose, un `unhealthy` ne redémarre rien (statut lisible : base, jobs bloqués) ;
+    # la liveness Helm ne lit que le battement local.
     healthcheck:
       test: [
           "CMD-SHELL",
-          "python -m procrastinate --app app.jobs.app healthchecks && python -m scripts.healthcheck_worker_stalled",
+          "python -m scripts.healthcheck_worker_alive && python -m procrastinate --app app.jobs.app healthchecks && python -m scripts.healthcheck_worker_stalled",
         ]
       interval: 30s
       timeout: 10s
@@ -901,7 +903,7 @@ services:
     profiles: ["export"]
     # AUD-027 : SIGTERM = fin gracieuse (jobs en cours menés à terme) avant SIGKILL.
     stop_grace_period: ${CORE_WORKER_STOP_GRACE:-300}s
-    command: python -m procrastinate --app app.jobs.app worker --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q export
+    command: python -m scripts.run_worker --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q export
     mem_limit: ${EXPORT_WORKER_MEM_LIMIT:-1g}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
     cpus: ${EXPORT_WORKER_CPUS:-1}
@@ -954,8 +956,13 @@ services:
       db-init:
         condition: service_completed_successfully
     restart: unless-stopped
+    # OPS-14 : en compose, un `unhealthy` ne redémarre rien (statut lisible : base, jobs bloqués) ;
+    # la liveness Helm ne lit que le battement local.
     healthcheck:
-      test: ["CMD", "python", "-m", "scripts.healthcheck_worker_stalled"]
+      test: [
+          "CMD-SHELL",
+          "python -m scripts.healthcheck_worker_alive && python -m procrastinate --app app.jobs.app healthchecks && python -m scripts.healthcheck_worker_stalled",
+        ]
       interval: 30s
       timeout: 10s
       retries: 3
