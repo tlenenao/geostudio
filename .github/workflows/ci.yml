@@ -335,7 +335,8 @@ jobs:
         working-directory: shell
       - run: npm run gen:api-types
         working-directory: shell
-      - run: git diff --exit-code -- shell/src/api/generated/core-schema.d.ts
+      # CORE-02 : le contrat committé est celui de l'export (tous flags allumés), types TS compris.
+      - run: git diff --exit-code -- core/openapi.json shell/src/api/generated/core-schema.d.ts
       - name: références générées fraîches (QDC-15)
         run: uv run python scripts/gen_reference_docs.py --check
         working-directory: core

@@ -8,6 +8,8 @@
 import type { components } from "./generated/core-schema";
 import type {
   AlertCondition,
+  AppExportJobStatus,
+  CopilotMessage,
   AlertRuleSummary,
   ApiKeyCreated,
   ApiKeySummary,
@@ -162,3 +164,5 @@ export type _BookmarkCrossFilterEntrySent = Sent<
 export type _DatasetMetricSent = Sent<DatasetMetric, G["DatasetMetric"]>;
 export type _LayerFilterClauseSent = Sent<LayerFilterClause, G["LayerFilterClause"]>;
 export type _BaseMapSent = Sent<BaseMap, G["BaseMap"]>;
+export type _AppExportJobStatus = Received<AppExportJobStatus, G["AppExportJobStatus"]>;
+export type _CopilotMessageSent = Sent<CopilotMessage, G["CopilotMessage"]>;

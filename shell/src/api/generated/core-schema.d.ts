@@ -38,6 +38,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin-tools/launch/{tool}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Launch Admin Tool */
+        post: operations["launch_admin_tool_v1_admin_tools_launch__tool__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin-tools/session/{tool}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bootstrap Admin Tool Session */
+        get: operations["bootstrap_admin_tool_session_v1_admin_tools_session__tool__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin-tools/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Verify Admin Tool Session */
+        get: operations["verify_admin_tool_session_v1_admin_tools_verify_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/api-keys": {
         parameters: {
             query?: never;
@@ -243,6 +294,40 @@ export interface paths {
         post?: never;
         /** Revoke Key */
         delete: operations["revoke_key_v1_api_keys__key_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/app-exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create App Export Route */
+        post: operations["create_app_export_route_v1_app_exports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/app-exports/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get App Export Job Route */
+        get: operations["get_app_export_job_route_v1_app_exports_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1010,6 +1095,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/collections/{collection_id}/tiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Tilesets */
+        get: operations["list_tilesets_v1_collections__collection_id__tiles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/collections/{collection_id}/tiles/{tms}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Tileset */
+        get: operations["get_tileset_v1_collections__collection_id__tiles__tms__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/collections/{collection_id}/tiles/{tms}/{tile_matrix}/{tile_row}/{tile_col}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Ogc Tile
+         * @description Même rendu (mêmes octets, ETag, plafonds, RLS, masquage) que la route
+         *     `/tiles/{z}/{x}/{y}.mvt` : délégation directe, aucune seconde requête SQL.
+         */
+        get: operations["get_ogc_tile_v1_collections__collection_id__tiles__tms___tile_matrix___tile_row___tile_col__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/collections/{collection_id}/tiles/{z}/{x}/{y}.mvt": {
         parameters: {
             query?: never;
@@ -1304,6 +1444,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/copilot/turn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copilot Turn */
+        post: operations["copilot_turn_v1_copilot_turn_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/copilot/usage": {
         parameters: {
             query?: never;
@@ -1434,6 +1591,61 @@ export interface paths {
         get: operations["get_dataset_v1_dcat_datasets__collection_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Export Route */
+        post: operations["create_export_route_v1_export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/export/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Export Job Route */
+        get: operations["get_export_job_route_v1_export_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/export/jobs/{job_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Export Job Route
+         * @description ARC-16 : `pending` -> `cancelled` ; `running` -> `cancel_requested` (le
+         *     worker s'arrête avant l'envoi du résultat). 409 si déjà terminé.
+         */
+        post: operations["cancel_export_job_route_v1_export_jobs__job_id__cancel_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2258,6 +2470,337 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ows/wfs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Wfs Endpoint */
+        get: operations["wfs_endpoint_v1_ows_wfs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ows/wms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Wms Endpoint */
+        get: operations["wms_endpoint_v1_ows_wms_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ows/wmts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Wmts Endpoint */
+        get: operations["wmts_endpoint_v1_ows_wmts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ows/wmts/1.0.0/WMTSCapabilities.xml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Wmts Capabilities Rest */
+        get: operations["wmts_capabilities_rest_v1_ows_wmts_1_0_0_WMTSCapabilities_xml_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ows/wmts/1.0.0/{layer}/{style}/{tms}/{z}/{row}/{col}.png": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Wmts Tile Rest */
+        get: operations["wmts_tile_rest_v1_ows_wmts_1_0_0__layer___style___tms___z___row___col__png_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pipelines/next-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Pipeline Next Run */
+        get: operations["get_pipeline_next_run_v1_pipelines_next_run_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pipelines/ops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Pipeline Ops */
+        get: operations["get_pipeline_ops_v1_pipelines_ops_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pipelines/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Unsaved Pipeline Route
+         * @description AUD-009 : aperçu d'un pipeline jamais enregistré (pas encore d'item). Même porte que
+         *     la création d'un pipeline ; les lectures restent soumises à can() nœud par nœud.
+         */
+        post: operations["preview_unsaved_pipeline_route_v1_pipelines_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pipelines/runs/{run_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry Pipeline Run Route */
+        post: operations["retry_pipeline_run_route_v1_pipelines_runs__run_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pipelines/target-collection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Pipeline Target Collection Route
+         * @description AUD-088 F2 : crée une collection vide au schéma du flux qui alimente un writer.
+         */
+        post: operations["create_pipeline_target_collection_route_v1_pipelines_target_collection_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pipelines/{item_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Pipeline Route */
+        post: operations["preview_pipeline_route_v1_pipelines__item_id__preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pipelines/{item_id}/reader-state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Reader State Route
+         * @description Curseurs de lecture incrémentale par nœud reader (ARC-K2/F4).
+         */
+        get: operations["get_reader_state_route_v1_pipelines__item_id__reader_state_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Reset Reader State Route
+         * @description Réinitialise le curseur (un nœud, ou tous) : le prochain run relit tout.
+         */
+        delete: operations["reset_reader_state_route_v1_pipelines__item_id__reader_state_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pipelines/{item_id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Pipeline Route */
+        post: operations["run_pipeline_route_v1_pipelines__item_id__run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pipelines/{item_id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Pipeline Runs */
+        get: operations["list_pipeline_runs_v1_pipelines__item_id__runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pipelines/{item_id}/runs/{run_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Pipeline Run Route
+         * @description t03b-009 : demande l'arrêt d'un run en file ou en cours (effectif entre
+         *     deux lots d'écriture).
+         */
+        post: operations["cancel_pipeline_run_route_v1_pipelines__item_id__runs__run_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pipelines/{item_id}/trigger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trigger Pipeline Webhook Route
+         * @description Seule route de tout le dépôt sans Depends(get_current_user) — un
+         *     appelant externe (CI, capteur IoT) n'a pas de session OIDC : le secret
+         *     bearer remplace entièrement l'authentification OIDC pour cette route
+         *     précise. GAP-24, SP-53.
+         */
+        post: operations["trigger_pipeline_webhook_route_v1_pipelines__item_id__trigger_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pipelines/{item_id}/webhook-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Webhook Tokens Route */
+        get: operations["list_webhook_tokens_route_v1_pipelines__item_id__webhook_tokens_get"];
+        put?: never;
+        /** Create Webhook Token Route */
+        post: operations["create_webhook_token_route_v1_pipelines__item_id__webhook_tokens_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pipelines/{item_id}/webhook-tokens/{token_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Webhook Token Route */
+        delete: operations["delete_webhook_token_route_v1_pipelines__item_id__webhook_tokens__token_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/public/configs/by-item/{item_id}": {
         parameters: {
             query?: never;
@@ -2496,6 +3039,129 @@ export interface paths {
         get: operations["public_kit_v1_public_submit__token__kit_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/raster/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Raster Upload */
+        post: operations["create_raster_upload_v1_raster_uploads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/raster/uploads/presign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Presign Raster Upload */
+        post: operations["presign_raster_upload_v1_raster_uploads_presign_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/raster/uploads/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Raster Upload Job */
+        get: operations["get_raster_upload_job_v1_raster_uploads__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/raster/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Raster Info */
+        get: operations["get_raster_info_v1_raster__item_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/raster/{item_id}/point": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Raster Point
+         * @description AUD-142 : identify — valeur des bandes au point (lon, lat) en WGS84. Mêmes gardes que
+         *     les tuiles (lecture de l'item, limites géographiques) ; l'URL source reste celle du serveur.
+         */
+        get: operations["read_raster_point_v1_raster__item_id__point_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/raster/{item_id}/tiles/{z}/{x}/{y}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Raster Tile */
+        get: operations["read_raster_tile_v1_raster__item_id__tiles__z___x___y__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/raster/{item_id}/zonal-stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Raster Zonal Stats */
+        post: operations["raster_zonal_stats_v1_raster__item_id__zonal_stats_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3045,6 +3711,193 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/terrain3d/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Terrain3D Upload */
+        post: operations["create_terrain3d_upload_v1_terrain3d_uploads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/terrain3d/uploads/presign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Presign Terrain3D Upload */
+        post: operations["presign_terrain3d_upload_v1_terrain3d_uploads_presign_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/terrain3d/uploads/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Terrain3D Upload Job */
+        get: operations["get_terrain3d_upload_job_v1_terrain3d_uploads__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/terrain3d/{item_id}/tiles/{z}/{x}/{y}.png": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Terrain3D Tile */
+        get: operations["read_terrain3d_tile_v1_terrain3d__item_id__tiles__z___x___y__png_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tileMatrixSets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Tile Matrix Sets */
+        get: operations["list_tile_matrix_sets_v1_tileMatrixSets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tileMatrixSets/{tms_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Tile Matrix Set */
+        get: operations["get_tile_matrix_set_v1_tileMatrixSets__tms_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tileset3d/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Tileset3D Upload */
+        post: operations["create_tileset3d_upload_v1_tileset3d_uploads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tileset3d/uploads/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Tileset3D Upload Job */
+        get: operations["get_tileset3d_upload_job_v1_tileset3d_uploads__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tileset3d/uploads/{job_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete Tileset3D Upload */
+        post: operations["complete_tileset3d_upload_v1_tileset3d_uploads__job_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tileset3d/uploads/{job_id}/parts/{part_number}/presign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Presign Tileset3D Part */
+        post: operations["presign_tileset3d_part_v1_tileset3d_uploads__job_id__parts__part_number__presign_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tileset3d/{item_id}/{path}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Tileset3D Entry */
+        get: operations["read_tileset3d_entry_v1_tileset3d__item_id___path__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/uploads": {
         parameters: {
             query?: never;
@@ -3585,6 +4438,17 @@ export interface components {
             revokedAt: string | null;
             /** Scopes */
             scopes?: string[] | null;
+        };
+        /** AppExportJobStatus */
+        AppExportJobStatus: {
+            /** Error */
+            error: string | null;
+            /** Id */
+            id: string;
+            /** Resulturl */
+            resultUrl: string | null;
+            /** Status */
+            status: string;
         };
         /**
          * AtlasConfig
@@ -4157,6 +5021,15 @@ export interface components {
             /** Id */
             id: string;
         };
+        /** ClientOp */
+        ClientOp: {
+            /** Args */
+            args: {
+                [key: string]: unknown;
+            };
+            /** Op */
+            op: string;
+        };
         /**
          * ClusterConfig
          * @description ARC-01 : regroupement de points (MapLibre `cluster: true`) d'une couche `feature`.
@@ -4326,6 +5199,17 @@ export interface components {
              */
             warnings: string[];
         };
+        /** ConfirmWrite */
+        ConfirmWrite: {
+            /** Arguments */
+            arguments: {
+                [key: string]: unknown;
+            };
+            /** Confirmtoken */
+            confirmToken: string;
+            /** Name */
+            name: string;
+        };
         /** ConnectorSecretOut */
         ConnectorSecretOut: {
             /** Createdat */
@@ -4339,6 +5223,61 @@ export interface components {
             /** Updatedat */
             updatedAt: string;
         };
+        /** CopilotMessage */
+        CopilotMessage: {
+            /** Content */
+            content: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+        };
+        /** CopilotTurnRequest */
+        CopilotTurnRequest: {
+            /** Clienttools */
+            clientTools?: {
+                [key: string]: unknown;
+            }[];
+            confirmWrite?: components["schemas"]["ConfirmWrite"] | null;
+            /** Currentconfig */
+            currentConfig: {
+                [key: string]: unknown;
+            };
+            /** History */
+            history?: components["schemas"]["CopilotMessage"][];
+            /** Itemid */
+            itemId?: string | null;
+            /** Mcptoken */
+            mcpToken: string;
+            /** Message */
+            message: string;
+            /**
+             * Surface
+             * @default app_builder
+             * @enum {string}
+             */
+            surface: "app_builder" | "sql_lab" | "visual_query" | "visible_when" | "computed_column" | "action_condition" | "binding" | "create" | "map_editor" | "reader";
+        };
+        /** CopilotTurnResponse */
+        CopilotTurnResponse: {
+            /** Clientops */
+            clientOps: components["schemas"]["ClientOp"][];
+            /** Reply */
+            reply: string;
+        };
+        /** CreateAppExportRequest */
+        CreateAppExportRequest: {
+            /** Itemid */
+            itemId: string;
+            /** Mode */
+            mode: string;
+        };
+        /** CreateAppExportResponse */
+        CreateAppExportResponse: {
+            /** Jobid */
+            jobId: string;
+        };
         /** CreateConfigRequest */
         CreateConfigRequest: {
             config: components["schemas"]["BuilderConfig"];
@@ -4346,6 +5285,27 @@ export interface components {
             slug?: string | null;
             /** Title */
             title: string;
+        };
+        /** CreateExportRequest */
+        CreateExportRequest: {
+            /**
+             * Atlas
+             * @default false
+             */
+            atlas: boolean;
+            /** Ctx */
+            ctx?: string | null;
+            /** Entityid */
+            entityId?: string | null;
+            /** Format */
+            format: string;
+            /** Itemid */
+            itemId: string;
+        };
+        /** CreateExportResponse */
+        CreateExportResponse: {
+            /** Jobid */
+            jobId: string;
         };
         /** CreateGroupRequest */
         CreateGroupRequest: {
@@ -4662,6 +5622,17 @@ export interface components {
             transitioned: boolean;
             /** Value */
             value: number | null;
+        };
+        /** ExportJobStatus */
+        ExportJobStatus: {
+            /** Error */
+            error: string | null;
+            /** Id */
+            id: string;
+            /** Resulturl */
+            resultUrl: string | null;
+            /** Status */
+            status: string;
         };
         /** ExprBinding */
         ExprBinding: {
@@ -5422,6 +6393,11 @@ export interface components {
             /** Label */
             label: string;
         };
+        /** LaunchAdminToolResponse */
+        LaunchAdminToolResponse: {
+            /** Url */
+            url: string;
+        };
         /**
          * LayerFilterClause
          * @description AUD-051 : clause de filtre par couche (ET entre clauses), compilée en filtre MapLibre.
@@ -5987,6 +6963,16 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** NextRunResponse */
+        NextRunResponse: {
+            /** Nextrun */
+            nextRun: string;
+            /**
+             * Schedulesuspended
+             * @default false
+             */
+            scheduleSuspended: boolean;
+        };
         /** NodeRead */
         NodeRead: {
             /** Id */
@@ -6195,6 +7181,14 @@ export interface components {
              */
             y: number;
         };
+        /** PipelineDraftPreviewRequest */
+        PipelineDraftPreviewRequest: {
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            } | null;
+            pipeline: components["schemas"]["PipelinePayload"];
+        };
         /** PipelineEdge */
         PipelineEdge: {
             /** From */
@@ -6271,6 +7265,14 @@ export interface components {
             parameters?: components["schemas"]["PipelineParameter"][];
             refreshPolicy?: components["schemas"]["PipelineRefreshPolicy"] | null;
             retry?: components["schemas"]["PipelineRetryPolicy"] | null;
+        };
+        /** PipelinePreviewRequest */
+        PipelinePreviewRequest: {
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            } | null;
+            pipeline?: components["schemas"]["PipelinePayload"] | null;
         };
         /** PipelineRefreshPolicy */
         PipelineRefreshPolicy: {
@@ -6527,6 +7529,107 @@ export interface components {
             /** Violations */
             violations: unknown[] | null;
         };
+        /** RasterBand */
+        RasterBand: {
+            /** Index */
+            index: number;
+            /** Max */
+            max: number | null;
+            /** Mean */
+            mean: number | null;
+            /** Min */
+            min: number | null;
+            /** Std */
+            std: number | null;
+        };
+        /** RasterInfo */
+        RasterInfo: {
+            /** Bands */
+            bands: components["schemas"]["RasterBand"][];
+            /** Bounds */
+            bounds: number[];
+            /** Dtype */
+            dtype: string;
+            /** Height */
+            height: number;
+            /** Itemid */
+            itemId: string;
+            /** Limitcollectionid */
+            limitCollectionId: string | null;
+            /** Nodata */
+            nodata: number | null;
+            /** Sizebytes */
+            sizeBytes: number;
+            /** Srid */
+            srid: number;
+            /** Width */
+            width: number;
+        };
+        /** RasterJobStatus */
+        RasterJobStatus: {
+            /** Errormessage */
+            errorMessage: string | null;
+            /** Itemid */
+            itemId: string | null;
+            /** Status */
+            status: string;
+        };
+        /**
+         * RasterPointValue
+         * @description AUD-142 : valeur des bandes en un point (identify), `null` = nodata.
+         */
+        RasterPointValue: {
+            /** Bandnames */
+            bandNames: string[];
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Values */
+            values: (number | null)[];
+        };
+        /** RasterPresignRequest */
+        RasterPresignRequest: {
+            /**
+             * Contenttype
+             * @default image/tiff
+             */
+            contentType: string;
+            /** Filename */
+            filename: string;
+            /** Size */
+            size: number;
+        };
+        /** RasterPresignResponse */
+        RasterPresignResponse: {
+            /** Key */
+            key: string;
+            /** Uploadurl */
+            uploadUrl: string;
+        };
+        /** RasterUploadCreate */
+        RasterUploadCreate: {
+            /** Filename */
+            filename: string;
+            /** Key */
+            key: string;
+            /** Limitcollectionid */
+            limitCollectionId?: string | null;
+            /** Title */
+            title: string;
+        };
+        /** RasterUploadCreated */
+        RasterUploadCreated: {
+            /** Jobid */
+            jobId: string;
+        };
+        /** ReaderStateEntry */
+        ReaderStateEntry: {
+            /** Cursor */
+            cursor: string;
+            /** Nodeid */
+            nodeId: string;
+        };
         /** RejectBody */
         RejectBody: {
             /**
@@ -6678,6 +7781,14 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** RetryRequest */
+        RetryRequest: {
+            /**
+             * Fromstart
+             * @default false
+             */
+            fromStart: boolean;
+        };
         /** ReverseResponse */
         ReverseResponse: {
             result: components["schemas"]["GeocodeResult"] | null;
@@ -6752,6 +7863,61 @@ export interface components {
             costing: string;
             /** Points */
             points: components["schemas"]["Point"][];
+        };
+        /**
+         * RunRequest
+         * @description Corps optionnel de POST /pipelines/{id}/run et /trigger (ARC-K2/F3).
+         *
+         *     Les `params` sont conservés EN CLAIR dans pipeline_runs et l'audit : n'y mettez
+         *     jamais de secret (utilisez le coffre de secrets des connecteurs).
+         */
+        RunRequest: {
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+        };
+        /** RunResponse */
+        RunResponse: {
+            /** Runid */
+            runId: string;
+        };
+        /** RunStatus */
+        RunStatus: {
+            /**
+             * Attempt
+             * @default 1
+             */
+            attempt: number;
+            /** Error */
+            error: string | null;
+            /** Failednodeid */
+            failedNodeId?: string | null;
+            /** Finishedat */
+            finishedAt: string | null;
+            /** Id */
+            id: string;
+            /** Nextretryat */
+            nextRetryAt?: string | null;
+            /** Nodestats */
+            nodeStats: {
+                [key: string]: unknown;
+            };
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Resumable
+             * @default false
+             */
+            resumable: boolean;
+            /** Resumeof */
+            resumeOf?: string | null;
+            /** Startedat */
+            startedAt: string | null;
+            /** Status */
+            status: string;
         };
         /**
          * S3CredentialsPayload
@@ -7121,6 +8287,19 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** TargetCollectionCreated */
+        TargetCollectionCreated: {
+            /** Collectionid */
+            collectionId: string;
+        };
+        /** TargetCollectionRequest */
+        TargetCollectionRequest: {
+            pipeline: components["schemas"]["PipelinePayload"];
+            /** Title */
+            title: string;
+            /** Writernodeid */
+            writerNodeId: string;
+        };
         /** TemplateInstanceRequest */
         TemplateInstanceRequest: {
             /** Slug */
@@ -7149,12 +8328,54 @@ export interface components {
             /** Maxusers */
             maxUsers?: number | null;
         };
+        /** Terrain3DJobStatus */
+        Terrain3DJobStatus: {
+            /** Errormessage */
+            errorMessage: string | null;
+            /** Itemid */
+            itemId: string | null;
+            /** Status */
+            status: string;
+        };
         /** Terrain3DPayload */
         Terrain3DPayload: {
             /** Originalfilename */
             originalFilename: string;
             /** Sourcekey */
             sourceKey: string;
+        };
+        /** Terrain3DPresignRequest */
+        Terrain3DPresignRequest: {
+            /**
+             * Contenttype
+             * @default application/octet-stream
+             */
+            contentType: string;
+            /** Filename */
+            filename: string;
+            /** Size */
+            size: number;
+        };
+        /** Terrain3DPresignResponse */
+        Terrain3DPresignResponse: {
+            /** Key */
+            key: string;
+            /** Uploadurl */
+            uploadUrl: string;
+        };
+        /** Terrain3DUploadCreate */
+        Terrain3DUploadCreate: {
+            /** Filename */
+            filename: string;
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+        };
+        /** Terrain3DUploadCreated */
+        Terrain3DUploadCreated: {
+            /** Jobid */
+            jobId: string;
         };
         /** TextWidgetProps */
         TextWidgetProps: {
@@ -7171,6 +8392,32 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** Tileset3DCompleteRequest */
+        Tileset3DCompleteRequest: {
+            /** Parts */
+            parts: components["schemas"]["Tileset3DPartInput"][];
+        };
+        /** Tileset3DJobStatus */
+        Tileset3DJobStatus: {
+            /** Errormessage */
+            errorMessage: string | null;
+            /** Itemid */
+            itemId: string | null;
+            /** Status */
+            status: string;
+        };
+        /** Tileset3DPartInput */
+        Tileset3DPartInput: {
+            /** Etag */
+            etag: string;
+            /** Partnumber */
+            partNumber: number;
+        };
+        /** Tileset3DPartPresignResponse */
+        Tileset3DPartPresignResponse: {
+            /** Uploadurl */
+            uploadUrl: string;
+        };
         /** Tileset3DPayload */
         Tileset3DPayload: {
             /** Entrycount */
@@ -7181,6 +8428,18 @@ export interface components {
             tilesetJsonPath: string;
             /** Totalbytes */
             totalBytes: number;
+        };
+        /** Tileset3DUploadCreate */
+        Tileset3DUploadCreate: {
+            /** Filename */
+            filename: string;
+            /** Title */
+            title: string;
+        };
+        /** Tileset3DUploadCreated */
+        Tileset3DUploadCreated: {
+            /** Jobid */
+            jobId: string;
         };
         /** TimePlayerWidgetProps */
         TimePlayerWidgetProps: {
@@ -7418,6 +8677,24 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** WebhookTokenCreated */
+        WebhookTokenCreated: {
+            /** Createdat */
+            createdAt: string;
+            /** Id */
+            id: string;
+            /** Token */
+            token: string;
+        };
+        /** WebhookTokenSummary */
+        WebhookTokenSummary: {
+            /** Createdat */
+            createdAt: string;
+            /** Id */
+            id: string;
+            /** Lastusedat */
+            lastUsedAt: string | null;
+        };
         /** WebhookUpdate */
         WebhookUpdate: {
             /** Enabled */
@@ -7491,6 +8768,41 @@ export interface components {
             /** @default null */
             variableInput: components["schemas"]["VariableInputWidgetProps"] | null;
         };
+        /** ZonalStatsItem */
+        ZonalStatsItem: {
+            /** Id */
+            id: string | number | null;
+            /** Stats */
+            stats: {
+                [key: string]: number | null;
+            };
+        };
+        /** ZonalStatsRequest */
+        ZonalStatsRequest: {
+            /**
+             * Band
+             * @default 1
+             */
+            band: number;
+            /** Collectionid */
+            collectionId?: string | null;
+            /** Geojson */
+            geojson?: {
+                [key: string]: unknown;
+            } | null;
+            /** Stats */
+            stats?: ("count" | "min" | "max" | "mean" | "sum" | "std")[];
+        };
+        /** ZonalStatsResponse */
+        ZonalStatsResponse: {
+            /**
+             * Count
+             * @description nombre de polygones traités (max 1000)
+             */
+            count: number;
+            /** Results */
+            results: components["schemas"]["ZonalStatsItem"][];
+        };
     };
     responses: never;
     parameters: never;
@@ -7538,6 +8850,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    launch_admin_tool_v1_admin_tools_launch__tool__post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                tool: "titiler" | "grafana";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaunchAdminToolResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bootstrap_admin_tool_session_v1_admin_tools_session__tool__get: {
+        parameters: {
+            query: {
+                _at: string;
+            };
+            header?: never;
+            path: {
+                tool: "titiler" | "grafana";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_admin_tool_session_v1_admin_tools_verify_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                gs_admin_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -8032,6 +9441,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiKeyRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_app_export_route_v1_app_exports_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAppExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateAppExportResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_app_export_job_route_v1_app_exports_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppExportJobStatus"];
                 };
             };
             /** @description Validation Error */
@@ -9978,6 +11455,113 @@ export interface operations {
             };
         };
     };
+    list_tilesets_v1_collections__collection_id__tiles_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+                "X-Share-Link-Token"?: string | null;
+            };
+            path: {
+                collection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tileset_v1_collections__collection_id__tiles__tms__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+                "X-Share-Link-Token"?: string | null;
+            };
+            path: {
+                collection_id: string;
+                tms: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_ogc_tile_v1_collections__collection_id__tiles__tms___tile_matrix___tile_row___tile_col__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+                "X-Share-Link-Token"?: string | null;
+            };
+            path: {
+                collection_id: string;
+                tms: string;
+                tile_matrix: number;
+                tile_row: number;
+                tile_col: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_collection_tile_v1_collections__collection_id__tiles__z___x___y__mvt_get: {
         parameters: {
             query?: {
@@ -10722,6 +12306,41 @@ export interface operations {
             };
         };
     };
+    copilot_turn_v1_copilot_turn_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopilotTurnRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopilotTurnResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_usage_v1_copilot_usage_get: {
         parameters: {
             query?: never;
@@ -10991,6 +12610,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_export_route_v1_export_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateExportResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_export_job_route_v1_export_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportJobStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_export_job_route_v1_export_jobs__job_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportJobStatus"];
                 };
             };
             /** @description Validation Error */
@@ -13142,6 +14862,701 @@ export interface operations {
             };
         };
     };
+    wfs_endpoint_v1_ows_wfs_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+                "X-Share-Link-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    wms_endpoint_v1_ows_wms_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+                "X-Share-Link-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    wmts_endpoint_v1_ows_wmts_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+                "X-Share-Link-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    wmts_capabilities_rest_v1_ows_wmts_1_0_0_WMTSCapabilities_xml_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    wmts_tile_rest_v1_ows_wmts_1_0_0__layer___style___tms___z___row___col__png_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+                "X-Share-Link-Token"?: string | null;
+            };
+            path: {
+                layer: string;
+                style: string;
+                tms: string;
+                z: number;
+                row: number;
+                col: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_pipeline_next_run_v1_pipelines_next_run_get: {
+        parameters: {
+            query: {
+                cron: string;
+                tz?: string;
+                itemId?: string | null;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NextRunResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_pipeline_ops_v1_pipelines_ops_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_unsaved_pipeline_route_v1_pipelines_preview_post: {
+        parameters: {
+            query: {
+                upTo: string;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PipelineDraftPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_pipeline_run_route_v1_pipelines_runs__run_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RetryRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_pipeline_target_collection_route_v1_pipelines_target_collection_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TargetCollectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TargetCollectionCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_pipeline_route_v1_pipelines__item_id__preview_post: {
+        parameters: {
+            query: {
+                upTo: string;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PipelinePreviewRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_reader_state_route_v1_pipelines__item_id__reader_state_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReaderStateEntry"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_reader_state_route_v1_pipelines__item_id__reader_state_delete: {
+        parameters: {
+            query?: {
+                nodeId?: string | null;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_pipeline_route_v1_pipelines__item_id__run_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RunRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_pipeline_runs_v1_pipelines__item_id__runs_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunStatus"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_pipeline_run_route_v1_pipelines__item_id__runs__run_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                item_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trigger_pipeline_webhook_route_v1_pipelines__item_id__trigger_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RunRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_webhook_tokens_route_v1_pipelines__item_id__webhook_tokens_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookTokenSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_webhook_token_route_v1_pipelines__item_id__webhook_tokens_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookTokenCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_webhook_token_route_v1_pipelines__item_id__webhook_tokens__token_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                item_id: string;
+                token_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_public_config_by_item_v1_public_configs_by_item__item_id__get: {
         parameters: {
             query?: never;
@@ -13536,6 +15951,259 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_raster_upload_v1_raster_uploads_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RasterUploadCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RasterUploadCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    presign_raster_upload_v1_raster_uploads_presign_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RasterPresignRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RasterPresignResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_raster_upload_job_v1_raster_uploads__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RasterJobStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_raster_info_v1_raster__item_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+                "X-Share-Link-Token"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RasterInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_raster_point_v1_raster__item_id__point_get: {
+        parameters: {
+            query: {
+                lon: number;
+                lat: number;
+            };
+            header?: {
+                authorization?: string;
+                "X-Share-Link-Token"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RasterPointValue"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_raster_tile_v1_raster__item_id__tiles__z___x___y__get: {
+        parameters: {
+            query?: {
+                rescale?: string | null;
+                colormap_name?: string | null;
+                bidx?: string | null;
+            };
+            header?: {
+                authorization?: string;
+                "X-Share-Link-Token"?: string | null;
+            };
+            path: {
+                item_id: string;
+                z: number;
+                x: number;
+                y: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    raster_zonal_stats_v1_raster__item_id__zonal_stats_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+                "X-Share-Link-Token"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZonalStatsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZonalStatsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -14707,6 +17375,369 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreatedItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_terrain3d_upload_v1_terrain3d_uploads_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Terrain3DUploadCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Terrain3DUploadCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    presign_terrain3d_upload_v1_terrain3d_uploads_presign_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Terrain3DPresignRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Terrain3DPresignResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_terrain3d_upload_job_v1_terrain3d_uploads__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Terrain3DJobStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_terrain3d_tile_v1_terrain3d__item_id__tiles__z___x___y__png_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+                "X-Share-Link-Token"?: string | null;
+            };
+            path: {
+                item_id: string;
+                z: number;
+                x: number;
+                y: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tile_matrix_sets_v1_tileMatrixSets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    get_tile_matrix_set_v1_tileMatrixSets__tms_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tms_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_tileset3d_upload_v1_tileset3d_uploads_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Tileset3DUploadCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tileset3DUploadCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tileset3d_upload_job_v1_tileset3d_uploads__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tileset3DJobStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_tileset3d_upload_v1_tileset3d_uploads__job_id__complete_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Tileset3DCompleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    presign_tileset3d_part_v1_tileset3d_uploads__job_id__parts__part_number__presign_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path: {
+                job_id: string;
+                part_number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tileset3DPartPresignResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_tileset3d_entry_v1_tileset3d__item_id___path__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+                "X-Share-Link-Token"?: string | null;
+            };
+            path: {
+                item_id: string;
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
