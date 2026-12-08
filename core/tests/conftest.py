@@ -353,7 +353,11 @@ def core_db(_core_schema, test_db_url, monkeypatch):
     finally:
         event.remove(Engine, "engine_connect", _track)
         event.remove(Engine, "connect", _track_pid)
-        gc.collect()  # une Session non fermée rend sa connexion au pool au ramasse-miettes
+        # Une Session non fermée ne rend sa connexion au pool qu'au ramasse-miettes. gc.collect()
+        # coûte ~0,3 s (×3 sous couverture) : à chaque test, il triplait la durée des shards CI
+        # (timeout 45 min du shard 3). On ne le paie que si une connexion est encore empruntée.
+        if any(getattr(e.pool, "checkedout", lambda: 0)() for e in opened):
+            gc.collect()
         for other in list(opened):
             if other is not engine:
                 other.dispose()
