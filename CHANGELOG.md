@@ -44,7 +44,7 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
   response header `X-Tile-Cache` (`hit`/`miss`/...), key = role + geographic limits + collection write
   version (append-only journal fed by a trigger, migration 0280); the cache is per process.
 - **Declarative attribute indexes** (GEO-08, AUD-099): `GET/POST/DELETE /v1/collections/{id}/indexes`
-  (`CREATE INDEX CONCURRENTLY` by a `maintenance` job, migrations 0280-0281), "Indexes" tab in the collection
+  (`CREATE INDEX CONCURRENTLY` by a `maintenance` job, migration 0281), "Indexes" tab in the collection
   editor.
 - **CI `ogc-conformance` job** (GEO-01): official OGC TeamEngine suites (Features 1.0, Tiles 1.0; WMS 1.3
   informative), ISO 19139 XSD, DCAT-AP SHACL against the live core; **`Tiles bench` workflow** (weekly,
