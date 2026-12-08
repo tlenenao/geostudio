@@ -99,6 +99,9 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
   `CORE_EXTENSIONS_TRUSTED_ORIGINS` (comma-separated https origins, empty by default); otherwise registration and
   `PATCH` return 422 `extension_trusted_origin_not_allowed`. `GET /v1/extensions` returns the effective mode:
   removing an origin from the setting downgrades its extensions to `sandbox` immediately.
+  The shell's `script-src` now only admits the origins of **trusted** extensions; sandboxed ones only widen the
+  CSP of `/sandbox/`. `CORE_EXTENSIONS_TRUSTED_ORIGINS` and `PUBLIC_BASE_URL` are now also read by the
+  `worker` (it renders that CSP): set them identically for `core` and `worker` in custom deployments.
 - **Least-privilege database roles** (SEC-02): the core no longer connects as the superuser `gis`.
   Five new secrets in `.env` — `PG_APP_PASSWORD`, `PG_MIGRATOR_PASSWORD`, `PG_CDC_PASSWORD`,
   `PG_MONITOR_PASSWORD`, `KC_DB_PASSWORD` (alphanumeric) — plus `CORE_IDENTITY_SYNC_CLIENT_SECRET`, generated
@@ -231,6 +234,14 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 - Sizing presets: re-running `scripts/install.sh` on a `.env` without `GEOSTUDIO_SIZE` keeps its
   existing memory/CPU caps (only missing keys get the `mini` values) unless `GEOSTUDIO_SIZE` is
   given explicitly.
+
+- **`.env.example` no longer sets `CORE_CSP_MODE`** (it was `report-only`, which overrode the `enforce`
+  default of `docker-compose.prod.yml`: a standard production install served its CSP as report-only).
+  New installs get `enforce` in production. **Existing instances** keep the line copied into their `.env`:
+  remove it to switch to `enforce` (check the browser console for CSP violations first), or keep it on
+  purpose as a rollback.
+- The `worker` renders the dynamic Traefik CSP at startup (no longer only on the next 5-minute tick):
+  `/sandbox/` works right after an upgrade.
 
 - Martin is no longer part of the stack: upgrade with `docker compose up -d --remove-orphans`
   (the runbook and `scripts/install.sh` do it), otherwise the old `martin` container keeps running
