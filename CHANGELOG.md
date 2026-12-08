@@ -53,7 +53,7 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 - Shell: destination chunks are preloaded on hover/focus of an item card (SHELL-03).
 - Shell: data widgets and the catalogue keep previous results while refetching (no spinner after first load); a widget no longer re-renders when another data source changes (SHELL-04/06).
 - Shell: static-export and desktop clients share a single `unsupported` fallback (SHELL-08); `shell/src/ui/{button,card,input}.tsx` removed; SDK example widgets no longer ship in production bundles (SHELL-12/13).
-- Core: every built-in widget's props have a JSON Schema, published under `x-widgetProps` in `GET /v1/schemas/app-config` and in OpenAPI; mistyped props are rejected on write (422), unknown keys are still tolerated until the 1.0 contract (SHELL-10).
+- Core: every built-in widget's props have a JSON Schema, published under `x-widgetProps` in `GET /v1/schemas/app-config` and in OpenAPI; mistyped props are rejected on write (422); unknown keys are rejected too since the 1.0 contract (see Breaking changes, SHELL-10).
 - **Navigation** (UX): four spaces (Home/Catalog, Create, Data, Administration); Activity (formerly
   Tasks) is an Administration entry. `/bookmarks`, `/reports` and `/tasks` redirect to `/?tab=views`,
   `/?tab=reports` and `/activity`. "New" offers Map, App, Data, Pipeline; apps, dashboards and sites are
@@ -73,6 +73,11 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 ### Breaking changes
 
 - **Built-in widget props are now closed**: unknown keys are rejected on write (422); 0.2 documents are cleaned on read (dead prop keys dropped by the 1→2 migrator) (SHELL-10, GEO-04).
+- **Extension widget props are now closed on their manifest** (D6, SHELL-10): in an app, a prop key the extension
+  manifest does not declare, or a value of the wrong type, is rejected on write (422); an extension whose manifest
+  has `props: []` only accepts empty props. Existing apps are still read (with warnings), but a manifest `PATCH`
+  that removes or retypes a prop makes the apps using it impossible to save again until they are fixed. The
+  manifest itself is checked too: a prop `default` must match its `type`, and two props cannot share a `name` (422).
 - **Stability levels in the REST contract** (ADR 0030): `/v1/extensions*` (SDK preview) and `/v1/routing/*` are
   now published as `x-experimental` / `x-stability-level: alpha`, outside the 1.0 freeze (the criterion is also applied to
   every router behind a switch that is off by default; **to be validated by Tanguy** for copilot and extensions).

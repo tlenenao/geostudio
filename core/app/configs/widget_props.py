@@ -350,8 +350,10 @@ _EXTENSION_TYPES: dict[str, Any] = {
 def extension_props_model(ext_id: str, descriptors: list[dict]) -> type[WidgetProps]:
     """Modèle strict des props d'un widget d'extension, d'après les descripteurs de son manifeste
     (D6). Noms de champ neutres + alias : un nom de prop n'est pas forcément un identifiant Python.
-    Choix : une extension sans descripteur reste acceptée (aucune app existante ne casse) mais
-    n'admet alors que des props vides ; `props: []` du manifeste = aucune prop déclarée."""
+    Choix : une extension sans descripteur reste acceptée mais n'admet alors que des props vides
+    (`props: []` du manifeste = aucune prop déclarée). Une app existante reste lisible
+    (avertissements) mais n'est réenregistrable que si ses props respectent le manifeste courant
+    (revue T10 I1)."""
     fields = {
         f"p{i}": (_EXTENSION_TYPES[d["type"]] | None, Field(default=None, alias=d["name"]))
         for i, d in enumerate(descriptors)

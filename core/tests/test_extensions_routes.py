@@ -474,3 +474,50 @@ def test_config_write_rejects_mistyped_extension_props(env):
     assert bad.status_code == 422
     assert "g1" in bad.text and "initial" in bad.text
     assert write({"initial": 3}).status_code == 201
+
+
+@pytest.mark.parametrize(
+    "prop",
+    [
+        {"name": "a", "type": "string", "label": "A", "default": 0},
+        {"name": "a", "type": "number", "label": "A", "default": "0"},
+        {"name": "a", "type": "number", "label": "A", "default": True},
+        {"name": "a", "type": "boolean", "label": "A", "default": 1},
+        {"name": "a", "type": "dataSource", "label": "A", "default": 3},
+    ],
+)
+def test_mistyped_prop_default_is_refused_t10_m1(env, prop):
+    app, client, _, admin, _regular = env
+    _as(app, admin)
+    assert client.post("/v1/extensions", json={**GAUGE_BODY, "props": [prop]}).status_code == 422
+    client.post("/v1/extensions", json=GAUGE_BODY)
+    r = client.patch(f"/v1/extensions/{GAUGE_BODY['id']}", json={"props": [prop]})
+    assert r.status_code == 422
+
+
+def test_well_typed_prop_defaults_are_accepted_t10_m1(env):
+    app, client, _, admin, _regular = env
+    _as(app, admin)
+    props = [
+        {"name": "s", "type": "string", "label": "S", "default": "x"},
+        {"name": "n", "type": "number", "label": "N", "default": 1.5},
+        {"name": "b", "type": "boolean", "label": "B", "default": False},
+        {"name": "d", "type": "dataSource", "label": "D", "default": None},
+    ]
+    assert client.post("/v1/extensions", json={**GAUGE_BODY, "props": props}).status_code == 201
+
+
+def test_duplicate_prop_names_are_refused_t10_m2(env):
+    app, client, _, admin, _regular = env
+    _as(app, admin)
+    props = [
+        {"name": "a", "type": "string", "label": "A"},
+        {"name": "a", "type": "number", "label": "A bis"},
+    ]
+    r = client.post("/v1/extensions", json={**GAUGE_BODY, "props": props})
+    assert r.status_code == 422
+    assert "duplicate prop names: a" in r.text
+    client.post("/v1/extensions", json=GAUGE_BODY)
+    assert (
+        client.patch(f"/v1/extensions/{GAUGE_BODY['id']}", json={"props": props}).status_code == 422
+    )

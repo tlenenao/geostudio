@@ -5,7 +5,7 @@ import re
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from pydantic import AfterValidator, BaseModel, Field, field_validator
+from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
 
 from app.settings import get_settings
 
@@ -74,11 +74,40 @@ def module_origin(module_url: str) -> str:
     return f"{parts.scheme}://{parts.netloc}".lower()
 
 
+_DEFAULT_TYPES: dict[str, tuple[type, ...]] = {
+    "string": (str,),
+    "number": (int, float),
+    "boolean": (bool,),
+    "dataSource": (str,),
+}
+
+
 class ExtensionProp(BaseModel):
     name: str
     type: Literal["string", "number", "boolean", "dataSource"]
     label: str
     default: object = None
+
+    @model_validator(mode="after")
+    def _default_matches_type(self) -> "ExtensionProp":
+        # Revue T10 m1 : un défaut mal typé pré-remplirait au builder une prop refusée en 422.
+        bad_bool = isinstance(self.default, bool) and self.type != "boolean"
+        if self.default is not None and (
+            bad_bool or not isinstance(self.default, _DEFAULT_TYPES[self.type])
+        ):
+            raise ValueError(f"default of prop '{self.name}' must be of type {self.type}")
+        return self
+
+
+def _unique_prop_names(props: list[ExtensionProp] | None) -> list[ExtensionProp] | None:
+    # Revue T10 m2 : deux descripteurs de même nom, le dernier imposerait son type en silence.
+    names = [p.name for p in props or []]
+    if dups := sorted({n for n in names if names.count(n) > 1}):
+        raise ValueError(f"duplicate prop names: {', '.join(dups)}")
+    return props
+
+
+PropList = Annotated[list[ExtensionProp], AfterValidator(_unique_prop_names)]
 
 
 class ExtensionPermissions(BaseModel):
@@ -95,7 +124,7 @@ class ExtensionCreate(BaseModel):
     tag: Tag
     label: Label
     moduleUrl: ModuleUrl
-    props: list[ExtensionProp] = []
+    props: PropList = []
     events: list[str] | None = None
     actions: list[str] | None = None
     defaultSize: ExtensionSize
@@ -113,7 +142,7 @@ class ExtensionPatch(BaseModel):
     tag: Tag | None = None
     label: Label | None = None
     moduleUrl: ModuleUrl | None = None
-    props: list[ExtensionProp] | None = None
+    props: PropList | None = None
     events: list[str] | None = None
     actions: list[str] | None = None
     defaultSize: ExtensionSize | None = None
