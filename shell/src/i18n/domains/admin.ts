@@ -121,6 +121,8 @@ export const admin = {
   "extensions.integrityMissing": "Sans intégrité",
   "extensions.integrityRequired":
     "Empreinte SRI obligatoire : ajoutez « integrity » (sha384-…) avant d'activer ou de modifier cette extension.",
+  "extensions.trustedOriginNotAllowed":
+    "Mode « trusted » refusé : l'origine du module n'est pas autorisée par l'opérateur (CORE_EXTENSIONS_TRUSTED_ORIGINS). Retirez « isolation » ou passez-la à « sandbox ».",
   "extensions.integrityMissingHint":
     "Extension sans empreinte SRI : ajoutez « integrity » au manifeste (openssl dgst -sha384 -binary module.js | openssl base64 -A, préfixé par sha384-).",
   "extensions.editButton": "Modifier",

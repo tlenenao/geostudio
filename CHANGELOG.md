@@ -13,6 +13,9 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 
 ### Added
 
+- Extension widgets render in a sandboxed iframe (opaque origin, `postMessage` bridge serving the frozen DOM contract v1); in-DOM rendering only for operator-trusted origins (D6, GEO-20).
+- Declarative documents carry `schemaVersion` (current: 2); documents without it are treated as 0.2 documents and upgraded on every read and write; the legacy `version` key is deprecated and ignored (GEO-04, ADR 0030). A document newer than the server is refused with the new error code `unsupported_schema_version` (422 on write, 409 on read).
+- API contract: CI fails on any breaking change of `/v1` against the last release tag (oasdiff); accepted breaks are listed in `core/api-breaking-accepted.txt` (ADR 0030).
 - **Sample datasets and templates with data** (UX, migration 0250): `GET /v1/samples`,
   `POST /v1/samples/{id}/load` (three fictitious datasets, loaded once per user) and five featured
   templates with data (`POST /v1/templates/{id}/instances`).
@@ -68,7 +71,7 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 - Shell: destination chunks are preloaded on hover/focus of an item card (SHELL-03).
 - Shell: data widgets and the catalogue keep previous results while refetching (no spinner after first load); a widget no longer re-renders when another data source changes (SHELL-04/06).
 - Shell: static-export and desktop clients share a single `unsupported` fallback (SHELL-08); `shell/src/ui/{button,card,input}.tsx` removed; SDK example widgets no longer ship in production bundles (SHELL-12/13).
-- Core: every built-in widget's props have a JSON Schema, published under `x-widgetProps` in `GET /v1/schemas/app-config` and in OpenAPI; mistyped props are rejected on write (422), unknown keys are still tolerated until the 1.0 contract (SHELL-10).
+- Core: every built-in widget's props have a JSON Schema, published under `x-widgetProps` in `GET /v1/schemas/app-config` and in OpenAPI; mistyped props are rejected on write (422); unknown keys are rejected too since the 1.0 contract (see Breaking changes, SHELL-10).
 - **Navigation** (UX): four spaces (Home/Catalog, Create, Data, Administration); Activity (formerly
   Tasks) is an Administration entry. `/bookmarks`, `/reports` and `/tasks` redirect to `/?tab=views`,
   `/?tab=reports` and `/activity`. "New" offers Map, App, Data, Pipeline; apps, dashboards and sites are
@@ -95,6 +98,15 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 - **`/v1/conformance` no longer announces** `cql2/advanced-comparison-operators` nor
   `cql2/temporal-functions` (no official test, GEO-01). STAC: an invalid `limit` is now a 400 (was 422) and
   `datetime` requires an RFC 3339 instant with a time zone (bare dates are refused).
+- **Built-in widget props are now closed**: unknown keys are rejected on write (422); 0.2 documents are cleaned on read (dead prop keys dropped by the 1→2 migrator) (SHELL-10, GEO-04).
+- **Extension widget props are now closed on their manifest** (D6, SHELL-10): in an app, a prop key the extension
+  manifest does not declare, or a value of the wrong type, is rejected on write (422); an extension whose manifest
+  has `props: []` only accepts empty props. Existing apps are still read (with warnings), but a manifest `PATCH`
+  that removes or retypes a prop makes the apps using it impossible to save again until they are fixed. The
+  manifest itself is checked too: a prop `default` must match its `type`, and two props cannot share a `name` (422).
+- **Stability levels in the REST contract** (ADR 0030): `/v1/extensions*` (SDK preview) and `/v1/routing/*` are
+  now published as `x-experimental` / `x-stability-level: alpha`, outside the 1.0 freeze (the criterion is also applied to
+  every router behind a switch that is off by default; **to be validated by Tanguy** for copilot and extensions).
 - **Extensions require `integrity`** (SEC-09, partial): the SRI hash is mandatory at registration and can no longer be
   removed by `PATCH`; an extension registered without SRI before v0.4 keeps loading but cannot be re-enabled until
   an `integrity` is set (422 `extension_integrity_required`). The digest length must match its algorithm
@@ -107,6 +119,14 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
   then set it with `PATCH /v1/extensions/{id}` and body `{"integrity": "sha384-…"}`, or from
   Administration → Extensions → Modifier (add the `integrity` key to the JSON manifest). Re-enable the
   extension afterwards. Recompute the hash at every new release of the module.
+- **Extensions run in a sandboxed iframe by default** (D6, SEC-09): existing extensions are migrated to `sandbox`
+  (migration 0282). In-DOM execution (`isolation: "trusted"`) requires the module origin in the operator setting
+  `CORE_EXTENSIONS_TRUSTED_ORIGINS` (comma-separated https origins, empty by default); otherwise registration and
+  `PATCH` return 422 `extension_trusted_origin_not_allowed`. `GET /v1/extensions` returns the effective mode:
+  removing an origin from the setting downgrades its extensions to `sandbox` immediately.
+  The shell's `script-src` now only admits the origins of **trusted** extensions; sandboxed ones only widen the
+  CSP of `/sandbox/`. `CORE_EXTENSIONS_TRUSTED_ORIGINS` and `PUBLIC_BASE_URL` are now also read by the
+  `worker` (it renders that CSP): set them identically for `core` and `worker` in custom deployments.
 - **Least-privilege database roles** (SEC-02): the core no longer connects as the superuser `gis`.
   Five new secrets in `.env` — `PG_APP_PASSWORD`, `PG_MIGRATOR_PASSWORD`, `PG_CDC_PASSWORD`,
   `PG_MONITOR_PASSWORD`, `KC_DB_PASSWORD` (alphanumeric) — plus `CORE_IDENTITY_SYNC_CLIENT_SECRET`, generated
@@ -239,6 +259,14 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 - Sizing presets: re-running `scripts/install.sh` on a `.env` without `GEOSTUDIO_SIZE` keeps its
   existing memory/CPU caps (only missing keys get the `mini` values) unless `GEOSTUDIO_SIZE` is
   given explicitly.
+
+- **`.env.example` no longer sets `CORE_CSP_MODE`** (it was `report-only`, which overrode the `enforce`
+  default of `docker-compose.prod.yml`: a standard production install served its CSP as report-only).
+  New installs get `enforce` in production. **Existing instances** keep the line copied into their `.env`:
+  remove it to switch to `enforce` (check the browser console for CSP violations first), or keep it on
+  purpose as a rollback.
+- The `worker` renders the dynamic Traefik CSP at startup (no longer only on the next 5-minute tick):
+  `/sandbox/` works right after an upgrade.
 
 - Martin is no longer part of the stack: upgrade with `docker compose up -d --remove-orphans`
   (the runbook and `scripts/install.sh` do it), otherwise the old `martin` container keeps running

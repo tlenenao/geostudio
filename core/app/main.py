@@ -25,6 +25,7 @@ from app import db, observability
 from app.admin_tools import routes as admin_tools_routes
 from app.alerts import routes as alerts_routes
 from app.analytics.aggregate import AggregateBusy
+from app.api_contract import annotate_contract, experimental
 from app.apikeys import routes as apikeys_routes
 from app.appexport import routes as appexport_routes
 from app.attachments import routes as attachments_routes
@@ -50,6 +51,7 @@ from app.collections import routes as collections_routes
 from app.collections.introspection import TableNotFound, UnsupportedTable
 from app.compliance import routes as compliance_routes
 from app.configs import routes as configs_routes
+from app.configs.document_migrations import UnsupportedSchemaVersion
 from app.configs.widget_props import widget_props_openapi_components
 from app.copilot import admin_routes as copilot_admin_routes
 from app.copilot import routes as copilot_routes
@@ -341,8 +343,8 @@ def create_app() -> FastAPI:
                 get["responses"]["400"]["description"] = "Invalid request parameters"
         # SHELL-10 : props des widgets publiées comme composants (types TS du shell).
         schema["components"].setdefault("schemas", {}).update(widget_props_openapi_components())
-        app.openapi_schema = schema
-        return schema
+        app.openapi_schema = annotate_contract(schema)  # GEO-03 : stabilité + catalogue d'erreurs
+        return app.openapi_schema
 
     app.openapi = _openapi  # type: ignore[method-assign]
 
@@ -383,9 +385,13 @@ def create_app() -> FastAPI:
             and _OGC_ITEMS_PATH.match(request.url.path) is not None
             and all(e.get("loc", ("",))[0] == "query" for e in exc.errors())
         )
+        newer = any(
+            isinstance((e.get("ctx") or {}).get("error"), UnsupportedSchemaVersion)
+            for e in exc.errors()
+        )
         return problem(
             400 if ogc_query else 422,
-            ErrorCode.VALIDATION_FAILED,
+            ErrorCode.UNSUPPORTED_SCHEMA_VERSION if newer else ErrorCode.VALIDATION_FAILED,
             detail or "validation failed",
             errors=jsonable_encoder(errors),
         )
@@ -593,7 +599,7 @@ def create_app() -> FastAPI:
     v1_router = APIRouter(prefix="/v1")
     v1_router.include_router(configs_routes.router)
     v1_router.include_router(starter_routes.router)  # UX-05
-    v1_router.include_router(extensions_routes.router)
+    v1_router.include_router(experimental(extensions_routes.router))
     v1_router.include_router(secrets_routes.router)
     v1_router.include_router(roles_routes.router)
     v1_router.include_router(mapicons_routes.router)
@@ -633,25 +639,25 @@ def create_app() -> FastAPI:
     v1_router.include_router(quotas_routes.router)
     v1_router.include_router(compliance_routes.router)
     v1_router.include_router(geocoding_routes.router)
-    v1_router.include_router(routing_routes.router)
+    v1_router.include_router(experimental(routing_routes.router))
     v1_router.include_router(styles_routes.router)
     if is_etl_enabled():
         v1_router.include_router(pipelines_routes.router)
     if is_export_enabled():
-        v1_router.include_router(export_routes.router)
+        v1_router.include_router(experimental(export_routes.router))
     if is_appexport_enabled():
-        v1_router.include_router(appexport_routes.router)
+        v1_router.include_router(experimental(appexport_routes.router))
     app.state.ogc_tiles_enabled = ows_routes.is_ows_enabled()  # AUD-042 : /conformance
     if ows_routes.is_ows_enabled():  # ARC-11 : WFS + OGC API Tiles (ADR 0018)
-        v1_router.include_router(ows_routes.router)
+        v1_router.include_router(experimental(ows_routes.router))
     if wms_routes.is_wms_enabled():  # ARC-20 : WMS 1.3.0 + WMTS 1.0.0 rendus par le cœur (ADR 0020)
-        v1_router.include_router(wms_routes.router)
+        v1_router.include_router(experimental(wms_routes.router))
     if is_tileset3d_enabled():
-        v1_router.include_router(tileset3d_routes.router)
+        v1_router.include_router(experimental(tileset3d_routes.router))
     if is_terrain3d_enabled():
-        v1_router.include_router(terrain3d_routes.router)
+        v1_router.include_router(experimental(terrain3d_routes.router))
     if is_raster_enabled():  # ARC-33 : COG + proxy TiTiler authentifié (ADR 0024)
-        v1_router.include_router(raster_routes.router)
+        v1_router.include_router(experimental(raster_routes.router))
         from app.raster.stac import RasterStacCatalog
         from app.stac.routes import RasterCatalog, get_raster_catalog
 
@@ -659,9 +665,9 @@ def create_app() -> FastAPI:
         app.dependency_overrides[get_raster_catalog] = lambda: raster_catalog
     v1_router.include_router(copilot_admin_routes.router)  # AUD-106/149 : sans flag
     if is_copilot_enabled():
-        v1_router.include_router(copilot_routes.router)
+        v1_router.include_router(experimental(copilot_routes.router))
     if is_admin_tools_enabled():
-        v1_router.include_router(admin_tools_routes.router)
+        v1_router.include_router(experimental(admin_tools_routes.router))
     app.include_router(v1_router)
 
     s3_endpoint = settings.s3_endpoint_url

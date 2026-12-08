@@ -2,15 +2,17 @@
 """SHELL-10 : schéma des props de chaque widget natif du shell.
 
 Une prop scalaire accepte aussi une liaison `{"$expr": "<CEL>"}` évaluée côté shell
-(shell/src/builder/exprBindings.ts). v0.5 : clé inconnue tolérée (extra="allow") ; le gel
-strict arrive avec le contrat 1.0 (v0.6). Validé à l'écriture par document_validation ;
-publié dans /schemas/app-config (x-widgetProps) et dans l'OpenAPI (types TS du shell).
+(shell/src/builder/exprBindings.ts). v0.6 (contrat 1.0, ADR 0030) : props gelées, clé inconnue
+refusée à l'écriture ; les documents 0.2 sont nettoyés par document_migrations._v1_to_v2.
+Validé à l'écriture par document_validation ; publié dans /schemas/app-config (x-widgetProps) et
+dans l'OpenAPI (types TS du shell).
 `map` : `mapItemId` sans liaison `$expr` (D13).
 """
 
+import re
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, create_model
 
 
 class ExprBinding(BaseModel):
@@ -23,11 +25,59 @@ BNum = float | ExprBinding
 BInt = int | ExprBinding
 BBool = bool | ExprBinding
 Objs = list[dict[str, Any]]
-TableColumns = list[str | dict[str, Any]]  # shell: TableColumn = string | CalculatedColumn
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+
+class CalculatedColumn(_Strict):
+    """Colonne calculée CEL d'un tableau (data.tsx `CalculatedColumn`)."""
+
+    label: str
+    expr: str
+
+
+TableColumn = str | CalculatedColumn
+
+
+class Tab(_Strict):
+    id: str
+    label: BStr = ""
+    items: Objs = Field(default_factory=list)  # nœuds widget, validés un par un
+
+
+class FormFieldOption(_Strict):
+    value: str | int | float
+    label: str
+
+
+class FormField(_Strict):
+    """Champ du widget Formulaire (form.tsx `FormField`). Défauts tolérants : les documents 0.2
+    n'écrivaient pas toujours order/hidden/required."""
+
+    name: str
+    type: str
+    label: str = ""
+    order: int = 0
+    hidden: bool = False
+    required: bool = False
+    maxLength: int | None = None
+    values: list[str] | None = None
+    min: float | None = None
+    max: float | None = None
+    pattern: str | None = None
+    hint: str | None = None
+    labels: dict[str, str] | None = None
+    hints: dict[str, str] | None = None
+    visibleWhen: str | None = None
+    options: list[FormFieldOption] | None = None  # recalculé à l'affichage, toléré si persisté
+    multiple: bool | None = None
+    kind: str | None = None
 
 
 class WidgetProps(BaseModel):
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="forbid")
 
 
 class TextWidgetProps(WidgetProps):
@@ -52,7 +102,7 @@ class ListWidgetProps(WidgetProps):
 
 class TableWidgetProps(WidgetProps):
     dataSourceId: BStr = ""
-    columns: TableColumns = Field(default_factory=list)
+    columns: list[TableColumn] = Field(default_factory=list)
     pageSize: BInt | None = None
 
 
@@ -114,7 +164,7 @@ class TimePlayerWidgetProps(WidgetProps):
     stepDays: BInt = 1
     windowDays: BInt = 7
     intervalMs: BInt = 1000
-    model_config = ConfigDict(extra="allow", populate_by_name=True)
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
 
 class VariableInputWidgetProps(WidgetProps):
@@ -124,7 +174,7 @@ class VariableInputWidgetProps(WidgetProps):
 
 class FormWidgetProps(WidgetProps):
     dataSourceId: BStr = ""
-    fields: Objs = Field(default_factory=list)
+    fields: list[FormField] = Field(default_factory=list)
     submitLabel: BStr = ""
     geometryType: BStr | None = None
     mobile: BBool = False
@@ -144,7 +194,7 @@ class ModalWidgetProps(WidgetProps):
 
 
 class TabsWidgetProps(WidgetProps):
-    tabs: Objs = Field(default_factory=list)
+    tabs: list[Tab] = Field(default_factory=list)
 
 
 class NavWidgetProps(WidgetProps):
@@ -277,7 +327,9 @@ def widget_props_errors(node: dict) -> list[str]:
 
 
 def widget_props_json_schema() -> dict:
-    return TypeAdapter(WidgetPropsCatalog).json_schema()
+    # Revue finale m2 : ce schéma est monté sous `x-widgetProps` d'un document ; ses `$ref`
+    # doivent se résoudre depuis la racine de ce document, pas depuis la sienne.
+    return TypeAdapter(WidgetPropsCatalog).json_schema(ref_template="#/x-widgetProps/$defs/{model}")
 
 
 def widget_props_openapi_components() -> dict[str, dict]:
@@ -287,3 +339,39 @@ def widget_props_openapi_components() -> dict[str, dict]:
     defs = schema.pop("$defs", {})
     defs["WidgetPropsCatalog"] = schema
     return defs
+
+
+_EXTENSION_TYPES: dict[str, Any] = {
+    "string": BStr,
+    "number": BNum,
+    "boolean": BBool,
+    "dataSource": str,
+}
+
+
+def extension_props_model(ext_id: str, descriptors: list[dict]) -> type[WidgetProps]:
+    """Modèle strict des props d'un widget d'extension, d'après les descripteurs de son manifeste
+    (D6). Noms de champ neutres + alias : un nom de prop n'est pas forcément un identifiant Python.
+    Choix : une extension sans descripteur reste acceptée mais n'admet alors que des props vides
+    (`props: []` du manifeste = aucune prop déclarée). Une app existante reste lisible
+    (avertissements) mais n'est réenregistrable que si ses props respectent le manifeste courant
+    (revue T10 I1)."""
+    fields = {
+        f"p{i}": (_EXTENSION_TYPES[d["type"]] | None, Field(default=None, alias=d["name"]))
+        for i, d in enumerate(descriptors)
+    }
+    return create_model(  # type: ignore[call-overload]
+        f"Extension_{re.sub(r'[^0-9A-Za-z]', '_', ext_id)}_Props", __base__=WidgetProps, **fields
+    )
+
+
+def widget_json_schemas(extensions: dict[str, list[dict]] | None = None) -> dict[str, dict]:
+    """Schéma JSON des props de chaque widget natif, plus ceux des extensions passées."""
+    schemas = {
+        t: TypeAdapter(m).json_schema(by_alias=True) for t, m in sorted(WIDGET_PROPS.items())
+    }
+    for ext_id, descriptors in sorted((extensions or {}).items()):
+        schemas[ext_id] = extension_props_model(ext_id, descriptors).model_json_schema(
+            by_alias=True
+        )
+    return schemas

@@ -64,8 +64,13 @@ test("toute lecture `props.x` d'un fichier de widget est déclarée dans un sch�
 // exige que le schéma accepte les colonnes chaîne ; la parité de noms seule ne le voit pas.
 test("table.columns accepte les colonnes chaîne et les colonnes calculées", () => {
   const items = (
-    comps.TableWidgetProps.properties as Record<string, { items?: { anyOf?: { type?: string }[] } }>
+    comps.TableWidgetProps.properties as Record<
+      string,
+      { items?: { anyOf?: { type?: string; $ref?: string }[] } }
+    >
   ).columns.items;
-  const kinds = (items?.anyOf ?? []).map((s) => s.type);
-  expect(kinds).toEqual(expect.arrayContaining(["string", "object"]));
+  const kinds = (items?.anyOf ?? []).map((s) => s.type ?? s.$ref);
+  expect(kinds).toEqual(
+    expect.arrayContaining(["string", "#/components/schemas/CalculatedColumn"]),
+  );
 });

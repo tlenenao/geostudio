@@ -75,7 +75,12 @@ _DEPRECATION_HEADERS = {
 }
 
 
-@router.post("/batch", response_model=BatchResponse, deprecated=True)
+@router.post(
+    "/batch",
+    response_model=BatchResponse,
+    deprecated=True,
+    openapi_extra={"x-sunset": "2027-07-01"},  # même date que l'en-tête Sunset
+)
 def geocode_many(
     body: BatchRequest,
     response: Response,

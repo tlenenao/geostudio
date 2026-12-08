@@ -60,7 +60,7 @@ def register(server: FastMCP, session_factory) -> None:
                 reactsToExtent=reactsToExtent,
                 metrics=metrics or {},
             )
-            config = BuilderConfig(version=1, kind="dataset", dataset=payload)
+            config = BuilderConfig(kind="dataset", dataset=payload)
             try:
                 created = create_config_service(session, config, title=title, user=user)
             except HTTPException as exc:

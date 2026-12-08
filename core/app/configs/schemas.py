@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
+import copy
+import functools
 import json
 import re
 import string
@@ -6,7 +8,14 @@ from collections.abc import Mapping
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel as _PydanticBaseModel
-from pydantic import ConfigDict, Field, ValidationInfo, field_validator, model_validator
+from pydantic import (
+    ConfigDict,
+    Field,
+    ValidationInfo,
+    WithJsonSchema,
+    field_validator,
+    model_validator,
+)
 
 from app.analytics.aggregate import (
     METRIC_AGGS,
@@ -15,6 +24,21 @@ from app.analytics.aggregate import (
     _validate_p,
 )
 from app.configs.alert_condition import validate_condition_expr
+from app.configs.document_migrations import (
+    CURRENT_SCHEMA_VERSION,
+    LEGACY_SCHEMA_VERSION,
+    upgrade_document,
+)
+
+
+def _check_unknown_keys(cls: type[_PydanticBaseModel], data: Any, info: ValidationInfo) -> Any:
+    if isinstance(data, dict) and not (info.context or {}).get("lenient"):
+        known = set(cls.model_fields)
+        for f in cls.model_fields.values():
+            known |= {a for a in (f.alias, f.validation_alias) if isinstance(a, str)}
+        if extra := sorted(str(k) for k in data if k not in known):
+            raise ValueError(f"unknown keys: {', '.join(extra)}")
+    return data
 
 
 class BaseModel(_PydanticBaseModel):
@@ -28,13 +52,7 @@ class BaseModel(_PydanticBaseModel):
     @model_validator(mode="before")
     @classmethod
     def _reject_unknown_keys(cls, data: Any, info: ValidationInfo) -> Any:
-        if isinstance(data, dict) and not (info.context or {}).get("lenient"):
-            known = set(cls.model_fields)
-            for f in cls.model_fields.values():
-                known |= {a for a in (f.alias, f.validation_alias) if isinstance(a, str)}
-            if extra := sorted(str(k) for k in data if k not in known):
-                raise ValueError(f"unknown keys: {', '.join(extra)}")
-        return data
+        return _check_unknown_keys(cls, data, info)
 
 
 class DataSource(BaseModel):
@@ -775,9 +793,27 @@ ConfigKind = Literal[
 
 
 class BuilderConfig(BaseModel):
-    model_config = ConfigDict(populate_by_name=True)
+    # Un seul schéma publié (pas de scission -Input/-Output due à `version` exclu des dumps) :
+    # le contrat garde `version` marqué déprécié, jamais émis (ADR 0030).
+    model_config = ConfigDict(populate_by_name=True, json_schema_mode_override="validation")
 
-    version: int = 1
+    # GEO-04 : version du SCHÉMA du document (≠ révision stockée ConfigRead.version / If-Match).
+    schemaVersion: int = Field(
+        default=CURRENT_SCHEMA_VERSION,
+        ge=LEGACY_SCHEMA_VERSION,
+        le=CURRENT_SCHEMA_VERSION,
+        description=(
+            "Version du schéma du document. Absente ou 1 = forme 0.2, migrée par le cœur ; "
+            "plus récente que le serveur : refusée."
+        ),
+    )
+    # Clé de la 0.2 (toujours 1, jamais lue), retirée par le migrateur 1→2. Déclarée pour que le
+    # contrat publié la marque dépréciée au lieu de la faire disparaître (ADR 0030).
+    # Type publié inchangé (`integer`, optionnel) : `int | None` aurait élargi le type de réponse,
+    # rupture signalée par oasdiff ; la clé n'est simplement plus émise (elle était optionnelle).
+    version: Annotated[
+        int | None, WithJsonSchema({"type": "integer", "title": "Version", "deprecated": True})
+    ] = Field(default=None, deprecated="remplacée par schemaVersion (GEO-04)", exclude=True)
     itemId: str | None = None
     kind: ConfigKind
     theme: dict = Field(default_factory=dict)
@@ -797,6 +833,17 @@ class BuilderConfig(BaseModel):
     tileset3d: Tileset3DPayload | None = None
     terrain3d: Terrain3DPayload | None = None
     printLayout: PrintLayout | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _reject_unknown_keys(cls, data: Any, info: ValidationInfo) -> Any:
+        # Même nom que le validateur de BaseModel : il le remplace (pydantic résout par nom).
+        # Migration montante AVANT le contrôle des clés : une clé retirée par un migrateur
+        # n'est jamais signalée comme inconnue. Appliquée aussi en lecture lenient : un
+        # document plus récent que le cœur est refusé partout (ADR 0030).
+        if isinstance(data, dict):
+            data = upgrade_document(data)
+        return _check_unknown_keys(cls, data, info)
 
     @model_validator(mode="after")
     def _require_kind_payload(self) -> "BuilderConfig":
@@ -831,4 +878,43 @@ def app_config_json_schema() -> dict:
 
     schema = BuilderConfig.model_json_schema()
     schema["x-widgetProps"] = widget_props_json_schema()
+    return schema
+
+
+# GEO-14 : charge utile portée par chaque kind (même table que _require_kind_payload ;
+# test_kind_table_covers_the_kind_literal la garde alignée sur le Literal de `kind`).
+KIND_PAYLOAD_FIELD: dict[str, str] = {
+    "app": "layout",
+    "dashboard": "layout",
+    "site": "layout",
+    "map": "map",
+    "dataset": "dataset",
+    "bookmark": "bookmark",
+    "pipeline": "pipeline",
+    "alert": "alert",
+    "report": "report",
+    "tileset3d": "tileset3d",
+    "terrain3d": "terrain3d",
+}
+CONFIG_KINDS: tuple[str, ...] = tuple(KIND_PAYLOAD_FIELD)
+
+
+@functools.cache
+def kind_json_schema(kind: str) -> dict:
+    """JSON Schema d'un document d'un kind donné : celui de BuilderConfig, `kind` fixé, sa charge
+    utile requise, celles des autres kinds retirées. Source unique de GET /v1/schemas/{kind} et de
+    la resource MCP schema://config/{kind}. Ne pas muter le résultat (mis en cache)."""
+    payload = KIND_PAYLOAD_FIELD[kind]
+    schema = copy.deepcopy(BuilderConfig.model_json_schema())
+    schema["title"] = f"GeoStudio {kind} document"
+    schema["$id"] = f"urn:geostudio:schema:config:{kind}:{CURRENT_SCHEMA_VERSION}"
+    props = schema["properties"]
+    props["kind"] = {"const": kind, "type": "string"}
+    for other in set(KIND_PAYLOAD_FIELD.values()) - {payload}:
+        props.pop(other, None)
+    schema["required"] = sorted(set(schema.get("required", [])) | {"kind", payload})
+    if payload == "layout":  # SHELL-10 : props des widgets natifs, comme /schemas/app-config
+        from app.configs.widget_props import widget_props_json_schema
+
+        schema["x-widgetProps"] = widget_props_json_schema()
     return schema

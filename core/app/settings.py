@@ -7,6 +7,7 @@ compose). Module racine sans import applicatif : importable par les feuilles du 
 couches. La documentation opérateur de chaque variable reste `.env.example` (garde :
 tests/test_deployability.py)."""
 
+import re
 from functools import cache
 from typing import Any
 
@@ -96,6 +97,8 @@ class Settings(BaseSettings):
     core_read_only_mode: bool = False
     core_secrets_master_key: str | None = None
     core_csp_mode: str = "report-only"
+    # D6 : origines https des extensions autorisées in-DOM (« trusted »), séparées par des virgules.
+    core_extensions_trusted_origins: str = ""
     core_stalled_job_minutes: int | None = None
     core_minio_console_published: bool = False
     otel_exporter_otlp_endpoint: str | None = None
@@ -275,6 +278,22 @@ class Settings(BaseSettings):
         return (
             v == "1" if isinstance(v, str) else v
         )  # seul « 1 » (désactive la preuve de travail ; autorise le downgrade destructif)
+
+    @field_validator("core_extensions_trusted_origins")
+    @classmethod
+    def _https_origins(cls, v: str) -> str:
+        """Revue T11 : une entrée mal formée ne correspondrait jamais, en silence ; on la refuse.
+        Normalisée (casse, `/` final) en liste `https://hôte[:port]` séparée par des virgules."""
+        origins = [o.strip().rstrip("/").lower() for o in v.split(",") if o.strip()]
+        for origin in origins:
+            if not re.fullmatch(r"https://[a-z0-9.-]+(:[0-9]{1,5})?", origin) or origin.endswith(
+                ":443"
+            ):
+                raise ValueError(
+                    f"invalid origin {origin!r}: expected https://host[:port], without path "
+                    "nor explicit default port :443"
+                )
+        return ",".join(origins)
 
     @field_validator("core_external_basemaps_enabled", mode="before")
     @classmethod

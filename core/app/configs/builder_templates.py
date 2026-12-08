@@ -91,7 +91,6 @@ def build_config_from_template(
     ]
     pages = tpl.get("pages") or []
     raw = {
-        "version": 1,
         "kind": tpl["kind"],
         "theme": tpl.get("theme") or {},
         "dataSources": data_sources,

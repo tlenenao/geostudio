@@ -1892,6 +1892,60 @@ def test_only_the_embed_router_drops_frame_ancestors(compose):
                 assert "csp-dynamic@file" not in mws, (compose.name, mws)
             else:
                 assert "csp-dynamic-embed@file" not in mws, (compose.name, name, router)
+            if router != "shell-sandbox":
+                assert "csp-dynamic-sandbox@file" not in mws, (compose.name, name, router)
+
+
+@pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
+def test_sandbox_router_is_exempted_from_frame_deny_and_uses_its_csp(compose):
+    """D6 : /sandbox/frame.html (document des extensions isolées) est cadré par le shell ET par
+    /embed/ chez un tiers : ni X-Frame-Options (security-headers, frameDeny=true) ni la CSP du
+    shell (frame-ancestors 'self') ; CSP dédiée à origines explicites (csp-dynamic-sandbox).
+    Jumelle de test_embed_router_is_exempted_from_frame_deny (piège n°14)."""
+    labels = _traefik_labels(services(compose)["shell"])
+    rule = labels.get("traefik.http.routers.shell-sandbox.rule", "")
+    assert "PathPrefix(`/sandbox/`)" in rule, (compose.name, rule)
+    assert labels["traefik.http.routers.shell-sandbox.service"] == "shell"
+    mws = _router_middlewares(labels, "shell-sandbox")
+    assert "security-headers-embed@docker" in mws, (compose.name, mws)
+    assert "security-headers@docker" not in mws, (compose.name, mws)
+    assert "csp-dynamic-sandbox@file" in mws, (compose.name, mws)
+    assert "csp-dynamic@file" not in mws and "csp-dynamic-embed@file" not in mws
+    assert int(labels["traefik.http.routers.shell-sandbox.priority"]) > int(
+        labels["traefik.http.routers.shell.priority"]
+    )
+    # Mêmes entrées/TLS que le routeur catch-all (sinon /sandbox/ tomberait sur `shell`).
+    for suffix in ("entrypoints", "tls.certresolver"):
+        assert labels.get(f"traefik.http.routers.shell-sandbox.{suffix}") == labels.get(
+            f"traefik.http.routers.shell.{suffix}"
+        ), (compose.name, suffix)
+
+
+@pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
+@pytest.mark.parametrize("var", ["PUBLIC_BASE_URL", "CORE_EXTENSIONS_TRUSTED_ORIGINS"])
+def test_worker_receives_what_the_sandbox_csp_needs(compose, var):
+    """La CSP de /sandbox/ (origine explicite du shell) et le partage trusted/sandbox du
+    script-src sont calculés par le worker : sans ces variables il écrirait localhost et
+    rangerait toute extension `trusted` en sandbox (piège n°2). Valeur effective = base +
+    surcouche."""
+    env = dict(services(BASE)["worker"].get("environment") or {})
+    if compose == PROD:
+        env.update(services(PROD)["worker"].get("environment") or {})
+    assert var in env, (compose.name, var)
+    if compose == PROD and var == "PUBLIC_BASE_URL":
+        assert env[var] == "https://${GEOSTUDIO_PUBLIC_HOST}"
+
+
+def test_shell_nginx_serves_the_sandbox_without_framing_headers():
+    """D6 : /sandbox/ a son propre snippet (le chart Helm y pose une CSP à origines explicites,
+    sans X-Frame-Options ni frame-ancestors), embarqué dans l'image ; jamais de repli SPA."""
+    conf = (REPO / "shell/nginx.conf").read_text()
+    block = conf.split("location /sandbox/ {")[1].split("}")[0]
+    assert "include /etc/nginx/snippets/security-headers-sandbox.conf;" in block
+    assert "try_files $uri =404;" in block
+    assert "security-headers.conf" not in block
+    dockerfile = (REPO / "shell/Dockerfile").read_text()
+    assert "/etc/nginx/snippets/security-headers-sandbox.conf" in dockerfile
 
 
 # ─── SP-48/GAP-72 : CSP calculée dynamiquement, poussée par Traefik via un
@@ -2131,6 +2185,16 @@ def test_prod_overlay_defaults_csp_mode_to_enforce():
     )
 
 
+def test_env_example_does_not_override_prod_csp_enforce():
+    """Revue t15 (a) : `.env` naît de `.env.example` (bootstrap-env.sh) ; une ligne active
+    `CORE_CSP_MODE=report-only` y écrasait le défaut `enforce` de l'overlay prod. Le mode reste
+    documenté en commentaire, chaque compose garde son défaut (base report-only, prod enforce)."""
+    active = documented_env_vars(include_commented=False)
+    assert "CORE_CSP_MODE" not in active, (
+        ".env.example ne doit pas fixer CORE_CSP_MODE (ligne commentée seulement)"
+    )
+
+
 def test_base_worker_defaults_csp_mode_to_report_only():
     env = services(BASE)["worker"].get("environment") or {}
     assert env.get("CORE_CSP_MODE") == "${CORE_CSP_MODE:-report-only}", (
@@ -2172,7 +2236,11 @@ def test_shell_nginx_serves_mjs_cache_and_404_for_assets():
     # un add_header de location masque ceux du server : réinclure les en-têtes de sécurité
     snippet = "include /etc/nginx/snippets/security-headers.conf;"
     embed = "include /etc/nginx/snippets/security-headers-embed.conf;"
-    assert conf.count(snippet) + conf.count(embed) == conf.count("add_header Cache-Control") + 1
+    sandbox = "include /etc/nginx/snippets/security-headers-sandbox.conf;"
+    assert (
+        conf.count(snippet) + conf.count(embed) + conf.count(sandbox)
+        == conf.count("add_header Cache-Control") + 1
+    )
     embed_block = conf.split("location /embed/ {")[1].split("}")[0]
     assert embed in embed_block
     # Repli terminal = redirection interne vers `location /` et ses en-têtes
@@ -4059,3 +4127,12 @@ def test_etl_worker_duckdb_threads_is_a_whole_number_independent_of_fractional_c
     raw = str(services(BASE)["etl-worker"]["environment"]["CORE_DUCKDB_THREADS"])
     assert "ETL_WORKER_CPUS" not in raw
     assert raw.strip().isdigit() or re.fullmatch(r"\$\{CORE_ETL_DUCKDB_THREADS:-\d+\}", raw)
+
+
+def test_worker_renders_csp_dynamic_conf_before_serving():
+    """Revue t15 (b) : la tâche périodique n'est re-déférée qu'au créneau suivant (≤ 5 min) si
+    l'ancien worker a déjà pris le créneau courant ; après une montée, `csp-dynamic-sandbox`
+    manquerait à Traefik (routeur `/sandbox/` en erreur). Le worker rend la conf au démarrage."""
+    script = shlex.split(services(BASE)["worker"]["command"])[2]
+    render = script.find("python -m scripts.refresh_csp_dynamic_conf")
+    assert 0 <= render < script.find("exec env -u"), script

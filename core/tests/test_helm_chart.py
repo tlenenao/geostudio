@@ -221,8 +221,23 @@ def test_shell_security_headers_follow_the_csp_mode():
     assert "add_header Content-Security-Policy-Report-Only " in main
     assert "frame-ancestors 'none'" in main
     assert "X-Frame-Options" not in embed and "frame-ancestors" not in embed
-    enforced = headers("config.CORE_CSP_MODE=enforce")["security-headers.conf"]
+    # D6 : /sandbox/ (frame des extensions) encadrable par le shell et par /embed/ chez un
+    # tiers ; origine explicite du shell (jamais 'self', document d'origine opaque).
+    sandbox = data["security-headers-sandbox.conf"]
+    assert "X-Frame-Options" not in sandbox and "frame-ancestors" not in sandbox
+    assert "'self'" not in sandbox
+    assert "script-src http://localhost https:;" in sandbox
+    assert "sandbox allow-scripts" in sandbox and "default-src 'none'" in sandbox
+    enforced_all = headers(
+        "config.CORE_CSP_MODE=enforce",
+        "ingress.enabled=true",
+        "ingress.host=geo.example",
+        "ingress.apiHost=api.example",
+        "ingress.tlsSecretName=tls",
+    )
+    enforced = enforced_all["security-headers.conf"]
     assert "add_header Content-Security-Policy " in enforced
+    assert "script-src https://geo.example https:;" in enforced_all["security-headers-sandbox.conf"]
     # Les deux snippets nommés par shell/nginx.conf existent dans le ConfigMap.
     nginx = (REPO / "shell/nginx.conf").read_text()
     for name in set(re.findall(r"snippets/([\w-]+\.conf)", nginx)):
@@ -313,7 +328,9 @@ def test_shell_csp_connect_src_allows_the_core_and_oidc_origins():
         "config.CORE_OIDC_ISSUER=https://sso.example/realms/geostudio",
     )
     (cm,) = [d for d in docs if d["metadata"]["name"] == "rel-geostudio-shell-headers"]
-    for conf in cm["data"].values():
+    for name, conf in cm["data"].items():
+        if name == "security-headers-sandbox.conf":
+            continue  # frame des extensions : n'appelle jamais le cœur (connect-src https:)
         connect = re.search(r"connect-src ([^;]+);", conf).group(1).split()
         assert {"'self'", "https://api.example", "https://sso.example"} <= set(connect), connect
 

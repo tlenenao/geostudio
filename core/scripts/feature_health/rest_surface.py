@@ -38,6 +38,7 @@ from __future__ import annotations
 import ast
 import dataclasses
 import pathlib
+import re
 
 from scripts.feature_health.model import Feature, SubScore
 
@@ -275,7 +276,10 @@ def index_rest_routes(repo: pathlib.Path) -> tuple[RouteFact, ...]:
                 facts.append(
                     RouteFact(
                         method=decorator.func.attr.upper(),
-                        path=V1_PREFIX + prefix + decorator.args[0].value,
+                        # OpenAPI publie `{path}` pour un convertisseur Starlette `{path:path}`.
+                        path=re.sub(
+                            r"\{(\w+):\w+\}", r"{\1}", V1_PREFIX + prefix + decorator.args[0].value
+                        ),
                         module=module,
                         function=node.name,
                         guards=frozenset(guards),

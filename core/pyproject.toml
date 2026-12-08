@@ -525,6 +525,7 @@ source_modules = [
     "app.cell_safety",
     "app.job_timeouts",
     "app.ogc_crs",
+    "app.api_contract",
     "app.egress_guard",
     "app.job_errors",
     "app.jobs.after_commit",

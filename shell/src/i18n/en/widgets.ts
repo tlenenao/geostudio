@@ -708,6 +708,7 @@ export const widgetsEn: Record<keyof typeof widgets, string> = {
 
   "widgetHost.crashedFallback": "Widget error",
   "widgetHost.unknownWidget": "Unknown widget: {widget}",
+  "extensionSandbox.unavailable": "Extension unavailable",
   "chartCompare.offsetLabel": "{unit} {n}",
   "chartCompare.unitHour": "Hour",
   "chartCompare.unitDay": "Day",

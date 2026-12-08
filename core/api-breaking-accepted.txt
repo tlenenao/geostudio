@@ -1,0 +1,13 @@
+# Ruptures du contrat REST acceptées depuis le dernier tag (ADR 0030).
+# Une ligne = « MÉTHODE /chemin message » tel que le rapporte oasdiff 1.42 (--format json : operation, path, text).
+# Chaque ligne a son entrée « Breaking » au CHANGELOG. Fichier vidé à chaque tag de release.
+# Depuis v0.2.0 : /v1/extensions (SDK) et /v1/routing/ passent en préversion (alpha), hors gel ;
+# l'obligation de `integrity` à l'enregistrement d'une extension (SEC-09) n'est plus signalée de ce fait.
+GET /v1/extensions endpoint stability level decreased from `stable` to `alpha`
+POST /v1/extensions endpoint stability level decreased from `stable` to `alpha`
+DELETE /v1/extensions/{extension_id} endpoint stability level decreased from `stable` to `alpha`
+PATCH /v1/extensions/{extension_id} endpoint stability level decreased from `stable` to `alpha`
+POST /v1/routing/isochrone endpoint stability level decreased from `stable` to `alpha`
+POST /v1/routing/matrix endpoint stability level decreased from `stable` to `alpha`
+POST /v1/routing/route endpoint stability level decreased from `stable` to `alpha`
+POST /v1/routing/service-area endpoint stability level decreased from `stable` to `alpha`

@@ -164,6 +164,22 @@ def test_invalid_values_are_refused(monkeypatch):
         Settings()
 
 
+@pytest.mark.parametrize(
+    "origin",
+    ["example.com", "http://example.com", "https://example.com/js", "https://example.com:443"],
+)
+def test_invalid_extension_trusted_origins_are_refused(monkeypatch, origin):
+    # Revue T11 : une entrée mal formée ne correspondrait jamais ; refus clair au démarrage.
+    monkeypatch.setenv("CORE_EXTENSIONS_TRUSTED_ORIGINS", f"https://ok.org,{origin}")
+    with pytest.raises(ValidationError, match="core_extensions_trusted_origins"):
+        Settings()
+
+
+def test_extension_trusted_origins_are_normalized(monkeypatch):
+    monkeypatch.setenv("CORE_EXTENSIONS_TRUSTED_ORIGINS", " https://A.org/ ,, https://b.org:8443")
+    assert Settings().core_extensions_trusted_origins == "https://a.org,https://b.org:8443"
+
+
 def test_destructive_downgrade_flag_accepts_only_one(monkeypatch):
     # Lecture historique `== "1"` : toute autre valeur est fausse, sans erreur.
     for raw, expected in (("1", True), ("true", False), ("peut-etre", False), ("", False)):

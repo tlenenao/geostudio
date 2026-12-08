@@ -1,0 +1,57 @@
+{
+  "alert": null,
+  "bookmark": null,
+  "dataSources": [],
+  "dataset": null,
+  "interactions": "auto",
+  "itemId": null,
+  "kind": "app",
+  "layout": {
+    "breakpoints": {},
+    "items": [
+      {
+        "h": 1,
+        "id": "tpl-cmp-text",
+        "layouts": null,
+        "ordinal": 1,
+        "props": {
+          "text": "Faites glisser le curseur pour comparer les deux fonds de carte."
+        },
+        "visibleWhen": null,
+        "w": 12,
+        "widget": "text",
+        "x": 0,
+        "y": 0
+      },
+      {
+        "h": 8,
+        "id": "tpl-cmp-swipe",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "layers": [],
+          "leftStyle": "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+          "rightStyle": "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json"
+        },
+        "visibleWhen": null,
+        "w": 12,
+        "widget": "swipe",
+        "x": 0,
+        "y": 1
+      }
+    ],
+    "type": "grid"
+  },
+  "map": null,
+  "messages": [],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": null,
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}

@@ -106,6 +106,8 @@ export const adminEn: Record<keyof typeof admin, string> = {
   "extensions.integrityMissing": "No integrity",
   "extensions.integrityRequired":
     "SRI hash required: add “integrity” (sha384-…) before enabling or editing this extension.",
+  "extensions.trustedOriginNotAllowed":
+    "“trusted” mode refused: the module origin is not allowed by the operator (CORE_EXTENSIONS_TRUSTED_ORIGINS). Remove “isolation” or set it to “sandbox”.",
   "extensions.integrityMissingHint":
     "Extension without an SRI hash: add “integrity” to the manifest (openssl dgst -sha384 -binary module.js | openssl base64 -A, prefixed with sha384-).",
   "extensions.editButton": "Edit",

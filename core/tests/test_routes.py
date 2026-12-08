@@ -741,3 +741,45 @@ def test_get_config_by_item_with_mode_runtime_increments_counter(client, monkeyp
     response = client.get(f"/v1/configs/by-item/{item_id}", params={"mode": "runtime"})
     assert response.status_code == 200
     mock_counter.add.assert_called_once_with(1)
+
+
+def test_legacy_document_is_upgraded_on_write_and_newer_one_refused(client):
+    # GEO-04 : la clé `version` de la 0.2 est migrée, une schemaVersion future refusée (422).
+    legacy = {"title": "Legacy", "config": {"version": 1, **_config_body()}}
+    response = client.post("/v1/configs", json=legacy)
+    assert response.status_code == 201, response.text
+    config = response.json()["config"]
+    assert config["schemaVersion"] == 2
+    assert "version" not in config
+
+    newer = {"title": "Futur", "config": {"schemaVersion": 3, **_config_body()}}
+    response = client.post("/v1/configs", json=newer)
+    assert response.status_code == 422
+    assert "newer than the supported" in response.text
+
+
+def test_newer_stored_document_is_a_typed_409_and_write_a_typed_422(client, core_db):
+    # Suivi revue t4 : un document plus récent que le serveur n'est jamais un 500.
+    from sqlalchemy import text
+
+    from app.db import make_engine
+
+    created = _create(client)
+    with make_engine(core_db).begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE config_revisions SET data = jsonb_set(data::jsonb, '{schemaVersion}', '3')"
+            )
+        )
+    for path in (f"/v1/configs/{created['id']}", f"/v1/configs/by-item/{created['itemId']}"):
+        response = client.get(path)
+        assert response.status_code == 409, response.text
+        assert response.json()["code"] == "unsupported_schema_version"
+    response = client.post(f"/v1/configs/{created['id']}/rollback", json={"version": 1})
+    assert response.status_code == 409
+    assert response.json()["code"] == "unsupported_schema_version"
+
+    newer = {"title": "Futur", "config": {"schemaVersion": 3, **_config_body()}}
+    response = client.post("/v1/configs", json=newer)
+    assert response.status_code == 422
+    assert response.json()["code"] == "unsupported_schema_version"

@@ -58,7 +58,7 @@ def register(server: FastMCP, session_factory) -> None:
         with request_scoped_session(session_factory) as session:
             user = resolve_actor(session, access_token)
             payload = PipelinePayload(nodes=nodes, edges=edges)
-            config = BuilderConfig(version=1, kind="pipeline", pipeline=payload)
+            config = BuilderConfig(kind="pipeline", pipeline=payload)
             try:
                 created = create_config_service(session, config, title=title, user=user)
             except HTTPException as exc:

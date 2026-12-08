@@ -1624,6 +1624,8 @@ export type ExtensionManifest = {
   /** Origines https déclarées ajoutées à la CSP (connect-src / img-src). */
   connectHosts?: string[];
   imgHosts?: string[];
+  /** D6 : mode d'exécution effectif (sandbox par défaut ; trusted = origine autorisée par l'opérateur). */
+  isolation?: "sandbox" | "trusted";
 };
 
 /** Manifeste complet accepté par `POST /extensions` (validé côté cœur, `ExtensionCreate`). */
@@ -1641,6 +1643,8 @@ export type ExtensionCreateInput = {
   integrity: string;
   connectHosts?: string[];
   imgHosts?: string[];
+  /** D6 : mode d'exécution effectif (sandbox par défaut ; trusted = origine autorisée par l'opérateur). */
+  isolation?: "sandbox" | "trusted";
 };
 
 /** `PATCH /extensions/{id}` : tout champ du manifeste sauf l'identifiant. */

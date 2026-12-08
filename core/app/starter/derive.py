@@ -112,7 +112,6 @@ def derive_dashboard(
     items.append(_widget("table", "table", 0, 8, 12, 4, {"dataSourceId": "ds"}))
     config = BuilderConfig.model_validate(
         {
-            "version": 1,
             "kind": "dashboard",
             "dataSources": [
                 {

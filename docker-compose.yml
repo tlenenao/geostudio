@@ -270,6 +270,8 @@ services:
       CORE_BASE_URL: ${CORE_BASE_URL:-http://localhost:8200}
       # AUD-132 : démarrage rapide du README (shell :8300 → cœur :8200).
       CORE_CORS_ALLOWED_ORIGINS: ${CORE_CORS_ALLOWED_ORIGINS:-http://localhost:8300}
+      # D6 / SEC-09 : origines dont les extensions peuvent tourner in-DOM (vide = toutes en sandbox).
+      CORE_EXTENSIONS_TRUSTED_ORIGINS: ${CORE_EXTENSIONS_TRUSTED_ORIGINS:-}
       # Domaine public du SHELL (sitemap.xml/robots.txt/aperçu social,
       # SP-55 GAP-07) — distinct de CORE_BASE_URL (identité du cœur
       # lui-même) et de SHELL_BASE_URL (usage interne réseau Docker réservé
@@ -596,8 +598,11 @@ services:
     # garde son saut de ligne dans le scalaire plié, le shell coupe alors la
     # commande et le worker écoute TOUTES les files — `export` comprise, volée à
     # export-worker (j05b-006, test_sh_c_commands_have_no_orphan_option_line).
+    # refresh_csp_dynamic_conf : CSP Traefik rendue avant de servir (après une montée, le créneau
+    # périodique courant a pu être pris par l'ancien worker ; revue t15 b). Jamais bloquant.
     command: >
       sh -c "python -m scripts.ensure_procrastinate_schema &&
+             env -u CORE_MIGRATION_DATABASE_URL python -m scripts.refresh_csp_dynamic_conf &&
              exec env -u CORE_MIGRATION_DATABASE_URL python -m procrastinate --app app.jobs.app worker -c ${CORE_WORKER_CONCURRENCY:-2} --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q ingestion,search,cdc,maintenance,tileset3d,terrain3d,raster,appexport,harvest,dataexport"
     # Ancre réutilisée par `etl-worker` (parité d'environnement, RC-2) : toute variable ajoutée
     # ici lui parvient sans recopie.
@@ -637,6 +642,10 @@ services:
       # dans `core` : le plafond de LECTURE du proxy est côté `core` (cf. ce
       # service plus haut), pas ici.
       CORE_TILESET3D_MAX_ENTRIES: ${CORE_TILESET3D_MAX_ENTRIES:-20000}
+      # D6 : la CSP de /sandbox/ (origine explicite du shell) et le partage trusted/sandbox du
+      # script-src du shell sont calculés ici (refresh_csp_dynamic_conf_task) ; mêmes valeurs que `core`.
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8300}
+      CORE_EXTENSIONS_TRUSTED_ORIGINS: ${CORE_EXTENSIONS_TRUSTED_ORIGINS:-}
       CORE_TILESET3D_MAX_TOTAL_BYTES: ${CORE_TILESET3D_MAX_TOTAL_BYTES:-21474836480}
       # Miroir de `core` : le worker défère des runs (déclencheurs fichier, file
       # `maintenance`) ; l'exécution est dans `etl-worker`. Une valeur divergente entre
@@ -1252,6 +1261,15 @@ services:
       - traefik.http.middlewares.security-headers-embed.headers.stsSeconds=31536000
       - traefik.http.middlewares.security-headers-embed.headers.contentTypeNosniff=true
       - traefik.http.middlewares.security-headers-embed.headers.referrerPolicy=strict-origin-when-cross-origin
+      # D6 : /sandbox/ (frame des extensions isolées) est cadré par le shell ET par /embed/ chez
+      # un tiers : en-têtes de l'embed (sans frameDeny) et CSP dédiée à origines explicites
+      # (csp-dynamic-sandbox, écrite par le worker depuis PUBLIC_BASE_URL).
+      - traefik.http.routers.shell-sandbox.rule=Host(`${DOMAIN}`) && PathPrefix(`/sandbox/`)
+      - traefik.http.routers.shell-sandbox.entrypoints=websecure
+      - traefik.http.routers.shell-sandbox.tls.certresolver=letsencrypt
+      - traefik.http.routers.shell-sandbox.priority=5
+      - traefik.http.routers.shell-sandbox.service=shell
+      - traefik.http.routers.shell-sandbox.middlewares=security-headers-embed@docker,rate-limit@docker,csp-dynamic-sandbox@file
 
   # ─── Ingress ───────────────────────────────────────────
 

@@ -1,0 +1,146 @@
+{
+  "alert": null,
+  "bookmark": null,
+  "dataSources": [],
+  "dataset": null,
+  "interactions": null,
+  "itemId": null,
+  "kind": "pipeline",
+  "layout": null,
+  "map": null,
+  "messages": [],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": {
+    "edges": [
+      {
+        "from": "lecture",
+        "id": "e1",
+        "role": null,
+        "to": "filtre",
+        "when": null
+      },
+      {
+        "from": "filtre",
+        "id": "e2",
+        "role": null,
+        "to": "jointure",
+        "when": null
+      },
+      {
+        "from": "autre",
+        "id": "e3",
+        "role": "secondary",
+        "to": "jointure",
+        "when": null
+      },
+      {
+        "from": "jointure",
+        "id": "e4",
+        "role": null,
+        "to": "ecriture",
+        "when": "true"
+      }
+    ],
+    "nodes": [
+      {
+        "id": "lecture",
+        "kind": "reader",
+        "op": "reader.connector.rest",
+        "params": {
+          "path": "/v1/obs",
+          "secretName": "meteo_api"
+        },
+        "title": "API météo",
+        "x": 0.0,
+        "y": 0.0
+      },
+      {
+        "id": "autre",
+        "kind": "reader",
+        "op": "reader.collection",
+        "params": {
+          "collectionId": "{{param.collection}}"
+        },
+        "title": null,
+        "x": 0.0,
+        "y": 120.0
+      },
+      {
+        "id": "filtre",
+        "kind": "transform",
+        "op": "transform.filter",
+        "params": {
+          "expr": "temp > {{param.seuil}}"
+        },
+        "title": null,
+        "x": 240.0,
+        "y": 40.0
+      },
+      {
+        "id": "jointure",
+        "kind": "transform",
+        "op": "transform.join",
+        "params": {
+          "on": "id"
+        },
+        "title": null,
+        "x": 480.0,
+        "y": 60.0
+      },
+      {
+        "id": "ecriture",
+        "kind": "writer",
+        "op": "writer.collection",
+        "params": {
+          "collectionId": "obs",
+          "mode": "replace"
+        },
+        "title": null,
+        "x": 720.0,
+        "y": 60.0
+      }
+    ],
+    "notes": [
+      {
+        "height": 120.0,
+        "id": "n1",
+        "label": "Ingestion",
+        "width": 200.0,
+        "x": 10.0,
+        "y": 10.0
+      }
+    ],
+    "parameters": [
+      {
+        "default": 10,
+        "name": "seuil",
+        "required": true,
+        "type": "number"
+      },
+      {
+        "default": "stations",
+        "name": "collection",
+        "required": false,
+        "type": "string"
+      }
+    ],
+    "refreshPolicy": {
+      "cron": "0 6 * * *",
+      "enabled": true,
+      "timezone": "Europe/Paris"
+    },
+    "retry": {
+      "backoff": "fixed",
+      "delaySeconds": 60,
+      "max": 3
+    }
+  },
+  "printLayout": null,
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}

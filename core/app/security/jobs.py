@@ -15,6 +15,7 @@ indépendamment l'un de l'autre."""
 
 import logging
 import os
+from urllib.parse import urlsplit
 
 from app.db import request_scoped_session
 from app.jobs import app
@@ -40,7 +41,11 @@ def refresh_csp_dynamic_conf_task(timestamp: int) -> None:
     factory = _session_factory()
     with request_scoped_session(factory) as session:
         allowlist = compute_csp_allowlist(session)
-    rendered = render_dynamic_conf(allowlist, mode=mode)
+    # D6 : origine explicite du shell dans la CSP de /sandbox/ (même défaut que le compose).
+    shell = urlsplit(get_settings().public_base_url or "http://localhost:8300")
+    rendered = render_dynamic_conf(
+        allowlist, mode=mode, shell_origin=f"{shell.scheme}://{shell.netloc}"
+    )
     # AUD-089 : écriture atomique — Traefik surveille le fichier et ne doit
     # jamais lire un fragment à moitié écrit.
     tmp = CSP_DYNAMIC_CONF_PATH + ".tmp"
@@ -48,9 +53,10 @@ def refresh_csp_dynamic_conf_task(timestamp: int) -> None:
         f.write(rendered)
     os.replace(tmp, CSP_DYNAMIC_CONF_PATH)
     logger.info(
-        "allowlist CSP recalculée (mode=%s) : %d hôte(s) img/connect, %d hôte(s) script "
-        "(img/connect/script enforcés si mode=enforce)",
+        "allowlist CSP recalculée (mode=%s) : %d hôte(s) img/connect, %d hôte(s) script, "
+        "%d hôte(s) script en sandbox (enforcés si mode=enforce)",
         mode,
         len(allowlist.img_hosts),
         len(allowlist.script_hosts),
+        len(allowlist.sandbox_script_hosts),
     )

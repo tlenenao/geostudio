@@ -8800,3 +8800,16 @@ Plan `docs/superpowers/plans/2026-12-06-v05-f-parcours-navigation.md`, 22 tâche
   (`6c288aa8`). REV-493 fermée. Portes : pytest 4 shards + rejeux, couverture 94,04 % ; vitest 409 fichiers /
   3631 tests ; E2E 353 passés ; gitleaks `dir` et historique (4866 commits) sans fuite. Action propriétaire
   rappelée : contexte requis `stac-conformance` → `ogc-conformance` sur `main`.
+
+## Couloir H (v0.6) contrats gelés — clôture T17 (2026-12-08)
+
+- **Revue de clôture** : portes cœur (ruff, mypy strict + cliquet sans régression, lint-imports, 16 fichiers de tests ciblés), shell (lint, format, tsc, vitest ciblé, 7 specs E2E extension/embed), oasdiff 1.42.0 contre v0.2.0 vert (8 ruptures, toutes dans `core/api-breaking-accepted.txt`), OpenAPI/types et références régénérés sans diff. Constats CORE-02/16, GEO-02/03/04/14/20, SEC-09, SHELL-10 fermés (REV-520 à REV-528) ; mineurs en REV-529 ; REV-488 hors périmètre.
+- **Défauts trouvés en clôture** : `docs/reference/variables-environnement.md` périmé depuis T11 (`CORE_EXTENSIONS_TRUSTED_ORIGINS` absente : la porte `gen_reference_docs --check` aurait échoué en CI) ; `.env.example` fixait `CORE_CSP_MODE=report-only`, qui écrasait l'`enforce` de l'overlay prod (vérifié par `docker compose config` sur un `.env` copié de `.env.example`, comme `bootstrap-env.sh`) : toute installation de production standard servait sa CSP en report-only, donc l'en-tête `sandbox allow-scripts` de `/sandbox/` ignoré ; après une montée, `csp-dynamic-sandbox` manquait à Traefik jusqu'au créneau périodique suivant (le créneau courant a pu être pris par l'ancien worker) : le worker rend désormais la CSP avant d'exec procrastinate (`scripts/refresh_csp_dynamic_conf.py`, jamais bloquant).
+- **À valider par Tanguy** :
+  - `CORE_CSP_MODE` retirée de `.env.example` (ligne commentée) : les nouvelles installations de production passent en `enforce` ; les instances existantes gardent la ligne copiée dans leur `.env` (note de montée au CHANGELOG : la retirer pour passer en `enforce`). Choix le plus réversible (aucun changement de défaut de compose).
+  - Critère `x-experimental` (routeurs derrière un interrupteur éteint par défaut, plus copilote et extensions en préversion) ; extensions en `alpha`, ce qui masque à oasdiff la rupture `integrity` obligatoire.
+  - Props d'extension fermées sur leur manifeste (y compris `props: []`).
+  - Liste blanche de `data` envoyée à la frame (sans `lake` ni `hasGeometry`).
+  - `/sandbox/` sans `frame-ancestors 'self'` (embed tiers) : risque résiduel de présentation.
+  - Encodages `chart`/`pivot` laissés `dict` libres au gel (les typer ensuite = rupture).
+- **Non exécuté** : `feature_health_cli --check` (exige les artefacts de couverture de la suite complète ; `--check-snapshot` vert, médiane 98,7) ; Helm non rendu (pas de `helm` local) ; `/sandbox/` jamais rejoué derrière Traefik réel.

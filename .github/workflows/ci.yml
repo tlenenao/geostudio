@@ -299,13 +299,39 @@ jobs:
         working-directory: shell
       - run: npm run gen:api-types
         working-directory: shell
-      - run: git diff --exit-code -- shell/src/api/generated/core-schema.d.ts
+      # CORE-02 : le contrat committé est celui de l'export (tous flags allumés), types TS compris.
+      - run: git diff --exit-code -- core/openapi.json shell/src/api/generated/core-schema.d.ts
       - name: références générées fraîches (QDC-15)
         run: uv run python scripts/gen_reference_docs.py --check
         working-directory: core
         env:
           PYTHONPATH: .
           CORE_SECRETS_MASTER_KEY: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+
+
+  # GEO-03 / CORE-16 (ADR 0030) : aucune rupture du contrat REST sans ligne assumée.
+  api-breaking:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: api-types-drift
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0 # tags nécessaires à `git describe`
+      - name: Installer oasdiff (version et empreinte épinglées)
+        env:
+          OASDIFF_VERSION: "1.42.0"
+          OASDIFF_SHA256: "38e86350eac8a1cb6e0dfe2e87b0fee04ebb44f552e2db693ce7284cbaed9462"
+        run: |
+          curl -fsSL -o /tmp/oasdiff.tgz \
+            "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          echo "${OASDIFF_SHA256}  /tmp/oasdiff.tgz" | sha256sum -c -
+          tar -xzf /tmp/oasdiff.tgz -C /tmp oasdiff
+          sudo install /tmp/oasdiff /usr/local/bin/oasdiff
+      - run: scripts/check_api_breaking.sh
 
   shell:
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository) }}

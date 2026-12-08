@@ -1,0 +1,38 @@
+{
+  "alert": null,
+  "bookmark": null,
+  "dataSources": [],
+  "dataset": null,
+  "interactions": null,
+  "itemId": null,
+  "kind": "report",
+  "layout": null,
+  "map": null,
+  "messages": [],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": null,
+  "report": {
+    "bookmarkItemId": "item-bookmark",
+    "channels": [
+      {
+        "kind": "webhook",
+        "signingSecretName": null,
+        "url": "https://example.invalid/hook"
+      }
+    ],
+    "format": "pdf",
+    "refreshPolicy": {
+      "cron": "0 * * * *",
+      "enabled": false,
+      "timezone": "UTC"
+    },
+    "retry": null
+  },
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}

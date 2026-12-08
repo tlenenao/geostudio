@@ -1,0 +1,17 @@
+{
+  "kind": "pipeline",
+  "pipeline": {
+    "nodes": [
+      {
+        "id": "r",
+        "kind": "reader",
+        "op": "reader.collection"
+      },
+      {
+        "id": "w",
+        "kind": "writer",
+        "op": "writer.export"
+      }
+    ]
+  }
+}

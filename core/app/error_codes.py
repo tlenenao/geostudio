@@ -172,6 +172,7 @@ class ErrorCode(StrEnum):
     EXTENSION_DE_FICHIER_NON_AUTORIS_E = "extension_de_fichier_non_autoris_e"
     EXTENSION_INTEGRITY_REQUIRED = "extension_integrity_required"
     EXTENSION_NOT_FOUND = "extension_not_found"
+    EXTENSION_TRUSTED_ORIGIN_NOT_ALLOWED = "extension_trusted_origin_not_allowed"
     FEATURE_CONFLICTS_WITH_AN_EXISTING_ROW = "feature_conflicts_with_an_existing_row"
     FEATURE_NOT_FOUND = "feature_not_found"
     FICHIER_TROP_VOLUMINEUX_MO = "fichier_trop_volumineux_mo"
@@ -417,6 +418,7 @@ class ErrorCode(StrEnum):
     UNKNOWN_TIMEZONE = "unknown_timezone"
     UNSUPPORTED_CONTENT_TYPE = "unsupported_content_type"
     UNSUPPORTED_PARAMETER_S = "unsupported_parameter_s"
+    UNSUPPORTED_SCHEMA_VERSION = "unsupported_schema_version"
     UN_LOT_DE_G_OCODAGE_EST_D_J_EN_COURS_R_ESSAYEZ = (
         "un_lot_de_g_ocodage_est_d_j_en_cours_r_essayez"
     )

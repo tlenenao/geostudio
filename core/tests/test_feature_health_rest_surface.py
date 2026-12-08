@@ -69,21 +69,19 @@ def test_every_openapi_operation_is_resolved_by_the_index():
     assert unresolved == []
 
 
-def test_flagged_routes_are_indexed_although_absent_from_openapi():
-    """`scripts/export_openapi.py` appelle `create_app` flags éteints : les 7
-    routeurs conditionnels de `main.py` ne figurent pas dans `openapi.json`.
-    Un inventaire qui n'aurait dérivé ses surfaces que d'`openapi.json`
-    ignorerait 26 routes réelles — dont tout le domaine Automatisation."""
+def test_flagged_routes_are_indexed_and_present_in_openapi():
+    """`scripts/export_openapi.py` appelle `create_app` avec tous les drapeaux
+    allumés (tâche 1 du couloir contrats gelés) : les routeurs conditionnels de
+    `main.py` figurent dans `openapi.json` ET dans l'index. Une route flaggée
+    absente de l'un ou de l'autre trahit un résolveur ou un export cassé."""
     facts = index_rest_routes(REPO)
     indexed = {(fact.method, fact.path) for fact in facts}
-    flagged = sorted(indexed - _openapi_operations())
-    # REV-291 b : plus de décompte épinglé — toute route que l'index rattache
-    # à un drapeau de capacité est absente d'openapi.json (les HEAD s'y
-    # ajoutent : OpenAPI ne les publie pas).
     behind_flag = {(f.method, f.path) for f in facts if f.flag}
     assert behind_flag
-    assert behind_flag <= set(flagged)
-    assert ("GET", "/v1/pipelines/{item_id}/runs") in flagged
+    # (les HEAD ne sont pas publiés par OpenAPI)
+    assert {op for op in behind_flag if op[0] != "HEAD"} <= _openapi_operations()
+    assert behind_flag <= indexed
+    assert ("GET", "/v1/pipelines/{item_id}/runs") in _openapi_operations()
 
 
 def test_router_prefix_is_composed_with_the_v1_prefix():
@@ -129,11 +127,11 @@ def test_public_by_design_routes_carry_no_guard():
     facts = [f for f in index_rest_routes(REPO) if not f.guards and f.auth == "none"]
     unguarded = {f.function for f in facts}
     assert {"public_sitemap", "public_robots", "get_public_item", "conformance"} <= unguarded
-    # 28 (+1 STD : `GET /v1/api`, document OpenAPI 3.0 OGC public) ;
+    # 30 (+1 STD : `GET /v1/api`, document OpenAPI 3.0 OGC public ; +2 GEO-14 : schemas public) ;
     # 27 (+2 L8 : kit et challenge publics) ; 25 : +6 SP-L6 (queryables, tiles/TMS, records, ISO) ;
     # 19 : + `app/public_submit/routes.py::submit` (ARC-10), public par conception — son
     # jeton de lien fait office d authentification, la soumission reste en attente.
-    assert len({(f.module, f.function) for f in facts}) == 28
+    assert len({(f.module, f.function) for f in facts}) == 30
 
 
 def test_surface_id_is_method_space_path():
@@ -158,7 +156,8 @@ def test_rest_surface_ids_feeds_the_reachability_facts():
     # +2 CORE (users/{id}/disable, users/{id}/enable) ;
     # +5 UX (samples 2, templates/instances, derived-dashboard, sharing/propagate) ;
     # +5 STD (collections/{id}/indexes 3, GET /v1/api, raster/{item_id}/cog) ;
-    assert len(ids) == 289
+    # +2 GEO-14 (schemas index, schemas/{kind}) ; +1 SHELL-10 (schemas/widgets)
+    assert len(ids) == 292
     # +16 vague 4 ARC (webhooks/déclencheurs 9, impact/lineage 4, retry + reader-state 3) ;
     # +5 lot 4b (basemaps 3, geocode jobs 2) ;
     # +2 lot 1 (admin api-keys, REV-366) ; +10 vague 5 ARC (raster 6, routage 4) ;

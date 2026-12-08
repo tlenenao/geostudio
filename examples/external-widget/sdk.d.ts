@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Contrat DOM v1 (préversion) d'un widget GeoStudio : ce que l'hôte pose sur votre
-// custom element. Voir docs/guides/2026-07-13-ecrire-un-widget-web-component.md.
+// Contrat DOM v1 d'un widget GeoStudio — GELÉ depuis la 1.0-rc (ADR 0031), événement `gs:ready` inclus. Identique en sandbox iframe et en mode de confiance.
 
 export interface DataSourceState {
   loading: boolean;

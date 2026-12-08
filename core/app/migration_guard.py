@@ -70,6 +70,13 @@ SEEDED_FILTER: dict[str, str] = {
 
 # révision -> (libellé, SQL de comptage) : colonnes saisies par un humain (valeur ≠ défaut).
 DROPPED_COLUMNS: dict[str, tuple[tuple[str, str], ...]] = {
+    # REV-531 (revue finale du couloir H, m4) : un `trusted` est un octroi de l'admin.
+    "0282": (
+        (
+            "extensions en mode trusted (le downgrade les remettrait en ligne sans isolation)",
+            "SELECT count(*) FROM extensions WHERE isolation = 'trusted'",
+        ),
+    ),
     "0230": (
         (
             "comptes désactivés (le downgrade les réactiverait)",

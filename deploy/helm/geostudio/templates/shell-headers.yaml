@@ -17,6 +17,7 @@ passer config.CORE_CSP_MODE à "enforce".
 {{- $p := urlParse $u }}{{ if and $p.scheme $p.host }}{{ $origins = append $origins (printf "%s://%s" $p.scheme $p.host) }}{{ end }}
 {{- end -}}
 {{- $csp := replace "connect-src 'self'" (join " " (prepend (uniq $origins) "connect-src 'self'")) .Values.shell.csp -}}
+{{- $shellOrigin := printf "%s://%s" (ternary "https" "http" (not (empty .Values.ingress.tlsSecretName))) (.Values.ingress.host | default "localhost") -}}
 {{- $common := printf "add_header X-Content-Type-Options nosniff always;\nadd_header Referrer-Policy strict-origin-when-cross-origin always;\nadd_header Permissions-Policy \"camera=(), microphone=(), payment=(), usb=()\" always;\nadd_header Strict-Transport-Security \"max-age=31536000\" always;\n" -}}
 apiVersion: v1
 kind: ConfigMap
@@ -33,3 +34,10 @@ data:
   security-headers-embed.conf: |
     {{- $common | nindent 4 }}
     add_header {{ $cspHeader }} "{{ $csp }}" always;
+  # D6 : /sandbox/ (frame des extensions isolées, origine opaque) — ni X-Frame-Options ni
+  # frame-ancestors (cadré aussi par /embed/ chez un tiers) ; origine explicite, jamais 'self'.
+  # Sans allowlist dynamique : `https:` borne aux origines https, la CSP meta posée par bridge.js
+  # restreint ensuite chaque extension à ses hôtes déclarés.
+  security-headers-sandbox.conf: |
+    {{- $common | nindent 4 }}
+    add_header {{ $cspHeader }} "default-src 'none'; script-src {{ $shellOrigin }} https:; style-src 'unsafe-inline'; connect-src https:; img-src data: blob: https:; font-src data:; base-uri 'none'; form-action 'none'; object-src 'none'; sandbox allow-scripts" always;
