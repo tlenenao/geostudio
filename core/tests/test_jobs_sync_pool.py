@@ -24,27 +24,24 @@ def test_no_private_procrastinate_attribute_in_app():
 
 
 @pytest.fixture()
-def fresh_sync_pool():
-    """Repart sans pool SYNC, puis ferme ceux que le test a créés et restaure l'état
-    d'origine. Exception : un pool adopté par le connecteur (premier `app.open` du process)
-    ne peut pas lui être retiré par l'API publique ; il reste le pool du process."""
+def fresh_sync_pool(monkeypatch):
+    """Repart sans pool SYNC, puis ferme ceux que le test a créés (l'état d'origine revient
+    par monkeypatch). Exception : un pool adopté par le connecteur (premier `app.open` du
+    process) ne peut pas lui être retiré par l'API publique ; il reste ouvert."""
     from procrastinate.exceptions import AppNotOpen
 
     from app import jobs
 
-    original = jobs._SYNC_POOL
-    jobs._SYNC_POOL = None
+    created: dict = {}
+    monkeypatch.setattr(jobs, "_SYNC_POOLS", created)
     yield jobs
-    created = jobs._SYNC_POOL
     try:
         adopted = jobs.app.connector.get_sync_connector().pool
     except AppNotOpen:
         adopted = None
-    if created is not None and created is adopted:
-        return
-    if created is not None:
-        created.close()
-    jobs._SYNC_POOL = original
+    for pool in created.values():
+        if pool is not adopted:
+            pool.close()
 
 
 @pytest.mark.postgis
@@ -65,7 +62,8 @@ def test_close_sync_pool_is_idempotent_and_lets_a_new_pool_be_created(fresh_sync
     pool = jobs._sync_pool()
     jobs.close_sync_pool()
     jobs.close_sync_pool()
-    assert pool.closed and jobs._SYNC_POOL is None
+    assert pool.closed and jobs._SYNC_POOLS == {}
+    assert jobs._sync_pool() is not pool
 
 
 def test_sync_pool_is_created_once_under_concurrency(fresh_sync_pool, monkeypatch):
@@ -100,3 +98,19 @@ def test_sync_pool_is_created_once_under_concurrency(fresh_sync_pool, monkeypatc
         t.join(timeout=10)
     assert len(built) == 1
     assert results[0] is results[1]
+
+
+@pytest.mark.postgis
+def test_a_pool_opened_on_another_url_does_not_capture_later_defers(
+    core_db, fresh_sync_pool, monkeypatch
+):
+    """Suivi revue plan t1 : un `create_app()` lancé avant `core_db` (URL injoignable par
+    défaut, port 9) ne fige pas le pool ; le defer suivant vise la vraie base."""
+    jobs = fresh_sync_pool
+    real_conninfo = jobs._conninfo
+    monkeypatch.setattr(jobs, "_conninfo", lambda: "postgresql://no-core-db@127.0.0.1:9/no-core-db")
+    unreachable = jobs._sync_pool()
+    monkeypatch.setattr(jobs, "_conninfo", real_conninfo)
+    with jobs.open_sync_defer():
+        assert jobs._sync_pool() is not unreachable
+        jobs.app.connector.get_sync_connector().execute_query_one(query="SELECT 1 AS one")

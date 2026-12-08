@@ -106,40 +106,45 @@ app = procrastinate.App(
 )
 
 
-_SYNC_POOL: psycopg_pool.ConnectionPool | None = None
+# Un pool par conninfo (suivi revue plan t1) : un pool figé sur la première URL lue (dans
+# la suite de tests, l'adresse injoignable par défaut) servirait tous les `defer` suivants.
+_SYNC_POOLS: dict[str, psycopg_pool.ConnectionPool] = {}
 _SYNC_POOL_LOCK = threading.Lock()
 
 
 def _sync_pool() -> psycopg_pool.ConnectionPool:
-    """Pool SYNC des `task.defer(...)` des routes (threadpool FastAPI), un par process.
-    Ouvert SANS attendre (`wait=False`) : une base momentanément injoignable au démarrage
-    ne bloque ni ne fait tomber l'API, les `defer` échouent seulement le temps de
-    l'indisponibilité. Fermé à la sortie du process (le connecteur ne ferme jamais un
+    """Pool SYNC des `task.defer(...)` des routes (threadpool FastAPI), un par process et
+    par conninfo. Ouvert SANS attendre (`wait=False`) : une base momentanément injoignable
+    au démarrage ne bloque ni ne fait tomber l'API, les `defer` échouent seulement le temps
+    de l'indisponibilité. Fermé à la sortie du process (le connecteur ne ferme jamais un
     pool qu'on lui a fourni). Verrouillé : deux threads ne créent jamais deux pools."""
-    global _SYNC_POOL
+    conninfo = _conninfo()
     with _SYNC_POOL_LOCK:
-        if _SYNC_POOL is None:
-            _SYNC_POOL = psycopg_pool.ConnectionPool(
-                conninfo=_conninfo(),
+        pool = _SYNC_POOLS.get(conninfo)
+        if pool is None:
+            pool = _SYNC_POOLS[conninfo] = psycopg_pool.ConnectionPool(
+                conninfo=conninfo,
                 kwargs=dict(CONNECTION_KWARGS),
                 configure=_utc_sync,
                 open=False,
                 check=psycopg_pool.ConnectionPool.check_connection,
             )
-            _SYNC_POOL.open(wait=False)
-            atexit.register(close_sync_pool)
-        return _SYNC_POOL
+            pool.open(wait=False)
+        return pool
 
 
 def close_sync_pool() -> None:
-    """Ferme le pool SYNC (idempotent ; l'atexit reste le filet). À n'appeler qu'à l'arrêt
-    du process : le connecteur de `app` garde le pool fourni (API publique, CORE-13), un
-    pool fermé n'est pas réouvrable, donc tout `defer` ultérieur du process échouerait."""
-    global _SYNC_POOL
+    """Ferme tous les pools SYNC (idempotent ; l'atexit reste le filet). À n'appeler qu'à
+    l'arrêt du process : le connecteur de `app` garde le pool fourni (API publique, CORE-13),
+    un pool fermé n'est pas réouvrable, donc tout `defer` ultérieur du process échouerait."""
     with _SYNC_POOL_LOCK:
-        pool, _SYNC_POOL = _SYNC_POOL, None
-    if pool is not None:
+        pools = list(_SYNC_POOLS.values())
+        _SYNC_POOLS.clear()
+    for pool in pools:
         pool.close()
+
+
+atexit.register(close_sync_pool)
 
 
 @contextlib.contextmanager
