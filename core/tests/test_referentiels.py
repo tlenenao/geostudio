@@ -144,3 +144,17 @@ def test_egress_block_is_a_502_not_a_500(core_db):
     resp = _post(core_db, "s4", "creator", blocked)
     assert resp.status_code == 502
     assert resp.json()["code"] == "bad_gateway"
+
+
+def test_route_refused_without_any_egress_when_external_disabled(core_db, monkeypatch):
+    monkeypatch.setenv("CORE_EXTERNAL_BASEMAPS_ENABLED", "false")
+    calls = []
+
+    def fetcher(url):
+        calls.append(url)
+        return FIXTURE
+
+    resp = _post(core_db, "s5", "creator", fetcher)
+    assert resp.status_code == 409
+    assert resp.json()["code"] == "conflict"
+    assert calls == []

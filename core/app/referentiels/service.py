@@ -8,8 +8,8 @@ Champ de filtre vérifié le 2026-12-08 par DescribeFeatureType : `code_insee_du
 ponytail: import synchrone dans la requête (≈ 300 à 700 communes, quelques Mo) ; passer en job
 si un référentiel national est ajouté."""
 
-import json
 import re
+import time
 from collections.abc import Callable
 from urllib.parse import urlencode
 
@@ -20,10 +20,12 @@ from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.geocoding.egress import build_guarded_client
 from app.ingestion.importer import ImportResult, run_import
+from app.ingestion.parsers import IngestionParseError
 
 WFS_URL = "https://data.geopf.fr/wfs/ows"
 TYPENAME = "ADMINEXPRESS-COG-CARTO.LATEST:commune"
 MAX_BYTES = 50 * 1024 * 1024
+TOTAL_TIMEOUT_SECONDS = 60.0  # délai total, pas seulement par lecture (anti goutte-à-goutte)
 _DEPARTEMENT = re.compile(r"^(?:0[1-9]|[1-8]\d|9[0-5]|2A|2B|97[1-6])$")
 
 
@@ -46,8 +48,11 @@ def fetch_geojson(url: str) -> bytes:
     with build_guarded_client(timeout=30.0) as client, client.stream("GET", url) as response:
         response.raise_for_status()
         buf = bytearray()
+        deadline = time.monotonic() + TOTAL_TIMEOUT_SECONDS
         for chunk in response.iter_bytes():
             buf += chunk
+            if time.monotonic() > deadline:
+                raise ApiError(502, ErrorCode.BAD_GATEWAY, "Géoplateforme trop lente")
             if len(buf) > MAX_BYTES:
                 raise ApiError(413, ErrorCode.CONTENT_TOO_LARGE, "référentiel trop volumineux")
         return bytes(buf)
@@ -67,22 +72,23 @@ def load_communes(
             422, ErrorCode.UNPROCESSABLE_CONTENT, f"code de département invalide : {departement!r}"
         )
     content = fetch(communes_url(dep))
-    try:
-        features = json.loads(content).get("features") or []
-    except (ValueError, AttributeError) as exc:
+    try:  # run_import parse une seule fois (JSON invalide ou vide -> IngestionParseError)
+        result = run_import(
+            session,
+            tenant_id=tenant_id,
+            created_by=user_id,
+            filename=f"communes-{dep}.geojson",
+            content=content,
+            collection_title=f"Communes du département {dep} (ADMIN EXPRESS, © IGN)",
+            lat_field=None,
+            lon_field=None,
+        )
+    except IngestionParseError as exc:
+        if "aucune entité" in str(exc):
+            raise ApiError(
+                404, ErrorCode.NOT_FOUND, f"aucune commune pour le département {dep}"
+            ) from exc
         raise ApiError(502, ErrorCode.BAD_GATEWAY, "réponse de la Géoplateforme illisible") from exc
-    if not features:
-        raise ApiError(404, ErrorCode.NOT_FOUND, f"aucune commune pour le département {dep}")
-    result = run_import(
-        session,
-        tenant_id=tenant_id,
-        created_by=user_id,
-        filename=f"communes-{dep}.geojson",
-        content=content,
-        collection_title=f"Communes du département {dep} (ADMIN EXPRESS, © IGN)",
-        lat_field=None,
-        lon_field=None,
-    )
     write_audit(
         session,
         tenant_id=tenant_id,

@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.auth.dependency import get_current_user
+from app.auth.dependency import get_current_user, is_external_basemaps_enabled
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
@@ -43,6 +43,11 @@ def load_communes_route(
     fetch: Callable[[str], bytes] = Depends(get_communes_fetcher),
 ) -> ReferentielLoaded:
     require_privilege(session, user, Privilege.DATA_MANAGE.value)
+    # Déploiement souverain : aucune sortie vers data.geopf.fr.
+    if not is_external_basemaps_enabled():
+        raise ApiError(
+            409, ErrorCode.CONFLICT, "Référentiels externes désactivés sur cette instance"
+        )
     try:
         result = load_communes(
             session,
