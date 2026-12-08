@@ -80,7 +80,8 @@ _GEOCODE_RE = re.compile(r"^/v1/geocode(/batch|/reverse|/jobs)?$")
 # AUD-056 : tuiles vecteur du cœur, groupe propre au budget large (une carte en
 # émet des dizaines par vue) mais borné, anonymes sur collection publique compris.
 # ponytail: 3000/min par appelant ; à resserrer si la saturation est mesurée.
-_CORE_TILES_RE = re.compile(r"^/v1/collections/[^/]+/tiles/\d+/\d+/\d+\.mvt$")
+# getTile OGC API Tiles (`/tiles/{tms}/{z}/{y}/{x}`, GEO-11) : même groupe.
+_CORE_TILES_RE = re.compile(r"^/v1/collections/[^/]+/tiles/(\d+/\d+/\d+\.mvt|[^/]+/\d+/\d+/\d+)$")
 _OGC_READ_RE = re.compile(r"^/v1/ows/|^/v1/(raster|terrain3d)/[^/]+/tiles/")
 # AUD-095 : catalogues de découverte (STAC/DCAT/Records), lisibles en anonyme, qui scannent
 # chaque collection (ST_Extent) — budget propre, toute méthode (STAC /search accepte POST).

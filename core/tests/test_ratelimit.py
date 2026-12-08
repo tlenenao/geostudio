@@ -345,8 +345,10 @@ def test_costly_reads_and_jobs_have_budgets():
     assert route_group("/v1/ows/wfs", "GET", _EXPORT_PATH_RE) == "ogc-read"
     assert route_group("/v1/raster/i/tiles/1/2/3", "GET", _EXPORT_PATH_RE) == "ogc-read"
     assert route_group("/v1/terrain3d/i/tiles/1/2/3.png", "GET", _EXPORT_PATH_RE) == "ogc-read"
+    # getTile OGC API Tiles : même budget que les tuiles MVT du cœur (suivi revue t7)
     assert (
-        route_group("/v1/collections/c/tiles/WebMercatorQuad/1/2/3", "GET", _EXPORT_PATH_RE) is None
+        route_group("/v1/collections/c/tiles/WebMercatorQuad/1/2/3", "GET", _EXPORT_PATH_RE)
+        == "tiles"
     )
     # AUD-056 : tuiles MVT du cœur, groupe propre au budget large
     assert route_group("/v1/collections/c/tiles/9/1/2.mvt", "GET", _EXPORT_PATH_RE) == "tiles"
