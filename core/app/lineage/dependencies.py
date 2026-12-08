@@ -110,12 +110,17 @@ def dependency_report(
     graph = graph or build_graph(session, tenant_id=user.tenant_id)
     # MAX_DEPTH + 1 : la lisibilité des dépendances des objets de profondeur MAX_DEPTH doit être
     # connue, sinon leurs références lisibles passeraient pour « introuvables ».
+    # Idem en aval : la lisibilité des voisins directs des objets de profondeur MAX_DEPTH entre
+    # dans hiddenCount. Ces parcours non restreints ne servent qu'à borner `visible_nodes`.
     up = _walk(graph.uses, root, MAX_DEPTH + 1)
-    down = _walk(graph.used_by, root, MAX_DEPTH)
-    readable = visible_nodes(session, user, set(up) | set(down)) | {root}
+    down_all = _walk(graph.used_by, root, MAX_DEPTH + 1)
+    readable = visible_nodes(session, user, set(up) | set(down_all)) | {root}
     upstream = _walk(graph.uses, root, MAX_DEPTH, allowed=readable)
+    # On ne descend jamais à travers un illisible (spec § 5, § 7), en aval comme en amont.
+    down = _walk(graph.used_by, root, MAX_DEPTH, allowed=readable)
+    hidden = {d for k in (root, *down) for d in graph.used_by.get(k, ()) if d not in readable}
     nodes = {k: "upstream" for k in upstream}
-    nodes.update({k: "downstream" for k in down if k in readable})
+    nodes.update({k: "downstream" for k in down})
     members = {root, *nodes}
     edges = sorted((a, b) for a in members for b in graph.uses.get(a, ()) if b in members)
     visited, _via, truncated = _reach(graph, root, readable)
@@ -124,9 +129,10 @@ def dependency_report(
         "target": _node(graph, root),
         "nodes": [_node(graph, k, direction=d) for k, d in nodes.items()],
         "edges": [{"from": _ref(a), "to": _ref(b)} for a, b in edges],
-        # Seuls les dépendants (aval) illisibles sont comptés : leur id n'est connu de personne.
-        # Une dépendance amont illisible est une incohérence C4, jamais un compte (spec § 7).
-        "hiddenCount": sum(1 for k in down if k not in readable),
+        # Seuls les dépendants (aval) illisibles VOISINS DIRECTS d'un objet lisible atteint sont
+        # comptés, jamais ce qui est derrière eux. Une dépendance amont illisible est une
+        # incohérence C4, jamais un compte (spec § 7).
+        "hiddenCount": len(hidden),
         "sharingChecked": False,
         "truncated": truncated,
         "issues": issues,

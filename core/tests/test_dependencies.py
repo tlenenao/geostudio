@@ -329,3 +329,17 @@ def test_report_uses_a_constant_number_of_queries(world):
     assert len([i for i in rep["issues"] if i["code"] == "unavailable_reference"]) == 300
     # Une durée mesure la machine (piège n°7) : on compte les requêtes.
     assert len(statements) < 25, f"analyse sur 2 000 items : {len(statements)} requêtes"
+
+
+def test_never_descends_downstream_through_an_unreadable_dependent(world):
+    """Spec § 5/§ 7 (suivi revue t2) : R <- X (illisible) <- Y (lisible). Y n'apparaît pas (on ne
+    descend jamais à travers un illisible) et hiddenCount ne compte que X, voisin direct."""
+    with world["Session"]() as s:
+        r = item(s, world, "map", "Carte", map_config(), public=True)
+        x = item(s, world, "app", "App de Carol", app_config(r), owner="carol")
+        y = item(s, world, "site", "Site", {"kind": "site", "site": {"appId": x}})
+        item(s, world, "app", "Autre de Carol", {"kind": "app", "x": {"appId": x}}, owner="carol")
+        s.commit()
+    rep = report(world, "alice", r)
+    assert all(n["id"] != y for n in rep["nodes"])
+    assert rep["hiddenCount"] == 1
