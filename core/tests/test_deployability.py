@@ -1313,21 +1313,44 @@ def _is_third_party(image: str) -> bool:
 
 
 def test_helm_third_party_images_are_pinned_by_digest():
-    """REV-392 : les images tierces du chart (otel-lgtm, valhalla) portent aussi un digest."""
+    """REV-392 : les images tierces du chart (otel-lgtm, valhalla) portent aussi un digest, sous
+    `image: dépôt:tag@sha256:…` comme sous `repository:` + `tag:` (+ `digest:`), les deux formes
+    que lit Dependabot helm."""
     values = yaml.safe_load((REPO / "deploy/helm/geostudio/values.yaml").read_text())
-    third = []
+    assert len(_helm_third_party_images(values)) >= 2
+    assert [i for i in _helm_third_party_images(values) if not _DIGEST_END.search(i)] == []
 
-    def walk(node):
-        if isinstance(node, dict):
-            img = node.get("image")
-            if isinstance(img, str) and _is_third_party(img):
-                third.append(img)
-            for v in node.values():
-                walk(v)
 
-    walk(values)
-    assert len(third) >= 2
-    assert [i for i in third if not re.search(r"@sha256:[0-9a-f]{64}$", i)] == []
+_DIGEST_END = re.compile(r"@sha256:[0-9a-f]{64}$")
+
+
+def _helm_third_party_images(node) -> list[str]:
+    found: list[str] = []
+    if isinstance(node, dict):
+        img, repo, tag = node.get("image"), node.get("repository"), node.get("tag")
+        if isinstance(img, str):
+            found.append(img)
+        if isinstance(repo, str) and isinstance(tag, str):
+            digest = node.get("digest")
+            found.append(f"{repo}:{tag}" + (f"@{digest}" if isinstance(digest, str) else ""))
+        for v in node.values():
+            found += _helm_third_party_images(v)
+    elif isinstance(node, list):
+        for v in node:
+            found += _helm_third_party_images(v)
+    return [i for i in found if _is_third_party(i)]
+
+
+def test_helm_pin_check_also_reads_repository_and_tag():
+    pinned = "sha256:" + "a" * 64
+    values = {
+        "a": {"image": {"repository": "busybox", "tag": "1.38.0"}},
+        "b": {"image": {"repository": "busybox", "tag": "1.38.0", "digest": pinned}},
+        "c": [{"repository": "redis", "tag": f"8.0@{pinned}"}],
+    }
+    images = _helm_third_party_images(values)
+    assert [i for i in images if not _DIGEST_END.search(i)] == ["busybox:1.38.0"]
+    assert len(images) == 3
 
 
 def test_dependabot_no_longer_watches_frozen_desktop():
