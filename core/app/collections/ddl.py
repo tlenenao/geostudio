@@ -279,8 +279,6 @@ def ensure_tile_version_trigger(session: Session, table_name: str, *, tenant_id:
     La fonction `app_bump_tile_version()` vient de la migration 0280 (seule source, propriété du
     migrateur) : le runtime n'en est pas propriétaire et ne la recrée jamais. Trigger existant :
     rien à faire (pas de DROP, qui prendrait ACCESS EXCLUSIVE sur la table)."""
-    if session.get_bind().dialect.name != "postgresql":
-        return
     # Avant le trigger : sa fonction lit le tenant de la dernière ligne quand le GUC est absent.
     bump_tile_version(session, table_name, tenant_id=tenant_id)
     exists = session.execute(

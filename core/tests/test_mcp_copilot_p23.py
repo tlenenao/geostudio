@@ -215,6 +215,7 @@ PARITY: dict[str, tuple[str, object]] = {
     "usage": ("excluded", "consommation/audit : réservé aux administrateurs via l'UI"),
     "users": ("excluded", "annuaire et rôles : humain uniquement"),
     "v1": ("excluded", "racine de l'API"),
+    "api": ("excluded", "document OpenAPI 3.0 du sous-ensemble OGC, pour les validateurs (GEO-01)"),
 }
 
 
