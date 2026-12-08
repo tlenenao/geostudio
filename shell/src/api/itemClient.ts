@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ItemClient } from "./types";
+import { lazyDomain } from "./lazyDomain";
 import {
   createBase,
   FeatureValidationError,
@@ -7,29 +8,18 @@ import {
   toFrontLayer,
   type RawMapLayer,
 } from "./base";
-import { createAlertsMethods } from "./domains/alerts";
-import { createAppsMethods } from "./domains/apps";
 import { createAttachmentsMethods } from "./domains/attachments";
 import { createCollectKitMethods } from "./domains/collectKit";
-import { createCollectionsAdminMethods } from "./domains/collectionsAdmin";
 import { createImpactMethods } from "./domains/impact";
 import { createDatasetsMethods } from "./domains/datasets";
-import { createExportsIngestionMethods } from "./domains/exportsIngestion";
-import { createExtensionsAdminToolsMethods } from "./domains/extensionsAdminTools";
-import { createFeaturesMethods } from "./domains/features";
 import { createIdentityMethods } from "./domains/identity";
-import { createItemsMethods } from "./domains/items";
-import { createLayersMethods } from "./domains/layers";
 import { createApiKeysMethods } from "./domains/apiKeys";
 import { createLlmGovernanceMethods } from "./domains/llmGovernance";
 import { createNotificationsMethods } from "./domains/notifications";
 import { createSavedQueriesMethods } from "./domains/savedQueries";
 import { createStarterMethods } from "./domains/starter";
-import { createPipelinesMethods } from "./domains/pipelines";
 import { createQuotaUsageMethods } from "./domains/quotaUsage";
-import { createReportsMethods } from "./domains/reports";
 import { createSecretsMethods } from "./domains/secrets";
-import { createRasterMethods } from "./domains/raster";
 import { createTiles3dMethods } from "./domains/tiles3d";
 import { createUsageMethods } from "./domains/usage";
 import { createGeocodingMethods } from "./domains/geocoding";
@@ -53,22 +43,186 @@ export function createItemClient(opts: {
     ...createNotificationsMethods(base),
     ...createSavedQueriesMethods(base),
     ...createStarterMethods(base),
-    ...createItemsMethods(base),
-    ...createCollectionsAdminMethods(base),
+    ...lazyDomain(base, () => import("./domains/items").then((m) => m.createItemsMethods), [
+      "listItems",
+      "getItemFacets",
+      "getItem",
+      "getItemBySlug",
+      "getPublicItem",
+      "listPublicItems",
+      "getMetadataCatalog",
+      "getInstanceInfo",
+      "createConfigItem",
+      "updateItem",
+      "uploadThumbnail",
+      "deleteItem",
+      "listGroups",
+      "createGroup",
+      "addGroupMember",
+      "listGroupMembers",
+      "removeGroupMember",
+      "renameGroup",
+      "deleteGroup",
+      "listGroupClaimMappings",
+      "createGroupClaimMapping",
+      "deleteGroupClaimMapping",
+      "searchUserDirectory",
+      "getSharing",
+      "setSharing",
+      "createShareLink",
+      "listShareLinks",
+      "revokeShareLink",
+      "listConfigRevisions",
+      "rollbackConfig",
+      "createBookmarkItem",
+      "getBookmarkConfig",
+    ]),
+    ...lazyDomain(
+      base,
+      () => import("./domains/collectionsAdmin").then((m) => m.createCollectionsAdminMethods),
+      [
+        "listCollections",
+        "listCandidateTables",
+        "createCollection",
+        "createEmptyCollection",
+        "updateCollection",
+        "deleteCollection",
+        "getCollectionSharing",
+        "setCollectionSharing",
+        "listGeoLimits",
+        "putGeoLimit",
+        "deleteGeoLimit",
+        "listCollectionIndexes",
+        "createCollectionIndex",
+        "deleteCollectionIndex",
+      ],
+    ),
     ...createImpactMethods(base),
-    ...createExtensionsAdminToolsMethods(base),
-    ...createLayersMethods(base),
+    ...lazyDomain(
+      base,
+      () =>
+        import("./domains/extensionsAdminTools").then((m) => m.createExtensionsAdminToolsMethods),
+      [
+        "listActiveExtensions",
+        "listAllExtensions",
+        "setExtensionEnabled",
+        "createExtension",
+        "updateExtension",
+        "deleteExtension",
+        "launchAdminTool",
+        "getInstanceStatus",
+        "getJobsBacklog",
+        "listHarvestSources",
+        "createHarvestSource",
+        "updateHarvestSource",
+        "deleteHarvestSource",
+        "runHarvestSource",
+        "listHarvestSourceRecords",
+      ],
+    ),
+    ...lazyDomain(base, () => import("./domains/layers").then((m) => m.createLayersMethods), [
+      "createMapItem",
+      "getMapConfig",
+      "saveMapConfig",
+      "listLayerSources",
+      "listFeatureLayers",
+      "sampleCollectionField",
+      "uploadMapIcon",
+      "listMapIcons",
+      "listTenantBasemaps",
+      "deleteMapIcon",
+      "fetchMapIconBlob",
+      "importSldPaint",
+    ]),
     ...createDatasetsMethods(base),
-    ...createPipelinesMethods(base),
-    ...createAlertsMethods(base),
-    ...createReportsMethods(base),
-    ...createAppsMethods(base),
+    ...lazyDomain(base, () => import("./domains/pipelines").then((m) => m.createPipelinesMethods), [
+      "createPipelineItem",
+      "getPipelineConfig",
+      "savePipelineConfig",
+      "getPipelineOps",
+      "getPipelineNextRun",
+      "runPipeline",
+      "getPipelineRuns",
+      "cancelPipelineRun",
+      "retryPipelineRun",
+      "previewPipeline",
+      "createPipelineTargetCollection",
+      "listPipelineWebhookTokens",
+      "createPipelineWebhookToken",
+      "revokePipelineWebhookToken",
+    ]),
+    ...lazyDomain(base, () => import("./domains/alerts").then((m) => m.createAlertsMethods), [
+      "createAlertRuleItem",
+      "getAlertRuleConfig",
+      "saveAlertRuleConfig",
+      "listAlertRulesForDataset",
+      "getAlertEvaluations",
+      "evaluateAlertRule",
+    ]),
+    ...lazyDomain(base, () => import("./domains/reports").then((m) => m.createReportsMethods), [
+      "createReportScheduleItem",
+      "getReportScheduleConfig",
+      "saveReportScheduleConfig",
+      "getReportRuns",
+    ]),
+    ...lazyDomain(base, () => import("./domains/apps").then((m) => m.createAppsMethods), [
+      "getAppConfig",
+      "getPublicAppConfig",
+      "saveAppConfig",
+      "copilotTurn",
+      "getAppConfigSchema",
+    ]),
     ...createAttachmentsMethods(base),
     ...createCollectKitMethods(base),
-    ...createFeaturesMethods(base),
-    ...createExportsIngestionMethods(base),
+    ...lazyDomain(base, () => import("./domains/features").then((m) => m.createFeaturesMethods), [
+      "getCollection",
+      "getCollectionPermission",
+      "createFeature",
+      "updateFeature",
+      "deleteFeature",
+      "getFeature",
+      "listFeatureHistory",
+      "restoreFeatureVersion",
+      "listCollectionRelations",
+      "listRelatedRecords",
+      "listSubmissions",
+      "approveSubmission",
+      "rejectSubmission",
+      "listSubmissionTokens",
+      "createSubmissionToken",
+      "revokeSubmissionToken",
+      "listMyEntries",
+      "importXlsForm",
+    ]),
+    ...lazyDomain(
+      base,
+      () => import("./domains/exportsIngestion").then((m) => m.createExportsIngestionMethods),
+      [
+        "createExport",
+        "getExportJob",
+        "cancelExport",
+        "createAppExport",
+        "getAppExportJob",
+        "presignUpload",
+        "uploadToPresignedUrl",
+        "inspectUpload",
+        "createIngestionJob",
+        "getIngestionJob",
+        "cancelIngestionJob",
+        "cancelExportJob",
+        "runAnalyticsSql",
+        "loadFrenchCommunes",
+      ],
+    ),
     ...createTiles3dMethods(base),
-    ...createRasterMethods(base),
+    ...lazyDomain(base, () => import("./domains/raster").then((m) => m.createRasterMethods), [
+      "listHostedRasterSources",
+      "presignRasterUpload",
+      "createRasterUpload",
+      "getRasterUploadJob",
+      "getRasterInfo",
+      "rasterZonalStats",
+    ]),
     ...createUsageMethods(base),
     ...createGeocodingMethods(base),
     ...createAnalysisMethods(base),
