@@ -185,19 +185,14 @@ test("save a view with a cross-filter and a time range, find it in Mes vues, reo
   await expect(page.getByRole("cell", { name: "Ancien" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Récent" })).toBeVisible();
 
-  const minInput = page.getByLabel("Borne minimale");
-  await expect(minInput).toHaveValue("10");
+  const minInput = page.getByRole("slider", { name: "Borne minimale" });
+  await expect(minInput).toHaveAttribute("aria-valuenow", "10");
   const crossFilteredReq = page.waitForRequest(
     (r) => r.url().includes("/collections/events/items") && r.url().includes("score__gte=50"),
   );
-  await minInput.evaluate((el: HTMLInputElement) => {
-    const setter = Object.getOwnPropertyDescriptor(
-      window.HTMLInputElement.prototype,
-      "value",
-    )!.set!;
-    setter.call(el, "50");
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  // Slider Radix : pilotage clavier (PageUp = +10 pas) de 10 à 50.
+  await minInput.focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("PageUp");
   await crossFilteredReq;
   await expect(page.getByRole("cell", { name: "Ancien" })).toBeHidden();
   await expect(page.getByRole("cell", { name: "Récent" })).toBeVisible();

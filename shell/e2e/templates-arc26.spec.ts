@@ -52,8 +52,12 @@ test("comparateur : deux cartes et un curseur nommé", async ({ page }) => {
   await page.goto("/apps/9");
   const slider = page.getByRole("slider", { name: "Position du comparateur" });
   await expect(slider).toBeVisible();
-  await slider.fill("25");
-  await expect(slider).toHaveValue("25");
+  // Slider Radix : pilotage clavier (Home, 2 x PageUp = +20, 5 x flèche droite).
+  await slider.focus();
+  await page.keyboard.press("Home");
+  for (let i = 0; i < 2; i++) await page.keyboard.press("PageUp");
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+  await expect(slider).toHaveAttribute("aria-valuenow", "25");
 });
 
 test("galerie de fonds : choisir un fond coche l'option sans erreur", async ({ page }) => {
