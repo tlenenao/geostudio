@@ -530,6 +530,7 @@ source_modules = [
     "app.filter_values",
     "app.cell_safety",
     "app.job_timeouts",
+    "app.tmp_sweep",
     "app.ogc_crs",
     "app.api_contract",
     "app.egress_guard",

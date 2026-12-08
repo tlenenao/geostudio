@@ -139,7 +139,7 @@ def features_to_geojson(features: list[dict[str, Any]]) -> bytes:
 
 
 def features_to_gpkg(features: list[dict[str, Any]], conn: duckdb.DuckDBPyConnection) -> bytes:
-    with tempfile.TemporaryDirectory() as scratch_dir:
+    with tempfile.TemporaryDirectory(prefix="gs-export-") as scratch_dir:
         in_path = Path(scratch_dir) / "in.geojson"
         out_path = Path(scratch_dir) / "out.gpkg"
         in_path.write_text(
@@ -168,7 +168,7 @@ def features_to_geoparquet(features: list[dict[str, Any]]) -> bytes:
 
 
 def features_to_flatgeobuf(features: list[dict[str, Any]]) -> bytes:
-    with tempfile.TemporaryDirectory() as scratch_dir:
+    with tempfile.TemporaryDirectory(prefix="gs-export-") as scratch_dir:
         out = Path(scratch_dir) / "out.fgb"
         frame = _frame(features)
         # FlatGeobuf refuse une géométrie nulle ou vide avec l'index spatial : on le coupe alors.

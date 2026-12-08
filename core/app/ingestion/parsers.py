@@ -583,7 +583,7 @@ def _temp_file(content: Source, suffix: str) -> Iterator[str]:
     _reject_vrt_and_check_signature(content, suffix)
     if isinstance(content, Path):
         # DATA-17 : fichier déjà sur disque — lien symbolique portant le suffixe, sans copie.
-        with tempfile.TemporaryDirectory() as d:
+        with tempfile.TemporaryDirectory(prefix="gs-ingest-link-") as d:
             link = Path(d) / f"source{suffix}"
             link.symlink_to(content.resolve())
             yield str(link)

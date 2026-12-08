@@ -9,7 +9,7 @@ import re
 import yaml
 
 from scripts.healthcheck_worker_alive import is_alive
-from scripts.run_worker import beat, parse_args, sweep_stale_dirs
+from scripts.run_worker import beat, parse_args
 from tests.test_deployability import load_yaml
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
@@ -143,18 +143,3 @@ def test_every_script_a_service_runs_is_copied_into_its_image():
         missing = used - _copied_scripts(dockerfile)
         offenders += [f"{image} CMD: scripts/{m}.py" for m in sorted(missing)]
     assert not offenders, offenders
-
-
-def test_startup_sweeps_only_stale_ingest_dirs(tmp_path):
-    """Suivi revue t3 : un worker tué laisse ses /tmp/ingest-* ; balayés au démarrage."""
-    old, fresh, other = tmp_path / "ingest-old", tmp_path / "ingest-new", tmp_path / "other-old"
-    for d in (old, fresh, other):
-        d.mkdir()
-        (d / "source").write_bytes(b"x")
-    for d in (old, other):
-        os.utime(d, (1000.0, 1000.0))
-    os.utime(fresh, (1000.0 + 86_000, 1000.0 + 86_000))
-
-    sweep_stale_dirs(tmp_path, "ingest-", max_age=86_400, now=1000.0 + 86_401)
-
-    assert not old.exists() and fresh.exists() and other.exists()

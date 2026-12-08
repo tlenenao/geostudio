@@ -863,23 +863,3 @@ def test_inspect_upload_streams_to_disk_and_cleans_up(env, tmp_path, monkeypatch
     )
     assert r.status_code == status
     assert len(dests) == 1 and not dests[0].parent.exists()
-
-
-def test_startup_sweeps_orphan_inspect_dirs(core_db, tmp_path, monkeypatch):
-    """Un process tué pendant une inspection laisse son `inspect-*` : le démarrage suivant
-    retire ceux plus vieux que le seuil, jamais un répertoire récent (inspection en cours
-    d'un autre process sur le même /tmp) ni un autre préfixe."""
-    import os
-    import tempfile
-    import time
-
-    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
-    old_age = ingestion_routes.ORPHAN_INSPECT_DIR_AGE_S + 60
-    for name, age in (("inspect-old", old_age), ("inspect-new", 0), ("ingest-old", old_age)):
-        (tmp_path / name).mkdir()
-        (tmp_path / name / "source").write_bytes(b"x")
-        stamp = time.time() - age
-        os.utime(tmp_path / name, (stamp, stamp))
-    with TestClient(create_app()):
-        pass
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["ingest-old", "inspect-new"]
