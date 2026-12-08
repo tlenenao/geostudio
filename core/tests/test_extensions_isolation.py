@@ -96,6 +96,21 @@ def test_unrelated_patch_still_allowed_after_the_operator_withdrew_trust(env, mo
     assert response.json()["isolation"] == "sandbox"
 
 
+def test_json_edit_resending_the_same_module_url_after_trust_withdrawn(env, monkeypatch):  # noqa: F811
+    # Revue finale m1 : l'éditeur JSON du manifeste renvoie toujours `moduleUrl`, même inchangé.
+    app, client, _, admin, _ = env
+    _as(app, admin)
+    _operator_trusts(monkeypatch, "https://example.com")
+    client.post("/v1/extensions", json=TRUSTED)
+    _operator_trusts(monkeypatch, "")
+    response = client.patch(
+        f"/v1/extensions/{GAUGE_BODY['id']}",
+        json={"label": "Autre", "moduleUrl": GAUGE_BODY["moduleUrl"]},
+    )
+    assert response.status_code == 200
+    assert response.json()["isolation"] == "sandbox"
+
+
 def test_isolation_is_recorded_in_the_audit(env, monkeypatch):  # noqa: F811
     # Revue T11 : l'octroi `trusted` est l'événement de sécurité de D6 ; il doit figurer au journal.
     from sqlalchemy import select

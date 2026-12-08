@@ -132,8 +132,9 @@ def patch_extension(
     # D6 : trusted (demandé ou conservé) exige l'origine du module (nouvelle ou actuelle) dans
     # l'allowlist opérateur ; déplacer un module trusted hors de l'allowlist est aussi refusé.
     # Une édition qui ne touche ni l'un ni l'autre reste permise même si l'opérateur a retiré sa
-    # confiance (l'isolation effective est alors déjà sandbox).
-    if "isolation" in fields or "moduleUrl" in fields:
+    # confiance (l'isolation effective est alors déjà sandbox) ; un `moduleUrl` renvoyé inchangé
+    # (éditeur JSON du manifeste) n'est pas un changement (revue finale m1).
+    if "isolation" in fields or ("moduleUrl" in fields and body.moduleUrl != ext.module_url):
         _require_trust(body.isolation or ext.isolation, body.moduleUrl or ext.module_url)
     if "defaultSize" in fields:
         fields["default_size"] = fields.pop("defaultSize")

@@ -458,6 +458,19 @@ test("édite une extension existante par PATCH (identifiant verrouillé)", async
   expect(patched).not.toHaveProperty("id");
 });
 
+test("le manifeste JSON affiche l'isolation effective (revue finale m1)", async () => {
+  server.use(
+    http.get("https://core.test/v1/extensions", () =>
+      HttpResponse.json({ extensions: [{ ...FULL_EXT, isolation: "sandbox" }] }),
+    ),
+  );
+  render(<Harness />);
+  await userEvent.click(await screen.findByRole("button", { name: "Modifier : Jauge" }));
+  const area = (await screen.findByLabelText("Manifeste JSON")) as HTMLTextAreaElement;
+  await waitFor(() => expect(area.value).toContain('"label"'));
+  expect(JSON.parse(area.value)).toMatchObject({ isolation: "sandbox" });
+});
+
 // --- Revue T13 : extension héritée sans SRI ---------------------------------------------------
 const LEGACY_EXT = { ...FULL_EXT, integrity: null, enabled: false };
 

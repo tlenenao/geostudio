@@ -68,6 +68,9 @@ function extensionErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof ApiError && err.code === "extension_integrity_required") {
     return t("extensions.integrityRequired");
   }
+  if (err instanceof ApiError && err.code === "extension_trusted_origin_not_allowed") {
+    return t("extensions.trustedOriginNotAllowed");
+  }
   return apiErrorMessage(err, fallback);
 }
 
@@ -90,6 +93,8 @@ function manifestJson(ext: AdminExtension): string {
       ...(ext.integrity ? { integrity: ext.integrity } : {}),
       connectHosts: ext.connectHosts ?? [],
       imgHosts: ext.imgHosts ?? [],
+      // Revue finale m1 : isolation effective (sandbox si l'opérateur a retiré sa confiance).
+      ...(ext.isolation ? { isolation: ext.isolation } : {}),
     },
     null,
     2,
