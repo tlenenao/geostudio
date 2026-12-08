@@ -173,6 +173,8 @@ uv run pytest        # doit être entièrement vert, couverture ≥ seuil
                      # migration qui ajoute des colonnes, ALTER TABLE manuel
                      # nécessaire, sinon échecs UndefinedColumn en cascade
                      # sans rapport avec le code sous revue (piège SP-42).
+                     # PG_DUMP doit désigner un pg_dump de même version majeure
+                     # (ex. "docker exec -i gs-v1-test pg_dump"), sinon test_baseline_schema échoue.
                      # 2-3 sessions concurrentes sur le même postgis-test partagé
                      # produisent des collisions (UniqueViolation, DuplicateTable)
                      # sans rapport avec le code sous revue — rejouer en isolation

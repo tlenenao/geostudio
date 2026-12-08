@@ -326,8 +326,8 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 
 ### Changed (v0.6-L)
 
-- **Default request-body cap of 32 MiB** on `/v1` writes (413 `request too large`, CORE-10); routes with their
-  own larger limit (uploads) keep it.
+- **Default request-body cap of 32 MiB** on `/v1` writes (413 `request too large`, CORE-10); route-specific
+  caps (all smaller) still apply first. Large files go through presigned S3 uploads, never the API body.
 - **Worker liveness no longer queries the database** (OPS-14): the probe reads a heartbeat file refreshed
   every 10 s by the worker process, so a database outage no longer restarts every worker.
 - **Third-party images are pinned by digest** (OPS-18): the nine third-party images of `docker-compose.yml`,
