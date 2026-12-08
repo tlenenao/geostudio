@@ -20,7 +20,7 @@ from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.geocoding.egress import build_guarded_client
 from app.ingestion.importer import ImportResult, run_import
-from app.ingestion.parsers import IngestionParseError
+from app.ingestion.parsers import EmptyImportError, IngestionParseError
 
 WFS_URL = "https://data.geopf.fr/wfs/ows"
 TYPENAME = "ADMINEXPRESS-COG-CARTO.LATEST:commune"
@@ -83,11 +83,11 @@ def load_communes(
             lat_field=None,
             lon_field=None,
         )
+    except EmptyImportError as exc:
+        raise ApiError(
+            404, ErrorCode.NOT_FOUND, f"aucune commune pour le département {dep}"
+        ) from exc
     except IngestionParseError as exc:
-        if "aucune entité" in str(exc):
-            raise ApiError(
-                404, ErrorCode.NOT_FOUND, f"aucune commune pour le département {dep}"
-            ) from exc
         raise ApiError(502, ErrorCode.BAD_GATEWAY, "réponse de la Géoplateforme illisible") from exc
     write_audit(
         session,

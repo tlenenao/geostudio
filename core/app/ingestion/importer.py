@@ -31,6 +31,7 @@ from app.features.repository import insert_features
 from app.features.rls import rls_scope
 from app.features.validation import validate_for_write
 from app.ingestion.parsers import (
+    EmptyImportError,
     GeometryMode,
     IngestionParseError,
     _is_geoparquet_from_bytes,
@@ -351,7 +352,7 @@ def _open_rows(
             if key not in first_filled and not (isinstance(value, str) and not value.strip()):
                 first_filled[key] = (count, j)
     if count == 0:
-        raise IngestionParseError("le fichier ne contient aucune entité")
+        raise EmptyImportError("le fichier ne contient aucune entité")
     kinds = csv_kinds.kinds()
     placed = {
         key: (first_filled[key], _CSV_SQL_TYPES[kinds[key]]) if key in kinds else first_any[key]
