@@ -139,6 +139,8 @@ def purge_trash(
         try:
             raw = download_object(client, bucket=bucket, key=obj["key"])
         except Exception as exc:
+            # L'âge testé est celui du manifeste (son horodatage), pas la durée de l'échec de
+            # lecture ; les doublons éventuels sont dédoublonnés par PK et `_lsn`.
             if int(stamp) <= now - UNREAD_GIVE_UP_SECONDS:
                 logger.error(
                     "compaction: manifeste %s non lu depuis plus de 24 h, mis de côté (%r)",

@@ -1314,8 +1314,8 @@ def _is_third_party(image: str) -> bool:
 
 def test_helm_third_party_images_are_pinned_by_digest():
     """REV-392 : les images tierces du chart (otel-lgtm, valhalla) portent aussi un digest, sous
-    `image: dépôt:tag@sha256:…` comme sous `repository:` + `tag:` (+ `digest:`), les deux formes
-    que lit Dependabot helm."""
+    `image: dépôt:tag@sha256:…` comme sous `repository:` + `tag:` (+ `digest:`). La clé `digest:`
+    est acceptée ici mais n'est pas lue par Dependabot helm."""
     values = yaml.safe_load((REPO / "deploy/helm/geostudio/values.yaml").read_text())
     assert len(_helm_third_party_images(values)) >= 2
     assert [i for i in _helm_third_party_images(values) if not _DIGEST_END.search(i)] == []
