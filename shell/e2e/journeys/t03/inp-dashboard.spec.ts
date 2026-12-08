@@ -29,56 +29,44 @@ async function installInp(page: Page): Promise<void> {
   });
 }
 
-async function readInp(page: Page): Promise<number> {
+async function readInp(page: Page): Promise<{ inp: number; observed: number }> {
   // Laisse le navigateur livrer les dernières entrées Event Timing (2 images + une tâche).
   return page.evaluate(
     () =>
-      new Promise<number>((resolve) =>
+      new Promise<{ inp: number; observed: number }>((resolve) =>
         requestAnimationFrame(() =>
           requestAnimationFrame(() =>
-            setTimeout(
-              () =>
-                resolve(
-                  Math.max(0, ...Object.values((window as any).__inp as Record<number, number>)),
-                ),
-              500,
-            ),
+            setTimeout(() => {
+              const durations = Object.values((window as any).__inp as Record<number, number>);
+              resolve({ inp: Math.max(0, ...durations), observed: durations.length });
+            }, 500),
           ),
         ),
       ),
   );
 }
 
-async function interact(page: Page): Promise<number> {
-  let done = 0;
+async function interact(page: Page): Promise<void> {
   const headers = page.getByRole("columnheader");
   for (let i = 0; i < Math.min(3, await headers.count()); i++) {
     await headers.nth(i).click();
-    done++;
   }
   const canvases = page.locator("canvas");
   for (let i = 0; i < Math.min(3, await canvases.count()); i++) {
     const box = await canvases.nth(i).boundingBox();
     if (!box) continue;
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    done++;
   }
   const next = page.getByRole("button", { name: /suivant/i });
   if (await next.count()) {
     await next.first().click();
-    done++;
   }
   for (let i = 0; i < 2; i++) {
     await page.keyboard.press("Tab");
-    done++;
   }
-  return done;
 }
 
-async function measure(
-  browser: Browser,
-  pk: string,
-): Promise<{ inp: number; interactions: number }> {
+async function measure(browser: Browser, pk: string): Promise<{ inp: number; observed: number }> {
   const context = await browser.newContext({ locale: "fr-FR" });
   const page = await context.newPage();
   try {
@@ -95,8 +83,8 @@ async function measure(
     await expect(page.getByRole("columnheader").first()).toBeVisible({ timeout: 60_000 });
     await expect(page.locator("canvas").first()).toBeVisible({ timeout: 60_000 });
     await page.waitForLoadState("networkidle").catch(() => undefined);
-    const interactions = await interact(page);
-    return { inp: await readInp(page), interactions };
+    await interact(page);
+    return await readInp(page);
   } finally {
     await context.close();
   }
@@ -146,13 +134,17 @@ test.describe("inp-dashboard (V9)", () => {
   test(`inp-dashboard : INP p75 < ${INP_P75_MAX} ms (${WIDGETS} widgets)`, async ({
     browser,
   }, testInfo) => {
-    const runs: { inp: number; interactions: number }[] = [];
+    const runs: { inp: number; observed: number }[] = [];
     for (let i = 0; i < RUNS; i++) runs.push(await measure(browser, pk));
-    for (const r of runs) expect(r.interactions).toBeGreaterThanOrEqual(MIN_INTERACTIONS);
+    for (const r of runs)
+      expect(
+        r.observed,
+        `interactions Event Timing observées (INP ${r.inp} ms)`,
+      ).toBeGreaterThanOrEqual(MIN_INTERACTIONS);
     const v = p75(runs.map((r) => r.inp));
     testInfo.annotations.push({
       type: "mesure",
-      description: `INP p75=${Math.round(v)} ms (runs ${runs.map((r) => `${Math.round(r.inp)}/${r.interactions}`).join(" ")})`,
+      description: `INP p75=${Math.round(v)} ms (runs ${runs.map((r) => `${Math.round(r.inp)}/${r.observed}`).join(" ")})`,
     });
     expect(v).toBeLessThan(INP_P75_MAX);
   });
