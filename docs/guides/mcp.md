@@ -63,8 +63,10 @@ qu'il propose sont **confirmées par un clic** avant d'être appliquées.
 ## Variantes de réponse tolérées
 
 Le client LLM accepte les écarts courants des serveurs « compatibles OpenAI » : `arguments` d'appel
-d'outil déjà en objet (Ollama), `id` d'appel absent (Mistral), `content` en liste de segments ou
-nul. Formes figées par `core/tests/test_llm_provider_compat.py` (réponses enregistrées, sans réseau) ;
+d'outil déjà en objet (forme de l'API native `/api/chat` d'Ollama ; son point `/v1` compatible
+renvoie une chaîne), `id` d'appel absent (Mistral, identifiant de repli de 9 caractères
+alphanumériques), `content` en liste de segments ou nul. Toute autre forme est refusée en 502
+lisible. Formes figées par `core/tests/test_llm_provider_compat.py` (réponses enregistrées, sans réseau) ;
 non rejouées sur un fournisseur réel.
 
 ## Fournisseur LLM auto-hébergé (vLLM)

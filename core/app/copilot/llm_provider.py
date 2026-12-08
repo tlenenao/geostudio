@@ -5,6 +5,7 @@ OpenAI pour la production, un provider déterministe sans réseau pour
 dev/test/mock (CORE_LLM_PROVIDER=fake, ou absent)."""
 
 import json
+import uuid
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -39,19 +40,34 @@ class LLMTurn:
 
 
 def parse_chat_message(message: dict[str, Any]) -> tuple[str, list[ToolCall]]:
-    """Tolère les variantes « compatibles » : `arguments` déjà objet (Ollama), `id` absent
-    (Mistral), `content` en liste de segments ou null. Hors périmètre : autres variantes."""
+    """Tolère les variantes « compatibles » : `arguments` déjà objet (`/api/chat` natif d'Ollama),
+    `id` absent (Mistral), `content` en liste de segments ou null. Toute autre forme lève
+    `ValueError` (502 lisible côté route, jamais un 500 opaque)."""
+    if not isinstance(message, dict):
+        raise ValueError("message LLM illisible")
     content = message.get("content")
     if isinstance(content, list):
-        text = "".join(p.get("text", "") for p in content if isinstance(p, dict))
-    else:
+        text = "".join(str(p.get("text", "")) for p in content if isinstance(p, dict))
+    elif content is None or isinstance(content, str):
         text = content or ""
+    else:
+        raise ValueError("content LLM illisible")
+    raw_calls = message.get("tool_calls") or []
+    if not isinstance(raw_calls, list):
+        raise ValueError("tool_calls LLM illisible")
     calls: list[ToolCall] = []
-    for i, tc in enumerate(message.get("tool_calls") or []):
-        fn = tc.get("function") or {}
+    for tc in raw_calls:
+        fn = tc.get("function") if isinstance(tc, dict) else None
+        if not isinstance(fn, dict) or not isinstance(fn.get("name"), str):
+            raise ValueError("appel d'outil LLM illisible")
         raw = fn.get("arguments")
         args = raw if isinstance(raw, dict) else json.loads(raw or "{}")
-        calls.append(ToolCall(id=tc.get("id") or f"call_{i}", name=fn["name"], arguments=args))
+        if not isinstance(args, dict):
+            raise ValueError("arguments d'outil LLM non objet")
+        # Repli unique par appel : Mistral exige [a-zA-Z0-9]{9}, et un `call_{i}` se répétait
+        # d'un tour à l'autre dans l'historique réinjecté.
+        call_id = tc.get("id") or uuid.uuid4().hex[:9]
+        calls.append(ToolCall(id=call_id, name=fn["name"], arguments=args))
     return text, calls
 
 

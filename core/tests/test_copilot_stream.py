@@ -7,11 +7,17 @@ import json
 import time
 
 import anyio
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from app.copilot.llm_provider import FakeLLMProvider, LLMTurn, ToolCall
+from app.copilot.llm_provider import (
+    FakeLLMProvider,
+    LLMTurn,
+    OpenAICompatibleLLMProvider,
+    ToolCall,
+)
 from app.copilot.mcp_loopback import McpLoopbackError, ToolCallResult
 from app.db import make_engine
 from app.ratelimit.limiter import route_group
@@ -130,6 +136,26 @@ def test_stream_reports_errors_as_an_event(harness, monkeypatch):
     monkeypatch.setattr(routes_module, "get_llm_provider", _unconfigured)
     kind, data = _events(client.post(STREAM, json=_body("x")).text)[-1]
     assert kind == "error" and data["status"] == 503
+
+
+def test_illegible_llm_message_is_a_502_event(harness):
+    """Suivi revue t12 : une forme de réponse illisible donne le 502 lisible, pas un 500."""
+    client, _, script_llm, _, _ = harness
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        message = {"content": "", "tool_calls": [{"function": "whoami"}]}
+        return httpx.Response(200, json={"choices": [{"message": message}]})
+
+    script_llm(
+        OpenAICompatibleLLMProvider(
+            api_url="http://llm.test/v1/chat/completions",
+            api_key="",
+            model="m",
+            http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+        )
+    )
+    kind, data = _events(client.post(STREAM, json=_body("x")).text)[-1]
+    assert kind == "error" and data["status"] == 502
 
 
 def test_stream_quota_exhausted_is_a_429_event(harness, monkeypatch):

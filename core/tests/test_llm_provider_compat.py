@@ -5,6 +5,8 @@ Fixtures écrites en dur, aucun appel réseau. Formes : documentation publique d
 (`/api/chat`, `arguments` en objet), de Mistral (`tool_calls` parfois sans `id`) et contenu
 segmenté `[{"type": "text", ...}]` de la spec chat-completions ; à re-vérifier au banc réel."""
 
+import re
+
 import httpx
 import pytest
 
@@ -47,7 +49,31 @@ def test_parse_variants(name):
     if name == "ollama-arguments-objet":
         assert calls[0].arguments == {"q": "eau"}
     if name == "mistral-sans-id":
-        assert calls[0].id == "call_0"
+        assert re.fullmatch(r"[a-zA-Z0-9]{9}", calls[0].id)
+
+
+def test_fallback_ids_are_unique_per_call():
+    ids = {parse_chat_message(CASES["mistral-sans-id"])[1][0].id for _ in range(20)}
+    assert len(ids) == 20
+
+
+ILLEGIBLE = {
+    "message-non-dict": ["x"],
+    "tool_calls-non-liste": {"content": "", "tool_calls": {"a": 1}},
+    "tc-non-dict": {"content": "", "tool_calls": ["x"]},
+    "function-non-dict": {"content": "", "tool_calls": [{"function": "whoami"}]},
+    "name-absent": {"content": "", "tool_calls": [{"function": {"arguments": "{}"}}]},
+    "arguments-liste": {"tool_calls": [{"function": {"name": "w", "arguments": "[1]"}}]},
+    "arguments-nombre": {"tool_calls": [{"function": {"name": "w", "arguments": "5"}}]},
+    "content-nombre": {"content": 5},
+}
+
+
+@pytest.mark.parametrize("name", ILLEGIBLE)
+def test_illegible_shapes_raise_value_error(name):
+    # ValueError -> 502 lisible dans la route du copilote (et son flux SSE), jamais un 500.
+    with pytest.raises(ValueError):
+        parse_chat_message(ILLEGIBLE[name])
 
 
 @pytest.mark.anyio
