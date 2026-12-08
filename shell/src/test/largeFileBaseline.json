@@ -11,7 +11,7 @@
   "src/i18n/en/widgets.ts": 799,
   "src/map/LayersPanel.tsx": 721,
   "src/map/MapMeasureSketchToolbar.tsx": 648,
-  "src/map/MapSymbologyEditor.tsx": 861,
+  "src/map/MapSymbologyEditor.tsx": 859,
   "src/map/MapView.tsx": 700,
   "src/map/mapApplyLayers.ts": 646,
   "src/pages/AppBuilderPage.tsx": 716,

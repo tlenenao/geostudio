@@ -362,7 +362,6 @@ export function MapSymbologyEditor({
         {t("mapSymbology.sizeFieldLabel")}
         <Input
           list={`${listId}-fields`}
-
           value={size?.field ?? ""}
           onChange={(e) => {
             // SP-42 F-shell-carte-02 : même invalidation que la couleur/le
@@ -544,7 +543,6 @@ export function MapSymbologyEditor({
               type="number"
               min={0}
               max={20}
-
               value={"fixed" in stroke.width ? stroke.width.fixed : 1}
               onChange={(e) => setStroke({ width: { fixed: Number(e.target.value) } })}
             />
@@ -590,7 +588,6 @@ export function MapSymbologyEditor({
             {t("mapSymbology.iconFieldLabel")}
             <Input
               list={`${listId}-fields`}
-
               value={iconField}
               onChange={(e) => setIconField(e.target.value)}
             />
@@ -721,6 +718,7 @@ export function MapSymbologyEditor({
             <label className={labelCls}>
               {t("mapSymbology.uploadIconLabel")}
               <FileInput
+                className="w-full"
                 accept="image/png,image/svg+xml"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
