@@ -1,0 +1,119 @@
+{
+  "alert": null,
+  "bookmark": null,
+  "dataSources": [
+    {
+      "datasetId": null,
+      "id": "tpl-portal-ds",
+      "layer": "incidents",
+      "query": {},
+      "refreshSeconds": null,
+      "service": "core",
+      "type": "features"
+    }
+  ],
+  "dataset": null,
+  "interactions": "auto",
+  "itemId": null,
+  "kind": "site",
+  "layout": {
+    "breakpoints": {},
+    "items": [
+      {
+        "h": 3,
+        "id": "tpl-portal-hero",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "align": "left",
+          "backgroundImageUrl": "",
+          "ctaHref": "",
+          "ctaLabel": "",
+          "subtitle": "Explorez et téléchargez nos jeux de données ouverts.",
+          "title": "Portail de données"
+        },
+        "visibleWhen": null,
+        "w": 12,
+        "widget": "hero",
+        "x": 0,
+        "y": 0
+      },
+      {
+        "h": 4,
+        "id": "tpl-portal-gallery",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "columns": 3,
+          "limit": 12,
+          "tag": "",
+          "type": ""
+        },
+        "visibleWhen": null,
+        "w": 12,
+        "widget": "gallery",
+        "x": 0,
+        "y": 3
+      },
+      {
+        "h": 4,
+        "id": "tpl-portal-dataset-card",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "dataSourceId": "tpl-portal-ds",
+          "showDownload": true,
+          "title": ""
+        },
+        "visibleWhen": null,
+        "w": 4,
+        "widget": "datasetCard",
+        "x": 0,
+        "y": 7
+      },
+      {
+        "h": 4,
+        "id": "tpl-portal-map",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "dataSourceId": "tpl-portal-ds"
+        },
+        "visibleWhen": null,
+        "w": 4,
+        "widget": "map",
+        "x": 4,
+        "y": 7
+      },
+      {
+        "h": 4,
+        "id": "tpl-portal-table",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "columns": [],
+          "dataSourceId": "tpl-portal-ds",
+          "pageSize": 10
+        },
+        "visibleWhen": null,
+        "w": 4,
+        "widget": "table",
+        "x": 8,
+        "y": 7
+      }
+    ],
+    "type": "grid"
+  },
+  "map": null,
+  "messages": [],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": null,
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}

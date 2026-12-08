@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: Apache-2.0
+"""GEO-04 : chaque document écrit par la 0.2 se migre, se valide STRICTEMENT à l'écriture et
+round-trippe. Le corpus est figé (tests/fixtures/documents_v0_2/_dump.py) : ne jamais le régénérer
+avec le code courant."""
+
+import json
+import pathlib
+
+import pytest
+
+from app.configs.document_migrations import CURRENT_SCHEMA_VERSION, upgrade_document
+from app.configs.document_validation import document_warnings
+from app.configs.schemas import BuilderConfig
+
+CORPUS_DIR = pathlib.Path(__file__).parent / "fixtures" / "documents_v0_2"
+DOCS = sorted(CORPUS_DIR.glob("*.json"))
+KINDS_02 = {
+    "app",
+    "dashboard",
+    "map",
+    "site",
+    "dataset",
+    "bookmark",
+    "pipeline",
+    "alert",
+    "report",
+    "tileset3d",
+    "terrain3d",
+}
+
+
+def _load(path: pathlib.Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_corpus_covers_every_kind_of_02():
+    assert {_load(p)["kind"] for p in DOCS} == KINDS_02
+
+
+@pytest.mark.parametrize("path", DOCS, ids=lambda p: p.stem)
+def test_02_document_upgrades_and_validates_strictly(path):
+    raw = _load(path)
+    assert "schemaVersion" not in raw  # le corpus est bien de la 0.2
+    cfg = BuilderConfig.model_validate(raw)  # strict : ce que ferait un PUT ou un outil MCP
+    assert cfg.schemaVersion == CURRENT_SCHEMA_VERSION
+    assert document_warnings(cfg) == []
+
+
+@pytest.mark.parametrize("path", DOCS, ids=lambda p: p.stem)
+def test_02_document_round_trips_and_upgrade_is_idempotent(path):
+    upgraded = upgrade_document(_load(path))
+    assert "version" not in upgraded and upgraded["schemaVersion"] == CURRENT_SCHEMA_VERSION
+    assert upgrade_document(upgraded) == upgraded
+    dumped = BuilderConfig.model_validate(upgraded).model_dump(mode="json", by_alias=True)
+    assert BuilderConfig.model_validate(dumped).model_dump(mode="json", by_alias=True) == dumped

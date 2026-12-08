@@ -1,0 +1,56 @@
+{
+  "alert": null,
+  "bookmark": null,
+  "dataSources": [],
+  "dataset": null,
+  "interactions": "auto",
+  "itemId": null,
+  "kind": "dashboard",
+  "layout": {
+    "breakpoints": {},
+    "items": [
+      {
+        "h": 2,
+        "id": "tpl-dash-title",
+        "layouts": null,
+        "ordinal": 1,
+        "props": {
+          "text": "Bienvenue sur votre tableau de bord"
+        },
+        "visibleWhen": null,
+        "w": 6,
+        "widget": "text",
+        "x": 0,
+        "y": 0
+      },
+      {
+        "h": 1,
+        "id": "tpl-dash-cta",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "href": "",
+          "label": "En savoir plus"
+        },
+        "visibleWhen": null,
+        "w": 2,
+        "widget": "button",
+        "x": 0,
+        "y": 2
+      }
+    ],
+    "type": "grid"
+  },
+  "map": null,
+  "messages": [],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": null,
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}

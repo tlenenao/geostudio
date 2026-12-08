@@ -1,0 +1,114 @@
+{
+  "alert": null,
+  "bookmark": null,
+  "dataSources": [
+    {
+      "datasetId": null,
+      "id": "incidents-ds",
+      "layer": "incidents",
+      "query": {},
+      "refreshSeconds": null,
+      "service": "core",
+      "type": "features"
+    }
+  ],
+  "dataset": null,
+  "interactions": null,
+  "itemId": null,
+  "kind": "app",
+  "layout": {
+    "breakpoints": {},
+    "items": [
+      {
+        "h": 6,
+        "id": "form",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "dataSourceId": "incidents-ds",
+          "fields": [
+            {
+              "hidden": false,
+              "label": "type",
+              "name": "type",
+              "order": 0,
+              "required": true,
+              "type": "string"
+            },
+            {
+              "hidden": false,
+              "label": "date",
+              "name": "date",
+              "order": 1,
+              "required": false,
+              "type": "date"
+            }
+          ],
+          "geometryType": null,
+          "submitLabel": "Enregistrer"
+        },
+        "visibleWhen": null,
+        "w": 4,
+        "widget": "form",
+        "x": 0,
+        "y": 0
+      },
+      {
+        "h": 4,
+        "id": "map",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "dataSourceId": "incidents-ds"
+        },
+        "visibleWhen": null,
+        "w": 8,
+        "widget": "map",
+        "x": 4,
+        "y": 0
+      },
+      {
+        "h": 2,
+        "id": "table",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "columns": [
+            "type",
+            "date"
+          ],
+          "dataSourceId": "incidents-ds",
+          "pageSize": 10
+        },
+        "visibleWhen": null,
+        "w": 8,
+        "widget": "table",
+        "x": 4,
+        "y": 4
+      }
+    ],
+    "type": "grid"
+  },
+  "map": null,
+  "messages": [
+    {
+      "action": "loadRecord",
+      "event": "itemSelected",
+      "from": "table",
+      "id": null,
+      "payload": null,
+      "to": "form",
+      "when": null
+    }
+  ],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": null,
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}

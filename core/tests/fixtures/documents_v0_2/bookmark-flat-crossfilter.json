@@ -1,0 +1,45 @@
+{
+  "alert": null,
+  "bookmark": {
+    "appId": "item-app",
+    "crossFilter": {
+      "ds-1": {
+        "w-chart": {
+          "field": "type",
+          "geometry": null,
+          "originSourceId": "w-chart",
+          "value": "feu"
+        }
+      }
+    },
+    "extent": [
+      1.0,
+      45.0,
+      3.0,
+      47.0
+    ],
+    "pageId": "p1",
+    "timeRange": {
+      "from": "2026-01-01",
+      "to": "2026-02-01"
+    }
+  },
+  "dataSources": [],
+  "dataset": null,
+  "interactions": null,
+  "itemId": null,
+  "kind": "bookmark",
+  "layout": null,
+  "map": null,
+  "messages": [],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": null,
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}

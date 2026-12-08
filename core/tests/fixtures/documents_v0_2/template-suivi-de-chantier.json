@@ -1,0 +1,126 @@
+{
+  "alert": null,
+  "bookmark": null,
+  "dataSources": [
+    {
+      "datasetId": null,
+      "id": "tpl-works-ds",
+      "layer": "chantiers",
+      "query": {},
+      "refreshSeconds": null,
+      "service": "core",
+      "type": "features"
+    }
+  ],
+  "dataset": null,
+  "interactions": "auto",
+  "itemId": null,
+  "kind": "app",
+  "layout": {
+    "breakpoints": {},
+    "items": [
+      {
+        "h": 2,
+        "id": "tpl-works-kpi",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "agg": "count",
+          "dataSourceId": "tpl-works-ds",
+          "field": "",
+          "label": "Chantiers"
+        },
+        "visibleWhen": null,
+        "w": 3,
+        "widget": "indicator",
+        "x": 0,
+        "y": 0
+      },
+      {
+        "h": 2,
+        "id": "tpl-works-filter",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "dataSourceId": "tpl-works-ds",
+          "field": ""
+        },
+        "visibleWhen": null,
+        "w": 4,
+        "widget": "selectFilter",
+        "x": 3,
+        "y": 0
+      },
+      {
+        "h": 5,
+        "id": "tpl-works-map",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "dataSourceId": "tpl-works-ds"
+        },
+        "visibleWhen": null,
+        "w": 7,
+        "widget": "map",
+        "x": 0,
+        "y": 2
+      },
+      {
+        "h": 6,
+        "id": "tpl-works-form",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "dataSourceId": "tpl-works-ds",
+          "fields": [],
+          "geometryType": null,
+          "submitLabel": "Enregistrer l'avancement"
+        },
+        "visibleWhen": null,
+        "w": 5,
+        "widget": "form",
+        "x": 7,
+        "y": 0
+      },
+      {
+        "h": 3,
+        "id": "tpl-works-table",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "columns": [],
+          "dataSourceId": "tpl-works-ds",
+          "pageSize": 10
+        },
+        "visibleWhen": null,
+        "w": 12,
+        "widget": "table",
+        "x": 0,
+        "y": 7
+      }
+    ],
+    "type": "grid"
+  },
+  "map": null,
+  "messages": [
+    {
+      "action": "loadRecord",
+      "event": "itemSelected",
+      "from": "tpl-works-table",
+      "id": "tpl-works-msg",
+      "payload": null,
+      "to": "tpl-works-form",
+      "when": null
+    }
+  ],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": null,
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}

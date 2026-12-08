@@ -1,0 +1,210 @@
+{
+  "alert": null,
+  "bookmark": null,
+  "dataSources": [],
+  "dataset": null,
+  "interactions": "auto",
+  "itemId": null,
+  "kind": "app",
+  "layout": {
+    "breakpoints": {},
+    "items": [
+      {
+        "h": 6,
+        "id": "tpl-story-text-1",
+        "layouts": null,
+        "ordinal": 1,
+        "props": {
+          "text": "## Introduction\n\nRacontez ce chapitre ici."
+        },
+        "visibleWhen": null,
+        "w": 4,
+        "widget": "text",
+        "x": 0,
+        "y": 0
+      },
+      {
+        "h": 6,
+        "id": "tpl-story-map-1",
+        "layouts": null,
+        "ordinal": 1,
+        "props": {},
+        "visibleWhen": null,
+        "w": 8,
+        "widget": "map",
+        "x": 4,
+        "y": 0
+      }
+    ],
+    "type": "grid"
+  },
+  "map": null,
+  "messages": [],
+  "navigationMode": "story",
+  "pages": [
+    {
+      "id": "tpl-story-page-1",
+      "layout": {
+        "breakpoints": {},
+        "items": [
+          {
+            "h": 6,
+            "id": "tpl-story-text-1",
+            "layouts": null,
+            "ordinal": 1,
+            "props": {
+              "text": "## Introduction\n\nRacontez ce chapitre ici."
+            },
+            "visibleWhen": null,
+            "w": 4,
+            "widget": "text",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "h": 6,
+            "id": "tpl-story-map-1",
+            "layouts": null,
+            "ordinal": 1,
+            "props": {},
+            "visibleWhen": null,
+            "w": 8,
+            "widget": "map",
+            "x": 4,
+            "y": 0
+          }
+        ],
+        "type": "grid"
+      },
+      "name": "Introduction",
+      "onEnter": [
+        {
+          "action": "flyTo",
+          "event": "enter",
+          "from": "tpl-story-page-1",
+          "id": "tpl-story-onenter-1",
+          "payload": {
+            "center": [
+              2.35,
+              48.85
+            ]
+          },
+          "to": "tpl-story-map-1",
+          "when": null
+        }
+      ]
+    },
+    {
+      "id": "tpl-story-page-2",
+      "layout": {
+        "breakpoints": {},
+        "items": [
+          {
+            "h": 6,
+            "id": "tpl-story-text-2",
+            "layouts": null,
+            "ordinal": 1,
+            "props": {
+              "text": "## Développement\n\nRacontez ce chapitre ici."
+            },
+            "visibleWhen": null,
+            "w": 4,
+            "widget": "text",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "h": 6,
+            "id": "tpl-story-map-2",
+            "layouts": null,
+            "ordinal": 1,
+            "props": {},
+            "visibleWhen": null,
+            "w": 8,
+            "widget": "map",
+            "x": 4,
+            "y": 0
+          }
+        ],
+        "type": "grid"
+      },
+      "name": "Développement",
+      "onEnter": [
+        {
+          "action": "flyTo",
+          "event": "enter",
+          "from": "tpl-story-page-2",
+          "id": "tpl-story-onenter-2",
+          "payload": {
+            "center": [
+              4.83,
+              45.76
+            ]
+          },
+          "to": "tpl-story-map-2",
+          "when": null
+        }
+      ]
+    },
+    {
+      "id": "tpl-story-page-3",
+      "layout": {
+        "breakpoints": {},
+        "items": [
+          {
+            "h": 6,
+            "id": "tpl-story-text-3",
+            "layouts": null,
+            "ordinal": 1,
+            "props": {
+              "text": "## Conclusion\n\nRacontez ce chapitre ici."
+            },
+            "visibleWhen": null,
+            "w": 4,
+            "widget": "text",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "h": 6,
+            "id": "tpl-story-map-3",
+            "layouts": null,
+            "ordinal": 1,
+            "props": {},
+            "visibleWhen": null,
+            "w": 8,
+            "widget": "map",
+            "x": 4,
+            "y": 0
+          }
+        ],
+        "type": "grid"
+      },
+      "name": "Conclusion",
+      "onEnter": [
+        {
+          "action": "flyTo",
+          "event": "enter",
+          "from": "tpl-story-page-3",
+          "id": "tpl-story-onenter-3",
+          "payload": {
+            "center": [
+              -1.55,
+              47.22
+            ]
+          },
+          "to": "tpl-story-map-3",
+          "when": null
+        }
+      ]
+    }
+  ],
+  "pipeline": null,
+  "printLayout": null,
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}

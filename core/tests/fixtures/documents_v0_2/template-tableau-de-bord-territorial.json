@@ -1,0 +1,132 @@
+{
+  "alert": null,
+  "bookmark": null,
+  "dataSources": [
+    {
+      "datasetId": null,
+      "id": "tpl-terr-ds",
+      "layer": "communes",
+      "query": {},
+      "refreshSeconds": null,
+      "service": "core",
+      "type": "features"
+    }
+  ],
+  "dataset": null,
+  "interactions": "auto",
+  "itemId": null,
+  "kind": "dashboard",
+  "layout": {
+    "breakpoints": {},
+    "items": [
+      {
+        "h": 1,
+        "id": "tpl-terr-title",
+        "layouts": null,
+        "ordinal": 1,
+        "props": {
+          "text": "## Tableau de bord territorial"
+        },
+        "visibleWhen": null,
+        "w": 12,
+        "widget": "text",
+        "x": 0,
+        "y": 0
+      },
+      {
+        "h": 2,
+        "id": "tpl-terr-kpi-1",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "agg": "count",
+          "dataSourceId": "tpl-terr-ds",
+          "field": "",
+          "label": "Nombre d'entités"
+        },
+        "visibleWhen": null,
+        "w": 3,
+        "widget": "indicator",
+        "x": 0,
+        "y": 1
+      },
+      {
+        "h": 2,
+        "id": "tpl-terr-kpi-2",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "agg": "sum",
+          "dataSourceId": "tpl-terr-ds",
+          "field": "",
+          "label": "Total"
+        },
+        "visibleWhen": null,
+        "w": 3,
+        "widget": "indicator",
+        "x": 3,
+        "y": 1
+      },
+      {
+        "h": 4,
+        "id": "tpl-terr-chart",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "categoryField": "",
+          "chartType": "bar",
+          "dataSourceId": "tpl-terr-ds",
+          "valueField": ""
+        },
+        "visibleWhen": null,
+        "w": 6,
+        "widget": "chart",
+        "x": 6,
+        "y": 1
+      },
+      {
+        "h": 4,
+        "id": "tpl-terr-map",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "dataSourceId": "tpl-terr-ds"
+        },
+        "visibleWhen": null,
+        "w": 6,
+        "widget": "map",
+        "x": 0,
+        "y": 3
+      },
+      {
+        "h": 4,
+        "id": "tpl-terr-table",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "columns": [],
+          "dataSourceId": "tpl-terr-ds",
+          "pageSize": 10
+        },
+        "visibleWhen": null,
+        "w": 6,
+        "widget": "table",
+        "x": 6,
+        "y": 5
+      }
+    ],
+    "type": "grid"
+  },
+  "map": null,
+  "messages": [],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": null,
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}
