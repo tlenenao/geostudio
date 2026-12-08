@@ -138,6 +138,24 @@ def test_stream_reports_errors_as_an_event(harness, monkeypatch):
     assert kind == "error" and data["status"] == 503
 
 
+@pytest.mark.parametrize(
+    ("header", "expected"), [("30", 30), ("Wed, 21 Oct 2026 07:28:00 GMT", None)]
+)
+def test_stream_error_forwards_a_numeric_retry_after_only(harness, monkeypatch, header, expected):
+    """Suivi revue t14 (nit) : un Retry-After en date HTTP ne fait plus échouer l'événement."""
+    from fastapi import HTTPException
+
+    import app.copilot.routes as routes_module
+
+    def _throttled():
+        raise HTTPException(429, detail="limité", headers={"Retry-After": header})
+
+    monkeypatch.setattr(routes_module, "get_llm_provider", _throttled)
+    kind, data = _events(harness[0].post(STREAM, json=_body("x")).text)[-1]
+    assert kind == "error" and data["status"] == 429
+    assert data.get("retryAfter") == expected
+
+
 def test_illegible_llm_message_is_a_502_event(harness):
     """Suivi revue t12 : une forme de réponse illisible donne le 502 lisible, pas un 500."""
     client, _, script_llm, _, _ = harness
@@ -164,7 +182,8 @@ def test_stream_quota_exhausted_is_a_429_event(harness, monkeypatch):
     monkeypatch.setenv("CORE_LLM_DAILY_TOKENS", "0")
     kind, data = _events(client.post(STREAM, json=_body("x")).text)[-1]
     assert kind == "error" and data["status"] == 429
-    assert data["code"]  # ErrorCode catalogué, comme le problem+json de la route non diffusée
+    # ErrorCode catalogué, comme le problem+json de la route non diffusée
+    assert data["code"] == "quota_quotidien_de_jetons_llm_atteint_pour_cette_organisation"
     assert [p["outcome"] for p in audit_payloads()] == ["error"]
 
 
@@ -282,3 +301,97 @@ def test_disconnect_cancels_the_turn_but_keeps_quota_and_audit(harness, monkeypa
     assert provider.cancelled
     assert usage_tokens() == [7]
     assert [p["outcome"] for p in audit_payloads()] == ["cancelled"]
+
+
+# ─── Suivi revue t14 (Minor 5) : usage et audit dans des transactions distinctes ─────────
+
+
+def _db(core_db):
+    from app.db import init_db, make_session_factory
+    from app.tenants.repository import get_or_create_default_tenant
+    from app.users.repository import get_or_create_user
+
+    engine = make_engine(core_db)
+    init_db(engine)
+    factory = make_session_factory(engine)
+    with factory() as s:
+        tenant = get_or_create_default_tenant(s)
+        user = get_or_create_user(
+            s,
+            tenant_id=tenant.id,
+            oidc_sub="sub-usage",
+            username="usage",
+            email=None,
+            first_name="",
+            last_name="",
+        )
+        s.commit()
+        s.expunge(user)
+    return engine, factory, tenant.id, user
+
+
+def _count(engine, sql: str) -> int:
+    with engine.connect() as conn:
+        return conn.execute(text(sql)).scalar_one()
+
+
+def test_turn_audit_never_commits_the_request_session(core_db):
+    """L'audit passe par sa propre session : une ligne en attente dans la session de la requête
+    n'est ni validée ni perdue par lui (elle suit le sort de sa propre transaction)."""
+    import app.copilot.routes as routes_module
+    from app.copilot.governance import record_usage
+    from app.copilot.routes import CopilotTurnRequest
+
+    engine, factory, tenant_id, user = _db(core_db)
+    try:
+        with factory() as request_session:
+            turn = LLMTurn(text="", tool_calls=[], prompt_tokens=3, model="m")
+            record_usage(request_session, tenant_id, user.id, "builder", turn)  # flush, pas commit
+            body = CopilotTurnRequest(**_body("x"))
+            routes_module._write_turn_audit(request_session, user, body, [], "ok", "turn-1")
+            request_session.rollback()
+        assert _count(engine, "SELECT count(*) FROM llm_usage") == 0
+        assert _count(engine, "SELECT count(*) FROM audit_log WHERE action = 'copilot.turn'") == 1
+    finally:
+        engine.dispose()
+
+
+def test_usage_is_committed_even_if_the_turn_is_cancelled_mid_record(core_db, monkeypatch):
+    """Une annulation tombée entre l'écriture de la consommation et son commit ne laisse plus
+    de ligne en attente : les deux s'exécutent dans le même fil, mené à son terme."""
+    import app.copilot.routes as routes_module
+    from app.copilot import governance
+
+    engine, factory, tenant_id, user = _db(core_db)
+    real_record = governance.record_usage
+
+    def slow_record(*args):
+        real_record(*args)
+        time.sleep(0.3)  # l'annulation arrive ici, avant le commit
+
+    monkeypatch.setattr(governance, "record_usage", slow_record)
+    turn = LLMTurn(text="", tool_calls=[], prompt_tokens=5, model="m")
+
+    async def drive() -> None:
+        with factory() as session:
+            task = asyncio.ensure_future(
+                routes_module._in_thread_to_completion(
+                    routes_module._record_usage_and_commit,
+                    session,
+                    tenant_id,
+                    user.id,
+                    "builder",
+                    turn,
+                )
+            )
+            await asyncio.sleep(0.1)
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+            session.rollback()  # fin de portée de la requête annulée
+
+    try:
+        asyncio.run(drive())
+        assert _count(engine, "SELECT count(*) FROM llm_usage") == 1
+    finally:
+        engine.dispose()

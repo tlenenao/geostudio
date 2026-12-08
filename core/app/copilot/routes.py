@@ -415,15 +415,10 @@ async def _run_turn(
             ValueError,
         ) as exc:
             raise _llm_failure(exc) from exc
-        if session is not None:
-            try:  # trace de consommation best-effort (AUD-106)
-                await _in_thread_to_completion(
-                    governance.record_usage, session, tenant_id, user_id, request.surface, turn
-                )
-                await _in_thread_to_completion(session.commit)  # D1 : avant les outils
-            except Exception:
-                logger.exception("llm usage record failed")
-                await _in_thread_to_completion(session.rollback)
+        if session is not None:  # D1 : avant les outils
+            await _in_thread_to_completion(
+                _record_usage_and_commit, session, tenant_id, user_id, request.surface, turn
+            )
         if not turn.tool_calls:
             return CopilotTurnResponse(reply=turn.text, clientOps=[])
 
@@ -493,6 +488,20 @@ async def _run_turn(
         reply="Désolé, je n'ai pas réussi à conclure cette demande — reformule ou simplifie.",
         clientOps=[],
     )
+
+
+def _record_usage_and_commit(
+    session: Session, tenant_id: str, user_id: str | None, surface: str, turn: LLMTurn
+) -> None:
+    """Trace de consommation best-effort (AUD-106), écrite ET validée dans le même fil : une
+    annulation ne peut plus tomber entre les deux (l'audit, en session propre, ne validerait pas
+    une ligne restée en attente ; suivi revue t14)."""
+    try:
+        governance.record_usage(session, tenant_id, user_id, surface, turn)
+        session.commit()
+    except Exception:
+        logger.exception("llm usage record failed")
+        session.rollback()
 
 
 def _write_turn_audit(
@@ -635,8 +644,10 @@ async def copilot_turn_stream(
                 ).value,
                 "detail": translate_detail(source, locale),
             }
-            retry_after = (getattr(exc, "headers", None) or {}).get("Retry-After")
-            if retry_after is not None:
+            # Secondes seulement (repris tel quel par l'ApiError du shell) : un Retry-After en date
+            # HTTP lèverait ici, hors du `except Exception`, et le flux finirait sans événement.
+            retry_after = str((getattr(exc, "headers", None) or {}).get("Retry-After", ""))
+            if retry_after.isdigit():
                 data["retryAfter"] = int(retry_after)
             await queue.put(frame("error", data))
         except Exception:
