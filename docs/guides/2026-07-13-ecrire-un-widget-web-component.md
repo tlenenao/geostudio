@@ -142,7 +142,8 @@ span.style.color = "var(--gs-color-text, #0f172a)";
 Votre module JS est chargé par une balise `<script type="module" crossorigin>` munie de son
 `integrity`, toujours **cross-origin** (votre domaine, pas celui du shell). En sandbox, le chargement
 se fait depuis une origine opaque (`Origin: null`) : votre serveur doit répondre
-`Access-Control-Allow-Origin: *` (une origine précise ne convient pas). Sans cet en-tête, le chargement
+`Access-Control-Allow-Origin: *` (recommandé ; `Access-Control-Allow-Origin: null` fonctionne aussi, mais
+une origine précise comme celle du shell ne convient pas). Sans cet en-tête, le chargement
 échoue et GeoStudio affiche un placeholder « Extension indisponible ».
 
 ## Sandbox et mode de confiance

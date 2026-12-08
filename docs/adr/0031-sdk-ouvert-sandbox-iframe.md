@@ -41,7 +41,9 @@ inconnu ne doit rien obtenir de plus que ce que son widget affiche.
 ## Modèle de menace et déviations assumées
 
 - **Hôte du module.** La frame a une origine opaque : le module est chargé avec `Origin: null`. L'hôte de
-  l'auteur doit répondre `Access-Control-Allow-Origin: *` (une origine précise ne convient pas).
+  l'auteur doit répondre `Access-Control-Allow-Origin: *` (recommandé) ou `null` ; une origine précise
+  (celle du shell) ne convient pas. `*` est recommandé : `null` est aussi l'origine de toute autre page
+  opaque, il n'apporte aucune restriction réelle et dépend d'un comportement moins documenté.
 - **Aucun jeton, aucune URL authentifiée.** L'API du cœur n'est jamais exposée à la frame. Le message
   parent → frame est envoyé à la cible `"*"` (origine opaque) ; il ne porte que l'état du widget.
 - **Liste blanche de `data`.** `SandboxHost.frameData` n'envoie que `loading`, `error`, `records`,
@@ -61,6 +63,14 @@ inconnu ne doit rien obtenir de plus que ce que son widget affiche.
   Compensation : en-tête CSP `sandbox allow-scripts` (origine opaque forcée même hors iframe,
   **ignorée en `report-only`**), refus d'exécution du pont hors origine opaque, et jamais de cookie ni
   de jeton servi sur ce chemin. Voir `core/app/security/traefik_render.py` (`_build_sandbox_csp`).
+- **Helm : CSP de `/sandbox/` large.** Sans allowlist dynamique (pas de Traefik ni de volume
+  `csp-dynamic-conf`), le snippet nginx (`deploy/helm/geostudio/templates/shell-headers.yaml`,
+  `security-headers-sandbox.conf`) autorise `https:` en `script-src`, `connect-src` et `img-src` : seule
+  la CSP `meta` posée par le pont borne chaque extension à ses hôtes déclarés. Le chart est par défaut en
+  `report-only` (`config.CORE_CSP_MODE`), ce qui neutralise aussi l'en-tête `sandbox allow-scripts`.
+  L'origine du shell y est dérivée d'`ingress.host` (défaut `localhost`) : sans `ingress.host` et avec un
+  shell servi en **http** hors `localhost`, `bridge.js` est refusé en `enforce` (le pont ne démarre pas,
+  placeholder « Extension indisponible ») ; servi en https, `https:` le couvre.
 
 ## Conséquences
 
