@@ -158,6 +158,24 @@ def test_masked_editor_create_then_update_with_the_returned_etag(app_client):  #
         s.commit()
 
 
+def test_masked_editor_create_keeps_the_full_history_snapshot(app_client):  # noqa: F811
+    """Suivi revue t11 : l'instantané ARC-15 d'une création par un éditeur masqué garde les
+    colonnes sensibles (masquées à la lecture de l'historique, pas à l'écriture)."""
+    with app_client:
+        cid = _masked_editor_collection(app_client)
+        created = call_tool(
+            app_client, "create_feature", {"collectionId": cid, "feature": _feature({"titre": "a"})}
+        )
+    with app_client.session_factory() as s:
+        after = s.execute(
+            text("SELECT after FROM entity_history WHERE fid = :fid AND op = 'create'"),
+            {"fid": str(created["id"])},
+        ).scalar_one()
+        s.execute(text("DELETE FROM groups"))
+        s.commit()
+    assert "salary" in after["properties"]
+
+
 def test_masked_editor_cannot_create_with_a_sensitive_column(app_client):  # noqa: F811
     with app_client:
         cid = _masked_editor_collection(app_client)

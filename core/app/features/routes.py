@@ -1079,6 +1079,7 @@ def insert_feature_core(
     sous RLS, journal ARC-15 (donc webhook `feature.changed`), compteur, audit. L'idempotence
     (L8) et l'en-tête `Location` restent à la route."""
     info = with_attribute_rules(introspect(session, col.table_name), col)
+    full_info = info  # journal ARC-15 : instantané complet (masqué à la lecture), comme PUT/DELETE
     # GAP-22 : comme le PUT, un éditeur masqué ne voit ni n'écrit les colonnes sensibles
     # (refusées à la validation) ; l'ETag est calculé sur sa vue, celle que compare If-Match.
     if not may_read_sensitive(session, user, col):
@@ -1096,7 +1097,7 @@ def insert_feature_core(
             )
             if response is not None:
                 _set_etag(response, session, repo, info, fid)
-        after = _snapshot(session, repo, info, fid)
+        after = _snapshot(session, repo, full_info, fid)
     except IntegrityError as exc:
         raise ApiError(
             409,
