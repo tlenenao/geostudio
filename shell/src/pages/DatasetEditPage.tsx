@@ -37,14 +37,15 @@ import { formatDateTime } from "../lib/format";
 import { NativeSelect } from "../ui/kit/NativeSelect";
 import { Textarea } from "../ui/kit/Textarea";
 
-// DATA-13 : filtre de présentation, une condition `champ=valeur` par ligne (sans `=` : ignorée).
+// DATA-13 : filtre de présentation, une condition `champ=valeur` par ligne (sans `=` ou à valeur vide : ignorée).
 function parseFilters(text: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const line of text.split("\n")) {
     const i = line.indexOf("=");
     if (i <= 0) continue;
     const key = line.slice(0, i).trim();
-    if (key) out[key] = line.slice(i + 1).trim();
+    const value = line.slice(i + 1).trim();
+    if (key && value) out[key] = value; // valeur vide : refusée par le cœur (422), ignorée ici
   }
   return out;
 }

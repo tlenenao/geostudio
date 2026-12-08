@@ -325,7 +325,9 @@ class DatasetPayload(BaseModel):
     def _check_filters(cls, v: dict[str, str]) -> dict[str, str]:
         if len(v) > MAX_DATASET_FILTERS:
             raise ValueError(f"at most {MAX_DATASET_FILTERS} filters")
-        for key in v:
+        for key, value in v.items():
+            if not value.strip():
+                raise ValueError(f"empty dataset filter value for {key!r}")
             m = _DATASET_FILTER_KEY.match(key)
             # « __ » restant dans le nom = opérateur non pris en charge (__contains, __ne…).
             if m is None or "__" in m.group(1) or m.group(1) in DATASET_FILTER_RESERVED_KEYS:

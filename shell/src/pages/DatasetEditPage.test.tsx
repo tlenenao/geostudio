@@ -234,7 +234,7 @@ test("DATA-13 : le filtre du dataset est saisi ligne à ligne, sauvé en filters
   await screen.findByLabelText("Libellé de nom");
   const box = screen.getByLabelText(/Filtre du dataset/);
   expect(box).toHaveAccessibleDescription(/Filtre de présentation/);
-  await userEvent.type(box, "statut=ouvert{enter}sans egal{enter}annee__gte=2024");
+  await userEvent.type(box, "statut=ouvert{enter}sans egal{enter}vide={enter}annee__gte=2024");
   await userEvent.click(screen.getByRole("button", { name: "Enregistrer les colonnes" }));
 
   await waitFor(() => expect(saveDatasetConfig).toHaveBeenCalled());
