@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
+import copy
+import functools
 import json
 import re
 import string
@@ -876,4 +878,39 @@ def app_config_json_schema() -> dict:
 
     schema = BuilderConfig.model_json_schema()
     schema["x-widgetProps"] = widget_props_json_schema()
+    return schema
+
+
+# GEO-14 : charge utile portée par chaque kind (même table que _require_kind_payload ;
+# test_kind_table_covers_the_kind_literal la garde alignée sur le Literal de `kind`).
+KIND_PAYLOAD_FIELD: dict[str, str] = {
+    "app": "layout",
+    "dashboard": "layout",
+    "site": "layout",
+    "map": "map",
+    "dataset": "dataset",
+    "bookmark": "bookmark",
+    "pipeline": "pipeline",
+    "alert": "alert",
+    "report": "report",
+    "tileset3d": "tileset3d",
+    "terrain3d": "terrain3d",
+}
+CONFIG_KINDS: tuple[str, ...] = tuple(KIND_PAYLOAD_FIELD)
+
+
+@functools.cache
+def kind_json_schema(kind: str) -> dict:
+    """JSON Schema d'un document d'un kind donné : celui de BuilderConfig, `kind` fixé, sa charge
+    utile requise, celles des autres kinds retirées. Source unique de GET /v1/schemas/{kind} et de
+    la resource MCP schema://config/{kind}. Ne pas muter le résultat (mis en cache)."""
+    payload = KIND_PAYLOAD_FIELD[kind]
+    schema = copy.deepcopy(BuilderConfig.model_json_schema())
+    schema["title"] = f"GeoStudio {kind} document"
+    schema["$id"] = f"urn:geostudio:schema:config:{kind}:{CURRENT_SCHEMA_VERSION}"
+    props = schema["properties"]
+    props["kind"] = {"const": kind, "type": "string"}
+    for other in set(KIND_PAYLOAD_FIELD.values()) - {payload}:
+        props.pop(other, None)
+    schema["required"] = sorted(set(schema.get("required", [])) | {"kind", payload})
     return schema

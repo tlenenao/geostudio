@@ -27935,6 +27935,29 @@
         ]
       }
     },
+    "/v1/schemas": {
+      "get": {
+        "operationId": "list_document_schemas_v1_schemas_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Document Schemas V1 Schemas Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Document Schemas",
+        "tags": [
+          "schemas"
+        ]
+      }
+    },
     "/v1/schemas/app-config": {
       "get": {
         "operationId": "get_app_config_schema_v1_schemas_app_config_get",
@@ -27953,6 +27976,50 @@
           }
         },
         "summary": "Get App Config Schema",
+        "tags": [
+          "schemas"
+        ]
+      }
+    },
+    "/v1/schemas/{kind}": {
+      "get": {
+        "operationId": "get_document_schema_v1_schemas__kind__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Document Schema V1 Schemas  Kind  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Document Schema",
         "tags": [
           "schemas"
         ]

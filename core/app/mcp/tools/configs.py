@@ -185,7 +185,9 @@ def register(server: FastMCP, session_factory) -> None:
         """Save (and version) the app/dashboard config for an item — mirrors
         PUT /configs/by-item/{id}. `expectedVersion` is REQUIRED (the `version`
         read with get_app_config): the write is refused when someone else saved
-        in between (same guard as the REST If-Match header, REV-383)."""
+        in between (same guard as the REST If-Match header, REV-383). Validate the
+        document against the resource `schema://config/{kind}` first and set
+        `schemaVersion` to the value that schema publishes."""
         if is_read_only_mode():
             raise ValueError("Mode démo : lecture seule, écritures désactivées.")
         access_token = get_access_token()
@@ -243,7 +245,9 @@ def register(server: FastMCP, session_factory) -> None:
         its privilege guard (apps.manage, app.roles.kind_registry::
         privilege_for_kind). The item's owner is always the
         authenticated caller; there is no owner parameter to accept from
-        the agent. Pass exactly one of `config` (full document) or
+        the agent. `config` must validate against the resource
+        `schema://config/{kind}` (set `schemaVersion` to the value of that
+        schema). Pass exactly one of `config` (full document) or
         `template` (id of a builder gallery template of the same kind, e.g.
         "tableau-de-bord-territorial" for a dashboard, "suivi-de-chantier" or
         "atlas-par-entite" for an app — the same document the builder creates

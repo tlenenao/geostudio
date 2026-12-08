@@ -37,3 +37,73 @@ def test_rest_and_mcp_schema_never_diverge():
     # route REST doivent appeler la même fonction — ce test compare leurs
     # sorties directement, sans dépendre du protocole MCP.
     assert get_app_config_schema() == app_config_json_schema()
+
+
+import asyncio  # noqa: E402
+import json  # noqa: E402
+import typing  # noqa: E402
+
+import pytest  # noqa: E402
+
+from app.configs.document_migrations import CURRENT_SCHEMA_VERSION  # noqa: E402
+from app.configs.schemas import (  # noqa: E402
+    CONFIG_KINDS,
+    KIND_PAYLOAD_FIELD,
+    BuilderConfig,
+    kind_json_schema,
+)
+
+
+def test_kind_table_covers_the_kind_literal():
+    assert set(typing.get_args(BuilderConfig.model_fields["kind"].annotation)) == set(
+        KIND_PAYLOAD_FIELD
+    )
+
+
+@pytest.mark.parametrize("kind", CONFIG_KINDS)
+def test_kind_schema_pins_kind_and_requires_its_payload(kind):
+    schema = kind_json_schema(kind)
+    assert schema["properties"]["kind"] == {"const": kind, "type": "string"}
+    assert {"kind", KIND_PAYLOAD_FIELD[kind]} <= set(schema["required"])
+    others = set(KIND_PAYLOAD_FIELD.values()) - {KIND_PAYLOAD_FIELD[kind]}
+    assert not others & set(schema["properties"])
+    assert schema["properties"]["schemaVersion"]["default"] == CURRENT_SCHEMA_VERSION
+
+
+def test_unknown_kind_raises():
+    with pytest.raises(KeyError):
+        kind_json_schema("spreadsheet")
+
+
+def _client(core_db, monkeypatch):
+    monkeypatch.setenv("CORE_AUTH_MODE", "mock")
+    return TestClient(create_app())
+
+
+def test_rest_schema_index_and_per_kind(core_db, monkeypatch):
+    client = _client(core_db, monkeypatch)
+    index = client.get("/v1/schemas").json()
+    assert index["schemaVersion"] == CURRENT_SCHEMA_VERSION
+    assert [k["kind"] for k in index["kinds"]] == list(CONFIG_KINDS)
+    assert index["kinds"][0]["href"] == f"/v1/schemas/{CONFIG_KINDS[0]}"
+    assert client.get("/v1/schemas/map").json() == kind_json_schema("map")
+    assert client.get("/v1/schemas/app-config").json()["title"] == "BuilderConfig"
+
+
+def test_rest_unknown_kind_is_a_catalogued_404(core_db, monkeypatch):
+    response = _client(core_db, monkeypatch).get("/v1/schemas/spreadsheet")
+    assert response.status_code == 404
+    assert response.json()["code"] == "not_found"
+
+
+def test_mcp_exposes_one_schema_resource_per_kind(core_db):
+    from app.mcp.server import create_mcp_server
+
+    server = create_mcp_server("http://test", make_session_factory(make_engine(core_db)))
+    uris = {str(r.uri) for r in asyncio.run(server.list_resources())}
+    assert {f"schema://config/{k}" for k in CONFIG_KINDS} | {
+        "schema://config",
+        "schema://app-config",
+    } <= uris
+    contents = list(asyncio.run(server.read_resource("schema://config/pipeline")))
+    assert json.loads(contents[0].content) == kind_json_schema("pipeline")
