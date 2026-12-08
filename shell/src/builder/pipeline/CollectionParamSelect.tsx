@@ -30,7 +30,7 @@ export function CollectionParamSelect({
   return (
     <NativeSelect
       aria-label={ariaLabel}
-      className="h-9 rounded-md border border-control bg-surface px-2 text-sm text-ink w-auto"
+      className="w-auto"
       value={value}
       onChange={(e) => onChange(e.target.value)}
       disabled={disabled}

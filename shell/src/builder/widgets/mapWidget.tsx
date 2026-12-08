@@ -44,6 +44,7 @@ import { trackExportTask } from "../../shell/exportReady";
 import { SampleBadge } from "./SampleBadge";
 import "../../i18n/domains/widgets";
 import { qk } from "../../api/queryKeys";
+import { Input } from "../../ui/kit/Input";
 
 const MapView = lazy(() => import("../../map/MapView").then((m) => ({ default: m.MapView })));
 
@@ -213,9 +214,8 @@ export function registerMapWidget(): void {
               <div className="flex gap-2">
                 <label className="flex flex-col gap-1 text-xs">
                   {t("widgetMap.defaultCenterLngAria")}
-                  <input
+                  <Input
                     type="number"
-                    className="h-9 rounded-md border border-rule px-2 text-sm"
                     value={Number(center?.[0] ?? 2.4)}
                     onChange={(e) =>
                       onChange({
@@ -227,9 +227,8 @@ export function registerMapWidget(): void {
                 </label>
                 <label className="flex flex-col gap-1 text-xs">
                   {t("widgetMap.defaultCenterLatAria")}
-                  <input
+                  <Input
                     type="number"
-                    className="h-9 rounded-md border border-rule px-2 text-sm"
                     value={Number(center?.[1] ?? 46.6)}
                     onChange={(e) =>
                       onChange({
@@ -241,9 +240,8 @@ export function registerMapWidget(): void {
                 </label>
                 <label className="flex flex-col gap-1 text-xs">
                   {t("widgetMap.defaultZoomAria")}
-                  <input
+                  <Input
                     type="number"
-                    className="h-9 rounded-md border border-rule px-2 text-sm"
                     value={Number(props.zoom ?? 5)}
                     onChange={(e) => onChange({ ...props, zoom: Number(e.target.value) })}
                   />
@@ -389,7 +387,7 @@ export function registerMapWidget(): void {
       // données avec géométrie était lié — le cas normal. Un centre/zoom
       // n'est présent dans `props` QUE si l'auteur a explicitement modifié
       // au moins un des deux champs (les valeurs par défaut affichées dans
-      // les <input> ci-dessus, [2.4, 46.6] et 5, ne sont écrites dans props
+      // les <Input> ci-dessus, [2.4, 46.6] et 5, ne sont écrites dans props
       // qu'au premier changement) — absent = jamais réglé, présent = intention
       // explicite de piloter la vue manuellement, qui doit primer sur
       // l'auto-cadrage.

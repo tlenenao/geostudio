@@ -6,6 +6,8 @@ import { validateExpression } from "./expr";
 import { formatCelError } from "./celError";
 import { t } from "../i18n";
 import "../i18n/domains/widgets";
+import { Input } from "../ui/kit/Input";
+import { NativeSelect } from "../ui/kit/NativeSelect";
 
 const selectCls = "h-9 rounded border border-rule bg-surface text-xs";
 
@@ -83,14 +85,14 @@ export function NavigationPanel({
     <div className="flex flex-col gap-2 text-sm">
       <label className="flex flex-col gap-1 text-xs">
         {t("navigationPanel.modeLabel")}
-        <select
+        <NativeSelect
           className={selectCls}
           value={navigationMode}
           onChange={(e) => onNavigationModeChange(e.target.value as "tabs" | "story")}
         >
           <option value="tabs">{t("navigationPanel.tabsOption")}</option>
           <option value="story">{t("navigationPanel.storyOption")}</option>
-        </select>
+        </NativeSelect>
       </label>
 
       {navigationMode === "story" && (
@@ -122,10 +124,10 @@ export function NavigationPanel({
                       ✕
                     </button>
                   </div>
-                  <input
+                  <Input
                     aria-label={t("navigationPanel.conditionAria", { id: index + 1 })}
                     placeholder={t("actionsPanel.conditionPlaceholder")}
-                    className="h-7 rounded border border-rule px-1 font-mono"
+                    className="h-7 px-1 font-mono"
                     value={when}
                     onChange={(e) => updateWhen(index, e.target.value)}
                   />
@@ -142,7 +144,7 @@ export function NavigationPanel({
             )}
           </ul>
 
-          <select
+          <NativeSelect
             aria-label={t("actionsPanel.targetAria")}
             className={selectCls}
             value={to}
@@ -157,8 +159,8 @@ export function NavigationPanel({
                 {widgetLabel(items, i.id)}
               </option>
             ))}
-          </select>
-          <select
+          </NativeSelect>
+          <NativeSelect
             aria-label={t("actionsPanel.actionAria")}
             className={selectCls}
             value={action}
@@ -171,20 +173,20 @@ export function NavigationPanel({
                 {a}
               </option>
             ))}
-          </select>
+          </NativeSelect>
           {needsCenter && (
             <div className="flex gap-1">
-              <input
+              <Input
                 aria-label={t("widgetForm.longitude")}
                 placeholder={t("widgetForm.longitude")}
-                className="h-9 w-1/2 rounded border border-rule px-1 text-xs"
+                className="w-1/2 px-1 text-xs"
                 value={lon}
                 onChange={(e) => setLon(e.target.value)}
               />
-              <input
+              <Input
                 aria-label={t("widgetForm.latitude")}
                 placeholder={t("widgetForm.latitude")}
-                className="h-9 w-1/2 rounded border border-rule px-1 text-xs"
+                className="w-1/2 px-1 text-xs"
                 value={lat}
                 onChange={(e) => setLat(e.target.value)}
               />

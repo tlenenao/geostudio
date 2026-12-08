@@ -8,6 +8,8 @@ import { t } from "../../../i18n";
 import { LoadingState } from "../../../ui/kit/LoadingState";
 import { qk } from "../../../api/queryKeys";
 import { fieldsFromSchema, type FormField } from "./formLogic";
+import { Input } from "../../../ui/kit/Input";
+import { Checkbox } from "../../../ui/kit/Checkbox";
 
 const overrideInputCls = "h-9 w-full rounded border border-rule px-2 text-xs";
 
@@ -75,30 +77,26 @@ function FieldOverrides({
             >
               ↓
             </button>
-            <input
+            <Input
               aria-label={t("widgetForm.fieldLabelAria", { name: f.name })}
               className={overrideInputCls}
               value={f.label}
               onChange={(e) => patch(f.name, { label: e.target.value })}
             />
             <label className="flex items-center gap-1 whitespace-nowrap text-xs">
-              {/* eslint-disable-next-line geostudio/label-no-aria-label -- le nom accessible contient le texte visible et ajoute le contexte dynamique (champ/ligne) */}
-              <input
-                type="checkbox"
+              <Checkbox
                 aria-label={t("widgetForm.hideFieldAria", { name: f.name })}
                 checked={f.hidden}
-                onChange={(e) => patch(f.name, { hidden: e.target.checked })}
+                onCheckedChange={(checked) => patch(f.name, { hidden: checked })}
               />
               {t("widgetForm.hiddenToggle")}
             </label>
             {f.type !== "unsupported" && f.type !== "attachment" && f.type !== "list" && (
               <label className="flex items-center gap-1 whitespace-nowrap text-xs">
-                {/* eslint-disable-next-line geostudio/label-no-aria-label -- le nom accessible contient le texte visible et ajoute le contexte dynamique (champ/ligne) */}
-                <input
-                  type="checkbox"
+                <Checkbox
                   aria-label={t("widgetForm.requireFieldAria", { name: f.name })}
                   checked={f.required}
-                  onChange={(e) => patch(f.name, { required: e.target.checked })}
+                  onCheckedChange={(checked) => patch(f.name, { required: checked })}
                 />
                 {t("widgetForm.requiredToggle")}
               </label>
@@ -106,7 +104,7 @@ function FieldOverrides({
           </div>
           {(f.type === "integer" || f.type === "number") && (
             <div className="flex gap-1">
-              <input
+              <Input
                 aria-label={t("widgetForm.minFieldAria", { name: f.name })}
                 type="number"
                 placeholder={t("widgetForm.minPlaceholder")}
@@ -116,7 +114,7 @@ function FieldOverrides({
                   patch(f.name, { min: e.target.value === "" ? undefined : Number(e.target.value) })
                 }
               />
-              <input
+              <Input
                 aria-label={t("widgetForm.maxFieldAria", { name: f.name })}
                 type="number"
                 placeholder={t("widgetForm.maxPlaceholder")}
@@ -129,7 +127,7 @@ function FieldOverrides({
             </div>
           )}
           {f.type === "string" && (
-            <input
+            <Input
               aria-label={t("widgetForm.patternFieldAria", { name: f.name })}
               placeholder={t("widgetForm.patternPlaceholder")}
               className={overrideInputCls}

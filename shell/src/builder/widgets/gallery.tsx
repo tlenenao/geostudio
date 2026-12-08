@@ -8,6 +8,8 @@ import type { ResourceType } from "../../api/types";
 import { t } from "../../i18n";
 import { LoadingState } from "../../ui/kit/LoadingState";
 import "../../i18n/domains/widgets";
+import { Input } from "../../ui/kit/Input";
+import { NativeSelect } from "../../ui/kit/NativeSelect";
 
 const labelCls = "flex flex-col gap-1";
 const inputCls = "h-9 rounded-md border border-rule px-2";
@@ -38,7 +40,7 @@ export function registerGalleryWidget(): void {
         <div className="flex flex-col gap-2 text-sm">
           <label className={labelCls}>
             {t("widgetGallery.typeLabel")}
-            <select
+            <NativeSelect
               className={inputCls}
               value={props.type ?? ""}
               onChange={(e) => set({ type: e.target.value })}
@@ -48,11 +50,11 @@ export function registerGalleryWidget(): void {
                   {l}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </label>
           <label className={labelCls}>
             {t("widgetGallery.tagConfig")}
-            <input
+            <Input
               className={inputCls}
               value={props.tag ?? ""}
               onChange={(e) => set({ tag: e.target.value })}
@@ -60,7 +62,7 @@ export function registerGalleryWidget(): void {
           </label>
           <label className={labelCls}>
             {t("widgetGallery.limitLabel")}
-            <input
+            <Input
               type="number"
               className={inputCls}
               value={props.limit ?? 12}
@@ -69,7 +71,7 @@ export function registerGalleryWidget(): void {
           </label>
           <label className={labelCls}>
             {t("widgetGallery.columnsConfig")}
-            <input
+            <Input
               type="number"
               className={inputCls}
               value={props.columns ?? 3}

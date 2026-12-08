@@ -14,6 +14,7 @@ import {
   fieldInputCls,
   type Client,
 } from "./fieldInputs";
+import { Input } from "../../../ui/kit/Input";
 
 // ARC-27 : « mes saisies » — enregistrements créés par l'appelant, plus récents d'abord.
 export function MyEntries({ client, collectionId }: { client: Client; collectionId: string }) {
@@ -306,7 +307,7 @@ export function GeometrySection({
         <div className="flex gap-2">
           <label className="flex flex-1 flex-col gap-1">
             {t("widgetForm.longitude")}
-            <input
+            <Input
               type="number"
               step="any"
               className={fieldInputCls}
@@ -319,7 +320,7 @@ export function GeometrySection({
           </label>
           <label className="flex flex-1 flex-col gap-1">
             {t("widgetForm.latitude")}
-            <input
+            <Input
               type="number"
               step="any"
               className={fieldInputCls}

@@ -9,6 +9,7 @@ import { BASEMAPS } from "../../map/basemaps";
 import { useBasemaps } from "../../map/useBasemaps";
 import { t } from "../../i18n";
 import "../../i18n/domains/widgets";
+import { Input } from "../../ui/kit/Input";
 
 export function registerBasemapGalleryWidget(): void {
   registerWidget<WidgetPropsOf<"basemapGallery">>({
@@ -23,8 +24,7 @@ export function registerBasemapGalleryWidget(): void {
     PropsPanel: ({ props, onChange }) => (
       <label className="flex flex-col gap-1 text-sm">
         {t("widgetBasemapGallery.titleConfig")}
-        <input
-          className="h-9 rounded-md border border-control bg-surface px-2 text-ink"
+        <Input
           value={props.title ?? ""}
           onChange={(e) => onChange({ ...props, title: e.target.value })}
         />

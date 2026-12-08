@@ -4,6 +4,7 @@ import type { WidgetPropsOf } from "../widgetProps";
 import { sanitizeMarkdown } from "./sanitizeMarkdown";
 import { t } from "../../i18n";
 import "../../i18n/domains/widgets";
+import { Textarea } from "../../ui/kit/Textarea";
 
 export function registerRichSectionWidget(): void {
   registerWidget<WidgetPropsOf<"richSection">>({
@@ -23,8 +24,8 @@ export function registerRichSectionWidget(): void {
       <div className="flex flex-col gap-2 text-sm">
         <label className="flex flex-col gap-1">
           {t("widgetRichSection.markdownConfig")}
-          <textarea
-            className="rounded-md border border-rule p-2 font-mono text-xs"
+          <Textarea
+            className="p-2 font-mono text-xs"
             rows={8}
             value={props.markdown ?? ""}
             onChange={(e) => onChange({ ...props, markdown: e.target.value })}

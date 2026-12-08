@@ -7,6 +7,7 @@ import { GridCanvas } from "../GridCanvas";
 import { WidgetHost } from "../WidgetHost";
 import { t } from "../../i18n";
 import "../../i18n/domains/widgets";
+import { Input } from "../../ui/kit/Input";
 
 type Tab = { id: string; label: string; items: WidgetItem[] };
 type TabsProps = { tabs: Tab[] };
@@ -68,7 +69,7 @@ export function registerTabsWidget(): void {
                 >
                   {tab.label}
                 </button>
-                <input
+                <Input
                   aria-label={t("widgetTabs.tabNameAria", { label: tab.label })}
                   className={inputCls}
                   value={tab.label}

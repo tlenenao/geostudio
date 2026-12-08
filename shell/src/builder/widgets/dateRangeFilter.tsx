@@ -6,6 +6,7 @@ import { useAnalyticsContext, useSetTimeRange } from "../AnalyticsContext";
 import { t } from "../../i18n";
 import { DATE_PRESETS, presetRange } from "./datePresets";
 import "../../i18n/domains/widgets";
+import { Input } from "../../ui/kit/Input";
 
 const PRESET_KEY = {
   last7: "widgetDateRangeFilter.presetLast7",
@@ -31,8 +32,7 @@ export function registerDateRangeFilterWidget(): void {
     PropsPanel: ({ props, onChange }) => (
       <label className="flex flex-col gap-1 text-sm">
         {t("widgetDateRangeFilter.labelAria")}
-        <input
-          className="h-9 rounded-md border border-rule px-2"
+        <Input
           value={props.label ?? ""}
           onChange={(e) => onChange({ ...props, label: e.target.value })}
         />
@@ -83,17 +83,17 @@ export function registerDateRangeFilterWidget(): void {
             ))}
           </div>
           <div className="flex gap-2">
-            <input
+            <Input
               type="date"
               aria-label={t("widgetDateRangeFilter.startDate")}
-              className="h-9 rounded-md border border-[var(--gs-color-border)] px-2"
+              className="border-[var(--gs-color-border)]"
               value={shownFrom}
               onChange={(e) => update(e.target.value, shownTo)}
             />
-            <input
+            <Input
               type="date"
               aria-label={t("widgetDateRangeFilter.endDate")}
-              className="h-9 rounded-md border border-[var(--gs-color-border)] px-2"
+              className="border-[var(--gs-color-border)]"
               value={shownTo}
               onChange={(e) => update(shownFrom, e.target.value)}
             />

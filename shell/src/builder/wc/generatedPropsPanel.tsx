@@ -4,6 +4,8 @@ import { DataSourceSelect } from "../DataSourceSelect";
 import type { WcWidgetManifest } from "./manifest";
 import { t } from "../../i18n";
 import "../../i18n/domains/widgets";
+import { Input } from "../../ui/kit/Input";
+import { Checkbox } from "../../ui/kit/Checkbox";
 
 // Filtre d'autorat, pas une frontière de sécurité : n'affecte que les sources
 // proposées dans ce panneau. Le module WC arbitraire chargé par l'extension
@@ -19,7 +21,7 @@ function permittedDataSources(dataSources: DataSource[], manifest: WcWidgetManif
 // Détecte un binding déjà écrit qui pointe vers une source devenue hors
 // périmètre (permissions resserrées après coup, config écrite par MCP en
 // contournant permittedDataSources() ci-dessus, widget copié depuis un autre
-// AppConfig) : le <select> se retrouve avec une value sans <option>
+// AppConfig) : le <NativeSelect> se retrouve avec une value sans <option>
 // correspondante, silencieusement. GAP-49.
 function boundOutsidePermissions(
   value: string,
@@ -63,15 +65,13 @@ export function makeGeneratedPropsPanel(manifest: WcWidgetManifest) {
             <label key={p.name} className="flex flex-col gap-1">
               {p.label}
               {p.type === "boolean" ? (
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={Boolean(props[p.name])}
-                  onChange={(e) => onChange({ ...props, [p.name]: e.target.checked })}
+                  onCheckedChange={(checked) => onChange({ ...props, [p.name]: checked })}
                 />
               ) : (
-                <input
+                <Input
                   type={p.type === "number" ? "number" : "text"}
-                  className="h-9 rounded-md border border-rule px-2"
                   value={String(props[p.name] ?? "")}
                   onChange={(e) =>
                     onChange({

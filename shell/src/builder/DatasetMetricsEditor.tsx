@@ -6,6 +6,8 @@ import { Button } from "../ui/kit/Button";
 import { ANALYTICS_AGGREGATES, aggregateNeedsP, DEFAULT_PERCENTILE } from "./aggregates";
 import { PercentileInput } from "./PercentileInput";
 import "../i18n/domains/admin";
+import { Input } from "../ui/kit/Input";
+import { NativeSelect } from "../ui/kit/NativeSelect";
 
 // Même regex et plafond que core DatasetPayload (REV-119).
 const METRIC_KEY = /^[a-z][A-Za-z0-9_]{0,63}$/;
@@ -49,14 +51,14 @@ export function DatasetMetricsEditor({
       {Object.entries(metrics).map(([key, m]) => (
         <div key={key} className="flex flex-wrap items-center gap-1 rounded border border-rule p-2">
           <code className="text-xs">{key}</code>
-          <input
+          <Input
             aria-label={t("datasetMetrics.labelAria", { key })}
             placeholder={t("datasetMetrics.labelPlaceholder")}
             className={cls}
             value={m.label ?? ""}
             onChange={(e) => patch(key, { label: e.target.value || null })}
           />
-          <select
+          <NativeSelect
             aria-label={t("datasetMetrics.aggAria", { key })}
             className={cls}
             value={m.agg}
@@ -73,9 +75,9 @@ export function DatasetMetricsEditor({
                 {a.label}
               </option>
             ))}
-          </select>
+          </NativeSelect>
           {m.agg !== "count" && (
-            <select
+            <NativeSelect
               aria-label={t("datasetMetrics.fieldAria", { key })}
               className={cls}
               value={m.field ?? ""}
@@ -87,7 +89,7 @@ export function DatasetMetricsEditor({
                   {f}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           )}
           {aggregateNeedsP(m.agg) && (
             <PercentileInput
@@ -96,14 +98,14 @@ export function DatasetMetricsEditor({
               onCommit={(p) => patch(key, { p })}
             />
           )}
-          <input
+          <Input
             aria-label={t("datasetMetrics.formatAria", { key })}
             placeholder={t("datasetMetrics.formatPlaceholder")}
             className={`${cls} w-24`}
             value={m.format ?? ""}
             onChange={(e) => patch(key, { format: e.target.value || null })}
           />
-          <input
+          <Input
             aria-label={t("datasetMetrics.unitAria", { key })}
             placeholder={t("datasetMetrics.unitPlaceholder")}
             className={`${cls} w-20`}
@@ -121,7 +123,7 @@ export function DatasetMetricsEditor({
         </div>
       ))}
       <div className="flex items-center gap-2">
-        <input
+        <Input
           aria-label={t("datasetMetrics.newKeyAria")}
           placeholder={t("datasetMetrics.newKeyPlaceholder")}
           className={cls}

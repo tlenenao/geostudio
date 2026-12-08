@@ -7,6 +7,10 @@ import { compressImage } from "../../../offline/compressImage";
 import { t } from "../../../i18n";
 import { ConfirmDialog } from "../../../ui/kit/ConfirmDialog";
 import { mediaAttrs, type FormField } from "./formLogic";
+import { Input } from "../../../ui/kit/Input";
+import { NativeSelect } from "../../../ui/kit/NativeSelect";
+import { Checkbox } from "../../../ui/kit/Checkbox";
+import { FileInput } from "../../../ui/kit/FileInput";
 
 export type Client = ReturnType<typeof useItemClient>;
 
@@ -109,8 +113,7 @@ export function AttachmentFieldInput({
   if (onQueue && (fid === null || queued)) {
     return (
       <div className="flex flex-col gap-1">
-        <input
-          type="file"
+        <FileInput
           {...mediaAttrs(kind ?? "image")}
           aria-labelledby={labelledBy}
           onChange={(e) => {
@@ -170,8 +173,7 @@ export function AttachmentFieldInput({
           if (id !== null) void handleDelete(id);
         }}
       />
-      <input
-        type="file"
+      <FileInput
         multiple
         {...(kind ? { accept: mediaAttrs(kind).accept } : {})}
         aria-label={t("widgetForm.addFilesAria")}
@@ -218,12 +220,11 @@ export function MultiChoiceInput({
     >
       {(field.options ?? []).map((o) => (
         <label key={String(o.value)} className="flex items-center gap-2">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={picked.some((p) => String(p) === String(o.value))}
-            onChange={(e) =>
+            onCheckedChange={(checked) =>
               onChange(
-                e.target.checked
+                checked
                   ? [...picked, o.value]
                   : picked.filter((p) => String(p) !== String(o.value)),
               )
@@ -268,7 +269,7 @@ export function FieldInput({
   if (field.options && field.type !== "boolean" && field.type !== "attachment") {
     const options = field.options;
     return (
-      <select
+      <NativeSelect
         id={fieldId}
         aria-label={field.label}
         className={fieldInputCls}
@@ -286,17 +287,16 @@ export function FieldInput({
             {o.label}
           </option>
         ))}
-      </select>
+      </NativeSelect>
     );
   }
   if (field.type === "boolean") {
     return (
-      <input
+      <Checkbox
         id={fieldId}
-        type="checkbox"
         aria-label={field.label}
         checked={Boolean(value)}
-        onChange={(e) => onChange(e.target.checked)}
+        onCheckedChange={(checked) => onChange(checked)}
         onBlur={onBlur}
         {...errorProps}
         {...requiredProps}
@@ -305,7 +305,7 @@ export function FieldInput({
   }
   if (field.type === "integer" || field.type === "number") {
     return (
-      <input
+      <Input
         id={fieldId}
         type="number"
         aria-label={field.label}
@@ -320,7 +320,7 @@ export function FieldInput({
   }
   if (field.type === "date") {
     return (
-      <input
+      <Input
         id={fieldId}
         type="date"
         aria-label={field.label}
@@ -335,7 +335,7 @@ export function FieldInput({
   }
   if (field.type === "datetime") {
     return (
-      <input
+      <Input
         id={fieldId}
         type="datetime-local"
         aria-label={field.label}
@@ -350,7 +350,7 @@ export function FieldInput({
   }
   if (field.type === "enum") {
     return (
-      <select
+      <NativeSelect
         id={fieldId}
         aria-label={field.label}
         className={fieldInputCls}
@@ -366,11 +366,11 @@ export function FieldInput({
             {v}
           </option>
         ))}
-      </select>
+      </NativeSelect>
     );
   }
   return (
-    <input
+    <Input
       id={fieldId}
       type="text"
       aria-label={field.label}

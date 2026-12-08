@@ -8,6 +8,9 @@ import { PercentileInput } from "./PercentileInput";
 import { Button } from "../ui/kit/Button";
 import { useDatasetConfig } from "../api/hooks";
 import "../i18n/domains/widgets";
+import { Input } from "../ui/kit/Input";
+import { NativeSelect } from "../ui/kit/NativeSelect";
+import { Textarea } from "../ui/kit/Textarea";
 
 type Measure = { field?: string; agg: string; label?: string; p?: number; metric?: string };
 
@@ -35,9 +38,9 @@ function MetricPicker({
   const entries = Object.entries(data?.metrics ?? {});
   if (entries.length === 0) return null;
   return (
-    <select
+    <NativeSelect
       aria-label={t("dataSourcePanel.addMetricAria", { id: sourceId })}
-      className="h-9 rounded border border-control bg-surface px-2 text-xs text-ink"
+      className="text-xs"
       value=""
       onChange={(e) => e.target.value && onPick(e.target.value)}
     >
@@ -47,7 +50,7 @@ function MetricPicker({
           {m.label || key}
         </option>
       ))}
-    </select>
+    </NativeSelect>
   );
 }
 
@@ -110,9 +113,9 @@ function StaticRecordRow({
   return (
     <div className="flex flex-col gap-1 rounded border border-rule p-1">
       <div className="flex items-center gap-1">
-        <textarea
+        <Textarea
           aria-label={t("dataSourcePanel.recordPropertiesAria", { id: record.id })}
-          className="h-16 flex-1 rounded border border-rule p-1 font-mono text-xs"
+          className="h-16 flex-1 p-1 font-mono text-xs"
           value={text}
           onChange={(e) => setText(e.target.value)}
           onBlur={commit}
@@ -177,16 +180,16 @@ export function DataSourcePanel({
         {sources.map((s) => (
           <li key={s.id} className="rounded border border-rule p-2 text-sm">
             <div className="flex items-center justify-between">
-              <select
+              <NativeSelect
                 aria-label={t("dataSourcePanel.typeAria", { id: s.id })}
-                className="h-9 rounded border border-control text-xs"
+                className="text-xs"
                 value={s.type}
                 onChange={(e) => patch(s.id, { type: e.target.value as DataSource["type"] })}
               >
                 <option value="features">{t("dataSourcePanel.typeFeaturesOption")}</option>
                 <option value="statistics">{t("dataSourcePanel.typeStatisticsOption")}</option>
                 <option value="static">{t("dataSourcePanel.typeStaticOption")}</option>
-              </select>
+              </NativeSelect>
               <button
                 type="button"
                 aria-label={t("dataSourcePanel.removeSourceAria", { label: sourceLabel(s) })}
@@ -197,7 +200,7 @@ export function DataSourcePanel({
               </button>
             </div>
             {(s.type === "features" || s.type === "statistics") && (
-              <input
+              <Input
                 aria-label={t("dataSourcePanel.collectionAria", { id: s.id })}
                 placeholder={t("dataSourcePanel.collectionPlaceholder")}
                 className={`mt-1 ${inputCls}`}
@@ -206,7 +209,7 @@ export function DataSourcePanel({
               />
             )}
             {s.type !== "static" && (
-              <select
+              <NativeSelect
                 aria-label={t("dataSourcePanel.refreshAria", { id: s.id })}
                 className={`mt-1 ${inputCls}`}
                 value={String(s.refreshSeconds ?? "")}
@@ -222,7 +225,7 @@ export function DataSourcePanel({
                     {t(key)}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             )}
             {s.type === "features" &&
               onPromote &&
@@ -243,7 +246,7 @@ export function DataSourcePanel({
               ))}
             {s.type === "statistics" && (
               <div className="mt-1 flex flex-col gap-1">
-                <input
+                <Input
                   aria-label={t("dataSourcePanel.groupByAria", { id: s.id })}
                   placeholder={t("dataSourcePanel.groupByPlaceholder")}
                   className={inputCls}
@@ -259,14 +262,14 @@ export function DataSourcePanel({
                     });
                   }}
                 />
-                <input
+                <Input
                   aria-label={t("dataSourcePanel.splitAria", { id: s.id })}
                   placeholder={t("dataSourcePanel.splitPlaceholder")}
                   className={inputCls}
                   value={String(s.query.split ?? "")}
                   onChange={(e) => patchQuery(s.id, { split: e.target.value })}
                 />
-                <select
+                <NativeSelect
                   aria-label={t("dataSourcePanel.bucketAria", { id: s.id })}
                   className={selectCls}
                   disabled={!bucketAllowed(s.query.groupBy)}
@@ -279,9 +282,9 @@ export function DataSourcePanel({
                       {b.label}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
                 <div className="flex gap-1">
-                  <select
+                  <NativeSelect
                     aria-label={t("dataSourcePanel.aggAria", { id: s.id })}
                     className={selectCls}
                     value={String(s.query.agg ?? "count")}
@@ -297,8 +300,8 @@ export function DataSourcePanel({
                         {a.label}
                       </option>
                     ))}
-                  </select>
-                  <input
+                  </NativeSelect>
+                  <Input
                     aria-label={t("dataSourcePanel.fieldAria", { id: s.id })}
                     placeholder={t("dataSourcePanel.fieldPlaceholder")}
                     className={inputCls}
@@ -315,7 +318,7 @@ export function DataSourcePanel({
                     onCommit={(p) => patchQuery(s.id, { p })}
                   />
                 )}
-                <input
+                <Input
                   aria-label={t("dataSourcePanel.binsAria", { id: s.id })}
                   type="number"
                   min={1}
@@ -337,7 +340,7 @@ export function DataSourcePanel({
                           </span>
                         ) : (
                           <>
-                            <select
+                            <NativeSelect
                               aria-label={t("dataSourcePanel.measureAggAria", {
                                 n: mi + 1,
                                 id: s.id,
@@ -366,8 +369,8 @@ export function DataSourcePanel({
                                   {a.label}
                                 </option>
                               ))}
-                            </select>
-                            <input
+                            </NativeSelect>
+                            <Input
                               aria-label={t("dataSourcePanel.measureFieldAria", {
                                 n: mi + 1,
                                 id: s.id,

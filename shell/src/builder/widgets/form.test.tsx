@@ -17,6 +17,15 @@ import type { FormField } from "./form";
 import { expectTokenizedClasses } from "../../ui/kit/testUtils";
 
 beforeEach(() => {
+  // Radix (Checkbox du kit) appelle ResizeObserver, absent de jsdom : stub local au fichier.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   _resetRegistry();
   registerBuiltinWidgets();
 });

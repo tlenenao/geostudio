@@ -27,6 +27,10 @@ import { SampleBadge } from "./SampleBadge";
 import { LoadingState } from "../../ui/kit/LoadingState";
 import "../../i18n/domains/widgets";
 import { qk } from "../../api/queryKeys";
+import { Textarea } from "../../ui/kit/Textarea";
+import { Input } from "../../ui/kit/Input";
+import { NativeSelect } from "../../ui/kit/NativeSelect";
+import { Checkbox } from "../../ui/kit/Checkbox";
 
 const EChart = lazy(() => import("../EChart").then((m) => ({ default: m.EChart })));
 
@@ -145,7 +149,7 @@ export function registerChartWidget(): void {
           />
           <label className={labelCls}>
             {t("widgetChart.chartType")}
-            <select
+            <NativeSelect
               className={inputCls}
               value={chartType}
               onChange={(e) => set({ chartType: e.target.value })}
@@ -155,13 +159,13 @@ export function registerChartWidget(): void {
                   {l}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </label>
           {showCategoryValue && (
             <>
               <label className={labelCls}>
                 {t("widgetChart.categoryFieldLabel")}
-                <input
+                <Input
                   className={inputCls}
                   value={String(props.categoryField ?? "")}
                   onChange={(e) => set({ categoryField: e.target.value })}
@@ -169,7 +173,7 @@ export function registerChartWidget(): void {
               </label>
               <label className={labelCls}>
                 {t("widgetChart.valueFieldLabel")}
-                <input
+                <Input
                   className={inputCls}
                   value={String(props.valueField ?? "")}
                   onChange={(e) => set({ valueField: e.target.value })}
@@ -181,7 +185,7 @@ export function registerChartWidget(): void {
             <>
               <label className={labelCls}>
                 {t("widgetChart.sourceField")}
-                <input
+                <Input
                   className={inputCls}
                   value={String(encodings.source ?? "")}
                   onChange={(e) => setEncodings({ source: e.target.value })}
@@ -189,7 +193,7 @@ export function registerChartWidget(): void {
               </label>
               <label className={labelCls}>
                 {t("widgetChart.targetField")}
-                <input
+                <Input
                   className={inputCls}
                   value={String(encodings.target ?? "")}
                   onChange={(e) => setEncodings({ target: e.target.value })}
@@ -202,7 +206,7 @@ export function registerChartWidget(): void {
               <span>{t("widgetChart.levelsLabel")}</span>
               {levels.map((lvl, i) => (
                 <div key={i} className="flex items-center gap-1">
-                  <input
+                  <Input
                     aria-label={t("widgetChart.levelN", { n: i + 1 })}
                     className={inputCls}
                     value={lvl}
@@ -234,29 +238,28 @@ export function registerChartWidget(): void {
           {showCompare && (
             <>
               <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={Boolean(props.compareEnabled)}
-                  onChange={(e) => set({ compareEnabled: e.target.checked })}
+                  onCheckedChange={(checked) => set({ compareEnabled: checked })}
                 />
                 {t("widgetChart.compareToggle")}
               </label>
               <label className={labelCls}>
                 {t("widgetChart.referencePeriodLabel")}
-                <select
+                <NativeSelect
                   className={inputCls}
                   value={String(props.comparePeriod ?? "previous")}
                   onChange={(e) => set({ comparePeriod: e.target.value })}
                 >
                   <option value="previous">{t("widgetChart.periodPrevious")}</option>
                   <option value="sameLastYear">{t("widgetChart.periodSameLastYear")}</option>
-                </select>
+                </NativeSelect>
               </label>
             </>
           )}
           <label className={labelCls}>
             {t("widgetChart.xAxisType")}
-            <select
+            <NativeSelect
               className={inputCls}
               value={String(props.xAxisType ?? "category")}
               onChange={(e) => set({ xAxisType: e.target.value })}
@@ -266,11 +269,11 @@ export function registerChartWidget(): void {
                   {l}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </label>
           <label className={labelCls}>
             {t("widgetChart.yAxisType")}
-            <select
+            <NativeSelect
               className={inputCls}
               value={String(props.yAxisType ?? "value")}
               onChange={(e) => set({ yAxisType: e.target.value })}
@@ -280,11 +283,11 @@ export function registerChartWidget(): void {
                   {l}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </label>
           <label className={labelCls}>
             {t("widgetChart.yAxisUnitLabel")}
-            <input
+            <Input
               className={inputCls}
               value={String(props.yAxisUnit ?? "")}
               onChange={(e) => set({ yAxisUnit: e.target.value })}
@@ -292,40 +295,37 @@ export function registerChartWidget(): void {
           </label>
           <label className={labelCls}>
             {t("widgetChart.titleAria")}
-            <input
+            <Input
               className={inputCls}
               value={String(props.title ?? "")}
               onChange={(e) => set({ title: e.target.value })}
             />
           </label>
           <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={Boolean(props.stack)}
-              onChange={(e) => set({ stack: e.target.checked })}
+              onCheckedChange={(checked) => set({ stack: checked })}
             />
             {t("widgetChart.stackToggle")}
           </label>
           <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={props.legend !== false}
-              onChange={(e) => set({ legend: e.target.checked })}
+              onCheckedChange={(checked) => set({ legend: checked })}
             />
             {t("widgetChart.legendToggle")}
           </label>
           <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={Boolean(props.zoom)}
-              onChange={(e) => set({ zoom: e.target.checked })}
+              onCheckedChange={(checked) => set({ zoom: checked })}
             />
             {t("widgetChart.zoomToggle")}
           </label>
           <label className={labelCls}>
             {t("widgetChart.advancedOption")}
-            <textarea
-              className="rounded-md border border-rule p-2 font-mono text-xs"
+            <Textarea
+              className="p-2 font-mono text-xs"
               rows={4}
               placeholder='{"color":["#f00"]}' /* gs-raw-color-ok: exemple JSON dans un placeholder */
               value={String(props.advancedOption ?? "")}

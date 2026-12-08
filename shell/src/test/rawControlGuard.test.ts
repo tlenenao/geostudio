@@ -42,3 +42,13 @@ test("la baseline suit les migrations (cliquet : elle ne peut que baisser)", () 
   const stale = Object.entries(BASELINE).filter(([f, n]) => (now[f] ?? 0) < n);
   expect(stale, "baseline périmée : abaisser/retirer ces entrées").toEqual([]);
 });
+
+// SHELL-17 : exceptions motivées (le contrôle natif est requis) ; tout le reste passe au kit.
+const RAW_CONTROL_EXCEPTIONS: Record<string, string> = {};
+
+test("lot 1 : plus aucun contrôle natif sous src/builder hors exceptions", () => {
+  const left = Object.keys(BASELINE).filter(
+    (f) => f.startsWith("src/builder/") && !(f in RAW_CONTROL_EXCEPTIONS),
+  );
+  expect(left).toEqual([]);
+});

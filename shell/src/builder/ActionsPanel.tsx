@@ -7,6 +7,8 @@ import { validateExpression } from "./expr";
 import { formatCelError } from "./celError";
 import { Button } from "../ui/kit/Button";
 import "../i18n/domains/widgets";
+import { NativeSelect } from "../ui/kit/NativeSelect";
+import { Input } from "../ui/kit/Input";
 
 // REV-183 : lazy — n'alourdit pas la charge initiale (marge de bundle).
 const CelGenerator = lazy(() =>
@@ -102,10 +104,10 @@ export function ActionsPanel({
                   ✕
                 </button>
               </div>
-              <input
+              <Input
                 aria-label={t("actionsPanel.conditionAria", { id: m.id })}
                 placeholder={t("actionsPanel.conditionPlaceholder")}
-                className="h-7 rounded border border-rule px-1 font-mono"
+                className="h-7 px-1 font-mono"
                 value={when}
                 onChange={(e) => updateWhen(m.id, e.target.value)}
               />
@@ -132,7 +134,7 @@ export function ActionsPanel({
           <li className="text-xs text-ink-2">{t("actionsPanel.empty")}</li>
         )}
       </ul>
-      <select
+      <NativeSelect
         aria-label={t("actionsPanel.emitterAria")}
         className={selectCls}
         value={from}
@@ -147,8 +149,8 @@ export function ActionsPanel({
             {widgetLabel(items, variables, i.id)}
           </option>
         ))}
-      </select>
-      <select
+      </NativeSelect>
+      <NativeSelect
         aria-label={t("actionsPanel.eventAria")}
         className={selectCls}
         value={event}
@@ -161,8 +163,8 @@ export function ActionsPanel({
             {ev}
           </option>
         ))}
-      </select>
-      <select
+      </NativeSelect>
+      <NativeSelect
         aria-label={t("actionsPanel.targetAria")}
         className={selectCls}
         value={to}
@@ -182,8 +184,8 @@ export function ActionsPanel({
             {r.label}
           </option>
         ))}
-      </select>
-      <select
+      </NativeSelect>
+      <NativeSelect
         aria-label={t("actionsPanel.actionAria")}
         className={selectCls}
         value={action}
@@ -196,7 +198,7 @@ export function ActionsPanel({
             {a}
           </option>
         ))}
-      </select>
+      </NativeSelect>
       <Button type="button" size="sm" variant="outline" onClick={add}>
         {t("actionsPanel.addButton")}
       </Button>

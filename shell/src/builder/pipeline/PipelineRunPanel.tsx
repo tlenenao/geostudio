@@ -10,6 +10,7 @@ import { RunNodeWriteReport } from "./RunNodeWriteReport";
 import { usePanelTrigger } from "../../ui/kit/usePanelTrigger";
 import { formatDateTime } from "../../lib/format";
 import "../../i18n/domains/automation";
+import { Input } from "../../ui/kit/Input";
 
 // GET /pipelines/{id}/runs pagine déjà côté cœur (limit/offset, SP-50) mais ce
 // panneau tronquait silencieusement l'historique à la limite par défaut du
@@ -314,8 +315,7 @@ export function PipelineRunPanel({
           {parameters.map((p) => (
             <label key={p.name} className="flex flex-col gap-0.5">
               {p.required ? t("pipelineRun.paramRequired", { name: p.name }) : p.name}
-              <input
-                className="h-9 rounded border border-rule bg-surface px-2"
+              <Input
                 type={
                   p.type === "number" || p.type === "integer"
                     ? "number"
