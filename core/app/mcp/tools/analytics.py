@@ -195,7 +195,8 @@ def register(server: FastMCP, session_factory) -> None:
         X-rays): per-column null/distinct counts, min/max/quantiles/histogram,
         top values, geometry extent and types. Mirrors GET
         /collections/{id}/profile — same permissions, same sensitive-field
-        masking, same DuckDB bounds. Not available for arcgis datasets."""
+        masking, same DuckDB bounds. Not available for arcgis datasets. Ignores the
+        dataset presentation filter (DATA-13): the profile covers the whole collection."""
         access_token = get_access_token()
         with request_scoped_session(session_factory) as session:
             user = resolve_actor(session, access_token)
