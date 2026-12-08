@@ -121,6 +121,7 @@ def update_item_service(
     patch: ItemUpdatePatch,
     expected_updated_at: str | None = None,
     actor_kind: str = "user",
+    extra_payload: dict[str, object] | None = None,
 ) -> ItemRead:
     """Extrait de PATCH /items/{id} : métadonnées, publication, statut de contenu
     et catégories, avec garde de version optionnelle (`If-Match` REST /
@@ -183,7 +184,7 @@ def update_item_service(
         action=action,
         object_type="item",
         object_id=item_id,
-        payload={},
+        payload={**(extra_payload or {})},
     )
     return result
 

@@ -492,14 +492,17 @@ def get_config_by_item(
     return with_warnings(session, result, tenant_id=user.tenant_id)
 
 
-@router.put("/configs/by-item/{item_id}", response_model=ConfigRead)
-def update_config_by_item(
+def save_config_by_item(
+    session: Session,
+    *,
+    user: User,
     item_id: str,
     config: BuilderConfig,
-    session: Session = Depends(get_session, scope="function"),
-    user: User = Depends(get_current_user),
-    if_match: str | None = Header(default=None),
+    if_match: str | None,
+    actor_kind: str = "user",
+    extra_payload: dict[str, object] | None = None,
 ) -> ConfigRead:
+    """Corps de PUT /configs/by-item/{id}, réutilisé par les correctifs de dépendances (DEPS)."""
     _require_access(session, user=user, item_id=item_id, action="write")
     existing = repo.get_config_by_item(session, item_id)
     if existing is None:
@@ -534,13 +537,26 @@ def update_config_by_item(
         session,
         tenant_id=user.tenant_id,
         actor_id=user.id,
-        actor_kind="user",
+        actor_kind=actor_kind,
         action="config.update",
         object_type="config",
         object_id=existing.id,
-        payload={},
+        payload={**(extra_payload or {})},
     )
     return result
+
+
+@router.put("/configs/by-item/{item_id}", response_model=ConfigRead)
+def update_config_by_item(
+    item_id: str,
+    config: BuilderConfig,
+    session: Session = Depends(get_session, scope="function"),
+    user: User = Depends(get_current_user),
+    if_match: str | None = Header(default=None),
+) -> ConfigRead:
+    return save_config_by_item(
+        session, user=user, item_id=item_id, config=config, if_match=if_match
+    )
 
 
 @router.delete("/configs/by-item/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
