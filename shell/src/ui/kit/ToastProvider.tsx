@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
+  Component,
   createContext,
   lazy,
   Suspense,
@@ -19,6 +20,17 @@ type ToastContextValue = {
 
 // Radix Toast (Provider, racines, viewport) chargé hors de la charge initiale (SHELL-02).
 const ToastLayer = lazy(() => import("./ToastLayer"));
+
+// Un échec de chargement du chunk (réseau/hors-ligne) ne doit pas démonter l'app : pas de toast.
+class ToastLayerBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
@@ -46,9 +58,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      <Suspense fallback={null}>
-        <ToastLayer toasts={toasts} dismiss={dismiss} />
-      </Suspense>
+      <ToastLayerBoundary>
+        <Suspense fallback={null}>
+          <ToastLayer toasts={toasts} dismiss={dismiss} />
+        </Suspense>
+      </ToastLayerBoundary>
     </ToastContext.Provider>
   );
 }

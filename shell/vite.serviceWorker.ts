@@ -15,6 +15,7 @@ const OFFLINE_MODULES = [
   "/src/offline/outbox.ts",
   "/src/offline/sync.ts",
   "/src/offline/transport.ts",
+  "/src/ui/kit/ToastLayer.tsx",
 ];
 
 export function buildServiceWorker(
