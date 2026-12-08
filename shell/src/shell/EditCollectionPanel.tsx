@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useState } from "react";
 import {
-  useCollectionIndexes,
   useCollectionSchema,
   useInstanceInfo,
+  useMe,
   useMetadataCatalog,
   useUpdateCollection,
 } from "../api/hooks";
-import { ApiError } from "../api/ApiError";
 import type { CollectionAdmin } from "../api/types";
 import { Button } from "../ui/kit/Button";
 import { Input } from "../ui/kit/Input";
@@ -37,11 +36,8 @@ export function EditCollectionPanel({
   // /collections/{id}/schema`, réutilisé pour lister les champs cochables
   // « Champs sensibles ».
   const schemaQuery = useCollectionSchema(collection.id);
-  // Onglet Index masqué sans admin.collections.manage (la route répond 403) ; même clé de
-  // requête que la section, pas de second appel.
-  const indexesQuery = useCollectionIndexes(collection.id);
-  const indexesForbidden =
-    indexesQuery.error instanceof ApiError && indexesQuery.error.status === 403;
+  // Onglet Index réservé à admin.collections.manage (la route répond 403 sinon).
+  const canManageIndexes = useMe().data?.privileges?.includes("admin.collections.manage") ?? false;
   const readOnly = instanceQuery.data?.readOnly === true;
   const [title, setTitle] = useState(collection.title);
   const [description, setDescription] = useState(collection.description);
@@ -365,9 +361,8 @@ export function EditCollectionPanel({
                 </div>
               ),
             },
-            ...(indexesForbidden
-              ? []
-              : [
+            ...(canManageIndexes
+              ? [
                   {
                     value: "indexes",
                     label: t("collectionIndexes.tab"),
@@ -378,7 +373,8 @@ export function EditCollectionPanel({
                       />
                     ),
                   },
-                ]),
+                ]
+              : []),
           ]}
         />
         {updateCollection.isError && (
