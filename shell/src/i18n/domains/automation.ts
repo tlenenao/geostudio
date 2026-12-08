@@ -141,6 +141,8 @@ export const automation = {
   "sqlLab.historyStatusAria": "Statut : {status}",
 
   // CopilotPanel (builder/copilot)
+  "copilot.dataNotice":
+    "Vos messages et les données consultées par le copilote sont envoyés à {host}. Voir la politique de l'organisation.",
   "copilot.opWidgetAdded": "Widget ajouté",
   "copilot.opWidgetUpdated": "Widget modifié",
   "copilot.opWidgetRemoved": "Widget supprimé",

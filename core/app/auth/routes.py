@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+from collections.abc import Callable
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -86,6 +87,15 @@ class MeResponse(BaseModel):
     privileges: list[str]
     version: str
     capabilities: MeCapabilities
+    # SEC-22 : hôte du fournisseur LLM effectif (null = copilote sans fournisseur réel).
+    # Au premier niveau : les capacités restent des booléens égaux à `GET /instance`.
+    copilotProviderHost: str | None = None
+
+
+def get_provider_host_resolver() -> Callable[[Session, str], str | None]:
+    """SEC-22 : câblé dans main.py (app.copilot.governance) — app.auth est sous app.copilot
+    dans le contrat de couches : pas d'arête vers le haut (patron de get_export_job_starter)."""
+    return lambda _session, _tenant_id: None
 
 
 @router.get("/me", response_model=MeResponse)
@@ -93,6 +103,7 @@ def get_me(
     request: Request,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
+    provider_host: Callable[[Session, str], str | None] = Depends(get_provider_host_resolver),
 ) -> MeResponse:
     tenant = session.get(Tenant, user.tenant_id)
     role = get_role(session, tenant_id=user.tenant_id, role_id=user.role_id)
@@ -124,6 +135,7 @@ def get_me(
             externalBasemapsEnabled=is_external_basemaps_enabled(),
             experimentalOpsEnabled=is_pipeline_experimental_ops_enabled(),
         ),
+        copilotProviderHost=provider_host(session, user.tenant_id),
     )
 
 

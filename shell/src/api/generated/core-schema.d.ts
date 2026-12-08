@@ -6156,6 +6156,8 @@ export interface components {
         /** MeResponse */
         MeResponse: {
             capabilities: components["schemas"]["MeCapabilities"];
+            /** Copilotproviderhost */
+            copilotProviderHost?: string | null;
             /** Email */
             email: string | null;
             /** Firstname */

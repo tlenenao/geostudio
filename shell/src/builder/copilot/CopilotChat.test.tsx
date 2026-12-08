@@ -162,6 +162,30 @@ describe("CopilotChat", () => {
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["items"] }));
   });
 
+  it.each([
+    ["api.mistral.ai", true],
+    [null, false],
+  ])("SEC-22 : mention du fournisseur (hôte %s)", async (host, shown) => {
+    const getMe = vi.fn().mockResolvedValue({ copilotProviderHost: host });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ItemClientProvider client={{ getMe } as unknown as ItemClient}>
+          <CopilotChat
+            surface="app_builder"
+            contextPayload={{}}
+            clientTools={[]}
+            opLabels={{}}
+            onClientOps={() => {}}
+          />
+        </ItemClientProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(getMe).toHaveBeenCalled());
+    const notice = /sont envoyés à api\.mistral\.ai/;
+    if (shown) expect(await screen.findByText(notice)).toBeVisible();
+    else expect(screen.queryByText(/sont envoyés à/)).toBeNull();
+  });
+
   it("GEO-19 : annonce l'outil en cours, puis annule le tour au démontage", async () => {
     let signal: AbortSignal | undefined;
     const copilotTurn = vi.fn(

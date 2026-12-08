@@ -6,6 +6,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { ApiError } from "../../api/ApiError";
+import { useMe } from "../../api/hooks";
 import { useItemClient } from "../../api/ItemClientProvider";
 import type {
   CopilotClientOp,
@@ -73,6 +74,13 @@ const TOOL_LABEL_KEYS: Record<string, MessageKey> = {
 
 function toolLabelKey(tool: string): MessageKey {
   return Object.hasOwn(TOOL_LABEL_KEYS, tool) ? TOOL_LABEL_KEYS[tool] : "copilot.toolGeneric";
+}
+
+// SEC-22 : hôte auquel partent les messages. Monté seulement sous un QueryClientProvider
+// (useQuery lèverait sans lui, cf. REV-287(a)).
+function ProviderNotice() {
+  const host = useMe().data?.copilotProviderHost;
+  return host ? <p className="text-xs text-ink-2">{t("copilot.dataNotice", { host })}</p> : null;
 }
 
 export function CopilotChat({
@@ -227,6 +235,7 @@ export function CopilotChat({
 
   return (
     <div className="flex flex-col gap-2 text-sm">
+      {queryClient && <ProviderNotice />}
       <div className="flex max-h-64 flex-col gap-2 overflow-auto">
         {history.map((m, i) => (
           <p key={i} className={m.role === "user" ? "font-medium" : "text-ink-2"}>

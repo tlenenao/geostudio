@@ -52,6 +52,7 @@ from app.compliance import routes as compliance_routes
 from app.configs import routes as configs_routes
 from app.configs.widget_props import widget_props_openapi_components
 from app.copilot import admin_routes as copilot_admin_routes
+from app.copilot import governance as copilot_governance
 from app.copilot import routes as copilot_routes
 from app.dataexport import routes as dataexport_routes
 from app.db import init_db, make_engine, make_session_factory, request_scoped_session
@@ -690,6 +691,10 @@ def create_app() -> FastAPI:
     )
     app.dependency_overrides[features_routes.get_export_job_starter] = lambda: (
         dataexport_routes.default_starter
+    )
+    # SEC-22 : app.auth est sous app.copilot dans le contrat de couches (injection).
+    app.dependency_overrides[auth_routes.get_provider_host_resolver] = lambda: (
+        copilot_governance.effective_provider_host
     )
 
     s3_uploads_bucket = settings.s3_uploads_bucket

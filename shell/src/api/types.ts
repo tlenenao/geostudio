@@ -147,6 +147,8 @@ export type Me = {
   // test dédié côté cœur. getInstanceInfo()/useInstanceInfo() ne sont pas
   // retirés, cette lecture s'ajoute sans migrer leurs consommateurs.
   capabilities: InstanceInfo;
+  // SEC-22 : hôte du fournisseur LLM effectif du copilote (null = aucun fournisseur réel).
+  copilotProviderHost?: string | null;
 };
 
 export type Role = {

@@ -128,6 +128,8 @@ export const automationEn: Record<keyof typeof automation, string> = {
   "pipelineCanvas.runStatusAria": "Run status: {status}",
   "sqlLab.historyStatusAria": "Status: {status}",
 
+  "copilot.dataNotice":
+    "Your messages and the data the copilot reads are sent to {host}. See your organisation's policy.",
   "copilot.opWidgetAdded": "Widget added",
   "copilot.opWidgetUpdated": "Widget updated",
   "copilot.opWidgetRemoved": "Widget removed",
