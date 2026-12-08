@@ -18,6 +18,11 @@ test("créer un site, le publier, le consulter en anonyme", async ({ page }) => 
   await page.goto("/items/site-1");
   await page.getByRole("button", { name: "Actions" }).click();
   await page.getByRole("menuitem", { name: "Publier" }).click();
+  // Un site passe par le dialogue de publication (dépendances, couloir v0.5-F).
+  await page
+    .getByRole("dialog", { name: "Publier" })
+    .getByRole("button", { name: "Publier" })
+    .click();
   await page.getByRole("button", { name: "Actions" }).click();
   await expect(page.getByRole("menuitem", { name: "Dépublier" })).toBeVisible();
 
