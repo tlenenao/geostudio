@@ -16,7 +16,7 @@ import {
   waitRun,
   type PNode,
 } from "../j06b/helpers";
-import { getBigSeed, FR } from "../t03/helpers";
+import { getBigSeed, FR, type BigSeed } from "../t03/helpers";
 
 export {
   apiFor,
@@ -33,7 +33,7 @@ export {
   FR,
   stamp,
 };
-export type { Api, PNode };
+export type { Api, BigSeed, PNode };
 
 export const dockerMem = (c: string): string =>
   execFileSync("docker", ["stats", "--no-stream", "--format", "{{.MemUsage}}", c], {

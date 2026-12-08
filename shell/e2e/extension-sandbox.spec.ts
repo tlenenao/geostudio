@@ -113,7 +113,7 @@ test("en sandbox, l'extension ne lit ni le shell, ni le jeton, ni l'API hors can
   expect(probe.api).toMatchObject({ ok: false }); // CSP connect-src 'none'
   expect(frameToCore).toEqual([]);
   expect(probe.props).toEqual({ initial: 3 }); // le canal fonctionne
-  expect(probe.messages.join("\n")).not.toContain(TOKEN);
+  expect((probe.messages as unknown as string[]).join("\n")).not.toContain(TOKEN);
   // Tout ce que la frame a reçu du shell, init compris :
   const sent = await frame.evaluate(() => (window as unknown as { __got: string[] }).__got);
   expect(sent.some((m) => m.includes('"type":"init"'))).toBe(true); // la frame a bien reçu l'état

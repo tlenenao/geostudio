@@ -150,7 +150,7 @@ test.describe("axe-core : thème sombre", () => {
     // Un lecteur sans droit sur l'app : fond blanc + texte danger clair (2,66:1).
     const r = await newSession(s.page.context().browser()!, "reader", "dark");
     try {
-      await go(r.page, `/apps/${seed.appId}`, 3000);
+      await go(r.page, `/apps/${seed.appId}`);
       const v = (await axe(r.page, ["color-contrast"])).filter((x) => x.id === "color-contrast");
       expect(fmt(v)).toBe("");
     } finally {

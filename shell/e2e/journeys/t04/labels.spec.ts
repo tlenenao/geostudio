@@ -136,7 +136,7 @@ test.describe("libellés, vocabulaire et formats (creator, navigateur en-US)", (
       );
     });
     try {
-      await go(n.page, "/", 1000);
+      await go(n.page, "/");
       await n.page.getByRole("button", { name: "Notifications", exact: true }).click();
       await expect(n.page.getByText("t04-notif")).toBeVisible();
       const row = n.page.locator("div").filter({ hasText: "t04-notif" }).last();

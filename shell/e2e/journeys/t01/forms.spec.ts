@@ -45,7 +45,7 @@ test.describe("panneaux et formulaires d'administration (admin)", () => {
   test("paramètres : le choix de notifications est un radiogroup nommé", async ({ browser }) => {
     const c = await newSession(browser, "creator");
     try {
-      await go(c.page, "/settings", 2000);
+      await go(c.page, "/settings");
       const group = c.page.getByRole("radiogroup", { name: "Notifications" });
       await expect(group).toBeVisible();
       await expect(group.getByRole("radio")).toHaveCount(3);
@@ -61,7 +61,7 @@ test.describe("panneaux et formulaires d'administration (admin)", () => {
     const seed = await getA11ySeed();
     const c = await newSession(browser, "reader");
     try {
-      await go(c.page, `/public/datasets/${seed.collectionId}`, 3000);
+      await go(c.page, `/public/datasets/${seed.collectionId}`);
       const th = c.page.locator("th").first();
       await th.focus();
       await c.page.keyboard.press("Enter");

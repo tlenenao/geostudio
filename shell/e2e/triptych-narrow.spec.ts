@@ -159,7 +159,7 @@ const AUTOMATISATION_OPS_CATALOG = {
 const SCREENS: Array<{
   name: string;
   path: string;
-  before?: (page: Page) => Promise<void>;
+  before?: (page: Page) => Promise<unknown>;
   // Onglets à ne pas soumettre à expectNoClippedContent — réservé à un défaut
   // déjà connu, documenté et hors périmètre (jamais une façon de faire
   // disparaître un vrai problème découvert par cette tâche).

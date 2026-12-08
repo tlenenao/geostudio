@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: Apache-2.0
+// QDC-06 : une réponse mockée passe par fulfillTyped (vérifiée contre l'OpenAPI). Cliquet :
+// les `route.fulfill(` non typés restants ne peuvent que baisser ; mocks.ts n'en a plus.
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test } from "vitest";
+
+function walk(dir: string, out: string[] = []): string[] {
+  for (const e of readdirSync(dir)) {
+    const f = join(dir, e);
+    if (statSync(f).isDirectory()) walk(f, out);
+    else if (f.endsWith(".ts")) out.push(f.replaceAll("\\", "/"));
+  }
+  return out;
+}
+
+function counts(): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const f of walk("e2e")) {
+    if (f === "e2e/typedRoute.ts") continue;
+    const n = (readFileSync(f, "utf8").match(/route\.fulfill\(/g) ?? []).length;
+    if (n > 0) out[f] = n;
+  }
+  return out;
+}
+
+const BASELINE: Record<string, number> = JSON.parse(
+  readFileSync("src/test/e2eUntypedFulfillBaseline.json", "utf8"),
+);
+
+test("mocks.ts ne contient plus aucune réponse non typée", () => {
+  expect(counts()["e2e/mocks.ts"] ?? 0).toBe(0);
+});
+
+test("aucune réponse E2E non typée nouvelle", () => {
+  expect(Object.entries(counts()).filter(([f, n]) => n > (BASELINE[f] ?? 0))).toEqual([]);
+});
+
+test("la baseline suit les migrations (elle ne peut que baisser)", () => {
+  const now = counts();
+  expect(Object.entries(BASELINE).filter(([f, n]) => (now[f] ?? 0) < n)).toEqual([]);
+});
