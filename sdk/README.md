@@ -2,8 +2,9 @@
 
 Types TypeScript du contrat DOM v1 des widgets d'extension GeoStudio.
 
-**Statut : préversion, non publié sur npm.** Installation depuis le dépôt : `npm pack` dans `sdk/`,
-puis `npm i -D ./geostudio-sdk-<version>.tgz`.
+**Statut du contrat : DOM v1 gelé depuis la 1.0-rc (ADR 0031)**, il n'évolue plus que par
+ajouts. **Statut du paquet : non publié sur npm** (`"private": true`). Installation depuis le
+dépôt : `npm pack` dans `sdk/`, puis `npm i -D ./geostudio-sdk-<version>.tgz`.
 
 ```ts
 import type { GeoStudioWidgetElement } from "@geostudio/sdk";
