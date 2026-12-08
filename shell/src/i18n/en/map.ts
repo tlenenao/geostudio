@@ -154,6 +154,13 @@ export const mapEn: Record<keyof typeof map, string> = {
   "layersPanel.clusterHeatmapWarning":
     "Clustering is incompatible with a heatmap on the same data: the two layers overlap.",
   "layersPanel.paintAdvancedButton": "Advanced: MapLibre paint",
+  "layersPanel.sldImport": "Import an SLD style (QGIS, GeoServer)",
+  "layersPanel.sldImported": "SLD style applied ({skipped} rule(s) skipped).",
+  "layersPanel.sldGeometryAria": "SLD geometry type",
+  "layersPanel.sldGeometryPoint": "Point",
+  "layersPanel.sldGeometryLine": "Line",
+  "layersPanel.sldGeometryPolygon": "Polygon",
+  "layersPanel.sldInvalid": "Unreadable SLD or no usable rule.",
   "layersPanel.paintAria": "MapLibre paint (JSON)",
   "layersPanel.paintInvalidJson": "Invalid JSON — the paint was not saved.",
   "layersPanel.moveUpAria": "Move {title} up",

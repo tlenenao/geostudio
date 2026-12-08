@@ -183,6 +183,13 @@ export const map = {
   "layersPanel.clusterHeatmapWarning":
     "Le regroupement est incompatible avec une carte de chaleur sur les mêmes données : les deux couches se superposent.",
   "layersPanel.paintAdvancedButton": "Avancé : peinture MapLibre",
+  "layersPanel.sldImport": "Importer un style SLD (QGIS, GeoServer)",
+  "layersPanel.sldImported": "Style SLD appliqué ({skipped} règle(s) ignorée(s)).",
+  "layersPanel.sldGeometryAria": "Type de géométrie du SLD",
+  "layersPanel.sldGeometryPoint": "Point",
+  "layersPanel.sldGeometryLine": "Ligne",
+  "layersPanel.sldGeometryPolygon": "Polygone",
+  "layersPanel.sldInvalid": "SLD illisible ou sans règle exploitable.",
   "layersPanel.paintAria": "Peinture MapLibre (JSON)",
   "layersPanel.paintInvalidJson": "JSON invalide — la peinture n'a pas été enregistrée.",
   "layersPanel.moveUpAria": "Monter {title}",

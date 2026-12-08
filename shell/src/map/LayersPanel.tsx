@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useItemClient } from "../api/ItemClientProvider";
 import type { ClusterConfig, MapLayer } from "../api/types";
@@ -20,6 +20,9 @@ import { usePanelTrigger } from "../ui/kit/usePanelTrigger";
 import { t } from "../i18n";
 import "../i18n/domains/map";
 import { NativeSelect } from "../ui/kit/NativeSelect";
+
+// UX-24 : chargé à l'ouverture du panneau avancé seulement (marge de bundle initiale).
+const LayerSldImport = lazy(() => import("./LayerSldImport"));
 
 // Une couche "feature" n'a pas de collection interrogeable : son schéma vient
 // du GeoJSON qu'elle pointe elle-même. Une seule requête partagée par les
@@ -367,6 +370,9 @@ function LayerPaintAdvancedEditor({
               {error}
             </p>
           )}
+          <Suspense fallback={null}>
+            <LayerSldImport layer={layer} onChangeLayer={onChangeLayer} onPaint={setDraft} />
+          </Suspense>
         </div>
       )}
     </div>

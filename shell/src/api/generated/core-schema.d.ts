@@ -3100,6 +3100,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/styles/sld/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Sld
+         * @description UX-24 : SLD -> paint MapLibre (fonction pure, aucune écriture).
+         */
+        post: operations["import_sld_v1_styles_sld_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/templates/{template_id}/instances": {
         parameters: {
             query?: never;
@@ -7049,6 +7069,26 @@ export interface components {
             } | null;
             /** Title */
             title?: string | null;
+        };
+        /** SldImportBody */
+        SldImportBody: {
+            /**
+             * Geometrykind
+             * @default polygon
+             * @enum {string}
+             */
+            geometryKind: "point" | "line" | "polygon";
+            /** Sld */
+            sld: string;
+        };
+        /** SldImportResult */
+        SldImportResult: {
+            /** Paint */
+            paint: {
+                [key: string]: unknown;
+            };
+            /** Skipped */
+            skipped: string[];
         };
         /**
          * SmtpCredentialsPayload
@@ -14949,6 +14989,41 @@ export interface operations {
                 };
                 content: {
                     "application/vnd.ogc.sld+xml": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_sld_v1_styles_sld_import_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SldImportBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SldImportResult"];
                 };
             };
             /** @description Validation Error */

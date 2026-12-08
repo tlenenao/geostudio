@@ -230,6 +230,7 @@ export const ITEM_CLIENT_METHODS = {
   createSecret: "method",
   updateSecret: "method",
   deleteSecret: "method",
+  importSldPaint: "optional",
 } as const satisfies Record<keyof ItemClient, "method" | "optional">;
 
 type MarkedOptional = {

@@ -60,8 +60,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderPanel(current: MapLayer[], onChange: (l: MapLayer[]) => void) {
+function renderPanel(
+  current: MapLayer[],
+  onChange: (l: MapLayer[]) => void,
+  extraClient: Partial<ItemClient> = {},
+) {
   const client = {
+    ...extraClient,
     fetchUrl,
     listLayerSources: vi.fn().mockResolvedValue([]),
     getCollectionSchema: vi.fn().mockResolvedValue({ fields: [] }),
@@ -627,4 +632,32 @@ test("AUD-051 : la plage de zoom d'une couche s'édite et se vide", () => {
   expect(onChange).toHaveBeenLastCalledWith([expect.objectContaining({ id: "a", minZoom: 6 })]);
   fireEvent.change(screen.getByLabelText(t("layersPanel.maxZoom")), { target: { value: "12" } });
   expect(onChange).toHaveBeenLastCalledWith([expect.objectContaining({ maxZoom: 12 })]);
+});
+
+test("UX-24 : un SLD importé pose le paint et retire la symbologie", async () => {
+  const importSldPaint = vi
+    .fn()
+    .mockResolvedValue({ paint: { "fill-color": "#00aa00" }, skipped: ["règle 2"] });
+  const onChange = vi.fn();
+  const vectorLayers: MapLayer[] = [
+    {
+      id: "v1",
+      title: "V",
+      visible: true,
+      kind: "vector",
+      tilesUrl: "https://t",
+      sourceLayer: "s",
+      symbology: { color: { field: "x", mode: "categorical", palette: "categorical-b" } },
+    } as MapLayer,
+  ];
+  renderPanel(vectorLayers, onChange, { importSldPaint });
+  await userEvent.click(screen.getByRole("button", { name: /avancé/i, expanded: false }));
+  const file = new File(["<StyledLayerDescriptor/>"], "s.sld", { type: "application/xml" });
+  await userEvent.upload(await screen.findByLabelText(/Importer un style SLD/), file);
+  await waitFor(() => expect(onChange).toHaveBeenCalled());
+  expect(importSldPaint).toHaveBeenCalledWith("<StyledLayerDescriptor/>", "polygon");
+  const next = onChange.mock.calls.at(-1)![0][0];
+  expect(next.paint).toEqual({ "fill-color": "#00aa00" });
+  expect(next.symbology).toBeUndefined();
+  expect(await screen.findByRole("status")).toHaveTextContent("1 règle");
 });
