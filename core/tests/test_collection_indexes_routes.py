@@ -96,3 +96,27 @@ def test_primary_key_and_sensitive_field_are_refused(env, deferred):  # noqa: F8
     assert (
         client.post("/v1/collections/incidents/indexes", json={"field": "titre"}).status_code == 422
     )
+
+
+def test_queue_down_gives_503_and_leaves_the_row_for_the_sweep(env, monkeypatch):  # noqa: F811
+    """Suivi revue t9 : deferrer réel, `.defer` en échec -> 503 après commit ; la ligne reste
+    `pending`/`dropping`, reprise par `sweep_collection_indexes_task` (piège n°14)."""
+    from app.collections import jobs as collection_jobs
+
+    def down(**_kw):
+        raise RuntimeError("pool fermé")
+
+    monkeypatch.setattr("app.jobs.defer.time.sleep", lambda _s: None)
+    monkeypatch.setattr(collection_jobs.build_collection_index_task, "defer", down)
+    monkeypatch.setattr(collection_jobs.drop_collection_index_task, "defer", down)
+    app, client, admin, _regular, _repo = env
+    _register(app, client, admin)
+    _as(app, admin)
+    r = client.post("/v1/collections/incidents/indexes", json={"field": "titre"})
+    assert r.status_code == 503, r.text
+    [idx] = client.get("/v1/collections/incidents/indexes").json()["indexes"]
+    assert idx["status"] == "pending"
+    d = client.delete(f"/v1/collections/incidents/indexes/{idx['id']}")
+    assert d.status_code == 503, d.text
+    [idx] = client.get("/v1/collections/incidents/indexes").json()["indexes"]
+    assert idx["status"] == "dropping"
