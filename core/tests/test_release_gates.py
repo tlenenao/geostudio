@@ -4,6 +4,7 @@
 import datetime as dt
 import json
 import runpy
+import subprocess
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -229,7 +230,15 @@ def test_v1_needs_oracle_files_and_green_core_tests(tmp_path):
     assert G["gate_v1"](ctx_for(tmp_path, ci=GREEN_CI)).status == "rouge"
 
 
-def _v2_tree(root, version="1.0.0", accepted="# entête\n"):
+def _git_tag(root, tag):
+    env = ["-c", "user.name=t", "-c", "user.email=t@t", "-C", str(root)]
+    for cmd in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "x"], ["tag", tag]):
+        subprocess.run(["git", *env, *cmd], check=True, capture_output=True)
+
+
+def _v2_tree(root, version="1.0.0", accepted="# entête\n", tag="v0.6.0"):
+    if not (root / ".git").exists():
+        _git_tag(root, tag)
     touch(root, "docs/adr/0030-stabilite-et-depreciation-du-contrat.md")
     touch(root, "core/openapi.json", text=json.dumps({"info": {"version": version}}))
     touch(root, "core/api-breaking-accepted.txt", text=accepted)
@@ -246,6 +255,27 @@ def test_v2_red_on_accepted_breaking_change_or_wrong_version(tmp_path):
     assert gate.status == "rouge" and any("1 rupture" in e for e in gate.evidence)
     _v2_tree(tmp_path, version="0.6.0")
     assert G["gate_v2"](ctx_for(tmp_path, ci=GREEN_CI)).status == "rouge"
+
+
+def test_v2_last_tag_must_be_the_rc(tmp_path):
+    _v2_tree(tmp_path, tag="v0.2.0")
+    gate = G["gate_v2"](ctx_for(tmp_path, ci=GREEN_CI))
+    assert gate.status == "rouge" and any("v0.2.0" in e for e in gate.evidence)
+
+
+def test_v2_malformed_openapi_is_red_not_a_crash(tmp_path):
+    _v2_tree(tmp_path)
+    touch(tmp_path, "core/openapi.json", text="{pas du json")
+    gate = G["gate_v2"](ctx_for(tmp_path, ci=GREEN_CI))
+    assert gate.status == "rouge" and any("illisible" in e for e in gate.evidence)
+
+
+def test_main_survives_a_gh_failure_on_ci_run(tmp_path):
+    def gh(args):
+        raise G["GhError"]("gh run list a échoué")
+
+    argv = ["--tag", "v1.0.0", "--sha", "c" * 40, "--root", str(tmp_path), "--only", "V8"]
+    assert G["main"](argv, gh=gh, now=NOW) == 1
 
 
 def test_accepted_breaking_ignores_comments_and_blank_lines(tmp_path):
@@ -280,6 +310,14 @@ def test_v12_needs_files_support_statement_and_green_workflows(tmp_path):
     assert G["gate_v12"](ctx_for(tmp_path, gh=gh)).status == "vert"
     touch(tmp_path, "SECURITY.md", text="Best effort support.")
     assert G["gate_v12"](ctx_for(tmp_path, gh=gh)).status == "rouge"
+    touch(tmp_path, "SECURITY.md", text="There is no support commitment and no backporting.")
+    touch(tmp_path, "SUPPORT.md", text="Support best effort.")
+    assert G["gate_v12"](ctx_for(tmp_path, gh=gh)).status == "rouge"
+    touch(tmp_path, "SUPPORT.md", text="GeoStudio : pas d'engagement de support.")
+    for broken in ("docs.yml", "contributor-cold-start.yml"):
+        runs = {"docs.yml": [run_at(3)], "contributor-cold-start.yml": [run_at(3)]}
+        runs[broken] = [run_at(3, "failure")]
+        assert G["gate_v12"](ctx_for(tmp_path, gh=fake_gh(runs=runs))).status == "rouge"
 
 
 def test_registry_contains_static_gates():

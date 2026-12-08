@@ -227,6 +227,7 @@ V1_FILES = [
     "core/scripts/feature_health/oracle.py",
 ]
 V2_ADR = "docs/adr/0030-stabilite-et-depreciation-du-contrat.md"
+RC_TAG = "v0.6.0"  # 1.0-rc : base de comparaison du contrat gelé (ADR 0030)
 ACCEPTED_BREAKING = "core/api-breaking-accepted.txt"
 V6_FILES = [
     "core/scripts/db_roles.py",
@@ -273,15 +274,32 @@ def gate_v2(ctx: Context) -> Gate:
     ]
     openapi = ctx.root / "core/openapi.json"
     if openapi.exists():
-        version = json.loads(openapi.read_text(encoding="utf-8"))["info"]["version"]
         want = ctx.tag.removeprefix("v")
-        parts.append(
-            Gate(
-                "V2",
-                VERT if version == want else ROUGE,
-                [f"openapi info.version = {version} (attendu {want})"],
+        try:
+            version = json.loads(openapi.read_text(encoding="utf-8"))["info"]["version"]
+        except (ValueError, KeyError, TypeError) as exc:
+            parts.append(Gate("V2", ROUGE, [f"core/openapi.json illisible : {exc!r}"]))
+        else:
+            parts.append(
+                Gate(
+                    "V2",
+                    VERT if version == want else ROUGE,
+                    [f"openapi info.version = {version} (attendu {want})"],
+                )
             )
+    proc = subprocess.run(
+        ["git", "-C", str(ctx.root), "describe", "--tags", "--abbrev=0"],
+        capture_output=True,
+        text=True,
+    )
+    last = proc.stdout.strip()
+    parts.append(
+        Gate(
+            "V2",
+            VERT if last == RC_TAG else ROUGE,
+            [f"dernier tag atteignable : {last or 'aucun'} (attendu {RC_TAG})"],
         )
+    )
     accepted = accepted_breaking(ctx.root)
     parts.append(
         Gate(
@@ -423,7 +441,10 @@ def main(
         ).stdout.strip()
     )
     ctx = Context(root=root, tag=args.tag, sha=sha, now=now or dt.datetime.now(dt.UTC), gh=gh)
-    ctx.ci = ci_run(gh, sha)
+    try:
+        ctx.ci = ci_run(gh, sha)
+    except GhError as exc:
+        print(f"ci.yml illisible, portes dépendantes rouges : {exc}", file=sys.stderr)
     only = {g.strip() for g in args.only.split(",") if g.strip()} or None
     unknown = sorted((only or set()) - set(GATE_IDS))
     if unknown:
