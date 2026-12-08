@@ -11,7 +11,8 @@ import type {
   Theme,
   Variable,
 } from "../types";
-import { toFrontLayer, type ItemClientBase, type RawMapLayer } from "../base";
+import { ApiError } from "../ApiError";
+import { ensureOk, toFrontLayer, type ItemClientBase, type RawMapLayer } from "../base";
 import { ifMatchHeader } from "../ifMatch";
 import { datasetPreviewConfig, mapRuntimeConfig } from "./publicSynth";
 
@@ -132,13 +133,54 @@ export function createAppsMethods(base: ItemClientBase): AppsMethods {
       return saved?.version;
     },
 
-    async copilotTurn(itemId, payload): Promise<CopilotTurnResult> {
-      return request<CopilotTurnResult>(
-        "POST",
-        "/copilot/turn",
-        { itemId, ...payload },
+    async copilotTurn(itemId, payload, onStep, signal): Promise<CopilotTurnResult> {
+      const plain = () =>
+        request<CopilotTurnResult>(
+          "POST",
+          "/copilot/turn",
+          { itemId, ...payload },
+          COPILOT_TURN_TIMEOUT_MS,
+        );
+      if (!onStep) return plain();
+      // GEO-19 : même corps, réponse diffusée (fetch + flux : EventSource ne sait pas faire de POST).
+      const res = await base.authFetch(
+        `${base.coreUrl}/copilot/turn/stream`,
+        {
+          method: "POST",
+          headers: { Accept: "text/event-stream", "Content-Type": "application/json" },
+          body: JSON.stringify({ itemId, ...payload }),
+          signal,
+        },
         COPILOT_TURN_TIMEOUT_MS,
       );
+      // Cœur sans la route de flux : repli sur la route non-flux.
+      if (res.status === 404 || res.status === 405) return plain();
+      await ensureOk(res);
+      if (!res.body) throw new Error("copilot stream without body");
+      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buffer = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += value;
+        const frames = buffer.split("\n\n");
+        buffer = frames.pop() ?? "";
+        for (const frame of frames) {
+          const event = /^event: (.*)$/m.exec(frame)?.[1];
+          const data = /^data: (.*)$/m.exec(frame)?.[1];
+          if (!event || data === undefined) continue; // battement ": keepalive"
+          const parsed = JSON.parse(data) as Record<string, unknown>;
+          if (event === "step") onStep(parsed.tool as string);
+          else if (event === "result") {
+            void reader.cancel();
+            return parsed as unknown as CopilotTurnResult;
+          } else if (event === "error") {
+            const detail = String(parsed.detail ?? "");
+            throw new ApiError(Number(parsed.status), { title: detail, detail });
+          }
+        }
+      }
+      throw new Error("copilot stream ended without result");
     },
 
     async getAppConfigSchema(): Promise<Record<string, unknown>> {

@@ -993,6 +993,9 @@ export interface ItemClient {
       // confirmToken : émis par le cœur avec la proposition, lié aux arguments (AUD-102).
       confirmWrite?: { name: string; arguments: Record<string, unknown>; confirmToken: string };
     },
+    /** GEO-19 : avec `onStep`, tour diffusé en SSE (repli sur la route non-flux si absente). */
+    onStep?: (tool: string) => void,
+    signal?: AbortSignal,
   ): Promise<CopilotTurnResult>;
   createConfigItem(input: {
     kind: CreateKind;

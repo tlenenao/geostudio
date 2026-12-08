@@ -141,6 +141,7 @@ export const automationEn: Record<keyof typeof automation, string> = {
   "copilot.legFilters": "filters",
   "copilot.legJoin": "join",
   "copilot.legSummary": "summary",
+  "copilot.stepRunning": "Running tool: {tool}…",
   "copilot.requestFailed": "The copilot request failed.",
   "copilot.unavailable":
     "The copilot is unavailable: no LLM provider is configured on this instance. An administrator can enable it by setting CORE_LLM_PROVIDER (see .env.example) and restarting the core.",

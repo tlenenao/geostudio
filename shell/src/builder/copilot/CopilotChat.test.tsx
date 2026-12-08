@@ -161,4 +161,31 @@ describe("CopilotChat", () => {
     expect(copilotTurn.mock.calls[1][1].confirmWrite.confirmToken).toBe("tok");
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["items"] }));
   });
+
+  it("GEO-19 : annonce l'outil en cours, puis annule le tour au démontage", async () => {
+    let signal: AbortSignal | undefined;
+    const copilotTurn = vi.fn(
+      (_i: unknown, _p: unknown, onStep: (t: string) => void, sig: AbortSignal) => {
+        signal = sig;
+        onStep("search_catalog");
+        return new Promise(() => {});
+      },
+    );
+    const { unmount } = render(
+      <ItemClientProvider client={{ copilotTurn } as unknown as ItemClient}>
+        <CopilotChat
+          surface="sql_lab"
+          contextPayload={{}}
+          clientTools={[]}
+          opLabels={{}}
+          onClientOps={vi.fn()}
+        />
+      </ItemClientProvider>,
+    );
+    await userEvent.type(screen.getByLabelText("Message au copilote"), "x");
+    await userEvent.click(screen.getByRole("button", { name: "Envoyer" }));
+    expect(await screen.findByText("Outil en cours : search_catalog…")).toBeInTheDocument();
+    unmount();
+    expect(signal?.aborted).toBe(true);
+  });
 });

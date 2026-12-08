@@ -98,6 +98,10 @@ export function CopilotChat({
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // GEO-19 : dernier outil annoncé par le flux ; le tour en cours est annulé au démontage.
+  const [step, setStep] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => abortRef.current?.abort(), []);
   const [lastOpsSummary, setLastOpsSummary] = useState<string[]>([]);
   // j11-012 : écriture proposée par le copilote, en attente d'un clic humain.
   const [pendingWrite, setPendingWrite] = useState<PendingWrite | null>(null);
@@ -148,16 +152,26 @@ export function CopilotChat({
     const priorHistory = history;
     const nextHistory: CopilotMessage[] = [...priorHistory, { role: "user", content: message }];
     setHistory(nextHistory);
+    const ac = new AbortController();
+    abortRef.current = ac;
     try {
       const mcpToken = await getMcpToken();
-      const result = await client.copilotTurn(itemId, {
-        message,
-        history: boundHistory(priorHistory),
-        mcpToken,
-        currentConfig: contextPayloadRef.current,
-        clientTools,
-        surface,
-      });
+      const result = await client.copilotTurn(
+        itemId,
+        {
+          message,
+          history: boundHistory(priorHistory),
+          mcpToken,
+          currentConfig: contextPayloadRef.current,
+          clientTools,
+          surface,
+        },
+        (tool) => {
+          if (!ac.signal.aborted) setStep(tool);
+        },
+        ac.signal,
+      );
+      if (ac.signal.aborted) return;
       setHistory([...nextHistory, { role: "assistant", content: result.reply }]);
       const writeOp = result.clientOps.find((o) => o.op === "confirmWrite");
       if (writeOp) setPendingWrite(writeOp.args as PendingWrite);
@@ -181,6 +195,7 @@ export function CopilotChat({
       }
       onExchange?.({ message, opsCount: result.clientOps.length, status: "ok" });
     } catch (e) {
+      if (ac.signal.aborted) return;
       setError(
         e instanceof ApiError && e.status === 422 && /trop volumineuse/.test(e.detail ?? "")
           ? t("copilot.contextTooLarge")
@@ -188,6 +203,7 @@ export function CopilotChat({
       );
       onExchange?.({ message, opsCount: 0, status: "error" });
     } finally {
+      setStep(null);
       setSending(false);
     }
   }
@@ -214,6 +230,9 @@ export function CopilotChat({
       <Button size="sm" disabled={disabled || sending || !input.trim()} onClick={() => void send()}>
         {t("copilot.send")}
       </Button>
+      <p aria-live="polite" className="text-xs text-ink-2">
+        {sending && step ? t("copilot.stepRunning", { tool: step }) : null}
+      </p>
       {disabled && <p className="text-xs text-ink-2">{t("copilot.readOnly")}</p>}
       {pendingWrite && (
         <div role="alert" className="flex flex-col gap-1 rounded-md border border-rule p-2 text-xs">
