@@ -26,9 +26,9 @@ from app.features import repository as features_repository
 from app.features.rls import rls_scope
 from app.mcp.tools.identity import (
     McpToolError,
-    consume_rest_budget,
     require_access,
     resolve_actor,
+    rest_budget,
     user_geo_limits,
 )
 from app.ows import render
@@ -63,6 +63,8 @@ def view_bbox_3857(
 
 
 def register(server: FastMCP, session_factory) -> None:
+    consume_budget = rest_budget()
+
     @server.tool(structured_output=False)
     async def render_map(ctx: Context, itemId: str, width: int = 800, height: int = 600) -> list:
         """Render a saved map item to a PNG (its visible collection layers with their
@@ -71,20 +73,20 @@ def register(server: FastMCP, session_factory) -> None:
         [ids]} — reasons: unavailable (layer you cannot read), unsupported (non-collection
         layer), limit (more than 8 layers). Read-only."""
         width, height = max(MIN_DIM, min(width, MAX_DIM)), max(MIN_DIM, min(height, MAX_DIM))
-        consume_rest_budget("ogc-read")
-        if not _RENDER_SLOTS.acquire(timeout=_RENDER_WAIT_S):
-            raise McpToolError(503, "server busy")
-        try:
-            with request_scoped_session(session_factory) as session:
-                return _render(session, itemId, width, height)
-        except _OwsError as exc:
-            raise McpToolError(exc.status, exc.message) from None
-        finally:
-            _RENDER_SLOTS.release()
+        with request_scoped_session(session_factory) as session:
+            user = resolve_actor(session, get_access_token())
+            consume_budget("ogc-read", user)
+            if not _RENDER_SLOTS.acquire(timeout=_RENDER_WAIT_S):
+                raise McpToolError(503, "server busy")
+            try:
+                return _render(session, user, itemId, width, height)
+            except _OwsError as exc:
+                raise McpToolError(exc.status, exc.message) from None
+            finally:
+                _RENDER_SLOTS.release()
 
 
-def _render(session, item_id: str, width: int, height: int) -> list:
-    user = resolve_actor(session, get_access_token())
+def _render(session, user, item_id: str, width: int, height: int) -> list:
     require_access(session, user=user, item_id=item_id, action="read")
     cfg = configs_repo.get_config_by_item(session, item_id)
     if cfg is None or cfg.kind != "map" or cfg.config.map is None:

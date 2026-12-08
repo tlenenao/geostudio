@@ -21,7 +21,7 @@
 | `explain_dataset` | lecture | Describe a dataset's queryable fields before calling run_analytics_query — author metadata (columns/timeField/ reactsToExtent) plus introspected field name+type, so an agent… |
 | `explain_pipeline` | lecture | Describe a Pipeline's graph (nodes/ops/edges) without running it — mirrors explain_dataset's shape. Only registered when CORE_ETL_ENABLED is on. SP-15a. |
 | `explain_report_schedule` | lecture | Describe a ReportSchedule (target bookmark, cron, channels, last run) without triggering it — mirrors explain_alert_rule's shape. Registered unconditionally (no capability… |
-| `export_collection` | écriture | Start an asynchronous export of a whole collection (csv, xlsx, geojson, gpkg, parquet, fgb) — same job as the REST export, same masking of sensitive fields and same size… |
+| `export_collection` | écriture | Start an asynchronous export of a collection (csv, xlsx, geojson, gpkg, parquet, fgb), optionally restricted to bbox [minx, miny, maxx, maxy] (WGS84) — same job as the REST… |
 | `generate_attribute_rule` | lecture | Generate a CEL attribute rule draft ({id, kind, field, expression, message, mode}) for a collection from a natural-language question. The collection's columns are the CEL… |
 | `generate_cel_expression` | lecture | Generate a CEL expression draft from a natural-language question, for the given context (visibleWhen, computedColumn, actionCondition, binding). Only the references listed in… |
 | `generate_sql_query` | lecture | Generate a read-only SQL SELECT draft (DuckDB dialect) from a natural-language question, scoped to one collection. Never executes the query — the caller must insert it as a… |

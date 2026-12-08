@@ -2,8 +2,9 @@
 """GEO-15 : outils « données » d'un agent — jumeaux de POST /collections/empty,
 GET /collections/{id}/export/items (mode job) et GET /stac/search ; mêmes fonctions de
 service, mêmes privilèges, même RLS et même masquage. P6 : création et export partagent
-le budget du limiteur REST correspondant (groupes `collections_empty` et `jobs`), le
-middleware HTTP ne voyant que /mcp."""
+le budget du limiteur REST correspondant (groupes `collections_empty` et `jobs`, même clé,
+compteur Postgres partagé si configuré : `rest_budget`), le middleware HTTP ne voyant
+que /mcp."""
 
 import functools
 from types import SimpleNamespace
@@ -13,7 +14,8 @@ from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.fastmcp import Context, FastMCP
 
 from app.analytics.export import export_job_max
-from app.auth.dependency import is_read_only_mode
+from app.auth.dependency import is_raster_enabled, is_read_only_mode
+from app.bbox import parse_bbox_floats
 from app.collections.ddl import apply_collection_ddl
 from app.collections.introspection import hide_sensitive_columns
 from app.collections.introspection_pg import introspect_table
@@ -32,10 +34,11 @@ from app.mcp.tools.identity import (
     McpToolError,
     http_exception_to_value_error,
     resolve_actor,
+    rest_budget,
     user_geo_limits,
 )
 from app.mcp.tools.write_tools import write_tool
-from app.ratelimit.limiter import RateLimiter
+from app.raster.stac import RasterStacCatalog
 from app.roles.guards import require_privilege
 from app.roles.privileges import Privilege
 from app.settings import get_settings
@@ -45,12 +48,7 @@ _READ_ONLY = "Mode démo : lecture seule, écritures désactivées."
 
 
 def register(server: FastMCP, session_factory) -> None:
-    limiter = RateLimiter()
-
-    def _budget(group: str) -> None:
-        token = get_access_token()
-        if not limiter.allow(token.subject or "anon" if token else "anon", group):
-            raise McpToolError(429, "Trop de requêtes, réessayez dans une minute.")
+    consume_budget = rest_budget()
 
     @server.tool()
     @write_tool
@@ -64,12 +62,12 @@ def register(server: FastMCP, session_factory) -> None:
         geometry. Requires the data.manage privilege."""
         if is_read_only_mode():
             raise ValueError(_READ_ONLY)
-        _budget("collections_empty")
         body = EmptyCollectionCreate.model_validate(
             {"title": title, "columns": columns or [], "geometryType": geometryType}
         )
         with request_scoped_session(session_factory) as session:
             user = resolve_actor(session, get_access_token())
+            consume_budget("collections_empty", user)
             try:
                 require_privilege(session, user, Privilege.DATA_MANAGE.value)
                 col = create_empty_collection(
@@ -89,18 +87,27 @@ def register(server: FastMCP, session_factory) -> None:
 
     @server.tool()
     @write_tool
-    async def export_collection(ctx: Context, collectionId: str, format: str = "geojson") -> dict:
-        """Start an asynchronous export of a whole collection (csv, xlsx, geojson, gpkg,
-        parquet, fgb) — same job as the REST export, same masking of sensitive fields and
-        same size ceiling. Returns {"jobId", "statusPath"}; the file is downloaded by a
-        human or an HTTP client from statusPath."""
+    async def export_collection(
+        ctx: Context, collectionId: str, format: str = "geojson", bbox: list[float] | None = None
+    ) -> dict:
+        """Start an asynchronous export of a collection (csv, xlsx, geojson, gpkg, parquet,
+        fgb), optionally restricted to bbox [minx, miny, maxx, maxy] (WGS84) — same job as
+        the REST export, same masking of sensitive fields and same size ceiling. Returns
+        {"jobId", "statusPath"}; the file is downloaded by a human or an HTTP client from
+        statusPath."""
         if is_read_only_mode():
             raise ValueError(_READ_ONLY)
         if format not in EXPORT_FORMATS_ITEMS:
             raise ValueError(f"unsupported format '{format}'")
-        _budget("jobs")
+        try:  # même validation que le paramètre bbox de la route REST
+            parsed_bbox = (
+                parse_bbox_floats(",".join(str(v) for v in bbox)) if bbox is not None else None
+            )
+        except ValueError:
+            raise McpToolError(400, "bbox must be [minx, miny, maxx, maxy] in WGS84") from None
         with request_scoped_session(session_factory) as session:
             user = resolve_actor(session, get_access_token())
+            consume_budget("jobs", user)
             try:
                 col = get_collection_for_read(session, user, collectionId)
                 masked = not may_read_sensitive(session, user, col)
@@ -112,7 +119,13 @@ def register(server: FastMCP, session_factory) -> None:
                     session, col.tenant_id, masked=masked, geo_limits=user_geo_limits(session, user)
                 ):
                     page = features_repository.select_features(
-                        session, info, limit=1, offset=0, count_mode="capped", count_cap=job_max
+                        session,
+                        info,
+                        limit=1,
+                        offset=0,
+                        bbox=parsed_bbox,
+                        count_mode="capped",
+                        count_cap=job_max,
                     )
                 if page.number_matched_lower_bound or (page.number_matched or 0) > job_max:
                     raise ApiError(
@@ -129,7 +142,7 @@ def register(server: FastMCP, session_factory) -> None:
                 user_id=user.id,
                 fmt=format,
                 masked=masked,
-                query={},
+                query={"bbox": list(parsed_bbox)} if parsed_bbox else {},
             )
             return {"jobId": job_id, "statusPath": f"/v1/collections/{col.id}/export/jobs/{job_id}"}
 
@@ -149,6 +162,7 @@ def register(server: FastMCP, session_factory) -> None:
             raise ValueError("bbox must be [minx, miny, maxx, maxy]")
         with request_scoped_session(session_factory) as session:
             user = resolve_actor(session, get_access_token())
+            geo_limits = user_geo_limits(session, user)
             try:
                 return _run_search(
                     request,
@@ -163,8 +177,10 @@ def register(server: FastMCP, session_factory) -> None:
                     token=None,
                     introspect=introspect_table,
                     repo=features_repository,
-                    rls=functools.partial(rls_scope, geo_limits=user_geo_limits(session, user)),
+                    rls=functools.partial(rls_scope, geo_limits=geo_limits),
                     masked=get_masked_for_user(user=user, session=session),
+                    raster=RasterStacCatalog() if is_raster_enabled() else None,
+                    limits=geo_limits,
                 )
             except HTTPException as exc:
                 raise http_exception_to_value_error(exc) from exc

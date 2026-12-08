@@ -116,21 +116,21 @@ def test_render_map_refuses_an_unreadable_item(app_client):  # noqa: F811
     assert "not found" in result["content"][0]["text"]
 
 
-@pytest.mark.postgis
-def test_render_map_consumes_the_ogc_read_budget(app_client, monkeypatch):  # noqa: F811
-    from app.mcp.tools import identity
+@pytest.fixture()
+def one_ogc_read_per_minute(monkeypatch):
     from app.ratelimit import limiter
 
-    monkeypatch.setitem(limiter._BUDGETS, "ogc-read", 1)  # copié à la création du limiteur
-    identity._limiter.cache_clear()
-    try:
-        with app_client:
-            cid = _register_incidents_collection(app_client)
-            item_id = _make_map(app_client, [_layer("l1", cid)])
-            first = call_tool_raw(app_client, "render_map", {"itemId": item_id, "width": 64})
-            second = call_tool_raw(app_client, "render_map", {"itemId": item_id, "width": 64})
-    finally:
-        identity._limiter.cache_clear()
+    # Doit précéder `app_client` : le limiteur copie _BUDGETS à sa création (register).
+    monkeypatch.setitem(limiter._BUDGETS, "ogc-read", 1)
+
+
+@pytest.mark.postgis
+def test_render_map_consumes_the_ogc_read_budget(one_ogc_read_per_minute, app_client):  # noqa: F811
+    with app_client:
+        cid = _register_incidents_collection(app_client)
+        item_id = _make_map(app_client, [_layer("l1", cid)])
+        first = call_tool_raw(app_client, "render_map", {"itemId": item_id, "width": 64})
+        second = call_tool_raw(app_client, "render_map", {"itemId": item_id, "width": 64})
     assert not first.get("isError"), first
     assert second.get("isError") and "[429]" in second["content"][0]["text"]
 
