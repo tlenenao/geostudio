@@ -1,0 +1,300 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Portes go/no-go de la 1.0 (feuille de route 2026-12-06 § 2, V1-V12), sur preuves réelles.
+
+Sources : historique des workflows GitHub (gh run list / gh run view, lecture seule), alertes
+de sécurité (gh api, lecture seule), fichiers du dépôt, preuves humaines déposées sous
+docs/revue/portes-1.0/.
+Statuts : vert ; attente (preuve à durée pas encore atteinte, ex. 4 semaines de drill) ;
+proprietaire (action humaine manquante) ; rouge.
+Sortie 0 si et seulement si toutes les portes demandées sont vertes.
+
+Usage : check_gates.py --tag v1.0.0 [--sha SHA] [--only V5,V10] [--out R.md] [--json R.json]
+Bibliothèque standard seule (exécuté par le python3 du runner, comme scripts/check_versions.py).
+"""
+
+import argparse
+import datetime as dt
+import json
+import subprocess
+import sys
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[2]
+VERT, ATTENTE, PROPRIETAIRE, ROUGE = "vert", "attente", "proprietaire", "rouge"
+_SEVERITY = {VERT: 0, ATTENTE: 1, PROPRIETAIRE: 2, ROUGE: 3}
+GATE_IDS = tuple(f"V{i}" for i in range(1, 13))
+RUN_FIELDS = "conclusion,createdAt,databaseId,event,headBranch,headSha,status"
+Gh = Callable[[list[str]], Any]
+
+
+@dataclass
+class Gate:
+    id: str
+    status: str
+    evidence: list[str] = field(default_factory=list)
+
+
+@dataclass
+class CiRun:
+    id: int
+    conclusion: str
+    jobs: dict[str, str]
+
+
+@dataclass
+class Context:
+    root: Path
+    tag: str
+    sha: str
+    now: dt.datetime
+    gh: Gh
+    ci: CiRun | None = None
+
+
+def gh_cli(args: list[str]) -> Any:
+    proc = subprocess.run(["gh", *args], capture_output=True, text=True, check=True)
+    return json.loads(proc.stdout) if proc.stdout.strip() else None
+
+
+def combine(gate_id: str, parts: list[Gate]) -> Gate:
+    status = max((p.status for p in parts), key=_SEVERITY.__getitem__, default=VERT)
+    return Gate(gate_id, status, [e for p in parts for e in p.evidence])
+
+
+def _at(run: dict) -> dt.datetime:
+    return dt.datetime.fromisoformat(run["createdAt"].replace("Z", "+00:00"))
+
+
+def _days(delta: dt.timedelta) -> float:
+    return delta.total_seconds() / 86400
+
+
+def workflow_runs(
+    gh: Gh, workflow: str, *, branch: str | None = "main", event: str | None = None, limit: int = 60
+) -> list[dict]:
+    args = ["run", "list", "--workflow", workflow, "--limit", str(limit), "--json", RUN_FIELDS]
+    if branch:
+        args += ["--branch", branch]
+    if event:
+        args += ["--event", event]
+    done = [r for r in gh(args) or [] if r.get("status") == "completed"]
+    return sorted(done, key=_at, reverse=True)
+
+
+def success_streak(runs: list[dict], *, max_gap_days: float) -> list[dict]:
+    """Succès consécutifs depuis le plus récent ; échec ou trou > max_gap_days la rompt."""
+    streak: list[dict] = []
+    for run in runs:
+        if run["conclusion"] != "success":
+            break
+        if streak and _days(_at(streak[-1]) - _at(run)) > max_gap_days:
+            break
+        streak.append(run)
+    return streak
+
+
+def streak_gate(
+    gate_id: str,
+    label: str,
+    runs: list[dict],
+    *,
+    min_runs: int,
+    min_span_days: float,
+    max_gap_days: float,
+    now: dt.datetime,
+) -> Gate:
+    if not runs:
+        return Gate(gate_id, ROUGE, [f"{label} : aucune exécution terminée"])
+    newest = runs[0]
+    if _days(now - _at(newest)) > max_gap_days:
+        return Gate(
+            gate_id,
+            ROUGE,
+            [f"{label} : dernière exécution le {newest['createdAt']}, trop ancienne"],
+        )
+    streak = success_streak(runs, max_gap_days=max_gap_days)
+    if not streak:
+        return Gate(
+            gate_id,
+            ROUGE,
+            [f"{label} : dernière exécution {newest['conclusion']} (run {newest['databaseId']})"],
+        )
+    span = _days(_at(streak[0]) - _at(streak[-1]))
+    ids = ", ".join(str(r["databaseId"]) for r in streak[:10])
+    evidence = [
+        f"{label} : {len(streak)} succès consécutifs du {streak[-1]['createdAt'][:10]} "
+        f"au {streak[0]['createdAt'][:10]} (runs {ids})"
+    ]
+    if len(streak) >= min_runs and span >= min_span_days:
+        return Gate(gate_id, VERT, evidence)
+    return Gate(
+        gate_id,
+        ATTENTE,
+        evidence + [f"requis : {min_runs} succès sur au moins {min_span_days:g} jours"],
+    )
+
+
+def latest_gate(
+    gate_id: str, label: str, runs: list[dict], *, max_age_days: float | None, now: dt.datetime
+) -> Gate:
+    if not runs:
+        return Gate(gate_id, ROUGE, [f"{label} : aucune exécution terminée"])
+    run = runs[0]
+    evidence = [
+        f"{label} : {run['conclusion']} le {run['createdAt'][:10]} (run {run['databaseId']})"
+    ]
+    if run["conclusion"] != "success":
+        return Gate(gate_id, ROUGE, evidence)
+    if max_age_days is not None and _days(now - _at(run)) > max_age_days:
+        return Gate(gate_id, ROUGE, evidence + [f"plus ancienne que {max_age_days:g} jours"])
+    return Gate(gate_id, VERT, evidence)
+
+
+def ci_run(gh: Gh, sha: str) -> CiRun | None:
+    runs = (
+        gh(
+            [
+                "run",
+                "list",
+                "--workflow",
+                "ci.yml",
+                "--commit",
+                sha,
+                "--event",
+                "push",
+                "--limit",
+                "5",
+                "--json",
+                "databaseId,conclusion,status,createdAt",
+            ]
+        )
+        or []
+    )
+    done = sorted((r for r in runs if r.get("status") == "completed"), key=_at, reverse=True)
+    if not done:
+        return None
+    run = done[0]
+    view = gh(["run", "view", str(run["databaseId"]), "--json", "jobs"]) or {"jobs": []}
+    return CiRun(
+        run["databaseId"], run["conclusion"], {j["name"]: j["conclusion"] for j in view["jobs"]}
+    )
+
+
+def ci_gate(gate_id: str, ci: CiRun | None, job_prefixes: list[str]) -> Gate:
+    if ci is None:
+        return Gate(gate_id, ROUGE, ["ci.yml : aucune exécution « push » terminée sur ce commit"])
+    evidence = [f"ci.yml run {ci.id} : {ci.conclusion}"]
+    if ci.conclusion != "success":
+        return Gate(gate_id, ROUGE, evidence)
+    for prefix in job_prefixes:
+        found = {n: c for n, c in ci.jobs.items() if n == prefix or n.startswith(prefix + " ")}
+        if not found:
+            return Gate(gate_id, ROUGE, evidence + [f"job {prefix} absent du run"])
+        bad = sorted(n for n, c in found.items() if c != "success")
+        if bad:
+            return Gate(gate_id, ROUGE, evidence + [f"job(s) non vert(s) : {', '.join(bad)}"])
+        evidence.append(f"job {prefix} : success ({len(found)})")
+    return Gate(gate_id, VERT, evidence)
+
+
+def files_gate(gate_id: str, root: Path, paths: list[str]) -> Gate:
+    missing = [p for p in paths if not (root / p).exists()]
+    if missing:
+        return Gate(gate_id, ROUGE, [f"preuve absente : {p}" for p in missing])
+    return Gate(gate_id, VERT, [f"{len(paths)} fichier(s) de preuve présent(s)"])
+
+
+# Rempli par les tâches 2, 3, 5 et 7 du plan v1.0 « Sortie ».
+GATES: dict[str, Callable[[Context], Gate]] = {}
+
+
+def run_gates(
+    ctx: Context, gates: dict[str, Callable[[Context], Gate]], only: set[str] | None = None
+) -> list[Gate]:
+    results = []
+    for gate_id in GATE_IDS:
+        if only and gate_id not in only:
+            continue
+        check = gates.get(gate_id)
+        results.append(check(ctx) if check else Gate(gate_id, ROUGE, ["porte non outillée"]))
+    return results
+
+
+def render(gates: list[Gate], ctx: Context) -> str:
+    lines = [
+        f"# Portes go/no-go {ctx.tag} @ `{ctx.sha[:10]}` ({ctx.now:%Y-%m-%d %H:%M} UTC)",
+        "",
+        "Généré par `scripts/release/check_gates.py` (feuille de route 2026-12-06 § 2).",
+        "",
+        "| Porte | Statut | Preuves |",
+        "|---|---|---|",
+    ]
+    for gate in gates:
+        evidence = "<br>".join(e.replace("|", "\\|") for e in gate.evidence)
+        lines.append(f"| {gate.id} | {gate.status} | {evidence} |")
+    not_green = [g.id for g in gates if g.status != VERT]
+    lines += [
+        "",
+        f"**Verdict : {'GO' if not not_green else 'NO-GO'}**"
+        + (
+            f" ({len(not_green)} porte(s) non verte(s) : {', '.join(not_green)})"
+            if not_green
+            else ""
+        ),
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def main(
+    argv: list[str] | None = None,
+    *,
+    gh: Gh = gh_cli,
+    now: dt.datetime | None = None,
+    gates: dict[str, Callable[[Context], Gate]] | None = None,
+) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--tag", required=True)
+    parser.add_argument("--sha")
+    parser.add_argument("--root", default=str(ROOT))
+    parser.add_argument("--only", default="")
+    parser.add_argument("--out")
+    parser.add_argument("--json", dest="json_out")
+    args = parser.parse_args(argv)
+    root = Path(args.root)
+    sha = (
+        args.sha
+        or subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+    )
+    ctx = Context(root=root, tag=args.tag, sha=sha, now=now or dt.datetime.now(dt.UTC), gh=gh)
+    ctx.ci = ci_run(gh, sha)
+    only = {g.strip() for g in args.only.split(",") if g.strip()} or None
+    results = run_gates(ctx, GATES if gates is None else gates, only)
+    report = render(results, ctx)
+    sys.stdout.write(report)
+    if args.out:
+        Path(args.out).write_text(report, encoding="utf-8")
+    if args.json_out:
+        payload = {
+            "tag": ctx.tag,
+            "sha": ctx.sha,
+            "generated_at": ctx.now.isoformat(),
+            "gates": [asdict(g) for g in results],
+        }
+        Path(args.json_out).write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+    return 0 if all(g.status == VERT for g in results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
