@@ -1,6 +1,6 @@
 # Provisioning automatisé Proxmox (SP-Deploy-e)
 
-> Spec : `docs/superpowers/specs/2026-07-25-sp-deploy-e-provisioning-proxmox-design.md`.
+> Spec : `docs/archive/v0/superpowers/specs/2026-07-25-sp-deploy-e-provisioning-proxmox-design.md`.
 > Automatise la création de la VM qui fait tourner GeoStudio en dogfood réel
 > (SP-Deploy-a/b/c) sur un hyperviseur Proxmox VE déjà installé. Trois étapes
 > séquentielles : template cloud-init (une fois, manuel) → OpenTofu (VM) →

@@ -981,7 +981,7 @@ route (§10) et le brainstorm (§9).
   (benchmark 11 produits, architecture analytique cible, A28–A30).
 - `docs/vision/2026-07-04-comparatif-projet-actuel-vs-vision.md` (choix de
   l'option C, décisions produit §9).
-- `docs/superpowers/specs/2026-07-13-sp9-gestion-collections-design.md`
+- `docs/archive/v0/superpowers/specs/2026-07-13-sp9-gestion-collections-design.md`
   (chantier en cours au moment de la rédaction).
 - Code : `shell/src/builder/` (widgets, `AppRenderer`, `ActionBus`, `expr.ts`,
   SDK Web Components), `shell/src/api/` (`ItemClient`), `core/app/*`

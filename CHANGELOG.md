@@ -900,7 +900,7 @@ sections below.
   suites, the index-plan and memory probes and the restore-with-OIDC
   reconnection on a real stack (runbook
   `docs/runbooks/2026-10-04-rejeu-stack-reelle.md`, report
-  `docs/revue/2026-10-04-rapport-rejeu-stack-reelle.md`).
+  `docs/archive/v0/revue/2026-10-04-rapport-rejeu-stack-reelle.md`).
 - `actionlint` pre-commit hook (workflows fixed accordingly).
 - **Dense vector tiles aggregated at low zoom** (REV-283a): at zoom <=
   `CORE_TILE_AGG_MAX_ZOOM` (default 7, `0` disables, invalid value falls back to
@@ -997,7 +997,7 @@ sections below.
   Pipeline authors relying on one of the 7 raster QGIS algorithms have no
   migration path in this release — raster support does not exist anywhere in
   the pipeline engine (architectural gap, not a technical one; see
-  `docs/superpowers/specs/2026-09-20-vague2-transformers-duckdb-design.md`
+  `docs/archive/v0/superpowers/specs/2026-09-20-vague2-transformers-duckdb-design.md`
   §8.6 and §7.5).
 
 ### Changed

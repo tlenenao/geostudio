@@ -7,8 +7,8 @@ ensuite. Chaque classe ci-dessous est publiée en JSON Schema par
 registre par op (kind/moteur/licence/compilateur/catalogue) vit dans ce
 module contracts.py, pas ici : ce fichier ne fait plus que fournir les
 classes de forme des params, importées par contracts.py pour construire
-`OPERATIONS` (chantier OperationContract, docs/superpowers/specs/
-2026-09-16-operation-contract-design.md).
+`OPERATIONS` (chantier OperationContract,
+docs/archive/v0/superpowers/specs/2026-09-16-operation-contract-design.md).
 
 filter.expr/derive.expr/aggregate.metrics[*]/h3Aggregate.metrics[*] sont des
 chaînes SQL DuckDB bornées, PAS du CEL (correction du design SP-15a §5.1 —

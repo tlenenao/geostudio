@@ -4,7 +4,7 @@ name: "GeoStudio — périmètre CodeQL"
 # Le workflow déclare analyser « le cœur (Python) et le shell (JS/TS) »
 # (.github/workflows/codeql.yml). `docs/` n'en fait pas partie : c'est de la
 # documentation, plus un artefact HTML GÉNÉRÉ de 550 Ko
-# (docs/revue/2026-09-04-matrice-fonctionnalites.html, bilan de qualité local)
+# (docs/archive/v0/revue/2026-09-04-matrice-fonctionnalites.html, bilan de qualité local)
 # qui embarque son propre JavaScript de tri/filtrage.
 #
 # Cet artefact déclenchait 2 alertes js/xss-through-dom sur ses trois

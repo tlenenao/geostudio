@@ -42,7 +42,8 @@ class OperationContract:
     engine_license: str | None = None
     is_copyleft: bool = False
     execution_model: Literal["in_process", "sidecar"] = "in_process"
-    # Vague 2 (design docs/superpowers/specs/2026-09-20-vague2-transformers-duckdb-design.md
+    # Vague 2 (design
+    # docs/archive/v0/superpowers/specs/2026-09-20-vague2-transformers-duckdb-design.md
     # §3.1) : quand True, compile_transform_sql résout input_columns/join_columns via un
     # DESCRIBE (app.pipelines.runtime) avant d'appeler `compile` — extension chirurgicale,
     # jamais de connexion DuckDB dans ce module lui-même.
@@ -56,7 +57,8 @@ class OperationContract:
     # inchangées (hors géométrie), colonnes ajoutées permises : l'ordre déclaré amont reste
     # valable et le runtime le transmet. Défaut conservateur : False (l'ordre est remis à zéro).
     preserves_order: bool = False
-    # Design docs/superpowers/specs/2026-09-20-vague2-transformers-duckdb-design.md §7.2 :
+    # Design
+    # docs/archive/v0/superpowers/specs/2026-09-20-vague2-transformers-duckdb-design.md §7.2 :
     # mutuellement exclusif avec `compile` — un op "transform" a l'un ou l'autre, jamais les
     # deux, jamais aucun des deux. Signature : (conn, *, input_view, view_name, params) -> None,
     # matérialise `view_name` lui-même (contrairement à `compile`, qui retourne une simple
@@ -77,8 +79,8 @@ class OperationContract:
     # garder à l'esprit pour tout futur mainteneur de ce champ.
     compile: Callable[..., str] | None = None
     output_srid: Callable[..., int] | None = None
-    # Design docs/superpowers/specs/2026-09-16-ipc-echange-duckdb-arrow-
-    # design.md §2 : canal d'échange DuckDB↔futur moteur natif. None pour
+    # Design docs/archive/v0/superpowers/specs/2026-09-16-ipc-echange-duckdb-arrow-design.md §2 :
+    # canal d'échange DuckDB↔futur moteur natif. None pour
     # les 19 op existantes (aucune ne l'utilise) — le champ existe pour
     # qu'un futur chantier "premier moteur natif" l'utilise sans redevoir
     # étendre ce dataclass. Jamais lu par runtime.py dans ce chantier (rien
@@ -86,7 +88,7 @@ class OperationContract:
     # ops_catalog() (même traitement que engine/engine_license/
     # execution_model, déjà invisibles côté shell).
     exchange: Literal["arrow_stream", "geoparquet_file"] | None = None
-    # Design docs/superpowers/specs/2026-09-17-desktop-etl-standalone-design.md
+    # Design docs/archive/v0/superpowers/specs/2026-09-17-desktop-etl-standalone-design.md
     # §3 : capacité instance-wide optionnelle (même patron que
     # is_etl_enabled) qui gate la VISIBILITÉ de l'op dans ops_catalog() —
     # PAS le garde-fou de sécurité réel, qui vit au point d'exécution

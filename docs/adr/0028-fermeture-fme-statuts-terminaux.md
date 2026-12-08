@@ -1,7 +1,7 @@
 # 0028 — Fermeture de la matrice FME : statuts terminaux, secrets OAuth2/MongoDB, writers externes non rejoués
 
 Statut: acceptée
-Source : plan `docs/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md` (décisions D1-D5 de Tanguy, 2026-10-15) ; ADR 0012 (connecteurs), ADR 0027 (webhooks).
+Source : plan `docs/archive/v0/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md` (décisions D1-D5 de Tanguy, 2026-10-15) ; ADR 0012 (connecteurs), ADR 0027 (webhooks).
 
 ## Décision
 

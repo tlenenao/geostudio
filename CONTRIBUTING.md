@@ -94,8 +94,8 @@ to submit it under Apache-2.0. The `dco` CI check enforces it. See [GOVERNANCE.m
 2. Keep commits small and focused, one subject each.
 3. Make sure the test commands above are green.
 4. Open the PR against `dev` with a description of what changed and why.
-5. Link the relevant spec/plan under `docs/superpowers/` if the change follows
-   one.
+5. Link the relevant spec/plan under `docs/superpowers/` (current) or
+   `docs/archive/v0/superpowers/` (before 1.0) if the change follows one.
 
 ## Where to find context
 
@@ -106,14 +106,26 @@ to submit it under Apache-2.0. The `dco` CI check enforces it. See [GOVERNANCE.m
   documentation.
 - [`docs/adr/`](docs/adr/) — architecture decisions.
 
-`docs/superpowers/` holds the internal history of agent sessions (specs, plans,
+- [`docs/archive/v0/`](docs/archive/v0/README.md) — dated specs and plans before 1.0
+  (historical, not authoritative).
+
+`docs/superpowers/` holds the internal history of agent sessions (1.0 plans,
 execution logs); you do not need it to contribute.
+
+## Release freeze
+
+Before a major release, `.github/release-freeze.json` declares a freeze (`rc`, `since`, `min_days`). While
+it exists, the `release-freeze` CI job only accepts commit types `fix`, `perf`, `test`, `docs`, `ci`,
+`build`, `revert`, `chore(deps…)` and `chore(release)`, refuses any new Alembic migration and any line in
+`core/api-breaking-accepted.txt` (0 breaking change against the release candidate). A commit can be exempted
+only by the maintainer, with a `Gel-Exception: <reason>` trailer in its body. The release workflow refuses a
+major tag before `min_days` days of freeze (`scripts/release/check_freeze.py --require-elapsed`).
 
 ## Release process
 
 Releases are manual and tag-driven — there is no automated versioning tool
 (`release-please`, `changesets`, etc.) in this repo today, by explicit
-choice (single human committer, cf. `docs/superpowers/specs/2026-07-15-sp9-
+choice (single human committer, cf. `docs/archive/v0/superpowers/specs/2026-07-15-sp9-
 ci-publique-release-design.md`).
 
 To cut a release:

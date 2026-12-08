@@ -1,6 +1,6 @@
 # Fonctionnalités absentes — GeoStudio
 
-**Date de la revue :** 2026-09-04. **Commit de base :** `87eb55ad`, sur la branche `dev`. Complète `docs/revue/2026-09-04-matrice-fonctionnalites.md` (les 304 fonctionnalités existantes, notées) par ce qui **n'existe pas** et devrait, selon la même revue.
+**Date de la revue :** 2026-09-04. **Commit de base :** `87eb55ad`, sur la branche `dev`. Complète `docs/archive/v0/revue/2026-09-04-matrice-fonctionnalites.md` (les 304 fonctionnalités existantes, notées) par ce qui **n'existe pas** et devrait, selon la même revue.
 
 ## Méthode
 

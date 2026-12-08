@@ -120,7 +120,7 @@ class ShareLink(Base):
 class CollectionGeoLimit(Base):
     """Limite géographique de lecture/écriture (GAP-27, REV-121) : géométrie
     GeoJSON (Polygon/MultiPolygon, 4326) attachée à (collection × rôle|groupe).
-    Cf. docs/superpowers/specs/2026-10-10-sp-geo-limits-design.md."""
+    Cf. docs/archive/v0/superpowers/specs/2026-10-10-sp-geo-limits-design.md."""
 
     __tablename__ = "collection_geo_limits"
     __table_args__ = (

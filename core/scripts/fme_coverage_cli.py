@@ -9,8 +9,9 @@ La commande nue échoue en ModuleNotFoundError sans PYTHONPATH=. — même
 gotcha que feature_health_cli.py/export_openapi.py, à ne pas répéter une 3e
 fois sans avertissement inline.
 
---check vérifie mécaniquement les 3 règles du design (cf. docs/superpowers/
-specs/2026-09-15-matrice-couverture-fme-design.md) contre le code réel du
+--check vérifie mécaniquement les 3 règles du design (cf.
+docs/archive/v0/superpowers/specs/2026-09-15-matrice-couverture-fme-design.md) contre le code réel
+du
 dépôt (`app.pipelines.ops.contracts.ops_catalog`, `scripts/qgis_algorithms.json`) — jamais
 contre une copie déclarée dans le
 JSONL lui-même. --write régénère docs/revue/matrice-couverture-fme.md depuis

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """app.notifications — notifications + notification_preferences (chantier
-4.19, docs/superpowers/specs/2026-09-04-sp39-notifications-in-app-design.md)
+4.19, docs/archive/v0/superpowers/specs/2026-09-04-sp39-notifications-in-app-design.md)
 
 Deux tables neuves, aucune donnée existante à migrer (contrairement à
 0030_roles.py) : create_table/drop_table suffisent dans les deux sens.

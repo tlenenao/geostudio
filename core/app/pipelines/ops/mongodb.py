@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Module de voie R — ops qui exigent un nouveau kind de secret (`mongodb_uri`).
-Plan : docs/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md.
+Plan : docs/archive/v0/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md.
 
 - `reader.mongodb` (FME MongoDB, lecture) : `find()` borné sur une collection externe via
   pymongo (Apache-2.0). Sécurité :

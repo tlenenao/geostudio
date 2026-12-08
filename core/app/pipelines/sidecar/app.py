@@ -4,7 +4,7 @@ la forme des routes cœur (app.pipelines.routes) sans Postgres/auth/tenant —
 mono-utilisateur, mono-process, 127.0.0.1 uniquement (jamais exposé sur
 0.0.0.0, cf. Phase E du plan et l'entrypoint de la Tâche 4).
 
-Phase G (docs/superpowers/plans/2026-09-18-desktop-etl-phase-fg.md, Tâche 1) :
+Phase G (docs/archive/v0/superpowers/plans/2026-09-18-desktop-etl-phase-fg.md, Tâche 1) :
 `token` ferme le DNS rebinding ; il est obligatoire depuis AUD-158 (plus de
 mode sans authentification)."""
 
@@ -32,8 +32,7 @@ class _PreviewBody(BaseModel):
 # Dupliqué de app.pipelines.routes._RUNS_MAX_LIMIT (pas importé : cet import
 # entraînerait tout le graphe de app.pipelines.routes — jobs/notifications/
 # observability/roles — dans le sidecar, à l'exact opposé du but de ce
-# paquet, cf. docs/superpowers/specs/2026-09-18-desktop-etl-remaining-
-# roadmap.md §2.4).
+# paquet, cf. docs/archive/v0/superpowers/specs/2026-09-18-desktop-etl-remaining-roadmap.md §2.4).
 _RUNS_MAX_LIMIT = 1000
 
 # session=None n'est vérifié sûr (design desktop-etl, Global Constraints du

@@ -29,7 +29,7 @@ Fork de `gis-project` créé le 2026-07-05 pour exécuter l'« option C »
 5. `docs/vision/2026-08-20-revue-projet-et-plan-daction.md` — revue de projet et
    plan d'action en **vagues** (0 à 6) : c'est ce document que citent les SP-20
    à SP-27 (« vague 3 », « chantier 4.4 »).
-6. `docs/superpowers/specs/` + `plans/` — chaque SP a sa spec puis son plan datés.
+6. `docs/superpowers/specs/` + `plans/` — génération 1.0 ; avant : `docs/archive/v0/superpowers/` (note d'archive).
 7. `docs/superpowers/2026-08-27-historique-execution-continu.md` — **historique
    d'exécution détaillé** (extrait de ce fichier le 2026-08-27) : ce que chaque
    revue finale a trouvé, les décisions de scope, les déviations assumées, la
@@ -424,7 +424,7 @@ change le comportement d'une session sur la stack/l'environnement de dev :
     (Tasks 1-5) puis abandonné le 2026-09-08 faute de besoin de réutilisation
     externe concret, intégralement annulé sur `dev`. Détail des 7 classes de
     défauts rencontrées avant de retenter :
-    [`docs/superpowers/specs/2026-09-08-app-builder-package-extraction-postmortem.md`](docs/superpowers/specs/2026-09-08-app-builder-package-extraction-postmortem.md).
+    [`docs/archive/v0/superpowers/specs/2026-09-08-app-builder-package-extraction-postmortem.md`](docs/archive/v0/superpowers/specs/2026-09-08-app-builder-package-extraction-postmortem.md).
 14. **Commit puis defer, et jumelle de garde oubliée** (audit pré-release,
     2026-10-02). Une ligne de job commitée puis un `.defer()` qui échoue
     reste `pending` à jamais : toute tâche différée a un balayage de reprise.
