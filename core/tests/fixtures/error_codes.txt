@@ -81,6 +81,7 @@ extension_de_fichier_non_autoris_e
 extension_integrity_required
 extension_not_found
 extension_permission_denied
+extension_trusted_origin_not_allowed
 feature_conflicts_with_an_existing_row
 feature_not_found
 fichier_trop_volumineux_mo

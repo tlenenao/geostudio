@@ -55,6 +55,7 @@ config:
   CORE_DB_API_STATEMENT_TIMEOUT_MS: "60000"
   CORE_DB_STATEMENT_TIMEOUT_MS: "60000"
   CORE_DUCKDB_MAX_TEMP_SIZE: "5GB"
+  CORE_EXTENSIONS_TRUSTED_ORIGINS: ""   # D6 : origines https des extensions in-DOM, séparées par des virgules
   CORE_DUCKDB_MEMORY_LIMIT: "512MB"   # par connexion DuckDB : nettement sous core/worker.resources.limits.memory
   CORE_DUCKDB_STATEMENT_TIMEOUT_S: "30"
   CORE_DUCKDB_THREADS: "4"

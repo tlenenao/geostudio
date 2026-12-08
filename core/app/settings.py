@@ -96,6 +96,8 @@ class Settings(BaseSettings):
     core_read_only_mode: bool = False
     core_secrets_master_key: str | None = None
     core_csp_mode: str = "report-only"
+    # D6 : origines https des extensions autorisées in-DOM (« trusted »), séparées par des virgules.
+    core_extensions_trusted_origins: str = ""
     core_stalled_job_minutes: int | None = None
     core_minio_console_published: bool = False
     otel_exporter_otlp_endpoint: str | None = None

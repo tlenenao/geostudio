@@ -172,6 +172,7 @@ class ErrorCode(StrEnum):
     EXTENSION_DE_FICHIER_NON_AUTORIS_E = "extension_de_fichier_non_autoris_e"
     EXTENSION_INTEGRITY_REQUIRED = "extension_integrity_required"
     EXTENSION_NOT_FOUND = "extension_not_found"
+    EXTENSION_TRUSTED_ORIGIN_NOT_ALLOWED = "extension_trusted_origin_not_allowed"
     FEATURE_CONFLICTS_WITH_AN_EXISTING_ROW = "feature_conflicts_with_an_existing_row"
     FEATURE_NOT_FOUND = "feature_not_found"
     FICHIER_TROP_VOLUMINEUX_MO = "fichier_trop_volumineux_mo"

@@ -4167,6 +4167,7 @@
           "extension_integrity_required",
           "extension_not_found",
           "extension_permission_denied",
+          "extension_trusted_origin_not_allowed",
           "feature_conflicts_with_an_existing_row",
           "feature_not_found",
           "fichier_trop_volumineux_mo",
@@ -4641,6 +4642,15 @@
             "title": "Integrity",
             "type": "string"
           },
+          "isolation": {
+            "default": "sandbox",
+            "enum": [
+              "sandbox",
+              "trusted"
+            ],
+            "title": "Isolation",
+            "type": "string"
+          },
           "label": {
             "minLength": 1,
             "title": "Label",
@@ -4787,6 +4797,21 @@
               }
             ],
             "title": "Integrity"
+          },
+          "isolation": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sandbox",
+                  "trusted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isolation"
           },
           "label": {
             "anyOf": [

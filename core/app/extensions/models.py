@@ -15,6 +15,9 @@ def _now() -> datetime:
 
 class Extension(Base):
     __tablename__ = "extensions"
+    __table_args__ = (
+        sa.CheckConstraint("isolation IN ('sandbox', 'trusted')", name="ck_extensions_isolation"),
+    )
 
     # Clé primaire composite (id, tenant_id) : id = type du widget côté shell
     # (ex. "acme.gauge"), PAS unique seul — deux tenants peuvent enregistrer
@@ -41,6 +44,11 @@ class Extension(Base):
     )
     img_hosts: Mapped[list] = mapped_column(
         JSON, default=list, nullable=False, server_default=sa.text("'[]'")
+    )
+    # D6 : sandbox (iframe opaque) par défaut ; trusted = in-DOM, réservé aux origines de
+    # l'opérateur.
+    isolation: Mapped[str] = mapped_column(
+        String, default="sandbox", nullable=False, server_default=sa.text("'sandbox'")
     )
     enabled: Mapped[bool] = mapped_column(
         Boolean, default=True, nullable=False, server_default=sa.true()

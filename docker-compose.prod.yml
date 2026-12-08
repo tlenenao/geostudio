@@ -138,6 +138,8 @@ services:
       CORE_BASE_URL: https://${GEOSTUDIO_PUBLIC_HOST}/api
       # Même origine (shell et cœur sous le même hôte) : aucun CORS de dev.
       CORE_CORS_ALLOWED_ORIGINS: ""
+      # D6 / SEC-09 : origines dont les extensions peuvent tourner in-DOM (vide = toutes en sandbox).
+      CORE_EXTENSIONS_TRUSTED_ORIGINS: ${CORE_EXTENSIONS_TRUSTED_ORIGINS:-}
       CORE_ADMIN_TOOLS_GATEWAY_URL: https://${GEOSTUDIO_PUBLIC_HOST}
       CORE_MINIO_CONSOLE_PUBLISHED: "false"
       # Rappelé explicitement ici : c'est cet overlay qui donne à

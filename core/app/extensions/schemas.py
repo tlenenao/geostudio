@@ -3,8 +3,11 @@ import base64
 import binascii
 import re
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
 from pydantic import AfterValidator, BaseModel, Field, field_validator
+
+from app.settings import get_settings
 
 # Grammaire des custom elements (tiret obligatoire) ; module chargé via
 # import() dans le shell : https uniquement (j08-008).
@@ -56,6 +59,20 @@ Integrity = Annotated[
 # valeur supérieure est refusée tant que le shell ne sait pas la servir.
 SdkVersion = Literal[1]
 
+# D6 / SEC-09 : mode d'exécution du widget. `trusted` (même realm JS que le shell, jeton compris)
+# n'est accordé que si l'origine du module figure dans l'allowlist de l'OPÉRATEUR.
+Isolation = Literal["sandbox", "trusted"]
+
+
+def trusted_extension_origins() -> frozenset[str]:
+    raw = get_settings().core_extensions_trusted_origins
+    return frozenset(o.strip().rstrip("/").lower() for o in raw.split(",") if o.strip())
+
+
+def module_origin(module_url: str) -> str:
+    parts = urlsplit(module_url)
+    return f"{parts.scheme}://{parts.netloc}".lower()
+
 
 class ExtensionProp(BaseModel):
     name: str
@@ -89,6 +106,7 @@ class ExtensionCreate(BaseModel):
     integrity: Integrity
     connectHosts: list[Origin] = Field(default_factory=list, max_length=20)
     imgHosts: list[Origin] = Field(default_factory=list, max_length=20)
+    isolation: Isolation = "sandbox"
 
 
 class ExtensionPatch(BaseModel):
@@ -104,6 +122,7 @@ class ExtensionPatch(BaseModel):
     integrity: Integrity | None = None
     connectHosts: list[Origin] | None = Field(default=None, max_length=20)
     imgHosts: list[Origin] | None = Field(default=None, max_length=20)
+    isolation: Isolation | None = None
     enabled: bool | None = None
 
     @field_validator("integrity", mode="before")

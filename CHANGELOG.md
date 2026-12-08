@@ -88,6 +88,11 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
   then set it with `PATCH /v1/extensions/{id}` and body `{"integrity": "sha384-…"}`, or from
   Administration → Extensions → Modifier (add the `integrity` key to the JSON manifest). Re-enable the
   extension afterwards. Recompute the hash at every new release of the module.
+- **Extensions run in a sandboxed iframe by default** (D6, SEC-09): existing extensions are migrated to `sandbox`
+  (migration 0270). In-DOM execution (`isolation: "trusted"`) requires the module origin in the operator setting
+  `CORE_EXTENSIONS_TRUSTED_ORIGINS` (comma-separated https origins, empty by default); otherwise registration and
+  `PATCH` return 422 `extension_trusted_origin_not_allowed`. `GET /v1/extensions` returns the effective mode:
+  removing an origin from the setting downgrades its extensions to `sandbox` immediately.
 - **Least-privilege database roles** (SEC-02): the core no longer connects as the superuser `gis`.
   Five new secrets in `.env` — `PG_APP_PASSWORD`, `PG_MIGRATOR_PASSWORD`, `PG_CDC_PASSWORD`,
   `PG_MONITOR_PASSWORD`, `KC_DB_PASSWORD` (alphanumeric) — plus `CORE_IDENTITY_SYNC_CLIENT_SECRET`, generated
