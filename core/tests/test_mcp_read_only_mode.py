@@ -160,6 +160,7 @@ def test_read_only_tools_constant_matches_the_eleven_write_tools(monkeypatch):
         "delete_secret",
         "create_alert_rule",
         "run_alert_rule",
+        "fix_item_dependencies",  # DEPS : ajouté dans le même geste que son garde
     }
 
 
@@ -233,6 +234,15 @@ def test_set_sharing_refuses_in_read_only_mode(app_client, monkeypatch):
             app_client,
             "set_sharing",
             {"itemId": "does-not-exist", "sharing": {"public": False, "groups": []}},
+        )
+    assert READ_ONLY_MESSAGE in error_text
+
+
+def test_fix_item_dependencies_refuses_in_read_only_mode(app_client, monkeypatch):
+    monkeypatch.setenv("CORE_READ_ONLY_MODE", "true")
+    with app_client:
+        error_text = call_tool_expecting_error(
+            app_client, "fix_item_dependencies", {"itemId": "does-not-exist", "fixIds": ["x"]}
         )
     assert READ_ONLY_MESSAGE in error_text
 
