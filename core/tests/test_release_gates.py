@@ -314,3 +314,19 @@ def test_no_gate_evaluated_is_not_go(tmp_path):
         != 0
     )
     assert _main("V1", tmp_path) == 0
+
+
+def test_a_gh_failure_turns_only_that_gate_red(tmp_path):
+    base = fake_gh(runs={"docs.yml": [run_at(1)]})
+
+    def gh(args):
+        if "contributor-cold-start.yml" in args:
+            raise G["GhError"]("gh run list a échoué : HTTP 404")
+        return base(args)
+
+    ok = G["Gate"]("V1", "vert", [])
+    gates = {"V1": lambda ctx: ok, "V12": G["gate_v12"]}
+    results = G["run_gates"](ctx_for(tmp_path, gh=gh), gates, {"V1", "V12"})
+    assert [g.id for g in results] == ["V1", "V12"]
+    assert results[0].status == "vert"
+    assert results[1].status == "rouge" and "HTTP 404" in results[1].evidence[0]

@@ -56,10 +56,14 @@ class Context:
     ci: CiRun | None = None
 
 
+class GhError(Exception):
+    """Échec d'un appel gh : la porte concernée devient rouge, les autres sont évaluées."""
+
+
 def gh_cli(args: list[str]) -> Any:
     proc = subprocess.run(["gh", *args], capture_output=True, text=True)
     if proc.returncode:
-        raise SystemExit(f"gh {' '.join(args[:3])} a échoué : {proc.stderr.strip()}")
+        raise GhError(f"gh {' '.join(args[:3])} a échoué : {proc.stderr.strip()}")
     return json.loads(proc.stdout) if proc.stdout.strip() else None
 
 
@@ -357,7 +361,13 @@ def run_gates(
         if only and gate_id not in only:
             continue
         check = gates.get(gate_id)
-        results.append(check(ctx) if check else Gate(gate_id, ROUGE, ["porte non outillée"]))
+        if not check:
+            results.append(Gate(gate_id, ROUGE, ["porte non outillée"]))
+            continue
+        try:
+            results.append(check(ctx))
+        except GhError as exc:
+            results.append(Gate(gate_id, ROUGE, [str(exc)]))
     return results
 
 
