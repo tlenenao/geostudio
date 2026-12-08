@@ -134,9 +134,8 @@ def main(argv: list[str] | None = None) -> int:
     ok = True
     for pid, v in verdict(scenarios, results).items():
         ok &= v["pass"]
-        print(
-            f"{pid} : moyenne {v['mean']}/10, minimum {v['min']} -> {'OK' if v['pass'] else 'ÉCHEC'}"
-        )
+        status = "OK" if v["pass"] else "ÉCHEC"
+        print(f"{pid} : moyenne {v['mean']}/10, minimum {v['min']} -> {status}")
     return 0 if ok else 1
 
 
