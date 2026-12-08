@@ -529,6 +529,45 @@ export const automation = {
   "pipelineMode.graph": "Graphe",
   "pipelineMode.visual": "Mode visuel",
   "pipelineMode.visualUnavailable": "Ce pipeline est trop complexe pour le mode visuel.",
+  // DEPS (v0.6-M) : dépendances d'un item, incohérences, correctifs
+  "deps.title": "Dépendances",
+  "deps.loading": "Analyse des dépendances…",
+  "deps.issuesTitle": "Incohérences ({n})",
+  "deps.noIssue": "Aucune incohérence de dépendances.",
+  "deps.sharingNotChecked":
+    "Le partage des dépendances n'est vérifié que pour les personnes qui gèrent le partage de cet élément.",
+  "deps.missingAccess": "« {title} » n'est pas visible pour {audience}.",
+  "deps.unavailable":
+    "« {consumer} » référence un élément introuvable ou non partagé avec vous ({ref}).",
+  "deps.audienceGroup": "le groupe « {name} »",
+  "deps.audienceTenant": "tous les utilisateurs",
+  "deps.audienceAnonymous": "les visiteurs anonymes",
+  "deps.fix": "Corriger",
+  "deps.fixAll": "Tout corriger ({n})",
+  "deps.confirmTitle": "Corriger les dépendances",
+  "deps.confirmMessage":
+    "Les changements suivants seront appliqués avec vos droits et inscrits au journal d'audit :",
+  "deps.confirmLabel": "Appliquer",
+  "deps.fixGrantGroup": "Partager « {title} » en lecture avec le groupe « {name} »",
+  "deps.fixGrantTenant": "Rendre « {title} » visible de tous les utilisateurs",
+  "deps.fixPublish": "Publier « {title} » (visiteurs anonymes)",
+  "deps.fixRemoveRef": "Retirer la référence {ref} de « {consumer} » (pour tous ses lecteurs)",
+  "deps.broaderWarning":
+    "Attention : une collection publique est aussi visible des visiteurs anonymes.",
+  "deps.reasonShare": "Demandez à {owner} : vous ne pouvez pas partager cet élément.",
+  "deps.reasonPublish": "Publier exige le privilège « Publier un item (public ou catalogue) ».",
+  "deps.reasonWrite": "Vous ne pouvez pas modifier « {consumer} ».",
+  "deps.openConsumer": "Ouvrir",
+  "deps.appliedOne": "{n} correctif appliqué.",
+  "deps.appliedMany": "{n} correctifs appliqués.",
+  "deps.skippedOne": "{n} ignoré (droits ou état changés).",
+  "deps.skippedMany": "{n} ignorés (droits ou état changés).",
+  "deps.applyFailed": "Échec de la correction des dépendances.",
+  "deps.uses": "Utilise",
+  "deps.usedBy": "Utilisé par",
+  "deps.flagged": "Incohérence signalée.",
+  "deps.truncated":
+    "Analyse limitée à 5 niveaux de dépendances : les éléments plus profonds ne sont pas vérifiés.",
 } as const;
 
 registerMessages(automation);
