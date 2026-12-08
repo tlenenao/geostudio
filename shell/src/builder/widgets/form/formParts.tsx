@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import "../../../i18n/domains/widgets";
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { plural, t } from "../../../i18n";

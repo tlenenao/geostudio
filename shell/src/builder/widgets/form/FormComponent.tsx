@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+import "../../../i18n/domains/widgets";
+import "../../../i18n/domains/misc";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useItemClient } from "../../../api/ItemClientProvider";

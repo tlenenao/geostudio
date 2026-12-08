@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import "../../../i18n/domains/widgets";
 import { evaluateExpression, type ExprContext } from "../../expr";
 import { getLocale, t } from "../../../i18n";
 import type { AttachmentKind, CollectionSchema, FieldDomain } from "../../../api/types";
