@@ -43,6 +43,10 @@ DEFAULT_SIZE_THRESHOLD_BYTES = 32 * 1024 * 1024
 TRASH_PREFIX = "cdc-trash/"
 TRASH_GRACE_SECONDS = 3600
 UNREADABLE_PREFIX = f"{TRASH_PREFIX}unreadable/"
+# Suivi revue t4 : un manifeste dont la lecture S3 échoue plus de 24 h (âge lu dans son nom,
+# sans GET) est mis de côté, sinon la compaction serait sautée à vie. Ses entrées restent alors
+# en place : refusionnées plus tard, elles ne font que des doublons inoffensifs.
+UNREAD_GIVE_UP_SECONDS = 24 * 3600
 
 _PARTITION_RE = re.compile(r"^cdc/tenant_id=[^/]+/collection_id=[^/]+/dt=[^/]+/")
 
@@ -104,7 +108,12 @@ def _trash(client, *, bucket: str, keys: list[str]) -> None:
 
 
 class TrashManifestUnread(Exception):
-    """Lecture S3 d'un manifeste de corbeille en échec : ses clés en grâce sont inconnues."""
+    """Lecture S3 d'un manifeste de corbeille en échec : ses clés en grâce sont inconnues.
+    `removed` : entrées effacées par la purge avant de lever."""
+
+    def __init__(self, key: str, removed: int) -> None:
+        super().__init__(key)
+        self.removed = removed
 
 
 def purge_trash(
@@ -118,8 +127,10 @@ def purge_trash(
     """Efface les entrées des manifestes plus vieux que la grâce, puis le manifeste
     (dans cet ordre : un crash entre les deux rejoue la purge au cycle suivant). Les
     entrées encore en corbeille (grâce, ou effacement refusé) sont ajoutées à `pending` ;
-    un manifeste illisible en S3 lève alors TrashManifestUnread (`pending` incomplet)."""
+    un manifeste illisible en S3 lève alors TrashManifestUnread (`pending` incomplet), après
+    avoir purgé les autres."""
     removed = 0
+    unread: str | None = None
     for obj in storage.list_objects(client, bucket=bucket, prefix=TRASH_PREFIX):
         name = obj["key"][len(TRASH_PREFIX) :]
         stamp = name.split("-", 1)[0]
@@ -128,10 +139,21 @@ def purge_trash(
         try:
             raw = download_object(client, bucket=bucket, key=obj["key"])
         except Exception as exc:
+            if int(stamp) <= now - UNREAD_GIVE_UP_SECONDS:
+                logger.error(
+                    "compaction: manifeste %s non lu depuis plus de 24 h, mis de côté (%r)",
+                    obj["key"],
+                    exc,
+                )
+                marker = json.dumps({"unread": obj["key"], "error": repr(exc)}).encode()
+                storage.upload_bytes(
+                    client, bucket=bucket, key=f"{UNREADABLE_PREFIX}{name}", data=marker
+                )
+                storage.delete_objects(client, bucket=bucket, keys=[obj["key"]])
+                continue
             # Lecture S3 en échec (transitoire) : rejouée au cycle suivant.
             logger.exception("compaction: manifeste %s non lu", obj["key"])
-            if pending is not None:
-                raise TrashManifestUnread(obj["key"]) from exc
+            unread = obj["key"]
             continue
         try:
             keys = json.loads(raw)["keys"]
@@ -160,6 +182,8 @@ def purge_trash(
                 pending.update(failed)
             continue
         storage.delete_objects(client, bucket=bucket, keys=[obj["key"]])
+    if unread is not None and pending is not None:
+        raise TrashManifestUnread(unread, removed)
     return removed
 
 
@@ -215,10 +239,12 @@ def run_compaction_cycle(
     in_trash: set[str] = set()
     try:
         files_purged = purge_trash(client, bucket=bucket, now=time.time(), pending=in_trash)
-    except TrashManifestUnread:
+    except TrashManifestUnread as exc:
         # Suivi revue t3 : sans ses clés, compacter refusionnerait des entrées en corbeille.
         logger.warning("compaction: cycle sauté, manifeste de corbeille non lu")
-        return CompactionReport(partitions_scanned=0, partitions_compacted=0, files_removed=0)
+        return CompactionReport(
+            partitions_scanned=0, partitions_compacted=0, files_removed=0, files_purged=exc.removed
+        )
     if recent_days is None:
         objects = storage.list_objects(client, bucket=bucket, prefix=CDC_PREFIX)
     else:

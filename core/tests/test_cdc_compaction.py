@@ -396,6 +396,37 @@ def test_cycle_is_skipped_when_a_trash_manifest_cannot_be_read():
     assert client.objects == before
 
 
+def test_a_manifest_unread_for_more_than_a_day_is_set_aside_and_the_cycle_resumes(caplog):
+    """Suivi revue t4 : un échec de lecture durable ne saute plus la compaction à vie."""
+    client = _FakeS3Client()
+    old = int(time.time()) - 24 * 3600 - 1
+    manifest = f"{TRASH_PREFIX}{old}-a.json"
+    client.objects[manifest] = b'{"keys": []}'
+    client.get_should_fail = {manifest}
+
+    run_compaction_cycle(client, bucket="b")
+
+    assert manifest not in client.objects
+    assert f"{TRASH_PREFIX}unreadable/{old}-a.json" in client.objects
+    assert any(r.levelname == "ERROR" and "24 h" in r.getMessage() for r in caplog.records)
+
+
+def test_a_skipped_cycle_still_reports_what_the_purge_removed():
+    client = _FakeS3Client()
+    client.objects["cdc/x/old.parquet"] = b"1"
+    client.objects[f"{TRASH_PREFIX}1000-a.json"] = json.dumps(
+        {"keys": ["cdc/x/old.parquet"]}
+    ).encode()
+    unread = f"{TRASH_PREFIX}{int(time.time())}-b.json"
+    client.objects[unread] = b'{"keys": []}'
+    client.get_should_fail = {unread}
+
+    report = run_compaction_cycle(client, bucket="b")
+
+    assert report.partitions_scanned == 0 and report.files_purged == 1
+    assert "cdc/x/old.parquet" not in client.objects and unread in client.objects
+
+
 @pytest.mark.parametrize("keys", ["cdc/x/a.parquet", {"cdc/x/a.parquet": 1}, [1]])
 def test_a_manifest_whose_keys_are_not_a_list_of_strings_is_unreadable(keys):
     client = _FakeS3Client()
