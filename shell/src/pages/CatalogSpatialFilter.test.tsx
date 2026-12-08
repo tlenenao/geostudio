@@ -5,6 +5,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { mapInstances } from "../test/MockMaplibreMap";
 import { ItemClientProvider } from "../api/ItemClientProvider";
 import type { ItemClient } from "../api/types";
+import { DEFAULT_BASEMAP, resolveBasemapStyle } from "../map/basemaps";
 
 vi.mock("maplibre-gl", async () => {
   const { MockMap } = await import("../test/MockMaplibreMap");
@@ -110,7 +111,7 @@ test("AUD-122 : instance sans fond externe -> fond vierge, rectangle dessine con
   );
   const map = mapInstances[0] as unknown as { opts: { style: string }; setStyle: typeof setStyle };
   map.setStyle = setStyle;
-  expect(map.opts.style).toBe("https://demotiles.maplibre.org/style.json");
+  expect(map.opts.style).toEqual(resolveBasemapStyle(DEFAULT_BASEMAP.style));
   await vi.waitFor(() => expect(setStyle).toHaveBeenCalledTimes(1));
   const [style, { transformStyle }] = setStyle.mock.calls[0];
   expect(style).toMatchObject({ version: 8, sources: {} });

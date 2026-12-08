@@ -20,7 +20,24 @@ export const BLANK_BASEMAP: Basemap = {
   style: "/basemaps/blank.json",
 };
 
+/** SEC-19 / D2 : fond par défaut des nouvelles cartes (souverain, licence Etalab 2.0).
+ * Doit rester identique à `IGN_PLAN_STYLE` de core/app/ingestion/importer.py. */
+export const IGN_PLAN_STYLE = `xyz:${IGN_WMTS}&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&FORMAT=image/png`;
+
 export const BASEMAPS: Basemap[] = [
+  { id: "ign-plan", label: "Plan IGN", style: IGN_PLAN_STYLE, external: true },
+  {
+    id: "ign-ortho",
+    label: "Ortho IGN",
+    style: `xyz:${IGN_WMTS}&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&FORMAT=image/jpeg`,
+    external: true,
+  },
+  {
+    id: "ign-plan-vecteur",
+    label: "Plan IGN (vecteur)",
+    style: "https://data.geopf.fr/annexes/ressources/vectorTiles/styles/PLAN.IGN/standard.json",
+    external: true,
+  },
   {
     id: "clair",
     label: "Clair",
@@ -37,18 +54,6 @@ export const BASEMAPS: Basemap[] = [
     id: "voyager",
     label: "Voyager",
     style: "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
-    external: true,
-  },
-  {
-    id: "ign-plan",
-    label: "Plan IGN",
-    style: `xyz:${IGN_WMTS}&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&FORMAT=image/png`,
-    external: true,
-  },
-  {
-    id: "ign-ortho",
-    label: "Ortho IGN",
-    style: `xyz:${IGN_WMTS}&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&FORMAT=image/jpeg`,
     external: true,
   },
   BLANK_BASEMAP,

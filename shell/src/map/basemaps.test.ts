@@ -4,16 +4,33 @@ import {
   BASEMAPS,
   BLANK_BASEMAP,
   DEFAULT_BASEMAP,
+  IGN_PLAN_STYLE,
   allowedBasemaps,
   defaultBasemapStyle,
   resolveBasemapStyle,
 } from "./basemaps";
 
 describe("fonds de carte souverains (AUD-122)", () => {
+  it("SEC-19 / D2 : le fond par défaut est le Plan IGN, les fonds Carto et démo restent proposés", () => {
+    expect(DEFAULT_BASEMAP.id).toBe("ign-plan");
+    expect(DEFAULT_BASEMAP.style).toBe(IGN_PLAN_STYLE);
+    expect(BASEMAPS.map((b) => b.id)).toEqual([
+      "ign-plan",
+      "ign-ortho",
+      "ign-plan-vecteur",
+      "clair",
+      "positron",
+      "voyager",
+      "vierge",
+    ]);
+    expect(BASEMAPS.find((b) => b.id === "ign-plan-vecteur")?.external).toBe(true);
+  });
+
   it("propose les fonds IGN Géoplateforme en raster", () => {
     const ign = BASEMAPS.filter((b) => b.id.startsWith("ign-"));
-    expect(ign.map((b) => b.id)).toEqual(["ign-plan", "ign-ortho"]);
-    for (const b of ign) expect(b.style.startsWith("xyz:https://data.geopf.fr/wmts?")).toBe(true);
+    expect(ign.map((b) => b.id)).toEqual(["ign-plan", "ign-ortho", "ign-plan-vecteur"]);
+    for (const b of ign.filter((x) => x.style.startsWith("xyz:")))
+      expect(b.style.startsWith("xyz:https://data.geopf.fr/wmts?")).toBe(true);
     const style = resolveBasemapStyle(ign[0].style);
     expect(typeof style).toBe("object");
     if (typeof style === "object") {
