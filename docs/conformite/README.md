@@ -25,7 +25,7 @@ contexte : finalités, bases légales, hébergement, durées de conservation.
 
 ## Références
 
-- [`SECURITY.md`](../../SECURITY.md) — politique de sécurité et limites assumées.
+- [`SECURITY.md`](https://github.com/tlenenao/geostudio/blob/main/SECURITY.md) — politique de sécurité et limites assumées.
 - [ADR 0015 — tombstone RGPD](../adr/0015-tombstone-rgpd-statu-quo.md)
 - [ADR 0029 — collecte terrain hors ligne](../adr/0029-collecte-terrain-hors-ligne.md)
 - [Modèle de menace](../securite/modele-de-menace.md) et [matrice ASVS 5.0 L2](../securite/asvs-l2.md)
