@@ -15,6 +15,7 @@ EXPECTED = {
     "collections_empty": 5,
     "webhook-trigger": 30,
     "share-link": 60,
+    "share-link-frame": 60,
     "geocode": 60,
     "referentiels": 5,
     "public-submit": 20,

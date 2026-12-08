@@ -66,7 +66,10 @@ _WEBHOOK_TRIGGER_RE = re.compile(r"^/v1/pipelines/[^/]+/trigger$")
 # REV-275 (e) : GET /v1/share-links/{token} — route PUBLIQUE dont le jeton est
 # dans le chemin ; clé IP seule (cf. caller_key), sinon varier le jeton
 # contournerait le budget (même raisonnement que webhook-trigger, j06b-011).
-_SHARE_LINK_RE = re.compile(r"^/v1/share-links/[^/]+(/frame-policy)?$")
+_SHARE_LINK_RE = re.compile(r"^/v1/share-links/[^/]+$")
+# P10, suivi revue t15 : sous-requête nginx de chaque /embed/:token, budget propre (même clé
+# IP seule) pour qu'une page d'intégration ne coûte pas 2 jetons share-link.
+_FRAME_POLICY_RE = re.compile(r"^/v1/share-links/[^/]+/frame-policy$")
 # REV-102 : GET /v1/geocode déclenche un appel sortant vers la Géoplateforme
 # (BAN, 50 req/s/IP côté amont) — budget propre, le shell n'appelle qu'à la
 # soumission du formulaire, jamais à la frappe.
@@ -108,6 +111,7 @@ _BUDGETS = {
     "collections_empty": 5,
     "webhook-trigger": 30,
     "share-link": 60,
+    "share-link-frame": 60,
     "geocode": 60,
     "referentiels": 5,
     "public-submit": 20,
@@ -188,6 +192,8 @@ def caller_key(
         return f"trigger:{bucket}:{path}"
     if group == "share-link":
         return f"share:{bucket}"
+    if group == "share-link-frame":
+        return f"frame:{bucket}"
     if auth_header:
         subject = _verified_subject(auth_header)
         if subject is not None:
@@ -223,6 +229,8 @@ def route_group(
         return "webhook-trigger"
     if _SHARE_LINK_RE.match(path) and method == "GET":
         return "share-link"
+    if _FRAME_POLICY_RE.match(path) and method == "GET":
+        return "share-link-frame"
     if method == "POST" and _REFERENTIELS_RE.match(path):
         return "referentiels"
     if _GEOCODE_RE.match(path) and (method != "GET" or not path.endswith("/jobs")):
