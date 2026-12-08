@@ -72,3 +72,14 @@ def test_cel_examples_parse_and_stay_in_their_context():
             assert _cel_syntax_error(expr) is None, expr
             refs = _cel_refs(expr, roots)
             assert not any("non autorisée" in r for r in refs), (expr, refs)
+
+
+def test_union_types_render_the_same_on_every_python():
+    """`Optional[int]` vaut `Union` en 3.14 et `Optional` avant : rendu unique `int | None`."""
+    from typing import Annotated, Optional, Union
+
+    assert gen._type_name(Optional[int]) == "int | None"  # noqa: UP045
+    assert gen._type_name(int | None) == "int | None"
+    assert gen._type_name(Union[int, str]) == "int | str"  # noqa: UP007
+    assert gen._type_name(str) == "str"
+    assert gen._type_name(Optional[Annotated[int, "x"]]) == "int | None"  # noqa: UP045

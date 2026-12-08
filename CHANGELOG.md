@@ -107,6 +107,10 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
   `CORE_OWS_WMS_ENABLED=false`): remove those lines to get the new default. Being on by default, these
   routes are no longer `x-experimental` in the published contract and enter the 1.0 freeze (ADR 0030).
 
+- **`POST /v1/collections/empty` validates its body** (found by the DAST of `stack-smoke`): `srid` must be
+  within the PostGIS range 1..998999; column names must be unique (case-insensitive), without control
+  characters, at most 63 bytes, and `ID`/`TENANT_ID`/`GEOM` are reserved whatever the case; a NUL in `title` is
+  refused. Each refusal is a 422 (was a 500 for the cases that broke the DDL).
 - **`/v1/conformance` no longer announces** `cql2/advanced-comparison-operators` nor
   `cql2/temporal-functions` (no official test, GEO-01). STAC: an invalid `limit` is now a 400 (was 422) and
   `datetime` requires an RFC 3339 instant with a time zone (bare dates are refused).

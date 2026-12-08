@@ -408,6 +408,18 @@ jobs:
             curl -sf http://localhost:8300/ > /dev/null && break
             sleep 5
           done
+      # Le shell fait la découverte OIDC au chargement sans réessayer : Keycloak (~45 s au
+      # démarrage) doit servir le realm avant le premier test, sinon redirection jamais faite.
+      - name: Wait for Keycloak realm to be served
+        run: |
+          for _ in $(seq 1 60); do
+            curl -sf http://localhost:8180/realms/geostudio/.well-known/openid-configuration \
+              > /dev/null && exit 0
+            sleep 2
+          done
+          echo "Keycloak n'a pas servi le realm geostudio en 120 s" >&2
+          docker compose logs --tail=100 keycloak
+          exit 1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26

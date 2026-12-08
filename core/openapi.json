@@ -4161,6 +4161,8 @@
           "srid": {
             "anyOf": [
               {
+                "maximum": 998999.0,
+                "minimum": 1.0,
                 "type": "integer"
               },
               {
