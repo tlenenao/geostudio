@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+import shutil
 import tempfile
+import time
 import uuid
 from collections.abc import Callable
 from pathlib import Path
@@ -55,6 +57,28 @@ from app.sharing.authorization import can
 from app.users.models import User
 
 router = APIRouter()
+
+
+_INSPECT_DIR_PREFIX = "inspect-"
+# Un `inspect-*` n'est orphelin que si son process est mort en pleine inspection (SIGKILL,
+# OOM : `TemporaryDirectory` ne nettoie alors rien). Une inspection vivante dure au plus
+# le téléchargement de CORE_UPLOAD_MAX_BYTES puis une lecture d'en-tête : quelques minutes.
+# Une heure laisse une marge large, si bien qu'un process voisin sur le même /tmp (dev,
+# tests, plusieurs workers uvicorn) ne perd jamais une inspection en cours.
+ORPHAN_INSPECT_DIR_AGE_S = 3600
+
+
+def sweep_orphan_inspect_dirs() -> None:
+    """Au démarrage de l'API : retire les `inspect-*` plus vieux que le seuil (comme
+    `checkpoints.purge_expired`, âge pris sur le mtime du répertoire)."""
+    root = Path(tempfile.gettempdir())
+    limit = time.time() - ORPHAN_INSPECT_DIR_AGE_S
+    for path in root.glob(f"{_INSPECT_DIR_PREFIX}*"):
+        try:
+            if path.is_dir() and path.stat().st_mtime < limit:
+                shutil.rmtree(path, ignore_errors=True)
+        except OSError:  # disparu entre-temps ou illisible : rien à faire
+            continue
 
 
 def get_s3_client():  # overridé dans main.py quand S3_* est configuré
@@ -114,7 +138,7 @@ def inspect_upload(
     _check_upload_key(user, body.key)
     # Suivi revue t3 : copie sur disque comme l'import (jamais 512 Mo en mémoire) ; le
     # répertoire disparaît à la sortie du bloc, erreur comprise.
-    with tempfile.TemporaryDirectory(prefix="inspect-") as workdir:
+    with tempfile.TemporaryDirectory(prefix=_INSPECT_DIR_PREFIX) as workdir:
         try:
             if body.filename.lower().endswith(".jsonl"):
                 # REV-268 : JSON Lines n'est inspecté que sur ses premières lignes.

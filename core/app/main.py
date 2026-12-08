@@ -26,6 +26,7 @@ from app.bootstrap.middleware import (  # noqa: F401 — réexportés (importés
 from app.bootstrap.openapi import API_DESCRIPTION, install_openapi
 from app.bootstrap.wiring import include_routers, override_dependencies
 from app.db import init_db, make_engine, make_session_factory, request_scoped_session
+from app.ingestion.routes import sweep_orphan_inspect_dirs
 from app.ingestion.storage import require_public_s3_endpoint
 from app.jobs import open_sync_defer
 from app.jobs.engine import database_reachable, jobs_backlog
@@ -83,6 +84,7 @@ def create_app() -> FastAPI:
 
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI):
+        sweep_orphan_inspect_dirs()  # laissés par un process tué en pleine inspection
         # RC-1 : les `.defer()` synchrones des routes exigent un connecteur ouvert.
         with open_sync_defer():
             async with mcp_server.session_manager.run():
