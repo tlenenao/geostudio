@@ -305,6 +305,37 @@ def test_an_append_of_n_rows_writes_one_journal_row(table):
         assert s.execute(text(f"SELECT count(*) FROM {T} WHERE geom IS NOT NULL")).scalar() == 50
 
 
+def test_append_with_mixed_python_types_in_one_column(table):
+    from app.collections.introspection_pg import introspect_table
+    from app.features import repository as repo
+
+    factory = make_session_factory(table)
+    with factory() as s:
+        s.execute(
+            text(
+                f"ALTER TABLE {T} ADD COLUMN IF NOT EXISTS lbl text, "
+                f"ADD COLUMN IF NOT EXISTS val numeric"
+            )
+        )
+        info = introspect_table(s, T)
+        pt = {"type": "Point", "coordinates": [1, 2]}
+        with rls_scope(s, "default"):
+            repo.insert_features(
+                s,
+                info,
+                [
+                    ({"lbl": 1, "val": 2}, pt),
+                    ({"lbl": "a", "val": 1.5}, pt),
+                    ({"lbl": None, "val": None}, pt),
+                ],
+            )
+        got = s.execute(
+            text(f"SELECT lbl, val FROM {T} WHERE lbl IS NOT NULL OR val IS NOT NULL ORDER BY lbl")
+        ).all()
+        assert [(r[0], float(r[1])) for r in got][-2:] == [("1", 2.0), ("a", 1.5)]
+        s.rollback()
+
+
 def test_version_after_forget_and_recreate_never_repeats_an_earlier_one(table):
     from app.collections import repository as collections_repo
     from app.collections.ddl import forget_tile_versions

@@ -499,11 +499,22 @@ def insert_features(
     t = quote_ident(session, info.table_name)
     cols, values = ["tenant_id"], ["current_setting('app.tenant_id')"]
     keys: dict[str, str] = {}  # paramètre -> nom de colonne
+    # Type réel de chaque colonne : un VALUES multi-lignes infère UN type par colonne depuis
+    # les paramètres (int et str mêlés échouent) là où l'executemany coerçait ligne à ligne.
+    pg_types = dict(
+        session.execute(
+            text(
+                "SELECT attname, format_type(atttypid, atttypmod) FROM pg_attribute "
+                "WHERE attrelid = to_regclass(:rel) AND attnum > 0 AND NOT attisdropped"
+            ),
+            {"rel": f"public.{t}"},
+        ).all()
+    )
     present = set().union(*(props.keys() for props, _ in rows))  # ARC-13 : défauts par ligne
     for i, col in enumerate(_property_columns(info)):
         if col.type != "unsupported" and col.name in present:
             cols.append(quote_ident(session, col.name))
-            values.append(f":p{i}")
+            values.append(f"CAST(:p{i} AS {pg_types[col.name]})")
             keys[f"p{i}"] = col.name
     if info.geometry_column:
         cols.append(quote_ident(session, info.geometry_column))

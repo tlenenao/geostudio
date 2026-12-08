@@ -107,22 +107,20 @@ def data_version(session: Any, table_name: str) -> int | None:
     rapide ; la compaction le conserve. À lire AVANT la requête de tuile, dans la même session :
     une écriture validée entre les deux met en cache des octets plus récents que la clé, jamais
     plus anciens. Table de plateforme sans RLS, lisible par le runtime (pas sous gis_rls)."""
-    total = session.execute(
-        text("SELECT sum(n)::bigint FROM collection_tile_versions WHERE table_name = :t"),
-        {"t": table_name},
-    ).scalar()
-    if total is None:
-        return None
+    # Une seule requête (par tuile, même en hit) : somme du journal + époque de la collection.
     # Époque = création de la collection : forget_tile_versions remet la somme à 1, une table
     # recréée au même nom ne doit pas resservir d'anciennes tuiles (m1). Invariante à la
     # compaction. Table sans collection (tests, DDL nu) : époque 0. Somme < 2^40 écritures.
-    epoch = session.execute(
+    total, epoch = session.execute(
         text(
-            "SELECT coalesce(max(extract(epoch FROM created_at) * 1000000), 0)::bigint "
-            "FROM collections WHERE table_name = :t"
+            "SELECT sum(n)::bigint, (SELECT coalesce(max(extract(epoch FROM created_at) "
+            "* 1000000), 0)::bigint FROM collections WHERE table_name = :t) "
+            "FROM collection_tile_versions WHERE table_name = :t"
         ),
         {"t": table_name},
-    ).scalar()
+    ).one()
+    if total is None:
+        return None
     return (int(epoch or 0) << 40) + int(total)
 
 
