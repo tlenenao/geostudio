@@ -201,3 +201,35 @@ def test_render_map_skips_a_layer_whose_table_is_gone(app_client, monkeypatch): 
     assert any(p != (255, 255, 255) for p in _pixels(result["content"][0]))
     meta = json.loads(result["content"][1]["text"])
     assert meta["skippedLayers"] == [{"id": "gone", "reason": "unsupported"}]
+
+
+@pytest.mark.postgis
+def test_skipped_layers_follow_the_map_order_not_the_skip_order(app_client, monkeypatch):  # noqa: F811
+    """Suivi revue t14 (nit) : une couche coupée au rendu (budget de motifs, signalée APRÈS la
+    boucle) reprend sa place de couche dans `skippedLayers`."""
+    import app.mcp.tools.render_map as render_map_module
+
+    real = render_map_module.render_layers
+
+    def all_unread(*args, **kwargs):
+        png, truncated, _ = real(*args, **kwargs)
+        return png, truncated, list(range(len(args[3])))
+
+    monkeypatch.setattr(render_map_module, "render_layers", all_unread)
+    with app_client:
+        cid = _register_incidents_collection(app_client)
+        item_id = _make_map(
+            app_client,
+            [
+                _layer("first", cid),
+                {"id": "ext", "title": "ext", "kind": "raster", "tilesUrl": "https://x/{z}.png"},
+            ],
+        )
+        result = call_tool_raw(
+            app_client, "render_map", {"itemId": item_id, "width": 64, "height": 64}
+        )
+    meta = json.loads(result["content"][1]["text"])
+    assert meta["skippedLayers"] == [
+        {"id": "first", "reason": "limit"},
+        {"id": "ext", "reason": "unsupported"},
+    ]
