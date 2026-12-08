@@ -8,11 +8,11 @@ zombie (même philosophie que app.ingestion.tasks)."""
 
 import hashlib
 import logging
-from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
+from app.clock import utcnow
 from app.harvest import repository as harvest_repo
 from app.harvest.connectors import get_connector
 from app.harvest.connectors.base import HarvestedRecord
@@ -22,10 +22,6 @@ from app.ingestion.importer import run_import
 from app.items import repository as items_repo
 
 logger = logging.getLogger(__name__)
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 def _content_hash(rec: HarvestedRecord) -> str:
@@ -70,7 +66,7 @@ def harvest_source(
         logger.exception("harvest source %s: échec de récupération", source.id)
         # j07-006 : dater la tentative, sinon list_due_sources relance la source
         # en erreur à chaque balayage quel que soit son intervalle.
-        source.last_run_at = _now()
+        source.last_run_at = utcnow()
         source.last_status = "error"
         source.consecutive_failures = (source.consecutive_failures or 0) + 1
         source.last_error = str(exc)[:500]
@@ -129,14 +125,14 @@ def harvest_source(
         source = harvest_repo.get_source(session, tenant_id=tenant_id, source_id=source_id)
         if source is None:
             return
-        source.last_run_at = _now()
+        source.last_run_at = utcnow()
         source.last_status = "error"
         source.consecutive_failures = (source.consecutive_failures or 0) + 1
         source.last_error = str(exc)[:500]
         session.flush()
         return
 
-    source.last_run_at = _now()
+    source.last_run_at = utcnow()
     source.last_status = "ok"
     source.consecutive_failures = 0
     source.last_error = None
@@ -199,7 +195,7 @@ def _upsert_reference(session, source, rec: HarvestedRecord, existing, digest: s
         session,
         existing,
         content_hash=digest,
-        harvested_at=_now(),
+        harvested_at=utcnow(),
         is_stale=False,
         external_url=rec.external_url,
         tiles_url=rec.raster_tiles_url,
@@ -218,7 +214,7 @@ def _upsert_copy(
         # sans reconstruire une synchronisation de contenu hors périmètre
         # SP-12c (cf. plan §Global Constraints).
         harvest_repo.update_record(
-            session, existing, content_hash=digest, harvested_at=_now(), is_stale=False
+            session, existing, content_hash=digest, harvested_at=utcnow(), is_stale=False
         )
         return
 

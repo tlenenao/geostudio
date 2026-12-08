@@ -9,7 +9,7 @@ from tests.test_reclaim_pending_jobs import _env
 
 def _running_run(session, tenant, item, *, heartbeat_age_h):
     run = pipelines_repo.create_run(session, tenant_id=tenant.id, pipeline_item_id=item.id)
-    now = pipelines_repo._now()
+    now = pipelines_repo.utcnow()
     run.status = "running"
     run.started_at = now - timedelta(hours=2)
     run.heartbeat_at = now - timedelta(hours=heartbeat_age_h)
@@ -41,7 +41,7 @@ def test_touch_heartbeat_updates_running_run_only(core_db):
     session.commit()
     session.refresh(run)
     assert abs(
-        pipelines_repo._now().replace(tzinfo=None) - run.heartbeat_at.replace(tzinfo=None)
+        pipelines_repo.utcnow().replace(tzinfo=None) - run.heartbeat_at.replace(tzinfo=None)
     ) < timedelta(minutes=1)
     run.status = "succeeded"
     run.heartbeat_at = None
@@ -83,7 +83,7 @@ def test_mark_running_after_retrying_resets_the_heartbeat(core_db):
     """AUD-026 (I1) : pas de battement périmé hérité de la tentative précédente."""
     session, tenant, _, item = _env(core_db)
     run = _running(session, tenant, item)
-    run.heartbeat_at = pipelines_repo._now() - timedelta(hours=3)
+    run.heartbeat_at = pipelines_repo.utcnow() - timedelta(hours=3)
     run.status = "retrying"
     session.commit()
     assert pipelines_repo.mark_running(session, run_id=run.id)

@@ -16,15 +16,12 @@ import croniter
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, aliased
 
+from app.clock import utcnow
 from app.configs import repository as configs_repo
 from app.configs.schemas import ReportSchedulePayload
 from app.export import repository as export_repo
 from app.items.models import Item
 from app.reports.models import ReportRun
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 def create_run(
@@ -114,7 +111,7 @@ def mark_notified(session: Session, *, run_id: str) -> None:
     run = session.get(ReportRun, run_id)
     if run is None:
         return
-    run.notified_at = _now()
+    run.notified_at = utcnow()
     session.flush()
 
 
@@ -162,7 +159,7 @@ def retry_scheduled(session: Session, run: ReportRun) -> bool:
     config = configs_repo.get_config_by_item(session, run.report_item_id)
     if config is None or config.config.report is None:
         return False
-    return _retry_state(session, run, config.config.report, _now())[0]
+    return _retry_state(session, run, config.config.report, utcnow())[0]
 
 
 def list_due_reports(session: Session) -> list[tuple[str, str]]:

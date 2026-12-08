@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.clock import utcnow
+from app.clock import naive_utcnow, utcnow
 from app.sharing.models import (
     CollectionShare,
     Group,
@@ -16,16 +16,6 @@ from app.sharing.models import (
     share_active,
 )
 from app.users.models import User
-
-
-def _naive_utc_now() -> datetime:
-    # ShareLink.expires_at/revoked_at sont des colonnes DateTime "naïves"
-    # (pas timezone=True, cf. app/sharing/models.py) : Postgres
-    # renvoie un datetime naïf à la lecture, même quand une valeur
-    # aware (utcnow(), tz=UTC) a été écrite — comparer un datetime
-    # aware à cette valeur naïve lève TypeError. Un utcnow() naïf est la
-    # seule forme comparable directement à ce qui revient de la base.
-    return datetime.now(UTC).replace(tzinfo=None)
 
 
 def to_naive_utc(value: datetime | None) -> datetime | None:
@@ -326,7 +316,7 @@ def get_active_share_link(session: Session, *, tenant_id: str, link_id: str) -> 
         return None
     if link.revoked_at is not None:
         return None
-    if link.expires_at <= _naive_utc_now():
+    if link.expires_at <= naive_utcnow():
         return None
     return link
 

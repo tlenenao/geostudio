@@ -105,7 +105,7 @@ def test_expired_key_is_401(env):
     client, Session, (_, admin_id, _) = env
     key_id, token = _mint(Session, admin_id)
     with Session() as s:
-        s.get(ApiKey, key_id).expires_at = service._utcnow() - timedelta(seconds=1)
+        s.get(ApiKey, key_id).expires_at = service.naive_utcnow() - timedelta(seconds=1)
         s.commit()
     assert _get(client, token).status_code == 401
 
@@ -219,7 +219,7 @@ def test_usage_is_audited_and_throttled(env):
     with Session() as s:
         uses = s.scalars(select(AuditLog).where(AuditLog.action == "api_key.use")).all()
         assert len(uses) == 1 and uses[0].object_id == key_id and uses[0].actor_kind == "api_key"
-        s.get(ApiKey, key_id).last_used_at = service._utcnow() - timedelta(minutes=5)
+        s.get(ApiKey, key_id).last_used_at = service.naive_utcnow() - timedelta(minutes=5)
         s.commit()
     _get(client, token)
     with Session() as s:

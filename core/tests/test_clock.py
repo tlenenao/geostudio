@@ -10,7 +10,7 @@ from app.clock import naive_utcnow, utcnow
 
 APP = pathlib.Path(__file__).resolve().parents[1] / "app"
 COPY = re.compile(r"^def (_now|_utcnow|_naive_utc_now)\(", re.M)
-REMAINING = 12  # lot 1 (models.py) fait : 47 copies mesurées le 2026-12-08, 35 models.py
+REMAINING = 0  # lot 1 (models.py) fait : 47 copies mesurées le 2026-12-08, 35 models.py
 
 
 def test_utcnow_is_aware_and_naive_utcnow_is_naive():

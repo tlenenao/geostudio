@@ -3,13 +3,12 @@
 avec l'effacement RGPD. Placé dans app.compliance : seule couche qui peut importer à la fois
 clés d'API, partage, webhooks, pipelines et soumissions publiques (contrat de couches)."""
 
-from datetime import UTC, datetime
-
 from sqlalchemy import delete, update
 from sqlalchemy.orm import Session
 
 from app.apikeys.service import revoke_all_for_user
 from app.audit.writer import write_audit
+from app.clock import naive_utcnow
 from app.outbox.models import FileTrigger, OutboundWebhook
 from app.pipelines.models import PipelineWebhookToken
 from app.public_submit.models import SubmissionToken
@@ -29,10 +28,6 @@ class AccountErasedError(Exception):
     """Un compte effacé (RGPD) n'a plus d'état à changer."""
 
 
-def _now() -> datetime:
-    return datetime.now(UTC).replace(tzinfo=None)
-
-
 def last_anti_lockout_privilege(session: Session, *, tenant_id: str, user: User) -> str | None:
     if not user.is_active:  # un compte déjà inactif ne compte pas : le retirer ne retire rien
         return None
@@ -50,7 +45,7 @@ def last_anti_lockout_privilege(session: Session, *, tenant_id: str, user: User)
 def revoke_user_credentials(session: Session, *, tenant_id: str, user_id: str, reason: str) -> None:
     """Plus rien n'agit au nom du compte : clés d'API, jetons de webhook entrant, liens de
     partage, jetons de soumission publique, webhooks sortants, déclencheurs fichier."""
-    now = _now()
+    now = naive_utcnow()
     revoke_all_for_user(session, tenant_id=tenant_id, user_id=user_id)
     session.execute(
         delete(PipelineWebhookToken).where(
@@ -126,7 +121,7 @@ def disable_user(
     privilege = last_anti_lockout_privilege(session, tenant_id=tenant_id, user=user)
     if privilege is not None:
         raise AccountLockoutError(f"cannot disable the last holder of '{privilege}' in this tenant")
-    user.disabled_at = _now()
+    user.disabled_at = naive_utcnow()
     user.disabled_source = source
     revoke_user_credentials(
         session, tenant_id=tenant_id, user_id=user_id, reason="compte désactivé"

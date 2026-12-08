@@ -9,12 +9,13 @@ import secrets
 import time
 import uuid
 from collections import defaultdict, deque
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 
 from sqlalchemy import Engine, select, update
 from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
+from app.clock import naive_utcnow
 from app.collections.models import Collection
 from app.notifications import repository as notifications_repo
 from app.outbox.emit import emit
@@ -111,10 +112,6 @@ token_limiter = HourlyLimiter(
 )
 
 
-def _utcnow() -> datetime:
-    return datetime.now(UTC).replace(tzinfo=None)
-
-
 def _hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
@@ -143,7 +140,7 @@ def create_token(
         name=name,
         token_prefix=prefix,
         token_hash=_hash(token),
-        expires_at=_utcnow() + timedelta(days=expires_in_days),
+        expires_at=naive_utcnow() + timedelta(days=expires_in_days),
         max_submissions=max_submissions,
     )
     session.add(row)
@@ -174,7 +171,7 @@ def find_token(session: Session, token: str) -> SubmissionToken | None:
 
 
 def token_is_usable(row: SubmissionToken) -> bool:
-    return row.revoked_at is None and row.expires_at > _utcnow()
+    return row.revoked_at is None and row.expires_at > naive_utcnow()
 
 
 def reserve_slot(session: Session, row: SubmissionToken) -> bool:

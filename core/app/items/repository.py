@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import uuid
 from collections import Counter
-from datetime import UTC, datetime
 
 from opentelemetry import metrics
 from sqlalchemy import and_, case, cast, func, or_, select
@@ -47,10 +46,6 @@ _items_published_counter = _meter.create_counter(
     unit="1",
     description="Items patched with isPublished=True",
 )
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 def _enqueue_embedding(session: Session, item_id: str, tenant_id: str) -> None:
