@@ -9,13 +9,14 @@ type Responses<P extends keyof paths, M extends Method> = paths[P][M] extends {
 }
   ? R
   : never;
-export type JsonResponse<P extends keyof paths, M extends Method> = {
-  [S in keyof Responses<P, M>]: Responses<P, M>[S] extends {
-    content: { "application/json": infer B };
-  }
-    ? B
+type Ok = 200 | 201 | 202 | 203 | 206;
+// Réponses 2xx seules : un 422 a tous ses champs optionnels et laisserait passer `{}`.
+export type JsonResponse<P extends keyof paths, M extends Method> =
+  Responses<P, M> extends infer R
+    ? {
+        [S in keyof R & Ok]: R[S] extends { content: { "application/json": infer B } } ? B : never;
+      }[keyof R & Ok]
     : never;
-}[keyof Responses<P, M>];
 
 export function fulfillTyped<P extends keyof paths, M extends Method>(
   route: Route,

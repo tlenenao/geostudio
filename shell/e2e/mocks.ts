@@ -27,7 +27,7 @@ function fullItem(
     date: "2026-01-01",
     isPublished: false,
     keywords: [],
-    language: "",
+    language: "fr",
     license: "",
     owner: "mockuser",
     permissions: DEFAULT_ITEM_PERMISSIONS,
@@ -316,7 +316,7 @@ const DEFAULT_COLLECTION = {
   contact: "",
   updateFrequency: "",
   lineage: "",
-  language: "",
+  language: "fr",
   version: "",
   temporalStart: null as string | null,
   temporalEnd: null as string | null,
@@ -906,13 +906,6 @@ export async function mockCore(page: Page) {
     const body = await route.request().postDataJSON();
     if (body?.version === 1) rolledBackToVersion1 = true;
     await fulfillNoContent(route);
-  });
-
-  // Martin vector-tile catalog — exposes the "Communes" layer source.
-  await page.route("https://core.test/**/catalog", async (route) => {
-    await fulfillRaw(route, {
-      json: { tiles: { communes: { description: "Communes" } } },
-    });
   });
 
   // Cœur OGC API collections — filtered by `q` when present (LayerPicker
