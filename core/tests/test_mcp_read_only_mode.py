@@ -115,7 +115,7 @@ def call_tool_raw(test_client, name: str, arguments: dict) -> dict:
     return payload["result"]
 
 
-def test_read_only_tools_constant_matches_the_eleven_write_tools(monkeypatch):
+def test_read_only_tools_constant_matches_the_write_tools(monkeypatch):
     # SP-42, revue des lots de correctifs 2/3bis (point 5, Minor causé par
     # nos propres correctifs) : cette constante (et cette assertion)
     # figeaient "six write tools" alors que create_pipeline et run_pipeline

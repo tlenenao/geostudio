@@ -212,6 +212,42 @@ def test_fix_item_dependencies_applies_and_is_a_write_tool(app_client):
     assert again["issues"] == []
 
 
+def test_fix_item_dependencies_audits_as_agent(app_client):
+    """Revue finale DEPS m3 : l'écriture du correctif est imputée à l'agent avec `fixedFrom`,
+    et le harnais laisse sa ligne `mcp.tool_call`."""
+    from sqlalchemy import select
+
+    from app.audit.models import AuditLog
+
+    _make_map_public(app_client)
+    fix = "grant:collection:col1:tenant"
+    with app_client:
+        call_tool(
+            app_client,
+            "fix_item_dependencies",
+            {"itemId": app_client.map_id, "fixIds": [fix], "allowBroader": True},
+        )
+    engine = make_engine(app_client.app_db_url)
+    with make_session_factory(engine)() as s:
+        share = s.scalars(
+            select(AuditLog)
+            .where(AuditLog.action == "collection.share", AuditLog.object_id == "col1")
+            .order_by(AuditLog.id.desc())
+        ).first()
+        call = s.scalars(
+            select(AuditLog)
+            .where(
+                AuditLog.action == "mcp.tool_call",
+                AuditLog.object_id == "fix_item_dependencies",
+            )
+            .order_by(AuditLog.id.desc())
+        ).first()
+    engine.dispose()
+    assert share is not None and share.actor_kind == "agent"
+    assert share.payload["fixedFrom"] == app_client.map_id
+    assert call is not None and call.actor_kind == "agent"
+
+
 def test_dependency_tools_refuse_an_unknown_item(app_client):
     with app_client:
         assert "not found" in call_tool_expecting_error(
