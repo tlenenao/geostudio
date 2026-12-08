@@ -71,6 +71,42 @@ export type Lineage = {
   hiddenCount: number;
 };
 
+/** DEPS (v0.6-M, D13b) : miroir de `DependencyReportRead` (core/app/lineage/routes.py). */
+export type DependencyAudience = {
+  type: "group" | "tenant" | "anonymous";
+  id?: string | null;
+  name?: string | null;
+};
+export type DependencyFix = {
+  id: string;
+  kind: "grant" | "remove_reference";
+  /** Le correctif ouvre plus large que l'audience (collection publique = anonyme aussi). */
+  broader: boolean;
+  allowed: boolean;
+  reason: "share_required" | "publish_rights_required" | "write_required" | null;
+};
+export type DependencyIssue = {
+  id: string;
+  code: "missing_access" | "unavailable_reference";
+  consumer: ImpactTarget;
+  /** Null pour une référence indisponible : jamais de titre d'un objet illisible. */
+  dependency: Impact["target"] | null;
+  ref: string | null;
+  audience: DependencyAudience | null;
+  ownerName: string | null;
+  fix: DependencyFix | null;
+};
+export type DependencyReport = Lineage & {
+  sharingChecked: boolean;
+  /** Analyse arrêtée à la profondeur 5 : à ne jamais confondre avec une référence indisponible. */
+  truncated: boolean;
+  issues: DependencyIssue[];
+};
+export type DependencyFixResult = {
+  applied: string[];
+  skipped: { fixId: string; reason: string }[];
+};
+
 export type Item = {
   pk: string;
   resourceType: ResourceType;
@@ -1056,6 +1092,10 @@ export interface ItemClient {
   getImpact(target: ImpactTarget): Promise<Impact>;
   /** AUD-086 : sources (amont) et consommateurs (aval) visibles d'un item. */
   getLineage(itemId: string): Promise<Lineage>;
+  /** DEPS : lignage, incohérences et correctifs proposés (GET /v1/items/{id}/dependencies). */
+  getDependencies(itemId: string): Promise<DependencyReport>;
+  /** DEPS : applique des correctifs encore proposés, sous les droits de l'utilisateur. */
+  applyDependencyFixes(itemId: string, fixIds: string[]): Promise<DependencyFixResult>;
   listHarvestSources(): Promise<HarvestSource[]>;
   createHarvestSource(input: HarvestSourceCreateInput): Promise<HarvestSource>;
   updateHarvestSource(id: string, patch: HarvestSourcePatchInput): Promise<HarvestSource>;

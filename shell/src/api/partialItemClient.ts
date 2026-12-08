@@ -96,6 +96,8 @@ export const ITEM_CLIENT_METHODS = {
   deleteCollection: "method",
   getImpact: "method",
   getLineage: "method",
+  getDependencies: "method",
+  applyDependencyFixes: "method",
   listHarvestSources: "method",
   createHarvestSource: "method",
   updateHarvestSource: "method",
