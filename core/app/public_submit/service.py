@@ -39,9 +39,10 @@ MAX_TOTAL_BYTES = 25 * 1024 * 1024
 
 
 class HourlyLimiter:
-    """Fenêtre glissante d'une heure par clé (IP). En mémoire de process, comme le
-    limiteur SP-26 (même limite assumée : pas de partage entre répliques, cf. ARC-32).
-    Dédié : le limiteur du middleware est à fenêtre de 60 s."""
+    """Fenêtre d'une heure par clé (IP ou jeton). Partagée entre réplicas par la table
+    `rate_limit_counters` dès que `bind(engine)` reçoit un moteur Postgres (REV-396,
+    fenêtre fixe) ; repli sur un compteur de process (fenêtre glissante) sans moteur
+    ou si la base est injoignable. Dédié : le limiteur du middleware est à fenêtre de 60 s."""
 
     def __init__(
         self, limit: int, window_seconds: float = 3600.0, group: str = "hourly:long"
@@ -105,8 +106,8 @@ ip_limiter = HourlyLimiter(100, group="pubsub-ip:long")
 # AUD-154 : aussi par jeton, quel que soit le nombre d'IP. Revue SP-L2 I4 : ne
 # décompte que les soumissions ACCEPTÉES (sinon des requêtes invalides épuisent le
 # formulaire d'autrui) ; seuil CORE_PUBLIC_SUBMIT_TOKEN_HOURLY_LIMIT (défaut 1000).
-# ponytail: compteurs horaires par process ; le budget par minute partagé entre
-# répliques est celui de PgRateLimiter.
+# Compteurs horaires partagés via bind() (REV-396) ; le budget par minute est celui
+# de PgRateLimiter.
 token_limiter = HourlyLimiter(
     get_settings().core_public_submit_token_hourly_limit, group="pubsub-token:long"
 )

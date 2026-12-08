@@ -8,6 +8,13 @@ default_install_hook_types: [pre-commit, commit-msg]
 repos:
   - repo: local
     hooks:
+      # QDC-23 : en-tête SPDX vérifié (scripts/add-license-headers.py l'ajoute).
+      - id: spdx
+        name: en-têtes SPDX
+        entry: python3 scripts/add-license-headers.py --check
+        language: system
+        files: ^(core/app|core/tests|shell/src)/.*\.(py|ts|tsx)$
+        exclude: ^shell/src/api/generated/
       # SP-22, résidu de revue finale : `uv run --project core ruff …` avec
       # cwd = racine du dépôt (le cwd réel de pre-commit) et un chemin passé
       # en argument relatif à la racine (`core/tests/....py`) ne respecte

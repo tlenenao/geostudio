@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { act, renderHook } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { clearViewport, publishViewport, tileKeys, useViewport } from "./viewportTiles";

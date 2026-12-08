@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Hygiène et chemins réels de la CI (V4, REV-400, gel desktop-etl)."""
 
 import subprocess

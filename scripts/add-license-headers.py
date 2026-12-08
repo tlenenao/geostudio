@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Insère un en-tête SPDX Apache-2.0 dans les fichiers source applicatifs.
 
-Idempotent : ignore les fichiers qui portent déjà l'en-tête. Usage ponctuel,
-pas un hook ni un job CI — voir
+Insère ou vérifie (`--check`) l'en-tête SPDX ; hook pre-commit `spdx` et CI (QDC-23).
+Idempotent : ignore les fichiers qui portent déjà l'en-tête. Voir
 docs/superpowers/specs/2026-07-15-sp9-gouvernance-legale-design.md.
 """
 from __future__ import annotations
@@ -50,13 +50,30 @@ def add_header(path: pathlib.Path) -> str:
     return "updated"
 
 
-def main() -> int:
+def _has_header(path: pathlib.Path) -> bool:
+    return HEADER_BY_SUFFIX[path.suffix].strip() in path.read_text(encoding="utf-8").splitlines()[:3]
+
+
+def _targets(args: list[str]) -> list[pathlib.Path]:
+    if not args:
+        return sorted(iter_target_files())
+    every = iter_target_files()
+    return sorted(p for p in (pathlib.Path(a).resolve() for a in args) if p in every)
+
+
+def main(argv: list[str]) -> int:
+    check = "--check" in argv
+    files = _targets([a for a in argv if not a.startswith("--")])
+    if check:
+        missing = [str(p.relative_to(REPO_ROOT)) for p in files if not _has_header(p)]
+        print("\n".join(missing) or "SPDX : tous les fichiers portent l'en-tête")
+        return 1 if missing else 0
     counts = {"updated": 0, "skipped": 0}
-    for path in sorted(iter_target_files()):
+    for path in files:
         counts[add_header(path)] += 1
     print(f"{counts['updated']} fichier(s) mis à jour, {counts['skipped']} déjà à jour.")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

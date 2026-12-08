@@ -162,14 +162,14 @@ Open a [GitHub issue](https://github.com/tlenenao/geostudio/issues). Include:
 ## License headers
 
 New source files under `core/app/`, `core/tests/`, or `shell/src/` (excluding
-generated files under `shell/src/api/generated/`) should start with an SPDX
+generated files under `shell/src/api/generated/`) must start with an SPDX
 header:
 
 - Python: `# SPDX-License-Identifier: Apache-2.0`
 - TypeScript/TSX: `// SPDX-License-Identifier: Apache-2.0`
 
-This is a reviewer convention, not an automated check — please add the header
-by hand when creating a new file in these directories.
+This is checked by the `spdx` pre-commit hook and CI;
+`python3 scripts/add-license-headers.py` adds missing headers.
 
 ## Code of Conduct
 

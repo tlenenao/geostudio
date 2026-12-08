@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 # ruff: noqa: E501
 """ARC-23 : FileGDB, DXF, MapInfo TAB/MIF, DGN via GDAL (pyogrio) ; VRT refusé (REV-333)."""
 

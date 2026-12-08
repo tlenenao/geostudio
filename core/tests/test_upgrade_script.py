@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 # ruff: noqa: E501  (doubles shell en chaînes brutes)
 """scripts/upgrade.sh (OPS-07, D14) contre des doubles docker/curl/cosign sur le PATH :
 ordre sauvegarde → épinglage → signatures → pull → up → migrations à la tête → fumée."""
