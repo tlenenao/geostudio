@@ -18,11 +18,11 @@ un contrat gelé : il faut dire ce qui est gelé, comment on le change, et l'out
 |---|---|---|
 | REST `/v1` | `core/openapi.json`, exporté avec **toutes** les capacités allumées | `scripts/check_api_breaking.sh` (oasdiff), job CI `api-breaking` |
 | Codes d'erreur | `components.schemas.ErrorCode` + `core/tests/fixtures/error_codes.txt` | oasdiff (enum) + test du catalogue |
-| Documents déclaratifs | `schemaVersion` + JSON Schema par kind (tâches 4-5 du couloir v0.6-H) | migrateurs testés sur le corpus 0.2 |
+| Documents déclaratifs | `schemaVersion` (`app/configs/document_migrations.py`) ; JSON Schema par kind à livrer (tâche 5 du couloir v0.6-H) | `test_document_migrations.py` ; corpus 0.2 à livrer (tâche 5) |
 | MCP `/mcp` | noms d'outils, schémas d'entrée, resources `schema://…` | `test_mcp_catalog_doc.py` |
 | Webhooks sortants | corps JSON et en-têtes `X-GeoStudio-*` | `test_webhook_signing.py` |
 | Variables d'environnement | noms et sémantique de `Settings` | `test_settings.py`, `test_deployability.py` |
-| SDK d'extensions | contrat DOM v1 + protocole `postMessage` v1 (ADR 0031) | tests du contrat DOM, E2E de sandbox |
+| SDK d'extensions | contrat DOM v1 + protocole `postMessage` v1 (ADR 0031, à venir) | tests du contrat DOM, E2E de sandbox (à venir) |
 
 ### Surfaces expérimentales
 
@@ -71,11 +71,16 @@ réponse ou d'une valeur d'enum ; champ de requête devenu obligatoire ; type re
 
 ### Documents déclaratifs
 
-Chaque document porte `schemaVersion` (absent = 1, forme 0.2). Le cœur migre vers la version courante à
-**chaque** lecture et écriture (`app/configs/document_migrations.py`) ; une version plus récente que le
-cœur est refusée (422). Un migrateur est pur, idempotent sur un document déjà migré, ne mute jamais son
-entrée, et est testé sur le corpus figé `core/tests/fixtures/documents_v0_2/`. Un migrateur qui change un
-chemin lu en SQL brut (`ConfigRevision.data[...]`) livre aussi une migration Alembic de données.
+Chaque document de config (`BuilderConfig`, tous kinds) porte `schemaVersion` (absent = 1, forme 0.2 ;
+courant = 2). Tout chemin qui valide un `BuilderConfig` — corps REST, outils MCP, relecture lenient du
+repository, historique, rollback (la révision N+1 est réécrite au format courant), gabarits, importeur,
+jobs, export d'app — passe d'abord par `upgrade_document` (`app/configs/document_migrations.py`), appelé
+par le validateur `before` du modèle. Une version plus récente que le cœur, ou non entière, est refusée
+(422 à l'écriture, illisible en relecture) : jamais réinterprétée en silence. Un migrateur est pur,
+idempotent sur un document déjà migré, ne mute jamais son entrée. Le corpus figé
+`core/tests/fixtures/documents_v0_2/` sur lequel chaque migrateur sera testé est à livrer (tâche 5). Un
+migrateur qui change un chemin lu en SQL brut (`ConfigRevision.data[...]`) livre aussi une migration
+Alembic de données (l'étape 1→2 ne retire que la clé `version`, lue nulle part).
 
 ### MCP
 
