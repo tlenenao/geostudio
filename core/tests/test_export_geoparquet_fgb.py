@@ -78,3 +78,18 @@ def test_null_geometry_is_accepted_by_both_formats(tmp_path):
     path.write_bytes(features_to_flatgeobuf(NULL_GEOM))
     frame = gpd.read_file(path, engine="pyogrio")
     assert sorted(frame["nom"]) == ["A", "C"]
+
+
+def test_empty_geometry_collection_is_accepted_by_flatgeobuf(tmp_path):
+    """Suivi revue t7 : une géométrie vide (pas nulle) coupe aussi l'index spatial."""
+    empty = {"type": "GeometryCollection", "geometries": []}
+    path = tmp_path / "g.fgb"
+    path.write_bytes(
+        features_to_flatgeobuf(
+            [
+                FEATURES[0],
+                {"type": "Feature", "properties": {"nom": "D", "n": 4}, "geometry": empty},
+            ]
+        )
+    )
+    assert sorted(gpd.read_file(path, engine="pyogrio")["nom"]) == ["A", "D"]

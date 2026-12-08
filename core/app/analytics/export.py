@@ -171,8 +171,8 @@ def features_to_flatgeobuf(features: list[dict[str, Any]]) -> bytes:
     with tempfile.TemporaryDirectory() as scratch_dir:
         out = Path(scratch_dir) / "out.fgb"
         frame = _frame(features)
-        # FlatGeobuf refuse une géométrie nulle avec l'index spatial : on le coupe dans ce cas.
-        has_null = bool(frame.geometry.isna().any())
+        # FlatGeobuf refuse une géométrie nulle ou vide avec l'index spatial : on le coupe alors.
+        has_null = bool((frame.geometry.isna() | frame.geometry.is_empty).any())
         frame.to_file(
             out,
             driver="FlatGeobuf",
