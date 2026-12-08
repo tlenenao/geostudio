@@ -61,7 +61,7 @@ export function LayerPicker({ onAdd }: { onAdd: (layer: MapLayer) => void }) {
   // ARC-33 : capacité éteinte = aucune UI vers des routes /raster/* non montées.
   const rasterEnabled = useInstanceInfo().data?.rasterEnabled === true;
   // P2 : mode sans fond externe = aucun chargeur vers un service tiers.
-  const externalEnabled = useInstanceInfo().data?.externalBasemapsEnabled !== false;
+  const externalEnabled = useInstanceInfo().data?.externalBasemapsEnabled === true;
   const [tiles3dTitle, setTiles3dTitle] = useState("");
   const [tiles3dUrl, setTiles3dUrl] = useState("");
   const [featureTitle, setFeatureTitle] = useState("");

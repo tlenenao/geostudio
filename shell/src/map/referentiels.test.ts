@@ -12,6 +12,18 @@ test("UX-16 : cadastre et limites administratives servis par la Géoplateforme",
   }
 });
 
+test("URL complète des tuiles figée (dont STYLE=PCI+vecteur)", () => {
+  const base =
+    "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&TILEMATRIXSET=PM" +
+    "&TILEMATRIX={z}&TILECOL={x}&TILEROW={y}";
+  expect(referenceTilesUrl(FRENCH_REFERENCE_LAYERS[0])).toBe(
+    `${base}&LAYER=CADASTRALPARCELS.PARCELLAIRE_EXPRESS&STYLE=PCI+vecteur&FORMAT=image%2Fpng`,
+  );
+  expect(referenceTilesUrl(FRENCH_REFERENCE_LAYERS[1])).toBe(
+    `${base}&LAYER=LIMITES_ADMINISTRATIVES_EXPRESS.LATEST&STYLE=normal&FORMAT=image%2Fpng`,
+  );
+});
+
 test("une couche de référence est une couche raster ordinaire", () => {
   const layer = referenceLayer(FRENCH_REFERENCE_LAYERS[0], "Parcelles (© IGN)");
   expect(layer).toMatchObject({

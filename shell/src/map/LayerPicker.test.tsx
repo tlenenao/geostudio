@@ -386,6 +386,25 @@ test("clears the GeoJSON URL form after adding and primes the introspection cach
   expect(qc.getQueryData(["feature-geojson", "https://external.test/points.geojson"])).toEqual(fc);
 });
 
+test("UX-16 : aucun référentiel IGN tant que l'instance n'a pas répondu", async () => {
+  const client = {
+    fetchUrl,
+    listLayerSources: vi.fn().mockResolvedValue([]),
+    getInstanceInfo: vi.fn().mockReturnValue(new Promise(() => {})),
+    listHostedRasterSources: vi.fn().mockResolvedValue([]),
+  } as unknown as ItemClient;
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={qc}>
+      <ItemClientProvider client={client}>
+        <LayerPicker onAdd={vi.fn()} />
+      </ItemClientProvider>
+    </QueryClientProvider>,
+  );
+  await vi.waitFor(() => expect(client.getInstanceInfo).toHaveBeenCalled());
+  expect(screen.queryByRole("button", { name: /Parcelles cadastrales/ })).toBeNull();
+});
+
 test("UX-16 : les référentiels IGN s'ajoutent en un clic, et disparaissent en mode souverain", async () => {
   const onAdd = vi.fn();
   const { unmount } = renderPicker(onAdd);

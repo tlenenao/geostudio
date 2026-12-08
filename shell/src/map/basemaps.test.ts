@@ -14,6 +14,12 @@ describe("fonds de carte souverains (AUD-122)", () => {
   it("SEC-19 / D2 : le fond par défaut est le Plan IGN, les fonds Carto et démo restent proposés", () => {
     expect(DEFAULT_BASEMAP.id).toBe("ign-plan");
     expect(DEFAULT_BASEMAP.style).toBe(IGN_PLAN_STYLE);
+    // Littéral : un changement du gabarit WMTS doit être délibéré.
+    expect(IGN_PLAN_STYLE).toBe(
+      "xyz:https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&STYLE=normal" +
+        "&TILEMATRIXSET=PM&TILEMATRIX={z}&TILECOL={x}&TILEROW={y}" +
+        "&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&FORMAT=image/png",
+    );
     expect(BASEMAPS.map((b) => b.id)).toEqual([
       "ign-plan",
       "ign-ortho",
