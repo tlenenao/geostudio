@@ -465,3 +465,29 @@ def test_v10_missed_night_breaks_the_series(tmp_path):
     nights = [run_at(0.5 + d) for d in range(4)] + [run_at(6.5 + d) for d in range(4)]
     gate = G["gate_v10"](ctx_for(tmp_path, gh=fake_gh(runs={"nightly-journeys.yml": nights})))
     assert gate.status == "attente"
+
+
+def test_alerts_gate_counts_open_alerts_and_reports_permission_errors():
+    green = fake_gh(api={"code-scanning": [], "dependabot": [], "secret-scanning": []})
+    assert G["alerts_gate"](green).status == "vert"
+    one = fake_gh(api={"code-scanning": [{"number": 28}], "dependabot": [], "secret-scanning": []})
+    assert G["alerts_gate"](one).status == "rouge"
+    denied = fake_gh(
+        api={
+            "code-scanning": [],
+            "dependabot": G["GhError"]("gh api repos/x/dependabot/alerts a échoué : HTTP 403"),
+            "secret-scanning": [],
+        }
+    )
+    gate = G["alerts_gate"](denied)
+    assert gate.status == "rouge" and any("dependabot" in e and "403" in e for e in gate.evidence)
+
+
+def test_v7_combines_alerts_history_scan_dast_and_documents(tmp_path):
+    touch(tmp_path, *G["V7_FILES"])
+    gh = fake_gh(
+        runs={"gitleaks.yml": [run_at(1)]},
+        api={"code-scanning": [], "dependabot": [], "secret-scanning": []},
+    )
+    assert G["gate_v7"](ctx_for(tmp_path, ci=GREEN_CI, gh=gh)).status == "vert"
+    assert G["gate_v7"](ctx_for(tmp_path, ci=G["CiRun"](1, "success", {}), gh=gh)).status == "rouge"

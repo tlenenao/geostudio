@@ -54,4 +54,8 @@ nav:
       - Expressions CEL: reference/cel.md
       - Outils MCP: guides/mcp-outils.md
   - Décisions (ADR): adr/README.md
+  - Sécurité:
+      - Auto-évaluation 1.0: securite/auto-evaluation-1.0.md
+      - Modèle de menace: securite/modele-de-menace.md
+      - Matrice ASVS niveau 2: securite/asvs-l2.md
   - Processus de développement: PROCESSUS.md

@@ -480,6 +480,49 @@ def gate_v10(ctx: Context) -> Gate:
     )
 
 
+V7_FILES = [
+    "docs/securite/auto-evaluation-1.0.md",
+    "docs/securite/modele-de-menace.md",
+    "docs/securite/asvs-l2.md",
+    "scripts/ci/dast.sh",
+]
+ALERT_KINDS = ("code-scanning", "dependabot", "secret-scanning")
+
+
+def alerts_gate(gh: Gh) -> Gate:
+    """Alertes ouvertes = 0 ; une alerte rejetée par écrit (dismissed) n'est plus « open »."""
+    parts = []
+    for kind in ALERT_KINDS:
+        try:
+            alerts = gh(["api", f"repos/{{owner}}/{{repo}}/{kind}/alerts?state=open&per_page=100"])
+        except GhError as exc:  # 403/404 : jeton sans la permission, fonction désactivée
+            msg = f"alertes {kind} illisibles ({exc}) : jeton sans la permission ?"
+            parts.append(Gate("V7", ROUGE, [msg]))
+            continue
+        n = len(alerts or [])
+        evidence = f"alertes {kind} ouvertes : {n}{'+' if n >= 100 else ''}"
+        parts.append(Gate("V7", VERT if n == 0 else ROUGE, [evidence]))
+    return combine("V7", parts)
+
+
+def gate_v7(ctx: Context) -> Gate:
+    return combine(
+        "V7",
+        [
+            alerts_gate(ctx.gh),
+            latest_gate(
+                "V7",
+                "gitleaks.yml",
+                workflow_runs(ctx.gh, "gitleaks.yml", branch="main"),
+                max_age_days=None,
+                now=ctx.now,
+            ),
+            files_gate("V7", ctx.root, V7_FILES),
+            ci_gate("V7", ctx.ci, ["stack-smoke"]),
+        ],
+    )
+
+
 # Rempli par les tâches 2, 3, 5 et 7 du plan v1.0 « Sortie ».
 GATES: dict[str, Callable[[Context], Gate]] = {
     "V1": gate_v1,
@@ -488,6 +531,7 @@ GATES: dict[str, Callable[[Context], Gate]] = {
     "V4": gate_v4,
     "V5": gate_v5,
     "V6": gate_v6,
+    "V7": gate_v7,
     "V8": gate_v8,
     "V9": gate_v9,
     "V10": gate_v10,

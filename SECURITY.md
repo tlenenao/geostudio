@@ -2,10 +2,12 @@
 
 ## Supported versions
 
-GeoStudio is pre-1.0 (`v0.2.x`). Only the **latest tagged release** receives security fixes;
-fixes land on `dev`, then `main`, and ship in the next tag. There is **no support commitment
-and no backporting** to older tags (project decision D11, 2026-12-06). Upgrading is supported
-from `v0.2.0` onwards ([upgrade runbook](docs/runbooks/2026-10-17-montee-de-version.md)).
+Only the **latest tagged release** of the `1.x` line receives security fixes; fixes land on `dev`,
+then `main`, and ship in the next tag. There is **no support commitment and no backporting** to older
+tags (project decision D11, 2026-12-06). Upgrading is supported from `v0.2.0` onwards
+([upgrade guide](docs/guides/montee-de-version.md)). The security posture of 1.0 is
+**self-assessed** (decision D10, no external penetration test): see
+[docs/securite/auto-evaluation-1.0.md](docs/securite/auto-evaluation-1.0.md).
 See also [SUPPORT.md](SUPPORT.md).
 
 ## Scope

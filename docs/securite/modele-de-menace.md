@@ -182,9 +182,9 @@ refusée pour un propriétaire inactif (`core/app/webhooks/delivery.py:88`).
 2. **Runtime propriétaire des tables de collection** : import, export, lac et
    `writer.collection` lisent hors `rls_scope` ; `FORCE ROW LEVEL SECURITY` non posé (plan SEC,
    « Constats reportés »).
-3. **Extensions sans sandbox** : une extension activée s'exécute dans l'origine du shell (AUD-108,
-   ADR 0013) ; isolation en iframe prévue en v0.6 (D6). La CSP `script-src` est l'union des
-   origines de tous les tenants.
+3. **Extensions : mode trusted sans sandbox** : une extension isolée (défaut) tourne en iframe
+   (ADR 0031) ; une extension `trusted` s'exécute dans l'origine du shell (AUD-108, ADR 0013), sur
+   décision de l'opérateur. La CSP `script-src` est l'union des origines de tous les tenants.
 4. **Désactivation non instantanée** : un jeton OIDC d'un compte désactivé reste accepté jusqu'au
    tick suivant de la synchro (≤ ~60 s).
 5. **DAST en mode mock** : `scripts/ci/dast.sh` couvre les routes et la robustesse aux entrées,
