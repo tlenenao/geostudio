@@ -8,8 +8,24 @@ get_access_facts). Idempotent."""
 from sqlalchemy.orm import Session
 
 from app.configs import repository as configs_repo
-from app.configs.schemas import BuilderConfig
+from app.configs.schemas import _DATASET_FILTER_KEY, DATASET_FILTER_RESERVED_KEYS, BuilderConfig
 from app.items import repository as items_repo
+
+
+def attribute_filters(query: dict) -> dict[str, str]:
+    """Filtres attributaires scalaires d'une source (égalité, `__in`, `__gte`, `__lte`) :
+    mêmes clés que le filtre d'un dataset (DATA-13), hors clés réservées."""
+    out: dict[str, str] = {}
+    for key, value in query.items():
+        m = _DATASET_FILTER_KEY.match(key)
+        if (
+            isinstance(value, str)
+            and m is not None
+            and "__" not in m.group(1)
+            and m.group(1) not in DATASET_FILTER_RESERVED_KEYS
+        ):
+            out[key] = value
+    return out
 
 
 def resolve_dataset_sources(

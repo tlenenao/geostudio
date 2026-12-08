@@ -102,3 +102,10 @@ def test_dataset_filter_is_folded_into_the_frozen_source(core_db):
         cfg, reasons = resolve_dataset_sources(s, tenant_id=tenant.id, config=app)
     assert reasons == []
     assert cfg.dataSources[0].query == {"statut": "ouvert", "zone": "A"}
+
+
+def test_attribute_filters_keeps_only_scalar_filter_keys():
+    from app.appexport.datasets import attribute_filters
+
+    q = {"statut": "ouvert", "annee__gte": "2024", "groupBy": "x", "measures": [{}], "n": 3}
+    assert attribute_filters(q) == {"statut": "ouvert", "annee__gte": "2024"}
