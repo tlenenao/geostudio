@@ -263,6 +263,12 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
 - **The `/embed/` CSP is set by the shell's nginx** from `GET /v1/share-links/{token}/frame-policy` (SEC-17),
   no longer by the Traefik `csp-dynamic-embed` middleware on the `shell-embed` router.
 - Autonomous app export now refuses a source whose query carries a scalar attribute filter, whether a dataset filter or a widget filter. The mini-server does not apply these filters; they used to be dropped silently.
+- **Static app export applies source filters at freeze time**: the attribute filters of a source (and of its
+  dataset) now filter the rows frozen into the export. Before, every row was frozen.
+- **Creating a feature with a sensitive property now answers 422** (`unknown_property`) for an editor without
+  `data.view_sensitive` who does not own the collection (`POST /collections/{id}/items`). It used to be
+  accepted and written. API clients and offline queues built before the upgrade fail until they stop sending
+  the field; the collection kit is not affected (computed per reader).
 
 ### Security (v0.6-K)
 
@@ -273,12 +279,21 @@ OWASP ASVS 5.0 level 2 matrix (`docs/securite/asvs-l2.md`); one dedicated instan
   else instance provider) and the copilot shows where messages are sent.
 - **Webhooks filtered by their creator's read right** (P5): see GEO-22 above; `alert.fired` carries no
   measured value.
+- **Existing webhooks are now filtered too**: `item.created`, `item.updated`, `pipeline.run.finished` and
+  `submission.pending` are dropped (`forbidden`) when the webhook's creator can no longer read the object,
+  not only the four new events.
 - **Costly MCP tools share the budget of their REST route** (P6): `create_collection` (`collections_empty`),
   `export_collection` (`jobs`) and `render_map` (`ogc-read`), same caller key, shared counter with the
   Postgres limiter backend.
 
 ### Upgrade notes
 
+- **`/embed/` now depends on the core on every load** (SEC-17): the shell's nginx calls
+  `GET /v1/share-links/{token}/frame-policy` (`auth_request`) before serving the page. **Upgrade the core
+  BEFORE the shell**: a shell updated first, or one that cannot reach the core, answers 500 on every
+  `/embed/` page. The shell reaches the core through `SHELL_CORE_INTERNAL_URL` (default: the compose
+  `core` service); set it when the core is renamed, in a custom topology, or with a Helm `clusterDomain`
+  other than `cluster.local`.
 - **New service `etl-worker`** (compose, production overlay, Helm `etlWorker`): `docker compose up -d`
   starts it. Budget rule: `CORE_ETL_WORKER_CONCURRENCY x 2 x CORE_ETL_DUCKDB_MEMORY_LIMIT + 512 MB <= ETL_WORKER_MEM_LIMIT`
   (mini: 1536m, standard: 2560m). Hosts tight on memory can set `CORE_ETL_ENABLED=false`.
