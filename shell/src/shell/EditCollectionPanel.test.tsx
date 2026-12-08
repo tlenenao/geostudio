@@ -2,6 +2,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../api/ApiError";
 import type { CollectionAdmin } from "../api/types";
 import { EditCollectionPanel } from "./EditCollectionPanel";
 
@@ -28,11 +29,13 @@ const {
   mockUseInstanceInfo,
   mockUseMetadataCatalog,
   mockUseCollectionSchema,
+  mockUseCollectionIndexes,
 } = vi.hoisted(() => ({
   mockUseUpdateCollection: vi.fn(),
   mockUseInstanceInfo: vi.fn(),
   mockUseMetadataCatalog: vi.fn(),
   mockUseCollectionSchema: vi.fn(),
+  mockUseCollectionIndexes: vi.fn(),
 }));
 
 vi.mock("../api/hooks", () => ({
@@ -40,6 +43,9 @@ vi.mock("../api/hooks", () => ({
   useInstanceInfo: mockUseInstanceInfo,
   useMetadataCatalog: mockUseMetadataCatalog,
   useCollectionSchema: mockUseCollectionSchema,
+  useCollectionIndexes: mockUseCollectionIndexes,
+  useCreateCollectionIndex: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
+  useDeleteCollectionIndex: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
 }));
 
 const baseCollection: CollectionAdmin = {
@@ -70,6 +76,7 @@ const baseCollection: CollectionAdmin = {
 };
 
 beforeEach(() => {
+  mockUseCollectionIndexes.mockReturnValue({ error: null, isSuccess: false, isError: false });
   mockUseUpdateCollection.mockReturnValue({
     mutateAsync: vi.fn().mockResolvedValue(undefined),
     isPending: false,
@@ -431,5 +438,20 @@ describe("EditCollectionPanel — métadonnées ouvertes (SP-41)", () => {
     const payload = mutateAsync.mock.calls[0][0];
     expect(payload.licenseUri).toBe("");
     expect(payload).not.toHaveProperty("contact");
+  });
+
+  it("masque l'onglet Index quand la route répond 403 (sans admin.collections.manage)", () => {
+    mockUseCollectionIndexes.mockReturnValue({
+      error: new ApiError(403),
+      isSuccess: false,
+      isError: true,
+    });
+    render(<EditCollectionPanel collection={baseCollection} onClose={() => {}} />);
+    expect(screen.queryByRole("tab", { name: "Index" })).not.toBeInTheDocument();
+  });
+
+  it("affiche l'onglet Index par défaut", () => {
+    render(<EditCollectionPanel collection={baseCollection} onClose={() => {}} />);
+    expect(screen.getByRole("tab", { name: "Index" })).toBeInTheDocument();
   });
 });

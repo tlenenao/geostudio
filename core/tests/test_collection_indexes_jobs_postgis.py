@@ -235,11 +235,61 @@ def test_build_is_a_noop_when_another_run_already_claimed_it(ctx, monkeypatch):
     monkeypatch.setattr(cjobs, "create_index_sql", lambda *a, **k: calls.append(a) or "SELECT 1")
     cjobs.build_collection_index_task(index_id=row_id, tenant_id=ids[0])
     assert calls == [] and _status(Session, row_id) == "building"
-    # deux appels successifs sur un pending : un seul CREATE, index final valide
-    pending = _declare(Session, ids, "nom", "btree")
-    cjobs.build_collection_index_task(index_id=pending, tenant_id=ids[0])
-    cjobs.build_collection_index_task(index_id=pending, tenant_id=ids[0])
-    assert len(calls) == 1 and _status(Session, pending) == "ready"
+
+
+def test_two_concurrent_builds_run_a_single_create(ctx, monkeypatch):
+    """Deux threads sur la même ligne `pending`, lâchés ensemble : prise atomique => un CREATE."""
+    import threading
+
+    _engine, Session, ids, _ = ctx
+    calls: list = []
+    real = cjobs.create_index_sql
+    monkeypatch.setattr(cjobs, "create_index_sql", lambda *a, **k: calls.append(a) or real(*a, **k))
+    for round_no in range(8):  # le test de concurrence est probabiliste : plusieurs manches
+        calls.clear()
+        row_id = _declare(Session, ids, "nom", "btree")
+        barrier = threading.Barrier(2)
+        errors: list = []
+
+        def run(row_id=row_id, barrier=barrier, errors=errors):
+            try:
+                barrier.wait(timeout=10)
+                cjobs.build_collection_index_task(index_id=row_id, tenant_id=ids[0])
+            except Exception as exc:  # pragma: no cover
+                errors.append(exc)
+
+        threads = [threading.Thread(target=run) for _ in range(2)]
+        [t.start() for t in threads]
+        [t.join(timeout=30) for t in threads]
+        assert not errors and len(calls) == 1, (round_no, calls, errors)
+        assert _status(Session, row_id) == "ready"
+        with Session() as s:
+            s.delete(s.get(CollectionIndex, row_id))
+            s.commit()
+        with _engine.begin() as conn:
+            conn.execute(text(f"DROP INDEX IF EXISTS public.{index_name(T, 'nom', 'btree')}"))
+
+
+def test_sweep_leaves_a_stale_building_whose_create_is_still_running(ctx, monkeypatch):
+    engine, Session, ids, _ = ctx
+    row_id = _declare(Session, ids, "n", "btree", status="building", age_minutes=120)
+    monkeypatch.setattr(cjobs, "_build_state", lambda *_a: "running")  # pg_stat_progress simulé
+    dropped: list = []
+    monkeypatch.setattr(cjobs, "_drop_index", lambda *a: dropped.append(a))
+    cjobs.sweep_collection_indexes_task(timestamp=0)
+    assert _status(Session, row_id) == "building" and dropped == []
+
+
+def test_sweep_drops_an_invalid_leftover_index_and_fails_the_row(ctx):
+    engine, Session, ids, _ = ctx
+    row_id = _declare(Session, ids, "tenant_id", "btree", status="building", age_minutes=120)
+    name = index_name(T, "tenant_id", "btree")
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        with pytest.raises(Exception, match="duplicate"):  # 500 lignes à 'x' : index invalide
+            conn.execute(text(f'CREATE UNIQUE INDEX CONCURRENTLY "{name}" ON {T} (tenant_id)'))
+    assert _exists(engine, name)
+    cjobs.sweep_collection_indexes_task(timestamp=0)
+    assert _status(Session, row_id) == "failed" and not _exists(engine, name)
 
 
 def test_sweep_marks_ready_a_stale_building_whose_index_is_valid(ctx):

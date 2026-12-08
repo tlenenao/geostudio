@@ -430,6 +430,8 @@ export const adminEn: Record<keyof typeof admin, string> = {
   "collectionIndexes.confirmRemove": "Remove",
   "collectionIndexes.createFailed": "Cannot create the index.",
   "collectionIndexes.deleteFailed": "Cannot remove the index.",
+  "collectionIndexes.actionsLabel": "Actions",
+  "collectionIndexes.loadFailed": "Cannot load the indexes.",
   "shareForm.heading": "Share the item",
   "shareForm.createGroupHelp":
     "Create a group — only its creator will then be able to add members to it.",

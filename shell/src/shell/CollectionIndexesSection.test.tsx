@@ -44,10 +44,33 @@ const renderSection = () =>
   );
 
 test("renders nothing without the admin privilege (403)", async () => {
-  server.use(http.get(URL, () => new HttpResponse("{}", { status: 403 })));
+  let served = false;
+  server.use(
+    http.get(URL, () => {
+      served = true;
+      return new HttpResponse("{}", { status: 403 });
+    }),
+  );
   const { container } = renderSection();
-  await new Promise((r) => setTimeout(r, 50));
-  expect(container).toBeEmptyDOMElement();
+  await waitFor(() => expect(served).toBe(true));
+  // la requête a été consommée : on laisse la réponse 403 se propager avant d'asserter le vide
+  await waitFor(() => expect(container).toBeEmptyDOMElement());
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("a server error is reported instead of silently hiding the section", async () => {
+  server.use(
+    http.get(
+      URL,
+      () =>
+        new HttpResponse('{"detail":"boom"}', {
+          status: 500,
+          headers: { "content-type": "application/problem+json" },
+        }),
+    ),
+  );
+  renderSection();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Chargement des index impossible.");
 });
 
 test("lists indexes with their status and declares a new one", async () => {

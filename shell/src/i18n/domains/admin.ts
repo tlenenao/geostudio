@@ -467,6 +467,8 @@ export const admin = {
   "collectionIndexes.confirmRemove": "Supprimer",
   "collectionIndexes.createFailed": "Création de l'index impossible.",
   "collectionIndexes.deleteFailed": "Suppression de l'index impossible.",
+  "collectionIndexes.actionsLabel": "Actions",
+  "collectionIndexes.loadFailed": "Chargement des index impossible.",
 
   // ShareForm (partage d'item : groupes, membres, liens à échéance)
   "shareForm.heading": "Partager l'élément",

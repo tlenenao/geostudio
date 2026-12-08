@@ -39,6 +39,15 @@ export function CollectionIndexesSection({
   const [field, setField] = useState("");
   const [kind, setKind] = useState<CollectionIndexKind>("btree");
   const [toDelete, setToDelete] = useState<CollectionIndex | null>(null);
+  // 403 : pas le privilège, rien à afficher ; toute autre erreur (5xx, réseau) est signalée.
+  if (q.isError) {
+    if (q.error instanceof ApiError && q.error.status === 403) return null;
+    return (
+      <p role="alert" className="pt-3 text-sm text-danger">
+        {errorText(q.error, t("collectionIndexes.loadFailed"))}
+      </p>
+    );
+  }
   if (!q.isSuccess) return null;
   const candidates = fields.filter((f) => f.type !== "attachment");
   const isText = candidates.find((f) => f.name === field)?.type === "string";
@@ -56,7 +65,9 @@ export function CollectionIndexesSection({
               <th scope="col">{t("collectionIndexes.fieldLabel")}</th>
               <th scope="col">{t("collectionIndexes.kindLabel")}</th>
               <th scope="col">{t("collectionIndexes.statusLabel")}</th>
-              <td />
+              <th scope="col">
+                <span className="sr-only">{t("collectionIndexes.actionsLabel")}</span>
+              </th>
             </tr>
           </thead>
           <tbody>

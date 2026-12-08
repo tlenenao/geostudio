@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useState } from "react";
 import {
+  useCollectionIndexes,
   useCollectionSchema,
   useInstanceInfo,
   useMetadataCatalog,
   useUpdateCollection,
 } from "../api/hooks";
+import { ApiError } from "../api/ApiError";
 import type { CollectionAdmin } from "../api/types";
 import { Button } from "../ui/kit/Button";
 import { Input } from "../ui/kit/Input";
@@ -35,6 +37,11 @@ export function EditCollectionPanel({
   // /collections/{id}/schema`, réutilisé pour lister les champs cochables
   // « Champs sensibles ».
   const schemaQuery = useCollectionSchema(collection.id);
+  // Onglet Index masqué sans admin.collections.manage (la route répond 403) ; même clé de
+  // requête que la section, pas de second appel.
+  const indexesQuery = useCollectionIndexes(collection.id);
+  const indexesForbidden =
+    indexesQuery.error instanceof ApiError && indexesQuery.error.status === 403;
   const readOnly = instanceQuery.data?.readOnly === true;
   const [title, setTitle] = useState(collection.title);
   const [description, setDescription] = useState(collection.description);
@@ -358,16 +365,20 @@ export function EditCollectionPanel({
                 </div>
               ),
             },
-            {
-              value: "indexes",
-              label: t("collectionIndexes.tab"),
-              content: (
-                <CollectionIndexesSection
-                  collectionId={collection.id}
-                  fields={schemaQuery.data?.fields ?? []}
-                />
-              ),
-            },
+            ...(indexesForbidden
+              ? []
+              : [
+                  {
+                    value: "indexes",
+                    label: t("collectionIndexes.tab"),
+                    content: (
+                      <CollectionIndexesSection
+                        collectionId={collection.id}
+                        fields={schemaQuery.data?.fields ?? []}
+                      />
+                    ),
+                  },
+                ]),
           ]}
         />
         {updateCollection.isError && (
