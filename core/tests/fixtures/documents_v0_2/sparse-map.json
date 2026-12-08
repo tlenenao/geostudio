@@ -1,0 +1,15 @@
+{
+  "kind": "map",
+  "map": {
+    "basemap": {
+      "style": "s"
+    },
+    "view": {
+      "center": [
+        0,
+        0
+      ],
+      "zoom": 1
+    }
+  }
+}

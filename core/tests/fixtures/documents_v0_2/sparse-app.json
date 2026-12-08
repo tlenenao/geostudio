@@ -1,0 +1,7 @@
+{
+  "kind": "app",
+  "layout": {
+    "type": "grid"
+  },
+  "version": 1
+}

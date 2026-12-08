@@ -1,0 +1,64 @@
+{
+  "alert": null,
+  "bookmark": {
+    "appId": "item-app",
+    "crossFilter": {
+      "ds-1": {
+        "w-chart": {
+          "field": "type",
+          "geometry": null,
+          "originSourceId": "w-chart",
+          "value": [
+            "feu",
+            "crue"
+          ]
+        },
+        "w-map": {
+          "field": "geom",
+          "geometry": {
+            "coordinates": [
+              2.0,
+              46.0
+            ],
+            "type": "Point"
+          },
+          "originSourceId": "w-map",
+          "value": "bbox"
+        },
+        "w-slider": {
+          "field": "date",
+          "geometry": null,
+          "originSourceId": "w-slider",
+          "value": {
+            "from": "2026-01-01",
+            "to": "2026-01-15"
+          }
+        }
+      }
+    },
+    "extent": null,
+    "pageId": "p1",
+    "timeRange": {
+      "from": "2026-01-01",
+      "to": "2026-02-01"
+    }
+  },
+  "dataSources": [],
+  "dataset": null,
+  "interactions": null,
+  "itemId": null,
+  "kind": "bookmark",
+  "layout": null,
+  "map": null,
+  "messages": [],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": null,
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}

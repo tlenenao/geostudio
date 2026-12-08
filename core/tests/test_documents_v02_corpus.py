@@ -53,3 +53,29 @@ def test_02_document_round_trips_and_upgrade_is_idempotent(path):
     assert upgrade_document(upgraded) == upgraded
     dumped = BuilderConfig.model_validate(upgraded).model_dump(mode="json", by_alias=True)
     assert BuilderConfig.model_validate(dumped).model_dump(mode="json", by_alias=True) == dumped
+
+
+@pytest.mark.parametrize("path", DOCS, ids=lambda p: p.stem)
+def test_1_to_2_only_swaps_version_for_schema_version(path):
+    """Suivi revue t5 : une étape qui altérerait silencieusement des données serait rouge."""
+    raw = _load(path)
+    expected = {k: v for k, v in raw.items() if k != "version"} | {
+        "schemaVersion": CURRENT_SCHEMA_VERSION
+    }
+    assert upgrade_document(raw) == expected
+
+
+def test_sparse_documents_migrate_to_frozen_expectation():
+    """Contenu migré comparé à un attendu écrit à la main (indépendant du corpus)."""
+    assert upgrade_document(_load(CORPUS_DIR / "sparse-app.json")) == {
+        "kind": "app",
+        "layout": {"type": "grid"},
+        "schemaVersion": 2,
+    }
+    assert upgrade_document(_load(CORPUS_DIR / "sparse-map.json")) == {
+        "kind": "map",
+        "map": {"basemap": {"style": "s"}, "view": {"center": [0, 0], "zoom": 1}},
+        "schemaVersion": 2,
+    }
+    cfg = BuilderConfig.model_validate(_load(CORPUS_DIR / "sparse-pipeline.json"))
+    assert cfg.pipeline is not None and [n.id for n in cfg.pipeline.nodes] == ["r", "w"]

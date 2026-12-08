@@ -5,6 +5,11 @@
 pure (aucune I/O), idempotente sur un document déjà au format n+1 (un client peut omettre le
 tampon), testée sur le corpus `tests/fixtures/documents_v0_2/`. `upgrade_document` copie le
 document avant la première étape : les étapes peuvent muter leur argument.
+
+Hors périmètre du migrateur : le widget carte inline de la 0.2 (props `center`/`zoom`…) devient un
+item `map` référencé (D13) par la migration de DONNÉES 0251, qui crée des items (I/O, tenant,
+propriétaire) : une étape pure n'en est pas capable. Le corpus inline est volontairement accepté
+tel quel par le contrat courant (le document reste valide avant ou sans passage de 0251).
 """
 
 import copy
