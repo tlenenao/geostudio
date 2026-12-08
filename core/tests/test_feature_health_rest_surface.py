@@ -130,12 +130,13 @@ def test_public_by_design_routes_carry_no_guard():
     facts = [f for f in index_rest_routes(REPO) if not f.guards and f.auth == "none"]
     unguarded = {f.function for f in facts}
     assert {"public_sitemap", "public_robots", "get_public_item", "conformance"} <= unguarded
-    # 29 (+1 K : `GET /v1/share-links/{token}/frame-policy`, CSP de /embed/ lue par nginx, P10) ;
+    # 28 : `GET /v1/share-links/{token}/frame-policy` (K, P10) n'y figure pas — comme
+    # `GET /v1/share-links/{token}`, elle recoupe `can()` via link_creator_can_still_share ;
     # 28 (+1 STD : `GET /v1/api`, document OpenAPI 3.0 OGC public) ;
     # 27 (+2 L8 : kit et challenge publics) ; 25 : +6 SP-L6 (queryables, tiles/TMS, records, ISO) ;
     # 19 : + `app/public_submit/routes.py::submit` (ARC-10), public par conception — son
     # jeton de lien fait office d authentification, la soumission reste en attente.
-    assert len({(f.module, f.function) for f in facts}) == 29
+    assert len({(f.module, f.function) for f in facts}) == 28
 
 
 def test_surface_id_is_method_space_path():
