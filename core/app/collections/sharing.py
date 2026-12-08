@@ -17,6 +17,19 @@ from app.sharing.schemas import Sharing
 from app.users.models import User
 
 
+def require_collection_share(session: Session, user: User, col: Collection) -> None:
+    """Garde unique `share` d'une collection (GET/PUT /sharing, PATCH, correctifs DEPS)."""
+    if not can(
+        session,
+        user_id=user.id,
+        action="share",
+        item=repo.get_access_facts(col),
+        kind="collection",
+        actor_is_admin=user.acts_as_admin(),
+    ):
+        raise ApiError(403, ErrorCode.SHARE_ACCESS_REQUIRED, "share access required")
+
+
 def set_collection_sharing_service(
     session: Session,
     *,
@@ -27,15 +40,7 @@ def set_collection_sharing_service(
     extra_payload: dict[str, object] | None = None,
 ) -> None:
     """`col` a déjà été lue sous les droits de `user` (404 sinon, côté appelant)."""
-    if not can(
-        session,
-        user_id=user.id,
-        action="share",
-        item=repo.get_access_facts(col),
-        kind="collection",
-        actor_is_admin=user.acts_as_admin(),
-    ):
-        raise ApiError(403, ErrorCode.SHARE_ACCESS_REQUIRED, "share access required")
+    require_collection_share(session, user, col)
     if sharing.public != col.is_public:
         require_privilege(session, user, Privilege.ITEMS_PUBLISH.value)  # ARC-07
     ok = repo.set_collection_sharing(
