@@ -21,7 +21,7 @@
 
 | Exigence | Statut | Preuve |
 |---|---|---|
-| V1.1.1 | partiel | Décodage laissé à Starlette et pydantic (une passe) ; neutralisation des formules retirée une seule fois à l'import (`core/app/ingestion/parsers.py:299`) ; mais _decode_text retombe en silence sur la chaîne brute si le base64 échoue (`core/app/pipelines/ops/messaging.py:628`) et aucune règle de forme canonique n'est écrite (post-1.0) |
+| V1.1.1 | partiel | Décodage laissé à Starlette et pydantic (une passe) ; neutralisation des formules retirée une seule fois à l'import (`core/app/ingestion/parsers.py:299`) ; le repli silencieux de _decode_text sur la chaîne brute disparaît avec les op Azure Queue retirées (v0.6-J) ; aucune règle de forme canonique n'est écrite (post-1.0) |
 | V1.1.2 | conforme | Échappement au moment de produire la sortie : XML par escape et quoteattr (`core/app/ows/wfs.py:53`), HTML par html.escape juste avant l'assemblage (`core/app/public/routes.py:66`) ; côté shell, DOMPurify passe en dernier (`shell/src/builder/widgets/sanitizeMarkdown.ts:31`) et React échappe le reste |
 | V1.2.1 | conforme | Échappement selon le contexte : HTML et attributs (`core/app/public/routes.py:66`), XML (`core/app/ows/wfs.py:53`), en-tête Content-Disposition avec nom assaini et filename* RFC 6266 (`core/app/attachments/routes.py:126`), Content-Type validé par fullmatch (`core/app/attachments/routes.py:117`) |
 | V1.2.2 | conforme | Schémas d'URL sur liste blanche (http, https, mailto : `shell/src/builder/widgets/hero.tsx:8`, appliquée en `shell/src/builder/widgets/index.tsx:192`) ; sources de carte limitées à https? ou chemin relatif (`shell/src/map/mapLibreStyle.ts:96`) ; chemin canonique encodé par quote (`core/app/public/routes.py:68`) ; liens markdown filtrés par DOMPurify |
@@ -46,7 +46,7 @@
 | V1.4.1 | non applicable | Langages à mémoire sûre (Python, TypeScript) ; aucun code natif propre au dépôt |
 | V1.4.2 | conforme | Entiers Python sans débordement ; bornes vérifiées aux frontières : int8 PostgreSQL (`core/app/features/repository.py:83`), produit largeur × hauteur WMS (`core/app/ows/wms_routes.py:314`), taille de présignature (`core/app/ingestion/schemas.py:11`), matrice de routage (`core/app/routing/client.py:319`) |
 | V1.4.3 | non applicable | Mémoire gérée par ramasse-miettes (Python, JavaScript) ; aucun pointeur manipulé par le code du dépôt |
-| V1.5.1 | partiel | defusedxml pour l'XML générique (`core/app/ingestion/parsers.py:1012`), les GetCapabilities (`core/app/harvest/connectors/ows.py:12`) et les SVG (`core/app/mapicons/svg.py:32`) ; XML Azure Queue par ElementTree avec DTD refusée dans les 4 premiers Kio seulement (`core/app/pipelines/ops/messaging.py:635`) ; KML et GML lus par GDAL sans test XXE (REV-446) |
+| V1.5.1 | partiel | defusedxml pour l'XML générique (`core/app/ingestion/parsers.py:1012`), les GetCapabilities (`core/app/harvest/connectors/ows.py:12`) et les SVG (`core/app/mapicons/svg.py:32`) ; le XML Azure Queue (ElementTree, DTD refusée dans les 4 premiers Kio seulement) disparaît avec les op Azure Queue retirées (v0.6-J) ; KML et GML lus par GDAL sans test XXE (REV-446) |
 | V1.5.2 | conforme | Ni pickle, ni marshal, ni yaml.load, ni shelve dans core/app ; entrées JSON validées par pydantic avec unions à discriminateur fermées (`core/app/configs/schemas.py:592`) |
 
 ## V2 — Validation and Business Logic
