@@ -11,7 +11,7 @@ import { Checkbox } from "../../ui/kit/Checkbox";
 import { LoadingState } from "../../ui/kit/LoadingState";
 import { plural, t } from "../../i18n";
 import type { DependencyFixResult, DependencyIssue } from "../../api/types";
-import { fixLabel, resultText, titleIndex } from "./issueText";
+import { fixLabel, resultText, titleIndex, uniqueFixes } from "./issueText";
 import "../../i18n/domains/automation";
 
 /** Pré-coché : partage en lecture à un groupe nommé, sans effet `broader`. */
@@ -25,7 +25,9 @@ export function ShareSuggestions({ itemId, onDone }: { itemId: string; onDone: (
   const ready = q.isSuccess && !q.isFetching;
   const offers = useMemo(
     () =>
-      ready && q.data ? q.data.issues.filter((i) => i.fix?.kind === "grant" && i.fix.allowed) : [],
+      ready && q.data
+        ? uniqueFixes(q.data.issues.filter((i) => i.fix?.kind === "grant" && i.fix.allowed))
+        : [],
     [ready, q.data],
   );
   // Rapports de partage que l'utilisateur ne peut pas corriger lui-même : à signaler, pas à taire.

@@ -12,7 +12,15 @@ import { Button } from "../../ui/kit/Button";
 import { ConfirmDialog } from "../../ui/kit/ConfirmDialog";
 import { LoadingState } from "../../ui/kit/LoadingState";
 import { plural, t } from "../../i18n";
-import { fixLabel, fixReason, issueMessage, nodeKey, resultText, titleIndex } from "./issueText";
+import {
+  fixLabel,
+  fixReason,
+  issueMessage,
+  nodeKey,
+  resultText,
+  titleIndex,
+  uniqueFixes,
+} from "./issueText";
 import "../../i18n/domains/automation";
 
 // Le graphe est chargé à la demande : rien dans le chunk initial.
@@ -71,7 +79,7 @@ export function DependenciesPanel({ itemId }: { itemId: string }) {
   if (q.isError || !q.data) return null;
   const report = q.data;
   const titles = titleIndex(report);
-  const fixable = report.issues.filter((i) => i.fix?.allowed);
+  const fixable = uniqueFixes(report.issues.filter((i) => i.fix?.allowed));
   const flagged = new Set(report.issues.map((i) => nodeKey(i.dependency ?? i.consumer)));
 
   async function confirm() {

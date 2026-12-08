@@ -171,3 +171,20 @@ it("signale les dépendances non partageables par l'utilisateur", async () => {
   renderIt({ getDependencies: vi.fn().mockResolvedValue(rep([GRANT, LOCKED])) });
   expect(await screen.findByText(/n'est pas partageable par vous/)).toBeVisible();
 });
+
+it("racine publique et publiée : une seule case par correctif, publication annoncée comme telle", async () => {
+  // Revue finale DEPS I2 : l'issue `tenant` porte le correctif `:anonymous` (publication).
+  const tenant = {
+    ...PUBLISH,
+    id: "missing_access:item:m1:tenant",
+    audience: { type: "tenant" as const },
+  };
+  const client = {
+    getDependencies: vi.fn().mockResolvedValue(rep([tenant, PUBLISH])),
+    applyDependencyFixes: vi.fn(),
+  };
+  renderIt(client);
+  expect(await screen.findAllByRole("checkbox")).toHaveLength(1);
+  expect(screen.getByText("Publier « Carte » (visiteurs anonymes)")).toBeInTheDocument();
+  expect(screen.queryByText(/visible de tous les utilisateurs/)).toBeNull();
+});

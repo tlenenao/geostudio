@@ -99,6 +99,41 @@ describe("DependenciesPanel (DEPS)", () => {
     expect(await screen.findByText("Aucune incohérence de dépendances.")).toBeInTheDocument();
   });
 
+  it("racine publique et publiée : un correctif partagé = une ligne, libellé d'après le correctif", async () => {
+    // Revue finale DEPS I2 : le cœur donne à l'issue `tenant` le correctif `:anonymous`.
+    const publish = {
+      id: "grant:collection:c1:anonymous",
+      kind: "grant" as const,
+      broader: false,
+      allowed: true,
+      reason: null,
+    };
+    const tenant = { ...COL_ISSUE, fix: publish };
+    const anonymous = {
+      ...COL_ISSUE,
+      id: "missing_access:collection:c1:anonymous",
+      audience: { type: "anonymous" as const },
+      fix: publish,
+    };
+    const client = {
+      getDependencies: vi.fn().mockResolvedValue(report([MAP_ISSUE, tenant, anonymous])),
+      applyDependencyFixes: vi.fn().mockResolvedValue({ applied: [], skipped: [] }),
+    };
+    renderPanel(client);
+    await userEvent.click(await screen.findByRole("button", { name: "Tout corriger (2)" }));
+    const dialog = screen.getByRole("alertdialog");
+    expect(within(dialog).getAllByRole("listitem")).toHaveLength(2);
+    expect(
+      within(dialog).getByText("Rendre « Parcelles » publique (visiteurs anonymes compris)"),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText(/visible de tous les utilisateurs/)).toBeNull();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Appliquer" }));
+    expect(client.applyDependencyFixes).toHaveBeenCalledWith("a1", [
+      "grant:item:m1:group:g1",
+      "grant:collection:c1:anonymous",
+    ]);
+  });
+
   it("montre la raison d'un correctif refusé et un lien vers le consommateur sans correctif", async () => {
     const refused = {
       ...MAP_ISSUE,

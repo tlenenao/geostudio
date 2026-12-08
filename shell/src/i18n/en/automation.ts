@@ -511,6 +511,7 @@ export const automationEn: Record<keyof typeof automation, string> = {
   "deps.fixGrantGroup": "Share “{title}” read-only with the “{name}” group",
   "deps.fixGrantTenant": "Make “{title}” visible to all users",
   "deps.fixPublish": "Publish “{title}” (anonymous visitors)",
+  "deps.fixPublishCollection": "Make “{title}” public (anonymous visitors included)",
   "deps.fixRemoveRef": "Remove reference {ref} from “{consumer}” (for all its readers)",
   "deps.broaderWarning": "Warning: a public collection is also visible to anonymous visitors.",
   "deps.reasonShare": "Ask {owner}: you cannot share this item.",

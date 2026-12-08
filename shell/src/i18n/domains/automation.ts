@@ -553,6 +553,7 @@ export const automation = {
   "deps.fixGrantGroup": "Partager « {title} » en lecture avec le groupe « {name} »",
   "deps.fixGrantTenant": "Rendre « {title} » visible de tous les utilisateurs",
   "deps.fixPublish": "Publier « {title} » (visiteurs anonymes)",
+  "deps.fixPublishCollection": "Rendre « {title} » publique (visiteurs anonymes compris)",
   "deps.fixRemoveRef": "Retirer la référence {ref} de « {consumer} » (pour tous ses lecteurs)",
   "deps.broaderWarning":
     "Attention : une collection publique est aussi visible des visiteurs anonymes.",

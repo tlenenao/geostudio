@@ -38,16 +38,33 @@ export function issueMessage(issue: DependencyIssue, titles: Map<string, string>
   return t("deps.unavailable", { consumer: consumerTitle(issue, titles), ref: issue.ref ?? "" });
 }
 
+/** Libellé d'après le correctif réel (son id `grant:<type>:<id>:<audience>`), jamais d'après
+ * l'audience de l'issue : racine publique et publiée, l'issue `tenant` porte la publication. */
 export function fixLabel(issue: DependencyIssue, titles: Map<string, string>): string {
   if (issue.fix?.kind === "remove_reference") {
     return t("deps.fixRemoveRef", { ref: issue.ref ?? "", consumer: consumerTitle(issue, titles) });
   }
   const title = issue.dependency?.title ?? "";
+  const id = issue.fix?.id ?? "";
+  if (id.endsWith(":anonymous")) {
+    return issue.dependency?.type === "collection"
+      ? t("deps.fixPublishCollection", { title })
+      : t("deps.fixPublish", { title });
+  }
+  if (id.endsWith(":tenant")) return t("deps.fixGrantTenant", { title });
   const a = issue.audience;
-  if (a?.type === "group") return t("deps.fixGrantGroup", { title, name: a.name ?? a.id ?? "" });
-  return a?.type === "tenant"
-    ? t("deps.fixGrantTenant", { title })
-    : t("deps.fixPublish", { title });
+  return t("deps.fixGrantGroup", { title, name: a?.name ?? a?.id ?? "" });
+}
+
+/** Plusieurs issues peuvent porter le même correctif : une ligne (une écriture) par correctif. */
+export function uniqueFixes(issues: DependencyIssue[]): DependencyIssue[] {
+  const seen = new Set<string>();
+  return issues.filter((i) => {
+    const id = i.fix?.id;
+    if (!id || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
 }
 
 export function fixReason(issue: DependencyIssue, titles: Map<string, string>): string {
