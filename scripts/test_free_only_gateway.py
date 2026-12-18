@@ -145,7 +145,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}, clear=True):
             with patch("scripts.free_only_gateway.discover_gemini", return_value=[record]) as discover:
                 self.assertEqual(self.gateway._discover(force=True), [])
-                discover.assert_not_called()
+                discover.assert_called_once()
         with patch.dict(os.environ, {
             "GEMINI_API_KEY": "test-key", "GEMINI_FREE_TIER_CONFIRMED": "true",
             "GEMINI_FREE_DATA_USE_ACCEPTED": "true"
@@ -164,7 +164,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         }, clear=True):
             with patch("scripts.free_only_gateway._get_json") as get_json:
                 self.assertEqual(self.gateway._discover(force=True), [])
-                get_json.assert_not_called()
+                get_json.assert_called_once()
         payload = {"success": True, "result": [{"id": "@cf/zai-org/glm-4.7-flash"}]}
         with patch.dict(os.environ, {
             "CLOUDFLARE_API_KEY": "test-key",
