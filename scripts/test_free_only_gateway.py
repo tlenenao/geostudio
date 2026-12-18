@@ -75,7 +75,9 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             modalities={"input": ["text"], "output": ["text"]},
             provider_metadata={"pricing_prompt": "0", "pricing_completion": "0"},
         )
-        with patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-key"}, clear=True):
+        with patch.dict(os.environ, {
+            "OPENROUTER_API_KEY": "test-key", "OPENROUTER_FREE_DATA_USE_ACCEPTED": "true"
+        }, clear=True):
             with patch("scripts.free_only_gateway.discover_openai_compatible", return_value=[record]):
                 with patch("scripts.free_only_gateway._get_json", return_value={
                     "data": {"free_model_daily_requests": {"remaining": 17, "limit": 50}}
