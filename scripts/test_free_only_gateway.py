@@ -203,7 +203,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             capabilities={"chat": True},
         )
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}, clear=True):
-            with patch("scripts.free_only_gateway.discover_openai_compatible", return_value=[other]):
+            with patch("scripts.free_only_gateway.discover_gemini", return_value=[other]):
                 with patch("scripts.free_only_gateway.urllib.request.urlopen") as request:
                     with self.assertRaisesRegex(RuntimeError, "no verified free model"):
                         self.gateway.complete(
