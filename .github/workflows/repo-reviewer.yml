@@ -87,6 +87,7 @@ jobs:
         with:
           name: engineering-state-${{ github.run_id }}
           path: .github/engineering-tasks.json
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
 
@@ -96,7 +97,7 @@ jobs:
       - name: Upload findings
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: analysis-findings-\${{ github.run_id }}
+          name: analysis-findings-${{ github.run_id }}
           path: analysis-findings.json
           if-no-files-found: error
           retention-days: 2
@@ -104,8 +105,9 @@ jobs:
       - name: Upload coverage state
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: analysis-state-\${{ github.run_id }}
+          name: analysis-state-${{ github.run_id }}
           path: .github/analysis-state.json
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 2
 
@@ -152,7 +154,7 @@ jobs:
       - name: Upload digest proposal
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: analysis-findings-\${{ github.run_id }}
+          name: analysis-findings-${{ github.run_id }}
           path: analysis-findings.json
           if-no-files-found: error
           retention-days: 2
@@ -166,6 +168,9 @@ jobs:
       actions: read
       contents: read
       issues: write
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
     steps:
       - name: Checkout publisher only
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -173,7 +178,6 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
       - name: Download findings artifact
-        env:
         run: |
           set -euo pipefail
           # Resolve the current run's named artifact without exposing write credentials to the model job.
@@ -185,7 +189,6 @@ jobs:
           test "$(find output -type f | wc -l)" -eq 1
           cp output/analysis-findings.json analysis-findings.json
       - name: Publish confirmed issues (deduplicated)
-        env:
         run: python3 scripts/publish_analysis.py
 
   publish-digest:
@@ -197,6 +200,9 @@ jobs:
       actions: read
       contents: read
       issues: write
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
     steps:
       - name: Checkout publisher only
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -204,7 +210,6 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
       - name: Download digest artifact
-        env:
         run: |
           set -euo pipefail
           api="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100"
@@ -215,7 +220,6 @@ jobs:
           test "$(find output -type f | wc -l)" -eq 1
           cp output/analysis-findings.json analysis-findings.json
       - name: Publish weekly digest
-        env:
         run: python3 scripts/publish_analysis.py
 
   persist-state:
@@ -226,6 +230,9 @@ jobs:
     permissions:
       actions: read
       contents: write
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
     steps:
       - name: Checkout without persisted credentials
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -233,7 +240,6 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
       - name: Download and validate state artifact
-        env:
         run: |
           set -euo pipefail
           api="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100"
@@ -244,7 +250,6 @@ jobs:
           test "$(find state -type f | wc -l)" -eq 1
           python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["schema_version"] == 1' state/analysis-state.json
       - name: Commit only analysis state to dedicated branch
-        env:
         run: |
           set -euo pipefail
           branch="automation/reviewer-state"
