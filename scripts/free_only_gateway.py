@@ -204,6 +204,7 @@ class FreeOnlyGateway:
         self.router = QuotaAwareRouter(self.quotas)
         self._records: list[ModelRecord] = []
         self._last_discovery = 0.0
+        self._rate_limited_until: dict[tuple[str, str], float] = {}
 
     def _discover(self, *, force: bool = False) -> list[ModelRecord]:
         now = time.time()
@@ -406,6 +407,9 @@ class FreeOnlyGateway:
 
         records = self._discover()
         excluded = set(exclude or ())
+        excluded.update(
+            pair for pair, until in self._rate_limited_until.items() if until > time.time()
+        )
         failures: dict[str, int] = {}
         if role == "independent_critic":
             # The critic must switch providers, not merely switch model IDs.
@@ -481,12 +485,20 @@ class FreeOnlyGateway:
             except urllib.error.HTTPError as error:
                 retry_after = error.headers.get("Retry-After") if error.headers else None
                 if error.code == 429:
-                    # Count the rejected request conservatively; do not assume 429s
-                    # are free of request-quota impact.
+                    # Count the rejected request conservatively and cool down only
+                    # this provider/model pair; sibling free models may still work.
                     self.router.settle(reservation, prompt_tokens=0, completion_tokens=0)
+                    try:
+                        cooldown_seconds = max(30, min(300, int(retry_after or 0)))
+                    except (TypeError, ValueError):
+                        cooldown_seconds = 60
+                    self._rate_limited_until[(record.provider_id, record.model_id)] = (
+                        time.time() + cooldown_seconds
+                    )
                     usage.events.append({"role": role, "provider": record.provider_id,
                                          "model": record.model_id, "status": "rate_limited",
-                                         "retry_after": retry_after})
+                                         "retry_after": retry_after,
+                                         "cooldown_seconds": cooldown_seconds})
                 elif error.code >= 500:
                     # Upstream failures can occur after inference was accepted.
                     self.router.settle(
