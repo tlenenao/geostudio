@@ -18,19 +18,24 @@ the router, and all other routes fail closed.
 - Set repository variable `GEMINI_FREE_TIER_CONFIRMED=true` only after confirming
   the API project is on Google's Free tier in AI Studio. A key and a no-card
   signup do not independently prove the project's billing tier.
-- Set `GEMINI_FREE_DATA_USE_ACCEPTED=true` only if you accept Google's stated
-  Free-tier data-use terms (prompts may be used to improve Google products).
-- Set `NVIDIA_FREE_DATA_USE_ACCEPTED=true` only if you accept the applicable
-  NVIDIA free-endpoint/trial data-use terms.
-- Kilo models are admitted only when the live catalog explicitly marks them
-  free, prices input/output at zero, and explicitly says prompts are not used
-  for training. Unknown data-use status is rejected.
-- OpenRouter is discovery-only unless repository variable
-  `OPENROUTER_FREE_DATA_USE_ACCEPTED=true` is set and the account privacy page
-  permits Free-model training. When enabled, requests use
-  `provider.data_collection=allow`. This is a real data-use trade-off, not a
-  default. Only IDs ending in `:free` are considered; ordinary $0-priced model
-  IDs are rejected because some can require a funded account.
+- The project owner has explicitly accepted the applicable free-tier data-use
+  terms for Gemini and NVIDIA. The CI workflow therefore sets
+  `GEMINI_FREE_DATA_USE_ACCEPTED=true` and
+  `NVIDIA_FREE_DATA_USE_ACCEPTED=true`. Gemini still requires the separate
+  `GEMINI_FREE_TIER_CONFIRMED=true` repository variable: this is an economic
+  account-tier check, not a privacy consent.
+- Kilo may train on or retain prompts under its upstream provider policies;
+  this is explicitly accepted for this project. Kilo eligibility therefore
+  does not depend on `mayTrainOnYourPrompts`. The live catalog must still
+  explicitly mark a model free, report zero input/output prices, and support
+  text chat. Unknown or paid pricing remains rejected.
+- The project owner has explicitly accepted provider-side data collection and
+  possible training for OpenRouter free models. The CI workflow sets
+  `OPENROUTER_FREE_DATA_USE_ACCEPTED=true`; requests use
+  `provider.data_collection=allow`. Only IDs ending in `:free` are considered,
+  both input/output prices must be zero, and the account key endpoint must
+  report remaining free-model daily quota. Ordinary $0-priced model IDs are
+  rejected because some can require a funded account.
 
 ## Guardrails are not upstream quotas
 
@@ -60,8 +65,9 @@ provider failures and never trigger a paid route.
   of the day's allocation.
 - Models requiring Workers Paid or prepaid credits are excluded. The selected
   GLM-4.7-Flash model page declares zero data retention.
-- Kilo Auto Free: dynamic routing may send prompts to providers that train on
-  or log inputs; it is not admitted for repository source by default.
+- Kilo free models may route to upstream providers that train on or log
+  prompts; this is an accepted project policy, not a confidentiality guarantee.
+  The gateway still rejects any model not explicitly free and zero-priced.
 - Any provider/model absent from the explicit rules above remains discovery-only.
 
 ## CI controls
