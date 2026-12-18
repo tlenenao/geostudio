@@ -101,11 +101,7 @@ def validate_observation(item: Any) -> None:
                     raise ValueError(f"{field} entries need {key}")
             if field == "contradictions" and (not isinstance(value.get("summary"), str) or not value["summary"].strip()):
                 raise ValueError("contradictions need a summary")
-    repository_map = item.get("repository_map")
-    if repository_map is not None:
-        if not isinstance(repository_map, dict) or not isinstance(repository_map.get("commit"), str) or not SHA40.fullmatch(repository_map["commit"]) or not isinstance(repository_map.get("data"), dict):
-            raise ValueError("repository_map needs a commit SHA and data object")
-
+ 
 
 def validate_ledger(ledger: Any) -> None:
     if not isinstance(ledger, dict) or ledger.get("schema_version") != SCHEMA_VERSION:
@@ -116,6 +112,10 @@ def validate_ledger(ledger: Any) -> None:
     head_commit = ledger.get("head_commit")
     if head_commit is not None and (not isinstance(head_commit, str) or not SHA40.fullmatch(head_commit)):
         raise ValueError("head_commit must be a full 40-character Git SHA")
+    repository_map = ledger.get("repository_map")
+    if repository_map is not None:
+        if not isinstance(repository_map, dict) or not isinstance(repository_map.get("commit"), str) or not SHA40.fullmatch(repository_map["commit"]) or not isinstance(repository_map.get("data"), dict):
+            raise ValueError("repository_map needs a commit SHA and data object")
     for key, item in observations.items():
         validate_observation(item)
         if key != item["id"]:
