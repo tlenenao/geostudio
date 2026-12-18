@@ -56,5 +56,37 @@ class MissionStateTests(unittest.TestCase):
         request.assert_not_called()
         self.assertEqual(usage.calls, 0)
 
+
+    def test_exclusive_lease_blocks_second_worker_and_releases(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = mission_state.MissionStore(Path(tmp) / "missions.sqlite3")
+            store.acquire_lease("m-lock", "worker-a", ttl_seconds=60)
+            with self.assertRaises(RuntimeError):
+                store.acquire_lease("m-lock", "worker-b", ttl_seconds=60)
+            store.release_lease("m-lock", "worker-a")
+            store.acquire_lease("m-lock", "worker-b", ttl_seconds=60)
+            store.release_lease("m-lock", "worker-b")
+
+    def test_expired_lease_can_be_reclaimed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = mission_state.MissionStore(Path(tmp) / "missions.sqlite3")
+            store.acquire_lease("m-expire", "worker-a", ttl_seconds=1)
+            with mock.patch.object(mission_state.time, "time", return_value=mission_state.time.time() + 2):
+                store.acquire_lease("m-expire", "worker-b", ttl_seconds=60)
+            store.release_lease("m-expire", "worker-b")
+
+    def test_checkpoint_export_import_roundtrip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = mission_state.MissionStore(root / "source.sqlite3")
+            state = {"mission": "audit", "status": "running", "completed_roles": ["mapper"]}
+            store.checkpoint("m-export", state, event="agent_completed",
+                             idempotency_key="m-export:mapper")
+            exported = root / "artifacts" / "checkpoint.sqlite3"
+            store.export_to(exported)
+            restored = mission_state.MissionStore.import_from(exported, root / "restored.sqlite3")
+            self.assertEqual(restored.load("m-export"), state)
+            self.assertEqual(len(restored.events("m-export")), 1)
+
 if __name__ == "__main__":
     unittest.main()
