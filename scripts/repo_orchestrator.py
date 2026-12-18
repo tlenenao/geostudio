@@ -133,6 +133,8 @@ _SECRET_PATTERNS = [
     re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b"),
     re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b"),
+    re.compile(r"\bgsk_[A-Za-z0-9_-]{20,}\b"),
+    re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/-]{16,}"),
     re.compile(r"""(?i)(\b(?:api[_-]?key|access[_-]?token|token|client[_-]?secret|password|passwd|secret[_-]?key)\b\s*[:=]\s*)(["']?)([^\s,;"'}]{8,})"""),
     re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"),
 ]
@@ -143,12 +145,23 @@ def redact_secrets(value: str) -> tuple[str, int]:
     redactions = 0
     result = value
     for index, pattern in enumerate(_SECRET_PATTERNS):
-        if index == 4:
+        if index == 6:
             result, count = pattern.subn(lambda match: match.group(1) + match.group(2) + "[REDACTED]", result)
         else:
             result, count = pattern.subn("[REDACTED_SECRET]", result)
         redactions += count
     return result, redactions
+
+
+def redact_payload(value: Any) -> Any:
+    """Recursively redact model-produced strings before reports/checkpoints persist."""
+    if isinstance(value, str):
+        return redact_secrets(value)[0]
+    if isinstance(value, list):
+        return [redact_payload(item) for item in value]
+    if isinstance(value, dict):
+        return {key: redact_payload(item) for key, item in value.items()}
+    return value
 
 
 def repository_snapshot(root: Path = ROOT) -> dict[str, Any]:
@@ -413,7 +426,7 @@ class Orchestrator:
         if redactions:
             usage.events.append({"role": role, "status": "secret_redaction", "redactions": redactions})
         completion = self.gateway.complete(role, messages, budget or self.budget or MISSION_BUDGETS[mission], usage, exclude=exclude)
-        parsed = parse_json_object(completion.text)
+        parsed = redact_payload(parse_json_object(completion.text))
         if not isinstance(parsed.get("findings", []), list):
             raise ValueError(f"{role} response findings must be an array")
         return parsed, completion
@@ -534,7 +547,7 @@ class Orchestrator:
                         finding["origin_model"] = completion.model
                         findings.append(finding)
             except (ProviderError, BudgetExceeded, ValueError, PermissionError) as error:
-                errors.append({"role": role, "error_type": type(error).__name__, "message": str(error)[:500]})
+                errors.append({"role": role, "error_type": type(error).__name__, "message": redact_secrets(str(error))[0][:500]})
                 if isinstance(error, BudgetExceeded):
                     store.checkpoint(mission_id, {"mission": mission, "status": "paused", "plan": plan,
                                      "completed_roles": sorted(completed_roles), "agent_results": results,
