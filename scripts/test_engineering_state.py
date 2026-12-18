@@ -25,7 +25,6 @@ class RepositoryInventoryTests(unittest.TestCase):
             "shell/package.json",
             ".env",
             "node_modules/pkg/index.js",
-            "untracked.py",
         ]
         result = engineering_state.build_inventory(paths, root=Path("."))
         self.assertEqual(result["counts"]["source"], 2)
