@@ -17,6 +17,7 @@ on:
       - 'scripts/test_mission_state.py'
       - 'scripts/llm_smoke.py'
       - 'scripts/orchestrator_smoke.py'
+      - '.gitignore'
       - 'scripts/test_provider_catalog.py'
       - 'scripts/test_analyze.py'
 
