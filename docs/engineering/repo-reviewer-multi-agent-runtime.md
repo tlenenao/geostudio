@@ -83,7 +83,7 @@ database/artifact before using ephemeral CI runners for live missions.
 `scripts/mission_state.py` stores mission snapshots and an idempotent event
 journal in SQLite. WAL and FULL synchronous mode are enabled. A lease protects
 a mission ID from concurrent workers; the orchestrator now renews its lease
-with a heartbeat and releases it on normal exit. An abruptly killed process
+with a heartbeat; loss of the lease stops subsequent provider dispatches and the lease is released on normal exit. An abruptly killed process
 can leave a lease until its TTL expires.
 
 Checkpoint export/import uses SQLite's backup API and validates integrity and
