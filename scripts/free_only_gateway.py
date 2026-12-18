@@ -17,13 +17,13 @@ from typing import Any
 try:
     from .provider_catalog import (
         CatalogCache, ModelRecord, QuotaAwareRouter, VERIFIED_FREE,
-        attach_eligibility, discover_openai_compatible, discover_gemini, discover_gemini,
+        attach_eligibility, discover_openai_compatible, discover_gemini,
     )
     from .quota_scheduler import QuotaStore
 except ImportError:
     from provider_catalog import (
         CatalogCache, ModelRecord, QuotaAwareRouter, VERIFIED_FREE,
-        attach_eligibility, discover_openai_compatible,
+        attach_eligibility, discover_openai_compatible, discover_gemini,
     )
     from quota_scheduler import QuotaStore
 
