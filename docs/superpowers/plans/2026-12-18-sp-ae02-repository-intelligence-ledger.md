@@ -1,8 +1,8 @@
-# SP-AE-02 — implementation plan
+# SP-AE-02 — repository intelligence and resumable state implementation plan
 
 Spec: docs/superpowers/specs/2026-12-18-sp-ae02-repository-intelligence-ledger-design.md.
 
-Follow CLAUDE.md and Superpowers: test-first, small conventional commits, task review and final branch review. This automation foundation remains read-only.
+Follow CLAUDE.md and Superpowers: test-first, small conventional commits, task review and final branch review. This automation foundation remains read-only. Its task-shaped JSON records are generic workflow state, not an accepted development backlog or an instruction source for the primary agent.
 
 ## Task 1 — contract tests (RED)
 
@@ -22,6 +22,7 @@ Follow CLAUDE.md and Superpowers: test-first, small conventional commits, task r
 - [x] Fix the malformed unit-test command and duplicate environment declarations while touching the workflow.
 - [x] Upload inventory and ledger artifacts; analysis remains read-only.
 - [x] Document artifact schema, limitations and resume semantics.
+- [x] Clarify that persisted records do not represent accepted engineering decisions or implementation authorization.
 
 ## Verification
 
