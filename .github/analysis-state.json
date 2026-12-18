@@ -5,6 +5,11 @@
       "sha": "fc97a0d915fc5a5c31bf934b2bc5f218d9a4154c",
       "analyzed_at": "2026-12-18T13:41:12.983126+00:00",
       "theme": "dx-ci"
+    },
+    ".github/actions/docker-mirror/action.yml": {
+      "sha": "63d425cb17cc3cbbb020dd0937e7e65ca87ecacf",
+      "analyzed_at": "2026-12-18T14:04:00.084554+00:00",
+      "theme": "dx-ci"
     }
   },
   "runs": [
@@ -29,6 +34,38 @@
           "status": "ok",
           "prompt_tokens": 257,
           "completion_tokens": 2600
+        }
+      ]
+    },
+    {
+      "at": "2026-12-18T14:04:00.084554+00:00",
+      "theme": "dx-ci",
+      "module": ".github/actions/docker-mirror/action.yml",
+      "findings": 1,
+      "providers": [
+        {
+          "provider": "openrouter",
+          "model": "nvidia/nemotron-3.5-lightning:free",
+          "task": "reason",
+          "status": "ok",
+          "prompt_tokens": 683,
+          "completion_tokens": 296
+        },
+        {
+          "provider": "openrouter",
+          "model": "nvidia/nemotron-3.5-lightning:free",
+          "task": "reason",
+          "status": "ok",
+          "prompt_tokens": 822,
+          "completion_tokens": 96
+        },
+        {
+          "provider": "openrouter",
+          "model": "nvidia/nemotron-3.5-lightning:free",
+          "task": "quick",
+          "status": "ok",
+          "prompt_tokens": 995,
+          "completion_tokens": 1108
         }
       ]
     }
