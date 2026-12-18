@@ -417,9 +417,15 @@ class FreeOnlyGateway:
         )
         failures: dict[str, int] = {}
         if role == "independent_critic":
-            # The critic must switch providers, not merely switch model IDs.
-            for excluded_provider, _ in excluded:
-                failures[excluded_provider] = 100
+            # Exclude every model from the originating provider, not only its
+            # model ID. A second model behind the same API is not independent.
+            origin_providers = {provider for provider, _ in excluded}
+            excluded.update(
+                (record.provider_id, record.model_id)
+                for record in records if record.provider_id in origin_providers
+            )
+            for origin_provider in origin_providers:
+                failures[origin_provider] = 100
         last_error = "no verified free model with known request and token quotas"
         for _ in range(len(records)):
             if usage.calls >= budget.max_calls:
