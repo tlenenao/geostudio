@@ -8,17 +8,16 @@ The workflow runs one deterministic theme and one real source module per six-hou
 |---|---|---|---|
 | Google Gemini | GEMINI_API_KEY | gemini-2.5-flash | Free tier subject to model/account limits |
 | NVIDIA NIM | NVIDIA_API_KEY | meta/llama-3.3-70b-instruct | Free trial/prototyping availability varies |
-| Cerebras | CEREBRAS_API_KEY | llama-3.3-70b | Free tier and rate limits apply |
 | Groq | GROQ_API_KEY | llama-3.3-70b-versatile | Free developer tier and rate limits apply |
 | Cloudflare Workers AI | CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID | @cf/openai/gpt-oss-20b | 10,000 Neurons/day free allocation |
 | Kilo Gateway | KILO_API_KEY (optional) | minimax/minimax-m2.1:free | Requires explicit ENABLE_KILO_FREE=true opt-in; anonymous free routes are rate-limited per IP |
 | OpenRouter | OPENROUTER_API_KEY (existing) | openrouter/free | Dynamic free-model router with structured-output filtering; availability and quotas vary |
 
-The router uses only providers with a currently advertised free tier, free model route, or free prototyping quota. GitHub Models was retired on 2026-07-30 and is intentionally excluded. SambaNova and Mistral are deliberately excluded: SambaNova's current Free plan requires purchased credits, and Mistral's Free API plan does not include API inference. Other gateways may be added after their free access is verified.
+The router is intended to use only providers with a currently advertised free tier or free model route. GitHub Models was retired on 2026-07-30 and is intentionally excluded. SambaNova and Mistral are deliberately excluded: SambaNova's current Free plan requires purchased credits, and Mistral's Free API plan does not include API inference. Other gateways may be added after their free access is verified.
 
 Cloudflare requires both its account ID and an API token with Workers AI access. Kilo can be called anonymously for free model IDs; KILO_API_KEY is optional, but the route is disabled unless the repository variable ENABLE_KILO_FREE is explicitly set to true. This is deliberate: Kilo's free routing can send prompts to upstream providers with separate logging/data-use terms. Review those terms before enabling it for private source code. The existing OPENROUTER_API_KEY remains supported. The default uses OpenRouter's free-model router, which selects a free model compatible with the requested JSON response mode. Reasoning is disabled where supported, output is bounded to 1,800 tokens, and the result is validated locally. Free variants are rate-limited (currently 50 requests/day); upstream providers may have different data-use terms, so do not use this route for confidential source code. Override with OPENROUTER_MODEL when needed.
 
-Model overrides: GEMINI_MODEL, NVIDIA_NIM_MODEL, CEREBRAS_MODEL, GROQ_MODEL, CLOUDFLARE_MODEL, KILO_MODEL, and OPENROUTER_MODEL. Free-tier eligibility and model IDs can change; set overrides only to currently available free models. The default Cloudflare model is GPT-OSS-20B to keep the workload more economical than the 120B variant.
+Model overrides: GEMINI_MODEL, NVIDIA_NIM_MODEL, GROQ_MODEL, CLOUDFLARE_MODEL, KILO_MODEL, and OPENROUTER_MODEL. Free-tier eligibility and model IDs can change; set overrides only to currently available free models. The default Cloudflare model is GPT-OSS-20B to keep the workload more economical than the 120B variant.
 
 ## Secret setup
 
@@ -27,8 +26,7 @@ Already present: OPENROUTER_API_KEY.
 Add the following repository Actions secrets when you have generated the credentials:
 - GEMINI_API_KEY
 - NVIDIA_API_KEY
-- CEREBRAS_API_KEY
-- GROQ_API_KEY
+- - GROQ_API_KEY
 - CLOUDFLARE_API_TOKEN
 - CLOUDFLARE_ACCOUNT_ID
 - KILO_API_KEY (optional)
@@ -41,7 +39,7 @@ Run the manual workflow **GeoStudio Provider Connectivity Check** from the Actio
 
 ## Routing and resilience
 
-There are no automatic retries. A provider returning 429, 5xx, a timeout, or another request error is marked exhausted for the rest of that run. Quick passes prefer Groq/Cerebras; large contexts prefer Gemini/NVIDIA; verification prefers NVIDIA/Gemini. Cloudflare and Kilo are additional fallbacks. The verifier excludes the exploration provider when another provider is configured. With only one provider, same-provider self-review is recorded as `needs-independent-review` in the persistent observation register; it cannot create an issue. Automatic publication requires a second, distinct provider.
+There are no automatic retries. A provider returning 429, 5xx, a timeout, or another request error is marked exhausted for the rest of that run. Quick passes prefer Groq; large contexts prefer Gemini/NVIDIA; verification prefers NVIDIA/Gemini. Kilo is an additional fallback. The verifier excludes the exploration provider when another provider is configured. With only one provider, same-provider self-review is recorded as `needs-independent-review` in the persistent observation register; it cannot create an issue. Automatic publication requires a second, distinct provider.
 
 ## Themes and coverage
 
