@@ -346,6 +346,10 @@ def memory_context(ledger: dict[str, Any], context: list[dict[str, str]], limit:
     visible_paths = {item["path"] for item in context}
     ranked = sorted(observations.values(), key=lambda item: item.get("updated_at", ""), reverse=True)
     memory = []
+    repository_map = ledger.get("repository_map")
+    if isinstance(repository_map, dict):
+        memory.append({"kind": "repository_map", "commit": repository_map.get("commit"),
+                       "updated_at": repository_map.get("updated_at"), "data": repository_map.get("data")})
     for item in ranked:
         if not isinstance(item, dict):
             continue
@@ -550,7 +554,18 @@ class Orchestrator:
                 break
 
         head = git_head(self.root)
-        accepted_for_ledger = 0
+        observations_persisted = 0
+        ledger_changed = False
+        for item in results:
+            if item.get("role") == "repository_mapper":
+                repository_map = item.get("result", {}).get("map")
+                if isinstance(repository_map, dict) and len(json.dumps(repository_map, ensure_ascii=False)) <= 50000:
+                    ledger["repository_map"] = {
+                        "commit": head, "updated_at": engineering_intelligence.utc_now(),
+                        "data": repository_map,
+                    }
+                    ledger_changed = True
+        ledger["head_commit"] = head
         for finding in findings:
             evidence = finding.get("evidence")
             if not safe_evidence(self.root, evidence):
@@ -567,11 +582,14 @@ class Orchestrator:
                     confidence=finding.get("confidence", "low"),
                     counter_evidence=[str(x) for x in finding.get("counter_evidence", []) if isinstance(x, str)],
                     uncertainties=[str(x) for x in finding.get("uncertainties", []) if isinstance(x, str)],
+                    corroborations=finding.get("independent_confirmations", []),
+                    contradictions=finding.get("contradictions", []),
                 )
-                accepted_for_ledger += 1
+                observations_persisted += 1
+                ledger_changed = True
             except (ValueError, KeyError):
                 continue
-        if accepted_for_ledger:
+        if ledger_changed:
             engineering_intelligence.save_ledger(ledger_path, ledger)
 
         primary_summary = {
@@ -581,7 +599,7 @@ class Orchestrator:
             "cross_agent_contradictions": sum(len(x.get("contradictions", [])) for x in findings),
             "critic_challenges": sum(1 for x in challenged if x.get("verdict") == "challenge"),
             "critic_uncertain": sum(1 for x in challenged if x.get("verdict") == "uncertain"),
-            "observations_persisted": accepted_for_ledger,
+            "observations_persisted": observations_persisted,
             "provider_or_validation_errors": len(errors),
         }
         return {
