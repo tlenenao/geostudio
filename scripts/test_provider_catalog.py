@@ -240,6 +240,29 @@ class ProviderCatalogTests(unittest.TestCase):
                 estimated_prompt_tokens=10, estimated_output_tokens=10,
                 excluded_pairs={("other-provider", "m")}, now=110))
 
+    def test_excluded_pair_does_not_exclude_other_models_from_same_provider(self):
+        evidence = {"source": "https://example.test/free", "checked_at": 100,
+                    "scope": "provider_policy"}
+        records = [
+            ModelRecord("openrouter", "model-a", context_length=32768,
+                capabilities={"chat": True}, free_tier_eligibility=VERIFIED_FREE,
+                eligibility_evidence=evidence, availability="available",
+                last_successful_health_check=100, account_access="verified"),
+            ModelRecord("openrouter", "model-b", context_length=32768,
+                capabilities={"chat": True}, free_tier_eligibility=VERIFIED_FREE,
+                eligibility_evidence=evidence, availability="available",
+                last_successful_health_check=100, account_access="verified"),
+            ModelRecord("groq", "model-c", context_length=32768,
+                capabilities={"chat": True}, free_tier_eligibility=VERIFIED_FREE,
+                eligibility_evidence=evidence, availability="available",
+                last_successful_health_check=100, account_access="verified"),
+        ]
+        selected = select_candidate(
+            records, {"chat": True},
+            excluded_pairs={("openrouter", "model-a")}, now=110,
+        )
+        self.assertEqual((selected.provider_id, selected.model_id), ("openrouter", "model-b"))
+
     def test_unknown_capability_is_not_treated_as_supported(self):
         record = ModelRecord("p", "m", capabilities={"tools": None})
         self.assertIsNone(select_candidate([record], {"tools": True}, now=10))
