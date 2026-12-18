@@ -1,5 +1,34 @@
 {
   "schema_version": 1,
+  "missions": {
+    "audit": {
+      "max_calls": 6,
+      "max_prompt_tokens": 16000,
+      "max_completion_tokens": 5000,
+      "max_total_tokens": 20000,
+      "max_cost_usd": 0.15,
+      "timeout_seconds": 45,
+      "max_specialists": 4
+    },
+    "deep": {
+      "max_calls": 10,
+      "max_prompt_tokens": 32000,
+      "max_completion_tokens": 9000,
+      "max_total_tokens": 40000,
+      "max_cost_usd": 0.5,
+      "timeout_seconds": 60,
+      "max_specialists": 6
+    },
+    "engineering": {
+      "max_calls": 12,
+      "max_prompt_tokens": 36000,
+      "max_completion_tokens": 10000,
+      "max_total_tokens": 46000,
+      "max_cost_usd": 0.75,
+      "timeout_seconds": 60,
+      "max_specialists": 8
+    }
+  },
   "providers": {
     "openrouter": {
       "base_url": "https://openrouter.ai/api/v1",
