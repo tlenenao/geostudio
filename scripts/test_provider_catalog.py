@@ -50,7 +50,7 @@ class ProviderCatalogTests(unittest.TestCase):
             free_tier_eligibility=VERIFIED_FREE,
             eligibility_evidence={"source": "https://provider.example/free",
                                   "checked_at": 100, "scope": "account"},
-            availability="available", last_successful_health_check=999,
+            availability="available", last_successful_health_check=100 + 31 * 86400,
             account_access="verified")
         self.assertFalse(is_routable(record, now=100 + 31 * 86400))
 
