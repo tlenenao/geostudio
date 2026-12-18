@@ -177,7 +177,7 @@ def main():
           {"role":"user","content":json.dumps(candidate,ensure_ascii=False)+"\nPermalien: "+permalink+f"#L{start}-L{end}"}],"quick")
         body=json_object(written).get("body","")
         if not isinstance(body,str) or len(body)<100: continue
-        body += "\n\n**Source:** " + permalink + "#L" + str(start) + "-L" + str(end) + " (commit " + commit + ")\n\n---\n**Fingerprint:** " + candidate["fingerprint"] + "  \n**Provider/modèle:** exploration " + explorer + "/" + explorer_model + " · vérification " + verifier + "/" + verifier_model + " · rédaction " + writer + "/" + writer_model
+        body += "\n\n**Source:** " + permalink + "#L" + str(start) + "-L" + str(end) + " (commit " + commit + ")\n\n**Extrait vérifié:**\n" + chr(96)*3 + "\n" + candidate["evidence"] + "\n" + chr(96)*3 + "\n\n---\n**Fingerprint:** " + candidate["fingerprint"] + "  \n**Provider/modèle:** exploration " + explorer + "/" + explorer_model + " · vérification " + verifier + "/" + verifier_model + " · rédaction " + writer + "/" + writer_model
         sev=item.get("severity","medium") if item.get("severity") in {"critical","high","medium","low"} else "medium"
         conf=v.get("confidence","medium") if v.get("confidence") in {"high","medium"} else "medium"
         effort=item.get("effort","medium") if item.get("effort") in {"small","medium","large"} else "medium"
