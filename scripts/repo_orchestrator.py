@@ -559,7 +559,10 @@ class Orchestrator:
                 "read_only": True, "implementation_enabled": False}
         if dry_run:
             return {"status": "planned", "plan": plan, "usage": {"calls": 0, "tokens": 0, "estimated_cost_usd": 0}}
-        from mission_state import MissionStore
+        try:
+            from .mission_state import MissionStore
+        except ImportError:
+            from mission_state import MissionStore
         mission_id = mission_id or str(uuid.uuid4())
         store = checkpoint_store or MissionStore(self.root / ".git" / "geostudio-reviewer" / "missions.sqlite3")
         initial = store.load(mission_id) if resume else None
@@ -600,7 +603,6 @@ class Orchestrator:
                         findings.append(finding)
             except (ProviderError, BudgetExceeded, ValueError, PermissionError) as error:
                 errors.append({"role": role, "error_type": type(error).__name__, "message": str(error)[:500]})
-                completed_roles.add(role)
                 if isinstance(error, BudgetExceeded):
                     store.checkpoint(mission_id, {"mission": mission, "status": "paused", "plan": plan,
                                      "completed_roles": sorted(completed_roles), "agent_results": results,
@@ -652,6 +654,8 @@ class Orchestrator:
                 if isinstance(error, BudgetExceeded):
                     break
 
+        if self.root.resolve() == ROOT.resolve():
+            repository_snapshot(self.root)
         head = git_head(self.root)
         observations_persisted = 0
         ledger_changed = False
