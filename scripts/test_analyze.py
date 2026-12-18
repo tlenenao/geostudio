@@ -37,8 +37,11 @@ class AnalyzerTests(unittest.TestCase):
         self.assertEqual(router.ordered("quick")[0].name,"cerebras")
         self.assertNotIn("groq",[p.name for p in router.ordered("quick")])
 
-    def test_kilo_anonymous_is_available_without_api_key(self):
+    def test_kilo_anonymous_requires_explicit_opt_in(self):
         with patch.dict(analyze.os.environ, {"GITHUB_TOKEN": "", "KILO_API_KEY": ""}, clear=True):
+            router=analyze.Router.from_env()
+        self.assertNotIn("kilo", [p.name for p in router.providers])
+        with patch.dict(analyze.os.environ, {"GITHUB_TOKEN": "", "KILO_API_KEY": "", "ENABLE_KILO_FREE": "true"}, clear=True):
             router=analyze.Router.from_env()
         self.assertIn("kilo", [p.name for p in router.providers])
 
