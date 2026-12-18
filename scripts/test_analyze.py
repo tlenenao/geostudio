@@ -30,7 +30,7 @@ class AnalyzerTests(unittest.TestCase):
         self.assertEqual(picked["reason"],"changed")
 
     def test_provider_order_and_exhaustion(self):
-        ps=[analyze.Provider(n,"https://example.invalid","m","k") for n in ("groq","cerebras","gemini","nvidia","github-models","cloudflare","kilo","openrouter")]
+        ps=[analyze.Provider(n,"https://example.invalid","m","k") for n in ("groq","cerebras","gemini","nvidia" ,"cloudflare","kilo","openrouter")]
         router=analyze.Router(ps)
         self.assertEqual(router.ordered("quick")[0].name,"groq")
         router.exhausted.add("groq")
@@ -46,10 +46,10 @@ class AnalyzerTests(unittest.TestCase):
         self.assertIn("kilo", [p.name for p in router.providers])
 
     def test_verifier_uses_different_provider(self):
-        ps=[analyze.Provider("github-models","https://example.invalid","m","k"),analyze.Provider("gemini","https://example.invalid","m","k")]
+        ps=[analyze.Provider("nvidia","https://example.invalid","m","k"),analyze.Provider("gemini","https://example.invalid","m","k")]
         router=analyze.Router(ps)
-        self.assertEqual(router.ordered("reason")[0].name,"github-models")
-        self.assertEqual(router.ordered("reason",exclude={"github-models"})[0].name,"gemini")
+        self.assertEqual(router.ordered("reason")[0].name,"nvidia")
+        self.assertEqual(router.ordered("reason",exclude={"nvidia"})[0].name,"gemini")
 
     def test_line_excerpt_rejects_invalid_ranges(self):
         self.assertEqual(analyze.lines_excerpt("one\ntwo",1,2),"1: one\n2: two")

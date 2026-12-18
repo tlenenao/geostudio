@@ -18,7 +18,6 @@ jobs:
     permissions:
       contents: read
       issues: read
-      models: read
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GITHUB_REPOSITORY: ${{ github.repository }}
@@ -118,7 +117,6 @@ jobs:
     permissions:
       contents: read
       issues: read
-      models: read
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GITHUB_REPOSITORY: ${{ github.repository }}

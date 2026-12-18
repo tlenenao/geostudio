@@ -28,9 +28,7 @@ class Router:
 
     @classmethod
     def from_env(cls):
-        token=os.getenv("GITHUB_TOKEN","")
         specs=[
-          ("github-models","https://models.github.ai/inference",os.getenv("GITHUB_MODELS_MODEL","openai/gpt-4.1"),token),
           ("gemini","https://generativelanguage.googleapis.com/v1beta/openai",os.getenv("GEMINI_MODEL","gemini-2.5-flash"),os.getenv("GEMINI_API_KEY","")),
           ("nvidia","https://integrate.api.nvidia.com/v1",os.getenv("NVIDIA_NIM_MODEL","meta/llama-3.3-70b-instruct"),os.getenv("NVIDIA_API_KEY","")),
           ("cerebras","https://api.cerebras.ai/v1",os.getenv("CEREBRAS_MODEL","llama-3.3-70b"),os.getenv("CEREBRAS_API_KEY","")),
@@ -41,9 +39,9 @@ class Router:
         return cls([Provider(*x) for x in specs if x[3] or (x[0]=="kilo" and os.getenv("ENABLE_KILO_FREE","").lower()=="true")])
 
     def ordered(self,task,exclude=None):
-        orders={"quick":["groq","cerebras","kilo","gemini","nvidia","github-models","cloudflare","openrouter"],
-                "long":["gemini","nvidia","github-models","cloudflare","cerebras","groq","kilo","openrouter"],
-                "reason":["github-models","nvidia","gemini","cerebras","groq","kilo","cloudflare","openrouter"]}
+        orders={"quick":["groq","cerebras","kilo","gemini","nvidia","cloudflare","openrouter"],
+                "long":["gemini","nvidia","cloudflare","cerebras","groq","kilo","openrouter"],
+                "reason":["nvidia","gemini","cerebras","groq","kilo","cloudflare","openrouter"]}
         skip=self.exhausted | (exclude or set())
         by={p.name:p for p in self.providers}
         return [by[n] for n in orders[task] if n in by and n not in skip]
