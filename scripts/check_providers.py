@@ -91,6 +91,8 @@ def main() -> int:
         ],
         "inference_calls": 0,
         "gemini_free_tier_confirmation": os.getenv("GEMINI_FREE_TIER_CONFIRMED", "").lower() == "true",
+        "gemini_free_data_use_accepted": os.getenv("GEMINI_FREE_DATA_USE_ACCEPTED", "").lower() == "true",
+        "nvidia_free_data_use_accepted": os.getenv("NVIDIA_FREE_DATA_USE_ACCEPTED", "").lower() == "true",
     })
     cloudflare_candidates = [item for item in free_candidates if item.provider_id == "cloudflare"]
     results.append({
