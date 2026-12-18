@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import subprocess
 import time
 from pathlib import Path
 
@@ -42,6 +43,11 @@ def main() -> int:
     state_dir.mkdir(parents=True, exist_ok=True)
     store = MissionStore(state_dir / "missions.sqlite3")
     gateway = FreeOnlyGateway(config, state_dir=state_dir)
+    status = subprocess.run(
+        ["git", "status", "--porcelain=v1", "--untracked-files=all"],
+        cwd=ROOT, text=True, capture_output=True, check=True,
+    ).stdout
+    print(json.dumps({"working_tree_status_before_mission": status.splitlines()}))
     budget = runtime.Budget(
         max_calls=3, max_prompt_tokens=5000, max_completion_tokens=3000,
         max_total_tokens=8000, timeout_seconds=45,
