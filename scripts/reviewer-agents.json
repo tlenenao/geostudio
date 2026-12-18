@@ -113,7 +113,7 @@
       "max_completion_tokens": 1400,
       "requirements": {
         "chat": true,
-        "min_context_tokens": 16384,
+        "min_context_tokens": 8192,
         "min_output_tokens": 1200
       },
       "preferences": {
@@ -245,8 +245,8 @@
       "max_completion_tokens": 1000,
       "requirements": {
         "chat": true,
-        "min_context_tokens": 16384,
-        "min_output_tokens": 800
+        "min_context_tokens": 8192,
+        "min_output_tokens": 512
       },
       "preferences": {
         "quality": 1,
