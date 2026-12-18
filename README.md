@@ -197,6 +197,18 @@ n'y a pas d'équipe ni de support commercial derrière ce dépôt aujourd'hui.
 | [`CHANGELOG.md`](CHANGELOG.md) | Historique des versions |
 | [`CLAUDE.md`](CLAUDE.md) | Guide de travail pour les sessions de développement (Claude) |
 
+## Autonomous Engineering System
+
+GeoStudio's automated engineering workflows are designed to **complement Claude Code and the repository's Superpowers/TDD development process**, not replace the primary developer. The target system combines repository understanding, specialist audits, sourced technical research, QA, improvement proposals and (in later phases) isolated implementation branches.
+
+Every implementation task must follow the repository's established sequence: brainstorm → dated spec → dated plan → test-first RED → minimal GREEN → refactor → verification → task review → final branch review. Model agreement is not proof: tests, static checks, builds and reproducible evidence remain authoritative. Agents may prepare isolated proposals and draft PRs, but cannot merge, release or write directly to protected branches.
+
+The vision and phased implementation are tracked in:
+- [Autonomous Engineering System design](docs/superpowers/specs/2026-12-18-sp-ae01-autonomous-engineering-system-design.md)
+- [SP-AE-01 execution plan](docs/superpowers/plans/2026-12-18-sp-ae01-autonomous-engineering-system.md)
+
+The first delivered foundation is a deterministic TDD work-packet validator in scripts/engineering_contract.py, with tests in scripts/test_engineering_contract.py. It validates that proposed work includes acceptance criteria, test-first cases, implementation steps, verification commands and an explicit autonomy boundary. It does not execute tests or authorize code changes. Remaining capabilities are roadmap items, not claims of current functionality.
+
 ## Licence
 
 [Apache-2.0](LICENSE).
