@@ -72,6 +72,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             provider_id="openrouter", model_id="meta-llama/llama-3.1-8b-instruct:free",
             context_length=32768, max_output_tokens=4096,
             capabilities={"chat": True},
+            modalities={"input": ["text"], "output": ["text"]},
             provider_metadata={"pricing_prompt": "0", "pricing_completion": "0"},
         )
         with patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-key"}, clear=True):
@@ -114,6 +115,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         record = ModelRecord(
             provider_id="kilo", model_id="upstage/solar-mini-4-5-free",
             context_length=524288, max_output_tokens=8192, capabilities={"chat": True},
+            modalities={"input": ["text"], "output": ["text"]},
             provider_metadata={"is_free": True, "may_train_on_prompts": False,
                                "pricing_prompt": "0", "pricing_completion": "0"},
         )
