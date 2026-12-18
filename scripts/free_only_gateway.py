@@ -222,8 +222,6 @@ class FreeOnlyGateway:
                 account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "")
                 base_url = policy["base_url"].format(account_id=account_id)
             try:
-                if policy.get("requires_free_plan_confirmation") and os.getenv("CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED", "").lower() != "true":
-                    continue
                 if provider_id == "gemini":
                     discovered = discover_gemini(key_env)
                 elif provider_id == "cloudflare":
