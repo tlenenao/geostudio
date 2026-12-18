@@ -1,44 +1,62 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Smoke-test configured OpenAI-compatible inference providers without printing secrets."""
-import json, os, sys, urllib.error, urllib.request
-from analyze import Router
+"""Discover provider catalogs without spending inference quota.
 
-def main():
-    router=Router.from_env()
-    if not router.providers:
-        print("No provider configured.")
-        return 1
-    prompt=[{"role":"user","content":"Reply with exactly: PROVIDER_OK"}]
-    ok=0
-    for p in router.providers:
-        body=json.dumps({"model":p.model,"messages":prompt,"temperature":0,"max_tokens":256,"reasoning_effort":"low"}).encode()
-        req=urllib.request.Request(p.url.rstrip("/")+"/chat/completions",data=body,method="POST",
-            headers={"Content-Type":"application/json","User-Agent":"GeoStudio-Provider-Check"})
-        if p.key:
-            req.add_header("Authorization","Bearer "+p.key)
+No inference request is made here. Catalog presence is not proof of free-tier
+eligibility; all discovered models remain non-routable until separately verified.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+
+from provider_catalog import discover_gemini, discover_openai_compatible
+
+
+OPENAI_COMPATIBLE = {
+    "openrouter": ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
+    "nvidia": ("https://integrate.api.nvidia.com/v1", "NVIDIA_API_KEY"),
+    "cerebras": ("https://api.cerebras.ai/v1", "CEREBRAS_API_KEY"),
+    "groq": ("https://api.groq.com/openai/v1", "GROQ_API_KEY"),
+    "kilo": ("https://ai-gateway.kilo.ai/api/v1", "KILO_API_KEY"),
+}
+
+
+def main() -> int:
+    results = []
+    for provider, (base_url, secret_name) in OPENAI_COMPATIBLE.items():
+        if not os.getenv(secret_name):
+            results.append({"provider": provider, "status": "not_configured"})
+            continue
         try:
-            with urllib.request.urlopen(req,timeout=35) as response:
-                data=json.loads(response.read(1_000_000))
-            choices=data.get("choices") or []
-            message=(choices[0].get("message") or {}) if choices else {}
-            answer=message.get("content")
-            if isinstance(answer,list):
-                answer="\\n".join(part.get("text","") for part in answer if isinstance(part,dict) and isinstance(part.get("text"),str))
-            if not isinstance(answer,str) or not answer.strip():
-                keys=",".join(sorted(message.keys()))
-                finish=choices[0].get("finish_reason") if choices else data.get("finish_reason")
-                raise ValueError("empty completion; message_keys=" + (keys or "none") + "; finish_reason=" + str(finish) + "; reasoning_present=" + str(bool(message.get("reasoning"))))
-            usage=data.get("usage") or {}
-            print(f"OK   {p.name:14} model={p.model} prompt={usage.get('prompt_tokens','?')} completion={usage.get('completion_tokens','?')}")
-            ok+=1
-        except urllib.error.HTTPError as e:
-            detail=e.read(500).decode("utf-8","replace").replace("\n"," ")
-            print(f"FAIL {p.name:14} HTTP {e.code}: {detail}")
-        except Exception as e:
-            print(f"FAIL {p.name:14} {type(e).__name__}: {e}")
-    print(f"\n{ok}/{len(router.providers)} providers passed.")
-    return 0 if ok else 1
+            models = discover_openai_compatible(provider, base_url, secret_name)
+            results.append({
+                "provider": provider, "status": "catalog_ok",
+                "discovered_models": len(models),
+                "free_tier_eligible": 0,
+                "note": "Catalog discovery is not free-tier or account-access proof; inference disabled.",
+            })
+        except Exception as error:
+            results.append({"provider": provider, "status": "discovery_failed",
+                            "error_type": type(error).__name__, "detail": str(error)[:160]})
+    if os.getenv("GEMINI_API_KEY"):
+        try:
+            models = discover_gemini()
+            results.append({"provider": "gemini", "status": "catalog_ok",
+                            "discovered_models": len(models), "free_tier_eligible": 0,
+                            "note": "ListModels does not establish free-tier eligibility or account quota."})
+        except Exception as error:
+            results.append({"provider": "gemini", "status": "discovery_failed",
+                            "error_type": type(error).__name__, "detail": str(error)[:160]})
+    else:
+        results.append({"provider": "gemini", "status": "not_configured"})
+    results.append({"provider": "cloudflare", "status": "not_probed",
+                    "note": "Account-specific model discovery/auth contract not yet verified; no inference attempted."})
+    print(json.dumps({"mode": "catalog_discovery_only", "inference_calls": 0,
+                      "results": results}, indent=2))
+    return 0 if any(x["status"] == "catalog_ok" for x in results) else 1
 
-if __name__=="__main__":
+
+if __name__ == "__main__":
     raise SystemExit(main())
