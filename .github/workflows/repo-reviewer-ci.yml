@@ -59,3 +59,17 @@ jobs:
 
       - name: Check workflow contracts
         run: python3 scripts/check_reviewer_workflows.py
+
+      - name: Smoke-test engineering state CLI
+        run: |
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          python3 scripts/engineering_state.py --inventory-output "$tmp/inventory.json" --ledger "$tmp/engineering-tasks.json"
+          python3 -c 'import json,sys; i=json.load(open(sys.argv[1])); s=json.load(open(sys.argv[2])); assert i["schema_version"] == 1 and isinstance(i["counts"], dict); assert s["schema_version"] == 1 and isinstance(s["tasks"], dict)' "$tmp/inventory.json" "$tmp/engineering-tasks.json"
+
+      - name: Smoke-test publisher no-op without network access
+        run: |
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          printf '{"findings":[]}\n' > "$tmp/empty-findings.json"
+          FINDINGS_FILE="$tmp/empty-findings.json" GITHUB_REPOSITORY="$GITHUB_REPOSITORY" GITHUB_TOKEN="ci-no-op" python3 scripts/publish_analysis.py
