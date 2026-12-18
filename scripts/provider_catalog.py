@@ -375,6 +375,14 @@ class QuotaAwareRouter:
                     amounts.update({d: token_estimate for d in token_dims})
                     if "concurrency" in limits:
                         amounts["concurrency"] = 1
+                    neuron_input = record.provider_metadata.get("neurons_per_million_input")
+                    neuron_output = record.provider_metadata.get("neurons_per_million_output")
+                    if "neurons" in limits and isinstance(neuron_input, int) and isinstance(neuron_output, int):
+                        neuron_estimate = (
+                            estimated_prompt_tokens * neuron_input
+                            + estimated_output_tokens * neuron_output + 999_999
+                        ) // 1_000_000
+                        amounts["neurons"] = max(1, neuron_estimate)
                     request_covered = request_covered or bool(request_dims)
                     token_covered = token_covered or bool(token_dims)
                     if amounts:
@@ -393,6 +401,12 @@ class QuotaAwareRouter:
         actual = {"rpm": 1, "rpd": 1, "rph": 1,
                   "tpm": prompt_tokens + completion_tokens,
                   "tpd": prompt_tokens + completion_tokens, "concurrency": 0}
+        neuron_input = reservation.record.provider_metadata.get("neurons_per_million_input")
+        neuron_output = reservation.record.provider_metadata.get("neurons_per_million_output")
+        if isinstance(neuron_input, int) and isinstance(neuron_output, int):
+            actual["neurons"] = max(1, (
+                prompt_tokens * neuron_input + completion_tokens * neuron_output + 999_999
+            ) // 1_000_000)
         for reservation_id in reservation.reservation_ids:
             self.quota_store.settle(reservation_id, actual)
 
