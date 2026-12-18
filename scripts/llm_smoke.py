@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 import sys
 from pathlib import Path
@@ -54,9 +55,9 @@ def main() -> int:
         "response_schema_valid": True,
         "paid_fallback_enabled": False,
     }
-    Path("llm-smoke-result.json").write_text(
-        json.dumps(result, indent=2) + "\n", encoding="utf-8"
-    )
+    result_path = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "llm-smoke-result.json"
+    result_path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    result["artifact_path"] = str(result_path)
     print(json.dumps(result, indent=2))
     return 0
 
