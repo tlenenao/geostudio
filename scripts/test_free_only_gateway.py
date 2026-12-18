@@ -85,6 +85,20 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         self.assertEqual(self.gateway.quotas.limits("openrouter:account")["rpd"]["limit"], 17)
         self.assertEqual(self.gateway.quotas.limits("openrouter:account")["rpm"]["limit"], 20)
 
+    def test_openrouter_rejects_non_chat_free_models(self):
+        record = ModelRecord(
+            provider_id="openrouter", model_id="provider/embedder:free",
+            context_length=32768, max_output_tokens=4096,
+            modalities={"input": ["text"], "output": ["embedding"]},
+            provider_metadata={"pricing_prompt": "0", "pricing_completion": "0"},
+        )
+        with patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-key"}, clear=True):
+            with patch("scripts.free_only_gateway.discover_openai_compatible", return_value=[record]):
+                with patch("scripts.free_only_gateway._get_json", return_value={
+                    "data": {"free_model_daily_requests": {"remaining": 17, "limit": 50}}
+                }):
+                    self.assertEqual(self.gateway._discover(force=True), [])
+
     def test_openrouter_rejects_paid_variants_and_missing_account_quota(self):
         paid = ModelRecord(
             provider_id="openrouter", model_id="meta-llama/llama-3.1-8b-instruct",
