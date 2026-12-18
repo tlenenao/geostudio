@@ -51,6 +51,7 @@ jobs:
           scripts/publish_analysis.py
           scripts/digest.py
           scripts/check_providers.py
+          scripts/provider_catalog.py
           scripts/engineering_state.py
           scripts/engineering_contract.py
           scripts/agent_registry.py
