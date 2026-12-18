@@ -120,7 +120,7 @@ def main() -> int:
         summary["status"] = "partial_single_provider"
         summary["cross_provider_critic"] = "blocked_no_second_free_provider"
     print(json.dumps(summary, indent=2))
-    if summary["status"] not in {"completed", "partial"}:
+    if summary["status"] not in {"completed", "partial", "partial_single_provider"}:
         raise RuntimeError("orchestration smoke did not complete a usable mission")
     return 0
 
