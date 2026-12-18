@@ -20,7 +20,7 @@ def redact(s):
 
 def safe_file(raw):
     p = (ROOT / raw).resolve()
-    if (p != ROOT and ROOT not in p.parents) or any(x in IGNORED for x in p.relative_to(ROOT).parts):
+    if (p != ROOT and ROOT not in p.parents) or any(x in IGNORED for x in p.relative_to(ROOT).parts) or p.name.lower() in SENSITIVE_NAMES or p.suffix.lower() in {".pem", ".key", ".p12", ".pfx"}:
         raise ValueError("path rejected")
     if not p.is_file() or p.stat().st_size > MAX_FILE:
         raise ValueError("file missing or exceeds size limit")
@@ -47,7 +47,7 @@ def read_file(a):
 def search_code(a):
     q = str(a.get("query", "")).strip()
     if not q or len(q) > 160: raise ValueError("query must be 1–160 chars")
-    p = subprocess.run(["git","grep","-n","-I","-F","-e",q,"--","."], cwd=ROOT, capture_output=True, text=True, timeout=12)
+    p = subprocess.run(["git","grep","-n","-I","-F","-e",q,"--",".",":(exclude)**/.env*",":(exclude)**/*vault.y*ml",":(exclude)**/*.pem",":(exclude)**/*.key",":(exclude)**/*.p12",":(exclude)**/*.pfx"], cwd=ROOT, capture_output=True, text=True, timeout=12)
     return redact((p.stdout or "No match.")[:MAX_RESULT])
 
 def git_history(a):
