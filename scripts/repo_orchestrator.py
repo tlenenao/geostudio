@@ -574,12 +574,12 @@ class Orchestrator:
                       estimated_cost_usd=usage_data.get("estimated_cost_usd", 0.0),
                       events=usage_data.get("events", []))
         results = list((initial or {}).get("agent_results", []))
-        findings = list((initial or {}).get("findings", []))
+        findings = list((initial or {}).get("raw_findings", (initial or {}).get("findings", [])))
         errors = list((initial or {}).get("errors", []))
         completed_roles = set((initial or {}).get("completed_roles", []))
         store.checkpoint(mission_id, {"mission": mission, "status": "running", "plan": plan,
                          "completed_roles": sorted(completed_roles), "agent_results": results,
-                         "findings": findings, "errors": errors, "usage": usage.__dict__},
+                         "findings": findings, "raw_findings": findings, "errors": errors, "usage": usage.__dict__},
                          event="mission_started", idempotency_key=f"{mission_id}:started")
         for role in selected:
             # The critic is a challenge-only role; it never runs a generic parallel audit.
@@ -614,10 +614,19 @@ class Orchestrator:
                              "findings": findings, "errors": errors, "usage": usage.__dict__},
                              event="agent_completed", idempotency_key=f"{mission_id}:agent:{role}")
 
+        raw_findings = list(findings)
         findings = consolidate_findings(findings)
-        challenged: list[dict[str, Any]] = []
+        challenged: list[dict[str, Any]] = list((initial or {}).get("confrontations", []))
+        completed_challenges = {
+            (item.get("target", {}).get("subject"), item.get("target", {}).get("origin_provider"),
+             item.get("target", {}).get("origin_model"))
+            for item in challenged if isinstance(item, dict) and isinstance(item.get("target"), dict)
+        }
         critic = "independent_critic"
         for finding in findings[:4]:
+            challenge_key = (finding.get("subject"), finding.get("origin_provider"), finding.get("origin_model"))
+            if challenge_key in completed_challenges:
+                continue
             role = critic if critic in selected else None
             if role is None:
                 break
@@ -647,10 +656,24 @@ class Orchestrator:
                                    "critic_provider": completion.provider, "critic_model": completion.model,
                                    "independent": independent,
                                    "verdict": verdict, "counter_evidence": counter_evidence})
+                completed_challenges.add(challenge_key)
+                store.checkpoint(mission_id, {"mission": mission, "status": "confronting", "plan": plan,
+                                 "completed_roles": sorted(completed_roles), "agent_results": results,
+                                 "findings": findings, "raw_findings": raw_findings,
+                                 "confrontations": challenged, "errors": errors, "usage": usage.__dict__},
+                                 event="challenge_completed",
+                                 idempotency_key=f"{mission_id}:challenge:{len(challenged)}")
             except (ProviderError, BudgetExceeded, ValueError) as error:
                 errors.append({"role": role, "error_type": type(error).__name__, "message": str(error)[:500]})
                 challenged.append({"target": finding, "independent": False, "verdict": "unavailable",
                                    "error_type": type(error).__name__, "reason": str(error)[:300]})
+                completed_challenges.add(challenge_key)
+                store.checkpoint(mission_id, {"mission": mission, "status": "confronting", "plan": plan,
+                                 "completed_roles": sorted(completed_roles), "agent_results": results,
+                                 "findings": findings, "raw_findings": raw_findings,
+                                 "confrontations": challenged, "errors": errors, "usage": usage.__dict__},
+                                 event="challenge_unavailable",
+                                 idempotency_key=f"{mission_id}:challenge:{len(challenged)}")
                 if isinstance(error, BudgetExceeded):
                     break
 
@@ -709,7 +732,8 @@ class Orchestrator:
         final_status = "completed" if results and not errors else ("partial" if results or errors else "failed")
         store.checkpoint(mission_id, {"mission": mission, "status": final_status, "plan": plan,
                          "completed_roles": sorted(completed_roles), "agent_results": results,
-                         "findings": findings, "errors": errors, "usage": usage.__dict__,
+                         "findings": findings, "raw_findings": raw_findings,
+                         "confrontations": challenged, "errors": errors, "usage": usage.__dict__,
                          "observations_persisted": observations_persisted},
                          event="mission_finished", idempotency_key=f"{mission_id}:finished")
         return {
