@@ -2,6 +2,7 @@
 """Tests for durable mission state and P0 runtime safety primitives."""
 from __future__ import annotations
 import tempfile
+from contextlib import closing
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -65,7 +66,7 @@ class MissionStateTests(unittest.TestCase):
                 store.acquire_lease("m-heartbeat", "worker-a", ttl_seconds=60)
             with mock.patch.object(mission_state.time, "time", return_value=120):
                 store.renew_lease("m-heartbeat", "worker-a", ttl_seconds=90)
-            with mission_state.sqlite3.connect(store.path) as db:
+            with closing(mission_state.sqlite3.connect(store.path)) as db:
                 expires = db.execute("SELECT expires_at FROM mission_leases WHERE mission_id=?",
                                      ("m-heartbeat",)).fetchone()[0]
             self.assertEqual(expires, 210)
