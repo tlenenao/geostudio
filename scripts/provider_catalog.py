@@ -102,8 +102,16 @@ def normalize_openai_models(provider_id: str, payload: Any, *, now: float | None
             modalities=modalities,
             free_tier_eligibility=free_status,
             discovered_at=timestamp,
-            provider_metadata={"pricing_present": bool(pricing),
-                               "supported_parameters_present": isinstance(supported, list)},
+            provider_metadata={
+                "pricing_present": bool(pricing),
+                "pricing_prompt": pricing.get("prompt"),
+                "pricing_completion": pricing.get("completion"),
+                "is_free": item.get("isFree") is True,
+                "may_train_on_prompts": item.get("mayTrainOnYourPrompts") is True,
+                "per_request_limits": item.get("per_request_limits"),
+                "inference_provider_ids": item.get("inference_provider_ids"),
+                "supported_parameters_present": isinstance(supported, list),
+            },
         ))
     return records
 
@@ -361,7 +369,7 @@ class QuotaAwareRouter:
                     limits = self.quota_store.limits(scope)
                     if not limits:
                         continue
-                    request_dims = [d for d in ("rpm", "rpd") if d in limits]
+                    request_dims = [d for d in ("rpm", "rpd", "rph") if d in limits]
                     token_dims = [d for d in ("tpm", "tpd") if d in limits]
                     amounts = {d: 1 for d in request_dims}
                     amounts.update({d: token_estimate for d in token_dims})
@@ -382,7 +390,8 @@ class QuotaAwareRouter:
 
     def settle(self, reservation: RouteReservation, *, prompt_tokens: int,
                completion_tokens: int) -> None:
-        actual = {"rpm": 1, "rpd": 1, "tpm": prompt_tokens + completion_tokens,
+        actual = {"rpm": 1, "rpd": 1, "rph": 1,
+                  "tpm": prompt_tokens + completion_tokens,
                   "tpd": prompt_tokens + completion_tokens, "concurrency": 0}
         for reservation_id in reservation.reservation_ids:
             self.quota_store.settle(reservation_id, actual)
