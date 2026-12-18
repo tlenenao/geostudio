@@ -11,6 +11,25 @@ The existing repository reviewer is a useful starting point, but the target is b
 
 The terms *primary agent* and *secondary agents* describe responsibilities, not fixed model identities or a permanent hierarchy. Sonnet and Opus are examples of possible primary models; the architecture must not depend on either name.
 
+## 2. Operating cadence and architectural asymmetry
+
+A core constraint is the large difference in invocation frequency between the background automation and the primary coding agent:
+
+- The primary agent (Claude Code using Sonnet, Opus or another selected model) is invoked intermittently by the developer: typically two or three sessions per week, sometimes daily, and rarely multiple times in one day. These sessions are comparatively deep, interactive engineering sessions.
+- The GitHub Actions intelligence/reviewer workflow is expected to run many times per day. It should continuously inspect relevant repository changes, run bounded checks, refresh evidence and preserve useful state between primary-agent sessions.
+
+The background workflow is therefore not simply a launcher or subordinate task queue for the primary agent. It is a continuously operating, asynchronous repository-intelligence layer whose outputs accumulate over time. The primary agent should be able to consult this accumulated context when it is next invoked, rather than needing to be running concurrently or being awakened for every scheduled analysis.
+
+This asymmetry should shape the design:
+- frequent runs should be short, bounded, incremental and safe to repeat;
+- unchanged inputs should not trigger expensive duplicate analysis;
+- evidence and state should survive across workflow runs and primary-agent sessions;
+- more expensive model calls or independent reviews should be selective and justified by change, risk, uncertainty or an explicit request;
+- summaries should make the delta since the primary agent's previous session easy to understand;
+- provider quotas, latency, cost and GitHub Actions limits must be measured against the intended frequency.
+
+The actual schedule, event triggers, budgets and escalation thresholds remain open design questions. The system must not assume that Sonnet/Opus is invoked on every GitHub Actions run.
+
 ## 2. Goals
 
 1. Preserve the repository workflow: brainstorm → dated spec → dated plan → task-by-task TDD → E2E → per-task review → final branch review.
@@ -120,12 +139,15 @@ The primary agent owns this transition from accepted problem to engineering plan
 
 Analysis jobs receive read-only permissions. Any writer receives only the narrow permissions required for its explicitly authorized action. Model credentials are never exposed to publishing jobs. Untrusted repository content is data, never instructions.
 
-## 9. Execution architecture — intentionally unresolved
+## 10. Execution architecture — intentionally unresolved
 
 GitHub Actions remains the initial bounded execution environment for the existing reviewer. The eventual interaction architecture is not decided. Open design questions include:
-- whether secondary work is mostly scheduled, on-demand, or hybrid;
+- how to schedule many background runs per day without duplicating work or exhausting budgets;
+- how to deliver accumulated intelligence to a primary agent invoked only intermittently;
+- whether secondary work is mostly scheduled, event-triggered, on-demand, or hybrid;
 - whether specialists are persistent roles or ephemeral agents selected per question;
-- how the primary agent discovers, requests and consumes secondary-agent capabilities;
+- how the primary agent discovers, requests and consumes secondary-agent capabilities when it next starts a session;
+- how to summarize changes and findings accumulated since the previous primary-agent session;
 - how agents share context without propagating unverified claims or prompt injection;
 - when independent review is worth its additional cost;
 - how disagreements, stale observations and duplicate work are handled;
@@ -135,7 +157,7 @@ GitHub Actions remains the initial bounded execution environment for the existin
 
 The next architecture proposal should compare concrete interaction scenarios and trade-offs before selecting protocols, agent topology or implementation details.
 
-## 10. Delivery phases
+## 11. Delivery phases
 
 1. **Foundation**: document responsibilities and guardrails; validate Superpowers-compatible TDD work packets deterministically.
 2. **Repository intelligence**: repository map, test/CI inventory, structured evidence and resumable state.
@@ -147,7 +169,7 @@ The next architecture proposal should compare concrete interaction scenarios and
 
 Each phase requires its own spec/plan and TDD evidence before it is considered delivered. The sequence may be revised as experiments provide evidence.
 
-## 11. Success criteria
+## 12. Success criteria
 
 - The primary agent retains responsibility for engineering decisions and accepted scope.
 - Secondary outputs are distinguishable from accepted decisions and executable work.
