@@ -1,8 +1,10 @@
 import unittest
+import tempfile
+from pathlib import Path
 
 from scripts.provider_catalog import (
     ModelRecord, VERIFIED_FREE, UNKNOWN, attach_eligibility, is_routable,
-    normalize_gemini_models, normalize_openai_models, select_candidate,
+    normalize_gemini_models, normalize_openai_models, select_candidate, CatalogCache,
 )
 
 
@@ -56,6 +58,22 @@ class ProviderCatalogTests(unittest.TestCase):
             "min_context_tokens": 100000}, now=110))
         self.assertIsNone(select_candidate([base], {"chat": True},
             excluded_pairs={("p", "m")}, now=110))
+
+
+    def test_catalog_cache_ttl_stale_and_invalidation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = CatalogCache(Path(tmp) / "catalog.sqlite3")
+            records = normalize_openai_models("groq", {"data": [{"id": "dynamic-id"}]}, now=100)
+            cache.put("groq", records, fetched_at=100)
+            fresh = cache.get("groq", ttl_seconds=60, now=120)
+            self.assertIsNotNone(fresh)
+            self.assertEqual(fresh[0][0].model_id, "dynamic-id")
+            self.assertIsNone(cache.get("groq", ttl_seconds=60, now=200))
+            stale = cache.get("groq", ttl_seconds=60, now=200, allow_stale=True)
+            self.assertEqual(stale[0][0].availability, UNKNOWN)
+            self.assertIsNone(stale[0][0].last_successful_health_check)
+            cache.invalidate("groq")
+            self.assertIsNone(cache.get("groq", ttl_seconds=60, now=120))
 
     def test_unknown_capability_is_not_treated_as_supported(self):
         record = ModelRecord("p", "m", capabilities={"tools": None})
