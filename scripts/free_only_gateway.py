@@ -175,6 +175,22 @@ def _register_quota_limits(quota_store, provider_id: str, model_id: str,
 
 
 
+def _safe_http_error_message(error: urllib.error.HTTPError, api_key: str) -> str:
+    """Extract a short upstream diagnostic without ever echoing credentials."""
+    try:
+        payload = json.loads(error.read(4096))
+        detail = payload.get("error", payload)
+        message = detail.get("message") if isinstance(detail, dict) else None
+        if not isinstance(message, str):
+            message = "upstream rejected the request"
+    except Exception:
+        message = "upstream rejected the request"
+    if api_key:
+        message = message.replace(api_key, "[redacted]")
+    message = message.replace("Bearer ", "")
+    return " ".join(message.split())[:240]
+
+
 def _provider_error(message: str):
     try:
         from .repo_orchestrator import ProviderError
@@ -496,6 +512,7 @@ class FreeOnlyGateway:
                 return Completion(text, record.provider_id, record.model_id, prompt_tokens, completion_tokens)
             except urllib.error.HTTPError as error:
                 retry_after = error.headers.get("Retry-After") if error.headers else None
+                provider_message = _safe_http_error_message(error, key)
                 if error.code == 429:
                     # Count the rejected request conservatively and cool down only
                     # this provider/model pair; sibling free models may still work.
@@ -510,6 +527,7 @@ class FreeOnlyGateway:
                     usage.events.append({"role": role, "provider": record.provider_id,
                                          "model": record.model_id, "status": "rate_limited",
                                          "retry_after": retry_after,
+                                         "provider_message": provider_message,
                                          "cooldown_seconds": cooldown_seconds})
                 elif error.code >= 500:
                     # Upstream failures can occur after inference was accepted.
@@ -521,15 +539,17 @@ class FreeOnlyGateway:
                     usage.completion_tokens += request_output_limit
                     usage.events.append({"role": role, "provider": record.provider_id,
                                          "model": record.model_id, "status": "ambiguous_provider_failure",
-                                         "http_status": error.code})
+                                         "http_status": error.code,
+                                         "provider_message": provider_message})
                 else:
                     self.router.release(reservation)
                     usage.events.append({"role": role, "provider": record.provider_id,
                                          "model": record.model_id, "status": "provider_error",
-                                         "http_status": error.code})
+                                         "http_status": error.code,
+                                         "provider_message": provider_message})
                 excluded.add((record.provider_id, record.model_id))
                 failures[record.provider_id] = failures.get(record.provider_id, 0) + 1
-                last_error = f"{record.provider_id}/{record.model_id}: HTTP {error.code}"
+                last_error = f"{record.provider_id}/{record.model_id}: HTTP {error.code} ({provider_message})"
             except Exception as error:
                 # A timeout or malformed response can happen after the provider
                 # has processed and billed the request. Consume the full
