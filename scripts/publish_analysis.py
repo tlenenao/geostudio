@@ -30,7 +30,7 @@ def known_fingerprints(repo,token):
         for issue in rows:
             if "pull_request" in issue: continue
             body=issue.get("body") or ""
-            for match in re.findall(r"Fingerprint:\\s*([0-9a-f]{20})",body,re.I):
+            for match in re.findall(r"Fingerprint:\s*([0-9a-f]{20})",body,re.I):
                 found.add(match.lower())
         if len(rows)<100: break
         page+=1
