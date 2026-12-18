@@ -128,6 +128,17 @@ def _is_zero_price(record: ModelRecord) -> bool:
         return False
 
 
+def _supports_text_chat(record: ModelRecord) -> bool:
+    inputs = record.modalities.get("input")
+    outputs = record.modalities.get("output")
+    if isinstance(inputs, list) and isinstance(outputs, list):
+        return "text" in inputs and "text" in outputs
+    declared = record.modalities.get("declared")
+    if isinstance(declared, list) and len(declared) >= 2:
+        return "text" in declared[0] and "text" in declared[-1]
+    return False
+
+
 def _register_quota_limits(quota_store, provider_id: str, model_id: str,
                            limits: dict[str, int], windows: dict[str, int],
                            source: str, *, local_guardrails: bool = False) -> None:
@@ -241,6 +252,7 @@ class FreeOnlyGateway:
                     eligible = (
                         record.model_id.endswith(":free")
                         and _is_zero_price(record)
+                        and _supports_text_chat(record)
                     )
                     if not eligible:
                         continue
@@ -251,6 +263,7 @@ class FreeOnlyGateway:
                         metadata.get("is_free") is True
                         and metadata.get("may_train_on_prompts") is False
                         and _is_zero_price(record)
+                        and _supports_text_chat(record)
                     )
                     if not eligible:
                         continue
@@ -341,10 +354,11 @@ class FreeOnlyGateway:
             record = reservation.record
             policy = FREE_POLICIES[record.provider_id]
             key = os.getenv(policy["api_key_env"], "")
+            request_output_limit = min(output_limit, record.max_output_tokens or output_limit)
             request_body = {
                 "model": record.model_id,
                 "messages": messages,
-                "max_tokens": output_limit,
+                "max_tokens": request_output_limit,
                 "temperature": 0.1,
                 "stream": False,
             }
@@ -406,10 +420,10 @@ class FreeOnlyGateway:
                     # Upstream failures can occur after inference was accepted.
                     self.router.settle(
                         reservation, prompt_tokens=estimated_prompt,
-                        completion_tokens=output_limit,
+                        completion_tokens=request_output_limit,
                     )
                     usage.prompt_tokens += estimated_prompt
-                    usage.completion_tokens += output_limit
+                    usage.completion_tokens += request_output_limit
                     usage.events.append({"role": role, "provider": record.provider_id,
                                          "model": record.model_id, "status": "ambiguous_provider_failure",
                                          "http_status": error.code})
