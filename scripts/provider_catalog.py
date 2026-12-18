@@ -200,7 +200,7 @@ def select_candidate(records: list[ModelRecord], requirements: dict[str, Any], *
     for record in records:
         if not is_routable(record, now=now):
             continue
-        if any(record.provider_id == provider or record.model_id == model for provider, model in excluded_pairs):
+        if any(record.provider_id == provider and record.model_id == model for provider, model in excluded_pairs):
             continue
         minimum = requirements.get("min_context_tokens", 0)
         if minimum and (record.context_length is None or record.context_length < minimum):
