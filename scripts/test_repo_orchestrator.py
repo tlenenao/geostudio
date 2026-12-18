@@ -59,6 +59,12 @@ class OrchestratorTests(unittest.TestCase):
         docs = runtime.choose_roles("audit", ["README.md"], {"observations": {}})
         self.assertNotIn("independent_critic", docs)
 
+    def test_cli_fails_closed_for_legacy_live_routing(self):
+        with patch.object(runtime.sys, "argv", ["repo_orchestrator.py", "--mission", "audit"]):
+            with self.assertRaises(SystemExit) as raised:
+                runtime.main()
+        self.assertEqual(raised.exception.code, 2)
+
     def test_dry_run_never_calls_gateway(self):
         gateway = FakeGateway()
         result = runtime.Orchestrator(gateway, config=self.config).run(mission="deep", dry_run=True)
