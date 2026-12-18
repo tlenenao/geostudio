@@ -25,9 +25,12 @@ the router, and all other routes fail closed.
 - Kilo models are admitted only when the live catalog explicitly marks them
   free, prices input/output at zero, and explicitly says prompts are not used
   for training. Unknown data-use status is rejected.
-- OpenRouter requests are restricted with `provider.data_collection=deny`.
-  Only IDs ending in `:free` are considered; ordinary $0-priced model IDs are
-  rejected because some can require a funded account.
+- OpenRouter is discovery-only unless repository variable
+  `OPENROUTER_FREE_DATA_USE_ACCEPTED=true` is set and the account privacy page
+  permits Free-model training. When enabled, requests use
+  `provider.data_collection=allow`. This is a real data-use trade-off, not a
+  default. Only IDs ending in `:free` are considered; ordinary $0-priced model
+  IDs are rejected because some can require a funded account.
 
 ## Guardrails are not upstream quotas
 
@@ -40,8 +43,10 @@ provider failures and never trigger a paid route.
 ## Cloudflare Workers AI
 
 - The exact `@cf/zai-org/glm-4.7-flash` endpoint is admitted only after the
-  live account catalog returns it and repository variable
-  `CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED=true` is set.
+  live account catalog returns it and the account subscription API confirms no
+  paid Workers subscription. If the API token lacks Billing Read permission,
+  repository variable `CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED=true` is an
+  explicit manual confirmation fallback.
 - The Free plan includes 10,000 Neurons/day. The gateway reserves neurons
   before dispatch using the published model-specific input/output neuron rates
   and settles against actual token usage. The 10,000-neuron daily limit resets
