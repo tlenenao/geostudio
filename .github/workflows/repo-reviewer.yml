@@ -274,10 +274,13 @@ jobs:
           git -C "$work" config user.name "github-actions[bot]"
           git -C "$work" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C "$work" add -- .github/analysis-state.json
-          test "$(git -C "$work" diff --cached --name-only)" = ".github/analysis-state.json"
-          if ! git -C "$work" diff --cached --quiet; then
+          changed="$(git -C "$work" diff --cached --name-only)"
+          if [ -n "$changed" ]; then
+            test "$changed" = ".github/analysis-state.json"
             git -C "$work" commit -m "chore(reviewer): persist analysis coverage"
             git -C "$work" -c http.extraheader="$auth" push origin "HEAD:refs/heads/$branch"
+          else
+            echo "Analysis state unchanged; skipping persistence commit."
           fi
 
   persist-engineering-state:
@@ -329,8 +332,11 @@ jobs:
           git -C "$work" config user.name "github-actions[bot]"
           git -C "$work" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C "$work" add -- .github/engineering-tasks.json
-          test "$(git -C "$work" diff --cached --name-only)" = ".github/engineering-tasks.json"
-          if ! git -C "$work" diff --cached --quiet; then
+          changed="$(git -C "$work" diff --cached --name-only)"
+          if [ -n "$changed" ]; then
+            test "$changed" = ".github/engineering-tasks.json"
             git -C "$work" commit -m "chore(reviewer): persist engineering task ledger"
             git -C "$work" -c http.extraheader="$auth" push origin "HEAD:refs/heads/$branch"
+          else
+            echo "Engineering ledger unchanged; skipping persistence commit."
           fi
