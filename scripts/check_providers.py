@@ -33,10 +33,11 @@ def main() -> int:
             continue
         try:
             models = discover_openai_compatible(provider, base_url, secret_name)
+            cache.put(provider, models)
             results.append({
                 "provider": provider, "status": "catalog_ok",
                 "discovered_models": len(models),
-                "free_tier_eligible": 0,
+                "free_tier_eligible": 0, "account_access": "authenticated_catalog",
                 "note": "Catalog discovery is not free-tier or account-access proof; inference disabled.",
             })
         except Exception as error:
@@ -45,6 +46,7 @@ def main() -> int:
     if os.getenv("GEMINI_API_KEY"):
         try:
             models = discover_gemini()
+            cache.put('gemini', models)
             results.append({"provider": "gemini", "status": "catalog_ok",
                             "discovered_models": len(models), "free_tier_eligible": 0,
                             "note": "ListModels does not establish free-tier eligibility or account quota."})
