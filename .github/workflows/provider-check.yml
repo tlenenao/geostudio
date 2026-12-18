@@ -9,6 +9,8 @@ on:
       - '.github/workflows/provider-check.yml'
       - 'scripts/analyze.py'
       - 'scripts/check_providers.py'
+      - 'scripts/provider_catalog.py'
+      - 'scripts/test_provider_catalog.py'
 
 permissions:
   contents: read
