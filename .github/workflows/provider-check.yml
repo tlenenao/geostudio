@@ -28,6 +28,7 @@ jobs:
   provider-check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Project-approved data-use policy: Gemini, NVIDIA, OpenRouter and Kilo may process prompts under their applicable upstream terms.
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
