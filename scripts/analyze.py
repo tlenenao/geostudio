@@ -34,7 +34,7 @@ class Router:
           ("nvidia","https://integrate.api.nvidia.com/v1",os.getenv("NVIDIA_NIM_MODEL","meta/llama-3.3-70b-instruct"),os.getenv("NVIDIA_API_KEY","")),
           ("cerebras","https://api.cerebras.ai/v1",os.getenv("CEREBRAS_MODEL","llama-3.3-70b"),os.getenv("CEREBRAS_API_KEY","")),
           ("groq","https://api.groq.com/openai/v1",os.getenv("GROQ_MODEL","llama-3.3-70b-versatile"),os.getenv("GROQ_API_KEY","")),
-          ("cloudflare",f"https://api.cloudflare.com/client/v4/accounts/{os.getenv('CLOUDFLARE_ACCOUNT_ID','')}/ai/v1",os.getenv("CLOUDFLARE_MODEL","@cf/openai/gpt-oss-20b"),os.getenv("CLOUDFLARE_API_TOKEN","") if os.getenv("CLOUDFLARE_ACCOUNT_ID") else ""),
+          ("cloudflare",f"https://api.cloudflare.com/client/v4/accounts/{os.getenv('CLOUDFLARE_ACCOUNT_ID','')}/ai/v1",os.getenv("CLOUDFLARE_MODEL","@cf/openai/gpt-oss-20b"),os.getenv("CLOUDFLARE_API_KEY","") if os.getenv("CLOUDFLARE_ACCOUNT_ID") else ""),
           ("kilo","https://ai-gateway.kilo.ai/api/v1",os.getenv("KILO_MODEL","minimax/minimax-m2.1:free"),os.getenv("KILO_API_KEY","")),
           ("openrouter","https://openrouter.ai/api/v1",os.getenv("OPENROUTER_MODEL","openrouter/free"),os.getenv("OPENROUTER_API_KEY",""))]
         return cls([Provider(*x) for x in specs if x[3] or (x[0]=="kilo" and os.getenv("ENABLE_KILO_FREE","").lower()=="true")])
