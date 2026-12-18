@@ -266,18 +266,84 @@ def choose_roles(mission: str, files: list[str], ledger: dict[str, Any]) -> list
     return list(dict.fromkeys(r for r in roles if r in agent_registry.ROLES and agent_registry.ROLES[r]["enabled"]))
 
 
-def build_context(root: Path, files: list[str], limit: int = 12, chars_per_file: int = 5000) -> list[dict[str, str]]:
+ROLE_HINTS = {
+    "repository_mapper": ("readme", "pyproject", "package.json", "cargo.toml", "go.mod", "workflow", "main.", "index."),
+    "bug_hunter": ("src/", "core/app/", "scripts/", "tests/", "test_", ".test."),
+    "test_analyst": ("test", "spec", "src/", "core/app/"),
+    "security_auditor": ("auth", "security", "secret", "permission", "workflow", "dockerfile", ".env", "lock"),
+    "performance_analyst": ("src/", "core/app/", "scripts/", "test", "benchmark"),
+    "dependency_researcher": ("pyproject", "uv.lock", "requirements", "package", "pnpm-lock", "yarn.lock", "cargo", "go.mod"),
+    "architecture_reviewer": ("src/", "core/app/", "shell/src/", "scripts/", "docker-compose", "workflow"),
+    "documentation_auditor": ("docs/", "readme", "claude.md", "contributing", "architecture"),
+    "implementation_proposer": ("src/", "core/app/", "scripts/", "test", "spec"),
+    "independent_critic": ("src/", "core/app/", "scripts/", "test", "spec"),
+}
+
+
+def build_context(root: Path, files: list[str], role: str | None = None,
+                  focus_path: str | None = None, limit: int = 12,
+                  chars_per_file: int = 5000) -> list[dict[str, str]]:
+    hints = ROLE_HINTS.get(role or "", ())
+    def rank(path: str) -> tuple[int, int, str]:
+        low = path.lower()
+        focused = 0 if focus_path and (path == focus_path or path.startswith(str(Path(focus_path).parent) + "/")) else 1
+        relevant = 0 if any(hint in low for hint in hints) else 1
+        return focused, relevant, path
     result = []
-    for path in files[:limit]:
+    for path in sorted(files, key=rank):
         target = root / path
         if not target.is_file() or target.stat().st_size > chars_per_file * 4:
+            continue
+        if Path(path).suffix.lower() not in {".py", ".ts", ".tsx", ".js", ".jsx", ".go", ".rs", ".java", ".sql", ".yml", ".yaml", ".toml", ".md", ".json"}:
             continue
         try:
             lines = target.read_text(encoding="utf-8", errors="replace").splitlines()
         except OSError:
             continue
         result.append({"path": path, "content": "\n".join(f"{i}: {line}" for i, line in enumerate(lines[:180], 1))[:chars_per_file]})
+        if len(result) >= limit:
+            break
     return result
+
+
+def consolidate_findings(findings: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Merge same-issue reports while retaining independent provenance and disagreements."""
+    merged: dict[tuple[str, str, str], dict[str, Any]] = {}
+    for raw in findings:
+        evidence = raw.get("evidence") if isinstance(raw.get("evidence"), list) else []
+        paths = sorted({str(x.get("path", "")) for x in evidence if isinstance(x, dict) and x.get("kind") == "repository"})
+        key = (str(raw.get("category", "correctness")).casefold(),
+               " ".join(str(raw.get("subject", "")).casefold().split()),
+               "|".join(paths))
+        if not key[1]:
+            continue
+        existing = merged.get(key)
+        if existing is None:
+            item = dict(raw)
+            item["supporting_roles"] = [raw.get("origin_role", "unknown")]
+            item["independent_confirmations"] = []
+            item["contradictions"] = []
+            merged[key] = item
+            continue
+        role = raw.get("origin_role", "unknown")
+        if role not in existing["supporting_roles"]:
+            existing["supporting_roles"].append(role)
+        if (raw.get("origin_provider") != existing.get("origin_provider")
+                and raw.get("origin_model") != existing.get("origin_model")):
+            existing["independent_confirmations"].append({
+                "role": role, "provider": raw.get("origin_provider"), "model": raw.get("origin_model")
+            })
+        if str(raw.get("summary", "")).strip() != str(existing.get("summary", "")).strip():
+            existing["contradictions"].append({
+                "role": role, "summary": str(raw.get("summary", ""))[:1000]
+            })
+        known = {(x.get("path"), x.get("line_start"), x.get("line_end")) for x in existing.get("evidence", []) if isinstance(x, dict)}
+        for item in evidence:
+            marker = (item.get("path"), item.get("line_start"), item.get("line_end")) if isinstance(item, dict) else None
+            if marker and marker not in known:
+                existing.setdefault("evidence", []).append(item)
+                known.add(marker)
+    return list(merged.values())
 
 
 class Orchestrator:
@@ -310,7 +376,7 @@ class Orchestrator:
         ledger_path = self.root / ".github/intelligence-ledger.json"
         ledger = engineering_intelligence.load_ledger(ledger_path)
         selected = choose_roles(mission, files, ledger)
-        context = build_context(self.root, files)
+        context = build_context(self.root, files, role="repository_mapper")
         plan = {"mission": mission, "selected_roles": selected, "context_files": [x["path"] for x in context],
                 "read_only": True, "implementation_enabled": False}
         if dry_run:
@@ -324,7 +390,8 @@ class Orchestrator:
             if role == "independent_critic":
                 continue
             try:
-                result, completion = self._invoke(role, mission, context, usage)
+                role_context = build_context(self.root, files, role=role)
+                result, completion = self._invoke(role, mission, role_context, usage)
                 results.append({"role": role, "provider": completion.provider, "model": completion.model, "result": result})
                 for finding in result["findings"]:
                     if isinstance(finding, dict):
@@ -338,6 +405,7 @@ class Orchestrator:
                 if isinstance(error, BudgetExceeded):
                     break
 
+        findings = consolidate_findings(findings)
         challenged: list[dict[str, Any]] = []
         critic = "independent_critic"
         for finding in findings[:4]:
@@ -346,7 +414,7 @@ class Orchestrator:
                 break
             try:
                 challenge, completion = self._invoke(
-                    role, mission, context, usage, extra=finding,
+                    role, mission, build_context(self.root, files, role=role, focus_path=(finding.get("evidence") or [{}])[0].get("path")), usage, extra=finding,
                     exclude={(finding["origin_provider"], finding["origin_model"])},
                 )
                 challenged.append({"target": finding, "critic": challenge,
