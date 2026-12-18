@@ -71,7 +71,7 @@ class AnalyzerTests(unittest.TestCase):
         with patch.dict(analyze.os.environ, {"OPENROUTER_API_KEY": "test-key"}, clear=True):
             router=analyze.Router.from_env()
         self.assertEqual(router.providers[0].name, "openrouter")
-        self.assertEqual(router.providers[0].model, "nvidia/nemotron-3.5-lightning:free")
+        self.assertEqual(router.providers[0].model, "mistralai/mistral-small-3.2-24b-instruct:free")
 
     def test_http_429_records_retry_after(self):
         error=urllib.error.HTTPError(
@@ -108,7 +108,8 @@ class AnalyzerTests(unittest.TestCase):
             answer, provider, model=router.complete([{"role":"user","content":"test"}])
         self.assertEqual(json.loads(answer), {"findings":[]})
         self.assertNotIn("response_format", captured["body"])
-        self.assertEqual(captured["body"]["reasoning"], {"enabled": False})
+        self.assertEqual(captured["body"]["response_format"], {"type":"json_object"})
+        self.assertNotIn("reasoning", captured["body"])
         self.assertEqual(captured["body"]["max_tokens"], 1800)
         self.assertEqual(captured["accept"], "application/json")
 
