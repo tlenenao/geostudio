@@ -272,15 +272,25 @@ class FreeOnlyGateway:
                         "https://api.cloudflare.com/client/v4/accounts/"
                         + account_id + "/ai/models/search?task=Text%20Generation&search=glm-4.7-flash"
                     )
-                    payload = _get_json(search_url, api_key)
+                    try:
+                        payload = _get_json(search_url, api_key)
+                    except urllib.error.HTTPError as error:
+                        raise RuntimeError(
+                            f"Cloudflare model catalog requires Workers AI Read (HTTP {error.code})"
+                        ) from None
                     if payload.get("success") is not True:
                         raise RuntimeError("Cloudflare model catalog request failed")
                     plan_confirmed = os.getenv("CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED", "").lower() == "true"
                     if not plan_confirmed:
-                        subscriptions = _get_json(
-                            "https://api.cloudflare.com/client/v4/accounts/"
-                            + account_id + "/subscriptions", api_key
-                        )
+                        try:
+                            subscriptions = _get_json(
+                                "https://api.cloudflare.com/client/v4/accounts/"
+                                + account_id + "/subscriptions", api_key
+                            )
+                        except urllib.error.HTTPError as error:
+                            raise RuntimeError(
+                                f"Cloudflare plan verification requires Billing Read (HTTP {error.code})"
+                            ) from None
                         plan_confirmed = _cloudflare_workers_free_plan(subscriptions)
                     items = payload.get("result") if isinstance(payload.get("result"), list) else payload.get("data", [])
                     discovered = []
