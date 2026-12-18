@@ -224,6 +224,7 @@ Plusieurs questions restent à explorer avant de choisir une architecture d'inte
 - **Évaluation** : comment mesurer la valeur réelle d'une délégation — pertinence, détection de défauts, qualité des preuves, temps économisé, coût et taux de faux positifs ?
 
 Ces questions ne constituent pas des décisions d'architecture. La prochaine étape devra comparer plusieurs scénarios d'interaction, leurs avantages, leurs risques et leurs coûts, puis proposer un modèle évolutif sans présumer du nombre d'agents, de leur hiérarchie ni du fournisseur utilisé.
+
 ## Licence
 
 [Apache-2.0](LICENSE).
