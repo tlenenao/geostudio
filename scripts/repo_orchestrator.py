@@ -488,7 +488,12 @@ class Orchestrator:
         budget = self.budget or configured_budget
         selected = choose_roles(mission, files, ledger, mission_config["max_specialists"])
         context = build_context(self.root, files, role="repository_mapper")
+        role_contexts = {
+            role: [item["path"] for item in build_context(self.root, files, role=role)]
+            for role in selected
+        }
         plan = {"mission": mission, "selected_roles": selected, "context_files": [x["path"] for x in context],
+                "role_contexts": role_contexts, "inventory_count": len(files),
                 "budget": {"max_calls": budget.max_calls, "max_prompt_tokens": budget.max_prompt_tokens,
                            "max_completion_tokens": budget.max_completion_tokens, "max_total_tokens": budget.max_total_tokens,
                            "max_cost_usd": budget.max_cost_usd, "timeout_seconds": budget.timeout_seconds},
@@ -614,7 +619,7 @@ class Orchestrator:
             "provider_or_validation_errors": len(errors),
         }
         return {
-            "status": "completed" if results else "partial",
+            "status": "completed" if results and not errors else ("partial" if results or errors else "failed"),
             "plan": plan, "primary_summary": primary_summary, "agent_results": results, "confrontations": challenged,
             "errors": errors, "observations_persisted": observations_persisted,
             "usage": {"calls": usage.calls, "prompt_tokens": usage.prompt_tokens,
