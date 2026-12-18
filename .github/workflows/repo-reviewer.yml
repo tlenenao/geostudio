@@ -55,7 +55,20 @@ jobs:
             python3 -c 'import json; assert json.load(open(".github/analysis-state.json"))["schema_version"] == 1'
           fi
 
-      - name: Run auditor tests
+      - name: Restore engineering task ledger
+        run: |
+          set -euo pipefail
+          branch="automation/engineering-state"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          refs="$(git -c http.extraheader="$auth" ls-remote --heads origin "refs/heads/$branch")"
+          if [ -n "$refs" ]; then
+            git -c http.extraheader="$auth" fetch --no-tags origin "refs/heads/$branch"
+            test "$(git ls-tree -r --name-only FETCH_HEAD)" = ".github/engineering-tasks.json"
+            mkdir -p .github
+            git show FETCH_HEAD:.github/engineering-tasks.json > .github/engineering-tasks.json
+          fi
+
+      - name: Run reviewer unit tests
         run: python3 -m unittest discover -s scripts -p 'test_analyze.py' -v\n          python3 -m unittest scripts.test_engineering_contract -v
 
       - name: Analyze one module and one theme
@@ -248,5 +261,60 @@ jobs:
           test "$(git -C "$work" diff --cached --name-only)" = ".github/analysis-state.json"
           if ! git -C "$work" diff --cached --quiet; then
             git -C "$work" commit -m "chore(reviewer): persist analysis coverage"
+            git -C "$work" -c http.extraheader="$auth" push origin "HEAD:refs/heads/$branch"
+          fi
+
+  persist-engineering-state:
+    needs: audit
+    if: needs.audit.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Checkout without persisted credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Download and validate engineering ledger
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          api="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100"
+          curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$api" > "$RUNNER_TEMP/artifacts.json"
+          id="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(next(x["id"] for x in d["artifacts"] if x["name"]=="engineering-state-"+sys.argv[2]))' "$RUNNER_TEMP/artifacts.json" "$GITHUB_RUN_ID")"
+          curl -fsSL -L -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" -o "$RUNNER_TEMP/engineering-state.zip"
+          mkdir -p state && unzip -q "$RUNNER_TEMP/engineering-state.zip" -d state
+          test "$(find state -type f | wc -l)" -eq 1
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["schema_version"] == 1 and isinstance(d["tasks"],dict)' state/engineering-tasks.json
+      - name: Persist only the engineering ledger
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          branch="automation/engineering-state"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          work="$RUNNER_TEMP/engineering-state"
+          refs="$(git -c http.extraheader="$auth" ls-remote --heads origin "refs/heads/$branch")"
+          if [ -n "$refs" ]; then
+            git -c http.extraheader="$auth" fetch --no-tags origin "refs/heads/$branch"
+            test "$(git ls-tree -r --name-only FETCH_HEAD)" = ".github/engineering-tasks.json"
+            git worktree add --detach "$work" FETCH_HEAD
+          else
+            git worktree add --detach "$work" HEAD
+            git -C "$work" switch --orphan "$branch"
+            git -C "$work" rm -rf . || true
+          fi
+          mkdir -p "$work/.github"
+          cp state/engineering-tasks.json "$work/.github/engineering-tasks.json"
+          git -C "$work" config user.name "github-actions[bot]"
+          git -C "$work" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$work" add -- .github/engineering-tasks.json
+          test "$(git -C "$work" diff --cached --name-only)" = ".github/engineering-tasks.json"
+          if ! git -C "$work" diff --cached --quiet; then
+            git -C "$work" commit -m "chore(reviewer): persist engineering task ledger"
             git -C "$work" -c http.extraheader="$auth" push origin "HEAD:refs/heads/$branch"
           fi
