@@ -407,6 +407,10 @@ class FreeOnlyGateway:
         records = self._discover()
         excluded = set(exclude or ())
         failures: dict[str, int] = {}
+        if role == "independent_critic":
+            # The critic must switch providers, not merely switch model IDs.
+            for excluded_provider, _ in excluded:
+                failures[excluded_provider] = 100
         last_error = "no verified free model with known request and token quotas"
         for _ in range(len(records)):
             if usage.calls >= budget.max_calls:
