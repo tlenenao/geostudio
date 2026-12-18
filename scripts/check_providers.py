@@ -89,6 +89,7 @@ def main() -> int:
              "quota_policy": item.eligibility_evidence.get("quota_policy")}
             for item in free_candidates
         ],
+        "discovery_errors": gateway._discovery_errors,
         "inference_calls": 0,
         "gemini_free_tier_confirmation": os.getenv("GEMINI_FREE_TIER_CONFIRMED", "").lower() == "true",
         "gemini_free_data_use_accepted": os.getenv("GEMINI_FREE_DATA_USE_ACCEPTED", "").lower() == "true",
