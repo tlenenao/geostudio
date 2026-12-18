@@ -17,6 +17,7 @@ import re
 import uuid
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -432,11 +433,29 @@ class Orchestrator:
             self.root / ".git" / "geostudio-reviewer" / "missions.sqlite3"
         )
         owner = f"{os.getpid()}:{uuid.uuid4()}"
-        store.acquire_lease(mission_id, owner, ttl_seconds=3600)
+        lease_stop = threading.Event()
+        lease_errors: list[str] = []
+        store.acquire_lease(mission_id, owner, ttl_seconds=180)
+
+        def heartbeat() -> None:
+            while not lease_stop.wait(45):
+                try:
+                    store.renew_lease(mission_id, owner, ttl_seconds=180)
+                except Exception as error:
+                    lease_errors.append(type(error).__name__)
+                    lease_stop.set()
+
+        heartbeat_thread = threading.Thread(target=heartbeat, name="mission-lease-heartbeat", daemon=True)
+        heartbeat_thread.start()
         try:
-            return self._run_unlocked(mission=mission, dry_run=False, mission_id=mission_id,
-                                      checkpoint_store=store, resume=resume)
+            result = self._run_unlocked(mission=mission, dry_run=False, mission_id=mission_id,
+                                        checkpoint_store=store, resume=resume)
+            if lease_errors:
+                raise RuntimeError("mission lease heartbeat failed; refusing to report successful completion")
+            return result
         finally:
+            lease_stop.set()
+            heartbeat_thread.join(timeout=5)
             store.release_lease(mission_id, owner)
 
     def _run_unlocked(self, *, mission: str = "audit", dry_run: bool = False,
