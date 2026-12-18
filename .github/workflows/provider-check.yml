@@ -15,6 +15,7 @@ on:
       - 'scripts/test_free_only_gateway.py'
       - 'scripts/test_repo_orchestrator.py'
       - 'scripts/test_mission_state.py'
+      - 'scripts/llm_smoke.py'
       - 'scripts/test_provider_catalog.py'
       - 'scripts/test_analyze.py'
 
@@ -45,3 +46,6 @@ jobs:
         run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
       - name: Smoke-test configured providers
         run: python3 scripts/check_providers.py
+      - name: One real free-tier inference (explicit commit marker only)
+        if: contains(github.event.head_commit.message, '[llm-smoke]')
+        run: python3 scripts/llm_smoke.py
