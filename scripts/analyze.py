@@ -233,20 +233,23 @@ def main():
         if not evidence or not title or len(title)>120: continue
         candidate={**item,"path":module["path"],"line_start":start,"line_end":end,"evidence":evidence,
           "fingerprint":fingerprint(module["path"],theme[0],title),"theme":theme[0],"commit":commit}
+        exclude={explorer} if any(p.name!=explorer and p.name not in router.exhausted for p in router.providers) else None
         verify=("Tu es contre-expert critique. Le candidat est une hypothèse à réfuter. "
           "Confirme seulement si les lignes citées prouvent le problème, sans supposition. "
           "Retourne uniquement un objet JSON valide: {\"verdict\":\"confirm|reject\",\"reason\":\"...\",\"confidence\":\"high|medium|low\"}. "
           + ("Tu es un second fournisseur indépendant." if exclude is not None else "Tu effectues une auto-contre-expertise avec le même fournisseur; ne prétends pas à une indépendance de modèle."))
-        exclude={explorer} if any(p.name!=explorer and p.name not in router.exhausted for p in router.providers) else None
+        candidate["exploration"]={"provider":explorer,"model":explorer_model}
         try:
             verdict,verifier,verifier_model=router.complete([{"role":"system","content":verify},{"role":"user","content":json.dumps(candidate,ensure_ascii=False)}],"reason",exclude=exclude)
-        except RuntimeError:
+        except RuntimeError as error:
             if exclude is None: raise
-            verdict,verifier,verifier_model=router.complete([{"role":"system","content":verify},{"role":"user","content":json.dumps(candidate,ensure_ascii=False)}],"reason")
+            verification_mode="unavailable"
+            candidate["verification"]={"mode":verification_mode,"reason":str(error)[:1500],"provider":None,"model":None}
+            accepted.append(candidate)
+            continue
         v=json_object(verdict)
         if v.get("verdict")!="confirm" or v.get("confidence") not in {"high","medium"}: continue
         verification_mode="independent" if verifier!=explorer else "same-provider"
-        candidate["exploration"]={"provider":explorer,"model":explorer_model}
         candidate["verification"]={"mode":verification_mode,"reason":str(v.get("reason",""))[:1500],"provider":verifier,"model":verifier_model}
         write_prompt=("Rédige une issue précise pour un agent Claude Code. Ne modifie pas les faits. "
           "Retourne uniquement un objet JSON valide: {\"body\":\"Markdown de l’issue\"}. "
