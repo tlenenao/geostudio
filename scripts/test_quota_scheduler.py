@@ -55,8 +55,8 @@ class QuotaStoreTests(unittest.TestCase):
         self.store.release(reservation)
         self.store.reserve("groq:account", {"rpm": 2}, now=120)
         self.assertEqual(self.store.usage("groq:account", now=120)["rpm"]["remaining"], 0)
-        self.store.reserve("groq:account", {"rpm": 2}, now=180)
-        self.assertEqual(self.store.usage("groq:account", now=180)["rpm"]["remaining"], 0)
+        self.store.reserve("groq:account", {"rpm": 2}, now=301)
+        self.assertEqual(self.store.usage("groq:account", now=301)["rpm"]["remaining"], 0)
 
 
 if __name__ == "__main__":
