@@ -80,6 +80,7 @@ FREE_POLICIES: dict[str, dict[str, Any]] = {
         "local_guardrails": True,
         "account_key_endpoint": "https://openrouter.ai/api/v1/key",
         "documented_dimensions": ["rpm", "rpd"],
+        "requires_data_use_consent": True,
     },
     "kilo": {
         "base_url": "https://ai-gateway.kilo.ai/api/v1",
@@ -138,6 +139,28 @@ def _get_json(url: str, api_key: str | None = None) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise ValueError("provider returned a non-object JSON response")
     return payload
+
+
+def _cloudflare_workers_free_plan(payload: dict[str, Any]) -> bool:
+    """Return true only when the account subscription API excludes paid Workers plans."""
+    if payload.get("success") is not True or not isinstance(payload.get("result"), list):
+        return False
+    paid_ids = {
+        "WORKERS_PAID", "WORKERS_BASIC", "PARTNERS_WORKERS_ENT",
+        "PARTNERS_WORKERS_BASIC", "PARTNERS_WORKERS_SS",
+    }
+    for subscription in payload["result"]:
+        if not isinstance(subscription, dict):
+            continue
+        subscription_id = str(subscription.get("id", "")).upper()
+        rate_plan = subscription.get("rate_plan")
+        rate_plan = rate_plan if isinstance(rate_plan, dict) else {}
+        public_name = str(rate_plan.get("public_name", subscription.get("name", ""))).lower()
+        if subscription_id in paid_ids or "workers paid" in public_name:
+            return False
+        if "workers" in public_name and str(rate_plan.get("id", "")).lower() not in {"free", "partners_free"}:
+            return False
+    return True
 
 
 def _is_zero_price(record: ModelRecord) -> bool:
@@ -251,6 +274,13 @@ class FreeOnlyGateway:
                     payload = _get_json(search_url, api_key)
                     if payload.get("success") is not True:
                         raise RuntimeError("Cloudflare model catalog request failed")
+                    plan_confirmed = os.getenv("CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED", "").lower() == "true"
+                    if not plan_confirmed:
+                        subscriptions = _get_json(
+                            "https://api.cloudflare.com/client/v4/accounts/"
+                            + account_id + "/subscriptions", api_key
+                        )
+                        plan_confirmed = _cloudflare_workers_free_plan(subscriptions)
                     items = payload.get("result") if isinstance(payload.get("result"), list) else payload.get("data", [])
                     discovered = []
                     for item in items if isinstance(items, list) else []:
@@ -326,6 +356,7 @@ class FreeOnlyGateway:
                         record.model_id.endswith(":free")
                         and _is_zero_price(record)
                         and _supports_text_chat(record)
+                        and os.getenv("OPENROUTER_FREE_DATA_USE_ACCEPTED", "").lower() == "true"
                     )
                     if not eligible:
                         continue
@@ -350,7 +381,7 @@ class FreeOnlyGateway:
                 elif policy["mode"] == "cloudflare_neuron_budget":
                     eligible = (
                         model_policy is not None
-                        and os.getenv("CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED", "").lower() == "true"
+                        and plan_confirmed
                     )
                     if not eligible:
                         continue
@@ -468,7 +499,7 @@ class FreeOnlyGateway:
             if record.provider_id == "openrouter":
                 # Never allow OpenRouter to choose a paid route or a provider
                 # whose data-collection policy is incompatible with the project.
-                request_body["provider"] = {"data_collection": "deny"}
+                request_body["provider"] = {"data_collection": "allow"}
             headers = {
                 "Content-Type": "application/json",
                 "Accept": "application/json",
