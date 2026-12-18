@@ -244,6 +244,7 @@ class FreeOnlyGateway:
         self._records: list[ModelRecord] = []
         self._last_discovery = 0.0
         self._rate_limited_until: dict[tuple[str, str], float] = {}
+        self._discovery_errors: dict[str, str] = {}
 
     def _discover(self, *, force: bool = False) -> list[ModelRecord]:
         now = time.time()
@@ -314,10 +315,13 @@ class FreeOnlyGateway:
                     if not isinstance(remaining, int) or not isinstance(limit, int) or remaining <= 0 or limit <= 0:
                         raise RuntimeError("OpenRouter free-model daily quota is exhausted or unknown")
                     account_remaining = remaining
-            except Exception:
+            except Exception as error:
                 # Never route a stale catalog or infer free access from a failed account check.
+                message = str(error).replace(api_key, "[redacted]") if api_key else str(error)
+                self._discovery_errors[provider_id] = " ".join(message.split())[:240]
                 self.catalog.invalidate(provider_id)
                 continue
+            self._discovery_errors.pop(provider_id, None)
             self.catalog.put(provider_id, discovered, fetched_at=now)
             for record in discovered:
                 metadata = record.provider_metadata
