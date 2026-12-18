@@ -132,6 +132,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         record = ModelRecord(
             provider_id="kilo", model_id="kilo-auto/free",
             context_length=256000, max_output_tokens=8192, capabilities={"chat": True},
+            modalities={"input": ["text"], "output": ["text"]},
             provider_metadata={"is_free": True,
                                "pricing_prompt": "0", "pricing_completion": "0"},
         )
