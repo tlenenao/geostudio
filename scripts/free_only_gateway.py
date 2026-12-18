@@ -411,15 +411,16 @@ class FreeOnlyGateway:
             raise _budget_error("mission total-token budget exhausted")
 
         records = self._discover()
-        excluded = set(exclude or ())
+        origin_pairs = set(exclude or ())
+        excluded = set(origin_pairs)
         excluded.update(
             pair for pair, until in self._rate_limited_until.items() if until > time.time()
         )
         failures: dict[str, int] = {}
         if role == "independent_critic":
-            # Exclude every model from the originating provider, not only its
-            # model ID. A second model behind the same API is not independent.
-            origin_providers = {provider for provider, _ in excluded}
+            # Exclude every model from the finding's originating provider, not
+            # providers that merely have a different model in cooldown.
+            origin_providers = {provider for provider, _ in origin_pairs}
             excluded.update(
                 (record.provider_id, record.model_id)
                 for record in records if record.provider_id in origin_providers
