@@ -6,6 +6,7 @@ on:
       - agent/repo-reviewer-mvp
     paths:
       - ".github/workflows/repo-reviewer.yml"
+      - "scripts/analyze.py"
   schedule:
     - cron: "17 */6 * * *"
     - cron: "17 7 * * 1"

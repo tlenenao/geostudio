@@ -50,6 +50,31 @@ class AnalyzerTests(unittest.TestCase):
             router=analyze.Router.from_env()
         self.assertNotIn("github-models", [p.name for p in router.providers])
 
+    def test_empty_provider_content_falls_back_without_type_error(self):
+        class Response:
+            def __init__(self, body):
+                self.body = body
+                self.headers = {"Content-Type": "application/json"}
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def read(self, limit):
+                return self.body
+
+        empty = b'{"choices":[{"message":{"content":null}}],"usage":{"completion_tokens":1}}'
+        valid = b'{"choices":[{"message":{"content":"ok"}}],"usage":{"completion_tokens":1}}'
+        providers = [
+            analyze.Provider("nvidia", "https://example.invalid", "m", "k"),
+            analyze.Provider("gemini", "https://example.invalid", "m", "k"),
+        ]
+        router = analyze.Router(providers)
+        with patch.object(analyze.urllib.request, "urlopen", side_effect=[Response(empty), Response(valid)]):
+            answer, provider, model = router.complete([{"role": "user", "content": "test"}])
+        self.assertEqual(answer, "ok")
+        self.assertEqual(provider, "gemini")
+        self.assertIn("no text content", router.logs[0]["error"])
+
     def test_verifier_uses_different_provider(self):
         ps=[analyze.Provider("nvidia","https://example.invalid","m","k"),analyze.Provider("gemini","https://example.invalid","m","k")]
         router=analyze.Router(ps)
