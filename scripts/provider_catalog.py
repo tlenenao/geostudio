@@ -47,6 +47,7 @@ class ModelRecord:
     last_successful_health_check: float | None = None
     account_access: str = UNKNOWN
     quota_limits: dict[str, int | None] = field(default_factory=dict)
+    provider_metadata: dict[str, Any] = field(default_factory=dict)
 
 
 def _positive_int(value: Any) -> int | None:
@@ -62,14 +63,43 @@ def normalize_openai_models(provider_id: str, payload: Any, *, now: float | None
     for item in payload["data"]:
         if not isinstance(item, dict) or not isinstance(item.get("id"), str) or not item["id"].strip():
             continue
+        architecture = item.get("architecture") if isinstance(item.get("architecture"), dict) else {}
+        top_provider = item.get("top_provider") if isinstance(item.get("top_provider"), dict) else {}
+        supported = item.get("supported_parameters")
+        capabilities: dict[str, bool | None] = {}
+        if isinstance(supported, list):
+            capabilities["tools"] = "tools" in supported
+            capabilities["json_schema"] = "response_format" in supported
+            capabilities["reasoning"] = "reasoning" in supported or "include_reasoning" in supported
+        input_modalities = architecture.get("input_modalities")
+        output_modalities = architecture.get("output_modalities")
+        modality = architecture.get("modality")
+        modalities = {
+            "input": input_modalities if isinstance(input_modalities, list) else None,
+            "output": output_modalities if isinstance(output_modalities, list) else None,
+        }
+        if isinstance(modality, str):
+            modalities["declared"] = modality.split("->")
+        pricing = item.get("pricing") if isinstance(item.get("pricing"), dict) else {}
+        free_status = UNKNOWN
+        try:
+            if pricing and float(pricing.get("prompt", -1)) == 0 and float(pricing.get("completion", -1)) == 0:
+                # Zero listed price is not proof of account eligibility or a free-tier grant.
+                free_status = CONDITIONAL
+        except (TypeError, ValueError):
+            pass
         records.append(ModelRecord(
             provider_id=provider_id,
             model_id=item["id"],
             display_name=item.get("name") if isinstance(item.get("name"), str) else None,
             context_length=_positive_int(item.get("context_length")),
-            capabilities={},
-            modalities={},
+            max_output_tokens=_positive_int(top_provider.get("max_completion_tokens") or item.get("max_output_tokens")),
+            capabilities=capabilities,
+            modalities=modalities,
+            free_tier_eligibility=free_status,
             discovered_at=timestamp,
+            provider_metadata={"pricing_present": bool(pricing),
+                               "supported_parameters_present": isinstance(supported, list)},
         ))
     return records
 
