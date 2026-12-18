@@ -30,7 +30,7 @@ class AnalyzerTests(unittest.TestCase):
         self.assertEqual(picked["reason"],"changed")
 
     def test_provider_order_and_exhaustion(self):
-        ps=[analyze.Provider(n,"https://example.invalid","m","k") for n in ("groq","cerebras","gemini","nvidia" ,"cloudflare","kilo","openrouter")]
+        ps=[analyze.Provider(n,"https://example.invalid","m","k") for n in ("groq","cerebras","gemini","nvidia","cloudflare","kilo","openrouter")]
         router=analyze.Router(ps)
         self.assertEqual(router.ordered("quick")[0].name,"groq")
         router.exhausted.add("groq")
@@ -44,6 +44,11 @@ class AnalyzerTests(unittest.TestCase):
         with patch.dict(analyze.os.environ, {"GITHUB_TOKEN": "", "KILO_API_KEY": "", "ENABLE_KILO_FREE": "true"}, clear=True):
             router=analyze.Router.from_env()
         self.assertIn("kilo", [p.name for p in router.providers])
+
+    def test_github_token_does_not_enable_retired_provider(self):
+        with patch.dict(analyze.os.environ, {"GITHUB_TOKEN": "dummy"}, clear=True):
+            router=analyze.Router.from_env()
+        self.assertNotIn("github-models", [p.name for p in router.providers])
 
     def test_verifier_uses_different_provider(self):
         ps=[analyze.Provider("nvidia","https://example.invalid","m","k"),analyze.Provider("gemini","https://example.invalid","m","k")]

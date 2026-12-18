@@ -14,6 +14,7 @@ JOB_HEADER = re.compile(r"^  ([a-z][a-z0-9-]*):\s*$")
 REQUIRED_WORKFLOWS = (
     Path(".github/workflows/repo-reviewer.yml"),
     Path(".github/workflows/provider-check.yml"),
+    Path(".github/workflows/repo-reviewer-ci.yml"),
 )
 
 
