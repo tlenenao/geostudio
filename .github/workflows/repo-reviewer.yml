@@ -218,6 +218,8 @@ jobs:
           test "$(find output -type f | wc -l)" -eq 1
           cp output/analysis-findings.json analysis-findings.json
       - name: Publish weekly digest
+        env:
+          PUBLISH_MODE: digest
         run: python3 scripts/publish_analysis.py
 
   persist-state:

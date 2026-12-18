@@ -34,6 +34,35 @@ class PublishAnalysisTests(unittest.TestCase):
         self.assertFalse(publish_analysis.is_independently_verified(missing))
         self.assertFalse(publish_analysis.is_independently_verified(same))
 
+    def test_digest_requires_explicit_mode_and_strict_shape(self):
+        digest = {
+            "theme": "digest",
+            "title": "GeoStudio weekly digest",
+            "body": "A factual weekly summary. " * 8,
+            "fingerprint": "b" * 20,
+            "severity": "low",
+            "confidence": "high",
+            "effort": "small",
+        }
+        self.assertEqual(publish_analysis.publishable_findings([digest], mode="digest"), [digest])
+        self.assertEqual(publish_analysis.publishable_findings([digest]), [])
+        invalid = dict(digest, severity="critical")
+        with self.assertRaises(ValueError):
+            publish_analysis.publishable_findings([invalid], mode="digest")
+
+    def test_digest_mode_rejects_multiple_items(self):
+        digest = {
+            "theme": "digest",
+            "title": "GeoStudio weekly digest",
+            "body": "A factual weekly summary. " * 8,
+            "fingerprint": "b" * 20,
+            "severity": "low",
+            "confidence": "high",
+            "effort": "small",
+        }
+        with self.assertRaises(ValueError):
+            publish_analysis.publishable_findings([digest, digest], mode="digest")
+
     def test_publishable_findings_filters_unverified_candidates(self):
         verified = self.finding(
             {"provider": "nvidia"},

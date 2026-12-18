@@ -1,6 +1,6 @@
 # Automated repository analysis
 
-The workflow runs one deterministic theme and one real source module per six-hour slot. It validates every proposed finding with a second provider before preparing an issue. A separate job publishes at most three confirmed findings and checks fingerprints against existing issues. A weekly run creates a coverage digest.
+The workflow runs one deterministic theme and one real source module per six-hour slot. It validates every proposed finding with a second provider before preparing an issue. A separate job publishes at most three confirmed findings and checks fingerprints against existing issues. A weekly run creates a coverage digest. The digest uses a dedicated, explicit publisher mode: it is not treated as a code finding and does not bypass the independent two-provider gate for technical findings.
 
 ## Free / trial OpenAI-compatible providers
 

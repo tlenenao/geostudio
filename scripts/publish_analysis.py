@@ -60,7 +60,32 @@ def is_independently_verified(item):
     )
 
 
-def publishable_findings(findings):
+def is_valid_digest(item):
+    if not isinstance(item, dict):
+        return False
+    title = item.get("title")
+    body = item.get("body")
+    return (
+        item.get("theme") == "digest"
+        and item.get("severity") == "low"
+        and item.get("confidence") == "high"
+        and item.get("effort") == "small"
+        and isinstance(title, str)
+        and 0 < len(title.strip()) <= 120
+        and isinstance(body, str)
+        and len(body.strip()) >= 100
+        and isinstance(item.get("fingerprint"), str)
+        and FP.fullmatch(item["fingerprint"].lower()) is not None
+    )
+
+
+def publishable_findings(findings, mode="finding"):
+    if mode == "digest":
+        if len(findings) != 1 or not is_valid_digest(findings[0]):
+            raise ValueError("digest mode requires exactly one valid weekly digest")
+        return findings
+    if mode != "finding":
+        raise ValueError(f"unsupported publication mode: {mode}")
     return [item for item in findings if is_independently_verified(item)]
 
 
@@ -72,7 +97,10 @@ def main():
     raw_findings=data.get("findings",[])
     if not isinstance(raw_findings,list): raise ValueError("findings must be a list")
     if len(raw_findings)>3: raise ValueError("more than three findings refused")
-    findings=publishable_findings(raw_findings)
+    mode=os.getenv("PUBLISH_MODE","finding").strip().lower()
+    if mode == "digest" and data.get("theme") != "digest":
+        raise ValueError("digest publication requires a digest artifact")
+    findings=publishable_findings(raw_findings, mode=mode)
     withheld=len(raw_findings)-len(findings)
     if withheld:
         print(f"Withheld {withheld} finding(s): independent second-provider verification is required.")
