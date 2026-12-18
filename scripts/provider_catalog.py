@@ -225,7 +225,7 @@ class CatalogCache:
     def put(self, provider_id: str, records: list[ModelRecord], *,
             fetched_at: float | None = None, etag: str | None = None) -> None:
         payload = json.dumps([asdict(item) for item in records], sort_keys=True)
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("""INSERT INTO provider_catalog_cache VALUES(?,?,?,?)
                 ON CONFLICT(provider_id) DO UPDATE SET records_json=excluded.records_json,
                 fetched_at=excluded.fetched_at, etag=excluded.etag""",
@@ -235,7 +235,7 @@ class CatalogCache:
     def get(self, provider_id: str, *, ttl_seconds: int,
             now: float | None = None, allow_stale: bool = False) -> tuple[list[ModelRecord], float] | None:
         current = time.time() if now is None else now
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             row = db.execute("SELECT records_json,fetched_at FROM provider_catalog_cache WHERE provider_id=?",
                              (provider_id,)).fetchone()
         if not row:
@@ -251,7 +251,7 @@ class CatalogCache:
         return records, age
 
     def invalidate(self, provider_id: str | None = None) -> None:
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             if provider_id is None:
                 db.execute("DELETE FROM provider_catalog_cache")
             else:
