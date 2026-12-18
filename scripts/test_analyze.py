@@ -52,11 +52,11 @@ class AnalyzerTests(unittest.TestCase):
         self.assertEqual(picked["reason"],"changed")
 
     def test_provider_order_and_exhaustion(self):
-        ps=[analyze.Provider(n,"https://example.invalid","m","k") for n in ("groq","cerebras","gemini","nvidia","cloudflare","kilo","openrouter")]
+        ps=[analyze.Provider(n,"https://example.invalid","m","k") for n in ("groq","gemini","nvidia","cloudflare","kilo","openrouter")]
         router=analyze.Router(ps)
         self.assertEqual(router.ordered("quick")[0].name,"groq")
         router.exhausted.add("groq")
-        self.assertEqual(router.ordered("quick")[0].name,"cerebras")
+        self.assertEqual(router.ordered("quick")[0].name,"kilo")
         self.assertNotIn("groq",[p.name for p in router.ordered("quick")])
 
     def test_kilo_anonymous_requires_explicit_opt_in(self):
