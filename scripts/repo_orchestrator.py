@@ -115,17 +115,14 @@ def load_config(path: Path = CONFIG_PATH) -> dict[str, Any]:
     return config
 
 
-class OpenAICompatibleGateway:
-    """Fail-closed until dynamic free-tier eligibility and quota checks are wired."""
-    def __init__(self, config: dict[str, Any]):
-        self.config = config
+try:
+    from .free_only_gateway import FreeOnlyGateway
+except ImportError:
+    from free_only_gateway import FreeOnlyGateway
 
-    def complete(self, role: str, messages: list[dict[str, str]], budget: Budget,
-                 usage: Usage, exclude: set[tuple[str, str]] | None = None) -> Completion:
-        raise ProviderError(
-            "no live provider route is enabled: catalog discovery is not proof of "
-            "free-tier eligibility, account tier, model capability or quota"
-        )
+
+class OpenAICompatibleGateway(FreeOnlyGateway):
+    """Single free-only gateway; no paid or unverified route is ever considered."""
 
 
 _SECRET_PATTERNS = [
@@ -704,6 +701,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mission", choices=("audit", "deep", "engineering"), default="audit")
     parser.add_argument("--dry-run", action="store_true", help="plan without loading credentials or calling providers")
+    parser.add_argument("--live", action="store_true", help="run a real mission through the verified free-only gateway")
     parser.add_argument("--config", type=Path, default=CONFIG_PATH)
     parser.add_argument("--output", type=Path, default=Path("multi-agent-report.json"))
     parser.add_argument("--mission-id", default=None, help="stable mission identifier for checkpoint/resume")
@@ -717,8 +715,10 @@ def main() -> int:
     args = parser.parse_args()
     if args.resume and not args.mission_id:
         parser.error('--resume requires --mission-id')
-    if not args.dry_run:
-        parser.error("live inference is disabled: legacy static model routes are not eligible under the strict free-tier policy; use --dry-run until dynamic catalog routing and persistent quotas are integrated")
+    if args.dry_run and args.live:
+        parser.error("--dry-run and --live are mutually exclusive")
+    if not args.dry_run and not args.live:
+        parser.error("live inference requires explicit --live; use --dry-run for planning only")
     config = load_config(args.config)
     gateway = OpenAICompatibleGateway(config)
     if not args.dry_run:
