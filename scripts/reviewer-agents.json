@@ -51,14 +51,6 @@
       "quota_scope": "account",
       "catalog_ttl_seconds": 21600
     },
-    "cerebras": {
-      "base_url": "https://api.cerebras.ai/v1",
-      "api_key_env": "CEREBRAS_API_KEY",
-      "free_tier_eligibility": "unknown",
-      "eligibility_evidence": null,
-      "quota_scope": "account",
-      "catalog_ttl_seconds": 21600
-    },
     "groq": {
       "base_url": "https://api.groq.com/openai/v1",
       "api_key_env": "GROQ_API_KEY",
