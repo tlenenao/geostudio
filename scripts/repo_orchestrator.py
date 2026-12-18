@@ -117,15 +117,26 @@ class OpenAICompatibleGateway:
         errors: list[str] = []
         for route in profile["routes"]:
             provider_name, model = route["provider"], route["model"]
-            if (provider_name, model) in (exclude or set()):
+            if any(provider_name == excluded_provider or model == excluded_model
+                   for excluded_provider, excluded_model in (exclude or set())):
                 continue
             provider = self.config["providers"][provider_name]
             key = os.getenv(provider["api_key_env"], "")
+            if not key and provider_name == "kilo" and os.getenv("ENABLE_KILO_FREE", "").lower() != "true":
+                errors.append("kilo: anonymous access requires ENABLE_KILO_FREE=true")
+                continue
             if not key and not provider.get("allow_anonymous", False):
                 errors.append(f"{provider_name}: credential not configured")
                 continue
-            price_in = float(provider.get("input_usd_per_million", 0))
-            price_out = float(provider.get("output_usd_per_million", 0))
+            if route.get("input_usd_per_million") is None or route.get("output_usd_per_million") is None:
+                errors.append(f"{provider_name}/{model}: model pricing is not configured")
+                continue
+            price_in = float(route["input_usd_per_million"])
+            price_out = float(route["output_usd_per_million"])
+            base_url = os.getenv(provider.get("base_url_env", ""), "") or provider.get("base_url", "")
+            if not base_url:
+                errors.append(f"{provider_name}: base URL is not configured")
+                continue
             if usage.estimated_cost_usd >= budget.max_cost_usd:
                 raise BudgetExceeded("estimated cost budget exhausted")
             remaining_output = min(
@@ -140,7 +151,7 @@ class OpenAICompatibleGateway:
                 "max_tokens": remaining_output, "response_format": {"type": "json_object"},
             }).encode("utf-8")
             request = urllib.request.Request(
-                provider["base_url"].rstrip("/") + "/chat/completions",
+                base_url.rstrip("/") + "/chat/completions",
                 data=body, method="POST",
                 headers={"Content-Type": "application/json", "Accept": "application/json"},
             )
@@ -250,6 +261,8 @@ def choose_roles(mission: str, files: list[str], ledger: dict[str, Any]) -> list
         roles.append("documentation_auditor")
     if mission == "engineering" and ledger.get("observations"):
         roles.append("implementation_proposer")
+    if code:
+        roles.append("independent_critic")
     return list(dict.fromkeys(r for r in roles if r in agent_registry.ROLES and agent_registry.ROLES[r]["enabled"]))
 
 
@@ -307,6 +320,9 @@ class Orchestrator:
         findings: list[dict[str, Any]] = []
         errors: list[dict[str, str]] = []
         for role in selected:
+            # The critic is a challenge-only role; it never runs a generic parallel audit.
+            if role == "independent_critic":
+                continue
             try:
                 result, completion = self._invoke(role, mission, context, usage)
                 results.append({"role": role, "provider": completion.provider, "model": completion.model, "result": result})
@@ -335,8 +351,10 @@ class Orchestrator:
                 )
                 challenged.append({"target": finding, "critic": challenge,
                                    "critic_provider": completion.provider, "critic_model": completion.model,
-                                   "independent": (completion.provider, completion.model) !=
-                                                  (finding["origin_provider"], finding["origin_model"])})
+                                   "independent": completion.provider != finding["origin_provider"]
+                                                  and completion.model != finding["origin_model"],
+                                   "verdict": challenge.get("verdict", "uncertain"),
+                                   "counter_evidence": challenge.get("counter_evidence", [])})
             except (ProviderError, BudgetExceeded, ValueError) as error:
                 errors.append({"role": role, "error_type": type(error).__name__, "message": str(error)[:500]})
                 break
