@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 SCRIPT_REFERENCE = re.compile(r"\bpython3\s+(scripts/[A-Za-z0-9_./-]+\.py)\b")
-ACTION_REFERENCE = re.compile(r"^\s*uses:\s*([^\s]+)", re.MULTILINE)
+ACTION_REFERENCE = re.compile(r"^\s*(?:-\s*)?uses:\s*([^\s]+)", re.MULTILINE)
 ENV_KEY = re.compile(r"^(\s+)([A-Za-z_][A-Za-z0-9_]*):(?:\s|$)")
 JOB_HEADER = re.compile(r"^  ([a-z][a-z0-9-]*):\s*$")
 REQUIRED_WORKFLOWS = (
@@ -33,19 +33,19 @@ def validate_workflow(path: Path, content: str, root: Path) -> list[str]:
         errors.append(f"{path}: escaped GitHub expression prevents interpolation")
 
     for index, line in enumerate(lines):
-        if line.strip() != "env:":
+        if not re.match(r"^\s*(?:-\s*)?env:\s*$", line):
             continue
-        level = _indent(line)
+        level = _indent(line) + (2 if line.lstrip().startswith("- ") else 0)
         following = next((x for x in lines[index + 1:] if x.strip()), "")
         if not following or _indent(following) <= level:
             errors.append(f"{path}:{index + 1}: empty env mapping")
 
     index = 0
     while index < len(lines):
-        if lines[index].strip() != "env:":
+        if not re.match(r"^\s*(?:-\s*)?env:\s*$", lines[index]):
             index += 1
             continue
-        level = _indent(lines[index])
+        level = _indent(lines[index]) + (2 if lines[index].lstrip().startswith("- ") else 0)
         keys: set[str] = set()
         cursor = index + 1
         while cursor < len(lines):
