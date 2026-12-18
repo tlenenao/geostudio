@@ -18,7 +18,7 @@ def request(path,token,method="GET",payload=None):
       "Authorization":"Bearer "+token,"Accept":"application/vnd.github+json",
       "X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"GeoStudio-Auditor"})
     with urllib.request.urlopen(req,timeout=25) as r:
-        raw=r.read(2_000_000)
+        raw=r.read(12_000_000)
         return json.loads(raw) if raw else {}
 
 def known_fingerprints(repo,token):
