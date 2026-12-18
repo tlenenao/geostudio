@@ -54,7 +54,8 @@ jobs:
           scripts/engineering_contract.py
           scripts/agent_registry.py
           scripts/engineering_intelligence.py
-          scripts/check_reviewer_workflows.py\n          scripts/repo_orchestrator.py
+          scripts/check_reviewer_workflows.py
+          scripts/repo_orchestrator.py
 
       - name: Smoke-test multi-agent planning without providers
         run: |
