@@ -6,6 +6,8 @@ Parent vision: SP-AE-01 Autonomous Engineering System.
 
 ## Context
 
+The expected operating cadence is asymmetric: GitHub Actions may run many times per day, while the primary coding agent (for example Claude Code with Sonnet or Opus) is invoked intermittently, typically a few times per week and only occasionally daily. The inventory and ledger should therefore support incremental, repeatable background work and durable handoff across sessions. A workflow run must not assume that the primary agent is active or launch it automatically.
+
 The reviewer needs a deterministic repository map and a small persistent state mechanism so bounded analyses can be resumed and their evidence retained. The ledger is infrastructure for tracking workflow records; it is not, by itself, a prioritized development backlog and does not imply that secondary models decide what the primary engineering agent should implement.
 
 ## Goals
@@ -14,6 +16,8 @@ The reviewer needs a deterministic repository map and a small persistent state m
 - Keep the inventory independent of model output and avoid scanning ignored/untracked secrets or generated dependency trees.
 - Persist versioned workflow records with explicit, validated state transitions.
 - Make record creation idempotent and state writes atomic.
+- Support frequent background runs without repeating expensive work on unchanged inputs.
+- Preserve enough history and timestamps to summarize meaningful changes since the primary agent's previous session.
 - Leave room for evidence references and metadata needed for resumability.
 - Keep this capability provider-free so it can run before any model is called.
 
