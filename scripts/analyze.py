@@ -28,6 +28,7 @@ class Router:
 
     @classmethod
     def from_env(cls):
+        # Mistral Small 3.2 is pinned because its OpenRouter route supports structured JSON output.
         specs=[
           ("gemini","https://generativelanguage.googleapis.com/v1beta/openai",os.getenv("GEMINI_MODEL","gemini-2.5-flash"),os.getenv("GEMINI_API_KEY","")),
           ("nvidia","https://integrate.api.nvidia.com/v1",os.getenv("NVIDIA_NIM_MODEL","meta/llama-3.3-70b-instruct"),os.getenv("NVIDIA_API_KEY","")),
