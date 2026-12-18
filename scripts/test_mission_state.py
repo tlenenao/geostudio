@@ -57,6 +57,22 @@ class MissionStateTests(unittest.TestCase):
             store.acquire_lease("m-lock", "worker-b", ttl_seconds=60)
             store.release_lease("m-lock", "worker-b")
 
+
+    def test_lease_heartbeat_renews_and_rejects_lost_lease(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = mission_state.MissionStore(Path(tmp) / "missions.sqlite3")
+            with mock.patch.object(mission_state.time, "time", return_value=100):
+                store.acquire_lease("m-heartbeat", "worker-a", ttl_seconds=60)
+            with mock.patch.object(mission_state.time, "time", return_value=120):
+                store.renew_lease("m-heartbeat", "worker-a", ttl_seconds=90)
+            with mission_state.sqlite3.connect(store.path) as db:
+                expires = db.execute("SELECT expires_at FROM mission_leases WHERE mission_id=?",
+                                     ("m-heartbeat",)).fetchone()[0]
+            self.assertEqual(expires, 210)
+            with self.assertRaises(RuntimeError):
+                store.renew_lease("m-heartbeat", "wrong-owner", ttl_seconds=90)
+            store.release_lease("m-heartbeat", "worker-a")
+
     def test_expired_lease_can_be_reclaimed(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = mission_state.MissionStore(Path(tmp) / "missions.sqlite3")
