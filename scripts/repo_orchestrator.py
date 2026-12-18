@@ -12,6 +12,9 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import hashlib
+import re
+import uuid
 import subprocess
 import sys
 import time
@@ -158,8 +161,6 @@ class OpenAICompatibleGateway:
             if usage.prompt_tokens + usage.completion_tokens + prompt_estimate > budget.max_total_tokens:
                 raise BudgetExceeded("total token budget exhausted")
             estimated_prompt_cost = prompt_estimate * price_in / 1_000_000
-            if usage.estimated_cost_usd + estimated_prompt_cost > budget.max_cost_usd:
-                raise BudgetExceeded("estimated cost budget exhausted")
             remaining_output = min(
                 int(profile.get("max_completion_tokens", 1200)),
                 budget.max_completion_tokens - usage.completion_tokens,
@@ -167,6 +168,9 @@ class OpenAICompatibleGateway:
             )
             if remaining_output <= 0:
                 raise BudgetExceeded("completion token budget exhausted")
+            reserved_cost = estimated_prompt_cost + remaining_output * price_out / 1_000_000
+            if usage.estimated_cost_usd + reserved_cost > budget.max_cost_usd:
+                raise BudgetExceeded("maximum request cost reservation exceeds mission budget")
             body = json.dumps({
                 "model": model, "messages": messages, "temperature": 0.1,
                 "max_tokens": remaining_output, "response_format": {"type": "json_object"},
@@ -231,6 +235,54 @@ class OpenAICompatibleGateway:
                 })
                 errors.append(f"{provider_name}/{model}: {type(error).__name__}")
         raise ProviderError("no configured route succeeded: " + "; ".join(errors))
+
+
+
+_SECRET_PATTERNS = [
+    re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\s\S]*?-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
+    re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b"),
+    re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b"),
+    re.compile(r"""(?i)(\b(?:api[_-]?key|access[_-]?token|client[_-]?secret|password|passwd|secret[_-]?key)\b\s*[:=]\s*)(["']?)([^\s,;"'}]{8,})"""),
+    re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"),
+]
+
+
+def redact_secrets(value: str) -> tuple[str, int]:
+    """Redact common credential formats before repository text reaches a provider."""
+    redactions = 0
+    result = value
+    for index, pattern in enumerate(_SECRET_PATTERNS):
+        if index == 4:
+            result, count = pattern.subn(lambda match: match.group(1) + match.group(2) + "[REDACTED]", result)
+        else:
+            result, count = pattern.subn("[REDACTED_SECRET]", result)
+        redactions += count
+    return result, redactions
+
+
+def repository_snapshot(root: Path = ROOT) -> dict[str, Any]:
+    """Reject staged, unstaged and untracked files before live analysis."""
+    head = git_head(root)
+    status = subprocess.run(
+        ["git", "status", "--porcelain=v1", "--untracked-files=all"],
+        cwd=root, text=True, capture_output=True, timeout=20, check=True,
+    ).stdout
+    if status.strip():
+        raise RuntimeError("working tree is not clean; commit or stash changes before a live review")
+    return {"commit": head, "clean": True}
+
+
+def evidence_with_fingerprints(root: Path, evidence: Any, commit: str) -> list[dict[str, Any]]:
+    """Attach SHA-256 fingerprints to validated evidence for commit/content traceability."""
+    if not safe_evidence(root, evidence):
+        return []
+    enriched = []
+    for item in evidence:
+        target = (root / item["path"]).resolve()
+        enriched.append({**item, "commit": commit,
+                         "content_sha256": hashlib.sha256(target.read_bytes()).hexdigest()})
+    return enriched
 
 
 def parse_json_object(raw: str) -> dict[str, Any]:
@@ -462,16 +514,22 @@ class Orchestrator:
             payload["prior_intelligence"] = memory
         if inventory is not None:
             payload["repository_file_inventory"] = inventory[:1500]
-        completion = self.gateway.complete(role, [
-            {"role": "system", "content": system},
-            {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
-        ], budget or self.budget or MISSION_BUDGETS[mission], usage, exclude=exclude)
+        messages = [{"role": "system", "content": system},
+                    {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}]
+        redactions = 0
+        for message in messages:
+            message["content"], count = redact_secrets(message["content"])
+            redactions += count
+        if redactions:
+            usage.events.append({"role": role, "status": "secret_redaction", "redactions": redactions})
+        completion = self.gateway.complete(role, messages, budget or self.budget or MISSION_BUDGETS[mission], usage, exclude=exclude)
         parsed = parse_json_object(completion.text)
         if not isinstance(parsed.get("findings", []), list):
             raise ValueError(f"{role} response findings must be an array")
         return parsed, completion
 
-    def run(self, *, mission: str = "audit", dry_run: bool = False) -> dict[str, Any]:
+    def run(self, *, mission: str = "audit", dry_run: bool = False, mission_id: str | None = None,
+            checkpoint_store: Any | None = None, resume: bool = False) -> dict[str, Any]:
         if mission not in {"audit", "deep", "engineering"}:
             raise ValueError("unsupported mission type")
         files = tracked_files(self.root)
@@ -501,13 +559,28 @@ class Orchestrator:
                 "read_only": True, "implementation_enabled": False}
         if dry_run:
             return {"status": "planned", "plan": plan, "usage": {"calls": 0, "tokens": 0, "estimated_cost_usd": 0}}
-        usage = Usage()
-        results: list[dict[str, Any]] = []
-        findings: list[dict[str, Any]] = []
-        errors: list[dict[str, str]] = []
+        from mission_state import MissionStore
+        mission_id = mission_id or str(uuid.uuid4())
+        store = checkpoint_store or MissionStore(self.root / ".git" / "geostudio-reviewer" / "missions.sqlite3")
+        initial = store.load(mission_id) if resume else None
+        if initial and initial.get("mission") != mission:
+            raise ValueError("checkpoint mission type does not match requested mission")
+        usage_data = (initial or {}).get("usage", {})
+        usage = Usage(calls=usage_data.get("calls", 0), prompt_tokens=usage_data.get("prompt_tokens", 0),
+                      completion_tokens=usage_data.get("completion_tokens", 0),
+                      estimated_cost_usd=usage_data.get("estimated_cost_usd", 0.0),
+                      events=usage_data.get("events", []))
+        results = list((initial or {}).get("agent_results", []))
+        findings = list((initial or {}).get("findings", []))
+        errors = list((initial or {}).get("errors", []))
+        completed_roles = set((initial or {}).get("completed_roles", []))
+        store.checkpoint(mission_id, {"mission": mission, "status": "running", "plan": plan,
+                         "completed_roles": sorted(completed_roles), "agent_results": results,
+                         "findings": findings, "errors": errors, "usage": usage.__dict__},
+                         event="mission_started", idempotency_key=f"{mission_id}:started")
         for role in selected:
             # The critic is a challenge-only role; it never runs a generic parallel audit.
-            if role == "independent_critic":
+            if role == "independent_critic" or role in completed_roles:
                 continue
             try:
                 role_context = build_context(self.root, files, role=role)
@@ -517,6 +590,7 @@ class Orchestrator:
                     inventory=files if role == "repository_mapper" else None,
                 )
                 results.append({"role": role, "provider": completion.provider, "model": completion.model, "result": result})
+                completed_roles.add(role)
                 for finding in result["findings"]:
                     if isinstance(finding, dict):
                         finding = dict(finding)
@@ -526,8 +600,17 @@ class Orchestrator:
                         findings.append(finding)
             except (ProviderError, BudgetExceeded, ValueError, PermissionError) as error:
                 errors.append({"role": role, "error_type": type(error).__name__, "message": str(error)[:500]})
+                completed_roles.add(role)
                 if isinstance(error, BudgetExceeded):
+                    store.checkpoint(mission_id, {"mission": mission, "status": "paused", "plan": plan,
+                                     "completed_roles": sorted(completed_roles), "agent_results": results,
+                                     "findings": findings, "errors": errors, "usage": usage.__dict__},
+                                     event="budget_exhausted", idempotency_key=f"{mission_id}:budget:{role}")
                     break
+            store.checkpoint(mission_id, {"mission": mission, "status": "running", "plan": plan,
+                             "completed_roles": sorted(completed_roles), "agent_results": results,
+                             "findings": findings, "errors": errors, "usage": usage.__dict__},
+                             event="agent_completed", idempotency_key=f"{mission_id}:agent:{role}")
 
         findings = consolidate_findings(findings)
         challenged: list[dict[str, Any]] = []
@@ -583,8 +666,8 @@ class Orchestrator:
                     ledger_changed = True
         ledger["head_commit"] = head
         for finding in findings:
-            evidence = finding.get("evidence")
-            if not safe_evidence(self.root, evidence):
+            evidence = evidence_with_fingerprints(self.root, finding.get("evidence"), head)
+            if not evidence:
                 continue
             summary = str(finding.get("summary", "")).strip()
             subject = str(finding.get("subject", "")).strip()
@@ -619,8 +702,15 @@ class Orchestrator:
             "observations_persisted": observations_persisted,
             "provider_or_validation_errors": len(errors),
         }
+        final_status = "completed" if results and not errors else ("partial" if results or errors else "failed")
+        store.checkpoint(mission_id, {"mission": mission, "status": final_status, "plan": plan,
+                         "completed_roles": sorted(completed_roles), "agent_results": results,
+                         "findings": findings, "errors": errors, "usage": usage.__dict__,
+                         "observations_persisted": observations_persisted},
+                         event="mission_finished", idempotency_key=f"{mission_id}:finished")
         return {
-            "status": "completed" if results and not errors else ("partial" if results or errors else "failed"),
+            "mission_id": mission_id,
+            "status": final_status,
             "plan": plan, "primary_summary": primary_summary, "agent_results": results, "confrontations": challenged,
             "errors": errors, "observations_persisted": observations_persisted,
             "usage": {"calls": usage.calls, "prompt_tokens": usage.prompt_tokens,
@@ -637,10 +727,15 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="plan without loading credentials or calling providers")
     parser.add_argument("--config", type=Path, default=CONFIG_PATH)
     parser.add_argument("--output", type=Path, default=Path("multi-agent-report.json"))
+    parser.add_argument("--mission-id", default=None, help="stable mission identifier for checkpoint/resume")
+    parser.add_argument("--resume", action="store_true", help="resume a previously checkpointed mission")
     args = parser.parse_args()
     config = load_config(args.config)
     gateway = OpenAICompatibleGateway(config)
-    result = Orchestrator(gateway, config=config).run(mission=args.mission, dry_run=args.dry_run)
+    if not args.dry_run:
+        repository_snapshot(ROOT)
+    result = Orchestrator(gateway, config=config).run(mission=args.mission, dry_run=args.dry_run,
+                                                       mission_id=args.mission_id, resume=args.resume)
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Multi-agent reviewer: {result['status']} (dry_run={args.dry_run})")
     return 0
