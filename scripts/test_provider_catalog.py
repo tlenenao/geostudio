@@ -1,11 +1,16 @@
 import unittest
 import tempfile
+import os
+import json
+from unittest.mock import patch
+import urllib.error
 from scripts.quota_scheduler import QuotaStore
 from pathlib import Path
 
 from scripts.provider_catalog import (
     ModelRecord, VERIFIED_FREE, UNKNOWN, CONDITIONAL, NOT_FREE, attach_eligibility, is_routable,
     normalize_gemini_models, normalize_openai_models, select_candidate, CatalogCache, QuotaAwareRouter,
+    discover_gemini,
 )
 
 
@@ -39,6 +44,33 @@ class ProviderCatalogTests(unittest.TestCase):
         self.assertEqual(free_like.free_tier_eligibility, CONDITIONAL)
         self.assertEqual(paid.free_tier_eligibility, NOT_FREE)
         self.assertIsNone(free_like.capabilities.get("chat"))
+
+    def test_gemini_discovery_uses_x_goog_api_key_header_not_query_string(self):
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, size=-1):
+                return json.dumps({"models": [{"name": "models/gemini-test",
+                    "supportedGenerationMethods": ["generateContent"]}]}).encode()
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-secret"}):
+            with patch("scripts.provider_catalog.urllib.request.urlopen", return_value=Response()) as mocked:
+                result = discover_gemini()
+        request = mocked.call_args.args[0]
+        self.assertEqual(request.full_url, "https://generativelanguage.googleapis.com/v1beta/models")
+        self.assertEqual(request.get_header("X-goog-api-key"), "test-secret")
+        self.assertNotIn("test-secret", request.full_url)
+        self.assertEqual(result[0].model_id, "gemini-test")
+
+    def test_gemini_401_diagnostic_keeps_google_status_without_exposing_body(self):
+        body = json.dumps({"error": {"code": 401, "status": "UNAUTHENTICATED",
+            "message": "API key not valid. Please pass a valid API key.",
+            "errors": [{"reason": "API_KEY_INVALID"}]}}).encode()
+        error = urllib.error.HTTPError("https://generativelanguage.googleapis.com/v1beta/models",
+            401, "Unauthorized", {}, __import__("io").BytesIO(body))
+        with patch("scripts.provider_catalog.urllib.request.urlopen", side_effect=error):
+            with self.assertRaisesRegex(RuntimeError, "HTTP 401.*UNAUTHENTICATED.*API_KEY_INVALID"):
+                from scripts.provider_catalog import _request_json
+                _request_json("https://generativelanguage.googleapis.com/v1beta/models")
 
     def test_gemini_catalog_methods_do_not_prove_free_tier(self):
         items = normalize_gemini_models({"models": [{
