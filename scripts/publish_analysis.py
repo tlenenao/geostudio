@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Publish only validated reviewer findings; no model or repository code runs here."""
+import json, os, re, sys, urllib.error, urllib.parse, urllib.request
+from pathlib import Path
+
+API="https://api.github.com"
+FP=re.compile(r"^[0-9a-f]{20}$")
+ALLOWED={"auto-analysis"}
+ALLOWED_SEV={"sev:critical","sev:high","sev:medium","sev:low"}
+ALLOWED_CONF={"conf:high","conf:medium","conf:low"}
+ALLOWED_EFFORT={"effort:small","effort:medium","effort:large"}
+THEMES={"theme:bugs","theme:tests","theme:debt","theme:security","theme:performance","theme:docs","theme:dx-ci","theme:geo-watch","theme:digest"}
+
+def request(path,token,method="GET",payload=None):
+    data=None if payload is None else json.dumps(payload).encode()
+    req=urllib.request.Request(API+path,data=data,method=method,headers={
+      "Authorization":"Bearer "+token,"Accept":"application/vnd.github+json",
+      "X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"GeoStudio-Auditor"})
+    with urllib.request.urlopen(req,timeout=25) as r:
+        raw=r.read(2_000_000)
+        return json.loads(raw) if raw else {}
+
+def known_fingerprints(repo,token):
+    q=urllib.parse.quote(f"repo:{repo} is:issue")
+    data=request("/search/issues?q="+q+"&per_page=100&sort=updated&order=desc",token)
+    found=set()
+    for issue in data.get("items",[]):
+        body=issue.get("body") or ""
+        for match in re.findall(r"Fingerprint:\s*([0-9a-f]{20})",body,re.I):
+            found.add(match.lower())
+    return found
+
+def ensure_labels(repo,token,labels):
+    existing=request(f"/repos/{repo}/labels?per_page=100",token)
+    names={x["name"] for x in existing}
+    for label in labels:
+        if label not in names:
+            try: request(f"/repos/{repo}/labels",token,"POST",{"name":label,"color":"ededed"})
+            except urllib.error.HTTPError as e:
+                if e.code not in (422,): raise
+
+def main():
+    source=Path(os.getenv("FINDINGS_FILE","analysis-findings.json"))
+    data=json.loads(source.read_text(encoding="utf-8"))
+    repo=os.environ["GITHUB_REPOSITORY"]
+    token=os.environ["GITHUB_TOKEN"]
+    findings=data.get("findings",[])
+    if not isinstance(findings,list): raise ValueError("findings must be a list")
+    if len(findings)>3: raise ValueError("more than three findings refused")
+    if not findings:
+        print("No confirmed findings; successful no-op.")
+        return 0
+    known=known_fingerprints(repo,token)
+    created=0
+    for item in findings:
+        if not isinstance(item,dict): continue
+        title=str(item.get("title","")).strip()
+        body=str(item.get("body","")).strip()
+        fp=str(item.get("fingerprint","")).lower()
+        if not title or len(title)>120 or len(body)<100 or not FP.fullmatch(fp): continue
+        if fp in known:
+            print("Duplicate skipped: "+fp)
+            continue
+        labels=item.get("labels",[])
+        safe=[x for x in labels if x in ALLOWED or x in ALLOWED_SEV or x in ALLOWED_CONF or x in ALLOWED_EFFORT or x in THEMES]
+        required={"auto-analysis","sev:"+str(item.get("severity","medium")),"conf:"+str(item.get("confidence","medium")),
+                  "effort:"+str(item.get("effort","medium")),"theme:"+str(item.get("theme",data.get("theme","bugs")))}
+        safe=sorted(set(safe)|required)
+        if not all(x in ALLOWED or x in ALLOWED_SEV or x in ALLOWED_CONF or x in ALLOWED_EFFORT or x in THEMES for x in safe):
+            raise ValueError("unapproved label")
+        ensure_labels(repo,token,safe)
+        result=request(f"/repos/{repo}/issues",token,"POST",{"title":title,"body":body,"labels":safe})
+        print(f"Created issue #{result.get('number')}: {title}")
+        known.add(fp)
+        created+=1
+    print(f"Publication complete: {created} issue(s) created.")
+    return 0
+
+if __name__=="__main__":
+    try: raise SystemExit(main())
+    except Exception as e:
+        print(f"publication failed: {type(e).__name__}: {e}",file=sys.stderr)
+        raise SystemExit(1)
