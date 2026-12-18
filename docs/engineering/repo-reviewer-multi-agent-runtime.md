@@ -61,6 +61,19 @@ configured providers, catalogue access and model counts without printing
 credentials. It must not be changed to infer free eligibility from catalogue
 presence or to probe every model with generation requests.
 
+Gemini authentication uses the `x-goog-api-key` header (never a key in the URL).
+Google error diagnostics retain only safe status/reason codes, not response
+bodies or credentials. The latest validated run discovered 50 Gemini models;
+the earlier 401 is therefore resolved by the header-based request path.
+
+The connectivity workflow now requires both `GROQ_API_KEY` and
+`GEMINI_API_KEY`. The latest provider run still showed `GROQ_API_KEY` empty
+in the Actions job environment, despite the user reporting that a new key was
+created. This is a GitHub secret injection/name/scope issue, not a Groq API
+response. The secret must be named exactly `GROQ_API_KEY` (Q, not K) and be
+available to this workflow as a repository secret, or the job must target the
+GitHub Environment in which it was stored. Never print or paste the key.
+
 ## Quota scheduler
 
 `scripts/quota_scheduler.py` stores provider/account/model quota limits,
