@@ -17,7 +17,7 @@ from typing import Any
 try:
     from .provider_catalog import (
         CatalogCache, ModelRecord, QuotaAwareRouter, VERIFIED_FREE,
-        attach_eligibility, discover_openai_compatible,
+        attach_eligibility, discover_openai_compatible, discover_gemini, discover_gemini,
     )
     from .quota_scheduler import QuotaStore
 except ImportError:
@@ -186,7 +186,6 @@ class FreeOnlyGateway:
             base_url = provider_cfg.get("base_url", policy["base_url"])
             try:
                 if provider_id == "gemini":
-                    from .provider_catalog import discover_gemini
                     discovered = discover_gemini(key_env)
                 else:
                     discovered = discover_openai_compatible(provider_id, base_url, key_env)
