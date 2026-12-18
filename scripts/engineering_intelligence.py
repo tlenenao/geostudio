@@ -89,6 +89,22 @@ def validate_observation(item: Any) -> None:
         values = item.get(field, [])
         if not isinstance(values, list) or any(not isinstance(value, str) or not value.strip() for value in values):
             raise ValueError(f"{field} must be a list of non-empty strings")
+    for field in ("corroborations", "contradictions"):
+        values = item.get(field, [])
+        if not isinstance(values, list) or any(not isinstance(value, dict) for value in values):
+            raise ValueError(f"{field} must be a list of objects")
+        for value in values:
+            if value.get("role") not in ROLES:
+                raise ValueError(f"{field} entries need a known role")
+            for key in ("provider", "model"):
+                if not isinstance(value.get(key), str) or not value[key].strip():
+                    raise ValueError(f"{field} entries need {key}")
+            if field == "contradictions" and (not isinstance(value.get("summary"), str) or not value["summary"].strip()):
+                raise ValueError("contradictions need a summary")
+    repository_map = item.get("repository_map")
+    if repository_map is not None:
+        if not isinstance(repository_map, dict) or not isinstance(repository_map.get("commit"), str) or not SHA40.fullmatch(repository_map["commit"]) or not isinstance(repository_map.get("data"), dict):
+            raise ValueError("repository_map needs a commit SHA and data object")
 
 
 def validate_ledger(ledger: Any) -> None:
@@ -110,6 +126,8 @@ def record_observation(
     ledger: dict[str, Any], *, role: str, category: str, subject: str, summary: str,
     commit: str, evidence: list[dict[str, Any]], confidence: str = "medium",
     counter_evidence: list[str] | None = None, uncertainties: list[str] | None = None,
+    corroborations: list[dict[str, Any]] | None = None,
+    contradictions: list[dict[str, Any]] | None = None,
     now: str | None = None,
 ) -> dict[str, Any]:
     validate_ledger(ledger)
@@ -125,7 +143,8 @@ def record_observation(
         "id": oid, "role": role, "category": category, "subject": subject,
         "summary": summary, "commit": commit, "evidence": evidence,
         "confidence": confidence, "counter_evidence": counter_evidence or [],
-        "uncertainties": uncertainties or [], "status": "observed",
+        "uncertainties": uncertainties or [], "corroborations": corroborations or [],
+        "contradictions": contradictions or [], "status": "observed",
         "created_at": stamp, "updated_at": stamp, "occurrences": 1,
     }
     validate_observation(candidate)
@@ -140,6 +159,13 @@ def record_observation(
         existing["latest_commit"] = commit
         existing["latest_evidence"] = evidence
         existing["latest_summary"] = summary
+        for field, values in (("corroborations", corroborations or []), ("contradictions", contradictions or [])):
+            known = {json.dumps(value, sort_keys=True) for value in existing.get(field, [])}
+            for value in values:
+                marker = json.dumps(value, sort_keys=True)
+                if marker not in known:
+                    existing.setdefault(field, []).append(value)
+                    known.add(marker)
         existing["updated_at"] = stamp
         result = existing
     ledger["updated_at"] = stamp
