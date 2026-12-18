@@ -49,7 +49,7 @@ class Router:
     def complete(self,messages,task="reason",exclude=None):
         errors=[]
         for p in self.ordered(task,exclude):
-            body=json.dumps({"model":p.model,"messages":messages,"temperature":0.1,"max_tokens":1800,"reasoning":{"enabled":false}}).encode()
+            body=json.dumps({"model":p.model,"messages":messages,"temperature":0.1,"max_tokens":1800,"reasoning":{"enabled":False}}).encode()
             req=urllib.request.Request(p.url.rstrip("/")+"/chat/completions",data=body,method="POST",
               headers={"Content-Type":"application/json","Accept":"application/json","User-Agent":"GeoStudio-Auditor"})
             if p.key: req.add_header("Authorization","Bearer "+p.key)
