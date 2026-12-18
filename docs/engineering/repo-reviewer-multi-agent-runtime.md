@@ -181,3 +181,15 @@ The next safe milestone is to validate the configured routes against current
 provider APIs and prices, then add a manual, opt-in live audit that writes only
 the intelligence artifact. Production scheduling and implementation remain
 separate later milestones.
+
+
+## Runtime reliability foundation (P0/P1)
+
+- Live CLI execution rejects staged, unstaged and untracked working-tree changes before provider calls.
+- Persisted repository evidence carries the inspected commit SHA and SHA-256 of the complete file content.
+- Common credential formats and secret assignments are redacted from provider-bound prompts. This is defense in depth, not a substitute for secret scanning and removal of committed credentials.
+- Provider cost is reserved before dispatch using the maximum allowed completion tokens and configured prices.
+- The mission checkpoint store uses SQLite WAL, FULL synchronous durability, transactional snapshots and an idempotent append-only event journal.
+- The orchestrator checkpoints after each specialist. Use a stable mission ID with the resume flag to restore completed specialists and accumulated usage.
+
+The default checkpoint database is under the local .git directory to avoid changing tracked files. CI runner .git directories are ephemeral; cross-run recovery still requires explicit artifact export and restore. The store is intended for a single worker per mission ID; it does not provide distributed worker leasing. An in-flight provider request interrupted by a hard process kill can remain ambiguous unless the provider supports idempotency keys.
