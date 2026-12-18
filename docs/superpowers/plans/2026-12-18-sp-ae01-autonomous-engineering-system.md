@@ -14,9 +14,9 @@ The repository's normal workflow applies: one focused commit per task, TDD, task
 
 ## Task 2 — repository vision and contributor entry points
 
-- [ ] Add the Autonomous Engineering System section to the root README.
-- [ ] Link this spec and plan from the README.
-- [ ] Clarify that the existing Claude/Superpowers workflow remains authoritative.
+- [x] Add the Autonomous Engineering System section to the root README.
+- [x] Link this spec and plan from the README.
+- [x] Clarify that the existing Claude/Superpowers workflow remains authoritative.
 
 ## Task 3 — next implementation slice (separate spec/plan required)
 
