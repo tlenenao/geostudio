@@ -43,6 +43,7 @@ jobs:
       KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
       ENABLE_KILO_FREE: ${{ vars.ENABLE_KILO_FREE }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      OPENROUTER_FREE_DATA_USE_ACCEPTED: ${{ vars.OPENROUTER_FREE_DATA_USE_ACCEPTED }}
       REQUIRED_PROVIDERS: groq,gemini,openrouter,nvidia,kilo
     steps:
       - name: Checkout selected branch
