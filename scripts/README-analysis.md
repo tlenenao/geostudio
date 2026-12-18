@@ -63,3 +63,16 @@ Labels: auto-analysis, sev:critical|high|medium|low, conf:high|medium|low, effor
 ## Current scope note
 
 The geo-watch slot intentionally produces no finding until a verifiable external-source collector is configured. The weekly digest summarizes tracked coverage and open issues. This avoids inventing news or claiming external research that did not occur.
+
+## Repository intelligence and engineering task ledger
+
+The reviewer now has a deterministic, provider-free inventory and a separate resumable task ledger:
+
+- `scripts/engineering_state.py` inventories Git-tracked paths only, grouped into source, tests, CI workflows, documentation and dependency manifests. Supported direct-dependency counts are extracted from `pyproject.toml`, `package.json` and `Cargo.toml`.
+- The inventory is written to `repository-inventory.json` and uploaded as a seven-day Actions artifact. It contains paths and counts, not source contents. Classification is heuristic; it is not a coverage or quality score.
+- The task ledger uses schema version 1 and is persisted separately on `automation/engineering-state` as `.github/engineering-tasks.json`. It is restored at the beginning of each audit and committed by a separate state-only job.
+- Allowed transitions are queued → running → completed/failed/blocked and failed/blocked → queued. Completed tasks are terminal. Repeated creation with the same ID/title and repeated same-status transitions are idempotent.
+- The ledger CLI supports `--create-task ID TITLE`, `--transition-task ID STATUS`, and optional `--evidence-json '{...}'`. Evidence must be structured JSON and must not contain credentials or raw secrets.
+- The analysis job has read-only repository permissions. Only the isolated persistence job can write the dedicated state branch; it validates and commits exactly one JSON file.
+
+This increment does not yet create model-generated tasks, execute implementation agents, or claim that repository tests passed. The ledger currently provides the deterministic persistence contract for subsequent planner work.
