@@ -88,7 +88,7 @@ class AnalyzerTests(unittest.TestCase):
         self.assertIn("HTTP 429", router.logs[0]["error"])
         self.assertIn("retry_after=30", router.logs[0]["error"])
 
-    def test_request_uses_bounded_plain_text_output(self):
+    def test_request_uses_json_mode_and_bounded_output(self):
         class Response:
             headers = {"Content-Type": "application/json"}
             def __enter__(self):
