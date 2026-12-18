@@ -3,6 +3,7 @@
 from __future__ import annotations
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 import mission_state
 import repo_orchestrator as runtime
@@ -47,7 +48,7 @@ class MissionStateTests(unittest.TestCase):
         gateway = runtime.OpenAICompatibleGateway(config)
         usage = runtime.Usage()
         budget = runtime.Budget(max_cost_usd=0.01)
-        with unittest.mock.patch.dict(runtime.os.environ, {"ORIGIN_KEY": "x"}), unittest.mock.patch.object(
+        with mock.patch.dict(runtime.os.environ, {"ORIGIN_KEY": "x"}), mock.patch.object(
             runtime.urllib.request, "urlopen"
         ) as request:
             with self.assertRaises(runtime.BudgetExceeded):
