@@ -92,6 +92,8 @@ class OrchestratorTests(unittest.TestCase):
         self.assertEqual(merged[0]["supporting_roles"], ["bug_hunter", "architecture_reviewer"])
         self.assertEqual(len(merged[0]["independent_confirmations"]), 1)
         self.assertEqual(len(merged[0]["contradictions"]), 1)
+        self.assertEqual(merged[0]["contradictions"][0]["provider"], "gemini")
+        self.assertEqual(merged[0]["contradictions"][0]["model"], "model-b")
 
     def test_same_provider_or_same_model_is_not_independent(self):
         base = {"category": "bug", "subject": "x", "summary": "a",
