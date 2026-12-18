@@ -22,13 +22,18 @@ def request(path,token,method="GET",payload=None):
         return json.loads(raw) if raw else {}
 
 def known_fingerprints(repo,token):
-    q=urllib.parse.quote(f"repo:{repo} is:issue")
-    data=request("/search/issues?q="+q+"&per_page=100&sort=updated&order=desc",token)
     found=set()
-    for issue in data.get("items",[]):
-        body=issue.get("body") or ""
-        for match in re.findall(r"Fingerprint:\s*([0-9a-f]{20})",body,re.I):
-            found.add(match.lower())
+    page=1
+    while True:
+        rows=request(f"/repos/{repo}/issues?state=all&per_page=100&page={page}",token)
+        if not rows: break
+        for issue in rows:
+            if "pull_request" in issue: continue
+            body=issue.get("body") or ""
+            for match in re.findall(r"Fingerprint:\\s*([0-9a-f]{20})",body,re.I):
+                found.add(match.lower())
+        if len(rows)<100: break
+        page+=1
     return found
 
 def ensure_labels(repo,token,labels):
