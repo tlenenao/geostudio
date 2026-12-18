@@ -38,8 +38,14 @@ FREE_POLICIES: dict[str, dict[str, Any]] = {
         "api_key_env": "GROQ_API_KEY",
         "source": "https://console.groq.com/docs/rate-limits",
         "models": {
-            "openai/gpt-oss-20b": {"rpm": 10, "rpd": 100, "tpm": 8000, "tpd": 200000},
-            "openai/gpt-oss-120b": {"rpm": 10, "rpd": 100, "tpm": 8000, "tpd": 200000},
+            "openai/gpt-oss-20b": {
+                "context_length": 131072, "max_output_tokens": 65536,
+                "limits": {"rpm": 10, "rpd": 100, "tpm": 8000, "tpd": 200000},
+            },
+            "openai/gpt-oss-120b": {
+                "context_length": 131072, "max_output_tokens": 65536,
+                "limits": {"rpm": 10, "rpd": 100, "tpm": 8000, "tpd": 200000},
+            },
         },
         "window_seconds": {"rpm": 60, "rpd": 86400, "tpm": 60, "tpd": 86400},
     },
@@ -95,9 +101,10 @@ class FreeOnlyGateway:
                 continue
             self.catalog.put(provider_id, discovered, fetched_at=now)
             for record in discovered:
-                limits = policy["models"].get(record.model_id)
-                if not limits:
+                model_policy = policy["models"].get(record.model_id)
+                if not model_policy:
                     continue
+                limits = model_policy["limits"]
                 evidence = {
                     "source": policy["source"],
                     "checked_at": now,
@@ -113,6 +120,8 @@ class FreeOnlyGateway:
                     **record.__dict__,
                     "availability": "available",
                     "last_successful_health_check": now,
+                    "context_length": model_policy["context_length"],
+                    "max_output_tokens": model_policy["max_output_tokens"],
                     "capabilities": {**record.capabilities, "chat": True},
                     "quota_limits": limits,
                 })
