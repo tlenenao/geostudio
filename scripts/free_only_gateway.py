@@ -86,7 +86,7 @@ FREE_POLICIES: dict[str, dict[str, Any]] = {
         "base_url": "https://ai-gateway.kilo.ai/api/v1",
         "api_key_env": "KILO_API_KEY",
         "source": "https://kilo.ai/docs/gateway/models-and-providers",
-        "mode": "kilo_free_private_only",
+        "mode": "kilo_free_any_data_policy",
         "limits": {"rph": 180, "tpm": 12000, "tpd": 50000},
         "window_seconds": {"rph": 3600, "tpm": 60, "tpd": 86400},
         "local_guardrails": True,
@@ -376,10 +376,12 @@ class FreeOnlyGateway:
                         continue
                     limits["rpd"] = account_remaining
                     windows["rpd"] = 86400
-                elif policy["mode"] == "kilo_free_private_only":
+                elif policy["mode"] == "kilo_free_any_data_policy":
+                    # The project owner explicitly accepts provider-side prompt
+                    # training/retention. Keep the economic and capability gates:
+                    # only catalog-declared free, zero-priced text-chat models route.
                     eligible = (
                         metadata.get("is_free") is True
-                        and metadata.get("may_train_on_prompts") is False
                         and _is_zero_price(record)
                         and _supports_text_chat(record)
                     )
