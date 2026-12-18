@@ -51,10 +51,12 @@ class QuotaStore:
                   window_seconds: int, *, source: str, confidence: str) -> None:
         if not scope or not dimension or limit_value < 1 or window_seconds < 1:
             raise ValueError("scope, dimension and positive limit/window are required")
-        if not source.startswith("https://") and source not in {"response_header", "observed"}:
-            raise ValueError("quota source must be an HTTPS URL or an observed/header marker")
-        if confidence not in {"documented", "header", "observed"}:
+        if not source.startswith("https://") and source not in {"response_header", "observed", "local_policy"}:
+            raise ValueError("quota source must be an HTTPS URL or a known policy marker")
+        if confidence not in {"documented", "header", "observed", "local_guardrail"}:
             raise ValueError("invalid quota confidence")
+        if (source == "local_policy") != (confidence == "local_guardrail"):
+            raise ValueError("local guardrails must be explicitly distinguished from provider limits")
         with closing(self._connect()) as db:
             db.execute("""INSERT INTO quota_limits VALUES(?,?,?,?,?,?)
                 ON CONFLICT(scope,dimension) DO UPDATE SET
