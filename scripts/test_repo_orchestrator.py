@@ -73,6 +73,15 @@ class OrchestratorTests(unittest.TestCase):
                                  runtime.Budget(), runtime.Usage())
             request.assert_not_called()
 
+
+    def test_lease_loss_stops_dispatch_before_gateway_call(self):
+        gateway = FakeGateway()
+        orchestrator = runtime.Orchestrator(gateway, config=self.config)
+        orchestrator._lease_error = "OperationalError"
+        with self.assertRaises(RuntimeError):
+            orchestrator._invoke("bug_hunter", "audit", [], runtime.Usage())
+        self.assertEqual(gateway.calls, [])
+
     def test_dry_run_never_calls_gateway(self):
         gateway = FakeGateway()
         result = runtime.Orchestrator(gateway, config=self.config).run(mission="deep", dry_run=True)
