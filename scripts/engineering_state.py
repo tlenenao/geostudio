@@ -97,14 +97,13 @@ def build_inventory(tracked_paths: Any, root: Path = Path("."), commit: str | No
             or path.name.lower().endswith((".test.ts", ".test.tsx", ".spec.ts", ".spec.tsx", ".spec.js", ".spec.jsx"))
         ):
             files["tests"].append(raw)
-        elif path.suffix.lower() in SOURCE_SUFFIXES and name not in EXCLUDED_NAMES:
+        elif name not in {"pyproject.toml", "package.json", "cargo.toml", "go.mod", "requirements.txt", "pnpm-lock.yaml", "package-lock.json"} and path.suffix.lower() in SOURCE_SUFFIXES and name not in EXCLUDED_NAMES:
             files["source"].append(raw)
 
     manifests = [_manifest_info(path, root) for path in manifest_paths]
     return {
         "schema_version": SCHEMA_VERSION,
         "commit": commit,
-        "generated_at": _utc_now(),
         "counts": {key: len(value) for key, value in files.items()},
         "files": files,
         "manifests": manifests,
