@@ -32,11 +32,14 @@ except ImportError:
 # Source: https://console.groq.com/docs/rate-limits
 # Deliberately excludes paid/enterprise models and every provider whose free
 # account/model/token limits have not been independently established.
+# Provider policies are deliberately explicit. "local_guardrails" are our own
+# conservative ceilings, never claims about the upstream provider's actual quota.
 FREE_POLICIES: dict[str, dict[str, Any]] = {
     "groq": {
         "base_url": "https://api.groq.com/openai/v1",
         "api_key_env": "GROQ_API_KEY",
         "source": "https://console.groq.com/docs/rate-limits",
+        "mode": "allowlist",
         "models": {
             "openai/gpt-oss-20b": {
                 "context_length": 131072, "max_output_tokens": 65536,
@@ -49,7 +52,92 @@ FREE_POLICIES: dict[str, dict[str, Any]] = {
         },
         "window_seconds": {"rpm": 60, "rpd": 86400, "tpm": 60, "tpd": 86400},
     },
+    "gemini": {
+        "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+        "api_key_env": "GEMINI_API_KEY",
+        "source": "https://aistudio.google.com/docs/pricing",
+        "mode": "gemini_free_tier",
+        "models": {
+            "gemini-3.8-flash": {"max_output_tokens": 8192},
+            "gemini-3.6-flash": {"max_output_tokens": 8192},
+            "gemini-3.5-flash-lite": {"max_output_tokens": 8192},
+            "gemini-3.1-flash-lite": {"max_output_tokens": 8192},
+            "gemini-2.5-flash-lite": {"max_output_tokens": 8192},
+        },
+        "limits": {"rpm": 1, "rpd": 5, "tpm": 12000, "tpd": 50000},
+        "window_seconds": {"rpm": 60, "rpd": 86400, "tpm": 60, "tpd": 86400},
+        "local_guardrails": True,
+        "requires_free_tier_confirmation": True,
+    },
+    "openrouter": {
+        "base_url": "https://openrouter.ai/api/v1",
+        "api_key_env": "OPENROUTER_API_KEY",
+        "source": "https://openrouter.ai/docs/api/reference/limits",
+        "mode": "openrouter_free_variant",
+        "limits": {"rpm": 20, "tpm": 12000, "tpd": 50000},
+        "window_seconds": {"rpm": 60, "tpm": 60, "tpd": 86400},
+        "local_guardrails": True,
+        "account_key_endpoint": "https://openrouter.ai/api/v1/key",
+    },
+    "kilo": {
+        "base_url": "https://ai-gateway.kilo.ai/api/v1",
+        "api_key_env": "KILO_API_KEY",
+        "source": "https://kilo.ai/docs/gateway/models-and-providers",
+        "mode": "kilo_free_private_only",
+        "limits": {"rph": 180, "tpm": 12000, "tpd": 50000},
+        "window_seconds": {"rph": 3600, "tpm": 60, "tpd": 86400},
+        "local_guardrails": True,
+        "anonymous_inference": True,
+    },
+    "nvidia": {
+        "base_url": "https://integrate.api.nvidia.com/v1",
+        "api_key_env": "NVIDIA_API_KEY",
+        "source": "https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b",
+        "mode": "nvidia_free_endpoint_allowlist",
+        "models": {
+            "nvidia/nemotron-3-ultra-550b-a55b": {
+                "context_length": 1000000, "max_output_tokens": 16384,
+            },
+        },
+        "limits": {"rpm": 1, "rpd": 10, "tpm": 8000, "tpd": 40000},
+        "window_seconds": {"rpm": 60, "rpd": 86400, "tpm": 60, "tpd": 86400},
+        "local_guardrails": True,
+    },
 }
+
+
+def _get_json(url: str, api_key: str | None = None) -> dict[str, Any]:
+    headers = {"Accept": "application/json", "User-Agent": "GeoStudio-FreeOnly-Orchestrator"}
+    if api_key:
+        headers["Authorization"] = "Bearer " + api_key
+    request = urllib.request.Request(url, headers=headers, method="GET")
+    with urllib.request.urlopen(request, timeout=20) as response:
+        payload = json.loads(response.read(2_000_000))
+    if not isinstance(payload, dict):
+        raise ValueError("provider returned a non-object JSON response")
+    return payload
+
+
+def _is_zero_price(record: ModelRecord) -> bool:
+    pricing = record.provider_metadata
+    try:
+        return float(pricing.get("pricing_prompt")) == 0 and float(pricing.get("pricing_completion")) == 0
+    except (TypeError, ValueError):
+        return False
+
+
+def _register_quota_limits(quota_store, provider_id: str, model_id: str,
+                           limits: dict[str, int], windows: dict[str, int],
+                           source: str, *, local_guardrails: bool = False) -> None:
+    confidence = "local_guardrail" if local_guardrails else "documented"
+    quota_source = "local_policy" if local_guardrails else source
+    for scope in (f"{provider_id}:account", f"{provider_id}:{model_id}"):
+        for dimension, limit in limits.items():
+            quota_store.set_limit(
+                scope, dimension, limit, windows[dimension],
+                source=quota_source, confidence=confidence,
+            )
+
 
 
 def _provider_error(message: str):
@@ -89,28 +177,105 @@ class FreeOnlyGateway:
         records: list[ModelRecord] = []
         for provider_id, policy in FREE_POLICIES.items():
             key_env = policy["api_key_env"]
-            if not os.getenv(key_env):
+            api_key = os.getenv(key_env, "")
+            if not api_key:
+                continue
+            if policy.get("requires_free_tier_confirmation") and os.getenv("GEMINI_FREE_TIER_CONFIRMED", "").lower() != "true":
                 continue
             provider_cfg = self.config.get("providers", {}).get(provider_id, {})
             base_url = provider_cfg.get("base_url", policy["base_url"])
             try:
-                discovered = discover_openai_compatible(provider_id, base_url, key_env)
+                if provider_id == "gemini":
+                    from .provider_catalog import discover_gemini
+                    discovered = discover_gemini(key_env)
+                else:
+                    discovered = discover_openai_compatible(provider_id, base_url, key_env)
+                account_remaining = None
+                if provider_id == "openrouter":
+                    account = _get_json(policy["account_key_endpoint"], api_key)
+                    account_data = account.get("data") if isinstance(account.get("data"), dict) else {}
+                    free_usage = account_data.get("free_model_daily_requests")
+                    if not isinstance(free_usage, dict):
+                        raise RuntimeError("OpenRouter account free-model quota is not exposed")
+                    remaining = free_usage.get("remaining")
+                    limit = free_usage.get("limit")
+                    if not isinstance(remaining, int) or not isinstance(limit, int) or remaining <= 0 or limit <= 0:
+                        raise RuntimeError("OpenRouter free-model daily quota is exhausted or unknown")
+                    account_remaining = remaining
             except Exception:
-                # A failed catalogue must never cause a stale route to be used.
+                # Never route a stale catalog or infer free access from a failed account check.
                 self.catalog.invalidate(provider_id)
                 continue
             self.catalog.put(provider_id, discovered, fetched_at=now)
             for record in discovered:
-                model_policy = policy["models"].get(record.model_id)
-                if not model_policy:
+                metadata = record.provider_metadata
+                model_policy = policy.get("models", {}).get(record.model_id)
+                eligible = False
+                limits = dict(policy.get("limits", {}))
+                windows = dict(policy.get("window_seconds", {}))
+                if policy["mode"] == "allowlist":
+                    eligible = model_policy is not None
+                    if not eligible:
+                        continue
+                    limits = dict(model_policy["limits"])
+                    windows = dict(policy["window_seconds"])
+                elif policy["mode"] == "gemini_free_tier":
+                    eligible = model_policy is not None and record.capabilities.get("chat") is True
+                    if not eligible:
+                        continue
+                    # Google publishes $0 pricing for these Free-tier models. Exact
+                    # project quotas remain account-specific, so only local guardrails
+                    # are enforced until the user confirms the project is on Free tier.
+                    model_policy = {
+                        **model_policy,
+                        "context_length": record.context_length,
+                        "max_output_tokens": min(
+                            record.max_output_tokens or model_policy["max_output_tokens"],
+                            model_policy["max_output_tokens"],
+                        ),
+                    }
+                elif policy["mode"] == "openrouter_free_variant":
+                    eligible = (
+                        record.model_id.endswith(":free")
+                        and _is_zero_price(record)
+                    )
+                    if not eligible:
+                        continue
+                    limits["rpd"] = account_remaining
+                    windows["rpd"] = 86400
+                elif policy["mode"] == "kilo_free_private_only":
+                    eligible = (
+                        metadata.get("is_free") is True
+                        and metadata.get("may_train_on_prompts") is False
+                        and _is_zero_price(record)
+                    )
+                    if not eligible:
+                        continue
+                elif policy["mode"] == "nvidia_free_endpoint_allowlist":
+                    eligible = model_policy is not None
+                    if not eligible:
+                        continue
+                if not limits or not windows or any(d not in windows for d in limits):
                     continue
-                limits = model_policy["limits"]
+                context_length = (
+                    model_policy.get("context_length") if model_policy else None
+                ) or record.context_length
+                max_output = (
+                    model_policy.get("max_output_tokens") if model_policy else None
+                ) or record.max_output_tokens
+                if not isinstance(context_length, int) or context_length < 8192:
+                    continue
+                if not isinstance(max_output, int) or max_output < 256:
+                    continue
+                evidence_scope = "account" if provider_id in {"openrouter", "gemini"} else "provider_policy"
                 evidence = {
                     "source": policy["source"],
                     "checked_at": now,
-                    "scope": "provider_policy",
-                    "account_payment_method": "not_configured_by_user",
+                    "scope": evidence_scope,
                     "model_id": record.model_id,
+                    "zero_price_verified": True,
+                    "account_quota_remaining": account_remaining,
+                    "quota_policy": "local_guardrail" if policy.get("local_guardrails") else "provider_documented",
                 }
                 record = attach_eligibility(
                     record, status=VERIFIED_FREE, evidence=evidence,
@@ -120,20 +285,15 @@ class FreeOnlyGateway:
                     **record.__dict__,
                     "availability": "available",
                     "last_successful_health_check": now,
-                    "context_length": model_policy["context_length"],
-                    "max_output_tokens": model_policy["max_output_tokens"],
+                    "context_length": context_length,
+                    "max_output_tokens": max_output,
                     "capabilities": {**record.capabilities, "chat": True},
                     "quota_limits": limits,
                 })
-                account_scope = f"{provider_id}:account"
-                model_scope = f"{provider_id}:{record.model_id}"
-                for scope in (account_scope, model_scope):
-                    for dimension, limit in limits.items():
-                        self.quotas.set_limit(
-                            scope, dimension, limit,
-                            policy["window_seconds"][dimension],
-                            source=policy["source"], confidence="documented",
-                        )
+                _register_quota_limits(
+                    self.quotas, provider_id, record.model_id, limits, windows,
+                    policy["source"], local_guardrails=bool(policy.get("local_guardrails")),
+                )
                 records.append(record)
         self._records = records
         self._last_discovery = now
@@ -185,15 +345,21 @@ class FreeOnlyGateway:
                 "temperature": 0.1,
                 "stream": False,
             }
+            if record.provider_id == "openrouter":
+                # Never allow OpenRouter to choose a paid route or a provider
+                # whose data-collection policy is incompatible with the project.
+                request_body["provider"] = {"data_collection": "deny"}
+            headers = {
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+                "User-Agent": "GeoStudio-FreeOnly-Orchestrator",
+            }
+            if not policy.get("anonymous_inference"):
+                headers["Authorization"] = "Bearer " + key
             request = urllib.request.Request(
                 policy["base_url"].rstrip("/") + "/chat/completions",
                 data=json.dumps(request_body).encode("utf-8"),
-                headers={
-                    "Authorization": "Bearer " + key,
-                    "Content-Type": "application/json",
-                    "Accept": "application/json",
-                    "User-Agent": "GeoStudio-FreeOnly-Orchestrator",
-                },
+                headers=headers,
                 method="POST",
             )
             request_started = False
