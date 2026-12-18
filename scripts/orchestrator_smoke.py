@@ -65,6 +65,8 @@ def main() -> int:
         "completion_tokens": result["usage"]["completion_tokens"],
         "specialists_completed": result["primary_summary"]["specialists_completed"],
         "findings": result["primary_summary"]["findings_after_deduplication"],
+        "errors": result.get("errors", []),
+        "selected_roles": result["plan"]["selected_roles"],
         "provider_events": result["usage"]["provider_events"],
     }
     print(json.dumps(summary, indent=2))
