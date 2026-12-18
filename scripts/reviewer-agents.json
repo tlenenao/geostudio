@@ -52,7 +52,7 @@
     },
     "cloudflare": {
       "base_url_env": "CLOUDFLARE_BASE_URL",
-      "api_key_env": "CLOUDFLARE_API_TOKEN"
+      "api_key_env": "CLOUDFLARE_API_KEY"
     },
     "kilo": {
       "base_url": "https://ai-gateway.kilo.ai/api/v1",
