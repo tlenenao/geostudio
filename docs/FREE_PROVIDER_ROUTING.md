@@ -44,10 +44,14 @@ provider failures and never trigger a paid route.
 
 - The exact `@cf/zai-org/glm-4.7-flash` endpoint is admitted only after the
   live account catalog returns it and the account subscription API confirms no
-  paid Workers subscription. If the API token lacks Billing Read permission,
-  repository variable `CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED=true` is an
-  explicit manual confirmation fallback.
-- The Free plan includes 10,000 Neurons/day. The gateway reserves neurons
+  paid Workers subscription. The API token needs **Workers AI Read** and
+  **Billing Read** permissions. If Billing Read is unavailable, repository
+  variable `CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED=true` is an explicit manual
+  confirmation fallback. A 403 on model discovery also requires checking the
+  token's Workers AI Read permission and account ID.
+- The Free plan includes 10,000 Neurons/day. GLM-4.7-Flash costs 5,500
+  neurons per million input tokens and 36,400 per million output tokens. The
+  gateway reserves neurons
   before dispatch using the published model-specific input/output neuron rates
   and settles against actual token usage. The 10,000-neuron daily limit resets
   at 00:00 UTC.
