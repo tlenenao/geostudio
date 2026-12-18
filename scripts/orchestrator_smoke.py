@@ -31,6 +31,20 @@ def main() -> int:
     })
 
     original_build_context = runtime.build_context
+    original_tracked_files = runtime.tracked_files
+    smoke_paths = {
+        ".github/workflows/provider-check.yml",
+        "scripts/repo_orchestrator.py",
+        "scripts/free_only_gateway.py",
+        "scripts/provider_catalog.py",
+        "scripts/quota_scheduler.py",
+        "scripts/reviewer-agents.json",
+        "scripts/test_repo_orchestrator.py",
+        "scripts/test_free_only_gateway.py",
+    }
+    runtime.tracked_files = lambda root: [
+        path for path in original_tracked_files(root) if path in smoke_paths
+    ]
 
     def bounded_context(root, files, role=None, focus_path=None, limit=4, chars_per_file=1500):
         return original_build_context(
