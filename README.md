@@ -201,13 +201,24 @@ n'y a pas d'équipe ni de support commercial derrière ce dépôt aujourd'hui.
 
 Le système d'ingénierie autonome de GeoStudio doit **augmenter les capacités de l'agent principal de développement, pas lui dicter son travail**. L'agent principal peut être Sonnet, Opus ou un autre modèle choisi pour la tâche. Il reste responsable de comprendre le besoin, d'arbitrer les pistes, de définir le périmètre d'une évolution et de conduire le travail d'ingénierie avec la méthodologie Superpowers/TDD du dépôt.
 
+### Deux rythmes de fonctionnement très différents
+
+Le système doit être conçu autour d'une asymétrie fondamentale de fréquence :
+
+- **L'agent principal (Claude Code avec Sonnet, Opus ou un autre modèle)** est lancé ponctuellement par le développeur : typiquement deux ou trois fois par semaine, parfois quotidiennement, mais rarement plusieurs fois par jour. Ses sessions sont des moments de travail approfondi, avec du contexte, des objectifs et des décisions d'ingénierie.
+- **Le GitHub Action de veille et d'analyse** est au contraire un processus récurrent, appelé à tourner de nombreuses fois par jour. Il peut observer l'évolution du dépôt, effectuer des contrôles ciblés, actualiser les constats et préparer des éléments utiles entre deux sessions de l'agent principal.
+
+Le GitHub Action ne doit donc pas être conçu comme un mécanisme qui démarre ou sollicite systématiquement Sonnet/Opus à chaque exécution. Il constitue plutôt une couche d'intelligence continue, asynchrone et persistante, qui travaille à une fréquence bien supérieure à celle de l'agent principal. Son rôle est de **préparer et maintenir un état utile du dépôt**, afin que l'agent principal puisse retrouver rapidement ce qui a changé, ce qui mérite son attention et les éléments qui étayent un constat lorsqu'il revient travailler.
+
+Cette différence de rythme a des conséquences d'architecture : exécutions courtes et bornées, analyses incrémentales, déduplication entre passages, conservation des résultats, maîtrise des quotas et des coûts, et capacité à ne réveiller une analyse plus coûteuse que lorsqu'un signal ou un besoin le justifie. La fréquence exacte, les déclencheurs et le budget restent à mesurer et à définir.
+
+### Responsabilités et interaction
+
 Les modèles et agents secondaires ont vocation à fournir des capacités complémentaires : exploration du dépôt, analyses spécialisées, recherche technique sourcée, vérification contradictoire, revue de code, analyse de tests, sécurité, performance ou investigation d'un comportement. Leurs sorties sont des **observations et éléments de décision**, pas des instructions à exécuter. Ils peuvent signaler un problème, formuler une hypothèse, comparer des options, demander une vérification ou contester une analyse. Ils ne créent pas, par défaut, des tâches de développement qui s'imposeraient à l'agent principal.
 
 Le système doit préserver la distinction entre faits observés, résultats déterministes, hypothèses de modèles, recommandations et décisions humaines ou de l'agent principal. Plusieurs modèles d'accord ne constituent pas une preuve. Les constats doivent, autant que possible, être reliés à des éléments vérifiables et à un commit précis. L'agent principal peut les accepter, les ignorer, les regrouper, les reformuler, demander une investigation complémentaire ou lancer lui-même une revue contradictoire.
 
 Lorsqu'une piste est retenue pour développement, l'agent principal reprend la responsabilité du cadrage et applique le processus du dépôt : compréhension du besoin et du code existant, brainstorm, spec datée, plan daté, tests d'abord (RED), implémentation minimale (GREEN), refactor, vérification, revue de tâche et revue finale de branche. Une proposition produite par un agent secondaire ne vaut ni validation du besoin, ni autorisation de modifier le code.
-
-L'interaction entre agents reste volontairement ouverte à ce stade. Elle pourra prendre la forme d'analyses asynchrones consultées par l'agent principal, de sous-agents sollicités à la demande, de revues indépendantes, de débats contradictoires ou d'une orchestration hybride. Le choix devra être guidé par la qualité des résultats, la traçabilité, le coût, la latence, les limites des fournisseurs et la facilité de reprise — pas par l'hypothèse qu'une hiérarchie fixe d'agents serait nécessaire.
 
 Les premières briques livrées sont un validateur déterministe de paquets de travail TDD (scripts/engineering_contract.py), une cartographie des fichiers suivis par Git et un registre d'état versionné et reprenable (scripts/engineering_state.py). Ce registre est une infrastructure de persistance générique ; son existence ne signifie pas que les modèles secondaires doivent alimenter automatiquement un backlog de développement. Ces composants ne dépendent d'aucun fournisseur IA et n'exécutent pas d'agents d'implémentation. Voir la [spec SP-AE-01](docs/superpowers/specs/2026-12-18-sp-ae01-autonomous-engineering-system-design.md), son [plan](docs/superpowers/plans/2026-12-18-sp-ae01-autonomous-engineering-system.md), la [spec SP-AE-02](docs/superpowers/specs/2026-12-18-sp-ae02-repository-intelligence-ledger-design.md) et son [plan](docs/superpowers/plans/2026-12-18-sp-ae02-repository-intelligence-ledger.md). Les tests et le workflow restent à valider en CI.
 
@@ -216,15 +227,16 @@ Les premières briques livrées sont un validateur déterministe de paquets de t
 Plusieurs questions restent à explorer avant de choisir une architecture d'interaction :
 
 - **Mode de collaboration** : l'agent principal consulte-t-il des analyses préparées en arrière-plan, délègue-t-il ponctuellement une investigation, ou combine-t-il ces deux modes ?
+- **Déclenchement et cadence** : quelles analyses doivent tourner à chaque passage, à chaque changement pertinent du dépôt, sur planification ou seulement à la demande ? Comment éviter de payer plusieurs fois pour une analyse inchangée ?
 - **Initiative des agents secondaires** : peuvent-ils seulement répondre à une sollicitation, ou aussi remonter spontanément une observation lorsqu'un signal suffisamment solide apparaît ?
 - **Contradiction et pluralité** : faut-il demander systématiquement une seconde analyse indépendante pour certains sujets, organiser une confrontation entre avis divergents, ou réserver cette dépense aux décisions à risque ?
 - **Répartition des rôles** : faut-il des spécialistes persistants, des agents temporaires construits selon le problème, ou un mélange des deux ?
 - **Mémoire et contexte** : quelles informations partager entre agents, lesquelles conserver dans le registre, et comment éviter qu'une ancienne hypothèse soit reprise comme un fait établi ?
+- **Passage de relais** : comment présenter à l'agent principal, après plusieurs heures ou jours, une synthèse compacte des évolutions, constats nouveaux, éléments résolus et points nécessitant son arbitrage ?
 - **Arbitrage et autonomie** : quelles actions l'agent principal peut-il entreprendre seul, lesquelles nécessitent une validation humaine, et à quel moment une proposition peut-elle devenir un travail d'implémentation ?
 - **Évaluation** : comment mesurer la valeur réelle d'une délégation — pertinence, détection de défauts, qualité des preuves, temps économisé, coût et taux de faux positifs ?
 
-Ces questions ne constituent pas des décisions d'architecture. La prochaine étape devra comparer plusieurs scénarios d'interaction, leurs avantages, leurs risques et leurs coûts, puis proposer un modèle évolutif sans présumer du nombre d'agents, de leur hiérarchie ni du fournisseur utilisé.
-
+Ces questions ne constituent pas des décisions d'architecture. La prochaine étape devra comparer plusieurs scénarios d'interaction, leurs avantages, leurs risques et leurs coûts, en tenant explicitement compte du fait que le processus GitHub Action tourne beaucoup plus souvent que l'agent principal. Le modèle retenu devra permettre à l'agent principal de tirer parti de ce travail accumulé sans présumer du nombre d'agents, de leur hiérarchie ni du fournisseur utilisé.
 ## Licence
 
 [Apache-2.0](LICENSE).
