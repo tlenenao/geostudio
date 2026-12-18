@@ -26,11 +26,14 @@ OPENAI_COMPATIBLE = {
 
 def main() -> int:
     results = []
+    configured_count = 0
+    failed_count = 0
     cache = CatalogCache(Path(os.getenv('GEOSTUDIO_CATALOG_CACHE', '.git/geostudio-reviewer/catalog.sqlite3')))
     for provider, (base_url, secret_name) in OPENAI_COMPATIBLE.items():
         if not os.getenv(secret_name):
             results.append({"provider": provider, "status": "not_configured"})
             continue
+        configured_count += 1
         try:
             models = discover_openai_compatible(provider, base_url, secret_name)
             cache.put(provider, models)
@@ -41,6 +44,7 @@ def main() -> int:
                 "note": "Authenticated catalog access only; free-tier inference eligibility is not inferred.",
             })
         except Exception as error:
+            failed_count += 1
             stale = cache.get(provider, ttl_seconds=21600, allow_stale=True)
             results.append({"provider": provider, "status": "discovery_failed",
                             "cached_models": len(stale[0]) if stale else 0,
@@ -48,6 +52,7 @@ def main() -> int:
                             "cached_catalog_routable": False,
                             "error_type": type(error).__name__, "detail": str(error)[:160]})
     if os.getenv("GEMINI_API_KEY"):
+        configured_count += 1
         try:
             models = discover_gemini()
             cache.put('gemini', models)
@@ -55,6 +60,7 @@ def main() -> int:
                             "discovered_models": len(models), "free_tier_eligible": 0,
                             "note": "ListModels does not establish free-tier eligibility or account quota."})
         except Exception as error:
+            failed_count += 1
             stale = cache.get("gemini", ttl_seconds=21600, allow_stale=True)
             results.append({"provider": "gemini", "status": "discovery_failed",
                             "cached_models": len(stale[0]) if stale else 0,
@@ -66,8 +72,11 @@ def main() -> int:
     results.append({"provider": "cloudflare", "status": "not_probed",
                     "note": "Account-specific model discovery/auth contract not yet verified; no inference attempted."})
     print(json.dumps({"mode": "catalog_discovery_only", "inference_calls": 0,
+                      "configured_providers": configured_count,
+                      "failed_providers": failed_count,
                       "results": results}, indent=2))
-    return 0 if any(x["status"] == "catalog_ok" for x in results) else 1
+    # A green check must mean every configured provider authenticated successfully.
+    return 0 if configured_count > 0 and failed_count == 0 else 1
 
 
 if __name__ == "__main__":
