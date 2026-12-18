@@ -84,8 +84,19 @@ def estimate_tokens(value: str) -> int:
 
 def load_config(path: Path = CONFIG_PATH) -> dict[str, Any]:
     config = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(config, dict) or config.get("schema_version") != 1 or not isinstance(config.get("providers"), dict) or not isinstance(config.get("roles"), dict):
-        raise ValueError("reviewer config must use schema_version 1 and define providers and roles objects")
+    if not isinstance(config, dict) or config.get("schema_version") != 1 or not isinstance(config.get("providers"), dict) or not isinstance(config.get("roles"), dict) or not isinstance(config.get("missions"), dict):
+        raise ValueError("reviewer config must use schema_version 1 and define missions, providers and roles objects")
+    for mission in ("audit", "deep", "engineering"):
+        settings = config["missions"].get(mission)
+        if not isinstance(settings, dict):
+            raise ValueError(f"missing mission budget: {mission}")
+        for field in ("max_calls", "max_prompt_tokens", "max_completion_tokens", "max_total_tokens", "timeout_seconds", "max_specialists"):
+            value = settings.get(field)
+            if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+                raise ValueError(f"mission {mission} requires positive integer {field}")
+        cost = settings.get("max_cost_usd")
+        if isinstance(cost, bool) or not isinstance(cost, (int, float)) or cost < 0:
+            raise ValueError(f"mission {mission} requires non-negative max_cost_usd")
     for provider_name, provider in config["providers"].items():
         if not isinstance(provider, dict) or not isinstance(provider.get("api_key_env"), str):
             raise ValueError(f"invalid provider definition: {provider_name}")
@@ -279,7 +290,8 @@ MISSION_BUDGETS = {
 MISSION_SPECIALIST_LIMITS = {"audit": 4, "deep": 6, "engineering": 8}
 
 
-def choose_roles(mission: str, files: list[str], ledger: dict[str, Any]) -> list[str]:
+def choose_roles(mission: str, files: list[str], ledger: dict[str, Any],
+                 max_specialists: int | None = None) -> list[str]:
     """Deterministic, bounded primary planning; never launches every specialist."""
     roles = ["repository_mapper"]
     code = [p for p in files if Path(p).suffix.lower() in {".py", ".ts", ".tsx", ".js", ".go", ".rs", ".java", ".sql"}]
@@ -307,7 +319,7 @@ def choose_roles(mission: str, files: list[str], ledger: dict[str, Any]) -> list
     if "implementation_proposer" in specialists:
         specialists.remove("implementation_proposer")
         specialists.insert(min(5, len(specialists)), "implementation_proposer")
-    specialists = specialists[:MISSION_SPECIALIST_LIMITS[mission]]
+    specialists = specialists[:(max_specialists or MISSION_SPECIALIST_LIMITS[mission])]
     if code and critic_selected:
         specialists.append("independent_critic")
     return specialists
@@ -454,13 +466,25 @@ class Orchestrator:
         files = tracked_files(self.root)
         ledger_path = self.root / ".github/intelligence-ledger.json"
         ledger = engineering_intelligence.load_ledger(ledger_path)
-        selected = choose_roles(mission, files, ledger)
+        mission_config = self.config["missions"][mission]
+        configured_budget = Budget(
+            max_calls=mission_config["max_calls"],
+            max_prompt_tokens=mission_config["max_prompt_tokens"],
+            max_completion_tokens=mission_config["max_completion_tokens"],
+            max_total_tokens=mission_config["max_total_tokens"],
+            max_cost_usd=float(mission_config["max_cost_usd"]),
+            timeout_seconds=mission_config["timeout_seconds"],
+        )
+        budget = self.budget or configured_budget
+        selected = choose_roles(mission, files, ledger, mission_config["max_specialists"])
         context = build_context(self.root, files, role="repository_mapper")
         plan = {"mission": mission, "selected_roles": selected, "context_files": [x["path"] for x in context],
+                "budget": {"max_calls": budget.max_calls, "max_prompt_tokens": budget.max_prompt_tokens,
+                           "max_completion_tokens": budget.max_completion_tokens, "max_total_tokens": budget.max_total_tokens,
+                           "max_cost_usd": budget.max_cost_usd, "timeout_seconds": budget.timeout_seconds},
                 "read_only": True, "implementation_enabled": False}
         if dry_run:
             return {"status": "planned", "plan": plan, "usage": {"calls": 0, "tokens": 0, "estimated_cost_usd": 0}}
-        budget = self.budget or MISSION_BUDGETS[mission]
         usage = Usage()
         results: list[dict[str, Any]] = []
         findings: list[dict[str, Any]] = []
