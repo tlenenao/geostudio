@@ -4,7 +4,7 @@ from scripts.quota_scheduler import QuotaStore
 from pathlib import Path
 
 from scripts.provider_catalog import (
-    ModelRecord, VERIFIED_FREE, UNKNOWN, attach_eligibility, is_routable,
+    ModelRecord, VERIFIED_FREE, UNKNOWN, CONDITIONAL, NOT_FREE, attach_eligibility, is_routable,
     normalize_gemini_models, normalize_openai_models, select_candidate, CatalogCache, QuotaAwareRouter,
 )
 
@@ -18,6 +18,27 @@ class ProviderCatalogTests(unittest.TestCase):
         self.assertEqual(items[0].context_length, 8192)
         self.assertEqual(items[0].free_tier_eligibility, UNKNOWN)
         self.assertEqual(items[0].capabilities, {})
+
+
+    def test_openrouter_catalog_extracts_capabilities_but_does_not_assume_free(self):
+        items = normalize_openai_models("openrouter", {"data": [
+            {"id": "dynamic-free", "context_length": 65536,
+             "top_provider": {"max_completion_tokens": 4096},
+             "supported_parameters": ["tools", "response_format", "reasoning"],
+             "architecture": {"input_modalities": ["text", "image"],
+                              "output_modalities": ["text"], "modality": "text+image->text"},
+             "pricing": {"prompt": "0", "completion": "0"}},
+            {"id": "dynamic-paid", "pricing": {"prompt": "0.1", "completion": "0.2"}}
+        ]}, now=100)
+        free_like, paid = items
+        self.assertEqual(free_like.max_output_tokens, 4096)
+        self.assertTrue(free_like.capabilities["tools"])
+        self.assertTrue(free_like.capabilities["json_schema"])
+        self.assertTrue(free_like.capabilities["reasoning"])
+        self.assertTrue(free_like.capabilities["vision"])
+        self.assertEqual(free_like.free_tier_eligibility, CONDITIONAL)
+        self.assertEqual(paid.free_tier_eligibility, NOT_FREE)
+        self.assertIsNone(free_like.capabilities.get("chat"))
 
     def test_gemini_catalog_methods_do_not_prove_free_tier(self):
         items = normalize_gemini_models({"models": [{
