@@ -186,7 +186,7 @@ def main():
         accepted.append(candidate)
         if len(accepted)>=MAX_FINDINGS: break
     state["modules"][module["path"]]={"sha":module["sha"],"analyzed_at":now.isoformat(),"theme":theme[0]}
-    state["runs"]=(state.get("runs",[])+[{"at":now.isoformat(),"theme":theme[0],"module":module["path"],"findings":len(accepted)}])[-100:]
+    state["runs"]=(state.get("runs",[])+[{"at":now.isoformat(),"theme":theme[0],"module":module["path"],"findings":len(accepted),"providers":router.logs}])[-100:]
     out={"theme":theme[0],"theme_label":theme[1],"module":module["path"],"commit":commit,
          "findings":accepted,"provider_log":router.logs}
     Path(args.output).write_text(json.dumps(out,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
