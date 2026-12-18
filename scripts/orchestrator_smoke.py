@@ -88,10 +88,22 @@ def main() -> int:
         "errors": result.get("errors", []),
         "selected_roles": result["plan"]["selected_roles"],
         "provider_events": result["usage"]["provider_events"],
+        "successful_providers": sorted({
+            event.get("provider") for event in result["usage"]["provider_events"]
+            if event.get("status") == "success" and event.get("provider")
+        }),
+        "successful_roles": sorted({
+            event.get("role") for event in result["usage"]["provider_events"]
+            if event.get("status") == "success" and event.get("role")
+        }),
     }
     print(json.dumps(summary, indent=2))
-    if summary["calls"] < 2:
-        raise RuntimeError("orchestration smoke did not execute at least two LLM calls")
+    if summary["calls"] < 3:
+        raise RuntimeError("orchestration smoke did not execute mapper, specialist and critic calls")
+    if "independent_critic" not in summary["successful_roles"]:
+        raise RuntimeError("independent critic did not complete successfully")
+    if len(summary["successful_providers"]) < 2:
+        raise RuntimeError("independent critic did not use a second provider")
     if summary["status"] not in {"completed", "partial"}:
         raise RuntimeError("orchestration smoke did not complete a usable mission")
     return 0
