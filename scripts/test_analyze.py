@@ -24,7 +24,7 @@ class AnalyzerTests(unittest.TestCase):
 
     def test_changed_module_has_priority(self):
         state={"modules":{"a.py":{"sha":"old","analyzed_at":"2026-01-01"},"b.py":{"sha":"same","analyzed_at":"2026-01-01"}}}
-        with patch.object(analyze,"git",side_effect=lambda *x: {"rev-parse HEAD:a.py":"new","rev-parse HEAD:b.py":"same"}[x[1]]):
+        with patch.object(analyze,"git",side_effect=lambda *x: {"HEAD:a.py":"new","HEAD:b.py":"same"}[x[1]]):
             picked=analyze.choose_module(["b.py","a.py"],state)
         self.assertEqual(picked["path"],"a.py")
         self.assertEqual(picked["reason"],"changed")
