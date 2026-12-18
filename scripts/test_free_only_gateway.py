@@ -157,6 +157,30 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         self.assertEqual(self.gateway.quotas.limits("gemini:account")["rpm"]["confidence"],
                          "local_guardrail")
 
+    def test_cloudflare_requires_free_plan_and_reserves_documented_neurons(self):
+        with patch.dict(os.environ, {
+            "CLOUDFLARE_API_KEY": "test-key",
+            "CLOUDFLARE_ACCOUNT_ID": "account-test",
+        }, clear=True):
+            with patch("scripts.free_only_gateway._get_json") as get_json:
+                self.assertEqual(self.gateway._discover(force=True), [])
+                get_json.assert_not_called()
+        payload = {"success": True, "result": [{"id": "@cf/zai-org/glm-4.7-flash"}]}
+        with patch.dict(os.environ, {
+            "CLOUDFLARE_API_KEY": "test-key",
+            "CLOUDFLARE_ACCOUNT_ID": "account-test",
+            "CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED": "true",
+        }, clear=True):
+            with patch("scripts.free_only_gateway._get_json", return_value=payload) as get_json:
+                candidates = self.gateway._discover(force=True)
+        self.assertEqual([(x.provider_id, x.model_id) for x in candidates],
+                         [("cloudflare", "@cf/zai-org/glm-4.7-flash")])
+        self.assertEqual(get_json.call_args.args[0],
+            "https://api.cloudflare.com/client/v4/accounts/account-test/ai/models/search?task=Text%20Generation&search=glm-4.7-flash")
+        self.assertEqual(self.gateway.quotas.limits("cloudflare:account")["neurons"]["limit"], 10000)
+        self.assertEqual(self.gateway.quotas.limits("cloudflare:account")["neurons"]["confidence"], "documented")
+        self.assertEqual(self.gateway.quotas.limits("cloudflare:account")["tpm"]["confidence"], "local_guardrail")
+
     def test_nvidia_routes_only_currently_listed_free_endpoint_allowlist(self):
         record = ModelRecord(
             provider_id="nvidia", model_id="nvidia/nemotron-3-ultra-550b-a55b",
