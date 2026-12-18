@@ -170,7 +170,7 @@
       "routes": [
         {
           "provider": "nvidia",
-          "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+          "model": "nvidia/nemotron-3.5-bolt-e4b",
           "input_usd_per_million": null,
           "output_usd_per_million": null
         },
@@ -206,7 +206,7 @@
       "routes": [
         {
           "provider": "nvidia",
-          "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+          "model": "nvidia/nemotron-3.5-bolt-e4b",
           "input_usd_per_million": null,
           "output_usd_per_million": null
         },
@@ -242,7 +242,7 @@
         },
         {
           "provider": "nvidia",
-          "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+          "model": "nvidia/nemotron-3.5-bolt-e4b",
           "input_usd_per_million": null,
           "output_usd_per_million": null
         },
@@ -272,7 +272,7 @@
       "routes": [
         {
           "provider": "nvidia",
-          "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+          "model": "nvidia/nemotron-3.5-bolt-e4b",
           "input_usd_per_million": null,
           "output_usd_per_million": null
         },
@@ -308,7 +308,7 @@
       "routes": [
         {
           "provider": "nvidia",
-          "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+          "model": "nvidia/nemotron-3.5-bolt-e4b",
           "input_usd_per_million": null,
           "output_usd_per_million": null
         },
@@ -367,7 +367,7 @@
       "routes": [
         {
           "provider": "nvidia",
-          "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+          "model": "nvidia/nemotron-3.5-bolt-e4b",
           "input_usd_per_million": null,
           "output_usd_per_million": null
         },
