@@ -216,10 +216,6 @@ class FreeOnlyGateway:
             api_key = os.getenv(key_env, "")
             if not api_key:
                 continue
-            if policy.get("requires_free_tier_confirmation") and os.getenv("GEMINI_FREE_TIER_CONFIRMED", "").lower() != "true":
-                continue
-            if policy.get("requires_data_use_consent") and os.getenv(f"{provider_id.upper()}_FREE_DATA_USE_ACCEPTED", "").lower() != "true":
-                continue
             provider_cfg = self.config.get("providers", {}).get(provider_id, {})
             base_url = provider_cfg.get("base_url", policy["base_url"])
             if provider_id == "cloudflare":
@@ -292,7 +288,12 @@ class FreeOnlyGateway:
                     limits = dict(model_policy["limits"])
                     windows = dict(policy["window_seconds"])
                 elif policy["mode"] == "gemini_free_tier":
-                    eligible = model_policy is not None and record.capabilities.get("chat") is True
+                    eligible = (
+                        model_policy is not None
+                        and record.capabilities.get("chat") is True
+                        and os.getenv("GEMINI_FREE_TIER_CONFIRMED", "").lower() == "true"
+                        and os.getenv("GEMINI_FREE_DATA_USE_ACCEPTED", "").lower() == "true"
+                    )
                     if not eligible:
                         continue
                     # Google publishes $0 pricing for these Free-tier models. Exact
@@ -326,11 +327,17 @@ class FreeOnlyGateway:
                     if not eligible:
                         continue
                 elif policy["mode"] == "nvidia_free_endpoint_allowlist":
-                    eligible = model_policy is not None
+                    eligible = (
+                        model_policy is not None
+                        and os.getenv("NVIDIA_FREE_DATA_USE_ACCEPTED", "").lower() == "true"
+                    )
                     if not eligible:
                         continue
                 elif policy["mode"] == "cloudflare_neuron_budget":
-                    eligible = model_policy is not None
+                    eligible = (
+                        model_policy is not None
+                        and os.getenv("CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED", "").lower() == "true"
+                    )
                     if not eligible:
                         continue
                     remaining = os.getenv("CLOUDFLARE_FREE_NEURONS_REMAINING", "")
