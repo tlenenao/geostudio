@@ -530,6 +530,29 @@ class Orchestrator:
 
     def run(self, *, mission: str = "audit", dry_run: bool = False, mission_id: str | None = None,
             checkpoint_store: Any | None = None, resume: bool = False) -> dict[str, Any]:
+        """Run under an exclusive lease so two workers cannot spend on one mission."""
+        if dry_run:
+            return self._run_unlocked(mission=mission, dry_run=True, mission_id=mission_id,
+                                      checkpoint_store=checkpoint_store, resume=resume)
+        try:
+            from .mission_state import MissionStore
+        except ImportError:
+            from mission_state import MissionStore
+        mission_id = mission_id or str(uuid.uuid4())
+        store = checkpoint_store or MissionStore(
+            self.root / ".git" / "geostudio-reviewer" / "missions.sqlite3"
+        )
+        owner = f"{os.getpid()}:{uuid.uuid4()}"
+        store.acquire_lease(mission_id, owner, ttl_seconds=3600)
+        try:
+            return self._run_unlocked(mission=mission, dry_run=False, mission_id=mission_id,
+                                      checkpoint_store=store, resume=resume)
+        finally:
+            store.release_lease(mission_id, owner)
+
+    def _run_unlocked(self, *, mission: str = "audit", dry_run: bool = False,
+                      mission_id: str | None = None, checkpoint_store: Any | None = None,
+                      resume: bool = False) -> dict[str, Any]:
         if mission not in {"audit", "deep", "engineering"}:
             raise ValueError("unsupported mission type")
         start_snapshot = repository_snapshot(self.root) if not dry_run and self.root.resolve() == ROOT.resolve() else None
@@ -762,6 +785,12 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=Path("multi-agent-report.json"))
     parser.add_argument("--mission-id", default=None, help="stable mission identifier for checkpoint/resume")
     parser.add_argument("--resume", action="store_true", help="resume a previously checkpointed mission")
+    parser.add_argument("--checkpoint-db", type=Path, default=None,
+                        help="checkpoint database path (useful for persistent CI artifacts)")
+    parser.add_argument("--import-checkpoint", type=Path, default=None,
+                        help="validated SQLite checkpoint database to restore before running")
+    parser.add_argument("--export-checkpoint", type=Path, default=None,
+                        help="export a consistent SQLite checkpoint after the run")
     args = parser.parse_args()
     if args.resume and not args.mission_id:
         parser.error('--resume requires --mission-id')
@@ -769,8 +798,22 @@ def main() -> int:
     gateway = OpenAICompatibleGateway(config)
     if not args.dry_run:
         repository_snapshot(ROOT)
+    checkpoint_store = None
+    if not args.dry_run:
+        try:
+            from .mission_state import MissionStore
+        except ImportError:
+            from mission_state import MissionStore
+        db_path = args.checkpoint_db or (ROOT / ".git" / "geostudio-reviewer" / "missions.sqlite3")
+        if args.import_checkpoint:
+            checkpoint_store = MissionStore.import_from(args.import_checkpoint, db_path)
+        else:
+            checkpoint_store = MissionStore(db_path)
     result = Orchestrator(gateway, config=config).run(mission=args.mission, dry_run=args.dry_run,
-                                                       mission_id=args.mission_id, resume=args.resume)
+                                                       mission_id=args.mission_id, resume=args.resume,
+                                                       checkpoint_store=checkpoint_store)
+    if checkpoint_store is not None and args.export_checkpoint:
+        checkpoint_store.export_to(args.export_checkpoint)
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Multi-agent reviewer: {result['status']} (dry_run={args.dry_run})")
     return 0
