@@ -123,7 +123,7 @@ re-reading current source files.
 
 ## Safety boundary
 
-The current runtime is read-only:
+The current runtime is read-only with respect to source code and GitHub mutations; a live run may update the local intelligence ledger:
 
 - no source file writes or patches;
 - no test execution or static-analysis subprocess adapter;
