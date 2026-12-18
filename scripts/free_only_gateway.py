@@ -183,6 +183,7 @@ class FreeOnlyGateway:
                 "messages": messages,
                 "max_tokens": output_limit,
                 "temperature": 0.1,
+                "response_format": {"type": "json_object"},
                 "stream": False,
             }
             request = urllib.request.Request(
