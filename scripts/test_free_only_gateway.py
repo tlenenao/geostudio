@@ -147,7 +147,8 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                 self.assertEqual(self.gateway._discover(force=True), [])
                 discover.assert_not_called()
         with patch.dict(os.environ, {
-            "GEMINI_API_KEY": "test-key", "GEMINI_FREE_TIER_CONFIRMED": "true"
+            "GEMINI_API_KEY": "test-key", "GEMINI_FREE_TIER_CONFIRMED": "true",
+            "GEMINI_FREE_DATA_USE_ACCEPTED": "true"
         }, clear=True):
             with patch("scripts.free_only_gateway.discover_gemini", return_value=[record]):
                 candidates = self.gateway._discover(force=True)
@@ -161,7 +162,9 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             provider_id="nvidia", model_id="nvidia/nemotron-3-ultra-550b-a55b",
             context_length=1000000, max_output_tokens=16384, capabilities={"chat": True},
         )
-        with patch.dict(os.environ, {"NVIDIA_API_KEY": "test-key"}, clear=True):
+        with patch.dict(os.environ, {
+            "NVIDIA_API_KEY": "test-key", "NVIDIA_FREE_DATA_USE_ACCEPTED": "true"
+        }, clear=True):
             with patch("scripts.free_only_gateway.discover_openai_compatible", return_value=[record]):
                 candidates = self.gateway._discover(force=True)
         self.assertEqual([(x.provider_id, x.model_id) for x in candidates],
