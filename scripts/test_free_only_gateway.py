@@ -113,12 +113,12 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                 with patch("scripts.free_only_gateway._get_json", return_value={"data": {}}):
                     self.assertEqual(self.gateway._discover(force=True), [])
 
-    def test_kilo_routes_only_explicit_free_zero_price_non_training_models(self):
+    def test_kilo_routes_free_zero_price_models_when_training_is_allowed(self):
         record = ModelRecord(
             provider_id="kilo", model_id="upstage/solar-mini-4-5-free",
             context_length=524288, max_output_tokens=8192, capabilities={"chat": True},
             modalities={"input": ["text"], "output": ["text"]},
-            provider_metadata={"is_free": True, "may_train_on_prompts": False,
+            provider_metadata={"is_free": True, "may_train_on_prompts": True,
                                "pricing_prompt": "0", "pricing_completion": "0"},
         )
         with patch.dict(os.environ, {"KILO_API_KEY": "test-key"}, clear=True):
@@ -128,16 +128,18 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                          [("kilo", record.model_id)])
         self.assertEqual(self.gateway.quotas.limits("kilo:account")["rph"]["limit"], 180)
 
-    def test_kilo_rejects_unknown_or_training_data_policy(self):
+    def test_kilo_does_not_require_a_training_policy_declaration(self):
         record = ModelRecord(
             provider_id="kilo", model_id="kilo-auto/free",
             context_length=256000, max_output_tokens=8192, capabilities={"chat": True},
-            provider_metadata={"is_free": True, "may_train_on_prompts": True,
+            provider_metadata={"is_free": True,
                                "pricing_prompt": "0", "pricing_completion": "0"},
         )
         with patch.dict(os.environ, {"KILO_API_KEY": "test-key"}, clear=True):
             with patch("scripts.free_only_gateway.discover_openai_compatible", return_value=[record]):
-                self.assertEqual(self.gateway._discover(force=True), [])
+                candidates = self.gateway._discover(force=True)
+        self.assertEqual([(x.provider_id, x.model_id) for x in candidates],
+                         [("kilo", record.model_id)])
 
     def test_gemini_requires_explicit_free_project_confirmation(self):
         record = ModelRecord(
