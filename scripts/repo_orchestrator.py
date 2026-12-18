@@ -568,6 +568,8 @@ class Orchestrator:
         initial = store.load(mission_id) if resume else None
         if initial and initial.get("mission") != mission:
             raise ValueError("checkpoint mission type does not match requested mission")
+        if initial and initial.get("status") == "completed":
+            raise ValueError("mission is already completed; start a new mission ID instead of replaying it")
         usage_data = (initial or {}).get("usage", {})
         usage = Usage(calls=usage_data.get("calls", 0), prompt_tokens=usage_data.get("prompt_tokens", 0),
                       completion_tokens=usage_data.get("completion_tokens", 0),
