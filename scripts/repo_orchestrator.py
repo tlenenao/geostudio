@@ -53,7 +53,6 @@ class Budget:
     max_prompt_tokens: int = 24000
     max_completion_tokens: int = 8000
     max_total_tokens: int = 30000
-    max_cost_usd: float = 0.25
     timeout_seconds: int = 45
 
 
@@ -62,7 +61,6 @@ class Usage:
     calls: int = 0
     prompt_tokens: int = 0
     completion_tokens: int = 0
-    estimated_cost_usd: float = 0.0
     events: list[dict[str, Any]] = field(default_factory=list)
 
 
@@ -73,7 +71,6 @@ class Completion:
     model: str
     prompt_tokens: int
     completion_tokens: int
-    cost_usd: float
 
 
 class Gateway(Protocol):
@@ -97,9 +94,6 @@ def load_config(path: Path = CONFIG_PATH) -> dict[str, Any]:
             value = settings.get(field)
             if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
                 raise ValueError(f"mission {mission} requires positive integer {field}")
-        cost = settings.get("max_cost_usd")
-        if isinstance(cost, bool) or not isinstance(cost, (int, float)) or cost < 0:
-            raise ValueError(f"mission {mission} requires non-negative max_cost_usd")
     for provider_name, provider in config["providers"].items():
         if not isinstance(provider, dict) or not isinstance(provider.get("api_key_env"), str):
             raise ValueError(f"invalid provider definition: {provider_name}")
@@ -108,134 +102,29 @@ def load_config(path: Path = CONFIG_PATH) -> dict[str, Any]:
     for role, profile in config["roles"].items():
         if role not in agent_registry.ROLES or not isinstance(profile, dict):
             raise ValueError(f"unknown or malformed role profile: {role}")
-        routes = profile.get("routes", [])
-        if not isinstance(routes, list) or any(not isinstance(x, dict) or x.get("provider") not in config["providers"] or not isinstance(x.get("model"), str) or not x["model"].strip() for x in routes):
-            raise ValueError(f"invalid model routes for {role}")
-        for route in routes:
-            for field in ("input_usd_per_million", "output_usd_per_million"):
-                price = route.get(field)
-                if price is not None and (isinstance(price, bool) or not isinstance(price, (int, float)) or price < 0):
-                    raise ValueError(f"{role} route {route['provider']}/{route['model']} has invalid {field}")
+        if "routes" in profile or "model" in profile:
+            raise ValueError(f"{role} must express requirements, not model routes")
+        requirements = profile.get("requirements")
+        if not isinstance(requirements, dict) or requirements.get("chat") is not True:
+            raise ValueError(f"{role} requires explicit chat capability")
+        for key in ("min_context_tokens", "min_output_tokens"):
+            value = requirements.get(key, 0)
+            if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+                raise ValueError(f"{role} has invalid {key}")
     return config
 
 
 class OpenAICompatibleGateway:
-    """Small standard-library OpenAI-compatible client with per-role routes."""
-
+    """Fail-closed until dynamic free-tier eligibility and quota checks are wired."""
     def __init__(self, config: dict[str, Any]):
         self.config = config
 
     def complete(self, role: str, messages: list[dict[str, str]], budget: Budget,
                  usage: Usage, exclude: set[tuple[str, str]] | None = None) -> Completion:
-        profile = self.config["roles"].get(role)
-        if profile is None:
-            raise ValueError(f"no execution profile for role: {role}")
-        prompt_estimate = sum(estimate_tokens(m["content"]) for m in messages)
-        errors: list[str] = []
-        for route in profile["routes"]:
-            provider_name, model = route["provider"], route["model"]
-            if any(provider_name == excluded_provider or model == excluded_model
-                   for excluded_provider, excluded_model in (exclude or set())):
-                continue
-            provider = self.config["providers"][provider_name]
-            key = os.getenv(provider["api_key_env"], "")
-            if not key and provider_name == "kilo" and os.getenv("ENABLE_KILO_FREE", "").lower() != "true":
-                errors.append("kilo: anonymous access requires ENABLE_KILO_FREE=true")
-                continue
-            if not key and not provider.get("allow_anonymous", False):
-                errors.append(f"{provider_name}: credential not configured")
-                continue
-            if route.get("input_usd_per_million") is None or route.get("output_usd_per_million") is None:
-                errors.append(f"{provider_name}/{model}: model pricing is not configured")
-                continue
-            price_in = float(route["input_usd_per_million"])
-            price_out = float(route["output_usd_per_million"])
-            base_url = os.getenv(provider.get("base_url_env", ""), "") or provider.get("base_url", "")
-            if not base_url:
-                errors.append(f"{provider_name}: base URL is not configured")
-                continue
-            if usage.calls >= budget.max_calls:
-                raise BudgetExceeded("maximum provider calls reached")
-            if usage.prompt_tokens + prompt_estimate > budget.max_prompt_tokens:
-                raise BudgetExceeded("prompt token budget exhausted")
-            if usage.prompt_tokens + usage.completion_tokens + prompt_estimate > budget.max_total_tokens:
-                raise BudgetExceeded("total token budget exhausted")
-            estimated_prompt_cost = prompt_estimate * price_in / 1_000_000
-            remaining_output = min(
-                int(profile.get("max_completion_tokens", 1200)),
-                budget.max_completion_tokens - usage.completion_tokens,
-                budget.max_total_tokens - usage.prompt_tokens - usage.completion_tokens - prompt_estimate,
-            )
-            if remaining_output <= 0:
-                raise BudgetExceeded("completion token budget exhausted")
-            reserved_cost = estimated_prompt_cost + remaining_output * price_out / 1_000_000
-            if usage.estimated_cost_usd + reserved_cost > budget.max_cost_usd:
-                raise BudgetExceeded("maximum request cost reservation exceeds mission budget")
-            body = json.dumps({
-                "model": model, "messages": messages, "temperature": 0.1,
-                "max_tokens": remaining_output, "response_format": {"type": "json_object"},
-            }).encode("utf-8")
-            request = urllib.request.Request(
-                base_url.rstrip("/") + "/chat/completions",
-                data=body, method="POST",
-                headers={"Content-Type": "application/json", "Accept": "application/json"},
-            )
-            if key:
-                request.add_header("Authorization", "Bearer " + key)
-            usage.calls += 1
-            usage.prompt_tokens += prompt_estimate
-            usage.estimated_cost_usd += estimated_prompt_cost
-            started = time.monotonic()
-            try:
-                with urllib.request.urlopen(request, timeout=budget.timeout_seconds) as response:
-                    payload = json.loads(response.read(4_000_000))
-                choice = payload.get("choices", [{}])[0]
-                message = choice.get("message") or {}
-                answer = message.get("content")
-                if isinstance(answer, list):
-                    answer = "\n".join(x.get("text", "") for x in answer if isinstance(x, dict))
-                if not isinstance(answer, str) or not answer.strip():
-                    raise ValueError("provider returned empty content")
-                reported = payload.get("usage") or {}
-                prompt_tokens = int(reported.get("prompt_tokens") or prompt_estimate)
-                completion_tokens = int(reported.get("completion_tokens") or estimate_tokens(answer))
-                if completion_tokens > remaining_output:
-                    raise BudgetExceeded("provider returned more completion tokens than the configured limit")
-                usage.prompt_tokens += prompt_tokens - prompt_estimate
-                usage.completion_tokens += completion_tokens
-                cost = (prompt_tokens * price_in + completion_tokens * price_out) / 1_000_000
-                usage.estimated_cost_usd += cost - estimated_prompt_cost
-                if usage.prompt_tokens > budget.max_prompt_tokens:
-                    raise BudgetExceeded("reported prompt usage exceeds mission budget")
-                if usage.prompt_tokens + usage.completion_tokens > budget.max_total_tokens:
-                    raise BudgetExceeded("reported total usage exceeds mission budget")
-                if usage.estimated_cost_usd > budget.max_cost_usd:
-                    raise BudgetExceeded("provider response exceeds estimated cost budget")
-                usage.events.append({
-                    "role": role, "provider": provider_name, "model": model, "status": "ok",
-                    "prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens,
-                    "estimated_cost_usd": round(cost, 8), "duration_seconds": round(time.monotonic() - started, 3),
-                })
-                return Completion(answer, provider_name, model, prompt_tokens, completion_tokens, cost)
-            except BudgetExceeded:
-                raise
-            except urllib.error.HTTPError as error:
-                retry_after = error.headers.get("Retry-After") if error.headers else None
-                usage.events.append({
-                    "role": role, "provider": provider_name, "model": model,
-                    "status": "provider_http_error", "http_status": error.code,
-                    "retry_after": retry_after,
-                })
-                errors.append(f"{provider_name}/{model}: HTTP {error.code}")
-            except (urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError, IndexError, json.JSONDecodeError) as error:
-                usage.events.append({
-                    "role": role, "provider": provider_name, "model": model,
-                    "status": "provider_error", "error_type": type(error).__name__,
-                    "message": str(error)[:300],
-                })
-                errors.append(f"{provider_name}/{model}: {type(error).__name__}")
-        raise ProviderError("no configured route succeeded: " + "; ".join(errors))
-
+        raise ProviderError(
+            "no live provider route is enabled: catalog discovery is not proof of "
+            "free-tier eligibility, account tier, model capability or quota"
+        )
 
 
 _SECRET_PATTERNS = [
@@ -335,9 +224,9 @@ def safe_evidence(root: Path, evidence: Any) -> bool:
 
 
 MISSION_BUDGETS = {
-    "audit": Budget(max_calls=6, max_prompt_tokens=16000, max_completion_tokens=5000, max_total_tokens=20000, max_cost_usd=0.15),
-    "deep": Budget(max_calls=10, max_prompt_tokens=32000, max_completion_tokens=9000, max_total_tokens=40000, max_cost_usd=0.50),
-    "engineering": Budget(max_calls=12, max_prompt_tokens=36000, max_completion_tokens=10000, max_total_tokens=46000, max_cost_usd=0.75),
+    "audit": Budget(max_calls=6, max_prompt_tokens=16000, max_completion_tokens=5000, max_total_tokens=20000),
+    "deep": Budget(max_calls=10, max_prompt_tokens=32000, max_completion_tokens=9000, max_total_tokens=40000),
+    "engineering": Budget(max_calls=12, max_prompt_tokens=36000, max_completion_tokens=10000, max_total_tokens=46000),
 }
 MISSION_SPECIALIST_LIMITS = {"audit": 4, "deep": 6, "engineering": 8}
 
@@ -565,7 +454,6 @@ class Orchestrator:
             max_prompt_tokens=mission_config["max_prompt_tokens"],
             max_completion_tokens=mission_config["max_completion_tokens"],
             max_total_tokens=mission_config["max_total_tokens"],
-            max_cost_usd=float(mission_config["max_cost_usd"]),
             timeout_seconds=mission_config["timeout_seconds"],
         )
         budget = self.budget or configured_budget
@@ -579,10 +467,10 @@ class Orchestrator:
                 "role_contexts": role_contexts, "inventory_count": len(files),
                 "budget": {"max_calls": budget.max_calls, "max_prompt_tokens": budget.max_prompt_tokens,
                            "max_completion_tokens": budget.max_completion_tokens, "max_total_tokens": budget.max_total_tokens,
-                           "max_cost_usd": budget.max_cost_usd, "timeout_seconds": budget.timeout_seconds},
+                           "timeout_seconds": budget.timeout_seconds},
                 "read_only": True, "implementation_enabled": False}
         if dry_run:
-            return {"status": "planned", "plan": plan, "usage": {"calls": 0, "tokens": 0, "estimated_cost_usd": 0}}
+            return {"status": "planned", "plan": plan, "usage": {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0}}
         try:
             from .mission_state import MissionStore
         except ImportError:
@@ -597,7 +485,6 @@ class Orchestrator:
         usage_data = (initial or {}).get("usage", {})
         usage = Usage(calls=usage_data.get("calls", 0), prompt_tokens=usage_data.get("prompt_tokens", 0),
                       completion_tokens=usage_data.get("completion_tokens", 0),
-                      estimated_cost_usd=usage_data.get("estimated_cost_usd", 0.0),
                       events=usage_data.get("events", []))
         results = list((initial or {}).get("agent_results", []))
         findings = list((initial or {}).get("raw_findings", (initial or {}).get("findings", [])))
@@ -771,7 +658,6 @@ class Orchestrator:
             "errors": errors, "observations_persisted": observations_persisted,
             "usage": {"calls": usage.calls, "prompt_tokens": usage.prompt_tokens,
                       "completion_tokens": usage.completion_tokens,
-                      "estimated_cost_usd": round(usage.estimated_cost_usd, 8),
                       "provider_events": usage.events},
             "decisions": "No LLM output is accepted or rejected automatically; persisted observations remain observed.",
         }
