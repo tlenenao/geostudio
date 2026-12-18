@@ -243,7 +243,7 @@ _SECRET_PATTERNS = [
     re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b"),
     re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b"),
-    re.compile(r"""(?i)(\b(?:api[_-]?key|access[_-]?token|client[_-]?secret|password|passwd|secret[_-]?key)\b\s*[:=]\s*)(["']?)([^\s,;"'}]{8,})"""),
+    re.compile(r"""(?i)(\b(?:api[_-]?key|access[_-]?token|token|client[_-]?secret|password|passwd|secret[_-]?key)\b\s*[:=]\s*)(["']?)([^\s,;"'}]{8,})"""),
     re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"),
 ]
 
