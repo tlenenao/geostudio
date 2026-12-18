@@ -33,7 +33,7 @@ class FakeGateway:
             assert exclude and all(provider != p and model != m for p, m in exclude)
         else:
             payload = {"findings": [], "map": {"modules": ["src"]}}
-            provider, model = "cerebras", "model-c"
+            provider, model = "groq", "model-c"
         return runtime.Completion(json.dumps(payload), provider, model, 100, 50)
 
 
