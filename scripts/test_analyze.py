@@ -87,7 +87,7 @@ class AnalyzerTests(unittest.TestCase):
             answer, provider, model=router.complete([{"role":"user","content":"test"}])
         self.assertEqual(json.loads(answer), {"findings":[]})
         self.assertEqual(captured["body"]["response_format"], {"type":"json_object"})
-        self.assertEqual(captured["body"]["reasoning"], {"effort":"minimal","summary":"concise"})
+        self.assertEqual(captured["body"]["reasoning"], {"effort":"minimal","max_tokens":500,"summary":"concise"})
         self.assertEqual(captured["body"]["max_tokens"], 3000)
         self.assertEqual(captured["accept"], "application/json")
 
