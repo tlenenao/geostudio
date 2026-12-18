@@ -50,7 +50,22 @@ class AnalyzerTests(unittest.TestCase):
         with patch.dict(analyze.os.environ, {"OPENROUTER_API_KEY": "test-key"}, clear=True):
             router=analyze.Router.from_env()
         self.assertEqual(router.providers[0].name, "openrouter")
-        self.assertEqual(router.providers[0].model, "google/gemma-4-31b-it:free")
+        self.assertEqual(router.providers[0].model, "openrouter/free")
+
+    def test_http_429_records_retry_after(self):
+        error=urllib.error.HTTPError(
+            "https://example.invalid/chat/completions",
+            429,
+            "Too Many Requests",
+            {"Retry-After": "30"},
+            None,
+        )
+        router=analyze.Router([analyze.Provider("openrouter","https://example.invalid","m","k")])
+        with patch.object(analyze.urllib.request, "urlopen", side_effect=error):
+            with self.assertRaises(RuntimeError):
+                router.complete([{"role":"user","content":"test"}])
+        self.assertIn("HTTP 429", router.logs[0]["error"])
+        self.assertIn("retry_after=30", router.logs[0]["error"])
 
     def test_request_uses_json_mode_and_bounded_output(self):
         class Response:
