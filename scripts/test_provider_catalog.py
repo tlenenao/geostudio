@@ -44,6 +44,16 @@ class ProviderCatalogTests(unittest.TestCase):
         self.assertEqual(downgraded.free_tier_eligibility, UNKNOWN)
         self.assertFalse(is_routable(downgraded, now=10))
 
+
+    def test_expired_free_tier_evidence_is_not_routable(self):
+        record = ModelRecord("p", "m", capabilities={"chat": True},
+            free_tier_eligibility=VERIFIED_FREE,
+            eligibility_evidence={"source": "https://provider.example/free",
+                                  "checked_at": 100, "scope": "account"},
+            availability="available", last_successful_health_check=999,
+            account_access="verified")
+        self.assertFalse(is_routable(record, now=100 + 31 * 86400))
+
     def test_only_verified_free_accessible_healthy_capable_models_route(self):
         base = ModelRecord("p", "m", context_length=65536,
             capabilities={"chat": True, "tools": True},
