@@ -146,6 +146,44 @@ def lines_excerpt(source,start,end):
     if start<1 or end<start or end>len(lines) or end-start>80: return ""
     return "\n".join(f"{i}: {lines[i-1]}" for i in range(start,end+1))
 
+def record_observations(state,findings,now):
+    observations=state.setdefault("observations",[])
+    by_fingerprint={x.get("fingerprint"):x for x in observations if isinstance(x,dict) and x.get("fingerprint")}
+    stamp=now.isoformat()
+    for finding in findings:
+        fp=finding.get("fingerprint")
+        if not fp: continue
+        exploration=finding.get("exploration") or {}
+        verification=finding.get("verification") or {}
+        mode=verification.get("mode","same-provider")
+        status="verified" if mode=="independent" else "needs-independent-review"
+        observation={
+          "fingerprint":fp,"title":finding.get("title",""),"path":finding.get("path",""),
+          "line_start":finding.get("line_start"),"line_end":finding.get("line_end"),
+          "theme":finding.get("theme",""),"commit":finding.get("commit",""),
+          "problem":finding.get("problem",""),"fix":finding.get("fix",""),
+          "severity":finding.get("severity","medium"),"confidence":finding.get("confidence","low"),
+          "effort":finding.get("effort","medium"),"status":status,"verification_mode":mode,
+          "exploration_provider":exploration.get("provider",""),
+          "verification_provider":verification.get("provider",""),
+          "first_seen":stamp,"last_seen":stamp,"seen_count":1
+        }
+        existing=by_fingerprint.get(fp)
+        if existing is None:
+            observations.append(observation)
+            by_fingerprint[fp]=observation
+        else:
+            first_seen=existing.get("first_seen",stamp)
+            seen_count=int(existing.get("seen_count",1))+1
+            was_verified=existing.get("status")=="verified"
+            existing.update(observation)
+            existing["first_seen"]=first_seen
+            existing["seen_count"]=seen_count
+            if was_verified:
+                existing["status"]="verified"
+    state["observations"]=observations[-500:]
+
+
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--state",default=".github/analysis-state.json")
@@ -155,6 +193,7 @@ def main():
     state_path=ROOT/args.state
     state=json.loads(state_path.read_text()) if state_path.exists() else {"schema_version":1,"modules":{},"runs":[]}
     if state.get("schema_version")!=1: raise RuntimeError("unsupported state schema")
+    state.setdefault("observations",[])
     router=Router.from_env()
     if not router.providers: raise RuntimeError("No provider configured; add at least one API key")
     theme=theme_for(now)
@@ -193,9 +232,10 @@ def main():
         if not evidence or not title or len(title)>120: continue
         candidate={**item,"path":module["path"],"line_start":start,"line_end":end,"evidence":evidence,
           "fingerprint":fingerprint(module["path"],theme[0],title),"theme":theme[0],"commit":commit}
-        verify=("Tu es contre-expert indépendant. Le candidat est une hypothèse à réfuter. "
+        verify=("Tu es contre-expert critique. Le candidat est une hypothèse à réfuter. "
           "Confirme seulement si les lignes citées prouvent le problème, sans supposition. "
-          "Retourne uniquement un objet JSON valide: {\"verdict\":\"confirm|reject\",\"reason\":\"...\",\"confidence\":\"high|medium|low\"}.")
+          "Retourne uniquement un objet JSON valide: {\"verdict\":\"confirm|reject\",\"reason\":\"...\",\"confidence\":\"high|medium|low\"}. "
+          + ("Tu es un second fournisseur indépendant." if exclude is not None else "Tu effectues une auto-contre-expertise avec le même fournisseur; ne prétends pas à une indépendance de modèle."))
         exclude={explorer} if any(p.name!=explorer and p.name not in router.exhausted for p in router.providers) else None
         try:
             verdict,verifier,verifier_model=router.complete([{"role":"system","content":verify},{"role":"user","content":json.dumps(candidate,ensure_ascii=False)}],"reason",exclude=exclude)
@@ -204,7 +244,9 @@ def main():
             verdict,verifier,verifier_model=router.complete([{"role":"system","content":verify},{"role":"user","content":json.dumps(candidate,ensure_ascii=False)}],"reason")
         v=json_object(verdict)
         if v.get("verdict")!="confirm" or v.get("confidence") not in {"high","medium"}: continue
-        candidate["verification"]={"reason":str(v.get("reason",""))[:1500],"provider":verifier,"model":verifier_model}
+        verification_mode="independent" if verifier!=explorer else "same-provider"
+        candidate["exploration"]={"provider":explorer,"model":explorer_model}
+        candidate["verification"]={"mode":verification_mode,"reason":str(v.get("reason",""))[:1500],"provider":verifier,"model":verifier_model}
         write_prompt=("Rédige une issue précise pour un agent Claude Code. Ne modifie pas les faits. "
           "Retourne uniquement un objet JSON valide: {\"body\":\"Markdown de l’issue\"}. "
           "Inclure problème, preuve, correction concrète et critères d’acceptation.")
@@ -212,7 +254,7 @@ def main():
           {"role":"user","content":json.dumps(candidate,ensure_ascii=False)+"\nPermalien: "+permalink+f"#L{start}-L{end}"}],"quick")
         body=json_object(written).get("body","")
         if not isinstance(body,str) or len(body)<100: continue
-        body += "\n\n**Source:** " + permalink + "#L" + str(start) + "-L" + str(end) + " (commit " + commit + ")\n\n**Extrait vérifié:**\n" + chr(96)*3 + "\n" + candidate["evidence"] + "\n" + chr(96)*3 + "\n\n---\n**Fingerprint:** " + candidate["fingerprint"] + "  \n**Provider/modèle:** exploration " + explorer + "/" + explorer_model + " · vérification " + verifier + "/" + verifier_model + " · rédaction " + writer + "/" + writer_model
+        body += "\n\n**Source:** " + permalink + "#L" + str(start) + "-L" + str(end) + " (commit " + commit + ")\n\n**Extrait vérifié:**\n" + chr(96)*3 + "\n" + candidate["evidence"] + "\n" + chr(96)*3 + "\n\n---\n**Fingerprint:** " + candidate["fingerprint"] + "  \n**Provider/modèle:** exploration " + explorer + "/" + explorer_model + " · vérification " + verifier + "/" + verifier_model + " · mode de vérification " + verification_mode + " · rédaction " + writer + "/" + writer_model
         sev=item.get("severity","medium") if item.get("severity") in {"critical","high","medium","low"} else "medium"
         conf=v.get("confidence","medium") if v.get("confidence") in {"high","medium"} else "medium"
         effort=item.get("effort","medium") if item.get("effort") in {"small","medium","large"} else "medium"
@@ -220,6 +262,7 @@ def main():
           "labels":["auto-analysis","sev:"+sev,"conf:"+conf,"theme:"+theme[0]],"effort":effort})
         accepted.append(candidate)
         if len(accepted)>=MAX_FINDINGS: break
+    record_observations(state,accepted,now)
     state["modules"][module["path"]]={"sha":module["sha"],"analyzed_at":now.isoformat(),"theme":theme[0]}
     state["runs"]=(state.get("runs",[])+[{"at":now.isoformat(),"theme":theme[0],"module":module["path"],"findings":len(accepted),"providers":router.logs}])[-100:]
     out={"theme":theme[0],"theme_label":theme[1],"module":module["path"],"commit":commit,
