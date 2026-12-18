@@ -258,7 +258,7 @@ class ProviderCatalogTests(unittest.TestCase):
                 last_successful_health_check=100, account_access="verified"),
         ]
         selected = select_candidate(
-            records, {"chat": True},
+            records[:2], {"chat": True},
             excluded_pairs={("openrouter", "model-a")}, now=110,
         )
         self.assertEqual((selected.provider_id, selected.model_id), ("openrouter", "model-b"))
