@@ -71,10 +71,12 @@ Unknown dimensions fail closed. Each configured limit records its source and
 confidence (documented, response header or observed).
 
 The store supports atomic reservation, settlement, release, expiry and
-remaining-capacity inspection. Quota state must be stored in a durable shared
-database/artifact before using ephemeral CI runners for live missions. The
-scheduler is currently a tested foundation and is not yet wired into live
-provider dispatch.
+remaining-capacity inspection. `QuotaAwareRouter` combines verified model
+eligibility with request/token capacity and reserves all known account/model
+scopes transactionally. It also excludes both the originating provider and
+model for an independent critic. This selector is tested but is not yet wired
+into live provider dispatch. Quota state must be stored in a durable shared
+database/artifact before using ephemeral CI runners for live missions.
 
 ## Mission state and leases
 
@@ -92,7 +94,8 @@ dispatch can remain ambiguous without provider-supported idempotency.
 ## Secrets and workflows
 
 Required GitHub Actions secret names are exact:
-- `GROQ_API_KEY`, not a display label with spaces;
+- `GROQ_API_KEY` (the latest provider-check run reported Groq as
+  `not_configured`; verify this exact repository secret is available to the workflow),
 - `CLOUDFLARE_API_KEY` and `CLOUDFLARE_ACCOUNT_ID`;
 - the other provider variables listed above.
 
