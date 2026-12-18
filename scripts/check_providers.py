@@ -28,10 +28,15 @@ def main() -> int:
     results = []
     configured_count = 0
     failed_count = 0
+    required = {item.strip().lower() for item in os.getenv("REQUIRED_PROVIDERS", "").split(",") if item.strip()}
     cache = CatalogCache(Path(os.getenv('GEOSTUDIO_CATALOG_CACHE', '.git/geostudio-reviewer/catalog.sqlite3')))
     for provider, (base_url, secret_name) in OPENAI_COMPATIBLE.items():
         if not os.getenv(secret_name):
-            results.append({"provider": provider, "status": "not_configured"})
+            missing_required = provider in required
+            failed_count += int(missing_required)
+            results.append({"provider": provider,
+                            "status": "missing_required_credential" if missing_required else "not_configured",
+                            "expected_secret": secret_name if missing_required else None})
             continue
         configured_count += 1
         try:
@@ -68,7 +73,11 @@ def main() -> int:
                             "cached_catalog_routable": False,
                             "error_type": type(error).__name__, "detail": str(error)[:160]})
     else:
-        results.append({"provider": "gemini", "status": "not_configured"})
+        missing_required = "gemini" in required
+        failed_count += int(missing_required)
+        results.append({"provider": "gemini",
+                        "status": "missing_required_credential" if missing_required else "not_configured",
+                        "expected_secret": "GEMINI_API_KEY" if missing_required else None})
     results.append({"provider": "cloudflare", "status": "not_probed",
                     "note": "Account-specific model discovery/auth contract not yet verified; no inference attempted."})
     print(json.dumps({"mode": "catalog_discovery_only", "inference_calls": 0,
