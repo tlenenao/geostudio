@@ -15,6 +15,11 @@
       "sha": "beaabc9379cd075af44a30a24cb934aedc1bf75d",
       "analyzed_at": "2026-12-18T14:05:39.478677+00:00",
       "theme": "dx-ci"
+    },
+    ".github/dependabot.yml": {
+      "sha": "68d64978dad76b3a27b9678156ccd70865d33f40",
+      "analyzed_at": "2026-12-18T14:16:14.218971+00:00",
+      "theme": "dx-ci"
     }
   },
   "runs": [
@@ -105,6 +110,38 @@
           "completion_tokens": 408
         }
       ]
+    },
+    {
+      "at": "2026-12-18T14:16:14.218971+00:00",
+      "theme": "dx-ci",
+      "module": ".github/dependabot.yml",
+      "findings": 1,
+      "providers": [
+        {
+          "provider": "openrouter",
+          "model": "openrouter/free",
+          "task": "reason",
+          "status": "ok",
+          "prompt_tokens": 1452,
+          "completion_tokens": 133
+        },
+        {
+          "provider": "openrouter",
+          "model": "openrouter/free",
+          "task": "reason",
+          "status": "ok",
+          "prompt_tokens": 375,
+          "completion_tokens": 49
+        },
+        {
+          "provider": "openrouter",
+          "model": "openrouter/free",
+          "task": "quick",
+          "status": "ok",
+          "prompt_tokens": 470,
+          "completion_tokens": 215
+        }
+      ]
     }
   ],
   "observations": [
@@ -127,6 +164,27 @@
       "verification_provider": "openrouter",
       "first_seen": "2026-12-18T14:05:39.478677+00:00",
       "last_seen": "2026-12-18T14:05:39.478677+00:00",
+      "seen_count": 1
+    },
+    {
+      "fingerprint": "1a6980335389475c30ce",
+      "title": "Invalid dependency-type for uv ecosystem",
+      "path": ".github/dependabot.yml",
+      "line_start": 7,
+      "line_end": 7,
+      "theme": "dx-ci",
+      "commit": "5e8b312c68131127e8acec804ba9090dc11d45d6",
+      "problem": "The `dependency-type` field is not supported for the 'uv' package ecosystem (GitHub docs restrict it to bundler, composer, mix, maven, npm, pip).",
+      "fix": "Remove the `dependency-type` field from uv configuration or replace uv with a supported ecosystem like pip.",
+      "severity": "high",
+      "confidence": "high",
+      "effort": "small",
+      "status": "needs-independent-review",
+      "verification_mode": "same-provider",
+      "exploration_provider": "openrouter",
+      "verification_provider": "openrouter",
+      "first_seen": "2026-12-18T14:16:14.218971+00:00",
+      "last_seen": "2026-12-18T14:16:14.218971+00:00",
       "seen_count": 1
     }
   ]
