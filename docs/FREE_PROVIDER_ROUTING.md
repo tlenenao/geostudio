@@ -37,12 +37,20 @@ GeoStudio; they must never be reported as a provider's actual quota. Unknown
 provider limits can still cause HTTP 429 responses, which are handled as
 provider failures and never trigger a paid route.
 
-## Deliberately not routed yet
+## Cloudflare Workers AI
 
-- Cloudflare Workers AI: the Free plan has 10,000 Neurons/day, but model-specific
-  neuron cost and account plan/usage must be retrieved before we can reserve
-  the correct amount. Models requiring Workers Paid or prepaid credits are
-  excluded. Discovery-only until neuron accounting is implemented.
+- The exact `@cf/zai-org/glm-4.7-flash` endpoint is admitted only after the
+  live account catalog returns it and repository variable
+  `CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED=true` is set.
+- The Free plan includes 10,000 Neurons/day. The gateway reserves neurons
+  before dispatch using the published model-specific input/output neuron rates
+  and settles against actual token usage. The 10,000-neuron daily limit resets
+  at 00:00 UTC.
+- Optional repository variable `CLOUDFLARE_FREE_NEURONS_REMAINING` can set a
+  lower starting allowance when other applications have already consumed part
+  of the day's allocation.
+- Models requiring Workers Paid or prepaid credits are excluded. The selected
+  GLM-4.7-Flash model page declares zero data retention.
 - Kilo Auto Free: dynamic routing may send prompts to providers that train on
   or log inputs; it is not admitted for repository source by default.
 - Any provider/model absent from the explicit rules above remains discovery-only.
