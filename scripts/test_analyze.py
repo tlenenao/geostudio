@@ -1,0 +1,49 @@
+import importlib.util
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+from unittest.mock import patch
+import urllib.error
+
+SPEC=importlib.util.spec_from_file_location("analyze",Path(__file__).with_name("analyze.py"))
+analyze=importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(analyze)
+
+class AnalyzerTests(unittest.TestCase):
+    def test_theme_rotation_is_deterministic(self):
+        moment=datetime(2026,12,18,0,0,tzinfo=timezone.utc)
+        self.assertEqual(analyze.theme_for(moment),analyze.theme_for(moment))
+
+    def test_fingerprint_is_stable(self):
+        a=analyze.fingerprint("src/a.py","bugs","Avoid duplicate requests!")
+        b=analyze.fingerprint("src/a.py","bugs","Avoid duplicate requests!")
+        self.assertEqual(a,b)
+        self.assertEqual(len(a),20)
+
+    def test_changed_module_has_priority(self):
+        state={"modules":{"a.py":{"sha":"old","analyzed_at":"2026-01-01"},"b.py":{"sha":"same","analyzed_at":"2026-01-01"}}}
+        with patch.object(analyze,"git",side_effect=lambda *x: {"rev-parse HEAD:a.py":"new","rev-parse HEAD:b.py":"same"}[x[1]]):
+            picked=analyze.choose_module(["b.py","a.py"],state)
+        self.assertEqual(picked["path"],"a.py")
+        self.assertEqual(picked["reason"],"changed")
+
+    def test_provider_order_and_exhaustion(self):
+        ps=[analyze.Provider(n,"https://example.invalid","m","k") for n in ("groq","cerebras","gemini","nvidia","github-models","openrouter")]
+        router=analyze.Router(ps)
+        self.assertEqual(router.ordered("quick")[0].name,"groq")
+        router.exhausted.add("groq")
+        self.assertEqual(router.ordered("quick")[0].name,"cerebras")
+        self.assertNotIn("groq",[p.name for p in router.ordered("quick")])
+
+    def test_verifier_uses_different_provider(self):
+        ps=[analyze.Provider("github-models","https://example.invalid","m","k"),analyze.Provider("gemini","https://example.invalid","m","k")]
+        router=analyze.Router(ps)
+        self.assertEqual(router.ordered("reason")[0].name,"github-models")
+        self.assertEqual(router.ordered("reason",exclude={"github-models"})[0].name,"gemini")
+
+    def test_line_excerpt_rejects_invalid_ranges(self):
+        self.assertEqual(analyze.lines_excerpt("one\ntwo",1,2),"1: one\n2: two")
+        self.assertEqual(analyze.lines_excerpt("one\ntwo",0,2),"")
+
+if __name__=="__main__":
+    unittest.main()
