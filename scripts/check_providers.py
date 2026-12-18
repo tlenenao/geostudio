@@ -20,9 +20,15 @@ def main():
         try:
             with urllib.request.urlopen(req,timeout=35) as response:
                 data=json.loads(response.read(1_000_000))
-            answer=data.get("choices",[{}])[0].get("message",{}).get("content","")
-            if not answer:
-                raise ValueError("empty completion")
+            choices=data.get("choices") or []
+            message=(choices[0].get("message") or {}) if choices else {}
+            answer=message.get("content")
+            if isinstance(answer,list):
+                answer="\\n".join(part.get("text","") for part in answer if isinstance(part,dict) and isinstance(part.get("text"),str))
+            if not isinstance(answer,str) or not answer.strip():
+                keys=",".join(sorted(message.keys()))
+                finish=choices[0].get("finish_reason") if choices else data.get("finish_reason")
+                raise ValueError("empty completion; message_keys=" + (keys or "none") + "; finish_reason=" + str(finish) + "; reasoning_present=" + str(bool(message.get("reasoning"))))
             usage=data.get("usage") or {}
             print(f"OK   {p.name:14} model={p.model} prompt={usage.get('prompt_tokens','?')} completion={usage.get('completion_tokens','?')}")
             ok+=1
