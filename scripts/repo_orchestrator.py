@@ -187,13 +187,13 @@ class OpenAICompatibleGateway:
                 if completion_tokens > remaining_output:
                     raise BudgetExceeded("provider returned more completion tokens than the configured limit")
                 usage.prompt_tokens += prompt_tokens - prompt_estimate
+                usage.completion_tokens += completion_tokens
+                cost = (prompt_tokens * price_in + completion_tokens * price_out) / 1_000_000
+                usage.estimated_cost_usd += cost - estimated_prompt_cost
                 if usage.prompt_tokens > budget.max_prompt_tokens:
                     raise BudgetExceeded("reported prompt usage exceeds mission budget")
-                if usage.prompt_tokens + usage.completion_tokens + completion_tokens > budget.max_total_tokens:
+                if usage.prompt_tokens + usage.completion_tokens > budget.max_total_tokens:
                     raise BudgetExceeded("reported total usage exceeds mission budget")
-                cost = (prompt_tokens * price_in + completion_tokens * price_out) / 1_000_000
-                usage.completion_tokens += completion_tokens
-                usage.estimated_cost_usd += cost - estimated_prompt_cost
                 if usage.estimated_cost_usd > budget.max_cost_usd:
                     raise BudgetExceeded("provider response exceeds estimated cost budget")
                 usage.events.append({
@@ -276,6 +276,7 @@ MISSION_BUDGETS = {
     "deep": Budget(max_calls=10, max_prompt_tokens=32000, max_completion_tokens=9000, max_total_tokens=40000, max_cost_usd=0.50),
     "engineering": Budget(max_calls=12, max_prompt_tokens=36000, max_completion_tokens=10000, max_total_tokens=46000, max_cost_usd=0.75),
 }
+MISSION_SPECIALIST_LIMITS = {"audit": 4, "deep": 6, "engineering": 8}
 
 
 def choose_roles(mission: str, files: list[str], ledger: dict[str, Any]) -> list[str]:
@@ -298,9 +299,13 @@ def choose_roles(mission: str, files: list[str], ledger: dict[str, Any]) -> list
         for item in observations.values()
     ):
         roles.append("implementation_proposer")
-    if code:
-        roles.append("independent_critic")
-    return list(dict.fromkeys(r for r in roles if r in agent_registry.ROLES and agent_registry.ROLES[r]["enabled"]))
+    unique = list(dict.fromkeys(r for r in roles if r in agent_registry.ROLES and agent_registry.ROLES[r]["enabled"]))
+    critic_selected = "independent_critic" in unique
+    specialists = [role for role in unique if role != "independent_critic"]
+    specialists = specialists[:MISSION_SPECIALIST_LIMITS[mission]]
+    if code and critic_selected:
+        specialists.append("independent_critic")
+    return specialists
 
 
 ROLE_HINTS = {
