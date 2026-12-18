@@ -41,7 +41,11 @@ def main() -> int:
                 "note": "Catalog discovery is not free-tier or account-access proof; inference disabled.",
             })
         except Exception as error:
+            stale = cache.get(provider, ttl_seconds=21600, allow_stale=True)
             results.append({"provider": provider, "status": "discovery_failed",
+                            "cached_models": len(stale[0]) if stale else 0,
+                            "cache_age_seconds": round(stale[1]) if stale else None,
+                            "cached_catalog_routable": False,
                             "error_type": type(error).__name__, "detail": str(error)[:160]})
     if os.getenv("GEMINI_API_KEY"):
         try:
@@ -51,7 +55,11 @@ def main() -> int:
                             "discovered_models": len(models), "free_tier_eligible": 0,
                             "note": "ListModels does not establish free-tier eligibility or account quota."})
         except Exception as error:
+            stale = cache.get("gemini", ttl_seconds=21600, allow_stale=True)
             results.append({"provider": "gemini", "status": "discovery_failed",
+                            "cached_models": len(stale[0]) if stale else 0,
+                            "cache_age_seconds": round(stale[1]) if stale else None,
+                            "cached_catalog_routable": False,
                             "error_type": type(error).__name__, "detail": str(error)[:160]})
     else:
         results.append({"provider": "gemini", "status": "not_configured"})
