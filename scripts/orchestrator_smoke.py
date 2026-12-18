@@ -104,6 +104,7 @@ def main() -> int:
             for event in result["usage"]["provider_events"]
             if event.get("status") == "rate_limited"
         }),
+        "provider_discovery_errors": gateway._discovery_errors,
     }
     if summary["calls"] < 2:
         raise RuntimeError("orchestration smoke did not execute at least two LLM calls")
