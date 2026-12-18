@@ -14,9 +14,24 @@ class ReviewerTests(unittest.TestCase):
         self.assertNotIn("secret-value", value)
         self.assertNotIn("abc.def", value)
 
+    def test_redacts_common_token_formats(self):
+        value = reviewer.redact("key=sk-abcdefghijklmnopqrstuvwxyz123456 ghp_abcdefghijklmnopqrstuvwxyz123456")
+        self.assertNotIn("sk-abcdefghijklmnopqrstuvwxyz123456", value)
+        self.assertNotIn("ghp_abcdefghijklmnopqrstuvwxyz123456", value)
+
     def test_rejects_path_traversal(self):
         with self.assertRaises(ValueError):
             reviewer.safe_file("../../etc/passwd")
+
+    def test_rejects_sensitive_paths(self):
+        for path in (".env", "private.pem", "vault.yml"):
+            with self.subTest(path=path):
+                with self.assertRaises(ValueError):
+                    reviewer.safe_file(path)
+
+    def test_tool_allowlist_rejects_unknown_action(self):
+        with self.assertRaises(ValueError):
+            reviewer.tool("shell", {"command": "echo unsafe"}, "unused")
 
     def test_memory_atomic_round_trip(self):
         with tempfile.TemporaryDirectory() as d:
