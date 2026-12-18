@@ -13,10 +13,13 @@ MAX_FILE = 24000
 IGNORED = {".git", "node_modules", ".venv", "venv", "__pycache__", "dist", "build"}
 SECRET = re.compile(r"(?i)(api[_-]?key|token|password|secret|private[_-]?key)(\s*[=:]\s*|\s+)([^\s,;]+)")
 BEARER = re.compile(r"(?i)(Bearer\s+)[A-Za-z0-9._~+/=-]+")
+TOKEN_VALUE = re.compile(r"(?i)\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[A-Z0-9]{16})\b")
+SENSITIVE_NAMES = {".env", ".env.local", ".env.production", "vault.yml", "vault.yaml", "id_rsa", "id_ed25519"}
 
 def redact(s):
     s = SECRET.sub(lambda m: m.group(1)+m.group(2)+"[REDACTED]", s)
-    return BEARER.sub(r"\1[REDACTED]", s)
+    s = BEARER.sub(r"\1[REDACTED]", s)
+    return TOKEN_VALUE.sub("[REDACTED_TOKEN]", s)
 
 def safe_file(raw):
     p = (ROOT / raw).resolve()
@@ -32,7 +35,7 @@ def inventory(a):
     if not base.is_dir(): raise ValueError("directory not found")
     out = []
     for p in base.rglob("*"):
-        if any(x in IGNORED for x in p.relative_to(ROOT).parts): continue
+        if any(x in IGNORED for x in p.relative_to(ROOT).parts) or p.name.lower() in SENSITIVE_NAMES or p.suffix.lower() in {".pem", ".key", ".p12", ".pfx"}: continue
         if p.is_file(): out.append(p.relative_to(ROOT).as_posix())
         if len(out) >= 500: break
     return json.dumps({"paths": out, "truncated": len(out) >= 500}, ensure_ascii=False)
