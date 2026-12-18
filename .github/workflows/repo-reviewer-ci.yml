@@ -52,6 +52,7 @@ jobs:
           scripts/digest.py
           scripts/check_providers.py
           scripts/provider_catalog.py
+          scripts/quota_scheduler.py
           scripts/engineering_state.py
           scripts/engineering_contract.py
           scripts/agent_registry.py
@@ -65,7 +66,7 @@ jobs:
           tmp="$(mktemp -d)"
           trap 'rm -rf "$tmp"' EXIT
           python3 scripts/repo_orchestrator.py --dry-run --mission deep --output "$tmp/multi-agent-plan.json"
-          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["status"] == "planned" and d["usage"]["calls"] == 0 and d["plan"]["read_only"] is True' "$tmp/multi-agent-plan.json"
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["status"] == "planned" and d["usage"]["calls"] == 0 and d["usage"]["prompt_tokens"] == 0 and d["plan"]["read_only"] is True' "$tmp/multi-agent-plan.json"
 
       - name: Run all reviewer and engineering tests
         run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
