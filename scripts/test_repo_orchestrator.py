@@ -279,7 +279,7 @@ class OrchestratorTests(unittest.TestCase):
             root = Path(tmp)
             target = root / "src/feature.py"
             target.parent.mkdir(parents=True)
-            target.write_text("def feature():\\n    return True\\n", encoding="utf-8")
+            target.write_text("def feature():" + chr(10) + "    return True" + chr(10), encoding="utf-8")
             (root / ".github").mkdir()
             runtime.engineering_intelligence.save_ledger(
                 root / ".github/intelligence-ledger.json", runtime.engineering_intelligence.empty_ledger()
@@ -287,7 +287,7 @@ class OrchestratorTests(unittest.TestCase):
             gateway = FakeGateway()
             paths = ["src/feature.py", "tests/test_feature.py"]
             (root / "tests").mkdir()
-            (root / "tests/test_feature.py").write_text("def test_feature():\\n    assert True\\n", encoding="utf-8")
+            (root / "tests/test_feature.py").write_text("def test_feature():" + chr(10) + "    assert True" + chr(10), encoding="utf-8")
             orchestrator = runtime.Orchestrator(gateway, config=self.config, root=root)
             with patch.object(runtime, "tracked_files", return_value=paths), patch.object(runtime, "git_head", return_value="b" * 40):
                 result = orchestrator.run(mission="audit")
