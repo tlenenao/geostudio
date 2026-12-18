@@ -17,6 +17,11 @@ import urllib.request
 import uuid
 from dataclasses import asdict, dataclass, field
 from contextlib import closing
+
+try:
+    from .quota_scheduler import QuotaExceeded
+except ImportError:
+    from quota_scheduler import QuotaExceeded
 from typing import Any
 
 
@@ -303,7 +308,7 @@ class QuotaAwareRouter:
                 if not reservation_ids:
                     continue
                 return RouteReservation(record, tuple(reservation_ids))
-            except Exception:
+            except (QuotaExceeded, RuntimeError):
                 for reservation_id in reservation_ids:
                     self.quota_store.release(reservation_id)
                 continue
