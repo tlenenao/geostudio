@@ -54,6 +54,14 @@ def _provider_error(message: str):
     return ProviderError(message)
 
 
+def _budget_error(message: str):
+    try:
+        from .repo_orchestrator import BudgetExceeded
+    except ImportError:
+        from repo_orchestrator import BudgetExceeded
+    return BudgetExceeded(message)
+
+
 class FreeOnlyGateway:
     """Discover dynamically, but dispatch only through explicit free policies."""
 
@@ -136,13 +144,13 @@ class FreeOnlyGateway:
         prompt_text = json.dumps(messages, ensure_ascii=False)
         estimated_prompt = max(1, (len(prompt_text) + 3) // 4)
         if usage.calls >= budget.max_calls:
-            raise RuntimeError("mission call budget exhausted")
+            raise _budget_error("mission call budget exhausted")
         if usage.prompt_tokens + estimated_prompt > budget.max_prompt_tokens:
-            raise RuntimeError("mission prompt-token budget exhausted")
+            raise _budget_error("mission prompt-token budget exhausted")
         if usage.completion_tokens + output_limit > budget.max_completion_tokens:
-            raise RuntimeError("mission completion-token budget exhausted")
+            raise _budget_error("mission completion-token budget exhausted")
         if usage.prompt_tokens + usage.completion_tokens + estimated_prompt + output_limit > budget.max_total_tokens:
-            raise RuntimeError("mission total-token budget exhausted")
+            raise _budget_error("mission total-token budget exhausted")
 
         records = self._discover()
         excluded = set(exclude or ())
@@ -150,7 +158,7 @@ class FreeOnlyGateway:
         last_error = "no verified free model with known request and token quotas"
         for _ in range(len(records)):
             if usage.calls >= budget.max_calls:
-                raise RuntimeError("mission call budget exhausted during provider fallback")
+                raise _budget_error("mission call budget exhausted during provider fallback")
             reservation = self.router.select_and_reserve(
                 records, requirements, estimated_prompt_tokens=estimated_prompt,
                 estimated_output_tokens=output_limit, excluded_pairs=excluded,
