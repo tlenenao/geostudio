@@ -14,6 +14,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 from dataclasses import asdict, dataclass, field
 from contextlib import closing
 from typing import Any
@@ -143,7 +144,7 @@ def select_candidate(records: list[ModelRecord], requirements: dict[str, Any], *
     for record in records:
         if not is_routable(record, now=now):
             continue
-        if (record.provider_id, record.model_id) in excluded_pairs:
+        if any(record.provider_id == provider or record.model_id == model for provider, model in excluded_pairs):
             continue
         minimum = requirements.get("min_context_tokens", 0)
         if minimum and (record.context_length is None or record.context_length < minimum):
@@ -251,4 +252,71 @@ class CatalogCache:
             else:
                 db.execute("DELETE FROM provider_catalog_cache WHERE provider_id=?", (provider_id,))
             db.commit()
+
+
+@dataclass(frozen=True)
+class RouteReservation:
+    record: ModelRecord
+    reservation_ids: tuple[str, ...]
+
+
+class QuotaAwareRouter:
+    """Select only eligible, healthy models with known request and token capacity."""
+    def __init__(self, quota_store):
+        self.quota_store = quota_store
+
+    def select_and_reserve(self, records: list[ModelRecord], requirements: dict[str, Any], *,
+                           estimated_prompt_tokens: int, estimated_output_tokens: int,
+                           excluded_pairs: set[tuple[str, str]] | None = None,
+                           provider_failures: dict[str, int] | None = None,
+                           now: float | None = None) -> RouteReservation | None:
+        excluded_pairs = excluded_pairs or set()
+        provider_failures = provider_failures or {}
+        candidates = [
+            record for record in records
+            if select_candidate([record], requirements, excluded_pairs=excluded_pairs, now=now)
+        ]
+        candidates.sort(key=lambda item: (
+            provider_failures.get(item.provider_id, 0),
+            -(item.context_length or 0),
+            item.provider_id,
+            item.model_id,
+        ))
+        token_estimate = max(1, estimated_prompt_tokens + estimated_output_tokens)
+        for record in candidates:
+            scopes = [f"{record.provider_id}:account", f"{record.provider_id}:{record.model_id}"]
+            reservation_ids = []
+            try:
+                for scope in scopes:
+                    limits = self.quota_store.limits(scope)
+                    if not limits:
+                        continue
+                    request_dims = [d for d in ("rpm", "rpd") if d in limits]
+                    token_dims = [d for d in ("tpm", "tpd") if d in limits]
+                    amounts = {d: 1 for d in request_dims}
+                    amounts.update({d: token_estimate for d in token_dims})
+                    if "concurrency" in limits:
+                        amounts["concurrency"] = 1
+                    if not request_dims or not token_dims:
+                        raise RuntimeError(f"incomplete quota evidence for {scope}")
+                    reservation_ids.append(self.quota_store.reserve(scope, amounts, now=now))
+                if not reservation_ids:
+                    continue
+                return RouteReservation(record, tuple(reservation_ids))
+            except Exception:
+                for reservation_id in reservation_ids:
+                    self.quota_store.release(reservation_id)
+                continue
+        return None
+
+    def settle(self, reservation: RouteReservation, *, prompt_tokens: int,
+               completion_tokens: int) -> None:
+        actual = {"rpm": 1, "rpd": 1, "tpm": prompt_tokens + completion_tokens,
+                  "tpd": prompt_tokens + completion_tokens, "concurrency": 1}
+        for reservation_id in reservation.reservation_ids:
+            self.quota_store.settle(reservation_id, actual)
+
+    def release(self, reservation: RouteReservation) -> None:
+        for reservation_id in reservation.reservation_ids:
+            self.quota_store.release(reservation_id)
 
