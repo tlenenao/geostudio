@@ -106,5 +106,28 @@
         }
       ]
     }
+  ],
+  "observations": [
+    {
+      "fingerprint": "ccbe5f5fd0f56690ef47",
+      "title": "Exclusion trop large de docs/ peut masquer des alertes CodeQL réelles",
+      "path": ".github/codeql/codeql-config.yml",
+      "line_start": 22,
+      "line_end": 22,
+      "theme": "dx-ci",
+      "commit": "776b7812a85833093a06077f30e5cb9318b5cf6f",
+      "problem": "La directive paths-ignore exclut tout le répertoire docs/ pour éviter des faux positifs liés à un artefact HTML. Cette exclusion globale peut aussi masquer des vulnérabilités dans d'autres fichiers de documentation contenant du code, des exemples ou des scripts.",
+      "fix": "Vérifier le contenu de docs/ puis remplacer l'exclusion globale par des chemins précis correspondant aux artefacts générés.",
+      "severity": "medium",
+      "confidence": "high",
+      "effort": "small",
+      "status": "needs-independent-review",
+      "verification_mode": "same-provider",
+      "exploration_provider": "openrouter",
+      "verification_provider": "openrouter",
+      "first_seen": "2026-12-18T14:05:39.478677+00:00",
+      "last_seen": "2026-12-18T14:05:39.478677+00:00",
+      "seen_count": 1
+    }
   ]
 }
