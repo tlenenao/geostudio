@@ -149,6 +149,8 @@ class FreeOnlyGateway:
         failures: dict[str, int] = {}
         last_error = "no verified free model with known request and token quotas"
         for _ in range(len(records)):
+            if usage.calls >= budget.max_calls:
+                raise RuntimeError("mission call budget exhausted during provider fallback")
             reservation = self.router.select_and_reserve(
                 records, requirements, estimated_prompt_tokens=estimated_prompt,
                 estimated_output_tokens=output_limit, excluded_pairs=excluded,
@@ -179,6 +181,7 @@ class FreeOnlyGateway:
             )
             request_started = False
             try:
+                usage.calls += 1
                 request_started = True
                 with urllib.request.urlopen(request, timeout=budget.timeout_seconds) as response:
                     payload = json.loads(response.read(4_000_000))
@@ -192,7 +195,6 @@ class FreeOnlyGateway:
                 prompt_tokens = prompt_tokens if isinstance(prompt_tokens, int) and prompt_tokens >= 0 else estimated_prompt
                 completion_tokens = completion_tokens if isinstance(completion_tokens, int) and completion_tokens >= 0 else max(1, (len(text) + 3) // 4)
                 self.router.settle(reservation, prompt_tokens=prompt_tokens, completion_tokens=completion_tokens)
-                usage.calls += 1
                 usage.prompt_tokens += prompt_tokens
                 usage.completion_tokens += completion_tokens
                 usage.events.append({
@@ -214,6 +216,17 @@ class FreeOnlyGateway:
                     usage.events.append({"role": role, "provider": record.provider_id,
                                          "model": record.model_id, "status": "rate_limited",
                                          "retry_after": retry_after})
+                elif error.code >= 500:
+                    # Upstream failures can occur after inference was accepted.
+                    self.router.settle(
+                        reservation, prompt_tokens=estimated_prompt,
+                        completion_tokens=output_limit,
+                    )
+                    usage.prompt_tokens += estimated_prompt
+                    usage.completion_tokens += output_limit
+                    usage.events.append({"role": role, "provider": record.provider_id,
+                                         "model": record.model_id, "status": "ambiguous_provider_failure",
+                                         "http_status": error.code})
                 else:
                     self.router.release(reservation)
                     usage.events.append({"role": role, "provider": record.provider_id,
@@ -231,6 +244,8 @@ class FreeOnlyGateway:
                         reservation, prompt_tokens=estimated_prompt,
                         completion_tokens=output_limit,
                     )
+                    usage.prompt_tokens += estimated_prompt
+                    usage.completion_tokens += output_limit
                 else:
                     self.router.release(reservation)
                 excluded.add((record.provider_id, record.model_id))
