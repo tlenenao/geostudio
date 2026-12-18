@@ -31,7 +31,7 @@ class Router:
         # OpenRouter selects a free model compatible with JSON mode; reasoning is disabled when supported.
         specs=[
           ("gemini","https://generativelanguage.googleapis.com/v1beta/openai",os.getenv("GEMINI_MODEL","gemini-3.5-flash-lite"),os.getenv("GEMINI_API_KEY","")),
-          ("nvidia","https://integrate.api.nvidia.com/v1",os.getenv("NVIDIA_NIM_MODEL","nvidia/nemotron-3.5-lightning-30b-a3b"),os.getenv("NVIDIA_API_KEY","")),
+          ("nvidia","https://integrate.api.nvidia.com/v1",os.getenv("NVIDIA_NIM_MODEL","nvidia/nemotron-3.5-bolt-e4b"),os.getenv("NVIDIA_API_KEY","")),
           ("cerebras","https://api.cerebras.ai/v1",os.getenv("CEREBRAS_MODEL","llama-3.3-70b"),os.getenv("CEREBRAS_API_KEY","")),
           ("groq","https://api.groq.com/openai/v1",os.getenv("GROQ_MODEL","llama-3.3-70b-versatile"),os.getenv("GROQ_API_KEY","")),
           ("cloudflare",f"https://api.cloudflare.com/client/v4/accounts/{os.getenv('CLOUDFLARE_ACCOUNT_ID','')}/ai/v1",os.getenv("CLOUDFLARE_MODEL","@cf/openai/gpt-oss-20b"),os.getenv("CLOUDFLARE_API_KEY","") if os.getenv("CLOUDFLARE_ACCOUNT_ID") else ""),
