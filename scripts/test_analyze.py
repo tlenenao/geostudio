@@ -87,8 +87,8 @@ class AnalyzerTests(unittest.TestCase):
             answer, provider, model=router.complete([{"role":"user","content":"test"}])
         self.assertEqual(json.loads(answer), {"findings":[]})
         self.assertEqual(captured["body"]["response_format"], {"type":"json_object"})
-        self.assertEqual(captured["body"]["reasoning"], {"effort":"low","summary":"concise"})
-        self.assertEqual(captured["body"]["max_tokens"], 1800)
+        self.assertEqual(captured["body"]["reasoning"], {"effort":"minimal","summary":"concise"})
+        self.assertEqual(captured["body"]["max_tokens"], 3000)
         self.assertEqual(captured["accept"], "application/json")
 
     def test_github_token_does_not_enable_retired_provider(self):
