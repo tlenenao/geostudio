@@ -119,6 +119,9 @@ class OrchestratorTests(unittest.TestCase):
             with patch.object(runtime, "tracked_files", return_value=list(paths)), patch.object(runtime, "git_head", return_value="a" * 40):
                 result = orchestrator.run(mission="audit")
             self.assertEqual(result["status"], "completed")
+            mapper_payload = json.loads(gateway.calls[0][1][1]["content"])
+            self.assertIn("repository_file_inventory", mapper_payload)
+            self.assertEqual(mapper_payload["repository_file_inventory"], list(paths))
             self.assertTrue(any(x["role"] == "test_analyst" for x in result["errors"]))
             self.assertEqual(len(result["confrontations"]), 1)
             self.assertEqual(result["confrontations"][0]["verdict"], "challenge")
@@ -316,6 +319,47 @@ class OrchestratorTests(unittest.TestCase):
         runtime.engineering_intelligence.validate_ledger(ledger)
         self.assertEqual(item["corroborations"], [corroboration])
         self.assertEqual(item["contradictions"], [contradiction])
+
+    def test_unavailable_independent_critic_is_explicit_not_confirmation(self):
+        class NoCriticGateway(FakeGateway):
+            def complete(self, role, messages, budget, usage, exclude=None):
+                if role == "independent_critic":
+                    raise runtime.ProviderError("no independent route available")
+                return super().complete(role, messages, budget, usage, exclude)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "src").mkdir()
+            (root / "src/feature.py").write_text("one" + chr(10) + "two" + chr(10), encoding="utf-8")
+            (root / ".github").mkdir()
+            runtime.engineering_intelligence.save_ledger(
+                root / ".github/intelligence-ledger.json", runtime.engineering_intelligence.empty_ledger()
+            )
+            gateway = NoCriticGateway()
+            orchestrator = runtime.Orchestrator(gateway, config=self.config, root=root)
+            with patch.object(runtime, "tracked_files", return_value=["src/feature.py"]), patch.object(runtime, "git_head", return_value="d" * 40):
+                result = orchestrator.run(mission="audit")
+            self.assertEqual(result["confrontations"][0]["verdict"], "unavailable")
+            self.assertFalse(result["confrontations"][0]["independent"])
+            self.assertEqual(result["primary_summary"]["critic_unavailable"], 1)
+
+    def test_config_rejects_negative_model_price(self):
+        config = json.loads(json.dumps(self.config))
+        config["roles"]["bug_hunter"]["routes"][0]["input_usd_per_million"] = -1
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.json"
+            path.write_text(json.dumps(config), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                runtime.load_config(path)
+
+    def test_config_rejects_zero_call_budget(self):
+        config = json.loads(json.dumps(self.config))
+        config["missions"]["audit"]["max_calls"] = 0
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.json"
+            path.write_text(json.dumps(config), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                runtime.load_config(path)
 
 
 if __name__ == "__main__":
