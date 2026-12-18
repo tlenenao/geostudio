@@ -187,7 +187,10 @@ class FreeOnlyGateway:
                     "status": "success", "prompt_tokens": prompt_tokens,
                     "completion_tokens": completion_tokens,
                 })
-                from repo_orchestrator import Completion
+                try:
+                    from .repo_orchestrator import Completion
+                except ImportError:
+                    from repo_orchestrator import Completion
                 return Completion(text, record.provider_id, record.model_id, prompt_tokens, completion_tokens)
             except urllib.error.HTTPError as error:
                 self.router.release(reservation)
