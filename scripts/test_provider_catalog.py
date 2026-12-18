@@ -95,6 +95,9 @@ class ProviderCatalogTests(unittest.TestCase):
                              confidence="documented")
             quotas.set_limit("groq:account", "tpm", 1000, 60,
                              source="response_header", confidence="header")
+            quotas.set_limit("groq:catalog-discovered-id", "rpd", 100, 86400,
+                             source="https://console.groq.com/docs/rate-limits",
+                             confidence="documented")
             record = ModelRecord("groq", "catalog-discovered-id", context_length=32768,
                 capabilities={"chat": True}, free_tier_eligibility=VERIFIED_FREE,
                 eligibility_evidence={"source": "https://console.groq.com/docs/rate-limits",
@@ -111,6 +114,7 @@ class ProviderCatalogTests(unittest.TestCase):
             router.settle(reservation, prompt_tokens=80, completion_tokens=40)
             self.assertEqual(quotas.usage("groq:account", now=110)["rpm"]["used"], 1)
             self.assertEqual(quotas.usage("groq:account", now=110)["tpm"]["used"], 120)
+            self.assertEqual(quotas.usage("groq:catalog-discovered-id", now=110)["rpd"]["used"], 1)
 
     def test_quota_aware_router_rejects_unknown_limits_and_non_independent_critic(self):
         with tempfile.TemporaryDirectory() as tmp:
