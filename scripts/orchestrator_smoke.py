@@ -23,12 +23,16 @@ def main() -> int:
     config = runtime.load_config()
     config["missions"]["audit"].update({
         "max_calls": 3,
-        "max_prompt_tokens": 5000,
-        "max_completion_tokens": 3000,
+        "max_prompt_tokens": 4500,
+        "max_completion_tokens": 3500,
         "max_total_tokens": 8000,
         "timeout_seconds": 45,
         "max_specialists": 2,
     })
+
+    config["roles"]["repository_mapper"]["max_completion_tokens"] = 2000
+    config["roles"]["bug_hunter"]["max_completion_tokens"] = 800
+    config["roles"]["independent_critic"]["max_completion_tokens"] = 600
 
     original_build_context = runtime.build_context
     original_tracked_files = runtime.tracked_files
@@ -47,6 +51,8 @@ def main() -> int:
     ]
 
     def bounded_context(root, files, role=None, focus_path=None, limit=4, chars_per_file=1500):
+        if role == "independent_critic":
+            limit, chars_per_file = 2, 800
         return original_build_context(
             root, files, role=role, focus_path=focus_path,
             limit=limit, chars_per_file=chars_per_file,
@@ -63,7 +69,7 @@ def main() -> int:
     ).stdout
     print(json.dumps({"working_tree_status_before_mission": status.splitlines()}))
     budget = runtime.Budget(
-        max_calls=3, max_prompt_tokens=5000, max_completion_tokens=3000,
+        max_calls=3, max_prompt_tokens=4500, max_completion_tokens=3500,
         max_total_tokens=8000, timeout_seconds=45,
     )
     mission_id = "ci-orchestrator-" + os.environ.get("GITHUB_RUN_ID", str(int(time.time())))
