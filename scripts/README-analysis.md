@@ -41,7 +41,7 @@ Run the manual workflow **GeoStudio Provider Connectivity Check** from the Actio
 
 ## Routing and resilience
 
-There are no automatic retries. A provider returning 429, 5xx, a timeout, or another request error is marked exhausted for the rest of that run. Quick passes prefer Groq/Cerebras; large contexts prefer Gemini/NVIDIA; verification prefers NVIDIA/Gemini. Cloudflare and Kilo are additional fallbacks. The verifier excludes the exploration provider when another provider is configured.
+There are no automatic retries. A provider returning 429, 5xx, a timeout, or another request error is marked exhausted for the rest of that run. Quick passes prefer Groq/Cerebras; large contexts prefer Gemini/NVIDIA; verification prefers NVIDIA/Gemini. Cloudflare and Kilo are additional fallbacks. The verifier excludes the exploration provider when another provider is configured. With only one provider, same-provider self-review is recorded as `needs-independent-review` in the persistent observation register; it cannot create an issue. Automatic publication requires a second, distinct provider.
 
 ## Themes and coverage
 
