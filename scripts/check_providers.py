@@ -18,7 +18,6 @@ from provider_catalog import CatalogCache, discover_gemini, discover_openai_comp
 OPENAI_COMPATIBLE = {
     "openrouter": ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
     "nvidia": ("https://integrate.api.nvidia.com/v1", "NVIDIA_API_KEY"),
-    "cerebras": ("https://api.cerebras.ai/v1", "CEREBRAS_API_KEY"),
     "groq": ("https://api.groq.com/openai/v1", "GROQ_API_KEY"),
     "kilo": ("https://ai-gateway.kilo.ai/api/v1", "KILO_API_KEY"),
 }
