@@ -68,6 +68,7 @@ FREE_POLICIES: dict[str, dict[str, Any]] = {
         "window_seconds": {"rpm": 60, "rpd": 86400, "tpm": 60, "tpd": 86400},
         "local_guardrails": True,
         "requires_free_tier_confirmation": True,
+        "requires_data_use_consent": True,
     },
     "openrouter": {
         "base_url": "https://openrouter.ai/api/v1",
@@ -102,6 +103,7 @@ FREE_POLICIES: dict[str, dict[str, Any]] = {
         "limits": {"rpm": 1, "rpd": 10, "tpm": 8000, "tpd": 40000},
         "window_seconds": {"rpm": 60, "rpd": 86400, "tpm": 60, "tpd": 86400},
         "local_guardrails": True,
+        "requires_data_use_consent": True,
     },
 }
 
@@ -181,6 +183,8 @@ class FreeOnlyGateway:
             if not api_key:
                 continue
             if policy.get("requires_free_tier_confirmation") and os.getenv("GEMINI_FREE_TIER_CONFIRMED", "").lower() != "true":
+                continue
+            if policy.get("requires_data_use_consent") and os.getenv(f"{provider_id.upper()}_FREE_DATA_USE_ACCEPTED", "").lower() != "true":
                 continue
             provider_cfg = self.config.get("providers", {}).get(provider_id, {})
             base_url = provider_cfg.get("base_url", policy["base_url"])
