@@ -92,8 +92,15 @@ def main() -> int:
         "inference_calls": 0,
         "gemini_free_tier_confirmation": os.getenv("GEMINI_FREE_TIER_CONFIRMED", "").lower() == "true",
     })
-    results.append({"provider": "cloudflare", "status": "not_probed",
-                    "note": "Cloudflare Workers AI requires a separately verified account-level free-neuron quota; no inference attempted."})
+    cloudflare_candidates = [item for item in free_candidates if item.provider_id == "cloudflare"]
+    results.append({
+        "provider": "cloudflare",
+        "status": "free_route_ready" if cloudflare_candidates else "discovery_only_or_free_plan_unconfirmed",
+        "eligible_models": [item.model_id for item in cloudflare_candidates],
+        "free_plan_confirmed": os.getenv("CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED", "").lower() == "true",
+        "free_neurons_daily_cap": 10000,
+        "inference_calls": 0,
+    })
     print(json.dumps({"mode": "catalog_discovery_only", "inference_calls": 0,
                       "configured_providers": configured_count,
                       "failed_providers": failed_count,
