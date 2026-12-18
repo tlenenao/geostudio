@@ -1,0 +1,57 @@
+name: GeoStudio Repository Reviewer
+
+on:
+  schedule:
+    - cron: "23 6 * * *"
+  workflow_dispatch:
+    inputs:
+      max_llm_calls:
+        description: "Maximum LLM calls for this run (1–7)"
+        required: false
+        default: "6"
+        type: string
+
+# V1 is read-only. Memory/report snapshots are artifacts; durable Git memory
+# and issue/comment writes require a separately approved permission change.
+permissions:
+  contents: read
+  issues: read
+
+concurrency:
+  group: geostudio-repository-reviewer
+  cancel-in-progress: false
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 30
+
+      - name: Run bounded reviewer
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          REVIEWER_MODEL: openrouter/free
+        run: |
+          limit="${{ inputs.max_llm_calls || '6' }}"
+          if ! [[ "$limit" =~ ^[1-7]$ ]]; then
+            echo "max_llm_calls must be between 1 and 7" >&2
+            exit 2
+          fi
+          python3 scripts/repo_reviewer/reviewer.py --max-llm-calls "$limit"
+
+      - name: Upload report and memory snapshot
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: repository-review-${{ github.run_id }}
+          path: |
+            reviewer-report.md
+            .repo-reviewer/memory.json
+          if-no-files-found: warn
+          retention-days: 30
