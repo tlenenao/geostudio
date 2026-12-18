@@ -43,6 +43,10 @@ jobs:
           refs="$(git -c http.extraheader="$auth_header" ls-remote --heads origin "refs/heads/$MEMORY_BRANCH")"
           if [ -n "$refs" ]; then
             git -c http.extraheader="$auth_header" fetch --no-tags origin "refs/heads/$MEMORY_BRANCH"
+            if [ "$(git ls-tree -r --name-only FETCH_HEAD)" != ".repo-reviewer/memory.json" ]; then
+              echo "Memory branch contains unexpected paths; refusing to restore." >&2
+              exit 4
+            fi
             mkdir -p .repo-reviewer
             git show FETCH_HEAD:.repo-reviewer/memory.json > .repo-reviewer/memory.json
             python3 -c 'import json; d=json.load(open(".repo-reviewer/memory.json", encoding="utf-8")); assert d.get("schema_version") == 1'
@@ -50,6 +54,9 @@ jobs:
           else
             echo "No memory branch yet; starting with an empty memory."
           fi
+
+      - name: Run reviewer unit tests
+        run: python3 -m unittest discover -s scripts/repo_reviewer -p 'test_*.py' -v
 
       - name: Run bounded reviewer
         env:
