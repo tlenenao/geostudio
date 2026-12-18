@@ -13,6 +13,27 @@ sys.modules["analyze"]=analyze
 SPEC.loader.exec_module(analyze)
 
 class AnalyzerTests(unittest.TestCase):
+    def test_observations_persist_and_deduplicate(self):
+        state={"modules":{},"runs":[]}
+        first=datetime(2026,12,18,12,0,tzinfo=timezone.utc)
+        finding={
+            "fingerprint":"a"*20,"title":"Potential issue","path":"src/a.py",
+            "line_start":2,"line_end":3,"theme":"dx-ci","commit":"abc",
+            "problem":"A concrete problem","fix":"A concrete fix","severity":"medium",
+            "confidence":"high","effort":"small","exploration":{"provider":"openrouter"},
+            "verification":{"mode":"same-provider","provider":"openrouter"}
+        }
+        analyze.record_observations(state,[finding],first)
+        self.assertEqual(state["observations"][0]["status"],"needs-independent-review")
+        second=datetime(2026,12,18,18,0,tzinfo=timezone.utc)
+        finding["verification"]={"mode":"independent","provider":"gemini"}
+        analyze.record_observations(state,[finding],second)
+        self.assertEqual(len(state["observations"]),1)
+        self.assertEqual(state["observations"][0]["seen_count"],2)
+        self.assertEqual(state["observations"][0]["first_seen"],first.isoformat())
+        self.assertEqual(state["observations"][0]["status"],"verified")
+        self.assertEqual(state["observations"][0]["verification_provider"],"gemini")
+
     def test_theme_rotation_is_deterministic(self):
         moment=datetime(2026,12,18,0,0,tzinfo=timezone.utc)
         self.assertEqual(analyze.theme_for(moment),analyze.theme_for(moment))
