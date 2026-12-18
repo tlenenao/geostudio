@@ -15,6 +15,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import asdict, dataclass, field
+from contextlib import closing
 from typing import Any
 
 
@@ -202,7 +203,7 @@ class CatalogCache:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._sqlite3 = sqlite3
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("""CREATE TABLE IF NOT EXISTS provider_catalog_cache (
                 provider_id TEXT PRIMARY KEY, records_json TEXT NOT NULL,
                 fetched_at REAL NOT NULL, etag TEXT
