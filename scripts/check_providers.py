@@ -94,13 +94,15 @@ def main() -> int:
         "gemini_free_tier_confirmation": os.getenv("GEMINI_FREE_TIER_CONFIRMED", "").lower() == "true",
         "gemini_free_data_use_accepted": os.getenv("GEMINI_FREE_DATA_USE_ACCEPTED", "").lower() == "true",
         "nvidia_free_data_use_accepted": os.getenv("NVIDIA_FREE_DATA_USE_ACCEPTED", "").lower() == "true",
+        "openrouter_free_data_use_accepted": os.getenv("OPENROUTER_FREE_DATA_USE_ACCEPTED", "").lower() == "true",
     })
     cloudflare_candidates = [item for item in free_candidates if item.provider_id == "cloudflare"]
     results.append({
         "provider": "cloudflare",
         "status": "free_route_ready" if cloudflare_candidates else "discovery_only_or_free_plan_unconfirmed",
         "eligible_models": [item.model_id for item in cloudflare_candidates],
-        "free_plan_confirmed": os.getenv("CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED", "").lower() == "true",
+        "free_plan_confirmed": any(item.provider_id == "cloudflare" for item in free_candidates),
+        "discovery_error": gateway._discovery_errors.get("cloudflare"),
         "free_neurons_daily_cap": 10000,
         "inference_calls": 0,
     })
