@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "modules": {
+    ".claude/hooks/session-start.sh": {
+      "sha": "fc97a0d915fc5a5c31bf934b2bc5f218d9a4154c",
+      "analyzed_at": "2026-12-18T13:41:12.983126+00:00",
+      "theme": "dx-ci"
+    }
+  },
+  "runs": [
+    {
+      "at": "2026-12-18T13:41:12.983126+00:00",
+      "theme": "dx-ci",
+      "module": ".claude/hooks/session-start.sh",
+      "findings": 0,
+      "providers": [
+        {
+          "provider": "github-models",
+          "model": "openai/gpt-4.1",
+          "task": "reason",
+          "status": "failed",
+          "error": "JSONDecodeError",
+          "prompt_tokens_est": 178
+        },
+        {
+          "provider": "openrouter",
+          "model": "openrouter/free",
+          "task": "reason",
+          "status": "ok",
+          "prompt_tokens": 257,
+          "completion_tokens": 2600
+        }
+      ]
+    }
+  ]
+}
