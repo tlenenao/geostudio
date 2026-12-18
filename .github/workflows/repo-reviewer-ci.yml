@@ -52,6 +52,8 @@ jobs:
           scripts/check_providers.py
           scripts/engineering_state.py
           scripts/engineering_contract.py
+          scripts/agent_registry.py
+          scripts/engineering_intelligence.py
           scripts/check_reviewer_workflows.py
 
       - name: Run all reviewer and engineering tests
