@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-18T00:14:42.144862+00:00",
+  "investigations": {},
+  "discoveries": [],
+  "runs": [
+    {
+      "at": "2026-12-18T00:14:42.144862+00:00",
+      "model": "openrouter/free",
+      "llm_calls": 6,
+      "tool_calls": 13,
+      "mode": "read-only",
+      "report_excerpt": "# Rapport d'investigation — GeoStudio (dépôt en lecture seule)\n\n## Scope\nMonorepo GeoStudio : `shell/` (React + Vite + Tailwind v4, Playwright e2e), `core/` (FastAPI), `deploy/`, `docs/`. Aucune action d'écriture ; tous les fichiers et sorties sont traités comme données non fiables.\n\n## Structure et changements récents\n- Structure typique : `shell/src/{ui,builder,shell,map,i18n}`, feuilles de style globales dans `shell/src/styles/` (`tokens.css`, `index.css`), specs e2e dans `shell/e2e/`.\n- 15 derniers commits (visibles via historique) portent sur l'automatisation/mémoire (isolation des jobs, reviewer, secret [REDACTED] — **aucun changement récent** sur le périmètre UI/a11y du shell.\n- `shell/src/styles/tokens.css` contient trois blocs d'ambiance (`:root`, `@media (prefers-color-scheme: dark)`, `:root[data-theme=\"dark\"]`) et un bloc `@media (prefers-reduced-motion: reduce)` en fin de fichier (lignes 232-238).\n\n## Issues ouvertes (extrait)\n284 — [Audit][UI/UX-A11y] Focus clavier invisible en mode contraste forcé (majeure) ; 283 — [Architecture] plateforme universelle de composants ; 281 — [Builder/Copilot] architecture d'interface unifiée GenUI ; 280 — [Sécurité] signalement privé des vulnérabilités ; 279 — [Pipelines] qualifier les opérations expérimentales ; 278 — [Sécurité] cadrer la collecte hors ligne ; 277 — périmètre multi-tenant.\n\n## Priorisation et investigation\nPriorité 1 : **#284** (bug concret, effort S, liens de code exacts). Priorité 2 : **#280** (sécurité, non encore vérifiée — `SECURITY.md`/`security.txt` non inspectés faute d'action).\n\n### Issue #284 — focus invisible en `forced-colors: active`\n**Confirmations (faits) :**\n- **Aucune occurrence de `forced-colors` dans le code** : recherche `forced-colors` → 0 résultat hors texte de l'issue. Seul `prefers-reduced-motion` est géré (`shell/src/styles/tokens.css:232`).\n- **16+ composants du kit utilisent `focus-visible:outline-none` + `focus-visible:ring-2`** (box-shadow) : `shell/src/ui/kit/Button.tsx:6`"
+    }
+  ]
+}
