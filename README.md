@@ -199,15 +199,13 @@ n'y a pas d'équipe ni de support commercial derrière ce dépôt aujourd'hui.
 
 ## Autonomous Engineering System
 
-GeoStudio's automated engineering workflows are designed to **complement Claude Code and the repository's Superpowers/TDD development process**, not replace the primary developer. The target system combines repository understanding, specialist audits, sourced technical research, QA, improvement proposals and (in later phases) isolated implementation branches.
+Les workflows d'ingénierie automatisés de GeoStudio sont conçus pour **compléter Claude Code et la méthodologie Superpowers/TDD du dépôt**, pas pour remplacer le développeur principal. La cible associe compréhension du dépôt, audits spécialisés, recherche technique sourcée, QA, propositions d'amélioration et, dans les phases ultérieures, implémentations sur branches isolées.
 
-Every implementation task must follow the repository's established sequence: brainstorm → dated spec → dated plan → test-first RED → minimal GREEN → refactor → verification → task review → final branch review. Model agreement is not proof: tests, static checks, builds and reproducible evidence remain authoritative. Agents may prepare isolated proposals and draft PRs, but cannot merge, release or write directly to protected branches.
+Chaque tâche de développement doit respecter le cycle du dépôt : brainstorm → spec datée → plan daté → test d'abord (RED) → implémentation minimale (GREEN) → refactor → vérification → revue de tâche → revue finale de branche. Le consensus des modèles ne constitue pas une preuve : tests, analyses statiques, builds et éléments reproductibles restent déterminants. Les agents peuvent préparer des propositions et des PR, mais ne peuvent ni fusionner, ni publier une release, ni écrire directement sur une branche protégée.
 
-The vision and phased implementation are tracked in:
-- [Autonomous Engineering System design](docs/superpowers/specs/2026-12-18-sp-ae01-autonomous-engineering-system-design.md)
-- [SP-AE-01 execution plan](docs/superpowers/plans/2026-12-18-sp-ae01-autonomous-engineering-system.md)
+La vision et son phasage sont décrits dans la [spec SP-AE-01](docs/superpowers/specs/2026-12-18-sp-ae01-autonomous-engineering-system-design.md) et son [plan](docs/superpowers/plans/2026-12-18-sp-ae01-autonomous-engineering-system.md).
 
-The delivered foundations include a deterministic TDD work-packet validator (scripts/engineering_contract.py), a Git-tracked repository inventory, and a versioned resumable task ledger (scripts/engineering_state.py). The inventory and ledger are provider-free; the ledger is persisted on a dedicated automation branch by an isolated workflow job. These components do not execute implementation agents or authorize code changes. See the [SP-AE-02 design](docs/superpowers/specs/2026-12-18-sp-ae02-repository-intelligence-ledger-design.md) and [implementation plan](docs/superpowers/plans/2026-12-18-sp-ae02-repository-intelligence-ledger.md). Tests and workflow execution remain subject to CI verification.
+Les premières briques livrées sont un validateur déterministe des paquets de travail TDD (scripts/engineering_contract.py), une cartographie des fichiers suivis par Git et un registre de tâches versionné et reprenable (scripts/engineering_state.py). Ces composants ne dépendent d'aucun fournisseur IA ; le registre est persisté sur une branche d'automatisation dédiée par un job isolé. Ils n'exécutent pas encore d'agents d'implémentation et n'autorisent aucune modification du code. Voir la [spec SP-AE-02](docs/superpowers/specs/2026-12-18-sp-ae02-repository-intelligence-ledger-design.md) et son [plan](docs/superpowers/plans/2026-12-18-sp-ae02-repository-intelligence-ledger.md). Les tests et le workflow restent à valider en CI.
 
 ## Licence
 
