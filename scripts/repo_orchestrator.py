@@ -605,7 +605,7 @@ class Orchestrator:
         return {
             "status": "completed" if results else "partial",
             "plan": plan, "primary_summary": primary_summary, "agent_results": results, "confrontations": challenged,
-            "errors": errors, "observations_persisted": accepted_for_ledger,
+            "errors": errors, "observations_persisted": observations_persisted,
             "usage": {"calls": usage.calls, "prompt_tokens": usage.prompt_tokens,
                       "completion_tokens": usage.completion_tokens,
                       "estimated_cost_usd": round(usage.estimated_cost_usd, 8),
