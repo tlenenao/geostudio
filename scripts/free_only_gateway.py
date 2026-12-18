@@ -166,7 +166,9 @@ class FreeOnlyGateway:
                 },
                 method="POST",
             )
+            request_started = False
             try:
+                request_started = True
                 with urllib.request.urlopen(request, timeout=budget.timeout_seconds) as response:
                     payload = json.loads(response.read(4_000_000))
                 choice = payload.get("choices", [{}])[0]
@@ -193,21 +195,33 @@ class FreeOnlyGateway:
                     from repo_orchestrator import Completion
                 return Completion(text, record.provider_id, record.model_id, prompt_tokens, completion_tokens)
             except urllib.error.HTTPError as error:
-                self.router.release(reservation)
-                excluded.add((record.provider_id, record.model_id))
-                failures[record.provider_id] = failures.get(record.provider_id, 0) + 1
                 retry_after = error.headers.get("Retry-After") if error.headers else None
-                last_error = f"{record.provider_id}/{record.model_id}: HTTP {error.code}"
                 if error.code == 429:
+                    # Count the rejected request conservatively; do not assume 429s
+                    # are free of request-quota impact.
+                    self.router.settle(reservation, prompt_tokens=0, completion_tokens=0)
                     usage.events.append({"role": role, "provider": record.provider_id,
                                          "model": record.model_id, "status": "rate_limited",
                                          "retry_after": retry_after})
                 else:
+                    self.router.release(reservation)
                     usage.events.append({"role": role, "provider": record.provider_id,
                                          "model": record.model_id, "status": "provider_error",
                                          "http_status": error.code})
+                excluded.add((record.provider_id, record.model_id))
+                failures[record.provider_id] = failures.get(record.provider_id, 0) + 1
+                last_error = f"{record.provider_id}/{record.model_id}: HTTP {error.code}"
             except Exception as error:
-                self.router.release(reservation)
+                # A timeout or malformed response can happen after the provider
+                # has processed and billed the request. Consume the full
+                # reservation conservatively rather than creating quota headroom.
+                if request_started:
+                    self.router.settle(
+                        reservation, prompt_tokens=estimated_prompt,
+                        completion_tokens=output_limit,
+                    )
+                else:
+                    self.router.release(reservation)
                 excluded.add((record.provider_id, record.model_id))
                 failures[record.provider_id] = failures.get(record.provider_id, 0) + 1
                 last_error = f"{record.provider_id}/{record.model_id}: {type(error).__name__}"
