@@ -11,12 +11,6 @@ on:
         default: "6"
         type: string
 
-# Write access is used only by the isolated persistence step, which pushes
-# exactly .repo-reviewer/memory.json to automation/reviewer-memory.
-permissions:
-  contents: write
-  issues: read
-
 concurrency:
   group: geostudio-repository-reviewer
   cancel-in-progress: false
@@ -25,8 +19,13 @@ jobs:
   review:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: read
     env:
       MEMORY_BRANCH: automation/reviewer-memory
+    outputs:
+      memory_artifact_id: ${{ steps.upload-memory.outputs.artifact-id }}
     steps:
       - name: Checkout GeoStudio
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -74,20 +73,80 @@ jobs:
           fi
           python3 scripts/repo_reviewer/reviewer.py --max-llm-calls "$limit"
 
-      - name: Persist memory to dedicated branch
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: repository-review-${{ github.run_id }}
+          path: reviewer-report.md
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload memory for isolated persistence job
+        id: upload-memory
         if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reviewer-memory-${{ github.run_id }}
+          path: .repo-reviewer/memory.json
+          if-no-files-found: error
+          retention-days: 1
+
+  persist-memory:
+    needs: review
+    if: needs.review.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      MEMORY_BRANCH: automation/reviewer-memory
+      MEMORY_ARTIFACT_ID: ${{ needs.review.outputs.memory_artifact_id }}
+    steps:
+      - name: Checkout GeoStudio without persisting credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Download and validate memory artifact
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$MEMORY_ARTIFACT_ID"
+          archive="$RUNNER_TEMP/reviewer-memory.zip"
+          artifact_dir="$RUNNER_TEMP/reviewer-memory-artifact"
+          curl --fail --silent --show-error --location \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/$MEMORY_ARTIFACT_ID/zip" \
+            --output "$archive"
+          mkdir -p "$artifact_dir"
+          unzip -q "$archive" -d "$artifact_dir"
+          mapfile -t files < <(find "$artifact_dir" -type f)
+          if [ "${#files[@]}" -ne 1 ] || [ "${files[0]##*/}" != "memory.json" ]; then
+            echo "Memory artifact must contain exactly one memory.json file." >&2
+            exit 5
+          fi
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1], encoding="utf-8")); assert d.get("schema_version") == 1' "${files[0]}"
+          mkdir -p .repo-reviewer
+          cp "${files[0]}" .repo-reviewer/memory.json
+
+      - name: Commit only the memory file to its dedicated branch
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
-          memory_dir="$RUNNER_TEMP/reviewer-memory"
+          memory_dir="$RUNNER_TEMP/reviewer-memory-worktree"
           refs="$(git -c http.extraheader="$auth_header" ls-remote --heads origin "refs/heads/$MEMORY_BRANCH")"
           if [ -n "$refs" ]; then
             git -c http.extraheader="$auth_header" fetch --no-tags origin "refs/heads/$MEMORY_BRANCH"
             if [ "$(git ls-tree -r --name-only FETCH_HEAD)" != ".repo-reviewer/memory.json" ]; then
               echo "Memory branch contains unexpected paths; refusing to write." >&2
-              exit 4
+              exit 6
             fi
             git worktree add --detach "$memory_dir" FETCH_HEAD
           else
@@ -103,7 +162,7 @@ jobs:
           staged="$(git -C "$memory_dir" diff --cached --name-only)"
           if [ "$staged" != ".repo-reviewer/memory.json" ]; then
             echo "Refusing to persist unexpected paths: $staged" >&2
-            exit 3
+            exit 7
           fi
           if git -C "$memory_dir" diff --cached --quiet; then
             echo "Memory unchanged; no commit needed."
@@ -111,14 +170,3 @@ jobs:
             git -C "$memory_dir" commit -m "chore(reviewer): persist investigation memory"
             git -C "$memory_dir" -c http.extraheader="$auth_header" push origin "HEAD:refs/heads/$MEMORY_BRANCH"
           fi
-
-      - name: Upload report and memory snapshot
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: repository-review-${{ github.run_id }}
-          path: |
-            reviewer-report.md
-            .repo-reviewer/memory.json
-          if-no-files-found: warn
-          retention-days: 30
