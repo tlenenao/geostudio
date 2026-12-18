@@ -56,7 +56,7 @@ jobs:
           fi
 
       - name: Run auditor tests
-        run: python3 -m unittest discover -s scripts -p 'test_analyze.py' -v
+        run: python3 -m unittest discover -s scripts -p 'test_analyze.py' -v\n          python3 -m unittest scripts.test_engineering_contract -v
 
       - name: Analyze one module and one theme
         run: python3 scripts/analyze.py
