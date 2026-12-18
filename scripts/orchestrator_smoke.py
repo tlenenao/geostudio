@@ -96,6 +96,11 @@ def main() -> int:
             event.get("role") for event in result["usage"]["provider_events"]
             if event.get("status") == "success" and event.get("role")
         }),
+        "rate_limited_models": sorted({
+            f"{event.get('provider')}/{event.get('model')}"
+            for event in result["usage"]["provider_events"]
+            if event.get("status") == "rate_limited"
+        }),
     }
     print(json.dumps(summary, indent=2))
     if summary["calls"] < 3:
