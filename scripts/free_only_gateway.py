@@ -79,6 +79,7 @@ FREE_POLICIES: dict[str, dict[str, Any]] = {
         "window_seconds": {"rpm": 60, "tpm": 60, "tpd": 86400},
         "local_guardrails": True,
         "account_key_endpoint": "https://openrouter.ai/api/v1/key",
+        "documented_dimensions": ["rpm", "rpd"],
     },
     "kilo": {
         "base_url": "https://ai-gateway.kilo.ai/api/v1",
@@ -89,6 +90,25 @@ FREE_POLICIES: dict[str, dict[str, Any]] = {
         "window_seconds": {"rph": 3600, "tpm": 60, "tpd": 86400},
         "local_guardrails": True,
         "anonymous_inference": True,
+        "documented_dimensions": ["rph"],
+    },
+    "cloudflare": {
+        "base_url": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
+        "api_key_env": "CLOUDFLARE_API_KEY",
+        "source": "https://developers.cloudflare.com/workers-ai/platform/pricing/",
+        "mode": "cloudflare_neuron_budget",
+        "models": {
+            "@cf/zai-org/glm-4.7-flash": {
+                "context_length": 131072, "max_output_tokens": 4096,
+                "neurons_per_million_input": 5500,
+                "neurons_per_million_output": 36400,
+            },
+        },
+        "limits": {"rpm": 30, "tpm": 12000, "tpd": 100000, "neurons": 10000},
+        "window_seconds": {"rpm": 60, "tpm": 60, "tpd": 86400, "neurons": 86400},
+        "local_guardrails": True,
+        "documented_dimensions": ["neurons"],
+        "requires_free_plan_confirmation": True,
     },
     "nvidia": {
         "base_url": "https://integrate.api.nvidia.com/v1",
@@ -141,14 +161,16 @@ def _supports_text_chat(record: ModelRecord) -> bool:
 
 def _register_quota_limits(quota_store, provider_id: str, model_id: str,
                            limits: dict[str, int], windows: dict[str, int],
-                           source: str, *, local_guardrails: bool = False) -> None:
-    confidence = "local_guardrail" if local_guardrails else "documented"
-    quota_source = "local_policy" if local_guardrails else source
+                           source: str, *, local_guardrails: bool = False,
+                           documented_dimensions: list[str] | None = None) -> None:
+    documented_dimensions = documented_dimensions or []
     for scope in (f"{provider_id}:account", f"{provider_id}:{model_id}"):
         for dimension, limit in limits.items():
+            is_local = local_guardrails and dimension not in documented_dimensions
             quota_store.set_limit(
                 scope, dimension, limit, windows[dimension],
-                source=quota_source, confidence=confidence,
+                source="local_policy" if is_local else source,
+                confidence="local_guardrail" if is_local else "documented",
             )
 
 
@@ -199,9 +221,44 @@ class FreeOnlyGateway:
                 continue
             provider_cfg = self.config.get("providers", {}).get(provider_id, {})
             base_url = provider_cfg.get("base_url", policy["base_url"])
+            if provider_id == "cloudflare":
+                account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "")
+                base_url = policy["base_url"].format(account_id=account_id)
             try:
+                if policy.get("requires_free_plan_confirmation") and os.getenv("CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED", "").lower() != "true":
+                    continue
                 if provider_id == "gemini":
                     discovered = discover_gemini(key_env)
+                elif provider_id == "cloudflare":
+                    account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "")
+                    if not account_id:
+                        continue
+                    search_url = (
+                        "https://api.cloudflare.com/client/v4/accounts/"
+                        + account_id + "/ai/models/search?task=Text%20Generation&search=glm-4.7-flash"
+                    )
+                    payload = _get_json(search_url, api_key)
+                    if payload.get("success") is not True:
+                        raise RuntimeError("Cloudflare model catalog request failed")
+                    items = payload.get("result") if isinstance(payload.get("result"), list) else payload.get("data", [])
+                    discovered = []
+                    for item in items if isinstance(items, list) else []:
+                        if not isinstance(item, dict):
+                            continue
+                        model_id = item.get("id") or item.get("name") or item.get("model")
+                        if model_id == "@cf/zai-org/glm-4.7-flash":
+                            model_policy = policy["models"][model_id]
+                            discovered.append(ModelRecord(
+                                provider_id="cloudflare", model_id=model_id,
+                                context_length=model_policy["context_length"],
+                                max_output_tokens=model_policy["max_output_tokens"],
+                                capabilities={"chat": True},
+                                modalities={"input": ["text"], "output": ["text"]},
+                                provider_metadata={
+                                    "neurons_per_million_input": model_policy["neurons_per_million_input"],
+                                    "neurons_per_million_output": model_policy["neurons_per_million_output"],
+                                },
+                            ))
                 else:
                     discovered = discover_openai_compatible(provider_id, base_url, key_env)
                 account_remaining = None
@@ -271,6 +328,15 @@ class FreeOnlyGateway:
                     eligible = model_policy is not None
                     if not eligible:
                         continue
+                elif policy["mode"] == "cloudflare_neuron_budget":
+                    eligible = model_policy is not None
+                    if not eligible:
+                        continue
+                    remaining = os.getenv("CLOUDFLARE_FREE_NEURONS_REMAINING", "")
+                    if remaining.isdigit():
+                        limits["neurons"] = min(10000, int(remaining))
+                    if limits["neurons"] <= 0:
+                        continue
                 if not limits or not windows or any(d not in windows for d in limits):
                     continue
                 context_length = (
@@ -309,6 +375,7 @@ class FreeOnlyGateway:
                 _register_quota_limits(
                     self.quotas, provider_id, record.model_id, limits, windows,
                     policy["source"], local_guardrails=bool(policy.get("local_guardrails")),
+                    documented_dimensions=policy.get("documented_dimensions"),
                 )
                 records.append(record)
         self._records = records
