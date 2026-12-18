@@ -32,8 +32,13 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-def empty_ledger(now: str | None = None) -> dict[str, Any]:
-    return {"schema_version": SCHEMA_VERSION, "updated_at": now or utc_now(), "observations": {}}
+def empty_ledger(now: str | None = None, commit: str | None = None) -> dict[str, Any]:
+    ledger = {"schema_version": SCHEMA_VERSION, "updated_at": now or utc_now(), "observations": {}}
+    if commit is not None:
+        if not SHA40.fullmatch(commit):
+            raise ValueError("head commit must be a full 40-character Git SHA")
+        ledger["head_commit"] = commit
+    return ledger
 
 
 def observation_fingerprint(role: str, category: str, subject: str, path: str = "") -> str:
@@ -92,6 +97,9 @@ def validate_ledger(ledger: Any) -> None:
     observations = ledger.get("observations")
     if not isinstance(observations, dict):
         raise ValueError("observations must be an object")
+    head_commit = ledger.get("head_commit")
+    if head_commit is not None and (not isinstance(head_commit, str) or not SHA40.fullmatch(head_commit)):
+        raise ValueError("head_commit must be a full 40-character Git SHA")
     for key, item in observations.items():
         validate_observation(item)
         if key != item["id"]:
@@ -198,9 +206,12 @@ def main() -> int:
     parser.add_argument("--validate-or-create", action="store_true")
     parser.add_argument("--commit", default=None)
     args = parser.parse_args()
-    ledger = load_ledger(args.ledger)
     if args.commit and not SHA40.fullmatch(args.commit):
         raise SystemExit("--commit must be a full Git SHA")
+    ledger = load_ledger(args.ledger)
+    if args.commit and ledger.get("head_commit") != args.commit:
+        ledger["head_commit"] = args.commit
+        ledger["updated_at"] = utc_now()
     if args.validate_or_create:
         save_ledger(args.ledger, ledger)
     print(f"Intelligence ledger: {args.ledger} ({len(ledger['observations'])} observations)")

@@ -67,6 +67,13 @@ class IntelligenceLedgerTests(unittest.TestCase):
                 evidence=[{"kind": "repository", "path": "../secret"}],
             )
 
+    def test_head_commit_is_validated_and_round_trips(self):
+        state = ledger_module.empty_ledger(commit=COMMIT)
+        self.assertEqual(state["head_commit"], COMMIT)
+        ledger_module.validate_ledger(state)
+        with self.assertRaises(ValueError):
+            ledger_module.empty_ledger(commit="main")
+
     def test_external_research_requires_url_and_retrieval_date(self):
         state = ledger_module.empty_ledger()
         with self.assertRaises(ValueError):

@@ -72,7 +72,7 @@ jobs:
           tmp="$(mktemp -d)"
           trap 'rm -rf "$tmp"' EXIT
           python3 scripts/engineering_intelligence.py --ledger "$tmp/intelligence-ledger.json" --validate-or-create --commit "$GITHUB_SHA"
-          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["schema_version"] == 1 and isinstance(d["observations"],dict)' "$tmp/intelligence-ledger.json"
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["schema_version"] == 1 and isinstance(d["observations"],dict) and d["head_commit"] == __import__("os").environ["GITHUB_SHA"]' "$tmp/intelligence-ledger.json"
 
       - name: Smoke-test publisher no-op without network access
         run: |
