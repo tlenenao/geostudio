@@ -24,6 +24,19 @@ class MissionStateTests(unittest.TestCase):
         self.assertNotIn("supersecretvalue123", cleaned)
         self.assertNotIn("ghp_abcdefghijklmnopqrstuvwxyz123456", cleaned)
         self.assertEqual(count, 2)
+
+    def test_model_output_redaction_covers_groq_and_bearer_tokens(self):
+        groq_token = "gsk_" + "A" * 32
+        bearer_token = "Bearer " + "B" * 32
+        cleaned = runtime.redact_payload({
+            "summary": "credential " + groq_token,
+            "details": ["header " + bearer_token],
+        })
+        serialized = str(cleaned)
+        self.assertNotIn(groq_token, serialized)
+        self.assertNotIn(bearer_token, serialized)
+        self.assertIn("[REDACTED_SECRET]", serialized)
+
     def test_evidence_fingerprint(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp); (root / "src").mkdir()
