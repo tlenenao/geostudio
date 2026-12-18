@@ -46,6 +46,14 @@ FREE_POLICIES: dict[str, dict[str, Any]] = {
 }
 
 
+def _provider_error(message: str):
+    try:
+        from .repo_orchestrator import ProviderError
+    except ImportError:
+        from repo_orchestrator import ProviderError
+    return ProviderError(message)
+
+
 class FreeOnlyGateway:
     """Discover dynamically, but dispatch only through explicit free policies."""
 
@@ -116,7 +124,10 @@ class FreeOnlyGateway:
 
     def complete(self, role: str, messages: list[dict[str, str]], budget,
                  usage, exclude: set[tuple[str, str]] | None = None):
-        profile = self.config["roles"][role]
+        roles = self.config.get("roles", {})
+        if not isinstance(roles, dict) or role not in roles:
+            raise _provider_error(f"no configured role profile: {role}")
+        profile = roles[role]
         requirements = dict(profile.get("requirements", {}))
         output_limit = min(
             int(profile.get("max_completion_tokens", budget.max_completion_tokens)),
@@ -144,7 +155,7 @@ class FreeOnlyGateway:
                 provider_failures=failures,
             )
             if reservation is None:
-                raise RuntimeError(last_error)
+                raise _provider_error(last_error)
             record = reservation.record
             policy = FREE_POLICIES[record.provider_id]
             key = os.getenv(policy["api_key_env"], "")
@@ -225,4 +236,4 @@ class FreeOnlyGateway:
                 excluded.add((record.provider_id, record.model_id))
                 failures[record.provider_id] = failures.get(record.provider_id, 0) + 1
                 last_error = f"{record.provider_id}/{record.model_id}: {type(error).__name__}"
-        raise RuntimeError(last_error)
+        raise _provider_error(last_error)
