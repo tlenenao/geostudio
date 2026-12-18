@@ -24,6 +24,13 @@ def main() -> int:
         max_total_tokens=384, timeout_seconds=45,
     )
     usage = runtime.Usage()
+    candidates = gateway._discover()
+    print(json.dumps({
+        "discovered_free_policy_candidates": [
+            {"provider": item.provider_id, "model": item.model_id}
+            for item in candidates
+        ]
+    }))
     completion = gateway.complete(
         "repository_mapper",
         [
