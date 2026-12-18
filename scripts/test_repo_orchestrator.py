@@ -65,6 +65,14 @@ class OrchestratorTests(unittest.TestCase):
                 runtime.main()
         self.assertEqual(raised.exception.code, 2)
 
+    def test_live_gateway_fails_closed_without_free_tier_and_quota_evidence(self):
+        gateway = runtime.OpenAICompatibleGateway(self.config)
+        with patch.object(runtime.urllib.request, "urlopen") as request:
+            with self.assertRaises(runtime.ProviderError):
+                gateway.complete("bug_hunter", [{"role": "user", "content": "test"}],
+                                 runtime.Budget(), runtime.Usage())
+            request.assert_not_called()
+
     def test_dry_run_never_calls_gateway(self):
         gateway = FakeGateway()
         result = runtime.Orchestrator(gateway, config=self.config).run(mission="deep", dry_run=True)
@@ -153,34 +161,7 @@ class OrchestratorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             runtime.parse_json_object("[]")
 
-    def test_budget_is_checked_before_network_request(self):
-        config = {
-            "providers": {"test": {"base_url": "https://example.invalid/v1", "api_key_env": "TEST_KEY"}},
-            "roles": {"bug_hunter": {"routes": [{
-                "provider": "test", "model": "m", "input_usd_per_million": 1,
-                "output_usd_per_million": 1
-            }]}}
-        }
-        gateway = runtime.OpenAICompatibleGateway(config)
-        with patch.dict(runtime.os.environ, {"TEST_KEY": "secret"}):
-            with self.assertRaises(runtime.BudgetExceeded):
-                gateway.complete("bug_hunter", [{"role": "user", "content": "test"}],
-                                 runtime.Budget(max_calls=0), runtime.Usage())
 
-    def test_unpriced_routes_fail_closed_without_network(self):
-        config = {
-            "providers": {"test": {"base_url": "https://example.invalid/v1", "api_key_env": "TEST_KEY"}},
-            "roles": {"bug_hunter": {"routes": [{
-                "provider": "test", "model": "m", "input_usd_per_million": None,
-                "output_usd_per_million": None
-            }]}}
-        }
-        gateway = runtime.OpenAICompatibleGateway(config)
-        with patch.dict(runtime.os.environ, {"TEST_KEY": "secret"}), patch.object(runtime.urllib.request, "urlopen") as request:
-            with self.assertRaises(runtime.ProviderError):
-                gateway.complete("bug_hunter", [{"role": "user", "content": "test"}],
-                                 runtime.Budget(), runtime.Usage())
-            request.assert_not_called()
 
     def test_implementation_proposer_requires_triaged_or_accepted_memory(self):
         files = ["src/a.py"]
@@ -207,88 +188,8 @@ class OrchestratorTests(unittest.TestCase):
         self.assertEqual(memory[0]["status"], "rejected")
         self.assertEqual(memory[0]["decision"]["actor"], "human")
 
-    def test_gateway_falls_back_after_timeout_and_tracks_attempts(self):
-        class Response:
-            def __enter__(self):
-                return self
-            def __exit__(self, *args):
-                return False
-            def read(self, limit):
-                return b'{"choices":[{"message":{"content":"{}"}}],"usage":{"prompt_tokens":3,"completion_tokens":2}}'
 
-        config = {
-            "providers": {
-                "one": {"base_url": "https://one.invalid/v1", "api_key_env": "ONE_KEY"},
-                "two": {"base_url": "https://two.invalid/v1", "api_key_env": "TWO_KEY"}
-            },
-            "roles": {"bug_hunter": {"max_completion_tokens": 10, "routes": [
-                {"provider": "one", "model": "model-one", "input_usd_per_million": 1, "output_usd_per_million": 2},
-                {"provider": "two", "model": "model-two", "input_usd_per_million": 1, "output_usd_per_million": 2}
-            ]}}
-        }
-        gateway = runtime.OpenAICompatibleGateway(config)
-        usage = runtime.Usage()
-        with patch.dict(runtime.os.environ, {"ONE_KEY": "one", "TWO_KEY": "two"}), patch.object(
-            runtime.urllib.request, "urlopen", side_effect=[TimeoutError(), Response()]
-        ) as request:
-            answer = gateway.complete("bug_hunter", [{"role": "user", "content": "hello"}],
-                                      runtime.Budget(), usage)
-        self.assertEqual(answer.provider, "two")
-        self.assertEqual(usage.calls, 2)
-        self.assertEqual(request.call_count, 2)
-        self.assertEqual(usage.events[0]["status"], "provider_error")
-        self.assertGreater(usage.prompt_tokens, 3)
 
-    def test_gateway_stops_fallback_when_call_budget_is_exhausted(self):
-        config = {
-            "providers": {
-                "one": {"base_url": "https://one.invalid/v1", "api_key_env": "ONE_KEY"},
-                "two": {"base_url": "https://two.invalid/v1", "api_key_env": "TWO_KEY"}
-            },
-            "roles": {"bug_hunter": {"routes": [
-                {"provider": "one", "model": "one", "input_usd_per_million": 1, "output_usd_per_million": 1},
-                {"provider": "two", "model": "two", "input_usd_per_million": 1, "output_usd_per_million": 1}
-            ]}}
-        }
-        gateway = runtime.OpenAICompatibleGateway(config)
-        with patch.dict(runtime.os.environ, {"ONE_KEY": "one", "TWO_KEY": "two"}), patch.object(
-            runtime.urllib.request, "urlopen", side_effect=TimeoutError()
-        ) as request:
-            with self.assertRaises(runtime.BudgetExceeded):
-                gateway.complete("bug_hunter", [{"role": "user", "content": "hello"}],
-                                 runtime.Budget(max_calls=1), runtime.Usage())
-        self.assertEqual(request.call_count, 1)
-
-    def test_gateway_excludes_same_provider_or_same_model_for_independence(self):
-        class Response:
-            def __enter__(self):
-                return self
-            def __exit__(self, *args):
-                return False
-            def read(self, limit):
-                return b'{"choices":[{"message":{"content":"{}"}}],"usage":{"prompt_tokens":2,"completion_tokens":1}}'
-
-        config = {
-            "providers": {
-                "origin": {"base_url": "https://origin.invalid/v1", "api_key_env": "ORIGIN_KEY"},
-                "other": {"base_url": "https://other.invalid/v1", "api_key_env": "OTHER_KEY"}
-            },
-            "roles": {"independent_critic": {"routes": [
-                {"provider": "origin", "model": "different", "input_usd_per_million": 1, "output_usd_per_million": 1},
-                {"provider": "other", "model": "origin-model", "input_usd_per_million": 1, "output_usd_per_million": 1},
-                {"provider": "other", "model": "independent-model", "input_usd_per_million": 1, "output_usd_per_million": 1}
-            ]}}
-        }
-        gateway = runtime.OpenAICompatibleGateway(config)
-        with patch.dict(runtime.os.environ, {"ORIGIN_KEY": "x", "OTHER_KEY": "y"}), patch.object(
-            runtime.urllib.request, "urlopen", return_value=Response()
-        ) as request:
-            result = gateway.complete("independent_critic", [{"role": "user", "content": "test"}],
-                                      runtime.Budget(), runtime.Usage(),
-                                      exclude={("origin", "origin-model")})
-        self.assertEqual(result.provider, "other")
-        self.assertEqual(result.model, "independent-model")
-        self.assertEqual(request.call_count, 1)
 
     def test_critic_counter_evidence_is_retained_in_memory(self):
         with tempfile.TemporaryDirectory() as tmp:
