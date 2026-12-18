@@ -193,3 +193,61 @@ def discover_gemini(api_key_env: str = "GEMINI_API_KEY") -> list[ModelRecord]:
     url = "https://generativelanguage.googleapis.com/v1beta/models?" + urllib.parse.urlencode({"key": key})
     payload = _request_json(url)
     return normalize_gemini_models(payload)
+
+class CatalogCache:
+    """SQLite-backed catalog cache; cached entries never imply current health."""
+    def __init__(self, path):
+        import sqlite3
+        from pathlib import Path
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._sqlite3 = sqlite3
+        with self._connect() as db:
+            db.execute("""CREATE TABLE IF NOT EXISTS provider_catalog_cache (
+                provider_id TEXT PRIMARY KEY, records_json TEXT NOT NULL,
+                fetched_at REAL NOT NULL, etag TEXT
+            )""")
+            db.commit()
+
+    def _connect(self):
+        db = self._sqlite3.connect(self.path, timeout=15)
+        db.execute("PRAGMA journal_mode=WAL")
+        db.execute("PRAGMA synchronous=FULL")
+        return db
+
+    def put(self, provider_id: str, records: list[ModelRecord], *,
+            fetched_at: float | None = None, etag: str | None = None) -> None:
+        payload = json.dumps([asdict(item) for item in records], sort_keys=True)
+        with self._connect() as db:
+            db.execute("""INSERT INTO provider_catalog_cache VALUES(?,?,?,?)
+                ON CONFLICT(provider_id) DO UPDATE SET records_json=excluded.records_json,
+                fetched_at=excluded.fetched_at, etag=excluded.etag""",
+                (provider_id, payload, time.time() if fetched_at is None else fetched_at, etag))
+            db.commit()
+
+    def get(self, provider_id: str, *, ttl_seconds: int,
+            now: float | None = None, allow_stale: bool = False) -> tuple[list[ModelRecord], float] | None:
+        current = time.time() if now is None else now
+        with self._connect() as db:
+            row = db.execute("SELECT records_json,fetched_at FROM provider_catalog_cache WHERE provider_id=?",
+                             (provider_id,)).fetchone()
+        if not row:
+            return None
+        age = max(0.0, current - row[1])
+        if age > ttl_seconds and not allow_stale:
+            return None
+        records = [ModelRecord(**item) for item in json.loads(row[0])]
+        # A stale cache is useful for diagnostics/planning, never for routing.
+        if age > ttl_seconds:
+            records = [ModelRecord(**{**asdict(item), "availability": UNKNOWN,
+                                      "last_successful_health_check": None}) for item in records]
+        return records, age
+
+    def invalidate(self, provider_id: str | None = None) -> None:
+        with self._connect() as db:
+            if provider_id is None:
+                db.execute("DELETE FROM provider_catalog_cache")
+            else:
+                db.execute("DELETE FROM provider_catalog_cache WHERE provider_id=?", (provider_id,))
+            db.commit()
+
