@@ -38,6 +38,17 @@ class IntelligenceLedgerTests(unittest.TestCase):
         self.assertEqual(item["occurrences"], 2)
         self.assertEqual(item["status"], "triaged")
 
+    def test_same_subject_in_different_files_is_not_deduplicated(self):
+        state = ledger_module.empty_ledger()
+        first = add_one(state)
+        second = ledger_module.record_observation(
+            state, role="bug_hunter", category="correctness", subject="stale response",
+            summary="The same symptom is observed in another module.", commit=COMMIT,
+            evidence=[{"kind": "repository", "path": "src/other-search.ts", "line_start": 2, "line_end": 4}],
+        )
+        self.assertNotEqual(first["id"], second["id"])
+        self.assertEqual(len(state["observations"]), 2)
+
     def test_secondary_agent_cannot_accept_or_triage(self):
         state = ledger_module.empty_ledger()
         item = add_one(state)
@@ -97,6 +108,16 @@ class IntelligenceLedgerTests(unittest.TestCase):
                 state, role="test_analyst", category="test", subject="unit tests",
                 summary="Tests passed", commit=COMMIT,
                 evidence=[{"kind": "test", "command": "pytest"}],
+            )
+
+    def test_counter_evidence_must_be_structured_strings(self):
+        state = ledger_module.empty_ledger()
+        with self.assertRaises(ValueError):
+            ledger_module.record_observation(
+                state, role="bug_hunter", category="bug", subject="invalid counter evidence",
+                summary="Bad evidence type.", commit=COMMIT,
+                evidence=[{"kind": "repository", "path": "src/a.py"}],
+                counter_evidence=[{"claim": "not a string"}],
             )
 
     def test_bad_path_and_status_are_rejected(self):

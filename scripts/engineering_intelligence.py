@@ -85,10 +85,10 @@ def validate_observation(item: Any) -> None:
             raise ValueError(f"unsupported evidence kind: {evidence['kind']}")
     if not isinstance(item.get("confidence"), str) or item["confidence"] not in {"low", "medium", "high"}:
         raise ValueError("confidence must be low, medium or high")
-    if not isinstance(item.get("counter_evidence", []), list):
-        raise ValueError("counter_evidence must be a list")
-    if not isinstance(item.get("uncertainties", []), list):
-        raise ValueError("uncertainties must be a list")
+    for field in ("counter_evidence", "uncertainties"):
+        values = item.get(field, [])
+        if not isinstance(values, list) or any(not isinstance(value, str) or not value.strip() for value in values):
+            raise ValueError(f"{field} must be a list of non-empty strings")
 
 
 def validate_ledger(ledger: Any) -> None:
@@ -116,7 +116,11 @@ def record_observation(
     if role not in ROLES:
         raise ValueError("unknown agent role")
     stamp = now or utc_now()
-    oid = observation_fingerprint(role, category, subject)
+    repository_path = next(
+        (entry.get("path", "") for entry in evidence if isinstance(entry, dict) and entry.get("kind") == "repository"),
+        "",
+    )
+    oid = observation_fingerprint(role, category, subject, repository_path)
     candidate = {
         "id": oid, "role": role, "category": category, "subject": subject,
         "summary": summary, "commit": commit, "evidence": evidence,
