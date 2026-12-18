@@ -128,11 +128,20 @@ def attach_eligibility(record: ModelRecord, *, status: str, evidence: dict[str, 
 
 
 def is_routable(record: ModelRecord, *, health_max_age_seconds: int = 300,
+                eligibility_max_age_seconds: int = 30 * 86400,
                 now: float | None = None) -> bool:
     current = time.time() if now is None else now
+    evidence = record.eligibility_evidence
+    evidence_valid = (
+        isinstance(evidence, dict)
+        and isinstance(evidence.get("source"), str) and evidence["source"].startswith("https://")
+        and isinstance(evidence.get("checked_at"), (int, float))
+        and evidence.get("scope") in {"provider_policy", "account"}
+        and 0 <= current - evidence["checked_at"] <= eligibility_max_age_seconds
+    )
     return bool(
         record.free_tier_eligibility == VERIFIED_FREE
-        and record.eligibility_evidence
+        and evidence_valid
         and record.account_access == "verified"
         and record.availability == "available"
         and record.last_successful_health_check is not None
