@@ -1,5 +1,6 @@
 import importlib.util
 import unittest
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -7,6 +8,7 @@ import urllib.error
 
 SPEC=importlib.util.spec_from_file_location("analyze",Path(__file__).with_name("analyze.py"))
 analyze=importlib.util.module_from_spec(SPEC)
+sys.modules["analyze"]=analyze
 SPEC.loader.exec_module(analyze)
 
 class AnalyzerTests(unittest.TestCase):
