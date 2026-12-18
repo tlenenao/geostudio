@@ -362,6 +362,8 @@ def memory_context(ledger: dict[str, Any], context: list[dict[str, str]], limit:
             "status": item.get("status"), "decision": item.get("decision"),
             "counter_evidence": item.get("counter_evidence", []),
             "uncertainties": item.get("uncertainties", []),
+            "corroborations": item.get("corroborations", []),
+            "contradictions": item.get("contradictions", []),
         })
         if len(memory) >= limit:
             break
@@ -426,7 +428,8 @@ def consolidate_findings(findings: list[dict[str, Any]]) -> list[dict[str, Any]]
                 })
         if str(raw.get("summary", "")).strip() != str(existing.get("summary", "")).strip():
             existing["contradictions"].append({
-                "role": role, "summary": str(raw.get("summary", ""))[:1000]
+                "role": role, "provider": raw.get("origin_provider"), "model": raw.get("origin_model"),
+                "summary": str(raw.get("summary", ""))[:1000]
             })
         known = {(x.get("path"), x.get("line_start"), x.get("line_end")) for x in existing.get("evidence", []) if isinstance(x, dict)}
         for item in evidence:
