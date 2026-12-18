@@ -38,23 +38,13 @@ class MissionStateTests(unittest.TestCase):
             self.assertEqual(result, [])
 
 
-    def test_gateway_reserves_worst_case_completion_cost_before_network(self):
-        config = {
-            "providers": {"origin": {"base_url": "https://origin.invalid/v1", "api_key_env": "ORIGIN_KEY"}},
-            "roles": {"bug_hunter": {"max_completion_tokens": 1000, "routes": [
-                {"provider": "origin", "model": "m", "input_usd_per_million": 1, "output_usd_per_million": 100}
-            ]}}
-        }
-        gateway = runtime.OpenAICompatibleGateway(config)
-        usage = runtime.Usage()
-        budget = runtime.Budget(max_cost_usd=0.01)
-        with mock.patch.dict(runtime.os.environ, {"ORIGIN_KEY": "x"}), mock.patch.object(
-            runtime.urllib.request, "urlopen"
-        ) as request:
-            with self.assertRaises(runtime.BudgetExceeded):
-                gateway.complete("bug_hunter", [{"role": "user", "content": "short"}], budget, usage)
-        request.assert_not_called()
-        self.assertEqual(usage.calls, 0)
+    def test_live_gateway_is_disabled_without_free_tier_and_quota_evidence(self):
+        gateway = runtime.OpenAICompatibleGateway({})
+        with mock.patch.object(runtime.urllib.request, "urlopen") as request:
+            with self.assertRaises(runtime.ProviderError):
+                gateway.complete("bug_hunter", [{"role": "user", "content": "test"}],
+                                 runtime.Budget(), runtime.Usage())
+            request.assert_not_called()
 
 
     def test_exclusive_lease_blocks_second_worker_and_releases(self):
