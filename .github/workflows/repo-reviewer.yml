@@ -37,8 +37,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           REVIEWER_MODEL: openrouter/free
+          MAX_LLM_CALLS: ${{ inputs.max_llm_calls || '6' }}
         run: |
-          limit="${{ inputs.max_llm_calls || '6' }}"
+          limit="$MAX_LLM_CALLS"
           if ! [[ "$limit" =~ ^[1-7]$ ]]; then
             echo "max_llm_calls must be between 1 and 7" >&2
             exit 2
