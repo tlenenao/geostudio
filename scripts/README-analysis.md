@@ -75,3 +75,18 @@ The reviewer now has a deterministic, provider-free inventory and a separate res
 - The analysis job has read-only repository permissions. Only the isolated persistence job can write the dedicated state branch; it validates and commits exactly one JSON file.
 
 This increment does not yet create model-generated tasks, execute implementation agents, or claim that repository tests passed. The ledger currently provides the deterministic persistence contract for subsequent planner work.
+
+
+## Multi-agent engineering foundation (SP-AE-03)
+
+The first capability contracts are now implemented, without enabling autonomous code writes:
+
+- `scripts/agent_registry.py` defines distinct specialist roles: repository mapper, bug hunter, test analyst, security auditor, performance analyst, dependency researcher, architecture reviewer, independent critic, documentation auditor and implementation proposer.
+- Each role declares its purpose, output types and action classes. The registry fails closed on unknown roles/actions and undeclared permissions.
+- The future `branch_implementation_agent` is explicitly disabled. Merge/release and secrets administration are never agent actions.
+- `scripts/engineering_intelligence.py` provides a separate versioned observation/evidence ledger. It distinguishes repository references, external research (URL + retrieval time) and test results (exact command + exit code).
+- Observations are deduplicated and retain provenance, confidence, counter-evidence and uncertainty. Repeated sightings do not erase a primary-agent or human decision.
+- Secondary agents may submit observations but cannot triage, accept or reject them. Accepted observations still do not become implementation tasks automatically.
+- The reviewer restores and persists this ledger on the isolated `automation/intelligence-state` branch, containing exactly one file: `.github/intelligence-ledger.json`. Its persistence job receives write permission; the LLM analysis job remains read-only.
+
+This is a set of contracts and durable state, not yet a running fleet of specialist agents. Provider/model routing per role, targeted delegation, event-driven scheduling, evaluation metrics and isolated branch implementation require subsequent specs and tests. The implementation role remains disabled until its sandbox and approval model are validated.

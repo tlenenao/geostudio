@@ -67,6 +67,13 @@ jobs:
           python3 scripts/engineering_state.py --inventory-output "$tmp/inventory.json" --ledger "$tmp/engineering-tasks.json"
           python3 -c 'import json,sys; i=json.load(open(sys.argv[1])); s=json.load(open(sys.argv[2])); assert i["schema_version"] == 1 and isinstance(i["counts"], dict); assert s["schema_version"] == 1 and isinstance(s["tasks"], dict)' "$tmp/inventory.json" "$tmp/engineering-tasks.json"
 
+      - name: Smoke-test intelligence ledger CLI
+        run: |
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          python3 scripts/engineering_intelligence.py --ledger "$tmp/intelligence-ledger.json" --validate-or-create --commit "$GITHUB_SHA"
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["schema_version"] == 1 and isinstance(d["observations"],dict)' "$tmp/intelligence-ledger.json"
+
       - name: Smoke-test publisher no-op without network access
         run: |
           tmp="$(mktemp -d)"

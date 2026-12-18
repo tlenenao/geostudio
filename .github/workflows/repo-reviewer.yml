@@ -64,6 +64,20 @@ jobs:
             git show FETCH_HEAD:.github/engineering-tasks.json > .github/engineering-tasks.json
           fi
 
+      - name: Restore autonomous engineering intelligence ledger
+        run: |
+          set -euo pipefail
+          branch="automation/intelligence-state"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          refs="$(git -c http.extraheader="$auth" ls-remote --heads origin "refs/heads/$branch")"
+          if [ -n "$refs" ]; then
+            git -c http.extraheader="$auth" fetch --no-tags origin "refs/heads/$branch"
+            test "$(git ls-tree -r --name-only FETCH_HEAD)" = ".github/intelligence-ledger.json"
+            mkdir -p .github
+            git show FETCH_HEAD:.github/intelligence-ledger.json > .github/intelligence-ledger.json
+          fi
+          python3 scripts/engineering_intelligence.py --ledger .github/intelligence-ledger.json --validate-or-create --commit "$GITHUB_SHA"
+
       - name: Run reviewer unit tests
         run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
 
@@ -72,6 +86,9 @@ jobs:
           python3 scripts/engineering_state.py
           --inventory-output repository-inventory.json
           --ledger .github/engineering-tasks.json
+
+      - name: Validate autonomous engineering intelligence ledger
+        run: python3 scripts/engineering_intelligence.py --ledger .github/intelligence-ledger.json --validate-or-create --commit "$GITHUB_SHA"
 
       - name: Upload repository inventory
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -86,6 +103,15 @@ jobs:
         with:
           name: engineering-state-${{ github.run_id }}
           path: .github/engineering-tasks.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload autonomous engineering intelligence ledger
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: intelligence-state-${{ github.run_id }}
+          path: .github/intelligence-ledger.json
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
@@ -277,6 +303,66 @@ jobs:
             git -C "$work" -c http.extraheader="$auth" push origin "HEAD:refs/heads/$branch"
           else
             echo "Analysis state unchanged; skipping persistence commit."
+          fi
+
+  persist-intelligence-state:
+    needs: audit
+    if: needs.audit.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Checkout without persisted credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Download and validate intelligence ledger
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          api="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100"
+          curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$api" > "$RUNNER_TEMP/artifacts.json"
+          id="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(next(x["id"] for x in d["artifacts"] if x["name"]=="intelligence-state-"+sys.argv[2]))' "$RUNNER_TEMP/artifacts.json" "$GITHUB_RUN_ID")"
+          curl -fsSL -L -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" -o "$RUNNER_TEMP/intelligence-state.zip"
+          mkdir -p state && unzip -q "$RUNNER_TEMP/intelligence-state.zip" -d state
+          test "$(find state -type f | wc -l)" -eq 1
+          python3 scripts/engineering_intelligence.py --ledger state/intelligence-ledger.json
+      - name: Persist only the intelligence ledger
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          branch="automation/intelligence-state"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+          work="$RUNNER_TEMP/intelligence-state"
+          refs="$(git -c http.extraheader="$auth" ls-remote --heads origin "refs/heads/$branch")"
+          if [ -n "$refs" ]; then
+            git -c http.extraheader="$auth" fetch --no-tags origin "refs/heads/$branch"
+            test "$(git ls-tree -r --name-only FETCH_HEAD)" = ".github/intelligence-ledger.json"
+            git worktree add --detach "$work" FETCH_HEAD
+          else
+            git worktree add --detach "$work" HEAD
+            git -C "$work" switch --orphan "$branch"
+            git -C "$work" rm -rf --ignore-unmatch .
+          fi
+          mkdir -p "$work/.github"
+          cp state/intelligence-ledger.json "$work/.github/intelligence-ledger.json"
+          git -C "$work" config user.name "github-actions[bot]"
+          git -C "$work" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$work" add -- .github/intelligence-ledger.json
+          changed="$(git -C "$work" diff --cached --name-only)"
+          if [ -n "$changed" ]; then
+            test "$changed" = ".github/intelligence-ledger.json"
+            git -C "$work" commit -m "chore(reviewer): persist intelligence evidence ledger"
+            git -C "$work" -c http.extraheader="$auth" push origin "HEAD:refs/heads/$branch"
+          else
+            echo "Intelligence ledger unchanged; skipping persistence commit."
           fi
 
   persist-engineering-state:
