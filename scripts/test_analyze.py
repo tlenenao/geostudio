@@ -87,6 +87,7 @@ class AnalyzerTests(unittest.TestCase):
             answer, provider, model=router.complete([{"role":"user","content":"test"}])
         self.assertEqual(json.loads(answer), {"findings":[]})
         self.assertEqual(captured["body"]["response_format"], {"type":"json_object"})
+        self.assertEqual(captured["body"]["reasoning"], {"effort":"low","summary":"concise"})
         self.assertEqual(captured["body"]["max_tokens"], 1800)
         self.assertEqual(captured["accept"], "application/json")
 
@@ -119,6 +120,7 @@ class AnalyzerTests(unittest.TestCase):
         self.assertEqual(answer, "ok")
         self.assertEqual(provider, "gemini")
         self.assertIn("no text content", router.logs[0]["error"])
+        self.assertIn("message_keys=content", router.logs[0]["error"])
 
     def test_verifier_uses_different_provider(self):
         ps=[analyze.Provider("nvidia","https://example.invalid","m","k"),analyze.Provider("gemini","https://example.invalid","m","k")]

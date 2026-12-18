@@ -49,7 +49,7 @@ class Router:
     def complete(self,messages,task="reason",exclude=None):
         errors=[]
         for p in self.ordered(task,exclude):
-            body=json.dumps({"model":p.model,"messages":messages,"temperature":0.1,"max_tokens":1800,"response_format":{"type":"json_object"}}).encode()
+            body=json.dumps({"model":p.model,"messages":messages,"temperature":0.1,"max_tokens":1800,"response_format":{"type":"json_object"},"reasoning":{"effort":"low","summary":"concise"}}).encode()
             req=urllib.request.Request(p.url.rstrip("/")+"/chat/completions",data=body,method="POST",
               headers={"Content-Type":"application/json","Accept":"application/json","User-Agent":"GeoStudio-Auditor"})
             if p.key: req.add_header("Authorization","Bearer "+p.key)
@@ -57,10 +57,17 @@ class Router:
             try:
                 with urllib.request.urlopen(req,timeout=60) as r:
                     data=json.loads(r.read(4_000_000))
-                message=data.get("choices",[{}])[0].get("message") or {}
+                choice=data.get("choices",[{}])[0]
+                message=choice.get("message") or {}
                 answer=message.get("content")
+                if isinstance(answer,list):
+                    answer="\n".join(part.get("text","") for part in answer if isinstance(part,dict) and isinstance(part.get("text"),str))
                 if not isinstance(answer,str) or not answer.strip():
-                    raise ValueError("provider returned no text content")
+                    detail="provider returned no text content (message_keys="+",".join(sorted(message.keys()))
+                    detail+=", finish_reason="+str(choice.get("finish_reason"))
+                    detail+=", reasoning_present="+str(bool(message.get("reasoning")))
+                    detail+=", tool_calls="+str(len(message.get("tool_calls") or []))+")"
+                    raise ValueError(detail)
                 usage=data.get("usage") or {}
                 completion_tokens=usage.get("completion_tokens")
                 if completion_tokens is None:
