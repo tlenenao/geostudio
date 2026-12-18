@@ -192,9 +192,21 @@ separate later milestones.
 - The mission checkpoint store uses SQLite WAL, FULL synchronous durability, transactional snapshots and an idempotent append-only event journal.
 - The orchestrator checkpoints after each specialist. Use a stable mission ID from the start, then pass the same ID with the resume flag to restore completed specialists, completed challenges and accumulated usage. A completed mission cannot be resumed; start a new ID for a new run.
 
-The default checkpoint database is under the local .git directory to avoid changing tracked files. CI runner .git directories are ephemeral; cross-run recovery still requires explicit artifact export and restore. The store is intended for a single worker per mission ID; it does not provide distributed worker leasing. An in-flight provider request interrupted by a hard process kill can remain ambiguous unless the provider supports idempotency keys.
+The default checkpoint database is under the local .git directory to avoid changing tracked files. A SQLite lease now prevents two live workers from running the same mission ID concurrently; the lease is released on normal Python exit and expires after one hour if the process is killed. This is a single-database coordination mechanism, not a distributed lease service across independent databases.
+
+The checkpoint store supports consistent SQLite export/import for CI artifacts or another durable store. The CLI exposes `--checkpoint-db`, `--export-checkpoint` and `--import-checkpoint`; export the database after a run and restore it before using `--resume`. CI runner .git directories are ephemeral, so the caller must explicitly upload/download the exported database. An in-flight provider request interrupted by a hard process kill can remain ambiguous unless the provider supports idempotency keys.
 
 Example resumable execution (choose and retain the same ID):
 
     python3 scripts/repo_orchestrator.py --mission audit --mission-id audit-2026-12-18-a
-    python3 scripts/repo_orchestrator.py --mission audit --mission-id audit-2026-12-18-a --resume
+    python3 scripts/repo_orchestrator.py --mission audit --mission-id audit-2026-12-18-a --export-checkpoint checkpoint.sqlite3
+    python3 scripts/repo_orchestrator.py --mission audit --mission-id audit-2026-12-18-a --resume --import-checkpoint checkpoint.sqlite3 --export-checkpoint checkpoint.sqlite3
+
+
+### Reliability follow-up
+
+- A mission ID is protected by a transactional SQLite lease. A second worker receives an explicit error instead of duplicating provider calls.
+- Leases expire after one hour to recover from hard process termination; long-running missions should remain below this bound.
+- `MissionStore.export_to()` uses SQLite's online backup API to create a consistent artifact. `import_from()` checks database integrity and required tables before replacing the destination.
+- Portable checkpoints are opt-in. The production legacy workflow is not changed to run the multi-agent engine, and no CI job automatically uploads a live mission database yet.
+- Smart provider retry/backoff and idempotent final ledger writes remain separate follow-up work; a killed in-flight request may still be billed even if its checkpoint is safely restored.
