@@ -192,6 +192,38 @@ class ProviderCatalogTests(unittest.TestCase):
             self.assertEqual(quotas.usage("groq:account", now=110)["tpm"]["used"], 120)
             self.assertEqual(quotas.usage("groq:catalog-discovered-id", now=110)["rpd"]["used"], 1)
 
+    def test_quota_router_reserves_and_settles_model_specific_neurons(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            quotas = QuotaStore(Path(tmp) / "quota.sqlite3")
+            source = "https://developers.cloudflare.com/workers-ai/platform/pricing/"
+            for scope in ("cloudflare:account", "cloudflare:@cf/zai-org/glm-4.7-flash"):
+                quotas.set_limit(scope, "rpm", 30, 60, source="local_policy",
+                                 confidence="local_guardrail")
+                quotas.set_limit(scope, "tpm", 12000, 60, source="local_policy",
+                                 confidence="local_guardrail")
+                quotas.set_limit(scope, "neurons", 10000, 86400, source=source,
+                                 confidence="documented")
+            record = ModelRecord(
+                "cloudflare", "@cf/zai-org/glm-4.7-flash", context_length=131072,
+                capabilities={"chat": True},
+                free_tier_eligibility=VERIFIED_FREE,
+                eligibility_evidence={"source": source, "checked_at": 100,
+                                      "scope": "provider_policy"},
+                availability="available", last_successful_health_check=100,
+                account_access="verified",
+                provider_metadata={"neurons_per_million_input": 5500,
+                                    "neurons_per_million_output": 36400},
+            )
+            router = QuotaAwareRouter(quotas)
+            reservation = router.select_and_reserve(
+                [record], {"chat": True}, estimated_prompt_tokens=100,
+                estimated_output_tokens=200, now=110,
+            )
+            self.assertIsNotNone(reservation)
+            self.assertEqual(quotas.usage("cloudflare:account", now=110)["neurons"]["reserved"], 8)
+            router.settle(reservation, prompt_tokens=100, completion_tokens=100)
+            self.assertEqual(quotas.usage("cloudflare:account", now=110)["neurons"]["used"], 5)
+
     def test_quota_aware_router_rejects_unknown_limits_and_non_independent_critic(self):
         with tempfile.TemporaryDirectory() as tmp:
             quotas = QuotaStore(Path(tmp) / "quota.sqlite3")
