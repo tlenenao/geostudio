@@ -69,7 +69,7 @@ def normalize_openai_models(provider_id: str, payload: Any, *, now: float | None
         capabilities: dict[str, bool | None] = {}
         if isinstance(supported, list):
             capabilities["tools"] = "tools" in supported
-            capabilities["json_schema"] = "response_format" in supported
+            capabilities["json_schema"] = "response_format" in supported or "structured_outputs" in supported
             capabilities["reasoning"] = "reasoning" in supported or "include_reasoning" in supported
         input_modalities = architecture.get("input_modalities")
         output_modalities = architecture.get("output_modalities")
@@ -78,6 +78,8 @@ def normalize_openai_models(provider_id: str, payload: Any, *, now: float | None
             "input": input_modalities if isinstance(input_modalities, list) else None,
             "output": output_modalities if isinstance(output_modalities, list) else None,
         }
+        if isinstance(input_modalities, list):
+            capabilities["vision"] = "image" in input_modalities
         if isinstance(modality, str):
             modalities["declared"] = modality.split("->")
         pricing = item.get("pricing") if isinstance(item.get("pricing"), dict) else {}
@@ -86,6 +88,8 @@ def normalize_openai_models(provider_id: str, payload: Any, *, now: float | None
             if pricing and float(pricing.get("prompt", -1)) == 0 and float(pricing.get("completion", -1)) == 0:
                 # Zero listed price is not proof of account eligibility or a free-tier grant.
                 free_status = CONDITIONAL
+            elif provider_id == "openrouter" and pricing:
+                free_status = NOT_FREE
         except (TypeError, ValueError):
             pass
         records.append(ModelRecord(
