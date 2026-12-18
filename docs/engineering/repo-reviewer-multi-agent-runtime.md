@@ -31,7 +31,7 @@ catalogues and Gemini `ListModels`. It also provides a SQLite catalog cache
 with TTL and explicit stale semantics. A stale catalogue is diagnostic data
 only: its availability and successful health timestamps are cleared.
 
-Free-tier eligibility is separate from discovery:
+Free-tier eligibility evidence expires after 30 days and is separate from discovery:
 - `verified_free` requires timestamped HTTPS evidence with an explicit scope;
 - `conditional`, `not_free`, and `unknown` are never routable;
 - account access is a separate state;
