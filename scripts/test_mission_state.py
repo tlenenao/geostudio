@@ -36,5 +36,24 @@ class MissionStateTests(unittest.TestCase):
                 [{"kind": "repository", "path": "../outside", "line_start": 1, "line_end": 1}], "a" * 40)
             self.assertEqual(result, [])
 
+
+    def test_gateway_reserves_worst_case_completion_cost_before_network(self):
+        config = {
+            "providers": {"origin": {"base_url": "https://origin.invalid/v1", "api_key_env": "ORIGIN_KEY"}},
+            "roles": {"bug_hunter": {"max_completion_tokens": 1000, "routes": [
+                {"provider": "origin", "model": "m", "input_usd_per_million": 1, "output_usd_per_million": 100}
+            ]}}
+        }
+        gateway = runtime.OpenAICompatibleGateway(config)
+        usage = runtime.Usage()
+        budget = runtime.Budget(max_cost_usd=0.01)
+        with unittest.mock.patch.dict(runtime.os.environ, {"ORIGIN_KEY": "x"}), unittest.mock.patch.object(
+            runtime.urllib.request, "urlopen"
+        ) as request:
+            with self.assertRaises(runtime.BudgetExceeded):
+                gateway.complete("bug_hunter", [{"role": "user", "content": "short"}], budget, usage)
+        request.assert_not_called()
+        self.assertEqual(usage.calls, 0)
+
 if __name__ == "__main__":
     unittest.main()
