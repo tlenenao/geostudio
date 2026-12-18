@@ -46,11 +46,11 @@ class AnalyzerTests(unittest.TestCase):
             router=analyze.Router.from_env()
         self.assertIn("kilo", [p.name for p in router.providers])
 
-    def test_openrouter_uses_pinned_json_capable_free_model(self):
+    def test_openrouter_uses_pinned_free_model(self):
         with patch.dict(analyze.os.environ, {"OPENROUTER_API_KEY": "test-key"}, clear=True):
             router=analyze.Router.from_env()
         self.assertEqual(router.providers[0].name, "openrouter")
-        self.assertEqual(router.providers[0].model, "openrouter/free")
+        self.assertEqual(router.providers[0].model, "nvidia/nemotron-3.5-lightning:free")
 
     def test_http_429_records_retry_after(self):
         error=urllib.error.HTTPError(
@@ -67,7 +67,7 @@ class AnalyzerTests(unittest.TestCase):
         self.assertIn("HTTP 429", router.logs[0]["error"])
         self.assertIn("retry_after=30", router.logs[0]["error"])
 
-    def test_request_uses_json_mode_and_bounded_output(self):
+    def test_request_uses_bounded_plain_text_output(self):
         class Response:
             headers = {"Content-Type": "application/json"}
             def __enter__(self):
@@ -86,9 +86,9 @@ class AnalyzerTests(unittest.TestCase):
         with patch.object(analyze.urllib.request, "urlopen", side_effect=fake_urlopen):
             answer, provider, model=router.complete([{"role":"user","content":"test"}])
         self.assertEqual(json.loads(answer), {"findings":[]})
-        self.assertEqual(captured["body"]["response_format"], {"type":"json_object"})
-        self.assertEqual(captured["body"]["reasoning"], {"max_tokens":500,"summary":"concise"})
-        self.assertEqual(captured["body"]["max_tokens"], 3000)
+        self.assertNotIn("response_format", captured["body"])
+        self.assertNotIn("reasoning", captured["body"])
+        self.assertEqual(captured["body"]["max_tokens"], 1800)
         self.assertEqual(captured["accept"], "application/json")
 
     def test_github_token_does_not_enable_retired_provider(self):
