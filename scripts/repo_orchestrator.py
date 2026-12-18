@@ -424,12 +424,13 @@ def consolidate_findings(findings: list[dict[str, Any]]) -> list[dict[str, Any]]
             known_pairs = {(x.get("provider"), x.get("model")) for x in existing["independent_confirmations"]}
             if pair not in known_pairs:
                 existing["independent_confirmations"].append({
-                    "role": role, "provider": pair[0], "model": pair[1]
+                    "role": role, "provider": pair[0], "model": pair[1],
+                    "evidence": raw.get("evidence", []),
                 })
         if str(raw.get("summary", "")).strip() != str(existing.get("summary", "")).strip():
             existing["contradictions"].append({
                 "role": role, "provider": raw.get("origin_provider"), "model": raw.get("origin_model"),
-                "summary": str(raw.get("summary", ""))[:1000]
+                "summary": str(raw.get("summary", ""))[:1000], "evidence": raw.get("evidence", [])
             })
         known = {(x.get("path"), x.get("line_start"), x.get("line_end")) for x in existing.get("evidence", []) if isinstance(x, dict)}
         for item in evidence:
