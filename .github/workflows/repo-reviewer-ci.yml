@@ -1,0 +1,57 @@
+name: Repository Reviewer CI
+
+on:
+  push:
+    branches:
+      - agent/repo-reviewer-mvp
+    paths:
+      - "scripts/**"
+      - ".github/workflows/repo-reviewer.yml"
+      - ".github/workflows/provider-check.yml"
+      - ".github/workflows/repo-reviewer-ci.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "scripts/**"
+      - ".github/workflows/repo-reviewer.yml"
+      - ".github/workflows/provider-check.yml"
+      - ".github/workflows/repo-reviewer-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reviewer-ci
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Validate workflow YAML syntax
+        run: ruby -e 'require "yaml"; ARGV.each { |path| YAML.parse_file(path); puts "YAML OK: #{path}" }' .github/workflows/repo-reviewer.yml .github/workflows/provider-check.yml .github/workflows/repo-reviewer-ci.yml
+
+      - name: Compile reviewer Python modules
+        run: >-
+          python3 -m py_compile
+          scripts/analyze.py
+          scripts/publish_analysis.py
+          scripts/digest.py
+          scripts/check_providers.py
+          scripts/engineering_state.py
+          scripts/engineering_contract.py
+          scripts/check_reviewer_workflows.py
+
+      - name: Run all reviewer and engineering tests
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+
+      - name: Check workflow contracts
+        run: python3 scripts/check_reviewer_workflows.py
