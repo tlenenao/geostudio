@@ -232,16 +232,25 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--inventory-output", type=Path, default=Path("repository-inventory.json"))
     parser.add_argument("--ledger", type=Path, default=Path(".github/engineering-tasks.json"))
+    parser.add_argument("--create-task", nargs=2, metavar=("ID", "TITLE"))
+    parser.add_argument("--transition-task", nargs=2, metavar=("ID", "STATUS"))
+    parser.add_argument("--evidence-json", help="JSON object merged into task evidence during a transition")
     args = parser.parse_args()
     root = args.root.resolve()
     inventory = build_inventory(git_tracked_paths(root), root=root, commit=repository_commit(root))
     args.inventory_output.write_text(json.dumps(inventory, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     ledger = load_ledger(args.ledger)
+    if args.create_task:
+        create_task(ledger, args.create_task[0], args.create_task[1])
+    if args.transition_task:
+        evidence = json.loads(args.evidence_json) if args.evidence_json else None
+        if evidence is not None and not isinstance(evidence, dict):
+            raise SystemExit("--evidence-json must decode to a JSON object")
+        transition_task(ledger, args.transition_task[0], args.transition_task[1], evidence=evidence)
     save_ledger(args.ledger, ledger)
     print(f"Inventory: {args.inventory_output} ({sum(inventory['counts'].values())} classified paths)")
     print(f"Task ledger: {args.ledger} ({len(ledger['tasks'])} tasks)")
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())
