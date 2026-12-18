@@ -210,3 +210,37 @@ Example resumable execution (choose and retain the same ID):
 - `MissionStore.export_to()` uses SQLite's online backup API to create a consistent artifact. `import_from()` checks database integrity and required tables before replacing the destination.
 - Portable checkpoints are opt-in. The production legacy workflow is not changed to run the multi-agent engine, and no CI job automatically uploads a live mission database yet.
 - Smart provider retry/backoff and idempotent final ledger writes remain separate follow-up work; a killed in-flight request may still be billed even if its checkpoint is safely restored.
+
+
+## Safety correction — dynamic provider catalog groundwork
+
+The following status supersedes earlier provider-smoke-test instructions in this
+document:
+
+- `scripts/provider_catalog.py` normalizes OpenAI-compatible `/models`
+  responses and Gemini `ListModels` responses. Catalog metadata is discovery
+  evidence only; it does not prove free-tier eligibility, account access, or
+  quota availability.
+- Unknown capabilities remain unknown. Unknown, conditional, and undocumented
+  free-tier status are not eligible for routing. Eligibility requires a
+  timestamped HTTPS evidence record and separately verified account access.
+- `scripts/check_providers.py` is now catalog-discovery-only. It performs no
+  inference requests and reports zero free-tier-eligible models until the
+  evidence and health-check stages are connected. This is intentional: a
+  connectivity smoke test must not spend an account's inference quota on every
+  configured route.
+- Cloudflare discovery is explicitly unprobed until the account-specific
+  authentication and catalog contract is verified. The required secret name is
+  `CLOUDFLARE_API_KEY`; the account identifier is
+  `CLOUDFLARE_ACCOUNT_ID`. Do not substitute `CLOUDFLARE_API_TOKEN`.
+- The legacy orchestrator still contains static model routes and monetary
+  accounting in this revision. It is not compliant with the strict zero-cost
+  requirement and must not be used for live inference. The new catalog module
+  is groundwork, not a completed dynamic router.
+- Persistent provider quota reservations, account-level concurrency controls,
+  dynamic candidate selection in the orchestrator, heartbeat lease renewal,
+  and automatic checkpoint artifact transfer remain unimplemented.
+
+Until the orchestrator is migrated to the catalog and quota scheduler, live
+multi-agent inference must be considered disabled. Dry-run planning and
+provider-free unit tests remain safe.
