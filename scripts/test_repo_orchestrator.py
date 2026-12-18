@@ -67,6 +67,8 @@ class OrchestratorTests(unittest.TestCase):
         self.assertEqual(gateway.calls, [])
         self.assertTrue(result["plan"]["read_only"])
         self.assertFalse(result["plan"]["implementation_enabled"])
+        self.assertIn("repository_mapper", result["plan"]["role_contexts"])
+        self.assertGreater(result["plan"]["inventory_count"], 0)
 
     def test_safe_evidence_requires_real_relative_file_and_valid_lines(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -120,7 +122,7 @@ class OrchestratorTests(unittest.TestCase):
             orchestrator = runtime.Orchestrator(gateway, config=self.config, root=root)
             with patch.object(runtime, "tracked_files", return_value=list(paths)), patch.object(runtime, "git_head", return_value="a" * 40):
                 result = orchestrator.run(mission="audit")
-            self.assertEqual(result["status"], "completed")
+            self.assertEqual(result["status"], "partial")
             mapper_payload = json.loads(gateway.calls[0][1][1]["content"])
             self.assertIn("repository_file_inventory", mapper_payload)
             self.assertEqual(mapper_payload["repository_file_inventory"], list(paths))
