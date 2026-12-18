@@ -10,8 +10,9 @@ from __future__ import annotations
 import json
 import os
 import sys
+from pathlib import Path
 
-from provider_catalog import discover_gemini, discover_openai_compatible
+from provider_catalog import CatalogCache, discover_gemini, discover_openai_compatible
 
 
 OPENAI_COMPATIBLE = {
@@ -25,6 +26,7 @@ OPENAI_COMPATIBLE = {
 
 def main() -> int:
     results = []
+    cache = CatalogCache(Path(os.getenv('GEOSTUDIO_CATALOG_CACHE', '.git/geostudio-reviewer/catalog.sqlite3')))
     for provider, (base_url, secret_name) in OPENAI_COMPATIBLE.items():
         if not os.getenv(secret_name):
             results.append({"provider": provider, "status": "not_configured"})
