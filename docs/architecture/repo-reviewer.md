@@ -18,7 +18,7 @@ Un MVP d'investigation en lecture seule est ajouté dans le dépôt :
 
 La mémoire est conservée sur `automation/reviewer-memory`. Cette branche ne doit contenir qu'un seul fichier :
 
-` .repo-reviewer/memory.json `
+`.repo-reviewer/memory.json`
 
 Le workflow :
 1. Récupère ce fichier depuis la branche de mémoire avant l'investigation.
