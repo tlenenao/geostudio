@@ -38,7 +38,7 @@ class Router:
           ("cloudflare",f"https://api.cloudflare.com/client/v4/accounts/{os.getenv('CLOUDFLARE_ACCOUNT_ID','')}/ai/v1",os.getenv("CLOUDFLARE_MODEL","@cf/openai/gpt-oss-20b"),os.getenv("CLOUDFLARE_API_TOKEN","") if os.getenv("CLOUDFLARE_ACCOUNT_ID") else ""),
           ("kilo","https://ai-gateway.kilo.ai/api/v1",os.getenv("KILO_MODEL","minimax/minimax-m2.1:free"),os.getenv("KILO_API_KEY","")),
           ("openrouter","https://openrouter.ai/api/v1",os.getenv("OPENROUTER_MODEL","openrouter/free"),os.getenv("OPENROUTER_API_KEY",""))]
-        return cls([Provider(*x) for x in specs if x[3] or x[0]=="kilo"])
+        return cls([Provider(*x) for x in specs if x[3] or (x[0]=="kilo" and os.getenv("ENABLE_KILO_FREE","").lower()=="true")])
 
     def ordered(self,task,exclude=None):
         orders={"quick":["groq","cerebras","kilo","gemini","nvidia","github-models","cloudflare","openrouter"],
