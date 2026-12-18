@@ -400,6 +400,7 @@ class Orchestrator:
     def __init__(self, gateway: Gateway, *, config: dict[str, Any], budget: Budget | None = None,
                  root: Path = ROOT):
         self.gateway, self.config, self.budget, self.root = gateway, config, budget, root
+        self._lease_error: str | None = None
 
     def _invoke(self, role: str, mission: str, context: list[dict[str, str]],
                 usage: Usage, extra: dict[str, Any] | None = None,
@@ -425,6 +426,8 @@ class Orchestrator:
             redactions += count
         if redactions:
             usage.events.append({"role": role, "status": "secret_redaction", "redactions": redactions})
+        if self._lease_error:
+            raise RuntimeError(f"mission lease heartbeat failed ({self._lease_error}); provider dispatch stopped")
         completion = self.gateway.complete(role, messages, budget or self.budget or MISSION_BUDGETS[mission], usage, exclude=exclude)
         parsed = redact_payload(parse_json_object(completion.text))
         if not isinstance(parsed.get("findings", []), list):
@@ -448,6 +451,7 @@ class Orchestrator:
         owner = f"{os.getpid()}:{uuid.uuid4()}"
         lease_stop = threading.Event()
         lease_errors: list[str] = []
+        self._lease_error = None
         store.acquire_lease(mission_id, owner, ttl_seconds=180)
 
         def heartbeat() -> None:
@@ -456,6 +460,7 @@ class Orchestrator:
                     store.renew_lease(mission_id, owner, ttl_seconds=180)
                 except Exception as error:
                     lease_errors.append(type(error).__name__)
+                    self._lease_error = type(error).__name__
                     lease_stop.set()
 
         heartbeat_thread = threading.Thread(target=heartbeat, name="mission-lease-heartbeat", daemon=True)
