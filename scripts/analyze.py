@@ -32,7 +32,6 @@ class Router:
         specs=[
           ("gemini","https://generativelanguage.googleapis.com/v1beta/openai",os.getenv("GEMINI_MODEL","gemini-3.5-flash-lite"),os.getenv("GEMINI_API_KEY","")),
           ("nvidia","https://integrate.api.nvidia.com/v1",os.getenv("NVIDIA_NIM_MODEL","nvidia/nemotron-3.5-bolt-e4b"),os.getenv("NVIDIA_API_KEY","")),
-          ("cerebras","https://api.cerebras.ai/v1",os.getenv("CEREBRAS_MODEL","llama-3.3-70b"),os.getenv("CEREBRAS_API_KEY","")),
           ("groq","https://api.groq.com/openai/v1",os.getenv("GROQ_MODEL","llama-3.3-70b-versatile"),os.getenv("GROQ_API_KEY","")),
           ("cloudflare",f"https://api.cloudflare.com/client/v4/accounts/{os.getenv('CLOUDFLARE_ACCOUNT_ID','')}/ai/v1",os.getenv("CLOUDFLARE_MODEL","@cf/openai/gpt-oss-20b"),os.getenv("CLOUDFLARE_API_KEY","") if os.getenv("CLOUDFLARE_ACCOUNT_ID") else ""),
           ("kilo","https://ai-gateway.kilo.ai/api/v1",os.getenv("KILO_MODEL","kilo-auto/free"),os.getenv("KILO_API_KEY","")),
@@ -40,9 +39,9 @@ class Router:
         return cls([Provider(*x) for x in specs if x[3] or (x[0]=="kilo" and os.getenv("ENABLE_KILO_FREE","").lower()=="true")])
 
     def ordered(self,task,exclude=None):
-        orders={"quick":["groq","cerebras","kilo","gemini","nvidia","cloudflare","openrouter"],
-                "long":["gemini","nvidia","cloudflare","cerebras","groq","kilo","openrouter"],
-                "reason":["nvidia","gemini","cerebras","groq","kilo","cloudflare","openrouter"]}
+        orders={"quick":["groq","kilo","gemini","nvidia","cloudflare","openrouter"],
+                "long":["gemini","nvidia","cloudflare","groq","kilo","openrouter"],
+                "reason":["nvidia","gemini","groq","kilo","cloudflare","openrouter"]}
         skip=self.exhausted | (exclude or set())
         by={p.name:p for p in self.providers}
         return [by[n] for n in orders[task] if n in by and n not in skip]
