@@ -20,7 +20,7 @@ def main() -> int:
     config = runtime.load_config()
     gateway = FreeOnlyGateway(config)
     budget = runtime.Budget(
-        max_calls=1, max_prompt_tokens=256, max_completion_tokens=128,
+        max_calls=2, max_prompt_tokens=256, max_completion_tokens=128,
         max_total_tokens=384, timeout_seconds=45,
     )
     usage = runtime.Usage()
