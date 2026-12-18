@@ -114,10 +114,12 @@ class MissionStore:
             )
             if cursor.rowcount != 1:
                 raise RuntimeError(f"mission lease lost for {mission_id!r}")
+            db.commit()
 
     def release_lease(self, mission_id: str, owner: str) -> None:
         with closing(self._connect()) as db:
             db.execute("DELETE FROM mission_leases WHERE mission_id=? AND owner=?", (mission_id, owner))
+            db.commit()
 
     def export_to(self, destination: Path) -> None:
         """Create a consistent, standalone SQLite snapshot suitable for CI artifacts."""
