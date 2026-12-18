@@ -207,7 +207,7 @@ The vision and phased implementation are tracked in:
 - [Autonomous Engineering System design](docs/superpowers/specs/2026-12-18-sp-ae01-autonomous-engineering-system-design.md)
 - [SP-AE-01 execution plan](docs/superpowers/plans/2026-12-18-sp-ae01-autonomous-engineering-system.md)
 
-The first delivered foundation is a deterministic TDD work-packet validator in scripts/engineering_contract.py, with tests in scripts/test_engineering_contract.py. It validates that proposed work includes acceptance criteria, test-first cases, implementation steps, verification commands and an explicit autonomy boundary. It does not execute tests or authorize code changes. Remaining capabilities are roadmap items, not claims of current functionality.
+The delivered foundations include a deterministic TDD work-packet validator (scripts/engineering_contract.py), a Git-tracked repository inventory, and a versioned resumable task ledger (scripts/engineering_state.py). The inventory and ledger are provider-free; the ledger is persisted on a dedicated automation branch by an isolated workflow job. These components do not execute implementation agents or authorize code changes. See the [SP-AE-02 design](docs/superpowers/specs/2026-12-18-sp-ae02-repository-intelligence-ledger-design.md) and [implementation plan](docs/superpowers/plans/2026-12-18-sp-ae02-repository-intelligence-ledger.md). Tests and workflow execution remain subject to CI verification.
 
 ## Licence
 
