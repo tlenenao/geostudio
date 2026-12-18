@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""Tests for durable mission state and P0 runtime safety primitives."""
+from __future__ import annotations
+import tempfile
+import unittest
+from pathlib import Path
+import mission_state
+import repo_orchestrator as runtime
+
+class MissionStateTests(unittest.TestCase):
+    def test_checkpoint_roundtrip_and_idempotent_event(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = mission_state.MissionStore(Path(tmp) / "missions.sqlite3")
+            state = {"mission": "audit", "status": "running", "completed_roles": ["mapper"]}
+            store.checkpoint("m-1", state, event="agent_completed", idempotency_key="m-1:mapper")
+            store.checkpoint("m-1", state, event="agent_completed", idempotency_key="m-1:mapper")
+            self.assertEqual(store.load("m-1"), state)
+            self.assertEqual(len(store.events("m-1")), 1)
+    def test_secret_redaction(self):
+        source = "token=supersecretvalue123 ghp_abcdefghijklmnopqrstuvwxyz123456"
+        cleaned, count = runtime.redact_secrets(source)
+        self.assertNotIn("supersecretvalue123", cleaned)
+        self.assertNotIn("ghp_abcdefghijklmnopqrstuvwxyz123456", cleaned)
+        self.assertEqual(count, 2)
+    def test_evidence_fingerprint(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); (root / "src").mkdir()
+            (root / "src/a.py").write_text("print('safe')\n", encoding="utf-8")
+            evidence = [{"kind": "repository", "path": "src/a.py", "line_start": 1, "line_end": 1}]
+            enriched = runtime.evidence_with_fingerprints(root, evidence, "a" * 40)
+            self.assertEqual(enriched[0]["commit"], "a" * 40)
+            self.assertEqual(len(enriched[0]["content_sha256"]), 64)
+    def test_evidence_rejects_path_escape(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = runtime.evidence_with_fingerprints(Path(tmp),
+                [{"kind": "repository", "path": "../outside", "line_start": 1, "line_end": 1}], "a" * 40)
+            self.assertEqual(result, [])
+
+if __name__ == "__main__":
+    unittest.main()
