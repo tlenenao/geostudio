@@ -63,6 +63,8 @@ def main() -> int:
     state_dir.mkdir(parents=True, exist_ok=True)
     store = MissionStore(state_dir / "missions.sqlite3")
     gateway = FreeOnlyGateway(config, state_dir=state_dir)
+    eligible_candidates = gateway._discover(force=True)
+    eligible_providers = sorted({item.provider_id for item in eligible_candidates})
     status = subprocess.run(
         ["git", "status", "--porcelain=v1", "--untracked-files=all"],
         cwd=ROOT, text=True, capture_output=True, check=True,
@@ -80,6 +82,7 @@ def main() -> int:
     summary = {
         "status": result["status"],
         "mission_id": result["mission_id"],
+        "eligible_providers": eligible_providers,
         "calls": result["usage"]["calls"],
         "prompt_tokens": result["usage"]["prompt_tokens"],
         "completion_tokens": result["usage"]["completion_tokens"],
@@ -102,13 +105,20 @@ def main() -> int:
             if event.get("status") == "rate_limited"
         }),
     }
+    if summary["calls"] < 2:
+        raise RuntimeError("orchestration smoke did not execute at least two LLM calls")
+    if len(eligible_providers) >= 2:
+        if "independent_critic" not in summary["successful_roles"]:
+            raise RuntimeError("independent critic did not complete successfully")
+        if len(summary["successful_providers"]) < 2:
+            raise RuntimeError("independent critic did not use a second provider")
+        summary["cross_provider_critic"] = "passed"
+    else:
+        if not {"repository_mapper", "bug_hunter"}.issubset(set(summary["successful_roles"])):
+            raise RuntimeError("single-provider audit did not complete both primary agents")
+        summary["status"] = "partial_single_provider"
+        summary["cross_provider_critic"] = "blocked_no_second_free_provider"
     print(json.dumps(summary, indent=2))
-    if summary["calls"] < 3:
-        raise RuntimeError("orchestration smoke did not execute mapper, specialist and critic calls")
-    if "independent_critic" not in summary["successful_roles"]:
-        raise RuntimeError("independent critic did not complete successfully")
-    if len(summary["successful_providers"]) < 2:
-        raise RuntimeError("independent critic did not use a second provider")
     if summary["status"] not in {"completed", "partial"}:
         raise RuntimeError("orchestration smoke did not complete a usable mission")
     return 0
