@@ -34,7 +34,7 @@ class FakeGateway:
         else:
             payload = {"findings": [], "map": {"modules": ["src"]}}
             provider, model = "cerebras", "model-c"
-        return runtime.Completion(json.dumps(payload), provider, model, 100, 50, 0.001)
+        return runtime.Completion(json.dumps(payload), provider, model, 100, 50)
 
 
 class OrchestratorTests(unittest.TestCase):
@@ -46,9 +46,9 @@ class OrchestratorTests(unittest.TestCase):
         for role in runtime.agent_registry.list_roles(enabled_only=True):
             self.assertIn(role, self.config["roles"])
         for profile in self.config["roles"].values():
-            for route in profile["routes"]:
-                self.assertIn(route["provider"], self.config["providers"])
-                self.assertTrue(route["model"])
+            self.assertNotIn("routes", profile)
+            self.assertTrue(profile["requirements"]["chat"])
+            self.assertGreater(profile["requirements"]["min_context_tokens"], 0)
 
     def test_role_selection_is_bounded_and_adds_critic_only_for_code(self):
         roles = runtime.choose_roles("audit", ["src/a.py", "tests/test_a.py"], {"observations": {}})
@@ -355,9 +355,9 @@ class OrchestratorTests(unittest.TestCase):
             self.assertFalse(result["confrontations"][0]["independent"])
             self.assertEqual(result["primary_summary"]["critic_unavailable"], 1)
 
-    def test_config_rejects_negative_model_price(self):
+    def test_config_rejects_hardcoded_model_routes(self):
         config = json.loads(json.dumps(self.config))
-        config["roles"]["bug_hunter"]["routes"][0]["input_usd_per_million"] = -1
+        config["roles"]["bug_hunter"]["routes"] = [{"provider": "groq", "model": "static-id"}]
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "config.json"
             path.write_text(json.dumps(config), encoding="utf-8")
