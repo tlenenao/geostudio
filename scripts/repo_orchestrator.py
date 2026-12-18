@@ -794,6 +794,8 @@ def main() -> int:
     args = parser.parse_args()
     if args.resume and not args.mission_id:
         parser.error('--resume requires --mission-id')
+    if not args.dry_run:
+        parser.error("live inference is disabled: legacy static model routes are not eligible under the strict free-tier policy; use --dry-run until dynamic catalog routing and persistent quotas are integrated")
     config = load_config(args.config)
     gateway = OpenAICompatibleGateway(config)
     if not args.dry_run:
