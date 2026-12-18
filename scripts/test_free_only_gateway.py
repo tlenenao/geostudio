@@ -42,7 +42,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_free_plan_model_is_reserved_called_and_settled(self):
-        with patch.dict(os.environ, {"GROQ_API_KEY": "test-key"}):
+        with patch.dict(os.environ, {"GROQ_API_KEY": "test-key"}, clear=True):
             with patch("scripts.free_only_gateway.discover_openai_compatible", return_value=[self.record]):
                 with patch("scripts.free_only_gateway.urllib.request.urlopen", return_value=_Response()) as request:
                     usage = runtime.Usage()
@@ -159,7 +159,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             context_length=131072, max_output_tokens=4096,
             capabilities={"chat": True},
         )
-        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}):
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}, clear=True):
             with patch("scripts.free_only_gateway.discover_openai_compatible", return_value=[other]):
                 with patch("scripts.free_only_gateway.urllib.request.urlopen") as request:
                     with self.assertRaisesRegex(RuntimeError, "no verified free model"):
