@@ -107,7 +107,7 @@ def normalize_openai_models(provider_id: str, payload: Any, *, now: float | None
                 "pricing_prompt": pricing.get("prompt"),
                 "pricing_completion": pricing.get("completion"),
                 "is_free": item.get("isFree") is True,
-                "may_train_on_prompts": item.get("mayTrainOnYourPrompts") is True,
+                "may_train_on_prompts": item.get("mayTrainOnYourPrompts") if isinstance(item.get("mayTrainOnYourPrompts"), bool) else None,
                 "per_request_limits": item.get("per_request_limits"),
                 "inference_provider_ids": item.get("inference_provider_ids"),
                 "supported_parameters_present": isinstance(supported, list),
