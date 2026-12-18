@@ -13,6 +13,8 @@ import sys
 from pathlib import Path
 
 from provider_catalog import CatalogCache, discover_gemini, discover_openai_compatible
+from free_only_gateway import FreeOnlyGateway
+from repo_orchestrator import load_config
 
 
 OPENAI_COMPATIBLE = {
@@ -77,8 +79,21 @@ def main() -> int:
         results.append({"provider": "gemini",
                         "status": "missing_required_credential" if missing_required else "not_configured",
                         "expected_secret": "GEMINI_API_KEY" if missing_required else None})
+    gateway = FreeOnlyGateway(load_config())
+    free_candidates = gateway._discover(force=True)
+    results.append({
+        "provider": "free_only_router",
+        "status": "ready" if free_candidates else "no_verified_free_routes",
+        "eligible_models": [
+            {"provider": item.provider_id, "model": item.model_id,
+             "quota_policy": item.eligibility_evidence.get("quota_policy")}
+            for item in free_candidates
+        ],
+        "inference_calls": 0,
+        "gemini_free_tier_confirmation": os.getenv("GEMINI_FREE_TIER_CONFIRMED", "").lower() == "true",
+    })
     results.append({"provider": "cloudflare", "status": "not_probed",
-                    "note": "Account-specific model discovery/auth contract not yet verified; no inference attempted."})
+                    "note": "Cloudflare Workers AI requires a separately verified account-level free-neuron quota; no inference attempted."})
     print(json.dumps({"mode": "catalog_discovery_only", "inference_calls": 0,
                       "configured_providers": configured_count,
                       "failed_providers": failed_count,
