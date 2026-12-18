@@ -16,6 +16,7 @@ on:
       - 'scripts/test_repo_orchestrator.py'
       - 'scripts/test_mission_state.py'
       - 'scripts/llm_smoke.py'
+      - 'scripts/orchestrator_smoke.py'
       - 'scripts/test_provider_catalog.py'
       - 'scripts/test_analyze.py'
 
@@ -49,3 +50,6 @@ jobs:
       - name: One real free-tier inference (explicit commit marker only)
         if: contains(github.event.head_commit.message, '[llm-smoke]')
         run: python3 scripts/llm_smoke.py
+      - name: Bounded multi-agent audit (explicit commit marker only)
+        if: contains(github.event.head_commit.message, '[orchestrator-smoke]')
+        run: python3 scripts/orchestrator_smoke.py
