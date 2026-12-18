@@ -127,6 +127,7 @@ class OrchestratorTests(unittest.TestCase):
             saved = runtime.engineering_intelligence.load_ledger(root / ".github/intelligence-ledger.json")
             self.assertEqual(len(saved["observations"]), 1)
             self.assertEqual(next(iter(saved["observations"].values()))["status"], "observed")
+            self.assertEqual(saved["repository_map"]["data"]["modules"], ["src"])
 
     def test_invalid_mission_and_malformed_agent_json_fail_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -297,6 +298,24 @@ class OrchestratorTests(unittest.TestCase):
             self.assertIn("The call site may cancel stale requests.", item["counter_evidence"])
             self.assertIn("Independent critic verdict: challenge", item["uncertainties"])
             self.assertEqual(result["primary_summary"]["critic_challenges"], 1)
+            self.assertEqual(runtime.engineering_intelligence.load_ledger(
+                root / ".github/intelligence-ledger.json"
+            )["repository_map"]["data"]["modules"], ["src"])
+
+    def test_ledger_persists_corroborations_and_contradictions(self):
+        ledger = runtime.engineering_intelligence.empty_ledger()
+        evidence = [{"kind": "repository", "path": "src/a.py", "line_start": 1, "line_end": 1}]
+        corroboration = {"role": "test_analyst", "provider": "gemini", "model": "model-b"}
+        contradiction = {"role": "architecture_reviewer", "provider": "nvidia",
+                         "model": "model-c", "summary": "The caller prevents this state."}
+        item = runtime.engineering_intelligence.record_observation(
+            ledger, role="bug_hunter", category="bug", subject="race", summary="Race possible",
+            commit="c" * 40, evidence=evidence, corroborations=[corroboration],
+            contradictions=[contradiction],
+        )
+        runtime.engineering_intelligence.validate_ledger(ledger)
+        self.assertEqual(item["corroborations"], [corroboration])
+        self.assertEqual(item["contradictions"], [contradiction])
 
 
 if __name__ == "__main__":
