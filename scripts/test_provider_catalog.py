@@ -1,10 +1,11 @@
 import unittest
 import tempfile
+from scripts.quota_scheduler import QuotaStore
 from pathlib import Path
 
 from scripts.provider_catalog import (
     ModelRecord, VERIFIED_FREE, UNKNOWN, attach_eligibility, is_routable,
-    normalize_gemini_models, normalize_openai_models, select_candidate, CatalogCache,
+    normalize_gemini_models, normalize_openai_models, select_candidate, CatalogCache, QuotaAwareRouter,
 )
 
 
@@ -74,6 +75,48 @@ class ProviderCatalogTests(unittest.TestCase):
             self.assertIsNone(stale[0][0].last_successful_health_check)
             cache.invalidate("groq")
             self.assertIsNone(cache.get("groq", ttl_seconds=60, now=120))
+
+
+    def test_quota_aware_router_reserves_and_settles_only_eligible_dynamic_model(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            quotas = QuotaStore(Path(tmp) / "quota.sqlite3")
+            quotas.set_limit("groq:account", "rpm", 5, 60,
+                             source="https://console.groq.com/docs/rate-limits",
+                             confidence="documented")
+            quotas.set_limit("groq:account", "tpm", 1000, 60,
+                             source="response_header", confidence="header")
+            record = ModelRecord("groq", "catalog-discovered-id", context_length=32768,
+                capabilities={"chat": True}, free_tier_eligibility=VERIFIED_FREE,
+                eligibility_evidence={"source": "https://console.groq.com/docs/rate-limits",
+                                      "checked_at": 100, "scope": "provider_policy"},
+                discovered_at=100, availability="available",
+                last_successful_health_check=100, account_access="verified")
+            router = QuotaAwareRouter(quotas)
+            reservation = router.select_and_reserve([record], {"chat": True,
+                "min_context_tokens": 8192}, estimated_prompt_tokens=100,
+                estimated_output_tokens=50, now=110)
+            self.assertIsNotNone(reservation)
+            self.assertEqual(reservation.record.model_id, "catalog-discovered-id")
+            self.assertEqual(quotas.usage("groq:account", now=110)["rpm"]["reserved"], 1)
+            router.settle(reservation, prompt_tokens=80, completion_tokens=40)
+            self.assertEqual(quotas.usage("groq:account", now=110)["rpm"]["used"], 1)
+            self.assertEqual(quotas.usage("groq:account", now=110)["tpm"]["used"], 120)
+
+    def test_quota_aware_router_rejects_unknown_limits_and_non_independent_critic(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            quotas = QuotaStore(Path(tmp) / "quota.sqlite3")
+            record = ModelRecord("groq", "m", context_length=32768,
+                capabilities={"chat": True}, free_tier_eligibility=VERIFIED_FREE,
+                eligibility_evidence={"source": "https://example.test/policy",
+                                      "checked_at": 100, "scope": "provider_policy"},
+                availability="available", last_successful_health_check=100,
+                account_access="verified")
+            router = QuotaAwareRouter(quotas)
+            self.assertIsNone(router.select_and_reserve([record], {"chat": True},
+                estimated_prompt_tokens=10, estimated_output_tokens=10, now=110))
+            self.assertIsNone(router.select_and_reserve([record], {"chat": True},
+                estimated_prompt_tokens=10, estimated_output_tokens=10,
+                excluded_pairs={("other-provider", "m")}, now=110))
 
     def test_unknown_capability_is_not_treated_as_supported(self):
         record = ModelRecord("p", "m", capabilities={"tools": None})
