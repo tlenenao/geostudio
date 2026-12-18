@@ -9,7 +9,7 @@ Un MVP d'investigation en lecture seule est ajouté dans le dépôt :
 - Tests sans dépendance : `scripts/repo_reviewer/test_reviewer.py`
 - Secret : `OPENROUTER_API_KEY` (déjà présent dans les secrets Actions)
 - Modèle par défaut : `openrouter/free` (routeur, disponibilité et qualité non garanties)
-- Permissions : `contents:write` et `issues:read` au niveau du job ; l'écriture Git est confinée par le workflow à la branche de mémoire dédiée.
+- Permissions séparées par job : analyse `contents:read` + `issues:read` ; persistance `actions:read` + `contents:write`.
 - Déclencheurs : quotidien et manuel
 - Sorties : rapport Markdown et snapshot JSON en artefact (30 jours), plus mémoire durable sur une branche dédiée.
 - Aucune publication d'issue ou de commentaire ; aucune modification du code source, des workflows ou de la configuration.
@@ -20,18 +20,13 @@ La mémoire est conservée sur `automation/reviewer-memory`. Cette branche ne do
 
 `.repo-reviewer/memory.json`
 
-Le workflow :
-1. Récupère ce fichier depuis la branche de mémoire avant l'investigation.
-2. Valide le JSON et son `schema_version`.
-3. Exécute l'agent sur le checkout de la branche du projet.
-4. Crée un worktree séparé sur la branche mémoire (ou une branche orpheline initiale).
-5. Copie uniquement le JSON dans ce worktree.
-6. Stage le seul chemin autorisé et vérifie que la liste des chemins indexés est exactement `.repo-reviewer/memory.json`.
-7. Committe et pousse uniquement cette branche.
+Le workflow sépare l'analyse et l'écriture en deux jobs :
+1. Le job `review` restaure la mémoire, valide le JSON, exécute l'agent et téléverse le rapport ainsi qu'un artefact mémoire à durée de vie courte. Ses permissions sont `contents:read` et `issues:read` ; le processus LLM ne reçoit donc aucun jeton d'écriture.
+2. Le job `persist-memory`, sans appel LLM ni exécution du code de l'agent, télécharge l'artefact avec `actions:read`. Il dispose de `contents:write`, crée un worktree isolé sur la branche mémoire (ou une branche orpheline initiale), copie uniquement le JSON, vérifie que le seul chemin indexé est `.repo-reviewer/memory.json`, puis committe et pousse cette seule branche.
 
-Le checkout utilise `persist-credentials: false`. Le token est injecté uniquement dans les étapes de restauration et de persistance, jamais dans l'environnement OpenRouter. Le workflow est sérialisé par une clé de concurrence. Un push non-fast-forward échoue sans forcer la branche : il faut alors examiner le conflit, jamais faire de force-push.
+Les deux checkouts utilisent `persist-credentials: false`. Le token de lecture est injecté uniquement dans le job d'analyse ; le token d'écriture uniquement dans le job de persistance. Le workflow est sérialisé par une clé de concurrence. Un push non-fast-forward échoue sans forcer la branche : il faut alors examiner le conflit, jamais faire de force-push.
 
-Le jeton `GITHUB_TOKEN` dispose de `contents:write` au niveau du job, car GitHub Actions ne permet pas de limiter les permissions du même jeton à une étape. La restriction au seul fichier mémoire est donc une garantie du workflow et de ses commandes, pas une permission GitHub native au niveau du chemin. Ne pas ajouter de commande d'écriture générique ou de nouvel outil d'écriture à l'agent. Pour une isolation plus forte, utiliser ultérieurement un GitHub App token dédié à la seule branche de mémoire, si les règles de dépôt le permettent.
+Cette séparation réduit fortement l'impact d'une prompt injection : le modèle et le processus d'analyse n'ont aucun jeton `contents:write`. Le job d'écriture ne consomme qu'un artefact contenant exactement un fichier JSON, vérifie son schéma et ne lance aucun code provenant du dépôt.
 
 ## Fonctionnement
 
