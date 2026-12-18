@@ -532,6 +532,7 @@ class Orchestrator:
             checkpoint_store: Any | None = None, resume: bool = False) -> dict[str, Any]:
         if mission not in {"audit", "deep", "engineering"}:
             raise ValueError("unsupported mission type")
+        start_snapshot = repository_snapshot(self.root) if self.root.resolve() == ROOT.resolve() else None
         files = tracked_files(self.root)
         ledger_path = self.root / ".github/intelligence-ledger.json"
         ledger = engineering_intelligence.load_ledger(ledger_path)
@@ -680,7 +681,9 @@ class Orchestrator:
                     break
 
         if self.root.resolve() == ROOT.resolve():
-            repository_snapshot(self.root)
+            final_snapshot = repository_snapshot(self.root)
+            if start_snapshot and final_snapshot["commit"] != start_snapshot["commit"]:
+                raise RuntimeError("repository HEAD changed during mission; refusing to persist findings against a different commit")
         head = git_head(self.root)
         observations_persisted = 0
         ledger_changed = False
