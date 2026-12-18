@@ -190,6 +190,11 @@ separate later milestones.
 - Common credential formats and secret assignments are redacted from provider-bound prompts. This is defense in depth, not a substitute for secret scanning and removal of committed credentials.
 - Provider cost is reserved before dispatch using the maximum allowed completion tokens and configured prices.
 - The mission checkpoint store uses SQLite WAL, FULL synchronous durability, transactional snapshots and an idempotent append-only event journal.
-- The orchestrator checkpoints after each specialist. Use a stable mission ID with the resume flag to restore completed specialists and accumulated usage.
+- The orchestrator checkpoints after each specialist. Use a stable mission ID from the start, then pass the same ID with the resume flag to restore completed specialists, completed challenges and accumulated usage. A completed mission cannot be resumed; start a new ID for a new run.
 
 The default checkpoint database is under the local .git directory to avoid changing tracked files. CI runner .git directories are ephemeral; cross-run recovery still requires explicit artifact export and restore. The store is intended for a single worker per mission ID; it does not provide distributed worker leasing. An in-flight provider request interrupted by a hard process kill can remain ambiguous unless the provider supports idempotency keys.
+
+Example resumable execution (choose and retain the same ID):
+
+    python3 scripts/repo_orchestrator.py --mission audit --mission-id audit-2026-12-18-a
+    python3 scripts/repo_orchestrator.py --mission audit --mission-id audit-2026-12-18-a --resume
