@@ -71,7 +71,11 @@ class OrchestratorTests(unittest.TestCase):
             with self.assertRaises(runtime.ProviderError):
                 gateway.complete("bug_hunter", [{"role": "user", "content": "test"}],
                                  runtime.Budget(), runtime.Usage())
-            request.assert_not_called()
+            # Authenticated model discovery is allowed; inference is not.
+            self.assertFalse(any(
+                "/chat/completions" in call.args[0].full_url
+                for call in request.call_args_list
+            ))
 
 
     def test_lease_loss_stops_dispatch_before_gateway_call(self):
