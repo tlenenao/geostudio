@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Bounded real multi-agent audit smoke test for CI."""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts import repo_orchestrator as runtime
+from scripts.free_only_gateway import FreeOnlyGateway
+from scripts.mission_state import MissionStore
+
+
+def main() -> int:
+    config = runtime.load_config()
+    config["missions"]["audit"].update({
+        "max_calls": 3,
+        "max_prompt_tokens": 5000,
+        "max_completion_tokens": 3000,
+        "max_total_tokens": 8000,
+        "timeout_seconds": 45,
+        "max_specialists": 2,
+    })
+
+    original_build_context = runtime.build_context
+
+    def bounded_context(root, files, role=None, focus_path=None, limit=4, chars_per_file=1500):
+        return original_build_context(
+            root, files, role=role, focus_path=focus_path,
+            limit=limit, chars_per_file=chars_per_file,
+        )
+
+    runtime.build_context = bounded_context
+    state_dir = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "geostudio-orchestrator-smoke"
+    state_dir.mkdir(parents=True, exist_ok=True)
+    store = MissionStore(state_dir / "missions.sqlite3")
+    gateway = FreeOnlyGateway(config, state_dir=state_dir)
+    budget = runtime.Budget(
+        max_calls=3, max_prompt_tokens=5000, max_completion_tokens=3000,
+        max_total_tokens=8000, timeout_seconds=45,
+    )
+    mission_id = "ci-orchestrator-" + os.environ.get("GITHUB_RUN_ID", str(int(time.time())))
+    result = runtime.Orchestrator(
+        gateway, config=config, budget=budget, root=ROOT,
+    ).run(mission="audit", mission_id=mission_id, checkpoint_store=store)
+
+    summary = {
+        "status": result["status"],
+        "mission_id": result["mission_id"],
+        "calls": result["usage"]["calls"],
+        "prompt_tokens": result["usage"]["prompt_tokens"],
+        "completion_tokens": result["usage"]["completion_tokens"],
+        "specialists_completed": result["primary_summary"]["specialists_completed"],
+        "findings": result["primary_summary"]["findings_after_deduplication"],
+        "provider_events": result["usage"]["provider_events"],
+    }
+    print(json.dumps(summary, indent=2))
+    if summary["calls"] < 2:
+        raise RuntimeError("orchestration smoke did not execute at least two LLM calls")
+    if summary["status"] not in {"completed", "partial"}:
+        raise RuntimeError("orchestration smoke did not complete a usable mission")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
