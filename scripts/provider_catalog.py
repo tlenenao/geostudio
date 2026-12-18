@@ -213,17 +213,36 @@ def select_candidate(records: list[ModelRecord], requirements: dict[str, Any], *
     return sorted(eligible, key=lambda x: (x.provider_id, x.model_id))[0] if eligible else None
 
 
-def _request_json(url: str, *, api_key: str | None = None, timeout: int = 15) -> Any:
+def _request_json(url: str, *, api_key: str | None = None,
+                  api_key_header: str = "Authorization",
+                  extra_headers: dict[str, str] | None = None,
+                  timeout: int = 15) -> Any:
     headers = {"Accept": "application/json", "User-Agent": "GeoStudio-Provider-Catalog"}
     if api_key:
-        headers["Authorization"] = "Bearer " + api_key
+        headers[api_key_header] = ("Bearer " + api_key) if api_key_header.lower() == "authorization" else api_key
+    headers.update(extra_headers or {})
     request = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return json.loads(response.read(4_000_000))
     except urllib.error.HTTPError as error:
-        # Never include response body or request headers: either may contain secrets.
-        raise RuntimeError(f"catalog request failed with HTTP {error.code}") from None
+        # Keep diagnostics useful without ever logging keys, response bodies or headers.
+        detail = f"catalog request failed with HTTP {error.code}"
+        if "generativelanguage.googleapis.com" in url:
+            try:
+                payload = json.loads(error.read(65536))
+                info = payload.get("error", {}) if isinstance(payload, dict) else {}
+                status = info.get("status")
+                reasons = info.get("errors", [])
+                reason = next((item.get("reason") for item in reasons
+                               if isinstance(item, dict) and isinstance(item.get("reason"), str)), None)
+                safe_parts = [f"status={status}" for status in (status,) if status]
+                safe_parts.extend([f"reason={reason}" for reason in [reason] if reason])
+                if safe_parts:
+                    detail += " (" + ", ".join(safe_parts) + ")"
+            except (ValueError, OSError, AttributeError):
+                pass
+        raise RuntimeError(detail) from None
     except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as error:
         raise RuntimeError(f"catalog request failed: {type(error).__name__}") from None
 
@@ -240,8 +259,9 @@ def discover_gemini(api_key_env: str = "GEMINI_API_KEY") -> list[ModelRecord]:
     key = os.getenv(api_key_env, "")
     if not key:
         raise RuntimeError("gemini: credential not configured")
-    url = "https://generativelanguage.googleapis.com/v1beta/models?" + urllib.parse.urlencode({"key": key})
-    payload = _request_json(url)
+    # Google recommends x-goog-api-key. Do not place credentials in URLs/logs.
+    url = "https://generativelanguage.googleapis.com/v1beta/models"
+    payload = _request_json(url, api_key=key, api_key_header="x-goog-api-key")
     return normalize_gemini_models(payload)
 
 class CatalogCache:
