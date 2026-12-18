@@ -67,6 +67,92 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             self.gateway.quotas.usage("groq:openai/gpt-oss-20b")["tpm"]["used"], 132
         )
 
+    def test_openrouter_only_routes_zero_price_free_variants_with_live_account_quota(self):
+        record = ModelRecord(
+            provider_id="openrouter", model_id="meta-llama/llama-3.1-8b-instruct:free",
+            context_length=32768, max_output_tokens=4096,
+            capabilities={"chat": True},
+            provider_metadata={"pricing_prompt": "0", "pricing_completion": "0"},
+        )
+        with patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-key"}, clear=True):
+            with patch("scripts.free_only_gateway.discover_openai_compatible", return_value=[record]):
+                with patch("scripts.free_only_gateway._get_json", return_value={
+                    "data": {"free_model_daily_requests": {"remaining": 17, "limit": 50}}
+                }):
+                    candidates = self.gateway._discover(force=True)
+        self.assertEqual([(x.provider_id, x.model_id) for x in candidates],
+                         [("openrouter", record.model_id)])
+        self.assertEqual(self.gateway.quotas.limits("openrouter:account")["rpd"]["limit"], 17)
+        self.assertEqual(self.gateway.quotas.limits("openrouter:account")["rpm"]["limit"], 20)
+
+    def test_openrouter_rejects_paid_variants_and_missing_account_quota(self):
+        paid = ModelRecord(
+            provider_id="openrouter", model_id="meta-llama/llama-3.1-8b-instruct",
+            context_length=32768, max_output_tokens=4096, capabilities={"chat": True},
+            provider_metadata={"pricing_prompt": "0.1", "pricing_completion": "0.2"},
+        )
+        with patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-key"}, clear=True):
+            with patch("scripts.free_only_gateway.discover_openai_compatible", return_value=[paid]):
+                with patch("scripts.free_only_gateway._get_json", return_value={"data": {}}):
+                    self.assertEqual(self.gateway._discover(force=True), [])
+
+    def test_kilo_routes_only_explicit_free_zero_price_non_training_models(self):
+        record = ModelRecord(
+            provider_id="kilo", model_id="upstage/solar-mini-4-5-free",
+            context_length=524288, max_output_tokens=8192, capabilities={"chat": True},
+            provider_metadata={"is_free": True, "may_train_on_prompts": False,
+                               "pricing_prompt": "0", "pricing_completion": "0"},
+        )
+        with patch.dict(os.environ, {"KILO_API_KEY": "test-key"}, clear=True):
+            with patch("scripts.free_only_gateway.discover_openai_compatible", return_value=[record]):
+                candidates = self.gateway._discover(force=True)
+        self.assertEqual([(x.provider_id, x.model_id) for x in candidates],
+                         [("kilo", record.model_id)])
+        self.assertEqual(self.gateway.quotas.limits("kilo:account")["rph"]["limit"], 180)
+
+    def test_kilo_rejects_unknown_or_training_data_policy(self):
+        record = ModelRecord(
+            provider_id="kilo", model_id="kilo-auto/free",
+            context_length=256000, max_output_tokens=8192, capabilities={"chat": True},
+            provider_metadata={"is_free": True, "may_train_on_prompts": True,
+                               "pricing_prompt": "0", "pricing_completion": "0"},
+        )
+        with patch.dict(os.environ, {"KILO_API_KEY": "test-key"}, clear=True):
+            with patch("scripts.free_only_gateway.discover_openai_compatible", return_value=[record]):
+                self.assertEqual(self.gateway._discover(force=True), [])
+
+    def test_gemini_requires_explicit_free_project_confirmation(self):
+        record = ModelRecord(
+            provider_id="gemini", model_id="gemini-3.5-flash-lite",
+            context_length=32768, max_output_tokens=4096, capabilities={"chat": True},
+        )
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}, clear=True):
+            with patch("scripts.free_only_gateway.discover_gemini", return_value=[record]) as discover:
+                self.assertEqual(self.gateway._discover(force=True), [])
+                discover.assert_not_called()
+        with patch.dict(os.environ, {
+            "GEMINI_API_KEY": "test-key", "GEMINI_FREE_TIER_CONFIRMED": "true"
+        }, clear=True):
+            with patch("scripts.free_only_gateway.discover_gemini", return_value=[record]):
+                candidates = self.gateway._discover(force=True)
+        self.assertEqual([(x.provider_id, x.model_id) for x in candidates],
+                         [("gemini", record.model_id)])
+        self.assertEqual(self.gateway.quotas.limits("gemini:account")["rpm"]["confidence"],
+                         "local_guardrail")
+
+    def test_nvidia_routes_only_currently_listed_free_endpoint_allowlist(self):
+        record = ModelRecord(
+            provider_id="nvidia", model_id="nvidia/nemotron-3-ultra-550b-a55b",
+            context_length=1000000, max_output_tokens=16384, capabilities={"chat": True},
+        )
+        with patch.dict(os.environ, {"NVIDIA_API_KEY": "test-key"}, clear=True):
+            with patch("scripts.free_only_gateway.discover_openai_compatible", return_value=[record]):
+                candidates = self.gateway._discover(force=True)
+        self.assertEqual([(x.provider_id, x.model_id) for x in candidates],
+                         [("nvidia", record.model_id)])
+        self.assertEqual(self.gateway.quotas.limits("nvidia:account")["rpm"]["confidence"],
+                         "local_guardrail")
+
     def test_unknown_provider_or_model_never_reaches_inference_endpoint(self):
         other = ModelRecord(
             provider_id="gemini", model_id="unverified-model",
