@@ -45,16 +45,39 @@ def ensure_labels(repo,token,labels):
             except urllib.error.HTTPError as e:
                 if e.code not in (422,): raise
 
+def is_independently_verified(item):
+    if not isinstance(item,dict):
+        return False
+    exploration=item.get("exploration")
+    verification=item.get("verification")
+    return (
+        isinstance(exploration,dict)
+        and isinstance(verification,dict)
+        and verification.get("mode")=="independent"
+        and bool(exploration.get("provider"))
+        and bool(verification.get("provider"))
+        and exploration.get("provider")!=verification.get("provider")
+    )
+
+
+def publishable_findings(findings):
+    return [item for item in findings if is_independently_verified(item)]
+
+
 def main():
     source=Path(os.getenv("FINDINGS_FILE","analysis-findings.json"))
     data=json.loads(source.read_text(encoding="utf-8"))
     repo=os.environ["GITHUB_REPOSITORY"]
     token=os.environ["GITHUB_TOKEN"]
-    findings=data.get("findings",[])
-    if not isinstance(findings,list): raise ValueError("findings must be a list")
-    if len(findings)>3: raise ValueError("more than three findings refused")
+    raw_findings=data.get("findings",[])
+    if not isinstance(raw_findings,list): raise ValueError("findings must be a list")
+    if len(raw_findings)>3: raise ValueError("more than three findings refused")
+    findings=publishable_findings(raw_findings)
+    withheld=len(raw_findings)-len(findings)
+    if withheld:
+        print(f"Withheld {withheld} finding(s): independent second-provider verification is required.")
     if not findings:
-        print("No confirmed findings; successful no-op.")
+        print("No independently verified findings; successful no-op.")
         return 0
     known=known_fingerprints(repo,token)
     created=0
