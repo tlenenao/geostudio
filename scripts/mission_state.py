@@ -107,6 +107,8 @@ class MissionStore:
                 raise
 
     def renew_lease(self, mission_id: str, owner: str, ttl_seconds: int = 3600) -> None:
+        if not mission_id or not owner or ttl_seconds < 1:
+            raise ValueError("mission_id, owner and positive ttl_seconds are required")
         with closing(self._connect()) as db:
             cursor = db.execute(
                 "UPDATE mission_leases SET expires_at=? WHERE mission_id=? AND owner=? AND expires_at>?",
