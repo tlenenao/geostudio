@@ -38,7 +38,7 @@ def main() -> int:
                 "provider": provider, "status": "catalog_ok",
                 "discovered_models": len(models),
                 "free_tier_eligible": 0, "account_access": "authenticated_catalog",
-                "note": "Catalog discovery is not free-tier or account-access proof; inference disabled.",
+                "note": "Authenticated catalog access only; free-tier inference eligibility is not inferred.",
             })
         except Exception as error:
             stale = cache.get(provider, ttl_seconds=21600, allow_stale=True)
