@@ -107,7 +107,6 @@ class AnalyzerTests(unittest.TestCase):
         with patch.object(analyze.urllib.request, "urlopen", side_effect=fake_urlopen):
             answer, provider, model=router.complete([{"role":"user","content":"test"}])
         self.assertEqual(json.loads(answer), {"findings":[]})
-        self.assertNotIn("response_format", captured["body"])
         self.assertEqual(captured["body"]["response_format"], {"type":"json_object"})
         self.assertNotIn("reasoning", captured["body"])
         self.assertEqual(captured["body"]["max_tokens"], 1800)
