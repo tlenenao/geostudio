@@ -22,7 +22,7 @@ from scripts.mission_state import MissionStore
 def main() -> int:
     config = runtime.load_config()
     config["missions"]["audit"].update({
-        "max_calls": 5,
+        "max_calls": 8,
         "max_prompt_tokens": 4500,
         "max_completion_tokens": 3500,
         "max_total_tokens": 8000,
@@ -69,7 +69,7 @@ def main() -> int:
     ).stdout
     print(json.dumps({"working_tree_status_before_mission": status.splitlines()}))
     budget = runtime.Budget(
-        max_calls=5, max_prompt_tokens=4500, max_completion_tokens=3500,
+        max_calls=8, max_prompt_tokens=4500, max_completion_tokens=3500,
         max_total_tokens=8000, timeout_seconds=45,
     )
     mission_id = "ci-orchestrator-" + os.environ.get("GITHUB_RUN_ID", str(int(time.time())))
