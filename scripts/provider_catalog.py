@@ -312,7 +312,7 @@ class QuotaAwareRouter:
     def settle(self, reservation: RouteReservation, *, prompt_tokens: int,
                completion_tokens: int) -> None:
         actual = {"rpm": 1, "rpd": 1, "tpm": prompt_tokens + completion_tokens,
-                  "tpd": prompt_tokens + completion_tokens, "concurrency": 1}
+                  "tpd": prompt_tokens + completion_tokens, "concurrency": 0}
         for reservation_id in reservation.reservation_ids:
             self.quota_store.settle(reservation_id, actual)
 
