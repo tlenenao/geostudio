@@ -2,21 +2,47 @@
 
 The workflow runs one deterministic theme and one real source module per six-hour slot. It validates every proposed finding with a second provider before preparing an issue. A separate job publishes at most three confirmed findings and checks fingerprints against existing issues. A weekly run creates a coverage digest.
 
-## Providers and secrets
+## Free / trial OpenAI-compatible providers
 
-GitHub Models is enabled with the workflow GITHUB_TOKEN and models: read. Other providers are silently skipped when their secret is absent:
+| Provider | Secret(s) | Default model | Notes |
+|---|---|---|---|
+| GitHub Models | built-in GITHUB_TOKEN | openai/gpt-4.1 | Requires models: read; prototyping quotas apply |
+| Google Gemini | GEMINI_API_KEY | gemini-2.5-flash | Free tier subject to model/account limits |
+| NVIDIA NIM | NVIDIA_API_KEY | meta/llama-3.3-70b-instruct | Free trial/prototyping availability varies |
+| Cerebras | CEREBRAS_API_KEY | llama-3.3-70b | Free tier and rate limits apply |
+| Groq | GROQ_API_KEY | llama-3.3-70b-versatile | Free developer tier and rate limits apply |
+| Cloudflare Workers AI | CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID | @cf/openai/gpt-oss-20b | 10,000 Neurons/day free allocation |
+| Kilo Gateway | KILO_API_KEY (optional) | minimax/minimax-m2.1:free | Free models support anonymous access; rate-limited per IP |
+| OpenRouter | OPENROUTER_API_KEY (existing) | openrouter/free | Free models; model availability and quotas vary |
 
-| Provider | Secret | Default model |
-|---|---|---|
-| Gemini | GEMINI_API_KEY | gemini-2.5-flash |
-| NVIDIA NIM | NVIDIA_API_KEY | meta/llama-3.3-70b-instruct |
-| Cerebras | CEREBRAS_API_KEY | llama-3.3-70b |
-| Groq | GROQ_API_KEY | llama-3.3-70b-versatile |
-| OpenRouter (last fallback) | OPENROUTER_API_KEY | openrouter/free |
+The router uses only providers with a currently advertised free tier, free model route, or free prototyping quota. SambaNova and Mistral are deliberately excluded: SambaNova's current Free plan requires purchased credits, and Mistral's Free API plan does not include API inference. Other gateways may be added after their free access is verified.
 
-The existing OpenRouter secret remains supported. GitHub Models uses GITHUB_MODELS_MODEL; model overrides are GEMINI_MODEL, NVIDIA_NIM_MODEL, CEREBRAS_MODEL, GROQ_MODEL, and OPENROUTER_MODEL.
+GitHub Models uses the workflow GITHUB_TOKEN and models: read permission; it does not need a separate API key. Cloudflare requires both its account ID and an API token with Workers AI access. Kilo can be called anonymously for free model IDs; KILO_API_KEY is optional. The existing OPENROUTER_API_KEY remains supported.
 
-There are no automatic retries. A provider returning 429, 5xx, a timeout, or another request error is marked exhausted for the rest of that run. Quick passes prefer Groq/Cerebras; large contexts prefer Gemini/NVIDIA; verification prefers GitHub Models/NVIDIA/Gemini. The verifier excludes the exploration provider when another provider is configured.
+Model overrides: GITHUB_MODELS_MODEL, GEMINI_MODEL, NVIDIA_NIM_MODEL, CEREBRAS_MODEL, GROQ_MODEL, CLOUDFLARE_MODEL, KILO_MODEL, and OPENROUTER_MODEL. Free-tier eligibility and model IDs can change; set overrides only to currently available free models. The default Cloudflare model is GPT-OSS-20B to keep the workload more economical than the 120B variant.
+
+## Secret setup
+
+Already present: OPENROUTER_API_KEY.
+
+Add the following repository Actions secrets when you have generated the credentials:
+- GEMINI_API_KEY
+- NVIDIA_API_KEY
+- CEREBRAS_API_KEY
+- GROQ_API_KEY
+- CLOUDFLARE_API_TOKEN
+- CLOUDFLARE_ACCOUNT_ID
+- KILO_API_KEY (optional)
+
+Do not create placeholder secrets: GitHub Actions secrets must contain actual values. Missing optional credentials disable that provider (except Kilo's anonymous free route).
+
+## Provider connectivity check
+
+Run the manual workflow **GeoStudio Provider Connectivity Check** from the Actions tab, selecting branch agent/repo-reviewer-mvp. It runs the unit tests and sends one small smoke-test completion to each configured provider. It never prints API keys. This consumes a small amount of each provider's quota.
+
+## Routing and resilience
+
+There are no automatic retries. A provider returning 429, 5xx, a timeout, or another request error is marked exhausted for the rest of that run. Quick passes prefer Groq/Cerebras; large contexts prefer Gemini/NVIDIA; verification prefers GitHub Models/NVIDIA/Gemini. Cloudflare and Kilo are additional fallbacks. The verifier excludes the exploration provider when another provider is configured.
 
 ## Themes and coverage
 
