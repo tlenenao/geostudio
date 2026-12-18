@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Transactional, persistent quota reservations shared by concurrent missions."""
+from __future__ import annotations
+
+import sqlite3
+import time
+import uuid
+from contextlib import closing
+from pathlib import Path
+from typing import Mapping
+
+
+class QuotaExceeded(RuntimeError):
+    pass
+
+
+class QuotaStore:
+    """Track only explicitly configured limits; unknown dimensions are not guessed."""
+
+    def __init__(self, path: Path):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with closing(self._connect()) as db:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS quota_limits (
+                    scope TEXT NOT NULL, dimension TEXT NOT NULL,
+                    window_seconds INTEGER NOT NULL, limit_value INTEGER NOT NULL,
+                    source TEXT NOT NULL, confidence TEXT NOT NULL,
+                    PRIMARY KEY(scope, dimension)
+                );
+                CREATE TABLE IF NOT EXISTS quota_usage (
+                    scope TEXT NOT NULL, dimension TEXT NOT NULL, window_start INTEGER NOT NULL,
+                    used INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY(scope, dimension, window_start)
+                );
+                CREATE TABLE IF NOT EXISTS quota_reservations (
+                    reservation_id TEXT NOT NULL, scope TEXT NOT NULL, dimension TEXT NOT NULL,
+                    window_start INTEGER NOT NULL, amount INTEGER NOT NULL, expires_at REAL NOT NULL,
+                    PRIMARY KEY(reservation_id, scope, dimension)
+                );
+            """)
+
+    def _connect(self):
+        db = sqlite3.connect(self.path, timeout=20)
+        db.execute("PRAGMA journal_mode=WAL")
+        db.execute("PRAGMA synchronous=FULL")
+        return db
+
+    def set_limit(self, scope: str, dimension: str, limit_value: int,
+                  window_seconds: int, *, source: str, confidence: str) -> None:
+        if not scope or not dimension or limit_value < 1 or window_seconds < 1:
+            raise ValueError("scope, dimension and positive limit/window are required")
+        if not source.startswith("https://") and source not in {"response_header", "observed"}:
+            raise ValueError("quota source must be an HTTPS URL or an observed/header marker")
+        if confidence not in {"documented", "header", "observed"}:
+            raise ValueError("invalid quota confidence")
+        with closing(self._connect()) as db:
+            db.execute("""INSERT INTO quota_limits VALUES(?,?,?,?,?,?)
+                ON CONFLICT(scope,dimension) DO UPDATE SET
+                window_seconds=excluded.window_seconds, limit_value=excluded.limit_value,
+                source=excluded.source, confidence=excluded.confidence""",
+                (scope, dimension, window_seconds, limit_value, source, confidence))
+            db.commit()
+
+    def limits(self, scope: str) -> dict[str, dict]:
+        with closing(self._connect()) as db:
+            rows = db.execute("SELECT dimension,window_seconds,limit_value,source,confidence FROM quota_limits WHERE scope=?",
+                              (scope,)).fetchall()
+        return {r[0]: {"window_seconds": r[1], "limit": r[2], "source": r[3], "confidence": r[4]} for r in rows}
+
+    def reserve(self, scope: str, amounts: Mapping[str, int], *, ttl_seconds: int = 180,
+                reservation_id: str | None = None, now: float | None = None) -> str:
+        if not scope or not amounts or ttl_seconds < 1:
+            raise ValueError("scope, amounts and positive TTL are required")
+        if any(not isinstance(v, int) or isinstance(v, bool) or v < 0 for v in amounts.values()):
+            raise ValueError("reservation amounts must be non-negative integers")
+        current = time.time() if now is None else now
+        reservation_id = reservation_id or uuid.uuid4().hex
+        with closing(self._connect()) as db:
+            try:
+                db.execute("BEGIN IMMEDIATE")
+                db.execute("DELETE FROM quota_reservations WHERE expires_at<=?", (current,))
+                for dimension, amount in amounts.items():
+                    limit = db.execute("SELECT window_seconds,limit_value FROM quota_limits WHERE scope=? AND dimension=?",
+                                       (scope, dimension)).fetchone()
+                    if not limit:
+                        raise QuotaExceeded(f"unknown quota limit: {scope}/{dimension}")
+                    window, maximum = limit
+                    start = int(current // window) * window
+                    used_row = db.execute("SELECT used FROM quota_usage WHERE scope=? AND dimension=? AND window_start=?",
+                                          (scope, dimension, start)).fetchone()
+                    used = used_row[0] if used_row else 0
+                    reserved = db.execute("""SELECT COALESCE(SUM(amount),0) FROM quota_reservations
+                        WHERE scope=? AND dimension=? AND window_start=? AND expires_at>?""",
+                        (scope, dimension, start, current)).fetchone()[0]
+                    if used + reserved + amount > maximum:
+                        raise QuotaExceeded(f"quota exhausted: {scope}/{dimension}")
+                    db.execute("INSERT INTO quota_reservations VALUES(?,?,?,?,?,?)",
+                               (reservation_id, scope, dimension, start, amount, current + ttl_seconds))
+                db.commit()
+                return reservation_id
+            except BaseException:
+                db.rollback()
+                raise
+
+    def settle(self, reservation_id: str, actual: Mapping[str, int], *, now: float | None = None) -> None:
+        current = time.time() if now is None else now
+        with closing(self._connect()) as db:
+            try:
+                db.execute("BEGIN IMMEDIATE")
+                rows = db.execute("SELECT scope,dimension,window_start,amount FROM quota_reservations WHERE reservation_id=?",
+                                  (reservation_id,)).fetchall()
+                if not rows:
+                    raise KeyError("quota reservation not found or already settled")
+                for scope, dimension, start, reserved in rows:
+                    value = actual.get(dimension, reserved)
+                    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+                        raise ValueError("actual quota usage must be non-negative integers")
+                    db.execute("""INSERT INTO quota_usage VALUES(?,?,?,?)
+                        ON CONFLICT(scope,dimension,window_start) DO UPDATE SET used=used+excluded.used""",
+                        (scope, dimension, start, value))
+                db.execute("DELETE FROM quota_reservations WHERE reservation_id=?", (reservation_id,))
+                db.commit()
+            except BaseException:
+                db.rollback()
+                raise
+
+    def release(self, reservation_id: str) -> None:
+        with closing(self._connect()) as db:
+            db.execute("DELETE FROM quota_reservations WHERE reservation_id=?", (reservation_id,))
+            db.commit()
+
+    def usage(self, scope: str, *, now: float | None = None) -> dict[str, dict]:
+        current = time.time() if now is None else now
+        result = {}
+        with closing(self._connect()) as db:
+            limits = db.execute("SELECT dimension,window_seconds,limit_value FROM quota_limits WHERE scope=?",
+                                (scope,)).fetchall()
+            for dimension, window, maximum in limits:
+                start = int(current // window) * window
+                used = db.execute("SELECT used FROM quota_usage WHERE scope=? AND dimension=? AND window_start=?",
+                                  (scope, dimension, start)).fetchone()
+                reserved = db.execute("""SELECT COALESCE(SUM(amount),0) FROM quota_reservations
+                    WHERE scope=? AND dimension=? AND window_start=? AND expires_at>?""",
+                    (scope, dimension, start, current)).fetchone()[0]
+                result[dimension] = {"limit": maximum, "used": used[0] if used else 0,
+                                     "reserved": reserved, "remaining": max(0, maximum-(used[0] if used else 0)-reserved),
+                                     "window_resets_at": start + window}
+        return result
