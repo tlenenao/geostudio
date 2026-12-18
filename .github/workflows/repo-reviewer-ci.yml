@@ -73,3 +73,5 @@ jobs:
           trap 'rm -rf "$tmp"' EXIT
           printf '{"findings":[]}\n' > "$tmp/empty-findings.json"
           FINDINGS_FILE="$tmp/empty-findings.json" GITHUB_REPOSITORY="$GITHUB_REPOSITORY" GITHUB_TOKEN="ci-no-op" python3 scripts/publish_analysis.py
+          printf '{"findings":[{"exploration":{"provider":"openrouter"},"verification":{"mode":"same-provider","provider":"openrouter"}}]}\n' > "$tmp/unverified-findings.json"
+          FINDINGS_FILE="$tmp/unverified-findings.json" GITHUB_REPOSITORY="$GITHUB_REPOSITORY" GITHUB_TOKEN="ci-no-op" python3 scripts/publish_analysis.py
