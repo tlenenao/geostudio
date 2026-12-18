@@ -37,7 +37,11 @@ jobs:
           persist-credentials: false
 
       - name: Validate workflow YAML syntax
-        run: ruby -e 'require "yaml"; ARGV.each { |path| YAML.parse_file(path); puts "YAML OK: #{path}" }' .github/workflows/repo-reviewer.yml .github/workflows/provider-check.yml .github/workflows/repo-reviewer-ci.yml
+        run: |
+          ruby -e 'require "yaml"; ARGV.each { |path| YAML.parse_file(path); puts "YAML OK: #{path}" }' \
+            .github/workflows/repo-reviewer.yml \
+            .github/workflows/provider-check.yml \
+            .github/workflows/repo-reviewer-ci.yml
 
       - name: Compile reviewer Python modules
         run: >-
