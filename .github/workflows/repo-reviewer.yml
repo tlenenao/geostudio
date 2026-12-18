@@ -1,6 +1,13 @@
 name: GeoStudio Repository Reviewer
 
 on:
+  push:
+    branches:
+      - agent/repo-reviewer-mvp
+    paths:
+      - ".github/workflows/repo-reviewer.yml"
+      - "scripts/analyze.py"
+      - "scripts/publish_analysis.py"
   schedule:
     - cron: "17 */6 * * *"
     - cron: "17 7 * * 1"
@@ -12,7 +19,7 @@ concurrency:
 
 jobs:
   audit:
-    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 */6 * * *'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.schedule == '17 */6 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -159,7 +166,7 @@ jobs:
 
   publish:
     needs: audit
-    if: needs.audit.result == 'success'
+    if: needs.audit.result == 'success' && github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
