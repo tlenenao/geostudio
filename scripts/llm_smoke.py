@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""One-call live smoke test for the verified free-only GeoStudio gateway."""
+from __future__ import annotations
+
+import json
+import time
+from pathlib import Path
+
+from scripts import repo_orchestrator as runtime
+from scripts.free_only_gateway import FreeOnlyGateway
+
+
+def main() -> int:
+    config = runtime.load_config()
+    gateway = FreeOnlyGateway(config)
+    budget = runtime.Budget(
+        max_calls=1, max_prompt_tokens=256, max_completion_tokens=128,
+        max_total_tokens=384, timeout_seconds=45,
+    )
+    usage = runtime.Usage()
+    completion = gateway.complete(
+        "repository_mapper",
+        [
+            {"role": "system", "content": "Return exactly one JSON object. No markdown."},
+            {"role": "user", "content": 'Return {"findings":[],"map":{"modules":["smoke-ok"]}}'},
+        ],
+        budget,
+        usage,
+    )
+    parsed = runtime.parse_json_object(completion.text)
+    if not isinstance(parsed.get("findings"), list):
+        raise RuntimeError("live smoke response did not satisfy the JSON contract")
+    result = {
+        "status": "success",
+        "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "provider": completion.provider,
+        "model": completion.model,
+        "calls": usage.calls,
+        "prompt_tokens": completion.prompt_tokens,
+        "completion_tokens": completion.completion_tokens,
+        "response_schema_valid": True,
+        "paid_fallback_enabled": False,
+    }
+    Path("llm-smoke-result.json").write_text(
+        json.dumps(result, indent=2) + "\n", encoding="utf-8"
+    )
+    print(json.dumps(result, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
