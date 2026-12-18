@@ -30,12 +30,17 @@ class AnalyzerTests(unittest.TestCase):
         self.assertEqual(picked["reason"],"changed")
 
     def test_provider_order_and_exhaustion(self):
-        ps=[analyze.Provider(n,"https://example.invalid","m","k") for n in ("groq","cerebras","gemini","nvidia","github-models","openrouter")]
+        ps=[analyze.Provider(n,"https://example.invalid","m","k") for n in ("groq","cerebras","gemini","nvidia","github-models","cloudflare","kilo","openrouter")]
         router=analyze.Router(ps)
         self.assertEqual(router.ordered("quick")[0].name,"groq")
         router.exhausted.add("groq")
         self.assertEqual(router.ordered("quick")[0].name,"cerebras")
         self.assertNotIn("groq",[p.name for p in router.ordered("quick")])
+
+    def test_kilo_anonymous_is_available_without_api_key(self):
+        with patch.dict(analyze.os.environ, {"GITHUB_TOKEN": "", "KILO_API_KEY": ""}, clear=True):
+            router=analyze.Router.from_env()
+        self.assertIn("kilo", [p.name for p in router.providers])
 
     def test_verifier_uses_different_provider(self):
         ps=[analyze.Provider("github-models","https://example.invalid","m","k"),analyze.Provider("gemini","https://example.invalid","m","k")]
