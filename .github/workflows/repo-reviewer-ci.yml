@@ -56,6 +56,13 @@ jobs:
           scripts/engineering_intelligence.py
           scripts/check_reviewer_workflows.py\n          scripts/repo_orchestrator.py
 
+      - name: Smoke-test multi-agent planning without providers
+        run: |
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          python3 scripts/repo_orchestrator.py --dry-run --mission deep --output "$tmp/multi-agent-plan.json"
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["status"] == "planned" and d["usage"]["calls"] == 0 and d["plan"]["read_only"] is True' "$tmp/multi-agent-plan.json"
+
       - name: Run all reviewer and engineering tests
         run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
 
