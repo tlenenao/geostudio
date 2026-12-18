@@ -167,7 +167,7 @@ class FreeOnlyGateway:
         last_error = "no verified free model with known request and token quotas"
         for _ in range(len(records)):
             if usage.calls >= budget.max_calls:
-                raise _budget_error("mission call budget exhausted during provider fallback")
+                raise _budget_error(f"mission call budget exhausted during provider fallback: {last_error}")
             reservation = self.router.select_and_reserve(
                 records, requirements, estimated_prompt_tokens=estimated_prompt,
                 estimated_output_tokens=output_limit, excluded_pairs=excluded,
@@ -183,7 +183,6 @@ class FreeOnlyGateway:
                 "messages": messages,
                 "max_tokens": output_limit,
                 "temperature": 0.1,
-                "response_format": {"type": "json_object"},
                 "stream": False,
             }
             request = urllib.request.Request(
