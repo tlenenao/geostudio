@@ -158,14 +158,16 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                          "local_guardrail")
 
     def test_cloudflare_requires_free_plan_and_reserves_documented_neurons(self):
+        payload = {"success": True, "result": [{"id": "@cf/zai-org/glm-4.7-flash"}]}
+        paid_plan = {"success": True, "result": [{"id": "WORKERS_PAID"}]}
         with patch.dict(os.environ, {
             "CLOUDFLARE_API_KEY": "test-key",
             "CLOUDFLARE_ACCOUNT_ID": "account-test",
         }, clear=True):
-            with patch("scripts.free_only_gateway._get_json") as get_json:
+            with patch("scripts.free_only_gateway._get_json",
+                       side_effect=[payload, paid_plan]) as get_json:
                 self.assertEqual(self.gateway._discover(force=True), [])
-                get_json.assert_called_once()
-        payload = {"success": True, "result": [{"id": "@cf/zai-org/glm-4.7-flash"}]}
+                self.assertEqual(get_json.call_count, 2)
         with patch.dict(os.environ, {
             "CLOUDFLARE_API_KEY": "test-key",
             "CLOUDFLARE_ACCOUNT_ID": "account-test",
