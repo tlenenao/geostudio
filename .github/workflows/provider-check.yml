@@ -11,6 +11,7 @@ on:
       - 'scripts/check_providers.py'
       - 'scripts/provider_catalog.py'
       - 'scripts/test_provider_catalog.py'
+      - 'scripts/test_analyze.py'
 
 permissions:
   contents: read
@@ -29,7 +30,7 @@ jobs:
       KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
       ENABLE_KILO_FREE: ${{ vars.ENABLE_KILO_FREE }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-      REQUIRED_PROVIDERS: groq,gemini
+      REQUIRED_PROVIDERS: groq,gemini,openrouter,nvidia,kilo
     steps:
       - name: Checkout selected branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
