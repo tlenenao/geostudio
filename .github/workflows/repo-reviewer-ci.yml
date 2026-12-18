@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - agent/repo-reviewer-mvp
+      - agent/runtime-reliability-p0-p1
     paths:
       - "scripts/**"
       - ".github/workflows/repo-reviewer.yml"
