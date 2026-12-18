@@ -167,7 +167,7 @@ def main():
           "Confirme seulement si les lignes citées prouvent le problème, sans supposition. "
           "JSON strict: {verdict:'confirm'|'reject',reason,confidence:'high'|'medium'|'low'}.")
         verdict,verifier,verifier_model=router.complete([{"role":"system","content":verify},
-          {"role":"user","content":json.dumps(candidate,ensure_ascii=False)}],"reason",exclude={explorer})
+          {"role":"user","content":json.dumps(candidate,ensure_ascii=False)}],"reason",exclude=({explorer} if len(router.providers)>1 else None))
         v=json_object(verdict)
         if v.get("verdict")!="confirm" or v.get("confidence") not in {"high","medium"}: continue
         candidate["verification"]={"reason":str(v.get("reason",""))[:1500],"provider":verifier,"model":verifier_model}
