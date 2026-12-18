@@ -300,6 +300,8 @@ class QuotaAwareRouter:
         for record in candidates:
             scopes = [f"{record.provider_id}:account", f"{record.provider_id}:{record.model_id}"]
             reservation_ids = []
+            request_covered = False
+            token_covered = False
             try:
                 for scope in scopes:
                     limits = self.quota_store.limits(scope)
@@ -311,11 +313,12 @@ class QuotaAwareRouter:
                     amounts.update({d: token_estimate for d in token_dims})
                     if "concurrency" in limits:
                         amounts["concurrency"] = 1
-                    if not request_dims or not token_dims:
-                        raise RuntimeError(f"incomplete quota evidence for {scope}")
-                    reservation_ids.append(self.quota_store.reserve(scope, amounts, now=now))
-                if not reservation_ids:
-                    continue
+                    request_covered = request_covered or bool(request_dims)
+                    token_covered = token_covered or bool(token_dims)
+                    if amounts:
+                        reservation_ids.append(self.quota_store.reserve(scope, amounts, now=now))
+                if not request_covered or not token_covered or not reservation_ids:
+                    raise RuntimeError("request and token quotas must both be known")
                 return RouteReservation(record, tuple(reservation_ids))
             except (QuotaExceeded, RuntimeError):
                 for reservation_id in reservation_ids:
