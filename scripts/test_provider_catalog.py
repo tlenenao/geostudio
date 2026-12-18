@@ -25,6 +25,29 @@ class ProviderCatalogTests(unittest.TestCase):
         self.assertEqual(items[0].capabilities, {})
 
 
+    def test_openai_catalog_preserves_free_endpoint_and_data_use_metadata(self):
+        items = normalize_openai_models("kilo", {"data": [{
+            "id": "upstage/solar-mini-4-5-free",
+            "isFree": True,
+            "mayTrainOnYourPrompts": False,
+            "pricing": {"prompt": "0", "completion": "0"},
+            "per_request_limits": None,
+        }]}, now=100)
+        self.assertTrue(items[0].provider_metadata["is_free"])
+        self.assertFalse(items[0].provider_metadata["may_train_on_prompts"])
+        self.assertEqual(items[0].provider_metadata["pricing_prompt"], "0")
+
+    def test_quota_store_labels_local_guardrails_separately(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            quotas = QuotaStore(Path(tmp) / "quota.sqlite3")
+            quotas.set_limit("kilo:account", "tpm", 12000, 60,
+                             source="local_policy", confidence="local_guardrail")
+            self.assertEqual(quotas.limits("kilo:account")["tpm"]["confidence"],
+                             "local_guardrail")
+            with self.assertRaises(ValueError):
+                quotas.set_limit("kilo:account", "tpd", 50000, 86400,
+                                 source="local_policy", confidence="documented")
+
     def test_openrouter_catalog_extracts_capabilities_but_does_not_assume_free(self):
         items = normalize_openai_models("openrouter", {"data": [
             {"id": "dynamic-free", "context_length": 65536,
