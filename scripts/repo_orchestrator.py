@@ -299,9 +299,14 @@ def choose_roles(mission: str, files: list[str], ledger: dict[str, Any]) -> list
         for item in observations.values()
     ):
         roles.append("implementation_proposer")
+    if code:
+        roles.append("independent_critic")
     unique = list(dict.fromkeys(r for r in roles if r in agent_registry.ROLES and agent_registry.ROLES[r]["enabled"]))
     critic_selected = "independent_critic" in unique
     specialists = [role for role in unique if role != "independent_critic"]
+    if "implementation_proposer" in specialists:
+        specialists.remove("implementation_proposer")
+        specialists.insert(min(5, len(specialists)), "implementation_proposer")
     specialists = specialists[:MISSION_SPECIALIST_LIMITS[mission]]
     if code and critic_selected:
         specialists.append("independent_critic")
