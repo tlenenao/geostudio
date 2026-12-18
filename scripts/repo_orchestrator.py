@@ -734,6 +734,8 @@ def main() -> int:
     parser.add_argument("--mission-id", default=None, help="stable mission identifier for checkpoint/resume")
     parser.add_argument("--resume", action="store_true", help="resume a previously checkpointed mission")
     args = parser.parse_args()
+    if args.resume and not args.mission_id:
+        parser.error('--resume requires --mission-id')
     config = load_config(args.config)
     gateway = OpenAICompatibleGateway(config)
     if not args.dry_run:
