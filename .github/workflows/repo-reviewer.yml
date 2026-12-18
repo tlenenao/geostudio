@@ -75,8 +75,13 @@ jobs:
           set -euo pipefail
           auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
           memory_dir="$RUNNER_TEMP/reviewer-memory"
-          git -c http.extraheader="$auth_header" fetch --no-tags origin "$MEMORY_BRANCH" || true
-          if git rev-parse --verify FETCH_HEAD >/dev/null 2>&1 && [ "$(git ls-tree -r --name-only FETCH_HEAD)" = ".repo-reviewer/memory.json" ]; then
+          refs="$(git -c http.extraheader="$auth_header" ls-remote --heads origin "refs/heads/$MEMORY_BRANCH")"
+          if [ -n "$refs" ]; then
+            git -c http.extraheader="$auth_header" fetch --no-tags origin "refs/heads/$MEMORY_BRANCH"
+            if [ "$(git ls-tree -r --name-only FETCH_HEAD)" != ".repo-reviewer/memory.json" ]; then
+              echo "Memory branch contains unexpected paths; refusing to write." >&2
+              exit 4
+            fi
             git worktree add --detach "$memory_dir" FETCH_HEAD
           else
             git worktree add --detach "$memory_dir" HEAD
