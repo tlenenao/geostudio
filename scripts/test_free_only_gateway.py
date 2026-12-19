@@ -47,6 +47,7 @@ class _PayloadResponse:
         return json.dumps(self.payload).encode()
 
 
+# Live [mission-smoke] validation: reviewer output allocation and provider envelopes.
 class FreeOnlyGatewayTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
