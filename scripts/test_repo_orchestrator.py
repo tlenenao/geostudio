@@ -300,6 +300,67 @@ class OrchestratorTests(unittest.TestCase):
             self.assertEqual(next(iter(saved["observations"].values()))["status"], "observed")
             self.assertEqual(saved["repository_map"]["data"]["modules"], ["src"])
 
+    def test_every_selected_finding_gets_independent_provider_review(self):
+        class TwoFindingSameModelGateway(FakeGateway):
+            def complete(self, role, messages, budget, usage, exclude=None):
+                if role == "bug_hunter":
+                    completion = super().complete(role, messages, budget, usage, exclude)
+                    payload = json.loads(completion.text)
+                    second = dict(payload["findings"][0])
+                    second["subject"] = "second independent defect"
+                    second["summary"] = "A second defect requires a separate review."
+                    payload["findings"].append(second)
+                    return runtime.Completion(
+                        json.dumps(payload), completion.provider, completion.model,
+                        completion.prompt_tokens, completion.completion_tokens,
+                    )
+                if role == "independent_critic":
+                    self.calls.append((role, messages, exclude))
+                    usage.calls += 1
+                    # Same model identifier is valid independence when the
+                    # provider boundary differs from the finding's origin.
+                    self.assert_excluded_origin = exclude == {("openrouter", "model-a")}
+                    return runtime.Completion(
+                        json.dumps({"findings": [], "verdict": "confirm",
+                                    "counter_evidence": [], "confidence": "medium",
+                                    "rationale": "Reviewed independently."}),
+                        "gemini", "model-a", 100, 50,
+                    )
+                return super().complete(role, messages, budget, usage, exclude)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = ("src/feature.py", "tests/test_feature.py")
+            for path in paths:
+                target = root / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("def feature(): return True\\n", encoding="utf-8")
+            (root / ".github").mkdir()
+            runtime.engineering_intelligence.save_ledger(
+                root / ".github/intelligence-ledger.json",
+                runtime.engineering_intelligence.empty_ledger(),
+            )
+            gateway = TwoFindingSameModelGateway()
+            orchestrator = runtime.Orchestrator(
+                gateway, config=self.config,
+                budget=runtime.Budget(max_calls=20, max_prompt_tokens=100000,
+                                      max_completion_tokens=100000, max_total_tokens=200000),
+                root=root,
+            )
+            with patch.object(runtime, "tracked_files", return_value=list(paths)), \\
+                 patch.object(runtime, "git_head", return_value="e" * 40):
+                result = orchestrator.run(mission="audit")
+            reviews = [item for item in result["confrontations"] if item.get("independent")]
+            self.assertEqual(result["reviewer_targets"], 2)
+            self.assertEqual(result["reviewer_completed"], 2)
+            self.assertTrue(result["reviewer_coverage_complete"])
+            self.assertEqual(len(reviews), 2)
+            self.assertEqual(len([call for call in gateway.calls
+                                  if call[0] == "independent_critic"]), 2)
+            self.assertTrue(gateway.assert_excluded_origin)
+            self.assertTrue(all(item["critic_provider"] == "gemini"
+                                for item in reviews))
+
     def test_reviewer_failure_preserves_successful_specialists_and_returns_partial(self):
         class ReviewerBudgetFailureGateway(FakeGateway):
             def complete(self, role, messages, budget, usage, exclude=None):
