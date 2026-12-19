@@ -596,8 +596,8 @@ class FreeOnlyGateway:
                 quota = self.quotas.usage(scope).get("tpm")
                 if isinstance(quota, dict):
                     remaining = min(remaining, int(quota.get("remaining", 0)))
-            context_caps.append(min(remaining, max(0, int(record.context_length or 0) - output_limit)))
-        provider_input_cap = max(context_caps, default=0) - output_limit
+            context_caps.append(min(max(0, remaining - output_limit), max(0, int(record.context_length or 0) - output_limit)))
+        provider_input_cap = max(context_caps, default=0)
         mission_input_cap = min(
             budget.max_prompt_tokens - usage.prompt_tokens,
             budget.max_total_tokens - usage.prompt_tokens - usage.completion_tokens - output_limit,
