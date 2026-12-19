@@ -689,6 +689,10 @@ class Orchestrator:
             "tasks": primary_roles,
             "dependencies": {"independent_critic": primary_roles},
         })
+        if critic_pending := ("independent_critic" in selected):
+            usage.events.append({"event": "task_blocked_by_dependency",
+                                 "mission_id": mission_id, "role": "independent_critic",
+                                 "blocked_by": primary_roles})
         critic_pending = "independent_critic" in selected
         critic_profile = self.config["roles"].get("independent_critic", {})
         critic_requirements = critic_profile.get("requirements", {})
@@ -817,6 +821,12 @@ class Orchestrator:
                                      "reason": "atomic_mission_budget_reservation_failed"})
         admitted = reserved_admitted
         if admitted:
+            remaining_before_dispatch = (budget.deadline_monotonic-time.monotonic()
+                                         if budget.deadline_monotonic is not None else None)
+            if remaining_before_dispatch is not None and remaining_before_dispatch <= 60:
+                usage.events.append({"event": "mission_deadline_approaching",
+                                     "mission_id": mission_id,
+                                     "time_remaining_seconds": max(0, int(remaining_before_dispatch))})
             from concurrent.futures import ThreadPoolExecutor, as_completed
             max_workers = min(len(admitted), max(1, min(4, remaining_calls)))
             usage.events.append({"event": "scheduler_rebalanced", "mission_id": mission_id,
@@ -871,8 +881,12 @@ class Orchestrator:
                     if error is not None:
                         errors.append({"role": role, "error_type": type(error).__name__,
                                        "message": redact_secrets(str(error))[0][:500]})
-                        usage.events.append({"event": "worker_failed", "mission_id": mission_id,
-                                             "role": role, "worker_id": f"{mission_id}:{role}",
+                        timed_out = (isinstance(error, TimeoutError)
+                                     or "timeout" in type(error).__name__.lower()
+                                     or "timed out" in str(error).lower())
+                        usage.events.append({"event": "worker_timed_out" if timed_out else "worker_failed",
+                                             "mission_id": mission_id, "role": role,
+                                             "worker_id": f"{mission_id}:{role}",
                                              "timestamp": time.time(),
                                              "error_type": type(error).__name__})
                         if isinstance(error, BudgetExceeded):
@@ -888,6 +902,13 @@ class Orchestrator:
                                          "timestamp": time.time(),
                                          "provider": completion.provider,
                                          "model": completion.model})
+                    usage.events.append({"event": "scheduler_rebalanced", "mission_id": mission_id,
+                                         "completed_tasks": len(completed_wave),
+                                         "pending_tasks": max(0, len(admitted)-len(completed_wave)-len(errors)),
+                                         "budget_calls_available": max(0, budget.max_calls-usage.calls),
+                                         "time_remaining_seconds": max(
+                                             0, int((budget.deadline_monotonic or time.monotonic())-time.monotonic())
+                                         )})
             # Persist and merge in configured role order, not completion order,
             # so deterministic providers produce deterministic mission output.
             for role in admitted:
