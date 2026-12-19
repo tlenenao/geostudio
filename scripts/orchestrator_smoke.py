@@ -43,6 +43,7 @@ def main() -> int:
     quota_pool = gateway.derive_quota_pool(
         eligible_candidates,
         role_count=int(config["missions"]["deep"]["max_specialists"]) + 1,
+        max_runtime_seconds=int(config["missions"]["deep"]["max_runtime_seconds"]),
     )
     budget = runtime.Budget(
         max_calls=quota_pool["max_calls"],
