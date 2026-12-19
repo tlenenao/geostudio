@@ -38,8 +38,6 @@ class Router:
           ("cloudflare",f"https://api.cloudflare.com/client/v4/accounts/{os.getenv('CLOUDFLARE_ACCOUNT_ID','')}/ai/v1",os.getenv("CLOUDFLARE_MODEL","@cf/openai/gpt-oss-20b"),os.getenv("CLOUDFLARE_API_TOKEN","") if os.getenv("CLOUDFLARE_ACCOUNT_ID") else ""),
           ("kilo","https://ai-gateway.kilo.ai/api/v1",os.getenv("KILO_MODEL","minimax/minimax-m2.1:free"),os.getenv("KILO_API_KEY","")),
           ("ovh","https://oai.endpoints.kepler.ai.cloud.ovh.net/v1","gpt-oss-20b",""),
-          # SambaNova free tier (no payment method linked): 20 RPM / 20 RPD / 200k TPD per model.
-          ("sambanova","https://api.sambanova.ai/v1",os.getenv("SAMBANOVA_MODEL","gpt-oss-120b"),os.getenv("SAMBANOVA_API_KEY","")),
           # AI Horde: anonymous community workers, lowest queue priority; model catalogue is dynamic.
           ("ai_horde","https://oai.aihorde.net/v1",os.getenv("AI_HORDE_MODEL","koboldcpp/Llama-3.2-3B-Instruct"),os.getenv("AI_HORDE_API_KEY","")),
           ("openrouter","https://openrouter.ai/api/v1",os.getenv("OPENROUTER_MODEL","openrouter/free"),os.getenv("OPENROUTER_API_KEY",""))]
@@ -49,9 +47,9 @@ class Router:
                     or (x[0]=="ai_horde" and os.getenv("ENABLE_AI_HORDE_FREE","").lower()=="true")])
 
     def ordered(self,task,exclude=None):
-        orders={"quick":["groq","cerebras","kilo","gemini","nvidia","cloudflare","openrouter","ovh","sambanova","ai_horde"],
-                "long":["gemini","nvidia","cloudflare","cerebras","groq","kilo","openrouter","ovh","sambanova","ai_horde"],
-                "reason":["nvidia","gemini","cerebras","groq","kilo","cloudflare","openrouter","ovh","sambanova","ai_horde"]}
+        orders={"quick":["groq","cerebras","kilo","gemini","nvidia","cloudflare","openrouter","ovh","ai_horde"],
+                "long":["gemini","nvidia","cloudflare","cerebras","groq","kilo","openrouter","ovh","ai_horde"],
+                "reason":["nvidia","gemini","cerebras","groq","kilo","cloudflare","openrouter","ovh","ai_horde"]}
         skip=self.exhausted | (exclude or set())
         by={p.name:p for p in self.providers}
         return [by[n] for n in orders[task] if n in by and n not in skip]
@@ -70,7 +68,7 @@ class Router:
                     continue
                 self.request_times[(p.name, p.model)] = recent + [now]
             payload={"model":p.model,"messages":messages,"temperature":0.1,"max_tokens":1800,"response_format":{"type":"json_object"}}
-            if p.name not in ("sambanova","ai_horde"): payload["reasoning"]={"enabled":False}
+            if p.name != "ai_horde": payload["reasoning"]={"enabled":False}
             body=json.dumps(payload).encode()
             req=urllib.request.Request(p.url.rstrip("/")+"/chat/completions",data=body,method="POST",
               headers={"Content-Type":"application/json","Accept":"application/json","User-Agent":"GeoStudio-Auditor"})
