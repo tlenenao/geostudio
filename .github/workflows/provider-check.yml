@@ -10,6 +10,8 @@ on:
       - 'scripts/analyze.py'
       - 'scripts/check_providers.py'
       - 'scripts/provider_catalog.py'
+      - 'scripts/adaptive_scheduler.py'
+      - 'scripts/test_adaptive_scheduler.py'
       - 'scripts/free_only_gateway.py'
       - 'scripts/repo_orchestrator.py'
       - 'scripts/test_free_only_gateway.py'

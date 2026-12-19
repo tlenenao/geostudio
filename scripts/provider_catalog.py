@@ -20,8 +20,10 @@ from contextlib import closing
 
 try:
     from .quota_scheduler import QuotaExceeded
+    from .adaptive_scheduler import AdaptiveRouteScorer, RoutePerformanceStore
 except ImportError:
     from quota_scheduler import QuotaExceeded
+    from adaptive_scheduler import AdaptiveRouteScorer, RoutePerformanceStore
 from typing import Any
 
 
@@ -341,11 +343,17 @@ class QuotaAwareRouter:
     """Select only eligible, healthy models with known request and token capacity."""
     def __init__(self, quota_store):
         self.quota_store = quota_store
+        from pathlib import Path
+        self.performance = RoutePerformanceStore(Path(quota_store.path).with_name("route-performance.sqlite3"))
+        self.scorer = AdaptiveRouteScorer(self.performance)
+        self.last_evaluations = []
 
     def select_and_reserve(self, records: list[ModelRecord], requirements: dict[str, Any], *,
                            estimated_prompt_tokens: int, estimated_output_tokens: int,
                            excluded_pairs: set[tuple[str, str]] | None = None,
                            provider_failures: dict[str, int] | None = None,
+                           task_type: str = "unknown", remaining_seconds: float | None = None,
+                           reviewer_reserve_seconds: float = 0,
                            now: float | None = None) -> RouteReservation | None:
         excluded_pairs = excluded_pairs or set()
         provider_failures = provider_failures or {}
@@ -426,17 +434,25 @@ class QuotaAwareRouter:
             if available is not None:
                 candidates.append((record, available))
 
-        # Prefer the largest feasible output first, then the best bottleneck
-        # quota headroom. The selected route's output cap is quota-derived.
+        provider_count = max(1, len({item[0].provider_id for item in candidates}))
+        scored = self.scorer.evaluate([
+            {"provider_id": record.provider_id, "model_id": record.model_id,
+             "quota_fit": headroom, "diversity": min(1.0, provider_count / 3.0),
+             "output_tokens": output}
+            for record, (output, headroom, _tokens_left) in candidates
+        ], task_type=task_type, remaining_seconds=remaining_seconds,
+           reviewer_reserve_seconds=reviewer_reserve_seconds, now=now)
+        by_pair = {(record.provider_id, record.model_id): (record, available)
+                   for record, available in candidates}
+        self.last_evaluations = scored
+        candidates = [by_pair[(item["provider_id"], item["model_id"])] for item in scored
+                      if item["feasible_before_deadline"]]
         candidates.sort(key=lambda item: (
             provider_failures.get(item[0].provider_id, 0),
-            -item[1][0],
-            -item[1][1],
-            -item[1][2],
-            -int(item[0].context_length or 0),
-            item[0].provider_id,
-            item[0].model_id,
-        ))
+            -next((entry["score"] for entry in scored
+                   if entry["provider_id"] == item[0].provider_id
+                   and entry["model_id"] == item[0].model_id), 0),
+            item[0].provider_id, item[0].model_id))
         for record, (request_output, _headroom, _tokens_left) in candidates:
             token_estimate = max(1, estimated_prompt_tokens + request_output)
             scopes = [f"{record.provider_id}:account", f"{record.provider_id}:{record.model_id}"]

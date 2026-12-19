@@ -423,6 +423,7 @@ class FreeOnlyGateway:
         self.catalog = CatalogCache(root / "provider-catalog.sqlite3")
         self.quotas = QuotaStore(root / "provider-quotas.sqlite3")
         self.router = QuotaAwareRouter(self.quotas)
+        self.performance = self.router.performance
         self._records: list[ModelRecord] = []
         self._last_discovery = 0.0
         self._rate_limited_until: dict[tuple[str, str], float] = {}
@@ -889,11 +890,25 @@ class FreeOnlyGateway:
             reservation = self.router.select_and_reserve(
                 records, route_requirements, estimated_prompt_tokens=estimated_prompt,
                 estimated_output_tokens=remaining_completion, excluded_pairs=excluded,
-                provider_failures=failures,
+                provider_failures=failures, task_type=role,
+                remaining_seconds=(max(0.0, budget.deadline_monotonic-time.monotonic())
+                                   if getattr(budget, "deadline_monotonic", None) is not None else None),
+                reviewer_reserve_seconds=(min(20.0, max(0.0, (budget.deadline_monotonic-time.monotonic())*0.15))
+                                          if role != "independent_critic" and getattr(budget, "deadline_monotonic", None) is not None else 0),
             )
             if reservation is None:
                 raise _provider_error(last_error)
             record = reservation.record
+            usage.events.append({"event": "route_candidate_evaluated", "task": role,
+                                 "candidates": self.router.last_evaluations})
+            selected_eval = next((item for item in self.router.last_evaluations
+                                  if item["provider_id"] == record.provider_id and item["model_id"] == record.model_id), {})
+            usage.events.append({"event": "route_selected", "task": role,
+                                 "provider": record.provider_id, "model": record.model_id,
+                                 "reason": "highest_adaptive_score_among_quota_and_deadline_feasible_routes",
+                                 "score": selected_eval.get("score"),
+                                 "components": selected_eval.get("components"),
+                                 "quota_confidence": "observed_or_configured_policy"})
             policy = FREE_POLICIES[record.provider_id]
             key = os.getenv(policy["api_key_env"], "")
             request_output_limit = reservation.output_tokens
@@ -931,6 +946,7 @@ class FreeOnlyGateway:
                 method="POST",
             )
             request_started = False
+            request_started_at = time.monotonic()
             try:
                 usage.calls += 1
                 request_started = True
@@ -953,7 +969,20 @@ class FreeOnlyGateway:
                 usage.prompt_tokens += prompt_tokens
                 usage.completion_tokens += completion_tokens
                 finish_reason = choice.get("finish_reason")
-                if finish_reason == "length" or not _is_json_object(text):
+                json_valid = _is_json_object(text)
+                self.performance.record(
+                    provider_id=record.provider_id, model_id=record.model_id, task_type=role,
+                    latency_ms=(time.monotonic()-request_started_at)*1000,
+                    endpoint=endpoint_base.rstrip("/")+"/chat/completions", prompt_chars=len(prompt_text),
+                    requested_output_tokens=request_output_limit,
+                    input_tokens_actual=(prompt_tokens if isinstance(token_usage.get("prompt_tokens"), int) else None),
+                    output_tokens_actual=(completion_tokens if isinstance(token_usage.get("completion_tokens"), int) else None),
+                    input_tokens_estimated=(None if isinstance(token_usage.get("prompt_tokens"), int) else estimated_prompt),
+                    output_tokens_estimated=(None if isinstance(token_usage.get("completion_tokens"), int) else max(1,(len(text)+3)//4)),
+                    status=("success" if json_valid and finish_reason != "length" else "invalid_response"),
+                    json_valid=json_valid, truncated=(finish_reason == "length"),
+                    useful=(json_valid and finish_reason != "length"))
+                if finish_reason == "length" or not json_valid:
                     output_status = "output_truncated" if finish_reason == "length" else "invalid_json_output"
                     usage.events.append({
                         "role": role, "provider": record.provider_id, "model": record.model_id,
@@ -977,6 +1006,11 @@ class FreeOnlyGateway:
                     from repo_orchestrator import Completion
                 return Completion(text, record.provider_id, record.model_id, prompt_tokens, completion_tokens)
             except urllib.error.HTTPError as error:
+                self.performance.record(provider_id=record.provider_id, model_id=record.model_id,
+                    task_type=role, latency_ms=(time.monotonic()-request_started_at)*1000,
+                    endpoint=endpoint_base.rstrip("/")+"/chat/completions", prompt_chars=len(prompt_text),
+                    requested_output_tokens=request_output_limit, status="http_error", http_status=error.code,
+                    input_tokens_estimated=estimated_prompt if request_started else None)
                 retry_after = error.headers.get("Retry-After") if error.headers else None
                 provider_message = _safe_http_error_message(error, key)
                 if error.code == 429:
@@ -1043,6 +1077,13 @@ class FreeOnlyGateway:
                 failures[record.provider_id] = failures.get(record.provider_id, 0) + 1
                 last_error = f"{record.provider_id}/{record.model_id}: HTTP {error.code} ({provider_message})"
             except Exception as error:
+                self.performance.record(provider_id=record.provider_id, model_id=record.model_id,
+                    task_type=role, latency_ms=(time.monotonic()-request_started_at)*1000,
+                    endpoint=endpoint_base.rstrip("/")+"/chat/completions", prompt_chars=len(prompt_text),
+                    requested_output_tokens=request_output_limit,
+                    status=("timeout" if isinstance(error, TimeoutError) or "timeout" in type(error).__name__.lower() else "transport_or_response_error"),
+                    input_tokens_estimated=estimated_prompt if request_started else None,
+                    output_tokens_estimated=request_output_limit if request_started else None)
                 # A timeout or malformed response can happen after the provider
                 # has processed and billed the request. Consume the full
                 # reservation conservatively rather than creating quota headroom.
