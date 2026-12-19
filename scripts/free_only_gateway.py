@@ -223,6 +223,57 @@ def _register_quota_limits(quota_store, provider_id: str, model_id: str,
 
 
 
+def _reset_seconds(value: str | None) -> int | None:
+    if not value:
+        return None
+    raw = value.strip().lower()
+    try:
+        if raw.endswith("ms"):
+            return max(1, int(float(raw[:-2]) / 1000))
+        if raw.endswith("s"):
+            return max(1, int(float(raw[:-1])))
+        if raw.endswith("m"):
+            return max(1, int(float(raw[:-1]) * 60))
+        if raw.endswith("h"):
+            return max(1, int(float(raw[:-1]) * 3600))
+        return max(1, int(float(raw)))
+    except ValueError:
+        return None
+
+
+def _capture_quota_headers(quota_store, provider_id: str, model_id: str,
+                           headers, *, now: float | None = None) -> int:
+    """Capture standard/OpenAI-compatible rate-limit headers as live observations."""
+    current = time.time() if now is None else now
+    lowered = {str(k).lower(): str(v) for k, v in headers.items()}
+    captured = 0
+    aliases = (
+        ("rpm", ("x-ratelimit-remaining-requests", "ratelimit-remaining-requests"),
+         ("x-ratelimit-limit-requests", "ratelimit-limit-requests"),
+         ("x-ratelimit-reset-requests", "ratelimit-reset-requests")),
+        ("tpm", ("x-ratelimit-remaining-tokens", "ratelimit-remaining-tokens"),
+         ("x-ratelimit-limit-tokens", "ratelimit-limit-tokens"),
+         ("x-ratelimit-reset-tokens", "ratelimit-reset-tokens")),
+    )
+    for dimension, remaining_keys, limit_keys, reset_keys in aliases:
+        remaining_raw = next((lowered[k] for k in remaining_keys if k in lowered), None)
+        limit_raw = next((lowered[k] for k in limit_keys if k in lowered), None)
+        reset_raw = next((lowered[k] for k in reset_keys if k in lowered), None)
+        try:
+            remaining = int(remaining_raw) if remaining_raw is not None else None
+            limit = int(limit_raw) if limit_raw is not None else None
+        except ValueError:
+            continue
+        reset = _reset_seconds(reset_raw)
+        if remaining is None or limit is None or limit < 1 or reset is None:
+            continue
+        for scope in (f"{provider_id}:account", f"{provider_id}:{model_id}"):
+            quota_store.observe_remaining(scope, dimension, max(0, remaining), limit,
+                                          current + reset, now=current)
+        captured += 1
+    return captured
+
+
 def _safe_http_error_message(error: urllib.error.HTTPError, api_key: str) -> str:
     """Extract a short upstream diagnostic without ever echoing credentials."""
     try:
@@ -690,6 +741,8 @@ class FreeOnlyGateway:
                 usage.calls += 1
                 request_started = True
                 with urllib.request.urlopen(request, timeout=budget.timeout_seconds) as response:
+                    _capture_quota_headers(self.quotas, record.provider_id, record.model_id,
+                                           response.headers)
                     payload = json.loads(response.read(4_000_000))
                 choice = payload.get("choices", [{}])[0]
                 text = choice.get("message", {}).get("content")
@@ -714,6 +767,9 @@ class FreeOnlyGateway:
                     from repo_orchestrator import Completion
                 return Completion(text, record.provider_id, record.model_id, prompt_tokens, completion_tokens)
             except urllib.error.HTTPError as error:
+                if error.headers:
+                    _capture_quota_headers(self.quotas, record.provider_id, record.model_id,
+                                           error.headers)
                 retry_after = error.headers.get("Retry-After") if error.headers else None
                 provider_message = _safe_http_error_message(error, key)
                 if error.code == 429:
