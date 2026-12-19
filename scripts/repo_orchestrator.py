@@ -422,7 +422,7 @@ class Orchestrator:
             message["content"], count = redact_secrets(message["content"])
             redactions += count
         if redactions:
-            usage.events.append({"role": role, "status": "secret_redaction", "redactions": redactions})
+            usage.events.append({"role": role, "status": "input_redaction_applied", "redactions": redactions})
         if self._lease_error:
             raise RuntimeError(f"mission lease heartbeat failed ({self._lease_error}); provider dispatch stopped")
         completion = self.gateway.complete(role, messages, budget or self.budget or MISSION_BUDGETS[mission], usage, exclude=exclude)
@@ -539,8 +539,8 @@ class Orchestrator:
                 primary_budget = Budget(
                     max_calls=max(1, budget.max_calls - 1),
                     max_prompt_tokens=max(1, budget.max_prompt_tokens - 5000),
-                    max_completion_tokens=max(1, budget.max_completion_tokens - 1000),
-                    max_total_tokens=max(1, budget.max_total_tokens - 6000),
+                    max_completion_tokens=max(1, budget.max_completion_tokens - 1500),
+                    max_total_tokens=max(1, budget.max_total_tokens - 7000),
                     timeout_seconds=budget.timeout_seconds,
                 )
                 result, completion = self._invoke(
