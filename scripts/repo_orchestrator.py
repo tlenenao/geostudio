@@ -302,6 +302,41 @@ MISSION_BUDGETS = {
     "deep": Budget(max_calls=10, max_prompt_tokens=32000, max_completion_tokens=9000, max_total_tokens=40000),
     "engineering": Budget(max_calls=12, max_prompt_tokens=36000, max_completion_tokens=10000, max_total_tokens=46000),
 }
+
+def derive_runtime_budget(gateway: Any, selected_roles: list[str], mission_config: dict[str, Any],
+                          usage: Usage, *, deadline_monotonic: float | None = None) -> tuple[Budget, dict[str, Any]]:
+    """Build live mission ceilings from the gateway's verified free quota pool.
+
+    Static mission token/call values remain dry-run hints only. A live gateway
+    must expose discovery and quota-pool derivation; otherwise execution fails closed.
+    """
+    discover = getattr(gateway, "_discover", None)
+    derive = getattr(gateway, "derive_quota_pool", None)
+    if not callable(discover) or not callable(derive):
+        raise ProviderError("live execution requires a gateway with verified quota discovery")
+    records = discover(force=True)
+    if not records:
+        raise ProviderError("live execution has no discovered free-tier routes")
+    horizon = max(1, int(mission_config.get("max_runtime_seconds", 300)))
+    pool = derive(records, role_count=max(1, len(selected_roles)),
+                  max_runtime_seconds=horizon)
+    calls = int(pool.get("max_calls", 0))
+    tokens = int(pool.get("max_tokens", 0))
+    if calls < 1 or tokens < 1:
+        raise ProviderError("live quota pool cannot provide a reliable mission budget")
+    # Budget counters are cumulative across checkpoint resumes. Add already
+    # consumed usage to the derived remaining headroom rather than losing it.
+    budget = Budget(
+        max_calls=usage.calls + calls,
+        max_prompt_tokens=usage.prompt_tokens + tokens,
+        max_completion_tokens=usage.completion_tokens + tokens,
+        max_total_tokens=usage.prompt_tokens + usage.completion_tokens + tokens,
+        timeout_seconds=max(1, int(mission_config.get("timeout_seconds", 60))),
+        max_runtime_seconds=horizon,
+        deadline_monotonic=deadline_monotonic,
+    )
+    return budget, pool
+
 MISSION_SPECIALIST_LIMITS = {"audit": 4, "deep": 6, "engineering": 8}
 
 
@@ -589,6 +624,29 @@ class Orchestrator:
         usage = Usage(calls=usage_data.get("calls", 0), prompt_tokens=usage_data.get("prompt_tokens", 0),
                       completion_tokens=usage_data.get("completion_tokens", 0),
                       events=usage_data.get("events", []))
+        if not dry_run and self.budget is None:
+            budget, quota_pool = derive_runtime_budget(
+                self.gateway, selected, mission_config, usage,
+                deadline_monotonic=budget.deadline_monotonic,
+            )
+            plan["budget"] = {
+                "max_calls": budget.max_calls,
+                "max_prompt_tokens": budget.max_prompt_tokens,
+                "max_completion_tokens": budget.max_completion_tokens,
+                "max_total_tokens": budget.max_total_tokens,
+                "timeout_seconds": budget.timeout_seconds,
+                "source": "verified_free_quota_pool",
+            }
+            usage.events.append({
+                "event": "runtime_budget_derived",
+                "source": "verified_free_quota_pool",
+                "horizon_seconds": quota_pool["horizon_seconds"],
+                "provider_count": quota_pool["provider_count"],
+                "model_count": quota_pool["model_count"],
+                "max_calls": budget.max_calls,
+                "remaining_tokens": quota_pool["max_tokens"],
+                "providers": quota_pool["providers"],
+            })
         results = list((initial or {}).get("agent_results", []))
         findings = list((initial or {}).get("raw_findings", (initial or {}).get("findings", [])))
         errors = list((initial or {}).get("errors", []))

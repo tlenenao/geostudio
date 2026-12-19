@@ -132,6 +132,43 @@ class OrchestratorTests(unittest.TestCase):
         docs = runtime.choose_roles("audit", ["README.md"], {"observations": {}})
         self.assertNotIn("independent_critic", docs)
 
+    def test_live_budget_is_derived_from_quota_pool_not_static_mission_caps(self):
+        class DynamicGateway:
+            def _discover(self, *, force=False):
+                self.forced = force
+                return ["route-a", "route-b"]
+            def derive_quota_pool(self, records, *, role_count, max_runtime_seconds):
+                self.args = (records, role_count, max_runtime_seconds)
+                return {"max_calls": 41, "max_tokens": 123456,
+                        "horizon_seconds": max_runtime_seconds,
+                        "provider_count": 2, "model_count": 2, "providers": []}
+        gateway = DynamicGateway()
+        usage = runtime.Usage(calls=3, prompt_tokens=1000, completion_tokens=200)
+        budget, pool = runtime.derive_runtime_budget(
+            gateway, ["bug_hunter", "independent_critic"],
+            {"max_runtime_seconds": 240, "timeout_seconds": 50,
+             "max_calls": 1, "max_prompt_tokens": 2,
+             "max_completion_tokens": 3, "max_total_tokens": 4},
+            usage, deadline_monotonic=999.0,
+        )
+        self.assertTrue(gateway.forced)
+        self.assertEqual(gateway.args, (["route-a", "route-b"], 2, 240))
+        self.assertEqual(budget.max_calls, 44)
+        self.assertEqual(budget.max_prompt_tokens, 124456)
+        self.assertEqual(budget.max_completion_tokens, 123656)
+        self.assertEqual(budget.max_total_tokens, 124656)
+        self.assertEqual(budget.timeout_seconds, 50)
+        self.assertEqual(budget.deadline_monotonic, 999.0)
+        self.assertEqual(pool["provider_count"], 2)
+
+    def test_live_budget_fails_closed_without_quota_discovery(self):
+        with self.assertRaisesRegex(runtime.ProviderError, "verified quota discovery"):
+            runtime.derive_runtime_budget(
+                FakeGateway(), ["bug_hunter"],
+                {"max_runtime_seconds": 300, "timeout_seconds": 60},
+                runtime.Usage(),
+            )
+
     def test_cli_fails_closed_for_legacy_live_routing(self):
         with patch.object(runtime.sys, "argv", ["repo_orchestrator.py", "--mission", "audit"]):
             with self.assertRaises(SystemExit) as raised:
