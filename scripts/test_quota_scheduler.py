@@ -70,6 +70,9 @@ class QuotaStoreTests(unittest.TestCase):
         state = self.store.usage("groq:account", now=120)["rpd"]
         self.assertEqual(state["remaining"], 40)
         self.assertEqual(state["observed_source"], "account_api")
+        next_reservation = self.store.reserve("groq:account", {"rpd": 1}, now=121)
+        self.store.settle(next_reservation, {"rpd": 1}, now=121)
+        self.assertEqual(self.store.usage("groq:account", now=121)["rpd"]["remaining"], 39)
 
     def test_release_and_expiry_restore_capacity(self):
         reservation = self.store.reserve("groq:account", {"rpm": 2}, now=120)
