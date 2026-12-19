@@ -68,6 +68,23 @@ class OrchestratorTests(unittest.TestCase):
         self.assertEqual(allocated.max_total_tokens, 49388)
         self.assertEqual(allocated.max_prompt_tokens, budget.max_prompt_tokens)
 
+    def test_primary_budget_releases_reserves_as_mission_progresses(self):
+        budget = runtime.Budget(max_calls=12, max_prompt_tokens=40000,
+                                max_completion_tokens=12000, max_total_tokens=52000)
+        roles = ["repository_mapper", "bug_hunter", "test_analyst",
+                 "independent_critic"]
+        profiles = {
+            "repository_mapper": {"requirements": {"min_output_tokens": 1000}},
+            "bug_hunter": {"requirements": {"min_output_tokens": 1200}},
+            "test_analyst": {"requirements": {"min_output_tokens": 900}},
+            "independent_critic": {"requirements": {"min_output_tokens": 512}},
+        }
+        usage = runtime.Usage(calls=3, prompt_tokens=9000, completion_tokens=2500)
+        first = runtime.allocate_primary_budget(budget, usage, roles, 0, profiles)
+        second = runtime.allocate_primary_budget(budget, usage, roles, 1, profiles)
+        self.assertGreater(second.max_calls, first.max_calls)
+        self.assertGreater(second.max_completion_tokens, first.max_completion_tokens)
+
     def test_role_selection_is_bounded_and_adds_critic_only_for_code(self):
         roles = runtime.choose_roles("audit", ["src/a.py", "tests/test_a.py"], {"observations": {}})
         self.assertIn("bug_hunter", roles)
