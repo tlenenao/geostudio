@@ -526,6 +526,16 @@ class OrchestratorTests(unittest.TestCase):
                 runtime.load_config(path)
 
 
+    def test_invalid_provider_json_is_classified_as_provider_response_failure(self):
+        class InvalidJsonGateway:
+            def complete(self, role, messages, budget, usage, exclude=None):
+                usage.calls += 1
+                return runtime.Completion("not-json", "groq", "free-model", 10, 2)
+
+        orchestrator = runtime.Orchestrator(InvalidJsonGateway(), config=self.config)
+        with self.assertRaisesRegex(runtime.ProviderError, "provider returned invalid JSON"):
+            orchestrator._invoke("bug_hunter", "audit", [], runtime.Usage())
+
     def test_software_value_error_in_critic_is_not_downgraded_to_unavailable(self):
         class BrokenCriticGateway(FakeGateway):
             def complete(self, role, messages, budget, usage, exclude=None):
