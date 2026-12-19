@@ -282,6 +282,37 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             self.gateway.quotas.usage("groq:openai/gpt-oss-20b")["tpm"]["used"], 132
         )
 
+    def test_kilo_auto_free_dispatch_uses_supported_chat_completion_parameters(self):
+        record = ModelRecord(
+            provider_id="kilo", model_id="kilo-auto/free",
+            context_length=256000, max_output_tokens=4096,
+            capabilities={"chat": True},
+            modalities={"input": ["text"], "output": ["text"]},
+            provider_metadata={"is_free": True, "pricing_prompt": "0",
+                               "pricing_completion": "0"},
+        )
+        with patch.dict(os.environ, {"KILO_API_KEY": "test-key"}, clear=True):
+            with patch("scripts.free_only_gateway.discover_openai_compatible",
+                       return_value=[record]):
+                with patch("scripts.free_only_gateway.urllib.request.urlopen",
+                           return_value=_Response()) as request:
+                    usage = runtime.Usage()
+                    completion = self.gateway.complete(
+                        "independent_critic",
+                        [{"role": "user", "content": "Return a JSON object only"}],
+                        runtime.Budget(max_calls=2, max_prompt_tokens=10000,
+                                       max_completion_tokens=2000, max_total_tokens=12000),
+                        usage,
+                    )
+        self.assertEqual(completion.provider, "kilo")
+        self.assertEqual(completion.model, "kilo-auto/free")
+        body = json.loads(request.call_args.args[0].data)
+        self.assertEqual(body["model"], "kilo-auto/free")
+        self.assertEqual(body["max_tokens"], 2000)
+        self.assertEqual(body["temperature"], 0.1)
+        self.assertIs(body["stream"], False)
+        self.assertEqual(usage.calls, 1)
+
     def test_openrouter_only_routes_zero_price_free_variants_with_live_account_quota(self):
         record = ModelRecord(
             provider_id="openrouter", model_id="meta-llama/llama-3.1-8b-instruct:free",
