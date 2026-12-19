@@ -764,7 +764,8 @@ class Orchestrator:
             role_context = build_context(self.root, files, role=role)
             worker_id = f"{mission_id}:{role}"
             local_usage.events.append({"event": "worker_started", "mission_id": mission_id,
-                                       "role": role, "worker_id": worker_id})
+                                       "role": role, "worker_id": worker_id,
+                                       "timestamp": time.time()})
             try:
                 if budget.deadline_monotonic is not None and time.monotonic() >= budget.deadline_monotonic:
                     raise BudgetExceeded("mission deadline expired before worker dispatch")
@@ -871,7 +872,9 @@ class Orchestrator:
                         errors.append({"role": role, "error_type": type(error).__name__,
                                        "message": redact_secrets(str(error))[0][:500]})
                         usage.events.append({"event": "worker_failed", "mission_id": mission_id,
-                                             "role": role, "error_type": type(error).__name__})
+                                             "role": role, "worker_id": f"{mission_id}:{role}",
+                                             "timestamp": time.time(),
+                                             "error_type": type(error).__name__})
                         if isinstance(error, BudgetExceeded):
                             store.checkpoint(mission_id, {"mission": mission, "status": "running", "plan": plan,
                                              "completed_roles": sorted(completed_roles), "agent_results": results,
@@ -881,7 +884,9 @@ class Orchestrator:
                         continue
                     completed_wave[role] = (result, completion)
                     usage.events.append({"event": "worker_completed", "mission_id": mission_id,
-                                         "role": role, "provider": completion.provider,
+                                         "role": role, "worker_id": f"{mission_id}:{role}",
+                                         "timestamp": time.time(),
+                                         "provider": completion.provider,
                                          "model": completion.model})
             # Persist and merge in configured role order, not completion order,
             # so deterministic providers produce deterministic mission output.
