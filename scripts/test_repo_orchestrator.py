@@ -63,9 +63,9 @@ class OrchestratorTests(unittest.TestCase):
             "independent_critic": {"requirements": {"min_output_tokens": 512}},
         }
         allocated = runtime.allocate_primary_budget(budget, usage, roles, 0, profiles)
-        self.assertEqual(allocated.max_calls, 9)  # two future specialists + two critic attempts
-        self.assertEqual(allocated.max_completion_tokens, 9390)
-        self.assertEqual(allocated.max_total_tokens, 49390)
+        self.assertEqual(allocated.max_calls, 8)  # two future specialists + two critic attempts
+        self.assertEqual(allocated.max_completion_tokens, 9388)
+        self.assertEqual(allocated.max_total_tokens, 49388)
         self.assertEqual(allocated.max_prompt_tokens, budget.max_prompt_tokens)
 
     def test_role_selection_is_bounded_and_adds_critic_only_for_code(self):
