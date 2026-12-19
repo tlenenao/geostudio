@@ -550,11 +550,13 @@ class OrchestratorTests(unittest.TestCase):
                                       max_completion_tokens=100000, max_total_tokens=200000),
                 root=root,
             )
-            with patch.object(runtime, "tracked_files",
-                              return_value=["src/feature.py", "tests/test_feature.py"]), \\
-                 patch.object(runtime, "git_head", return_value="e" * 40), \\
-                 patch.object(runtime, "choose_roles",
-                              return_value=["repository_mapper", "bug_hunter", "independent_critic"]):
+            with (
+                patch.object(runtime, "tracked_files",
+                             return_value=["src/feature.py", "tests/test_feature.py"]),
+                patch.object(runtime, "git_head", return_value="e" * 40),
+                patch.object(runtime, "choose_roles",
+                             return_value=["repository_mapper", "bug_hunter", "independent_critic"]),
+            ):
                 with self.assertRaisesRegex(ValueError, "reproducible reviewer adapter bug"):
                     orchestrator.run(mission="audit")
 
