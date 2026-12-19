@@ -72,7 +72,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         self.assertEqual(pool["max_tokens"], 40000)
         self.assertEqual(pool["horizon_seconds"], 300)
         self.assertEqual(pool["provider_count"], 1)
-        self.assertEqual(pool["policy"], "derived_from_live_account_and_model_quota_headroom")
+        self.assertEqual(pool["policy"], "derived_from_live_account_model_and_windowed_quota_headroom")
 
     def test_quota_pool_respects_exhausted_neuron_credits(self):
         for scope in ("cloudflare:account", "cloudflare:glm-model"):
