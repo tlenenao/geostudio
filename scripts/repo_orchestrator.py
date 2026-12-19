@@ -632,6 +632,13 @@ class Orchestrator:
         usage = Usage(calls=usage_data.get("calls", 0), prompt_tokens=usage_data.get("prompt_tokens", 0),
                       completion_tokens=usage_data.get("completion_tokens", 0),
                       events=usage_data.get("events", []))
+        if resume:
+            recovered_reservations = store.recover_abandoned_budget_reservations(mission_id)
+            if recovered_reservations:
+                usage.events.append({"event": "budget_reservation_settled",
+                                     "mission_id": mission_id,
+                                     "state": "ambiguous_after_interruption",
+                                     "count": recovered_reservations})
         if not dry_run and self.budget is None:
             budget, quota_pool = derive_runtime_budget(
                 self.gateway, selected, mission_config, usage,
@@ -757,6 +764,44 @@ class Orchestrator:
             except Exception as error:
                 return role, None, None, local_usage, error
 
+        # Persist every worker's disjoint budget slice before it can be
+        # submitted. SQLite BEGIN IMMEDIATE serializes competing reservations.
+        reserved_admitted = []
+        for role in admitted:
+            allocation = allocations[role]
+            reservation_id = f"{mission_id}:budget:{role}"
+            try:
+                created = store.reserve_budget(
+                    mission_id, reservation_id, role,
+                    limits={
+                        "max_calls": budget.max_calls,
+                        "max_prompt_tokens": budget.max_prompt_tokens,
+                        "max_completion_tokens": budget.max_completion_tokens,
+                        "max_total_tokens": budget.max_total_tokens,
+                        "reserve_calls": allocation.max_calls,
+                        "reserve_prompt_tokens": allocation.max_prompt_tokens,
+                        "reserve_completion_tokens": allocation.max_completion_tokens,
+                    },
+                    baseline_usage={"calls": usage.calls, "prompt_tokens": usage.prompt_tokens,
+                                    "completion_tokens": usage.completion_tokens},
+                )
+                if not created:
+                    errors.append({"role": role, "error_type": "ReservationAlreadyExists",
+                                   "message": "Existing reservation prevents duplicate dispatch on resume."})
+                    continue
+                reserved_admitted.append(role)
+                usage.events.append({"event": "budget_reservation_created",
+                                     "mission_id": mission_id, "task_id": role,
+                                     "reservation_id": reservation_id,
+                                     "calls": allocation.max_calls,
+                                     "prompt_tokens": allocation.max_prompt_tokens,
+                                     "completion_tokens": allocation.max_completion_tokens})
+            except RuntimeError as error:
+                errors.append({"role": role, "error_type": "BudgetExceeded",
+                               "message": str(error)[:300]})
+                usage.events.append({"event": "task_blocked_by_dependency", "role": role,
+                                     "reason": "atomic_mission_budget_reservation_failed"})
+        admitted = reserved_admitted
         if admitted:
             from concurrent.futures import ThreadPoolExecutor, as_completed
             max_workers = min(len(admitted), max(1, min(4, remaining_calls)))
@@ -780,6 +825,35 @@ class Orchestrator:
                     usage.prompt_tokens += local_usage.prompt_tokens
                     usage.completion_tokens += local_usage.completion_tokens
                     usage.events.extend(local_usage.events)
+                    reservation_id = f"{mission_id}:budget:{role}"
+                    ambiguous = (
+                        (error is not None and local_usage.calls > 0
+                         and not any(event.get("status") == "rate_limited"
+                                     for event in local_usage.events))
+                        or any(event.get("event") == "dispatch_timeout"
+                               or event.get("status") == "ambiguous_provider_failure"
+                               for event in local_usage.events)
+                    )
+                    if local_usage.calls == 0:
+                        store.release_budget(reservation_id)
+                        usage.events.append({"event": "budget_reservation_released",
+                                             "mission_id": mission_id, "task_id": role,
+                                             "reservation_id": reservation_id,
+                                             "reason": "no_provider_request_started"})
+                    else:
+                        store.settle_budget(
+                            reservation_id, calls=local_usage.calls,
+                            prompt_tokens=local_usage.prompt_tokens,
+                            completion_tokens=local_usage.completion_tokens,
+                            ambiguous=ambiguous,
+                        )
+                        usage.events.append({"event": "budget_reservation_settled",
+                                             "mission_id": mission_id, "task_id": role,
+                                             "reservation_id": reservation_id,
+                                             "ambiguous": ambiguous,
+                                             "calls": local_usage.calls,
+                                             "prompt_tokens": local_usage.prompt_tokens,
+                                             "completion_tokens": local_usage.completion_tokens})
                     if error is not None:
                         errors.append({"role": role, "error_type": type(error).__name__,
                                        "message": redact_secrets(str(error))[0][:500]})
