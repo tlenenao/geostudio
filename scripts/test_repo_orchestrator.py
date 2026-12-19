@@ -815,3 +815,5 @@ if __name__ == "__main__":
     unittest.main()
 
 # Live mission marker: validate quota-aware reviewer reserve against current free-tier availability.
+
+# Live [mission-smoke] marker: exercise the post-hardening cross-provider critic path.
