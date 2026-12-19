@@ -627,6 +627,8 @@ class FreeOnlyGateway:
         profile = roles[role]
         requirements = dict(profile.get("requirements", {}))
         records = self._discover()
+        if not records:
+            raise _provider_error("no verified free model with known request and token quotas")
         remaining_completion = max(0, int(budget.max_completion_tokens) - usage.completion_tokens)
         model_output_capacity = max(
             (int(record.max_output_tokens) for record in records
