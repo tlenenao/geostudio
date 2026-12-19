@@ -526,6 +526,38 @@ class OrchestratorTests(unittest.TestCase):
                 runtime.load_config(path)
 
 
+    def test_software_value_error_in_critic_is_not_downgraded_to_unavailable(self):
+        class BrokenCriticGateway(FakeGateway):
+            def complete(self, role, messages, budget, usage, exclude=None):
+                if role == "independent_critic":
+                    raise ValueError("reproducible reviewer adapter bug")
+                return super().complete(role, messages, budget, usage, exclude)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for path in ("src/feature.py", "tests/test_feature.py"):
+                target = root / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("def feature():\n    return True\n", encoding="utf-8")
+            (root / ".github").mkdir()
+            runtime.engineering_intelligence.save_ledger(
+                root / ".github/intelligence-ledger.json",
+                runtime.engineering_intelligence.empty_ledger(),
+            )
+            orchestrator = runtime.Orchestrator(
+                BrokenCriticGateway(), config=self.config,
+                budget=runtime.Budget(max_calls=20, max_prompt_tokens=100000,
+                                      max_completion_tokens=100000, max_total_tokens=200000),
+                root=root,
+            )
+            with patch.object(runtime, "tracked_files",
+                              return_value=["src/feature.py", "tests/test_feature.py"]), \\
+                 patch.object(runtime, "git_head", return_value="e" * 40), \\
+                 patch.object(runtime, "choose_roles",
+                              return_value=["repository_mapper", "bug_hunter", "independent_critic"]):
+                with self.assertRaisesRegex(ValueError, "reproducible reviewer adapter bug"):
+                    orchestrator.run(mission="audit")
+
 if __name__ == "__main__":
     unittest.main()
 
