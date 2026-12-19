@@ -549,6 +549,10 @@ class OrchestratorTests(unittest.TestCase):
             self.assertTrue(gateway.assert_excluded_origin)
             self.assertTrue(all(item["critic_provider"] == "gemini"
                                 for item in reviews))
+            self.assertEqual(result["reviewer_metrics"]["reviewer_accepted"], 2)
+            self.assertEqual(result["reviewer_metrics"]["reviewer_rejected"], 0)
+            self.assertEqual(result["reviewer_metrics"]["reviewer_coverage"], 1.0)
+            self.assertTrue(result["reviewer_metrics"]["reviewer_independent"])
 
     def test_reviewer_failure_preserves_successful_specialists_and_returns_partial(self):
         class ReviewerBudgetFailureGateway(FakeGateway):
