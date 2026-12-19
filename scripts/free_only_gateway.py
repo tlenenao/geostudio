@@ -273,6 +273,11 @@ def _extract_chat_completion(payload: Any) -> tuple[str, dict[str, Any]]:
             raise ValueError("chat completion choices[0] must be an object")
         if "message" in choice and not isinstance(choice.get("message"), dict):
             raise ValueError("chat completion choices[0].message must be an object")
+        finish_reason = choice.get("finish_reason")
+        if finish_reason in {"tool_calls", "function_call", "content_filter", "error"}:
+            raise ValueError(
+                f"chat completion did not finish with assistant text (finish_reason={finish_reason!r})"
+            )
         message = choice.get("message")
         if isinstance(message, dict):
             content = _text_from_content(message.get("content"))
@@ -291,6 +296,8 @@ def _extract_chat_completion(payload: Any) -> tuple[str, dict[str, Any]]:
 
     # An empty/missing choices array is accepted only for the documented
     # Responses-style envelope with actual textual output.
+    if payload.get("status") == "failed":
+        raise ValueError("Responses-style provider reported failed status")
     content = _text_from_content(payload.get("output_text"))
     if not content.strip():
         content = _text_from_content(payload.get("output"))
