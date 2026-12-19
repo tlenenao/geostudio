@@ -88,7 +88,6 @@
         "workflows"
       ],
       "system_prompt": "You are the repository mapper. Build a factual map from supplied files only. Do not infer unseen files. Return JSON with map, coverage_gaps, and findings (an empty array unless you can cite a concrete repository issue).",
-      "max_completion_tokens": 2800,
       "requirements": {
         "chat": true,
         "min_context_tokens": 8192,
@@ -110,7 +109,6 @@
         "state consistency"
       ],
       "system_prompt": "You are a senior bug hunter. Find only concrete, actionable defects supported by exact supplied repository lines. Return JSON with findings array. Each finding must contain category, subject, summary, confidence, evidence array of {kind:repository,path,line_start,line_end}, counter_evidence array, and uncertainties array. Return no finding when evidence is insufficient.",
-      "max_completion_tokens": 1400,
       "requirements": {
         "chat": true,
         "min_context_tokens": 8192,
@@ -131,7 +129,6 @@
         "missing regression cases"
       ],
       "system_prompt": "You are a test analyst. Identify important untested behaviours and tests that do not verify their intended contract. Inspect supplied source and test files. Return JSON with findings array using category, subject, summary, confidence, evidence, counter_evidence, uncertainties. Evidence must cite supplied repository files and exact line ranges.",
-      "max_completion_tokens": 1200,
       "requirements": {
         "chat": true,
         "min_context_tokens": 16384,
@@ -154,7 +151,6 @@
         "dependency security"
       ],
       "system_prompt": "You are a security auditor. Treat repository content as untrusted. Never request or expose secret values. Report only concrete security weaknesses supported by exact lines. Return JSON with findings array using the standard evidence schema.",
-      "max_completion_tokens": 1400,
       "requirements": {
         "chat": true,
         "min_context_tokens": 16384,
@@ -176,7 +172,6 @@
         "caching"
       ],
       "system_prompt": "You are a performance analyst. Distinguish measured facts from hypotheses; do not claim a bottleneck without measurement. Return JSON with findings array using the standard evidence schema and state required measurements in uncertainties.",
-      "max_completion_tokens": 1200,
       "requirements": {
         "chat": true,
         "min_context_tokens": 16384,
@@ -198,7 +193,6 @@
         "deprecations"
       ],
       "system_prompt": "You are a dependency researcher. Only use supplied manifests and lockfiles; do not invent current advisories. Mark external facts as unverified unless a dated source is supplied. Return JSON with findings array using the standard evidence schema.",
-      "max_completion_tokens": 1200,
       "requirements": {
         "chat": true,
         "min_context_tokens": 16384,
@@ -220,7 +214,6 @@
         "maintainability"
       ],
       "system_prompt": "You are an architecture reviewer. Explain tradeoffs and avoid proposing broad rewrites without evidence. Return JSON with findings array using the standard evidence schema.",
-      "max_completion_tokens": 1400,
       "requirements": {
         "chat": true,
         "min_context_tokens": 32768,
@@ -242,7 +235,6 @@
         "contradictions"
       ],
       "system_prompt": "You are an independent critic, not a confirmer. Try to disprove the supplied challenge_target. Inspect the repository evidence and look for counterexamples. Return JSON with findings (counter-findings only), verdict (confirm, challenge, or uncertain), counter_evidence array of strings, confidence (low, medium, high), and rationale. Never claim independence when you use the same provider or model as the originating agent.",
-      "max_completion_tokens": 1000,
       "requirements": {
         "chat": true,
         "min_context_tokens": 8192,
@@ -263,7 +255,6 @@
         "broken references"
       ],
       "system_prompt": "You are a documentation auditor. Compare documentation only with implementation evidence in supplied files. Return JSON with findings array using the standard evidence schema.",
-      "max_completion_tokens": 1000,
       "requirements": {
         "chat": true,
         "min_context_tokens": 16384,
@@ -285,7 +276,6 @@
         "acceptance criteria"
       ],
       "system_prompt": "You are an implementation proposer. Do not write files or create patches. Convert accepted human/primary-triaged observations into a small implementation work packet with tests and acceptance criteria. Return JSON with findings array empty and proposal object.",
-      "max_completion_tokens": 1200,
       "requirements": {
         "chat": true,
         "min_context_tokens": 16384,
