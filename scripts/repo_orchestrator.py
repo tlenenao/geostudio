@@ -695,9 +695,9 @@ class Orchestrator:
             })
         else:
             available_provider_count = 3
-        # Reserve two bounded attempts for each of at most two independent
-        # review targets. This protects one alternate free provider per verdict.
-        critic_call_reserve = min(4, max(0, available_provider_count - 1) * 2)
+        # Reserve up to three bounded attempts per finding (primary plus two
+        # alternates), for each of at most two selected review targets.
+        critic_call_reserve = min(6, max(0, available_provider_count - 1) * 2)
         # Primary specialist roles are independent: each receives a disjoint
         # slice of the mission envelope and a private Usage accumulator. The
         # gateway's SQLite quota reservations remain shared across workers.
@@ -1038,9 +1038,16 @@ class Orchestrator:
             if callable(getattr(self.gateway, "_healthy_records", None)) and callable(
                     getattr(self.gateway, "derive_quota_pool", None)):
                 try:
-                    healthy_records = self.gateway._healthy_records()
+                    healthy_records = self.gateway._healthy_records(role=role)
+                    # The finding's own provider is never a reviewer candidate.
+                    # Exclude it before computing provider diversity and live
+                    # quota headroom, otherwise the origin can inflate the pool.
+                    independent_records = [
+                        record for record in healthy_records
+                        if getattr(record, "provider_id", None) != finding.get("origin_provider")
+                    ]
                     reviewer_pool = self.gateway.derive_quota_pool(
-                        healthy_records, role_count=1,
+                        independent_records, role_count=1,
                         max_runtime_seconds=max(1, remaining_seconds),
                     )
                     remaining_reviewer_calls = min(
@@ -1082,20 +1089,26 @@ class Orchestrator:
             # The current confrontation may use its remaining reserved calls
             # for fallback. Each attempted provider consumes one slice; the
             # next confrontation sees only the slices still unspent.
+            # Give this target up to three attempts, but always leave one call
+            # for each later selected finding before allowing another fallback.
+            pending_targets_after = len(reviewer_findings) - finding_index - 1
+            target_attempts = min(
+                3, max(1, remaining_reviewer_calls - pending_targets_after)
+            )
             reviewer_budget = Budget(
-                max_calls=min(budget.max_calls, usage.calls + remaining_reviewer_calls),
+                max_calls=min(budget.max_calls, usage.calls + target_attempts),
                 max_prompt_tokens=min(
                     budget.max_prompt_tokens,
-                    usage.prompt_tokens + critic_prompt_min * remaining_reviewer_calls,
+                    usage.prompt_tokens + critic_prompt_min * target_attempts,
                 ),
                 max_completion_tokens=min(
                     budget.max_completion_tokens,
-                    usage.completion_tokens + critic_completion_min * remaining_reviewer_calls,
+                    usage.completion_tokens + critic_completion_min * target_attempts,
                 ),
                 max_total_tokens=min(
                     budget.max_total_tokens,
                     usage.prompt_tokens + usage.completion_tokens
-                    + (critic_prompt_min + critic_completion_min) * remaining_reviewer_calls,
+                    + (critic_prompt_min + critic_completion_min) * target_attempts,
                 ),
                 timeout_seconds=budget.timeout_seconds,
                 max_runtime_seconds=budget.max_runtime_seconds,
