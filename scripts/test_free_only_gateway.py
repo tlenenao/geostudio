@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts import repo_orchestrator as runtime
-from scripts.free_only_gateway import FreeOnlyGateway
+from scripts.free_only_gateway import FreeOnlyGateway, _extract_chat_completion
 from scripts.provider_catalog import ModelRecord
 from scripts.quota_scheduler import QuotaStore
 
@@ -476,6 +476,35 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                         )
                     request.assert_not_called()
 
+
+    def test_chat_completion_parser_accepts_openai_string_and_content_parts(self):
+        text, choice = _extract_chat_completion({
+            "choices": [{"message": {"content": "  {\"findings\": []}  "}}],
+        })
+        self.assertEqual(text.strip(), "{\"findings\": []}")
+        self.assertEqual(choice["message"]["content"], "  {\"findings\": []}  ")
+
+        text, _ = _extract_chat_completion({
+            "choices": [{"message": {"content": [
+                {"type": "text", "text": "{\"findings\":"},
+                {"type": "output_text", "text": " []}"},
+            ]}}],
+        })
+        self.assertEqual(text, "{\"findings\": []}")
+
+    def test_chat_completion_parser_rejects_malformed_provider_envelopes(self):
+        cases = [
+            ([], "must be a JSON object"),
+            ({}, "no non-empty choices array"),
+            ({"choices": []}, "no non-empty choices array"),
+            ({"choices": ["bad"]}, "choices[0] must be an object"),
+            ({"choices": [{"message": None}]}, "message must be an object"),
+            ({"choices": [{"message": {"content": None}}]}, "no assistant text"),
+        ]
+        for payload, message in cases:
+            with self.subTest(payload=payload):
+                with self.assertRaisesRegex(ValueError, message):
+                    _extract_chat_completion(payload)
 
 if __name__ == "__main__":
     unittest.main()
