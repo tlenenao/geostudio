@@ -42,6 +42,20 @@ class OrchestratorTests(unittest.TestCase):
     def setUpClass(cls):
         cls.config = runtime.load_config()
 
+    def test_reviewer_retry_waits_only_after_observed_rate_limit(self):
+        self.assertTrue(runtime.reviewer_retry_requires_quota_reset([
+            {"status": "rate_limited", "http_status": 429}
+        ]))
+        self.assertTrue(runtime.reviewer_retry_requires_quota_reset([
+            {"event": "dispatch_retried", "http_status": 429}
+        ]))
+        self.assertFalse(runtime.reviewer_retry_requires_quota_reset([
+            {"event": "agent_contract_rejected", "reason": "findings_not_array"}
+        ]))
+        self.assertFalse(runtime.reviewer_retry_requires_quota_reset([
+            {"event": "dispatch_timeout", "reason": "TimeoutError"}
+        ]))
+
     def test_invalid_reviewer_schema_records_provider_contract_failure(self):
         class ContractFailureGateway:
             def __init__(self):

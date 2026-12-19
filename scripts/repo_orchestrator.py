@@ -257,6 +257,14 @@ def evidence_with_fingerprints(root: Path, evidence: Any, commit: str) -> list[d
     return enriched
 
 
+def reviewer_retry_requires_quota_reset(events: list[dict[str, Any]]) -> bool:
+    """Wait for an RPM window only after an observed rate-limit response."""
+    return any(
+        event.get("status") == "rate_limited" or event.get("http_status") == 429
+        for event in events
+    )
+
+
 def parse_json_object(raw: str) -> dict[str, Any]:
     try:
         value = json.loads(raw)
@@ -1144,6 +1152,7 @@ class Orchestrator:
                 focus_path = finding_evidence[0].get("path") if isinstance(finding_evidence, list) and finding_evidence and isinstance(finding_evidence[0], dict) else None
                 critic_context = build_context(self.root, files, role=role, focus_path=focus_path)
                 reviewer_calls_before = usage.calls
+                reviewer_event_start = len(usage.events)
                 try:
                     challenge, completion = self._invoke(
                         role, mission, critic_context, usage, extra=finding,
@@ -1151,14 +1160,15 @@ class Orchestrator:
                         memory=memory_context(ledger, critic_context),
                     )
                 except ProviderError:
-                    # A provider may have consumed the only currently available
-                    # RPM slot while other independent free providers were
-                    # unavailable. If failed dispatches consumed calls but one
-                    # reserved call remains, wait one RPM window and retry once.
+                    # Only an observed HTTP 429 justifies waiting for an RPM
+                    # reset. Semantic/schema failures are quarantined and should
+                    # immediately fall through to another independent provider.
+                    retry_events = usage.events[reviewer_event_start:]
+                    needs_quota_reset = reviewer_retry_requires_quota_reset(retry_events)
                     remaining_after_failure = max(
                         0.0, (budget.deadline_monotonic or time.monotonic()) - time.monotonic()
                     )
-                    if (usage.calls > reviewer_calls_before
+                    if (needs_quota_reset and usage.calls > reviewer_calls_before
                             and usage.calls < reviewer_budget.max_calls
                             and remaining_after_failure >= 75):
                         retry_delay = 60.0
