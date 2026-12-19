@@ -325,7 +325,12 @@ def derive_runtime_budget(gateway: Any, selected_roles: list[str], mission_confi
         raise ProviderError("live execution requires a gateway with verified quota discovery")
     records = discover(force=True)
     if not records:
-        raise ProviderError("live execution has no discovered free-tier routes")
+        diagnostics = getattr(gateway, "diagnostics", None)
+        detail = diagnostics() if callable(diagnostics) else {"status": "unavailable"}
+        raise ProviderError(
+            "live execution has no discovered free-tier routes; provider diagnostics="
+            + json.dumps(detail, sort_keys=True)[:6000]
+        )
     horizon = max(1, int(mission_config.get("max_runtime_seconds", 300)))
     pool = derive(records, role_count=max(1, len(selected_roles)),
                   max_runtime_seconds=horizon)
@@ -1221,9 +1226,30 @@ def main() -> int:
             checkpoint_store = MissionStore.import_from(args.import_checkpoint, db_path)
         else:
             checkpoint_store = MissionStore(db_path)
-    result = Orchestrator(gateway, config=config).run(mission=args.mission, dry_run=args.dry_run,
-                                                       mission_id=args.mission_id, resume=args.resume,
-                                                       checkpoint_store=checkpoint_store)
+    try:
+        result = Orchestrator(gateway, config=config).run(
+            mission=args.mission, dry_run=args.dry_run, mission_id=args.mission_id,
+            resume=args.resume, checkpoint_store=checkpoint_store,
+        )
+    except Exception as error:
+        diagnostics = getattr(gateway, "diagnostics", None)
+        result = {
+            "mission_id": args.mission_id,
+            "mission": args.mission,
+            "status": "failed",
+            "failure": {"type": type(error).__name__, "message": str(error)[:6000]},
+            "provider_diagnostics": diagnostics() if callable(diagnostics) else {"status": "unavailable"},
+            "primary_summary": {"specialists_completed": 0, "critic_confirmed": 0,
+                                "critic_challenges": 0, "critic_unavailable": 0},
+            "agent_results": [], "confrontations": [], "errors": [],
+            "observations_persisted": 0,
+            "usage": {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0,
+                      "provider_events": []},
+        }
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+        print(f"Multi-agent reviewer: failed; diagnostic report written to {args.output}", file=sys.stderr)
+        return 1
     if checkpoint_store is not None and args.export_checkpoint:
         checkpoint_store.export_to(args.export_checkpoint)
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
