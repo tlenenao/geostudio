@@ -66,7 +66,7 @@ def _probe_provider(provider: str, gateway: FreeOnlyGateway) -> dict:
 def main() -> int:
     config = runtime.load_config()
     config["roles"]["independent_critic"]["max_completion_tokens"] = 600
-    state_dir = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "geostudio-provider-matrix"
+    state_dir = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "geostudio-live-validation"
     state_dir.mkdir(parents=True, exist_ok=True)
     discovery_gateway = FreeOnlyGateway(config, state_dir=state_dir)
     candidates = discovery_gateway._discover(force=True)

@@ -29,7 +29,7 @@ def main() -> int:
     })
     # Output ceilings are allocated at runtime from pending-role reserves,
     # discovered model output capacity and provider quota headroom.
-    state_dir = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "geostudio-orchestrator-smoke"
+    state_dir = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "geostudio-live-validation"
     state_dir.mkdir(parents=True, exist_ok=True)
     store = MissionStore(state_dir / "missions.sqlite3")
     gateway = FreeOnlyGateway(config, state_dir=state_dir)
