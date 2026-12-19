@@ -70,9 +70,32 @@ class OrchestratorTests(unittest.TestCase):
         }
         allocated = runtime.allocate_primary_budget(budget, usage, roles, 0, profiles)
         self.assertEqual(allocated.max_calls, 8)  # two future specialists + two critic attempts
-        self.assertEqual(allocated.max_completion_tokens, 9388)
-        self.assertEqual(allocated.max_total_tokens, 43244)
-        self.assertEqual(allocated.max_prompt_tokens, 33856)
+        self.assertEqual(allocated.max_completion_tokens, 8876)
+        self.assertEqual(allocated.max_total_tokens, 38636)
+        self.assertEqual(allocated.max_prompt_tokens, 30752)
+
+    def test_primary_budget_reserves_prompt_and_completion_for_each_critic_attempt(self):
+        budget = runtime.Budget(max_calls=8, max_prompt_tokens=20000,
+                                max_completion_tokens=4000, max_total_tokens=24000)
+        usage = runtime.Usage()
+        roles = ["repository_mapper", "independent_critic"]
+        profiles = {
+            "repository_mapper": {"requirements": {"min_output_tokens": 500}},
+            "independent_critic": {
+                "requirements": {"min_output_tokens": 512},
+                "budget_reserve": {"min_prompt_tokens": 1024},
+            },
+        }
+        one_attempt = runtime.allocate_primary_budget(
+            budget, usage, roles, 0, profiles, critic_call_reserve=1
+        )
+        two_attempts = runtime.allocate_primary_budget(
+            budget, usage, roles, 0, profiles, critic_call_reserve=2
+        )
+        self.assertEqual(one_attempt.max_completion_tokens, 3488)
+        self.assertEqual(two_attempts.max_completion_tokens, 2976)
+        self.assertEqual(one_attempt.max_prompt_tokens, 18976)
+        self.assertEqual(two_attempts.max_prompt_tokens, 17952)
 
     def test_primary_budget_scales_critic_retry_reserve_to_provider_diversity(self):
         budget = runtime.Budget(max_calls=12, max_prompt_tokens=40000,
