@@ -811,6 +811,25 @@ class OrchestratorTests(unittest.TestCase):
             self.assertTrue(any(event.get("reason") == "primary_fallback_reserve_exhausted"
                                 for event in result["usage"]["provider_events"]))
 
+    def test_reviewer_target_selection_prefers_distinct_origin_providers(self):
+        groq_first = {"subject": "groq finding A", "origin_provider": "groq"}
+        groq_second = {"subject": "groq finding B", "origin_provider": "groq"}
+        gemini = {"subject": "gemini finding", "origin_provider": "gemini"}
+        selected = runtime.select_reviewer_findings(
+            [groq_first, groq_second, gemini], limit=2
+        )
+        self.assertEqual(selected, [groq_first, gemini])
+
+    def test_reviewer_target_selection_fills_when_only_one_origin_provider_exists(self):
+        first = {"subject": "finding A", "origin_provider": "groq"}
+        second = {"subject": "finding B", "origin_provider": "groq"}
+        third = {"subject": "finding C", "origin_provider": "groq"}
+        self.assertEqual(
+            runtime.select_reviewer_findings([first, second, third], limit=2),
+            [first, second],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
 
