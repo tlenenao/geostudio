@@ -84,6 +84,12 @@ def main() -> int:
             if event.get("status") == "rate_limited"
         }),
         "provider_discovery_errors": gateway._discovery_errors,
+        "adaptive_context_fitting": True,
+        "critic_budget_reserved": {
+            "calls": 1,
+            "prompt_tokens": 5000,
+            "completion_tokens": 1000,
+        },
         "agent_results": [
             {
                 "role": item.get("role"),
