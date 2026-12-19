@@ -189,7 +189,7 @@ def main() -> int:
         # no concrete findings. Requiring a call here creates a false failure.
         summary["cross_provider_critic"] = "not_required_no_findings"
     result_path = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "geostudio-orchestrator-smoke.json"
-    result_path.write_text(json.dumps(summary, indent=2) + "\\n", encoding="utf-8")
+    result_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     summary["artifact_path"] = str(result_path)
     print(json.dumps(summary, indent=2), flush=True)
 
