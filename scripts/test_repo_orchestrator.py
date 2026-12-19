@@ -258,7 +258,7 @@ class OrchestratorTests(unittest.TestCase):
             ledger = runtime.engineering_intelligence.empty_ledger()
             runtime.engineering_intelligence.save_ledger(root / ".github/intelligence-ledger.json", ledger)
             gateway = FakeGateway()
-            orchestrator = runtime.Orchestrator(gateway, config=self.config, root=root)
+            orchestrator = runtime.Orchestrator(gateway, config=self.config, budget=runtime.Budget(max_calls=20, max_prompt_tokens=100000, max_completion_tokens=100000, max_total_tokens=200000), root=root)
             with patch.object(runtime, "tracked_files", return_value=list(paths)), patch.object(runtime, "git_head", return_value="a" * 40):
                 result = orchestrator.run(mission="audit")
             self.assertEqual(result["status"], "partial")
@@ -328,7 +328,7 @@ class OrchestratorTests(unittest.TestCase):
             paths = ["src/feature.py", "tests/test_feature.py"]
             (root / "tests").mkdir()
             (root / "tests/test_feature.py").write_text("def test_feature():" + chr(10) + "    assert True" + chr(10), encoding="utf-8")
-            orchestrator = runtime.Orchestrator(gateway, config=self.config, root=root)
+            orchestrator = runtime.Orchestrator(gateway, config=self.config, budget=runtime.Budget(max_calls=20, max_prompt_tokens=100000, max_completion_tokens=100000, max_total_tokens=200000), root=root)
             with patch.object(runtime, "tracked_files", return_value=paths), patch.object(runtime, "git_head", return_value="b" * 40):
                 result = orchestrator.run(mission="audit")
             item = next(iter(runtime.engineering_intelligence.load_ledger(
@@ -372,7 +372,7 @@ class OrchestratorTests(unittest.TestCase):
                 root / ".github/intelligence-ledger.json", runtime.engineering_intelligence.empty_ledger()
             )
             gateway = NoCriticGateway()
-            orchestrator = runtime.Orchestrator(gateway, config=self.config, root=root)
+            orchestrator = runtime.Orchestrator(gateway, config=self.config, budget=runtime.Budget(max_calls=20, max_prompt_tokens=100000, max_completion_tokens=100000, max_total_tokens=200000), root=root)
             with patch.object(runtime, "tracked_files", return_value=["src/feature.py"]), patch.object(runtime, "git_head", return_value="d" * 40):
                 result = orchestrator.run(mission="audit")
             self.assertEqual(result["confrontations"][0]["verdict"], "unavailable")
