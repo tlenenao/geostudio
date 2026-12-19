@@ -238,7 +238,8 @@
       "requirements": {
         "chat": true,
         "min_context_tokens": 8192,
-        "min_output_tokens": 512
+        "min_output_tokens": 512,
+        "min_prompt_tokens": 4096
       },
       "preferences": {
         "quality": 1,
