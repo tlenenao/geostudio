@@ -1058,7 +1058,7 @@ class Orchestrator:
                     remaining_reviewer_calls = 0
                     reviewer_provider_count = 0
             can_review = (
-                remaining_reviewer_calls > 0 and reviewer_provider_count > 1
+                remaining_reviewer_calls > 0 and reviewer_provider_count > 0
                 and remaining_seconds > 0 and remaining_prompt >= critic_prompt_min
                 and remaining_completion >= critic_completion_min
                 and remaining_total >= critic_prompt_min + critic_completion_min
@@ -1093,7 +1093,8 @@ class Orchestrator:
             # for each later selected finding before allowing another fallback.
             pending_targets_after = len(reviewer_findings) - finding_index - 1
             target_attempts = min(
-                3, max(1, remaining_reviewer_calls - pending_targets_after)
+                3, max(1, reviewer_provider_count),
+                max(1, remaining_reviewer_calls - pending_targets_after),
             )
             reviewer_budget = Budget(
                 max_calls=min(budget.max_calls, usage.calls + target_attempts),
