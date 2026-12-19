@@ -68,6 +68,13 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         self.assertEqual([(x.provider_id, x.model_id) for x in available],
                          [("groq", "openai/gpt-oss-20b")])
 
+    def test_json_output_validator_accepts_objects_and_fences_only(self):
+        from scripts.free_only_gateway import _is_json_object
+        self.assertTrue(_is_json_object('{"findings": []}'))
+        self.assertTrue(_is_json_object('```json\n{"findings": []}\n```'))
+        self.assertFalse(_is_json_object("Here is the result: no findings"))
+        self.assertFalse(_is_json_object("[]"))
+
     def test_rate_limit_reset_parser_handles_provider_duration_units(self):
         from scripts.free_only_gateway import _reset_seconds
         self.assertEqual(_reset_seconds("250ms"), 1)
