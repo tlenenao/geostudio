@@ -90,7 +90,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                                "neurons_per_million_output": 100},
         )
         with self.assertRaisesRegex(RuntimeError, "no usable free-tier quota pool"):
-            self.gateway.derive_quota_pool([record], role_count=7)
+            self.gateway.derive_quota_pool([record], role_count=7, now=120)
 
     def test_quota_pool_never_overstates_when_account_scope_is_exhausted(self):
         for scope in ("groq:account", "groq:pool-model"):
