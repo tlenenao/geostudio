@@ -1033,9 +1033,10 @@ class FreeOnlyGateway:
             for origin_provider in origin_providers:
                 failures[origin_provider] = 100
         last_error = "no verified free model with known request and token quotas"
-        # Bound provider fan-out per task. Reviewer gets one controlled alternate
-        # route after a malformed/empty response; specialists get at most four.
-        max_attempts = min(len(records), 2 if role == "independent_critic" else 4)
+        # Bound provider fan-out per task. A reviewer may use one primary route
+        # and up to two alternates; the orchestrator allocates this ceiling per
+        # finding while preserving at least one attempt for every later target.
+        max_attempts = min(len(records), 3 if role == "independent_critic" else 4)
         for _ in range(max_attempts):
             request_timeout = _request_timeout(budget)
             if usage.calls >= budget.max_calls:
