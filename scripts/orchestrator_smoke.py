@@ -94,7 +94,7 @@ def main() -> int:
         and item.get("verdict") in {"confirm", "challenge", "uncertain"}
     }
     summary = {
-        "validation_iteration": 4,
+        "validation_iteration": 5,
         "execution_contract": "three-specialist-serial-with-cross-provider-critic-fallback",
         "status": result["status"],
         "peak_parallel_workers": peak_parallel_workers,
