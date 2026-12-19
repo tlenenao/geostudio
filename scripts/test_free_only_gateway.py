@@ -64,8 +64,8 @@ class FreeOnlyGatewayTests(unittest.TestCase):
 
 
     def test_independent_critic_uses_smallest_viable_provider_tpm_window(self):
-        # The critic must not be fitted only to Cloudflare/OpenRouter's 12k TPM
-        # window when Groq's verified free route has 8k TPM headroom.
+        # Use a common prompt envelope so a larger-TPM primary route cannot hide
+        # lower-TPM independent fallback providers such as Groq.
         self.assertEqual(
             _select_provider_input_cap([11500, 7488, 10900], "independent_critic"),
             7488,
