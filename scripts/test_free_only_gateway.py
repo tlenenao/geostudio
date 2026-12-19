@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts import repo_orchestrator as runtime
-from scripts.free_only_gateway import FREE_POLICIES, FreeOnlyGateway, _build_request_body, _extract_chat_completion, _safe_http_error_message
+from scripts.free_only_gateway import FREE_POLICIES, FreeOnlyGateway, _build_request_body, _extract_chat_completion, _nvidia_route_enabled, _safe_http_error_message
 from scripts.provider_catalog import ModelRecord
 from scripts.quota_scheduler import QuotaStore
 
@@ -82,6 +82,15 @@ class FreeOnlyGatewayTests(unittest.TestCase):
     def test_retired_gemini_25_model_is_not_routable_after_repeated_404(self):
         self.assertNotIn("gemini-2.5-flash-lite", FREE_POLICIES["gemini"]["models"])
         self.assertIn("gemini-3.1-flash-lite", FREE_POLICIES["gemini"]["models"])
+
+    def test_nvidia_route_requires_explicit_health_enable_flag(self):
+        model = {"model_id": "nvidia/nemotron-3-ultra-550b-a55b"}
+        self.assertFalse(_nvidia_route_enabled(model, {"NVIDIA_FREE_DATA_USE_ACCEPTED": "true"}))
+        self.assertFalse(_nvidia_route_enabled(model, {"NVIDIA_NIM_ENDPOINT_ENABLED": "true"}))
+        self.assertTrue(_nvidia_route_enabled(model, {
+            "NVIDIA_FREE_DATA_USE_ACCEPTED": "true",
+            "NVIDIA_NIM_ENDPOINT_ENABLED": "true",
+        }))
 
     def test_nvidia_nemotron_uses_documented_non_json_mode_parameters(self):
         record = ModelRecord(

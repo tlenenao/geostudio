@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Bounded sequential real-inference matrix for the five required free providers."""
+"""Bounded sequential real-inference matrix for active free providers."""
 from __future__ import annotations
 
 import json
@@ -16,10 +16,15 @@ if str(ROOT) not in sys.path:
 from scripts import repo_orchestrator as runtime
 from scripts.free_only_gateway import FreeOnlyGateway
 
-# Keep the requested providers first; OpenRouter remains optional and is not
-# counted toward the five-provider acceptance gate.
-# Both live validation phases intentionally share one SQLite quota ledger.
-REQUIRED_PROVIDER_ORDER = ("groq", "kilo", "nvidia", "gemini", "cloudflare")
+# Four currently healthy free routes are required. OpenRouter is probed as optional
+# because its upstream free-model 429 is model-specific. NVIDIA remains visible
+# in the report but disabled after its NIM function returned HTTP 400 DEGRADED.
+REQUIRED_PROVIDER_ORDER = ("groq", "kilo", "gemini", "cloudflare")
+OPTIONAL_PROVIDER_ORDER = ("openrouter",)
+PROBE_PROVIDER_ORDER = REQUIRED_PROVIDER_ORDER + OPTIONAL_PROVIDER_ORDER
+DISABLED_PROVIDER_REASONS = {
+    "nvidia": "Temporarily disabled: NVIDIA NIM returned HTTP 400, Function DEGRADED; re-enable only after a successful manual smoke test."
+}
 
 
 def _probe_provider(provider: str, gateway: FreeOnlyGateway) -> dict:
@@ -82,7 +87,7 @@ def main() -> int:
     candidates = discovery_gateway._discover(force=True)
     by_provider = {
         provider: [record for record in candidates if record.provider_id == provider]
-        for provider in REQUIRED_PROVIDER_ORDER
+        for provider in PROBE_PROVIDER_ORDER
     }
     # This is an isolated connectivity acceptance run, not a continuation of
     # a previous mission. Clear stale per-model cooldowns in its private ledger
@@ -98,11 +103,13 @@ def main() -> int:
 
     matrix = {
         "required_providers": list(REQUIRED_PROVIDER_ORDER),
+        "optional_providers": list(OPTIONAL_PROVIDER_ORDER),
+        "disabled_providers": DISABLED_PROVIDER_REASONS,
         "concurrency_mode": "sequential",
         "max_parallel_probes": 1,
         "eligible_before_inference": {
             provider: [record.model_id for record in by_provider[provider]]
-            for provider in REQUIRED_PROVIDER_ORDER
+            for provider in PROBE_PROVIDER_ORDER
         },
         "quota_registration": {
             provider: {
@@ -113,7 +120,7 @@ def main() -> int:
                     ) if by_provider[provider] else {}
                 ),
             }
-            for provider in REQUIRED_PROVIDER_ORDER
+            for provider in PROBE_PROVIDER_ORDER
         },
         "discovery_errors": discovery_gateway._discovery_errors,
         "quarantined_before_probe": quarantined_before_probe,
@@ -145,28 +152,32 @@ def main() -> int:
         probe_gateways[provider] = probe_gateway
 
     # Provider probes share one account quota ledger and must never compete.
-    probe_results.update(_run_probes_sequential(REQUIRED_PROVIDER_ORDER, probe_gateways))
+    probe_results.update(_run_probes_sequential(PROBE_PROVIDER_ORDER, probe_gateways))
 
-    matrix["probes"] = [probe_results[provider] for provider in REQUIRED_PROVIDER_ORDER]
+    matrix["probes"] = [probe_results[provider] for provider in PROBE_PROVIDER_ORDER]
     successful = [
         item["provider"] for item in matrix["probes"]
         if item.get("status") == "success"
     ]
+    successful_required = [p for p in successful if p in REQUIRED_PROVIDER_ORDER]
+    successful_optional = [p for p in successful if p in OPTIONAL_PROVIDER_ORDER]
     matrix["successful_providers"] = successful
     matrix["successful_provider_count"] = len(successful)
-    matrix["all_five_functional"] = len(successful) == len(REQUIRED_PROVIDER_ORDER)
+    matrix["successful_required_providers"] = successful_required
+    matrix["successful_optional_providers"] = successful_optional
+    matrix["all_required_functional"] = len(successful_required) == len(REQUIRED_PROVIDER_ORDER)
     matrix["timestamp_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
     output = json.dumps(matrix, indent=2)
     print(output, flush=True)
     result_path = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "geostudio-provider-matrix.json"
     result_path.write_text(output + "\n", encoding="utf-8")
-    if not matrix["all_five_functional"]:
+    if not matrix["all_required_functional"]:
         raise RuntimeError(
-            "five-provider sequential free-inference matrix failed: "
+            "required free-inference provider matrix failed: "
             + ", ".join(
                 item["provider"] + "=" + item["status"]
-                for item in matrix["probes"]
+                for item in matrix["probes"] if item["provider"] in REQUIRED_PROVIDER_ORDER
             )
         )
     return 0

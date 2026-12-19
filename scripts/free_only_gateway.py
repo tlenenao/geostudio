@@ -457,6 +457,16 @@ def _safe_http_error_message(error: urllib.error.HTTPError, api_key: str) -> str
     return " ".join(message.split())[:240]
 
 
+def _nvidia_route_enabled(model_policy: dict | None, env: dict | None = None) -> bool:
+    """NVIDIA trial inference stays off until its upstream endpoint passes a live smoke test."""
+    environment = os.environ if env is None else env
+    return (
+        model_policy is not None
+        and environment.get("NVIDIA_FREE_DATA_USE_ACCEPTED", "").lower() == "true"
+        and environment.get("NVIDIA_NIM_ENDPOINT_ENABLED", "").lower() == "true"
+    )
+
+
 def _provider_error(message: str):
     try:
         from .repo_orchestrator import ProviderError
@@ -772,10 +782,7 @@ class FreeOnlyGateway:
                     if not eligible:
                         continue
                 elif policy["mode"] == "nvidia_free_endpoint_allowlist":
-                    eligible = (
-                        model_policy is not None
-                        and os.getenv("NVIDIA_FREE_DATA_USE_ACCEPTED", "").lower() == "true"
-                    )
+                    eligible = _nvidia_route_enabled(model_policy)
                     if not eligible:
                         continue
                 elif policy["mode"] == "cloudflare_neuron_budget":
