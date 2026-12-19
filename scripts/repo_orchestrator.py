@@ -70,7 +70,7 @@ def allocate_primary_budget(budget: Budget, usage: "Usage", selected_roles: list
     pending = [role for role in selected_roles[current_index + 1:]
                if role != "independent_critic"]
     critic_pending = "independent_critic" in selected_roles[current_index + 1:]
-    reserve_calls = len(pending) + (max(0, int(critic_call_reserve)) if critic_pending else 0)
+    reserve_calls = 2 * len(pending) + (max(0, int(critic_call_reserve)) if critic_pending else 0)
     reserve_completion = sum(
         max(1, int(role_profiles.get(role, {}).get("requirements", {}).get("min_output_tokens", 256)))
         for role in pending
@@ -510,6 +510,8 @@ class Orchestrator:
                  root: Path = ROOT):
         self.gateway, self.config, self.budget, self.root = gateway, config, budget, root
         self._lease_error: str | None = None
+        # Preserve provider consumption for failure reports after an exception.
+        self.last_usage = Usage()
 
     def _invoke(self, role: str, mission: str, context: list[dict[str, str]],
                 usage: Usage, extra: dict[str, Any] | None = None,
@@ -646,6 +648,7 @@ class Orchestrator:
         usage = Usage(calls=usage_data.get("calls", 0), prompt_tokens=usage_data.get("prompt_tokens", 0),
                       completion_tokens=usage_data.get("completion_tokens", 0),
                       events=usage_data.get("events", []))
+        self.last_usage = usage
         if resume:
             recovered_reservations = store.recover_abandoned_budget_reservations(mission_id)
             if recovered_reservations:
@@ -737,9 +740,10 @@ class Orchestrator:
             profile = self.config["roles"].get(role, {})
             pmin = max(1, int(profile.get("budget_reserve", {}).get("min_prompt_tokens", 1024)))
             cmin = max(1, int(profile.get("requirements", {}).get("min_output_tokens", 256)))
-            if len(admitted) + 1 > remaining_calls:
+            minimum_attempts = 2 if remaining_calls >= 2 else 1
+            if (len(admitted) + 1) * minimum_attempts > remaining_calls:
                 usage.events.append({"event": "task_blocked_by_dependency", "role": role,
-                                     "reason": "mission_call_reserve_exhausted"})
+                                     "reason": "primary_fallback_reserve_exhausted"})
                 continue
             if (sum(prompt_minima.values()) + pmin > remaining_prompt
                     or sum(completion_minima.values()) + cmin > remaining_completion
@@ -753,7 +757,8 @@ class Orchestrator:
             usage.events.append({"event": "task_ready", "role": role, "mission_id": mission_id})
         extra_prompt = max(0, remaining_prompt - sum(prompt_minima.values()))
         extra_completion = max(0, remaining_completion - sum(completion_minima.values()))
-        extra_calls = max(0, remaining_calls - len(admitted))
+        minimum_attempts = 2 if remaining_calls >= 2 else 1
+        extra_calls = max(0, remaining_calls - minimum_attempts * len(admitted))
         extra_total = max(0, remaining_total - sum(prompt_minima.values())
                           - sum(completion_minima.values()))
         worker_count = max(1, len(admitted))
@@ -761,7 +766,8 @@ class Orchestrator:
         for index, role in enumerate(admitted):
             pcap = prompt_minima[role] + extra_prompt // worker_count + (1 if index < extra_prompt % worker_count else 0)
             ccap = completion_minima[role] + extra_completion // worker_count + (1 if index < extra_completion % worker_count else 0)
-            call_cap = 1 + extra_calls // worker_count + (1 if index < extra_calls % worker_count else 0)
+            # Protect one fallback attempt per specialist when the envelope allows it.
+            call_cap = minimum_attempts + extra_calls // worker_count + (1 if index < extra_calls % worker_count else 0)
             total_cap = min(pcap + ccap, prompt_minima[role] + completion_minima[role]
                             + extra_total // worker_count + (1 if index < extra_total % worker_count else 0))
             # Prompt and completion slices share one total-token ceiling. Trim
@@ -1226,13 +1232,15 @@ def main() -> int:
             checkpoint_store = MissionStore.import_from(args.import_checkpoint, db_path)
         else:
             checkpoint_store = MissionStore(db_path)
+    orchestrator = Orchestrator(gateway, config=config)
     try:
-        result = Orchestrator(gateway, config=config).run(
+        result = orchestrator.run(
             mission=args.mission, dry_run=args.dry_run, mission_id=args.mission_id,
             resume=args.resume, checkpoint_store=checkpoint_store,
         )
     except Exception as error:
         diagnostics = getattr(gateway, "diagnostics", None)
+        failed_usage = orchestrator.last_usage
         result = {
             "mission_id": args.mission_id,
             "mission": args.mission,
@@ -1243,8 +1251,10 @@ def main() -> int:
                                 "critic_challenges": 0, "critic_unavailable": 0},
             "agent_results": [], "confrontations": [], "errors": [],
             "observations_persisted": 0,
-            "usage": {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0,
-                      "provider_events": []},
+            "usage": {"calls": failed_usage.calls,
+                      "prompt_tokens": failed_usage.prompt_tokens,
+                      "completion_tokens": failed_usage.completion_tokens,
+                      "provider_events": failed_usage.events},
         }
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
