@@ -388,6 +388,17 @@ class OrchestratorTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 runtime.load_config(path)
 
+    def test_config_accepts_omitted_static_budget_caps(self):
+        config = json.loads(json.dumps(self.config))
+        for mission in config["missions"].values():
+            for field in ("max_calls", "max_prompt_tokens", "max_completion_tokens", "max_total_tokens"):
+                mission.pop(field, None)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.json"
+            path.write_text(json.dumps(config), encoding="utf-8")
+            loaded = runtime.load_config(path)
+        self.assertNotIn("max_calls", loaded["missions"]["deep"])
+
     def test_config_rejects_zero_call_budget(self):
         config = json.loads(json.dumps(self.config))
         config["missions"]["audit"]["max_calls"] = 0

@@ -154,8 +154,13 @@ def load_config(path: Path = CONFIG_PATH) -> dict[str, Any]:
         settings = config["missions"].get(mission)
         if not isinstance(settings, dict):
             raise ValueError(f"missing mission budget: {mission}")
-        for field in ("max_calls", "max_prompt_tokens", "max_completion_tokens", "max_total_tokens", "timeout_seconds", "max_specialists"):
-            value = settings.get(field)
+        for field in ("max_calls", "max_prompt_tokens", "max_completion_tokens", "max_total_tokens",
+                      "timeout_seconds", "max_specialists", "max_runtime_seconds"):
+            if field not in settings:
+                if field in {"timeout_seconds", "max_specialists"}:
+                    raise ValueError(f"mission {mission} requires positive integer {field}")
+                continue
+            value = settings[field]
             if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
                 raise ValueError(f"mission {mission} requires positive integer {field}")
     for provider_name, provider in config["providers"].items():
@@ -581,11 +586,14 @@ class Orchestrator:
         ledger_path = self.root / ".github/intelligence-ledger.json"
         ledger = engineering_intelligence.load_ledger(ledger_path)
         mission_config = self.config["missions"][mission]
+        # Static values are optional dry-run planning hints only. Live runs
+        # replace these with the quota-derived envelope before any dispatch.
+        planning_budget = MISSION_BUDGETS[mission]
         configured_budget = Budget(
-            max_calls=mission_config["max_calls"],
-            max_prompt_tokens=mission_config["max_prompt_tokens"],
-            max_completion_tokens=mission_config["max_completion_tokens"],
-            max_total_tokens=mission_config["max_total_tokens"],
+            max_calls=mission_config.get("max_calls", planning_budget.max_calls),
+            max_prompt_tokens=mission_config.get("max_prompt_tokens", planning_budget.max_prompt_tokens),
+            max_completion_tokens=mission_config.get("max_completion_tokens", planning_budget.max_completion_tokens),
+            max_total_tokens=mission_config.get("max_total_tokens", planning_budget.max_total_tokens),
             timeout_seconds=mission_config["timeout_seconds"],
             max_runtime_seconds=mission_config.get("max_runtime_seconds", 300),
         )
