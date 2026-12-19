@@ -23,12 +23,9 @@ def main() -> int:
     config = runtime.load_config()
     # Real repository-wide deep mission, bounded for free-tier quotas.
     config["missions"]["deep"].update({
-        "max_calls": 12,
-        "max_prompt_tokens": 40000,
-        "max_completion_tokens": 14000,
-        "max_total_tokens": 54000,
-        "timeout_seconds": 60,
         "max_specialists": 6,
+        "timeout_seconds": 60,
+        "max_runtime_seconds": 300,
     })
     # Output ceilings are allocated at runtime from pending-role reserves,
     # discovered model output capacity and provider quota headroom.
@@ -43,10 +40,24 @@ def main() -> int:
         cwd=ROOT, text=True, capture_output=True, check=True,
     ).stdout
     print(json.dumps({"working_tree_status_before_mission": status.splitlines()}))
-    budget = runtime.Budget(
-        max_calls=12, max_prompt_tokens=40000, max_completion_tokens=14000,
-        max_total_tokens=54000, timeout_seconds=60,
+    quota_pool = gateway.derive_quota_pool(
+        eligible_candidates,
+        role_count=int(config["missions"]["deep"]["max_specialists"]) + 1,
     )
+    budget = runtime.Budget(
+        max_calls=quota_pool["max_calls"],
+        max_prompt_tokens=quota_pool["max_tokens"],
+        max_completion_tokens=quota_pool["max_tokens"],
+        max_total_tokens=quota_pool["max_tokens"],
+        timeout_seconds=60,
+        max_runtime_seconds=300,
+    )
+    config["missions"]["deep"].update({
+        "max_calls": budget.max_calls,
+        "max_prompt_tokens": budget.max_prompt_tokens,
+        "max_completion_tokens": budget.max_completion_tokens,
+        "max_total_tokens": budget.max_total_tokens,
+    })
     mission_id = "ci-orchestrator-" + os.environ.get("GITHUB_RUN_ID", str(int(time.time())))
     result = runtime.Orchestrator(
         gateway, config=config, budget=budget, root=ROOT,
@@ -56,6 +67,7 @@ def main() -> int:
         "status": result["status"],
         "mission_id": result["mission_id"],
         "eligible_providers": eligible_providers,
+        "quota_pool": quota_pool,
         "calls": result["usage"]["calls"],
         "prompt_tokens": result["usage"]["prompt_tokens"],
         "completion_tokens": result["usage"]["completion_tokens"],
