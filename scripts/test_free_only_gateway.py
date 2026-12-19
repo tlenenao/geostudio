@@ -73,6 +73,19 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         self.assertEqual(pool["provider_count"], 1)
         self.assertEqual(pool["policy"], "derived_from_live_account_and_model_quota_headroom")
 
+    def test_quota_pool_never_overstates_when_account_scope_is_exhausted(self):
+        for scope in ("groq:account", "groq:pool-model"):
+            self.gateway.quotas.set_limit(scope, "rpm", 1, 60,
+                                          source="local_policy", confidence="local_guardrail")
+            self.gateway.quotas.set_limit(scope, "tpm", 1000, 60,
+                                          source="local_policy", confidence="local_guardrail")
+        exhausted = self.gateway.quotas.reserve("groq:account", {"rpm": 1}, now=120)
+        self.gateway.quotas.settle(exhausted, {"rpm": 1}, now=120)
+        record = ModelRecord("groq", "pool-model", context_length=8192,
+                             max_output_tokens=4096, capabilities={"chat": True})
+        with self.assertRaisesRegex(RuntimeError, "no usable free-tier quota pool"):
+            self.gateway.derive_quota_pool([record], role_count=7)
+
     def test_runtime_route_filter_skips_persistently_blocked_models(self):
         self.gateway.quotas.block_model(
             "gemini", "gemini-2.5-flash-lite", "http_404_model_unavailable", 3600
