@@ -111,6 +111,9 @@ def main() -> int:
         "completion_tokens": result["usage"]["completion_tokens"],
         "specialists_completed": result["primary_summary"]["specialists_completed"],
         "findings": result["primary_summary"]["findings_after_deduplication"],
+        "reviewer_targets": result.get("reviewer_targets", 0),
+        "reviewer_completed": result.get("reviewer_completed", 0),
+        "reviewer_coverage_complete": result.get("reviewer_coverage_complete", False),
         "errors": result.get("errors", []),
         "selected_roles": result["plan"]["selected_roles"],
         "provider_events": result["usage"]["provider_events"],
@@ -207,6 +210,12 @@ def main() -> int:
         raise RuntimeError("deep mission did not complete mapper, bug hunter and test analyst")
     if summary["findings"] and summary["cross_provider_critic"] != "passed":
         raise RuntimeError("independent critic failed; inspect provider_events and errors above")
+    if summary["findings"] and not summary["reviewer_coverage_complete"]:
+        raise RuntimeError(
+            "independent reviewer did not complete every selected finding "
+            f"({summary['reviewer_completed']}/{summary['reviewer_targets']}); "
+            "inspect confrontations, provider_events and errors above"
+        )
     if summary["status"] not in {"completed", "partial", "partial_single_provider"}:
         raise RuntimeError("deep mission did not complete a usable mission")
     return 0
