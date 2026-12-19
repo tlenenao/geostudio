@@ -674,7 +674,7 @@ class FreeOnlyGateway:
         """
         def remaining_for(scope: str, dimensions: tuple[str, ...]) -> int | None:
             limits = self.quotas.limits(scope)
-            state = self.quotas.usage(scope)
+            state = self.quotas.usage(scope, now=now)
             values = [
                 int(state[d]["remaining"])
                 for d in dimensions if d in limits and d in state
