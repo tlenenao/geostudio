@@ -1,0 +1,104 @@
+name: GeoStudio P2 reviewer regression and live smoke
+
+on:
+  push:
+    branches:
+      - agent/runtime-reliability-p0-p1
+    paths:
+      - "scripts/**"
+      - ".github/workflows/reviewer-p2-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: geostudio-p2-reviewer-smoke
+  cancel-in-progress: false
+
+jobs:
+  regression-and-live-mission:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_BASE_URL: ${{ vars.CLOUDFLARE_BASE_URL }}
+      KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
+      ENABLE_KILO_FREE: ${{ vars.ENABLE_KILO_FREE }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+    steps:
+      - name: Checkout tested branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: false
+
+      - name: Run complete automated test suite
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+
+      - name: Run real deep reviewer mission [mission-smoke]
+        run: >-
+          python3 scripts/repo_orchestrator.py
+          --mission deep
+          --live
+          --mission-id "p2-reviewer-[mission-smoke]-${{ github.run_id }}"
+          --output p2-mission-report.json
+
+      - name: Verify independent reviewer actually ran
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("p2-mission-report.json").read_text())
+          confrontations = report.get("confrontations", [])
+          usable = [
+              item for item in confrontations
+              if item.get("independent") is True
+              and item.get("status") in {"confirmed", "refuted", "unverifiable"}
+              and item.get("critic_provider")
+              and item.get("critic_model")
+          ]
+          providers = {
+              event.get("provider")
+              for event in report.get("usage", {}).get("provider_events", [])
+              if event.get("provider")
+          }
+          assert "cerebras" not in {str(provider).lower() for provider in providers}, providers
+          assert report.get("primary_summary", {}).get("specialists_completed", 0) > 0, report
+          assert usable, {
+              "confrontations": confrontations,
+              "providers": sorted(providers),
+              "usage": report.get("usage"),
+          }
+          print(json.dumps({
+              "mission_id": report.get("mission_id"),
+              "status": report.get("status"),
+              "specialists_completed": report.get("primary_summary", {}).get("specialists_completed"),
+              "independent_verdicts": [
+                  {
+                      "status": item["status"],
+                      "provider": item["critic_provider"],
+                      "model": item["critic_model"],
+                      "verdict": item.get("verdict"),
+                  }
+                  for item in usable
+              ],
+              "calls": report.get("usage", {}).get("calls"),
+              "prompt_tokens": report.get("usage", {}).get("prompt_tokens"),
+              "completion_tokens": report.get("usage", {}).get("completion_tokens"),
+              "providers": sorted(providers),
+          }, indent=2))
+          PY
+
+      - name: Preserve live mission report
+        if: always()
+        uses: actions/upload-artifact@cf430e030dd5b5b0abf93d22962f4752f3646cd9
+        with:
+          name: p2-reviewer-mission-${{ github.run_id }}
+          path: p2-mission-report.json
+          if-no-files-found: warn
+          retention-days: 14
