@@ -497,6 +497,19 @@ class OrchestratorTests(unittest.TestCase):
                 root / ".github/intelligence-ledger.json"
             )["repository_map"]["data"]["modules"], ["src"])
 
+    def test_ledger_replay_is_idempotent_for_same_commit_and_evidence(self):
+        from scripts import engineering_intelligence as intelligence
+        ledger = intelligence.empty_ledger()
+        kwargs = dict(role="bug_hunter", category="correctness", subject="stable subject",
+                      summary="same finding", commit="a" * 40,
+                      evidence=[{"kind": "repository", "path": "scripts/a.py",
+                                 "line_start": 1, "line_end": 1, "content_sha256": "b" * 64}],
+                      now="2026-12-19T00:00:00Z")
+        first = intelligence.record_observation(ledger, **kwargs)
+        second = intelligence.record_observation(ledger, **kwargs)
+        self.assertEqual(first["id"], second["id"])
+        self.assertEqual(second["occurrences"], 1)
+
     def test_ledger_persists_corroborations_and_contradictions(self):
         ledger = runtime.engineering_intelligence.empty_ledger()
         evidence = [{"kind": "repository", "path": "src/a.py", "line_start": 1, "line_end": 1}]

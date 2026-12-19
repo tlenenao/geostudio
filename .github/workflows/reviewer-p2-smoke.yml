@@ -1,12 +1,6 @@
 name: GeoStudio P2 full regression and real live mission
 
 on:
-  push:
-    branches:
-      - agent/runtime-reliability-p0-p1
-    paths:
-      - "scripts/**"
-      - ".github/workflows/reviewer-p2-smoke.yml"
   workflow_dispatch:
 
 permissions:

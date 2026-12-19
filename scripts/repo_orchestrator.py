@@ -873,10 +873,13 @@ class Orchestrator:
                                      "mission_id": mission_id,
                                      "time_remaining_seconds": max(0, int(remaining_before_dispatch))})
             from concurrent.futures import ThreadPoolExecutor, as_completed
-            max_workers = min(len(admitted), max(1, min(4, remaining_calls)))
+            # Specialists execute sequentially: concurrent requests would each see the same
+            # deadline headroom and could collectively consume the reviewer reserve.
+            max_workers = 1
             usage.events.append({"event": "scheduler_rebalanced", "mission_id": mission_id,
                                  "ready_tasks": len(admitted), "workers": max_workers,
-                                 "budget_reserved_for_reviewer": critic_pending})
+                                 "budget_reserved_for_reviewer": critic_pending,
+                                 "reason": "serialized_to_enforce_reviewer_deadline_reserve"})
             completed_wave = {}
             with ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="geostudio-specialist") as pool:
                 futures = {}
@@ -1162,6 +1165,7 @@ class Orchestrator:
                 raise RuntimeError("repository HEAD changed during mission; refusing to persist findings against a different commit")
         head = git_head(self.root)
         observations_persisted = 0
+        persisted_observation_ids = set((initial or {}).get("persisted_observation_ids", []))
         ledger_changed = False
         for item in results:
             if item.get("role") == "repository_mapper":
@@ -1183,7 +1187,7 @@ class Orchestrator:
             if not subject or not summary or len(subject) > 180 or len(summary) > 2000:
                 continue
             try:
-                engineering_intelligence.record_observation(
+                observation = engineering_intelligence.record_observation(
                     ledger, role=finding["origin_role"], category=category, subject=subject,
                     summary=summary, commit=head, evidence=evidence,
                     confidence=finding.get("confidence", "low"),
@@ -1192,8 +1196,20 @@ class Orchestrator:
                     corroborations=finding.get("independent_confirmations", []),
                     contradictions=finding.get("contradictions", []),
                 )
-                observations_persisted += 1
-                ledger_changed = True
+                observation_id = observation["id"]
+                # Atomic ledger replacement happens before the next observation/checkpoint.
+                engineering_intelligence.save_ledger(ledger_path, ledger)
+                persisted_observation_ids.add(observation_id)
+                observations_persisted = len(persisted_observation_ids)
+                ledger_changed = False
+                store.checkpoint(mission_id, {"mission": mission, "status": "persisting", "plan": plan,
+                                 "completed_roles": sorted(completed_roles), "agent_results": results,
+                                 "findings": findings, "raw_findings": raw_findings,
+                                 "confrontations": challenged, "errors": errors, "usage": usage.__dict__,
+                                 "persisted_observation_ids": sorted(persisted_observation_ids),
+                                 "observations_persisted": observations_persisted},
+                                 event="observation_persisted",
+                                 idempotency_key=f"{mission_id}:observation:{observation_id}")
             except (ValueError, KeyError):
                 continue
         if ledger_changed:
@@ -1201,6 +1217,8 @@ class Orchestrator:
 
         primary_summary = {
             "specialists_completed": len(results),
+            "findings_produced": len(raw_findings),
+            "findings_validated": sum(1 for finding in findings if evidence_with_fingerprints(self.root, finding.get("evidence"), head)),
             "findings_after_deduplication": len(findings),
             "independent_confirmations": sum(len(x.get("independent_confirmations", [])) for x in findings),
             "cross_agent_contradictions": sum(len(x.get("contradictions", [])) for x in findings),
@@ -1210,18 +1228,27 @@ class Orchestrator:
             "observations_persisted": observations_persisted,
             "provider_or_validation_errors": len(errors),
         }
-        final_status = "completed" if results and not errors else ("partial" if results or errors else "failed")
+        reviewer_required = "independent_critic" in selected
+        reviewer_executed = any(item.get("independent") is True for item in challenged)
+        persistence_complete = primary_summary["findings_validated"] == observations_persisted
+        final_status = ("completed" if results and not errors and
+                        (not reviewer_required or reviewer_executed) and persistence_complete
+                        else ("partial" if results or errors or challenged else "failed"))
         store.checkpoint(mission_id, {"mission": mission, "status": final_status, "plan": plan,
                          "completed_roles": sorted(completed_roles), "agent_results": results,
                          "findings": findings, "raw_findings": raw_findings,
                          "confrontations": challenged, "errors": errors, "usage": usage.__dict__,
-                         "observations_persisted": observations_persisted},
+                         "observations_persisted": observations_persisted,
+                         "persisted_observation_ids": sorted(persisted_observation_ids)},
                          event="mission_finished", idempotency_key=f"{mission_id}:finished")
         return {
             "mission_id": mission_id,
             "status": final_status,
             "plan": plan, "primary_summary": primary_summary, "agent_results": results, "confrontations": challenged,
             "errors": errors, "observations_persisted": observations_persisted,
+            "findings_produced": len(raw_findings),
+            "findings_validated": primary_summary["findings_validated"],
+            "reviewer_required": reviewer_required, "reviewer_executed": reviewer_executed,
             "usage": {"calls": usage.calls, "prompt_tokens": usage.prompt_tokens,
                       "completion_tokens": usage.completion_tokens,
                       "provider_events": usage.events},

@@ -33,6 +33,16 @@ class ProviderResponseError(ValueError):
     """Malformed or unsupported provider response; safe to retry on another route."""
 
 
+REVIEWER_DEADLINE_RESERVE_SECONDS = 45.0
+
+
+def reviewer_deadline_reserve_seconds(role: str, configured_timeout: int) -> float:
+    """Hard wall-clock slice protected from specialist dispatches."""
+    if role == "independent_critic":
+        return 0.0
+    return max(REVIEWER_DEADLINE_RESERVE_SECONDS, min(90.0, float(configured_timeout) * 2.0))
+
+
 # Groq Free Plan limits for these models (per model, organization scope).
 # Source: https://console.groq.com/docs/rate-limits
 # Deliberately excludes paid/enterprise models and every provider whose free
@@ -1039,8 +1049,8 @@ class FreeOnlyGateway:
                 provider_failures=failures, task_type=role,
                 remaining_seconds=(max(0.0, budget.deadline_monotonic-time.monotonic())
                                    if getattr(budget, "deadline_monotonic", None) is not None else None),
-                reviewer_reserve_seconds=(min(20.0, max(0.0, (budget.deadline_monotonic-time.monotonic())*0.15))
-                                          if role != "independent_critic" and getattr(budget, "deadline_monotonic", None) is not None else 0),
+                reviewer_reserve_seconds=(reviewer_deadline_reserve_seconds(role, budget.timeout_seconds)
+                                          if getattr(budget, "deadline_monotonic", None) is not None else 0),
             )
             if reservation is None:
                 raise _provider_error(last_error)
@@ -1064,8 +1074,7 @@ class FreeOnlyGateway:
             reviewer_reserve = 0.0
             if getattr(budget, "deadline_monotonic", None) is not None:
                 remaining_for_call = max(0.0, budget.deadline_monotonic-time.monotonic())
-                reviewer_reserve = (min(20.0, remaining_for_call*0.15)
-                                     if role != "independent_critic" else 0.0)
+                reviewer_reserve = reviewer_deadline_reserve_seconds(role, budget.timeout_seconds)
                 history = self.performance.stats(record.provider_id, record.model_id, role)
                 adaptive_timeout = self.router.scorer.adaptive_timeout(
                     configured_seconds=request_timeout, remaining_seconds=remaining_for_call,
@@ -1188,9 +1197,12 @@ class FreeOnlyGateway:
                         "requested_output_tokens": request_output_limit,
                         "prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens,
                     })
+                    self.quotas.block_model(
+                        record.provider_id, record.model_id, output_status, 1800
+                    )
                     usage.events.append({"event": "dispatch_retried", "task": role,
                                          "provider": record.provider_id, "model": record.model_id,
-                                         "reason": output_status})
+                                         "reason": output_status, "quarantine_seconds": 1800})
                     usage.events.extend(route_events)
                     usage.events.extend(reservation_events)
                     excluded.add((record.provider_id, record.model_id))
