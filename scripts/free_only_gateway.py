@@ -1334,4 +1334,9 @@ class FreeOnlyGateway:
                 excluded.add((record.provider_id, record.model_id))
                 failures[record.provider_id] = failures.get(record.provider_id, 0) + 1
                 last_error = f"{record.provider_id}/{record.model_id}: {type(error).__name__}"
+                # Stop reviewer fallback on an opaque/malformed response. The
+                # mission records reviewer-unavailable rather than spending the
+                # remaining shared call budget on untrusted response envelopes.
+                if role == "independent_critic" and isinstance(error, ProviderResponseError):
+                    raise _provider_error(last_error) from error
         raise _provider_error(last_error)

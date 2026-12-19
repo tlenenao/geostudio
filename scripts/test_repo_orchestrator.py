@@ -300,6 +300,43 @@ class OrchestratorTests(unittest.TestCase):
             self.assertEqual(next(iter(saved["observations"].values()))["status"], "observed")
             self.assertEqual(saved["repository_map"]["data"]["modules"], ["src"])
 
+    def test_reviewer_failure_preserves_successful_specialists_and_returns_partial(self):
+        class ReviewerBudgetFailureGateway(FakeGateway):
+            def complete(self, role, messages, budget, usage, exclude=None):
+                if role == "independent_critic":
+                    self.calls.append((role, messages, exclude))
+                    usage.calls += 1
+                    raise runtime.BudgetExceeded("simulated reviewer budget exhaustion")
+                return super().complete(role, messages, budget, usage, exclude)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = ("src/feature.py", "tests/test_feature.py")
+            for path in paths:
+                target = root / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("def feature(): return True\\n", encoding="utf-8")
+            (root / ".github").mkdir()
+            runtime.engineering_intelligence.save_ledger(
+                root / ".github/intelligence-ledger.json",
+                runtime.engineering_intelligence.empty_ledger(),
+            )
+            gateway = ReviewerBudgetFailureGateway()
+            orchestrator = runtime.Orchestrator(
+                gateway, config=self.config,
+                budget=runtime.Budget(max_calls=20, max_prompt_tokens=100000,
+                                      max_completion_tokens=100000, max_total_tokens=200000),
+                root=root,
+            )
+            with patch.object(runtime, "tracked_files", return_value=list(paths)), \\
+                 patch.object(runtime, "git_head", return_value="c" * 40):
+                result = orchestrator.run(mission="audit")
+            self.assertEqual(result["status"], "partial")
+            self.assertEqual(len(result["agent_results"]), 2)
+            self.assertTrue(result["confrontations"])
+            self.assertTrue(all(x["status"] == "not_executed" for x in result["confrontations"]))
+            self.assertTrue(any(x["error_type"] == "BudgetExceeded" for x in result["errors"]))
+
     def test_reviewer_skips_confrontations_when_live_quota_pool_is_empty(self):
         class EmptyReviewerQuotaGateway(FakeGateway):
             def _discover(self, force=False):

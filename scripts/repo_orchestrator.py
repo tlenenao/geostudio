@@ -945,6 +945,23 @@ class Orchestrator:
                                              )})
                         continue
                     completed_wave[role] = (result, completion)
+                    # Persist each successful worker before waiting for the rest
+                    # of the wave or starting the independent reviewer.
+                    checkpoint_workers = dict((store.load(mission_id) or {}).get("completed_worker_results", {}))
+                    checkpoint_workers[role] = {
+                        "role": role, "provider": completion.provider, "model": completion.model,
+                        "result": result,
+                    }
+                    store.checkpoint(mission_id, {
+                        "mission": mission, "status": "running", "plan": plan,
+                        "completed_roles": sorted(completed_roles),
+                        "completed_worker_results": checkpoint_workers,
+                        "agent_results": results, "findings": findings,
+                        "raw_findings": findings, "errors": errors, "usage": usage.__dict__,
+                    }, event="worker_result_checkpointed",
+                       idempotency_key=f"{mission_id}:worker-result:{role}")
+                    usage.events.append({"event": "worker_result_checkpointed",
+                                         "mission_id": mission_id, "role": role})
                     usage.events.append({"event": "scheduler_rebalanced", "mission_id": mission_id,
                                          "completed_tasks": len(completed_wave),
                                          "pending_tasks": max(0, len(admitted)-len(completed_wave)-len(errors)),
@@ -1117,7 +1134,9 @@ class Orchestrator:
                                  "confrontations": challenged, "errors": errors, "usage": usage.__dict__},
                                  event="challenge_completed",
                                  idempotency_key=f"{mission_id}:challenge:{len(challenged)}")
-            except (ProviderError, BudgetExceeded) as error:
+            except Exception as error:
+                # Any reviewer adapter/quota failure degrades the mission to a
+                # partial result; it must not discard completed specialist work.
                 errors.append({"role": role, "error_type": type(error).__name__, "message": str(error)[:500]})
                 challenged.append({"target": finding, "independent": False, "verdict": "unavailable",
                                    "status": "not_executed",
@@ -1129,7 +1148,7 @@ class Orchestrator:
                                  "confrontations": challenged, "errors": errors, "usage": usage.__dict__},
                                  event="challenge_unavailable",
                                  idempotency_key=f"{mission_id}:challenge:{len(challenged)}")
-                if isinstance(error, BudgetExceeded):
+                if isinstance(error, BudgetExceeded) or type(error).__name__ == "BudgetExceeded":
                     break
 
         if self.root.resolve() == ROOT.resolve():
@@ -1251,16 +1270,35 @@ def main() -> int:
     except Exception as error:
         diagnostics = getattr(gateway, "diagnostics", None)
         failed_usage = orchestrator.last_usage
+        checkpoint = checkpoint_store.load(args.mission_id) if checkpoint_store and args.mission_id else {}
+        checkpoint = checkpoint if isinstance(checkpoint, dict) else {}
+        saved_results = list(checkpoint.get("agent_results", []))
+        worker_results = checkpoint.get("completed_worker_results", {})
+        if isinstance(worker_results, dict):
+            known = {item.get("role") for item in saved_results if isinstance(item, dict)}
+            for role in sorted(worker_results):
+                item = worker_results[role]
+                if isinstance(item, dict) and role not in known:
+                    saved_results.append(item)
+        saved_confrontations = list(checkpoint.get("confrontations", []))
+        saved_errors = list(checkpoint.get("errors", []))
+        saved_findings = list(checkpoint.get("raw_findings", checkpoint.get("findings", [])))
+        completed_count = len(saved_results)
         result = {
             "mission_id": args.mission_id,
             "mission": args.mission,
-            "status": "failed",
+            "status": "partial" if completed_count else "failed",
             "failure": {"type": type(error).__name__, "message": str(error)[:6000]},
             "provider_diagnostics": diagnostics() if callable(diagnostics) else {"status": "unavailable"},
-            "primary_summary": {"specialists_completed": 0, "critic_confirmed": 0,
-                                "critic_challenges": 0, "critic_unavailable": 0},
-            "agent_results": [], "confrontations": [], "errors": [],
-            "observations_persisted": 0,
+            "primary_summary": {
+                "specialists_completed": completed_count,
+                "critic_confirmed": sum(1 for x in saved_confrontations if x.get("verdict") == "confirm" and x.get("independent")),
+                "critic_challenges": sum(1 for x in saved_confrontations if x.get("verdict") == "challenge" and x.get("independent")),
+                "critic_unavailable": sum(1 for x in saved_confrontations if x.get("status") == "not_executed"),
+            },
+            "agent_results": saved_results, "findings": saved_findings,
+            "confrontations": saved_confrontations, "errors": saved_errors,
+            "observations_persisted": int(checkpoint.get("observations_persisted", 0) or 0),
             "usage": {"calls": failed_usage.calls,
                       "prompt_tokens": failed_usage.prompt_tokens,
                       "completion_tokens": failed_usage.completion_tokens,
