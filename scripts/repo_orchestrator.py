@@ -953,7 +953,11 @@ class Orchestrator:
                 continue
             role = critic if critic in selected else None
             if role is None:
-                break
+                challenged.append({"target": finding, "independent": False,
+                                   "verdict": "unavailable", "status": "not_executed",
+                                   "reason": "critic_role_not_selected"})
+                completed_challenges.add(challenge_key)
+                continue
             try:
                 finding_evidence = finding.get("evidence")
                 focus_path = finding_evidence[0].get("path") if isinstance(finding_evidence, list) and finding_evidence and isinstance(finding_evidence[0], dict) else None
@@ -976,9 +980,14 @@ class Orchestrator:
                 finding.setdefault("uncertainties", []).append(
                     "Independent critic verdict: " + verdict
                 )
+                challenge_status = (
+                    {"confirm": "confirmed", "challenge": "refuted",
+                     "uncertain": "unverifiable"}.get(verdict, "unverifiable")
+                    if independent else "unverifiable"
+                )
                 challenged.append({"target": finding, "critic": challenge,
                                    "critic_provider": completion.provider, "critic_model": completion.model,
-                                   "independent": independent,
+                                   "independent": independent, "status": challenge_status,
                                    "verdict": verdict, "counter_evidence": counter_evidence})
                 completed_challenges.add(challenge_key)
                 store.checkpoint(mission_id, {"mission": mission, "status": "confronting", "plan": plan,
@@ -990,6 +999,7 @@ class Orchestrator:
             except (ProviderError, BudgetExceeded, ValueError) as error:
                 errors.append({"role": role, "error_type": type(error).__name__, "message": str(error)[:500]})
                 challenged.append({"target": finding, "independent": False, "verdict": "unavailable",
+                                   "status": "not_executed",
                                    "error_type": type(error).__name__, "reason": str(error)[:300]})
                 completed_challenges.add(challenge_key)
                 store.checkpoint(mission_id, {"mission": mission, "status": "confronting", "plan": plan,
