@@ -513,7 +513,38 @@ def consolidate_findings(findings: list[dict[str, Any]]) -> list[dict[str, Any]]
     return list(merged.values())
 
 
-class Orchestrator:
+def select_reviewer_findings(findings: list[dict[str, Any]], limit: int = 2) -> list[dict[str, Any]]:
+    """Prefer review targets from distinct origin providers before filling remaining slots.
+
+    This maximizes the chance that an independent critic can use a provider that
+    is genuinely independent of each finding's author, and makes provider fallback
+    coverage observable instead of selecting two findings from one prolific source.
+    """
+    limit = max(0, int(limit))
+    if limit == 0:
+        return []
+    selected: list[dict[str, Any]] = []
+    selected_ids: set[int] = set()
+    seen_providers: set[str] = set()
+    for finding in findings:
+        provider = finding.get("origin_provider")
+        if not isinstance(provider, str) or not provider.strip() or provider in seen_providers:
+            continue
+        selected.append(finding)
+        selected_ids.add(id(finding))
+        seen_providers.add(provider)
+        if len(selected) >= limit:
+            return selected
+    for finding in findings:
+        if id(finding) in selected_ids:
+            continue
+        selected.append(finding)
+        if len(selected) >= limit:
+            break
+    return selected
+
+
+class Orchestrator:"
     def __init__(self, gateway: Gateway, *, config: dict[str, Any], budget: Budget | None = None,
                  root: Path = ROOT):
         self.gateway, self.config, self.budget, self.root = gateway, config, budget, root
@@ -1073,7 +1104,7 @@ class Orchestrator:
         critic_calls_at_start = usage.calls
         # The reserved envelope supports at most two findings, with up to
         # two provider attempts per finding (primary plus independent fallback).
-        reviewer_findings = findings[:2]
+        reviewer_findings = select_reviewer_findings(findings, limit=2)
         for finding_index, finding in enumerate(reviewer_findings):
             challenge_key = (finding.get("subject"), finding.get("origin_provider"), finding.get("origin_model"))
             if challenge_key in completed_challenges:
