@@ -68,6 +68,17 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         self.assertEqual([(x.provider_id, x.model_id) for x in available],
                          [("groq", "openai/gpt-oss-20b")])
 
+    def test_gateway_rejects_expired_mission_deadline_before_discovery(self):
+        from scripts.repo_orchestrator import BudgetExceeded
+        expired = runtime.Budget(deadline_monotonic=0.0)
+        with patch.object(self.gateway, "_discover") as discover:
+            with self.assertRaisesRegex(BudgetExceeded, "runtime deadline"):
+                self.gateway.complete(
+                    "bug_hunter", [{"role": "user", "content": "test"}],
+                    expired, runtime.Usage(),
+                )
+        discover.assert_not_called()
+
     def test_json_output_validator_accepts_objects_and_fences_only(self):
         from scripts.free_only_gateway import _is_json_object
         self.assertTrue(_is_json_object('{"findings": []}'))
