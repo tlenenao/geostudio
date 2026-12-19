@@ -1135,8 +1135,10 @@ class Orchestrator:
                                  event="challenge_completed",
                                  idempotency_key=f"{mission_id}:challenge:{len(challenged)}")
             except Exception as error:
-                # Any reviewer adapter/quota failure degrades the mission to a
-                # partial result; it must not discard completed specialist work.
+                # Provider/quota failures degrade the mission to partial. Keep
+                # programming errors visible instead of silently downgrading them.
+                if not isinstance(error, (ProviderError, BudgetExceeded)) and type(error).__name__ != "BudgetExceeded":
+                    raise
                 errors.append({"role": role, "error_type": type(error).__name__, "message": str(error)[:500]})
                 challenged.append({"target": finding, "independent": False, "verdict": "unavailable",
                                    "status": "not_executed",
