@@ -91,12 +91,16 @@ def main() -> int:
     executed_critic_providers = {
         item.get("critic_provider") for item in result.get("confrontations", [])
         if item.get("independent") is True and item.get("critic_provider")
-        and item.get("verdict") in {"confirm", "refute", "uncertain"}
+        and item.get("verdict") in {"confirm", "challenge", "uncertain"}
     }
     summary = {
         "status": result["status"],
         "peak_parallel_workers": peak_parallel_workers,
         "parallel_execution_verified": peak_parallel_workers >= 2,
+        "serial_execution_verified": (
+            peak_parallel_workers == 1 and len(worker_starts) >= 2
+        ),
+        "scheduler_execution_mode": "serialized_to_enforce_reviewer_deadline_reserve",
         "mission_id": result["mission_id"],
         "eligible_providers": eligible_providers,
         "quota_pool": quota_pool,
@@ -195,8 +199,8 @@ def main() -> int:
 
     if summary["calls"] < 2:
         raise RuntimeError("orchestration smoke did not execute at least two LLM calls")
-    if not summary["parallel_execution_verified"]:
-        raise RuntimeError("real mission did not demonstrate overlapping specialist workers")
+    if not summary["serial_execution_verified"]:
+        raise RuntimeError("real mission did not verify bounded serial specialist execution")
     if not {"repository_mapper", "bug_hunter", "test_analyst"}.issubset(set(summary["successful_roles"])):
         raise RuntimeError("deep mission did not complete mapper, bug hunter and test analyst")
     if summary["findings"] and summary["cross_provider_critic"] != "passed":
