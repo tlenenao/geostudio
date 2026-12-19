@@ -42,6 +42,14 @@ class FreeOnlyGatewayTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_fallback_output_budget_preserves_capacity_for_remaining_candidates(self):
+        from scripts.free_only_gateway import _fallback_output_slice
+        self.assertEqual(_fallback_output_slice(6000, 1000, 3), 2000)
+        self.assertEqual(_fallback_output_slice(1024, 512, 3), 512)
+        self.assertEqual(_fallback_output_slice(1023, 512, 3), 0)
+        self.assertEqual(_fallback_output_slice(1200, 512, 1), 1200)
+        self.assertEqual(_fallback_output_slice(1200, 512, 8), 600)
+
     def test_openrouter_live_account_daily_allowance_uses_observation_not_limit(self):
         # The account API's remaining count is a snapshot, not a new daily cap.
         with tempfile.TemporaryDirectory() as tmp:
