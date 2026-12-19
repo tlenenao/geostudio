@@ -321,6 +321,11 @@ class OrchestratorTests(unittest.TestCase):
             self.assertGreaterEqual(gateway.maximum_active, 2)
             self.assertEqual({item["role"] for item in result["agent_results"]},
                              {"repository_mapper", "bug_hunter"})
+            event_names = {item.get("event") for item in result["usage"]["provider_events"]}
+            self.assertTrue({"task_graph_created", "task_ready", "task_dispatched",
+                             "worker_started", "worker_completed",
+                             "budget_reservation_created", "budget_reservation_settled",
+                             "scheduler_rebalanced"}.issubset(event_names))
 
     def test_invalid_mission_and_malformed_agent_json_fail_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
