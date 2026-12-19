@@ -202,7 +202,9 @@ class OpenAICompatibleGateway:
             usage.estimated_cost_usd += estimated_prompt_cost
             started = time.monotonic()
             try:
-                with urllib.request.urlopen(request, timeout=budget.timeout_seconds) as response:
+                # AI Horde anonymous queue latency regularly exceeds mission timeouts.
+                request_timeout = max(budget.timeout_seconds, 180) if provider_name == "ai_horde" else budget.timeout_seconds
+                with urllib.request.urlopen(request, timeout=request_timeout) as response:
                     payload = json.loads(response.read(4_000_000))
                 choice = payload.get("choices", [{}])[0]
                 message = choice.get("message") or {}
