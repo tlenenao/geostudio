@@ -497,7 +497,7 @@ class FreeOnlyGateway:
         providers = {}
         for provider_id, policy in FREE_POLICIES.items():
             status = dict(self._discovery_status.get(provider_id, {}))
-            if provider_id not in status:
+            if not status:
                 status = {"status": "credential_missing" if not os.getenv(policy["api_key_env"], "") else "not_attempted"}
             status.setdefault("discovered_models", 0)
             status.setdefault("eligible_models", 0)
