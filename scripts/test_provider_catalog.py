@@ -226,6 +226,30 @@ class ProviderCatalogTests(unittest.TestCase):
             self.assertIsNotNone(reservation)
             self.assertEqual(reservation.record.provider_id, "kilo")
 
+    def test_quota_reservation_uses_selected_models_output_capacity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            quotas = QuotaStore(Path(tmp) / "quota.sqlite3")
+            for scope in ("groq:account", "groq:compact-model"):
+                quotas.set_limit(scope, "rpm", 5, 60,
+                                 source="local_policy", confidence="local_guardrail")
+                quotas.set_limit(scope, "tpm", 2000, 60,
+                                 source="local_policy", confidence="local_guardrail")
+            record = ModelRecord(
+                "groq", "compact-model", context_length=8192, max_output_tokens=200,
+                capabilities={"chat": True}, free_tier_eligibility=VERIFIED_FREE,
+                eligibility_evidence={"source": "https://provider.example/free",
+                                      "checked_at": 100, "scope": "provider_policy"},
+                availability="available", last_successful_health_check=100,
+                account_access="verified",
+            )
+            router = QuotaAwareRouter(quotas)
+            reservation = router.select_and_reserve(
+                [record], {"chat": True}, estimated_prompt_tokens=100,
+                estimated_output_tokens=1000, now=110,
+            )
+            self.assertIsNotNone(reservation)
+            self.assertEqual(quotas.usage("groq:account", now=110)["tpm"]["reserved"], 300)
+
     def test_quota_router_reserves_and_settles_model_specific_neurons(self):
         with tempfile.TemporaryDirectory() as tmp:
             quotas = QuotaStore(Path(tmp) / "quota.sqlite3")
