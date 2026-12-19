@@ -21,6 +21,8 @@ from scripts.mission_state import MissionStore
 
 def main() -> int:
     config = runtime.load_config()
+    # Mission-only validation deliberately avoids a preceding provider matrix
+    # so the mission consumes one shared, freshly discovered quota envelope.
     # Real repository-wide deep mission, bounded for free-tier quotas.
     config["missions"]["deep"].update({
         "max_specialists": 6,
