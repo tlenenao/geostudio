@@ -738,6 +738,19 @@ class Orchestrator:
             call_cap = 1 + extra_calls // worker_count + (1 if index < extra_calls % worker_count else 0)
             total_cap = min(pcap + ccap, prompt_minima[role] + completion_minima[role]
                             + extra_total // worker_count + (1 if index < extra_total % worker_count else 0))
+            # Prompt and completion slices share one total-token ceiling. Trim
+            # their discretionary portions proportionally so their sum cannot
+            # reserve twice the mission's max_total_tokens.
+            requested_prompt_extra = max(0, pcap - prompt_minima[role])
+            requested_completion_extra = max(0, ccap - completion_minima[role])
+            requested_extra = requested_prompt_extra + requested_completion_extra
+            allowed_extra = max(0, total_cap - prompt_minima[role] - completion_minima[role])
+            if requested_extra > allowed_extra:
+                prompt_extra = (allowed_extra * requested_prompt_extra // requested_extra
+                                if requested_extra else 0)
+                completion_extra = allowed_extra - prompt_extra
+                pcap = prompt_minima[role] + prompt_extra
+                ccap = completion_minima[role] + completion_extra
             allocations[role] = Budget(
                 max_calls=call_cap, max_prompt_tokens=pcap,
                 max_completion_tokens=ccap, max_total_tokens=max(1, total_cap),
