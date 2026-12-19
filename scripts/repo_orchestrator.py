@@ -258,11 +258,13 @@ def evidence_with_fingerprints(root: Path, evidence: Any, commit: str) -> list[d
 
 
 def reviewer_retry_requires_quota_reset(events: list[dict[str, Any]]) -> bool:
-    """Wait for an RPM window only after an observed rate-limit response."""
-    return any(
-        event.get("status") == "rate_limited" or event.get("http_status") == 429
-        for event in events
-    )
+    """Never wait for an RPM reset inside a mission; fail over immediately.
+
+    The gateway quarantines rate-limited routes and selects another independent
+    provider. Sleeping here would replay exhausted capacity and waste the reviewer
+    deadline instead of using an available alternate.
+    """
+    return False
 
 
 def parse_json_object(raw: str) -> dict[str, Any]:
@@ -1267,25 +1269,10 @@ class Orchestrator:
                             })
                             continue
 
-                        # Preserve the bounded RPM reset behavior for observed
-                        # HTTP 429 only. Do not retry transport/technical failures
-                        # here: the gateway already performs route-level failover.
-                        needs_quota_reset = reviewer_retry_requires_quota_reset(attempt_events)
-                        remaining_after_failure = max(
-                            0.0, (budget.deadline_monotonic or time.monotonic()) - time.monotonic()
-                        )
-                        if (needs_quota_reset and usage.calls > reviewer_calls_before
-                                and usage.calls < reviewer_budget.max_calls
-                                and remaining_after_failure >= 75
-                                and reviewer_attempt + 1 < target_attempts):
-                            retry_delay = 60.0
-                            usage.events.append({
-                                "event": "reviewer_quota_reset_wait",
-                                "task": role, "seconds": retry_delay,
-                                "reason": "bounded_free_tier_rpm_reset_retry",
-                            })
-                            time.sleep(retry_delay)
-                            continue
+                        # The gateway owns provider-level retries and must have
+                        # exhausted all admissible independent routes before raising.
+                        # Never wait for a 429 reset here: that replays quarantined
+                        # capacity and can consume the remaining reviewer deadline.
                         raise
                 if challenge is None or completion is None:
                     if last_reviewer_error:

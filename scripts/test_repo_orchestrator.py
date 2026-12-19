@@ -137,11 +137,11 @@ class OrchestratorTests(unittest.TestCase):
         self.assertEqual(result["reviewer_metrics"]["reviewer_accepted"], 1)
         self.assertEqual(result["reviewer_metrics"]["fallback_provider"], "groq")
 
-    def test_reviewer_retry_waits_only_after_observed_rate_limit(self):
-        self.assertTrue(runtime.reviewer_retry_requires_quota_reset([
+    def test_reviewer_never_waits_for_rate_limit_reset_before_cross_provider_fallback(self):
+        self.assertFalse(runtime.reviewer_retry_requires_quota_reset([
             {"status": "rate_limited", "http_status": 429}
         ]))
-        self.assertTrue(runtime.reviewer_retry_requires_quota_reset([
+        self.assertFalse(runtime.reviewer_retry_requires_quota_reset([
             {"event": "dispatch_retried", "http_status": 429}
         ]))
         self.assertFalse(runtime.reviewer_retry_requires_quota_reset([

@@ -1054,6 +1054,7 @@ class FreeOnlyGateway:
         providers = sorted({record.provider_id for record in records})
         total_calls = 0
         total_tokens = 0
+        effective_providers = 0
         details = []
         for provider in providers:
             account_scope = f"{provider}:account"
@@ -1101,10 +1102,14 @@ class FreeOnlyGateway:
                     account_neurons * 1_000_000 / max(account_neuron_rates)
                 )
                 provider_tokens = min(provider_tokens, account_neuron_tokens)
-            total_calls += provider_calls
-            total_tokens += provider_tokens
+            has_effective_capacity = provider_calls > 0 and provider_tokens > 0
+            if has_effective_capacity:
+                effective_providers += 1
+            total_calls += max(0, provider_calls)
+            total_tokens += max(0, provider_tokens)
             details.append({
                 "provider": provider,
+                "has_effective_capacity": has_effective_capacity,
                 "account_calls_remaining_over_horizon": combine(
                     account_calls, account_calls
                 ),
@@ -1122,7 +1127,13 @@ class FreeOnlyGateway:
         return {
             "max_calls": max_calls,
             "max_tokens": total_tokens,
-            "provider_count": len(providers),
+            # Provider diversity is a runtime capability, not a catalog count.
+            # Discovered providers with no request or token headroom cannot
+            # be independent reviewers and must not inflate reviewer reserves.
+            "provider_count": effective_providers,
+            "discovered_provider_count": len(providers),
+            "eligible_provider_count": len(providers),
+            "effective_provider_count": effective_providers,
             "model_count": len(records),
             "horizon_seconds": horizon,
             "policy": "derived_from_live_account_model_and_windowed_quota_headroom",

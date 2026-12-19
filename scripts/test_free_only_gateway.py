@@ -405,6 +405,42 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         self.assertEqual(shared["max_calls"], 3)
         self.assertEqual(shared["max_tokens"], 1500)
 
+    def test_quota_pool_excludes_discovered_provider_with_zero_effective_capacity(self):
+        for dimension, limit, window in (("rpm", 5, 60), ("tpm", 1000, 60)):
+            self.gateway.quotas.set_limit(
+                "cloudflare:account", dimension, limit, window,
+                source="local_policy", confidence="local_guardrail",
+            )
+            reservation = self.gateway.quotas.reserve(
+                "cloudflare:account", {dimension: limit}, now=120,
+            )
+            self.gateway.quotas.settle(
+                reservation, {dimension: limit}, now=120,
+            )
+        for dimension, limit, window in (("rpm", 5, 60), ("tpm", 1000, 60)):
+            self.gateway.quotas.set_limit(
+                "groq:account", dimension, limit, window,
+                source="local_policy", confidence="local_guardrail",
+            )
+        records = [
+            ModelRecord("cloudflare", "zero-model", context_length=8192,
+                        max_output_tokens=1024, capabilities={"chat": True}),
+            ModelRecord("groq", "available-model", context_length=8192,
+                        max_output_tokens=1024, capabilities={"chat": True}),
+        ]
+        pool = self.gateway.derive_quota_pool(
+            records, role_count=1, max_runtime_seconds=30, now=120,
+        )
+        self.assertEqual(pool["discovered_provider_count"], 2)
+        self.assertEqual(pool["eligible_provider_count"], 2)
+        self.assertEqual(pool["effective_provider_count"], 1)
+        self.assertEqual(pool["provider_count"], 1)
+        cloudflare = next(item for item in pool["providers"]
+                          if item["provider"] == "cloudflare")
+        self.assertFalse(cloudflare["has_effective_capacity"])
+        self.assertEqual(cloudflare["best_route_calls"], 0)
+        self.assertEqual(cloudflare["best_route_tokens"], 0)
+
     def test_quota_pool_counts_resets_inside_horizon_not_before_horizon(self):
         scope = "groq:account"
         self.gateway.quotas.set_limit(scope, "rpm", 10, 60,
