@@ -64,6 +64,61 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         self.tmp.cleanup()
 
 
+    def test_qualification_override_requires_explicit_mode_and_allowlisted_provider(self):
+        with self.assertRaisesRegex(ValueError, "explicit qualification_mode"):
+            FreeOnlyGateway(runtime.load_config(), state_dir=Path(self.tmp.name),
+                            qualification_reviewer_provider="groq")
+        with self.assertRaisesRegex(ValueError, "not allowlisted"):
+            FreeOnlyGateway(runtime.load_config(), state_dir=Path(self.tmp.name),
+                            qualification_mode=True, qualification_reviewer_provider="gemini")
+        with self.assertRaisesRegex(ValueError, "requires an explicit"):
+            FreeOnlyGateway(runtime.load_config(), state_dir=Path(self.tmp.name),
+                            qualification_mode=True)
+
+    def test_qualification_override_is_reviewer_only_and_cannot_review_origin(self):
+        gateway = FreeOnlyGateway(
+            runtime.load_config(), state_dir=Path(self.tmp.name),
+            qualification_mode=True, qualification_reviewer_provider="groq",
+        )
+        with self.assertRaisesRegex(Exception, "restricted to independent_critic"):
+            gateway.complete("bug_hunter", [], runtime.Budget(max_calls=2,
+                max_prompt_tokens=1000, max_completion_tokens=1000,
+                max_total_tokens=2000), runtime.Usage())
+        with self.assertRaisesRegex(Exception, "differ from the finding origin"):
+            gateway.complete("independent_critic", [], runtime.Budget(max_calls=2,
+                max_prompt_tokens=1000, max_completion_tokens=1000,
+                max_total_tokens=2000), runtime.Usage(), exclude={("groq", "origin-model")})
+
+    def test_qualification_override_filters_routes_without_bypassing_quota_router(self):
+        gateway = FreeOnlyGateway(
+            runtime.load_config(), state_dir=Path(self.tmp.name),
+            qualification_mode=True, qualification_reviewer_provider="groq",
+        )
+        kilo = ModelRecord(provider_id="kilo", model_id="liquid/lfm-3-1.7b:free",
+                           context_length=32768, max_output_tokens=2048,
+                           capabilities={"chat": True}, quota_limits={"tpm": 10000})
+        groq = ModelRecord(provider_id="groq", model_id="openai/gpt-oss-20b",
+                           context_length=32768, max_output_tokens=2048,
+                           capabilities={"chat": True}, quota_limits={"tpm": 10000})
+        gateway._healthy_records = lambda role=None: [kilo, groq]
+        gateway.quotas.usage = lambda scope, now=None: {"tpm": {"remaining": 10000}}
+        selected = {}
+        def capture(records, *args, **kwargs):
+            selected["providers"] = [record.provider_id for record in records]
+            return None
+        gateway.router.select_and_reserve = capture
+        budget = runtime.Budget(max_calls=2, max_prompt_tokens=1000,
+                                max_completion_tokens=1000, max_total_tokens=2000)
+        usage = runtime.Usage()
+        with self.assertRaises(Exception):
+            gateway.complete("independent_critic", [
+                {"role": "system", "content": "review"},
+                {"role": "user", "content": "{}"},
+            ], budget, usage, exclude={("cloudflare", "origin-model")})
+        self.assertEqual(selected["providers"], ["groq"])
+        self.assertEqual(sum(event.get("event") == "reviewer_qualification_override_applied"
+                             for event in usage.events), 1)
+
     def test_independent_critic_uses_smallest_viable_provider_tpm_window(self):
         # Use a common prompt envelope so a larger-TPM primary route cannot hide
         # lower-TPM independent fallback providers such as Groq.
