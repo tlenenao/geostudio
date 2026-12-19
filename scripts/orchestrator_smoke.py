@@ -23,11 +23,12 @@ def main() -> int:
     config = runtime.load_config()
     # Mission-only validation deliberately avoids a preceding provider matrix
     # so the mission consumes one shared, freshly discovered quota envelope.
-    # Real repository-wide deep mission, bounded for free-tier quotas.
+    # Small but genuine deep mission: mapper, bug hunter, test analyst,
+    # and (when concrete findings exist) an independent critic.
     config["missions"]["deep"].update({
-        "max_specialists": 6,
-        "timeout_seconds": 60,
-        "max_runtime_seconds": 300,
+        "max_specialists": 3,
+        "timeout_seconds": 45,
+        "max_runtime_seconds": 180,
     })
     # Output ceilings are allocated at runtime from pending-role reserves,
     # discovered model output capacity and provider quota headroom.
@@ -187,6 +188,9 @@ def main() -> int:
         # The critic is challenge-only and is correctly skipped when there are
         # no concrete findings. Requiring a call here creates a false failure.
         summary["cross_provider_critic"] = "not_required_no_findings"
+    result_path = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "geostudio-orchestrator-smoke.json"
+    result_path.write_text(json.dumps(summary, indent=2) + "\\n", encoding="utf-8")
+    summary["artifact_path"] = str(result_path)
     print(json.dumps(summary, indent=2), flush=True)
 
     if summary["calls"] < 2:
