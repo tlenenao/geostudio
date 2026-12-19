@@ -672,44 +672,129 @@ class Orchestrator:
         else:
             available_provider_count = 3
         critic_call_reserve = min(2, max(0, available_provider_count - 1))
-        for role_index, role in enumerate(selected):
-            # The critic is a challenge-only role; it never runs a generic parallel audit.
-            if role == "independent_critic" or role in completed_roles:
+        # Primary specialist roles are independent: each receives a disjoint
+        # slice of the mission envelope and a private Usage accumulator. The
+        # gateway's SQLite quota reservations remain shared across workers.
+        primary_roles = [role for role in selected
+                         if role != "independent_critic" and role not in completed_roles]
+        usage.events.append({
+            "event": "task_graph_created", "mission_id": mission_id,
+            "tasks": primary_roles,
+            "dependencies": {"independent_critic": primary_roles},
+        })
+        critic_pending = "independent_critic" in selected
+        critic_profile = self.config["roles"].get("independent_critic", {})
+        critic_requirements = critic_profile.get("requirements", {})
+        critic_reserve = critic_profile.get("budget_reserve", {})
+        critic_prompt_min = (max(1, int(critic_reserve.get("min_prompt_tokens", 4096)))
+                             if critic_pending else 0)
+        critic_completion_min = (max(1, int(critic_requirements.get("min_output_tokens", 512)))
+                                 if critic_pending else 0)
+        remaining_calls = max(0, budget.max_calls - usage.calls - (critic_call_reserve if critic_pending else 0))
+        remaining_prompt = max(0, budget.max_prompt_tokens - usage.prompt_tokens - critic_prompt_min)
+        remaining_completion = max(0, budget.max_completion_tokens - usage.completion_tokens - critic_completion_min)
+        remaining_total = max(0, budget.max_total_tokens - usage.prompt_tokens
+                              - usage.completion_tokens - critic_prompt_min - critic_completion_min)
+        # Keep one call and each role's declared minimum feasible before
+        # admitting it to the concurrent wave. Never overbook a shared envelope.
+        admitted = []
+        prompt_minima = {}
+        completion_minima = {}
+        for role in primary_roles:
+            profile = self.config["roles"].get(role, {})
+            pmin = max(1, int(profile.get("budget_reserve", {}).get("min_prompt_tokens", 1024)))
+            cmin = max(1, int(profile.get("requirements", {}).get("min_output_tokens", 256)))
+            if len(admitted) + 1 > remaining_calls:
+                usage.events.append({"event": "task_blocked_by_dependency", "role": role,
+                                     "reason": "mission_call_reserve_exhausted"})
                 continue
+            if sum(prompt_minima.values()) + pmin > remaining_prompt or sum(completion_minima.values()) + cmin > remaining_completion:
+                usage.events.append({"event": "task_blocked_by_dependency", "role": role,
+                                     "reason": "mission_token_reserve_exhausted"})
+                continue
+            admitted.append(role)
+            prompt_minima[role] = pmin
+            completion_minima[role] = cmin
+            usage.events.append({"event": "task_ready", "role": role, "mission_id": mission_id})
+        extra_prompt = max(0, remaining_prompt - sum(prompt_minima.values()))
+        extra_completion = max(0, remaining_completion - sum(completion_minima.values()))
+        extra_calls = max(0, remaining_calls - len(admitted))
+        extra_total = max(0, remaining_total - sum(prompt_minima.values())
+                          - sum(completion_minima.values()))
+        worker_count = max(1, len(admitted))
+        allocations = {}
+        for index, role in enumerate(admitted):
+            pcap = prompt_minima[role] + extra_prompt // worker_count + (1 if index < extra_prompt % worker_count else 0)
+            ccap = completion_minima[role] + extra_completion // worker_count + (1 if index < extra_completion % worker_count else 0)
+            call_cap = 1 + extra_calls // worker_count + (1 if index < extra_calls % worker_count else 0)
+            total_cap = min(pcap + ccap, prompt_minima[role] + completion_minima[role]
+                            + extra_total // worker_count + (1 if index < extra_total % worker_count else 0))
+            allocations[role] = Budget(
+                max_calls=call_cap, max_prompt_tokens=pcap,
+                max_completion_tokens=ccap, max_total_tokens=max(1, total_cap),
+                timeout_seconds=budget.timeout_seconds,
+                max_runtime_seconds=budget.max_runtime_seconds,
+                deadline_monotonic=budget.deadline_monotonic,
+            )
+
+        def run_primary(role: str):
+            local_usage = Usage()
+            role_context = build_context(self.root, files, role=role)
+            local_usage.events.append({"event": "worker_started", "mission_id": mission_id,
+                                       "role": role, "worker_id": f"{mission_id}:{role}"})
             try:
-                role_context = build_context(self.root, files, role=role)
-                # Reserve future work from each role's declared minimum output
-                # and the critic's retry opportunity. No arbitrary per-role
-                # token ceiling: the gateway uses live model/provider capacity.
-                primary_budget = allocate_primary_budget(
-                    budget, usage, selected, role_index, self.config["roles"],
-                    critic_call_reserve=critic_call_reserve,
-                )
-                future_roles = [item for item in selected[role_index + 1:]
-                                if item != "independent_critic"]
-                critic_pending = "independent_critic" in selected[role_index + 1:]
-                usage.events.append({
-                    "role": role,
-                    "status": "adaptive_budget_allocated",
-                    "max_calls": primary_budget.max_calls,
-                    "completion_capacity": max(
-                        0, primary_budget.max_completion_tokens - usage.completion_tokens
-                    ),
-                    "prompt_capacity": max(
-                        0, primary_budget.max_prompt_tokens - usage.prompt_tokens
-                    ),
-                    "future_roles_reserved": len(future_roles),
-                    "critic_fallback_reserve_calls": critic_call_reserve if critic_pending else 0,
-                    "mission_runtime_remaining_seconds": max(
-                        0, int((budget.deadline_monotonic or time.monotonic()) - time.monotonic())
-                    ),
-                })
                 result, completion = self._invoke(
-                    role, mission, role_context, usage, budget=primary_budget,
+                    role, mission, role_context, local_usage, budget=allocations[role],
                     memory=memory_context(ledger, role_context),
                     inventory=files if role == "repository_mapper" else None,
                 )
-                results.append({"role": role, "provider": completion.provider, "model": completion.model, "result": result})
+                return role, result, completion, local_usage, None
+            except (ProviderError, BudgetExceeded, ValueError, PermissionError) as error:
+                return role, None, None, local_usage, error
+
+        if admitted:
+            from concurrent.futures import ThreadPoolExecutor, as_completed
+            max_workers = min(len(admitted), max(1, min(4, remaining_calls)))
+            usage.events.append({"event": "scheduler_rebalanced", "mission_id": mission_id,
+                                 "ready_tasks": len(admitted), "workers": max_workers,
+                                 "budget_reserved_for_reviewer": critic_pending})
+            completed_wave = {}
+            with ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="geostudio-specialist") as pool:
+                futures = {pool.submit(run_primary, role): role for role in admitted}
+                for future in as_completed(futures):
+                    role = futures[future]
+                    try:
+                        worker_role, result, completion, local_usage, error = future.result()
+                    except Exception as error:
+                        worker_role, result, completion, local_usage = role, None, None, Usage()
+                    usage.calls += local_usage.calls
+                    usage.prompt_tokens += local_usage.prompt_tokens
+                    usage.completion_tokens += local_usage.completion_tokens
+                    usage.events.extend(local_usage.events)
+                    if error is not None:
+                        errors.append({"role": role, "error_type": type(error).__name__,
+                                       "message": redact_secrets(str(error))[0][:500]})
+                        usage.events.append({"event": "worker_failed", "mission_id": mission_id,
+                                             "role": role, "error_type": type(error).__name__})
+                        if isinstance(error, BudgetExceeded):
+                            store.checkpoint(mission_id, {"mission": mission, "status": "running", "plan": plan,
+                                             "completed_roles": sorted(completed_roles), "agent_results": results,
+                                             "findings": findings, "errors": errors, "usage": usage.__dict__},
+                                             event="role_budget_deferred",
+                                             idempotency_key=f"{mission_id}:budget:{role}")
+                        continue
+                    completed_wave[role] = (result, completion)
+                    usage.events.append({"event": "worker_completed", "mission_id": mission_id,
+                                         "role": role, "provider": completion.provider,
+                                         "model": completion.model})
+            # Persist and merge in configured role order, not completion order,
+            # so deterministic providers produce deterministic mission output.
+            for role in admitted:
+                if role not in completed_wave:
+                    continue
+                result, completion = completed_wave[role]
+                results.append({"role": role, "provider": completion.provider,
+                                "model": completion.model, "result": result})
                 completed_roles.add(role)
                 for finding in result["findings"]:
                     if isinstance(finding, dict):
@@ -718,19 +803,11 @@ class Orchestrator:
                         finding["origin_provider"] = completion.provider
                         finding["origin_model"] = completion.model
                         findings.append(finding)
-            except (ProviderError, BudgetExceeded, ValueError, PermissionError) as error:
-                errors.append({"role": role, "error_type": type(error).__name__, "message": redact_secrets(str(error))[0][:500]})
-                if isinstance(error, BudgetExceeded):
-                    store.checkpoint(mission_id, {"mission": mission, "status": "running", "plan": plan,
-                                     "completed_roles": sorted(completed_roles), "agent_results": results,
-                                     "findings": findings, "errors": errors, "usage": usage.__dict__},
-                                     event="role_budget_deferred", idempotency_key=f"{mission_id}:budget:{role}")
-                    # Later roles may fit after this role's protected reserve is
-                    # released; do not terminate the whole mission prematurely.
-            store.checkpoint(mission_id, {"mission": mission, "status": "running", "plan": plan,
-                             "completed_roles": sorted(completed_roles), "agent_results": results,
-                             "findings": findings, "errors": errors, "usage": usage.__dict__},
-                             event="agent_completed", idempotency_key=f"{mission_id}:agent:{role}")
+                store.checkpoint(mission_id, {"mission": mission, "status": "running", "plan": plan,
+                                 "completed_roles": sorted(completed_roles), "agent_results": results,
+                                 "findings": findings, "raw_findings": findings, "errors": errors,
+                                 "usage": usage.__dict__},
+                                 event="agent_completed", idempotency_key=f"{mission_id}:agent:{role}")
 
         raw_findings = list(findings)
         findings = consolidate_findings(findings)
