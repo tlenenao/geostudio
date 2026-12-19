@@ -69,7 +69,8 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                              max_output_tokens=4096, capabilities={"chat": True})
         pool = self.gateway.derive_quota_pool([record], role_count=7, now=120)
         self.assertEqual(pool["max_calls"], 7)
-        self.assertEqual(pool["max_tokens"], 8000)
+        self.assertEqual(pool["max_tokens"], 40000)
+        self.assertEqual(pool["horizon_seconds"], 300)
         self.assertEqual(pool["provider_count"], 1)
         self.assertEqual(pool["policy"], "derived_from_live_account_and_model_quota_headroom")
 
@@ -94,9 +95,9 @@ class FreeOnlyGatewayTests(unittest.TestCase):
 
     def test_quota_pool_never_overstates_when_account_scope_is_exhausted(self):
         for scope in ("groq:account", "groq:pool-model"):
-            self.gateway.quotas.set_limit(scope, "rpm", 1, 60,
+            self.gateway.quotas.set_limit(scope, "rpd", 1, 86400,
                                           source="local_policy", confidence="local_guardrail")
-            self.gateway.quotas.set_limit(scope, "tpm", 1000, 60,
+            self.gateway.quotas.set_limit(scope, "tpd", 1000, 86400,
                                           source="local_policy", confidence="local_guardrail")
         exhausted = self.gateway.quotas.reserve("groq:account", {"rpm": 1}, now=120)
         self.gateway.quotas.settle(exhausted, {"rpm": 1}, now=120)
