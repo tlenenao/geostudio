@@ -11,7 +11,10 @@ class AdaptiveSchedulerTests(unittest.TestCase):
         self.store=RoutePerformanceStore(Path(self.tmp.name)/"performance.sqlite3")
         self.scorer=AdaptiveRouteScorer(self.store)
     def tearDown(self): self.tmp.cleanup()
-    def c(self,p,m,q=.8,d=.5): return {"provider_id":p,"model_id":m,"quota_fit":q,"diversity":d}
+    def c(self,p,m,q=.8,d=None):
+        row={"provider_id":p,"model_id":m,"quota_fit":q}
+        if d is not None: row["diversity"]=d
+        return row
     def obs(self,p,m,lat=1000,status="success",valid=True,useful=True,task="audit"):
         self.store.record(provider_id=p,model_id=m,task_type=task,latency_ms=lat,status=status,
                           json_valid=valid,useful=useful,now=1000)
