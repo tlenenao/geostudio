@@ -255,6 +255,68 @@ def _budget_error(message: str):
     return BudgetExceeded(message)
 
 
+def _fit_messages_to_token_cap(messages: list[dict[str, str]], token_cap: int) -> list[dict[str, str]]:
+    """Reduce repository context to the largest useful payload that fits a model's live TPM headroom."""
+    fitted = [dict(message) for message in messages]
+    if len(fitted) < 2 or token_cap <= 0:
+        return fitted
+    try:
+        payload = json.loads(fitted[-1]["content"])
+    except (KeyError, TypeError, json.JSONDecodeError):
+        return fitted
+    if not isinstance(payload, dict):
+        return fitted
+
+    inventory = payload.get("repository_file_inventory")
+    if isinstance(inventory, list):
+        payload["repository_file_inventory"] = inventory[:160]
+        payload["repository_inventory_total"] = len(inventory)
+
+    context = payload.get("repository_context")
+    if isinstance(context, list):
+        context = [dict(item) for item in context if isinstance(item, dict)]
+        payload["repository_context"] = context[:8]
+        for item in payload["repository_context"]:
+            content = item.get("content")
+            if isinstance(content, str):
+                item["content"] = content[:2200]
+
+    memory = payload.get("prior_intelligence")
+    if isinstance(memory, list):
+        payload["prior_intelligence"] = memory[:4]
+
+    def encode() -> str:
+        return json.dumps(payload, ensure_ascii=False)
+
+    # Trim in deterministic stages; retain file paths and evidence before prose.
+    while max(1, (len(encode()) + 3) // 4) > token_cap:
+        context = payload.get("repository_context")
+        if isinstance(context, list) and context:
+            if len(context) > 3:
+                context.pop()
+            else:
+                changed = False
+                for item in context:
+                    content = item.get("content")
+                    if isinstance(content, str) and len(content) > 600:
+                        item["content"] = content[:max(600, len(content) // 2)]
+                        changed = True
+                if not changed:
+                    context.pop()
+            continue
+        inventory = payload.get("repository_file_inventory")
+        if isinstance(inventory, list) and len(inventory) > 24:
+            payload["repository_file_inventory"] = inventory[:max(24, len(inventory) // 2)]
+            continue
+        if payload.get("prior_intelligence"):
+            payload["prior_intelligence"] = []
+            continue
+        break
+
+    fitted[-1]["content"] = encode()
+    return fitted
+
+
 class FreeOnlyGateway:
     """Discover dynamically, but dispatch only through explicit free policies."""
 
@@ -517,18 +579,39 @@ class FreeOnlyGateway:
             int(profile.get("max_completion_tokens", budget.max_completion_tokens)),
             int(budget.max_completion_tokens),
         )
+        records = self._discover()
+        # The usable input window is the intersection of live model context,
+        # provider TPM headroom and the remaining mission budget. Adapt the
+        # repository payload to that window instead of failing a whole role.
+        context_caps = [
+            min(
+                int(record.quota_limits.get("tpm", 0) or 0),
+                max(0, int(record.context_length or 0) - output_limit),
+            )
+            for record in records
+            if record.capabilities.get("chat") is True
+            and int(record.context_length or 0) >= int(requirements.get("min_context_tokens", 0))
+            and int(record.quota_limits.get("tpm", 0) or 0) > 0
+        ]
+        provider_input_cap = max(context_caps, default=0) - output_limit
+        mission_input_cap = min(
+            budget.max_prompt_tokens - usage.prompt_tokens,
+            budget.max_total_tokens - usage.prompt_tokens - usage.completion_tokens - output_limit,
+        )
+        input_cap = min(provider_input_cap, mission_input_cap)
+        if input_cap > 0:
+            messages = _fit_messages_to_token_cap(messages, input_cap)
         prompt_text = json.dumps(messages, ensure_ascii=False)
         estimated_prompt = max(1, (len(prompt_text) + 3) // 4)
         if usage.calls >= budget.max_calls:
             raise _budget_error("mission call budget exhausted")
         if usage.prompt_tokens + estimated_prompt > budget.max_prompt_tokens:
-            raise _budget_error("mission prompt-token budget exhausted")
+            raise _budget_error("mission prompt-token budget exhausted after adaptive context fitting")
         if usage.completion_tokens + output_limit > budget.max_completion_tokens:
             raise _budget_error("mission completion-token budget exhausted")
         if usage.prompt_tokens + usage.completion_tokens + estimated_prompt + output_limit > budget.max_total_tokens:
             raise _budget_error("mission total-token budget exhausted")
 
-        records = self._discover()
         origin_pairs = set(exclude or ())
         excluded = set(origin_pairs)
         excluded.update(
