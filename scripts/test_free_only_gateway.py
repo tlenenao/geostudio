@@ -80,7 +80,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             self.gateway.quotas.set_limit(scope, "tpm", 1000, 60,
                                           source="local_policy", confidence="local_guardrail")
             self.gateway.quotas.set_limit(scope, "neurons", 10, 86400,
-                                          source="documented", confidence="documented")
+                                          source="https://developers.cloudflare.com/workers-ai/platform/pricing/", confidence="documented")
             reservation = self.gateway.quotas.reserve(scope, {"neurons": 10}, now=120)
             self.gateway.quotas.settle(reservation, {"neurons": 10}, now=120)
         record = ModelRecord(
@@ -103,7 +103,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         record = ModelRecord("groq", "pool-model", context_length=8192,
                              max_output_tokens=4096, capabilities={"chat": True})
         with self.assertRaisesRegex(RuntimeError, "no usable free-tier quota pool"):
-            self.gateway.derive_quota_pool([record], role_count=7)
+            self.gateway.derive_quota_pool([record], role_count=7, now=120)
 
     def test_runtime_route_filter_skips_persistently_blocked_models(self):
         self.gateway.quotas.block_model(
