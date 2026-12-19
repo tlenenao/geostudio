@@ -41,6 +41,31 @@ class FreeOnlyGatewayTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_adaptive_prompt_fitting_preserves_inventory_count_and_trims_payload(self):
+        messages = [
+            {"role": "system", "content": "system"},
+            {"role": "user", "content": json.dumps({
+                "mission": "deep",
+                "repository_context": [
+                    {"path": f"src/module_{i}.py", "content": "x" * 5000}
+                    for i in range(12)
+                ],
+                "repository_file_inventory": [f"src/file_{i}.py" for i in range(1500)],
+                "prior_intelligence": [{"summary": "y" * 1000} for _ in range(12)],
+            })},
+        ]
+        fitted = runtime.parse_json_object(
+            __import__("scripts.free_only_gateway", fromlist=["_fit_messages_to_token_cap"])
+            ._fit_messages_to_token_cap(messages, 1800)[-1]["content"]
+        )
+        self.assertEqual(fitted["repository_inventory_total"], 1500)
+        self.assertLessEqual(len(fitted["repository_file_inventory"]), 160)
+        self.assertLessEqual(len(fitted["repository_context"]), 8)
+        self.assertLessEqual(
+            max(1, (len(json.dumps(fitted, ensure_ascii=False)) + 3) // 4),
+            1800,
+        )
+
     def test_free_plan_model_is_reserved_called_and_settled(self):
         with patch.dict(os.environ, {"GROQ_API_KEY": "test-key"}, clear=True):
             with patch("scripts.free_only_gateway.discover_openai_compatible", return_value=[self.record]):
