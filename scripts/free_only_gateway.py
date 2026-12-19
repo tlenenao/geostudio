@@ -671,10 +671,24 @@ class FreeOnlyGateway:
         the usable route within that account. No arbitrary token ceiling is
         introduced here.
         """
-        def remaining_for(scope: str, dimensions: tuple[str, ...]) -> int:
+        def remaining_for(scope: str, dimensions: tuple[str, ...]) -> int | None:
+            limits = self.quotas.limits(scope)
             state = self.quotas.usage(scope)
-            values = [int(state[d]["remaining"]) for d in dimensions if d in state]
-            return min(values) if values else 0
+            values = [
+                int(state[d]["remaining"])
+                for d in dimensions if d in limits and d in state
+            ]
+            return min(values) if values else None
+
+        def combine_scope_capacity(account_value: int | None,
+                                   model_value: int | None) -> int:
+            if account_value is not None and model_value is not None:
+                return min(account_value, model_value)
+            if account_value is not None:
+                return account_value
+            if model_value is not None:
+                return model_value
+            return 0
 
         providers = sorted({record.provider_id for record in records})
         total_calls = 0
@@ -691,16 +705,16 @@ class FreeOnlyGateway:
                 model_scope = f"{provider}:{record.model_id}"
                 model_calls = remaining_for(model_scope, ("rpm", "rpd", "rph"))
                 model_tokens = remaining_for(model_scope, ("tpm", "tpd"))
-                calls = min(account_calls, model_calls) if account_calls and model_calls else max(account_calls, model_calls)
-                tokens = min(account_tokens, model_tokens) if account_tokens and model_tokens else max(account_tokens, model_tokens)
+                calls = combine_scope_capacity(account_calls, model_calls)
+                tokens = combine_scope_capacity(account_tokens, model_tokens)
                 neuron_input = record.provider_metadata.get("neurons_per_million_input")
                 neuron_output = record.provider_metadata.get("neurons_per_million_output")
                 if isinstance(neuron_input, (int, float)) and isinstance(neuron_output, (int, float)):
                     account_neurons = remaining_for(account_scope, ("neurons",))
                     model_neurons = remaining_for(model_scope, ("neurons",))
-                    neuron_remaining = min(account_neurons, model_neurons) if account_neurons and model_neurons else max(account_neurons, model_neurons)
+                    neuron_remaining = combine_scope_capacity(account_neurons, model_neurons)
                     neuron_rate = max(float(neuron_input), float(neuron_output))
-                    if neuron_remaining and neuron_rate > 0:
+                    if neuron_remaining > 0 and neuron_rate > 0:
                         neuron_tokens = int(neuron_remaining * 1_000_000 / neuron_rate)
                         tokens = min(tokens, neuron_tokens) if tokens else neuron_tokens
                 if calls > 0:
