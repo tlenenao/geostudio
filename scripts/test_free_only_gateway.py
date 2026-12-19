@@ -465,14 +465,14 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                         "independent_critic",
                         [{"role": "user", "content": "Return a JSON object only"}],
                         runtime.Budget(max_calls=2, max_prompt_tokens=10000,
-                                       max_completion_tokens=2000, max_total_tokens=12000),
+                                       max_completion_tokens=4096, max_total_tokens=12000),
                         usage,
                     )
         self.assertEqual(completion.provider, "kilo")
         self.assertEqual(completion.model, "kilo-auto/free")
         body = json.loads(request.call_args.args[0].data)
         self.assertEqual(body["model"], "kilo-auto/free")
-        self.assertEqual(body["max_tokens"], 2000)
+        self.assertEqual(body["max_tokens"], 4096)
         self.assertEqual(body["temperature"], 0.1)
         self.assertIs(body["stream"], False)
         self.assertEqual(usage.calls, 1)
@@ -497,7 +497,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                             "independent_critic",
                             [{"role": "user", "content": "Return JSON only"}],
                             runtime.Budget(max_calls=2, max_prompt_tokens=10000,
-                                           max_completion_tokens=2000, max_total_tokens=12000),
+                                           max_completion_tokens=4096, max_total_tokens=12000),
                             usage,
                         )
         self.assertEqual(usage.calls, 1)
