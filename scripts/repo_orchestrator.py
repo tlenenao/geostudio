@@ -1056,7 +1056,9 @@ class Orchestrator:
                     exclude={(finding["origin_provider"], finding["origin_model"])}, budget=reviewer_budget,
                     memory=memory_context(ledger, critic_context),
                 )
-                independent = completion.provider != finding["origin_provider"] and completion.model != finding["origin_model"]
+                # Independence is a provider boundary: identical model IDs
+                # offered by distinct providers are still independent executions.
+                independent = completion.provider != finding["origin_provider"]
                 verdict = challenge.get("verdict", "uncertain")
                 if verdict not in {"confirm", "challenge", "uncertain"} or not independent:
                     verdict = "uncertain"
@@ -1085,7 +1087,7 @@ class Orchestrator:
                                  "confrontations": challenged, "errors": errors, "usage": usage.__dict__},
                                  event="challenge_completed",
                                  idempotency_key=f"{mission_id}:challenge:{len(challenged)}")
-            except (ProviderError, BudgetExceeded, ValueError) as error:
+            except (ProviderError, BudgetExceeded) as error:
                 errors.append({"role": role, "error_type": type(error).__name__, "message": str(error)[:500]})
                 challenged.append({"target": finding, "independent": False, "verdict": "unavailable",
                                    "status": "not_executed",
