@@ -699,11 +699,11 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                           f"{record.provider_id}:{record.model_id}"):
                 self.gateway.quotas.set_limit(
                     scope, "rpm", 10, 60,
-                    source="test_free_policy", confidence="test",
+                    source="local_policy", confidence="local_guardrail",
                 )
                 self.gateway.quotas.set_limit(
                     scope, "tpm", 8000, 60,
-                    source="test_free_policy", confidence="test",
+                    source="local_policy", confidence="local_guardrail",
                 )
 
         # Keep the real QuotaAwareRouter reservation/settlement path, while
