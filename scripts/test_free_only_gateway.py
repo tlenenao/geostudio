@@ -857,6 +857,112 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             "nvidia", nvidia.model_id,
             "https://integrate.api.nvidia.com/v1/chat/completions", "bug_hunter"))
 
+    def test_independent_critic_uses_third_provider_after_two_bad_routes(self):
+        import time
+        import urllib.error
+        from scripts.provider_catalog import VERIFIED_FREE
+
+        now = time.time()
+        def eligible_record(provider, model):
+            return ModelRecord(
+                provider_id=provider, model_id=model,
+                context_length=131072, max_output_tokens=4096,
+                capabilities={"chat": True},
+                free_tier_eligibility=VERIFIED_FREE,
+                eligibility_evidence={
+                    "source": "https://example.test/free-tier-policy",
+                    "checked_at": now, "scope": "provider_policy",
+                },
+                availability="available", last_successful_health_check=now,
+                account_access="verified",
+                quota_limits={"rpm": 10, "tpm": 12000},
+            )
+
+        origin = eligible_record("groq", "openai/gpt-oss-20b")
+        kilo = eligible_record("kilo", "kilo-auto/free")
+        nvidia = eligible_record("nvidia", "nvidia/nemotron-3-ultra-550b-a55b")
+        gemini = eligible_record("gemini", "gemini-2.5-flash-lite")
+        records = [origin, kilo, nvidia, gemini]
+        for record in records:
+            for scope in (f"{record.provider_id}:account",
+                          f"{record.provider_id}:{record.model_id}"):
+                self.gateway.quotas.set_limit(
+                    scope, "rpm", 10, 60,
+                    source="local_policy", confidence="local_guardrail",
+                )
+                self.gateway.quotas.set_limit(
+                    scope, "tpm", 12000, 60,
+                    source="local_policy", confidence="local_guardrail",
+                )
+
+        original_select = self.gateway.router.select_and_reserve
+        ordered = [kilo, nvidia, gemini]
+        def select_in_order(available, requirements, **kwargs):
+            excluded = kwargs.get("excluded_pairs") or set()
+            candidate = next(
+                (item for item in ordered
+                 if (item.provider_id, item.model_id) not in excluded),
+                None,
+            )
+            if candidate is None:
+                return None
+            return original_select([candidate], requirements, **kwargs)
+
+        empty_response = _PayloadResponse({
+            "choices": [{"message": {"content": ""}}],
+            "usage": {"prompt_tokens": 120, "completion_tokens": 12},
+        })
+        http_400 = urllib.error.HTTPError(
+            "https://integrate.api.nvidia.com/v1/chat/completions",
+            400, "unsupported request", {}, None,
+        )
+        valid_response = _PayloadResponse({
+            "choices": [{"message": {"content": '{"verdict":"confirm","findings":[]}'}}],
+            "usage": {"prompt_tokens": 120, "completion_tokens": 32},
+        })
+        with patch.dict(os.environ, {
+            "GROQ_API_KEY": "test-groq-key",
+            "KILO_API_KEY": "test-kilo-key",
+            "NVIDIA_API_KEY": "test-nvidia-key",
+            "GEMINI_API_KEY": "test-gemini-key",
+            "GEMINI_FREE_TIER_CONFIRMED": "true",
+            "GEMINI_FREE_DATA_USE_ACCEPTED": "true",
+        }, clear=True):
+            with patch.object(self.gateway, "_healthy_records", return_value=records):
+                with patch.object(self.gateway.router, "select_and_reserve",
+                                  side_effect=select_in_order):
+                    with patch("scripts.free_only_gateway.urllib.request.urlopen",
+                               side_effect=[empty_response, http_400, valid_response]) as dispatch:
+                        usage = runtime.Usage()
+                        completion = self.gateway.complete(
+                            "independent_critic",
+                            [{"role": "user", "content": "Review this finding independently"}],
+                            runtime.Budget(
+                                max_calls=4, max_prompt_tokens=20000,
+                                max_completion_tokens=12000, max_total_tokens=32000,
+                            ),
+                            usage, exclude={("groq", origin.model_id)},
+                        )
+
+        self.assertEqual(dispatch.call_count, 3)
+        self.assertEqual(completion.provider, "gemini")
+        self.assertEqual(completion.text, '{"verdict":"confirm","findings":[]}')
+        self.assertEqual(usage.calls, 3)
+        self.assertTrue(self.gateway.quotas.route_blocked(
+            "kilo", kilo.model_id, "https://api.kilo.ai/api/gateway/chat/completions",
+            "independent_critic",
+        ))
+        self.assertTrue(self.gateway.quotas.route_blocked(
+            "nvidia", nvidia.model_id,
+            "https://integrate.api.nvidia.com/v1/chat/completions",
+            "independent_critic",
+        ))
+        self.assertFalse(self.gateway.quotas.route_blocked(
+            "groq", origin.model_id,
+            "https://api.groq.com/openai/v1/chat/completions",
+            "independent_critic",
+        ))
+
     def test_gateway_falls_back_after_http_503_to_independent_provider(self):
         import urllib.error
         self._assert_cross_provider_fallback(urllib.error.HTTPError(
