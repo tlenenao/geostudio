@@ -534,8 +534,17 @@ class Orchestrator:
                 continue
             try:
                 role_context = build_context(self.root, files, role=role)
+                # Keep one call plus a focused prompt/output reserve for the
+                # independent critic. Primary specialists cannot consume it.
+                primary_budget = Budget(
+                    max_calls=max(1, budget.max_calls - 1),
+                    max_prompt_tokens=max(1, budget.max_prompt_tokens - 5000),
+                    max_completion_tokens=max(1, budget.max_completion_tokens - 1000),
+                    max_total_tokens=max(1, budget.max_total_tokens - 6000),
+                    timeout_seconds=budget.timeout_seconds,
+                )
                 result, completion = self._invoke(
-                    role, mission, role_context, usage, budget=budget,
+                    role, mission, role_context, usage, budget=primary_budget,
                     memory=memory_context(ledger, role_context),
                     inventory=files if role == "repository_mapper" else None,
                 )
