@@ -74,6 +74,29 @@ jobs:
       - name: Check workflow contracts
         run: python3 scripts/check_reviewer_workflows.py
 
+      - name: Check full live P2 integration contract
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          workflow = Path(".github/workflows/reviewer-p2-smoke.yml").read_text(encoding="utf-8")
+          required = (
+              "GeoStudio P2 full regression and real live mission",
+              "Run complete automated test suite",
+              "python3 scripts/repo_orchestrator.py",
+              "--mission deep",
+              "--live",
+              "p2-reviewer-live-full-",
+              "independent",
+              "critic_provider",
+              "critic_model",
+              "actions/upload-artifact",
+          )
+          missing = [item for item in required if item not in workflow]
+          assert not missing, f"P2 full live workflow contract missing: {missing}"
+          assert "[mission-smoke]" not in workflow, "P2 workflow still labels its real mission as smoke"
+          print("P2 full live integration contract OK")
+          PY
+
       - name: Smoke-test engineering state CLI
         run: |
           tmp="$(mktemp -d)"
