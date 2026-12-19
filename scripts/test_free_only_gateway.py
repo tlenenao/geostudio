@@ -55,6 +55,24 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                                      reset_at=86400, source="account_api", now=120)
             self.assertEqual(quotas.usage("openrouter:account", now=120)["rpd"]["remaining"], 40)
 
+    def test_quota_pool_derives_global_budget_from_account_and_model_headroom(self):
+        for scope in ("groq:account", "groq:pool-model"):
+            self.gateway.quotas.set_limit(scope, "rpm", 10, 60,
+                                          source="local_policy", confidence="local_guardrail")
+            self.gateway.quotas.set_limit(scope, "rpd", 100, 86400,
+                                          source="local_policy", confidence="local_guardrail")
+            self.gateway.quotas.set_limit(scope, "tpm", 8000, 60,
+                                          source="local_policy", confidence="local_guardrail")
+            self.gateway.quotas.set_limit(scope, "tpd", 200000, 86400,
+                                          source="local_policy", confidence="local_guardrail")
+        record = ModelRecord("groq", "pool-model", context_length=8192,
+                             max_output_tokens=4096, capabilities={"chat": True})
+        pool = self.gateway.derive_quota_pool([record], role_count=7)
+        self.assertEqual(pool["max_calls"], 7)
+        self.assertEqual(pool["max_tokens"], 8000)
+        self.assertEqual(pool["provider_count"], 1)
+        self.assertEqual(pool["policy"], "derived_from_live_account_and_model_quota_headroom")
+
     def test_runtime_route_filter_skips_persistently_blocked_models(self):
         self.gateway.quotas.block_model(
             "gemini", "gemini-2.5-flash-lite", "http_404_model_unavailable", 3600
