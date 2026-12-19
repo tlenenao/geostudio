@@ -395,6 +395,23 @@ def _budget_error(message: str):
     return BudgetExceeded(message)
 
 
+def _fallback_output_slice(remaining_completion: int, minimum_output: int,
+                          remaining_candidates: int) -> int:
+    """Partition completion headroom so an ambiguous failed attempt cannot consume
+    the entire role budget and starve every subsequent fallback.
+
+    Each remaining candidate receives at least the role minimum where possible.
+    A model's own max_output_tokens and live quota may reduce this slice further.
+    """
+    remaining = max(0, int(remaining_completion))
+    minimum = max(1, int(minimum_output))
+    candidates = max(1, int(remaining_candidates))
+    if remaining < minimum:
+        return 0
+    attempts = min(candidates, max(1, remaining // minimum))
+    return min(remaining, max(minimum, remaining // attempts))
+
+
 def _fit_messages_to_token_cap(messages: list[dict[str, str]], token_cap: int) -> list[dict[str, str]]:
     """Reduce repository context to the largest useful payload that fits a model's live TPM headroom."""
     fitted = [dict(message) for message in messages]
@@ -932,9 +949,24 @@ class FreeOnlyGateway:
             )
             if remaining_completion < minimum_output:
                 raise _budget_error("mission completion-token budget exhausted during provider fallback")
+            remaining_candidates = sum(
+                1 for candidate in records
+                if (candidate.provider_id, candidate.model_id) not in excluded
+            )
+            attempt_output_budget = _fallback_output_slice(
+                remaining_completion, minimum_output, remaining_candidates
+            )
+            if attempt_output_budget < minimum_output:
+                raise _budget_error("no completion-token slice remains for a viable provider fallback")
+            usage.events.append({
+                "event": "fallback_output_budget_allocated", "task": role,
+                "remaining_candidates": remaining_candidates,
+                "remaining_completion_tokens": remaining_completion,
+                "attempt_output_tokens": attempt_output_budget,
+            })
             reservation = self.router.select_and_reserve(
                 records, route_requirements, estimated_prompt_tokens=estimated_prompt,
-                estimated_output_tokens=remaining_completion, excluded_pairs=excluded,
+                estimated_output_tokens=attempt_output_budget, excluded_pairs=excluded,
                 provider_failures=failures, task_type=role,
                 remaining_seconds=(max(0.0, budget.deadline_monotonic-time.monotonic())
                                    if getattr(budget, "deadline_monotonic", None) is not None else None),
