@@ -42,6 +42,21 @@ class FreeOnlyGatewayTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+
+    def test_diagnostics_distinguish_missing_credentials_and_catalog_failures(self):
+        with patch.dict(os.environ, {}, clear=True):
+            diagnostics = self.gateway.diagnostics()
+        self.assertEqual(diagnostics["eligible_model_count"], 0)
+        self.assertEqual(diagnostics["providers"]["groq"]["status"], "credential_missing")
+
+    def test_diagnostics_report_models_discovered_but_not_eligible(self):
+        self.gateway._discovery_status["groq"] = {
+            "status": "no_eligible_models", "discovered_models": 4, "eligible_models": 0,
+        }
+        diagnostics = self.gateway.diagnostics()
+        self.assertEqual(diagnostics["providers"]["groq"]["discovered_models"], 4)
+        self.assertEqual(diagnostics["providers"]["groq"]["status"], "no_eligible_models")
+
     def test_fallback_output_budget_preserves_capacity_for_remaining_candidates(self):
         from scripts.free_only_gateway import _fallback_output_slice
         self.assertEqual(_fallback_output_slice(6000, 1000, 3), 2000)
