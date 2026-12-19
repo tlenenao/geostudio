@@ -127,7 +127,7 @@
         },
         {
           "provider": "groq",
-          "model": "llama-3.3-70b-versatile",
+          "model": "openai/gpt-oss-120b",
           "input_usd_per_million": null,
           "output_usd_per_million": null
         },

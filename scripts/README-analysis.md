@@ -9,7 +9,7 @@ The workflow runs one deterministic theme and one real source module per six-hou
 | Google Gemini | GEMINI_API_KEY | gemini-2.5-flash | Free tier subject to model/account limits |
 | NVIDIA NIM | NVIDIA_API_KEY | meta/llama-3.3-70b-instruct | Free trial/prototyping availability varies |
 | Cerebras | CEREBRAS_API_KEY | llama-3.3-70b | Free tier and rate limits apply |
-| Groq | GROQ_API_KEY | llama-3.3-70b-versatile | Free developer tier and rate limits apply |
+| Groq | GROQ_API_KEY | openai/gpt-oss-120b | Free developer tier and rate limits apply |
 | Cloudflare Workers AI | CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID | @cf/openai/gpt-oss-20b | 10,000 Neurons/day free allocation |
 | Kilo Gateway | KILO_API_KEY (optional) | minimax/minimax-m2.1:free | Requires explicit ENABLE_KILO_FREE=true opt-in; anonymous free routes are rate-limited per IP |
 | OpenRouter | OPENROUTER_API_KEY (existing) | openrouter/free | Dynamic free-model router with structured-output filtering; availability and quotas vary |
