@@ -405,7 +405,7 @@ class OrchestratorTests(unittest.TestCase):
             def _discover(self, force=False):
                 return [type("Record", (), {"provider_id": provider})()
                         for provider in ("groq", "gemini", "kilo")]
-            def _healthy_records(self):
+            def _healthy_records(self, role=None):
                 return self._discover()
             def derive_quota_pool(self, records, *, role_count, max_runtime_seconds):
                 return {"max_calls": 0, "max_tokens": 0, "provider_count": 0}
