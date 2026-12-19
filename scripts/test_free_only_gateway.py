@@ -80,14 +80,32 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             runtime.load_config(), state_dir=Path(self.tmp.name),
             qualification_mode=True, qualification_reviewer_provider="groq",
         )
-        with self.assertRaisesRegex(Exception, "restricted to independent_critic"):
-            gateway.complete("bug_hunter", [], runtime.Budget(max_calls=2,
-                max_prompt_tokens=1000, max_completion_tokens=1000,
-                max_total_tokens=2000), runtime.Usage())
+        kilo = ModelRecord(provider_id="kilo", model_id="liquid/lfm-3-1.7b:free",
+                           context_length=131072, max_output_tokens=4096,
+                           capabilities={"chat": True}, quota_limits={"tpm": 10000})
+        groq = ModelRecord(provider_id="groq", model_id="openai/gpt-oss-20b",
+                           context_length=131072, max_output_tokens=4096,
+                           capabilities={"chat": True}, quota_limits={"tpm": 10000})
+        gateway._healthy_records = lambda role=None: [kilo, groq]
+        gateway.quotas.usage = lambda scope, now=None: {"tpm": {"remaining": 10000}}
+        selected = {}
+        gateway.router.select_and_reserve = lambda records, *args, **kwargs: (
+            selected.setdefault("providers", [record.provider_id for record in records]) and None
+        )
+        budget = runtime.Budget(max_calls=2, max_prompt_tokens=10000,
+                                max_completion_tokens=10000, max_total_tokens=20000)
+        usage = runtime.Usage()
+        with self.assertRaises(Exception):
+            gateway.complete("bug_hunter", [
+                {"role": "system", "content": "inspect"},
+                {"role": "user", "content": "{}"},
+            ], budget, usage)
+        self.assertCountEqual(selected["providers"], ["kilo", "groq"])
+        self.assertFalse(any(event.get("event") == "reviewer_qualification_override_applied"
+                             for event in usage.events))
         with self.assertRaisesRegex(Exception, "differ from the finding origin"):
-            gateway.complete("independent_critic", [], runtime.Budget(max_calls=2,
-                max_prompt_tokens=1000, max_completion_tokens=1000,
-                max_total_tokens=2000), runtime.Usage(), exclude={("groq", "origin-model")})
+            gateway.complete("independent_critic", [], budget, runtime.Usage(),
+                             exclude={("groq", "origin-model")})
 
     def test_qualification_override_filters_routes_without_bypassing_quota_router(self):
         gateway = FreeOnlyGateway(
