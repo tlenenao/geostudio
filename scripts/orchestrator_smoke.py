@@ -30,17 +30,8 @@ def main() -> int:
         "timeout_seconds": 60,
         "max_specialists": 6,
     })
-    for role in ("repository_mapper", "bug_hunter", "test_analyst",
-                 "security_auditor", "architecture_reviewer",
-                 "performance_analyst", "documentation_auditor",
-                 "independent_critic"):
-        if role in config["roles"]:
-            config["roles"][role]["max_completion_tokens"] = min(
-                int(config["roles"][role].get("max_completion_tokens", 1200)), 1800
-            )
-    # The mapper needs enough output room to finish its compact JSON map;
-    # 1,800 tokens caused a truncated JSON response in the previous live run.
-    config["roles"]["repository_mapper"]["max_completion_tokens"] = 2800
+    # Output ceilings are allocated at runtime from pending-role reserves,
+    # discovered model output capacity and provider quota headroom.
     state_dir = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "geostudio-orchestrator-smoke"
     state_dir.mkdir(parents=True, exist_ok=True)
     store = MissionStore(state_dir / "missions.sqlite3")
