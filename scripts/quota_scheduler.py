@@ -39,7 +39,14 @@ class QuotaStore:
                     window_start INTEGER NOT NULL, amount INTEGER NOT NULL, expires_at REAL NOT NULL,
                     PRIMARY KEY(reservation_id, scope, dimension)
                 );
-            """)
+                        CREATE TABLE IF NOT EXISTS quota_observations (
+                scope TEXT NOT NULL, dimension TEXT NOT NULL,
+                remaining INTEGER NOT NULL, limit_value INTEGER NOT NULL,
+                observed_at REAL NOT NULL, reset_at REAL NOT NULL,
+                source TEXT NOT NULL,
+                PRIMARY KEY(scope, dimension)
+            );
+""")
 
     def _connect(self):
         db = sqlite3.connect(self.path, timeout=20)
@@ -70,6 +77,28 @@ class QuotaStore:
             rows = db.execute("SELECT dimension,window_seconds,limit_value,source,confidence FROM quota_limits WHERE scope=?",
                               (scope,)).fetchall()
         return {r[0]: {"window_seconds": r[1], "limit": r[2], "source": r[3], "confidence": r[4]} for r in rows}
+
+    def observe_remaining(self, scope: str, dimension: str, remaining: int,
+                          limit_value: int, reset_at: float, *,
+                          source: str = "response_header", now: float | None = None) -> None:
+        """Persist a provider-reported quota snapshot without confusing it with local limits."""
+        current = time.time() if now is None else now
+        if (not scope or not dimension or not isinstance(remaining, int)
+                or isinstance(remaining, bool) or remaining < 0
+                or not isinstance(limit_value, int) or isinstance(limit_value, bool)
+                or limit_value < 1 or reset_at <= current
+                or source != "response_header"):
+            raise ValueError("invalid observed quota snapshot")
+        with closing(self._connect()) as db:
+            db.execute("""INSERT INTO quota_observations
+                (scope,dimension,remaining,limit_value,observed_at,reset_at,source)
+                VALUES(?,?,?,?,?,?,?)
+                ON CONFLICT(scope,dimension) DO UPDATE SET
+                remaining=excluded.remaining,limit_value=excluded.limit_value,
+                observed_at=excluded.observed_at,reset_at=excluded.reset_at,source=excluded.source
+                WHERE excluded.observed_at >= quota_observations.observed_at""",
+                (scope, dimension, remaining, limit_value, current, reset_at, source))
+            db.commit()
 
     def reserve(self, scope: str, amounts: Mapping[str, int], *, ttl_seconds: int = 180,
                 reservation_id: str | None = None, now: float | None = None) -> str:
@@ -146,7 +175,18 @@ class QuotaStore:
                 reserved = db.execute("""SELECT COALESCE(SUM(amount),0) FROM quota_reservations
                     WHERE scope=? AND dimension=? AND window_start=? AND expires_at>?""",
                     (scope, dimension, start, current)).fetchone()[0]
+                local_remaining = max(0, maximum-(used[0] if used else 0)-reserved)
+                observed = db.execute("""SELECT remaining,limit_value,observed_at,reset_at,source
+                    FROM quota_observations WHERE scope=? AND dimension=?""",
+                    (scope, dimension)).fetchone()
+                observed_remaining = None
+                if observed and observed[3] > current and current - observed[2] <= 900:
+                    observed_remaining = max(0, observed[0] - reserved)
+                    local_remaining = min(local_remaining, observed_remaining)
                 result[dimension] = {"limit": maximum, "used": used[0] if used else 0,
-                                     "reserved": reserved, "remaining": max(0, maximum-(used[0] if used else 0)-reserved),
-                                     "window_resets_at": start + window}
+                                     "reserved": reserved, "remaining": local_remaining,
+                                     "observed_remaining": observed_remaining,
+                                     "observed_source": observed[4] if observed_remaining is not None else None,
+                                     "window_resets_at": start + window,
+                                     "observed_resets_at": observed[3] if observed_remaining is not None else None}
         return result
