@@ -29,7 +29,13 @@ jobs:
       CLOUDFLARE_BASE_URL: ${{ vars.CLOUDFLARE_BASE_URL }}
       KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
       ENABLE_KILO_FREE: ${{ vars.ENABLE_KILO_FREE }}
+      GEMINI_FREE_TIER_CONFIRMED: ${{ vars.GEMINI_FREE_TIER_CONFIRMED }}
+      GEMINI_FREE_DATA_USE_ACCEPTED: ${{ vars.GEMINI_FREE_DATA_USE_ACCEPTED }}
+      NVIDIA_FREE_DATA_USE_ACCEPTED: ${{ vars.NVIDIA_FREE_DATA_USE_ACCEPTED }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      OPENROUTER_FREE_DATA_USE_ACCEPTED: ${{ vars.OPENROUTER_FREE_DATA_USE_ACCEPTED }}
+      CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED: ${{ vars.CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED }}
+      CLOUDFLARE_FREE_NEURONS_REMAINING: ${{ vars.CLOUDFLARE_FREE_NEURONS_REMAINING }}
     steps:
       - name: Checkout tested branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -100,5 +106,5 @@ jobs:
         with:
           name: p2-reviewer-mission-${{ github.run_id }}
           path: p2-mission-report.json
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 14
