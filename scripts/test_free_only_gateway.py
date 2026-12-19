@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts import repo_orchestrator as runtime
-from scripts.free_only_gateway import FREE_POLICIES, FreeOnlyGateway, _build_request_body, _extract_chat_completion, _nvidia_route_enabled, _safe_http_error_message, _select_provider_input_cap
+from scripts.free_only_gateway import FREE_POLICIES, FreeOnlyGateway, _build_request_body, _extract_chat_completion, _nvidia_route_enabled, _safe_http_error_message, _select_provider_input_cap, _chat_completion_response_shape
 from scripts.provider_catalog import ModelRecord
 from scripts.quota_scheduler import QuotaStore
 
@@ -105,6 +105,47 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             "NVIDIA_FREE_DATA_USE_ACCEPTED": "true",
             "NVIDIA_NIM_ENDPOINT_ENABLED": "true",
         }))
+
+    def test_cloudflare_glm_disables_reasoning_only_mode_for_final_reviewer_text(self):
+        record = ModelRecord(
+            provider_id="cloudflare",
+            model_id="@cf/zai-org/glm-4.7-flash",
+            capabilities={"json_schema": True},
+        )
+        body = _build_request_body(
+            record, [{"role": "user", "content": "Return a JSON verdict"}], 2048
+        )
+        self.assertEqual(body["chat_template_kwargs"], {"enable_thinking": False})
+        self.assertEqual(body["response_format"], {"type": "json_object"})
+
+    def test_response_shape_diagnostic_never_includes_provider_content_or_secrets(self):
+        payload = {
+            "id": "safe-id",
+            "choices": [{
+                "message": {
+                    "role": "assistant",
+                    "content": None,
+                    "reasoning_content": "private reasoning payload",
+                    "tool_calls": [{"id": "call-secret", "function": {"name": "x", "arguments": "{}"}}],
+                },
+                "finish_reason": "tool_calls",
+            }],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 2},
+        }
+        shape = _chat_completion_response_shape(payload)
+        serialized = json.dumps(shape)
+        self.assertIn('"finish_reason": "tool_calls"', serialized)
+        self.assertIn('"tool_calls_count": 1', serialized)
+        self.assertIn('"reasoning_content_chars": 25', serialized)
+        self.assertNotIn("private reasoning payload", serialized)
+        self.assertNotIn("call-secret", serialized)
+
+    def test_reviewer_minimum_output_budget_is_large_enough_for_verdict_contract(self):
+        config = runtime.load_config()
+        self.assertGreaterEqual(
+            config["roles"]["independent_critic"]["requirements"]["min_output_tokens"],
+            2048,
+        )
 
     def test_nvidia_nemotron_uses_documented_non_json_mode_parameters(self):
         record = ModelRecord(

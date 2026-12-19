@@ -54,6 +54,14 @@ def _build_request_body(record: ModelRecord, messages: list[dict], output_tokens
         "stream": False,
     }
     if (
+        record.provider_id == "cloudflare"
+        and record.model_id == "@cf/zai-org/glm-4.7-flash"
+    ):
+        # GLM-4.7-Flash enables thinking by default. The critic requires a final
+        # JSON answer, not a reasoning-only completion; this documented model
+        # parameter keeps the final answer in assistant content.
+        body["chat_template_kwargs"] = {"enable_thinking": False}
+    if (
         record.provider_id == "nvidia"
         and record.model_id == "nvidia/nemotron-3-ultra-550b-a55b"
     ):
@@ -203,6 +211,44 @@ def _text_from_content(value: Any) -> str:
                 if extracted:
                     return extracted
     return ""
+
+
+def _chat_completion_response_shape(payload: Any) -> dict[str, Any]:
+    """Return a value-free response shape for diagnosing provider incompatibilities."""
+    if not isinstance(payload, dict):
+        return {"payload_type": type(payload).__name__}
+    summary: dict[str, Any] = {
+        "top_level_keys": sorted(str(key) for key in payload.keys()),
+        "choices_count": len(payload.get("choices", []))
+        if isinstance(payload.get("choices"), list) else None,
+        "usage_keys": sorted(str(key) for key in payload.get("usage", {}).keys())
+        if isinstance(payload.get("usage"), dict) else [],
+    }
+    choices = payload.get("choices")
+    if isinstance(choices, list):
+        summary["choices"] = []
+        for choice in choices[:2]:
+            if not isinstance(choice, dict):
+                summary["choices"].append({"type": type(choice).__name__})
+                continue
+            message = choice.get("message")
+            item: dict[str, Any] = {
+                "keys": sorted(str(key) for key in choice.keys()),
+                "finish_reason": choice.get("finish_reason"),
+            }
+            if isinstance(message, dict):
+                content = message.get("content")
+                reasoning = message.get("reasoning_content")
+                tool_calls = message.get("tool_calls")
+                item["message_keys"] = sorted(str(key) for key in message.keys())
+                item["content_type"] = type(content).__name__
+                item["content_chars"] = len(content) if isinstance(content, str) else None
+                item["content_nonempty"] = bool(content.strip()) if isinstance(content, str) else False
+                item["reasoning_content_chars"] = len(reasoning) if isinstance(reasoning, str) else None
+                item["tool_calls_count"] = len(tool_calls) if isinstance(tool_calls, list) else 0
+                item["refusal_present"] = isinstance(message.get("refusal"), str) and bool(message["refusal"].strip())
+            summary["choices"].append(item)
+    return summary
 
 
 def _extract_chat_completion(payload: Any) -> tuple[str, dict[str, Any]]:
@@ -1225,7 +1271,10 @@ class FreeOnlyGateway:
                 try:
                     text, choice = _extract_chat_completion(payload)
                 except ValueError as error:
-                    raise ProviderResponseError(str(error)) from error
+                    shape = _chat_completion_response_shape(payload)
+                    raise ProviderResponseError(
+                        f"{error}; response_shape={json.dumps(shape, sort_keys=True)}"
+                    ) from error
                 token_usage = payload.get("usage") if isinstance(payload.get("usage"), dict) else {}
                 prompt_tokens = token_usage.get("prompt_tokens")
                 completion_tokens = token_usage.get("completion_tokens")
