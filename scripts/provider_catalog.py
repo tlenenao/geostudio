@@ -348,10 +348,17 @@ class QuotaAwareRouter:
                            now: float | None = None) -> RouteReservation | None:
         excluded_pairs = excluded_pairs or set()
         provider_failures = provider_failures or {}
-        candidates = [
-            record for record in records
-            if select_candidate([record], requirements, excluded_pairs=excluded_pairs, now=now)
-        ]
+        candidates = []
+        for record in records:
+            request_output = min(estimated_output_tokens, int(record.max_output_tokens or estimated_output_tokens))
+            request_context = max(
+                int(requirements.get("min_context_tokens", 0)),
+                estimated_prompt_tokens + request_output,
+            )
+            candidate_requirements = {**requirements, "min_context_tokens": request_context}
+            if select_candidate([record], candidate_requirements,
+                                excluded_pairs=excluded_pairs, now=now):
+                candidates.append(record)
         token_estimate = max(1, estimated_prompt_tokens + estimated_output_tokens)
         def live_headroom(record: ModelRecord) -> tuple[float, float, int]:
             """Rank routes by current quota headroom, not a static provider order."""
