@@ -141,6 +141,31 @@ def _get_json(url: str, api_key: str | None = None) -> dict[str, Any]:
     return payload
 
 
+def _cloudflare_subscription_diagnostic(payload: dict[str, Any]) -> str:
+    """Summarize only non-secret plan identifiers when the free-plan check is inconclusive."""
+    result = payload.get("result")
+    if not isinstance(result, list):
+        return (
+            f"success={payload.get('success')!r}, "
+            f"result_type={type(result).__name__}"
+        )
+    entries = []
+    for subscription in result[:10]:
+        if not isinstance(subscription, dict):
+            entries.append(f"entry_type={type(subscription).__name__}")
+            continue
+        rate_plan = subscription.get("rate_plan")
+        rate_plan = rate_plan if isinstance(rate_plan, dict) else {}
+        identifier = str(subscription.get("id", ""))[:80]
+        plan_id = str(rate_plan.get("id", ""))[:80]
+        plan_name = str(rate_plan.get("public_name", subscription.get("name", "")))[:100]
+        entries.append(
+            f"id={identifier or '?'},rate_plan_id={plan_id or '?'},"
+            f"name={plan_name or '?'}"
+        )
+    return f"success={payload.get('success')!r}, subscriptions={len(result)}, [{'; '.join(entries)}]"
+
+
 def _cloudflare_workers_free_plan(payload: dict[str, Any]) -> bool:
     """Return true only when the account subscription API excludes paid Workers plans."""
     if payload.get("success") is not True or not isinstance(payload.get("result"), list):
@@ -292,6 +317,13 @@ class FreeOnlyGateway:
                                 f"Cloudflare plan verification requires Billing Read (HTTP {error.code})"
                             ) from None
                         plan_confirmed = _cloudflare_workers_free_plan(subscriptions)
+                        if not plan_confirmed:
+                            raise RuntimeError(
+                                "Cloudflare Workers Free plan could not be verified from Billing API: "
+                                + _cloudflare_subscription_diagnostic(subscriptions)
+                                + ". Confirm the account plan or set "
+                                "CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED=true only after manual verification."
+                            )
                     items = payload.get("result") if isinstance(payload.get("result"), list) else payload.get("data", [])
                     discovered = []
                     for item in items if isinstance(items, list) else []:
