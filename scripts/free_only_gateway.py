@@ -40,7 +40,8 @@ def reviewer_deadline_reserve_seconds(role: str, configured_timeout: int) -> flo
     """Hard wall-clock slice protected from specialist dispatches."""
     if role == "independent_critic":
         return 0.0
-    return max(REVIEWER_DEADLINE_RESERVE_SECONDS, min(90.0, float(configured_timeout) * 2.0))
+    # Keep enough wall time for the critic's primary attempt plus one alternate route.
+    return max(90.0, min(180.0, float(configured_timeout) * 2.0))
 
 
 # Groq Free Plan limits for these models (per model, organization scope).
