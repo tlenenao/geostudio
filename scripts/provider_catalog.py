@@ -352,6 +352,7 @@ class QuotaAwareRouter:
             record for record in records
             if select_candidate([record], requirements, excluded_pairs=excluded_pairs, now=now)
         ]
+        token_estimate = max(1, estimated_prompt_tokens + estimated_output_tokens)
         def live_headroom(record: ModelRecord) -> tuple[float, float, int]:
             """Rank routes by current quota headroom, not a static provider order."""
             ratios: list[float] = []
@@ -399,7 +400,6 @@ class QuotaAwareRouter:
             item.provider_id,
             item.model_id,
         ))
-        token_estimate = max(1, estimated_prompt_tokens + estimated_output_tokens)
         for record in candidates:
             scopes = [f"{record.provider_id}:account", f"{record.provider_id}:{record.model_id}"]
             reservation_ids = []
