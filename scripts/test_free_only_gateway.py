@@ -907,5 +907,57 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             "kilo", "kilo-auto/free", endpoint + "/chat/completions", "independent_critic"))
         self.assertFalse(self.gateway.quotas.model_blocked("kilo", "kilo-auto/free"))
 
+
+    def test_gateway_falls_back_after_invalid_json_to_independent_provider(self):
+        """A syntactically valid HTTP envelope with invalid model JSON is not success."""
+        invalid_json_http200 = _PayloadResponse({
+            "choices": [{"message": {"content": "Here is the answer, not JSON."}}],
+            "usage": {"prompt_tokens": 120, "completion_tokens": 12},
+        })
+        self._assert_cross_provider_fallback(invalid_json_http200)
+
+    def test_previously_quarantined_route_is_filtered_before_dispatch(self):
+        endpoint = "https://api.groq.com/openai/v1/chat/completions"
+        self.gateway.quotas.block_route(
+            "groq", self.record.model_id, endpoint, "bug_hunter",
+            "invalid_provider_response", 3600,
+        )
+        with patch.object(self.gateway, "_discover", return_value=[self.record]):
+            bug_hunter_records = self.gateway._healthy_records(role="bug_hunter")
+            critic_records = self.gateway._healthy_records(role="independent_critic")
+        self.assertEqual(bug_hunter_records, [])
+        self.assertEqual(critic_records, [self.record])
+
+    def test_gateway_fails_closed_when_no_provider_is_available(self):
+        from scripts.repo_orchestrator import ProviderError
+        with patch.object(self.gateway, "_discover", return_value=[]):
+            with patch("scripts.free_only_gateway.urllib.request.urlopen") as dispatch:
+                with self.assertRaisesRegex(ProviderError, "no verified free model"):
+                    self.gateway.complete(
+                        "bug_hunter", [{"role": "user", "content": "Return JSON only"}],
+                        runtime.Budget(max_calls=2, max_prompt_tokens=10000,
+                                       max_completion_tokens=2000, max_total_tokens=12000),
+                        runtime.Usage(),
+                    )
+        dispatch.assert_not_called()
+
+    def test_gateway_fails_closed_when_every_role_route_is_quarantined(self):
+        from scripts.repo_orchestrator import ProviderError
+        endpoint = "https://api.groq.com/openai/v1/chat/completions"
+        self.gateway.quotas.block_route(
+            "groq", self.record.model_id, endpoint, "bug_hunter",
+            "invalid_provider_response", 3600,
+        )
+        with patch.object(self.gateway, "_discover", return_value=[self.record]):
+            with patch("scripts.free_only_gateway.urllib.request.urlopen") as dispatch:
+                with self.assertRaisesRegex(ProviderError, "no verified free model"):
+                    self.gateway.complete(
+                        "bug_hunter", [{"role": "user", "content": "Return JSON only"}],
+                        runtime.Budget(max_calls=2, max_prompt_tokens=10000,
+                                       max_completion_tokens=2000, max_total_tokens=12000),
+                        runtime.Usage(),
+                    )
+        dispatch.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main()
