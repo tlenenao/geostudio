@@ -1022,15 +1022,15 @@ class FreeOnlyGateway:
                     failures[record.provider_id] = failures.get(record.provider_id, 0) + 1
                     last_error = f"{record.provider_id}/{record.model_id}: {output_status}"
                     continue
-                usage.events.append({"event": "dispatch_completed", "task": role,
-                                     "provider": record.provider_id, "model": record.model_id,
-                                     "latency_ms": (time.monotonic()-request_started_at)*1000})
                 usage.events.append({
                     "role": role, "provider": record.provider_id, "model": record.model_id,
                     "status": "success", "prompt_tokens": prompt_tokens,
                     "completion_tokens": completion_tokens, "finish_reason": finish_reason,
                     "requested_output_tokens": request_output_limit,
                 })
+                usage.events.append({"event": "dispatch_completed", "task": role,
+                                     "provider": record.provider_id, "model": record.model_id,
+                                     "latency_ms": (time.monotonic()-request_started_at)*1000})
                 usage.events.extend(route_events)
                 usage.events.extend(reservation_events)
                 try:
