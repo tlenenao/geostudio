@@ -90,6 +90,63 @@ class OrchestratorTests(unittest.TestCase):
         self.assertEqual(usage.events[-1]["details"]["findings_type"], "str")
         self.assertNotIn("not-an-array", json.dumps(usage.events))
 
+    def test_reviewer_contract_requires_findings_and_all_verdict_fields(self):
+        invalid_payloads = [
+            ({}, "findings_missing"),
+            ({"findings": []}, "critic_verdict_invalid"),
+            ({"findings": [], "verdict": "maybe", "counter_evidence": [],
+              "confidence": "medium", "rationale": "Reason."}, "critic_verdict_invalid"),
+            ({"findings": [], "verdict": "confirm", "counter_evidence": "text",
+              "confidence": "medium", "rationale": "Reason."}, "critic_counter_evidence_invalid"),
+            ({"findings": [], "verdict": "confirm", "counter_evidence": [],
+              "confidence": "certain", "rationale": "Reason."}, "critic_confidence_invalid"),
+            ({"findings": [], "verdict": "confirm", "counter_evidence": [],
+              "confidence": "high", "rationale": " "}, "critic_rationale_missing"),
+        ]
+        for payload, expected_reason in invalid_payloads:
+            with self.subTest(reason=expected_reason):
+                class InvalidContractGateway:
+                    def __init__(self):
+                        self.rejections = []
+                    def complete(self, role, messages, budget, usage, exclude=None):
+                        usage.calls += 1
+                        return runtime.Completion(
+                            json.dumps(payload), "kilo", "kilo-auto/free", 20, 8
+                        )
+                    def reject_response(self, role, completion, reason, *, usage=None, details=None):
+                        self.rejections.append((role, reason, details))
+                        usage.events.append({
+                            "event": "agent_contract_rejected", "task": role,
+                            "provider": completion.provider, "model": completion.model,
+                            "reason": reason, "details": details,
+                        })
+                gateway = InvalidContractGateway()
+                usage = runtime.Usage()
+                orchestrator = runtime.Orchestrator(gateway, config=self.config)
+                with self.assertRaises(runtime.ProviderError):
+                    orchestrator._invoke(
+                        "independent_critic", "deep", [], usage,
+                        extra={"subject": "contract test"},
+                    )
+                self.assertEqual(gateway.rejections[0][1], expected_reason)
+                self.assertNotIn(json.dumps(payload), json.dumps(usage.events))
+
+    def test_reviewer_contract_accepts_complete_verdict_payload(self):
+        class ValidContractGateway:
+            def complete(self, role, messages, budget, usage, exclude=None):
+                usage.calls += 1
+                return runtime.Completion(json.dumps({
+                    "findings": [], "verdict": "confirm",
+                    "counter_evidence": ["No counterexample found."],
+                    "confidence": "high", "rationale": "The evidence is consistent.",
+                }), "groq", "openai/gpt-oss-20b", 20, 16)
+        result, completion = runtime.Orchestrator(
+            ValidContractGateway(), config=self.config
+        )._invoke("independent_critic", "deep", [], runtime.Usage(),
+                  extra={"subject": "contract test"})
+        self.assertEqual(result["verdict"], "confirm")
+        self.assertEqual(completion.provider, "groq")
+
     def test_critic_prompt_reserve_is_budget_metadata_not_model_capability(self):
         config = runtime.load_config()
         critic = config["roles"]["independent_critic"]
