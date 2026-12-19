@@ -55,6 +55,19 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                                      reset_at=86400, source="account_api", now=120)
             self.assertEqual(quotas.usage("openrouter:account", now=120)["rpd"]["remaining"], 40)
 
+    def test_runtime_route_filter_skips_persistently_blocked_models(self):
+        self.gateway.quotas.block_model(
+            "gemini", "gemini-2.5-flash-lite", "http_404_model_unavailable", 3600
+        )
+        with patch.object(self.gateway, "_discover", return_value=[
+            ModelRecord("gemini", "gemini-2.5-flash-lite", context_length=8192,
+                        max_output_tokens=1024, capabilities={"chat": True}),
+            self.record,
+        ]):
+            available = self.gateway._healthy_records()
+        self.assertEqual([(x.provider_id, x.model_id) for x in available],
+                         [("groq", "openai/gpt-oss-20b")])
+
     def test_rate_limit_reset_parser_handles_provider_duration_units(self):
         from scripts.free_only_gateway import _reset_seconds
         self.assertEqual(_reset_seconds("250ms"), 1)
