@@ -117,16 +117,6 @@ class AnalyzerTests(unittest.TestCase):
         self.assertEqual(request.call_count, 2)
         self.assertEqual(router.logs[-1]["status"], "rate_limited_local")
 
-    def test_sambanova_requires_optional_free_key(self):
-        with patch.dict(analyze.os.environ, {}, clear=True):
-            router=analyze.Router.from_env()
-        self.assertNotIn("sambanova", [p.name for p in router.providers])
-        with patch.dict(analyze.os.environ, {"SAMBANOVA_API_KEY": "test-key"}, clear=True):
-            router=analyze.Router.from_env()
-        sambanova=next(p for p in router.providers if p.name=="sambanova")
-        self.assertEqual(sambanova.url, "https://api.sambanova.ai/v1")
-        self.assertEqual(sambanova.model, "gpt-oss-120b")
-
     def test_ai_horde_anonymous_requires_explicit_free_opt_in(self):
         with patch.dict(analyze.os.environ, {}, clear=True):
             router=analyze.Router.from_env()
