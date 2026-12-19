@@ -191,6 +191,8 @@ def _extract_chat_completion(payload: Any) -> tuple[str, dict[str, Any]]:
         choice = choices[0]
         if not isinstance(choice, dict):
             raise ValueError("chat completion choices[0] must be an object")
+        if "message" in choice and not isinstance(choice.get("message"), dict):
+            raise ValueError("chat completion choices[0].message must be an object")
         message = choice.get("message")
         if isinstance(message, dict):
             content = _text_from_content(message.get("content"))
@@ -203,22 +205,24 @@ def _extract_chat_completion(payload: Any) -> tuple[str, dict[str, Any]]:
         else:
             raise ValueError("chat completion choice has neither message nor text")
         metadata = dict(choice)
-    else:
-        content = _text_from_content(payload.get("output_text"))
-        if not content.strip():
-            content = _text_from_content(payload.get("output"))
-        if not content.strip():
-            raise ValueError("provider returned no assistant text in choices/output/output_text")
-        metadata = {
-            "finish_reason": (
-                payload.get("status")
-                if payload.get("status") in {"incomplete", "failed"} else None
-            ),
-            "incomplete_details": payload.get("incomplete_details"),
-        }
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError("provider returned no assistant text in choices[0].message.content")
+        return content, metadata
 
-    if not isinstance(content, str) or not content.strip():
-        raise ValueError("provider returned an empty assistant response (no textual content)")
+    # An empty/missing choices array is accepted only for the documented
+    # Responses-style envelope with actual textual output.
+    content = _text_from_content(payload.get("output_text"))
+    if not content.strip():
+        content = _text_from_content(payload.get("output"))
+    if not content.strip():
+        raise ValueError("chat completion response has no non-empty choices array")
+    metadata = {
+        "finish_reason": (
+            payload.get("status")
+            if payload.get("status") in {"incomplete", "failed"} else None
+        ),
+        "incomplete_details": payload.get("incomplete_details"),
+    }
     return content, metadata
 
 def _cloudflare_subscription_diagnostic(payload: dict[str, Any]) -> str:
