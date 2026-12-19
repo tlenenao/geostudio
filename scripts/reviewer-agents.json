@@ -238,8 +238,7 @@
       "requirements": {
         "chat": true,
         "min_context_tokens": 8192,
-        "min_output_tokens": 512,
-        "min_prompt_tokens": 4096
+        "min_output_tokens": 512
       },
       "preferences": {
         "quality": 1,
@@ -247,7 +246,10 @@
         "context": 0.8,
         "provider_diversity": 1
       },
-      "priority": 90
+      "priority": 90,
+      "budget_reserve": {
+        "min_prompt_tokens": 4096
+      }
     },
     "documentation_auditor": {
       "scope": [
