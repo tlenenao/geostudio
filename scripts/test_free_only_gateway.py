@@ -161,7 +161,9 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                     candidates = self.gateway._discover(force=True)
         self.assertEqual([(x.provider_id, x.model_id) for x in candidates],
                          [("openrouter", record.model_id)])
-        self.assertEqual(self.gateway.quotas.limits("openrouter:account")["rpd"]["limit"], 17)
+        self.assertEqual(self.gateway.quotas.limits("openrouter:account")["rpd"]["limit"], 50)
+        self.assertEqual(self.gateway.quotas.usage("openrouter:account")["rpd"]["remaining"], 17)
+        self.assertEqual(self.gateway.quotas.usage("openrouter:account")["rpd"]["observed_source"], "account_api")
         self.assertEqual(self.gateway.quotas.limits("openrouter:account")["rpm"]["limit"], 20)
 
     def test_openrouter_rejects_non_chat_free_models(self):
