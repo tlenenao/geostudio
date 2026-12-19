@@ -326,10 +326,14 @@ class FreeOnlyGateway:
                             )
                     items = payload.get("result") if isinstance(payload.get("result"), list) else payload.get("data", [])
                     discovered = []
-                    for item in items if isinstance(items, list) else []:
+                    catalog_items = items if isinstance(items, list) else []
+                    returned_models = []
+                    for item in catalog_items:
                         if not isinstance(item, dict):
                             continue
                         model_id = item.get("id") or item.get("name") or item.get("model")
+                        if isinstance(model_id, str):
+                            returned_models.append(model_id[:160])
                         if model_id == "@cf/zai-org/glm-4.7-flash":
                             model_policy = policy["models"][model_id]
                             discovered.append(ModelRecord(
@@ -343,6 +347,12 @@ class FreeOnlyGateway:
                                     "neurons_per_million_output": model_policy["neurons_per_million_output"],
                                 },
                             ))
+                    if not discovered:
+                        raise RuntimeError(
+                            "Cloudflare model search succeeded but did not return the exact "
+                            "allowlisted GLM-4.7-Flash model; returned model IDs: "
+                            + repr(returned_models[:12])
+                        )
                 else:
                     discovered = discover_openai_compatible(provider_id, base_url, key_env)
                 account_remaining = None
