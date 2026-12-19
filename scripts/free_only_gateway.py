@@ -636,8 +636,15 @@ class FreeOnlyGateway:
         for _ in range(len(records)):
             if usage.calls >= budget.max_calls:
                 raise _budget_error(f"mission call budget exhausted during provider fallback: {last_error}")
+            route_requirements = dict(requirements)
+            # A candidate must fit this actual request, not merely its generic
+            # minimum-context capability declared in the role profile.
+            route_requirements["min_context_tokens"] = max(
+                int(route_requirements.get("min_context_tokens", 0)),
+                estimated_prompt + output_limit,
+            )
             reservation = self.router.select_and_reserve(
-                records, requirements, estimated_prompt_tokens=estimated_prompt,
+                records, route_requirements, estimated_prompt_tokens=estimated_prompt,
                 estimated_output_tokens=output_limit, excluded_pairs=excluded,
                 provider_failures=failures,
             )
