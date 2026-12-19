@@ -756,8 +756,7 @@ class FreeOnlyGateway:
                 usage.calls += 1
                 request_started = True
                 with urllib.request.urlopen(request, timeout=budget.timeout_seconds) as response:
-                    _capture_quota_headers(self.quotas, record.provider_id, record.model_id,
-                                           response.headers)
+                    response_headers = response.headers
                     payload = json.loads(response.read(4_000_000))
                 choice = payload.get("choices", [{}])[0]
                 text = choice.get("message", {}).get("content")
@@ -769,6 +768,8 @@ class FreeOnlyGateway:
                 prompt_tokens = prompt_tokens if isinstance(prompt_tokens, int) and prompt_tokens >= 0 else estimated_prompt
                 completion_tokens = completion_tokens if isinstance(completion_tokens, int) and completion_tokens >= 0 else max(1, (len(text) + 3) // 4)
                 self.router.settle(reservation, prompt_tokens=prompt_tokens, completion_tokens=completion_tokens)
+                _capture_quota_headers(self.quotas, record.provider_id, record.model_id,
+                                       response_headers)
                 usage.prompt_tokens += prompt_tokens
                 usage.completion_tokens += completion_tokens
                 usage.events.append({
@@ -782,15 +783,15 @@ class FreeOnlyGateway:
                     from repo_orchestrator import Completion
                 return Completion(text, record.provider_id, record.model_id, prompt_tokens, completion_tokens)
             except urllib.error.HTTPError as error:
-                if error.headers:
-                    _capture_quota_headers(self.quotas, record.provider_id, record.model_id,
-                                           error.headers)
                 retry_after = error.headers.get("Retry-After") if error.headers else None
                 provider_message = _safe_http_error_message(error, key)
                 if error.code == 429:
                     # Count the rejected request conservatively and cool down only
                     # this provider/model pair; sibling free models may still work.
                     self.router.settle(reservation, prompt_tokens=0, completion_tokens=0)
+                    if error.headers:
+                        _capture_quota_headers(self.quotas, record.provider_id, record.model_id,
+                                               error.headers)
                     try:
                         cooldown_seconds = max(30, min(300, int(retry_after or 0)))
                     except (TypeError, ValueError):
