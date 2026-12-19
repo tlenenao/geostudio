@@ -540,6 +540,7 @@ class Orchestrator:
             max_completion_tokens=mission_config["max_completion_tokens"],
             max_total_tokens=mission_config["max_total_tokens"],
             timeout_seconds=mission_config["timeout_seconds"],
+            max_runtime_seconds=mission_config.get("max_runtime_seconds", 300),
         )
         budget = self.budget or configured_budget
         if budget.deadline_monotonic is None:
