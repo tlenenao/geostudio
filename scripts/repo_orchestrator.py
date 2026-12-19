@@ -543,10 +543,34 @@ class Orchestrator:
         try:
             parsed = redact_payload(parse_json_object(completion.text))
         except ValueError as error:
-            # Invalid model output is a provider response failure and may be
-            # retried on another free provider; it is not a software exception.
+            # A syntactically invalid role response must quarantine the source
+            # provider for this role, not be retried against the same provider.
+            reject = getattr(self.gateway, "reject_response", None)
+            details = {"parse_error_type": type(error).__name__,
+                       "response_chars": len(completion.text)}
+            if callable(reject):
+                reject(role, completion, "invalid_json_object", usage=usage, details=details)
+            else:
+                usage.events.append({
+                    "event": "agent_contract_rejected", "task": role,
+                    "provider": completion.provider, "model": completion.model,
+                    "reason": "invalid_json_object", "details": details,
+                })
             raise ProviderError(f"{role} provider returned invalid JSON: {error}") from error
         if not isinstance(parsed.get("findings", []), list):
+            findings_type = type(parsed.get("findings")).__name__
+            details = {"findings_type": findings_type,
+                       "response_keys": sorted(str(key) for key in parsed.keys()),
+                       "response_chars": len(completion.text)}
+            reject = getattr(self.gateway, "reject_response", None)
+            if callable(reject):
+                reject(role, completion, "findings_not_array", usage=usage, details=details)
+            else:
+                usage.events.append({
+                    "event": "agent_contract_rejected", "task": role,
+                    "provider": completion.provider, "model": completion.model,
+                    "reason": "findings_not_array", "details": details,
+                })
             raise ProviderError(f"{role} provider response findings must be an array")
         return parsed, completion
 

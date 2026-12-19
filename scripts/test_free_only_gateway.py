@@ -107,6 +107,33 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             "NVIDIA_NIM_ENDPOINT_ENABLED": "true",
         }))
 
+    def test_semantic_contract_rejection_quarantines_all_provider_models_for_role(self):
+        from scripts.repo_orchestrator import Completion, Usage
+        sibling = ModelRecord(
+            provider_id="kilo", model_id="liquid/lfm-3-1.7b:free",
+            context_length=8192, max_output_tokens=2048,
+            capabilities={"chat": True},
+        )
+        completion = Completion('{"findings":"wrong"}', "kilo", "kilo-auto/free", 10, 4)
+        usage = Usage()
+        with patch.object(self.gateway, "_discover", return_value=[self.record, sibling]):
+            self.gateway.reject_response(
+                "independent_critic", completion, "findings_not_array",
+                usage=usage, details={"findings_type": "str"},
+            )
+        endpoint = FREE_POLICIES["kilo"]["base_url"].rstrip("/") + "/chat/completions"
+        self.assertTrue(self.gateway.quotas.route_blocked(
+            "kilo", "kilo-auto/free", endpoint, "independent_critic"
+        ))
+        self.assertTrue(self.gateway.quotas.route_blocked(
+            "kilo", "liquid/lfm-3-1.7b:free", endpoint, "independent_critic"
+        ))
+        self.assertFalse(self.gateway.quotas.route_blocked(
+            "kilo", "kilo-auto/free", endpoint, "bug_hunter"
+        ))
+        self.assertEqual(usage.events[0]["event"], "agent_contract_rejected")
+        self.assertEqual(usage.events[0]["details"]["findings_type"], "str")
+
     def test_cloudflare_glm_disables_reasoning_only_mode_for_final_reviewer_text(self):
         record = ModelRecord(
             provider_id="cloudflare",

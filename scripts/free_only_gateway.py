@@ -918,6 +918,47 @@ class FreeOnlyGateway:
         self._last_discovery = now
         return records
 
+    def reject_response(self, role: str, completion, reason: str, *,
+                        usage=None, details: dict[str, Any] | None = None) -> None:
+        """Quarantine a provider after its JSON violates the role's semantic contract."""
+        provider_id = str(getattr(completion, "provider", "") or "")
+        model_id = str(getattr(completion, "model", "") or "")
+        policy = FREE_POLICIES.get(provider_id)
+        if not provider_id or not model_id or not policy:
+            raise ValueError("contract rejection requires a known provider and model")
+        endpoint = str(policy.get("base_url", "")).rstrip("/") + "/chat/completions"
+        if provider_id == "cloudflare":
+            endpoint = endpoint.replace("{account_id}", os.getenv("CLOUDFLARE_ACCOUNT_ID", ""))
+        provider_models = [
+            record for record in self._discover()
+            if record.provider_id == provider_id
+        ]
+        model_ids = {record.model_id for record in provider_models} | {model_id}
+        for candidate_model in sorted(model_ids):
+            self.quotas.block_route(
+                provider_id, candidate_model, endpoint, role,
+                "agent_contract_invalid", 1800,
+            )
+        self.performance.record(
+            provider_id=provider_id, model_id=model_id, task_type=role,
+            latency_ms=0.0, endpoint=endpoint, status="contract_invalid",
+            json_valid=True, truncated=False, useful=False,
+        )
+        if usage is not None:
+            event = {
+                "event": "agent_contract_rejected", "task": role,
+                "provider": provider_id, "model": model_id,
+                "reason": reason, "quarantined_models": len(model_ids),
+                "quarantine_seconds": 1800,
+            }
+            if details:
+                event["details"] = {
+                    str(key): value for key, value in details.items()
+                    if key in {"findings_type", "response_keys", "response_chars", "parse_error_type"}
+                    and isinstance(value, (str, int, float, bool))
+                }
+            usage.events.append(event)
+
     def _healthy_records(self, role: str | None = None):
         healthy = []
         for record in self._discover():

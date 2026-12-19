@@ -42,6 +42,39 @@ class OrchestratorTests(unittest.TestCase):
     def setUpClass(cls):
         cls.config = runtime.load_config()
 
+    def test_invalid_reviewer_schema_records_provider_contract_failure(self):
+        class ContractFailureGateway:
+            def __init__(self):
+                self.rejections = []
+
+            def complete(self, role, messages, budget, usage, exclude=None):
+                usage.calls += 1
+                return runtime.Completion(
+                    '{"findings":"not-an-array"}', "kilo", "kilo-auto/free", 20, 8
+                )
+
+            def reject_response(self, role, completion, reason, *, usage=None, details=None):
+                self.rejections.append((role, completion.provider, completion.model, reason, details))
+                usage.events.append({
+                    "event": "agent_contract_rejected", "task": role,
+                    "provider": completion.provider, "model": completion.model,
+                    "reason": reason, "details": details,
+                })
+
+        gateway = ContractFailureGateway()
+        orchestrator = runtime.Orchestrator(gateway, config=self.config)
+        usage = runtime.Usage()
+        with self.assertRaisesRegex(runtime.ProviderError, "findings must be an array"):
+            orchestrator._invoke(
+                "independent_critic", "deep", [], usage,
+                extra={"subject": "test finding"},
+            )
+        self.assertEqual(gateway.rejections[0][:4], (
+            "independent_critic", "kilo", "kilo-auto/free", "findings_not_array"
+        ))
+        self.assertEqual(usage.events[-1]["details"]["findings_type"], "str")
+        self.assertNotIn("not-an-array", json.dumps(usage.events))
+
     def test_critic_prompt_reserve_is_budget_metadata_not_model_capability(self):
         config = runtime.load_config()
         critic = config["roles"]["independent_critic"]

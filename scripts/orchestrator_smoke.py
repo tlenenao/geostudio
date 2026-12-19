@@ -139,11 +139,20 @@ def main() -> int:
         "adaptive_context_fitting": True,
         "adaptive_output_allocation": True,
         "adaptive_quota_balancing": True,
+        "reviewer_dispatch_attempts": sum(
+            1 for event in result["usage"]["provider_events"]
+            if event.get("event") == "dispatch_started"
+            and event.get("task") == "independent_critic"
+        ),
         "critic_reserve_policy": {
-            "fallback_attempts": min(2, max(0, len(eligible_providers) - 1)),
+            "max_provider_attempts_per_target": min(5, max(0, len(eligible_providers) - 1)),
+            "reserved_reviewer_calls_upper_bound": min(
+                10, max(0, len(eligible_providers) - 1) * 2
+            ),
             "minimum_output_tokens": config["roles"]["independent_critic"]["requirements"]["min_output_tokens"],
             "minimum_prompt_tokens": config["roles"]["independent_critic"]["budget_reserve"]["min_prompt_tokens"],
             "derived_from_pending_roles": True,
+            "actual_attempt_count_reported_separately": True,
         },
         "quota_headroom": [
             {
