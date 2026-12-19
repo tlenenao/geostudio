@@ -88,7 +88,7 @@
         "workflows"
       ],
       "system_prompt": "You are the repository mapper. Build a factual map from supplied files only. Do not infer unseen files. Return JSON with map, coverage_gaps, and findings (an empty array unless you can cite a concrete repository issue).",
-      "max_completion_tokens": 2000,
+      "max_completion_tokens": 2800,
       "requirements": {
         "chat": true,
         "min_context_tokens": 8192,
