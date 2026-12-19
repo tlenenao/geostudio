@@ -73,6 +73,25 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         self.assertEqual(pool["provider_count"], 1)
         self.assertEqual(pool["policy"], "derived_from_live_account_and_model_quota_headroom")
 
+    def test_quota_pool_respects_exhausted_neuron_credits(self):
+        for scope in ("cloudflare:account", "cloudflare:glm-model"):
+            self.gateway.quotas.set_limit(scope, "rpm", 5, 60,
+                                          source="local_policy", confidence="local_guardrail")
+            self.gateway.quotas.set_limit(scope, "tpm", 1000, 60,
+                                          source="local_policy", confidence="local_guardrail")
+            self.gateway.quotas.set_limit(scope, "neurons", 10, 86400,
+                                          source="documented", confidence="documented")
+            reservation = self.gateway.quotas.reserve(scope, {"neurons": 10}, now=120)
+            self.gateway.quotas.settle(reservation, {"neurons": 10}, now=120)
+        record = ModelRecord(
+            "cloudflare", "glm-model", context_length=8192, max_output_tokens=4096,
+            capabilities={"chat": True},
+            provider_metadata={"neurons_per_million_input": 100,
+                               "neurons_per_million_output": 100},
+        )
+        with self.assertRaisesRegex(RuntimeError, "no usable free-tier quota pool"):
+            self.gateway.derive_quota_pool([record], role_count=7)
+
     def test_quota_pool_never_overstates_when_account_scope_is_exhausted(self):
         for scope in ("groq:account", "groq:pool-model"):
             self.gateway.quotas.set_limit(scope, "rpm", 1, 60,
