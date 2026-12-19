@@ -515,7 +515,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             provider_metadata={"is_free": True, "pricing_prompt": "0",
                                "pricing_completion": "0"},
         )
-        with patch.dict(os.environ, {"KILO_API_KEY": "test-key"}, clear=True):
+        with patch.dict(os.environ, {"KILO_API_KEY": "test-key", "ENABLE_KILO_FREE": "true"}, clear=True):
             with patch("scripts.free_only_gateway.discover_openai_compatible",
                        return_value=[record]):
                 with patch("scripts.free_only_gateway.urllib.request.urlopen",
@@ -546,7 +546,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             provider_metadata={"is_free": True, "pricing_prompt": "0",
                                "pricing_completion": "0"},
         )
-        with patch.dict(os.environ, {"KILO_API_KEY": "test-key"}, clear=True):
+        with patch.dict(os.environ, {"KILO_API_KEY": "test-key", "ENABLE_KILO_FREE": "true"}, clear=True):
             with patch("scripts.free_only_gateway.discover_openai_compatible",
                        return_value=[record]):
                 with patch("scripts.free_only_gateway.urllib.request.urlopen",
@@ -620,7 +620,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             provider_metadata={"is_free": True, "may_train_on_prompts": True,
                                "pricing_prompt": "0", "pricing_completion": "0"},
         )
-        with patch.dict(os.environ, {"KILO_API_KEY": "test-key"}, clear=True):
+        with patch.dict(os.environ, {"KILO_API_KEY": "test-key", "ENABLE_KILO_FREE": "true"}, clear=True):
             with patch("scripts.free_only_gateway.discover_openai_compatible", return_value=[record]):
                 candidates = self.gateway._discover(force=True)
         self.assertEqual([(x.provider_id, x.model_id) for x in candidates],
@@ -635,7 +635,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             provider_metadata={"is_free": True,
                                "pricing_prompt": "0", "pricing_completion": "0"},
         )
-        with patch.dict(os.environ, {"KILO_API_KEY": "test-key"}, clear=True):
+        with patch.dict(os.environ, {"KILO_API_KEY": "test-key", "ENABLE_KILO_FREE": "true"}, clear=True):
             with patch("scripts.free_only_gateway.discover_openai_compatible", return_value=[record]):
                 candidates = self.gateway._discover(force=True)
         self.assertEqual([(x.provider_id, x.model_id) for x in candidates],
