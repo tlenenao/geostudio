@@ -41,6 +41,29 @@ class FreeOnlyGatewayTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_quota_header_capture_persists_provider_remaining(self):
+        from scripts.free_only_gateway import _capture_quota_headers
+        with tempfile.TemporaryDirectory() as tmp:
+            quotas = QuotaStore(Path(tmp) / "quota.sqlite3")
+            for scope in ("groq:account", "groq:openai/gpt-oss-20b"):
+                quotas.set_limit(scope, "rpm", 10, 60,
+                                 source="local_policy", confidence="local_guardrail")
+                quotas.set_limit(scope, "tpm", 8000, 60,
+                                 source="local_policy", confidence="local_guardrail")
+            captured = _capture_quota_headers(
+                quotas, "groq", "openai/gpt-oss-20b",
+                {"x-ratelimit-remaining-requests": "3",
+                 "x-ratelimit-limit-requests": "10",
+                 "x-ratelimit-reset-requests": "30s",
+                 "x-ratelimit-remaining-tokens": "1200",
+                 "x-ratelimit-limit-tokens": "8000",
+                 "x-ratelimit-reset-tokens": "45s"},
+                now=100,
+            )
+            self.assertEqual(captured, 2)
+            self.assertEqual(quotas.usage("groq:account", now=100)["rpm"]["remaining"], 3)
+            self.assertEqual(quotas.usage("groq:openai/gpt-oss-20b", now=100)["tpm"]["remaining"], 1200)
+
     def test_adaptive_prompt_fitting_preserves_inventory_count_and_trims_payload(self):
         messages = [
             {"role": "system", "content": "system"},
