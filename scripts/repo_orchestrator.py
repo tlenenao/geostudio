@@ -1454,6 +1454,16 @@ class Orchestrator:
                                if event.get("event") == "agent_contract_rejected"]
         reviewer_fallbacks = [event for event in reviewer_events
                               if event.get("event") == "reviewer_fallback_triggered"]
+        fallback_providers = []
+        awaiting_fallback_dispatch = False
+        for event in reviewer_events:
+            if event.get("event") == "reviewer_fallback_triggered":
+                awaiting_fallback_dispatch = True
+            elif event.get("event") == "dispatch_started" and awaiting_fallback_dispatch:
+                provider = event.get("provider")
+                if provider:
+                    fallback_providers.append(provider)
+                awaiting_fallback_dispatch = False
         reviewer_metrics = {
             "reviewer_attempted": len(reviewer_dispatches),
             "reviewer_accepted": len(reviewer_acceptances),
@@ -1467,13 +1477,12 @@ class Orchestrator:
                                             if item.get("status") != "not_executed"),
             "confrontations_failed": sum(1 for item in challenged
                                          if item.get("status") == "not_executed"),
+            "reviewer_provider": (reviewer_acceptances[-1].get("provider")
+                                  if reviewer_acceptances else None),
             "reviewer_providers": sorted({event.get("provider") for event in reviewer_acceptances
                                           if event.get("provider")}),
-            "fallback_providers": sorted({
-                dispatch.get("provider") for fallback in reviewer_fallbacks
-                for dispatch in reviewer_dispatches
-                if dispatch.get("provider") and dispatch.get("provider") != fallback.get("provider")
-            }),
+            "fallback_provider": (fallback_providers[-1] if fallback_providers else None),
+            "fallback_providers": fallback_providers,
         }
         persistence_complete = primary_summary["findings_validated"] == observations_persisted
         final_status = ("completed" if results and not errors and
