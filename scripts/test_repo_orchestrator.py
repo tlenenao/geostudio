@@ -67,8 +67,14 @@ class OrchestratorTests(unittest.TestCase):
                         }]
                     }, "cloudflare", "@cf/zai-org/glm-4.7-flash")
                 else:
-                    self.calls.append((role, "kilo" if not any(x[1] == "kilo" for x in self.calls)
-                                       else "groq", set(exclude or ())))
+                    reviewer_provider = "kilo" if not any(x[1] == "kilo" for x in self.calls) else "groq"
+                    usage.events.append({
+                        "event": "dispatch_started", "task": role,
+                        "provider": reviewer_provider,
+                        "model": ("liquid/lfm-3-1.7b:free" if reviewer_provider == "kilo"
+                                  else "openai/gpt-oss-20b"),
+                    })
+                    self.calls.append((role, reviewer_provider, set(exclude or ())))
                     if self.calls[-1][1] == "kilo":
                         return runtime.Completion(
                             '{"findings":"invalid","verdict":"confirm"}',
@@ -126,6 +132,10 @@ class OrchestratorTests(unittest.TestCase):
             sum(event.get("event") == "reviewer_fallback_triggered"
                 for event in result["usage"]["provider_events"]), 1
         )
+        self.assertEqual(result["reviewer_metrics"]["reviewer_attempted"], 2)
+        self.assertEqual(result["reviewer_metrics"]["reviewer_rejected"], 1)
+        self.assertEqual(result["reviewer_metrics"]["reviewer_accepted"], 1)
+        self.assertEqual(result["reviewer_metrics"]["fallback_provider"], "groq")
 
     def test_reviewer_retry_waits_only_after_observed_rate_limit(self):
         self.assertTrue(runtime.reviewer_retry_requires_quota_reset([
