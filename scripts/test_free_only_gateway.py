@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts import repo_orchestrator as runtime
-from scripts.free_only_gateway import FreeOnlyGateway, _extract_chat_completion
+from scripts.free_only_gateway import FREE_POLICIES, FreeOnlyGateway, _extract_chat_completion
 from scripts.provider_catalog import ModelRecord
 from scripts.quota_scheduler import QuotaStore
 
@@ -60,6 +60,15 @@ class FreeOnlyGatewayTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+
+    def test_cerebras_is_excluded_from_all_free_inference_routes(self):
+        config = runtime.load_config()
+        self.assertNotIn("cerebras", {name.lower() for name in config["providers"]})
+        self.assertNotIn("cerebras", {name.lower() for name in FREE_POLICIES})
+        self.assertNotIn("CEREBRAS_API_KEY", {
+            value for provider in config["providers"].values()
+            for value in [provider.get("api_key_env")]
+        })
 
     def test_diagnostics_distinguish_missing_credentials_and_catalog_failures(self):
         with patch.dict(os.environ, {}, clear=True):
