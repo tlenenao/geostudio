@@ -708,7 +708,9 @@ class Orchestrator:
                 usage.events.append({"event": "task_blocked_by_dependency", "role": role,
                                      "reason": "mission_call_reserve_exhausted"})
                 continue
-            if sum(prompt_minima.values()) + pmin > remaining_prompt or sum(completion_minima.values()) + cmin > remaining_completion:
+            if (sum(prompt_minima.values()) + pmin > remaining_prompt
+                    or sum(completion_minima.values()) + cmin > remaining_completion
+                    or sum(prompt_minima.values()) + sum(completion_minima.values()) + pmin + cmin > remaining_total):
                 usage.events.append({"event": "task_blocked_by_dependency", "role": role,
                                      "reason": "mission_token_reserve_exhausted"})
                 continue
