@@ -334,6 +334,7 @@ class CatalogCache:
 class RouteReservation:
     record: ModelRecord
     reservation_ids: tuple[str, ...]
+    output_tokens: int
 
 
 class QuotaAwareRouter:
@@ -348,73 +349,92 @@ class QuotaAwareRouter:
                            now: float | None = None) -> RouteReservation | None:
         excluded_pairs = excluded_pairs or set()
         provider_failures = provider_failures or {}
-        candidates = []
-        for record in records:
-            request_output = min(estimated_output_tokens, int(record.max_output_tokens or estimated_output_tokens))
-            request_context = max(
-                int(requirements.get("min_context_tokens", 0)),
-                estimated_prompt_tokens + request_output,
+        minimum_output = max(1, int(requirements.get("min_output_tokens", 1)))
+
+        def capacity(record: ModelRecord):
+            """Compute this model's output from its own API/model quota headroom."""
+            output_cap = min(
+                max(1, estimated_output_tokens),
+                int(record.max_output_tokens or estimated_output_tokens),
             )
-            candidate_requirements = {**requirements, "min_context_tokens": request_context}
-            if select_candidate([record], candidate_requirements,
-                                excluded_pairs=excluded_pairs, now=now):
-                candidates.append(record)
-        def live_headroom(record: ModelRecord) -> tuple[float, float, int]:
-            """Rank routes by current quota headroom, not a static provider order."""
-            request_output = min(
-                estimated_output_tokens, int(record.max_output_tokens or estimated_output_tokens)
-            )
-            token_estimate = max(1, estimated_prompt_tokens + request_output)
             ratios: list[float] = []
             token_headroom: list[int] = []
+            request_covered = False
+            token_covered = False
+            neuron_input = record.provider_metadata.get("neurons_per_million_input")
+            neuron_output = record.provider_metadata.get("neurons_per_million_output")
             for scope in (f"{record.provider_id}:account", f"{record.provider_id}:{record.model_id}"):
                 limits = self.quota_store.limits(scope)
                 snapshot = self.quota_store.usage(scope, now=now)
-                for dimension, required in (
-                    ("rpm", 1), ("rpd", 1), ("rph", 1),
-                    ("tpm", token_estimate), ("tpd", token_estimate),
-                ):
-                    if dimension not in limits:
-                        continue
+                request_dims = [d for d in ("rpm", "rpd", "rph") if d in limits]
+                token_dims = [d for d in ("tpm", "tpd") if d in limits]
+                request_covered = request_covered or bool(request_dims)
+                token_covered = token_covered or bool(token_dims)
+                for dimension in request_dims:
                     state = snapshot.get(dimension, {})
                     remaining = int(state.get("remaining", 0))
                     maximum = max(1, int(limits[dimension]["limit"]))
-                    if remaining < required:
-                        return (-1.0, -1.0, 0)
+                    if remaining < 1:
+                        return None
                     ratios.append(remaining / maximum)
-                    if dimension in {"tpm", "tpd"}:
-                        token_headroom.append(remaining)
-                neuron_input = record.provider_metadata.get("neurons_per_million_input")
-                neuron_output = record.provider_metadata.get("neurons_per_million_output")
-                if "neurons" in limits and isinstance(neuron_input, int) and isinstance(neuron_output, int):
-                    required_neurons = max(1, (
-                        estimated_prompt_tokens * neuron_input
-                        + request_output * neuron_output + 999_999
-                    ) // 1_000_000)
+                for dimension in token_dims:
+                    state = snapshot.get(dimension, {})
+                    remaining = int(state.get("remaining", 0))
+                    maximum = max(1, int(limits[dimension]["limit"]))
+                    token_headroom.append(remaining)
+                    ratios.append(remaining / maximum)
+                    output_cap = min(output_cap, max(0, remaining - estimated_prompt_tokens))
+                if ("neurons" in limits and isinstance(neuron_input, int)
+                        and isinstance(neuron_output, int) and neuron_output > 0):
+                    token_covered = True
                     state = snapshot.get("neurons", {})
                     remaining = int(state.get("remaining", 0))
-                    if remaining < required_neurons:
-                        return (-1.0, -1.0, 0)
-                    ratios.append(remaining / max(1, int(limits["neurons"]["limit"])))
-            # The minimum ratio is the bottleneck dimension for this route.
-            return (min(ratios, default=0.0), float(min(token_headroom, default=0)), int(record.max_output_tokens or 0))
-
-        # Prefer healthy routes with the most balanced live quota headroom.
-        # Context/output capacity are tie-breakers, not substitutes for quota.
-        route_scores = {id(item): live_headroom(item) for item in candidates}
-        candidates.sort(key=lambda item: (
-            provider_failures.get(item.provider_id, 0),
-            -route_scores[id(item)][0],
-            -route_scores[id(item)][1],
-            -int(item.context_length or 0),
-            -route_scores[id(item)][2],
-            item.provider_id,
-            item.model_id,
-        ))
-        for record in candidates:
-            request_output = min(
-                estimated_output_tokens, int(record.max_output_tokens or estimated_output_tokens)
+                    maximum = max(1, int(limits["neurons"]["limit"]))
+                    input_neurons = (
+                        estimated_prompt_tokens * neuron_input + 999_999
+                    ) // 1_000_000
+                    output_capacity = max(0, remaining - input_neurons) * 1_000_000 // neuron_output
+                    output_cap = min(output_cap, output_capacity)
+                    ratios.append(remaining / maximum)
+            if not request_covered or not token_covered:
+                return None
+            output_cap = max(0, int(output_cap))
+            if output_cap < minimum_output:
+                return None
+            required_context = max(
+                int(requirements.get("min_context_tokens", 0)),
+                estimated_prompt_tokens + output_cap,
             )
+            if record.context_length is None or record.context_length < required_context:
+                return None
+            return (
+                output_cap,
+                min(ratios, default=0.0),
+                min(token_headroom, default=0),
+            )
+
+        candidates = []
+        for record in records:
+            if not select_candidate(
+                [record], requirements, excluded_pairs=excluded_pairs, now=now
+            ):
+                continue
+            available = capacity(record)
+            if available is not None:
+                candidates.append((record, available))
+
+        # Prefer the largest feasible output first, then the best bottleneck
+        # quota headroom. The selected route's output cap is quota-derived.
+        candidates.sort(key=lambda item: (
+            provider_failures.get(item[0].provider_id, 0),
+            -item[1][0],
+            -item[1][1],
+            -item[1][2],
+            -int(item[0].context_length or 0),
+            item[0].provider_id,
+            item[0].model_id,
+        ))
+        for record, (request_output, _headroom, _tokens_left) in candidates:
             token_estimate = max(1, estimated_prompt_tokens + request_output)
             scopes = [f"{record.provider_id}:account", f"{record.provider_id}:{record.model_id}"]
             reservation_ids = []
@@ -433,7 +453,8 @@ class QuotaAwareRouter:
                         amounts["concurrency"] = 1
                     neuron_input = record.provider_metadata.get("neurons_per_million_input")
                     neuron_output = record.provider_metadata.get("neurons_per_million_output")
-                    if "neurons" in limits and isinstance(neuron_input, int) and isinstance(neuron_output, int):
+                    if ("neurons" in limits and isinstance(neuron_input, int)
+                            and isinstance(neuron_output, int)):
                         neuron_estimate = (
                             estimated_prompt_tokens * neuron_input
                             + request_output * neuron_output + 999_999
@@ -445,7 +466,7 @@ class QuotaAwareRouter:
                         reservation_ids.append(self.quota_store.reserve(scope, amounts, now=now))
                 if not request_covered or not token_covered or not reservation_ids:
                     raise RuntimeError("request and token quotas must both be known")
-                return RouteReservation(record, tuple(reservation_ids))
+                return RouteReservation(record, tuple(reservation_ids), request_output)
             except (QuotaExceeded, RuntimeError):
                 for reservation_id in reservation_ids:
                     self.quota_store.release(reservation_id)
