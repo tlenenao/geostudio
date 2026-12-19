@@ -712,11 +712,12 @@ class FreeOnlyGateway:
                 if isinstance(neuron_input, (int, float)) and isinstance(neuron_output, (int, float)):
                     account_neurons = remaining_for(account_scope, ("neurons",))
                     model_neurons = remaining_for(model_scope, ("neurons",))
-                    neuron_remaining = combine_scope_capacity(account_neurons, model_neurons)
-                    neuron_rate = max(float(neuron_input), float(neuron_output))
-                    if neuron_remaining > 0 and neuron_rate > 0:
-                        neuron_tokens = int(neuron_remaining * 1_000_000 / neuron_rate)
-                        tokens = min(tokens, neuron_tokens) if tokens else neuron_tokens
+                    if account_neurons is not None or model_neurons is not None:
+                        neuron_remaining = combine_scope_capacity(account_neurons, model_neurons)
+                        neuron_rate = max(float(neuron_input), float(neuron_output))
+                        if neuron_rate > 0:
+                            neuron_tokens = int(neuron_remaining * 1_000_000 / neuron_rate)
+                            tokens = min(tokens, neuron_tokens) if tokens else neuron_tokens
                 if calls > 0:
                     route_calls.append(calls)
                 if tokens > 0:
