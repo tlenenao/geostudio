@@ -50,8 +50,8 @@ def main() -> int:
     ).stdout
     print(json.dumps({"working_tree_status_before_mission": status.splitlines()}))
     budget = runtime.Budget(
-        max_calls=10, max_prompt_tokens=4500, max_completion_tokens=3500,
-        max_total_tokens=8000, timeout_seconds=45,
+        max_calls=12, max_prompt_tokens=24000, max_completion_tokens=7000,
+        max_total_tokens=30000, timeout_seconds=60,
     )
     mission_id = "ci-orchestrator-" + os.environ.get("GITHUB_RUN_ID", str(int(time.time())))
     result = runtime.Orchestrator(
