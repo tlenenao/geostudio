@@ -586,6 +586,19 @@ class Orchestrator:
                 primary_budget = allocate_primary_budget(
                     budget, usage, selected, role_index, self.config["roles"]
                 )
+                future_roles = [item for item in selected[role_index + 1:]
+                                if item != "independent_critic"]
+                critic_pending = "independent_critic" in selected[role_index + 1:]
+                usage.events.append({
+                    "role": role,
+                    "status": "adaptive_budget_allocated",
+                    "max_calls": primary_budget.max_calls,
+                    "completion_capacity": max(
+                        0, primary_budget.max_completion_tokens - usage.completion_tokens
+                    ),
+                    "future_roles_reserved": len(future_roles),
+                    "critic_fallback_reserve_calls": 2 if critic_pending else 0,
+                })
                 result, completion = self._invoke(
                     role, mission, role_context, usage, budget=primary_budget,
                     memory=memory_context(ledger, role_context),
