@@ -188,6 +188,37 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         self.assertEqual(self.gateway.quotas.limits("cloudflare:account")["neurons"]["confidence"], "documented")
         self.assertEqual(self.gateway.quotas.limits("cloudflare:account")["tpm"]["confidence"], "local_guardrail")
 
+    def test_cloudflare_inference_uses_account_scoped_url(self):
+        catalog = {
+            "success": True,
+            "result": [{
+                "id": "internal-catalog-uuid",
+                "name": "@cf/zai-org/glm-4.7-flash",
+            }],
+        }
+        with patch.dict(os.environ, {
+            "CLOUDFLARE_API_KEY": "test-key",
+            "CLOUDFLARE_ACCOUNT_ID": "account-test",
+            "CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED": "true",
+        }, clear=True):
+            with patch("scripts.free_only_gateway._get_json", return_value=catalog):
+                self.gateway._discover(force=True)
+            with patch("scripts.free_only_gateway.urllib.request.urlopen", return_value=_Response()) as request:
+                usage = runtime.Usage()
+                completion = self.gateway.complete(
+                    "bug_hunter",
+                    [{"role": "user", "content": "Return JSON only"}],
+                    runtime.Budget(max_calls=2, max_prompt_tokens=10000,
+                                   max_completion_tokens=2000, max_total_tokens=12000),
+                    usage,
+                )
+        self.assertEqual(completion.provider, "cloudflare")
+        self.assertEqual(usage.calls, 1)
+        self.assertEqual(
+            request.call_args.args[0].full_url,
+            "https://api.cloudflare.com/client/v4/accounts/account-test/ai/v1/chat/completions",
+        )
+
     def test_nvidia_routes_only_currently_listed_free_endpoint_allowlist(self):
         record = ModelRecord(
             provider_id="nvidia", model_id="nvidia/nemotron-3-ultra-550b-a55b",
