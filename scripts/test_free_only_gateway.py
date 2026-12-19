@@ -66,6 +66,12 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             1800,
         )
 
+    def test_deep_mission_budget_preserves_mapper_and_critic_output_capacity(self):
+        config = runtime.load_config()
+        self.assertGreaterEqual(config["missions"]["deep"]["max_completion_tokens"], 9000)
+        self.assertGreaterEqual(config["roles"]["repository_mapper"]["max_completion_tokens"], 2800)
+        self.assertGreaterEqual(config["roles"]["independent_critic"]["max_completion_tokens"], 1000)
+
     def test_free_plan_model_is_reserved_called_and_settled(self):
         with patch.dict(os.environ, {"GROQ_API_KEY": "test-key"}, clear=True):
             with patch("scripts.free_only_gateway.discover_openai_compatible", return_value=[self.record]):
