@@ -75,23 +75,34 @@ def allocate_primary_budget(budget: Budget, usage: "Usage", selected_roles: list
         max(1, int(role_profiles.get(role, {}).get("requirements", {}).get("min_output_tokens", 256)))
         for role in pending
     )
+    reserve_prompt = sum(
+        max(1, int(role_profiles.get(role, {}).get("requirements", {}).get("min_prompt_tokens", 1024)))
+        for role in pending
+    )
     if critic_pending:
-        reserve_completion += max(
-            1, int(role_profiles.get("independent_critic", {}).get("requirements", {}).get("min_output_tokens", 256))
-        )
+        critic_requirements = role_profiles.get("independent_critic", {}).get("requirements", {})
+        reserve_completion += max(1, int(critic_requirements.get("min_output_tokens", 256)))
+        reserve_prompt += max(1, int(critic_requirements.get("min_prompt_tokens", 4096)))
     current_role = selected_roles[current_index]
-    current_minimum = max(
-        1, int(role_profiles.get(current_role, {}).get("requirements", {}).get("min_output_tokens", 256))
+    current_requirements = role_profiles.get(current_role, {}).get("requirements", {})
+    current_minimum = max(1, int(current_requirements.get("min_output_tokens", 256)))
+    current_prompt_minimum = max(1, int(current_requirements.get("min_prompt_tokens", 1024)))
+    prompt_ceiling = min(
+        budget.max_prompt_tokens,
+        max(usage.prompt_tokens + current_prompt_minimum,
+            budget.max_prompt_tokens - reserve_prompt),
     )
     completion_ceiling = min(
         budget.max_completion_tokens,
         max(usage.completion_tokens + current_minimum,
             budget.max_completion_tokens - reserve_completion),
     )
+    total_reserve = reserve_prompt + reserve_completion
     total_ceiling = min(
         budget.max_total_tokens,
-        max(usage.prompt_tokens + usage.completion_tokens + current_minimum,
-            budget.max_total_tokens - reserve_completion),
+        max(usage.prompt_tokens + usage.completion_tokens
+            + current_prompt_minimum + current_minimum,
+            budget.max_total_tokens - total_reserve),
     )
     call_ceiling = min(
         budget.max_calls,
@@ -99,7 +110,7 @@ def allocate_primary_budget(budget: Budget, usage: "Usage", selected_roles: list
     )
     return Budget(
         max_calls=call_ceiling,
-        max_prompt_tokens=budget.max_prompt_tokens,
+        max_prompt_tokens=prompt_ceiling,
         max_completion_tokens=completion_ceiling,
         max_total_tokens=total_ceiling,
         timeout_seconds=budget.timeout_seconds,
@@ -616,6 +627,9 @@ class Orchestrator:
                     "max_calls": primary_budget.max_calls,
                     "completion_capacity": max(
                         0, primary_budget.max_completion_tokens - usage.completion_tokens
+                    ),
+                    "prompt_capacity": max(
+                        0, primary_budget.max_prompt_tokens - usage.prompt_tokens
                     ),
                     "future_roles_reserved": len(future_roles),
                     "critic_fallback_reserve_calls": critic_call_reserve if critic_pending else 0,
