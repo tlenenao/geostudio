@@ -234,7 +234,8 @@ def _register_quota_limits(quota_store, provider_id: str, model_id: str,
 
 
 
-def _is_json_object(text: str) -> bool:
+def _json_candidate(text: str) -> str:
+    """Normalize a provider's fenced JSON object to the strict wire format."""
     candidate = text.strip()
     if candidate.startswith("```"):
         lines = candidate.splitlines()
@@ -244,8 +245,12 @@ def _is_json_object(text: str) -> bool:
         candidate = "\n".join(lines).strip()
         if candidate.lower().startswith("json\n"):
             candidate = candidate[5:].strip()
+    return candidate
+
+
+def _is_json_object(text: str) -> bool:
     try:
-        return isinstance(json.loads(candidate), dict)
+        return isinstance(json.loads(_json_candidate(text)), dict)
     except (TypeError, ValueError):
         return False
 
@@ -1005,6 +1010,10 @@ class FreeOnlyGateway:
                 usage.completion_tokens += completion_tokens
                 finish_reason = choice.get("finish_reason")
                 json_valid = _is_json_object(text)
+                if json_valid:
+                    # _is_json_object accepts fenced JSON; return the exact
+                    # normalized payload that the orchestrator's strict parser consumes.
+                    text = _json_candidate(text)
                 self.performance.record(
                     provider_id=record.provider_id, model_id=record.model_id, task_type=role,
                     latency_ms=(time.monotonic()-request_started_at)*1000,
