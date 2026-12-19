@@ -223,6 +223,22 @@ def _register_quota_limits(quota_store, provider_id: str, model_id: str,
 
 
 
+def _is_json_object(text: str) -> bool:
+    candidate = text.strip()
+    if candidate.startswith("```"):
+        lines = candidate.splitlines()
+        lines = lines[1:] if lines else lines
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        candidate = "\n".join(lines).strip()
+        if candidate.lower().startswith("json\n"):
+            candidate = candidate[5:].strip()
+    try:
+        return isinstance(json.loads(candidate), dict)
+    except (TypeError, ValueError):
+        return False
+
+
 def _reset_seconds(value: str | None) -> int | None:
     if not value:
         return None
@@ -734,6 +750,8 @@ class FreeOnlyGateway:
                 "temperature": 0.1,
                 "stream": False,
             }
+            if record.capabilities.get("json_schema") is True:
+                request_body["response_format"] = {"type": "json_object"}
             if record.provider_id == "openrouter":
                 # Never allow OpenRouter to choose a paid route or a provider
                 # whose data-collection policy is incompatible with the project.
@@ -780,10 +798,24 @@ class FreeOnlyGateway:
                 self.quotas.clear_model_block(record.provider_id, record.model_id)
                 usage.prompt_tokens += prompt_tokens
                 usage.completion_tokens += completion_tokens
+                finish_reason = choice.get("finish_reason")
+                if finish_reason == "length" or not _is_json_object(text):
+                    output_status = "output_truncated" if finish_reason == "length" else "invalid_json_output"
+                    usage.events.append({
+                        "role": role, "provider": record.provider_id, "model": record.model_id,
+                        "status": output_status, "finish_reason": finish_reason,
+                        "requested_output_tokens": request_output_limit,
+                        "prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens,
+                    })
+                    excluded.add((record.provider_id, record.model_id))
+                    failures[record.provider_id] = failures.get(record.provider_id, 0) + 1
+                    last_error = f"{record.provider_id}/{record.model_id}: {output_status}"
+                    continue
                 usage.events.append({
                     "role": role, "provider": record.provider_id, "model": record.model_id,
                     "status": "success", "prompt_tokens": prompt_tokens,
-                    "completion_tokens": completion_tokens,
+                    "completion_tokens": completion_tokens, "finish_reason": finish_reason,
+                    "requested_output_tokens": request_output_limit,
                 })
                 try:
                     from .repo_orchestrator import Completion
