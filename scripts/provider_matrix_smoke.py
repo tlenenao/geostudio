@@ -93,6 +93,17 @@ def main() -> int:
             provider: [record.model_id for record in by_provider[provider]]
             for provider in REQUIRED_PROVIDER_ORDER
         },
+        "quota_registration": {
+            provider: {
+                "account_limits": discovery_gateway.quotas.limits(f"{provider}:account"),
+                "first_model_limits": (
+                    discovery_gateway.quotas.limits(
+                        f"{provider}:{by_provider[provider][0].model_id}"
+                    ) if by_provider[provider] else {}
+                ),
+            }
+            for provider in REQUIRED_PROVIDER_ORDER
+        },
         "discovery_errors": discovery_gateway._discovery_errors,
         "quarantined_before_probe": quarantined_before_probe,
         "probes": [],
