@@ -904,12 +904,18 @@ class FreeOnlyGateway:
             route_events = [
                 {"event": "route_candidate_evaluated", "task": role,
                  "candidates": self.router.last_evaluations},
+                *[{"event": "route_rejected", "task": role,
+                   "provider": item["provider_id"], "model": item["model_id"],
+                   "reason": item["decision"], "score": item["score"]}
+                  for item in self.router.last_evaluations
+                  if item["provider_id"] != record.provider_id or item["model_id"] != record.model_id],
                 {"event": "route_selected", "task": role,
                  "provider": record.provider_id, "model": record.model_id,
                  "reason": "highest_adaptive_score_among_quota_and_deadline_feasible_routes",
                  "score": selected_eval.get("score"), "components": selected_eval.get("components"),
                  "quota_confidence": "observed_or_configured_policy"},
             ]
+            reviewer_reserve = 0.0
             if getattr(budget, "deadline_monotonic", None) is not None:
                 remaining_for_call = max(0.0, budget.deadline_monotonic-time.monotonic())
                 reviewer_reserve = (min(20.0, remaining_for_call*0.15)
@@ -934,6 +940,9 @@ class FreeOnlyGateway:
                 {"event": "dispatch_started", "task": role,
                  "provider": record.provider_id, "model": record.model_id,
                  "timeout_seconds": request_timeout},
+                {"event": "reviewer_reserve_adjusted", "task": role,
+                 "reserved_seconds": reviewer_reserve,
+                 "reason": "protected_independent_critic_deadline_window"},
             ]
             policy = FREE_POLICIES[record.provider_id]
             key = os.getenv(policy["api_key_env"], "")
@@ -1016,6 +1025,9 @@ class FreeOnlyGateway:
                         "requested_output_tokens": request_output_limit,
                         "prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens,
                     })
+                    usage.events.append({"event": "dispatch_retried", "task": role,
+                                         "provider": record.provider_id, "model": record.model_id,
+                                         "reason": output_status})
                     usage.events.extend(route_events)
                     usage.events.extend(reservation_events)
                     excluded.add((record.provider_id, record.model_id))
