@@ -1213,9 +1213,26 @@ class FreeOnlyGateway:
                         "requested_output_tokens": request_output_limit,
                         "prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens,
                     })
-                    self.quotas.block_model(
-                        record.provider_id, record.model_id, output_status, 1800
-                    )
+                    if output_status == "invalid_json_output":
+                        # A role-specific prompt/response mismatch must not poison
+                        # the same model for unrelated roles. Quarantine this route
+                        # for this role, matching HTTP/transport failure semantics.
+                        self.quotas.block_route(
+                            record.provider_id, record.model_id,
+                            endpoint_base.rstrip("/") + "/chat/completions",
+                            role, output_status, 1800,
+                        )
+                        usage.events.append({
+                            "event": "route_quarantined", "task": role,
+                            "provider": record.provider_id, "model": record.model_id,
+                            "reason": output_status, "quarantine_seconds": 1800,
+                        })
+                    else:
+                        # Truncation is a model output-capacity issue, not a bad
+                        # endpoint, so retain the model-level cooldown.
+                        self.quotas.block_model(
+                            record.provider_id, record.model_id, output_status, 1800
+                        )
                     usage.events.append({"event": "dispatch_retried", "task": role,
                                          "provider": record.provider_id, "model": record.model_id,
                                          "reason": output_status, "quarantine_seconds": 1800})
