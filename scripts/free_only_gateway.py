@@ -583,16 +583,20 @@ class FreeOnlyGateway:
         # The usable input window is the intersection of live model context,
         # provider TPM headroom and the remaining mission budget. Adapt the
         # repository payload to that window instead of failing a whole role.
-        context_caps = [
-            min(
-                int(record.quota_limits.get("tpm", 0) or 0),
-                max(0, int(record.context_length or 0) - output_limit),
-            )
-            for record in records
-            if record.capabilities.get("chat") is True
-            and int(record.context_length or 0) >= int(requirements.get("min_context_tokens", 0))
-            and int(record.quota_limits.get("tpm", 0) or 0) > 0
-        ]
+        context_caps = []
+        for record in records:
+            if (record.capabilities.get("chat") is not True
+                    or int(record.context_length or 0) < int(requirements.get("min_context_tokens", 0))):
+                continue
+            tpm_limit = int(record.quota_limits.get("tpm", 0) or 0)
+            if tpm_limit <= 0:
+                continue
+            remaining = tpm_limit
+            for scope in (f"{record.provider_id}:account", f"{record.provider_id}:{record.model_id}"):
+                quota = self.quotas.usage(scope).get("tpm")
+                if isinstance(quota, dict):
+                    remaining = min(remaining, int(quota.get("remaining", 0)))
+            context_caps.append(min(remaining, max(0, int(record.context_length or 0) - output_limit)))
         provider_input_cap = max(context_caps, default=0) - output_limit
         mission_input_cap = min(
             budget.max_prompt_tokens - usage.prompt_tokens,
