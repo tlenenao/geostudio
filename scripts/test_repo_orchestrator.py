@@ -68,6 +68,23 @@ class OrchestratorTests(unittest.TestCase):
         self.assertEqual(allocated.max_total_tokens, 49388)
         self.assertEqual(allocated.max_prompt_tokens, budget.max_prompt_tokens)
 
+    def test_primary_budget_scales_critic_retry_reserve_to_provider_diversity(self):
+        budget = runtime.Budget(max_calls=12, max_prompt_tokens=40000,
+                                max_completion_tokens=12000, max_total_tokens=52000)
+        usage = runtime.Usage(calls=0, prompt_tokens=0, completion_tokens=0)
+        roles = ["repository_mapper", "independent_critic"]
+        profiles = {
+            "repository_mapper": {"requirements": {"min_output_tokens": 1000}},
+            "independent_critic": {"requirements": {"min_output_tokens": 512}},
+        }
+        one_provider = runtime.allocate_primary_budget(
+            budget, usage, roles, 0, profiles, critic_call_reserve=0
+        )
+        two_providers = runtime.allocate_primary_budget(
+            budget, usage, roles, 0, profiles, critic_call_reserve=1
+        )
+        self.assertGreater(one_provider.max_calls, two_providers.max_calls)
+
     def test_primary_budget_releases_reserves_as_mission_progresses(self):
         budget = runtime.Budget(max_calls=12, max_prompt_tokens=40000,
                                 max_completion_tokens=12000, max_total_tokens=52000)
