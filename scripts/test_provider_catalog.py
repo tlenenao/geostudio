@@ -250,6 +250,34 @@ class ProviderCatalogTests(unittest.TestCase):
             self.assertIsNotNone(reservation)
             self.assertEqual(quotas.usage("groq:account", now=110)["tpm"]["reserved"], 300)
 
+    def test_router_derives_output_from_remaining_tpm_after_prompt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            quotas = QuotaStore(Path(tmp) / "quota.sqlite3")
+            for scope in ("groq:account", "groq:adaptive-model"):
+                quotas.set_limit(scope, "rpm", 5, 60,
+                                 source="local_policy", confidence="local_guardrail")
+                quotas.set_limit(scope, "tpm", 1000, 60,
+                                 source="local_policy", confidence="local_guardrail")
+                used = 700
+                reservation = quotas.reserve(scope, {"tpm": used}, now=120)
+                quotas.settle(reservation, {"tpm": used}, now=120)
+            record = ModelRecord(
+                "groq", "adaptive-model", context_length=8192, max_output_tokens=4096,
+                capabilities={"chat": True}, free_tier_eligibility=VERIFIED_FREE,
+                eligibility_evidence={"source": "https://provider.example/free",
+                                      "checked_at": 100, "scope": "provider_policy"},
+                availability="available", last_successful_health_check=100,
+                account_access="verified",
+            )
+            router = QuotaAwareRouter(quotas)
+            reservation = router.select_and_reserve(
+                [record], {"chat": True, "min_output_tokens": 100},
+                estimated_prompt_tokens=200, estimated_output_tokens=2000, now=120,
+            )
+            self.assertIsNotNone(reservation)
+            self.assertEqual(reservation.output_tokens, 100)
+            self.assertEqual(quotas.usage("groq:account", now=120)["tpm"]["reserved"], 300)
+
     def test_quota_router_reserves_and_settles_model_specific_neurons(self):
         with tempfile.TemporaryDirectory() as tmp:
             quotas = QuotaStore(Path(tmp) / "quota.sqlite3")
