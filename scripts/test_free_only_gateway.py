@@ -609,7 +609,8 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             context_length=1000000, max_output_tokens=16384, capabilities={"chat": True},
         )
         with patch.dict(os.environ, {
-            "NVIDIA_API_KEY": "test-key", "NVIDIA_FREE_DATA_USE_ACCEPTED": "true"
+            "NVIDIA_API_KEY": "test-key", "NVIDIA_FREE_DATA_USE_ACCEPTED": "true",
+            "NVIDIA_NIM_ENDPOINT_ENABLED": "true"
         }, clear=True):
             with patch("scripts.free_only_gateway.discover_openai_compatible", return_value=[record]):
                 candidates = self.gateway._discover(force=True)

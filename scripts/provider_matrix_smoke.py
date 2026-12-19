@@ -134,7 +134,7 @@ def main() -> int:
     # can disguise a broken endpoint.
     probe_gateways = {}
     probe_results = {}
-    for provider in REQUIRED_PROVIDER_ORDER:
+    for provider in PROBE_PROVIDER_ORDER:
         provider_records = by_provider[provider]
         if not provider_records:
             probe_results[provider] = {
