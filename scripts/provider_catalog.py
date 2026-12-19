@@ -437,8 +437,7 @@ class QuotaAwareRouter:
         provider_count = max(1, len({item[0].provider_id for item in candidates}))
         scored = self.scorer.evaluate([
             {"provider_id": record.provider_id, "model_id": record.model_id,
-             "quota_fit": headroom, "diversity": min(1.0, provider_count / 3.0),
-             "output_tokens": output}
+             "quota_fit": headroom, "output_tokens": output}
             for record, (output, headroom, _tokens_left) in candidates
         ], task_type=task_type, remaining_seconds=remaining_seconds,
            reviewer_reserve_seconds=reviewer_reserve_seconds, now=now)

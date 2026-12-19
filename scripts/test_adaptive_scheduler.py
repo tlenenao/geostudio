@@ -62,6 +62,13 @@ class AdaptiveSchedulerTests(unittest.TestCase):
     def test_14_timeout_does_not_block_independent_route_plan(self):
         plan=dispatch_plan([{"provider_id":"a","provider_limit":1},{"provider_id":"b","provider_limit":1}],max_concurrency=2)
         self.assertEqual({x["provider_id"] for x in plan["parallel"]},{"a","b"})
+    def test_provider_load_share_penalizes_repeated_provider(self):
+        for _ in range(9): self.obs("busy","m")
+        self.obs("fresh","m")
+        rows=self.rank(self.c("busy","m"),self.c("fresh","m"))
+        self.assertEqual(rows[0]["provider_id"],"fresh")
+        self.assertGreater(rows[0]["components"]["diversity"],
+                           next(x for x in rows if x["provider_id"]=="busy")["components"]["diversity"])
     def test_p95_requires_twenty_samples(self):
         for _ in range(10):self.obs("p","m")
         self.assertIsNone(self.store.stats("p","m","audit",now=1000)["latency_p95_ms"])

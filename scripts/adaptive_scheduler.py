@@ -68,6 +68,17 @@ class RoutePerformanceStore:
                 output_tokens_estimated, time.time() if now is None else now))
             db.commit()
 
+    def provider_share(self, provider_id: str, task_type: str, *, now: float | None = None,
+                       window_seconds: int = 2592000) -> float:
+        current = time.time() if now is None else now
+        with closing(self._connect()) as db:
+            total = db.execute("""SELECT COUNT(*) FROM route_observations
+                WHERE task_type=? AND created_at>=?""", (task_type, current-window_seconds)).fetchone()[0]
+            own = db.execute("""SELECT COUNT(*) FROM route_observations
+                WHERE task_type=? AND provider_id=? AND created_at>=?""",
+                (task_type, provider_id, current-window_seconds)).fetchone()[0]
+        return own / total if total else 0.0
+
     def stats(self, provider_id: str, model_id: str, task_type: str = "unknown",
               *, now: float | None = None, window_seconds: int = 2592000) -> dict[str, Any]:
         current = time.time() if now is None else now
@@ -130,7 +141,9 @@ class AdaptiveRouteScorer:
                 "reliability":max(0,min(1,reliability)),
                 "output_quality":max(0,min(1,quality)),
                 "deadline_fit":1 if available is None else max(0,min(1,available/max(1,latency/1000))),
-                "diversity":max(0,min(1,float(candidate.get("diversity",0.5)))),
+                "diversity":max(0,min(1,float(candidate.get(
+                    "diversity", 1.0-self.performance.provider_share(
+                        candidate["provider_id"], task_type, now=now))))),
             }
             feasible=available is None or latency/1000 < available
             evaluated.append({**candidate,"score":sum(components[k]*self.weights[k] for k in self.weights),
