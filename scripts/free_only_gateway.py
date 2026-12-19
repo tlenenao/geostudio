@@ -1040,7 +1040,7 @@ class FreeOnlyGateway:
                 record.provider_id for record in records
                 if record.provider_id not in origin_providers
             })
-            max_attempts = min(independent_provider_count, 3)
+            max_attempts = min(independent_provider_count, 4)
         else:
             max_attempts = min(len(records), 4)
 
