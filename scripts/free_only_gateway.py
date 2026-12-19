@@ -810,6 +810,9 @@ class FreeOnlyGateway:
                         reservation, prompt_tokens=estimated_prompt,
                         completion_tokens=request_output_limit,
                     )
+                    if error.headers:
+                        _capture_quota_headers(self.quotas, record.provider_id, record.model_id,
+                                               error.headers)
                     usage.prompt_tokens += estimated_prompt
                     usage.completion_tokens += request_output_limit
                     usage.events.append({"role": role, "provider": record.provider_id,
@@ -818,6 +821,9 @@ class FreeOnlyGateway:
                                          "provider_message": provider_message})
                 else:
                     self.router.release(reservation)
+                    if error.headers:
+                        _capture_quota_headers(self.quotas, record.provider_id, record.model_id,
+                                               error.headers)
                     usage.events.append({"role": role, "provider": record.provider_id,
                                          "model": record.model_id, "status": "provider_error",
                                          "http_status": error.code,
