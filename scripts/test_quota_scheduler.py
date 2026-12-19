@@ -59,6 +59,18 @@ class QuotaStoreTests(unittest.TestCase):
         self.assertEqual(state["observed_source"], "response_header")
         self.assertEqual(self.store.usage("groq:account", now=181)["tpm"]["remaining"], 100)
 
+    def test_account_api_snapshot_is_not_double_subtracted_on_refresh(self):
+        self.store.set_limit("groq:account", "rpd", 100, 86400,
+                             source="https://provider.example/limits",
+                             confidence="documented")
+        reservation = self.store.reserve("groq:account", {"rpd": 1}, now=120)
+        self.store.settle(reservation, {"rpd": 1}, now=120)
+        self.store.observe_remaining("groq:account", "rpd", 40, 100,
+                                     reset_at=86400, source="account_api", now=120)
+        state = self.store.usage("groq:account", now=120)["rpd"]
+        self.assertEqual(state["remaining"], 40)
+        self.assertEqual(state["observed_source"], "account_api")
+
     def test_release_and_expiry_restore_capacity(self):
         reservation = self.store.reserve("groq:account", {"rpm": 2}, now=120)
         self.store.release(reservation)
