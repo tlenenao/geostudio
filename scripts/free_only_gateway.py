@@ -1314,6 +1314,25 @@ class FreeOnlyGateway:
                     self.quotas.block_model(
                         record.provider_id, record.model_id, "plain_chat_unsupported", 30 * 86400
                     )
+                # HTTP failures must participate in the same role-scoped route
+                # quarantine as malformed bodies and transport failures. Model-level
+                # cooldowns above remain useful for 429/5xx, but must not be the
+                # only protection: a bad endpoint must not be retried by this role.
+                http_quarantine_seconds = (
+                    cooldown_seconds if error.code == 429
+                    else (60 if error.code >= 500 else 300)
+                )
+                self.quotas.block_route(
+                    record.provider_id, record.model_id,
+                    endpoint_base.rstrip("/") + "/chat/completions",
+                    role, f"http_{error.code}", http_quarantine_seconds,
+                )
+                usage.events.append({
+                    "event": "route_quarantined", "task": role,
+                    "provider": record.provider_id, "model": record.model_id,
+                    "reason": f"http_{error.code}",
+                    "quarantine_seconds": http_quarantine_seconds,
+                })
                 excluded.add((record.provider_id, record.model_id))
                 failures[record.provider_id] = failures.get(record.provider_id, 0) + 1
                 last_error = f"{record.provider_id}/{record.model_id}: HTTP {error.code} ({provider_message})"
