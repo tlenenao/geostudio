@@ -644,6 +644,11 @@ class Orchestrator:
                     "reason": contract_reason, "details": details,
                 })
             raise ProviderError(f"{role} {contract_error}")
+        usage.events.append({
+            "event": "agent_contract_accepted", "task": role,
+            "provider": completion.provider, "model": completion.model,
+            "response_chars": len(completion.text),
+        })
         return parsed, completion
 
     def run(self, *, mission: str = "audit", dry_run: bool = False, mission_id: str | None = None,
@@ -1439,6 +1444,37 @@ class Orchestrator:
         )
         reviewer_coverage_complete = reviewer_completed == reviewer_targets
         reviewer_executed = reviewer_completed > 0
+        reviewer_events = [event for event in usage.events
+                           if event.get("task") == "independent_critic"]
+        reviewer_dispatches = [event for event in reviewer_events
+                               if event.get("event") == "dispatch_started"]
+        reviewer_acceptances = [event for event in reviewer_events
+                                if event.get("event") == "agent_contract_accepted"]
+        reviewer_rejections = [event for event in reviewer_events
+                               if event.get("event") == "agent_contract_rejected"]
+        reviewer_fallbacks = [event for event in reviewer_events
+                              if event.get("event") == "reviewer_fallback_triggered"]
+        reviewer_metrics = {
+            "reviewer_attempted": len(reviewer_dispatches),
+            "reviewer_accepted": len(reviewer_acceptances),
+            "reviewer_rejected": len(reviewer_rejections),
+            "reviewer_coverage": (reviewer_completed / reviewer_targets if reviewer_targets else 0.0),
+            "reviewer_independent": reviewer_completed > 0 and all(
+                item.get("independent") is True for item in challenged
+                if item.get("status") != "not_executed"
+            ),
+            "confrontations_completed": sum(1 for item in challenged
+                                            if item.get("status") != "not_executed"),
+            "confrontations_failed": sum(1 for item in challenged
+                                         if item.get("status") == "not_executed"),
+            "reviewer_providers": sorted({event.get("provider") for event in reviewer_acceptances
+                                          if event.get("provider")}),
+            "fallback_providers": sorted({
+                dispatch.get("provider") for fallback in reviewer_fallbacks
+                for dispatch in reviewer_dispatches
+                if dispatch.get("provider") and dispatch.get("provider") != fallback.get("provider")
+            }),
+        }
         persistence_complete = primary_summary["findings_validated"] == observations_persisted
         final_status = ("completed" if results and not errors and
                         (not reviewer_required or reviewer_coverage_complete) and persistence_complete
@@ -1461,6 +1497,7 @@ class Orchestrator:
             "reviewer_targets": reviewer_targets,
             "reviewer_completed": reviewer_completed,
             "reviewer_coverage_complete": reviewer_coverage_complete,
+            "reviewer_metrics": reviewer_metrics,
             "usage": {"calls": usage.calls, "prompt_tokens": usage.prompt_tokens,
                       "completion_tokens": usage.completion_tokens,
                       "provider_events": usage.events},
