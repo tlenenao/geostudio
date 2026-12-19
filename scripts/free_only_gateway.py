@@ -331,9 +331,22 @@ class FreeOnlyGateway:
                     for item in catalog_items:
                         if not isinstance(item, dict):
                             continue
-                        model_id = item.get("id") or item.get("name") or item.get("model")
-                        if isinstance(model_id, str):
-                            returned_models.append(model_id[:160])
+                        # Cloudflare's search API may expose an internal UUID in
+                        # "id" and the routable model identifier in "name".
+                        # Admit only an exact allowlisted identifier from known
+                        # model-identity fields; never treat an arbitrary UUID as a model.
+                        identity_fields = {
+                            key: item.get(key) for key in ("name", "model", "model_id", "slug", "id")
+                            if isinstance(item.get(key), str)
+                        }
+                        returned_models.append({
+                            key: value[:160] for key, value in identity_fields.items()
+                        })
+                        model_id = next(
+                            (value for value in identity_fields.values()
+                             if value == "@cf/zai-org/glm-4.7-flash"),
+                            None,
+                        )
                         if model_id == "@cf/zai-org/glm-4.7-flash":
                             model_policy = policy["models"][model_id]
                             discovered.append(ModelRecord(
@@ -350,7 +363,7 @@ class FreeOnlyGateway:
                     if not discovered:
                         raise RuntimeError(
                             "Cloudflare model search succeeded but did not return the exact "
-                            "allowlisted GLM-4.7-Flash model; returned model IDs: "
+                            "allowlisted GLM-4.7-Flash model; returned identity fields: "
                             + repr(returned_models[:12])
                         )
                 else:
