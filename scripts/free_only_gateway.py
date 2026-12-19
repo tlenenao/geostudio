@@ -899,15 +899,15 @@ class FreeOnlyGateway:
             if reservation is None:
                 raise _provider_error(last_error)
             record = reservation.record
-            selected_eval = next((item for item in self.router.last_evaluations
+            selected_eval = next((item for item in reservation.evaluations
                                   if item["provider_id"] == record.provider_id and item["model_id"] == record.model_id), {})
             route_events = [
                 {"event": "route_candidate_evaluated", "task": role,
-                 "candidates": self.router.last_evaluations},
+                 "candidates": reservation.evaluations},
                 *[{"event": "route_rejected", "task": role,
                    "provider": item["provider_id"], "model": item["model_id"],
                    "reason": item["decision"], "score": item["score"]}
-                  for item in self.router.last_evaluations
+                  for item in reservation.evaluations
                   if item["provider_id"] != record.provider_id or item["model_id"] != record.model_id],
                 {"event": "route_selected", "task": role,
                  "provider": record.provider_id, "model": record.model_id,
