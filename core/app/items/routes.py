@@ -182,7 +182,8 @@ def upload_thumbnail(
     content_type = file.content_type or "application/octet-stream"
     if not content_type.startswith("image/"):
         raise HTTPException(status_code=400, detail="file must be an image")
-    content = file.file.read()
+    # Read at most one byte beyond the limit: never materialize an unbounded upload in RAM.
+    content = file.file.read(_MAX_THUMBNAIL_BYTES + 1)
     if len(content) > _MAX_THUMBNAIL_BYTES:
         raise HTTPException(status_code=413, detail="thumbnail too large")
 
