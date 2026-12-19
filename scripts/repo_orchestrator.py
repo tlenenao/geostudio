@@ -57,6 +57,52 @@ class Budget:
     timeout_seconds: int = 45
 
 
+def allocate_primary_budget(budget: Budget, usage: "Usage", selected_roles: list[str],
+                           current_index: int, role_profiles: dict[str, Any]) -> Budget:
+    """Allocate remaining mission capacity while protecting future roles and the critic.
+
+    Role min_output_tokens are reservations, not per-agent ceilings. The active
+    model's output capability and live provider quota determine the actual cap.
+    """
+    pending = [role for role in selected_roles[current_index + 1:]
+               if role != "independent_critic"]
+    critic_pending = "independent_critic" in selected_roles[current_index + 1:]
+    reserve_calls = len(pending) + (2 if critic_pending else 0)
+    reserve_completion = sum(
+        max(1, int(role_profiles.get(role, {}).get("requirements", {}).get("min_output_tokens", 256)))
+        for role in pending
+    )
+    if critic_pending:
+        reserve_completion += max(
+            1, int(role_profiles.get("independent_critic", {}).get("requirements", {}).get("min_output_tokens", 256))
+        )
+    current_role = selected_roles[current_index]
+    current_minimum = max(
+        1, int(role_profiles.get(current_role, {}).get("requirements", {}).get("min_output_tokens", 256))
+    )
+    completion_ceiling = min(
+        budget.max_completion_tokens,
+        max(usage.completion_tokens + current_minimum,
+            budget.max_completion_tokens - reserve_completion),
+    )
+    total_ceiling = min(
+        budget.max_total_tokens,
+        max(usage.prompt_tokens + usage.completion_tokens + current_minimum,
+            budget.max_total_tokens - reserve_completion),
+    )
+    call_ceiling = min(
+        budget.max_calls,
+        max(usage.calls + 1, budget.max_calls - reserve_calls),
+    )
+    return Budget(
+        max_calls=call_ceiling,
+        max_prompt_tokens=budget.max_prompt_tokens,
+        max_completion_tokens=completion_ceiling,
+        max_total_tokens=total_ceiling,
+        timeout_seconds=budget.timeout_seconds,
+    )
+
+
 @dataclass
 class Usage:
     calls: int = 0
@@ -528,20 +574,17 @@ class Orchestrator:
                          "completed_roles": sorted(completed_roles), "agent_results": results,
                          "findings": findings, "raw_findings": findings, "errors": errors, "usage": usage.__dict__},
                          event="mission_started", idempotency_key=f"{mission_id}:started")
-        for role in selected:
+        for role_index, role in enumerate(selected):
             # The critic is a challenge-only role; it never runs a generic parallel audit.
             if role == "independent_critic" or role in completed_roles:
                 continue
             try:
                 role_context = build_context(self.root, files, role=role)
-                # Keep one call plus a focused prompt/output reserve for the
-                # independent critic. Primary specialists cannot consume it.
-                primary_budget = Budget(
-                    max_calls=max(1, budget.max_calls - 1),
-                    max_prompt_tokens=max(1, budget.max_prompt_tokens - 5000),
-                    max_completion_tokens=max(1, budget.max_completion_tokens - 1500),
-                    max_total_tokens=max(1, budget.max_total_tokens - 7000),
-                    timeout_seconds=budget.timeout_seconds,
+                # Reserve future work from each role's declared minimum output
+                # and the critic's retry opportunity. No arbitrary per-role
+                # token ceiling: the gateway uses live model/provider capacity.
+                primary_budget = allocate_primary_budget(
+                    budget, usage, selected, role_index, self.config["roles"]
                 )
                 result, completion = self._invoke(
                     role, mission, role_context, usage, budget=primary_budget,
@@ -560,11 +603,12 @@ class Orchestrator:
             except (ProviderError, BudgetExceeded, ValueError, PermissionError) as error:
                 errors.append({"role": role, "error_type": type(error).__name__, "message": redact_secrets(str(error))[0][:500]})
                 if isinstance(error, BudgetExceeded):
-                    store.checkpoint(mission_id, {"mission": mission, "status": "paused", "plan": plan,
+                    store.checkpoint(mission_id, {"mission": mission, "status": "running", "plan": plan,
                                      "completed_roles": sorted(completed_roles), "agent_results": results,
                                      "findings": findings, "errors": errors, "usage": usage.__dict__},
-                                     event="budget_exhausted", idempotency_key=f"{mission_id}:budget:{role}")
-                    break
+                                     event="role_budget_deferred", idempotency_key=f"{mission_id}:budget:{role}")
+                    # Later roles may fit after this role's protected reserve is
+                    # released; do not terminate the whole mission prematurely.
             store.checkpoint(mission_id, {"mission": mission, "status": "running", "plan": plan,
                              "completed_roles": sorted(completed_roles), "agent_results": results,
                              "findings": findings, "errors": errors, "usage": usage.__dict__},
