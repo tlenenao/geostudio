@@ -695,7 +695,9 @@ class Orchestrator:
             })
         else:
             available_provider_count = 3
-        critic_call_reserve = min(2, max(0, available_provider_count - 1))
+        # Reserve two bounded attempts for each of at most two independent
+        # review targets. This protects one alternate free provider per verdict.
+        critic_call_reserve = min(4, max(0, available_provider_count - 1) * 2)
         # Primary specialist roles are independent: each receives a disjoint
         # slice of the mission envelope and a private Usage accumulator. The
         # gateway's SQLite quota reservations remain shared across workers.
@@ -1004,7 +1006,9 @@ class Orchestrator:
         }
         critic = "independent_critic"
         critic_calls_at_start = usage.calls
-        reviewer_findings = findings[:4]
+        # The reserved envelope supports at most two findings, with up to
+        # two provider attempts per finding (primary plus independent fallback).
+        reviewer_findings = findings[:2]
         for finding_index, finding in enumerate(reviewer_findings):
             challenge_key = (finding.get("subject"), finding.get("origin_provider"), finding.get("origin_model"))
             if challenge_key in completed_challenges:
