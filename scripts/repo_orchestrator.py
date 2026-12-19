@@ -742,16 +742,19 @@ class Orchestrator:
         def run_primary(role: str):
             local_usage = Usage()
             role_context = build_context(self.root, files, role=role)
+            worker_id = f"{mission_id}:{role}"
             local_usage.events.append({"event": "worker_started", "mission_id": mission_id,
-                                       "role": role, "worker_id": f"{mission_id}:{role}"})
+                                       "role": role, "worker_id": worker_id})
             try:
+                if budget.deadline_monotonic is not None and time.monotonic() >= budget.deadline_monotonic:
+                    raise BudgetExceeded("mission deadline expired before worker dispatch")
                 result, completion = self._invoke(
                     role, mission, role_context, local_usage, budget=allocations[role],
                     memory=memory_context(ledger, role_context),
                     inventory=files if role == "repository_mapper" else None,
                 )
                 return role, result, completion, local_usage, None
-            except (ProviderError, BudgetExceeded, ValueError, PermissionError) as error:
+            except Exception as error:
                 return role, None, None, local_usage, error
 
         if admitted:
@@ -762,7 +765,11 @@ class Orchestrator:
                                  "budget_reserved_for_reviewer": critic_pending})
             completed_wave = {}
             with ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="geostudio-specialist") as pool:
-                futures = {pool.submit(run_primary, role): role for role in admitted}
+                futures = {}
+                for role in admitted:
+                    usage.events.append({"event": "task_dispatched", "mission_id": mission_id,
+                                         "role": role, "worker_id": f"{mission_id}:{role}"})
+                    futures[pool.submit(run_primary, role)] = role
                 for future in as_completed(futures):
                     role = futures[future]
                     try:
