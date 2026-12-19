@@ -121,8 +121,8 @@ def main() -> int:
         "paid_fallback_enabled": False,
     }
 
-    # Create isolated gateway instances sequentially (sharing the transactional
-    # SQLite quota ledger), then dispatch all eligible providers concurrently.
+    # Create isolated gateway instances and probe providers one at a time,
+    # sharing the transactional SQLite quota ledger without quota competition.
     # Each instance is restricted to one provider so no cross-provider fallback
     # can disguise a broken endpoint.
     probe_gateways = {}
@@ -163,7 +163,7 @@ def main() -> int:
     result_path.write_text(output + "\n", encoding="utf-8")
     if not matrix["all_five_functional"]:
         raise RuntimeError(
-            "five-provider concurrent free-inference matrix failed: "
+            "five-provider sequential free-inference matrix failed: "
             + ", ".join(
                 item["provider"] + "=" + item["status"]
                 for item in matrix["probes"]
