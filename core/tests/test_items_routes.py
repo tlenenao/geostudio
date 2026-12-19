@@ -405,6 +405,48 @@ def test_upload_and_read_thumbnail(client):
     assert read.headers["content-type"] == "image/png"
 
 
+def test_upload_thumbnail_reads_only_limit_plus_one_byte(monkeypatch):
+    from types import SimpleNamespace
+
+    from fastapi import HTTPException
+
+    class ReadSpy:
+        requested_size = None
+
+        def read(self, size=-1):
+            self.requested_size = size
+            return b"x" * size
+
+    reader = ReadSpy()
+    monkeypatch.setattr(items_routes.repo, "get_access_facts", lambda *args, **kwargs: object())
+    monkeypatch.setattr(items_routes, "can", lambda *args, **kwargs: True)
+    monkeypatch.setattr(items_routes, "require_kind_privilege", lambda *args, **kwargs: None)
+
+    with pytest.raises(HTTPException) as exc:
+        items_routes.upload_thumbnail(
+            item_id="item-1",
+            file=SimpleNamespace(content_type="image/png", file=reader),
+            session=object(),
+            user=SimpleNamespace(id="user-1", tenant_id="tenant-1"),
+            store=InMemoryThumbnailStore(),
+        )
+
+    assert exc.value.status_code == 413
+    assert reader.requested_size == items_routes._MAX_THUMBNAIL_BYTES + 1
+
+
+def test_upload_thumbnail_rejects_payload_over_limit(client):
+    item_id = _seed_item(client)
+    payload = b"x" * (items_routes._MAX_THUMBNAIL_BYTES + 1)
+
+    response = client.post(
+        f"/v1/items/{item_id}/thumbnail",
+        files={"file": ("thumb.png", io.BytesIO(payload), "image/png")},
+    )
+
+    assert response.status_code == 413
+
+
 def test_upload_thumbnail_rejects_non_image(client):
     item_id = _seed_item(client)
     store = InMemoryThumbnailStore()
