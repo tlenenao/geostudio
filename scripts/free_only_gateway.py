@@ -822,11 +822,22 @@ class FreeOnlyGateway:
         self._last_discovery = now
         return records
 
-    def _healthy_records(self):
-        return [
-            record for record in self._discover()
-            if not self.quotas.model_blocked(record.provider_id, record.model_id)
-        ]
+    def _healthy_records(self, role: str | None = None):
+        healthy = []
+        for record in self._discover():
+            if self.quotas.model_blocked(record.provider_id, record.model_id):
+                continue
+            if role is not None:
+                policy = FREE_POLICIES.get(record.provider_id, {})
+                endpoint = str(policy.get("base_url", "")).rstrip("/") + "/chat/completions"
+                if record.provider_id == "cloudflare":
+                    endpoint = endpoint.replace("{account_id}", os.getenv("CLOUDFLARE_ACCOUNT_ID", ""))
+                if self.quotas.route_blocked(
+                    record.provider_id, record.model_id, endpoint, role
+                ):
+                    continue
+            healthy.append(record)
+        return healthy
 
     def derive_quota_pool(self, records, *, role_count: int,
                           max_runtime_seconds: int = 300,
@@ -959,7 +970,7 @@ class FreeOnlyGateway:
             raise _provider_error(f"no configured role profile: {role}")
         profile = roles[role]
         requirements = dict(profile.get("requirements", {}))
-        records = self._healthy_records()
+        records = self._healthy_records(role=role)
         if not records:
             raise _provider_error("no verified free model with known request and token quotas")
         minimum_output = max(1, int(requirements.get("min_output_tokens", 1)))
@@ -1164,6 +1175,10 @@ class FreeOnlyGateway:
                 _capture_quota_headers(self.quotas, record.provider_id, record.model_id,
                                        response_headers)
                 self.quotas.clear_model_block(record.provider_id, record.model_id)
+                self.quotas.clear_route_block(
+                    record.provider_id, record.model_id,
+                    endpoint_base.rstrip("/") + "/chat/completions", role
+                )
                 usage.prompt_tokens += prompt_tokens
                 usage.completion_tokens += completion_tokens
                 incomplete_details = choice.get("incomplete_details")
@@ -1337,11 +1352,14 @@ class FreeOnlyGateway:
                     3600 if isinstance(error, ProviderResponseError)
                     else (120 if timed_out else 300)
                 )
-                self.quotas.block_model(
-                    record.provider_id, record.model_id,
+                route_reason = (
                     "invalid_provider_response" if isinstance(error, ProviderResponseError)
-                    else ("timeout" if timed_out else "transport_or_response_error"),
-                    quarantine_seconds,
+                    else ("timeout" if timed_out else "transport_or_response_error")
+                )
+                self.quotas.block_route(
+                    record.provider_id, record.model_id,
+                    endpoint_base.rstrip("/") + "/chat/completions",
+                    role, route_reason, quarantine_seconds,
                 )
                 if isinstance(error, ValueError) and not isinstance(error, ProviderResponseError):
                     # A programming/configuration ValueError is not a provider

@@ -107,3 +107,24 @@ class QuotaStoreTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_route_health_is_persistent_and_scoped_by_endpoint_and_role(self):
+        endpoint = "https://api.example/v1/chat/completions"
+        self.store.block_route("provider-a", "model-a", endpoint, "bug_hunter",
+                               "empty_assistant_content", 300, now=100)
+        self.assertTrue(self.store.route_blocked(
+            "provider-a", "model-a", endpoint, "bug_hunter", now=101))
+        self.assertFalse(self.store.route_blocked(
+            "provider-a", "model-a", endpoint, "independent_critic", now=101))
+        self.assertFalse(self.store.route_blocked(
+            "provider-a", "model-a", "https://other.example/v1/chat/completions",
+            "bug_hunter", now=101))
+        reopened = QuotaStore(self.store.path)
+        self.assertTrue(reopened.route_blocked(
+            "provider-a", "model-a", endpoint, "bug_hunter", now=101))
+        self.assertFalse(reopened.route_blocked(
+            "provider-a", "model-a", endpoint, "bug_hunter", now=401))
+        reopened.clear_route_block("provider-a", "model-a", endpoint, "bug_hunter")
+        self.assertFalse(reopened.route_blocked(
+            "provider-a", "model-a", endpoint, "bug_hunter", now=101))

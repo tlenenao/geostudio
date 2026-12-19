@@ -637,3 +637,31 @@ class FreeOnlyGatewayTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_historical_empty_assistant_payloads_are_rejected_as_provider_responses(self):
+        # Reproduces the Kilo/Cloudflare failure shape seen in the P2 artifacts:
+        # HTTP 200 + valid JSON, but choices[0].message.content has no text.
+        cases = [
+            {"choices": [{"message": {"content": ""}}]},
+            {"choices": [{"message": {"content": None}}]},
+            {"choices": [{"message": {"content": "   "}}]},
+            {"choices": [{"message": {"content": []}}]},
+            {"choices": [{"message": {}}]},
+        ]
+        for payload in cases:
+            with self.subTest(payload=payload):
+                with self.assertRaisesRegex(ValueError, "no assistant text"):
+                    _extract_chat_completion(payload)
+
+    def test_empty_assistant_content_quarantines_only_the_failed_role_route(self):
+        endpoint = "https://api.kilo.ai/api/gateway"
+        self.gateway.quotas.block_route(
+            "kilo", "kilo-auto/free", endpoint + "/chat/completions",
+            "bug_hunter", "invalid_provider_response", 3600,
+        )
+        self.assertTrue(self.gateway.quotas.route_blocked(
+            "kilo", "kilo-auto/free", endpoint + "/chat/completions", "bug_hunter"))
+        self.assertFalse(self.gateway.quotas.route_blocked(
+            "kilo", "kilo-auto/free", endpoint + "/chat/completions", "independent_critic"))
+        self.assertFalse(self.gateway.quotas.model_blocked("kilo", "kilo-auto/free"))

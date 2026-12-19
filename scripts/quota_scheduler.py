@@ -52,6 +52,13 @@ class QuotaStore:
                 blocked_until REAL NOT NULL,
                 PRIMARY KEY(provider_id, model_id)
             );
+            CREATE TABLE IF NOT EXISTS route_health (
+                provider_id TEXT NOT NULL, model_id TEXT NOT NULL,
+                endpoint TEXT NOT NULL, role TEXT NOT NULL,
+                reason TEXT NOT NULL, updated_at REAL NOT NULL,
+                blocked_until REAL NOT NULL,
+                PRIMARY KEY(provider_id, model_id, endpoint, role)
+            );
 """)
 
     def _connect(self):
@@ -131,6 +138,37 @@ class QuotaStore:
         with closing(self._connect()) as db:
             db.execute("DELETE FROM model_health WHERE provider_id=? AND model_id=?",
                        (provider_id, model_id))
+            db.commit()
+
+    def block_route(self, provider_id: str, model_id: str, endpoint: str,
+                    role: str, reason: str, ttl_seconds: int, *,
+                    now: float | None = None) -> None:
+        current = time.time() if now is None else now
+        if not all((provider_id, model_id, endpoint, role, reason)) or ttl_seconds < 1:
+            raise ValueError("provider, model, endpoint, role, reason and positive TTL are required")
+        with closing(self._connect()) as db:
+            db.execute("""INSERT INTO route_health VALUES(?,?,?,?,?,?,?)
+                ON CONFLICT(provider_id,model_id,endpoint,role) DO UPDATE SET
+                reason=excluded.reason,updated_at=excluded.updated_at,
+                blocked_until=MAX(route_health.blocked_until,excluded.blocked_until)""",
+                (provider_id, model_id, endpoint, role, reason, current, current + ttl_seconds))
+            db.commit()
+
+    def route_blocked(self, provider_id: str, model_id: str, endpoint: str,
+                      role: str, *, now: float | None = None) -> bool:
+        current = time.time() if now is None else now
+        with closing(self._connect()) as db:
+            row = db.execute("""SELECT blocked_until FROM route_health
+                WHERE provider_id=? AND model_id=? AND endpoint=? AND role=?""",
+                (provider_id, model_id, endpoint, role)).fetchone()
+        return bool(row and row[0] > current)
+
+    def clear_route_block(self, provider_id: str, model_id: str, endpoint: str,
+                          role: str) -> None:
+        with closing(self._connect()) as db:
+            db.execute("""DELETE FROM route_health
+                WHERE provider_id=? AND model_id=? AND endpoint=? AND role=?""",
+                (provider_id, model_id, endpoint, role))
             db.commit()
 
     def reserve(self, scope: str, amounts: Mapping[str, int], *, ttl_seconds: int = 180,
