@@ -695,7 +695,7 @@ class Orchestrator:
             })
         else:
             available_provider_count = 3
-        # Reserve up to four bounded attempts per finding (primary plus three
+        # Reserve up to five bounded attempts per finding (primary plus four
         # alternates), for each of at most two selected review targets.
         critic_call_reserve = min(10, max(0, available_provider_count - 1) * 2)
         # Primary specialist roles are independent: each receives a disjoint
@@ -1155,9 +1155,6 @@ class Orchestrator:
                         raise
                 # Independence is a provider boundary: identical model IDs
                 # offered by distinct providers are still independent executions.
-                # Independence is defined by provider boundary. Providers may
-                # legitimately expose identical upstream model IDs; requiring
-                # both provider and model IDs to differ incorrectly rejects them.
                 independent = completion.provider != finding["origin_provider"]
                 verdict = challenge.get("verdict", "uncertain")
                 if verdict not in {"confirm", "challenge", "uncertain"} or not independent:
