@@ -46,6 +46,12 @@ class QuotaStore:
                 source TEXT NOT NULL,
                 PRIMARY KEY(scope, dimension)
             );
+            CREATE TABLE IF NOT EXISTS model_health (
+                provider_id TEXT NOT NULL, model_id TEXT NOT NULL,
+                reason TEXT NOT NULL, updated_at REAL NOT NULL,
+                blocked_until REAL NOT NULL,
+                PRIMARY KEY(provider_id, model_id)
+            );
 """)
 
     def _connect(self):
@@ -98,6 +104,33 @@ class QuotaStore:
                 observed_at=excluded.observed_at,reset_at=excluded.reset_at,source=excluded.source
                 WHERE excluded.observed_at >= quota_observations.observed_at""",
                 (scope, dimension, remaining, limit_value, current, reset_at, source))
+            db.commit()
+
+    def block_model(self, provider_id: str, model_id: str, reason: str,
+                    ttl_seconds: int, *, now: float | None = None) -> None:
+        current = time.time() if now is None else now
+        if not provider_id or not model_id or not reason or ttl_seconds < 1:
+            raise ValueError("provider, model, reason and positive TTL are required")
+        with closing(self._connect()) as db:
+            db.execute("""INSERT INTO model_health VALUES(?,?,?,?,?)
+                ON CONFLICT(provider_id,model_id) DO UPDATE SET
+                reason=excluded.reason,updated_at=excluded.updated_at,
+                blocked_until=MAX(model_health.blocked_until,excluded.blocked_until)""",
+                (provider_id, model_id, reason, current, current + ttl_seconds))
+            db.commit()
+
+    def model_blocked(self, provider_id: str, model_id: str, *,
+                      now: float | None = None) -> bool:
+        current = time.time() if now is None else now
+        with closing(self._connect()) as db:
+            row = db.execute("""SELECT blocked_until FROM model_health
+                WHERE provider_id=? AND model_id=?""", (provider_id, model_id)).fetchone()
+        return bool(row and row[0] > current)
+
+    def clear_model_block(self, provider_id: str, model_id: str) -> None:
+        with closing(self._connect()) as db:
+            db.execute("DELETE FROM model_health WHERE provider_id=? AND model_id=?",
+                       (provider_id, model_id))
             db.commit()
 
     def reserve(self, scope: str, amounts: Mapping[str, int], *, ttl_seconds: int = 180,
