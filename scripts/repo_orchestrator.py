@@ -945,7 +945,10 @@ class Orchestrator:
             for item in challenged if isinstance(item, dict) and isinstance(item.get("target"), dict)
         }
         critic = "independent_critic"
-        for finding in findings[:4]:
+        critic_calls_at_start = usage.calls
+        reviewer_attempts = 0
+        reviewer_findings = findings[:4]
+        for finding_index, finding in enumerate(reviewer_findings):
             challenge_key = (finding.get("subject"), finding.get("origin_provider"), finding.get("origin_model"))
             if challenge_key in completed_challenges:
                 continue
@@ -956,13 +959,85 @@ class Orchestrator:
                                    "reason": "critic_role_not_selected"})
                 completed_challenges.add(challenge_key)
                 continue
+
+            # Recompute reviewer headroom after every confrontation. Never
+            # attempt a challenge when no independent provider/quota remains.
+            remaining_seconds = max(
+                0, int((budget.deadline_monotonic or time.monotonic()) - time.monotonic())
+            )
+            remaining_reviewer_calls = max(
+                0, critic_call_reserve - (usage.calls - critic_calls_at_start)
+            )
+            remaining_prompt = max(0, budget.max_prompt_tokens - usage.prompt_tokens)
+            remaining_completion = max(0, budget.max_completion_tokens - usage.completion_tokens)
+            remaining_total = max(
+                0, budget.max_total_tokens - usage.prompt_tokens - usage.completion_tokens
+            )
+            reviewer_provider_count = available_provider_count
+            if callable(getattr(self.gateway, "_healthy_records", None)) and callable(
+                    getattr(self.gateway, "derive_quota_pool", None)):
+                try:
+                    healthy_records = self.gateway._healthy_records()
+                    reviewer_pool = self.gateway.derive_quota_pool(
+                        healthy_records, role_count=1,
+                        max_runtime_seconds=max(1, remaining_seconds),
+                    )
+                    remaining_reviewer_calls = min(
+                        remaining_reviewer_calls, max(0, int(reviewer_pool.get("max_calls", 0)))
+                    )
+                    reviewer_provider_count = int(reviewer_pool.get("provider_count", 0))
+                except ProviderError:
+                    remaining_reviewer_calls = 0
+                    reviewer_provider_count = 0
+            can_review = (
+                remaining_reviewer_calls > 0 and reviewer_provider_count > 1
+                and remaining_seconds > 0 and remaining_prompt >= critic_prompt_min
+                and remaining_completion >= critic_completion_min
+                and remaining_total >= critic_prompt_min + critic_completion_min
+            )
+            usage.events.append({"event": "reviewer_reserve_adjusted",
+                                 "mission_id": mission_id, "remaining_calls": remaining_reviewer_calls,
+                                 "provider_count": reviewer_provider_count,
+                                 "remaining_prompt_tokens": remaining_prompt,
+                                 "remaining_completion_tokens": remaining_completion,
+                                 "remaining_total_tokens": remaining_total,
+                                 "time_remaining_seconds": remaining_seconds,
+                                 "planned_confrontations": min(
+                                     len(reviewer_findings)-finding_index,
+                                     remaining_reviewer_calls
+                                 ) if can_review else 0})
+            if not can_review:
+                for pending_finding in reviewer_findings[finding_index:]:
+                    pending_key = (pending_finding.get("subject"),
+                                   pending_finding.get("origin_provider"),
+                                   pending_finding.get("origin_model"))
+                    if pending_key in completed_challenges:
+                        continue
+                    challenged.append({"target": pending_finding, "independent": False,
+                                       "verdict": "unavailable", "status": "not_executed",
+                                       "reason": "reviewer_reserve_or_independent_quota_exhausted"})
+                    completed_challenges.add(pending_key)
+                break
+            reviewer_attempts += 1
+            reviewer_budget = Budget(
+                max_calls=min(budget.max_calls, usage.calls + remaining_reviewer_calls),
+                max_prompt_tokens=min(budget.max_prompt_tokens, usage.prompt_tokens + critic_prompt_min),
+                max_completion_tokens=min(budget.max_completion_tokens,
+                                          usage.completion_tokens + critic_completion_min),
+                max_total_tokens=min(budget.max_total_tokens,
+                                     usage.prompt_tokens + usage.completion_tokens
+                                     + critic_prompt_min + critic_completion_min),
+                timeout_seconds=budget.timeout_seconds,
+                max_runtime_seconds=budget.max_runtime_seconds,
+                deadline_monotonic=budget.deadline_monotonic,
+            )
             try:
                 finding_evidence = finding.get("evidence")
                 focus_path = finding_evidence[0].get("path") if isinstance(finding_evidence, list) and finding_evidence and isinstance(finding_evidence[0], dict) else None
                 critic_context = build_context(self.root, files, role=role, focus_path=focus_path)
                 challenge, completion = self._invoke(
                     role, mission, critic_context, usage, extra=finding,
-                    exclude={(finding["origin_provider"], finding["origin_model"])}, budget=budget,
+                    exclude={(finding["origin_provider"], finding["origin_model"])}, budget=reviewer_budget,
                     memory=memory_context(ledger, critic_context),
                 )
                 independent = completion.provider != finding["origin_provider"] and completion.model != finding["origin_model"]
