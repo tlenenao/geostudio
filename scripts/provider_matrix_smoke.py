@@ -145,11 +145,7 @@ def main() -> int:
         probe_gateways[provider] = probe_gateway
 
     # Provider probes share one account quota ledger and must never compete.
-    # Run one provider at a time; the campaign itself remains sequential too.
-    for provider in REQUIRED_PROVIDER_ORDER:
-        probe_gateway = probe_gateways.get(provider)
-        if probe_gateway is not None:
-            probe_results[provider] = _probe_provider(provider, probe_gateway)
+    probe_results.update(_run_probes_sequential(REQUIRED_PROVIDER_ORDER, probe_gateways))
 
     matrix["probes"] = [probe_results[provider] for provider in REQUIRED_PROVIDER_ORDER]
     successful = [
