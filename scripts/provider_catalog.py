@@ -359,9 +359,12 @@ class QuotaAwareRouter:
             if select_candidate([record], candidate_requirements,
                                 excluded_pairs=excluded_pairs, now=now):
                 candidates.append(record)
-        token_estimate = max(1, estimated_prompt_tokens + estimated_output_tokens)
         def live_headroom(record: ModelRecord) -> tuple[float, float, int]:
             """Rank routes by current quota headroom, not a static provider order."""
+            request_output = min(
+                estimated_output_tokens, int(record.max_output_tokens or estimated_output_tokens)
+            )
+            token_estimate = max(1, estimated_prompt_tokens + request_output)
             ratios: list[float] = []
             token_headroom: list[int] = []
             for scope in (f"{record.provider_id}:account", f"{record.provider_id}:{record.model_id}"):
@@ -386,7 +389,7 @@ class QuotaAwareRouter:
                 if "neurons" in limits and isinstance(neuron_input, int) and isinstance(neuron_output, int):
                     required_neurons = max(1, (
                         estimated_prompt_tokens * neuron_input
-                        + estimated_output_tokens * neuron_output + 999_999
+                        + request_output * neuron_output + 999_999
                     ) // 1_000_000)
                     state = snapshot.get("neurons", {})
                     remaining = int(state.get("remaining", 0))
@@ -398,16 +401,21 @@ class QuotaAwareRouter:
 
         # Prefer healthy routes with the most balanced live quota headroom.
         # Context/output capacity are tie-breakers, not substitutes for quota.
+        route_scores = {id(item): live_headroom(item) for item in candidates}
         candidates.sort(key=lambda item: (
             provider_failures.get(item.provider_id, 0),
-            -live_headroom(item)[0],
-            -live_headroom(item)[1],
+            -route_scores[id(item)][0],
+            -route_scores[id(item)][1],
             -int(item.context_length or 0),
-            -live_headroom(item)[2],
+            -route_scores[id(item)][2],
             item.provider_id,
             item.model_id,
         ))
         for record in candidates:
+            request_output = min(
+                estimated_output_tokens, int(record.max_output_tokens or estimated_output_tokens)
+            )
+            token_estimate = max(1, estimated_prompt_tokens + request_output)
             scopes = [f"{record.provider_id}:account", f"{record.provider_id}:{record.model_id}"]
             reservation_ids = []
             request_covered = False
@@ -428,7 +436,7 @@ class QuotaAwareRouter:
                     if "neurons" in limits and isinstance(neuron_input, int) and isinstance(neuron_output, int):
                         neuron_estimate = (
                             estimated_prompt_tokens * neuron_input
-                            + estimated_output_tokens * neuron_output + 999_999
+                            + request_output * neuron_output + 999_999
                         ) // 1_000_000
                         amounts["neurons"] = max(1, neuron_estimate)
                     request_covered = request_covered or bool(request_dims)
