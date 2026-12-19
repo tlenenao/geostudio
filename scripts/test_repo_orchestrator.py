@@ -93,7 +93,7 @@ class OrchestratorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "src").mkdir()
-            (root / "src/feature.py").write_text("def feature():\\n    return True\\n", encoding="utf-8")
+            (root / "src/feature.py").write_text("def feature():\n    return True\n", encoding="utf-8")
             (root / ".github").mkdir()
             runtime.engineering_intelligence.save_ledger(
                 root / ".github/intelligence-ledger.json",
