@@ -154,13 +154,8 @@ def record_observation(
         result = candidate
     else:
         # Keep history and never erase a human/primary decision on repeat sightings.
-        same_observation = (
-            existing.get("latest_commit", existing.get("commit")) == commit
-            and existing.get("latest_evidence", existing.get("evidence")) == evidence
-        )
-        if not same_observation:
-            existing["occurrences"] = int(existing.get("occurrences", 1)) + 1
-            existing["last_seen_at"] = stamp
+        existing["occurrences"] = int(existing.get("occurrences", 1)) + 1
+        existing["last_seen_at"] = stamp
         existing["latest_commit"] = commit
         existing["latest_evidence"] = evidence
         existing["latest_summary"] = summary

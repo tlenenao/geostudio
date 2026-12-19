@@ -1187,21 +1187,39 @@ class Orchestrator:
             if not subject or not summary or len(subject) > 180 or len(summary) > 2000:
                 continue
             try:
-                observation = engineering_intelligence.record_observation(
-                    ledger, role=finding["origin_role"], category=category, subject=subject,
-                    summary=summary, commit=head, evidence=evidence,
-                    confidence=finding.get("confidence", "low"),
-                    counter_evidence=[str(x) for x in finding.get("counter_evidence", []) if isinstance(x, str)],
-                    uncertainties=[str(x) for x in finding.get("uncertainties", []) if isinstance(x, str)],
-                    corroborations=finding.get("independent_confirmations", []),
-                    contradictions=finding.get("contradictions", []),
+                repository_path = evidence[0].get("path", "") if evidence else ""
+                observation_id = engineering_intelligence.observation_fingerprint(
+                    finding["origin_role"], category, subject, repository_path
                 )
-                observation_id = observation["id"]
-                # Atomic ledger replacement happens before the next observation/checkpoint.
-                engineering_intelligence.save_ledger(ledger_path, ledger)
+                existing_observation = ledger.get("observations", {}).get(observation_id)
+                already_durable = (
+                    isinstance(existing_observation, dict)
+                    and existing_observation.get("latest_commit", existing_observation.get("commit")) == head
+                    and existing_observation.get("latest_evidence", existing_observation.get("evidence")) == evidence
+                )
+                if not already_durable:
+                    observation = engineering_intelligence.record_observation(
+                        ledger, role=finding["origin_role"], category=category, subject=subject,
+                        summary=summary, commit=head, evidence=evidence,
+                        confidence=finding.get("confidence", "low"),
+                        counter_evidence=[str(x) for x in finding.get("counter_evidence", []) if isinstance(x, str)],
+                        uncertainties=[str(x) for x in finding.get("uncertainties", []) if isinstance(x, str)],
+                        corroborations=finding.get("independent_confirmations", []),
+                        contradictions=finding.get("contradictions", []),
+                    )
+                    observation_id = observation["id"]
+                    engineering_intelligence.save_ledger(ledger_path, ledger)
                 persisted_observation_ids.add(observation_id)
                 observations_persisted = len(persisted_observation_ids)
                 ledger_changed = False
+                store.checkpoint(mission_id, {"mission": mission, "status": "persisting", "plan": plan,
+                                 "completed_roles": sorted(completed_roles), "agent_results": results,
+                                 "findings": findings, "raw_findings": raw_findings,
+                                 "confrontations": challenged, "errors": errors, "usage": usage.__dict__,
+                                 "persisted_observation_ids": sorted(persisted_observation_ids),
+                                 "observations_persisted": observations_persisted},
+                                 event="observation_persisted",
+                                 idempotency_key=f"{mission_id}:observation:{observation_id}")
                 store.checkpoint(mission_id, {"mission": mission, "status": "persisting", "plan": plan,
                                  "completed_roles": sorted(completed_roles), "agent_results": results,
                                  "findings": findings, "raw_findings": raw_findings,
