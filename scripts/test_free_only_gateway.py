@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts import repo_orchestrator as runtime
-from scripts.free_only_gateway import FREE_POLICIES, FreeOnlyGateway, _build_request_body, _extract_chat_completion, _nvidia_route_enabled, _safe_http_error_message, _select_provider_input_cap, _chat_completion_response_shape
+from scripts.free_only_gateway import FREE_POLICIES, FreeOnlyGateway, _build_request_body, _extract_chat_completion, _kilo_route_enabled, _nvidia_route_enabled, _safe_http_error_message, _select_provider_input_cap, _chat_completion_response_shape
 from scripts.provider_catalog import ModelRecord
 from scripts.quota_scheduler import QuotaStore
 
@@ -106,6 +106,38 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             "NVIDIA_FREE_DATA_USE_ACCEPTED": "true",
             "NVIDIA_NIM_ENDPOINT_ENABLED": "true",
         }))
+
+    def test_kilo_route_requires_explicit_free_opt_in_and_verified_free_text_model(self):
+        record = ModelRecord(
+            provider_id="kilo",
+            model_id="liquid/lfm-3-1.7b:free",
+            context_length=8192,
+            max_output_tokens=2048,
+            capabilities={"chat": True},
+            modalities={"input": ["text"], "output": ["text"]},
+            provider_metadata={
+                "is_free": True,
+                "pricing_prompt": 0,
+                "pricing_completion": 0,
+            },
+        )
+        self.assertFalse(_kilo_route_enabled(record, {}))
+        self.assertFalse(_kilo_route_enabled(record, {"ENABLE_KILO_FREE": "false"}))
+        self.assertTrue(_kilo_route_enabled(record, {"ENABLE_KILO_FREE": "true"}))
+
+        paid_or_unknown = ModelRecord(
+            **{
+                **record.__dict__,
+                "provider_metadata": {
+                    "is_free": True,
+                    "pricing_prompt": 0.01,
+                    "pricing_completion": 0.01,
+                },
+            }
+        )
+        self.assertFalse(_kilo_route_enabled(
+            paid_or_unknown, {"ENABLE_KILO_FREE": "true"}
+        ))
 
     def test_semantic_contract_rejection_quarantines_all_provider_models_for_role(self):
         from scripts.repo_orchestrator import Completion, Usage
