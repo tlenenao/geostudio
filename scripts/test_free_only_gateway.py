@@ -799,6 +799,32 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         self.assertEqual(text, '{"findings":')
         self.assertEqual(metadata["finish_reason"], "length")
 
+    def test_extract_chat_completion_rejects_nonfinal_tool_and_filtered_responses(self):
+        cases = [
+            ({"choices": [{"message": {"content": None, "tool_calls": [
+                {"id": "call-1", "function": {"name": "lookup", "arguments": "{}"}}
+            ]}, "finish_reason": "tool_calls"}]}, "finish_reason='tool_calls'"),
+            ({"choices": [{"message": {"content": '{"findings": []}', "tool_calls": [
+                {"id": "call-1", "function": {"name": "lookup", "arguments": "{}"}}
+            ]}, "finish_reason": "tool_calls"}]}, "finish_reason='tool_calls'"),
+            ({"choices": [{"message": {"content": '{"findings": []}'},
+                          "finish_reason": "content_filter"}]}, "finish_reason='content_filter'"),
+            ({"choices": [{"message": {"content": '{"findings": []}'},
+                          "finish_reason": "function_call"}]}, "finish_reason='function_call'"),
+            ({"status": "failed", "output_text": '{"findings": []}'}, "failed status"),
+        ]
+        for payload, expected in cases:
+            with self.subTest(expected=expected):
+                with self.assertRaisesRegex(ValueError, expected):
+                    _extract_chat_completion(payload)
+
+    def test_extract_chat_completion_accepts_clean_stop_with_valid_text(self):
+        text, metadata = _extract_chat_completion({
+            "choices": [{"message": {"content": '{"findings": []}'},
+                         "finish_reason": "stop"}]
+        })
+        self.assertEqual(text, '{"findings": []}')
+        self.assertEqual(metadata["finish_reason"], "stop")
 
 
 
