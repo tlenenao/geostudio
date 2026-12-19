@@ -533,9 +533,14 @@ class Orchestrator:
         if self._lease_error:
             raise RuntimeError(f"mission lease heartbeat failed ({self._lease_error}); provider dispatch stopped")
         completion = self.gateway.complete(role, messages, budget or self.budget or MISSION_BUDGETS[mission], usage, exclude=exclude)
-        parsed = redact_payload(parse_json_object(completion.text))
+        try:
+            parsed = redact_payload(parse_json_object(completion.text))
+        except ValueError as error:
+            # Invalid model output is a provider response failure and may be
+            # retried on another free provider; it is not a software exception.
+            raise ProviderError(f"{role} provider returned invalid JSON: {error}") from error
         if not isinstance(parsed.get("findings", []), list):
-            raise ValueError(f"{role} response findings must be an array")
+            raise ProviderError(f"{role} provider response findings must be an array")
         return parsed, completion
 
     def run(self, *, mission: str = "audit", dry_run: bool = False, mission_id: str | None = None,
