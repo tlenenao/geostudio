@@ -880,9 +880,10 @@ class FreeOnlyGatewayTests(unittest.TestCase):
 
         origin = eligible_record("groq", "openai/gpt-oss-20b")
         kilo = eligible_record("kilo", "kilo-auto/free")
+        kilo_sibling = eligible_record("kilo", "liquid/lfm-3-1.7b:free")
         nvidia = eligible_record("nvidia", "nvidia/nemotron-3-ultra-550b-a55b")
         gemini = eligible_record("gemini", "gemini-2.5-flash-lite")
-        records = [origin, kilo, nvidia, gemini]
+        records = [origin, kilo, kilo_sibling, nvidia, gemini]
         for record in records:
             for scope in (f"{record.provider_id}:account",
                           f"{record.provider_id}:{record.model_id}"):
@@ -896,7 +897,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                 )
 
         original_select = self.gateway.router.select_and_reserve
-        ordered = [kilo, nvidia, gemini]
+        ordered = [kilo, kilo_sibling, nvidia, gemini]
         def select_in_order(available, requirements, **kwargs):
             excluded = kwargs.get("excluded_pairs") or set()
             candidate = next(
@@ -948,6 +949,12 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         self.assertEqual(completion.provider, "gemini")
         self.assertEqual(completion.text, '{"verdict":"confirm","findings":[]}')
         self.assertEqual(usage.calls, 3)
+        reviewer_dispatches = [
+            event.get("provider") for event in usage.events
+            if event.get("role") == "independent_critic"
+            and event.get("status") in {"provider_error", "success"}
+        ]
+        self.assertEqual(reviewer_dispatches, ["kilo", "nvidia", "gemini"])
         self.assertTrue(self.gateway.quotas.route_blocked(
             "kilo", kilo.model_id, "https://ai-gateway.kilo.ai/api/v1/chat/completions",
             "independent_critic",
