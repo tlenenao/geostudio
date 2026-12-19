@@ -25,8 +25,8 @@ def main() -> int:
     config["missions"]["deep"].update({
         "max_calls": 12,
         "max_prompt_tokens": 40000,
-        "max_completion_tokens": 9000,
-        "max_total_tokens": 49000,
+        "max_completion_tokens": 14000,
+        "max_total_tokens": 54000,
         "timeout_seconds": 60,
         "max_specialists": 6,
     })
@@ -53,8 +53,8 @@ def main() -> int:
     ).stdout
     print(json.dumps({"working_tree_status_before_mission": status.splitlines()}))
     budget = runtime.Budget(
-        max_calls=12, max_prompt_tokens=40000, max_completion_tokens=9000,
-        max_total_tokens=49000, timeout_seconds=60,
+        max_calls=12, max_prompt_tokens=40000, max_completion_tokens=14000,
+        max_total_tokens=54000, timeout_seconds=60,
     )
     mission_id = "ci-orchestrator-" + os.environ.get("GITHUB_RUN_ID", str(int(time.time())))
     result = runtime.Orchestrator(
