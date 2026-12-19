@@ -512,6 +512,17 @@ def _safe_http_error_message(error: urllib.error.HTTPError, api_key: str) -> str
     return " ".join(message.split())[:240]
 
 
+def _kilo_route_enabled(record: ModelRecord, env: dict | None = None) -> bool:
+    """Require explicit owner opt-in as documented before routing any Kilo free model."""
+    environment = os.environ if env is None else env
+    return (
+        environment.get("ENABLE_KILO_FREE", "").lower() == "true"
+        and record.provider_metadata.get("is_free") is True
+        and _is_zero_price(record)
+        and _supports_text_chat(record)
+    )
+
+
 def _nvidia_route_enabled(model_policy: dict | None, env: dict | None = None) -> bool:
     """NVIDIA trial inference stays off until its upstream endpoint passes a live smoke test."""
     environment = os.environ if env is None else env
@@ -840,14 +851,10 @@ class FreeOnlyGateway:
                     limits["rpd"] = account_limit
                     windows["rpd"] = 86400
                 elif policy["mode"] == "kilo_free_any_data_policy":
-                    # The project owner explicitly accepts provider-side prompt
-                    # training/retention. Keep the economic and capability gates:
-                    # only catalog-declared free, zero-priced text-chat models route.
-                    eligible = (
-                        metadata.get("is_free") is True
-                        and _is_zero_price(record)
-                        and _supports_text_chat(record)
-                    )
+                    # Kilo is opt-in because upstream providers may apply separate
+                    # prompt logging/data-use terms. A discovered free model is not
+                    # eligible until the owner explicitly enables ENABLE_KILO_FREE.
+                    eligible = _kilo_route_enabled(record)
                     if not eligible:
                         continue
                 elif policy["mode"] == "nvidia_free_endpoint_allowlist":
