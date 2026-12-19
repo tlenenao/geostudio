@@ -192,6 +192,40 @@ class ProviderCatalogTests(unittest.TestCase):
             self.assertEqual(quotas.usage("groq:account", now=110)["tpm"]["used"], 120)
             self.assertEqual(quotas.usage("groq:catalog-discovered-id", now=110)["rpd"]["used"], 1)
 
+    def test_router_prefers_route_with_more_live_quota_headroom(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            quotas = QuotaStore(Path(tmp) / "quota.sqlite3")
+            records = []
+            for provider, model, remaining in (("groq", "busy", 100), ("kilo", "free", 900)):
+                scope = f"{provider}:account"
+                quotas.set_limit(scope, "rpm", 10, 60,
+                                 source="local_policy", confidence="local_guardrail")
+                quotas.set_limit(scope, "tpm", 1000, 60,
+                                 source="local_policy", confidence="local_guardrail")
+                if remaining < 1000:
+                    used = 1000 - remaining
+                    reservation = quotas.reserve(scope, {"rpm": 1, "tpm": used}, now=120)
+                    quotas.settle(reservation, {"rpm": 1, "tpm": used}, now=120)
+                quotas.set_limit(f"{provider}:{model}", "rpm", 10, 60,
+                                 source="local_policy", confidence="local_guardrail")
+                quotas.set_limit(f"{provider}:{model}", "tpm", 1000, 60,
+                                 source="local_policy", confidence="local_guardrail")
+                records.append(ModelRecord(
+                    provider, model, context_length=32768, max_output_tokens=4096,
+                    capabilities={"chat": True}, free_tier_eligibility=VERIFIED_FREE,
+                    eligibility_evidence={"source": "https://provider.example/free",
+                                          "checked_at": 120, "scope": "provider_policy"},
+                    availability="available", last_successful_health_check=120,
+                    account_access="verified",
+                ))
+            router = QuotaAwareRouter(quotas)
+            reservation = router.select_and_reserve(
+                records, {"chat": True, "min_context_tokens": 8192},
+                estimated_prompt_tokens=50, estimated_output_tokens=50, now=120,
+            )
+            self.assertIsNotNone(reservation)
+            self.assertEqual(reservation.record.provider_id, "kilo")
+
     def test_quota_router_reserves_and_settles_model_specific_neurons(self):
         with tempfile.TemporaryDirectory() as tmp:
             quotas = QuotaStore(Path(tmp) / "quota.sqlite3")
