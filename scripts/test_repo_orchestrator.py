@@ -310,7 +310,7 @@ class OrchestratorTests(unittest.TestCase):
             orchestrator = runtime.Orchestrator(
                 gateway, config=self.config,
                 budget=runtime.Budget(max_calls=12, max_prompt_tokens=30000,
-                                      max_completion_tokens=6000, max_total_tokens=36000),
+                                      max_completion_tokens=30000, max_total_tokens=30000),
                 root=root,
             )
             with patch.object(runtime, "tracked_files", return_value=["src/feature.py"]), \
