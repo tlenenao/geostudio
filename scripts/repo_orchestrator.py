@@ -946,7 +946,6 @@ class Orchestrator:
         }
         critic = "independent_critic"
         critic_calls_at_start = usage.calls
-        reviewer_attempts = 0
         reviewer_findings = findings[:4]
         for finding_index, finding in enumerate(reviewer_findings):
             challenge_key = (finding.get("subject"), finding.get("origin_provider"), finding.get("origin_model"))
@@ -1018,7 +1017,6 @@ class Orchestrator:
                                        "reason": "reviewer_reserve_or_independent_quota_exhausted"})
                     completed_challenges.add(pending_key)
                 break
-            reviewer_attempts += 1
             reviewer_budget = Budget(
                 max_calls=min(budget.max_calls, usage.calls + remaining_reviewer_calls),
                 max_prompt_tokens=min(budget.max_prompt_tokens, usage.prompt_tokens + critic_prompt_min),
