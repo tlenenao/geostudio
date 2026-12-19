@@ -29,6 +29,10 @@ except ImportError:
     from quota_scheduler import QuotaStore
 
 
+class ProviderResponseError(ValueError):
+    """Malformed or unsupported provider response; safe to retry on another route."""
+
+
 # Groq Free Plan limits for these models (per model, organization scope).
 # Source: https://console.groq.com/docs/rate-limits
 # Deliberately excludes paid/enterprise models and every provider whose free
@@ -1032,11 +1036,14 @@ class FreeOnlyGateway:
                 try:
                     payload = json.loads(response_body)
                 except json.JSONDecodeError as error:
-                    raise ValueError(
+                    raise ProviderResponseError(
                         f"provider returned invalid JSON response (line={error.lineno}, "
                         f"column={error.colno}, body_bytes={len(response_body)})"
                     ) from error
-                text, choice = _extract_chat_completion(payload)
+                try:
+                    text, choice = _extract_chat_completion(payload)
+                except ValueError as error:
+                    raise ProviderResponseError(str(error)) from error
                 token_usage = payload.get("usage") if isinstance(payload.get("usage"), dict) else {}
                 prompt_tokens = token_usage.get("prompt_tokens")
                 completion_tokens = token_usage.get("completion_tokens")
@@ -1209,6 +1216,17 @@ class FreeOnlyGateway:
                 self.quotas.block_model(
                     record.provider_id, record.model_id, "transport_or_response_error", 60
                 )
+                if isinstance(error, ValueError) and not isinstance(error, ProviderResponseError):
+                    # A programming/configuration ValueError is not a provider
+                    # outage and must remain visible to the smoke test.
+                    usage.events.append({
+                        "event": "dispatch_software_error",
+                        "task": role, "provider": record.provider_id,
+                        "model": record.model_id, "error_type": type(error).__name__,
+                        "error_message": str(error)[:500],
+                        "traceback": traceback.format_exc()[-3000:],
+                    })
+                    raise
                 excluded.add((record.provider_id, record.model_id))
                 failures[record.provider_id] = failures.get(record.provider_id, 0) + 1
                 last_error = f"{record.provider_id}/{record.model_id}: {type(error).__name__}"
