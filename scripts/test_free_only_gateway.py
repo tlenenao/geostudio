@@ -55,6 +55,17 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                                      reset_at=86400, source="account_api", now=120)
             self.assertEqual(quotas.usage("openrouter:account", now=120)["rpd"]["remaining"], 40)
 
+    def test_reservation_respects_fresh_provider_observed_remaining(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            quotas = QuotaStore(Path(tmp) / "quota.sqlite3")
+            quotas.set_limit("groq:account", "rpd", 100, 86400,
+                             source="local_policy", confidence="local_guardrail")
+            quotas.observe_remaining("groq:account", "rpd", 1, 100,
+                                     reset_at=86400, source="account_api", now=120)
+            quotas.reserve("groq:account", {"rpd": 1}, now=120)
+            with self.assertRaisesRegex(Exception, "provider-observed quota exhausted"):
+                quotas.reserve("groq:account", {"rpd": 1}, now=120)
+
     def test_quota_pool_derives_global_budget_from_account_and_model_headroom(self):
         for scope in ("groq:account", "groq:pool-model"):
             self.gateway.quotas.set_limit(scope, "rpm", 10, 60,
@@ -68,7 +79,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         record = ModelRecord("groq", "pool-model", context_length=8192,
                              max_output_tokens=4096, capabilities={"chat": True})
         pool = self.gateway.derive_quota_pool([record], role_count=7, now=120)
-        self.assertEqual(pool["max_calls"], 7)
+        self.assertEqual(pool["max_calls"], 50)
         self.assertEqual(pool["max_tokens"], 40000)
         self.assertEqual(pool["horizon_seconds"], 300)
         self.assertEqual(pool["provider_count"], 1)

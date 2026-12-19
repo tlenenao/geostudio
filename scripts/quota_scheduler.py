@@ -160,6 +160,13 @@ class QuotaStore:
                         (scope, dimension, start, current)).fetchone()[0]
                     if used + reserved + amount > maximum:
                         raise QuotaExceeded(f"quota exhausted: {scope}/{dimension}")
+                    observed = db.execute("""SELECT remaining,observed_at,reset_at
+                        FROM quota_observations WHERE scope=? AND dimension=?""",
+                        (scope, dimension)).fetchone()
+                    if (observed and observed[2] > current
+                            and current - observed[1] <= 900
+                            and reserved + amount > observed[0]):
+                        raise QuotaExceeded(f"provider-observed quota exhausted: {scope}/{dimension}")
                     db.execute("INSERT INTO quota_reservations VALUES(?,?,?,?,?,?)",
                                (reservation_id, scope, dimension, start, amount, current + ttl_seconds))
                 db.commit()

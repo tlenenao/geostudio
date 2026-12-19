@@ -675,18 +675,29 @@ class FreeOnlyGateway:
         """
         horizon = max(1, int(max_runtime_seconds))
 
+        current = time.time() if now is None else now
+
         def capacity_for(scope: str, dimensions: tuple[str, ...]) -> int | None:
             limits = self.quotas.limits(scope)
-            state = self.quotas.usage(scope, now=now)
+            state = self.quotas.usage(scope, now=current)
             values = []
             for dimension in dimensions:
                 if dimension not in limits or dimension not in state:
                     continue
                 limit = max(1, int(limits[dimension]["limit"]))
                 window = max(1, int(limits[dimension]["window_seconds"]))
-                windows = max(1, (horizon + window - 1) // window)
-                remaining = max(0, int(state[dimension]["remaining"]))
-                values.append(remaining + max(0, windows - 1) * limit)
+                snapshot = state[dimension]
+                remaining = max(0, int(snapshot["remaining"]))
+                reset_at = snapshot.get("observed_resets_at")
+                if reset_at is None:
+                    reset_at = snapshot.get("window_resets_at")
+                until_reset = max(0.0, float(reset_at or (current + window)) - current)
+                # Count actual resets that fall strictly inside the mission horizon.
+                replenishments = (
+                    1 + int((horizon - until_reset - 1e-9) // window)
+                    if until_reset < horizon else 0
+                )
+                values.append(remaining + replenishments * limit)
             return min(values) if values else None
 
         def combine(account_value: int | None, model_value: int | None) -> int:
@@ -706,8 +717,8 @@ class FreeOnlyGateway:
             account_scope = f"{provider}:account"
             account_calls = capacity_for(account_scope, ("rpm", "rpd", "rph"))
             account_tokens = capacity_for(account_scope, ("tpm", "tpd"))
-            route_calls = []
-            route_tokens = []
+            model_call_caps = []
+            model_token_caps = []
             model_reports = []
             for record in (item for item in records if item.provider_id == provider):
                 model_scope = f"{provider}:{record.model_id}"
@@ -728,18 +739,20 @@ class FreeOnlyGateway:
                             if neuron_rate > 0 else 0
                         )
                         tokens = min(tokens, neuron_tokens) if tokens else neuron_tokens
-                if calls > 0:
-                    route_calls.append(calls)
-                if tokens > 0:
-                    route_tokens.append(tokens)
+                if model_calls is not None and model_calls > 0:
+                    model_call_caps.append(model_calls)
+                if model_tokens is not None and model_tokens > 0:
+                    model_token_caps.append(model_tokens)
                 model_reports.append({
                     "model": record.model_id,
                     "calls_remaining_over_horizon": calls,
                     "tokens_remaining_over_horizon": tokens,
                     "model_limits": self.quotas.limits(model_scope),
                 })
-            provider_calls = max(route_calls, default=0)
-            provider_tokens = max(route_tokens, default=0)
+            # Model-scoped quotas may be independent. Sum those capacities,
+            # then intersect with the account-wide ceiling when one exists.
+            provider_calls = combine(account_calls, sum(model_call_caps) if model_call_caps else None)
+            provider_tokens = combine(account_tokens, sum(model_token_caps) if model_token_caps else None)
             total_calls += provider_calls
             total_tokens += provider_tokens
             details.append({
@@ -755,7 +768,7 @@ class FreeOnlyGateway:
                 "best_route_tokens": provider_tokens,
                 "models": model_reports,
             })
-        max_calls = min(total_calls, len(records) * max(1, int(role_count)))
+        max_calls = total_calls
         if max_calls < 1 or total_tokens < 1:
             raise _provider_error("no usable free-tier quota pool remains across eligible providers")
         return {
