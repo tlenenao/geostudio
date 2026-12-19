@@ -645,10 +645,24 @@ def _fit_messages_to_token_cap(messages: list[dict[str, str]], token_cap: int) -
 class FreeOnlyGateway:
     """Discover dynamically, but dispatch only through explicit free policies."""
 
-    def __init__(self, config: dict[str, Any], *, state_dir=None):
+    QUALIFICATION_REVIEWER_PROVIDERS = frozenset({"cloudflare", "kilo", "groq"})
+
+    def __init__(self, config: dict[str, Any], *, state_dir=None,
+                 qualification_mode: bool = False,
+                 qualification_reviewer_provider: str | None = None):
         from pathlib import Path
         root = Path(state_dir) if state_dir else Path(__file__).resolve().parents[1] / ".git" / "geostudio-reviewer"
         root.mkdir(parents=True, exist_ok=True)
+        if qualification_reviewer_provider is not None:
+            qualification_reviewer_provider = str(qualification_reviewer_provider).strip().lower()
+            if not qualification_mode:
+                raise ValueError("reviewer provider override requires explicit qualification_mode=True")
+            if qualification_reviewer_provider not in self.QUALIFICATION_REVIEWER_PROVIDERS:
+                raise ValueError("reviewer provider override is not allowlisted")
+        elif qualification_mode:
+            raise ValueError("qualification_mode requires an explicit reviewer provider")
+        self.qualification_mode = bool(qualification_mode)
+        self.qualification_reviewer_provider = qualification_reviewer_provider
         self.config = config
         self.catalog = CatalogCache(root / "provider-catalog.sqlite3")
         self.quotas = QuotaStore(root / "provider-quotas.sqlite3")
@@ -1124,6 +1138,21 @@ class FreeOnlyGateway:
         profile = roles[role]
         requirements = dict(profile.get("requirements", {}))
         records = self._healthy_records(role=role)
+        if self.qualification_reviewer_provider is not None:
+            if role != "independent_critic":
+                raise _provider_error("qualification reviewer override is restricted to independent_critic")
+            origin_providers = {provider for provider, _ in set(exclude or ())}
+            if self.qualification_reviewer_provider in origin_providers:
+                raise _provider_error("forced reviewer must differ from the finding origin provider")
+            # Apply the override only after normal discovery, free-tier eligibility,
+            # role quarantine and cooldown filtering. Quota reservations remain unchanged.
+            records = [record for record in records
+                       if record.provider_id == self.qualification_reviewer_provider]
+            usage.events.append({
+                "event": "reviewer_qualification_override_applied",
+                "task": role, "provider": self.qualification_reviewer_provider,
+                "qualification_mode": True,
+            })
         if not records:
             raise _provider_error("no verified free model with known request and token quotas")
         minimum_output = max(1, int(requirements.get("min_output_tokens", 1)))
