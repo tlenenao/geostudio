@@ -672,6 +672,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                     _extract_chat_completion(payload)
 
     def test_gateway_falls_back_from_empty_groq_response_to_nvidia_end_to_end(self):
+        """Exercise the complete simulated provider-A to provider-B dispatch path."""
         import time
         import urllib.error
         from scripts.provider_catalog import VERIFIED_FREE
