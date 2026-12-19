@@ -701,11 +701,19 @@ class Orchestrator:
                              if critic_pending else 0)
         critic_completion_min = (max(1, int(critic_requirements.get("min_output_tokens", 512)))
                                  if critic_pending else 0)
-        remaining_calls = max(0, budget.max_calls - usage.calls - (critic_call_reserve if critic_pending else 0))
-        remaining_prompt = max(0, budget.max_prompt_tokens - usage.prompt_tokens - critic_prompt_min)
-        remaining_completion = max(0, budget.max_completion_tokens - usage.completion_tokens - critic_completion_min)
+        # Reserve one complete prompt/completion allowance for every possible
+        # reviewer dispatch (including provider fallback), not merely one verdict.
+        critic_prompt_reserve = critic_prompt_min * critic_call_reserve
+        critic_completion_reserve = critic_completion_min * critic_call_reserve
+        reviewer_total_reserve = critic_prompt_reserve + critic_completion_reserve
+        remaining_calls = max(0, budget.max_calls - usage.calls
+                              - (critic_call_reserve if critic_pending else 0))
+        remaining_prompt = max(0, budget.max_prompt_tokens - usage.prompt_tokens
+                               - critic_prompt_reserve)
+        remaining_completion = max(0, budget.max_completion_tokens - usage.completion_tokens
+                                   - critic_completion_reserve)
         remaining_total = max(0, budget.max_total_tokens - usage.prompt_tokens
-                              - usage.completion_tokens - critic_prompt_min - critic_completion_min)
+                              - usage.completion_tokens - reviewer_total_reserve)
         # Keep one call and each role's declared minimum feasible before
         # admitting it to the concurrent wave. Never overbook a shared envelope.
         admitted = []
@@ -1017,14 +1025,24 @@ class Orchestrator:
                                        "reason": "reviewer_reserve_or_independent_quota_exhausted"})
                     completed_challenges.add(pending_key)
                 break
+            # The current confrontation may use its remaining reserved calls
+            # for fallback. Each attempted provider consumes one slice; the
+            # next confrontation sees only the slices still unspent.
             reviewer_budget = Budget(
                 max_calls=min(budget.max_calls, usage.calls + remaining_reviewer_calls),
-                max_prompt_tokens=min(budget.max_prompt_tokens, usage.prompt_tokens + critic_prompt_min),
-                max_completion_tokens=min(budget.max_completion_tokens,
-                                          usage.completion_tokens + critic_completion_min),
-                max_total_tokens=min(budget.max_total_tokens,
-                                     usage.prompt_tokens + usage.completion_tokens
-                                     + critic_prompt_min + critic_completion_min),
+                max_prompt_tokens=min(
+                    budget.max_prompt_tokens,
+                    usage.prompt_tokens + critic_prompt_min * remaining_reviewer_calls,
+                ),
+                max_completion_tokens=min(
+                    budget.max_completion_tokens,
+                    usage.completion_tokens + critic_completion_min * remaining_reviewer_calls,
+                ),
+                max_total_tokens=min(
+                    budget.max_total_tokens,
+                    usage.prompt_tokens + usage.completion_tokens
+                    + (critic_prompt_min + critic_completion_min) * remaining_reviewer_calls,
+                ),
                 timeout_seconds=budget.timeout_seconds,
                 max_runtime_seconds=budget.max_runtime_seconds,
                 deadline_monotonic=budget.deadline_monotonic,
