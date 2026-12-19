@@ -21,44 +21,23 @@ from scripts.mission_state import MissionStore
 
 def main() -> int:
     config = runtime.load_config()
-    config["missions"]["audit"].update({
-        "max_calls": 10,
-        "max_prompt_tokens": 4500,
-        "max_completion_tokens": 3500,
-        "max_total_tokens": 8000,
-        "timeout_seconds": 45,
-        "max_specialists": 2,
+    # Real repository-wide deep mission, bounded for free-tier quotas.
+    config["missions"]["deep"].update({
+        "max_calls": 12,
+        "max_prompt_tokens": 24000,
+        "max_completion_tokens": 7000,
+        "max_total_tokens": 30000,
+        "timeout_seconds": 60,
+        "max_specialists": 6,
     })
-
-    config["roles"]["repository_mapper"]["max_completion_tokens"] = 2000
-    config["roles"]["bug_hunter"]["max_completion_tokens"] = 800
-    config["roles"]["independent_critic"]["max_completion_tokens"] = 600
-
-    original_build_context = runtime.build_context
-    original_tracked_files = runtime.tracked_files
-    smoke_paths = {
-        ".github/workflows/provider-check.yml",
-        "scripts/repo_orchestrator.py",
-        "scripts/free_only_gateway.py",
-        "scripts/provider_catalog.py",
-        "scripts/quota_scheduler.py",
-        "scripts/reviewer-agents.json",
-        "scripts/test_repo_orchestrator.py",
-        "scripts/test_free_only_gateway.py",
-    }
-    runtime.tracked_files = lambda root: [
-        path for path in original_tracked_files(root) if path in smoke_paths
-    ]
-
-    def bounded_context(root, files, role=None, focus_path=None, limit=4, chars_per_file=1500):
-        if role == "independent_critic":
-            limit, chars_per_file = 2, 800
-        return original_build_context(
-            root, files, role=role, focus_path=focus_path,
-            limit=limit, chars_per_file=chars_per_file,
-        )
-
-    runtime.build_context = bounded_context
+    for role in ("repository_mapper", "bug_hunter", "test_analyst",
+                 "security_auditor", "architecture_reviewer",
+                 "performance_analyst", "documentation_auditor",
+                 "independent_critic"):
+        if role in config["roles"]:
+            config["roles"][role]["max_completion_tokens"] = min(
+                int(config["roles"][role].get("max_completion_tokens", 1200)), 1800
+            )
     state_dir = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "geostudio-orchestrator-smoke"
     state_dir.mkdir(parents=True, exist_ok=True)
     store = MissionStore(state_dir / "missions.sqlite3")
@@ -77,7 +56,7 @@ def main() -> int:
     mission_id = "ci-orchestrator-" + os.environ.get("GITHUB_RUN_ID", str(int(time.time())))
     result = runtime.Orchestrator(
         gateway, config=config, budget=budget, root=ROOT,
-    ).run(mission="audit", mission_id=mission_id, checkpoint_store=store)
+    ).run(mission="deep", mission_id=mission_id, checkpoint_store=store)
 
     summary = {
         "status": result["status"],
@@ -105,6 +84,31 @@ def main() -> int:
             if event.get("status") == "rate_limited"
         }),
         "provider_discovery_errors": gateway._discovery_errors,
+        "agent_results": [
+            {
+                "role": item.get("role"),
+                "provider": item.get("provider"),
+                "model": item.get("model"),
+                "finding_count": len(item.get("result", {}).get("findings", [])),
+                "map_keys": sorted(item.get("result", {}).get("map", {}).keys()) if isinstance(item.get("result", {}).get("map"), dict) else [],
+                "result": item.get("result"),
+            }
+            for item in result.get("agent_results", [])
+        ],
+        "confrontations": [
+            {
+                "target_subject": item.get("target", {}).get("subject"),
+                "target_provider": item.get("target", {}).get("origin_provider"),
+                "critic_provider": item.get("critic_provider"),
+                "critic_model": item.get("critic_model"),
+                "independent": item.get("independent", False),
+                "verdict": item.get("verdict"),
+                "counter_evidence": item.get("counter_evidence", []),
+                "reason": item.get("reason"),
+            }
+            for item in result.get("confrontations", [])
+        ],
+        "mission_plan": result.get("plan", {}),
     }
     # Emit safe diagnostics before asserting, so CI retains provider events
     # and the actual critic error instead of only a generic exception.
@@ -123,12 +127,12 @@ def main() -> int:
 
     if summary["calls"] < 2:
         raise RuntimeError("orchestration smoke did not execute at least two LLM calls")
-    if not {"repository_mapper", "bug_hunter"}.issubset(set(summary["successful_roles"])):
-        raise RuntimeError("orchestration smoke did not complete both primary agents")
+    if not {"repository_mapper", "bug_hunter", "test_analyst"}.issubset(set(summary["successful_roles"])):
+        raise RuntimeError("deep mission did not complete mapper, bug hunter and test analyst")
     if summary["findings"] and summary["cross_provider_critic"] != "passed":
         raise RuntimeError("independent critic failed; inspect provider_events and errors above")
     if summary["status"] not in {"completed", "partial", "partial_single_provider"}:
-        raise RuntimeError("orchestration smoke did not complete a usable mission")
+        raise RuntimeError("deep mission did not complete a usable mission")
     return 0
 
 
