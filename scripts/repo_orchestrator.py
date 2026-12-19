@@ -544,7 +544,7 @@ def select_reviewer_findings(findings: list[dict[str, Any]], limit: int = 2) -> 
     return selected
 
 
-class Orchestrator:"
+class Orchestrator:
     def __init__(self, gateway: Gateway, *, config: dict[str, Any], budget: Budget | None = None,
                  root: Path = ROOT):
         self.gateway, self.config, self.budget, self.root = gateway, config, budget, root
