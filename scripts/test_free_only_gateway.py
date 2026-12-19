@@ -275,7 +275,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         self.assertEqual(usage.events[0]["status"], "success")
         self.assertEqual(request.call_count, 1)
         self.assertEqual(
-            self.gateway.quotas.usage("groq:account")["rpm"]["used"], 1
+            self.gateway.quotas.usage("groq:openai/gpt-oss-20b")["rpm"]["used"], 1
         )
         self.assertEqual(
             self.gateway.quotas.usage("groq:openai/gpt-oss-20b")["tpm"]["used"], 132
@@ -375,7 +375,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                 candidates = self.gateway._discover(force=True)
         self.assertEqual([(x.provider_id, x.model_id) for x in candidates],
                          [("gemini", record.model_id)])
-        self.assertEqual(self.gateway.quotas.limits("gemini:account")["rpm"]["confidence"],
+        self.assertEqual(self.gateway.quotas.limits("gemini:" + record.model_id)["rpm"]["confidence"],
                          "local_guardrail")
 
     def test_cloudflare_requires_free_plan_and_reserves_documented_neurons(self):
@@ -402,7 +402,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             "https://api.cloudflare.com/client/v4/accounts/account-test/ai/models/search?task=Text%20Generation&search=glm-4.7-flash")
         self.assertEqual(self.gateway.quotas.limits("cloudflare:account")["neurons"]["limit"], 10000)
         self.assertEqual(self.gateway.quotas.limits("cloudflare:account")["neurons"]["confidence"], "documented")
-        self.assertEqual(self.gateway.quotas.limits("cloudflare:account")["tpm"]["confidence"], "local_guardrail")
+        self.assertEqual(self.gateway.quotas.limits("cloudflare:@cf/zai-org/glm-4.7-flash")["tpm"]["confidence"], "local_guardrail")
 
     def test_cloudflare_inference_uses_account_scoped_url(self):
         catalog = {
@@ -447,7 +447,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                 candidates = self.gateway._discover(force=True)
         self.assertEqual([(x.provider_id, x.model_id) for x in candidates],
                          [("nvidia", record.model_id)])
-        self.assertEqual(self.gateway.quotas.limits("nvidia:account")["rpm"]["confidence"],
+        self.assertEqual(self.gateway.quotas.limits("nvidia:" + record.model_id)["rpm"]["confidence"],
                          "local_guardrail")
 
     def test_unknown_provider_or_model_never_reaches_inference_endpoint(self):
