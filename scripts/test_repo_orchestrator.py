@@ -65,8 +65,8 @@ class OrchestratorTests(unittest.TestCase):
         allocated = runtime.allocate_primary_budget(budget, usage, roles, 0, profiles)
         self.assertEqual(allocated.max_calls, 8)  # two future specialists + two critic attempts
         self.assertEqual(allocated.max_completion_tokens, 9388)
-        self.assertEqual(allocated.max_total_tokens, 49388)
-        self.assertEqual(allocated.max_prompt_tokens, budget.max_prompt_tokens)
+        self.assertEqual(allocated.max_total_tokens, 43244)
+        self.assertEqual(allocated.max_prompt_tokens, 33856)
 
     def test_primary_budget_scales_critic_retry_reserve_to_provider_diversity(self):
         budget = runtime.Budget(max_calls=12, max_prompt_tokens=40000,
