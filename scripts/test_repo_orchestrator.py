@@ -347,7 +347,7 @@ class OrchestratorTests(unittest.TestCase):
                                       max_completion_tokens=100000, max_total_tokens=200000),
                 root=root,
             )
-            with patch.object(runtime, "tracked_files", return_value=list(paths)), \\
+            with patch.object(runtime, "tracked_files", return_value=list(paths)), \
                  patch.object(runtime, "git_head", return_value="e" * 40):
                 result = orchestrator.run(mission="audit")
             reviews = [item for item in result["confrontations"] if item.get("independent")]
