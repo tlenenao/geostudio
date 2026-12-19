@@ -965,7 +965,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         reviewer_dispatches = [
             event.get("provider") for event in usage.events
             if event.get("task") == "independent_critic"
-            and event.get("event") in {"dispatch_retried", "dispatch_completed"}
+            and event.get("event") in {"dispatch_retried", "dispatch_timeout", "dispatch_completed"}
         ]
         self.assertEqual(reviewer_dispatches, ["kilo", "nvidia", "openrouter", "cloudflare", "gemini"])
         self.assertTrue(self.gateway.quotas.route_blocked(
