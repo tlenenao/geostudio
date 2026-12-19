@@ -58,7 +58,8 @@ class Budget:
 
 
 def allocate_primary_budget(budget: Budget, usage: "Usage", selected_roles: list[str],
-                           current_index: int, role_profiles: dict[str, Any]) -> Budget:
+                           current_index: int, role_profiles: dict[str, Any],
+                           critic_call_reserve: int = 2) -> Budget:
     """Allocate remaining mission capacity while protecting future roles and the critic.
 
     Role min_output_tokens are reservations, not per-agent ceilings. The active
@@ -67,7 +68,7 @@ def allocate_primary_budget(budget: Budget, usage: "Usage", selected_roles: list
     pending = [role for role in selected_roles[current_index + 1:]
                if role != "independent_critic"]
     critic_pending = "independent_critic" in selected_roles[current_index + 1:]
-    reserve_calls = len(pending) + (2 if critic_pending else 0)
+    reserve_calls = len(pending) + (max(0, int(critic_call_reserve)) if critic_pending else 0)
     reserve_completion = sum(
         max(1, int(role_profiles.get(role, {}).get("requirements", {}).get("min_output_tokens", 256)))
         for role in pending
@@ -574,6 +575,15 @@ class Orchestrator:
                          "completed_roles": sorted(completed_roles), "agent_results": results,
                          "findings": findings, "raw_findings": findings, "errors": errors, "usage": usage.__dict__},
                          event="mission_started", idempotency_key=f"{mission_id}:started")
+        discover_routes = getattr(self.gateway, "_discover", None)
+        if callable(discover_routes):
+            available_provider_count = len({
+                item.provider_id for item in discover_routes()
+                if getattr(item, "provider_id", None)
+            })
+        else:
+            available_provider_count = 3
+        critic_call_reserve = min(2, max(0, available_provider_count - 1))
         for role_index, role in enumerate(selected):
             # The critic is a challenge-only role; it never runs a generic parallel audit.
             if role == "independent_critic" or role in completed_roles:
@@ -584,7 +594,8 @@ class Orchestrator:
                 # and the critic's retry opportunity. No arbitrary per-role
                 # token ceiling: the gateway uses live model/provider capacity.
                 primary_budget = allocate_primary_budget(
-                    budget, usage, selected, role_index, self.config["roles"]
+                    budget, usage, selected, role_index, self.config["roles"],
+                    critic_call_reserve=critic_call_reserve,
                 )
                 future_roles = [item for item in selected[role_index + 1:]
                                 if item != "independent_critic"]
@@ -597,7 +608,7 @@ class Orchestrator:
                         0, primary_budget.max_completion_tokens - usage.completion_tokens
                     ),
                     "future_roles_reserved": len(future_roles),
-                    "critic_fallback_reserve_calls": 2 if critic_pending else 0,
+                    "critic_fallback_reserve_calls": critic_call_reserve if critic_pending else 0,
                 })
                 result, completion = self._invoke(
                     role, mission, role_context, usage, budget=primary_budget,
