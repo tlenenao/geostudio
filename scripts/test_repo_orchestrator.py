@@ -42,6 +42,12 @@ class OrchestratorTests(unittest.TestCase):
     def setUpClass(cls):
         cls.config = runtime.load_config()
 
+    def test_critic_prompt_reserve_is_budget_metadata_not_model_capability(self):
+        config = runtime.load_config()
+        critic = config["roles"]["independent_critic"]
+        self.assertNotIn("min_prompt_tokens", critic["requirements"])
+        self.assertEqual(critic["budget_reserve"]["min_prompt_tokens"], 4096)
+
     def test_config_has_profiles_and_valid_routes(self):
         for role in runtime.agent_registry.list_roles(enabled_only=True):
             self.assertIn(role, self.config["roles"])
