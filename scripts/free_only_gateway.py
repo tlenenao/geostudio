@@ -641,17 +641,10 @@ class FreeOnlyGateway:
         records = self._discover()
         if not records:
             raise _provider_error("no verified free model with known request and token quotas")
+        minimum_output = max(1, int(requirements.get("min_output_tokens", 1)))
         remaining_completion = max(0, int(budget.max_completion_tokens) - usage.completion_tokens)
-        model_output_capacity = max(
-            (int(record.max_output_tokens) for record in records
-             if record.capabilities.get("chat") is True and record.max_output_tokens),
-            default=0,
-        )
-        # The role's former max_completion_tokens is no longer a hard cap.
-        # The live model ceiling and dynamically allocated mission headroom win.
-        output_limit = min(remaining_completion, model_output_capacity)
-        if output_limit < int(requirements.get("min_output_tokens", 1)):
-            raise _budget_error("remaining model/mission output capacity is below the role minimum")
+        if remaining_completion < minimum_output:
+            raise _budget_error("remaining mission completion capacity is below the role minimum")
         # The usable input window is the intersection of live model context,
         # provider TPM headroom and the remaining mission budget. Adapt the
         # repository payload to that window instead of failing a whole role.
@@ -668,11 +661,14 @@ class FreeOnlyGateway:
                 quota = self.quotas.usage(scope).get("tpm")
                 if isinstance(quota, dict):
                     remaining = min(remaining, int(quota.get("remaining", 0)))
-            context_caps.append(min(max(0, remaining - output_limit), max(0, int(record.context_length or 0) - output_limit)))
+            context_caps.append(min(
+                max(0, remaining - minimum_output),
+                max(0, int(record.context_length or 0) - minimum_output),
+            ))
         provider_input_cap = max(context_caps, default=0)
         mission_input_cap = min(
             budget.max_prompt_tokens - usage.prompt_tokens,
-            budget.max_total_tokens - usage.prompt_tokens - usage.completion_tokens - output_limit,
+            budget.max_total_tokens - usage.prompt_tokens - usage.completion_tokens - minimum_output,
         )
         input_cap = min(provider_input_cap, mission_input_cap)
         if input_cap > 0:
@@ -683,9 +679,9 @@ class FreeOnlyGateway:
             raise _budget_error("mission call budget exhausted")
         if usage.prompt_tokens + estimated_prompt > budget.max_prompt_tokens:
             raise _budget_error("mission prompt-token budget exhausted after adaptive context fitting")
-        if usage.completion_tokens + output_limit > budget.max_completion_tokens:
+        if usage.completion_tokens + minimum_output > budget.max_completion_tokens:
             raise _budget_error("mission completion-token budget exhausted")
-        if usage.prompt_tokens + usage.completion_tokens + estimated_prompt + output_limit > budget.max_total_tokens:
+        if usage.prompt_tokens + usage.completion_tokens + estimated_prompt + minimum_output > budget.max_total_tokens:
             raise _budget_error("mission total-token budget exhausted")
 
         origin_pairs = set(exclude or ())
@@ -709,9 +705,14 @@ class FreeOnlyGateway:
             if usage.calls >= budget.max_calls:
                 raise _budget_error(f"mission call budget exhausted during provider fallback: {last_error}")
             route_requirements = dict(requirements)
+            remaining_completion = max(
+                0, int(budget.max_completion_tokens) - usage.completion_tokens
+            )
+            if remaining_completion < minimum_output:
+                raise _budget_error("mission completion-token budget exhausted during provider fallback")
             reservation = self.router.select_and_reserve(
                 records, route_requirements, estimated_prompt_tokens=estimated_prompt,
-                estimated_output_tokens=output_limit, excluded_pairs=excluded,
+                estimated_output_tokens=remaining_completion, excluded_pairs=excluded,
                 provider_failures=failures,
             )
             if reservation is None:
@@ -719,7 +720,7 @@ class FreeOnlyGateway:
             record = reservation.record
             policy = FREE_POLICIES[record.provider_id]
             key = os.getenv(policy["api_key_env"], "")
-            request_output_limit = min(output_limit, record.max_output_tokens or output_limit)
+            request_output_limit = reservation.output_tokens
             request_body = {
                 "model": record.model_id,
                 "messages": messages,
