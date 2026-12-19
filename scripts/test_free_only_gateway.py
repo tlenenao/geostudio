@@ -857,7 +857,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             "nvidia", nvidia.model_id,
             "https://integrate.api.nvidia.com/v1/chat/completions", "bug_hunter"))
 
-    def test_independent_critic_uses_fourth_provider_after_three_bad_routes(self):
+    def test_independent_critic_uses_fifth_provider_after_four_bad_routes(self):
         import time
         import urllib.error
         from scripts.provider_catalog import VERIFIED_FREE
@@ -883,8 +883,9 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         kilo_sibling = eligible_record("kilo", "liquid/lfm-3-1.7b:free")
         nvidia = eligible_record("nvidia", "nvidia/nemotron-3-ultra-550b-a55b")
         openrouter = eligible_record("openrouter", "google/gemma-4-26b-a4b-it:free")
+        cloudflare = eligible_record("cloudflare", "@cf/zai-org/glm-4.7-flash")
         gemini = eligible_record("gemini", "gemini-2.5-flash-lite")
-        records = [origin, kilo, kilo_sibling, nvidia, openrouter, gemini]
+        records = [origin, kilo, kilo_sibling, nvidia, openrouter, cloudflare, gemini]
         for record in records:
             for scope in (f"{record.provider_id}:account",
                           f"{record.provider_id}:{record.model_id}"):
@@ -898,7 +899,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                 )
 
         original_select = self.gateway.router.select_and_reserve
-        ordered = [kilo, kilo_sibling, nvidia, openrouter, gemini]
+        ordered = [kilo, kilo_sibling, nvidia, openrouter, cloudflare, gemini]
         def select_in_order(available, requirements, **kwargs):
             excluded = kwargs.get("excluded_pairs") or set()
             candidate = next(
@@ -922,6 +923,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             "https://openrouter.ai/api/v1/chat/completions",
             429, "rate limited", {}, None,
         )
+        cloudflare_timeout = TimeoutError("Cloudflare free inference timed out")
         valid_response = _PayloadResponse({
             "choices": [{"message": {"content": '{"verdict":"confirm","findings":[]}'}}],
             "usage": {"prompt_tokens": 120, "completion_tokens": 32},
@@ -932,6 +934,10 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             "NVIDIA_API_KEY": "test-nvidia-key",
             "OPENROUTER_API_KEY": "test-openrouter-key",
             "OPENROUTER_FREE_DATA_USE_ACCEPTED": "true",
+            "CLOUDFLARE_API_KEY": "test-cloudflare-key",
+            "CLOUDFLARE_ACCOUNT_ID": "test-account",
+            "CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED": "true",
+            "CLOUDFLARE_FREE_DATA_USE_ACCEPTED": "true",
             "GEMINI_API_KEY": "test-gemini-key",
             "GEMINI_FREE_TIER_CONFIRMED": "true",
             "GEMINI_FREE_DATA_USE_ACCEPTED": "true",
@@ -940,28 +946,28 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                 with patch.object(self.gateway.router, "select_and_reserve",
                                   side_effect=select_in_order):
                     with patch("scripts.free_only_gateway.urllib.request.urlopen",
-                               side_effect=[empty_response, http_400, http_429, valid_response]) as dispatch:
+                               side_effect=[empty_response, http_400, http_429, cloudflare_timeout, valid_response]) as dispatch:
                         usage = runtime.Usage()
                         completion = self.gateway.complete(
                             "independent_critic",
                             [{"role": "user", "content": "Review this finding independently"}],
                             runtime.Budget(
-                                max_calls=5, max_prompt_tokens=20000,
+                                max_calls=6, max_prompt_tokens=20000,
                                 max_completion_tokens=12000, max_total_tokens=32000,
                             ),
                             usage, exclude={("groq", origin.model_id)},
                         )
 
-        self.assertEqual(dispatch.call_count, 4)
+        self.assertEqual(dispatch.call_count, 5)
         self.assertEqual(completion.provider, "gemini")
         self.assertEqual(completion.text, '{"verdict":"confirm","findings":[]}')
-        self.assertEqual(usage.calls, 4)
+        self.assertEqual(usage.calls, 5)
         reviewer_dispatches = [
             event.get("provider") for event in usage.events
             if event.get("task") == "independent_critic"
             and event.get("event") in {"dispatch_retried", "dispatch_completed"}
         ]
-        self.assertEqual(reviewer_dispatches, ["kilo", "nvidia", "openrouter", "gemini"])
+        self.assertEqual(reviewer_dispatches, ["kilo", "nvidia", "openrouter", "cloudflare", "gemini"])
         self.assertTrue(self.gateway.quotas.route_blocked(
             "kilo", kilo.model_id, "https://ai-gateway.kilo.ai/api/v1/chat/completions",
             "independent_critic",
