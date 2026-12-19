@@ -899,16 +899,17 @@ class FreeOnlyGateway:
             if reservation is None:
                 raise _provider_error(last_error)
             record = reservation.record
-            usage.events.append({"event": "route_candidate_evaluated", "task": role,
-                                 "candidates": self.router.last_evaluations})
             selected_eval = next((item for item in self.router.last_evaluations
                                   if item["provider_id"] == record.provider_id and item["model_id"] == record.model_id), {})
-            usage.events.append({"event": "route_selected", "task": role,
-                                 "provider": record.provider_id, "model": record.model_id,
-                                 "reason": "highest_adaptive_score_among_quota_and_deadline_feasible_routes",
-                                 "score": selected_eval.get("score"),
-                                 "components": selected_eval.get("components"),
-                                 "quota_confidence": "observed_or_configured_policy"})
+            route_events = [
+                {"event": "route_candidate_evaluated", "task": role,
+                 "candidates": self.router.last_evaluations},
+                {"event": "route_selected", "task": role,
+                 "provider": record.provider_id, "model": record.model_id,
+                 "reason": "highest_adaptive_score_among_quota_and_deadline_feasible_routes",
+                 "score": selected_eval.get("score"), "components": selected_eval.get("components"),
+                 "quota_confidence": "observed_or_configured_policy"},
+            ]
             if getattr(budget, "deadline_monotonic", None) is not None:
                 remaining_for_call = max(0.0, budget.deadline_monotonic-time.monotonic())
                 reviewer_reserve = (min(20.0, remaining_for_call*0.15)
@@ -1017,6 +1018,7 @@ class FreeOnlyGateway:
                     failures[record.provider_id] = failures.get(record.provider_id, 0) + 1
                     last_error = f"{record.provider_id}/{record.model_id}: {output_status}"
                     continue
+                usage.events.extend(route_events)
                 usage.events.append({"event": "dispatch_completed", "task": role,
                                      "provider": record.provider_id, "model": record.model_id,
                                      "latency_ms": (time.monotonic()-request_started_at)*1000})
@@ -1032,6 +1034,7 @@ class FreeOnlyGateway:
                     from repo_orchestrator import Completion
                 return Completion(text, record.provider_id, record.model_id, prompt_tokens, completion_tokens)
             except urllib.error.HTTPError as error:
+                usage.events.extend(route_events)
                 usage.events.append({"event": "dispatch_retried", "task": role,
                                      "provider": record.provider_id, "model": record.model_id,
                                      "reason": "http_error", "http_status": error.code})
@@ -1106,6 +1109,7 @@ class FreeOnlyGateway:
                 failures[record.provider_id] = failures.get(record.provider_id, 0) + 1
                 last_error = f"{record.provider_id}/{record.model_id}: HTTP {error.code} ({provider_message})"
             except Exception as error:
+                usage.events.extend(route_events)
                 timed_out = isinstance(error, TimeoutError) or "timeout" in type(error).__name__.lower() or "timed out" in str(getattr(error, "reason", "")).lower()
                 usage.events.append({"event": "dispatch_timeout" if timed_out else "dispatch_retried",
                                      "task": role, "provider": record.provider_id,

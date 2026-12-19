@@ -32,6 +32,7 @@ class AdaptiveSchedulerTests(unittest.TestCase):
         self.assertEqual(self.rank(self.c("bad","m"),self.c("good","m"))[0]["provider_id"],"good")
     def test_05_deadline_penalizes_slow_route(self):
         self.obs("slow","m",20000)
+        self.obs("fast","m",1000)
         rows=self.rank(self.c("slow","m"),self.c("fast","m"),remaining_seconds=5)
         self.assertFalse(next(x for x in rows if x["provider_id"]=="slow")["feasible_before_deadline"])
         self.assertEqual(rows[0]["provider_id"],"fast")
