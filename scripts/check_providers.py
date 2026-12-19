@@ -12,7 +12,7 @@ def main():
     prompt=[{"role":"user","content":"Reply with exactly: PROVIDER_OK"}]
     ok=0
     for p in router.providers:
-        body=json.dumps({"model":p.model,"messages":prompt,"temperature":0,"max_tokens":12}).encode()
+        body=json.dumps({"model":p.model,"messages":prompt,"temperature":0,"max_tokens":64}).encode()
         req=urllib.request.Request(p.url.rstrip("/")+"/chat/completions",data=body,method="POST",
             headers={"Content-Type":"application/json","User-Agent":"GeoStudio-Provider-Check"})
         if p.key:
