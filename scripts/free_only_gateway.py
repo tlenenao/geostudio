@@ -909,6 +909,29 @@ class FreeOnlyGateway:
                                  "score": selected_eval.get("score"),
                                  "components": selected_eval.get("components"),
                                  "quota_confidence": "observed_or_configured_policy"})
+            if getattr(budget, "deadline_monotonic", None) is not None:
+                remaining_for_call = max(0.0, budget.deadline_monotonic-time.monotonic())
+                reviewer_reserve = (min(20.0, remaining_for_call*0.15)
+                                     if role != "independent_critic" else 0.0)
+                history = self.performance.stats(record.provider_id, record.model_id, role)
+                adaptive_timeout = self.router.scorer.adaptive_timeout(
+                    configured_seconds=request_timeout, remaining_seconds=remaining_for_call,
+                    reviewer_reserve_seconds=reviewer_reserve,
+                    latency_p95_ms=history.get("latency_p95_ms"))
+                if adaptive_timeout < 1:
+                    self.router.release(reservation)
+                    usage.events.append({"event": "quota_reservation_released", "task": role,
+                                         "provider": record.provider_id, "model": record.model_id,
+                                         "reason": "deadline_or_reviewer_reserve"})
+                    raise _budget_error("insufficient mission time after reviewer reserve")
+                request_timeout = adaptive_timeout
+            usage.events.append({"event": "quota_reservation_created", "task": role,
+                                 "provider": record.provider_id, "model": record.model_id,
+                                 "reservation_count": len(reservation.reservation_ids),
+                                 "reserved_output_tokens": reservation.output_tokens})
+            usage.events.append({"event": "dispatch_started", "task": role,
+                                 "provider": record.provider_id, "model": record.model_id,
+                                 "timeout_seconds": request_timeout})
             policy = FREE_POLICIES[record.provider_id]
             key = os.getenv(policy["api_key_env"], "")
             request_output_limit = reservation.output_tokens
@@ -994,6 +1017,9 @@ class FreeOnlyGateway:
                     failures[record.provider_id] = failures.get(record.provider_id, 0) + 1
                     last_error = f"{record.provider_id}/{record.model_id}: {output_status}"
                     continue
+                usage.events.append({"event": "dispatch_completed", "task": role,
+                                     "provider": record.provider_id, "model": record.model_id,
+                                     "latency_ms": (time.monotonic()-request_started_at)*1000})
                 usage.events.append({
                     "role": role, "provider": record.provider_id, "model": record.model_id,
                     "status": "success", "prompt_tokens": prompt_tokens,
@@ -1006,6 +1032,9 @@ class FreeOnlyGateway:
                     from repo_orchestrator import Completion
                 return Completion(text, record.provider_id, record.model_id, prompt_tokens, completion_tokens)
             except urllib.error.HTTPError as error:
+                usage.events.append({"event": "dispatch_retried", "task": role,
+                                     "provider": record.provider_id, "model": record.model_id,
+                                     "reason": "http_error", "http_status": error.code})
                 self.performance.record(provider_id=record.provider_id, model_id=record.model_id,
                     task_type=role, latency_ms=(time.monotonic()-request_started_at)*1000,
                     endpoint=endpoint_base.rstrip("/")+"/chat/completions", prompt_chars=len(prompt_text),
@@ -1077,6 +1106,10 @@ class FreeOnlyGateway:
                 failures[record.provider_id] = failures.get(record.provider_id, 0) + 1
                 last_error = f"{record.provider_id}/{record.model_id}: HTTP {error.code} ({provider_message})"
             except Exception as error:
+                timed_out = isinstance(error, TimeoutError) or "timeout" in type(error).__name__.lower() or "timed out" in str(getattr(error, "reason", "")).lower()
+                usage.events.append({"event": "dispatch_timeout" if timed_out else "dispatch_retried",
+                                     "task": role, "provider": record.provider_id,
+                                     "model": record.model_id, "reason": type(error).__name__})
                 self.performance.record(provider_id=record.provider_id, model_id=record.model_id,
                     task_type=role, latency_ms=(time.monotonic()-request_started_at)*1000,
                     endpoint=endpoint_base.rstrip("/")+"/chat/completions", prompt_chars=len(prompt_text),
