@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: geostudio-repository-reviewer
+  group: geostudio-free-inference-campaign
   cancel-in-progress: false
 
 jobs:

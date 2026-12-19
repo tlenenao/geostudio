@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: geostudio-p2-reviewer-smoke
+  group: geostudio-free-inference-campaign
   cancel-in-progress: false
 
 jobs:

@@ -27,6 +27,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: geostudio-free-inference-campaign
+  cancel-in-progress: false
+
 jobs:
   provider-check:
     runs-on: ubuntu-latest

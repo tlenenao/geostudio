@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: geostudio-free-inference-campaign
+  cancel-in-progress: false
+
 jobs:
   free-llm-smoke:
     if: contains(github.event.head_commit.message, '[llm-smoke]')

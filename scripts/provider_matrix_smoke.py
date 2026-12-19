@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Bounded concurrent real-inference matrix for the five required free providers."""
+"""Bounded sequential real-inference matrix for the five required free providers."""
 from __future__ import annotations
 
 import json
 import os
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,7 +35,7 @@ def _probe_provider(provider: str, gateway: FreeOnlyGateway) -> dict:
                 {"role": "system", "content": "Return one JSON object only. Do not use markdown."},
                 {"role": "user", "content": (
                     'Return {"status":"ok","provider":"'
-                    + provider + '","check":"concurrent-free-inference-matrix"}'
+                    + provider + '","check":"sequential-free-inference-matrix"}'
                 )},
             ],
             budget,
@@ -64,6 +63,16 @@ def _probe_provider(provider: str, gateway: FreeOnlyGateway) -> dict:
         }
 
 
+def _run_probes_sequential(providers, probe_gateways):
+    """Run one provider probe at a time, preserving the requested order."""
+    results = {}
+    for provider in providers:
+        gateway = probe_gateways.get(provider)
+        if gateway is not None:
+            results[provider] = _probe_provider(provider, gateway)
+    return results
+
+
 def main() -> int:
     config = runtime.load_config()
     config["roles"]["independent_critic"]["max_completion_tokens"] = 600
@@ -89,7 +98,8 @@ def main() -> int:
 
     matrix = {
         "required_providers": list(REQUIRED_PROVIDER_ORDER),
-        "concurrency_mode": "parallel",
+        "concurrency_mode": "sequential",
+        "max_parallel_probes": 1,
         "eligible_before_inference": {
             provider: [record.model_id for record in by_provider[provider]]
             for provider in REQUIRED_PROVIDER_ORDER
@@ -134,14 +144,12 @@ def main() -> int:
         probe_gateway._last_discovery = time.time()
         probe_gateways[provider] = probe_gateway
 
-    with ThreadPoolExecutor(max_workers=max(1, len(probe_gateways))) as executor:
-        futures = {
-            executor.submit(_probe_provider, provider, probe_gateway): provider
-            for provider, probe_gateway in probe_gateways.items()
-        }
-        for future in as_completed(futures):
-            provider = futures[future]
-            probe_results[provider] = future.result()
+    # Provider probes share one account quota ledger and must never compete.
+    # Run one provider at a time; the campaign itself remains sequential too.
+    for provider in REQUIRED_PROVIDER_ORDER:
+        probe_gateway = probe_gateways.get(provider)
+        if probe_gateway is not None:
+            probe_results[provider] = _probe_provider(provider, probe_gateway)
 
     matrix["probes"] = [probe_results[provider] for provider in REQUIRED_PROVIDER_ORDER]
     successful = [

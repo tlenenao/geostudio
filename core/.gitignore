@@ -1,9 +1,0 @@
-__pycache__/
-*.pyc
-.pytest_cache/
-.venv/
-coverage.xml
-.coverage
-dist/
-build/
-*.spec
