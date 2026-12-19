@@ -85,6 +85,11 @@ def main() -> int:
         active += delta
         peak_parallel_workers = max(peak_parallel_workers, active)
 
+    executed_critic_providers = {
+        item.get("critic_provider") for item in result.get("confrontations", [])
+        if item.get("independent") is True and item.get("critic_provider")
+        and item.get("verdict") in {"confirm", "refute", "uncertain"}
+    }
     summary = {
         "status": result["status"],
         "peak_parallel_workers": peak_parallel_workers,
@@ -100,14 +105,15 @@ def main() -> int:
         "errors": result.get("errors", []),
         "selected_roles": result["plan"]["selected_roles"],
         "provider_events": result["usage"]["provider_events"],
-        "successful_providers": sorted({
-            item.get("provider") for item in result.get("agent_results", [])
-            if item.get("provider")
-        }),
-        "successful_roles": sorted({
-            item.get("role") for item in result.get("agent_results", [])
-            if item.get("role")
-        }),
+        "successful_providers": sorted(
+            {item.get("provider") for item in result.get("agent_results", [])
+             if item.get("provider")} | executed_critic_providers
+        ),
+        "successful_roles": sorted(
+            {item.get("role") for item in result.get("agent_results", [])
+             if item.get("role")}
+            | ({"independent_critic"} if executed_critic_providers else set())
+        ),
         "provider_dispatch_successful_roles": sorted({
             event.get("role") for event in result["usage"]["provider_events"]
             if event.get("status") == "success" and event.get("role")
