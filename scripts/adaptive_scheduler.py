@@ -9,8 +9,8 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
-WEIGHTS = {"quota_fit": 0.22, "latency_fit": 0.16, "reliability": 0.22,
-           "output_quality": 0.18, "deadline_fit": 0.16, "diversity": 0.06}
+WEIGHTS = {"quota_fit": 0.18, "latency_fit": 0.12, "reliability": 0.18,
+           "output_quality": 0.15, "deadline_fit": 0.15, "diversity": 0.22}
 
 
 class RoutePerformanceStore:
