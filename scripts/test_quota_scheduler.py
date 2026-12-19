@@ -74,6 +74,18 @@ class QuotaStoreTests(unittest.TestCase):
         self.store.settle(next_reservation, {"rpd": 1}, now=121)
         self.assertEqual(self.store.usage("groq:account", now=121)["rpd"]["remaining"], 39)
 
+    def test_account_snapshot_decreases_after_each_local_request(self):
+        self.store.set_limit("groq:account", "rpd", 100, 86400,
+                             source="https://provider.example/limits",
+                             confidence="documented")
+        self.store.observe_remaining("groq:account", "rpd", 40, 100,
+                                     reset_at=86400, source="account_api", now=120)
+        first = self.store.reserve("groq:account", {"rpd": 1}, now=121)
+        self.store.settle(first, {"rpd": 1}, now=121)
+        second = self.store.reserve("groq:account", {"rpd": 1}, now=122)
+        self.store.settle(second, {"rpd": 1}, now=122)
+        self.assertEqual(self.store.usage("groq:account", now=122)["rpd"]["remaining"], 38)
+
     def test_release_and_expiry_restore_capacity(self):
         reservation = self.store.reserve("groq:account", {"rpm": 2}, now=120)
         self.store.release(reservation)
