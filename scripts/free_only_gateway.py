@@ -490,6 +490,24 @@ class FreeOnlyGateway:
         self._last_discovery = 0.0
         self._rate_limited_until: dict[tuple[str, str], float] = {}
         self._discovery_errors: dict[str, str] = {}
+        self._discovery_status: dict[str, dict[str, Any]] = {}
+
+    def diagnostics(self) -> dict[str, Any]:
+        """Return credential-safe provider discovery diagnostics for failed missions."""
+        providers = {}
+        for provider_id, policy in FREE_POLICIES.items():
+            status = dict(self._discovery_status.get(provider_id, {}))
+            if provider_id not in status:
+                status = {"status": "credential_missing" if not os.getenv(policy["api_key_env"], "") else "not_attempted"}
+            status.setdefault("discovered_models", 0)
+            status.setdefault("eligible_models", 0)
+            providers[provider_id] = status
+        return {
+            "policy": "free_only_fail_closed",
+            "provider_count": len(providers),
+            "eligible_model_count": len(self._records),
+            "providers": providers,
+        }
 
     def _discover(self, *, force: bool = False) -> list[ModelRecord]:
         now = time.time()
@@ -500,7 +518,9 @@ class FreeOnlyGateway:
             key_env = policy["api_key_env"]
             api_key = os.getenv(key_env, "")
             if not api_key:
+                self._discovery_status[provider_id] = {"status": "credential_missing"}
                 continue
+            self._discovery_status[provider_id] = {"status": "discovering"}
             provider_cfg = self.config.get("providers", {}).get(provider_id, {})
             base_url = provider_cfg.get("base_url", policy["base_url"])
             if provider_id == "cloudflare":
@@ -605,10 +625,19 @@ class FreeOnlyGateway:
             except Exception as error:
                 # Never route a stale catalog or infer free access from a failed account check.
                 message = str(error).replace(api_key, "[redacted]") if api_key else str(error)
-                self._discovery_errors[provider_id] = " ".join(message.split())[:240]
+                safe_error = " ".join(message.split())[:240]
+                self._discovery_errors[provider_id] = safe_error
+                self._discovery_status[provider_id] = {
+                    "status": "catalog_error", "error": safe_error,
+                    "discovered_models": 0, "eligible_models": 0,
+                }
                 self.catalog.invalidate(provider_id)
                 continue
             self._discovery_errors.pop(provider_id, None)
+            self._discovery_status[provider_id] = {
+                "status": "catalog_ok", "discovered_models": len(discovered),
+                "eligible_models": 0,
+            }
             self.catalog.put(provider_id, discovered, fetched_at=now)
             for record in discovered:
                 metadata = record.provider_metadata
@@ -735,6 +764,11 @@ class FreeOnlyGateway:
                             source="account_api", now=now,
                         )
                 records.append(record)
+                self._discovery_status[provider_id]["eligible_models"] += 1
+                self._discovery_status[provider_id]["status"] = "eligible"
+        for provider_id, status in self._discovery_status.items():
+            if status.get("status") == "catalog_ok" and status.get("eligible_models", 0) == 0:
+                status["status"] = "no_eligible_models"
         self._records = records
         self._last_discovery = now
         return records
