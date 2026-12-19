@@ -926,13 +926,15 @@ class FreeOnlyGateway:
                                          "reason": "deadline_or_reviewer_reserve"})
                     raise _budget_error("insufficient mission time after reviewer reserve")
                 request_timeout = adaptive_timeout
-            usage.events.append({"event": "quota_reservation_created", "task": role,
-                                 "provider": record.provider_id, "model": record.model_id,
-                                 "reservation_count": len(reservation.reservation_ids),
-                                 "reserved_output_tokens": reservation.output_tokens})
-            usage.events.append({"event": "dispatch_started", "task": role,
-                                 "provider": record.provider_id, "model": record.model_id,
-                                 "timeout_seconds": request_timeout})
+            reservation_events = [
+                {"event": "quota_reservation_created", "task": role,
+                 "provider": record.provider_id, "model": record.model_id,
+                 "reservation_count": len(reservation.reservation_ids),
+                 "reserved_output_tokens": reservation.output_tokens},
+                {"event": "dispatch_started", "task": role,
+                 "provider": record.provider_id, "model": record.model_id,
+                 "timeout_seconds": request_timeout},
+            ]
             policy = FREE_POLICIES[record.provider_id]
             key = os.getenv(policy["api_key_env"], "")
             request_output_limit = reservation.output_tokens
@@ -1014,11 +1016,12 @@ class FreeOnlyGateway:
                         "requested_output_tokens": request_output_limit,
                         "prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens,
                     })
+                    usage.events.extend(route_events)
+                    usage.events.extend(reservation_events)
                     excluded.add((record.provider_id, record.model_id))
                     failures[record.provider_id] = failures.get(record.provider_id, 0) + 1
                     last_error = f"{record.provider_id}/{record.model_id}: {output_status}"
                     continue
-                usage.events.extend(route_events)
                 usage.events.append({"event": "dispatch_completed", "task": role,
                                      "provider": record.provider_id, "model": record.model_id,
                                      "latency_ms": (time.monotonic()-request_started_at)*1000})
@@ -1028,6 +1031,8 @@ class FreeOnlyGateway:
                     "completion_tokens": completion_tokens, "finish_reason": finish_reason,
                     "requested_output_tokens": request_output_limit,
                 })
+                usage.events.extend(route_events)
+                usage.events.extend(reservation_events)
                 try:
                     from .repo_orchestrator import Completion
                 except ImportError:
@@ -1035,6 +1040,7 @@ class FreeOnlyGateway:
                 return Completion(text, record.provider_id, record.model_id, prompt_tokens, completion_tokens)
             except urllib.error.HTTPError as error:
                 usage.events.extend(route_events)
+                usage.events.extend(reservation_events)
                 usage.events.append({"event": "dispatch_retried", "task": role,
                                      "provider": record.provider_id, "model": record.model_id,
                                      "reason": "http_error", "http_status": error.code})
@@ -1110,6 +1116,7 @@ class FreeOnlyGateway:
                 last_error = f"{record.provider_id}/{record.model_id}: HTTP {error.code} ({provider_message})"
             except Exception as error:
                 usage.events.extend(route_events)
+                usage.events.extend(reservation_events)
                 timed_out = isinstance(error, TimeoutError) or "timeout" in type(error).__name__.lower() or "timed out" in str(getattr(error, "reason", "")).lower()
                 usage.events.append({"event": "dispatch_timeout" if timed_out else "dispatch_retried",
                                      "task": role, "provider": record.provider_id,
