@@ -85,6 +85,21 @@ class OrchestratorTests(unittest.TestCase):
         )
         self.assertGreater(one_provider.max_calls, two_providers.max_calls)
 
+    def test_primary_budget_preserves_mission_deadline(self):
+        budget = runtime.Budget(max_calls=12, max_prompt_tokens=40000,
+                                max_completion_tokens=12000, max_total_tokens=52000,
+                                timeout_seconds=30, max_runtime_seconds=180,
+                                deadline_monotonic=12345.0)
+        usage = runtime.Usage()
+        roles = ["repository_mapper", "independent_critic"]
+        profiles = {
+            "repository_mapper": {"requirements": {"min_output_tokens": 1000}},
+            "independent_critic": {"requirements": {"min_output_tokens": 512}},
+        }
+        allocated = runtime.allocate_primary_budget(budget, usage, roles, 0, profiles)
+        self.assertEqual(allocated.deadline_monotonic, 12345.0)
+        self.assertEqual(allocated.max_runtime_seconds, 180)
+
     def test_primary_budget_releases_reserves_as_mission_progresses(self):
         budget = runtime.Budget(max_calls=12, max_prompt_tokens=40000,
                                 max_completion_tokens=12000, max_total_tokens=52000)
