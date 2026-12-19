@@ -78,6 +78,7 @@ jobs:
           name: geostudio-provider-matrix
           path: ${{ runner.temp }}/geostudio-provider-matrix.json
           if-no-files-found: warn
+      # [mission-smoke] runs a single bounded mission; it never enables the provider-wide matrix.
       - name: Bounded three-specialist deep multi-agent mission (explicit commit marker only)
         if: always() && steps.unit_tests.outcome == 'success' && steps.provider_discovery.outcome == 'success' && contains(github.event.head_commit.message, '[mission-smoke]') && !contains(github.event.head_commit.message, '[orchestrator-smoke]')
         run: python3 scripts/orchestrator_smoke.py
