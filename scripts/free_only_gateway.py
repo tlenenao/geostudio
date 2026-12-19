@@ -664,7 +664,8 @@ class FreeOnlyGateway:
             if not self.quotas.model_blocked(record.provider_id, record.model_id)
         ]
 
-    def derive_quota_pool(self, records, *, role_count: int) -> dict[str, Any]:
+    def derive_quota_pool(self, records, *, role_count: int,
+                          now: float | None = None) -> dict[str, Any]:
         """Derive a mission envelope from live account/model quota headroom.
 
         Provider account quotas are counted once; model scopes only constrain
