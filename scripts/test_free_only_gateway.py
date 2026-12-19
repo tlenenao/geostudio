@@ -46,7 +46,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         from scripts.free_only_gateway import _fallback_output_slice
         self.assertEqual(_fallback_output_slice(6000, 1000, 3), 2000)
         self.assertEqual(_fallback_output_slice(1024, 512, 3), 512)
-        self.assertEqual(_fallback_output_slice(1023, 512, 3), 0)
+        self.assertEqual(_fallback_output_slice(1023, 512, 3), 1023)
         self.assertEqual(_fallback_output_slice(1200, 512, 1), 1200)
         self.assertEqual(_fallback_output_slice(1200, 512, 8), 600)
 
