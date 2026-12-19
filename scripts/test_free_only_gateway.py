@@ -1,12 +1,14 @@
+import io
 import json
 import os
+import urllib.error
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from scripts import repo_orchestrator as runtime
-from scripts.free_only_gateway import FREE_POLICIES, FreeOnlyGateway, _build_request_body, _extract_chat_completion
+from scripts.free_only_gateway import FREE_POLICIES, FreeOnlyGateway, _build_request_body, _extract_chat_completion, _safe_http_error_message
 from scripts.provider_catalog import ModelRecord
 from scripts.quota_scheduler import QuotaStore
 
@@ -60,6 +62,22 @@ class FreeOnlyGatewayTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+
+    def test_kilo_numeric_hourly_cap_is_labelled_local_not_documented(self):
+        policy = FREE_POLICIES["kilo"]
+        self.assertEqual(policy["limits"]["rph"], 180)
+        self.assertNotIn("rph", policy.get("documented_dimensions", []))
+        self.assertTrue(policy["local_guardrails"])
+
+    def test_problem_details_error_field_is_extracted_and_secret_redacted(self):
+        payload = {"title": "Bad Request", "detail": "invalid request for test-secret"}
+        error = urllib.error.HTTPError(
+            "https://example.invalid/chat/completions", 400, "Bad Request", {},
+            io.BytesIO(json.dumps(payload).encode()),
+        )
+        message = _safe_http_error_message(error, "test-secret")
+        self.assertIn("invalid request", message)
+        self.assertNotIn("test-secret", message)
 
     def test_retired_gemini_25_model_is_not_routable_after_repeated_404(self):
         self.assertNotIn("gemini-2.5-flash-lite", FREE_POLICIES["gemini"]["models"])

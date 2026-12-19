@@ -127,14 +127,14 @@ FREE_POLICIES: dict[str, dict[str, Any]] = {
     "kilo": {
         "base_url": "https://ai-gateway.kilo.ai/api/v1",
         "api_key_env": "KILO_API_KEY",
-        "source": "https://kilo.ai/docs/gateway/models-and-providers",
+        "source": "https://kilo.ai/docs/gateway/usage-and-billing#rate-limiting",
         "mode": "kilo_free_any_data_policy",
         "account_shared_dimensions": ["rph"],
         "limits": {"rph": 180, "tpm": 12000, "tpd": 50000},
         "window_seconds": {"rph": 3600, "tpm": 60, "tpd": 86400},
         "local_guardrails": True,
         "anonymous_inference": True,
-        "documented_dimensions": ["rph"],
+        "documented_dimensions": [],
     },
     "cloudflare": {
         "base_url": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
@@ -440,7 +440,13 @@ def _safe_http_error_message(error: urllib.error.HTTPError, api_key: str) -> str
     try:
         payload = json.loads(error.read(4096))
         detail = payload.get("error", payload)
-        message = detail.get("message") if isinstance(detail, dict) else None
+        message = None
+        if isinstance(detail, dict):
+            for field in ("message", "detail", "title", "type"):
+                candidate = detail.get(field)
+                if isinstance(candidate, str) and candidate.strip():
+                    message = candidate
+                    break
         if not isinstance(message, str):
             message = "upstream rejected the request"
     except Exception:
