@@ -42,6 +42,19 @@ class FreeOnlyGatewayTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_openrouter_live_account_daily_allowance_uses_observation_not_limit(self):
+        # The account API's remaining count is a snapshot, not a new daily cap.
+        with tempfile.TemporaryDirectory() as tmp:
+            quotas = QuotaStore(Path(tmp) / "quota.sqlite3")
+            quotas.set_limit("openrouter:account", "rpd", 100, 86400,
+                             source="https://openrouter.ai/docs/api/reference/limits",
+                             confidence="documented")
+            reservation = quotas.reserve("openrouter:account", {"rpd": 1}, now=120)
+            quotas.settle(reservation, {"rpd": 1}, now=120)
+            quotas.observe_remaining("openrouter:account", "rpd", 40, 100,
+                                     reset_at=86400, source="account_api", now=120)
+            self.assertEqual(quotas.usage("openrouter:account", now=120)["rpd"]["remaining"], 40)
+
     def test_rate_limit_reset_parser_handles_provider_duration_units(self):
         from scripts.free_only_gateway import _reset_seconds
         self.assertEqual(_reset_seconds("250ms"), 1)
