@@ -601,7 +601,7 @@ class OrchestratorTests(unittest.TestCase):
                 if event.get("event") == "budget_reservation_created"
             ]
             self.assertEqual(len(reservations), 3)
-            self.assertTrue(all(event["calls"] >= 2 for event in reservations))
+            self.assertTrue(all(2 <= event["calls"] <= 4 for event in reservations))
             self.assertEqual(orchestrator.last_usage.calls, result["usage"]["calls"])
             self.assertTrue(any(event.get("reason") == "primary_fallback_reserve_exhausted"
                                 for event in result["usage"]["provider_events"]))

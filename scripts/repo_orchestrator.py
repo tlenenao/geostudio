@@ -767,7 +767,13 @@ class Orchestrator:
             pcap = prompt_minima[role] + extra_prompt // worker_count + (1 if index < extra_prompt % worker_count else 0)
             ccap = completion_minima[role] + extra_completion // worker_count + (1 if index < extra_completion % worker_count else 0)
             # Protect one fallback attempt per specialist when the envelope allows it.
-            call_cap = minimum_attempts + extra_calls // worker_count + (1 if index < extra_calls % worker_count else 0)
+            # Keep specialist fallback bounded. The unused global envelope remains
+            # available to later work and, critically, to the independent reviewer.
+            call_cap = min(
+                4,
+                minimum_attempts + extra_calls // worker_count
+                + (1 if index < extra_calls % worker_count else 0),
+            )
             total_cap = min(pcap + ccap, prompt_minima[role] + completion_minima[role]
                             + extra_total // worker_count + (1 if index < extra_total % worker_count else 0))
             # Prompt and completion slices share one total-token ceiling. Trim
