@@ -958,12 +958,6 @@ class FreeOnlyGateway:
             )
             if attempt_output_budget < minimum_output:
                 raise _budget_error("no completion-token slice remains for a viable provider fallback")
-            usage.events.append({
-                "event": "fallback_output_budget_allocated", "task": role,
-                "remaining_candidates": remaining_candidates,
-                "remaining_completion_tokens": remaining_completion,
-                "attempt_output_tokens": attempt_output_budget,
-            })
             reservation = self.router.select_and_reserve(
                 records, route_requirements, estimated_prompt_tokens=estimated_prompt,
                 estimated_output_tokens=attempt_output_budget, excluded_pairs=excluded,
