@@ -85,6 +85,50 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         self.assertEqual(pool["provider_count"], 1)
         self.assertEqual(pool["policy"], "derived_from_live_account_model_and_windowed_quota_headroom")
 
+    def test_quota_pool_sums_independent_model_scopes_and_caps_shared_account(self):
+        models = [
+            ModelRecord("groq", "model-a", context_length=8192, max_output_tokens=4096,
+                        capabilities={"chat": True}),
+            ModelRecord("groq", "model-b", context_length=8192, max_output_tokens=4096,
+                        capabilities={"chat": True}),
+        ]
+        for model in models:
+            scope = f"groq:{model.model_id}"
+            self.gateway.quotas.set_limit(scope, "rpm", 2, 60,
+                                          source="local_policy", confidence="local_guardrail")
+            self.gateway.quotas.set_limit(scope, "tpm", 1000, 60,
+                                          source="local_policy", confidence="local_guardrail")
+        independent = self.gateway.derive_quota_pool(
+            models, role_count=1, max_runtime_seconds=60, now=120
+        )
+        self.assertEqual(independent["max_calls"], 4)
+        self.assertEqual(independent["max_tokens"], 2000)
+
+        self.gateway.quotas.set_limit("groq:account", "rpm", 3, 60,
+                                      source="local_policy", confidence="local_guardrail")
+        self.gateway.quotas.set_limit("groq:account", "tpm", 1500, 60,
+                                      source="local_policy", confidence="local_guardrail")
+        shared = self.gateway.derive_quota_pool(
+            models, role_count=1, max_runtime_seconds=60, now=120
+        )
+        self.assertEqual(shared["max_calls"], 3)
+        self.assertEqual(shared["max_tokens"], 1500)
+
+    def test_quota_pool_counts_resets_inside_horizon_not_before_horizon(self):
+        scope = "groq:account"
+        self.gateway.quotas.set_limit(scope, "rpm", 10, 60,
+                                      source="local_policy", confidence="local_guardrail")
+        self.gateway.quotas.set_limit(scope, "tpm", 1000, 60,
+                                      source="local_policy", confidence="local_guardrail")
+        record = ModelRecord("groq", "reset-model", context_length=8192,
+                             max_output_tokens=4096, capabilities={"chat": True})
+        pool = self.gateway.derive_quota_pool(
+            [record], role_count=1, max_runtime_seconds=300, now=125
+        )
+        # The window resets at 180, 240, 300, 360 and 420 (all before 425).
+        self.assertEqual(pool["max_calls"], 60)
+        self.assertEqual(pool["max_tokens"], 6000)
+
     def test_quota_pool_respects_exhausted_neuron_credits(self):
         for scope in ("cloudflare:account", "cloudflare:glm-model"):
             self.gateway.quotas.set_limit(scope, "rpm", 5, 60,
