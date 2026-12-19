@@ -695,9 +695,9 @@ class Orchestrator:
             })
         else:
             available_provider_count = 3
-        # Reserve up to three bounded attempts per finding (primary plus two
+        # Reserve up to four bounded attempts per finding (primary plus three
         # alternates), for each of at most two selected review targets.
-        critic_call_reserve = min(6, max(0, available_provider_count - 1) * 2)
+        critic_call_reserve = min(8, max(0, available_provider_count - 1) * 2)
         # Primary specialist roles are independent: each receives a disjoint
         # slice of the mission envelope and a private Usage accumulator. The
         # gateway's SQLite quota reservations remain shared across workers.
@@ -1093,7 +1093,7 @@ class Orchestrator:
             # for each later selected finding before allowing another fallback.
             pending_targets_after = len(reviewer_findings) - finding_index - 1
             target_attempts = min(
-                3, max(1, reviewer_provider_count),
+                4, max(1, reviewer_provider_count),
                 max(1, remaining_reviewer_calls - pending_targets_after),
             )
             reviewer_budget = Budget(
