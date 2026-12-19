@@ -778,8 +778,19 @@ class Orchestrator:
                     memory=memory_context(ledger, role_context),
                     inventory=files if role == "repository_mapper" else None,
                 )
+                local_usage.events.append({"event": "worker_completed", "mission_id": mission_id,
+                                           "role": role, "worker_id": worker_id,
+                                           "timestamp": time.time(),
+                                           "provider": completion.provider, "model": completion.model})
                 return role, result, completion, local_usage, None
             except Exception as error:
+                timed_out = (isinstance(error, TimeoutError)
+                             or "timeout" in type(error).__name__.lower()
+                             or "timed out" in str(error).lower())
+                local_usage.events.append({"event": "worker_timed_out" if timed_out else "worker_failed",
+                                           "mission_id": mission_id, "role": role,
+                                           "worker_id": worker_id, "timestamp": time.time(),
+                                           "error_type": type(error).__name__})
                 return role, None, None, local_usage, error
 
         # Persist every worker's disjoint budget slice before it can be
@@ -881,14 +892,6 @@ class Orchestrator:
                     if error is not None:
                         errors.append({"role": role, "error_type": type(error).__name__,
                                        "message": redact_secrets(str(error))[0][:500]})
-                        timed_out = (isinstance(error, TimeoutError)
-                                     or "timeout" in type(error).__name__.lower()
-                                     or "timed out" in str(error).lower())
-                        usage.events.append({"event": "worker_timed_out" if timed_out else "worker_failed",
-                                             "mission_id": mission_id, "role": role,
-                                             "worker_id": f"{mission_id}:{role}",
-                                             "timestamp": time.time(),
-                                             "error_type": type(error).__name__})
                         if isinstance(error, BudgetExceeded):
                             store.checkpoint(mission_id, {"mission": mission, "status": "running", "plan": plan,
                                              "completed_roles": sorted(completed_roles), "agent_results": results,
@@ -904,11 +907,6 @@ class Orchestrator:
                                              )})
                         continue
                     completed_wave[role] = (result, completion)
-                    usage.events.append({"event": "worker_completed", "mission_id": mission_id,
-                                         "role": role, "worker_id": f"{mission_id}:{role}",
-                                         "timestamp": time.time(),
-                                         "provider": completion.provider,
-                                         "model": completion.model})
                     usage.events.append({"event": "scheduler_rebalanced", "mission_id": mission_id,
                                          "completed_tasks": len(completed_wave),
                                          "pending_tasks": max(0, len(admitted)-len(completed_wave)-len(errors)),
