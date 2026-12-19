@@ -277,6 +277,47 @@ class OrchestratorTests(unittest.TestCase):
             self.assertEqual(next(iter(saved["observations"].values()))["status"], "observed")
             self.assertEqual(saved["repository_map"]["data"]["modules"], ["src"])
 
+    def test_reviewer_skips_confrontations_when_live_quota_pool_is_empty(self):
+        class EmptyReviewerQuotaGateway(FakeGateway):
+            def _discover(self, force=False):
+                return [type("Record", (), {"provider_id": provider})()
+                        for provider in ("groq", "gemini", "kilo")]
+            def _healthy_records(self):
+                return self._discover()
+            def derive_quota_pool(self, records, *, role_count, max_runtime_seconds):
+                return {"max_calls": 0, "max_tokens": 0, "provider_count": 0}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = ("src/feature.py", "tests/test_feature.py")
+            for path in paths:
+                target = root / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("def feature(): return True\n", encoding="utf-8")
+            (root / ".github").mkdir()
+            runtime.engineering_intelligence.save_ledger(
+                root / ".github/intelligence-ledger.json",
+                runtime.engineering_intelligence.empty_ledger(),
+            )
+            gateway = EmptyReviewerQuotaGateway()
+            orchestrator = runtime.Orchestrator(
+                gateway, config=self.config,
+                budget=runtime.Budget(max_calls=20, max_prompt_tokens=100000,
+                                      max_completion_tokens=100000, max_total_tokens=200000),
+                root=root,
+            )
+            with patch.object(runtime, "tracked_files", return_value=list(paths)), \
+                 patch.object(runtime, "git_head", return_value="b" * 40):
+                result = orchestrator.run(mission="audit")
+            critic_calls = [call for call in gateway.calls if call[0] == "independent_critic"]
+            self.assertEqual(critic_calls, [])
+            self.assertTrue(result["confrontations"])
+            self.assertTrue(all(item.get("status") == "not_executed"
+                                for item in result["confrontations"]))
+            self.assertTrue(any(event.get("event") == "reviewer_reserve_adjusted"
+                                and event.get("planned_confrontations") == 0
+                                for event in result["usage"]["provider_events"]))
+
     def test_independent_specialists_execute_concurrently(self):
         import threading
         import time
