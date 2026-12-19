@@ -1011,7 +1011,10 @@ class FreeOnlyGateway:
             for origin_provider in origin_providers:
                 failures[origin_provider] = 100
         last_error = "no verified free model with known request and token quotas"
-        for _ in range(len(records)):
+        # Bound provider fan-out per task. Reviewer gets one controlled alternate
+        # route after a malformed/empty response; specialists get at most four.
+        max_attempts = min(len(records), 2 if role == "independent_critic" else 4)
+        for _ in range(max_attempts):
             request_timeout = _request_timeout(budget)
             if usage.calls >= budget.max_calls:
                 raise _budget_error(f"mission call budget exhausted during provider fallback: {last_error}")
@@ -1317,8 +1320,15 @@ class FreeOnlyGateway:
                     usage.completion_tokens += request_output_limit
                 else:
                     self.router.release(reservation)
+                quarantine_seconds = (
+                    3600 if isinstance(error, ProviderResponseError)
+                    else (120 if timed_out else 300)
+                )
                 self.quotas.block_model(
-                    record.provider_id, record.model_id, "transport_or_response_error", 60
+                    record.provider_id, record.model_id,
+                    "invalid_provider_response" if isinstance(error, ProviderResponseError)
+                    else ("timeout" if timed_out else "transport_or_response_error"),
+                    quarantine_seconds,
                 )
                 if isinstance(error, ValueError) and not isinstance(error, ProviderResponseError):
                     # A programming/configuration ValueError is not a provider
@@ -1334,9 +1344,6 @@ class FreeOnlyGateway:
                 excluded.add((record.provider_id, record.model_id))
                 failures[record.provider_id] = failures.get(record.provider_id, 0) + 1
                 last_error = f"{record.provider_id}/{record.model_id}: {type(error).__name__}"
-                # Stop reviewer fallback on an opaque/malformed response. The
-                # mission records reviewer-unavailable rather than spending the
-                # remaining shared call budget on untrusted response envelopes.
-                if role == "independent_critic" and isinstance(error, ProviderResponseError):
-                    raise _provider_error(last_error) from error
+                # A malformed response is a failed route, never a successful review.
+                # The bounded loop above permits exactly one alternate independent route.
         raise _provider_error(last_error)

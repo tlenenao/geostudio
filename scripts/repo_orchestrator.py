@@ -1105,7 +1105,10 @@ class Orchestrator:
                 )
                 # Independence is a provider boundary: identical model IDs
                 # offered by distinct providers are still independent executions.
-                independent = completion.provider != finding["origin_provider"]
+                independent = (
+                    completion.provider != finding["origin_provider"]
+                    and completion.model != finding["origin_model"]
+                )
                 verdict = challenge.get("verdict", "uncertain")
                 if verdict not in {"confirm", "challenge", "uncertain"} or not independent:
                     verdict = "uncertain"
