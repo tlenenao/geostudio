@@ -720,6 +720,8 @@ class FreeOnlyGateway:
             model_call_caps = []
             model_token_caps = []
             model_reports = []
+            account_neurons = capacity_for(account_scope, ("neurons",))
+            account_neuron_rates = []
             for record in (item for item in records if item.provider_id == provider):
                 model_scope = f"{provider}:{record.model_id}"
                 model_calls = capacity_for(model_scope, ("rpm", "rpd", "rph"))
@@ -729,20 +731,17 @@ class FreeOnlyGateway:
                 neuron_input = record.provider_metadata.get("neurons_per_million_input")
                 neuron_output = record.provider_metadata.get("neurons_per_million_output")
                 if isinstance(neuron_input, (int, float)) and isinstance(neuron_output, (int, float)):
-                    account_neurons = capacity_for(account_scope, ("neurons",))
                     model_neurons = capacity_for(model_scope, ("neurons",))
-                    neuron_remaining = combine(account_neurons, model_neurons)
                     neuron_rate = max(float(neuron_input), float(neuron_output))
-                    if account_neurons is not None or model_neurons is not None:
-                        neuron_tokens = (
-                            int(neuron_remaining * 1_000_000 / neuron_rate)
-                            if neuron_rate > 0 else 0
-                        )
-                        tokens = min(tokens, neuron_tokens) if tokens else neuron_tokens
+                    if neuron_rate > 0:
+                        if model_neurons is not None:
+                            tokens = min(tokens, int(model_neurons * 1_000_000 / neuron_rate))
+                        if account_neurons is not None:
+                            account_neuron_rates.append(neuron_rate)
                 if model_calls is not None and model_calls > 0:
                     model_call_caps.append(model_calls)
-                if model_tokens is not None and model_tokens > 0:
-                    model_token_caps.append(model_tokens)
+                if tokens > 0:
+                    model_token_caps.append(tokens)
                 model_reports.append({
                     "model": record.model_id,
                     "calls_remaining_over_horizon": calls,
@@ -753,6 +752,13 @@ class FreeOnlyGateway:
             # then intersect with the account-wide ceiling when one exists.
             provider_calls = combine(account_calls, sum(model_call_caps) if model_call_caps else None)
             provider_tokens = combine(account_tokens, sum(model_token_caps) if model_token_caps else None)
+            if account_neurons is not None and account_neuron_rates:
+                # Account-level Neurons are shared across models. Convert once
+                # with the most conservative per-token rate; never multiply it.
+                account_neuron_tokens = int(
+                    account_neurons * 1_000_000 / max(account_neuron_rates)
+                )
+                provider_tokens = min(provider_tokens, account_neuron_tokens)
             total_calls += provider_calls
             total_tokens += provider_tokens
             details.append({
