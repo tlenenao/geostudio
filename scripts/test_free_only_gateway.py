@@ -219,7 +219,8 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                 now=100,
             )
             self.assertEqual(captured, 2)
-            self.assertEqual(quotas.usage("groq:account", now=100)["rpm"]["remaining"], 3)
+            self.assertEqual(quotas.usage("groq:account", now=100)["rpm"]["remaining"], 10)
+            self.assertEqual(quotas.usage("groq:openai/gpt-oss-20b", now=100)["rpm"]["remaining"], 3)
             self.assertEqual(quotas.usage("groq:openai/gpt-oss-20b", now=100)["tpm"]["remaining"], 1200)
 
     def test_adaptive_prompt_fitting_preserves_inventory_count_and_trims_payload(self):

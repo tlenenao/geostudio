@@ -40,6 +40,7 @@ FREE_POLICIES: dict[str, dict[str, Any]] = {
         "api_key_env": "GROQ_API_KEY",
         "source": "https://console.groq.com/docs/rate-limits",
         "mode": "allowlist",
+        "account_shared_dimensions": [],
         "models": {
             "openai/gpt-oss-20b": {
                 "context_length": 131072, "max_output_tokens": 65536,
@@ -57,6 +58,7 @@ FREE_POLICIES: dict[str, dict[str, Any]] = {
         "api_key_env": "GEMINI_API_KEY",
         "source": "https://aistudio.google.com/docs/pricing",
         "mode": "gemini_free_tier",
+        "account_shared_dimensions": [],
         "models": {
             "gemini-3.8-flash": {"max_output_tokens": 8192},
             "gemini-3.6-flash": {"max_output_tokens": 8192},
@@ -75,6 +77,7 @@ FREE_POLICIES: dict[str, dict[str, Any]] = {
         "api_key_env": "OPENROUTER_API_KEY",
         "source": "https://openrouter.ai/docs/api/reference/limits",
         "mode": "openrouter_free_variant",
+        "account_shared_dimensions": ["rpm", "rpd", "tpm", "tpd"],
         "limits": {"rpm": 20, "tpm": 12000, "tpd": 50000},
         "window_seconds": {"rpm": 60, "tpm": 60, "tpd": 86400},
         "local_guardrails": True,
@@ -87,6 +90,7 @@ FREE_POLICIES: dict[str, dict[str, Any]] = {
         "api_key_env": "KILO_API_KEY",
         "source": "https://kilo.ai/docs/gateway/models-and-providers",
         "mode": "kilo_free_any_data_policy",
+        "account_shared_dimensions": ["rph"],
         "limits": {"rph": 180, "tpm": 12000, "tpd": 50000},
         "window_seconds": {"rph": 3600, "tpm": 60, "tpd": 86400},
         "local_guardrails": True,
@@ -98,6 +102,7 @@ FREE_POLICIES: dict[str, dict[str, Any]] = {
         "api_key_env": "CLOUDFLARE_API_KEY",
         "source": "https://developers.cloudflare.com/workers-ai/platform/pricing/",
         "mode": "cloudflare_neuron_budget",
+        "account_shared_dimensions": ["neurons"],
         "models": {
             "@cf/zai-org/glm-4.7-flash": {
                 "context_length": 131072, "max_output_tokens": 4096,
@@ -116,6 +121,7 @@ FREE_POLICIES: dict[str, dict[str, Any]] = {
         "api_key_env": "NVIDIA_API_KEY",
         "source": "https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b",
         "mode": "nvidia_free_endpoint_allowlist",
+        "account_shared_dimensions": [],
         "models": {
             "nvidia/nemotron-3-ultra-550b-a55b": {
                 "context_length": 1000000, "max_output_tokens": 16384,
@@ -210,11 +216,16 @@ def _supports_text_chat(record: ModelRecord) -> bool:
 def _register_quota_limits(quota_store, provider_id: str, model_id: str,
                            limits: dict[str, int], windows: dict[str, int],
                            source: str, *, local_guardrails: bool = False,
-                           documented_dimensions: list[str] | None = None) -> None:
+                           documented_dimensions: list[str] | None = None,
+                           account_shared_dimensions: list[str] | None = None) -> None:
     documented_dimensions = documented_dimensions or []
-    for scope in (f"{provider_id}:account", f"{provider_id}:{model_id}"):
-        for dimension, limit in limits.items():
-            is_local = local_guardrails and dimension not in documented_dimensions
+    account_shared = set(account_shared_dimensions or [])
+    for dimension, limit in limits.items():
+        is_local = local_guardrails and dimension not in documented_dimensions
+        scopes = [f"{provider_id}:{model_id}"]
+        if dimension in account_shared:
+            scopes.insert(0, f"{provider_id}:account")
+        for scope in scopes:
             quota_store.set_limit(
                 scope, dimension, limit, windows[dimension],
                 source="local_policy" if is_local else source,
@@ -294,7 +305,13 @@ def _capture_quota_headers(quota_store, provider_id: str, model_id: str,
         reset = _reset_seconds(reset_raw)
         if remaining is None or limit is None or limit < 1 or reset is None:
             continue
-        for scope in (f"{provider_id}:account", f"{provider_id}:{model_id}"):
+        shared_dimensions = set(
+            FREE_POLICIES.get(provider_id, {}).get("account_shared_dimensions", [])
+        )
+        scopes = [f"{provider_id}:{model_id}"]
+        if dimension in shared_dimensions:
+            scopes.insert(0, f"{provider_id}:account")
+        for scope in scopes:
             quota_store.observe_remaining(scope, dimension, max(0, remaining), limit,
                                           current + reset, now=current)
         captured += 1
@@ -642,6 +659,7 @@ class FreeOnlyGateway:
                     self.quotas, provider_id, record.model_id, limits, windows,
                     policy["source"], local_guardrails=bool(policy.get("local_guardrails")),
                     documented_dimensions=policy.get("documented_dimensions"),
+                    account_shared_dimensions=policy.get("account_shared_dimensions", []),
                 )
                 if provider_id == "openrouter" and account_remaining is not None and account_limit:
                     # /key reports the live account-level free-model daily
