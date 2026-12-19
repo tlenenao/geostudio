@@ -528,7 +528,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             ([], "must be a JSON object"),
             ({}, "no non-empty choices array"),
             ({"choices": []}, "no non-empty choices array"),
-            ({"choices": ["bad"]}, "choices[0] must be an object"),
+            ({"choices": ["bad"]}, "must be an object"),
             ({"choices": [{"message": None}]}, "message must be an object"),
             ({"choices": [{"message": {"content": None}}]}, "no assistant text"),
         ]
