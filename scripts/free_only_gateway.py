@@ -239,6 +239,17 @@ def _is_json_object(text: str) -> bool:
         return False
 
 
+def _request_timeout(budget) -> int:
+    timeout = max(1, int(budget.timeout_seconds))
+    deadline = getattr(budget, "deadline_monotonic", None)
+    if deadline is None:
+        return timeout
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise _budget_error("mission runtime deadline exhausted")
+    return max(1, min(timeout, int(remaining)))
+
+
 def _reset_seconds(value: str | None) -> int | None:
     if not value:
         return None
@@ -655,6 +666,7 @@ class FreeOnlyGateway:
 
     def complete(self, role: str, messages: list[dict[str, str]], budget,
                  usage, exclude: set[tuple[str, str]] | None = None):
+        _request_timeout(budget)
         roles = self.config.get("roles", {})
         if not isinstance(roles, dict) or role not in roles:
             raise _provider_error(f"no configured role profile: {role}")
@@ -724,6 +736,7 @@ class FreeOnlyGateway:
                 failures[origin_provider] = 100
         last_error = "no verified free model with known request and token quotas"
         for _ in range(len(records)):
+            request_timeout = _request_timeout(budget)
             if usage.calls >= budget.max_calls:
                 raise _budget_error(f"mission call budget exhausted during provider fallback: {last_error}")
             route_requirements = dict(requirements)
@@ -780,7 +793,7 @@ class FreeOnlyGateway:
             try:
                 usage.calls += 1
                 request_started = True
-                with urllib.request.urlopen(request, timeout=budget.timeout_seconds) as response:
+                with urllib.request.urlopen(request, timeout=request_timeout) as response:
                     response_headers = response.headers
                     payload = json.loads(response.read(4_000_000))
                 choice = payload.get("choices", [{}])[0]
