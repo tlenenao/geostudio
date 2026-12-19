@@ -578,8 +578,15 @@ class FreeOnlyGateway:
             }
             if not policy.get("anonymous_inference"):
                 headers["Authorization"] = "Bearer " + key
+            endpoint_base = policy["base_url"]
+            if record.provider_id == "cloudflare":
+                account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "")
+                if not account_id:
+                    self.router.release(reservation)
+                    raise _provider_error("Cloudflare account ID is required for Workers AI inference")
+                endpoint_base = endpoint_base.format(account_id=account_id)
             request = urllib.request.Request(
-                policy["base_url"].rstrip("/") + "/chat/completions",
+                endpoint_base.rstrip("/") + "/chat/completions",
                 data=json.dumps(request_body).encode("utf-8"),
                 headers=headers,
                 method="POST",
