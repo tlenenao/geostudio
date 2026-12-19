@@ -86,6 +86,16 @@ class QuotaStoreTests(unittest.TestCase):
         self.store.settle(second, {"rpd": 1}, now=122)
         self.assertEqual(self.store.usage("groq:account", now=122)["rpd"]["remaining"], 38)
 
+    def test_model_health_quarantine_expires_and_can_be_cleared(self):
+        self.store.block_model("gemini", "retired-model", "http_404_model_unavailable",
+                               60, now=100)
+        self.assertTrue(self.store.model_blocked("gemini", "retired-model", now=120))
+        self.assertFalse(self.store.model_blocked("gemini", "retired-model", now=161))
+        self.store.block_model("kilo", "toolcall-only", "plain_chat_unsupported",
+                               3600, now=100)
+        self.store.clear_model_block("kilo", "toolcall-only")
+        self.assertFalse(self.store.model_blocked("kilo", "toolcall-only", now=120))
+
     def test_release_and_expiry_restore_capacity(self):
         reservation = self.store.reserve("groq:account", {"rpm": 2}, now=120)
         self.store.release(reservation)
