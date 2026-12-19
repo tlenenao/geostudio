@@ -99,8 +99,8 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                                           source="local_policy", confidence="local_guardrail")
             self.gateway.quotas.set_limit(scope, "tpd", 1000, 86400,
                                           source="local_policy", confidence="local_guardrail")
-        exhausted = self.gateway.quotas.reserve("groq:account", {"rpm": 1}, now=120)
-        self.gateway.quotas.settle(exhausted, {"rpm": 1}, now=120)
+        exhausted = self.gateway.quotas.reserve("groq:account", {"rpd": 1}, now=120)
+        self.gateway.quotas.settle(exhausted, {"rpd": 1}, now=120)
         record = ModelRecord("groq", "pool-model", context_length=8192,
                              max_output_tokens=4096, capabilities={"chat": True})
         with self.assertRaisesRegex(RuntimeError, "no usable free-tier quota pool"):
