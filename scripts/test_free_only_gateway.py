@@ -8,6 +8,7 @@ from unittest.mock import patch
 from scripts import repo_orchestrator as runtime
 from scripts.free_only_gateway import FreeOnlyGateway
 from scripts.provider_catalog import ModelRecord
+from scripts.quota_scheduler import QuotaStore
 
 
 class _Response:
