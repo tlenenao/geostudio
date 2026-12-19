@@ -589,7 +589,8 @@ class OrchestratorTests(unittest.TestCase):
                                       max_completion_tokens=100000, max_total_tokens=200000),
                 root=root,
             )
-            roles = ["repository_mapper", "bug_hunter", "test_analyst", "independent_critic"]
+            roles = ["repository_mapper", "bug_hunter", "test_analyst",
+                     "documentation_auditor", "independent_critic"]
             with patch.object(runtime, "tracked_files",
                               return_value=["src/feature.py", "tests/test_feature.py"]), \
                  patch.object(runtime, "git_head", return_value="f" * 40), \
