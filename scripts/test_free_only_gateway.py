@@ -313,6 +313,33 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         self.assertIs(body["stream"], False)
         self.assertEqual(usage.calls, 1)
 
+    def test_dispatch_software_value_error_is_reraised_after_conservative_settlement(self):
+        record = ModelRecord(
+            provider_id="kilo", model_id="kilo-auto/free",
+            context_length=256000, max_output_tokens=4096,
+            capabilities={"chat": True},
+            modalities={"input": ["text"], "output": ["text"]},
+            provider_metadata={"is_free": True, "pricing_prompt": "0",
+                               "pricing_completion": "0"},
+        )
+        with patch.dict(os.environ, {"KILO_API_KEY": "test-key"}, clear=True):
+            with patch("scripts.free_only_gateway.discover_openai_compatible",
+                       return_value=[record]):
+                with patch("scripts.free_only_gateway.urllib.request.urlopen",
+                           side_effect=ValueError("reproducible adapter programming error")):
+                    usage = runtime.Usage()
+                    with self.assertRaisesRegex(ValueError, "reproducible adapter programming error"):
+                        self.gateway.complete(
+                            "independent_critic",
+                            [{"role": "user", "content": "Return JSON only"}],
+                            runtime.Budget(max_calls=2, max_prompt_tokens=10000,
+                                           max_completion_tokens=2000, max_total_tokens=12000),
+                            usage,
+                        )
+        self.assertEqual(usage.calls, 1)
+        self.assertTrue(any(event.get("event") == "dispatch_software_error"
+                            for event in usage.events))
+
     def test_openrouter_only_routes_zero_price_free_variants_with_live_account_quota(self):
         record = ModelRecord(
             provider_id="openrouter", model_id="meta-llama/llama-3.1-8b-instruct:free",
