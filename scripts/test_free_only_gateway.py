@@ -95,10 +95,10 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             qualification_mode=True, qualification_reviewer_provider="groq",
         )
         kilo = ModelRecord(provider_id="kilo", model_id="liquid/lfm-3-1.7b:free",
-                           context_length=32768, max_output_tokens=2048,
+                           context_length=131072, max_output_tokens=4096,
                            capabilities={"chat": True}, quota_limits={"tpm": 10000})
         groq = ModelRecord(provider_id="groq", model_id="openai/gpt-oss-20b",
-                           context_length=32768, max_output_tokens=2048,
+                           context_length=131072, max_output_tokens=4096,
                            capabilities={"chat": True}, quota_limits={"tpm": 10000})
         gateway._healthy_records = lambda role=None: [kilo, groq]
         gateway.quotas.usage = lambda scope, now=None: {"tpm": {"remaining": 10000}}
@@ -107,8 +107,8 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             selected["providers"] = [record.provider_id for record in records]
             return None
         gateway.router.select_and_reserve = capture
-        budget = runtime.Budget(max_calls=2, max_prompt_tokens=1000,
-                                max_completion_tokens=1000, max_total_tokens=2000)
+        budget = runtime.Budget(max_calls=2, max_prompt_tokens=10000,
+                                max_completion_tokens=10000, max_total_tokens=20000)
         usage = runtime.Usage()
         with self.assertRaises(Exception):
             gateway.complete("independent_critic", [
