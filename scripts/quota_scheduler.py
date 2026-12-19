@@ -151,6 +151,13 @@ class QuotaStore:
                     db.execute("""INSERT INTO quota_usage VALUES(?,?,?,?)
                         ON CONFLICT(scope,dimension,window_start) DO UPDATE SET used=used+excluded.used""",
                         (scope, dimension, start, value))
+                    # An upstream snapshot is already post-consumption when
+                    # captured from a response. Later local settlements must
+                    # decrement it until a fresher provider observation arrives.
+                    db.execute("""UPDATE quota_observations
+                        SET remaining=MAX(0,remaining-?)
+                        WHERE scope=? AND dimension=? AND reset_at>?""",
+                        (value, scope, dimension, current))
                 db.execute("DELETE FROM quota_reservations WHERE reservation_id=?", (reservation_id,))
                 db.commit()
             except BaseException:
