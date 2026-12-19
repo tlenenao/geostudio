@@ -17,6 +17,7 @@ on:
       - 'scripts/test_mission_state.py'
       - 'scripts/llm_smoke.py'
       - 'scripts/orchestrator_smoke.py'
+      - 'scripts/provider_matrix_smoke.py'
       - '.gitignore'
       - 'scripts/test_provider_catalog.py'
       - 'scripts/test_analyze.py'
@@ -45,7 +46,7 @@ jobs:
       ENABLE_KILO_FREE: ${{ vars.ENABLE_KILO_FREE }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       OPENROUTER_FREE_DATA_USE_ACCEPTED: "true"
-      REQUIRED_PROVIDERS: groq,gemini,openrouter,nvidia,kilo
+      REQUIRED_PROVIDERS: groq,kilo,nvidia,gemini,cloudflare
     steps:
       - name: Checkout selected branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -58,6 +59,9 @@ jobs:
       - name: One real free-tier inference (explicit commit marker only)
         if: contains(github.event.head_commit.message, '[llm-smoke]')
         run: python3 scripts/llm_smoke.py
+      - name: Five-provider real free-inference matrix (explicit commit marker only)
+        if: contains(github.event.head_commit.message, '[orchestrator-smoke]')
+        run: python3 scripts/provider_matrix_smoke.py
       - name: Bounded multi-agent audit (explicit commit marker only)
         if: contains(github.event.head_commit.message, '[orchestrator-smoke]')
         run: python3 scripts/orchestrator_smoke.py
