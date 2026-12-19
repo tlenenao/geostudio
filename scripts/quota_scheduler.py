@@ -87,7 +87,7 @@ class QuotaStore:
                 or isinstance(remaining, bool) or remaining < 0
                 or not isinstance(limit_value, int) or isinstance(limit_value, bool)
                 or limit_value < 1 or reset_at <= current
-                or source != "response_header"):
+                or source not in {"response_header", "account_api"}):
             raise ValueError("invalid observed quota snapshot")
         with closing(self._connect()) as db:
             db.execute("""INSERT INTO quota_observations
