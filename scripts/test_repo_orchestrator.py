@@ -624,7 +624,7 @@ class OrchestratorTests(unittest.TestCase):
             gateway = FakeGateway()
             orchestrator = runtime.Orchestrator(
                 gateway, config=self.config,
-                budget=runtime.Budget(max_calls=8, max_prompt_tokens=100000,
+                budget=runtime.Budget(max_calls=10, max_prompt_tokens=100000,
                                       max_completion_tokens=100000, max_total_tokens=200000),
                 root=root,
             )
