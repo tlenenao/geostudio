@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts import repo_orchestrator as runtime
-from scripts.free_only_gateway import FREE_POLICIES, FreeOnlyGateway, _build_request_body, _extract_chat_completion, _nvidia_route_enabled, _safe_http_error_message
+from scripts.free_only_gateway import FREE_POLICIES, FreeOnlyGateway, _build_request_body, _extract_chat_completion, _nvidia_route_enabled, _safe_http_error_message, _select_provider_input_cap
 from scripts.provider_catalog import ModelRecord
 from scripts.quota_scheduler import QuotaStore
 
@@ -62,6 +62,20 @@ class FreeOnlyGatewayTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+
+    def test_independent_critic_uses_smallest_viable_provider_tpm_window(self):
+        # The critic must not be fitted only to Cloudflare/OpenRouter's 12k TPM
+        # window when Groq's verified free route has 8k TPM headroom.
+        self.assertEqual(
+            _select_provider_input_cap([11500, 7488, 10900], "independent_critic"),
+            7488,
+        )
+        # Other specialists retain the largest useful context window.
+        self.assertEqual(
+            _select_provider_input_cap([11500, 7488, 10900], "bug_hunter"),
+            11500,
+        )
+        self.assertEqual(_select_provider_input_cap([0, -1], "independent_critic"), 0)
 
     def test_kilo_numeric_hourly_cap_is_labelled_local_not_documented(self):
         policy = FREE_POLICIES["kilo"]

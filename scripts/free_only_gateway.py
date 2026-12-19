@@ -500,6 +500,20 @@ def _fallback_output_slice(remaining_completion: int, minimum_output: int,
     return min(remaining, max(minimum, remaining // attempts))
 
 
+def _select_provider_input_cap(context_caps: list[int], role: str) -> int:
+    """Choose a shared prompt size that leaves a real fallback route.
+
+    Specialists may maximize context for quality. The independent critic instead
+    fits the smallest viable provider TPM window: a prompt sized for Cloudflare's
+    larger allowance can silently remove Groq (and other lower-TPM providers)
+    from the independent fallback pool before the first request is attempted.
+    """
+    viable = [max(0, int(value)) for value in context_caps if int(value) > 0]
+    if not viable:
+        return 0
+    return min(viable) if role == "independent_critic" else max(viable)
+
+
 def _fit_messages_to_token_cap(messages: list[dict[str, str]], token_cap: int) -> list[dict[str, str]]:
     """Reduce repository context to the largest useful payload that fits a model's live TPM headroom."""
     fitted = [dict(message) for message in messages]
@@ -1033,7 +1047,7 @@ class FreeOnlyGateway:
                 max(0, remaining - minimum_output),
                 max(0, int(record.context_length or 0) - minimum_output),
             ))
-        provider_input_cap = max(context_caps, default=0)
+        provider_input_cap = _select_provider_input_cap(context_caps, role)
         mission_input_cap = min(
             budget.max_prompt_tokens - usage.prompt_tokens,
             budget.max_total_tokens - usage.prompt_tokens - usage.completion_tokens - minimum_output,
