@@ -1112,10 +1112,10 @@ class Orchestrator:
                 )
                 # Independence is a provider boundary: identical model IDs
                 # offered by distinct providers are still independent executions.
-                independent = (
-                    completion.provider != finding["origin_provider"]
-                    and completion.model != finding["origin_model"]
-                )
+                # Independence is defined by provider boundary. Providers may
+                # legitimately expose identical upstream model IDs; requiring
+                # both provider and model IDs to differ incorrectly rejects them.
+                independent = completion.provider != finding["origin_provider"]
                 verdict = challenge.get("verdict", "uncertain")
                 if verdict not in {"confirm", "challenge", "uncertain"} or not independent:
                     verdict = "uncertain"
@@ -1251,10 +1251,24 @@ class Orchestrator:
             "provider_or_validation_errors": len(errors),
         }
         reviewer_required = "independent_critic" in selected
-        reviewer_executed = any(item.get("independent") is True for item in challenged)
+        reviewer_targets = len(reviewer_findings) if reviewer_required else 0
+        independently_reviewed_keys = {
+            (item.get("target", {}).get("subject"),
+             item.get("target", {}).get("origin_provider"),
+             item.get("target", {}).get("origin_model"))
+            for item in challenged
+            if item.get("independent") is True and isinstance(item.get("target"), dict)
+        }
+        reviewer_completed = sum(
+            1 for finding in reviewer_findings
+            if (finding.get("subject"), finding.get("origin_provider"),
+                finding.get("origin_model")) in independently_reviewed_keys
+        )
+        reviewer_coverage_complete = reviewer_completed == reviewer_targets
+        reviewer_executed = reviewer_completed > 0
         persistence_complete = primary_summary["findings_validated"] == observations_persisted
         final_status = ("completed" if results and not errors and
-                        (not reviewer_required or reviewer_executed) and persistence_complete
+                        (not reviewer_required or reviewer_coverage_complete) and persistence_complete
                         else ("partial" if results or errors or challenged else "failed"))
         store.checkpoint(mission_id, {"mission": mission, "status": final_status, "plan": plan,
                          "completed_roles": sorted(completed_roles), "agent_results": results,
@@ -1271,7 +1285,10 @@ class Orchestrator:
             "findings_produced": len(raw_findings),
             "findings_validated": primary_summary["findings_validated"],
             "reviewer_required": reviewer_required, "reviewer_executed": reviewer_executed,
-            "usage": {"calls": usage.calls, "prompt_tokens": usage.prompt_tokens,
+            "reviewer_targets": reviewer_targets,
+            "reviewer_completed": reviewer_completed,
+            "reviewer_coverage_complete": reviewer_coverage_complete,
+            "usage": {"calls": usage.calls, "prompt_tokens":
                       "completion_tokens": usage.completion_tokens,
                       "provider_events": usage.events},
             "decisions": "No LLM output is accepted or rejected automatically; persisted observations remain observed.",
