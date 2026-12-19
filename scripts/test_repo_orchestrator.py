@@ -37,6 +37,7 @@ class FakeGateway:
         return runtime.Completion(json.dumps(payload), provider, model, 100, 50)
 
 
+# Live [mission-smoke] revalidation: semantic contract quarantine and immediate fallback.
 class OrchestratorTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
