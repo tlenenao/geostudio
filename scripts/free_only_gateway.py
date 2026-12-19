@@ -7,6 +7,7 @@ Unknown pricing, account tier, model eligibility, or quota dimensions fail close
 """
 from __future__ import annotations
 
+import traceback
 import json
 import os
 import time
@@ -145,6 +146,41 @@ def _get_json(url: str, api_key: str | None = None) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise ValueError("provider returned a non-object JSON response")
     return payload
+
+def _extract_chat_completion(payload: Any) -> tuple[str, dict[str, Any]]:
+    """Validate an OpenAI-compatible chat completion without leaking raw provider data."""
+    if not isinstance(payload, dict):
+        raise ValueError(
+            f"chat completion response must be a JSON object, got {type(payload).__name__}"
+        )
+    choices = payload.get("choices")
+    if not isinstance(choices, list) or not choices:
+        error = payload.get("error")
+        error_type = error.get("type") if isinstance(error, dict) else None
+        error_code = error.get("code") if isinstance(error, dict) else None
+        raise ValueError(
+            "chat completion response has no non-empty choices array"
+            + (f" (provider_error_type={error_type!r}, provider_error_code={error_code!r})"
+               if error_type or error_code else "")
+        )
+    choice = choices[0]
+    if not isinstance(choice, dict):
+        raise ValueError("chat completion choices[0] must be an object")
+    message = choice.get("message")
+    if not isinstance(message, dict):
+        raise ValueError("chat completion choices[0].message must be an object")
+    content = message.get("content")
+    if isinstance(content, list):
+        # Some OpenAI-compatible gateways return content parts instead of one string.
+        parts = [
+            item.get("text", "")
+            for item in content
+            if isinstance(item, dict) and item.get("type") in {"text", "output_text"}
+        ]
+        content = "".join(part for part in parts if isinstance(part, str))
+    if not isinstance(content, str) or not content.strip():
+        raise ValueError("provider returned no assistant text in choices[0].message.content")
+    return content, choice
 
 
 def _cloudflare_subscription_diagnostic(payload: dict[str, Any]) -> str:
@@ -992,11 +1028,15 @@ class FreeOnlyGateway:
                 request_started = True
                 with urllib.request.urlopen(request, timeout=request_timeout) as response:
                     response_headers = response.headers
-                    payload = json.loads(response.read(4_000_000))
-                choice = payload.get("choices", [{}])[0]
-                text = choice.get("message", {}).get("content")
-                if not isinstance(text, str) or not text.strip():
-                    raise ValueError("provider returned no assistant text")
+                    response_body = response.read(4_000_000)
+                try:
+                    payload = json.loads(response_body)
+                except json.JSONDecodeError as error:
+                    raise ValueError(
+                        f"provider returned invalid JSON response (line={error.lineno}, "
+                        f"column={error.colno}, body_bytes={len(response_body)})"
+                    ) from error
+                text, choice = _extract_chat_completion(payload)
                 token_usage = payload.get("usage") if isinstance(payload.get("usage"), dict) else {}
                 prompt_tokens = token_usage.get("prompt_tokens")
                 completion_tokens = token_usage.get("completion_tokens")
@@ -1139,9 +1179,14 @@ class FreeOnlyGateway:
                 usage.events.extend(route_events)
                 usage.events.extend(reservation_events)
                 timed_out = isinstance(error, TimeoutError) or "timeout" in type(error).__name__.lower() or "timed out" in str(getattr(error, "reason", "")).lower()
-                usage.events.append({"event": "dispatch_timeout" if timed_out else "dispatch_retried",
-                                     "task": role, "provider": record.provider_id,
-                                     "model": record.model_id, "reason": type(error).__name__})
+                usage.events.append({
+                    "event": "dispatch_timeout" if timed_out else "dispatch_retried",
+                    "task": role, "provider": record.provider_id,
+                    "model": record.model_id, "reason": type(error).__name__,
+                    "error_message": str(error)[:500],
+                    "request_started": request_started,
+                    "traceback": traceback.format_exc()[-3000:],
+                })
                 self.performance.record(provider_id=record.provider_id, model_id=record.model_id,
                     task_type=role, latency_ms=(time.monotonic()-request_started_at)*1000,
                     endpoint=endpoint_base.rstrip("/")+"/chat/completions", prompt_chars=len(prompt_text),
