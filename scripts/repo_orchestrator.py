@@ -1217,40 +1217,75 @@ class Orchestrator:
                 critic_context = build_context(self.root, files, role=role, focus_path=focus_path)
                 reviewer_calls_before = usage.calls
                 reviewer_event_start = len(usage.events)
-                try:
-                    challenge, completion = self._invoke(
-                        role, mission, critic_context, usage, extra=finding,
-                        exclude={(finding["origin_provider"], finding["origin_model"])}, budget=reviewer_budget,
-                        memory=memory_context(ledger, critic_context),
-                    )
-                except ProviderError:
-                    # Only an observed HTTP 429 justifies waiting for an RPM
-                    # reset. Semantic/schema failures are quarantined and should
-                    # immediately fall through to another independent provider.
-                    retry_events = usage.events[reviewer_event_start:]
-                    needs_quota_reset = reviewer_retry_requires_quota_reset(retry_events)
-                    remaining_after_failure = max(
-                        0.0, (budget.deadline_monotonic or time.monotonic()) - time.monotonic()
-                    )
-                    if (needs_quota_reset and usage.calls > reviewer_calls_before
-                            and usage.calls < reviewer_budget.max_calls
-                            and remaining_after_failure >= 75):
-                        retry_delay = 60.0
-                        usage.events.append({
-                            "event": "reviewer_quota_reset_wait",
-                            "task": role,
-                            "seconds": retry_delay,
-                            "reason": "bounded_free_tier_rpm_reset_retry",
-                        })
-                        time.sleep(retry_delay)
+                reviewer_excluded = {
+                    (finding["origin_provider"], finding["origin_model"])
+                }
+                challenge = None
+                completion = None
+                last_reviewer_error = None
+                for reviewer_attempt in range(target_attempts):
+                    attempt_event_start = len(usage.events)
+                    try:
                         challenge, completion = self._invoke(
                             role, mission, critic_context, usage, extra=finding,
-                            exclude={(finding["origin_provider"], finding["origin_model"])},
-                            budget=reviewer_budget,
+                            exclude=reviewer_excluded, budget=reviewer_budget,
                             memory=memory_context(ledger, critic_context),
                         )
-                    else:
+                        break
+                    except ProviderError as error:
+                        last_reviewer_error = error
+                        attempt_events = usage.events[attempt_event_start:]
+                        # A contract rejection occurs after a real completion has
+                        # returned from the gateway. Quarantine is role-scoped by
+                        # reject_response(); exclude the exact rejected model as
+                        # an additional same-confrontation guard, then immediately
+                        # re-enter normal quota-aware provider selection.
+                        rejection = next((
+                            event for event in reversed(attempt_events)
+                            if event.get("event") == "agent_contract_rejected"
+                            and event.get("task") == role
+                            and event.get("provider") and event.get("model")
+                        ), None)
+                        if rejection:
+                            rejected_pair = (str(rejection["provider"]), str(rejection["model"]))
+                            if rejected_pair in reviewer_excluded:
+                                raise ProviderError(
+                                    "reviewer provider was already attempted in this confrontation"
+                                ) from error
+                            reviewer_excluded.add(rejected_pair)
+                            usage.events.append({
+                                "event": "reviewer_fallback_triggered",
+                                "task": role, "provider": rejected_pair[0],
+                                "model": rejected_pair[1],
+                                "reason": rejection.get("reason", "contract_rejected"),
+                                "attempt": reviewer_attempt + 1,
+                            })
+                            continue
+
+                        # Preserve the bounded RPM reset behavior for observed
+                        # HTTP 429 only. Do not retry transport/technical failures
+                        # here: the gateway already performs route-level failover.
+                        needs_quota_reset = reviewer_retry_requires_quota_reset(attempt_events)
+                        remaining_after_failure = max(
+                            0.0, (budget.deadline_monotonic or time.monotonic()) - time.monotonic()
+                        )
+                        if (needs_quota_reset and usage.calls > reviewer_calls_before
+                                and usage.calls < reviewer_budget.max_calls
+                                and remaining_after_failure >= 75
+                                and reviewer_attempt + 1 < target_attempts):
+                            retry_delay = 60.0
+                            usage.events.append({
+                                "event": "reviewer_quota_reset_wait",
+                                "task": role, "seconds": retry_delay,
+                                "reason": "bounded_free_tier_rpm_reset_retry",
+                            })
+                            time.sleep(retry_delay)
+                            continue
                         raise
+                if challenge is None or completion is None:
+                    if last_reviewer_error:
+                        raise last_reviewer_error
+                    raise ProviderError("reviewer attempts exhausted without a completed response")
                 # Independence is a provider boundary: identical model IDs
                 # offered by distinct providers are still independent executions.
                 independent = completion.provider != finding["origin_provider"]
