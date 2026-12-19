@@ -269,6 +269,7 @@ class OrchestratorTests(unittest.TestCase):
             self.assertTrue(any(x["role"] == "test_analyst" for x in result["errors"]))
             self.assertEqual(len(result["confrontations"]), 1)
             self.assertEqual(result["confrontations"][0]["verdict"], "challenge")
+            self.assertEqual(result["confrontations"][0]["status"], "refuted")
             self.assertTrue(result["confrontations"][0]["independent"])
             self.assertEqual(result["observations_persisted"], 1)
             saved = runtime.engineering_intelligence.load_ledger(root / ".github/intelligence-ledger.json")
