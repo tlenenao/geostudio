@@ -117,6 +117,52 @@ class AnalyzerTests(unittest.TestCase):
         self.assertEqual(request.call_count, 2)
         self.assertEqual(router.logs[-1]["status"], "rate_limited_local")
 
+    def test_sambanova_requires_optional_free_key(self):
+        with patch.dict(analyze.os.environ, {}, clear=True):
+            router=analyze.Router.from_env()
+        self.assertNotIn("sambanova", [p.name for p in router.providers])
+        with patch.dict(analyze.os.environ, {"SAMBANOVA_API_KEY": "test-key"}, clear=True):
+            router=analyze.Router.from_env()
+        sambanova=next(p for p in router.providers if p.name=="sambanova")
+        self.assertEqual(sambanova.url, "https://api.sambanova.ai/v1")
+        self.assertEqual(sambanova.model, "gpt-oss-120b")
+
+    def test_ai_horde_anonymous_requires_explicit_free_opt_in(self):
+        with patch.dict(analyze.os.environ, {}, clear=True):
+            router=analyze.Router.from_env()
+        self.assertNotIn("ai_horde", [p.name for p in router.providers])
+        with patch.dict(analyze.os.environ, {"ENABLE_AI_HORDE_FREE": "true"}, clear=True):
+            router=analyze.Router.from_env()
+        horde=next(p for p in router.providers if p.name=="ai_horde")
+        self.assertEqual(horde.url, "https://oai.aihorde.net/v1")
+        self.assertEqual(horde.key, "")
+        self.assertEqual(router.ordered("quick")[-1].name, "ai_horde")
+
+    def test_ai_horde_request_uses_anonymous_key_without_reasoning_field(self):
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, limit):
+                return b'{"choices":[{"message":{"content":"{}"}}],"usage":{"completion_tokens":1}}'
+        with patch.dict(analyze.os.environ, {"ENABLE_AI_HORDE_FREE": "true"}, clear=True):
+            router=analyze.Router.from_env()
+        router.providers=[p for p in router.providers if p.name=="ai_horde"]
+        captured={}
+        def fake_urlopen(req, timeout):
+            captured["url"]=req.full_url
+            captured["authorization"]=req.get_header("Authorization")
+            captured["timeout"]=timeout
+            captured["body"]=json.loads(req.data)
+            return Response()
+        with patch.object(analyze.urllib.request, "urlopen", side_effect=fake_urlopen):
+            answer, provider, model=router.complete([{"role":"user","content":"{}"}], "quick")
+        self.assertEqual(provider, "ai_horde")
+        self.assertEqual(captured["url"], "https://oai.aihorde.net/v1/chat/completions")
+        self.assertEqual(captured["authorization"], "Bearer 0000000000")
+        self.assertEqual(captured["timeout"], 180)
+        self.assertNotIn("reasoning", captured["body"])
+        self.assertEqual(captured["body"]["response_format"], {"type": "json_object"})
+
     def test_openrouter_uses_pinned_free_model(self):
         with patch.dict(analyze.os.environ, {"OPENROUTER_API_KEY": "test-key"}, clear=True):
             router=analyze.Router.from_env()
