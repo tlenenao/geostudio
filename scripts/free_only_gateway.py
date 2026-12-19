@@ -631,6 +631,12 @@ class FreeOnlyGateway:
         self._last_discovery = now
         return records
 
+    def _healthy_records(self):
+        return [
+            record for record in self._discover()
+            if not self.quotas.model_blocked(record.provider_id, record.model_id)
+        ]
+
     def complete(self, role: str, messages: list[dict[str, str]], budget,
                  usage, exclude: set[tuple[str, str]] | None = None):
         roles = self.config.get("roles", {})
@@ -638,7 +644,7 @@ class FreeOnlyGateway:
             raise _provider_error(f"no configured role profile: {role}")
         profile = roles[role]
         requirements = dict(profile.get("requirements", {}))
-        records = self._discover()
+        records = self._healthy_records()
         if not records:
             raise _provider_error("no verified free model with known request and token quotas")
         minimum_output = max(1, int(requirements.get("min_output_tokens", 1)))
@@ -771,6 +777,7 @@ class FreeOnlyGateway:
                 self.router.settle(reservation, prompt_tokens=prompt_tokens, completion_tokens=completion_tokens)
                 _capture_quota_headers(self.quotas, record.provider_id, record.model_id,
                                        response_headers)
+                self.quotas.clear_model_block(record.provider_id, record.model_id)
                 usage.prompt_tokens += prompt_tokens
                 usage.completion_tokens += completion_tokens
                 usage.events.append({
@@ -800,12 +807,18 @@ class FreeOnlyGateway:
                     self._rate_limited_until[(record.provider_id, record.model_id)] = (
                         time.time() + cooldown_seconds
                     )
+                    self.quotas.block_model(
+                        record.provider_id, record.model_id, "rate_limited", cooldown_seconds
+                    )
                     usage.events.append({"role": role, "provider": record.provider_id,
                                          "model": record.model_id, "status": "rate_limited",
                                          "retry_after": retry_after,
                                          "provider_message": provider_message,
                                          "cooldown_seconds": cooldown_seconds})
                 elif error.code >= 500:
+                    self.quotas.block_model(
+                        record.provider_id, record.model_id, "upstream_5xx", 60
+                    )
                     # Upstream failures can occur after inference was accepted.
                     self.router.settle(
                         reservation, prompt_tokens=estimated_prompt,
@@ -829,6 +842,17 @@ class FreeOnlyGateway:
                                          "model": record.model_id, "status": "provider_error",
                                          "http_status": error.code,
                                          "provider_message": provider_message})
+                if error.code == 404:
+                    self.quotas.block_model(
+                        record.provider_id, record.model_id, "http_404_model_unavailable", 21600
+                    )
+                elif error.code == 400 and (
+                    "requires a non-empty 'tools' array" in provider_message.lower()
+                    or "can only respond with a tool choice" in provider_message.lower()
+                ):
+                    self.quotas.block_model(
+                        record.provider_id, record.model_id, "plain_chat_unsupported", 30 * 86400
+                    )
                 excluded.add((record.provider_id, record.model_id))
                 failures[record.provider_id] = failures.get(record.provider_id, 0) + 1
                 last_error = f"{record.provider_id}/{record.model_id}: HTTP {error.code} ({provider_message})"
@@ -845,6 +869,9 @@ class FreeOnlyGateway:
                     usage.completion_tokens += request_output_limit
                 else:
                     self.router.release(reservation)
+                self.quotas.block_model(
+                    record.provider_id, record.model_id, "transport_or_response_error", 60
+                )
                 excluded.add((record.provider_id, record.model_id))
                 failures[record.provider_id] = failures.get(record.provider_id, 0) + 1
                 last_error = f"{record.provider_id}/{record.model_id}: {type(error).__name__}"
