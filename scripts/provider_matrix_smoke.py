@@ -19,6 +19,7 @@ from scripts.free_only_gateway import FreeOnlyGateway
 
 # Keep the requested providers first; OpenRouter remains optional and is not
 # counted toward the five-provider acceptance gate.
+# Both live validation phases intentionally share one SQLite quota ledger.
 REQUIRED_PROVIDER_ORDER = ("groq", "kilo", "nvidia", "gemini", "cloudflare")
 
 
