@@ -587,5 +587,47 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, message):
                     _extract_chat_completion(payload)
 
+
+    def test_extract_chat_completion_normalizes_openai_text_and_content_blocks(self):
+        cases = [
+            ({"choices": [{"message": {"content": "hello"}}]}, "hello"),
+            ({"choices": [{"message": {"content": [
+                {"type": "text", "text": "hello "},
+                {"type": "output_text", "text": "world"},
+                {"type": "image", "image_url": "ignored"},
+            ]}}]}, "hello world"),
+            ({"choices": [{"message": {"content": {"type": "text", "text": "nested"}}}]}, "nested"),
+            ({"choices": [{"text": "legacy text"}]}, "legacy text"),
+            ({"output_text": "responses api text"}, "responses api text"),
+            ({"output": [{"type": "message", "content": [
+                {"type": "output_text", "text": "response output"}
+            ]}]}, "response output"),
+        ]
+        for payload, expected in cases:
+            with self.subTest(payload=payload):
+                self.assertEqual(_extract_chat_completion(payload)[0], expected)
+
+    def test_extract_chat_completion_rejects_empty_and_non_text_multimodal_payloads(self):
+        cases = [
+            {"choices": [{"message": {"content": None}}]},
+            {"choices": [{"message": {"content": []}}]},
+            {"choices": [{"message": {"content": [
+                {"type": "image", "image_url": "opaque"}
+            ]}}]},
+            {"choices": [{"message": {"content": "   "}}]},
+            {"choices": []},
+        ]
+        for payload in cases:
+            with self.subTest(payload=payload):
+                with self.assertRaisesRegex(ValueError, "no assistant text|empty assistant|no non-empty"):
+                    _extract_chat_completion(payload)
+
+    def test_extract_chat_completion_preserves_truncation_metadata(self):
+        text, metadata = _extract_chat_completion({
+            "choices": [{"message": {"content": '{"findings":'}, "finish_reason": "length"}]
+        })
+        self.assertEqual(text, '{"findings":')
+        self.assertEqual(metadata["finish_reason"], "length")
+
 if __name__ == "__main__":
     unittest.main()

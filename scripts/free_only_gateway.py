@@ -151,41 +151,75 @@ def _get_json(url: str, api_key: str | None = None) -> dict[str, Any]:
         raise ValueError("provider returned a non-object JSON response")
     return payload
 
+def _text_from_content(value: Any) -> str:
+    """Extract only documented textual parts; never stringify opaque multimodal payloads."""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list):
+        return "".join(_text_from_content(item) for item in value)
+    if isinstance(value, dict):
+        kind = value.get("type")
+        if kind in {"text", "output_text", "input_text"}:
+            text = value.get("text")
+            return text if isinstance(text, str) else ""
+        for key in ("text", "output_text", "content"):
+            nested = value.get(key)
+            if isinstance(nested, (str, list, dict)):
+                extracted = _text_from_content(nested)
+                if extracted:
+                    return extracted
+    return ""
+
+
 def _extract_chat_completion(payload: Any) -> tuple[str, dict[str, Any]]:
-    """Validate an OpenAI-compatible chat completion without leaking raw provider data."""
+    """Normalize supported chat/Responses-style payloads to assistant text and choice metadata."""
     if not isinstance(payload, dict):
         raise ValueError(
             f"chat completion response must be a JSON object, got {type(payload).__name__}"
         )
-    choices = payload.get("choices")
-    if not isinstance(choices, list) or not choices:
-        error = payload.get("error")
-        error_type = error.get("type") if isinstance(error, dict) else None
-        error_code = error.get("code") if isinstance(error, dict) else None
-        raise ValueError(
-            "chat completion response has no non-empty choices array"
-            + (f" (provider_error_type={error_type!r}, provider_error_code={error_code!r})"
-               if error_type or error_code else "")
-        )
-    choice = choices[0]
-    if not isinstance(choice, dict):
-        raise ValueError("chat completion choices[0] must be an object")
-    message = choice.get("message")
-    if not isinstance(message, dict):
-        raise ValueError("chat completion choices[0].message must be an object")
-    content = message.get("content")
-    if isinstance(content, list):
-        # Some OpenAI-compatible gateways return content parts instead of one string.
-        parts = [
-            item.get("text", "")
-            for item in content
-            if isinstance(item, dict) and item.get("type") in {"text", "output_text"}
-        ]
-        content = "".join(part for part in parts if isinstance(part, str))
-    if not isinstance(content, str) or not content.strip():
-        raise ValueError("provider returned no assistant text in choices[0].message.content")
-    return content, choice
+    error = payload.get("error")
+    if isinstance(error, dict):
+        error_type = error.get("type")
+        error_code = error.get("code")
+        if error_type or error_code:
+            raise ValueError(
+                f"provider returned an error object (type={error_type!r}, code={error_code!r})"
+            )
 
+    choices = payload.get("choices")
+    if isinstance(choices, list) and choices:
+        choice = choices[0]
+        if not isinstance(choice, dict):
+            raise ValueError("chat completion choices[0] must be an object")
+        message = choice.get("message")
+        if isinstance(message, dict):
+            content = _text_from_content(message.get("content"))
+            if not content.strip():
+                content = _text_from_content(message.get("output_text"))
+            if not content.strip() and isinstance(message.get("refusal"), str):
+                content = message["refusal"]
+        elif isinstance(choice.get("text"), str):
+            content = choice["text"]
+        else:
+            raise ValueError("chat completion choice has neither message nor text")
+        metadata = dict(choice)
+    else:
+        content = _text_from_content(payload.get("output_text"))
+        if not content.strip():
+            content = _text_from_content(payload.get("output"))
+        if not content.strip():
+            raise ValueError("provider returned no assistant text in choices/output/output_text")
+        metadata = {
+            "finish_reason": (
+                payload.get("status")
+                if payload.get("status") in {"incomplete", "failed"} else None
+            ),
+            "incomplete_details": payload.get("incomplete_details"),
+        }
+
+    if not isinstance(content, str) or not content.strip():
+        raise ValueError("provider returned an empty assistant response (no textual content)")
+    return content, metadata
 
 def _cloudflare_subscription_diagnostic(payload: dict[str, Any]) -> str:
     """Summarize only non-secret plan identifiers when the free-plan check is inconclusive."""
@@ -1115,7 +1149,13 @@ class FreeOnlyGateway:
                 self.quotas.clear_model_block(record.provider_id, record.model_id)
                 usage.prompt_tokens += prompt_tokens
                 usage.completion_tokens += completion_tokens
-                finish_reason = choice.get("finish_reason")
+                incomplete_details = choice.get("incomplete_details")
+                finish_reason = choice.get("finish_reason") or (
+                    "length" if (
+                        isinstance(incomplete_details, dict)
+                        and incomplete_details.get("reason") in {"max_output_tokens", "max_tokens"}
+                    ) or choice.get("status") == "incomplete" else None
+                )
                 json_valid = _is_json_object(text)
                 if json_valid:
                     # _is_json_object accepts fenced JSON; return the exact

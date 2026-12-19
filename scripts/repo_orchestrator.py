@@ -882,8 +882,12 @@ class Orchestrator:
                     role = futures[future]
                     try:
                         worker_role, result, completion, local_usage, error = future.result()
-                    except Exception as error:
-                        worker_role, result, completion, local_usage = role, None, None, Usage()
+                    except Exception as future_error:
+                        # A future-level exception must become a worker failure, not
+                        # abort collection of already completed sibling workers.
+                        worker_role, result, completion, local_usage, error = (
+                            role, None, None, Usage(), future_error
+                        )
                     usage.calls += local_usage.calls
                     usage.prompt_tokens += local_usage.prompt_tokens
                     usage.completion_tokens += local_usage.completion_tokens
