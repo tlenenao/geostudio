@@ -79,11 +79,22 @@ def main() -> int:
         }),
         "provider_discovery_errors": gateway._discovery_errors,
         "adaptive_context_fitting": True,
-        "critic_budget_reserved": {
-            "calls": 1,
-            "prompt_tokens": 5000,
-            "completion_tokens": 1500,
+        "adaptive_output_allocation": True,
+        "adaptive_quota_balancing": True,
+        "critic_reserve_policy": {
+            "fallback_attempts": 2,
+            "minimum_output_tokens": config["roles"]["independent_critic"]["requirements"]["min_output_tokens"],
+            "derived_from_pending_roles": True,
         },
+        "quota_headroom": [
+            {
+                "provider": item.provider_id,
+                "model": item.model_id,
+                "account": gateway.quotas.usage(f"{item.provider_id}:account"),
+                "model_scope": gateway.quotas.usage(f"{item.provider_id}:{item.model_id}"),
+            }
+            for item in eligible_candidates[:20]
+        ],
         "agent_results": [
             {
                 "role": item.get("role"),
