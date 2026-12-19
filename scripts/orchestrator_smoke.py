@@ -162,6 +162,7 @@ def main() -> int:
                 "critic_provider": item.get("critic_provider"),
                 "critic_model": item.get("critic_model"),
                 "independent": item.get("independent", False),
+                "status": item.get("status", "not_executed"),
                 "verdict": item.get("verdict"),
                 "counter_evidence": item.get("counter_evidence", []),
                 "reason": item.get("reason"),
@@ -172,6 +173,9 @@ def main() -> int:
     }
     # Emit safe diagnostics before asserting, so CI retains provider events
     # and the actual critic error instead of only a generic exception.
+    allowed_critic_statuses = {"confirmed", "refuted", "unverifiable", "not_executed"}
+    if any(item.get("status") not in allowed_critic_statuses for item in summary["confrontations"]):
+        raise RuntimeError("critic confrontation emitted an unsupported status")
     if summary["findings"]:
         if "independent_critic" not in summary["successful_roles"]:
             summary["cross_provider_critic"] = "failed_or_unavailable"
