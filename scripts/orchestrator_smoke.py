@@ -106,20 +106,27 @@ def main() -> int:
         }),
         "provider_discovery_errors": gateway._discovery_errors,
     }
+    # Emit safe diagnostics before asserting, so CI retains provider events
+    # and the actual critic error instead of only a generic exception.
+    if summary["findings"]:
+        if "independent_critic" not in summary["successful_roles"]:
+            summary["cross_provider_critic"] = "failed_or_unavailable"
+        elif len(summary["successful_providers"]) < 2:
+            summary["cross_provider_critic"] = "failed_same_provider"
+        else:
+            summary["cross_provider_critic"] = "passed"
+    else:
+        # The critic is challenge-only and is correctly skipped when there are
+        # no concrete findings. Requiring a call here creates a false failure.
+        summary["cross_provider_critic"] = "not_required_no_findings"
+    print(json.dumps(summary, indent=2), flush=True)
+
     if summary["calls"] < 2:
         raise RuntimeError("orchestration smoke did not execute at least two LLM calls")
-    if len(eligible_providers) >= 2:
-        if "independent_critic" not in summary["successful_roles"]:
-            raise RuntimeError("independent critic did not complete successfully")
-        if len(summary["successful_providers"]) < 2:
-            raise RuntimeError("independent critic did not use a second provider")
-        summary["cross_provider_critic"] = "passed"
-    else:
-        if not {"repository_mapper", "bug_hunter"}.issubset(set(summary["successful_roles"])):
-            raise RuntimeError("single-provider audit did not complete both primary agents")
-        summary["status"] = "partial_single_provider"
-        summary["cross_provider_critic"] = "blocked_no_second_free_provider"
-    print(json.dumps(summary, indent=2))
+    if not {"repository_mapper", "bug_hunter"}.issubset(set(summary["successful_roles"])):
+        raise RuntimeError("orchestration smoke did not complete both primary agents")
+    if summary["findings"] and summary["cross_provider_critic"] != "passed":
+        raise RuntimeError("independent critic failed; inspect provider_events and errors above")
     if summary["status"] not in {"completed", "partial", "partial_single_provider"}:
         raise RuntimeError("orchestration smoke did not complete a usable mission")
     return 0
