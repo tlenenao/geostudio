@@ -105,8 +105,7 @@ class QuotaStoreTests(unittest.TestCase):
         self.assertEqual(self.store.usage("groq:account", now=301)["rpm"]["remaining"], 0)
 
 
-if __name__ == "__main__":
-    unittest.main()
+
 
 
     def test_route_health_is_persistent_and_scoped_by_endpoint_and_role(self):
@@ -128,3 +127,6 @@ if __name__ == "__main__":
         reopened.clear_route_block("provider-a", "model-a", endpoint, "bug_hunter")
         self.assertFalse(reopened.route_blocked(
             "provider-a", "model-a", endpoint, "bug_hunter", now=101))
+
+if __name__ == "__main__":
+    unittest.main()

@@ -635,8 +635,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         self.assertEqual(text, '{"findings":')
         self.assertEqual(metadata["finish_reason"], "length")
 
-if __name__ == "__main__":
-    unittest.main()
+
 
 
     def test_historical_empty_assistant_payloads_are_rejected_as_provider_responses(self):
@@ -665,3 +664,6 @@ if __name__ == "__main__":
         self.assertFalse(self.gateway.quotas.route_blocked(
             "kilo", "kilo-auto/free", endpoint + "/chat/completions", "independent_critic"))
         self.assertFalse(self.gateway.quotas.model_blocked("kilo", "kilo-auto/free"))
+
+if __name__ == "__main__":
+    unittest.main()
