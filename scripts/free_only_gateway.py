@@ -1138,9 +1138,8 @@ class FreeOnlyGateway:
         profile = roles[role]
         requirements = dict(profile.get("requirements", {}))
         records = self._healthy_records(role=role)
-        if self.qualification_reviewer_provider is not None:
-            if role != "independent_critic":
-                raise _provider_error("qualification reviewer override is restricted to independent_critic")
+        if (self.qualification_reviewer_provider is not None
+                and role == "independent_critic"):
             origin_providers = {provider for provider, _ in set(exclude or ())}
             if self.qualification_reviewer_provider in origin_providers:
                 raise _provider_error("forced reviewer must differ from the finding origin provider")
