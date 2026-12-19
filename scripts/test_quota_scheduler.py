@@ -50,6 +50,15 @@ class QuotaStoreTests(unittest.TestCase):
         self.assertEqual(outcomes.count("reserved"), 2)
         self.assertEqual(outcomes.count("blocked"), 6)
 
+    def test_provider_observed_remaining_tightens_local_quota_and_expires(self):
+        self.store.observe_remaining("groq:account", "tpm", 12, 100,
+                                      reset_at=180, now=120)
+        state = self.store.usage("groq:account", now=120)["tpm"]
+        self.assertEqual(state["remaining"], 12)
+        self.assertEqual(state["observed_remaining"], 12)
+        self.assertEqual(state["observed_source"], "response_header")
+        self.assertEqual(self.store.usage("groq:account", now=181)["tpm"]["remaining"], 100)
+
     def test_release_and_expiry_restore_capacity(self):
         reservation = self.store.reserve("groq:account", {"rpm": 2}, now=120)
         self.store.release(reservation)
