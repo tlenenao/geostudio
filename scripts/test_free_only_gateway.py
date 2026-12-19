@@ -199,7 +199,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
 
     def test_specialist_reserve_never_collapses_to_zero_near_deadline(self):
         from scripts.free_only_gateway import reviewer_deadline_reserve_seconds
-        self.assertEqual(reviewer_deadline_reserve_seconds("bug_hunter", 1), 45.0)
+        self.assertEqual(reviewer_deadline_reserve_seconds("bug_hunter", 1), 90.0)
         self.assertEqual(reviewer_deadline_reserve_seconds("dependency_researcher", 30), 90.0)
         self.assertEqual(reviewer_deadline_reserve_seconds("independent_critic", 30), 0.0)
 
