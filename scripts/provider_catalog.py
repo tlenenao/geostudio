@@ -398,7 +398,10 @@ class QuotaAwareRouter:
                     ratios.append(remaining / maximum)
             if not request_covered or not token_covered:
                 return None
-            output_cap = max(0, int(output_cap))
+            output_cap = min(
+                max(0, int(output_cap)),
+                max(0, int(record.context_length or 0) - estimated_prompt_tokens),
+            )
             if output_cap < minimum_output:
                 return None
             required_context = max(
