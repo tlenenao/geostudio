@@ -74,6 +74,17 @@ def main() -> int:
         provider: [record for record in candidates if record.provider_id == provider]
         for provider in REQUIRED_PROVIDER_ORDER
     }
+    # This is an isolated connectivity acceptance run, not a continuation of
+    # a previous mission. Clear stale per-model cooldowns in its private ledger
+    # so the probe can verify current provider availability independently.
+    quarantined_before_probe = {}
+    for provider, provider_records in by_provider.items():
+        quarantined_before_probe[provider] = [
+            record.model_id for record in provider_records
+            if discovery_gateway.quotas.model_blocked(provider, record.model_id)
+        ]
+        for record in provider_records:
+            discovery_gateway.quotas.clear_model_block(provider, record.model_id)
 
     matrix = {
         "required_providers": list(REQUIRED_PROVIDER_ORDER),
@@ -83,6 +94,7 @@ def main() -> int:
             for provider in REQUIRED_PROVIDER_ORDER
         },
         "discovery_errors": discovery_gateway._discovery_errors,
+        "quarantined_before_probe": quarantined_before_probe,
         "probes": [],
         "paid_fallback_enabled": False,
     }
