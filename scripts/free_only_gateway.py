@@ -839,10 +839,10 @@ class FreeOnlyGateway:
                 if request_started:
                     self.router.settle(
                         reservation, prompt_tokens=estimated_prompt,
-                        completion_tokens=output_limit,
+                        completion_tokens=request_output_limit,
                     )
                     usage.prompt_tokens += estimated_prompt
-                    usage.completion_tokens += output_limit
+                    usage.completion_tokens += request_output_limit
                 else:
                     self.router.release(reservation)
                 excluded.add((record.provider_id, record.model_id))
