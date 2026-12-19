@@ -67,6 +67,56 @@ class AnalyzerTests(unittest.TestCase):
             router=analyze.Router.from_env()
         self.assertIn("kilo", [p.name for p in router.providers])
 
+    def test_ovh_anonymous_provider_requires_explicit_free_opt_in(self):
+        with patch.dict(analyze.os.environ, {"ENABLE_OVH_FREE": ""}, clear=True):
+            disabled = analyze.Router.from_env()
+        self.assertNotIn("ovh", [p.name for p in disabled.providers])
+        with patch.dict(analyze.os.environ, {"ENABLE_OVH_FREE": "true"}, clear=True):
+            enabled = analyze.Router.from_env()
+        ovh = next(p for p in enabled.providers if p.name == "ovh")
+        self.assertEqual(ovh.url, "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1")
+        self.assertEqual(ovh.model, "gpt-oss-20b")
+        self.assertEqual(ovh.key, "")
+        self.assertEqual(enabled.ordered("reason")[-1].name, "ovh")
+
+    def test_ovh_request_is_anonymous_without_authorization_header(self):
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, limit):
+                return b'{"choices":[{"message":{"content":"{}"}}],"usage":{"completion_tokens":1}}'
+        with patch.dict(analyze.os.environ, {"ENABLE_OVH_FREE": "true"}, clear=True):
+            router = analyze.Router.from_env()
+        router.providers = [p for p in router.providers if p.name == "ovh"]
+        captured = {}
+        def fake_urlopen(req, timeout):
+            captured["url"] = req.full_url
+            captured["authorization"] = req.get_header("Authorization")
+            captured["body"] = json.loads(req.data)
+            return Response()
+        with patch.object(analyze.urllib.request, "urlopen", side_effect=fake_urlopen):
+            answer, provider, model = router.complete([{"role":"user","content":"{}"}], "reason")
+        self.assertEqual((provider, model), ("ovh", "gpt-oss-20b"))
+        self.assertEqual(captured["url"], "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions")
+        self.assertIsNone(captured["authorization"])
+        self.assertEqual(captured["body"]["model"], "gpt-oss-20b")
+
+    def test_ovh_local_rate_limit_caps_two_requests_per_minute_per_model(self):
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, limit): return b'{"choices":[{"message":{"content":"{}"}}]}'
+        with patch.dict(analyze.os.environ, {"ENABLE_OVH_FREE": "true"}, clear=True):
+            router = analyze.Router.from_env()
+        router.providers = [p for p in router.providers if p.name == "ovh"]
+        with patch.object(analyze.urllib.request, "urlopen", side_effect=[Response(), Response()]) as request:
+            router.complete([{"role":"user","content":"{}"}], "reason")
+            router.complete([{"role":"user","content":"{}"}], "reason")
+            with self.assertRaises(RuntimeError):
+                router.complete([{"role":"user","content":"{}"}], "reason")
+        self.assertEqual(request.call_count, 2)
+        self.assertEqual(router.logs[-1]["status"], "rate_limited_local")
+
     def test_openrouter_uses_pinned_free_model(self):
         with patch.dict(analyze.os.environ, {"OPENROUTER_API_KEY": "test-key"}, clear=True):
             router=analyze.Router.from_env()

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """Incremental multi-provider GeoStudio auditor; standard library only."""
-import argparse, hashlib, json, os, re, subprocess, sys, unicodedata
+import argparse, hashlib, json, os, re, subprocess, sys, time, unicodedata
 import urllib.error, urllib.request
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -25,6 +25,7 @@ class Router:
     providers:list
     exhausted:set=field(default_factory=set)
     logs:list=field(default_factory=list)
+    request_times:dict=field(default_factory=dict)
 
     @classmethod
     def from_env(cls):
@@ -36,13 +37,16 @@ class Router:
           ("groq","https://api.groq.com/openai/v1",os.getenv("GROQ_MODEL","llama-3.3-70b-versatile"),os.getenv("GROQ_API_KEY","")),
           ("cloudflare",f"https://api.cloudflare.com/client/v4/accounts/{os.getenv('CLOUDFLARE_ACCOUNT_ID','')}/ai/v1",os.getenv("CLOUDFLARE_MODEL","@cf/openai/gpt-oss-20b"),os.getenv("CLOUDFLARE_API_TOKEN","") if os.getenv("CLOUDFLARE_ACCOUNT_ID") else ""),
           ("kilo","https://ai-gateway.kilo.ai/api/v1",os.getenv("KILO_MODEL","minimax/minimax-m2.1:free"),os.getenv("KILO_API_KEY","")),
+          ("ovh","https://oai.endpoints.kepler.ai.cloud.ovh.net/v1","gpt-oss-20b",""),
           ("openrouter","https://openrouter.ai/api/v1",os.getenv("OPENROUTER_MODEL","openrouter/free"),os.getenv("OPENROUTER_API_KEY",""))]
-        return cls([Provider(*x) for x in specs if x[3] or (x[0]=="kilo" and os.getenv("ENABLE_KILO_FREE","").lower()=="true")])
+        return cls([Provider(*x) for x in specs if x[3]
+                    or (x[0]=="kilo" and os.getenv("ENABLE_KILO_FREE","").lower()=="true")
+                    or (x[0]=="ovh" and os.getenv("ENABLE_OVH_FREE","").lower()=="true")])
 
     def ordered(self,task,exclude=None):
-        orders={"quick":["groq","cerebras","kilo","gemini","nvidia","cloudflare","openrouter"],
-                "long":["gemini","nvidia","cloudflare","cerebras","groq","kilo","openrouter"],
-                "reason":["nvidia","gemini","cerebras","groq","kilo","cloudflare","openrouter"]}
+        orders={"quick":["groq","cerebras","kilo","gemini","nvidia","cloudflare","openrouter","ovh"],
+                "long":["gemini","nvidia","cloudflare","cerebras","groq","kilo","openrouter","ovh"],
+                "reason":["nvidia","gemini","cerebras","groq","kilo","cloudflare","openrouter","ovh"]}
         skip=self.exhausted | (exclude or set())
         by={p.name:p for p in self.providers}
         return [by[n] for n in orders[task] if n in by and n not in skip]
@@ -50,6 +54,16 @@ class Router:
     def complete(self,messages,task="reason",exclude=None):
         errors=[]
         for p in self.ordered(task,exclude):
+            if p.name == "ovh":
+                now = time.monotonic()
+                recent = [stamp for stamp in self.request_times.get((p.name, p.model), []) if now-stamp < 60]
+                if len(recent) >= 2:
+                    reason = "anonymous free-tier limit reached (2 requests per 60 seconds per model)"
+                    self.logs.append({"provider":p.name,"model":p.model,"task":task,
+                                      "status":"rate_limited_local","error":reason})
+                    errors.append(p.name+": "+reason)
+                    continue
+                self.request_times[(p.name, p.model)] = recent + [now]
             body=json.dumps({"model":p.model,"messages":messages,"temperature":0.1,"max_tokens":1800,"response_format":{"type":"json_object"},"reasoning":{"enabled":False}}).encode()
             req=urllib.request.Request(p.url.rstrip("/")+"/chat/completions",data=body,method="POST",
               headers={"Content-Type":"application/json","Accept":"application/json","User-Agent":"GeoStudio-Auditor"})
@@ -196,7 +210,7 @@ def main():
     if state.get("schema_version")!=1: raise RuntimeError("unsupported state schema")
     state.setdefault("observations",[])
     router=Router.from_env()
-    if not router.providers: raise RuntimeError("No provider configured; add at least one API key")
+    if not router.providers: raise RuntimeError("No provider configured; configure credentials or enable an anonymous free provider")
     theme=theme_for(now)
     module=choose_module(inventory(),state)
     if not module: raise RuntimeError("No source module found")

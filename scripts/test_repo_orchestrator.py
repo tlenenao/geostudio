@@ -50,6 +50,98 @@ class OrchestratorTests(unittest.TestCase):
                 self.assertIn(route["provider"], self.config["providers"])
                 self.assertTrue(route["model"])
 
+    def test_config_exposes_ovh_only_as_anonymous_free_route(self):
+        provider = self.config["providers"]["ovh"]
+        self.assertTrue(provider["allow_anonymous"])
+        self.assertEqual(provider["base_url"], "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1")
+        self.assertNotIn("api_key_env", provider)
+        self.assertEqual(provider["enable_env"], "ENABLE_OVH_FREE")
+        for profile in self.config["roles"].values():
+            route = next(x for x in profile["routes"] if x["provider"] == "ovh")
+            self.assertEqual(route["model"], "gpt-oss-20b")
+            self.assertEqual(route["input_usd_per_million"], 0.0)
+            self.assertEqual(route["output_usd_per_million"], 0.0)
+
+    def test_ovh_gateway_call_is_anonymous_and_free(self):
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, limit):
+                return b'{"choices":[{"message":{"content":"{}"}}],"usage":{"prompt_tokens":3,"completion_tokens":2}}'
+        config = {
+            "providers": {"ovh": {
+                "base_url": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+                "allow_anonymous": True, "enable_env": "ENABLE_OVH_FREE"
+            }},
+            "roles": {"bug_hunter": {"max_completion_tokens": 10, "routes": [{
+                "provider": "ovh", "model": "gpt-oss-20b",
+                "input_usd_per_million": 0.0, "output_usd_per_million": 0.0
+            }]}}
+        }
+        gateway = runtime.OpenAICompatibleGateway(config)
+        usage = runtime.Usage()
+        with patch.dict(runtime.os.environ, {"ENABLE_OVH_FREE": "true"}, clear=True), patch.object(
+            runtime.urllib.request, "urlopen", return_value=Response()
+        ) as request:
+            completion = gateway.complete("bug_hunter", [{"role":"user","content":"hello"}],
+                                          runtime.Budget(), usage)
+        req = request.call_args.args[0]
+        self.assertEqual(completion.provider, "ovh")
+        self.assertIsNone(req.get_header("Authorization"))
+        self.assertEqual(req.full_url, "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions")
+        self.assertEqual(usage.estimated_cost_usd, 0.0)
+
+    def test_ovh_anonymous_gateway_requires_enable_flag(self):
+        config = {
+            "providers": {"ovh": {
+                "base_url": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+                "allow_anonymous": True, "enable_env": "ENABLE_OVH_FREE"
+            }},
+            "roles": {"bug_hunter": {"routes": [{
+                "provider": "ovh", "model": "gpt-oss-20b",
+                "input_usd_per_million": 0.0, "output_usd_per_million": 0.0
+            }]}}
+        }
+        gateway = runtime.OpenAICompatibleGateway(config)
+        with patch.dict(runtime.os.environ, {}, clear=True), patch.object(
+            runtime.urllib.request, "urlopen"
+        ) as request:
+            with self.assertRaises(runtime.ProviderError):
+                gateway.complete("bug_hunter", [{"role":"user","content":"hello"}],
+                                 runtime.Budget(), runtime.Usage())
+            request.assert_not_called()
+
+    def test_ovh_local_rate_limit_caps_two_requests_per_minute_per_model(self):
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, limit):
+                return b'{"choices":[{"message":{"content":"{}"}}],"usage":{"prompt_tokens":3,"completion_tokens":2}}'
+        config = {
+            "providers": {"ovh": {
+                "base_url": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+                "allow_anonymous": True, "enable_env": "ENABLE_OVH_FREE"
+            }},
+            "roles": {"bug_hunter": {"max_completion_tokens": 10, "routes": [{
+                "provider": "ovh", "model": "gpt-oss-20b",
+                "input_usd_per_million": 0.0, "output_usd_per_million": 0.0
+            }]}}
+        }
+        gateway = runtime.OpenAICompatibleGateway(config)
+        with patch.dict(runtime.os.environ, {"ENABLE_OVH_FREE": "true"}, clear=True), patch.object(
+            runtime.urllib.request, "urlopen", side_effect=[Response(), Response()]
+        ) as request:
+            gateway.complete("bug_hunter", [{"role":"user","content":"hello"}],
+                             runtime.Budget(), runtime.Usage())
+            gateway.complete("bug_hunter", [{"role":"user","content":"hello"}],
+                             runtime.Budget(), runtime.Usage())
+            usage = runtime.Usage()
+            with self.assertRaises(runtime.ProviderError):
+                gateway.complete("bug_hunter", [{"role":"user","content":"hello"}],
+                                 runtime.Budget(), usage)
+        self.assertEqual(request.call_count, 2)
+        self.assertEqual(usage.events[0]["status"], "provider_rate_limited_local")
+
     def test_role_selection_is_bounded_and_adds_critic_only_for_code(self):
         roles = runtime.choose_roles("audit", ["src/a.py", "tests/test_a.py"], {"observations": {}})
         self.assertIn("bug_hunter", roles)

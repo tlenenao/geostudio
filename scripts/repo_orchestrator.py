@@ -98,8 +98,14 @@ def load_config(path: Path = CONFIG_PATH) -> dict[str, Any]:
         if isinstance(cost, bool) or not isinstance(cost, (int, float)) or cost < 0:
             raise ValueError(f"mission {mission} requires non-negative max_cost_usd")
     for provider_name, provider in config["providers"].items():
-        if not isinstance(provider, dict) or not isinstance(provider.get("api_key_env"), str):
+        if not isinstance(provider, dict):
             raise ValueError(f"invalid provider definition: {provider_name}")
+        if not isinstance(provider.get("api_key_env", ""), str):
+            raise ValueError(f"provider {provider_name} has invalid api_key_env")
+        if not provider.get("api_key_env") and not provider.get("allow_anonymous", False):
+            raise ValueError(f"provider {provider_name} needs api_key_env or allow_anonymous")
+        if provider.get("enable_env") is not None and not isinstance(provider["enable_env"], str):
+            raise ValueError(f"provider {provider_name} has invalid enable_env")
         if not provider.get("base_url") and not provider.get("base_url_env"):
             raise ValueError(f"provider {provider_name} needs base_url or base_url_env")
     for role, profile in config["roles"].items():
@@ -121,6 +127,7 @@ class OpenAICompatibleGateway:
 
     def __init__(self, config: dict[str, Any]):
         self.config = config
+        self._request_times: dict[tuple[str, str], list[float]] = {}
 
     def complete(self, role: str, messages: list[dict[str, str]], budget: Budget,
                  usage: Usage, exclude: set[tuple[str, str]] | None = None) -> Completion:
@@ -135,9 +142,10 @@ class OpenAICompatibleGateway:
                    for excluded_provider, excluded_model in (exclude or set())):
                 continue
             provider = self.config["providers"][provider_name]
-            key = os.getenv(provider["api_key_env"], "")
-            if not key and provider_name == "kilo" and os.getenv("ENABLE_KILO_FREE", "").lower() != "true":
-                errors.append("kilo: anonymous access requires ENABLE_KILO_FREE=true")
+            key = os.getenv(provider.get("api_key_env", ""), "")
+            enable_env = provider.get("enable_env")
+            if not key and enable_env and os.getenv(enable_env, "").lower() != "true":
+                errors.append(f"{provider_name}: anonymous access requires {enable_env}=true")
                 continue
             if not key and not provider.get("allow_anonymous", False):
                 errors.append(f"{provider_name}: credential not configured")
@@ -167,6 +175,17 @@ class OpenAICompatibleGateway:
             )
             if remaining_output <= 0:
                 raise BudgetExceeded("completion token budget exhausted")
+            if provider_name == "ovh":
+                now = time.monotonic()
+                route_key = (provider_name, model)
+                recent = [stamp for stamp in self._request_times.get(route_key, []) if now-stamp < 60]
+                if len(recent) >= 2:
+                    reason = "anonymous free-tier limit reached (2 requests per 60 seconds per model)"
+                    usage.events.append({"role": role, "provider": provider_name, "model": model,
+                                         "status": "provider_rate_limited_local", "reason": reason})
+                    errors.append(f"{provider_name}/{model}: local anonymous rate limit reached")
+                    continue
+                self._request_times[route_key] = recent + [now]
             body = json.dumps({
                 "model": model, "messages": messages, "temperature": 0.1,
                 "max_tokens": remaining_output, "response_format": {"type": "json_object"},

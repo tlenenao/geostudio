@@ -30,6 +30,7 @@ jobs:
       CLOUDFLARE_BASE_URL: ${{ vars.CLOUDFLARE_BASE_URL }}
       KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
       ENABLE_KILO_FREE: ${{ vars.ENABLE_KILO_FREE }}
+      ENABLE_OVH_FREE: ${{ vars.ENABLE_OVH_FREE }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
     steps:
       - name: Checkout selected analysis ref
@@ -156,6 +157,7 @@ jobs:
       CLOUDFLARE_BASE_URL: ${{ vars.CLOUDFLARE_BASE_URL }}
       KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
       ENABLE_KILO_FREE: ${{ vars.ENABLE_KILO_FREE }}
+      ENABLE_OVH_FREE: ${{ vars.ENABLE_OVH_FREE }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
     steps:
       - name: Checkout selected analysis ref
