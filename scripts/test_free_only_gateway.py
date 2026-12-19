@@ -769,6 +769,104 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             for event in usage.events
         ))
 
+    def _assert_cross_provider_fallback(self, first_failure):
+        import time
+        from scripts.provider_catalog import VERIFIED_FREE
+
+        gateway = FreeOnlyGateway(
+            runtime.load_config(), state_dir=Path(self.tmp.name) / "cross-provider"
+        )
+        now = time.time()
+        def eligible_record(provider, model):
+            return ModelRecord(
+                provider_id=provider, model_id=model,
+                context_length=131072, max_output_tokens=4096,
+                capabilities={"chat": True},
+                free_tier_eligibility=VERIFIED_FREE,
+                eligibility_evidence={
+                    "source": "https://example.test/free-tier-policy",
+                    "checked_at": now, "scope": "provider_policy",
+                },
+                availability="available", last_successful_health_check=now,
+                account_access="verified",
+                quota_limits={"rpm": 10, "tpm": 8000},
+            )
+
+        groq = eligible_record("groq", "openai/gpt-oss-20b")
+        nvidia = eligible_record("nvidia", "nvidia/nemotron-3-ultra-550b-a55b")
+        for record in (groq, nvidia):
+            for scope in (f"{record.provider_id}:account",
+                          f"{record.provider_id}:{record.model_id}"):
+                gateway.quotas.set_limit(
+                    scope, "rpm", 10, 60,
+                    source="local_policy", confidence="local_guardrail",
+                )
+                gateway.quotas.set_limit(
+                    scope, "tpm", 8000, 60,
+                    source="local_policy", confidence="local_guardrail",
+                )
+
+        original_select = gateway.router.select_and_reserve
+        ordered = [groq, nvidia]
+        def select_in_order(records, requirements, **kwargs):
+            excluded = kwargs.get("excluded_pairs") or set()
+            candidate = next(
+                (item for item in ordered
+                 if (item.provider_id, item.model_id) not in excluded),
+                None,
+            )
+            if candidate is None:
+                return None
+            return original_select([candidate], requirements, **kwargs)
+
+        valid_response = _PayloadResponse({
+            "choices": [{"message": {"content": '{"findings": []}'}}],
+            "usage": {"prompt_tokens": 120, "completion_tokens": 12},
+        })
+        with patch.dict(os.environ, {
+            "GROQ_API_KEY": "test-groq-key",
+            "NVIDIA_API_KEY": "test-nvidia-key",
+        }, clear=True):
+            with patch.object(gateway, "_healthy_records",
+                              return_value=[groq, nvidia]):
+                with patch.object(gateway.router, "select_and_reserve",
+                                  side_effect=select_in_order):
+                    with patch("scripts.free_only_gateway.urllib.request.urlopen",
+                               side_effect=[first_failure, valid_response]) as dispatch:
+                        usage = runtime.Usage()
+                        completion = gateway.complete(
+                            "bug_hunter",
+                            [{"role": "user", "content": "Return JSON only"}],
+                            runtime.Budget(
+                                max_calls=3, max_prompt_tokens=10000,
+                                max_completion_tokens=10000, max_total_tokens=30000,
+                            ),
+                            usage,
+                        )
+
+        self.assertEqual(dispatch.call_count, 2)
+        self.assertEqual(completion.provider, "nvidia")
+        self.assertEqual(completion.text, '{"findings": []}')
+        self.assertEqual(usage.calls, 2)
+        groq_endpoint = "https://api.groq.com/openai/v1/chat/completions"
+        self.assertTrue(gateway.quotas.route_blocked(
+            "groq", groq.model_id, groq_endpoint, "bug_hunter"))
+        self.assertFalse(gateway.quotas.route_blocked(
+            "groq", groq.model_id, groq_endpoint, "independent_critic"))
+        self.assertFalse(gateway.quotas.route_blocked(
+            "nvidia", nvidia.model_id,
+            "https://integrate.api.nvidia.com/v1/chat/completions", "bug_hunter"))
+
+    def test_gateway_falls_back_after_http_503_to_independent_provider(self):
+        import urllib.error
+        self._assert_cross_provider_fallback(urllib.error.HTTPError(
+            "https://api.groq.com/openai/v1/chat/completions",
+            503, "upstream unavailable", {}, None,
+        ))
+
+    def test_gateway_falls_back_after_timeout_to_independent_provider(self):
+        self._assert_cross_provider_fallback(TimeoutError("provider timed out"))
+
     def test_http_failure_quarantines_only_the_failed_role_route_through_gateway(self):
         from scripts.repo_orchestrator import ProviderError
         import urllib.error
