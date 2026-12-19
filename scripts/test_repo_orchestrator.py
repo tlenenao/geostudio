@@ -505,3 +505,5 @@ class OrchestratorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+# Live mission marker: validate quota-aware reviewer reserve against current free-tier availability.
