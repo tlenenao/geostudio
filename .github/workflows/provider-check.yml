@@ -60,14 +60,24 @@ jobs:
         with:
           persist-credentials: false
       - name: Run unit tests
+        id: unit_tests
         run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
       - name: Smoke-test configured providers
+        id: provider_discovery
         run: python3 scripts/check_providers.py
       - name: Five-provider real free-inference matrix (explicit commit marker only)
+        id: provider_matrix
         if: success() && contains(github.event.head_commit.message, '[orchestrator-smoke]')
         run: python3 scripts/provider_matrix_smoke.py
+      - name: Upload provider matrix report
+        if: always() && contains(github.event.head_commit.message, '[orchestrator-smoke]')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: geostudio-provider-matrix
+          path: ${{ runner.temp }}/geostudio-provider-matrix.json
+          if-no-files-found: warn
       - name: Bounded three-specialist deep multi-agent mission (explicit commit marker only)
-        if: success() && (contains(github.event.head_commit.message, '[orchestrator-smoke]') || contains(github.event.head_commit.message, '[mission-smoke]'))
+        if: always() && steps.unit_tests.outcome == 'success' && steps.provider_discovery.outcome == 'success' && (contains(github.event.head_commit.message, '[orchestrator-smoke]') || contains(github.event.head_commit.message, '[mission-smoke]'))
         run: python3 scripts/orchestrator_smoke.py
       - name: Upload bounded mission result
         if: always() && contains(github.event.head_commit.message, '[mission-smoke]')
