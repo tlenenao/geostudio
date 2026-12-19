@@ -565,21 +565,54 @@ class Orchestrator:
                     "reason": "invalid_json_object", "details": details,
                 })
             raise ProviderError(f"{role} provider returned invalid JSON: {error}") from error
-        if not isinstance(parsed.get("findings", []), list):
-            findings_type = type(parsed.get("findings")).__name__
-            details = {"findings_type": findings_type,
-                       "response_keys": sorted(str(key) for key in parsed.keys()),
-                       "response_chars": len(completion.text)}
+        contract_error = None
+        contract_reason = None
+        details = {
+            "response_keys": sorted(str(key) for key in parsed.keys()),
+            "response_chars": len(completion.text),
+        }
+        if "findings" not in parsed:
+            contract_error = "provider response must include findings array"
+            contract_reason = "findings_missing"
+            details["findings_type"] = "missing"
+        elif not isinstance(parsed["findings"], list):
+            contract_error = "provider response findings must be an array"
+            contract_reason = "findings_not_array"
+            details["findings_type"] = type(parsed["findings"]).__name__
+        elif role == "independent_critic":
+            verdict = parsed.get("verdict")
+            counter_evidence = parsed.get("counter_evidence")
+            confidence = parsed.get("confidence")
+            rationale = parsed.get("rationale")
+            if verdict not in {"confirm", "challenge", "uncertain"}:
+                contract_error = "independent critic verdict must be confirm, challenge, or uncertain"
+                contract_reason = "critic_verdict_invalid"
+                details["verdict_type"] = type(verdict).__name__
+            elif not isinstance(counter_evidence, list) or any(
+                not isinstance(item, str) for item in counter_evidence
+            ):
+                contract_error = "independent critic counter_evidence must be an array of strings"
+                contract_reason = "critic_counter_evidence_invalid"
+                details["counter_evidence_type"] = type(counter_evidence).__name__
+            elif confidence not in {"low", "medium", "high"}:
+                contract_error = "independent critic confidence must be low, medium, or high"
+                contract_reason = "critic_confidence_invalid"
+                details["confidence_type"] = type(confidence).__name__
+            elif not isinstance(rationale, str) or not rationale.strip():
+                contract_error = "independent critic rationale must be a non-empty string"
+                contract_reason = "critic_rationale_missing"
+                details["rationale_type"] = type(rationale).__name__
+        if contract_error:
             reject = getattr(self.gateway, "reject_response", None)
             if callable(reject):
-                reject(role, completion, "findings_not_array", usage=usage, details=details)
+                reject(role, completion, contract_reason, usage=usage, details=details)
             else:
                 usage.events.append({
                     "event": "agent_contract_rejected", "task": role,
                     "provider": completion.provider, "model": completion.model,
-                    "reason": "findings_not_array", "details": details,
+                    "reason": contract_reason, "details": details,
                 })
-            raise ProviderError(f"{role} provider response findings must be an array")
+            raise ProviderError(f"{role} {contract_error}")
         return parsed, completion
 
     def run(self, *, mission: str = "audit", dry_run: bool = False, mission_id: str | None = None,
