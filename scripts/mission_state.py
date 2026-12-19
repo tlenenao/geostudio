@@ -185,7 +185,7 @@ class MissionStore:
                     "INSERT INTO mission_budget_reservations("
                     "reservation_id,mission_id,task_id,reserved_calls,reserved_prompt_tokens,"
                     "reserved_completion_tokens,state,created_at,updated_at) "
-                    "VALUES(?,?,?,?,?,'reserved',?,?)",
+                    "VALUES(?,?,?,?,?,?,'reserved',?,?)",
                     (reservation_id, mission_id, task_id, reserved_calls,
                      reserved_prompt, reserved_completion, now, now),
                 )
