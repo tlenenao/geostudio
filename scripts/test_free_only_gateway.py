@@ -653,6 +653,34 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "no assistant text"):
                     _extract_chat_completion(payload)
 
+    def test_http_failure_quarantines_only_the_failed_role_route_through_gateway(self):
+        from scripts.repo_orchestrator import ProviderError
+        import urllib.error
+
+        error = urllib.error.HTTPError(
+            "https://api.groq.com/openai/v1/chat/completions",
+            503, "upstream unavailable", {}, None,
+        )
+        with patch.dict(os.environ, {"GROQ_API_KEY": "test-key"}, clear=True):
+            with patch("scripts.free_only_gateway.discover_openai_compatible",
+                       return_value=[self.record]):
+                with patch("scripts.free_only_gateway.urllib.request.urlopen",
+                           side_effect=error):
+                    with self.assertRaises(ProviderError):
+                        self.gateway.complete(
+                            "bug_hunter",
+                            [{"role": "user", "content": "Return JSON only"}],
+                            runtime.Budget(max_calls=2, max_prompt_tokens=10000,
+                                           max_completion_tokens=2000, max_total_tokens=12000),
+                            runtime.Usage(),
+                        )
+
+        endpoint = "https://api.groq.com/openai/v1/chat/completions"
+        self.assertTrue(self.gateway.quotas.route_blocked(
+            "groq", self.record.model_id, endpoint, "bug_hunter"))
+        self.assertFalse(self.gateway.quotas.route_blocked(
+            "groq", self.record.model_id, endpoint, "independent_critic"))
+
     def test_empty_assistant_content_quarantines_only_the_failed_role_route(self):
         endpoint = "https://api.kilo.ai/api/gateway"
         self.gateway.quotas.block_route(
