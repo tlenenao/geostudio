@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Bounded real-inference matrix for the five required free providers."""
+"""Bounded concurrent real-inference matrix for the five required free providers."""
 from __future__ import annotations
 
 import json
 import os
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,13 +22,54 @@ from scripts.free_only_gateway import FreeOnlyGateway
 REQUIRED_PROVIDER_ORDER = ("groq", "kilo", "nvidia", "gemini", "cloudflare")
 
 
+def _probe_provider(provider: str, gateway: FreeOnlyGateway) -> dict:
+    usage = runtime.Usage()
+    budget = runtime.Budget(
+        max_calls=2, max_prompt_tokens=256, max_completion_tokens=600,
+        max_total_tokens=856, timeout_seconds=45,
+    )
+    try:
+        completion = gateway.complete(
+            "independent_critic",
+            [
+                {"role": "system", "content": "Return one JSON object only. Do not use markdown."},
+                {"role": "user", "content": (
+                    'Return {"status":"ok","provider":"'
+                    + provider + '","check":"concurrent-free-inference-matrix"}'
+                )},
+            ],
+            budget,
+            usage,
+        )
+        parsed = runtime.parse_json_object(completion.text)
+        if parsed.get("status") != "ok":
+            raise ValueError("provider response did not satisfy the JSON status contract")
+        return {
+            "provider": provider,
+            "model": completion.model,
+            "status": "success",
+            "calls": usage.calls,
+            "prompt_tokens": completion.prompt_tokens,
+            "completion_tokens": completion.completion_tokens,
+            "json_valid": True,
+        }
+    except Exception as error:
+        return {
+            "provider": provider,
+            "status": "inference_failed",
+            "error_type": type(error).__name__,
+            "detail": " ".join(str(error).split())[:240],
+            "provider_events": usage.events,
+        }
+
+
 def main() -> int:
     config = runtime.load_config()
     config["roles"]["independent_critic"]["max_completion_tokens"] = 600
     state_dir = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "geostudio-provider-matrix"
     state_dir.mkdir(parents=True, exist_ok=True)
-    gateway = FreeOnlyGateway(config, state_dir=state_dir)
-    candidates = gateway._discover(force=True)
+    discovery_gateway = FreeOnlyGateway(config, state_dir=state_dir)
+    candidates = discovery_gateway._discover(force=True)
     by_provider = {
         provider: [record for record in candidates if record.provider_id == provider]
         for provider in REQUIRED_PROVIDER_ORDER
@@ -35,74 +77,49 @@ def main() -> int:
 
     matrix = {
         "required_providers": list(REQUIRED_PROVIDER_ORDER),
+        "concurrency_mode": "parallel",
         "eligible_before_inference": {
             provider: [record.model_id for record in by_provider[provider]]
             for provider in REQUIRED_PROVIDER_ORDER
         },
-        "discovery_errors": gateway._discovery_errors,
+        "discovery_errors": discovery_gateway._discovery_errors,
         "probes": [],
         "paid_fallback_enabled": False,
     }
 
-    # Probe every eligible provider even if another provider is blocked, so the
-    # report distinguishes a working subset from a missing account-level gate.
+    # Create isolated gateway instances sequentially (sharing the transactional
+    # SQLite quota ledger), then dispatch all eligible providers concurrently.
+    # Each instance is restricted to one provider so no cross-provider fallback
+    # can disguise a broken endpoint.
+    probe_gateways = {}
+    probe_results = {}
     for provider in REQUIRED_PROVIDER_ORDER:
         provider_records = by_provider[provider]
         if not provider_records:
-            matrix["probes"].append({
+            probe_results[provider] = {
                 "provider": provider,
                 "status": "blocked_not_free_eligible_or_not_discovered",
                 "detail": (
                     "No currently verified free route; check the explicit account-tier "
                     "confirmation and the provider discovery diagnostics."
                 ),
-            })
+            }
             continue
+        probe_gateway = FreeOnlyGateway(config, state_dir=state_dir)
+        probe_gateway._records = provider_records
+        probe_gateway._last_discovery = time.time()
+        probe_gateways[provider] = probe_gateway
 
-        excluded = {
-            (record.provider_id, record.model_id)
-            for record in candidates if record.provider_id != provider
+    with ThreadPoolExecutor(max_workers=max(1, len(probe_gateways))) as executor:
+        futures = {
+            executor.submit(_probe_provider, provider, probe_gateway): provider
+            for provider, probe_gateway in probe_gateways.items()
         }
-        usage = runtime.Usage()
-        budget = runtime.Budget(
-            max_calls=2, max_prompt_tokens=256, max_completion_tokens=600,
-            max_total_tokens=856, timeout_seconds=45,
-        )
-        try:
-            completion = gateway.complete(
-                "independent_critic",
-                [
-                    {"role": "system", "content": "Return one JSON object only. Do not use markdown."},
-                    {"role": "user", "content": (
-                        'Return {"status":"ok","provider":"'
-                        + provider + '","check":"free-inference-matrix"}'
-                    )},
-                ],
-                budget,
-                usage,
-                exclude=excluded,
-            )
-            parsed = runtime.parse_json_object(completion.text)
-            if parsed.get("status") != "ok":
-                raise ValueError("provider response did not satisfy the JSON status contract")
-            matrix["probes"].append({
-                "provider": provider,
-                "model": completion.model,
-                "status": "success",
-                "calls": usage.calls,
-                "prompt_tokens": completion.prompt_tokens,
-                "completion_tokens": completion.completion_tokens,
-                "json_valid": True,
-            })
-        except Exception as error:
-            matrix["probes"].append({
-                "provider": provider,
-                "status": "inference_failed",
-                "error_type": type(error).__name__,
-                "detail": " ".join(str(error).split())[:240],
-                "provider_events": usage.events,
-            })
+        for future in as_completed(futures):
+            provider = futures[future]
+            probe_results[provider] = future.result()
 
+    matrix["probes"] = [probe_results[provider] for provider in REQUIRED_PROVIDER_ORDER]
     successful = [
         item["provider"] for item in matrix["probes"]
         if item.get("status") == "success"
@@ -118,7 +135,7 @@ def main() -> int:
     result_path.write_text(output + "\n", encoding="utf-8")
     if not matrix["all_five_functional"]:
         raise RuntimeError(
-            "five-provider free-inference matrix failed: "
+            "five-provider concurrent free-inference matrix failed: "
             + ", ".join(
                 item["provider"] + "=" + item["status"]
                 for item in matrix["probes"]
