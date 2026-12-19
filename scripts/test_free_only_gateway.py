@@ -792,12 +792,23 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "no assistant text|empty assistant|no non-empty"):
                     _extract_chat_completion(payload)
 
-    def test_extract_chat_completion_preserves_truncation_metadata(self):
-        text, metadata = _extract_chat_completion({
-            "choices": [{"message": {"content": '{"findings":'}, "finish_reason": "length"}]
-        })
-        self.assertEqual(text, '{"findings":')
-        self.assertEqual(metadata["finish_reason"], "length")
+    def test_extract_chat_completion_rejects_truncated_output(self):
+        with self.assertRaisesRegex(ValueError, "finish_reason='length'"):
+            _extract_chat_completion({
+                "choices": [{"message": {"content": '{"findings":'}, "finish_reason": "length"}]
+            })
+
+    def test_extract_chat_completion_rejects_length_even_when_json_looks_complete(self):
+        with self.assertRaisesRegex(ValueError, "finish_reason='length'"):
+            _extract_chat_completion({
+                "choices": [{"message": {"content": '{"findings": []}'}, "finish_reason": "length"}]
+            })
+
+    def test_extract_chat_completion_rejects_incomplete_responses_envelope(self):
+        with self.assertRaisesRegex(ValueError, "status='incomplete'"):
+            _extract_chat_completion({
+                "status": "incomplete", "output_text": '{"findings": []}'
+            })
 
     def test_extract_chat_completion_rejects_nonfinal_tool_and_filtered_responses(self):
         cases = [
