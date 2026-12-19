@@ -1,0 +1,2944 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Garde-fou de déployabilité (SP-21, vague 1 du plan d'action 2026-08-20).
+
+Ces tests ne testent pas `core/app/` : ils testent le **dépôt** —
+`docker-compose.yml`, l'overlay de production, `release.yml`, `.env.example`
+et `deploy/backup/backup.sh`. Entorse assumée au découpage : `core/` est le
+seul répertoire du dépôt qui possède déjà un runner Python et une place dans
+la CI (`uv run pytest` du job `core`), et la propriété vérifiée ici —
+« toute capacité livrée est déployable » — n'a pas d'autre foyer.
+
+Raison d'être : quatre capacités livrées, testées et mergées se sont révélées
+non câblées dans la stack packagée (SP-17a, SP-17b, tileset3d, et
+`CORE_ETL_ENABLED` trouvée en écrivant ces tests). Chaque règle ci-dessous
+correspond à une de ces découvertes, et échoue sur le dépôt tel qu'il était
+avant SP-21.
+
+Écrire ces règles en a trouvé quatre instances de plus de la même classe, à
+garder dans la raison d'être — ce fichier ne documente pas un incident clos
+mais un mode d'échec qui se reproduit :
+
+- trois allowlists d'egress SSRF (`CORE_PIPELINES_/HARVEST_/
+  ALERTS_EGRESS_ALLOWLIST`) câblées sur zéro service, deux des trois pourtant
+  documentées dans `.env.example` — même piège de lecture que
+  `CORE_ETL_ENABLED` (trouvées en passant la règle 3 d'un grep à un résolveur
+  AST, tâche 3) ;
+- `titiler` qui écoute sur le port 80 alors que `core` proxifie chaque tuile
+  de terrain 3D vers `titiler:8000` — le terrain 3D hébergé ne pouvait pas
+  fonctionner du tout en stack packagée (trouvée en posant sa sonde,
+  tâche 7) ;
+- `S3_EXPORTS_BUCKET`/`S3_APPEXPORTS_BUCKET` lues par `core` et par `worker`
+  (file `etl`) mais câblées seulement sur `worker`/`export-worker`/
+  `appexport-runtime-builder` — sans effet visible, le défaut applicatif
+  coïncidant avec la valeur du compose (revue finale SP-21) ;
+- sept noms de `.env.example` (identifiants et buckets S3) présentés comme
+  réglables alors qu'aucun n'est substitué nulle part, plus `MARTIN_SECRET`,
+  généré par `scripts/bootstrap-env.sh` et lu par personne (revue finale
+  SP-21, d'où la règle `test_every_documented_env_var_is_wired_or_declared_inert`).
+
+Deux limites de périmètre à connaître avant de lire un test vert comme une
+preuve plus large qu'elle n'est :
+
+- les règles qui lisent du code source ne lisent que `core/app/`. La moitié
+  shell d'une capacité n'est pas couverte : SP-17a, par exemple, a aussi
+  besoin de `VITE_CORE_URL`/`SHELL_BASE_URL` côté `shell`, et c'est
+  précisément par là que sa revue finale a trouvé deux variables inertes.
+  Couvrir `shell/` demanderait de résoudre les lectures
+  `import.meta.env.VITE_*` — non fait ;
+- ces règles lisent des fichiers YAML. Elles ne démarrent rien, ne prouvent
+  pas qu'un tag existe réellement au registre (seul `docker manifest
+  inspect`, à la main, le fait) et ne prouvent pas qu'un
+  `docker compose pull && up` de l'overlay complet aboutisse.
+"""
+
+import ast
+import base64
+import json
+import os
+import pathlib
+import re
+import shlex
+import shutil
+import subprocess
+
+import pytest
+import yaml
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+BASE = REPO / "docker-compose.yml"
+PROD = REPO / "docker-compose.prod.yml"
+RELEASE = REPO / ".github/workflows/release.yml"
+BUILD_AND_PUSH = REPO / ".github/workflows/_build-and-push.yml"
+PUBLISH_EDGE = REPO / ".github/workflows/publish-edge.yml"
+ENV_EXAMPLE = REPO / ".env.example"
+BOOTSTRAP_ENV_SH = REPO / "scripts/bootstrap-env.sh"
+BACKUP_SH = REPO / "deploy/backup/backup.sh"
+RESTORE_SH = REPO / "deploy/backup/restore.sh"
+INSTALL_SH = REPO / "scripts/install.sh"
+CORE_APP = REPO / "core/app"
+BOOTSTRAP_ENV_SH = REPO / "scripts/bootstrap-env.sh"
+KEYCLOAK_REALM_JSON = REPO / "deploy/keycloak/geostudio-realm.json"
+POSTGIS_DOCKERFILE = REPO / "deploy" / "postgis" / "Dockerfile"
+POSTGIS_INITDB_SCRIPT = REPO / "deploy" / "postgis" / "10_postgis.sh"
+TITILER_DOCKERFILE = REPO / "deploy" / "titiler" / "Dockerfile"
+MINIO_DOCKERFILE = REPO / "deploy" / "minio" / "Dockerfile"
+
+# Préfixe des images que nous publions nous-mêmes.
+# AUD-112 : plus de repli `:-latest` — la version est exigée (install.sh la pose toujours).
+GEOSTUDIO_VERSION_REQUIRED = (
+    "${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}"
+)
+OWN_IMAGE_RE = re.compile(r"ghcr\.io/[^/]+/(geostudio-[a-z0-9-]+)")
+
+
+class Reset:
+    """Sentinel modélisant `!reset` appliqué à un scalaire nul (`build:
+    !reset null`) : la clé est *supprimée* par la fusion Compose — ce n'est
+    pas la même chose qu'une clé simplement absente, qui n'affirme rien sur
+    l'intention de l'overlay. `build_target()` traite les deux comme
+    "pas de build", mais une règle qui a besoin de vérifier que l'overlay
+    reset *explicitement* le `build:` du fichier de base (au lieu de ne pas
+    en parler du tout) doit pouvoir distinguer les deux — d'où ce sentinel
+    plutôt qu'un simple `None`."""
+
+    def __repr__(self):  # pragma: no cover - confort de debug uniquement
+        return "<reset>"
+
+
+RESET = Reset()
+
+
+class ComposeLoader(yaml.SafeLoader):
+    """`docker-compose.prod.yml` utilise les tags de fusion propres à Compose
+    (`ports: !reset []`, `build: !reset null`) — `yaml.safe_load` lève un
+    ConstructorError dessus. Ces tags disent *comment* fusionner : pour une
+    séquence/mapping (`!reset []`, `!override […]`), on résout à la valeur
+    nue, aucune règle d'ici n'en dépend. Pour un scalaire nul sous `!reset`
+    (`build: !reset null`), on résout au sentinel `RESET` plutôt qu'à la
+    chaîne littérale `'null'` — sans quoi `build_target()` verrait un
+    contexte de build valide au lieu d'une absence de build."""
+
+
+def _drop_tag(loader, suffix, node):
+    if (
+        suffix == "reset"
+        and isinstance(node, yaml.nodes.ScalarNode)
+        and node.value in ("null", "~", "")
+    ):
+        return RESET
+    if isinstance(node, yaml.nodes.SequenceNode):
+        return loader.construct_sequence(node)
+    if isinstance(node, yaml.nodes.MappingNode):
+        return loader.construct_mapping(node)
+    return node.value
+
+
+ComposeLoader.add_multi_constructor("!", _drop_tag)
+
+
+def load_yaml(path: pathlib.Path) -> dict:
+    return yaml.load(path.read_text(), Loader=ComposeLoader) or {}
+
+
+def services(path: pathlib.Path) -> dict:
+    return load_yaml(path).get("services") or {}
+
+
+def build_target(service: dict) -> tuple[str, str] | None:
+    """(contexte, dockerfile) normalisé, ou None si le service n'a pas de
+    `build:` (absent, ou explicitement `!reset` par l'overlay). La forme
+    courte (`build: ./core`) et la forme longue (`build: {context,
+    dockerfile}`) donnent le même couple."""
+    build = service.get("build")
+    if build is None or build is RESET:
+        return None
+    if isinstance(build, str):
+        return (build, "Dockerfile")
+    return (build.get("context", "."), build.get("dockerfile", "Dockerfile"))
+
+
+def build_is_reset(service: dict) -> bool:
+    """Vrai seulement si ce service déclare *explicitement* `build: !reset
+    null` — contrairement à `build_target() is None`, qui est vrai aussi
+    quand la clé est simplement absente."""
+    return service.get("build") is RESET
+
+
+def release_matrix() -> list[dict]:
+    return load_yaml(BUILD_AND_PUSH)["jobs"]["build-and-push"]["strategy"]["matrix"]["include"]
+
+
+def test_build_and_push_matrix_lives_in_the_reusable_workflow():
+    """§2 de la spec 2026-09-19 : la matrice des 9 images doit vivre dans un
+    SEUL fichier (`_build-and-push.yml`, réutilisable par `release.yml` ET
+    par `publish-edge.yml`) — jamais recopiée, sous peine de dériver
+    silencieusement entre les deux (classe de bug déjà payée sur ce dépôt,
+    cf. CLAUDE.md piège n°2)."""
+    assert BUILD_AND_PUSH.exists(), (
+        "attendu : .github/workflows/_build-and-push.yml (workflow réutilisable)"
+    )
+    doc = yaml.safe_load(BUILD_AND_PUSH.read_text())
+    # PyYAML résout la clé `on:` non quotée en booléen `True` (YAML 1.1),
+    # pas en chaîne "on" — vérifié empiriquement contre release.yml réel
+    # (`list(doc.keys())` donne `['name', True, 'jobs']`).
+    assert "workflow_call" in doc[True], (
+        "_build-and-push.yml doit être déclenchable via `on: workflow_call`"
+    )
+    matrix = doc["jobs"]["build-and-push"]["strategy"]["matrix"]["include"]
+    images = {e["image"] for e in matrix}
+    assert images == {
+        "geostudio-core",
+        "geostudio-shell",
+        "geostudio-postgis",
+        "geostudio-titiler",
+        "geostudio-appexport-standalone",
+        "geostudio-export-worker",
+        "geostudio-appexport-runtime-builder",
+        "geostudio-backup",
+        "geostudio-minio",
+    }, f"matrice inattendue : {images}"
+
+
+def test_release_yml_calls_the_reusable_build_workflow():
+    """release.yml ne doit plus déclarer la matrice en dur — seulement
+    appeler le workflow réutilisable, avec les deux tags historiques
+    (le tag poussé + `latest`) et les scans activés."""
+    doc = yaml.safe_load(RELEASE.read_text())
+    job = doc["jobs"]["build-and-push"]
+    assert job.get("uses") == "./.github/workflows/_build-and-push.yml", (
+        f"release.yml build-and-push.uses = {job.get('uses')!r}, "
+        "attendu './.github/workflows/_build-and-push.yml'"
+    )
+    assert job["needs"] == ["test-gate", "test-gate-arm64"] or set(job["needs"]) == {
+        "test-gate",
+        "test-gate-arm64",
+    }
+    with_inputs = job["with"]
+    assert with_inputs["also_tag_latest"] is True
+    assert with_inputs["run_scans"] is True
+
+
+def test_postgis_dockerfile_uses_multiarch_base_with_pgdg_packages():
+    """Portage arm64 : `postgis/postgis:16-3.4` est mono-arch amd64 (confirmé
+    via `docker manifest inspect` sur ce tag et les tags récents — aucun n'a
+    d'arm64). Rebase sur `postgres:16-bookworm` (image officielle, multi-arch)
+    + les 4 paquets PGDG installés nous-mêmes — élimine au passage le flake
+    `bullseye-security` (Debian 11, dépôt de sécurité au Valid-Until expiré,
+    observé le 2026-09-12)."""
+    text = POSTGIS_DOCKERFILE.read_text()
+    assert "FROM postgres:16-bookworm" in text, (
+        "deploy/postgis/Dockerfile doit partir de postgres:16-bookworm "
+        "(multi-arch), pas de postgis/postgis:16-3.4 (mono-arch amd64)."
+    )
+    for package in (
+        "postgresql-16-postgis-3",
+        "postgresql-16-postgis-3-scripts",
+        "postgresql-16-pgvector",
+        "postgresql-16-wal2json",
+    ):
+        assert package in text, f"deploy/postgis/Dockerfile doit installer {package}"
+    assert "Check-Valid-Until=false" not in text, (
+        "le contournement bullseye-security n'a plus lieu d'être une fois "
+        "rebasé sur bookworm-pgdg (dépôt PGDG activement maintenu)."
+    )
+
+
+def test_postgis_dockerfile_restores_the_extension_bootstrap_the_old_base_did():
+    """Revue finale de branche du portage arm64 : `postgis/postgis` créait
+    l'extension `postgis` dans $POSTGRES_DB au premier démarrage via son
+    propre /docker-entrypoint-initdb.d/10_postgis.sh. `postgres:16-bookworm`
+    n'a AUCUN script de ce genre — installer les paquets PGDG rend
+    l'extension disponible, jamais créée. Sans ce script, tout `docker run`
+    nu de cette image (CI core/stac-conformance, release.yml
+    test-gate + test-gate-arm64) démarre avec un
+    Postgres nu, pas un PostGIS (confirmé empiriquement :
+    `type "geometry" does not exist` sur une image fraîchement construite
+    avant ce correctif)."""
+    dockerfile_text = POSTGIS_DOCKERFILE.read_text()
+    assert "10_postgis.sh" in dockerfile_text and (
+        "COPY" in dockerfile_text
+    ), (
+        "deploy/postgis/Dockerfile doit copier un script d'initialisation "
+        "dans /docker-entrypoint-initdb.d/ pour recréer l'extension postgis "
+        "au premier démarrage — postgres:16-bookworm n'en fournit aucun."
+    )
+    assert "/docker-entrypoint-initdb.d/10_postgis.sh" in dockerfile_text, (
+        "le script doit être copié dans /docker-entrypoint-initdb.d/, seul "
+        "répertoire que l'image officielle postgres exécute automatiquement "
+        "contre $POSTGRES_DB au premier démarrage."
+    )
+    assert POSTGIS_INITDB_SCRIPT.exists(), (
+        "deploy/postgis/10_postgis.sh doit exister à côté du Dockerfile."
+    )
+    script_text = POSTGIS_INITDB_SCRIPT.read_text()
+    assert "CREATE EXTENSION IF NOT EXISTS postgis" in script_text, (
+        "deploy/postgis/10_postgis.sh doit recréer l'extension postgis "
+        "(CREATE EXTENSION IF NOT EXISTS postgis) — c'est exactement ce que "
+        "faisait l'ancienne base postgis/postgis automatiquement."
+    )
+
+
+def test_titiler_dockerfile_pins_the_currently_deployed_version():
+    """deploy/titiler/Dockerfile rapatrie EXACTEMENT la version consommée
+    aujourd'hui (0.18.4) depuis la recette officielle (base
+    ghcr.io/vincentsarago/uvicorn-gunicorn) — ce chantier ne monte pas de
+    version titiler, il change seulement sa publication (image tierce
+    mono-arch -> construite par nous, multi-arch)."""
+    text = TITILER_DOCKERFILE.read_text()
+    assert "ghcr.io/vincentsarago/uvicorn-gunicorn" in text, (
+        "deploy/titiler/Dockerfile doit repartir de la même base que la "
+        "recette officielle titiler (multi-arch)."
+    )
+    for package in (
+        "titiler.core==0.18.4",
+        "titiler.extensions[cogeo,stac]==0.18.4",
+        "titiler.mosaic==0.18.4",
+        "titiler.application==0.18.4",
+    ):
+        assert package in text, f"deploy/titiler/Dockerfile doit épingler {package}"
+
+
+def test_minio_dockerfile_builds_from_pinned_agpl_source_not_broken_upstream_recipes():
+    """quay.io/minio/minio (401 sur TOUS les tags, sur quay.io ET Docker
+    Hub, vérifié le 2026-09-25) est totalement injoignable en pull anonyme
+    — la propre distribution binaire de MinIO (dl.min.io) répond aussi 410
+    Gone (même rupture que celle déjà rencontrée sur `mc`, cf.
+    deploy/backup/Dockerfile). La cible `make docker` de l'amont est
+    elle-même cassée : son Dockerfile top-level fait `FROM
+    minio/minio:latest` (circulaire — dépend du dépôt verrouillé) et son
+    Dockerfile.release télécharge depuis dl.min.io (mort). Seule la cible
+    Makefile `build` (un simple `go build` d'un module Go pur, sans
+    dépendance à un registre) reste reproductible — c'est elle que ce
+    Dockerfile doit reproduire, jamais `make docker`."""
+    text = MINIO_DOCKERFILE.read_text()
+    assert "github.com/minio/minio" in text, (
+        "deploy/minio/Dockerfile doit cloner les sources officielles "
+        "(github.com/minio/minio), pas une image binaire tierce."
+    )
+    assert re.search(r"RELEASE\.\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z", text), (
+        "deploy/minio/Dockerfile doit épingler un tag RELEASE.* précis, "
+        "jamais une branche mouvante (main/master/latest)."
+    )
+    assert "dl.min.io" not in text, (
+        "dl.min.io ne sert plus de binaire MinIO exploitable (410 Gone) — "
+        "et y repointer a déjà cassé deploy/backup/Dockerfile une première "
+        "fois (le remplacement /aistor/ sert une licence Enterprise, pas "
+        "AGPL). Ne jamais y revenir."
+    )
+    assert "FROM minio/minio" not in text, (
+        "le Dockerfile top-level de l'amont (FROM minio/minio:latest) est "
+        "circulaire : il dépend du dépôt d'image verrouillé que ce "
+        "Dockerfile a justement pour but de remplacer."
+    )
+    assert "-tags kqueue" in text and "go build" in text, (
+        "deploy/minio/Dockerfile doit reproduire la cible `build` du "
+        "Makefile amont (go build -tags kqueue ...), pas make docker."
+    )
+    # L'assertion faible `"MINIO_RELEASE=RELEASE" in text` est satisfaite par
+    # la seule ligne ARG MINIO_RELEASE=RELEASE.2025-10-15T... (préfixe littéral),
+    # donc ne détecterait pas une régression qui supprimerait les deux
+    # occurrences réelles du bloc RUN. Vérifier les deux contextes distincts :
+    # (1) avant CGO_ENABLED=0 et (2) avant `go run buildscripts/gen-ldflags.go`.
+    assert re.search(r"MINIO_RELEASE=RELEASE\s+CGO_ENABLED", text), (
+        "le bloc RUN doit positionner MINIO_RELEASE=RELEASE avant CGO_ENABLED "
+        "pour que minio --version affiche RELEASE.<tag> (pas DEVELOPMENT.<tag>)"
+    )
+    assert re.search(r"MINIO_RELEASE=RELEASE\s+go run", text), (
+        "le bloc RUN doit positionner MINIO_RELEASE=RELEASE avant "
+        "`go run buildscripts/gen-ldflags.go` (le compilateur émet-il le ldflags "
+        "avec le préfixe RELEASE? vérifié empiriquement en préparant ce plan)."
+    )
+
+
+def test_every_build_service_has_a_released_image():
+    """Tout service construit depuis les sources doit avoir une image
+    publiée par la CI de release. Sinon, déployer la capacité exige de
+    cloner le dépôt sur l'hôte de production et d'y compiler Chromium ou
+    QGIS — ce que l'en-tête de l'overlay prod prétend justement éviter."""
+    published = {(e["context"], e["dockerfile"]) for e in release_matrix()}
+    missing = {}
+    for path in (BASE, PROD):
+        for name, service in services(path).items():
+            target = build_target(service)
+            if target and target not in published:
+                missing[f"{path.name}:{name}"] = target
+    assert not missing, (
+        "services construits depuis les sources sans image publiée dans "
+        f"release.yml : {missing}. Ajouter une entrée à la matrice "
+        "build-and-push avec exactement ce couple (context, dockerfile)."
+    )
+
+
+def test_every_referenced_ghcr_image_is_released():
+    """Miroir de la règle précédente, dans l'autre sens : un service qui
+    référence une de nos images GHCR doit la trouver publiée. Sans cette
+    règle, remplacer un `build:` par un `image:` (tâche 2) supprimerait le
+    contrôle au lieu de le satisfaire."""
+    published = {e["image"] for e in release_matrix()}
+    missing = {}
+    for path in (BASE, PROD):
+        for name, service in services(path).items():
+            match = OWN_IMAGE_RE.match(service.get("image") or "")
+            if match and match.group(1) not in published:
+                missing[f"{path.name}:{name}"] = match.group(1)
+    assert not missing, f"images GHCR référencées mais jamais publiées : {missing}."
+
+
+def test_prod_overlay_substitutes_every_build_with_an_image():
+    """L'overlay de production annonce en en-tête servir des « images depuis
+    GHCR (au lieu de build:) ». La propriété réelle qui compte n'est pas
+    « l'overlay ajoute un `image:` » (la fusion Compose est additive : un
+    `build:` du fichier de base survit tel quel à côté, cf. rapport SP-21
+    Task 2) mais « la configuration résolue ne construit plus rien ».
+    Sous la sémantique de fusion documentée de Compose, cette propriété
+    équivaut exactement à « l'overlay déclare `image:` *et* réinitialise le
+    `build:` hérité (`build: !reset null`) » — vérifié une fois à la main
+    contre `docker compose … config` (cf. rapport), pas à chaque exécution
+    de ce test source-only (contrainte : pas d'appel docker ici)."""
+    base = services(BASE)
+    prod = services(PROD)
+    not_substituted = []
+    not_reset = []
+    for name, service in base.items():
+        if not build_target(service):
+            continue
+        prod_service = prod.get(name) or {}
+        if not prod_service.get("image"):
+            not_substituted.append(name)
+        elif not build_is_reset(prod_service):
+            not_reset.append(name)
+    introduced = [name for name, service in prod.items() if build_target(service)]
+    assert not not_substituted, (
+        "services encore construits depuis les sources en production : "
+        f"{not_substituted}. Ajouter `image: ghcr.io/tlenenao/geostudio-"
+        "<nom>:${GEOSTUDIO_VERSION:-latest}` dans docker-compose.prod.yml."
+    )
+    assert not not_reset, (
+        "services avec une image de production mais dont le `build:` du "
+        f"fichier de base n'est pas réinitialisé : {not_reset}. La fusion "
+        "Compose est additive : ce `build:` hérité survivrait dans la "
+        "configuration résolue. Ajouter `build: !reset null` à côté de "
+        "`image:` dans docker-compose.prod.yml pour ces services."
+    )
+    assert not introduced, f"l'overlay de production introduit lui-même un build: {introduced}."
+
+
+# Variables lues par le cœur mais légitimement absentes du compose de ce
+# dépôt. Liste fermée : toute variable nouvelle est soit câblée, soit
+# ajoutée ici avec sa raison — c'est cette contrainte qui a de la valeur.
+ENV_WIRING_EXEMPTIONS = {
+    # AUD-192 : dérogation ponctuelle posée à la main sur la commande `alembic downgrade`
+    # (jamais en service) — la câbler dans un compose la rendrait permanente.
+    "GEOSTUDIO_ALLOW_DESTRUCTIVE_DOWNGRADE",
+    # Couture de test : permet de lire des partitions CDC depuis le disque
+    # local au lieu de S3 (tests analytiques). Jamais réglée en production.
+    "S3_CDC_BUCKET_BASE_URI",
+    # Lues par l'image mini-serveur de l'export autoporté (SP-18c), dont le
+    # docker-compose est **généré** par build_standalone_bundle_zip et livré
+    # dans le zip — pas celui de ce dépôt.
+    "APPEXPORT_STANDALONE_DATA_DIR",
+    "APPEXPORT_STANDALONE_RUNTIME_DIR",
+    # AUD-115/099 : réglages optionnels à défaut sûr (langue fr, plafond SQL 60 s) ;
+    # non câblés par défaut, un opérateur les ajoute à `core` s'il veut les changer.
+    "CORE_DEFAULT_LOCALE",
+    "CORE_DB_STATEMENT_TIMEOUT_MS",
+}
+
+
+def _string_literal(node: ast.AST) -> str | None:
+    """Valeur si `node` est une constante chaîne littérale (`"CORE_FOO"`) —
+    None pour tout le reste (f-string, concaténation, appel, nom non
+    résolu)."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    return None
+
+
+def _module_string_constants(tree: ast.Module) -> dict[str, str]:
+    """Résout les affectations de niveau module d'une constante chaîne à un
+    nom simple (`_ALLOWLIST_ENV = "CORE_FOO"`) — motif réel de
+    `app/pipelines/egress.py`, `app/harvest/egress.py`, `app/alerts/egress.py`.
+    Une seule passe sur le corps du module, sans suivi de ré-affectation ni
+    de flux de contrôle : une deuxième affectation au même nom plus bas dans
+    le fichier écrase la première (comme à l'exécution), une affectation à
+    l'intérieur d'une fonction ou d'une classe n'est pas vue."""
+    constants: dict[str, str] = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1:
+            target = node.targets[0]
+            if isinstance(target, ast.Name):
+                value = _string_literal(node.value)
+                if value is not None:
+                    constants[target.id] = value
+    return constants
+
+
+def _is_os_attr(node: ast.AST, attr: str) -> bool:
+    """Vrai pour `os.<attr>` — reconnaît seulement le nom de module littéral
+    `os` (pas un alias d'import comme `import os as o`, pas `getattr(os,
+    ...)`)."""
+    return (
+        isinstance(node, ast.Attribute)
+        and node.attr == attr
+        and isinstance(node.value, ast.Name)
+        and node.value.id == "os"
+    )
+
+
+def _env_key_node(node: ast.AST) -> ast.AST | None:
+    """Si `node` est un appel/accès qui lit une variable d'environnement
+    (`os.environ.get(KEY, ...)`, `os.getenv(KEY, ...)`, `os.environ[KEY]`),
+    renvoie le nœud de la clé — sinon None."""
+    if isinstance(node, ast.Call):
+        func = node.func
+        if _is_os_attr(func, "getenv") and node.args:
+            return node.args[0]
+        if (
+            isinstance(func, ast.Attribute)
+            and func.attr == "get"
+            and _is_os_attr(func.value, "environ")
+            and node.args
+        ):
+            return node.args[0]
+        return None
+    if isinstance(node, ast.Subscript) and _is_os_attr(node.value, "environ"):
+        return node.slice
+    return None
+
+
+def core_env_vars() -> set[str]:
+    """Toute variable d'environnement lue par `core/app/`, littéralement
+    (`os.environ.get("CORE_FOO")`) ou par indirection via une constante de
+    niveau module (`_ALLOWLIST_ENV = "CORE_FOO"` puis
+    `os.environ.get(_ALLOWLIST_ENV)`) — motif des trois gardes d'egress SSRF
+    (pipelines/harvest/alerts). Parcourt l'AST plutôt qu'une regex : une
+    regex sur le texte ne peut pas voir qu'un nom désigne une constante,
+    l'AST le peut. Limites assumées, pas couvertes : une valeur calculée
+    (f-string, concaténation, retour de fonction), une indirection plus
+    profonde qu'un nom simple (attribut d'objet, `getattr`, alias d'import
+    de `os`), ou une clé passée par un nom réaffecté ailleurs qu'au niveau
+    module. Un futur lecteur ne doit pas sur-faire confiance à cette
+    fonction au-delà de ce périmètre."""
+    found = set()
+    for module in CORE_APP.rglob("*.py"):
+        tree = ast.parse(module.read_text())
+        constants = _module_string_constants(tree)
+        for node in ast.walk(tree):
+            key_node = _env_key_node(node)
+            if key_node is None:
+                continue
+            literal = _string_literal(key_node)
+            if literal is not None:
+                found.add(literal)
+            elif isinstance(key_node, ast.Name) and key_node.id in constants:
+                found.add(constants[key_node.id])
+    return found
+
+
+def _wired_env_vars() -> set[str]:
+    wired = set()
+    for path in (BASE, PROD):
+        for service in services(path).values():
+            env = service.get("environment") or {}
+            if isinstance(env, dict):
+                wired |= set(env)
+            elif isinstance(env, list):  # forme liste : "VAR=valeur"
+                wired |= {item.split("=", 1)[0] for item in env}
+            # Sinon (ex. `environment: !reset null` → sentinel RESET,
+            # truthy mais non itérable) : traité comme absent plutôt que de
+            # lever un TypeError sur `for item in env`.
+    return wired
+
+
+def test_every_core_env_var_is_wired_to_a_service():
+    """Une variable lue par le cœur mais absente de l'environnement de tout
+    service est un réglage inatteignable : l'opérateur la met dans son .env,
+    rien ne change, aucun signal. C'est le mode d'échec de SP-17a, SP-17b,
+    tileset3d — et de CORE_ETL_ENABLED, trouvée par cette règle.
+
+    Limite assumée (revue finale SP-21, item 5) : `_wired_env_vars()` fait
+    l'union de l'`environment:` de TOUS les services — la règle sait que la
+    variable est câblée *quelque part*, jamais sur quel process précis. Elle
+    a donc laissé passer `S3_EXPORTS_BUCKET`/`S3_APPEXPORTS_BUCKET`, lues par
+    `core` (app/main.py, app/export/routes.py, app/reports/routes.py,
+    app/appexport/routes.py) mais câblées jusqu'ici seulement sur
+    `worker`/`export-worker`/`appexport-runtime-builder` — sans effet visible
+    puisque le défaut applicatif coïncidait avec la valeur du compose, mais
+    un accident du même genre que cette règle existe pour éliminer. Un
+    lecteur futur ne doit pas sur-interpréter un test vert ici comme « câblé
+    sur le bon process » : il faudrait une carte site-de-lecture→service
+    pour ça, qui n'existe pas."""
+    unwired = core_env_vars() - _wired_env_vars() - ENV_WIRING_EXEMPTIONS
+    assert not unwired, (
+        f"variables lues par core/app/ et câblées sur aucun service : "
+        f"{sorted(unwired)}. Les ajouter à l'`environment` du service qui "
+        "les lit, ou à ENV_WIRING_EXEMPTIONS avec la raison écrite."
+    )
+
+
+def compose_substitutions() -> set[str]:
+    """Tout nom apparaissant dans une substitution `${VAR}` du compose de
+    base ou de l'overlay de production."""
+    substitutions = set()
+    for path in (BASE, PROD):
+        substitutions |= set(re.findall(r"\$\{([A-Z0-9_]+)", path.read_text()))
+    return substitutions
+
+
+def documented_env_vars(include_commented: bool = True) -> set[str]:
+    """Noms de variable présents dans .env.example. Par défaut (
+    `include_commented=True`), voit aussi les lignes commentées
+    (`#S3_CDC_BUCKET=…`) — la convention établie tâche 4 pour « découvrable,
+    pas réglable ». `include_commented=False` ne renvoie que les lignes
+    ACTIVES (`VAR=valeur`, sans `#` en tête) : celles qu'un opérateur lira
+    comme un réglage possible."""
+    pattern = r"^#?\s*([A-Z0-9_]+)=" if include_commented else r"^([A-Z0-9_]+)="
+    return set(re.findall(pattern, ENV_EXAMPLE.read_text(), re.MULTILINE))
+
+
+def test_every_compose_substitution_is_documented():
+    """Toute valeur que l'opérateur doit fournir (`${VAR}`) doit être
+    découvrable dans .env.example. La règle ne porte QUE sur les
+    substitutions : les valeurs dérivées calculées dans le compose
+    (DATABASE_URL, OTEL_*) n'ont rien à y faire — les y mettre inviterait à
+    les régler à la main."""
+    undocumented = compose_substitutions() - documented_env_vars()
+    assert not undocumented, (
+        f"substitutions de compose absentes de .env.example : {sorted(undocumented)}."
+    )
+
+
+# Noms activement documentés dans .env.example (donc, aux yeux d'un
+# opérateur, réglables) mais légitimement substitués nulle part dans aucun
+# des deux compose. Liste fermée, comme ENV_WIRING_EXEMPTIONS/
+# BACKUP_EXCLUDED_BUCKETS ci-dessus : une nouvelle entrée est une décision
+# écrite, jamais un oubli qui se glisse en silence.
+# Vide depuis SP-45 (GAP-41) : MARTIN_SECRET, seule occupante depuis SP-21,
+# a été retirée des 3 emplacements (bootstrap-env.sh, .env.example, ici)
+# plutôt que câblée — l'accès à Martin est déjà protégé par
+# admin-auth@docker (forwardAuth Traefik), une seconde protection par
+# secret partagé aurait été redondante. Le mécanisme reste déclaré, pas
+# retiré : point d'extension pour une future dérive de même classe (nom
+# documenté, jamais consommé).
+DOCUMENTED_BUT_UNWIRED_EXEMPTIONS: set[str] = set()
+
+
+def test_every_documented_env_var_is_wired_or_declared_inert():
+    """Sens inverse de la règle précédente (revue finale SP-21, item 3) :
+    `test_every_compose_substitution_is_documented` ne vérifie que
+    ${VAR} ⇒ documenté. Rien ne vérifiait documenté ⇒
+    substitué-ou-explicitement-inerte — la direction qui compte pour
+    l'illusion « documenté donc câblé » (le nom existe dans .env.example,
+    donc l'opérateur croit pouvoir le régler).
+
+    Deux des six instances de la classe de bug que ce fichier existe pour
+    arrêter ont exactement cette forme (un nom actif de .env.example
+    substitué nulle part) plutôt que la forme « câblé sur le mauvais
+    service » des autres : `CORE_ETL_ENABLED` (la découverte fondatrice qui
+    a fait naître ce fichier de tests) et les identifiants/buckets S3 +
+    `MARTIN_SECRET` corrigés par l'item 2 de cette même revue finale (7 noms
+    passés en ligne commentée, 1 exempté ci-dessus). Sans cette règle,
+    chacune de ces découvertes restait un jugement humain non outillé,
+    aussi reproductible à l'identique par le prochain bucket ou identifiant
+    documenté par erreur comme réglable.
+
+    Une ligne commentée (`#S3_CDC_BUCKET=…`) n'est PAS une ligne active :
+    `documented_env_vars(include_commented=False)` ne la voit pas, donc le
+    correctif de l'item 2 (commenter ces lignes) satisfait cette règle au
+    lieu d'avoir besoin d'une exemption — c'est précisément la distinction
+    que `DOCUMENTED_BUT_UNWIRED_EXEMPTIONS` n'a pas besoin de porter pour
+    elles."""
+    active = documented_env_vars(include_commented=False)
+    unwired = active - compose_substitutions() - DOCUMENTED_BUT_UNWIRED_EXEMPTIONS
+    assert not unwired, (
+        f"noms actifs (non commentés) de .env.example jamais substitués "
+        f"dans un compose : {sorted(unwired)}. Soit ce nom doit être câblé "
+        "(`${...}` dans docker-compose.yml/.prod.yml), soit il est "
+        "légitimement inerte et doit passer en ligne commentée "
+        "(`#VAR=valeur`, convention tâche 4) ou rejoindre "
+        "DOCUMENTED_BUT_UNWIRED_EXEMPTIONS avec sa raison écrite."
+    )
+
+
+def test_martin_secret_is_fully_removed():
+    """GAP-41 : MARTIN_SECRET était générée par bootstrap-env.sh et
+    documentée dans .env.example sans jamais être consommée par le service
+    martin (docker-compose.yml) — dérive connue depuis SP-1d3, jamais
+    corrigée avant ce test. Retirée plutôt que câblée : l'accès à Martin
+    est déjà protégé par admin-auth@docker (forwardAuth Traefik), une
+    seconde protection par secret partagé serait redondante et n'aurait
+    jamais rien protégé de plus (spec SP-45 §2)."""
+    assert "MARTIN_SECRET" not in ENV_EXAMPLE.read_text()
+    assert "MARTIN_SECRET" not in BOOTSTRAP_ENV_SH.read_text()
+    assert "MARTIN_SECRET" not in DOCUMENTED_BUT_UNWIRED_EXEMPTIONS
+
+
+def _resolve_effective_value(raw: str, var: str) -> str:
+    """Valeur que le service `core` recevrait pour `var` si aucune variable
+    d'environnement n'était positionnée (aucun `.env` fourni) — c'est-à-dire
+    la valeur *résolue*, pas seulement la syntaxe de substitution.
+
+    Gère `${VAR}`/`${VAR:-défaut}` (résout au défaut, `""` s'il n'y en a
+    pas) ET le cas où la valeur est écrite en dur dans le compose sans
+    passer par aucune substitution (`CORE_ENV: development` littéral) — un
+    grep ciblant uniquement `${VAR:-...}` laisserait passer ce second cas en
+    silence. Revue finale SP-26 round 2 (M1) : c'est exactement cette
+    seconde forme de régression que l'ancienne version de ce test (basée sur
+    `_substitution_default`, qui ne reconnaissait que `${VAR:-...}`) ne
+    pouvait pas attraper — un `CORE_ENV: development` codé en dur aurait
+    fait retourner `None` à l'ancien extracteur, et `None != "development"`
+    passait le test."""
+    match = re.fullmatch(rf"\$\{{{var}(:-(?P<default>[^}}]*))?\}}", raw)
+    if match:
+        return match.group("default") or ""
+    return raw
+
+
+def test_core_env_default_cannot_silently_satisfy_the_mock_mode_guard():
+    """Revue finale SP-26 (I2) : le service `core` de docker-compose.yml
+    câblait CORE_AUTH_MODE avec un défaut "mock" ET CORE_ENV avec un défaut
+    "development" — quiconque démarre ce fichier sans `.env` obtenait donc
+    les deux par défaut, et la garde de démarrage
+    core/app/auth/dependency.py::reject_mock_outside_development() (qui ne
+    refuse `mock` que si CORE_ENV != "development") ne se déclenchait
+    jamais, exactement le déploiement qu'elle existe pour attraper. Épingle
+    que CORE_ENV ne résout plus à une valeur qui satisfasse la garde tant
+    que CORE_AUTH_MODE peut par défaut valoir "mock" — le flux documenté
+    (.env.example -> scripts/bootstrap-env.sh -> .env) reste inchangé, lui,
+    puisqu'il fixe CORE_ENV=development explicitement dans le `.env`
+    généré, jamais via ce défaut de compose.
+
+    Assertion sur la valeur RÉSOLUE (`_resolve_effective_value`), pas
+    seulement sur la syntaxe `${CORE_ENV:-...}` — sans quoi un
+    `CORE_ENV: development` codé en dur directement dans docker-compose.yml
+    (au lieu d'une substitution) rouvrirait exactement le défaut d'origine
+    sans faire échouer ce test (M1, revue finale SP-26 round 2)."""
+    core_env = services(BASE)["core"]["environment"]
+    auth_mode_raw = core_env["CORE_AUTH_MODE"]
+    env_raw = core_env["CORE_ENV"]
+    auth_mode_effective = _resolve_effective_value(auth_mode_raw, "CORE_AUTH_MODE")
+    env_effective = _resolve_effective_value(env_raw, "CORE_ENV")
+    assert auth_mode_effective == "mock", (
+        f"ce test suppose CORE_AUTH_MODE résolu à 'mock' (raw={auth_mode_raw!r}) "
+        "pour que le scénario testé (aucun .env fourni) soit réel."
+    )
+    assert env_effective != "development", (
+        "CORE_ENV résout à 'development' pour le service `core` quand aucun "
+        ".env n'est fourni (que ce soit via un défaut de substitution "
+        "${CORE_ENV:-...} ou une valeur littérale codée en dur) : combiné au "
+        "défaut 'mock' de CORE_AUTH_MODE ci-dessus, ceci désarme "
+        "silencieusement reject_mock_outside_development()."
+    )
+
+
+def test_ows_flag_is_wired_to_core_and_off_by_default():
+    """ARC-11 / ADR 0018 : CORE_OWS_ENABLED est câblée sur `core` (qui monte les
+    routes WFS/Tiles) et la valeur RÉSOLUE sans .env est « false » : capacité
+    absente tant que l'opérateur ne l'allume pas (piège n°2, par valeur)."""
+    raw = services(BASE)["core"]["environment"]["CORE_OWS_ENABLED"]
+    assert _resolve_effective_value(raw, "CORE_OWS_ENABLED") == "false"
+
+
+def test_wms_flag_is_wired_to_core_and_off_by_default():
+    """ARC-20 / ADR 0020 : CORE_OWS_WMS_ENABLED est câblée sur `core` et la valeur
+    RÉSOLUE sans .env est « false » (piège n°2, par valeur)."""
+    raw = services(BASE)["core"]["environment"]["CORE_OWS_WMS_ENABLED"]
+    assert _resolve_effective_value(raw, "CORE_OWS_WMS_ENABLED") == "false"
+
+
+def test_public_submit_pow_is_required_by_default_and_wired():
+    """C3 (décision 2026-10-23) : la preuve de travail de la soumission publique est exigée
+    par défaut — valeur RÉSOLUE du compose sans .env = « 0 » (jamais « 1 »), nom documenté
+    dans .env.example et présent dans les valeurs du chart Helm (piège n°2)."""
+    raw = services(BASE)["core"]["environment"]["CORE_PUBLIC_SUBMIT_POW_DISABLED"]
+    assert _resolve_effective_value(raw, "CORE_PUBLIC_SUBMIT_POW_DISABLED") == "0"
+    assert "CORE_PUBLIC_SUBMIT_POW_DISABLED" in documented_env_vars(include_commented=False)
+    values = (REPO / "deploy/helm/geostudio/values.yaml").read_text()
+    assert 'CORE_PUBLIC_SUBMIT_POW_DISABLED: "0"' in values
+
+
+def test_lake_snapshot_is_on_by_default():
+    """AUD-013 : sans snapshot, la lecture du lac retombe sur la fenêtre complète (lente)."""
+    raw = services(BASE)["worker"]["environment"]["CORE_LAKE_SNAPSHOT_ENABLED"]
+    assert _resolve_effective_value(raw, "CORE_LAKE_SNAPSHOT_ENABLED") == "true"
+
+
+def test_worker_has_a_resolved_memory_limit():
+    """REV-275 (d) : borner la mémoire du PROCESS worker (t03b-008 ne borne que
+    l'écrivain). Vérifie la valeur RÉSOLUE sans `.env` (piège n°2 : une
+    substitution déclarée mais jamais appliquée ne prouve rien) ET que le nom
+    est documenté pour l'opérateur."""
+    raw = services(BASE)["worker"].get("mem_limit")
+    assert raw is not None, "service `worker` sans mem_limit"
+    assert _resolve_effective_value(str(raw), "WORKER_MEM_LIMIT") == "2g"
+    assert "WORKER_MEM_LIMIT" in documented_env_vars(include_commented=False)
+
+
+# AUD-031/184 : bornes par défaut taillées pour la VM de référence (8 Go).
+MEM_LIMITS = {
+    "postgis": ("PG_MEM_LIMIT", "2g"),
+    "core": ("CORE_MEM_LIMIT", "1536m"),
+    "worker": ("WORKER_MEM_LIMIT", "2g"),
+    "export-worker": ("EXPORT_WORKER_MEM_LIMIT", "1g"),
+    "cdc-worker": ("CDC_WORKER_MEM_LIMIT", "2g"),  # AUD-184 : plafond par défaut
+    "keycloak": ("KEYCLOAK_MEM_LIMIT", "1536m"),
+    "minio": ("MINIO_MEM_LIMIT", "512m"),
+    "titiler": ("TITILER_MEM_LIMIT", "1g"),
+}
+
+
+@pytest.mark.parametrize("service", sorted(MEM_LIMITS))
+def test_long_running_services_have_a_resolved_documented_memory_limit(service):
+    """AUD-184 : seul `worker` était borné ; un OOM ailleurs (core sur un
+    zonal-stats, Keycloak, postgis) pouvait faire tuer n'importe quel process
+    de l'hôte. Valeur RÉSOLUE sans `.env` + nom documenté (piège n°2)."""
+    var, default = MEM_LIMITS[service]
+    raw = services(BASE)[service].get("mem_limit")
+    assert raw is not None, f"service `{service}` sans mem_limit"
+    assert _resolve_effective_value(str(raw), var) == default
+    assert var in documented_env_vars(include_commented=False)
+
+
+def test_postgis_memory_settings_are_tunable_and_fit_its_limit():
+    """AUD-031 : shared_buffers=2GB/effective_cache_size=6GB en dur sur une
+    VM de 8 Go partagée par toute la stack. Réglables, défauts sous la borne."""
+    cmd = str(services(BASE)["postgis"]["command"])
+    for flag, var in (
+        ("shared_buffers", "PG_SHARED_BUFFERS"),
+        ("effective_cache_size", "PG_EFFECTIVE_CACHE_SIZE"),
+        ("max_connections", "PG_MAX_CONNECTIONS"),
+        ("work_mem", "PG_WORK_MEM"),
+        ("max_parallel_workers_per_gather", "PG_MAX_PARALLEL_WORKERS_PER_GATHER"),
+    ):
+        assert f"-c {flag}=${{{var}:-" in cmd, flag
+        assert var in documented_env_vars(include_commented=False), var
+    assert "${PG_SHARED_BUFFERS:-512MB}" in cmd
+    # Revue finale SP-L3 (I3) : 64MB × 4 parallèles sous une borne de 2g.
+    assert "${PG_WORK_MEM:-16MB}" in cmd
+    assert "${PG_MAX_PARALLEL_WORKERS_PER_GATHER:-2}" in cmd
+
+
+def test_postgis_bounds_the_wal_a_replication_slot_can_retain():
+    """AUD-012 : sans max_slot_wal_keep_size, un cdc-worker arrêté retient le WAL sans
+    limite jusqu'à saturer pg-data. Valeur RÉSOLUE sans .env (piège n°2) + documentée."""
+    cmd = str(services(BASE)["postgis"]["command"])
+    match = re.search(r"-c max_slot_wal_keep_size=(\S+)", cmd)
+    assert match, "postgis sans max_slot_wal_keep_size"
+    assert _resolve_effective_value(match.group(1), "PG_MAX_SLOT_WAL_KEEP_SIZE") == "10GB"
+    assert "PG_MAX_SLOT_WAL_KEEP_SIZE" in documented_env_vars(include_commented=False)
+
+
+_UNITS = {"k": 2**10, "kb": 2**10, "m": 2**20, "mb": 2**20, "g": 2**30, "gb": 2**30}
+
+
+def _bytes(size: str) -> int:
+    m = re.fullmatch(r"(\d+)\s*([a-z]*)", size.strip().lower())
+    assert m, size
+    return int(m.group(1)) * _UNITS.get(m.group(2), 1)
+
+
+@pytest.mark.parametrize("service", ["core", "worker"])
+def test_duckdb_memory_limit_is_well_below_the_container_limit(service):
+    """Revue finale SP-L3 (I2) : DuckDB à 2GB par connexion sous un core borné à
+    1536m = OOM du conteneur avant que DuckDB ne déborde sur disque. Défaut
+    compose ET valeur de .env.example (copiée par bootstrap-env) ≤ moitié."""
+    svc = services(BASE)[service]
+    var, _ = MEM_LIMITS[service]
+    duck = _resolve_effective_value(
+        str(svc["environment"]["CORE_DUCKDB_MEMORY_LIMIT"]), "CORE_DUCKDB_MEMORY_LIMIT"
+    )
+    limit = _resolve_effective_value(str(svc["mem_limit"]), var)
+    assert _bytes(duck) * 2 <= _bytes(limit), (duck, limit)
+    env = dict(re.findall(r"^([A-Z0-9_]+)=(.*)$", ENV_EXAMPLE.read_text(), re.MULTILINE))
+    assert _bytes(env["CORE_DUCKDB_MEMORY_LIMIT"]) * 2 <= _bytes(env[var])
+
+
+def test_cdc_worker_is_bounded_by_default_and_titiler_concurrency_is_pinned():
+    """Revue finale SP-L3 (C1/I1) puis AUD-184. cdc-worker : plafond par défaut 2g
+    (wal2json v2 : une ligne par message, backfill en flux). titiler : gunicorn = 1 worker par cœur de l'hôte sans WEB_CONCURRENCY."""
+    assert _resolve_effective_value(
+        str(services(BASE)["cdc-worker"]["mem_limit"]), "CDC_WORKER_MEM_LIMIT"
+    ) == "2g"
+    env = services(BASE)["titiler"]["environment"]
+    assert _resolve_effective_value(str(env["WEB_CONCURRENCY"]), "TITILER_WEB_CONCURRENCY") == "2"
+    assert "GDAL_CACHEMAX" in env
+    for var in ("TITILER_WEB_CONCURRENCY", "TITILER_GDAL_CACHEMAX"):
+        assert var in documented_env_vars(include_commented=False), var
+
+
+PIDS_DEFAULTS = {"postgis": "1024", "core": "1024", "worker": "1024", "export-worker": "2048",
+                 "cdc-worker": "512", "keycloak": "1024", "minio": "1024", "titiler": "512"}
+
+
+@pytest.mark.parametrize("service", sorted(MEM_LIMITS))
+def test_long_running_services_have_resolved_cpu_and_pids_limits(service):
+    """REV-385 (AUD-184) : mémoire seule ne borne ni un fork bomb ni la saturation CPU.
+    `cpus` et `pids_limit` à valeur RÉSOLUE sans `.env` + noms documentés (piège n°2)."""
+    svc = services(BASE)[service]
+    prefix = MEM_LIMITS[service][0].removesuffix("_MEM_LIMIT")
+    assert svc.get("cpus") is not None, f"service `{service}` sans cpus"
+    assert float(_resolve_effective_value(str(svc["cpus"]), f"{prefix}_CPUS")) > 0
+    assert svc.get("pids_limit") is not None, f"service `{service}` sans pids_limit"
+    pids = _resolve_effective_value(str(svc["pids_limit"]), f"{prefix}_PIDS_LIMIT")
+    assert pids == PIDS_DEFAULTS[service]
+    for var in (f"{prefix}_CPUS", f"{prefix}_PIDS_LIMIT"):
+        assert var in documented_env_vars(include_commented=True), var
+
+
+OTEL_ENTRYPOINTS = ("app.main", "app.jobs", "app.cdc")
+
+
+def test_every_otel_process_exports_telemetry():
+    """AUD-037 : export-worker appelle observability.setup() (via app.jobs) mais
+    ne recevait ni endpoint ni nom de service — aucune trace, aucune métrique.
+    Tout service dont le process importe app.main/app.jobs/app.cdc doit porter
+    l'endpoint, un nom geostudio-<service> et la version (AUD-040)."""
+    checked = []
+    for name, svc in services(BASE).items():
+        cmd = svc.get("command")
+        cmd = " ".join(cmd) if isinstance(cmd, list) else str(cmd or "")
+        if not any(ep in cmd for ep in OTEL_ENTRYPOINTS):
+            continue
+        env = svc.get("environment") or {}
+        assert env.get("OTEL_EXPORTER_OTLP_ENDPOINT") == "${OTEL_EXPORTER_OTLP_ENDPOINT:-}", name
+        assert env.get("OTEL_SERVICE_NAME") == f"geostudio-{name}", name
+        # Revue finale SP-L3 (M4) : le fichier de base construit depuis les sources ;
+        # le GEOSTUDIO_VERSION de .env (tag de release copié par bootstrap-env) y
+        # ferait annoncer v0.1.0 et épinglerait les bundles autoportés dessus.
+        assert "GEOSTUDIO_VERSION" not in env, name
+        prod_env = services(PROD)[name].get("environment") or {}
+        assert prod_env.get("GEOSTUDIO_VERSION") == GEOSTUDIO_VERSION_REQUIRED, name
+        checked.append(name)
+    assert {"core", "worker", "export-worker", "cdc-worker"} <= set(checked), checked
+
+
+def test_otel_lgtm_data_is_persisted():
+    """AUD-038 : Prometheus/Loki/Tempo/Grafana écrivent sous /data dans
+    l'image ; sans volume nommé, chaque redéploiement efface l'historique."""
+    base = load_yaml(BASE)
+    assert "otel-lgtm-data:/data" in base["services"]["otel-lgtm"]["volumes"]
+    assert "otel-lgtm-data" in base["volumes"]
+
+
+def test_sh_c_commands_have_no_orphan_option_line():
+    """j05b-006 : `command: >` + `sh -c "… worker -c 4\\n -q file1,file2"` — la
+    ligne plus indentée garde son saut de ligne (scalaire plié YAML) : le shell
+    termine alors la commande avant `-q`, qui ne s'exécute jamais (« -q: not
+    found », masqué car le worker bloque). Le worker écoutait TOUTES les files,
+    `export` comprise, et volait les jobs de rendu sans CORE_EXPORT_TOKEN_SECRET
+    (KeyError opaque). Un script `sh -c` ne doit jamais avoir de ligne qui
+    commence par une option."""
+    offenders = []
+    for name, svc in services(BASE).items():
+        cmd = svc.get("command")
+        if not isinstance(cmd, str):
+            continue
+        argv = shlex.split(cmd)
+        if argv[:2] != ["sh", "-c"] or len(argv) < 3:
+            continue
+        for line in argv[2].splitlines()[1:]:
+            if line.strip().startswith("-"):
+                offenders.append(f"{name}: {line.strip()!r}")
+    assert not offenders, offenders
+
+
+def test_worker_listens_on_explicit_queues_without_export():
+    """La file `export` appartient à `export-worker` (Playwright, jeton d'export) :
+    le worker générique doit lister ses files avec `-q` sur la MÊME ligne shell."""
+    argv = shlex.split(services(BASE)["worker"]["command"])
+    script = argv[2]
+    line = next(ln for ln in script.splitlines() if "procrastinate" in ln and " worker" in ln)
+    assert re.search(r"\s-q\s+\S+", line), line
+    queues = re.search(r"\s-q\s+(\S+)", line).group(1).split(",")  # type: ignore[union-attr]
+    assert "export" not in queues
+
+
+CI = REPO / ".github/workflows/ci.yml"
+
+
+def _postgres_run_flags(workflow: pathlib.Path, job: str) -> set[str]:
+    """Flags `-c cle=valeur` passés à l'image Postgres par l'étape « Start
+    Postgres » d'un job donné. Lit le `run:` de l'étape plutôt que d'exécuter
+    quoi que ce soit — même parti que le reste du fichier."""
+    doc = yaml.safe_load(workflow.read_text())
+    steps = doc["jobs"][job]["steps"]
+    scripts = [st.get("run", "") for st in steps if st.get("name") == "Start Postgres"]
+    assert scripts, f"{workflow.name}: le job {job} n'a plus d'étape « Start Postgres »"
+    flags = set()
+    for script in scripts:
+        flags |= set(re.findall(r"-c\s+([A-Za-z0-9_]+=[^\s\\]+)", script))
+    return flags
+
+
+def test_release_gate_starts_postgres_like_ci():
+    """La porte de test de `release.yml` doit démarrer Postgres avec au moins
+    les réglages du job `core` de `ci.yml`. Sinon la CI est verte et la
+    release échoue — ou, pire, passe en n'exécutant pas les mêmes tests.
+
+    Écrite en réaction à un échec réel : le tag `v0.1.0` a échoué sur
+    `logical decoding requires wal_level >= logical`, deux tests
+    `@pytest.mark.postgis` du consommateur CDC (SP-11) que `ci.yml` exécute et
+    que cette porte n'exécutait pas, faute des flags. La dérive était
+    invisible parce que la dernière release taguée (`v0.1.0-rc1`, 2026-07-15)
+    précède ces tests : la porte ne les avait jamais rencontrés. C'est la
+    forme « chemin de release jamais exercé » de la classe de bug que ce
+    fichier existe pour arrêter, un cran au-dessus du compose."""
+    ci_flags = _postgres_run_flags(CI, "core-tests")
+    release_flags = _postgres_run_flags(RELEASE, "test-gate")
+    missing = ci_flags - release_flags
+    assert not missing, (
+        f"release.yml (test-gate) démarre Postgres sans les réglages que "
+        f"ci.yml (core) lui donne : {sorted(missing)}. La porte de release "
+        "n'exécute donc pas les mêmes tests que la CI."
+    )
+
+
+def test_release_matrix_declares_multiarch_platforms_for_every_image():
+    """Portage arm64 : chaque entrée de la matrice build-and-push doit
+    déclarer `platforms: linux/amd64,linux/arm64`. Sans ce garde-fou, un
+    futur ajout d'entrée de matrice pourrait silencieusement omettre
+    `platforms:` (docker/build-push-action retombe alors sur l'arch native
+    du runner seule, amd64). L'ancienne exception mono-arch
+    (`geostudio-qgis-worker`, base qgis/qgis:release-3_34) a disparu avec
+    le retrait du sidecar QGIS — plus aucune image de la matrice n'est
+    mono-arch."""
+    matrix = release_matrix()
+    missing = [e["image"] for e in matrix if not e.get("platforms")]
+    assert not missing, f"entrées de matrice sans `platforms:` : {missing}"
+    by_image = {e["image"]: e["platforms"] for e in matrix}
+    not_multiarch = {
+        img: plats for img, plats in by_image.items() if plats != "linux/amd64,linux/arm64"
+    }
+    assert not not_multiarch, f"entrées non multi-arch : {not_multiarch}"
+
+
+def test_build_and_push_needs_both_test_gates():
+    """`build-and-push` ne doit publier qu'après le succès des DEUX portes de
+    test — amd64 (`test-gate`) ET arm64 (`test-gate-arm64`, ce chantier).
+    Sans ceci, une image cassée sur arm64 (postgis/titiler) pourrait être
+    publiée dès que la seule porte amd64 est verte."""
+    doc = yaml.safe_load(RELEASE.read_text())
+    needs = doc["jobs"]["build-and-push"]["needs"]
+    needed = {needs} if isinstance(needs, str) else set(needs)
+    assert needed == {"test-gate", "test-gate-arm64"}, (
+        f"build-and-push.needs = {needs!r}, attendu test-gate ET test-gate-arm64"
+    )
+
+
+def test_release_gate_arm64_runs_on_native_arm_runner():
+    """`test-gate-arm64` doit tourner sur `ubuntu-24.04-arm` (runner GitHub
+    natif, gratuit pour les dépôts publics) — jamais sous émulation QEMU,
+    qui ne prouverait rien de fiable sur le comportement réel de
+    Postgres/PostGIS (temporisations, I/O). Vérifie aussi la présence d'une
+    fumée titiler (`/healthz`) sur ce même job."""
+    doc = yaml.safe_load(RELEASE.read_text())
+    job = doc["jobs"].get("test-gate-arm64")
+    assert job is not None, "release.yml n'a plus de job `test-gate-arm64`"
+    assert job.get("runs-on") == "ubuntu-24.04-arm", (
+        f"test-gate-arm64 tourne sur {job.get('runs-on')!r}, attendu "
+        "'ubuntu-24.04-arm' (runner natif)."
+    )
+    runs = " ".join(st.get("run", "") for st in job["steps"])
+    assert "healthz" in runs, (
+        "test-gate-arm64 n'a plus de fumée titiler (aucune étape n'appelle "
+        "/healthz)."
+    )
+
+
+def test_release_gate_arm64_starts_postgres_like_ci():
+    """Miroir arm64 de `test_release_gate_starts_postgres_like_ci` : la
+    porte arm64 doit démarrer Postgres avec au moins les réglages du job
+    `core` de ci.yml, pour la même raison (sinon elle n'exécute pas les
+    mêmes tests que la CI amd64)."""
+    ci_flags = _postgres_run_flags(CI, "core-tests")
+    release_flags = _postgres_run_flags(RELEASE, "test-gate-arm64")
+    missing = ci_flags - release_flags
+    assert not missing, (
+        "release.yml (test-gate-arm64) démarre Postgres sans les réglages "
+        f"que ci.yml (core) lui donne : {sorted(missing)}."
+    )
+
+
+def test_release_gate_arm64_smoke_tests_minio_health():
+    """Miroir de test_release_gate_arm64_runs_on_native_arm_runner pour
+    minio : le binaire recompilé (Task 1, deploy/minio/Dockerfile) doit
+    démarrer réellement sur du matériel arm64 natif, pas seulement passer
+    docker buildx sous QEMU."""
+    doc = yaml.safe_load(RELEASE.read_text())
+    job = doc["jobs"]["test-gate-arm64"]
+    runs = " ".join(st.get("run", "") for st in job["steps"])
+    assert "deploy/minio" in runs, (
+        "test-gate-arm64 doit builder ./deploy/minio (aucune étape ne le "
+        "référence)."
+    )
+    assert "minio/health/live" in runs, (
+        "test-gate-arm64 n'a pas de fumée minio (aucune étape n'appelle "
+        "/minio/health/live)."
+    )
+
+
+# Buckets volontairement hors sauvegarde, avec la raison. `exports` et
+# `appexports` ne contiennent que des artefacts régénérables : un PDF de
+# rapport ou un bundle d'app se re-demande en un clic.
+BACKUP_EXCLUDED_BUCKETS = {
+    "S3_EXPORTS_BUCKET",
+    "S3_APPEXPORTS_BUCKET",
+    # AUD-092/121 : journal d'effacement RGPD, volontairement HORS sauvegarde — restaurer une
+    # base ancienne ne doit pas rétrograder le journal qui sert à rejouer les effacements
+    # postérieurs à cette sauvegarde (cf. app/compliance/replay.py).
+    "S3_COMPLIANCE_BUCKET",
+}
+
+
+def test_backup_covers_every_bucket_the_core_uses():
+    """Un bucket utilisé par le cœur et absent de la sauvegarde produit le
+    pire mode d'échec possible : après restauration, l'item réapparaît
+    intact en pointant sur une clé S3 disparue — cassé pour toujours, sans
+    erreur au moment de la restauration. Le cas réel est `tileset3d` : un
+    tileset uploadé est un objet S3 jamais extrait, sans autre copie."""
+    used = {v for v in core_env_vars() if v.startswith("S3_") and v.endswith("_BUCKET")}
+    mirrored = set(re.findall(r"\$\{(S3_[A-Z0-9_]*_BUCKET)", BACKUP_SH.read_text()))
+    missing = used - mirrored - BACKUP_EXCLUDED_BUCKETS
+    assert not missing, (
+        f"buckets utilisés par le cœur et jamais sauvegardés : {sorted(missing)}. "
+        "Les ajouter à la boucle de miroir de deploy/backup/backup.sh, ou à "
+        "BACKUP_EXCLUDED_BUCKETS avec la raison écrite."
+    )
+
+
+def test_restore_recreates_every_bucket_backup_mirrors():
+    """Miroir de test_backup_covers_every_bucket_the_core_uses, dans l'autre
+    sens : un bucket sauvegardé par backup.sh et absent de restore.sh
+    produirait une restauration incomplète et silencieuse (spec SP-59
+    §1.2b — trouvé réellement dérivé au moment de l'écriture de cette
+    spec, entre backup.sh et le runbook manuel : 5 buckets recréés contre 7
+    réellement sauvegardés)."""
+    backed_up = set(re.findall(r"\$\{(S3_[A-Z0-9_]*_BUCKET)", BACKUP_SH.read_text()))
+    restored = set(re.findall(r"\$\{(S3_[A-Z0-9_]*_BUCKET)", RESTORE_SH.read_text()))
+    missing = backed_up - restored
+    assert not missing, (
+        f"buckets sauvegardés par backup.sh et jamais recréés par restore.sh : "
+        f"{sorted(missing)}."
+    )
+
+
+# Mots-clés de tags mouvants : comme `latest`, ils avancent à chaque nouvelle
+# publication sans jamais changer de nom — même classe de danger.
+FLOATING_WORD_TAGS = {
+    "latest",
+    "stable",
+    "edge",
+    "main",
+    "master",
+    "dev",
+    "nightly",
+    "release",
+}
+
+# Un tag « flottant » : v3.0 suit tous les patchs à venir, 24.0 aussi, et un
+# tag majeur seul (v3, 3) suit en plus tous les mineurs à venir. La règle est
+# une liste noire volontaire (absence de tag, mot-clé mouvant, majeur/mineur
+# flottant) et non une exigence de forme : des tags parfaitement pinnés ne
+# sont pas semver (minio publie RELEASE.2025-09-07T16-13-09Z, pgbouncer
+# 1.22.1-p0), et une exigence de forme les rejetterait à tort.
+FLOATING_TAG_RE = re.compile(r"^v?\d+(\.\d+)?$")
+
+
+def unpinned_reason(image: str) -> str | None:
+    """Classe une référence d'image Docker telle qu'écrite dans un fichier
+    compose (donc potentiellement porteuse d'une substitution `${...}` non
+    résolue) : None si elle est pinnée de façon reproductible, une raison
+    lisible sinon. Extrait de `test_images_are_pinned` pour être testable
+    directement sur une chaîne, sans passer par un fichier compose.
+
+    Trois cas particuliers, chacun corrigeant un écart entre le docstring de
+    `test_images_are_pinned` et ce qu'elle vérifiait réellement avant ce
+    correctif (aucun des trois n'était vivant dans ce dépôt) :
+
+    - une image derrière une substitution (`${VAR}`) n'est exemptée que si
+      c'est une des nôtres (`OWN_IMAGE_RE`, pinnée par le tag de release CI) —
+      une image tierce hypothétique derrière une variable reste un tag fourni
+      par l'opérateur, invérifiable ici, donc signalée plutôt qu'exemptée ;
+    - un digest (`image@sha256:…`) est le pin le plus fort possible, accepté
+      sans lire de tag ;
+    - le tag n'est résolu que dans le dernier segment de chemin, pour qu'un
+      hôte de registre avec port (`host:5000/img`) ne fasse pas passer une
+      image sans tag pour pinnée.
+    """
+    if "${" in image:
+        if OWN_IMAGE_RE.match(image):
+            return None  # nos propres images : pinnées par le tag de release
+        return f"{image} (image tierce derrière une substitution, invérifiable ici)"
+    if "@sha256:" in image:
+        return None  # digest : le pin le plus fort possible
+    last_segment = image.rpartition("/")[2]
+    _, _, tag = last_segment.rpartition(":")
+    if tag == last_segment or not tag:
+        return f"{image} (aucun tag)"
+    if tag in FLOATING_WORD_TAGS:
+        return f"{image} ({tag})"
+    if FLOATING_TAG_RE.fullmatch(tag):
+        kind = "mineur flottant" if "." in tag else "majeur flottant"
+        return f"{image} ({kind})"
+    return None
+
+
+def test_prod_compose_has_no_latest_fallback():
+    """AUD-112 : sans GEOSTUDIO_VERSION, `compose up` doit échouer au lieu de tirer `latest`."""
+    text = PROD.read_text()
+    assert ":-latest" not in text
+    assert text.count(GEOSTUDIO_VERSION_REQUIRED) >= 10
+
+
+def test_images_are_pinned():
+    """Une image sans tag, en `latest`, en tag mouvant (`stable`/`edge`/…),
+    ou pinnée au majeur/mineur, change sous les pieds de l'opérateur : deux
+    `docker compose pull` à un mois d'écart ne donnent pas la même stack, et
+    un incident devient irreproductible. Un digest (`@sha256:…`) est
+    toujours accepté — c'est le pin le plus fort. Seule une des nôtres
+    (`ghcr.io/<owner>/geostudio-*`) est exemptée derrière une substitution
+    `${VAR}`, parce qu'elle est alors pinnée par le tag de release CI plutôt
+    que par ce fichier — une image tierce derrière une substitution reste un
+    tag fourni par l'opérateur, invérifiable ici, et donc signalée."""
+    unpinned = {}
+    for path in (BASE, PROD):
+        for name, service in services(path).items():
+            image = service.get("image")
+            if not image:
+                continue
+            reason = unpinned_reason(image)
+            if reason:
+                unpinned[f"{path.name}:{name}"] = reason
+    assert not unpinned, (
+        f"images non pinnées : {unpinned}. Résoudre le tag exact contre le "
+        "registre — jamais l'inventer (précédent SP-15d : qgis/qgis:latest "
+        "pointait vers un build 4.3.0-master instable)."
+    )
+
+
+# Les huit références d'images tierces réellement présentes dans les deux
+# compose, recopiées telles quelles. Le durcissement du regex flottant est
+# la seule chose qui pourrait les rejeter à tort : aucune n'est du semver
+# canonique (`RELEASE.2025-…`, `1.22.1-p0`), et le chemin de registre
+# multi-segment (`ghcr.io/maplibre/…`) est précisément ce que la résolution
+# du tag par dernier segment doit traverser sans se tromper.
+@pytest.mark.parametrize(
+    "image",
+    [
+        "edoburu/pgbouncer:v1.26.1-p0",
+        "ghcr.io/maplibre/martin:1.16.1",
+        "ghcr.io/developmentseed/titiler:0.18.4",
+        "grafana/otel-lgtm:0.42.0",
+        "prometheuscommunity/postgres-exporter:v0.20.1",
+        "traefik:v3.0.4",
+        "quay.io/keycloak/keycloak:26.8.2",
+        "tailscale/tailscale:v1.102.3",
+    ],
+)
+def test_unpinned_reason_accepts_real_pinned_tags(image):
+    assert unpinned_reason(image) is None
+
+
+def test_unpinned_reason_registry_port_is_not_read_as_a_tag():
+    """Fix 1 : `host:5000/img` sans tag doit être signalé comme non pinné,
+    pas silencieusement accepté parce que `5000/img` ressemble à un tag."""
+    reason = unpinned_reason("myregistry.example.com:5000/myimage")
+    assert reason is not None
+    assert "aucun tag" in reason
+
+
+@pytest.mark.parametrize("image", ["myimage:3", "myimage:v3"])
+def test_unpinned_reason_flags_major_only_tags(image):
+    """Fix 2 : un tag majeur seul (`:3`, `:v3`) flotte sur tous les mineurs
+    et patchs à venir, tout comme `:3.0` flotte sur tous les patchs."""
+    assert unpinned_reason(image) is not None
+
+
+@pytest.mark.parametrize(
+    "image",
+    [
+        "myimage:stable",
+        "myimage:edge",
+        "myimage:main",
+        "myimage:master",
+        "myimage:dev",
+        "myimage:nightly",
+        "myimage:release",
+    ],
+)
+def test_unpinned_reason_flags_word_based_moving_tags(image):
+    """Fix 2 : ces mots-clés bougent sous les pieds de l'opérateur exactement
+    comme `latest`, que la règle rejette déjà par son nom."""
+    assert unpinned_reason(image) is not None
+
+
+def test_unpinned_reason_accepts_digest_pin():
+    """Un pin par digest est le pin le plus fort possible — toujours
+    accepté, même si aucune image du dépôt n'en utilise à ce jour."""
+    assert (
+        unpinned_reason(
+            "myimage@sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        )
+        is None
+    )
+
+
+def test_unpinned_reason_rejects_third_party_image_behind_substitution():
+    """Fix 3 : seules nos propres images ghcr.io/<owner>/geostudio-* sont
+    pinnées par le tag de release et donc exemptées ici — une image tierce
+    hypothétique derrière une substitution reste un tag fourni par
+    l'opérateur, impossible à vérifier depuis ce fichier, et doit être
+    signalée plutôt que silencieusement acceptée."""
+    reason = unpinned_reason("somevendor/something:${SOMEVENDOR_TAG}")
+    assert reason is not None
+
+
+def test_unpinned_reason_accepts_own_image_behind_substitution():
+    """Miroir du cas précédent : une de nos propres images GHCR derrière une
+    substitution reste exemptée, comme avant ce fix."""
+    assert unpinned_reason("ghcr.io/tlenenao/geostudio-core:" + GEOSTUDIO_VERSION_REQUIRED) is None
+
+
+# Revue finale SP-26 (C1) : core/Dockerfile (service `worker`, même image que
+# `core`) écrit/lit des fichiers dans le volume nommé `etl-scratch:/scratch`
+# (docker-compose.yml) via l'utilisateur `app`. Seul
+# `core/app/terrain3d/jobs.py` (`_TERRAIN3D_SCRATCH_ROOT = "/scratch"`, ligne
+# 29) dépend structurellement de ce chemin en dur — `core/app/pipelines/
+# runtime.py` (reader.file/writer.file) n'y touche pas : ses répertoires
+# autorisés (`extra_allowed_dirs`) sont des chemins arbitraires fournis par
+# l'auteur du pipeline, jamais `/scratch` (vérifié contre `_prepare()`/
+# `_lock_down()`, revue Task 29 du retrait qgis-worker, 2026-09-23). Le
+# sidecar QGIS qui partageait autrefois ce volume (uid convergent avec
+# `app`, garde anti-PermissionError) a été retiré en entier (même Task 29) :
+# la convergence d'uid entre deux Dockerfiles n'a plus d'objet, seul le test
+# ci-dessous (création/chown de /scratch dans core/Dockerfile lui-même,
+# pour terrain3d) reste pertinent.
+
+CORE_DOCKERFILE = REPO / "core" / "Dockerfile"
+
+
+def _useradd_uid(dockerfile: pathlib.Path) -> str | None:
+    match = re.search(r"useradd\s+[^\n]*--uid[= ]+(\d+)", dockerfile.read_text())
+    return match.group(1) if match else None
+
+
+SCRATCH_DOCKERFILES = [
+    pytest.param(CORE_DOCKERFILE, "app", id="core"),
+]
+
+
+@pytest.mark.parametrize("dockerfile,user_name", SCRATCH_DOCKERFILES)
+def test_dockerfile_creates_and_chowns_scratch_before_switching_user(dockerfile, user_name):
+    """core/Dockerfile doit créer et chown `/scratch` (volume `etl-scratch`)
+    avant de passer à l'utilisateur non-root, sans quoi la conversion
+    terrain3D (`app/terrain3d/jobs.py`, `_TERRAIN3D_SCRATCH_ROOT = "/scratch"`
+    en dur) échouerait en PermissionError. `reader.file`/`writer.file`
+    (`app/pipelines/runtime.py`) n'en dépendent pas : leurs répertoires
+    autorisés sont fournis par l'auteur du pipeline (`extra_allowed_dirs`),
+    jamais `/scratch` par défaut."""
+    text = dockerfile.read_text()
+    mkdir_pos = text.find("mkdir -p /scratch")
+    user_pos = text.find(f"\nUSER {user_name}")
+    assert mkdir_pos != -1, f"{dockerfile} doit créer /scratch avant USER {user_name}"
+    assert user_pos != -1, f"{dockerfile} doit passer USER {user_name}"
+    assert mkdir_pos < user_pos, "/scratch doit être créé avant le passage non-root"
+    chown_line = re.search(r"^RUN .*chown[^\n]*$", text, re.MULTILINE)
+    assert chown_line is not None and "/scratch" in chown_line.group(0), (
+        f"{dockerfile} doit chown /scratch vers l'utilisateur `{user_name}`"
+    )
+
+
+# ─── Gate admin-tools (Traefik /admin/<tool>) ──────────────────────────
+#
+# Revue finale du plan Traefik admin-tools (2026-09-01, finding I4) : aucune
+# règle de ce fichier ne couvrait le câblage Traefik du gate — trois
+# routeurs (martin/titiler/grafana) tous gardés par le même middleware
+# forwardauth `admin-auth`, avec une exception délibérée pour grafana (pas
+# de stripprefix, contrairement à martin/titiler — Grafana attend le
+# préfixe conservé, vérifié empiriquement contre l'image réelle, cf.
+# commentaire du service `otel-lgtm` dans docker-compose.yml). Rien ne
+# vérifiait mécaniquement que cette exception reste correcte, que les trois
+# routeurs restent bien gardés, ni que l'overlay prod ne diverge pas du
+# fichier de base sur ces noms.
+
+ADMIN_TOOL_ROUTERS = ("martin", "titiler", "grafana")
+
+
+def _traefik_labels(service: dict) -> dict[str, str]:
+    """`labels:` d'un service Traefik en dict `clé=valeur` — les labels
+    Traefik n'ont jamais de `=` dans la clé elle-même, `split("=", 1)`
+    suffit. `ComposeLoader` a déjà résolu `!override`/`!override […]` à une
+    liste nue (cf. `_drop_tag` plus haut), donc `service["labels"]` est
+    toujours une liste de chaînes ici, jamais un objet `!override`."""
+    return dict(label.split("=", 1) for label in service.get("labels") or [])
+
+
+def _router_middlewares(labels: dict[str, str], router: str) -> list[str]:
+    raw = labels.get(f"traefik.http.routers.{router}.middlewares", "")
+    return [m for m in raw.split(",") if m]
+
+
+@pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
+def test_grafana_router_has_no_stripprefix_middleware(compose):
+    """Exception délibérée à la recette martin/titiler (design admin-tools
+    §3, vérifié contre `grafana/otel-lgtm:0.42.0` réel) : Grafana sert déjà
+    ses assets avec le préfixe `/admin/grafana` conservé
+    (GF_SERVER_SERVE_FROM_SUB_PATH=true) — un stripprefix Traefik devant lui
+    casserait le routage. Aucun middleware `stripprefix` (quel que soit le
+    service qui le DÉFINIT — Traefik fusionne les labels `@docker`
+    globalement à travers tous les conteneurs, cf. docstring de
+    `test_admin_auth_forwardauth_middleware_defined_exactly_once` — donc un
+    `strip-admin-grafana` déclaré sur `martin` mais référencé par le
+    routeur `grafana` échapperait à un scan limité à `otel-lgtm`) ne doit
+    être référencé par le routeur grafana."""
+    all_labels = {
+        name: _traefik_labels(service) for name, service in services(compose).items()
+    }
+    stripprefix_middleware_names = {
+        key.split(".")[3]
+        for labels in all_labels.values()
+        for key in labels
+        if key.startswith("traefik.http.middlewares.") and ".stripprefix." in key
+    }
+    middlewares = _router_middlewares(all_labels["otel-lgtm"], "grafana")
+    referenced_stripprefix = [
+        m for m in middlewares if m.split("@", 1)[0] in stripprefix_middleware_names
+    ]
+    assert not referenced_stripprefix, (
+        f"le routeur grafana ({compose.name}) référence un middleware "
+        f"stripprefix ({referenced_stripprefix}) — Grafana attend le "
+        "préfixe conservé, contrairement à martin/titiler."
+    )
+
+
+@pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
+@pytest.mark.parametrize("tool", ADMIN_TOOL_ROUTERS)
+def test_admin_tool_router_is_gated_by_admin_auth(compose, tool):
+    """Les trois outils (martin, titiler, grafana) doivent tous passer par
+    le même gate — un routeur qui perdrait `admin-auth@docker` de sa liste
+    de middlewares deviendrait accessible sans authentification admin,
+    silencieusement (Traefik ne refuse pas de démarrer pour ça)."""
+    service_name = "otel-lgtm" if tool == "grafana" else tool
+    labels = _traefik_labels(services(compose)[service_name])
+    middlewares = _router_middlewares(labels, tool)
+    assert "admin-auth@docker" in middlewares, (
+        f"le routeur {tool} ({compose.name}) doit référencer "
+        f"admin-auth@docker dans ses middlewares, a trouvé : {middlewares}"
+    )
+
+
+@pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
+def test_admin_auth_forwardauth_middleware_defined_exactly_once(compose):
+    """Le middleware `admin-auth` (forwardauth) n'est déclaré que sur le
+    service `martin` — titiler/grafana le RÉFÉRENCENT
+    (`admin-auth@docker` dans leurs `middlewares`) sans le redéfinir.
+    Compose fusionne les labels Traefik globalement à travers tous les
+    services d'un même provider (`@docker`) : une redéfinition sur un
+    second service serait soit redondante soit, pire, silencieusement
+    divergente (une autre `address`) selon l'ordre de découverte des
+    conteneurs. Vérifie aussi que la seule définition existante pointe bien
+    vers `/admin-tools/verify`, la cible réelle du forwardAuth Traefik
+    (`core/app/admin_tools/routes.py::verify_admin_tool_session`)."""
+    defining_services = {}
+    for name, service in services(compose).items():
+        labels = _traefik_labels(service)
+        if "traefik.http.middlewares.admin-auth.forwardauth.address" in labels:
+            defining_services[name] = labels["traefik.http.middlewares.admin-auth.forwardauth.address"]
+    assert list(defining_services) == ["martin"], (
+        f"le middleware admin-auth.forwardauth.address doit être défini "
+        f"exactement une fois, sur le service martin — trouvé sur : "
+        f"{sorted(defining_services)} ({compose.name})"
+    )
+    address = defining_services["martin"]
+    assert address.endswith("/admin-tools/verify"), (
+        f"admin-auth.forwardauth.address ({compose.name}) doit cibler "
+        f"/admin-tools/verify, a trouvé : {address!r}"
+    )
+
+
+_TRAEFIK_NAME_RE = re.compile(r"^traefik\.http\.(routers|services|middlewares)\.([^.]+)\.")
+
+
+def _traefik_names(labels: dict[str, str]) -> set[tuple[str, str]]:
+    """Ensemble de couples (routers|services|middlewares, nom) référencés
+    par un jeu de labels — pas les clés complètes : `entrypoints`,
+    `priority`, `tls.certresolver` diffèrent légitimement entre base et
+    prod (base seule a l'ACME letsencrypt, cf. commentaires !override dans
+    docker-compose.prod.yml), seuls les NOMS doivent coïncider."""
+    names = set()
+    for key in labels:
+        match = _TRAEFIK_NAME_RE.match(key)
+        if match:
+            names.add((match.group(1), match.group(2)))
+    return names
+
+
+def test_base_and_prod_agree_on_admin_tool_router_names():
+    """Base et overlay prod redéfinissent entièrement `labels:` pour
+    martin/titiler/grafana (`!override`, cf. commentaires en tête de chaque
+    bloc dans docker-compose.prod.yml) : rien ne garantit mécaniquement que
+    les deux copies gardent les mêmes noms de routeur/service/middleware —
+    une faute de frappe dans l'un des deux fichiers désynchroniserait
+    silencieusement le routage entre dev et prod (le routeur mal nommé
+    n'existerait tout simplement pas, 404 silencieux)."""
+    base_services = services(BASE)
+    prod_services = services(PROD)
+    for tool in ADMIN_TOOL_ROUTERS:
+        service_name = "otel-lgtm" if tool == "grafana" else tool
+        base_names = _traefik_names(_traefik_labels(base_services[service_name]))
+        prod_names = _traefik_names(_traefik_labels(prod_services[service_name]))
+        assert base_names == prod_names, (
+            f"noms de routeur/service/middleware Traefik divergents pour "
+            f"{tool} entre base et prod : seulement en base = "
+            f"{sorted(base_names - prod_names)}, seulement en prod = "
+            f"{sorted(prod_names - base_names)}"
+        )
+
+
+# ─── SP-42, lot infra critical (F-infra-ci-01 / F-infra-ci-02) ─────────
+
+
+def test_bootstrap_env_generates_a_well_formed_core_secrets_master_key(tmp_path):
+    """SP-42/F-infra-ci-01 (critical) : `scripts/bootstrap-env.sh` (et donc
+    `scripts/install.sh`, qui l'invoque via `ensure_env_file()` puis ne
+    référence plus jamais cette variable) ne générait aucune valeur pour
+    `CORE_SECRETS_MASTER_KEY` — elle restait à la chaîne vide de
+    `.env.example`, que `core/app/secrets/crypto.py::load_master_key()`
+    refuse dès le premier appel de `create_app()` (`core/app/main.py`),
+    avant même la connexion DB : le cœur crash-loop sur toute installation
+    neuve suivant le flux documenté. Exécuté dans un répertoire jetable
+    (jamais le `.env` réel du dépôt) reproduisant la structure attendue par
+    le script (`scripts/bootstrap-env.sh` à côté de `.env.example`, appelé
+    depuis la racine)."""
+    (tmp_path / "scripts").mkdir()
+    shutil.copy(BOOTSTRAP_ENV_SH, tmp_path / "scripts" / "bootstrap-env.sh")
+    shutil.copy(ENV_EXAMPLE, tmp_path / ".env.example")
+    subprocess.run(
+        ["bash", "scripts/bootstrap-env.sh"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    env_text = (tmp_path / ".env").read_text()
+    match = re.search(r"^CORE_SECRETS_MASTER_KEY=(.*)$", env_text, re.MULTILINE)
+    assert match is not None, ".env généré doit contenir CORE_SECRETS_MASTER_KEY"
+    value = match.group(1).strip()
+    assert value, "CORE_SECRETS_MASTER_KEY ne doit pas être vide après bootstrap-env.sh"
+    try:
+        decoded = base64.b64decode(value, validate=True)
+    except Exception as exc:
+        pytest.fail(f"CORE_SECRETS_MASTER_KEY générée n'est pas du base64 valide : {exc}")
+    assert len(decoded) == 32, (
+        "CORE_SECRETS_MASTER_KEY doit décoder en 32 octets (exigence de "
+        "core/app/secrets/crypto.py::load_master_key()), a décodé en "
+        f"{len(decoded)} octet(s)"
+    )
+
+
+def test_keycloak_router_carries_security_and_rate_limit_middlewares():
+    """SP-42/F-infra-ci-02 (critical) : le routeur `keycloak` en production
+    ne portait aucun middleware — ni `security-headers@docker` (en-têtes de
+    sécurité sur la page de login : HSTS, nosniff, frame-deny, referrer-
+    policy), ni `rate-limit@docker` (frein de débit sur l'endpoint de
+    connexion/token OIDC, `POST .../protocol/openid-connect/token`) —
+    contrairement à tous les autres routeurs publics de cet overlay
+    (core/shell/martin/titiler/grafana). Keycloak n'est routé par Traefik
+    qu'en production — le fichier de base ne l'expose que par le port hôte
+    8180, sans aucun label Traefik — ce test ne porte donc que sur l'overlay
+    prod, contrairement aux règles admin-tools ci-dessus qui couvrent aussi
+    `base`."""
+    labels = _traefik_labels(services(PROD)["keycloak"])
+    middlewares = _router_middlewares(labels, "keycloak")
+    for required in ("security-headers@docker", "rate-limit@docker"):
+        assert required in middlewares, (
+            f"le routeur keycloak (prod) doit référencer {required} dans "
+            f"ses middlewares, a trouvé : {middlewares}"
+        )
+
+
+def test_prod_minio_is_routable_on_a_dedicated_s3_hostname():
+    """Prod sans port hôte MinIO : sans routeur, S3_PUBLIC_ENDPOINT_URL n'a
+    aucune cible et tout lien signé (export, rapport, envoi présigné) est
+    mort. Pas de stripprefix possible (la signature SigV4 couvre le chemin)."""
+    labels = _traefik_labels(services(PROD)["minio"])
+    assert "S3_PUBLIC_HOST" in labels["traefik.http.routers.minio-s3.rule"]
+    assert labels["traefik.http.services.minio-s3.loadbalancer.server.port"] == "9000"
+    assert "traefik.http.routers.minio-s3.middlewares" not in labels
+    assert "S3_PUBLIC_HOST" in documented_env_vars(include_commented=True)
+
+
+@pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
+@pytest.mark.parametrize("router", ["core", "shell"])
+def test_public_app_router_carries_security_and_rate_limit_middlewares(compose, router):
+    """REV-073/F-tests-03 : les routeurs core et shell portent aujourd'hui
+    security-headers@docker et rate-limit@docker (vérifié par grep direct
+    sur les deux fichiers compose), mais aucun test ne le garantissait —
+    contrairement au routeur keycloak (test au-dessus) et aux 3 routeurs
+    admin. Une régression qui retirerait un de ces deux middlewares d'un
+    des deux routeurs serait aujourd'hui invisible."""
+    labels = _traefik_labels(services(compose)[router])
+    middlewares = _router_middlewares(labels, router)
+    for required in ("security-headers@docker", "rate-limit@docker"):
+        assert required in middlewares, (
+            f"le routeur {router} ({compose.name}) doit référencer {required} "
+            f"dans ses middlewares, a trouvé : {middlewares}"
+        )
+
+
+def test_security_headers_middleware_defines_the_expected_directives():
+    """Complément REV-073 : le routeur peut référencer security-headers@docker
+    sans que la définition elle-même porte les 4 directives attendues (par
+    ex. si un futur refactor renomme les clés de label sans y penser)."""
+    labels = _traefik_labels(services(PROD)["core"])
+    assert labels["traefik.http.middlewares.security-headers.headers.stsSeconds"] == "31536000"
+    assert labels["traefik.http.middlewares.security-headers.headers.contentTypeNosniff"] == "true"
+    assert labels["traefik.http.middlewares.security-headers.headers.frameDeny"] == "true"
+    assert (
+        "traefik.http.middlewares.security-headers.headers.referrerPolicy" in labels
+    )
+
+
+def test_rate_limit_middleware_defines_average_and_burst():
+    """Complément REV-073, symétrique au test ci-dessus pour rate-limit."""
+    labels = _traefik_labels(services(PROD)["core"])
+    assert labels["traefik.http.middlewares.rate-limit.ratelimit.average"] == "100"
+    assert labels["traefik.http.middlewares.rate-limit.ratelimit.burst"] == "200"
+
+
+def test_keycloak_realm_enables_brute_force_protection():
+    """SP-42/F-infra-ci-02 (critical, second volet) :
+    `deploy/keycloak/geostudio-realm.json` déclarait `bruteForceProtected:
+    false` — aucune protection native contre le bourrage d'identifiants
+    côté Keycloak lui-même, indépendamment du rate-limit Traefik vérifié
+    ci-dessus (défense en profondeur : le edge et l'IdP protègent contre
+    des choses différentes). Seul ce bit d'activation change ici — tous les
+    réglages associés que ce realm porte déjà (`failureFactor: 30`,
+    `maxFailureWaitSeconds: 900`, `minimumQuickLoginWaitSeconds: 60`,
+    `waitIncrementSeconds: 60`, `quickLoginCheckMilliSeconds: 1000`,
+    `maxDeltaTimeSeconds: 43200`) sont les valeurs par défaut de Keycloak
+    lui-même (export d'un realm jamais réglé sur ce point) : ce garde-fou
+    n'introduit aucune politique de verrouillage plus agressive.
+    `permanentLockout` doit rester `false` — un verrouillage permanent
+    (nécessitant une intervention admin pour débloquer un compte) serait
+    une décision produit distincte, non prise ici."""
+    realm = json.loads(KEYCLOAK_REALM_JSON.read_text())
+    assert realm.get("bruteForceProtected") is True, (
+        "deploy/keycloak/geostudio-realm.json doit activer "
+        "bruteForceProtected — aucune protection anti-bourrage native sur "
+        "l'endpoint de login sinon."
+    )
+    assert realm.get("permanentLockout") is False, (
+        "permanentLockout ne doit pas passer à true par ce garde-fou — "
+        "verrouillage permanent = décision produit distincte, hors périmètre."
+    )
+
+
+def test_traefik_has_a_restart_policy():
+    """GAP-79 : traefik (point d'entrée public unique) était le seul
+    service durablement actif sans restart:, dans docker-compose.yml comme
+    dans son overlay prod (hérité, non redéclaré) — un crash de l'ingress
+    laissait toute l'instance publique indisponible jusqu'à intervention
+    manuelle."""
+    assert services(BASE)["traefik"].get("restart") == "unless-stopped"
+
+
+SEO_ROUTERS = ("seo-static", "seo-bots")
+
+
+@pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
+@pytest.mark.parametrize("router", SEO_ROUTERS)
+def test_seo_router_priority_above_shell_catch_all_and_distinct_from_admin(compose, router):
+    """SP-55 GAP-07 (chantier 4.10) : sitemap.xml/robots.txt/aperçu social
+    doivent gagner contre le catch-all shell (priorité 1) — une régression
+    de priorité les ferait silencieusement absorber par le SPA (200 sur le
+    HTML de l'app plutôt que le XML/texte/HTML minimal attendu). Distincte
+    aussi de 15 (routeurs admin martin/titiler/grafana) : Traefik ne
+    refuserait pas de démarrer sur une collision, le comportement de
+    départage deviendrait juste non documenté."""
+    labels = _traefik_labels(services(compose)["core"])
+    priority = int(labels[f"traefik.http.routers.{router}.priority"])
+    assert priority > 1, f"{router} ({compose.name}) doit primer sur le catch-all shell (priorité 1)"
+    assert priority != 15, f"{router} ({compose.name}) ne doit pas collisionner avec les routeurs admin (15)"
+
+
+@pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
+@pytest.mark.parametrize("router", SEO_ROUTERS)
+def test_seo_router_is_not_gated_by_admin_auth(compose, router):
+    """Contrairement aux routeurs admin (martin/titiler/grafana), les
+    routes SEO sont PUBLIQUES par construction (sitemap/robots/aperçu
+    social sont faits pour être lus par des robots anonymes) — une
+    régression qui leur ajouterait admin-auth@docker les rendrait
+    inaccessibles à ces robots, silencieusement (Traefik démarre quand
+    même)."""
+    labels = _traefik_labels(services(compose)["core"])
+    middlewares = _router_middlewares(labels, router)
+    assert "admin-auth@docker" not in middlewares, (
+        f"{router} ({compose.name}) ne doit jamais référencer admin-auth@docker "
+        f"(route publique), a trouvé : {middlewares}"
+    )
+
+
+@pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
+def test_seo_static_router_serves_sitemap_slices(compose):
+    """REV-289a : /sitemap-N.xml (tranches de l'index) doit atteindre le cœur,
+    sinon le catch-all shell répond le HTML de la SPA aux robots."""
+    labels = _traefik_labels(services(compose)["core"])
+    assert "sitemap-[0-9]+" in labels["traefik.http.routers.seo-static.rule"]
+    prefix = "traefik.http.middlewares.seo-static-rewrite.replacepathregex"
+    regex = labels[f"{prefix}.regex"].replace("$$", "$")
+    replacement = labels[f"{prefix}.replacement"].replace("$$1", r"\1")
+    for path in ("/sitemap.xml", "/sitemap-3.xml", "/robots.txt"):
+        assert re.sub(regex, replacement, path) == f"/v1/public{path}", path
+
+
+@pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
+def test_embed_router_is_exempted_from_frame_deny(compose):
+    """GAP-19 : /embed/:token doit rester chargeable dans l'<iframe> d'un
+    site tiers. security-headers (frameDeny=true, sur le routeur shell
+    catch-all) s'applique à TOUTE réponse du shell, sans distinction de
+    chemin — sans un routeur dédié qui l'exempte, X-Frame-Options: DENY
+    bloquerait la fonctionnalité entière dans n'importe quel navigateur
+    réel, alors que tous les tests unitaires/E2E de ce chantier passent
+    (aucun ne traverse Traefik). Vérifié une fois découvert que ce n'était
+    pas câblé, avant toute clôture de branche (piège CLAUDE.md n°2)."""
+    labels = _traefik_labels(services(compose)["shell"])
+    embed_middlewares = _router_middlewares(labels, "shell-embed")
+    assert embed_middlewares, f"shell-embed ({compose.name}) introuvable ou sans middlewares"
+    assert "security-headers-embed@docker" in embed_middlewares, (
+        f"shell-embed ({compose.name}) doit référencer security-headers-embed@docker, "
+        f"a trouvé : {embed_middlewares}"
+    )
+    assert "security-headers@docker" not in embed_middlewares, (
+        f"shell-embed ({compose.name}) ne doit jamais référencer security-headers@docker "
+        "(frameDeny=true) — ce serait exactement le bug que ce routeur existe pour corriger"
+    )
+    assert (
+        labels.get("traefik.http.middlewares.security-headers-embed.headers.frameDeny") != "true"
+    ), f"security-headers-embed ({compose.name}) ne doit jamais poser frameDeny=true"
+    shell_priority = int(labels["traefik.http.routers.shell.priority"])
+    embed_priority = int(labels["traefik.http.routers.shell-embed.priority"])
+    assert embed_priority > shell_priority, (
+        f"shell-embed ({compose.name}) doit primer sur le catch-all shell "
+        f"(priorité {shell_priority}), a trouvé {embed_priority}"
+    )
+    rule = labels["traefik.http.routers.shell-embed.rule"]
+    assert "/embed/" in rule, f"shell-embed ({compose.name}) doit border /embed/, a trouvé : {rule}"
+
+
+@pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
+def test_only_the_embed_router_drops_frame_ancestors(compose):
+    """AUD-089 : la CSP dynamique porte `frame-ancestors 'self'` (middleware
+    csp-dynamic) sauf sur /embed/ (csp-dynamic-embed) ; aucun autre routeur
+    ne doit référencer la variante sans frame-ancestors."""
+    for name, service in services(compose).items():
+        labels = _traefik_labels(service)
+        routers = {
+            key.split(".")[3]
+            for key in labels
+            if key.startswith("traefik.http.routers.") and key.endswith(".middlewares")
+        }
+        for router in routers:
+            mws = _router_middlewares(labels, router)
+            if router == "shell-embed":
+                assert "csp-dynamic-embed@file" in mws, (compose.name, mws)
+                assert "csp-dynamic@file" not in mws, (compose.name, mws)
+            else:
+                assert "csp-dynamic-embed@file" not in mws, (compose.name, name, router)
+
+
+# ─── SP-48/GAP-72 : CSP calculée dynamiquement, poussée par Traefik via un
+# provider fichier additif au provider Docker existant ───────────────────
+
+
+def test_csp_dynamic_conf_volume_is_shared_between_worker_and_traefik():
+    assert "csp-dynamic-conf" in (load_yaml(BASE).get("volumes") or {})
+    worker_volumes = services(BASE)["worker"].get("volumes") or []
+    traefik_volumes = services(BASE)["traefik"].get("volumes") or []
+    assert any("csp-dynamic-conf" in v for v in worker_volumes), (
+        f"worker (base) doit monter csp-dynamic-conf, a trouvé : {worker_volumes}"
+    )
+    assert any("csp-dynamic-conf" in v for v in traefik_volumes), (
+        f"traefik (base) doit monter csp-dynamic-conf, a trouvé : {traefik_volumes}"
+    )
+
+
+def test_csp_dynamic_conf_has_an_ownership_init_service():
+    """Un volume Docker nommé est peuplé (et donc son propriétaire fixé) par
+    le PREMIER conteneur qui l'utilise — traefik (root) ou worker (uid
+    1001, cf. core/Dockerfile) selon lequel démarre en premier, un ordre
+    non déterministe. Constaté en déploiement réel : traefik a gagné la
+    course, `worker` ne pouvait plus écrire
+    (`PermissionError: [Errno 13] Permission denied`) et la CSP dynamique
+    ne s'est jamais mise à jour. Un service d'init dédié, dont `worker`
+    dépend avec `service_completed_successfully`, élimine la course."""
+    base = load_yaml(BASE)
+    init = base["services"].get("csp-dynamic-conf-init")
+    assert init is not None, (
+        "docker-compose.yml doit déclarer un service "
+        "`csp-dynamic-conf-init` qui chown le volume avant `worker`"
+    )
+    assert any("csp-dynamic-conf" in v for v in (init.get("volumes") or [])), (
+        f"csp-dynamic-conf-init doit monter csp-dynamic-conf, a trouvé : {init.get('volumes')}"
+    )
+    assert init.get("restart") in (None, "no"), (
+        "csp-dynamic-conf-init doit s'exécuter une seule fois et sortir "
+        f"(restart: {init.get('restart')!r} le ferait boucler)"
+    )
+
+    worker_depends_on = services(BASE)["worker"].get("depends_on") or {}
+    init_dep = worker_depends_on.get("csp-dynamic-conf-init")
+    assert init_dep is not None, (
+        "worker doit dépendre de csp-dynamic-conf-init dans docker-compose.yml"
+    )
+    assert init_dep.get("condition") == "service_completed_successfully", (
+        f"worker.depends_on.csp-dynamic-conf-init.condition = {init_dep.get('condition')!r}, "
+        "attendu 'service_completed_successfully'"
+    )
+
+
+def test_traefik_command_enables_file_provider_with_watch():
+    command = services(BASE)["traefik"]["command"]
+    assert "--providers.file.watch=true" in command
+    assert any(c.startswith("--providers.file.directory=") for c in command)
+
+
+def test_prod_traefik_command_also_enables_file_provider():
+    """docker-compose.prod.yml déclare son propre bloc traefik: command: —
+    la fusion Compose remplace cette liste entièrement plutôt que de la
+    concaténer (vérifié contre `docker compose config` réel, cf. ledger de
+    session) : ce bloc doit donc recopier --providers.docker=true/
+    --entrypoints.web.address=:80 en plus des 2 nouvelles entrées, sinon
+    l'overlay prod perdrait silencieusement le provider Docker (piège
+    CLAUDE.md n°2)."""
+    command = services(PROD)["traefik"]["command"]
+    assert "--providers.file.watch=true" in command
+    assert any(c.startswith("--providers.file.directory=") for c in command)
+    assert "--providers.docker=true" in command, (
+        "l'overlay prod ne doit jamais perdre --providers.docker=true en "
+        "ajoutant le provider fichier (command: remplace, ne fusionne pas)"
+    )
+
+
+def test_dev_tooling_host_ports_bind_loopback_only():
+    """REV-274d : Grafana (Viewer anonyme), OTLP, Martin et TiTiler ne
+    doivent pas être joignables depuis le réseau sur un poste de dev."""
+    svc = services(BASE)
+    for name in ("martin", "titiler", "otel-lgtm"):
+        for port in svc[name].get("ports", []):
+            assert str(port).startswith("127.0.0.1:"), f"{name}: port {port!r} exposé sur 0.0.0.0"
+
+
+def test_core_port_binds_loopback_in_dev_and_is_unpublished_in_prod():
+    """AUD-101 : le cœur fait confiance à X-Forwarded-For de toute la plage RFC 1918 ;
+    publié sur 0.0.0.0, n'importe quel poste du réseau local forgeait son IP."""
+    ports = services(BASE)["core"].get("ports", [])
+    assert ports and all(str(p).startswith("127.0.0.1:") for p in ports), ports
+    prod = services(PROD)["core"].get("ports")
+    assert prod is RESET or not prod, prod
+
+
+def test_titiler_is_internal_only():
+    """ARC-33 (ADR 0024) : TiTiler ne publie AUCUN port hôte (ni base ni prod) et ne rejoint que
+    le réseau interne ; seule la passerelle admin-auth (/admin/titiler) y mène de l'extérieur."""
+    for path in (BASE, PROD):
+        svc = services(path)["titiler"]
+        assert not svc.get("ports"), f"{path.name}: titiler publie des ports {svc.get('ports')}"
+    assert services(BASE)["titiler"]["networks"] == ["gis-net"]
+
+
+def test_raster_capability_is_wired_by_value():
+    """Piège n°2 : CORE_RASTER_ENABLED (défaut false) et le bucket dans `core`, bucket + plafonds
+    + file `raster` dans `worker` — une variable documentée mais non câblée n'active rien."""
+    core_env = services(BASE)["core"]["environment"]
+    assert core_env["CORE_RASTER_ENABLED"] == "${CORE_RASTER_ENABLED:-false}"
+    assert core_env["S3_RASTER_BUCKET"] == "geostudio-raster"
+    worker = services(BASE)["worker"]
+    assert worker["environment"]["S3_RASTER_BUCKET"] == "geostudio-raster"
+    assert "CORE_RASTER_MAX_UPLOAD_BYTES" in worker["environment"]
+    assert "raster" in shlex.split(worker["command"])[2].split("-q ")[1].split()[0].split(",")
+
+
+def test_prod_traefik_api_entrypoint_is_loopback_only():
+    """REV-281g : l'entrypoint `traefik` (:8080, /ping) partage le réseau
+    tailscale en prod — il doit écouter sur la boucle locale seulement."""
+    assert "--entrypoints.traefik.address=127.0.0.1:8080" in services(PROD)["traefik"]["command"]
+
+
+def test_prod_traefik_volumes_also_carries_csp_dynamic_conf():
+    """docker-compose.prod.yml déclare traefik: volumes: !override — un
+    remplacement intégral (pas une fusion) : csp-dynamic-conf doit donc être
+    redéclaré explicitement ici, sinon traefik (prod) perdrait
+    silencieusement l'accès au fragment de CSP calculée que worker écrit."""
+    traefik_volumes = services(PROD)["traefik"].get("volumes") or []
+    assert any("csp-dynamic-conf" in v for v in traefik_volumes), (
+        f"traefik (prod) doit monter csp-dynamic-conf, a trouvé : {traefik_volumes}"
+    )
+
+
+CSP_DYNAMIC_ROUTERS = (
+    (BASE, "core"),
+    (BASE, "shell"),
+    (BASE, "seo-static"),
+    (BASE, "seo-bots"),
+    (BASE, "martin"),
+    (BASE, "titiler"),
+    # grafana volontairement absent : ses scripts en ligne seraient bloqués
+    # (P17.05, test_grafana_router_is_not_under_dynamic_csp).
+    (PROD, "core"),
+    (PROD, "shell"),
+    (PROD, "seo-static"),
+    (PROD, "seo-bots"),
+    (PROD, "martin"),
+    (PROD, "titiler"),
+    (PROD, "keycloak"),
+)
+
+
+@pytest.mark.parametrize(("compose_path", "router"), CSP_DYNAMIC_ROUTERS)
+def test_every_router_carrying_security_headers_also_carries_csp_dynamic(compose_path, router):
+    """Chaque routeur qui référence déjà security-headers@docker aujourd'hui
+    doit gagner csp-dynamic@file — même périmètre, pas une nouvelle
+    décision de portée (GAP-72 ne change pas QUI est protégé, seulement
+    COMMENT la CSP est calculée). `grafana` est un routeur défini sur le
+    service `otel-lgtm` (labels), d'où la recherche par nom de routeur
+    plutôt que par nom de service, comme test_grafana_router_has_no_stripprefix_middleware
+    ci-dessus."""
+    all_labels = {name: _traefik_labels(svc) for name, svc in services(compose_path).items()}
+    labels = next(
+        l for l in all_labels.values() if f"traefik.http.routers.{router}.middlewares" in l
+    )
+    middlewares = _router_middlewares(labels, router)
+    assert "security-headers@docker" in middlewares, (
+        f"{router} ({compose_path.name}) doit toujours référencer "
+        f"security-headers@docker (non-régression), a trouvé : {middlewares}"
+    )
+    assert "csp-dynamic@file" in middlewares, (
+        f"{router} ({compose_path.name}) doit référencer csp-dynamic@file, "
+        f"a trouvé : {middlewares}"
+    )
+
+
+def test_prod_overlay_no_longer_hardcodes_a_static_csp_header():
+    """SP-48/GAP-72 : la valeur Content-Security-Policy-Report-Only fixée en
+    dur sur security-headers (docker-compose.prod.yml, posée à SP-26/3.3)
+    est retirée — remplacée par la valeur calculée dynamiquement portée par
+    csp-dynamic@file (cf. tests ci-dessus)."""
+    labels = _traefik_labels(services(PROD)["core"])
+    assert not any(
+        "Content-Security-Policy" in k and "customResponseHeaders" in k for k in labels
+    ), "la CSP doit venir de csp-dynamic@file, plus d'une valeur statique sur security-headers"
+
+
+def test_prod_overlay_defaults_csp_mode_to_enforce():
+    env = services(PROD)["worker"].get("environment") or {}
+    assert env.get("CORE_CSP_MODE") == "${CORE_CSP_MODE:-enforce}", (
+        f"worker (prod) doit fixer CORE_CSP_MODE à enforce par défaut "
+        f"(rollback opérateur possible via .env.prod), a trouvé : {env.get('CORE_CSP_MODE')!r}"
+    )
+
+
+def test_base_worker_defaults_csp_mode_to_report_only():
+    env = services(BASE)["worker"].get("environment") or {}
+    assert env.get("CORE_CSP_MODE") == "${CORE_CSP_MODE:-report-only}", (
+        f"worker (base) doit fixer CORE_CSP_MODE à report-only par défaut "
+        f"(GAP-72 ne visait que l'overlay prod), a trouvé : {env.get('CORE_CSP_MODE')!r}"
+    )
+
+
+def test_shell_nginx_conf_no_longer_hardcodes_its_own_csp():
+    """SP-48/GAP-72 blocage 4 : shell/nginx.conf portait sa propre valeur
+    Content-Security-Policy-Report-Only, reconnue fausse par son propre
+    commentaire pour la topologie 'ports publiés directement' du fichier
+    de base — retirée plutôt que resynchronisée indéfiniment avec la
+    valeur Traefik (spec §3). Traefik (base et prod, cf. tests ci-dessus)
+    est désormais la seule source de CSP dans toute topologie qui passe
+    par lui — la seule documentée par ce dépôt."""
+    content = (REPO / "shell/nginx.conf").read_text()
+    assert "Content-Security-Policy" not in content
+
+
+def test_shell_nginx_serves_mjs_cache_and_404_for_assets():
+    """RC-4 (P04) : sans type `.mjs`, le worker MapLibre part en
+    application/octet-stream + nosniff et ne démarre jamais (j12-001) ; sans
+    `try_files =404` sous /assets/, un chunk périmé répond index.html en 200
+    (t03-003) ; manifeste et fixtures E2E ne doivent pas être servis (t03-004).
+    Vérifié empiriquement sur l'image construite (curl) ; ce test garde la
+    configuration statique contre toute régression."""
+    conf = (REPO / "shell/nginx.conf").read_text()
+    assert "include /etc/nginx/mime.types;" in conf
+    assert "text/javascript mjs;" in conf
+    gzip_types = next(ln for ln in conf.splitlines() if "gzip_types" in ln)
+    assert "text/javascript" in gzip_types
+    assets = conf.split("location /assets/ {")[1].split("}")[0]
+    assert "try_files $uri =404;" in assets
+    immutable = next(ln for ln in assets.splitlines() if "immutable" in ln)
+    assert "max-age=31536000, immutable" in immutable
+    assert "always" not in immutable, "un 404 ne doit pas porter Cache-Control: immutable"
+    assert 'Cache-Control "no-cache"' in conf
+    # un add_header de location masque ceux du server : réinclure les en-têtes de sécurité
+    snippet = "include /etc/nginx/snippets/security-headers.conf;"
+    embed = "include /etc/nginx/snippets/security-headers-embed.conf;"
+    assert conf.count(snippet) + conf.count(embed) == conf.count("add_header Cache-Control") + 1
+    embed_block = conf.split("location /embed/ {")[1].split("}")[0]
+    assert embed in embed_block
+    # Repli terminal = redirection interne vers `location /` et ses en-têtes
+    # (X-Frame-Options DENY en Helm) : /index.html doit rester non terminal.
+    assert "try_files $uri /index.html =404;" in embed_block
+    assert "rm -rf dist/.vite dist/fixtures" in (REPO / "shell/Dockerfile").read_text()
+
+
+def test_shell_service_worker_is_never_cached_and_allowed_by_the_csp():
+    """L8 (PWA de collecte) : un `sw.js` servi avec le Cache-Control du reste du shell (ou
+    pire, `immutable`) figerait les clients sur un ancien shell — c'est le seul fichier dont la
+    revalidation fait la mise à jour. Et la CSP (Traefik, puis Helm) doit autoriser le worker
+    même origine : sans `worker-src 'self'`, le navigateur refuse l'enregistrement en silence."""
+    conf = (REPO / "shell/nginx.conf").read_text()
+    block = conf.split("location = /sw.js {")[1].split("}")[0]
+    assert 'add_header Cache-Control "no-cache" always;' in block
+    assert "immutable" not in block
+    assert 'add_header Service-Worker-Allowed "/" always;' in block
+    assert "include /etc/nginx/snippets/security-headers.conf;" in block, (
+        "un add_header de location masque ceux du server : réinclure les en-têtes de sécurité"
+    )
+    assert "try_files $uri =404;" in block, "jamais de repli SPA (index.html) à la place du SW"
+    # Le SW est émis dans dist/ (donc dans l'image) ; son manifeste aussi.
+    assert (REPO / "shell/sw/sw.template.js").exists()
+    assert (REPO / "shell/public/manifest.webmanifest").exists()
+    from app.security.traefik_render import CspAllowlist, _build_csp_value
+
+    csp = _build_csp_value(CspAllowlist(), frame_ancestors=True)
+    assert "worker-src 'self'" in csp
+    assert "default-src 'self'" in csp  # couvre manifest-src
+    values = (REPO / "deploy/helm/geostudio/values.yaml").read_text()
+    assert "worker-src 'self'" in values
+
+
+def test_core_env_vars_extractor_has_not_silently_regressed_to_empty():
+    """REV-076/F-tests-04 : core_env_vars() est la clé de voûte de
+    test_every_core_env_var_is_wired_to_a_service — si elle régressait vers
+    l'ensemble vide, ce test resterait vert par construction
+    (unwired = vide - vide - exemptions = vide). Plancher choisi
+    confortablement sous la mesure réelle (68 au 2026-09-06), jamais un
+    nombre exact fragile."""
+    found = core_env_vars()
+    assert len(found) >= 60, (
+        f"core_env_vars() n'a trouvé que {len(found)} variable(s) — "
+        "régression probable de l'extraction AST, pas une baisse légitime "
+        "du nombre de variables lues par core/app/"
+    )
+    for sentinel in ("CORE_AUTH_MODE", "S3_ATTACHMENTS_BUCKET"):
+        assert sentinel in found, f"{sentinel} doit apparaître dans core_env_vars()"
+
+
+def test_compose_substitutions_extractor_has_not_silently_regressed_to_empty():
+    """Même garde que ci-dessus pour compose_substitutions(), clé de voûte
+    de test_every_compose_substitution_is_documented."""
+    found = compose_substitutions()
+    assert len(found) >= 55, (
+        f"compose_substitutions() n'a trouvé que {len(found)} variable(s) — "
+        "régression probable de la regex ${VAR}, pas une baisse légitime"
+    )
+
+
+def test_documented_env_vars_extractor_has_not_silently_regressed_to_empty():
+    """Même garde pour documented_env_vars(), y compris commentées."""
+    found = documented_env_vars(include_commented=True)
+    assert len(found) >= 65, (
+        f"documented_env_vars() n'a trouvé que {len(found)} variable(s) — "
+        "régression probable de la regex sur .env.example"
+    )
+
+
+def test_feature_health_gate_runs_in_ci():
+    """SP-61 : un garde-fou qui n'est pas câblé dans la CI ne garde rien —
+    piège n°2 de CLAUDE.md, « livré + testé + mergé ≠ câblé ».
+
+    `"feature_health_cli.py" in ci` et `"--check" in ci` séparément ne
+    prouvent rien : `--check` est un sous-texte banal qui apparaît ailleurs
+    dans ce même fichier (`uv run ruff format --check .`), sans rapport avec
+    ce job — falsifié en revue finale en changeant l'invocation réelle en
+    `--write` : le test restait vert. Il faut les deux tokens sur la **même
+    ligne**, dans l'invocation réelle du script."""
+    ci = CI.read_text()
+    lines_invoking_cli = [
+        line for line in ci.splitlines() if "feature_health_cli.py" in line
+    ]
+    assert lines_invoking_cli, "aucune ligne n'invoque feature_health_cli.py dans la CI"
+    assert any("--check" in line for line in lines_invoking_cli), (
+        "feature_health_cli.py est invoqué en CI mais aucune de ses invocations "
+        f"ne porte --check : {lines_invoking_cli}"
+    )
+
+
+def test_install_sh_writes_an_env_var_that_core_actually_reads_back():
+    """`scripts/install.sh` crée le premier compte admin Keycloak et écrit son
+    sub OIDC dans `.env` (`set_env_var CORE_ADMIN_SUBS "$ADMIN_SUB"`,
+    core/tests/test_install_script.py couvre ce comportement en détail via un
+    double docker/jq). Cette variable n'a de sens que si `core/app/` la relit
+    au démarrage (`app/auth/dependency.py::admin_subs()`) : un renommage d'un
+    seul des deux côtés romprait silencieusement le bootstrap du premier
+    admin — aucune erreur, juste un compte jamais reconnu comme admin. Même
+    classe de bug que test_every_core_env_var_is_wired_to_a_service, mais
+    ancrée nommément sur `scripts/install.sh` : c'est cette référence
+    littérale, dans le corps de ce test, à la constante `INSTALL_SH` que
+    `scripts/feature_health/coverage_facts.py::deployability_rules()` sait
+    reconnaître — sans elle, les deux fonctionnalités « premier compte admin »
+    et « installeur guidé » de l'inventaire (`preuve: ["scripts/install.sh"]`)
+    restent invisibles au sous-score `tests` quel que soit le nombre de tests
+    de comportement écrits ailleurs (limite documentée en tête de
+    coverage_facts.py : seule une règle de CE fichier compte pour une preuve
+    `scripts/`)."""
+    install_text = INSTALL_SH.read_text()
+    written = set(re.findall(r'set_env_var\s+([A-Z0-9_]+)\s+"\$ADMIN_SUB"', install_text))
+    assert written, (
+        "install.sh ne semble plus écrire de variable d'environnement pour le "
+        "sub admin créé (set_env_var ... \"$ADMIN_SUB\" introuvable) — "
+        "régression du script ou de la regex de ce test"
+    )
+    read_back = core_env_vars()
+    missing = written - read_back
+    assert not missing, (
+        f"install.sh écrit {sorted(written)} dans .env mais core/app/ ne les "
+        f"relit jamais (os.environ.get(...)) : {sorted(missing)} — le "
+        "bootstrap du premier admin serait silencieusement cassé"
+    )
+
+
+CODEQL_WORKFLOW = REPO / ".github/workflows/codeql.yml"
+GITLEAKS_WORKFLOW = REPO / ".github/workflows/gitleaks.yml"
+PROXMOX_PLAYBOOK = REPO / "deploy" / "ansible" / "playbook.yml"
+SLO_RULES = REPO / "deploy" / "observability" / "grafana" / "provisioning" / "alerting" / "rules.yaml"
+BACKUP_DOCKERFILE = REPO / "deploy" / "backup" / "Dockerfile"
+
+
+def test_codeql_workflow_runs_on_push_and_pr_with_security_events_write():
+    doc = yaml.safe_load(CODEQL_WORKFLOW.read_text())
+    # Piège YAML 1.1 : une clé nue `on:` est résolue par PyYAML comme le
+    # booléen True, jamais la chaîne "on" — vérifié empiriquement
+    # (`yaml.safe_load` sur ce fichier donne `doc.keys() ==
+    # ['name', True, 'jobs']`).
+    on = doc[True]
+    assert set(on["push"]["branches"]) >= {"main", "dev"}
+    assert "pull_request" in on
+    job = doc["jobs"]["analyze"]
+    assert job["permissions"]["security-events"] == "write"
+    assert set(job["strategy"]["matrix"]["language"]) == {"python", "javascript-typescript"}
+    uses = [step.get("uses", "") for step in job["steps"]]
+    assert any(u.startswith("github/codeql-action/init@") for u in uses)
+    assert any(u.startswith("github/codeql-action/analyze@") for u in uses)
+
+
+def test_gitleaks_workflow_scans_worktree_only_never_git_history():
+    doc = yaml.safe_load(GITLEAKS_WORKFLOW.read_text())
+    on = doc[True]
+    assert set(on.keys()) == {"push", "pull_request"}, (
+        "gitleaks.yml ne doit déclencher que sur push/pull_request — un "
+        "schedule/workflow_dispatch inviterait à basculer `dir .` vers un "
+        "scan d'historique qui retrouverait la clé age de test toujours "
+        "présente dans l'historique public (cf. commentaire du fichier)."
+    )
+    scan_step = next(s for s in doc["jobs"]["scan"]["steps"] if "run" in s)
+    run = scan_step["run"]
+    assert "dir ." in run
+    assert "git ." not in run
+    assert scan_step.get("continue-on-error") is not True
+
+
+def test_proxmox_playbook_provisions_and_deploys_geostudio():
+    doc = yaml.safe_load(PROXMOX_PLAYBOOK.read_text())
+    play = doc[0]
+    assert play["hosts"] == "geostudio"
+    task_names = [t["name"] for t in play["tasks"]]
+    install_tasks = [
+        t
+        for t in play["tasks"]
+        if t.get("ansible.builtin.command", {}).get("cmd") == "./scripts/install.sh"
+    ]
+    assert len(install_tasks) == 2, (
+        f"le playbook doit lancer scripts/install.sh en deux passes (avant/"
+        f"après le reset de connexion post-installation Docker) : {task_names}"
+    )
+    assert any(
+        t.get("ansible.builtin.git", {}).get("repo") == "{{ geostudio_repo_url }}"
+        for t in play["tasks"]
+    )
+
+
+def test_backup_dockerfile_creates_and_chowns_backup_dir_before_switching_user():
+    text = BACKUP_DOCKERFILE.read_text()
+    mkdir_pos = text.find("mkdir -p /backup/archives /backup/work")
+    user_pos = text.find("\nUSER backup")
+    assert mkdir_pos != -1, "deploy/backup/Dockerfile doit créer /backup/{archives,work}"
+    assert user_pos != -1, "deploy/backup/Dockerfile doit passer USER backup"
+    assert mkdir_pos < user_pos, "/backup doit être créé/chown avant le passage non-root"
+    chown_line = re.search(r"^RUN .*chown[^\n]*$", text, re.MULTILINE)
+    assert chown_line is not None and "/backup" in chown_line.group(0)
+
+
+def test_backup_dockerfile_downloads_mc_per_target_arch_from_agpl_source():
+    """Portage arm64 : deploy/backup/Dockerfile téléchargeait le client MinIO
+    `mc` depuis une URL mono-arch codée en dur (.../linux-amd64/mc) — et,
+    trouvaille indépendante de l'arch, cette URL précise renvoie aujourd'hui
+    410 Gone pour LES DEUX architectures (dl.min.io a changé de schéma
+    d'URL, confirmé le 2026-09-17). Le remplacement naïf
+    dl.min.io/aistor/mc/release/linux-{arch}/mc répond 200 mais sert un
+    binaire qui s'identifie lui-même « MinIO Enterprise License » — pas
+    AGPL, en contradiction avec LICENSE-BACKUP.md et le LABEL
+    org.opencontainers.image.licenses de cette image. Le correctif utilise
+    $TARGETARCH (fourni par buildx) ET pointe vers les assets GitHub
+    Releases de minio/mc, toujours publiés sous AGPLv3 (vérifié :
+    `mc --version` y affiche `License GNU AGPLv3`)."""
+    text = BACKUP_DOCKERFILE.read_text()
+    assert "TARGETARCH" in text, (
+        "deploy/backup/Dockerfile doit déclarer et utiliser $TARGETARCH "
+        "pour choisir le binaire mc de la bonne architecture."
+    )
+    assert "dl.min.io" not in text, (
+        "dl.min.io/client/... ne sert plus les binaires mc attendus ici "
+        "(410 Gone) — et son chemin de remplacement /aistor/ sert un "
+        "binaire sous licence propriétaire, pas AGPL. Utiliser les GitHub "
+        "Releases de minio/mc à la place."
+    )
+    assert "github.com/minio/mc/releases/download" in text, (
+        "deploy/backup/Dockerfile doit télécharger mc depuis les GitHub "
+        "Releases de minio/mc (toujours AGPL)."
+    )
+
+
+def test_slo_rules_cover_the_four_documented_slos_and_are_active():
+    doc = yaml.safe_load(SLO_RULES.read_text())
+    slo_group = next(g for g in doc["groups"] if g["name"] == "SLO")
+    rules_by_uid = {r["uid"]: r for r in slo_group["rules"]}
+    expected = {
+        "slo-api-features-latency-p95": 200,
+        "slo-martin-tiles-latency-p95": 0.05,
+        "slo-jobs-backlog": 50,
+        "slo-api-5xx-rate": 0.01,
+    }
+    assert set(expected) <= set(rules_by_uid), sorted(set(expected) - set(rules_by_uid))
+    for uid, threshold in expected.items():
+        rule = rules_by_uid[uid]
+        assert rule["isPaused"] is False, f"{uid} ne doit pas être en pause"
+        assert "slo" in rule["labels"], f"{uid} doit porter un label slo (routage policies.yaml)"
+        threshold_expr = next(d for d in rule["data"] if d["refId"] == "B")
+        params = threshold_expr["model"]["conditions"][0]["evaluator"]["params"]
+        assert params == [threshold], f"{uid}: seuil attendu {threshold}, trouvé {params}"
+
+
+OPENAPI = REPO / "core" / "openapi.json"
+DASHBOARDS = REPO / "deploy/observability/grafana/provisioning/dashboards/custom"
+
+
+def _alert_rules() -> dict:
+    doc = yaml.safe_load(SLO_RULES.read_text())
+    return {r["uid"]: r for g in doc["groups"] for r in g["rules"]}
+
+
+def _observability_exprs() -> list[str]:
+    exprs = [
+        d["model"]["expr"]
+        for r in _alert_rules().values()
+        for d in r["data"]
+        if "expr" in d.get("model", {})
+    ]
+    for f in DASHBOARDS.glob("*.json"):
+        for panel in json.loads(f.read_text())["panels"]:
+            exprs += [t["expr"] for t in panel.get("targets", []) if "expr" in t]
+    return exprs
+
+
+def test_http_label_filters_match_real_routes():
+    """AUD-017 : FastAPIInstrumentor (semconv « old ») pose `http.target` =
+    gabarit de route, jamais `http.route` (mesuré in-process, cf. plan
+    SP-L3) ; et toute route vit sous /v1 depuis SP-57b. Un matcher `=~`
+    Prometheus est ancré : une regex qui ne matche aucun chemin réel donne
+    une série vide, donc une alerte muette pour toujours."""
+    paths = list(json.loads(OPENAPI.read_text())["paths"])
+    exprs = _observability_exprs()
+    assert not any("http_route" in e for e in exprs), "libellé inexistant, utiliser http_target"
+    regexes = [rx for e in exprs for rx in re.findall(r'http_target=~"([^"]+)"', e)]
+    assert regexes, "au moins le SLO Features filtre sur http_target"
+    for rx in regexes:
+        assert any(re.fullmatch(rx, p) for p in paths), f"{rx} ne matche aucune route de l'OpenAPI"
+
+
+# Règles qui restent OK sans données, avec la raison : absence de trafic
+# légitime. Toute autre règle mesure une panne et doit sonner quand ses
+# séries disparaissent (core/worker/cdc-worker arrêtés, export OTLP cassé).
+NO_DATA_OK_RULES = {
+    "slo-api-features-latency-p95": "aucun trafic Features = rien à mesurer",
+    "slo-martin-tiles-latency-p95": "aucun trafic de tuiles = rien à mesurer",
+    "test-alert-always-firing": "règle de démonstration, en pause",
+}
+
+
+def test_outage_rules_alert_on_no_data():
+    """AUD-018 : 5 règles en `noDataState: OK` = core arrêté, aucune alerte."""
+    for uid, rule in _alert_rules().items():
+        expected = "OK" if uid in NO_DATA_OK_RULES else "Alerting"
+        assert rule["noDataState"] == expected, f"{uid}: noDataState={rule['noDataState']}"
+
+
+def test_ops_rules_cover_cdc_lag_slot_wal_and_jobs():
+    """AUD-035 : retard CDC, WAL retenu par le slot, échecs et âge des jobs."""
+    rules = _alert_rules()
+    for uid in ("ops-cdc-slot-inactive", "ops-cdc-slot-wal", "ops-jobs-failed", "ops-jobs-oldest-age"):
+        assert uid in rules, uid
+        assert rules[uid]["isPaused"] is False, uid
+        assert "slo" in rules[uid]["labels"], f"{uid} : routage policies.yaml sur le label slo"
+
+
+ASTREINTE_RUNBOOK = REPO / "docs/runbooks/2026-10-17-astreinte-alertes.md"
+
+
+def test_every_alert_rule_links_to_its_runbook_section():
+    """AUD-039 : une alerte sans consigne réveille quelqu'un qui ne sait pas
+    quoi faire. Chaque règle active pointe vers sa section du runbook, qui
+    existe."""
+    sections = set(re.findall(r"^## (\S+)$", ASTREINTE_RUNBOOK.read_text(), re.M))
+    prefix = (
+        "https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/"
+        f"{ASTREINTE_RUNBOOK.name}#"
+    )
+    for uid, rule in _alert_rules().items():
+        if rule.get("isPaused"):
+            continue
+        assert rule["annotations"].get("runbook_url") == prefix + uid, uid
+        assert uid in sections, f"section « ## {uid} » absente du runbook"
+
+
+def test_publish_edge_triggers_only_on_merge_to_main():
+    """Rebuild sur CHAQUE exécution de CI (chaque push, chaque PR) inonderait
+    le registre d'images pour des commits jamais mergés — vérifié contre
+    `release.yml` réel que rien de tel n'existe aujourd'hui (déclenché
+    seulement par `push: tags:`, jamais par `branches:`), ce qui a
+    précisément laissé geostudio-titiler sans jamais être construit.
+    Décision actée (arbitrage utilisateur, plus resserrée que la spec §2.3
+    qui envisageait dev+main) : un tag `edge` reconstruit sur MERGE vers
+    `main` UNIQUEMENT — `dev` (branche de travail quotidienne, cf.
+    CLAUDE.md) reste hors de ce déclencheur pour ne pas rebuild les 9
+    images à chaque commit de la journée, seulement à chaque promotion
+    réelle vers `main`."""
+    assert PUBLISH_EDGE.exists(), "attendu : .github/workflows/publish-edge.yml"
+    doc = yaml.safe_load(PUBLISH_EDGE.read_text())
+    # PyYAML résout la clé `on:` non quotée en booléen `True` (YAML 1.1) —
+    # vérifié empiriquement contre release.yml réel, cf. commentaire de
+    # test_build_and_push_matrix_lives_in_the_reusable_workflow ci-dessus.
+    on = doc[True]
+    branches = set(on["push"]["branches"])
+    assert branches == {"main"}, f"déclencheur inattendu : {branches}"
+    assert "pull_request" not in on, (
+        "publish-edge.yml ne doit jamais se déclencher sur une PR — "
+        "seulement sur un merge réel vers main"
+    )
+
+
+def test_publish_edge_calls_the_reusable_workflow_with_the_edge_tag():
+    doc = yaml.safe_load(PUBLISH_EDGE.read_text())
+    job = doc["jobs"]["build-and-push"]
+    assert job.get("uses") == "./.github/workflows/_build-and-push.yml"
+    with_inputs = job["with"]
+    assert with_inputs["image_tag"] == "edge"
+    assert with_inputs["also_tag_latest"] is False
+    assert with_inputs["run_scans"] is False
+
+
+def test_publish_edge_verifies_all_images_landed():
+    doc = yaml.safe_load(PUBLISH_EDGE.read_text())
+    verify = doc["jobs"].get("verify-published")
+    assert verify is not None, "publish-edge.yml doit avoir un job verify-published"
+    assert verify["needs"] == "build-and-push" or "build-and-push" in verify["needs"]
+    runs = " ".join(step.get("run", "") for step in verify["steps"])
+    assert "check_published_images.py edge" in runs
+
+
+def test_release_yml_verifies_all_images_landed_under_the_pushed_tag():
+    """geostudio-titiler était déclaré dans la matrice mais jamais publié
+    sous v0.1.0 (404 anonyme réel sur GHCR) — aucune étape de release.yml
+    ne le détectait avant ce garde-fou."""
+    doc = yaml.safe_load(RELEASE.read_text())
+    verify = doc["jobs"].get("verify-published")
+    assert verify is not None, "release.yml doit avoir un job verify-published"
+    assert verify["needs"] == "build-and-push" or "build-and-push" in verify["needs"]
+    runs = " ".join(step.get("run", "") for step in verify["steps"])
+    envs = " ".join(str(step.get("env", "")) for step in verify["steps"])
+    assert "check_published_images.py" in runs
+    # `github.ref_name` est passé par `env:` (revue finale, M1 : éviter
+    # d'interpoler une expression GitHub directement dans un `run:` shell)
+    # plutôt qu'interpolé en dur dans le script.
+    assert "github.ref_name" in envs
+    assert "IMAGE_TAG" in runs
+
+
+_GITHUB_PERMISSION_LEVELS = {"none": 0, "read": 1, "write": 2}
+
+
+def _permissions_shortfall(caller: dict, callee: dict) -> list[str]:
+    """Retourne les scopes où `caller` accorde moins que ce que `callee`
+    déclare — GitHub refuse un appel `uses:` réutilisable dont le job
+    appelé demande plus de permissions que l'appelant n'en accorde,
+    validation statique au démarrage du run (avant l'exécution de la
+    moindre étape). Trouvé en revue finale (C1) : `publish-edge.yml`
+    n'accordait pas `security-events: write`, requis par
+    `_build-and-push.yml` (utilisé seulement quand `run_scans: true`, mais
+    la validation ne tient pas compte des `if:` conditionnels)."""
+    shortfall = []
+    for scope, required_level in callee.items():
+        granted_level = _GITHUB_PERMISSION_LEVELS.get(caller.get(scope, "none"), 0)
+        if granted_level < _GITHUB_PERMISSION_LEVELS.get(required_level, 0):
+            shortfall.append(scope)
+    return shortfall
+
+
+def test_every_caller_of_build_and_push_grants_at_least_its_permissions():
+    callee_permissions = load_yaml(BUILD_AND_PUSH)["jobs"]["build-and-push"]["permissions"]
+
+    for caller_path in (RELEASE, PUBLISH_EDGE):
+        doc = yaml.safe_load(caller_path.read_text())
+        caller_permissions = doc["jobs"]["build-and-push"].get("permissions") or {}
+        shortfall = _permissions_shortfall(caller_permissions, callee_permissions)
+        assert shortfall == [], (
+            f"{caller_path.name} n'accorde pas assez de permissions au job "
+            f"build-and-push de {BUILD_AND_PUSH.name} : manque {shortfall}"
+        )
+
+
+# ─── Câblage du worker (RC-2, P02) ───────────────────────────────────────
+_WORKER_Q_RE = re.compile(r"procrastinate\s+--app\s+app\.jobs\.app\s+worker\b[^\"]*?-q\s+([a-z0-9,]+)")
+
+
+def _task_decorators() -> list[tuple[pathlib.Path, str, dict]]:
+    """(module, nom de fonction, kwargs littéraux) de chaque `@app.task(...)`
+    de `core/app/` ; `periodic=True` si la fonction porte aussi `@app.periodic`."""
+    found = []
+    for module in CORE_APP.rglob("*.py"):
+        for node in ast.walk(ast.parse(module.read_text())):
+            if not isinstance(node, ast.FunctionDef):
+                continue
+            kwargs, periodic = None, False
+            for dec in node.decorator_list:
+                if not isinstance(dec, ast.Call) or not isinstance(dec.func, ast.Attribute):
+                    continue
+                if dec.func.attr == "task":
+                    kwargs = {k.arg: ast.literal_eval(k.value) for k in dec.keywords}
+                elif dec.func.attr == "periodic":
+                    periodic = True
+            if kwargs is not None:
+                found.append((module, node.name, {**kwargs, "periodic": periodic}))
+    return found
+
+
+def _consumed_queues(*compose_paths: pathlib.Path) -> set[str]:
+    consumed: set[str] = set()
+    for path in compose_paths:
+        for service in services(path).values():
+            command = service.get("command")
+            if isinstance(command, list):
+                command = " ".join(command)
+            for m in _WORKER_Q_RE.finditer(command if isinstance(command, str) else ""):
+                consumed |= set(m.group(1).split(","))
+    return consumed
+
+
+def test_every_declared_queue_is_consumed_by_a_deployed_worker():
+    """c02-003 : la file `harvest` n'avait aucun consommateur — le
+    moissonnage restait `pending` pour toujours."""
+    declared = {kw["queue"] for _, _, kw in _task_decorators() if "queue" in kw}
+    missing = declared - _consumed_queues(BASE)
+    assert not missing, f"files déclarées par une tâche mais sur aucun `-q` du compose : {sorted(missing)}"
+
+
+def test_every_task_module_is_registered_in_the_worker_import_paths():
+    """c02-004 : `app.compliance.jobs` absent d'`import_paths` — la tâche
+    était déférable par l'API mais inconnue du worker."""
+    tree = ast.parse((CORE_APP / "jobs/__init__.py").read_text())
+    registered = {
+        elt.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.keyword) and node.arg == "import_paths"
+        for elt in node.value.elts
+    }
+    modules = {
+        ".".join(m.relative_to(CORE_APP.parent).with_suffix("").parts)
+        for m, _, _ in _task_decorators()
+    }
+    assert not modules - registered, f"modules de tâches hors import_paths : {sorted(modules - registered)}"
+
+
+def test_worker_environment_mirrors_core_for_task_flags():
+    """j06b-005 : un run de connecteur à secret, un e-mail d'alerte, un
+    rapport planifié tournent dans `worker` — qui ne recevait pas ces
+    variables, que `core` a."""
+    worker_env = services(BASE)["worker"]["environment"]
+    for var in (
+        "CORE_SECRETS_MASTER_KEY",
+        "CORE_EXPORT_ENABLED",
+        "CORE_READ_ONLY_MODE",
+        "CORE_PIPELINE_FILE_IO_ENABLED",
+        "CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED",
+    ):
+        assert var in worker_env, f"`worker` ne reçoit pas {var}"
+
+
+def test_worker_runs_jobs_concurrently():
+    """c09-001/t03b-002 : concurrence 1 = un run long bloque tous les jobs."""
+    command = services(BASE)["worker"]["command"]
+    assert re.search(r"worker\s+(-c|--concurrency)\s+\S+", command), "worker sans `-c`"
+
+
+@pytest.mark.parametrize("name", ["worker", "export-worker"])
+def test_workers_get_a_long_stop_grace_period_and_a_shorter_graceful_timeout(name):
+    """AUD-027 : le `stop_grace_period` par défaut de Compose (10 s) SIGKILL un
+    job long en plein SIGTERM. Valeur résolue (piège n°2), et le délai de
+    graceful de procrastinate reste sous la période de grâce du conteneur."""
+    svc = services(BASE)[name]
+    grace = re.sub(r"\$\{CORE_WORKER_STOP_GRACE:-(\d+)\}", r"\1", str(svc.get("stop_grace_period")))
+    assert grace.endswith("s") and int(grace[:-1]) >= 300, grace
+    cmd = svc["command"]
+    cmd = cmd if isinstance(cmd, str) else " ".join(cmd)
+    m = re.search(r"worker\s[^\n]*--shutdown-graceful-timeout\s+(\S+)", cmd)
+    assert m, f"{name}: worker sans --shutdown-graceful-timeout sur la ligne `worker`"
+    assert int(_resolve_effective_value(m.group(1), "CORE_WORKER_GRACEFUL")) < int(grace[:-1])
+    documented = documented_env_vars(include_commented=False)
+    assert {"CORE_WORKER_STOP_GRACE", "CORE_WORKER_GRACEFUL"} <= documented
+
+
+def test_sh_c_worker_commands_exec_procrastinate_so_sigterm_reaches_it():
+    """AUD-027 : sans `exec`, `sh` reste PID 1 et ignore SIGTERM -> l'arrêt gracieux
+    ne s'applique jamais (SIGKILL au bout du délai)."""
+    offenders = []
+    for compose in (BASE, PROD):
+        for name, svc in services(compose).items():
+            cmd = svc.get("command")
+            if not isinstance(cmd, str):
+                continue
+            argv = shlex.split(cmd)
+            if argv[:2] == ["sh", "-c"] and "python -m procrastinate" in argv[2]:
+                if "exec python -m procrastinate" not in argv[2]:
+                    offenders.append(f"{compose.name}:{name}")
+    assert not offenders, offenders
+
+
+def test_periodic_tasks_carry_a_queueing_lock():
+    """c09-002 : sans `queueing_lock`, un tick en retard s'empile derrière
+    le précédent (les ticks périodiques s'accumulent sous charge)."""
+    unlocked = [
+        f"{m.name}:{n}"
+        for m, n, kw in _task_decorators()
+        if kw["periodic"] and not kw.get("queueing_lock")
+    ]
+    assert not unlocked, f"tâches périodiques sans queueing_lock : {unlocked}"
+
+
+def test_public_s3_endpoint_wired_wherever_links_are_signed():
+    """RC-13 : dès qu'un export (rapports/export classique, export d'app) est
+    allumable, `core` et `worker` — qui signent les liens remis au navigateur
+    ou à un destinataire externe — reçoivent S3_PUBLIC_ENDPOINT_URL ; sinon les
+    liens sont signés sur http://minio:9000. Et MinIO porte son CORS global
+    (RC-3 : pas d'API PutBucketCors)."""
+    services_ = services(BASE)
+    for name in ("core", "worker", "export-worker"):
+        assert "S3_PUBLIC_ENDPOINT_URL" in services_[name]["environment"], name
+    assert "MINIO_API_CORS_ALLOW_ORIGIN" in services_["minio"]["environment"]
+    assert {"S3_PUBLIC_ENDPOINT_URL", "MINIO_CORS_ALLOW_ORIGIN"} <= documented_env_vars()
+
+
+def test_every_empty_default_secret_is_generated_by_bootstrap_env():
+    """P08 / RC-3 : un `*_SECRET: ${X:-}` du compose (défaut vide) lu par une
+    route active doit être généré par scripts/bootstrap-env.sh, sinon la
+    capacité (liens de partage, export d'app, passerelle admin) est morte sur
+    toute installation standard (j13-001)."""
+    text = BASE.read_text() + PROD.read_text()
+    empty_default = set(re.findall(r"^\s*(\w+_SECRET):\s*\$\{\1:-\}", text, re.MULTILINE))
+    assert {
+        "CORE_EXPORT_TOKEN_SECRET",
+        "CORE_SHARE_LINK_TOKEN_SECRET",
+        "CORE_ADMIN_TOOLS_TOKEN_SECRET",
+    } <= empty_default
+    bootstrap = BOOTSTRAP_ENV_SH.read_text()
+    missing = sorted(v for v in empty_default if v not in bootstrap)
+    assert not missing, f"secrets à défaut vide non générés par bootstrap-env.sh : {missing}"
+
+
+def test_release_tag_images_and_deployed_revision_move_together():
+    """P08.01 : le playbook clone le tag `geostudio_version` (pas `main`), le
+    passe à l'installeur, les group_vars suivent GEOSTUDIO_VERSION de
+    .env.example, et release.yml refuse un tag qui n'a pas bumpé cette valeur."""
+    env_version = re.search(r"^GEOSTUDIO_VERSION=(\S+)$", ENV_EXAMPLE.read_text(), re.MULTILINE)
+    assert env_version, ".env.example doit fixer GEOSTUDIO_VERSION"
+    for target in ("oci", "proxmox"):
+        gv = yaml.safe_load((REPO / f"deploy/{target}/ansible/group_vars/all.yml").read_text())
+        assert gv["geostudio_version"] == env_version.group(1), target
+    playbook = (REPO / "deploy/ansible/playbook.yml").read_text()
+    assert 'version: "{{ geostudio_version }}"' in playbook
+    assert "version: main" not in playbook
+    assert 'GEOSTUDIO_VERSION: "{{ geostudio_version }}"' in playbook
+    doc = yaml.safe_load(RELEASE.read_text())
+    for job in ("test-gate", "test-gate-arm64"):
+        assert doc["jobs"][job]["needs"] == "verify-tag", job
+    steps = " ".join(s.get("run", "") for s in doc["jobs"]["verify-tag"]["steps"])
+    assert "GEOSTUDIO_VERSION" in steps and "merge-base --is-ancestor" in steps
+    assert "ci.yml" in steps
+
+
+def test_prod_traefik_reaches_docker_only_through_a_read_only_socket_proxy():
+    """P08.07 : seul le proxy monte docker.sock ; Traefik pointe dessus, le
+    proxy n'ouvre que CONTAINERS (jamais POST/EXEC/IMAGES) et ne publie rien."""
+    svcs = services(PROD)
+    traefik = svcs["traefik"]
+    assert not any("docker.sock" in str(v) for v in traefik["volumes"])
+    assert "--providers.docker.endpoint=tcp://docker-socket-proxy:2375" in traefik["command"]
+    proxy = svcs["docker-socket-proxy"]
+    assert not proxy.get("ports")
+    env = {k: str(v) for k, v in proxy["environment"].items()}
+    assert env["CONTAINERS"] == "1" and env["POST"] == "0"
+    assert not {"EXEC", "IMAGES", "VOLUMES", "NETWORKS", "SERVICES"} & env.keys()
+
+
+def test_keycloak_realm_scopes_dynamic_client_registration_with_trusted_hosts():
+    """P08.08 : DCR anonyme cadré (hôtes des redirect_uris) et documenté."""
+    realm = json.loads(KEYCLOAK_REALM_JSON.read_text())
+    policies = realm["components"][
+        "org.keycloak.services.clientregistration.policy.ClientRegistrationPolicy"
+    ]
+    trusted = [
+        p for p in policies if p["providerId"] == "trusted-hosts" and p["subType"] == "anonymous"
+    ]
+    assert len(trusted) == 1
+    assert trusted[0]["config"]["client-uris-must-match"] == ["true"]
+    assert "Trusted Hosts" in (REPO / "deploy/keycloak/README.md").read_text()
+
+
+# ─── P17 : passerelle d'administration (RC-14) ─────────────────────────
+
+
+def _env_of(service: dict) -> dict[str, str]:
+    env = service.get("environment") or {}
+    if isinstance(env, list):
+        env = dict(e.split("=", 1) for e in env)
+    return {k: str(v) for k, v in env.items()}
+
+
+@pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
+def test_no_service_behind_admin_auth_exposes_anonymous_admin(compose):
+    """j09b-007 : un service derrière `admin-auth@docker` ne doit pas ouvrir
+    un rôle anonyme Admin. Grafana (otel-lgtm) est anonyme-Admin par défaut
+    dans son image : le rôle doit être posé explicitement et != Admin."""
+    for name, service in services(compose).items():
+        labels = _traefik_labels(service)
+        gated = any("admin-auth@docker" in v for k, v in labels.items() if k.endswith(".middlewares"))
+        if not gated:
+            continue
+        # l'overlay prod hérite l'environnement de la base (fusion par clé)
+        role = {**_env_of(services(BASE).get(name, {})), **_env_of(service)}.get(
+            "GF_AUTH_ANONYMOUS_ORG_ROLE"
+        )
+        if name == "otel-lgtm":
+            assert role not in (None, "Admin"), f"{name} ({compose.name}) : rôle anonyme {role!r}"
+        else:
+            assert role != "Admin", f"{name} ({compose.name}) expose un rôle anonyme Admin"
+
+
+@pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
+def test_grafana_router_is_not_under_dynamic_csp(compose):
+    """j09b-008 : Grafana embarque des scripts en ligne, `script-src 'self'` les bloque."""
+    labels = _traefik_labels(services(compose)["otel-lgtm"])
+    assert "csp-dynamic@file" not in _router_middlewares(labels, "grafana")
+
+
+@pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
+def test_core_redirects_admin_launch_to_gateway_origin(compose):
+    """j08b-006 : sans origine de passerelle, le lancement retombe sur le cœur (404)."""
+    assert _env_of(services(compose)["core"]).get("CORE_ADMIN_TOOLS_GATEWAY_URL", "").startswith("https://")
+
+
+def test_minio_console_flag_matches_published_port():
+    """j08b-009 : le lien console MinIO n'est affiché que si le port est publié."""
+    assert services(BASE)["minio"].get("ports")
+    assert _env_of(services(BASE)["core"])["CORE_MINIO_CONSOLE_PUBLISHED"] == "true"
+    assert not services(PROD)["minio"].get("ports")
+    assert _env_of(services(PROD)["core"])["CORE_MINIO_CONSOLE_PUBLISHED"] == "false"
+
+
+def test_titiler_pins_starlette_below_1():
+    """j08b-005 : starlette 1.x casse la landing de titiler 0.18.4 (500)."""
+    assert re.search(r'"starlette<1"', (REPO / "deploy/titiler/Dockerfile").read_text())
+
+
+# P27.14 : un service long-vivant sans restart ni sonde plante en silence.
+# Exemptions = tâches one-shot, ou images sans shell (aucune sonde CMD possible).
+LONG_LIVED_EXEMPTIONS = {
+    "appexport-runtime-builder": "one-shot (build du runtime, aucun restart voulu)",
+    "csp-dynamic-conf-init": "one-shot (init de propriété du volume)",
+    "minio-data-init": "one-shot (chown du volume minio-data, AUD-179)",
+    "docker-socket-proxy": "image sans shell ni wget : sonde impossible (restart seul)",
+}
+
+
+def test_every_long_lived_service_has_restart_and_healthcheck():
+    base, prod = services(BASE), services(PROD)
+    missing = []
+    for name in sorted(set(base) | set(prod)):
+        if name in LONG_LIVED_EXEMPTIONS:
+            continue
+        merged = {**base.get(name, {}), **prod.get(name, {})}
+        if merged.get("restart") != "unless-stopped":
+            missing.append(f"{name}: restart")
+        if "healthcheck" not in merged:
+            missing.append(f"{name}: healthcheck")
+    assert not missing, missing
+
+
+def test_backup_healthcheck_probes_last_success_freshness():
+    hc = services(PROD)["backup"]["healthcheck"]["test"]
+    assert ".last_success" in " ".join(hc) and "-mmin -1560" in " ".join(hc)
+    assert ".last_success" in BACKUP_SH.read_text()
+
+
+def test_worker_gets_the_same_quota_env_as_core():
+    """P26.03 (RC-12) : les jobs du worker créent items/collections ; sans
+    ces variables sur `worker`, le quota ne s'y applique jamais."""
+    svc = services(BASE)
+    for var in (
+        "CORE_QUOTAS_ENABLED",
+        "CORE_QUOTA_MAX_ITEMS_PER_TENANT",
+        "CORE_QUOTA_MAX_COLLECTIONS_PER_TENANT",
+        "CORE_QUOTA_MAX_STORAGE_BYTES_PER_TENANT",
+        "CORE_QUOTA_MAX_USERS_PER_TENANT",
+        "CORE_QUOTA_MAX_ACTIVE_RUNS_PER_TENANT",
+    ):
+        for name in ("core", "worker"):
+            assert var in (svc[name].get("environment") or {}), f"{var} absent de `{name}`"
+
+
+def test_core_trusted_proxies_is_wired_documented_and_not_a_wildcard(monkeypatch):
+    """REV-299a (piège n°2) : la variable est dans l'environment: du service
+    core, documentée dans .env.example, et sa valeur résolue n'est jamais
+    « * » (X-Forwarded-For forgeable)."""
+    raw = services(BASE)["core"]["environment"]["CORE_TRUSTED_PROXIES"]
+    value = _resolve_effective_value(str(raw), "CORE_TRUSTED_PROXIES")
+    assert value and value != "*"
+    assert "10.0.0.0/8" in value
+    # REV-323 A : réseau Docker en IPv6 (ULA fc00::/7) ; défaut du code identique.
+    assert "fc00::/7" in value
+    from app.main import trusted_proxy_hosts
+
+    monkeypatch.delenv("CORE_TRUSTED_PROXIES", raising=False)
+    assert value == trusted_proxy_hosts()
+    assert "CORE_TRUSTED_PROXIES" in documented_env_vars()
+
+
+def test_s3_public_endpoint_has_a_dev_default_and_a_startup_guard():
+    """REV-315 : `.env.example` fournit une URL publique utilisable en dev, et le
+    cœur refuse de démarrer sans elle hors CORE_ENV=development ; chaque service
+    qui signe des liens (core, worker, export-worker) la reçoit."""
+    env = (REPO / ".env.example").read_text()
+    assert re.search(r"^S3_PUBLIC_ENDPOINT_URL=https?://\S+", env, re.M)
+    assert "require_public_s3_endpoint()" in (REPO / "core/app/main.py").read_text()
+    for name in ("core", "worker", "export-worker"):
+        assert "S3_PUBLIC_ENDPOINT_URL" in services(BASE)[name]["environment"], name
+
+
+def test_env_example_dev_env_and_localhost_s3_are_labelled_dev_only():
+    """REV-315 : `.env.example` est copié tel quel en `.env` ; `CORE_ENV=development`
+    neutralise la garde S3. Tant qu'il porte les deux défauts de dev (CORE_ENV=development
+    + S3 localhost), un « DEV UNIQUEMENT » doit les précéder, et install.sh repasse
+    CORE_ENV en production (test_install_script)."""
+    lines = (REPO / ".env.example").read_text().splitlines()
+    for key in ("CORE_ENV=development", "S3_PUBLIC_ENDPOINT_URL=http://localhost"):
+        i = next(n for n, line in enumerate(lines) if line.startswith(key))
+        window = "\n".join(lines[max(0, i - 12) : i])
+        assert "DEV UNIQUEMENT" in window, key
+
+
+def test_core_start_period_covers_migrations_and_martin_restarts():
+    """REV-320 : le cœur applique Alembic avant de servir (90 s observé sur base
+    vide) ; Martin, dans le fichier de base seul, doit aussi redémarrer."""
+    start = services(BASE)["core"]["healthcheck"]["start_period"]
+    assert int(str(start).rstrip("s")) >= 180, start
+    assert services(BASE)["martin"].get("restart") == "unless-stopped"
+
+
+def test_playbook_forwards_the_public_s3_host_to_the_installer():
+    """REV-315 : le playbook partagé Proxmox/OCI transmet l'hôte S3 public à
+    install.sh, qui l'écrit dans .env (S3_PUBLIC_HOST + S3_PUBLIC_ENDPOINT_URL)."""
+    playbook = (REPO / "deploy/ansible/playbook.yml").read_text()
+    assert "GEOSTUDIO_S3_PUBLIC_HOST:" in playbook
+    install = INSTALL_SH.read_text()
+    assert "set_env_var S3_PUBLIC_HOST" in install
+    assert "set_env_var S3_PUBLIC_ENDPOINT_URL" in install
+    for target in ("proxmox", "oci"):
+        vars_ = (REPO / f"deploy/{target}/ansible/group_vars/all.yml").read_text()
+        assert "geostudio_s3_public_host:" in vars_, target
+
+
+def test_routing_is_wired_by_value_and_valhalla_is_profile_gated_and_unpublished():
+    """ARC-34 : CORE_ROUTING_URL dans core ET worker (transform.isochrone/route s'exécutent
+    dans le worker), vide par défaut ; Valhalla derrière le profil `routing`, jamais publié."""
+    svc = services(BASE)
+    for name in ("core", "worker"):
+        assert svc[name]["environment"]["CORE_ROUTING_URL"] == "${CORE_ROUTING_URL:-}", name
+    assert svc["valhalla"]["profiles"] == ["routing"]
+    assert not svc["valhalla"].get("ports")
+    assert "CORE_ROUTING_URL" in documented_env_vars()
+
+
+def test_experimental_ops_flag_is_wired_by_value_and_off_by_default():
+    """Piège n°2 (lot 9) : CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED dans `core` (catalogue,
+    écriture) ET `worker` (exécution), défaut éteint, documenté et présent dans le chart Helm."""
+    expected = "${CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED:-false}"
+    for name in ("core", "worker"):
+        env = services(BASE)[name]["environment"]
+        assert env["CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED"] == expected, name
+    assert "CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED=false" in (REPO / ".env.example").read_text()
+    values = (REPO / "deploy/helm/geostudio/values.yaml").read_text()
+    assert 'CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED: "false"' in values
+
+
+@pytest.mark.parametrize("compose", [BASE, PROD], ids=["base", "prod"])
+def test_mcp_oauth_discovery_is_routed_to_core_unstripped(compose):
+    """AUD-135 : le SDK MCP publie le document RFC 9728 à la racine de l'hôte
+    (/.well-known/oauth-protected-resource/api/mcp), hors /api — sans routeur
+    dédié, le catch-all du shell répondait 405 et aucun client MCP ne
+    découvrait Keycloak."""
+    labels = _traefik_labels(services(compose)["core"])
+    rule = labels.get("traefik.http.routers.mcp-discovery.rule", "")
+    assert "PathPrefix(`/.well-known/oauth-protected-resource`)" in rule
+    assert labels.get("traefik.http.routers.mcp-discovery.service") == "core"
+    assert int(labels["traefik.http.routers.mcp-discovery.priority"]) > 1  # > shell
+    assert "strip-api@docker" not in _router_middlewares(labels, "mcp-discovery")
+
+
+def test_dev_cors_origin_is_the_quickstart_shell_and_prod_clears_it():
+    """AUD-132 : README = shell :8300 + cœur :8200 (cross-origin)."""
+    raw = services(BASE)["core"]["environment"]["CORE_CORS_ALLOWED_ORIGINS"]
+    assert _resolve_effective_value(raw, "CORE_CORS_ALLOWED_ORIGINS") == "http://localhost:8300"
+    assert services(PROD)["core"]["environment"]["CORE_CORS_ALLOWED_ORIGINS"] == ""
+
+
+# ─── Couloir B (AUD-178/179/181/182/183/184/187) ────────────────────────────
+
+DOCKERFILES = sorted(
+    p
+    for p in [REPO / "core/Dockerfile", REPO / "shell/Dockerfile", *REPO.glob("deploy/*/Dockerfile")]
+    if p.is_file()
+)
+
+
+@pytest.mark.parametrize("dockerfile", DOCKERFILES, ids=lambda p: str(p.relative_to(REPO)))
+def test_every_base_image_is_pinned_by_digest(dockerfile):
+    """AUD-178 : un tag flottant change sous les pieds d'un build « reproductible »."""
+    stages = set()
+    for line in dockerfile.read_text().splitlines():
+        m = re.match(r"FROM\s+(?:--platform=\S+\s+)?(\S+)(?:\s+AS\s+(\S+))?", line, re.I)
+        if not m:
+            continue
+        image, stage = m.groups()
+        if image not in stages and image != "scratch":
+            assert re.search(r"@sha256:[0-9a-f]{64}$", image), f"{dockerfile}: {image}"
+        if stage:
+            stages.add(stage)
+
+
+def test_dependabot_watches_every_dockerfile_directory():
+    cfg = yaml.safe_load((REPO / ".github/dependabot.yml").read_text())
+    docker = next(u for u in cfg["updates"] if u["package-ecosystem"] == "docker")
+    watched = {d.strip("/") for d in docker["directories"]}
+    assert {str(p.parent.relative_to(REPO)) for p in DOCKERFILES} <= watched
+
+
+def test_minio_build_verifies_the_upstream_commit():
+    """AUD-182 : un tag amont déplacé ne doit pas compiler un autre code en silence."""
+    text = (REPO / "deploy/minio/Dockerfile").read_text()
+    assert re.search(r"^ARG MINIO_COMMIT=[0-9a-f]{40}$", text, re.M)
+    assert 'test "$(git rev-parse HEAD)" = "${MINIO_COMMIT}"' in text
+
+
+def test_appexport_standalone_pins_its_pip_dependencies_and_has_a_healthcheck():
+    """AUD-181."""
+    text = (REPO / "deploy/appexport-standalone/Dockerfile").read_text()
+    install = next(line for line in text.splitlines() if line.startswith("RUN pip install"))
+    for pkg in ("fastapi", "uvicorn[standard]", "pydantic", "duckdb", "sqlalchemy"):
+        assert re.search(rf"{re.escape(pkg)}==\d", install), pkg
+    assert "\nHEALTHCHECK " in text
+
+
+@pytest.mark.parametrize("dockerfile", ["deploy/minio/Dockerfile", "deploy/titiler/Dockerfile"])
+def test_minio_and_titiler_images_run_as_a_non_root_user(dockerfile):
+    """AUD-179 (postgis : l'entrypoint officiel abandonne lui-même les privilèges)."""
+    text = (REPO / dockerfile).read_text()
+    users = re.findall(r"^USER\s+(\S+)", text, re.M)
+    assert users and users[-1].split(":")[0] not in ("root", "0"), users
+
+
+def test_minio_data_volume_is_chowned_before_minio_starts():
+    """AUD-179 : un volume créé en root par une version antérieure serait illisible."""
+    svcs = services(BASE)
+    init = svcs["minio-data-init"]
+    assert "10001" in " ".join(init["command"])
+    assert any(str(v).startswith("minio-data:") for v in init["volumes"])
+    assert svcs["minio"]["depends_on"]["minio-data-init"]["condition"] == (
+        "service_completed_successfully"
+    )
+
+
+LIMITS = {
+    "postgis": "PG",
+    "core": "CORE",
+    "worker": "WORKER",
+    "export-worker": "EXPORT_WORKER",
+    "cdc-worker": "CDC_WORKER",
+    "keycloak": "KEYCLOAK",
+    "minio": "MINIO",
+    "titiler": "TITILER",
+}
+
+
+@pytest.mark.parametrize("service", sorted(LIMITS))
+def test_long_running_services_have_resolved_cpu_and_pids_limits(service):
+    """AUD-184 : valeurs RÉSOLUES sans .env (piège n°2), bornées par la VM de référence (4 vCPU)."""
+    prefix = LIMITS[service]
+    svc = services(BASE)[service]
+    cpus = float(_resolve_effective_value(str(svc["cpus"]), f"{prefix}_CPUS"))
+    pids = int(_resolve_effective_value(str(svc["pids_limit"]), f"{prefix}_PIDS_LIMIT"))
+    assert 0 < cpus <= 2
+    assert 256 <= pids <= 4096
+
+
+def test_production_overlay_does_not_mount_the_demo_init_sql():
+    """AUD-183 : sql/init.sql (tables de démo sans tenant_id/RLS) hors production.
+    Statique (l'overlay remplace la liste) puis, si Docker est là, par valeur sur la
+    configuration résolue `docker compose -f … -f … config`."""
+    prod_volumes = services(PROD)["postgis"]["volumes"]
+    assert prod_volumes == ["pg-data:/var/lib/postgresql/data"]
+    assert "volumes: !override" in PROD.read_text()
+    if shutil.which("docker") is None:
+        return
+    required = re.findall(r"\$\{([A-Z0-9_]+):\?", BASE.read_text() + PROD.read_text())
+    env = {k: "x" for k in required}
+    env["GEOSTUDIO_VERSION"] = "v0.0.0"
+    env["PATH"] = os.environ["PATH"]
+    res = subprocess.run(
+        ["docker", "compose", "-f", str(BASE), "-f", str(PROD), "config", "--format", "json"],
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=REPO,
+    )
+    if res.returncode != 0:
+        pytest.skip(f"docker compose config indisponible : {res.stderr[:200]}")
+    resolved = json.loads(res.stdout)["services"]["postgis"]["volumes"]
+    assert [v["source"] for v in resolved] == ["pg-data"], resolved
+
+
+@pytest.mark.parametrize("dockerfile", ["core/Dockerfile", "deploy/export-worker/Dockerfile"])
+def test_production_images_do_not_embed_the_whole_scripts_directory(dockerfile):
+    """AUD-187 : liste blanche, jamais spike_*/measure_*/audit_*."""
+    text = (REPO / dockerfile).read_text().replace("\\\n", " ")  # lignes continuées jointes
+    assert not re.search(r"^COPY\s+scripts\s+\./scripts/?\s*$", text, re.M)
+    copied = [ln for ln in text.splitlines() if ln.startswith("COPY scripts/")]
+    assert copied, dockerfile
+    for name in re.findall(r"scripts/(\S+\.py)", copied[0]):
+        assert not name.startswith(("spike_", "measure_", "audit_")), name
+        assert (REPO / "core/scripts" / name).is_file(), name

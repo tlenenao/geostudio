@@ -1,0 +1,7 @@
+# Rust épinglé (2026-12-05) : compilée avec Rust 1.100.1, l'application Tauri ferme sa
+# fenêtre WebView2 dès le démarrage sous Windows (« no such window: target window
+# already closed », e2e-windows rouge). Bissection en CI réelle : Rust 1.99.1 + tauri-driver
+# 2.2.0 vert, Rust 1.100.1 + tauri-driver 2.1.0 rouge. Relever seulement après un
+# e2e-windows vert sur la nouvelle version.
+[toolchain]
+channel = "1.99.1"

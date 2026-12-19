@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-export/
+dist-desktop/
+*.local
+.env
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo

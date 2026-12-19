@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Garde d'egress SSRF sur l'appel d'embedding sortant (REV-042).
+
+`OpenAICompatibleProvider.embed` (`app.search.providers`) postait directement
+via `httpx.post()` au niveau module, sans passer par aucune garde d'egress
+SSRF — la seule des 4 surfaces sortantes du dépôt à en être dépourvue
+(moissonnage `app.harvest.egress`, connecteurs pipeline `app.pipelines.egress`,
+egress LLM du copilote `app.copilot.egress`, en ont chacune une).
+
+Le contrôle est commun (`app.egress_guard`, AUD-124) ; ce module n'importe
+pas `app.harvest.egress` : chaque domaine a sa propre variable
+d'environnement d'allowlist — `CORE_EMBEDDING_EGRESS_ALLOWLIST` ici, distincte
+de `CORE_HARVEST_EGRESS_ALLOWLIST`/`CORE_PIPELINES_EGRESS_ALLOWLIST`/
+`CORE_LLM_EGRESS_ALLOWLIST`. Même raison que `app.copilot.egress` (cf. sa
+docstring) : un opérateur qui autoriserait un hôte de moissonnage ou un
+connecteur pipeline ne doit pas de facto autoriser le fournisseur d'embedding
+à y poster (ou réciproquement) — ce sont des surfaces à des périmètres de
+confiance différents (réglage opérateur unique pour l'embedding, contre
+sources créées par n'importe quel utilisateur privilégié pour le
+moissonnage/les pipelines).
+
+Différence avec `app.copilot.egress` : `OpenAICompatibleProvider.embed` est
+**synchrone** (pas de `httpx.AsyncClient` — contrairement au provider LLM du
+copilote, dont `chat` est async par contrat). Le patron à suivre est donc la
+version synchrone (`app.harvest.egress`/`app.pipelines.egress`'s httpx
+sibling), pas la version async. La garde enveloppe un `httpx.BaseTransport`
+(synchrone), reconstruite une seule fois par instance de provider (pas par
+appel) : `OpenAICompatibleProvider.__init__` construit son client gardé et le
+réutilise sur chaque `embed()`.
+
+DNS-rebinding TOCTOU fermé par REV-273d (comme `app.harvest.egress`) : le
+transport connecte sur l'IP validée (`app.net_pin.send_pinned`)."""
+
+import logging
+
+import httpx
+
+from app.egress_guard import check_url
+from app.net_pin import ValidatedIp, send_pinned
+
+logger = logging.getLogger(__name__)
+
+_DEFAULT_TIMEOUT_SECONDS = 10.0
+_ALLOWLIST_ENV = "CORE_EMBEDDING_EGRESS_ALLOWLIST"
+
+
+class EgressBlockedError(Exception):
+    """Cible réseau interdite (plage interne ou hors allowlist)."""
+
+
+def assert_egress_allowed(url: str) -> ValidatedIp:
+    # AUD-124 : logique commune dans app.egress_guard ; seule l'allowlist est propre au domaine.
+    return check_url(url, allowlist_env=_ALLOWLIST_ENV, error=EgressBlockedError)
+
+
+class _GuardedTransport(httpx.BaseTransport):
+    def __init__(self, inner: httpx.BaseTransport):
+        self._inner = inner
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        return send_pinned(
+            self._inner.handle_request, request, assert_egress_allowed(str(request.url))
+        )
+
+
+def build_guarded_client(timeout: float = _DEFAULT_TIMEOUT_SECONDS) -> httpx.Client:
+    return httpx.Client(transport=_GuardedTransport(httpx.HTTPTransport()), timeout=timeout)

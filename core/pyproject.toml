@@ -1,0 +1,678 @@
+[project]
+name = "geostudio-core"
+version = "0.1.0"
+description = "GeoStudio Builder Service — stores and versions App/Dashboard configs"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.111",
+    "uvicorn[standard]>=0.30",
+    "sqlalchemy>=2.0",
+    "pydantic>=2.7",
+    "pymongo>=4.10",  # Apache-2.0 (+ dnspython ISC) : reader.mongodb, voie R FME
+    "httpx>=0.27",
+    "anyio>=4.14.2,<4.15",  # transitif (httpx/mcp/starlette/sse-starlette/
+                      # watchfiles) ; contrainte explicite car la 4.14.1 que
+                      # le résolveur choisissait porte
+                      # CVE-2026-63374/64847/63349 et `pip-audit --strict`
+                      # refusait de passer. Déclaré ici (dépendances
+                      # principales, pas dev) car anyio est embarqué dans
+                      # l'image de prod via httpx/starlette/mcp. Borne haute
+                      # délibérée : 4.15.0 déprécie `anyio.abc.BlockingPortal`
+                      # (utilisé par la version de starlette installée), et
+                      # `filterwarnings = ["error"]` transforme ce
+                      # DeprecationWarning en échec de collecte pytest sur
+                      # tout module import ant `fastapi.testclient`.
+    "requests>=2.31",  # SP-15f : garde SSRF pour reader.connector.rest — dlt's
+                       # RESTClient utilise `requests`, pas httpx (que le reste
+                       # du dépôt utilise déjà) ; déclaré ici en dépendance
+                       # directe plutôt que de compter sur la transitive de dlt.
+    "dlt>=1.6",  # SP-15f : reader.connector.rest/postgres — extraction,
+                # normalisation, inférence de schéma (design §3.1) ; destination
+                # duckdb, aucun extra requis (core/déjà présent).
+    "snowflake-sqlalchemy>=1.11,<2",  # GAP-16 : reader.connector.snowflake —
+                       # dialecte SQLAlchemy pour un entrepôt Snowflake
+                       # distant, résolu automatiquement par
+                       # sa.create_engine("snowflake://...") via les entry
+                       # points du paquet (aucun import explicite requis
+                       # dans ce dépôt). Borne haute délibérée : 2.0.0a2 est
+                       # une pré-version alpha au moment de cet ajout —
+                       # jamais installée silencieusement par une
+                       # résolution de dépendances. Apache-2.0, comme sa
+                       # dépendance transitive snowflake-connector-python
+                       # (vérifiées toutes deux sur PyPI).
+    "sqlalchemy-bigquery>=1.17,<2",  # Vague 2 §6.1 : reader.connector.bigquery —
+                       # dialecte SQLAlchemy pour Google BigQuery, résolu
+                       # automatiquement par sa.create_engine("bigquery://...")
+                       # via les entry points du paquet (aucun import
+                       # explicite requis dans ce dépôt), même patron que
+                       # snowflake-sqlalchemy ci-dessus. Authentification par
+                       # compte de service passée inline dans le DSN via le
+                       # paramètre de requête `credentials_base64` (JSON du
+                       # compte de service encodé en base64) — jamais un
+                       # `credentials_path` sur disque, qui ne survivrait pas
+                       # au trajet secret chiffré -> chaîne opaque -> DSN
+                       # (vérifié contre sqlalchemy_bigquery/parse_url.py et
+                       # base.py du dépôt googleapis/python-bigquery-sqlalchemy
+                       # réel, pas seulement le README). MIT, vérifiée sur
+                       # PyPI (classifiers).
+    "pymssql>=2.3,<3",  # Vague 2 §6.1 : reader.connector.mssql — driver DBAPI
+                       # pur Python (FreeTDS statiquement embarqué dans ses
+                       # wheels officielles) pour Microsoft SQL Server, préféré
+                       # à pyodbc (nécessiterait unixodbc + un driver ODBC
+                       # système sur l'image du worker) faute de limitation
+                       # bloquante trouvée. Contrairement à
+                       # snowflake-sqlalchemy/sqlalchemy-bigquery ci-dessus :
+                       # le dialecte SQLAlchemy "mssql+pymssql" est intégré à
+                       # SQLAlchemy elle-même (dialects/mssql/pymssql.py, pas
+                       # un entry point tiers) — ce paquet ne fournit que le
+                       # driver DBAPI importé en interne par ce dialecte.
+                       # LGPL-2.1, vérifiée sur PyPI (classifiers réels,
+                       # pas supposée).
+    "oracledb>=2.0,<27",  # Vague 2 §6.1 : reader.connector.oracle — driver
+                       # DBAPI officiel Oracle (remplace cx_Oracle), utilisé
+                       # en mode thin (pur Python, aucune bibliothèque
+                       # cliente Oracle native requise) par défaut — vérifié
+                       # empiriquement contre le code source réel du
+                       # dialecte SQLAlchemy intégré "oracle+oracledb"
+                       # (sqlalchemy/dialects/oracle/oracledb.py) : ce
+                       # paquet ne fournit que le driver DBAPI importé en
+                       # interne par ce dialecte, même patron que pymssql
+                       # ci-dessus (pas un dialecte tiers à entry points
+                       # comme snowflake-sqlalchemy/sqlalchemy-bigquery).
+                       # Borne haute délibérée : le projet a adopté un
+                       # schéma de version proche du calendaire (26.0.0 au
+                       # moment de cet ajout, après les séries 1.x/2.x/3.x/
+                       # 4.x — vérifié contre le changelog amont réel,
+                       # doc/src/release_notes.rst, pas déduit d'un tri
+                       # lexicographique de numéros de version) — `<27`
+                       # évite une bascule silencieuse vers une prochaine
+                       # série majeure non vérifiée, plutôt qu'une borne
+                       # `<3` qui serait déjà fausse aujourd'hui.
+                       # License-Expression PyPI réelle (pas supposée) :
+                       # "UPL-1.0 OR Apache-2.0" (double licence, vérifiée
+                       # via importlib.metadata) — Apache-2.0 retenue.
+    "s3fs>=2024.10,<2027",  # Task 15 (Vague 2 §6.1) : reader.connector.blob (S3) —
+                       # implémentation fsspec pour S3/compatible-S3 consommée
+                       # par la source `filesystem` de dlt (dlt.sources.filesystem,
+                       # déjà présente dans le paquet `dlt` de base, aucun extra
+                       # requis — vérifié empiriquement : `dlt.sources.filesystem`
+                       # s'importe sans lui). Le pipeline dlt reçoit un objet
+                       # `AwsCredentials` typé (dlt.common.configuration.specs)
+                       # dont `to_s3fs_credentials()` produit les kwargs s3fs
+                       # réels (`key`/`secret`/`endpoint_url`, vérifié
+                       # empiriquement) — ce module ne construit jamais lui-même
+                       # de dict de kwargs s3fs. BSD-3-Clause, vérifiée sur PyPI
+                       # (classifiers réels).
+    "adlfs>=2024.7,<2027",  # Task 15 : reader.connector.blob (Azure Blob) —
+                       # implémentation fsspec pour Azure Blob Storage ;
+                       # `AzureCredentialsWithoutDefaults.to_adlfs_credentials()`
+                       # produit les kwargs adlfs réels (`account_name`/
+                       # `account_key`, vérifié empiriquement). BSD-3-Clause,
+                       # vérifiée sur PyPI (classifiers réels).
+    "gcsfs>=2024.10,<2027",  # Task 15 : reader.connector.blob (GCS) —
+                       # implémentation fsspec pour Google Cloud Storage ;
+                       # `GcpServiceAccountCredentials.to_gcs_credentials()`
+                       # produit les kwargs gcsfs réels (`project`/`token`,
+                       # vérifié empiriquement). BSD-3-Clause, vérifiée sur PyPI
+                       # (classifiers réels).
+    "psycopg[binary]>=3.1",
+    "psycopg2-binary>=2.9",  # SP-11a : seul driver Python avec support du protocole
+                             # de réplication logique (psycopg v3 ne l'expose pas) ;
+                             # utilisé uniquement par app/cdc/ pour la connexion de
+                             # réplication elle-même, psycopg[binary] reste le driver
+                             # de tout le reste du cœur.
+    "alembic>=1.13",
+    "pyjwt[crypto]>=2.8",
+    "cryptography>=42.0",  # SP-15e : chiffrement applicatif AES-GCM du
+                           # coffre de secrets ; déjà présent transitivement
+                           # via pyjwt[crypto] (49.0.0 dans uv.lock, vérifié),
+                           # déclaré ici en dépendance directe pour ne pas
+                           # dépendre d'une extra tierce pour un import de
+                           # production.
+    "croniter>=6.2",  # SP-15h : validation + calcul du prochain tick pour
+                      # refreshPolicy des pipelines ; déjà dépendance
+                      # transitive de procrastinate (utilisée en interne par
+                      # @app.periodic), déclarée ici en directe car importée
+                      # directement par app.configs et app.pipelines.
+    "boto3>=1.34",
+    "python-multipart>=0.0.9",
+    "mcp>=1.12,<2.0",
+    "shapely>=2.0",
+    "mgrs>=1.5.4",  # MIT ; transformers MGRS (voie A FME)
+    "procrastinate>=2.0",
+    "pyogrio>=0.9",
+    "pyproj>=3.6",
+    "pillow>=10",  # ARC-20 : raster PNG du renderer WMS/WMTS interne (ADR 0020), licence HPND
+    "rasterio>=1.3",  # terrain3d : lecture/écriture GeoTIFF (GDAL embarqué
+                      # dans la wheel, pas de dépendance système séparée à
+                      # installer) ; wheel comparable en poids à pyogrio,
+                      # déjà présent — pas un sidecar comme qgis-worker.
+    "rio-cogeo>=5.3",  # terrain3d : cog_translate/cog_validate — conversion
+                       # d'un GeoTIFF brut en Cloud Optimized GeoTIFF et
+                       # validation structurelle du résultat.
+    "defusedxml>=0.7",  # SP-12e : parsing XML sûr (XXE + billion-laughs) des GetCapabilities OGC
+    "geopandas>=0.14",  # SP-11a : GeoDataFrame.to_parquet gère nativement les
+                        # métadonnées GeoParquet 1.0 ; s'appuie sur shapely,
+                        # déjà présent.
+    "pyarrow>=15.0",  # SP-11a : requis pour geopandas.to_parquet
+    "pgvector>=0.3",
+    "duckdb>=1.0",  # SP-11b : module analytique — lit le GeoParquet CDC (SP-11a)
+                    # via httpfs (S3/MinIO) + spatial (ST_Intersects sur la colonne
+                    # géométrie WKB), connexion in-process éphémère par requête.
+    "openpyxl>=3.1",  # SP-16a : sérialisation d'export XLSX (app/analytics/export.py) —
+                      # aucune dépendance XLSX n'existait dans le cœur avant ce sous-plan.
+    "playwright>=1.45",  # SP-17a : rendu headless Chromium pour l'export
+                        # PNG/PDF (app/export/jobs.py) — installé sans le
+                        # binaire navigateur par défaut ; `playwright install
+                        # --with-deps chromium` est requis en plus (fait dans
+                        # le Dockerfile export-worker, tâche 13 ; à faire à la
+                        # main en dev local pour lancer les tests marqués
+                        # @pytest.mark.playwright de cette tâche).
+    "opentelemetry-sdk>=1.27",
+    "opentelemetry-exporter-otlp-proto-http>=1.27",
+    "opentelemetry-instrumentation-fastapi>=0.48b0",
+    "opentelemetry-instrumentation-sqlalchemy>=0.48b0",
+    "opentelemetry-instrumentation-httpx>=0.48b0",
+    "opentelemetry-instrumentation-botocore>=0.48b0",
+    "cel-python>=0.5,<0.6",  # REV-278b : parseur CEL (syntaxe seulement) pour la validation
+                      # à l'écriture des expressions ; Apache-2.0, tire lark (MIT) et google-re2 (BSD-3).
+    "databricks-sqlalchemy>=2,<3",  # REV-110 : reader.connector.databricks — dialecte
+                      # SQLAlchemy "databricks://" (entry point, aucun import
+                      # explicite). Apache-2.0 (METADATA vérifié) ; tire
+                      # databricks-sql-connector (Apache-2.0), thrift (Apache-2.0),
+                      # lz4 (BSD, wheel aarch64 présente), pybreaker (BSD) et
+                      # oauthlib (BSD-3, >=4.0.1 depuis la 4.10).
+    "pika>=1.4.4",  # voie E FME : writer/reader RabbitMQ (AMQP) — BSD-3-Clause.
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.2",
+    "xmlschema>=3.0",  # ARC-28 : validation XSD des SLD exportés (schémas OGC vendus hors-ligne), dep de test
+    "import-linter>=2.0",
+    "pip-audit>=2.7",
+    "stac-pydantic>=3.1",  # SP-12a : validation de conformité STAC, offline, dep de test uniquement
+    "rdflib>=7.0",  # SP-12b : parse JSON-LD pour validation SHACL, dep de test uniquement
+    "pyshacl>=0.25",  # SP-12b : validation SHACL contre les shapes DCAT-AP vendues hors-ligne, dep de test uniquement
+    "pytest-httpserver>=1.0",  # SP-15f : serveur HTTP local réel pour tester
+    # reader.connector.rest sans réseau (dlt utilise
+    # `requests`, pas httpx — un mock httpx type respx
+    # n'intercepterait rien).
+    "pyyaml>=6.0",  # SP-21 : tests/test_deployability.py lit les docker-compose*.yml
+    # et release.yml. Présent en transitif jusqu'ici — un import
+    # direct d'une dépendance non déclarée casse au premier
+    # changement d'arbre (même dette que le `anyio` de SP-20).
+    "ruff>=0.16.3",
+    "mypy>=2.3.1",
+    "pytest-cov>=7.1.0",
+    # `pip` n'est pas utilisé directement : il entre par `pip-api`, dépendance
+    # de `pip-audit`. Contrainte explicite parce que c'est le seul moyen de
+    # faire remonter la version d'une dépendance transitive d'outil — la
+    # 26.1.2 que le résolveur choisissait porte PYSEC-2026-3721, et
+    # `pip-audit --strict` (qui s'audite donc lui-même) refusait de passer.
+    # Jamais embarqué dans une image : outil de dev/CI uniquement.
+    "pip>=26.2",
+    "pyinstaller>=6.11",  # Spike desktop-etl (docs/superpowers/specs/2026-09-17-desktop-etl-standalone-design.md
+    # §9) : outil de dev/build uniquement, jamais embarqué dans une image
+    # core (même statut que ruff/mypy ci-dessus).
+]
+
+# `coverage xml` après `coverage combine` des shards CI (ci.yml) : mêmes fichiers
+# source que `--cov=app`, y compris ceux qu'aucun test n'importe.
+[tool.coverage.run]
+source = ["app"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+filterwarnings = [
+    "error",
+    "ignore::starlette.exceptions.StarletteDeprecationWarning",
+    "ignore::pytest.PytestUnraisableExceptionWarning",
+    "ignore::DeprecationWarning:rdflib.plugins.parsers.jsonld",
+    # sqlalchemy-bigquery enregistre globalement un GenericFunction `unnest`
+    # sans `inherit_cache` dès qu'un test BigQuery a chargé le dialecte ; la
+    # réflexion PostgreSQL de `dbio` (sa.Table autoload) l'emprunte ensuite,
+    # selon l'ordre des tests (échec intermittent en suite complète seulement).
+    "ignore:Class unnest will not make use of SQL compilation caching:sqlalchemy.exc.SAWarning",
+    # snowflake-connector-python (GAP-16) avertit sur la version de pyarrow
+    # installée (25.0.0) au regard de sa contrainte pour l'extra "pandas" —
+    # jamais utilisé ici (aucun DataFrame Snowflake, seulement du SQL brut
+    # via reader.connector.snowflake) : avertissement réel mais sans
+    # conséquence pour ce dépôt.
+    "ignore::UserWarning:snowflake.connector.options",
+]
+markers = [
+    "postgis: nécessite un PostGIS réel (CORE_TEST_DATABASE_URL) ; skippé sinon",
+    "databricks_manual: nécessite un entrepôt Databricks réel (CORE_TEST_DATABRICKS_DSN) ; skippé sinon — manuel uniquement, jamais câblé en CI (REV-110)",
+    "redshift_manual: nécessite un cluster Redshift réel (CORE_TEST_REDSHIFT_DSN) ; skippé sinon — manuel uniquement, jamais câblé en CI (REV-110)",
+    "snowflake: nécessite un compte Snowflake réel (CORE_TEST_SNOWFLAKE_DSN) ; skippé sinon — JAMAIS câblé en CI (service cloud propriétaire, pas de sidecar auto-hébergeable équivalent) ; manuel uniquement",
+    "playwright: nécessite le binaire Chromium (playwright install --with-deps chromium) ; skippé sinon",
+    "strict_if_match: désactive l'injection implicite de `If-Match: *` du conftest (REV-383)",
+    "docker: nécessite un démon Docker réel (build local de l'image, jamais un pull) ; skippé sinon",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+# SP-21 : tests/test_deployability.py est exclu du périmètre de tout le plan
+# SP-22 (décision actée dans docs/superpowers/plans/2026-08-20-sp22-filet-
+# qualite-statique.md, section Architecture) car modifié en direct par une
+# session SP-21 concurrente pendant l'exécution de SP-22 — l'exclure évite
+# tout conflit de merge sur un fichier en cours d'itération ailleurs. Non
+# compliant même à HEAD ; à retirer de cette liste une fois SP-21 mergé et
+# le fichier passé sous ruff format comme le reste de core/.
+extend-exclude = ["tests/test_deployability.py"]
+# SP-22, revue finale (M2) : sans ce réglage, `extend-exclude` ne s'applique
+# qu'à la découverte de fichiers par répertoire (`ruff check .`) — un
+# chemin passé *explicitement* en argument reste analysé même s'il matche
+# l'exclusion. Or c'est exactement ce que font les hooks pre-commit
+# (`ruff-check`/`ruff-format`, cf. .pre-commit-config.yaml), qui reçoivent
+# les fichiers stagés en arguments : sans `force-exclude`, committer un
+# changement à tests/test_deployability.py le fait lint/formatter par ces
+# hooks alors que le plan et la CI l'exemptent délibérément (SP-21, travail
+# concurrent). Vérifié : `uv run ruff check .`/`format --check .`
+# (invocations réelles de la CI, sans chemin explicite) ne changent pas de
+# comportement — l'exclusion s'y appliquait déjà.
+#
+# SP-22, résidu de revue finale (2026-08-21) : `force-exclude` seul ne
+# suffit PAS à protéger le fichier au cwd/chemin réels des hooks pre-commit
+# (cwd = racine du dépôt, chemin `core/tests/test_deployability.py`) — le
+# motif `tests/test_deployability.py` est matché relatif à la racine de ce
+# projet ruff (`core/`), jamais retrouvé dans un chemin qui commence par
+# `core/`. Mesuré sur fixture hors dépôt (ni le fichier réel ni ce
+# `pyproject.toml` n'ont été modifiés pour le test). L'exemption n'est donc
+# réelle que parce que les deux hooks `.pre-commit-config.yaml` font
+# désormais `cd core` avant d'invoquer ruff et retirent le préfixe `core/`
+# de chaque chemin (idiome `"${@#core/}"`) — `force-exclude = true` reste
+# nécessaire (sans lui, même avec ce `cd`, le chemin explicite serait quand
+# même analysé) mais n'est plus suffisant seul dans ce commentaire.
+force-exclude = true
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+# SP-22 Task 4 : sans ce réglage, `mypy --strict app/auth app/secrets
+# app/analytics app/copilot` type-vérifie aussi, sous --strict, tout module
+# importé transitivement (app/db.py, app/users/repository.py, plusieurs
+# models.py…) qui n'est ni dans le périmètre strict déclaré ni dans le
+# périmètre de ce plan (13 erreurs mesurées hors des 4 modules avant ce
+# réglage). "silent" continue d'utiliser ces modules pour l'inférence de
+# types mais n'en fait remonter aucune erreur — seuls les fichiers passés
+# explicitement en ligne de commande (les 4 modules stricts, ou tout `app/`
+# pour la passe informative) sont rapportés.
+follow_imports = "silent"
+
+[tool.ruff.lint.flake8-bugbear]
+# B008 (function-call-in-default-argument) faux-positif documenté sur le
+# patron d'injection de dépendances FastAPI (`def route(x = Depends(get_x))`)
+# — ces appels sont volontairement évalués à chaque requête, ce n'est pas un
+# défaut mutable partagé comme le suppose B008. Liste vérifiée par grep
+# (2026-08-20) contre les usages réels de core/ : seuls Depends/Query/Header/
+# File sont utilisés en position de défaut d'argument ; Body/Path/Cookie/Form/
+# Security n'apparaissent nulle part sous cette forme (et les occurrences de
+# `Path(` trouvées sont toutes `pathlib.Path`, pas `fastapi.Path`).
+extend-immutable-calls = [
+    "fastapi.Depends",
+    "fastapi.Query",
+    "fastapi.Header",
+    "fastapi.File",
+]
+
+[tool.importlinter]
+root_package = "app"
+
+[[tool.importlinter.contracts]]
+name = "layered architecture"
+type = "layers"
+layers = [
+    "app.main",
+    # app.xlsform (ARC-27) : import XLSForm + « mes saisies » ; compose l'App de collecte avec
+    # app.mcp.form_app (d'où sa place au-dessus d'app.mcp).
+    "app.xlsform",
+    "app.mcp",
+    "app.copilot",
+    "app.public",
+    # app.compliance (SP-58) : anonymisation d'utilisateur + purge de tenant
+    # (RGPD, GAP-74). Placé très haut dans le contrat — purge_tenant doit
+    # pouvoir importer les modèles/repositories de presque tout le reste de
+    # l'application (items, collections, attachments, export/appexport,
+    # tileset3d/terrain3d, ingestion, notifications, secrets, harvest,
+    # mapicons, extensions, sharing, roles, users, tenants, audit) pour
+    # supprimer les lignes d'un tenant dans l'ordre FK-safe — aucune place
+    # plus basse ne permettrait ces imports sans dizaines d'exemptions.
+    # Consommé uniquement par app.main (montage du routeur) et le worker de
+    # jobs — jamais par app.mcp (décision explicite spec SP-58 §2.2 :
+    # vérifiée par grep en clôture de plan, pas par ce contrat).
+    "app.compliance",
+    # app.security (SP-48/GAP-72) : calcule l'allowlist CSP dynamique
+    # (img-src/connect-src/script-src) depuis des données déjà écrites par
+    # trois modules distincts (HarvestSource, Config/ConfigRevision,
+    # Extension) — même raison structurelle qu'app.compliance ci-dessus,
+    # placé juste après pour la même rationale (aucune place plus basse ne
+    # permettrait ces imports sans dizaines d'exemptions). Consommé
+    # uniquement par le worker (tâche périodique) — jamais par app.mcp.
+    "app.security",
+    "app.harvest",
+    # app.webhooks (ARC4-F6, ADR 0027) : livraison de l'outbox + déclencheurs fichier S3 ;
+    # réutilise la garde d'egress d'app.alerts et lance des runs via app.pipelines.service.
+    "app.webhooks",
+    "app.pipelines",
+    "app.reports",
+    "app.alerts",
+    "app.export",
+    "app.appexport",
+    # app.dataexport (REV-283e) : export asynchrone de collection ; comme app.export, il
+    # relit features et téléverse en S3. La route de features le démarre par injection
+    # (get_export_job_starter, câblé dans main.py) : aucune arête vers le haut.
+    "app.dataexport",
+    # app.quality (ARC-14) : rapports de règles d'attributs CEL en job ; relit features.
+    "app.quality",
+    # app.raster (ARC-33) : COG + proxy TiTiler + zonal stats ; relit features/collections
+    # (polygones sous RLS) et réutilise la conversion/le stockage S3 de app.terrain3d.
+    "app.raster",
+    "app.tileset3d",
+    "app.terrain3d",
+    "app.mapicons",
+    "app.admin_tools",
+    "app.usage",
+    "app.saved_queries",
+    "app.secrets",
+    "app.cdc",
+    # app.public_submit (ARC-10) : soumission publique modérée ; réutilise l'écriture de
+    # features, les pièces jointes, les quotas et les notifications (tous en dessous).
+    "app.public_submit",
+    "app.ingestion",
+    "app.notifications",
+    # app.records (AUD-048) : OGC API Records + ISO 19139, au-dessus de dcat/items/catalog.
+    "app.records",
+    "app.dcat",
+    "app.stac",
+    # app.ows (ARC-11, ADR 0018) : WFS 2.0 + OGC API Tiles, au-dessus de app.features
+    # dont il réutilise la porte de lecture (rls, masquage, select_features, tuiles).
+    "app.ows",
+    # app.styles (ARC-28) : symbologie -> règles -> SLD ; consommé par app.ows (renderer WMS).
+    "app.styles",
+    # app.relations (ARC-21, ADR 0021) : relations entre collections ; relit features
+    # (RLS, masquage) et écrit leur journal. features l'appelle par injection (main.py).
+    "app.relations",
+    "app.features",
+    # app.history (ARC-15) : journal d'entité ; écrit par app.features.routes (au-dessus),
+    # lit les collections/privilèges (en dessous).
+    "app.history",
+    "app.attachments",
+    # app.collect (L8, AUD-004) : idempotence des écritures de collecte (collect_client_ops),
+    # appelée par app.features (création) et app.attachments (confirm), donc SOUS les deux.
+    "app.collect",
+    # app.lineage (ARC4-F15) : graphe de dépendances dérivé des configs (lecture seule).
+    "app.lineage",
+    "app.collections",
+    "app.configs",
+    # app.quotas (SP-58) : compteurs/mesure de stockage par tenant
+    # (GAP-73/GAP-11). Placé juste sous app.configs : c'est le point de
+    # création le plus haut qui doit l'importer (create_config_service) —
+    # tout site plus haut peut donc l'importer librement. Les 3 imports vers
+    # le haut qu'il lui reste (collections/export/appexport.models, pour
+    # compter/sommer) sont nommés en exemption ci-dessous, même patron que
+    # app.analytics plus bas dans ce contrat.
+    "app.quotas",
+    "app.extensions",
+    "app.items",
+    "app.sharing",
+    "app.instance",
+    # app.routing (ARC-34, ADR 0025) : client Valhalla ; consommé par les ops de pipeline et le MCP.
+    "app.routing",
+    "app.roles",
+    "app.catalog",
+    "app.geocoding",
+    "app.auth",
+    # app.apikeys (ARC-06, ADR 0016) : sous app.auth (dependency.get_current_user
+    # appelle apikeys.service.authenticate), au-dessus d'app.audit (trace d'usage)
+    # et d'app.users. Ses routes ont besoin de get_current_user : exemption nommée.
+    "app.apikeys",
+    "app.audit",
+    "app.users",
+    # app.outbox (ARC4-F6) : modèles + `emit` transactionnel, couche BASSE appelée par
+    # items/pipelines/public_submit ; la livraison est dans app.webhooks (couche haute).
+    "app.outbox",
+    "app.tenants",
+    "app.search",
+    "app.analytics",
+    # AUD-125 : feuilles du socle d'exécution, désormais sous contrat (elles n'importent
+    # que app.db) ; app.jobs.common reste hors couches (il tire items/notifications et est
+    # importé par des paquets situés sous eux : cycle à résoudre par injection, cf. 100-reliquats).
+    "app.jobs.engine",
+    "app.jobs.after_commit",
+    "app.ratelimit",
+]
+ignore_imports = [
+    # app.quotas (SP-58) sait compter/sommer des lignes appartenant à des
+    # modules au-dessus de lui dans ce contrat (Collection, ExportJob,
+    # AppExportJob) — lecture pure de modèles, même rationale que les
+    # exemptions app.analytics.* -> app.collections.introspection plus bas.
+    "app.quotas.service -> app.collections.models",
+    # L8 : le défi de preuve de travail dérive sa clé HMAC de la clé maîtresse du coffre (lecture
+    # d'une fonction pure, aucun accès aux secrets stockés) — pas de nouveau secret à configurer.
+    "app.collect.pow -> app.secrets.crypto",
+    # P26.03 : le quota d'items est contrôlé au point unique de création
+    # (items.repository.create_item) ; quotas.service n'importe que items.models.
+    "app.items.repository -> app.quotas.service",
+    # AUD-098 : plafond d'utilisateurs contrôlé à la création JIT (users.repository).
+    "app.users.repository -> app.quotas.service",
+    "app.quotas.service -> app.export.models",
+    "app.quotas.service -> app.appexport.models",
+    # `app.analytics` est placé au plus bas du contrat (ajouté par SP-22) : il
+    # est consommé par sept modules (configs, features, alerts, appexport,
+    # harvest, pipelines, mcp) et ne doit lui-même rien tirer d'au-dessus.
+    # Il lit malgré tout le type des colonnes d'une collection avant de
+    # construire une requête DuckDB, et il n'existe aucune place linéaire qui
+    # le permette : le graphe réel porte un cycle au niveau paquet
+    # (`app.analytics` → `app.collections` → `app.configs` → `app.analytics`),
+    # antérieur à l'entrée d'`app.analytics` dans le contrat. Ces deux entrées
+    # nomment donc l'arête exacte, au module près, plutôt que d'exempter
+    # `app.analytics -> app.collections` en entier : `introspection` est un
+    # lecteur de catalogue système en lecture seule, tout autre import
+    # d'`app.collections` depuis `app.analytics` reste interdit et fera
+    # échouer le contrat.
+    "app.analytics.aggregate -> app.collections.introspection",
+    "app.analytics.sql_sandbox -> app.collections.introspection",
+    "app.analytics.profile -> app.collections.introspection",
+    # Même classe de cycle que ci-dessus, pour `app.configs.bbox` (SP-55
+    # §2.3, GAP-06) : `app.collections.dataset_validation`/`routes`
+    # importent déjà `app.configs` (validation de payload dataset), donc
+    # `app.collections` doit rester AU-DESSUS d'`app.configs` dans ce
+    # contrat — mais le recalcul d'emprise spatiale d'un item map (posé au
+    # point d'écriture unique de `app.configs.repository`, pas dupliqué
+    # côté route/MCP) a besoin de `table_extent`/`introspect_table`
+    # (`app.collections`). Nommées au module près : tout autre import
+    # d'`app.collections` depuis `app.configs` reste interdit.
+    "app.configs.bbox -> app.collections.extent",
+    "app.configs.bbox -> app.collections.introspection",
+    "app.configs.bbox -> app.collections.introspection_pg",
+    "app.configs.bbox -> app.collections.models",
+    # `app.auth` est bas dans le contrat car `app.auth.dependency` (surtout
+    # `get_current_user`) est consommé par la quasi-totalité des modules —
+    # il doit rester proche de la fondation. app.roles doit être AU-DESSUS
+    # d'app.auth (ses propres routes, app.roles.routes, ont besoin de
+    # get_current_user), mais /me et PATCH /users/{id} (app.auth.routes, EN
+    # DESSOUS) doivent lire le rôle et les privilèges de l'appelant/de la
+    # cible. Aucune place linéaire du contrat ne permet les deux sens à la
+    # fois sans réordonner tout le graphe. Exemption nommée aux arêtes
+    # exactes, comme pour `app.analytics` ci-dessus : seules ces trois
+    # arêtes sont autorisées, tout autre import d'`app.roles` depuis
+    # `app.auth.routes` reste interdit et fera échouer le contrat.
+    #
+    # Note historique : une exemption `app.auth.routes -> app.sharing.repository`
+    # a existé ici (SP-30a Task 2, pour `hasAnyEditorRole` dans `GET /me`) —
+    # retirée quand cette tâche a remplacé `isAdmin`/`isAnalyst`/
+    # `hasAnyEditorRole` par `role`/`privileges` : `app.auth.routes`
+    # n'importe plus rien d'`app.sharing`.
+    "app.apikeys.routes -> app.auth.dependency",
+    "app.apikeys.routes -> app.roles.guards",  # REV-366 : routes admin sous admin.users.manage
+    "app.apikeys.routes -> app.roles.privileges",
+    "app.geocoding.routes -> app.roles.guards",  # REV-398 : batch/jobs sous data.manage
+    "app.geocoding.routes -> app.roles.privileges",
+    # ARC-24 (ADR 0022) : la synchro des groupes par claims s'exécute au login,
+    # donc depuis app.auth.dependency (une seule arête, vers claim_sync).
+    "app.auth.dependency -> app.sharing.claim_sync",
+    "app.auth.routes -> app.roles.repository",
+    "app.auth.routes -> app.roles.privileges",
+    "app.auth.routes -> app.roles.guards",
+    # app.roles doit être AU-DESSUS d'app.auth dans ce contrat (ses propres
+    # routes, app.roles.routes, ont besoin de get_current_user) — mais
+    # get_or_create_user (app.users.repository, sous app.auth) doit résoudre
+    # le rôle initial d'un nouvel utilisateur via app.roles.repository.
+    # ensure_built_in_roles(). Même classe de tension que l'exemption
+    # ci-dessus : aucune place linéaire ne satisfait les deux sens à la fois.
+    "app.users.repository -> app.roles.repository",
+    # app.attachments est placé entre app.features et app.collections
+    # (app.features::remove_feature importe app.attachments normalement
+    # pour la cascade de suppression — aucune exemption nécessaire dans ce
+    # sens). Mais app.attachments.routes a besoin de deux fonctions PURES
+    # d'app.ingestion.storage (ensure_uploads_bucket/generate_presigned_put_url)
+    # pour le patron A6 — app.ingestion est au-dessus d'app.features dans ce
+    # contrat, donc au-dessus de la position d'app.attachments. Le stub
+    # get_s3_client, lui, N'EST PAS importé d'app.ingestion.routes : il est
+    # redéfini localement dans app.attachments.routes (Tâche 3) précisément
+    # pour éviter une deuxième exemption sur ce module — cf.
+    # docs/superpowers/specs/2026-09-04-sp40-pieces-jointes-design.md §3.1.
+    "app.attachments.routes -> app.ingestion.storage",
+    # SP-42/F-securite-tenant-rls-03 : unregister_collection
+    # (app.collections.routes, EN DESSOUS d'app.attachments dans ce contrat)
+    # doit purger les pièces jointes (lignes + objets S3) d'une collection
+    # AVANT sa suppression, sans quoi la FK attachments.collection_id fait
+    # échouer DELETE /collections/{id} en 500 dès qu'une pièce jointe existe.
+    # Le sens naturel du contrat est l'inverse (app.attachments.routes importe
+    # déjà get_readable_collection d'app.collections.routes) — mais purger les
+    # pièces jointes est une opération de app.attachments, pas duplicable sans
+    # duplication de logique réelle (contrairement à get_s3_client/
+    # get_attachments_bucket ci-dessus, redéfinis localement). Exemption
+    # nommée à l'arête exacte, comme les précédentes de ce bloc.
+    "app.collections.routes -> app.attachments.repository",
+    "app.db -> app.configs.models",
+    "app.db -> app.collections.models",
+    "app.db -> app.items.models",
+    "app.db -> app.audit.models",
+    "app.db -> app.tenants.models",
+    "app.db -> app.users.models",
+    "app.db -> app.sharing.models",
+    "app.db -> app.ingestion.models",
+    "app.db -> app.notifications.models",
+    "app.db -> app.saved_queries.models",
+    "app.db -> app.apikeys.models",
+    "app.db -> app.extensions.models",
+    "app.db -> app.harvest.models",
+    "app.db -> app.pipelines.models",
+    "app.db -> app.quotas.models",
+    "app.db -> app.copilot.models",
+    "app.compliance.purge -> app.copilot.models",
+    "app.db -> app.alerts.models",
+    "app.db -> app.secrets.models",
+    "app.db -> app.export.models",
+    "app.db -> app.tileset3d.models",
+    "app.db -> app.terrain3d.models",
+    "app.db -> app.raster.models",
+    "app.db -> app.reports.models",
+    "app.db -> app.appexport.models",
+    "app.db -> app.mapicons.models",
+    "app.db -> app.geocoding.models",
+    "app.db -> app.roles.models",
+    "app.db -> app.attachments.models",
+    "app.db -> app.collect.models",
+    "app.db -> app.compliance.models",
+    "app.db -> app.dataexport.models",
+    "app.db -> app.quality.models",
+    "app.db -> app.history.models",
+    "app.db -> app.relations.models",
+    "app.db -> app.public_submit.models",
+    "app.db -> app.outbox.models",
+]
+
+# AUD-125 : les modules racine utilitaires et les feuilles du socle n'importent aucun
+# paquet de domaine (seul app.db, socle des modèles, leur est permis).
+[[tool.importlinter.contracts]]
+name = "leaf modules import no domain package"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = [
+    "app.sql_ident",
+    "app.net_pin",
+    "app.tile_proxy",
+    "app.i18n_core",
+    "app.bbox",
+    "app.errors",
+    "app.filter_values",
+    "app.cell_safety",
+    "app.job_timeouts",
+    "app.ogc_crs",
+    "app.egress_guard",
+    "app.job_errors",
+    "app.jobs.after_commit",
+    "app.jobs.engine",
+    "app.ratelimit.limiter",
+]
+forbidden_modules = [
+    "app.admin_tools",
+    "app.alerts",
+    "app.analytics",
+    "app.apikeys",
+    "app.appexport",
+    "app.attachments",
+    "app.audit",
+    "app.auth",
+    "app.catalog",
+    "app.cdc",
+    "app.collections",
+    "app.compliance",
+    "app.configs",
+    "app.copilot",
+    "app.dataexport",
+    "app.dcat",
+    "app.export",
+    "app.extensions",
+    "app.features",
+    "app.geocoding",
+    "app.harvest",
+    "app.history",
+    "app.ingestion",
+    "app.instance",
+    "app.items",
+    "app.jobs",
+    "app.lineage",
+    "app.mapicons",
+    "app.mcp",
+    "app.notifications",
+    "app.outbox",
+    "app.ows",
+    "app.pipelines",
+    "app.public",
+    "app.public_submit",
+    "app.quality",
+    "app.quotas",
+    "app.raster",
+    "app.ratelimit",
+    "app.records",
+    "app.relations",
+    "app.reports",
+    "app.roles",
+    "app.routing",
+    "app.search",
+    "app.secrets",
+    "app.security",
+    "app.sharing",
+    "app.stac",
+    "app.styles",
+    "app.tenants",
+    "app.saved_queries",
+    "app.terrain3d",
+    "app.tileset3d",
+    "app.usage",
+    "app.users",
+    "app.webhooks",
+    "app.xlsform",
+]

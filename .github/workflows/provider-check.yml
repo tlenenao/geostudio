@@ -1,0 +1,78 @@
+name: GeoStudio Provider Connectivity Check
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - agent/runtime-reliability-p0-p1
+    paths:
+      - '.github/workflows/provider-check.yml'
+      - 'scripts/analyze.py'
+      - 'scripts/check_providers.py'
+      - 'scripts/provider_catalog.py'
+      - 'scripts/adaptive_scheduler.py'
+      - 'scripts/test_adaptive_scheduler.py'
+      - 'scripts/free_only_gateway.py'
+      - 'scripts/repo_orchestrator.py'
+      - 'scripts/test_free_only_gateway.py'
+      - 'scripts/test_repo_orchestrator.py'
+      - 'scripts/test_mission_state.py'
+      - 'scripts/llm_smoke.py'
+      - 'scripts/orchestrator_smoke.py'
+      - 'scripts/provider_matrix_smoke.py'
+      - 'scripts/test_provider_matrix_smoke.py'
+      - '.gitignore'
+      - 'scripts/test_provider_catalog.py'
+      - 'scripts/test_analyze.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: geostudio-free-inference-campaign
+  cancel-in-progress: false
+
+jobs:
+  provider-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Project-approved data-use policy: Gemini, NVIDIA, OpenRouter and Kilo may process prompts under their applicable upstream terms.
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_FREE_TIER_CONFIRMED: ${{ vars.GEMINI_FREE_TIER_CONFIRMED }}
+      GEMINI_FREE_DATA_USE_ACCEPTED: "true"
+      NVIDIA_FREE_DATA_USE_ACCEPTED: "true"
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED: ${{ vars.CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED }}
+      CLOUDFLARE_FREE_NEURONS_REMAINING: ${{ vars.CLOUDFLARE_FREE_NEURONS_REMAINING }}
+      KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
+      ENABLE_KILO_FREE: ${{ vars.ENABLE_KILO_FREE }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      OPENROUTER_FREE_DATA_USE_ACCEPTED: "true"
+      REQUIRED_PROVIDERS: groq,kilo,nvidia,gemini,cloudflare
+    steps:
+      - name: Checkout selected branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Run unit tests
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+      - name: Smoke-test configured providers
+        run: python3 scripts/check_providers.py
+      - name: Five-provider real free-inference matrix (explicit commit marker only)
+        if: success() && contains(github.event.head_commit.message, '[orchestrator-smoke]')
+        run: python3 scripts/provider_matrix_smoke.py
+      - name: Bounded three-specialist deep multi-agent mission (explicit commit marker only)
+        if: success() && (contains(github.event.head_commit.message, '[orchestrator-smoke]') || contains(github.event.head_commit.message, '[mission-smoke]'))
+        run: python3 scripts/orchestrator_smoke.py
+      - name: Upload bounded mission result
+        if: always() && contains(github.event.head_commit.message, '[mission-smoke]')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: geostudio-mission-smoke
+          path: ${{ runner.temp }}/geostudio-orchestrator-smoke.json
+          if-no-files-found: warn

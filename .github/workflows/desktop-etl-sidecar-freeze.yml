@@ -1,0 +1,42 @@
+name: desktop-etl sidecar freeze (real entrypoint)
+
+on:
+  workflow_dispatch: {}
+  push:
+    paths:
+      - "core/scripts/pipeline_sidecar.py"
+      - "core/scripts/pipeline_sidecar.pyinstaller-args.txt"
+      - "core/scripts/pyinstaller_hooks/**"
+      - "core/scripts/pipeline_sidecar_freeze_smoke.py"
+      - "core/app/pipelines/**"
+      - ".github/workflows/desktop-etl-sidecar-freeze.yml"
+
+jobs:
+  freeze-windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+      - run: uv sync
+      - name: Script de contrôle (non gelé)
+        env:
+          PYTHONPATH: .
+        run: uv run pytest tests/test_pipeline_sidecar_entrypoint.py -v
+      - name: Freeze PyInstaller
+        shell: bash
+        run: |
+          extra_args=$(grep -v '^#' scripts/pipeline_sidecar.pyinstaller-args.txt | tr '\n' ' ')
+          # shellcheck disable=SC2086 # découpage voulu : liste d'arguments PyInstaller
+          uv run pyinstaller --onefile --name pipeline-sidecar --paths . $extra_args scripts/pipeline_sidecar.py
+      - name: Smoke test du binaire gelé
+        run: uv run python scripts/pipeline_sidecar_freeze_smoke.py dist/pipeline-sidecar.exe
+      - name: Upload artefact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pipeline-sidecar-windows
+          path: core/dist/pipeline-sidecar.exe
+          retention-days: 7

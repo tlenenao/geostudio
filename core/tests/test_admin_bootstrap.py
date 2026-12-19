@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: Apache-2.0
+import pytest
+
+from app.db import init_db, make_engine, make_session_factory
+from app.tenants.repository import get_or_create_default_tenant
+from app.users.repository import get_or_create_user
+
+
+@pytest.fixture()
+def session():
+    engine = make_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+    Session = make_session_factory(engine)
+    with Session() as s:
+        yield s
+
+
+def _user(session, sub="sub-1", bootstrap_admin=False):
+    tenant = get_or_create_default_tenant(session)
+    return get_or_create_user(
+        session,
+        tenant_id=tenant.id,
+        oidc_sub=sub,
+        username=sub,
+        email=None,
+        first_name="",
+        last_name="",
+        bootstrap_admin=bootstrap_admin,
+    )
+
+
+def test_bootstrap_promotes(session):
+    user = _user(session, bootstrap_admin=True)
+    assert user.is_admin is True
+
+
+def test_bootstrap_never_demotes(session):
+    user = _user(session, bootstrap_admin=True)
+    again = _user(session, bootstrap_admin=False)  # sub retiré de l'env ensuite
+    assert again.id == user.id and again.is_admin is True

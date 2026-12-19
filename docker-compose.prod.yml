@@ -1,0 +1,463 @@
+# Surcouche prod (SP-Deploy) — appliquée par-dessus docker-compose.yml :
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# Différences avec le compose de dev : images depuis GHCR (au lieu de
+# `build:`), tunnel sortant (aucun port hôte publié), Traefik sans ACME (le
+# TLS est terminé au bord du tunnel — cf. service `tunnel`, Task 5), nom
+# d'hôte public unique `GEOSTUDIO_PUBLIC_HOST` (cf. Task 3).
+#
+# Correctif (décision Tanguy) : chaque service substitué ci-dessous porte
+# aussi `build: !reset null`. La fusion Compose est additive, pas
+# remplaçante : sans ce reset, le `build:` du fichier de base survit à côté
+# de l'`image:` de cet overlay dans la configuration résolue, et un hôte de
+# production sans l'arbre source échoue dès qu'un build est déclenché —
+# exactement ce que cet overlay a pour but d'empêcher.
+
+volumes:
+  tailscale-state:
+  backup-archives:
+  backup-work:
+
+services:
+
+  postgis:
+    image: ghcr.io/tlenenao/geostudio-postgis:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+    build: !reset null
+    restart: unless-stopped
+    # AUD-183 : sql/init.sql (tables de démo communes/incidents, sans tenant_id ni RLS) ne
+    # doit pas être monté en production ; l'image crée déjà l'extension postgis
+    # (10_postgis.sh) et les migrations du cœur créent le reste.
+    volumes: !override
+      - pg-data:/var/lib/postgresql/data
+
+  pgbouncer:
+    restart: unless-stopped
+
+  minio:
+    image: ghcr.io/tlenenao/geostudio-minio:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+    build: !reset null
+    restart: unless-stopped
+    ports: !reset []
+    # Liens signés (exports, rapports, envois présignés) : le navigateur doit
+    # atteindre MinIO. Une signature SigV4 couvre l'hôte ET le chemin, donc ni
+    # préfixe d'URL ni stripprefix : il faut un HOSTNAME dédié (S3_PUBLIC_HOST)
+    # dont le DNS/tunnel/proxy amont mène à ce Traefik, et
+    # S3_PUBLIC_ENDPOINT_URL=https://<ce hostname> (cf. .env.example). Sans
+    # S3_PUBLIC_HOST le routeur ne correspond à rien (hôte `.invalid`).
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.minio-s3.rule=Host(`${S3_PUBLIC_HOST:-s3.invalid}`)
+      - traefik.http.routers.minio-s3.entrypoints=web
+      - traefik.http.routers.minio-s3.priority=20
+      - traefik.http.services.minio-s3.loadbalancer.server.port=9000
+
+  martin:
+    restart: unless-stopped
+    ports: !reset []
+    # Plus de route publique depuis SP-24 : Martin se connecte en propriétaire
+    # des tables (donc hors RLS) et n'a aucune notion de collection ni de
+    # can(). Les tuiles vectorielles d'une collection passent désormais par
+    # GET /collections/{id}/tiles/{z}/{x}/{y}.mvt, servi par le cœur. Le
+    # service reste joignable sur le réseau interne.
+    #
+    # /admin/martin (ce plan) reste une exception délibérée : connexion
+    # directe d'un outil desktop (QGIS) par un admin authentifié, en toute
+    # connaissance du bypass RLS — pas une réouverture de la route
+    # applicative retirée par SP-24.
+    #
+    # labels: !override (pas une simple fusion) : le fichier de base
+    # (Task 4) porte déjà entrypoints=websecure +
+    # tls.certresolver=letsencrypt sur ce routeur. Compose fusionne les
+    # labels comme une map par clé — sans !override, entrypoints=web
+    # écraserait bien la clé entrypoints, mais tls.certresolver=letsencrypt
+    # survivrait à côté (vérifié empiriquement avec `docker compose config`
+    # sur un cas réduit) : un routeur sur l'entrypoint web qui tente quand
+    # même une résolution ACME. !override remplace la map entière.
+    labels: !override
+      - traefik.enable=true
+      - traefik.http.routers.martin.rule=Host(`${GEOSTUDIO_PUBLIC_HOST}`) && PathPrefix(`/admin/martin`)
+      - traefik.http.routers.martin.entrypoints=web
+      - traefik.http.routers.martin.priority=15
+      - traefik.http.routers.martin.middlewares=admin-auth@docker,security-headers@docker,rate-limit@docker,strip-admin-martin@docker,csp-dynamic@file
+      - traefik.http.middlewares.strip-admin-martin.stripprefix.prefixes=/admin/martin
+      - traefik.http.middlewares.admin-auth.forwardauth.address=http://core:8200/v1/admin-tools/verify
+      - traefik.http.services.martin.loadbalancer.server.port=3000
+
+  titiler:
+    image: ghcr.io/tlenenao/geostudio-titiler:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+    build: !reset null
+    restart: unless-stopped
+    ports: !reset []
+    # labels: !override — même raison que martin ci-dessus (le fichier de
+    # base porte déjà entrypoints=websecure + tls.certresolver=letsencrypt
+    # sur ce routeur ; une fusion par clé laisserait tls.certresolver
+    # survivre à côté d'entrypoints=web).
+    labels: !override
+      - traefik.enable=true
+      - traefik.http.routers.titiler.rule=Host(`${GEOSTUDIO_PUBLIC_HOST}`) && PathPrefix(`/admin/titiler`)
+      - traefik.http.routers.titiler.entrypoints=web
+      - traefik.http.routers.titiler.priority=15
+      - traefik.http.routers.titiler.middlewares=admin-auth@docker,security-headers@docker,rate-limit@docker,strip-admin-titiler@docker,csp-dynamic@file
+      - traefik.http.middlewares.strip-admin-titiler.stripprefix.prefixes=/admin/titiler
+      - traefik.http.services.titiler.loadbalancer.server.port=8000
+
+  keycloak:
+    restart: unless-stopped
+    ports: !reset []
+    environment:
+      GEOSTUDIO_PUBLIC_HOST: ${GEOSTUDIO_PUBLIC_HOST}
+      # --hostname (KC_HOSTNAME) attend un nom d'hôte nu, pas une URL avec
+      # schéma (vérifié contre `kc.sh start --help-all` réel — c'est
+      # --hostname-url/KC_HOSTNAME_URL qui veut "scheme, host, port and
+      # path") : avec un schéma inclus ici, Keycloak reconstruit ses URLs
+      # frontend en préfixant encore "https://" par-dessus, produisant des
+      # redirections OIDC cassées ("https://https//..."). KC_PROXY_HEADERS
+      # (xforwarded, ci-dessous) fait déjà déduire le schéma HTTPS depuis
+      # X-Forwarded-Proto.
+      KC_HOSTNAME: ${GEOSTUDIO_PUBLIC_HOST}
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_PROXY_HEADERS: xforwarded
+    entrypoint: ["sh", "-c"]
+    command:
+      - >
+        mkdir -p /opt/keycloak/data/import &&
+        sed 's#http://localhost:8300#https://'"$$GEOSTUDIO_PUBLIC_HOST"'#g'
+        /opt/keycloak/data/import-src/geostudio-realm.json
+        > /opt/keycloak/data/import/geostudio-realm.json &&
+        exec /opt/keycloak/bin/kc.sh start --http-enabled=true --import-realm
+    volumes: !override
+      - keycloak-data:/opt/keycloak/data
+      - ./deploy/keycloak/geostudio-realm.json:/opt/keycloak/data/import-src/geostudio-realm.json:ro
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.keycloak.rule=Host(`${GEOSTUDIO_PUBLIC_HOST}`) && PathPrefix(`/auth`)
+      - traefik.http.routers.keycloak.entrypoints=web
+      - traefik.http.routers.keycloak.priority=20
+      - traefik.http.routers.keycloak.middlewares=security-headers@docker,rate-limit@docker,csp-dynamic@file
+      - traefik.http.services.keycloak.loadbalancer.server.port=8080
+    # KC_HTTP_RELATIVE_PATH=/auth déplace tout le service HTTP de Keycloak
+    # (y compris /health/ready) sous /auth ; le healthcheck de base
+    # (docker-compose.yml) sonde la racine et rapporte donc "unhealthy" en
+    # permanence malgré un Keycloak fonctionnel (défaut trouvé en Task 6).
+    # Depuis Keycloak 25, /health est servi par l'interface de management
+    # (port 9000), qui hérite du chemin relatif : 9000/auth/health/ready
+    # (vérifié contre 26.8.2 en V7 ; 8080 répond 404).
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && echo -e 'GET /auth/health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q 'UP' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  otel-lgtm:
+    restart: unless-stopped
+    ports: !reset []
+    # Le fichier de base (Task 4) porte déjà GF_SERVER_ROOT_URL (avec
+    # ${DOMAIN}, pas ${GEOSTUDIO_PUBLIC_HOST}) sur ce service : l'override
+    # ci-dessous remplace juste cette clé, GF_SERVER_SERVE_FROM_SUB_PATH
+    # (base) reste hérité tel quel — une fusion de map par clé, pas de
+    # !override nécessaire pour environment:.
+    environment:
+      GF_SERVER_ROOT_URL: https://${GEOSTUDIO_PUBLIC_HOST}/admin/grafana/
+    # labels: !override — le fichier de base porte déjà
+    # entrypoints=websecure + tls.certresolver=letsencrypt sur ce routeur ;
+    # même raison que martin/titiler ci-dessus (vérifié empiriquement avec
+    # `docker compose config` : sans !override, tls.certresolver survivrait
+    # à côté d'entrypoints=web).
+    labels: !override
+      - traefik.enable=true
+      - traefik.http.routers.grafana.rule=Host(`${GEOSTUDIO_PUBLIC_HOST}`) && PathPrefix(`/admin/grafana`)
+      - traefik.http.routers.grafana.entrypoints=web
+      - traefik.http.routers.grafana.priority=15
+      - traefik.http.routers.grafana.middlewares=admin-auth@docker,security-headers@docker,rate-limit@docker
+      - traefik.http.services.grafana.loadbalancer.server.port=3000
+
+  core:
+    image: ghcr.io/tlenenao/geostudio-core:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+    build: !reset null
+    ports: !reset []
+    environment:
+      # AUD-040 : service.version et /docs suivent le tag d'image déployé. Posé
+      # ici seulement : le fichier de base construit depuis les sources (« dev »),
+      # le GEOSTUDIO_VERSION de .env n'y décrit aucune image.
+      GEOSTUDIO_VERSION: ${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+      CORE_AUTH_MODE: oidc
+      CORE_OIDC_ISSUER: https://${GEOSTUDIO_PUBLIC_HOST}/auth/realms/geostudio
+      CORE_OIDC_JWKS_URL: http://keycloak:8080/auth/realms/geostudio/protocol/openid-connect/certs
+      CORE_BASE_URL: https://${GEOSTUDIO_PUBLIC_HOST}/api
+      # Même origine (shell et cœur sous le même hôte) : aucun CORS de dev.
+      CORE_CORS_ALLOWED_ORIGINS: ""
+      CORE_ADMIN_TOOLS_GATEWAY_URL: https://${GEOSTUDIO_PUBLIC_HOST}
+      CORE_MINIO_CONSOLE_PUBLISHED: "false"
+      # Rappelé explicitement ici : c'est cet overlay qui donne à
+      # CORE_BASE_URL une valeur que le conteneur ne peut pas s'appeler
+      # lui-même (TLS + hôte public). Le rappel /mcp du copilote (SP-20)
+      # doit rester local au process.
+      CORE_INTERNAL_BASE_URL: http://localhost:8200
+      # SP-55 GAP-07 : domaine public du SHELL (sitemap.xml/robots.txt/
+      # aperçu social) — même hôte public que CORE_BASE_URL ci-dessus (un
+      # seul domaine public en production, cf. Task 3), mais SANS le
+      # suffixe /api : le shell sert `/`, pas le cœur.
+      PUBLIC_BASE_URL: https://${GEOSTUDIO_PUBLIC_HOST}
+    labels: !override
+      - traefik.enable=true
+      - traefik.http.routers.core.rule=Host(`${GEOSTUDIO_PUBLIC_HOST}`) && PathPrefix(`/api`)
+      - traefik.http.routers.core.entrypoints=web
+      - traefik.http.routers.core.priority=10
+      - traefik.http.routers.core.middlewares=security-headers@docker,rate-limit@docker,compress@docker,strip-api@docker,csp-dynamic@file
+      # AUD-135 : découverte OAuth du MCP (RFC 9728) — le SDK publie le document
+      # à la RACINE de l'hôte (/.well-known/oauth-protected-resource/api/mcp),
+      # hors /api : sans ce routeur, le shell répondait 405.
+      - traefik.http.routers.mcp-discovery.rule=Host(`${GEOSTUDIO_PUBLIC_HOST}`) && PathPrefix(`/.well-known/oauth-protected-resource`)
+      - traefik.http.routers.mcp-discovery.entrypoints=web
+      - traefik.http.routers.mcp-discovery.priority=10
+      - traefik.http.routers.mcp-discovery.service=core
+      - traefik.http.routers.mcp-discovery.middlewares=security-headers@docker,rate-limit@docker
+      - traefik.http.services.core.loadbalancer.server.port=8200
+      - traefik.http.middlewares.strip-api.stripprefix.prefixes=/api
+      - traefik.http.middlewares.security-headers.headers.stsSeconds=31536000
+      - traefik.http.middlewares.security-headers.headers.contentTypeNosniff=true
+      - traefik.http.middlewares.security-headers.headers.frameDeny=true
+      - traefik.http.middlewares.security-headers.headers.referrerPolicy=strict-origin-when-cross-origin
+      # SP-48/GAP-72 : la CSP n'est plus une valeur statique posée ici — elle
+      # est désormais calculée dynamiquement (HarvestSource/MapConfig/
+      # Extension déjà en base) et poussée par le provider fichier Traefik
+      # (middleware csp-dynamic@file, cf. service `traefik` ci-dessous),
+      # référencée par `middlewares=` ci-dessus. `CORE_CSP_MODE` (défaut
+      # `enforce` dans cet overlay) choisit entre Content-Security-Policy
+      # et Content-Security-Policy-Report-Only sans redéployer d'image.
+      # Blocage 3 (script-src pour les widgets d'extension tiers) tranché
+      # (option A, spec SP-48 §4) : script-src s'élargit à l'origine de
+      # chaque Extension activée, tous tenants confondus (module_url ; ADR 0013), jamais à un hôte non
+      # déclaré — voir app/security/traefik_render.py. Valable quel que soit
+      # CORE_CSP_MODE.
+      - traefik.http.middlewares.security-headers.headers.customResponseHeaders.Permissions-Policy=camera=(), microphone=(), payment=(), usb=(), geolocation=()
+      - traefik.http.middlewares.rate-limit.ratelimit.average=100
+      - traefik.http.middlewares.rate-limit.ratelimit.burst=200
+      - traefik.http.middlewares.compress.compress=true
+      # SP-55 GAP-07 : mêmes routeurs que le fichier de base
+      # (docker-compose.yml), adaptés aux conventions de cet overlay
+      # (GEOSTUDIO_PUBLIC_HOST, entrypoint web, pas de tls.certresolver —
+      # `labels: !override` remplace intégralement la liste du fichier de
+      # base, donc ces deux routeurs doivent être redéclarés ici pour ne
+      # pas disparaître silencieusement en production, piège CLAUDE.md n°2).
+      - traefik.http.routers.seo-static.rule=Host(`${GEOSTUDIO_PUBLIC_HOST}`) && (Path(`/sitemap.xml`) || PathRegexp(`^/sitemap-[0-9]+\.xml$$`) || Path(`/robots.txt`))
+      - traefik.http.routers.seo-static.entrypoints=web
+      - traefik.http.routers.seo-static.priority=20
+      - traefik.http.routers.seo-static.service=core
+      - traefik.http.routers.seo-static.middlewares=security-headers@docker,rate-limit@docker,compress@docker,seo-static-rewrite@docker,csp-dynamic@file
+      - traefik.http.middlewares.seo-static-rewrite.replacepathregex.regex=^/(sitemap(?:-[0-9]+)?\.xml|robots\.txt)$$
+      - traefik.http.middlewares.seo-static-rewrite.replacepathregex.replacement=/v1/public/$$1
+      - traefik.http.routers.seo-bots.rule=Host(`${GEOSTUDIO_PUBLIC_HOST}`) && PathPrefix(`/sites/`) && HeaderRegexp(`User-Agent`, `(?i)(facebookexternalhit|Twitterbot|Slackbot|LinkedInBot|Discordbot|WhatsApp|TelegramBot|Googlebot|bingbot)`)
+      - traefik.http.routers.seo-bots.entrypoints=web
+      - traefik.http.routers.seo-bots.priority=25
+      - traefik.http.routers.seo-bots.service=core
+      - traefik.http.routers.seo-bots.middlewares=security-headers@docker,rate-limit@docker,compress@docker,seo-bots-rewrite@docker,csp-dynamic@file
+      - traefik.http.middlewares.seo-bots-rewrite.replacepathregex.regex=^/sites/([^/]+)$$
+      - traefik.http.middlewares.seo-bots-rewrite.replacepathregex.replacement=/v1/public/sites/$$1/social-preview
+      - traefik.http.routers.seo-bots-items.rule=Host(`${GEOSTUDIO_PUBLIC_HOST}`) && PathPrefix(`/public/items/`) && HeaderRegexp(`User-Agent`, `(?i)(facebookexternalhit|Twitterbot|Slackbot|LinkedInBot|Discordbot|WhatsApp|TelegramBot|Googlebot|bingbot)`)
+      - traefik.http.routers.seo-bots-items.entrypoints=web
+      - traefik.http.routers.seo-bots-items.priority=25
+      - traefik.http.routers.seo-bots-items.service=core
+      - traefik.http.routers.seo-bots-items.middlewares=security-headers@docker,rate-limit@docker,compress@docker,seo-bots-items-rewrite@docker,csp-dynamic@file
+      - traefik.http.middlewares.seo-bots-items-rewrite.replacepathregex.regex=^/public/items/([^/]+)$$
+      - traefik.http.middlewares.seo-bots-items-rewrite.replacepathregex.replacement=/v1/public/items/$$1/social-preview
+      - traefik.http.routers.seo-bots-datasets.rule=Host(`${GEOSTUDIO_PUBLIC_HOST}`) && PathPrefix(`/public/datasets/`) && HeaderRegexp(`User-Agent`, `(?i)(facebookexternalhit|Twitterbot|Slackbot|LinkedInBot|Discordbot|WhatsApp|TelegramBot|Googlebot|bingbot)`)
+      - traefik.http.routers.seo-bots-datasets.entrypoints=web
+      - traefik.http.routers.seo-bots-datasets.priority=25
+      - traefik.http.routers.seo-bots-datasets.service=core
+      - traefik.http.routers.seo-bots-datasets.middlewares=security-headers@docker,rate-limit@docker,compress@docker,seo-bots-datasets-rewrite@docker,csp-dynamic@file
+      - traefik.http.middlewares.seo-bots-datasets-rewrite.replacepathregex.regex=^/public/datasets/([^/]+)$$
+      - traefik.http.middlewares.seo-bots-datasets-rewrite.replacepathregex.replacement=/v1/public/datasets/$$1/social-preview
+
+  # worker/cdc-worker sont la MÊME image que core (docker-compose.yml:
+  # `build: ./core` pour les trois, processus séparés par `command:`) —
+  # release.yml ne construit que core/shell/postgis (matrice
+  # build-and-push), donc ces deux services réutilisent geostudio-core.
+  worker:
+    image: ghcr.io/tlenenao/geostudio-core:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+    build: !reset null
+    environment:
+      # REV-354 : sans cette ligne le worker garde `http://localhost:8200` du
+      # fichier de base et ses liens/appels (exports, rapports) visent lui-même.
+      CORE_BASE_URL: https://${GEOSTUDIO_PUBLIC_HOST}/api
+      # SP-48/GAP-72 : "enforce" par défaut en production (contrairement au
+      # fichier de base, "report-only") — rollback opérateur possible sans
+      # redéployer d'image en réglant CORE_CSP_MODE=report-only dans
+      # .env.prod si l'allowlist calculée s'avère avoir un faux positif
+      # imprévu.
+      CORE_CSP_MODE: ${CORE_CSP_MODE:-enforce}
+      # P11.03 (j10b-009) : le compose des bundles autoportés épingle l'image
+      # du mini-serveur à la version du cœur qui exporte (app/appexport/bundler.py).
+      GEOSTUDIO_VERSION: ${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+
+  cdc-worker:
+    image: ghcr.io/tlenenao/geostudio-core:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+    build: !reset null
+    environment:
+      # AUD-040 : service.version et /docs suivent le tag d'image déployé. Posé
+      # ici seulement : le fichier de base construit depuis les sources (« dev »),
+      # le GEOSTUDIO_VERSION de .env n'y décrit aucune image.
+      GEOSTUDIO_VERSION: ${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+
+  # SP-21 : ces deux services restaient en `build:` (fichier de base), donc
+  # non déployables sans compiler sur l'hôte. Leurs `profiles:` restent ceux
+  # du fichier de base — substituer l'image n'allume aucune capacité.
+  export-worker:
+    image: ghcr.io/tlenenao/geostudio-export-worker:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+    build: !reset null
+    environment:
+      # AUD-040 : service.version et /docs suivent le tag d'image déployé. Posé
+      # ici seulement : le fichier de base construit depuis les sources (« dev »),
+      # le GEOSTUDIO_VERSION de .env n'y décrit aucune image.
+      GEOSTUDIO_VERSION: ${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+
+  appexport-runtime-builder:
+    image: ghcr.io/tlenenao/geostudio-appexport-runtime-builder:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+    build: !reset null
+
+  shell:
+    image: ghcr.io/tlenenao/geostudio-shell:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+    build: !reset null
+    ports: !reset []
+    environment:
+      VITE_CORE_URL: https://${GEOSTUDIO_PUBLIC_HOST}/api
+      VITE_OIDC_AUTHORITY: https://${GEOSTUDIO_PUBLIC_HOST}/auth/realms/geostudio
+      VITE_OIDC_CLIENT_ID: geostudio-shell
+      VITE_OIDC_REDIRECT_URI: https://${GEOSTUDIO_PUBLIC_HOST}/
+      VITE_AUTH_MODE: oidc
+    labels: !override
+      - traefik.enable=true
+      - traefik.http.routers.shell.rule=Host(`${GEOSTUDIO_PUBLIC_HOST}`)
+      - traefik.http.routers.shell.entrypoints=web
+      - traefik.http.routers.shell.priority=1
+      - traefik.http.routers.shell.middlewares=security-headers@docker,rate-limit@docker,compress@docker,csp-dynamic@file
+      - traefik.http.services.shell.loadbalancer.server.port=8300
+      # GAP-19 : même exemption que le fichier de base (labels: !override
+      # remplace intégralement la liste ici, donc ce routeur doit être
+      # redéclaré — piège CLAUDE.md n°2, déjà vécu pour seo-static/seo-bots
+      # ci-dessus) — /embed/:token doit rester chargeable dans l'<iframe>
+      # d'un site tiers, ce que frameDeny=true (security-headers) empêche.
+      - traefik.http.routers.shell-embed.rule=Host(`${GEOSTUDIO_PUBLIC_HOST}`) && PathPrefix(`/embed/`)
+      - traefik.http.routers.shell-embed.entrypoints=web
+      - traefik.http.routers.shell-embed.priority=5
+      - traefik.http.routers.shell-embed.service=shell
+      - traefik.http.routers.shell-embed.middlewares=security-headers-embed@docker,rate-limit@docker,compress@docker,csp-dynamic-embed@file
+      - traefik.http.middlewares.security-headers-embed.headers.stsSeconds=31536000
+      - traefik.http.middlewares.security-headers-embed.headers.contentTypeNosniff=true
+      - traefik.http.middlewares.security-headers-embed.headers.referrerPolicy=strict-origin-when-cross-origin
+
+  traefik:
+    # command: est intégralement remplacé par la fusion Compose (jamais
+    # concaténé) — recopier l'intégralité de la commande de base plutôt
+    # que de n'ajouter que les 2 nouvelles entrées SP-48/GAP-72, sinon
+    # --providers.docker=true/--entrypoints.web.address=:80 disparaîtraient
+    # silencieusement (piège CLAUDE.md n°2, vérifié contre
+    # `docker compose config` réel).
+    command:
+      - --providers.docker=true
+      # P08.07 : Traefik ne monte plus docker.sock (même :ro, l'API Docker
+      # reste pilotable : compromission de Traefik = contrôle de l'hôte) ; il
+      # passe par un proxy qui n'expose que GET /containers et /events.
+      - --providers.docker.endpoint=tcp://docker-socket-proxy:2375
+      - --providers.docker.exposedbydefault=false
+      - --providers.file.directory=/csp-dynamic
+      - --providers.file.watch=true
+      - --ping=true
+      - --entrypoints.web.address=:80
+      - --entrypoints.traefik.address=127.0.0.1:8080
+    depends_on:
+      - docker-socket-proxy
+    ports: !reset []
+    # volumes: !override remplace intégralement la liste de base (pas de
+    # fusion) — csp-dynamic-conf doit donc être redéclaré ici explicitement,
+    # sinon traefik (prod) perdrait silencieusement l'accès au fragment de
+    # CSP calculée que worker écrit (même piège que command: ci-dessus).
+    volumes: !override
+      - csp-dynamic-conf:/csp-dynamic
+
+  docker-socket-proxy:
+    # Seul porteur de docker.sock en prod. Défauts de l'image (vérifiés par
+    # `docker image inspect`, 0.3.0) : tout à 0 sauf EVENTS/PING/VERSION ;
+    # CONTAINERS=1 est le strict nécessaire au provider Docker de Traefik.
+    # Aucun port publié : joignable sur gis-net uniquement.
+    image: tecnativa/docker-socket-proxy:0.3.0
+    environment:
+      CONTAINERS: "1"
+      POST: "0"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [gis-net]
+    restart: unless-stopped
+
+  tunnel:
+    image: tailscale/tailscale:v1.102.3
+    restart: unless-stopped
+    network_mode: service:traefik
+    healthcheck:
+      test: ["CMD", "tailscale", "status", "--peers=false"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_HOSTNAME: geostudio
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+    depends_on:
+      traefik:
+        condition: service_started
+
+  backup:
+    # SP-21 : `backup` n'existe que dans cet overlay et était le seul service
+    # de production encore construit sur place — le mécanisme censé être le
+    # dernier rempart contre la perte de données.
+    image: ghcr.io/tlenenao/geostudio-backup:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+    restart: unless-stopped
+    environment:
+      PG_PASSWORD: ${PG_PASSWORD}
+      MINIO_USER: ${MINIO_USER}
+      MINIO_PASSWORD: ${MINIO_PASSWORD}
+      S3_THUMBNAILS_BUCKET: geostudio-thumbnails
+      S3_UPLOADS_BUCKET: geostudio-uploads
+      S3_CDC_BUCKET: geostudio-cdc
+      S3_TILESET3D_BUCKET: geostudio-tileset3d
+      S3_MAPICONS_BUCKET: geostudio-mapicons
+      S3_ATTACHMENTS_BUCKET: geostudio-attachments
+      S3_TERRAIN3D_BUCKET: geostudio-terrain3d
+      S3_RASTER_BUCKET: geostudio-raster
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: ${KC_PASSWORD}
+      BACKUP_HOUR: ${BACKUP_HOUR:-3}
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      BACKUP_S3_ACCESS_KEY: ${BACKUP_S3_ACCESS_KEY:-}
+      BACKUP_S3_SECRET_KEY: ${BACKUP_S3_SECRET_KEY:-}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-geostudio-backups}
+      BACKUP_ALERT_WEBHOOK_URL: ${BACKUP_ALERT_WEBHOOK_URL:-}
+    volumes:
+      - backup-archives:/backup/archives
+      # AUD-031 : le dump et le miroir MinIO en clair vont sur un volume
+      # nommé (purgé à chaque run), plus dans la couche du conteneur.
+      - backup-work:/backup/work
+    # P27.08 : fraîcheur — `.last_success` est touché par backup.sh après un
+    # succès COMPLET (envoi hors-site compris s'il est configuré). Plus vieux
+    # que 26 h (1560 min) = unhealthy. start_period couvre le premier cycle
+    # (planifié une fois par jour, BACKUP_HOUR). Pas de règle Grafana : le
+    # profil observability ne scrape pas l'état Docker — l'alerte part de
+    # l'entrypoint (BACKUP_ALERT_WEBHOOK_URL) quand un jour est abandonné.
+    healthcheck:
+      test: ["CMD-SHELL", "test -n \"$$(find /backup/archives/.last_success -mmin -1560 2>/dev/null)\""]
+      interval: 15m
+      timeout: 10s
+      retries: 1
+      start_period: 26h
+    networks: [gis-net]
+    depends_on:
+      postgis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy

@@ -1,0 +1,220 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Fixtures partagées. Les fixtures SQLite restent locales à chaque fichier
+(pattern existant) ; ce conftest ne porte que l'infra PostGIS optionnelle
+et la clé de test fixe du coffre de secrets (SP-15e, ci-dessous)."""
+
+import os
+import re
+import zlib
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
+
+from app.db import make_session_factory
+from app.tile_proxy import clear_cache as _clear_tile_proxy_cache
+
+
+@pytest.fixture(autouse=True)
+def _fresh_tile_proxy_cache():
+    """AUD-056 : le cache de tuiles TiTiler est un état de processus, isolé par test."""
+    _clear_tile_proxy_cache()
+
+
+# Valeur fixe, committée, dev/test uniquement — create_app() (SP-15e)
+# valide CORE_SECRETS_MASTER_KEY de façon eager ; sans ce défaut, TOUT test
+# appelant create_app() (le pattern `env()` répété dans tout le dépôt)
+# échouerait à la collecte. setdefault() : un test qui monkeypatch.setenv()
+# explicitement (ex. test_secrets_crypto.py) reste maître de sa propre
+# valeur.
+os.environ.setdefault("CORE_SECRETS_MASTER_KEY", "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=")
+# Même raison, même patron (SP-26/3.1) : create_app() refuse désormais de
+# démarrer en CORE_AUTH_MODE=mock (le défaut de _mock_mode() quand la
+# variable est absente) sans CORE_ENV=development. setdefault() : un test
+# qui monkeypatch.setenv("CORE_ENV", ...) explicitement reste maître de sa
+# propre valeur (ex. test_mock_mode_guard.py ci-dessus).
+os.environ.setdefault("CORE_ENV", "development")
+# Lot 9 : la suite exerce les op expérimentales ; les tests du flag éteint le
+# monkeypatchent explicitement (tests/test_pipeline_experimental_ops.py).
+os.environ.setdefault("CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED", "true")
+# L8 : preuve de travail de la soumission publique éteinte par défaut dans la suite (le flag est
+# réservé aux tests) ; tests/test_pow.py et test_collect_kit.py la rallument explicitement.
+os.environ.setdefault("CORE_PUBLIC_SUBMIT_POW_DISABLED", "1")
+
+
+_WRITE_GUARDED = re.compile(r"^(/v1)?/(configs/(?!.*/rollback)[^/]+(/[^/]+)?|items/[^/]+)$")
+
+
+@pytest.fixture(autouse=True)
+def _implicit_if_match(request, monkeypatch):
+    """REV-383 : `If-Match` est obligatoire (428) sur PUT /configs et PATCH /items. La plupart des
+    tests n'exercent pas la concurrence : on leur injecte `If-Match: *` (écrasement explicite).
+    `@pytest.mark.strict_if_match` désactive l'injection (tests de 428/412)."""
+    if request.node.get_closest_marker("strict_if_match"):
+        return
+    original = TestClient.request
+
+    def patched(self, method, url, **kwargs):
+        if method.upper() in {"PUT", "PATCH"} and _WRITE_GUARDED.match(str(url).split("?")[0]):
+            headers = dict(kwargs.get("headers") or {})
+            if not any(k.lower() == "if-match" for k in headers):
+                headers["If-Match"] = "*"
+            kwargs["headers"] = headers
+        return original(self, method, url, **kwargs)
+
+    monkeypatch.setattr(TestClient, "request", patched)
+
+
+def shard_of(nodeid: str, total: int) -> int:
+    """Index (0-based) du shard d'un test. Hachage stable du FICHIER (pas du
+    nodeid) : les fixtures de module et les tests couplés d'un même fichier
+    restent ensemble. ponytail: pas d'équilibrage par durée ; pytest-split si
+    un shard dérive."""
+    return zlib.crc32(nodeid.split("::")[0].encode()) % total
+
+
+def pytest_collection_modifyitems(config, items):
+    """CORE_TEST_SHARD=i/N (i de 1 à N) : ne garde que les tests du shard i.
+    Sert à répartir la suite sur N jobs CI (ci.yml, `core-tests`)."""
+    spec = os.environ.get("CORE_TEST_SHARD")
+    if not spec:
+        return
+    index, total = (int(x) for x in spec.split("/"))
+    kept = [i for i in items if shard_of(i.nodeid, total) == index - 1]
+    config.hook.pytest_deselected(items=[i for i in items if i not in kept])
+    items[:] = kept
+
+
+@pytest.fixture(scope="session")
+def test_db_url():
+    """URL du postgis de test, point unique du skip conditionnel (P27.01/02).
+    CORE_REQUIRE_DB=1 (posé en CI) transforme le skip silencieux en échec."""
+    url = os.environ.get("CORE_TEST_DATABASE_URL")
+    if not url:
+        msg = "CORE_TEST_DATABASE_URL non défini — test postgis skippé"
+        if os.environ.get("CORE_REQUIRE_DB") == "1":
+            pytest.fail(msg + " (CORE_REQUIRE_DB=1 : base réelle obligatoire)")
+        pytest.skip(msg)
+    return url
+
+
+@pytest.fixture(scope="session")
+def pg_engine(test_db_url):
+    url = test_db_url
+    engine = create_engine(url)
+    # Les rôles RLS et les extensions vector/pg_trgm existent dans la base de
+    # test (idempotent) : les tests DDL (SP-3) et d'embedding (SP-7)
+    # construisent leur schéma via Base.metadata.create_all(), jamais
+    # `alembic upgrade head` — la migration seule ne suffit donc pas ici.
+    # gis_rls_masked (GAP-22, Task 2/0042) suit le même besoin : les tests
+    # DDL qui exercent sync_masked_role_grants() (Task 3) contournent aussi
+    # la migration, révisé en revue de la Task 3.
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'gis_rls') "
+                "THEN CREATE ROLE gis_rls NOLOGIN; END IF; END $$;"
+            )
+        )
+        conn.execute(
+            text(
+                "DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'gis_rls_masked') "
+                "THEN CREATE ROLE gis_rls_masked NOLOGIN; END IF; END $$;"
+            )
+        )
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def snowflake_test_dsn():
+    # GAP-16 : contrairement à pg_engine (un conteneur postgis-test réel est
+    # toujours disponible dans cet environnement), il n'existe pas
+    # d'émulateur Snowflake officiel — ce fixture ne skippe donc JAMAIS pour
+    # une raison temporaire : il documente une limite permanente (design
+    # §12).
+    dsn = os.environ.get("CORE_TEST_SNOWFLAKE_DSN")
+    if not dsn:
+        pytest.skip(
+            "CORE_TEST_SNOWFLAKE_DSN non défini — test snowflake skippé "
+            "(manuel uniquement, jamais câblé en CI, GAP-16)"
+        )
+    return dsn
+
+
+@pytest.fixture(scope="session")
+def chromium_available():
+    """Sonde le binaire Chromium de Playwright sans jamais ouvrir de page ;
+    skip proprement (miroir du patron pg_engine ci-dessus)
+    si le package n'est pas installé ou si `playwright install --with-deps
+    chromium` n'a pas été exécuté dans cet environnement. Utilise
+    start()/stop() explicites (jamais le context manager `with
+    sync_playwright()`) : c'est le même patron que
+    app/export/jobs.py::_launch_and_navigate — voir son commentaire sur la
+    fuite de driver/event-loop qui corrompt le Runner anyio partagé par les
+    tests async du même process si stop() n'est jamais appelé."""
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        pytest.skip("playwright non installé — test playwright skippé")
+    driver = sync_playwright().start()
+    try:
+        executable = Path(driver.chromium.executable_path)
+    finally:
+        driver.stop()
+    if not executable.exists():
+        if os.environ.get("GEOSTUDIO_REQUIRE_CHROMIUM") == "1":
+            pytest.fail(f"binaire Chromium introuvable ({executable}) alors qu'il est exigé")
+        pytest.skip(
+            f"binaire Chromium introuvable ({executable}) — "
+            "playwright install --with-deps chromium requis — test playwright skippé"
+        )
+
+
+@pytest.fixture()
+def pg_session_factory(pg_engine):
+    return make_session_factory(pg_engine)
+
+
+@pytest.fixture(scope="session")
+def pg_engine_with_procrastinate_schema(pg_engine):
+    """pg_engine, avec le schéma procrastinate (table procrastinate_jobs et
+    dépendances) appliqué s'il est absent. apply_schema() n'est PAS
+    idempotent — un second appel sur une base où le schéma existe déjà lève
+    (CREATE TYPE échoue), vérifié empiriquement — d'où la garde has_table()
+    pour rester rejouable d'une session pytest à l'autre sur une base de
+    test persistante."""
+    import procrastinate
+    from sqlalchemy import inspect as sa_inspect
+
+    if not sa_inspect(pg_engine).has_table("procrastinate_jobs"):
+        conninfo = os.environ["CORE_TEST_DATABASE_URL"].replace(
+            "postgresql+psycopg://", "postgresql://"
+        )
+        app = procrastinate.App(connector=procrastinate.PsycopgConnector(conninfo=conninfo))
+        with app.open():
+            app.schema_manager.apply_schema()
+    return pg_engine
+
+
+@pytest.fixture(scope="session")
+def dcat_shacl_shapes():
+    """Shapes SHACL DCAT-AP 2.1.1 officielles, vendues statiquement (jamais de
+    récupération réseau en test). Chargées une fois par session pytest."""
+    import rdflib
+
+    g = rdflib.Graph()
+    g.parse(
+        Path(__file__).parent / "fixtures" / "dcat" / "dcat-ap-SHACL.ttl",
+        format="turtle",
+    )
+    return g
+
+
+# AUD-192 : les tests d'aller-retour des migrations rétrogradent des bases PEUPLÉES (leur objet,
+# piège n°8) ; la garde de downgrade destructif (app/migration_guard.py) est donc levée par défaut
+# ici. test_migrations_populated.py la rétablit explicitement (monkeypatch.delenv) pour la tester.
+os.environ.setdefault("GEOSTUDIO_ALLOW_DESTRUCTIVE_DOWNGRADE", "1")

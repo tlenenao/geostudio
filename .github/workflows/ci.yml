@@ -1,0 +1,572 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+
+# P27.13 : un nouveau push sur une PR annule les runs obsolètes ; jamais sur
+# push (dev/main) — chaque commit y garde son verdict complet.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  migrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: core
+    env:
+      DATABASE_URL: postgresql+psycopg://gis:gis@localhost:5432/gis
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/docker-mirror
+        with:
+          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
+          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build postgis+pgvector image
+        run: docker build -t geostudio-postgis-ci:latest ../deploy/postgis
+      - name: Start Postgres
+        run: |
+          docker run -d --name ci-postgres \
+            -e POSTGRES_USER=gis -e POSTGRES_PASSWORD=gis -e POSTGRES_DB=gis \
+            -p 5432:5432 geostudio-postgis-ci:latest
+          for _ in $(seq 1 30); do
+            docker exec ci-postgres pg_isready -U gis && break
+            sleep 2
+          done
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+      - run: uv sync
+      - run: uv run alembic upgrade head
+      - run: uv run alembic downgrade base
+
+  # Suite cœur répartie en 4 shards (par fichier, hachage stable — voir
+  # core/tests/conftest.py, CORE_TEST_SHARD) : la suite monolithique frôlait
+  # puis dépassait les 75 min (49-68 min mesurés, annulée à 1h15 le
+  # 2026-10-13). Chaque shard a sa propre base postgis.
+  core-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: core
+    env:
+      CORE_TEST_DATABASE_URL: postgresql+psycopg://gis:gis@localhost:5432/gis_test
+      # P27.01 : base réelle obligatoire en CI — sans elle les tests postgis
+      # échouent au lieu de skipper en vert (core/tests/conftest.py).
+      CORE_REQUIRE_DB: "1"
+      # helm est préinstallé sur ubuntu-latest : son absence fait échouer au lieu de skipper.
+      GEOSTUDIO_REQUIRE_HELM: "1"
+      GEOSTUDIO_REQUIRE_CHROMIUM: "1"
+      CORE_TEST_SHARD: ${{ matrix.shard }}/4
+      COVERAGE_FILE: cov-shard-${{ matrix.shard }}.dat
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/docker-mirror
+        with:
+          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
+          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build postgis+pgvector image
+        run: docker build -t geostudio-postgis-ci:latest ../deploy/postgis
+      - name: Start Postgres
+        run: |
+          docker run -d --name ci-postgres \
+            -e POSTGRES_USER=gis -e POSTGRES_PASSWORD=gis -e POSTGRES_DB=gis_test \
+            -p 5432:5432 geostudio-postgis-ci:latest \
+            -c wal_level=logical \
+            -c output_plugin_libraries=wal2json,pgoutput,test_decoding
+          for _ in $(seq 1 30); do
+            docker exec ci-postgres pg_isready -U gis && break
+            sleep 2
+          done
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+      - run: uv sync
+      - run: helm version --short
+      - run: uv run playwright install --with-deps chromium
+      # Le test MinIO réel tourne dans le job `core-s3-real` (image construite depuis les sources).
+      - run: >-
+          uv run pytest -rs --cov=app --cov-report=
+          --deselect tests/test_s3_public_storage.py::test_real_minio_cors_bucket_and_presign_roundtrip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-cov-shard-${{ matrix.shard }}
+          path: core/cov-shard-${{ matrix.shard }}.dat
+          include-hidden-files: true
+
+  # Test MinIO réel (CORS, bucket, URL présignées) : l'image est construite depuis les sources
+  # AGPL (deploy/minio), le skip est interdit (CORE_REQUIRE_S3).
+  core-s3-real:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: core
+    env:
+      CORE_REQUIRE_S3: "1"
+      CORE_TEST_S3_ENDPOINT: http://localhost:9000
+      CORE_TEST_S3_KEY: ci-minio-user
+      CORE_TEST_S3_SECRET: ci-minio-password
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/docker-mirror
+        with:
+          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
+          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build MinIO
+        run: docker build -t geostudio-minio-ci:latest ../deploy/minio
+      - name: Start MinIO
+        run: |
+          docker run -d --name ci-minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=ci-minio-user -e MINIO_ROOT_PASSWORD=ci-minio-password \
+            geostudio-minio-ci:latest server /data
+          for _ in $(seq 1 30); do
+            curl -fs http://localhost:9000/minio/health/live && break
+            sleep 2
+          done
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+      - run: uv sync
+      - run: uv run pytest --no-cov tests/test_s3_public_storage.py
+
+  # Job d'agrégation : garde le nom `core` (check requis par la protection de
+  # branche, runbook 2026-10-10-release-v0.1.1) et porte les portes qui ne
+  # dépendent pas de la base. `if: always()` + 1re étape : un shard
+  # échoué/annulé fait échouer `core` (jamais « skipped »), et les jobs en aval
+  # (`api-types-drift`, `feature-health`) ne sont plus sautés en silence.
+  core:
+    needs: [core-tests, core-s3-real]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - name: Tous les shards de tests doivent être verts
+        working-directory: .
+        run: |
+          echo "core-tests : ${{ needs.core-tests.result }}"
+          echo "core-s3-real : ${{ needs.core-s3-real.result }}"
+          [ "${{ needs.core-tests.result }}" = "success" ]
+          [ "${{ needs.core-s3-real.result }}" = "success" ]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+      - run: uv sync
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy --strict app/auth app/secrets app/analytics app/copilot app/admin_tools app/roles app/net_pin.py app/ratelimit app/sql_ident.py app/bbox.py app/errors.py app/filter_values.py app/cell_safety.py app/job_timeouts.py app/ogc_crs.py app/egress_guard.py app/job_errors.py app/jobs/engine.py app/jobs/after_commit.py
+      # P27.09 : retention.py (rotation des sauvegardes) vit hors de
+      # `testpaths = ["tests"]` — sans cette ligne, aucun job ne le garde.
+      - run: uv run pytest --no-cov ../deploy/backup/test_retention.py
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: core-cov-shard-*
+          path: core
+          merge-multiple: true
+      - run: uv run coverage combine cov-shard-*.dat
+      - run: uv run coverage xml -o coverage.xml
+      - run: uv run python scripts/check_coverage.py coverage.xml .coverage-threshold
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-coverage
+          path: core/coverage.xml
+      # AUD-125 : cliquet par fichier (core/.mypy-baseline.json) — plus de `|| true`.
+      - name: Mypy (périmètre large, cliquet sans régression)
+        run: (uv run mypy app/ || true) | uv run python scripts/mypy_ratchet.py .mypy-baseline.json
+      - run: uv run lint-imports
+
+  # A20 (feuille de route §8) promet une conformité STAC « vérifiée par
+  # stac-api-validator en CI » — jamais mis en place jusqu'ici (SP-12a avait
+  # tranché pour un smoke non bloquant faute de temps, REV-098/GAP-04).
+  # Démarre un vrai process `core` (mock auth, sans Traefik/Keycloak/MinIO —
+  # aucun des trois n'est nécessaire pour le seul chemin de lecture STAC) et
+  # l'interroge avec l'outil réel plutôt qu'un smoke test maison.
+  #
+  # Conformité vérifiée pour de vrai (uvx --from stac-api-validator, version
+  # verrouillée par ../uv.lock — piège CLAUDE.md n°3 : la syntaxe CLI a été
+  # relue depuis le --help réel de l'outil, jamais supposée) :
+  #   - core/collections/features : bloquant, premier passage propre après
+  #     2 correctifs légers (2026-09-06) — landing page sans lien
+  #     service-desc/service-doc (ajoutés, app/stac/serializers.py) et les 4
+  #     endpoints GeoJSON répondaient en application/json au lieu
+  #     d'application/geo+json (GeoJSONResponse dédiée, app/stac/routes.py).
+  #   - item-search : NON bloquant (continue-on-error) — le premier passage
+  #     réel a trouvé ~25 erreurs de conformité réelles et non triviales,
+  #     pas des faux positifs : validation RFC 3339 de `datetime` bien plus
+  #     laxiste que le spec STAC (accepte des formats invalides, renvoie 500
+  #     au lieu de 400 sur plusieurs entrées malformées), `bbox` n'est pas
+  #     validé (lat1>lat2 accepté), `limit` négatif renvoie 422 (Pydantic)
+  #     au lieu de 400, bbox+intersects combinés ensemble sans rejet. Fermer
+  #     ça est un chantier à part entière (réécriture de _parse_dt/
+  #     _collection_in_datetime/_parse_bbox dans app/stac/routes.py) — hors
+  #     périmètre de ce câblage CI. Le job reste vert (erreurs visibles dans
+  #     les logs, jamais bloquantes) jusqu'à ce chantier ; à repasser en
+  #     bloquant une fois fermé.
+  stac-conformance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: core
+    env:
+      DATABASE_URL: postgresql+psycopg://gis:gis@localhost:5432/gis_stac
+      CORE_AUTH_MODE: mock
+      CORE_ENV: development
+      CORE_SECRETS_MASTER_KEY: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/docker-mirror
+        with:
+          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
+          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build postgis+pgvector image
+        run: docker build -t geostudio-postgis-ci:latest ../deploy/postgis
+      - name: Start Postgres
+        run: |
+          docker run -d --name ci-postgres \
+            -e POSTGRES_USER=gis -e POSTGRES_PASSWORD=gis -e POSTGRES_DB=gis_stac \
+            -p 5432:5432 geostudio-postgis-ci:latest
+          for _ in $(seq 1 30); do
+            docker exec ci-postgres pg_isready -U gis && break
+            sleep 2
+          done
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+      - run: uv sync
+      - run: uv run alembic upgrade head
+      - name: Créer une table physique et une collection STAC de démonstration
+        run: |
+          docker exec ci-postgres psql -U gis -d gis_stac -c "
+            CREATE TABLE stac_ci_demo (id serial PRIMARY KEY, name text, geom geometry(Point, 4326));
+            INSERT INTO stac_ci_demo (name, geom) VALUES
+              ('a', ST_SetSRID(ST_MakePoint(1.0, 44.0), 4326)),
+              ('b', ST_SetSRID(ST_MakePoint(2.0, 45.0), 4326)),
+              ('c', ST_SetSRID(ST_MakePoint(3.0, 46.0), 4326));
+          "
+      - name: Démarrer core en arrière-plan (mode mock — pas de Keycloak/Traefik/MinIO)
+        run: |
+          nohup uv run uvicorn app.main:app --host 0.0.0.0 --port 8200 \
+            > core-stac.log 2>&1 &
+          for _ in $(seq 1 30); do
+            curl -sf http://localhost:8200/health > /dev/null && break
+            sleep 2
+          done
+          curl -sf http://localhost:8200/health
+      - name: Enregistrer la collection publique via l'API (mode mock = admin)
+        run: |
+          curl -sf -X POST http://localhost:8200/v1/collections \
+            -H "Authorization: Bearer ci-stac-validator" \
+            -H "Content-Type: application/json" \
+            -d '{"tableName":"stac_ci_demo","isPublic":true}'
+      - name: stac-api-validator — core/collections/features (bloquant)
+        run: |
+          uvx --from stac-api-validator stac-api-validator \
+            --root-url http://localhost:8200/v1/stac \
+            --conformance core --conformance collections --conformance features \
+            --collection stac_ci_demo
+      - name: stac-api-validator — item-search (non bloquant, cf. commentaire du job)
+        continue-on-error: true
+        run: |
+          uvx --from stac-api-validator stac-api-validator \
+            --root-url http://localhost:8200/v1/stac \
+            --conformance item-search \
+            --collection stac_ci_demo
+      - name: Logs de core en cas d'échec
+        if: failure()
+        run: cat core-stac.log
+
+  core-deps-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+      - run: uv sync
+      # PYSEC-2026-4114 (oauthlib, timing PKCE) : ne touche que la grant
+      # serveur `AuthorizationCode`, jamais utilisée ici (oauthlib n'entre que
+      # comme client via databricks-sql-connector, qui épingle <4). À retirer
+      # dès que databricks-sql-connector accepte oauthlib>=4.
+      # filelock <4.2.1 — CVE-2026-112940 et -112913 (`ReadWriteLock` SQLite, ce dernier Windows
+      # seulement), CVE-2026-112907 (verrous « soft », Windows seulement) : ni le cœur ni
+      # snowflake-connector-python n'appellent `ReadWriteLock`, et nos conteneurs sont Linux ; le
+      # correctif exige filelock 4.x, que snowflake-connector-python 4.x plafonne (`<4`). À retirer
+      # avec la montée vers snowflake-sqlalchemy 2 / connector 5 (connecteur non rejouable sans compte).
+      # 2026-10-31 : 10 avis filelock de plus (mêmes classes : verrous « soft »/`ReadWriteLock`/`mode`
+      # Windows, tous exploitables par un utilisateur LOCAL ayant l'écriture sur le répertoire de
+      # verrou ; filelock n'est tiré que par snowflake-connector-python, pour ses caches locaux dans un
+      # conteneur mono-utilisateur) et CVE-2026-49272 (oauthlib : endpoint de jeton SERVEUR
+      # `device_code`, oauthlib n'est ici que client via databricks). Mêmes plafonds `<4` que ci-dessus.
+      - run: >-
+          uv run pip-audit --strict --ignore-vuln PYSEC-2026-4114
+          --ignore-vuln CVE-2026-112940 --ignore-vuln CVE-2026-112913 --ignore-vuln CVE-2026-112907
+          --ignore-vuln CVE-2026-112938 --ignore-vuln CVE-2026-112936 --ignore-vuln CVE-2026-112910 --ignore-vuln CVE-2026-112909 --ignore-vuln CVE-2026-112911 --ignore-vuln CVE-2026-112939 --ignore-vuln CVE-2026-112915 --ignore-vuln CVE-2026-112935 --ignore-vuln CVE-2026-112912 --ignore-vuln CVE-2026-112908
+          --ignore-vuln CVE-2026-49272
+      # AUD-111 : GPL/AGPL refusées, LGPL seulement si déclarée dans license-exceptions.json.
+      - run: uv run python scripts/check_licenses.py license-exceptions.json
+
+  api-types-drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: core
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - run: uv sync
+        working-directory: core
+      - run: uv run python scripts/export_openapi.py openapi.json
+        working-directory: core
+        env:
+          PYTHONPATH: .
+          CORE_SECRETS_MASTER_KEY: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+      - run: npm ci
+        working-directory: shell
+      - run: npm run gen:api-types
+        working-directory: shell
+      - run: git diff --exit-code -- shell/src/api/generated/core-schema.d.ts
+
+  shell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: shell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run test -- --coverage
+      - run: node scripts/check-coverage.mjs coverage/coverage-summary.json .coverage-threshold
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shell-coverage
+          path: shell/coverage/coverage-summary.json
+      - run: npm run build:export-runtime
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - run: npm run build
+      - run: node scripts/check-bundle-size.mjs dist/.vite/manifest.json .bundle-size-threshold
+
+  shell-e2e-oidc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/docker-mirror
+        with:
+          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
+          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build postgis+pgvector image
+        run: docker build -t geostudio-postgis-ci:latest deploy/postgis
+      - name: Bring up postgis, keycloak, core, shell (real OIDC)
+        run: |
+          cat > .env <<EOF
+          PG_PASSWORD=ci-postgres-password
+          MINIO_USER=ci-minio-user
+          MINIO_PASSWORD=ci-minio-password
+          KC_PASSWORD=ci-keycloak-password
+          CORE_AUTH_MODE=oidc
+          CORE_SECRETS_MASTER_KEY=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
+          VITE_OIDC_AUTHORITY=http://localhost:8180/realms/geostudio
+          VITE_OIDC_CLIENT_ID=geostudio-shell
+          VITE_OIDC_REDIRECT_URI=http://localhost:8300/
+          VITE_AUTH_MODE=oidc
+          CORE_LLM_PROVIDER=fake
+          S3_PUBLIC_ENDPOINT_URL=http://localhost:9000
+          EOF
+          docker compose build core shell
+          docker compose up -d postgis keycloak core shell
+      - name: Wait for shell to be reachable
+        run: |
+          for _ in $(seq 1 60); do
+            curl -sf http://localhost:8300/ > /dev/null && break
+            sleep 5
+          done
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - run: npm ci
+        working-directory: shell
+      - run: npx playwright install --with-deps chromium
+        working-directory: shell
+      - run: npm run e2e:oidc
+        working-directory: shell
+      - name: Dump service logs on failure
+        if: failure()
+        run: docker compose logs core keycloak shell
+
+  # P27 (critère de clôture) : stack composée minimale. Les jobs `core` (base
+  # nue) et `shell` (cœur mocké) ne voient jamais l'assemblage réel — c'est ce
+  # trou qui a laissé passer RC-1 (.defer() hors App procrastinate), RC-2
+  # (worker non câblé), RC-3 (MinIO/secrets HMAC) et RC-4 (nginx .mjs) : tous
+  # verts en CI, tous cassés en stack réelle. scripts/ci/stack-smoke.sh rejoue
+  # import GeoJSON, worker MapLibre, lien de partage, run de pipeline par
+  # l'API et export d'app contre les vrais conteneurs (auth mock : l'OIDC est
+  # couvert par shell-e2e-oidc).
+  stack-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/docker-mirror
+        with:
+          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
+          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Écrit le .env de la stack de fumée
+        run: |
+          cat > .env <<EOF
+          PG_PASSWORD=ci-postgres-password
+          MINIO_USER=ci-minio-user
+          MINIO_PASSWORD=ci-minio-password
+          KC_PASSWORD=ci-keycloak-password
+          CORE_AUTH_MODE=mock
+          CORE_ENV=development
+          CORE_SECRETS_MASTER_KEY=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
+          CORE_ETL_ENABLED=true
+          CORE_APPEXPORT_ENABLED=true
+          CORE_SHARE_LINK_TOKEN_SECRET=ci-share-link-secret-0123456789abcdef
+          CORE_EXPORT_TOKEN_SECRET=ci-export-token-secret-0123456789abcdef
+          S3_PUBLIC_ENDPOINT_URL=http://localhost:9000
+          CORE_LLM_PROVIDER=
+          EOF
+      - name: Build et démarrage (core, worker, cdc-worker, shell, MinIO, PostGIS)
+        run: |
+          docker compose build core worker cdc-worker shell
+          docker compose up -d core worker cdc-worker shell
+      - name: Runtime d'export d'app (one-shot, profil appexport)
+        run: docker compose --profile appexport run --rm appexport-runtime-builder
+      - name: Fumée de bout en bout
+        run: scripts/ci/stack-smoke.sh
+      - name: Journaux des services en cas d'échec
+        if: failure()
+        run: docker compose ps -a && docker compose logs --tail=200 core worker cdc-worker shell minio
+
+  shell-deps-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: shell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - run: npm ci
+      - run: npm audit --audit-level=high --json > npm-audit.json || true
+      - run: node scripts/check-npm-audit.mjs npm-audit.json
+      - run: node scripts/check-licenses.mjs
+      - run: node --test scripts/check-licenses.test.mjs
+
+  feature-health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [core, shell]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {name: core-coverage, path: core}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {name: shell-coverage, path: shell/coverage}
+      - run: uv sync
+        working-directory: core
+      # Les deux seuls tests de test_feature_health_coverage.py qui ont
+      # besoin d'artefacts réels (core/coverage.xml + shell coverage-summary)
+      # skippent dans le job `core` lui-même (l'un des deux fichiers n'y
+      # existe jamais — poule/œuf ou job distinct) ; ici les deux coexistent
+      # après téléchargement, donc ils s'exécutent pour de vrai.
+      - run: uv run pytest tests/test_feature_health_coverage.py -q
+        working-directory: core
+      - run: uv run python scripts/feature_health_cli.py --repo .. --check
+        working-directory: core
+        env:
+          PYTHONPATH: .
+      # REV-288 b : mêmes planchers lus du snapshot committé (reproductible
+      # hors CI, sans coverage.xml local).
+      - run: uv run python scripts/feature_health_cli.py --repo .. --check-snapshot
+        working-directory: core
+        env:
+          PYTHONPATH: .
+      # Fraîcheur des rendus committés (docs/revue/bilan-fonctionnalites.*) :
+      # l'ancien dispositif (commit bot sur chaque push + diff octet-à-octet
+      # bloquant sur la PR) ne pouvait pas converger — le bot committait un
+      # cran en retard, ses commits n'avaient pas de CI (`action_required`),
+      # le journal grossissait de 308 lignes par push, et le diff sur la
+      # PR dev->main échouait à chaque commit. Désormais : les planchers
+      # (--check ci-dessus) restent LE garde-fou bloquant ; le bilan frais de
+      # CE run est publié en artefact (toujours exact, zéro commit) ; le
+      # snapshot committé est régénéré à la clôture d'un SP (CLAUDE.md) et
+      # sa péremption n'est plus qu'un avertissement.
+      - name: Rendus committés périmés ? (avertissement, non bloquant)
+        continue-on-error: true
+        run: uv run python scripts/feature_health_cli.py --repo .. --check-fresh
+        working-directory: core
+        env:
+          PYTHONPATH: .
+      - name: Génère le bilan frais de ce run
+        run: uv run python scripts/feature_health_cli.py --repo .. --write
+        working-directory: core
+        env:
+          PYTHONPATH: .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bilan-fonctionnalites
+          path: |
+            docs/revue/bilan-fonctionnalites.html
+            docs/revue/bilan-fonctionnalites.md
+
+  commitlint:
+    # REV-070 : miroir CI du hook local `commitlint` (commit-msg,
+    # .pre-commit-config.yaml) — aucune porte automatisée n'existait
+    # jusqu'ici pour un message de commit non conventionnel fusionné sans
+    # être passé par le hook local (ex. via l'UI GitHub). Ne tourne que sur
+    # pull_request : `github.event.pull_request.{base,head}.sha` n'existe
+    # pas sur push, et ce sont ces deux champs du payload d'événement —
+    # jamais une plage recalculée via l'API paginée `GET .../pulls/{n}/commits`
+    # — qui donnent une plage de commits exacte, sans la limite de
+    # pagination qui a déjà mordu ce dépôt une fois (cf. commentaire de
+    # gitleaks.yml, PR #75 : 59 commits, seule la moitié scannée par
+    # l'ancienne gitleaks-action v3 qui dérivait sa plage via cette même
+    # API). `fetch-depth: 0` (historique complet) est nécessaire ici,
+    # contrairement à gitleaks.yml qui scanne l'arbre de travail et n'a
+    # besoin d'aucun historique : commitlint doit relire chaque commit de
+    # la plage.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - run: npm ci
+        working-directory: shell
+      - name: commitlint (plage de commits de la PR)
+        run: npx --prefix shell commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }}
+
+  claude-md-size:
+    # Miroir CI du hook local `claude-md-size` (.pre-commit-config.yaml) —
+    # garde-fou posé le 2026-09-17 après une dérive vécue pendant ~35 SP
+    # (CLAUDE.md gonflé à 2324 lignes malgré une règle déjà écrite en prose).
+    # Python stdlib seul, aucune dépendance à installer.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: python3 scripts/check_claude_md_size.py CLAUDE.md .claude-md-size-threshold
