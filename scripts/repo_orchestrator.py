@@ -21,7 +21,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 from typing import Any, Protocol
 
@@ -55,6 +55,8 @@ class Budget:
     max_completion_tokens: int = 8000
     max_total_tokens: int = 30000
     timeout_seconds: int = 45
+    max_runtime_seconds: int = 300
+    deadline_monotonic: float | None = None
 
 
 def allocate_primary_budget(budget: Budget, usage: "Usage", selected_roles: list[str],
@@ -101,6 +103,8 @@ def allocate_primary_budget(budget: Budget, usage: "Usage", selected_roles: list
         max_completion_tokens=completion_ceiling,
         max_total_tokens=total_ceiling,
         timeout_seconds=budget.timeout_seconds,
+        max_runtime_seconds=budget.max_runtime_seconds,
+        deadline_monotonic=budget.deadline_monotonic,
     )
 
 
@@ -538,6 +542,11 @@ class Orchestrator:
             timeout_seconds=mission_config["timeout_seconds"],
         )
         budget = self.budget or configured_budget
+        if budget.deadline_monotonic is None:
+            budget = replace(
+                budget,
+                deadline_monotonic=time.monotonic() + max(1, budget.max_runtime_seconds),
+            )
         selected = choose_roles(mission, files, ledger, mission_config["max_specialists"])
         context = build_context(self.root, files, role="repository_mapper")
         role_contexts = {
@@ -609,6 +618,9 @@ class Orchestrator:
                     ),
                     "future_roles_reserved": len(future_roles),
                     "critic_fallback_reserve_calls": critic_call_reserve if critic_pending else 0,
+                    "mission_runtime_remaining_seconds": max(
+                        0, int((budget.deadline_monotonic or time.monotonic()) - time.monotonic())
+                    ),
                 })
                 result, completion = self._invoke(
                     role, mission, role_context, usage, budget=primary_budget,
