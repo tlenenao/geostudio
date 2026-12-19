@@ -482,6 +482,7 @@ class FreeOnlyGateway:
                 else:
                     discovered = discover_openai_compatible(provider_id, base_url, key_env)
                 account_remaining = None
+                account_limit = None
                 if provider_id == "openrouter":
                     account = _get_json(policy["account_key_endpoint"], api_key)
                     account_data = account.get("data") if isinstance(account.get("data"), dict) else {}
@@ -493,6 +494,7 @@ class FreeOnlyGateway:
                     if not isinstance(remaining, int) or not isinstance(limit, int) or remaining <= 0 or limit <= 0:
                         raise RuntimeError("OpenRouter free-model daily quota is exhausted or unknown")
                     account_remaining = remaining
+                    account_limit = limit
             except Exception as error:
                 # Never route a stale catalog or infer free access from a failed account check.
                 message = str(error).replace(api_key, "[redacted]") if api_key else str(error)
@@ -542,7 +544,7 @@ class FreeOnlyGateway:
                     )
                     if not eligible:
                         continue
-                    limits["rpd"] = account_remaining
+                    limits["rpd"] = account_limit
                     windows["rpd"] = 86400
                 elif policy["mode"] == "kilo_free_any_data_policy":
                     # The project owner explicitly accepts provider-side prompt
@@ -614,6 +616,16 @@ class FreeOnlyGateway:
                     policy["source"], local_guardrails=bool(policy.get("local_guardrails")),
                     documented_dimensions=policy.get("documented_dimensions"),
                 )
+                if provider_id == "openrouter" and account_remaining is not None and account_limit:
+                    # /key reports the live account-level free-model daily
+                    # allowance. Store it as an observation, not as a new
+                    # quota limit, so refreshes cannot double-subtract usage.
+                    reset_at = (int(now // 86400) + 1) * 86400
+                    for scope in (f"{provider_id}:account", f"{provider_id}:{record.model_id}"):
+                        self.quotas.observe_remaining(
+                            scope, "rpd", account_remaining, account_limit, reset_at,
+                            source="account_api", now=now,
+                        )
                 records.append(record)
         self._records = records
         self._last_discovery = now
