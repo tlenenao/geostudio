@@ -43,6 +43,90 @@ class OrchestratorTests(unittest.TestCase):
     def setUpClass(cls):
         cls.config = runtime.load_config()
 
+    def test_contract_rejection_immediately_falls_back_to_new_independent_provider(self):
+        class ContractFallbackGateway:
+            def __init__(self):
+                self.calls = []
+                self.rejections = []
+
+            def complete(self, role, messages, budget, usage, exclude=None):
+                usage.calls += 1
+                if role == "repository_mapper":
+                    payload, provider, model = (
+                        {"findings": [], "map": {"modules": ["src"]}}, "gemini", "mapper-free"
+                    )
+                elif role == "bug_hunter":
+                    payload, provider, model = ({
+                        "findings": [{
+                            "category": "correctness", "subject": "stale result race",
+                            "summary": "A stale asynchronous result can overwrite current state.",
+                            "confidence": "high",
+                            "evidence": [{"kind": "repository", "path": "src/feature.py",
+                                          "line_start": 1, "line_end": 2}],
+                            "counter_evidence": [], "uncertainties": [],
+                        }]
+                    }, "cloudflare", "@cf/zai-org/glm-4.7-flash")
+                else:
+                    self.calls.append((role, "kilo" if not any(x[1] == "kilo" for x in self.calls)
+                                       else "groq", set(exclude or ())))
+                    if self.calls[-1][1] == "kilo":
+                        return runtime.Completion(
+                            '{"findings":"invalid","verdict":"confirm"}',
+                            "kilo", "liquid/lfm-3-1.7b:free", 30, 12
+                        )
+                    payload = {
+                        "findings": [], "verdict": "challenge",
+                        "counter_evidence": ["The call site guards stale responses."],
+                        "confidence": "medium", "rationale": "The evidence indicates a race guard.",
+                    }
+                    provider, model = "groq", "llama-3.3-70b-versatile"
+                return runtime.Completion(json.dumps(payload), provider, model, 80, 40)
+
+            def reject_response(self, role, completion, reason, *, usage=None, details=None):
+                self.rejections.append((role, completion.provider, completion.model, reason))
+                usage.events.append({
+                    "event": "agent_contract_rejected", "task": role,
+                    "provider": completion.provider, "model": completion.model,
+                    "reason": reason, "details": details,
+                })
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "src").mkdir()
+            (root / "src/feature.py").write_text("def feature():\\n    return True\\n", encoding="utf-8")
+            (root / ".github").mkdir()
+            runtime.engineering_intelligence.save_ledger(
+                root / ".github/intelligence-ledger.json",
+                runtime.engineering_intelligence.empty_ledger(),
+            )
+            gateway = ContractFallbackGateway()
+            orchestrator = runtime.Orchestrator(
+                gateway, config=self.config,
+                budget=runtime.Budget(max_calls=20, max_prompt_tokens=100000,
+                                      max_completion_tokens=100000, max_total_tokens=200000),
+                root=root,
+            )
+            with (
+                patch.object(runtime, "tracked_files", return_value=["src/feature.py"]),
+                patch.object(runtime, "git_head", return_value="a" * 40),
+                patch.object(runtime, "choose_roles",
+                             return_value=["repository_mapper", "bug_hunter", "independent_critic"]),
+            ):
+                result = orchestrator.run(mission="audit")
+
+        self.assertEqual(gateway.rejections, [(
+            "independent_critic", "kilo", "liquid/lfm-3-1.7b:free", "findings_not_array"
+        )])
+        self.assertEqual([call[1] for call in gateway.calls], ["kilo", "groq"])
+        self.assertIn(("kilo", "liquid/lfm-3-1.7b:free"), gateway.calls[1][2])
+        self.assertEqual(result["confrontations"][0]["critic_provider"], "groq")
+        self.assertTrue(result["confrontations"][0]["independent"])
+        self.assertEqual(result["confrontations"][0]["verdict"], "challenge")
+        self.assertEqual(
+            sum(event.get("event") == "reviewer_fallback_triggered"
+                for event in result["usage"]["provider_events"]), 1
+        )
+
     def test_reviewer_retry_waits_only_after_observed_rate_limit(self):
         self.assertTrue(runtime.reviewer_retry_requires_quota_reset([
             {"status": "rate_limited", "http_status": 429}
