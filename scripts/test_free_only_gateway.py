@@ -67,7 +67,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                                           source="local_policy", confidence="local_guardrail")
         record = ModelRecord("groq", "pool-model", context_length=8192,
                              max_output_tokens=4096, capabilities={"chat": True})
-        pool = self.gateway.derive_quota_pool([record], role_count=7)
+        pool = self.gateway.derive_quota_pool([record], role_count=7, now=120)
         self.assertEqual(pool["max_calls"], 7)
         self.assertEqual(pool["max_tokens"], 8000)
         self.assertEqual(pool["provider_count"], 1)
