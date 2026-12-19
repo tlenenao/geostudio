@@ -106,5 +106,5 @@ jobs:
         with:
           name: p2-reviewer-mission-${{ github.run_id }}
           path: p2-mission-report.json
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14

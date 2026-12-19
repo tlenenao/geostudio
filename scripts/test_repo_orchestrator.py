@@ -69,7 +69,7 @@ class OrchestratorTests(unittest.TestCase):
             "independent_critic": {"requirements": {"min_output_tokens": 512}},
         }
         allocated = runtime.allocate_primary_budget(budget, usage, roles, 0, profiles)
-        self.assertEqual(allocated.max_calls, 8)  # two future specialists + two critic attempts
+        self.assertEqual(allocated.max_calls, 6)  # two future specialists × two attempts + two critic attempts
         self.assertEqual(allocated.max_completion_tokens, 8876)
         self.assertEqual(allocated.max_total_tokens, 38636)
         self.assertEqual(allocated.max_prompt_tokens, 29760)
@@ -569,6 +569,41 @@ class OrchestratorTests(unittest.TestCase):
             ):
                 with self.assertRaisesRegex(ValueError, "reproducible reviewer adapter bug"):
                     orchestrator.run(mission="audit")
+
+    def test_primary_scheduler_reserves_fallback_for_every_admitted_specialist(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for path in ("src/feature.py", "tests/test_feature.py"):
+                target = root / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("def feature():\n    return True\n", encoding="utf-8")
+            (root / ".github").mkdir()
+            runtime.engineering_intelligence.save_ledger(
+                root / ".github/intelligence-ledger.json",
+                runtime.engineering_intelligence.empty_ledger(),
+            )
+            gateway = FakeGateway()
+            orchestrator = runtime.Orchestrator(
+                gateway, config=self.config,
+                budget=runtime.Budget(max_calls=8, max_prompt_tokens=100000,
+                                      max_completion_tokens=100000, max_total_tokens=200000),
+                root=root,
+            )
+            roles = ["repository_mapper", "bug_hunter", "test_analyst", "independent_critic"]
+            with patch.object(runtime, "tracked_files",
+                              return_value=["src/feature.py", "tests/test_feature.py"]), \
+                 patch.object(runtime, "git_head", return_value="f" * 40), \
+                 patch.object(runtime, "choose_roles", return_value=roles):
+                result = orchestrator.run(mission="audit")
+            reservations = [
+                event for event in result["usage"]["provider_events"]
+                if event.get("event") == "budget_reservation_created"
+            ]
+            self.assertEqual(len(reservations), 3)
+            self.assertTrue(all(event["calls"] >= 2 for event in reservations))
+            self.assertEqual(orchestrator.last_usage.calls, result["usage"]["calls"])
+            self.assertTrue(any(event.get("reason") == "primary_fallback_reserve_exhausted"
+                                for event in result["usage"]["provider_events"]))
 
 if __name__ == "__main__":
     unittest.main()
