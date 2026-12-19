@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts import repo_orchestrator as runtime
-from scripts.free_only_gateway import FREE_POLICIES, FreeOnlyGateway, _extract_chat_completion
+from scripts.free_only_gateway import FREE_POLICIES, FreeOnlyGateway, _build_request_body, _extract_chat_completion
 from scripts.provider_catalog import ModelRecord
 from scripts.quota_scheduler import QuotaStore
 
@@ -60,6 +60,31 @@ class FreeOnlyGatewayTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+
+    def test_retired_gemini_25_model_is_not_routable_after_repeated_404(self):
+        self.assertNotIn("gemini-2.5-flash-lite", FREE_POLICIES["gemini"]["models"])
+        self.assertIn("gemini-3.1-flash-lite", FREE_POLICIES["gemini"]["models"])
+
+    def test_nvidia_nemotron_uses_documented_non_json_mode_parameters(self):
+        record = ModelRecord(
+            provider_id="nvidia",
+            model_id="nvidia/nemotron-3-ultra-550b-a55b",
+            capabilities={"json_schema": True},
+        )
+        body = _build_request_body(record, [{"role": "user", "content": "Return JSON"}], 600)
+        self.assertNotIn("response_format", body)
+        self.assertEqual(body["temperature"], 1.0)
+        self.assertEqual(body["top_p"], 0.95)
+        self.assertEqual(body["chat_template_kwargs"], {"enable_thinking": False})
+
+    def test_other_json_schema_capable_models_keep_json_mode(self):
+        record = ModelRecord(
+            provider_id="groq",
+            model_id="openai/gpt-oss-20b",
+            capabilities={"json_schema": True},
+        )
+        body = _build_request_body(record, [{"role": "user", "content": "Return JSON"}], 600)
+        self.assertEqual(body["response_format"], {"type": "json_object"})
 
     def test_cerebras_is_excluded_from_all_free_inference_routes(self):
         config = runtime.load_config()

@@ -44,6 +44,29 @@ def reviewer_deadline_reserve_seconds(role: str, configured_timeout: int) -> flo
     return max(90.0, min(180.0, float(configured_timeout) * 2.0))
 
 
+def _build_request_body(record: ModelRecord, messages: list[dict], output_tokens: int) -> dict:
+    """Build provider-compatible request parameters without assuming JSON-mode support."""
+    body = {
+        "model": record.model_id,
+        "messages": messages,
+        "max_tokens": output_tokens,
+        "temperature": 0.1,
+        "stream": False,
+    }
+    if (
+        record.provider_id == "nvidia"
+        and record.model_id == "nvidia/nemotron-3-ultra-550b-a55b"
+    ):
+        # NVIDIA documents this model as not supporting structured output.
+        # Its hosted endpoint quickstart uses temperature=1 and top_p=0.95.
+        body["temperature"] = 1.0
+        body["top_p"] = 0.95
+        body["chat_template_kwargs"] = {"enable_thinking": False}
+    elif record.capabilities.get("json_schema") is True:
+        body["response_format"] = {"type": "json_object"}
+    return body
+
+
 # Groq Free Plan limits for these models (per model, organization scope).
 # Source: https://console.groq.com/docs/rate-limits
 # Deliberately excludes paid/enterprise models and every provider whose free
@@ -80,7 +103,6 @@ FREE_POLICIES: dict[str, dict[str, Any]] = {
             "gemini-3.6-flash": {"max_output_tokens": 8192},
             "gemini-3.5-flash-lite": {"max_output_tokens": 8192},
             "gemini-3.1-flash-lite": {"max_output_tokens": 8192},
-            "gemini-2.5-flash-lite": {"max_output_tokens": 8192},
         },
         "limits": {"rpm": 1, "rpd": 5, "tpm": 12000, "tpd": 50000},
         "window_seconds": {"rpm": 60, "rpd": 86400, "tpm": 60, "tpd": 86400},
@@ -1132,15 +1154,7 @@ class FreeOnlyGateway:
             policy = FREE_POLICIES[record.provider_id]
             key = os.getenv(policy["api_key_env"], "")
             request_output_limit = reservation.output_tokens
-            request_body = {
-                "model": record.model_id,
-                "messages": messages,
-                "max_tokens": request_output_limit,
-                "temperature": 0.1,
-                "stream": False,
-            }
-            if record.capabilities.get("json_schema") is True:
-                request_body["response_format"] = {"type": "json_object"}
+            request_body = _build_request_body(record, messages, request_output_limit)
             if record.provider_id == "openrouter":
                 # Never allow OpenRouter to choose a paid route or a provider
                 # whose data-collection policy is incompatible with the project.
