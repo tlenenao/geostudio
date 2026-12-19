@@ -1,4 +1,4 @@
-name: GeoStudio P2 reviewer regression and live smoke
+name: GeoStudio P2 full regression and real live mission
 
 on:
   push:
@@ -19,7 +19,7 @@ concurrency:
 jobs:
   regression-and-live-mission:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 60
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
@@ -40,15 +40,15 @@ jobs:
       - name: Run complete automated test suite
         run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
 
-      - name: Run real deep reviewer mission [mission-smoke]
+      - name: Execute complete deep live reviewer mission
         run: >-
           python3 scripts/repo_orchestrator.py
           --mission deep
           --live
-          --mission-id "p2-reviewer-[mission-smoke]-${{ github.run_id }}"
+          --mission-id "p2-reviewer-live-full-${{ github.run_id }}"
           --output p2-mission-report.json
 
-      - name: Verify independent reviewer actually ran
+      - name: Require completed independent reviewer confrontation
         run: |
           python3 - <<'PY'
           import json
