@@ -262,7 +262,8 @@ class OrchestratorTests(unittest.TestCase):
             with patch.object(runtime, "tracked_files", return_value=list(paths)), patch.object(runtime, "git_head", return_value="a" * 40):
                 result = orchestrator.run(mission="audit")
             self.assertEqual(result["status"], "partial")
-            mapper_payload = json.loads(gateway.calls[0][1][1]["content"])
+            mapper_call = next(call for call in gateway.calls if call[0] == "repository_mapper")
+            mapper_payload = json.loads(mapper_call[1][1]["content"])
             self.assertIn("repository_file_inventory", mapper_payload)
             self.assertEqual(mapper_payload["repository_file_inventory"], list(paths))
             self.assertTrue(any(x["role"] == "test_analyst" for x in result["errors"]))
@@ -274,6 +275,52 @@ class OrchestratorTests(unittest.TestCase):
             self.assertEqual(len(saved["observations"]), 1)
             self.assertEqual(next(iter(saved["observations"].values()))["status"], "observed")
             self.assertEqual(saved["repository_map"]["data"]["modules"], ["src"])
+
+    def test_independent_specialists_execute_concurrently(self):
+        import threading
+        import time
+
+        class ConcurrentGateway:
+            def __init__(self):
+                self.lock = threading.Lock()
+                self.active = 0
+                self.maximum_active = 0
+
+            def complete(self, role, messages, budget, usage, exclude=None):
+                with self.lock:
+                    self.active += 1
+                    self.maximum_active = max(self.maximum_active, self.active)
+                time.sleep(0.08)
+                with self.lock:
+                    self.active -= 1
+                payload = {"findings": [], "map": {"modules": ["src"]}} if role == "repository_mapper" else {"findings": []}
+                usage.calls += 1
+                return runtime.Completion(json.dumps(payload), "groq", f"model-{role}", 100, 40)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "src").mkdir()
+            (root / "src/feature.py").write_text("def feature(): return True\n", encoding="utf-8")
+            (root / ".github").mkdir()
+            runtime.engineering_intelligence.save_ledger(
+                root / ".github/intelligence-ledger.json",
+                runtime.engineering_intelligence.empty_ledger(),
+            )
+            gateway = ConcurrentGateway()
+            orchestrator = runtime.Orchestrator(
+                gateway, config=self.config,
+                budget=runtime.Budget(max_calls=12, max_prompt_tokens=30000,
+                                      max_completion_tokens=6000, max_total_tokens=36000),
+                root=root,
+            )
+            with patch.object(runtime, "tracked_files", return_value=["src/feature.py"]), \
+                 patch.object(runtime, "git_head", return_value="a" * 40), \
+                 patch.object(runtime, "choose_roles", return_value=["repository_mapper", "bug_hunter"]):
+                result = orchestrator.run(mission="audit")
+            self.assertEqual(result["status"], "completed")
+            self.assertGreaterEqual(gateway.maximum_active, 2)
+            self.assertEqual({item["role"] for item in result["agent_results"]},
+                             {"repository_mapper", "bug_hunter"})
 
     def test_invalid_mission_and_malformed_agent_json_fail_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
