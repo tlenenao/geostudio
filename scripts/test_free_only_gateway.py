@@ -822,7 +822,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
                           "finish_reason": "content_filter"}]}, "finish_reason='content_filter'"),
             ({"choices": [{"message": {"content": '{"findings": []}'},
                           "finish_reason": "function_call"}]}, "finish_reason='function_call'"),
-            ({"status": "failed", "output_text": '{"findings": []}'}, "failed status"),
+            ({"status": "failed", "output_text": '{"findings": []}'}, "status='failed'"),
         ]
         for payload, expected in cases:
             with self.subTest(expected=expected):
