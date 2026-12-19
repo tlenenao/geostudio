@@ -50,6 +50,24 @@ class OrchestratorTests(unittest.TestCase):
             self.assertTrue(profile["requirements"]["chat"])
             self.assertGreater(profile["requirements"]["min_context_tokens"], 0)
 
+    def test_primary_budget_reserves_future_roles_dynamically_not_fixed_token_caps(self):
+        budget = runtime.Budget(max_calls=12, max_prompt_tokens=40000,
+                                max_completion_tokens=12000, max_total_tokens=52000)
+        usage = runtime.Usage(calls=2, prompt_tokens=8000, completion_tokens=2500)
+        roles = ["repository_mapper", "bug_hunter", "test_analyst",
+                 "independent_critic"]
+        profiles = {
+            "repository_mapper": {"requirements": {"min_output_tokens": 1000}},
+            "bug_hunter": {"requirements": {"min_output_tokens": 1200}},
+            "test_analyst": {"requirements": {"min_output_tokens": 900}},
+            "independent_critic": {"requirements": {"min_output_tokens": 512}},
+        }
+        allocated = runtime.allocate_primary_budget(budget, usage, roles, 0, profiles)
+        self.assertEqual(allocated.max_calls, 9)  # two future specialists + two critic attempts
+        self.assertEqual(allocated.max_completion_tokens, 9390)
+        self.assertEqual(allocated.max_total_tokens, 49390)
+        self.assertEqual(allocated.max_prompt_tokens, budget.max_prompt_tokens)
+
     def test_role_selection_is_bounded_and_adds_critic_only_for_code(self):
         roles = runtime.choose_roles("audit", ["src/a.py", "tests/test_a.py"], {"observations": {}})
         self.assertIn("bug_hunter", roles)
