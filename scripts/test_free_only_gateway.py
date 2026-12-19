@@ -41,6 +41,13 @@ class FreeOnlyGatewayTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_rate_limit_reset_parser_handles_provider_duration_units(self):
+        from scripts.free_only_gateway import _reset_seconds
+        self.assertEqual(_reset_seconds("250ms"), 1)
+        self.assertEqual(_reset_seconds("30s"), 30)
+        self.assertEqual(_reset_seconds("2m"), 120)
+        self.assertIsNone(_reset_seconds("unknown"))
+
     def test_quota_header_capture_persists_provider_remaining(self):
         from scripts.free_only_gateway import _capture_quota_headers
         with tempfile.TemporaryDirectory() as tmp:
