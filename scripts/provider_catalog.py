@@ -337,6 +337,9 @@ class RouteReservation:
     record: ModelRecord
     reservation_ids: tuple[str, ...]
     output_tokens: int
+    # Snapshot belongs to this reservation; a shared router's mutable
+    # last_evaluations is not safe when multiple specialist workers dispatch.
+    evaluations: tuple[dict[str, Any], ...] = ()
 
 
 class QuotaAwareRouter:
@@ -484,7 +487,8 @@ class QuotaAwareRouter:
                         reservation_ids.append(self.quota_store.reserve(scope, amounts, now=now))
                 if not request_covered or not token_covered or not reservation_ids:
                     raise RuntimeError("request and token quotas must both be known")
-                return RouteReservation(record, tuple(reservation_ids), request_output)
+                return RouteReservation(record, tuple(reservation_ids), request_output,
+                                         tuple(dict(item) for item in scored))
             except (QuotaExceeded, RuntimeError):
                 for reservation_id in reservation_ids:
                     self.quota_store.release(reservation_id)
