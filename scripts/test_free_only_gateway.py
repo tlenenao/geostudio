@@ -74,8 +74,9 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         body = _build_request_body(record, [{"role": "user", "content": "Return JSON"}], 600)
         self.assertNotIn("response_format", body)
         self.assertEqual(body["temperature"], 1.0)
-        self.assertEqual(body["top_p"], 0.95)
-        self.assertEqual(body["chat_template_kwargs"], {"enable_thinking": False})
+        self.assertEqual(body["reasoning_effort"], "none")
+        self.assertNotIn("top_p", body)
+        self.assertNotIn("chat_template_kwargs", body)
 
     def test_other_json_schema_capable_models_keep_json_mode(self):
         record = ModelRecord(

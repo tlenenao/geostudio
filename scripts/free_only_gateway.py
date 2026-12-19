@@ -60,8 +60,9 @@ def _build_request_body(record: ModelRecord, messages: list[dict], output_tokens
         # NVIDIA documents this model as not supporting structured output.
         # Its hosted endpoint quickstart uses temperature=1 and top_p=0.95.
         body["temperature"] = 1.0
-        body["top_p"] = 0.95
-        body["chat_template_kwargs"] = {"enable_thinking": False}
+        # NVIDIA's documented API field maps to chat_template_kwargs internally.
+        # Avoid undocumented raw chat_template_kwargs and conflicting top_p tuning.
+        body["reasoning_effort"] = "none"
     elif record.capabilities.get("json_schema") is True:
         body["response_format"] = {"type": "json_object"}
     return body
