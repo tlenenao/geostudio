@@ -1288,7 +1288,7 @@ class Orchestrator:
             "reviewer_targets": reviewer_targets,
             "reviewer_completed": reviewer_completed,
             "reviewer_coverage_complete": reviewer_coverage_complete,
-            "usage": {"calls": usage.calls, "prompt_tokens":
+            "usage": {"calls": usage.calls, "prompt_tokens": usage.prompt_tokens,
                       "completion_tokens": usage.completion_tokens,
                       "provider_events": usage.events},
             "decisions": "No LLM output is accepted or rejected automatically; persisted observations remain observed.",
