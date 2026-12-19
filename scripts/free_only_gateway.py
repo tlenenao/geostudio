@@ -626,11 +626,18 @@ class FreeOnlyGateway:
             raise _provider_error(f"no configured role profile: {role}")
         profile = roles[role]
         requirements = dict(profile.get("requirements", {}))
-        output_limit = min(
-            int(profile.get("max_completion_tokens", budget.max_completion_tokens)),
-            int(budget.max_completion_tokens),
-        )
         records = self._discover()
+        remaining_completion = max(0, int(budget.max_completion_tokens) - usage.completion_tokens)
+        model_output_capacity = max(
+            (int(record.max_output_tokens) for record in records
+             if record.capabilities.get("chat") is True and record.max_output_tokens),
+            default=0,
+        )
+        # The role's former max_completion_tokens is no longer a hard cap.
+        # The live model ceiling and dynamically allocated mission headroom win.
+        output_limit = min(remaining_completion, model_output_capacity)
+        if output_limit < int(requirements.get("min_output_tokens", 1)):
+            raise _budget_error("remaining model/mission output capacity is below the role minimum")
         # The usable input window is the intersection of live model context,
         # provider TPM headroom and the remaining mission budget. Adapt the
         # repository payload to that window instead of failing a whole role.
@@ -688,12 +695,6 @@ class FreeOnlyGateway:
             if usage.calls >= budget.max_calls:
                 raise _budget_error(f"mission call budget exhausted during provider fallback: {last_error}")
             route_requirements = dict(requirements)
-            # A candidate must fit this actual request, not merely its generic
-            # minimum-context capability declared in the role profile.
-            route_requirements["min_context_tokens"] = max(
-                int(route_requirements.get("min_context_tokens", 0)),
-                estimated_prompt + output_limit,
-            )
             reservation = self.router.select_and_reserve(
                 records, route_requirements, estimated_prompt_tokens=estimated_prompt,
                 estimated_output_tokens=output_limit, excluded_pairs=excluded,
