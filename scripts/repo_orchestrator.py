@@ -81,8 +81,12 @@ def allocate_primary_budget(budget: Budget, usage: "Usage", selected_roles: list
     )
     if critic_pending:
         critic_requirements = role_profiles.get("independent_critic", {}).get("requirements", {})
-        reserve_completion += max(1, int(critic_requirements.get("min_output_tokens", 256)))
-        reserve_prompt += max(1, int(role_profiles.get("independent_critic", {}).get("budget_reserve", {}).get("min_prompt_tokens", 4096)))
+        critic_min_output = max(1, int(critic_requirements.get("min_output_tokens", 256)))
+        critic_min_prompt = max(1, int(role_profiles.get("independent_critic", {}).get("budget_reserve", {}).get("min_prompt_tokens", 4096)))
+        # Every reserved reviewer call needs its own prompt/completion slice so
+        # an ambiguous first provider response cannot consume fallback capacity.
+        reserve_completion += critic_min_output * max(0, int(critic_call_reserve))
+        reserve_prompt += critic_min_prompt * max(0, int(critic_call_reserve))
     current_role = selected_roles[current_index]
     current_requirements = role_profiles.get(current_role, {}).get("requirements", {})
     current_budget_reserve = role_profiles.get(current_role, {}).get("budget_reserve", {})
