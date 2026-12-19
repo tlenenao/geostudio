@@ -684,16 +684,16 @@ class Orchestrator:
         # gateway's SQLite quota reservations remain shared across workers.
         primary_roles = [role for role in selected
                          if role != "independent_critic" and role not in completed_roles]
+        critic_pending = "independent_critic" in selected
         usage.events.append({
             "event": "task_graph_created", "mission_id": mission_id,
             "tasks": primary_roles,
-            "dependencies": {"independent_critic": primary_roles},
+            "dependencies": ({"independent_critic": primary_roles} if critic_pending else {}),
         })
-        if critic_pending := ("independent_critic" in selected):
+        if critic_pending:
             usage.events.append({"event": "task_blocked_by_dependency",
                                  "mission_id": mission_id, "role": "independent_critic",
                                  "blocked_by": primary_roles})
-        critic_pending = "independent_critic" in selected
         critic_profile = self.config["roles"].get("independent_critic", {})
         critic_requirements = critic_profile.get("requirements", {})
         critic_reserve = critic_profile.get("budget_reserve", {})
@@ -895,6 +895,13 @@ class Orchestrator:
                                              "findings": findings, "errors": errors, "usage": usage.__dict__},
                                              event="role_budget_deferred",
                                              idempotency_key=f"{mission_id}:budget:{role}")
+                        usage.events.append({"event": "scheduler_rebalanced", "mission_id": mission_id,
+                                             "failed_tasks": len(errors),
+                                             "pending_tasks": max(0, len(admitted)-len(completed_wave)-len(errors)),
+                                             "budget_calls_available": max(0, budget.max_calls-usage.calls),
+                                             "time_remaining_seconds": max(
+                                                 0, int((budget.deadline_monotonic or time.monotonic())-time.monotonic())
+                                             )})
                         continue
                     completed_wave[role] = (result, completion)
                     usage.events.append({"event": "worker_completed", "mission_id": mission_id,
