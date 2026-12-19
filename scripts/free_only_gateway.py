@@ -664,6 +664,80 @@ class FreeOnlyGateway:
             if not self.quotas.model_blocked(record.provider_id, record.model_id)
         ]
 
+    def derive_quota_pool(self, records, *, role_count: int) -> dict[str, Any]:
+        """Derive a mission envelope from live account/model quota headroom.
+
+        Provider account quotas are counted once; model scopes only constrain
+        the usable route within that account. No arbitrary token ceiling is
+        introduced here.
+        """
+        def remaining_for(scope: str, dimensions: tuple[str, ...]) -> int:
+            state = self.quotas.usage(scope)
+            values = [int(state[d]["remaining"]) for d in dimensions if d in state]
+            return min(values) if values else 0
+
+        providers = sorted({record.provider_id for record in records})
+        total_calls = 0
+        total_tokens = 0
+        details = []
+        for provider in providers:
+            account_scope = f"{provider}:account"
+            account_calls = remaining_for(account_scope, ("rpm", "rpd", "rph"))
+            account_tokens = remaining_for(account_scope, ("tpm", "tpd"))
+            route_calls = []
+            route_tokens = []
+            model_reports = []
+            for record in (item for item in records if item.provider_id == provider):
+                model_scope = f"{provider}:{record.model_id}"
+                model_calls = remaining_for(model_scope, ("rpm", "rpd", "rph"))
+                model_tokens = remaining_for(model_scope, ("tpm", "tpd"))
+                calls = min(account_calls, model_calls) if account_calls and model_calls else max(account_calls, model_calls)
+                tokens = min(account_tokens, model_tokens) if account_tokens and model_tokens else max(account_tokens, model_tokens)
+                neuron_input = record.provider_metadata.get("neurons_per_million_input")
+                neuron_output = record.provider_metadata.get("neurons_per_million_output")
+                if isinstance(neuron_input, (int, float)) and isinstance(neuron_output, (int, float)):
+                    account_neurons = remaining_for(account_scope, ("neurons",))
+                    model_neurons = remaining_for(model_scope, ("neurons",))
+                    neuron_remaining = min(account_neurons, model_neurons) if account_neurons and model_neurons else max(account_neurons, model_neurons)
+                    neuron_rate = max(float(neuron_input), float(neuron_output))
+                    if neuron_remaining and neuron_rate > 0:
+                        neuron_tokens = int(neuron_remaining * 1_000_000 / neuron_rate)
+                        tokens = min(tokens, neuron_tokens) if tokens else neuron_tokens
+                if calls > 0:
+                    route_calls.append(calls)
+                if tokens > 0:
+                    route_tokens.append(tokens)
+                model_reports.append({
+                    "model": record.model_id,
+                    "calls_remaining": calls,
+                    "tokens_remaining": tokens,
+                    "model_limits": self.quotas.limits(model_scope),
+                })
+            provider_calls = max(route_calls, default=0)
+            provider_tokens = max(route_tokens, default=0)
+            total_calls += provider_calls
+            total_tokens += provider_tokens
+            details.append({
+                "provider": provider,
+                "account_calls_remaining": account_calls,
+                "account_tokens_remaining": account_tokens,
+                "account_limits": self.quotas.limits(account_scope),
+                "best_route_calls": provider_calls,
+                "best_route_tokens": provider_tokens,
+                "models": model_reports,
+            })
+        max_calls = min(total_calls, len(records) * max(1, int(role_count)))
+        if max_calls < 1 or total_tokens < 1:
+            raise _provider_error("no usable free-tier quota pool remains across eligible providers")
+        return {
+            "max_calls": max_calls,
+            "max_tokens": total_tokens,
+            "provider_count": len(providers),
+            "model_count": len(records),
+            "providers": details,
+            "policy": "derived_from_live_account_and_model_quota_headroom",
+        }
+
     def complete(self, role: str, messages: list[dict[str, str]], budget,
                  usage, exclude: set[tuple[str, str]] | None = None):
         _request_timeout(budget)
