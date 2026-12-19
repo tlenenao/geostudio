@@ -250,7 +250,8 @@ class FreeOnlyGatewayTests(unittest.TestCase):
 
     def test_deep_mission_budget_preserves_mapper_and_critic_output_capacity(self):
         config = runtime.load_config()
-        self.assertGreaterEqual(config["missions"]["deep"]["max_completion_tokens"], 9000)
+        self.assertGreaterEqual(runtime.MISSION_BUDGETS["deep"].max_completion_tokens, 9000)
+        self.assertNotIn("max_completion_tokens", config["missions"]["deep"])
         self.assertNotIn("max_completion_tokens", config["roles"]["repository_mapper"])
         self.assertGreaterEqual(config["roles"]["repository_mapper"]["requirements"]["min_output_tokens"], 1)
         self.assertGreaterEqual(config["roles"]["independent_critic"]["requirements"]["min_output_tokens"], 1)
