@@ -315,7 +315,7 @@ class OrchestratorTests(unittest.TestCase):
             for path in paths:
                 target = root / path
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_text("def feature(): return True\\n", encoding="utf-8")
+                target.write_text("def feature(): return True\n", encoding="utf-8")
             (root / ".github").mkdir()
             runtime.engineering_intelligence.save_ledger(
                 root / ".github/intelligence-ledger.json",
@@ -328,8 +328,10 @@ class OrchestratorTests(unittest.TestCase):
                                       max_completion_tokens=100000, max_total_tokens=200000),
                 root=root,
             )
-            with patch.object(runtime, "tracked_files", return_value=list(paths)), \\
-                 patch.object(runtime, "git_head", return_value="c" * 40):
+            with (
+                patch.object(runtime, "tracked_files", return_value=list(paths)),
+                patch.object(runtime, "git_head", return_value="c" * 40),
+            ):
                 result = orchestrator.run(mission="audit")
             self.assertEqual(result["status"], "partial")
             self.assertEqual(len(result["agent_results"]), 2)
