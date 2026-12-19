@@ -697,7 +697,7 @@ class Orchestrator:
             available_provider_count = 3
         # Reserve up to four bounded attempts per finding (primary plus three
         # alternates), for each of at most two selected review targets.
-        critic_call_reserve = min(8, max(0, available_provider_count - 1) * 2)
+        critic_call_reserve = min(10, max(0, available_provider_count - 1) * 2)
         # Primary specialist roles are independent: each receives a disjoint
         # slice of the mission envelope and a private Usage accumulator. The
         # gateway's SQLite quota reservations remain shared across workers.
@@ -1089,11 +1089,11 @@ class Orchestrator:
             # The current confrontation may use its remaining reserved calls
             # for fallback. Each attempted provider consumes one slice; the
             # next confrontation sees only the slices still unspent.
-            # Give this target up to three attempts, but always leave one call
-            # for each later selected finding before allowing another fallback.
+            # Give this target up to five provider attempts, but always leave one
+            # call for each later selected finding before allowing another fallback.
             pending_targets_after = len(reviewer_findings) - finding_index - 1
             target_attempts = min(
-                4, max(1, reviewer_provider_count),
+                5, max(1, reviewer_provider_count),
                 max(1, remaining_reviewer_calls - pending_targets_after),
             )
             reviewer_budget = Budget(
@@ -1119,11 +1119,40 @@ class Orchestrator:
                 finding_evidence = finding.get("evidence")
                 focus_path = finding_evidence[0].get("path") if isinstance(finding_evidence, list) and finding_evidence and isinstance(finding_evidence[0], dict) else None
                 critic_context = build_context(self.root, files, role=role, focus_path=focus_path)
-                challenge, completion = self._invoke(
-                    role, mission, critic_context, usage, extra=finding,
-                    exclude={(finding["origin_provider"], finding["origin_model"])}, budget=reviewer_budget,
-                    memory=memory_context(ledger, critic_context),
-                )
+                reviewer_calls_before = usage.calls
+                try:
+                    challenge, completion = self._invoke(
+                        role, mission, critic_context, usage, extra=finding,
+                        exclude={(finding["origin_provider"], finding["origin_model"])}, budget=reviewer_budget,
+                        memory=memory_context(ledger, critic_context),
+                    )
+                except ProviderError:
+                    # A provider may have consumed the only currently available
+                    # RPM slot while other independent free providers were
+                    # unavailable. If failed dispatches consumed calls but one
+                    # reserved call remains, wait one RPM window and retry once.
+                    remaining_after_failure = max(
+                        0.0, (budget.deadline_monotonic or time.monotonic()) - time.monotonic()
+                    )
+                    if (usage.calls > reviewer_calls_before
+                            and usage.calls < reviewer_budget.max_calls
+                            and remaining_after_failure >= 75):
+                        retry_delay = 60.0
+                        usage.events.append({
+                            "event": "reviewer_quota_reset_wait",
+                            "task": role,
+                            "seconds": retry_delay,
+                            "reason": "bounded_free_tier_rpm_reset_retry",
+                        })
+                        time.sleep(retry_delay)
+                        challenge, completion = self._invoke(
+                            role, mission, critic_context, usage, extra=finding,
+                            exclude={(finding["origin_provider"], finding["origin_model"])},
+                            budget=reviewer_budget,
+                            memory=memory_context(ledger, critic_context),
+                        )
+                    else:
+                        raise
                 # Independence is a provider boundary: identical model IDs
                 # offered by distinct providers are still independent executions.
                 # Independence is defined by provider boundary. Providers may
