@@ -1033,10 +1033,27 @@ class FreeOnlyGateway:
             for origin_provider in origin_providers:
                 failures[origin_provider] = 100
         last_error = "no verified free model with known request and token quotas"
-        # Bound provider fan-out per task. A reviewer may use one primary route
-        # and up to two alternates; the orchestrator allocates this ceiling per
-        # finding while preserving at least one attempt for every later target.
-        max_attempts = min(len(records), 3 if role == "independent_critic" else 4)
+        # Reviewer attempts must cross provider boundaries, not merely rotate
+        # through sibling models from one provider. Specialists may use four routes.
+        if role == "independent_critic":
+            independent_provider_count = len({
+                record.provider_id for record in records
+                if record.provider_id not in origin_providers
+            })
+            max_attempts = min(independent_provider_count, 3)
+        else:
+            max_attempts = min(len(records), 4)
+
+        def exclude_failed_route(record):
+            excluded.add((record.provider_id, record.model_id))
+            if role == "independent_critic":
+                # A failed reviewer provider is not a useful alternate for the
+                # same finding; skip every sibling model and move cross-provider.
+                excluded.update(
+                    (candidate.provider_id, candidate.model_id)
+                    for candidate in records
+                    if candidate.provider_id == record.provider_id
+                )
         for _ in range(max_attempts):
             request_timeout = _request_timeout(budget)
             if usage.calls >= budget.max_calls:
@@ -1239,7 +1256,7 @@ class FreeOnlyGateway:
                                          "reason": output_status, "quarantine_seconds": 1800})
                     usage.events.extend(route_events)
                     usage.events.extend(reservation_events)
-                    excluded.add((record.provider_id, record.model_id))
+                    exclude_failed_route(record)
                     failures[record.provider_id] = failures.get(record.provider_id, 0) + 1
                     last_error = f"{record.provider_id}/{record.model_id}: {output_status}"
                     continue
@@ -1351,7 +1368,7 @@ class FreeOnlyGateway:
                     "reason": f"http_{error.code}",
                     "quarantine_seconds": http_quarantine_seconds,
                 })
-                excluded.add((record.provider_id, record.model_id))
+                exclude_failed_route(record)
                 failures[record.provider_id] = failures.get(record.provider_id, 0) + 1
                 last_error = f"{record.provider_id}/{record.model_id}: HTTP {error.code} ({provider_message})"
             except Exception as error:
@@ -1409,7 +1426,7 @@ class FreeOnlyGateway:
                         "traceback": traceback.format_exc()[-3000:],
                     })
                     raise
-                excluded.add((record.provider_id, record.model_id))
+                exclude_failed_route(record)
                 failures[record.provider_id] = failures.get(record.provider_id, 0) + 1
                 last_error = f"{record.provider_id}/{record.model_id}: {type(error).__name__}"
                 # A malformed response is a failed route, never a successful review.
