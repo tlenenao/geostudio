@@ -949,7 +949,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         self.assertEqual(completion.text, '{"verdict":"confirm","findings":[]}')
         self.assertEqual(usage.calls, 3)
         self.assertTrue(self.gateway.quotas.route_blocked(
-            "kilo", kilo.model_id, "https://api.kilo.ai/api/gateway/chat/completions",
+            "kilo", kilo.model_id, "https://ai-gateway.kilo.ai/api/v1/chat/completions",
             "independent_critic",
         ))
         self.assertTrue(self.gateway.quotas.route_blocked(
