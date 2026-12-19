@@ -97,7 +97,7 @@ def main() -> int:
         "critic_reserve_policy": {
             "fallback_attempts": min(2, max(0, len(eligible_providers) - 1)),
             "minimum_output_tokens": config["roles"]["independent_critic"]["requirements"]["min_output_tokens"],
-            "minimum_prompt_tokens": config["roles"]["independent_critic"]["requirements"]["min_prompt_tokens"],
+            "minimum_prompt_tokens": config["roles"]["independent_critic"]["budget_reserve"]["min_prompt_tokens"],
             "derived_from_pending_roles": True,
         },
         "quota_headroom": [
