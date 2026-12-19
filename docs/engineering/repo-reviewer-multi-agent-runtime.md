@@ -117,6 +117,16 @@ only. `.github/workflows/repo-reviewer-ci.yml` compiles modules, runs mocked
 unit tests, validates workflow contracts and performs a provider-free dry run.
 No workflow should echo secret values or make unbounded inference calls.
 
+## Independent critic fallback sizing (P0)
+
+The independent critic now sizes its shared prompt to the smallest viable
+provider TPM headroom rather than the largest available window. This preserves
+lower-TPM free routes (notably Groq) as genuine cross-provider fallbacks instead
+of allowing a Cloudflare-sized prompt to filter them out before dispatch.
+Specialists continue to maximize useful context. Provider response failures
+remain failures: an empty assistant message is never treated as a verdict, and
+a campaign remains partial when no independent reviewer completes.
+
 ## Current implementation boundary
 
 Implemented in this branch:
