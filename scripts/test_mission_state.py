@@ -18,6 +18,61 @@ class MissionStateTests(unittest.TestCase):
             store.checkpoint("m-1", state, event="agent_completed", idempotency_key="m-1:mapper")
             self.assertEqual(store.load("m-1"), state)
             self.assertEqual(len(store.events("m-1")), 1)
+    def test_atomic_mission_budget_reservations_cannot_oversubscribe(self):
+        from concurrent.futures import ThreadPoolExecutor
+        import threading
+        with tempfile.TemporaryDirectory() as tmp:
+            store = mission_state.MissionStore(Path(tmp) / "missions.sqlite3")
+            barrier = threading.Barrier(2)
+            limits = {"max_calls": 1, "max_prompt_tokens": 100,
+                      "max_completion_tokens": 100, "max_total_tokens": 200,
+                      "reserve_calls": 1, "reserve_prompt_tokens": 10,
+                      "reserve_completion_tokens": 10}
+            def reserve(task):
+                barrier.wait()
+                try:
+                    return store.reserve_budget("m-budget", f"r-{task}", task,
+                                                limits=limits, baseline_usage={})
+                except RuntimeError:
+                    return False
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(reserve, ("a", "b")))
+            self.assertEqual(sum(results), 1)
+
+    def test_budget_reservation_is_idempotent_and_ambiguous_usage_stays_charged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = mission_state.MissionStore(Path(tmp) / "missions.sqlite3")
+            limits = {"max_calls": 2, "max_prompt_tokens": 100,
+                      "max_completion_tokens": 100, "max_total_tokens": 200,
+                      "reserve_calls": 1, "reserve_prompt_tokens": 20,
+                      "reserve_completion_tokens": 30}
+            self.assertTrue(store.reserve_budget("m-budget", "r-a", "task-a",
+                                                 limits=limits, baseline_usage={}))
+            self.assertFalse(store.reserve_budget("m-budget", "r-a", "task-a",
+                                                  limits=limits, baseline_usage={}))
+            self.assertTrue(store.settle_budget("r-a", calls=1, prompt_tokens=4,
+                                                completion_tokens=5, ambiguous=True))
+            self.assertFalse(store.settle_budget("r-a", calls=1, prompt_tokens=4,
+                                                 completion_tokens=5))
+            with self.assertRaises(RuntimeError):
+                store.reserve_budget("m-budget", "r-b", "task-b",
+                                     limits=dict(limits, max_calls=1,
+                                                 reserve_calls=1, reserve_prompt_tokens=1,
+                                                 reserve_completion_tokens=1),
+                                     baseline_usage={})
+
+    def test_abandoned_budget_reservations_recover_as_ambiguous(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = mission_state.MissionStore(Path(tmp) / "missions.sqlite3")
+            limits = {"max_calls": 2, "max_prompt_tokens": 100,
+                      "max_completion_tokens": 100, "max_total_tokens": 200,
+                      "reserve_calls": 1, "reserve_prompt_tokens": 20,
+                      "reserve_completion_tokens": 30}
+            store.reserve_budget("m-recover", "r-a", "task-a",
+                                 limits=limits, baseline_usage={})
+            self.assertEqual(store.recover_abandoned_budget_reservations("m-recover"), 1)
+            self.assertFalse(store.release_budget("r-a"))
+
     def test_secret_redaction(self):
         source = "token=supersecretvalue123 ghp_abcdefghijklmnopqrstuvwxyz123456"
         cleaned, count = runtime.redact_secrets(source)
