@@ -64,6 +64,15 @@
       "base_url": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
       "allow_anonymous": true,
       "enable_env": "ENABLE_OVH_FREE"
+    },
+    "sambanova": {
+      "base_url": "https://api.sambanova.ai/v1",
+      "api_key_env": "SAMBANOVA_API_KEY"
+    },
+    "ai_horde": {
+      "base_url": "https://oai.aihorde.net/v1",
+      "allow_anonymous": true,
+      "enable_env": "ENABLE_AI_HORDE_FREE"
     }
   },
   "roles": {
@@ -93,6 +102,18 @@
         {
           "provider": "ovh",
           "model": "gpt-oss-20b",
+          "input_usd_per_million": 0,
+          "output_usd_per_million": 0
+        },
+        {
+          "provider": "sambanova",
+          "model": "gpt-oss-120b",
+          "input_usd_per_million": 0,
+          "output_usd_per_million": 0
+        },
+        {
+          "provider": "ai_horde",
+          "model": "koboldcpp/Llama-3.2-3B-Instruct",
           "input_usd_per_million": 0,
           "output_usd_per_million": 0
         }
@@ -131,6 +152,18 @@
           "model": "gpt-oss-20b",
           "input_usd_per_million": 0,
           "output_usd_per_million": 0
+        },
+        {
+          "provider": "sambanova",
+          "model": "gpt-oss-120b",
+          "input_usd_per_million": 0,
+          "output_usd_per_million": 0
+        },
+        {
+          "provider": "ai_horde",
+          "model": "koboldcpp/Llama-3.2-3B-Instruct",
+          "input_usd_per_million": 0,
+          "output_usd_per_million": 0
         }
       ]
     },
@@ -164,6 +197,18 @@
         {
           "provider": "ovh",
           "model": "gpt-oss-20b",
+          "input_usd_per_million": 0,
+          "output_usd_per_million": 0
+        },
+        {
+          "provider": "sambanova",
+          "model": "gpt-oss-120b",
+          "input_usd_per_million": 0,
+          "output_usd_per_million": 0
+        },
+        {
+          "provider": "ai_horde",
+          "model": "koboldcpp/Llama-3.2-3B-Instruct",
           "input_usd_per_million": 0,
           "output_usd_per_million": 0
         }
@@ -203,6 +248,18 @@
           "model": "gpt-oss-20b",
           "input_usd_per_million": 0,
           "output_usd_per_million": 0
+        },
+        {
+          "provider": "sambanova",
+          "model": "gpt-oss-120b",
+          "input_usd_per_million": 0,
+          "output_usd_per_million": 0
+        },
+        {
+          "provider": "ai_horde",
+          "model": "koboldcpp/Llama-3.2-3B-Instruct",
+          "input_usd_per_million": 0,
+          "output_usd_per_million": 0
         }
       ]
     },
@@ -237,6 +294,18 @@
         {
           "provider": "ovh",
           "model": "gpt-oss-20b",
+          "input_usd_per_million": 0,
+          "output_usd_per_million": 0
+        },
+        {
+          "provider": "sambanova",
+          "model": "gpt-oss-120b",
+          "input_usd_per_million": 0,
+          "output_usd_per_million": 0
+        },
+        {
+          "provider": "ai_horde",
+          "model": "koboldcpp/Llama-3.2-3B-Instruct",
           "input_usd_per_million": 0,
           "output_usd_per_million": 0
         }
@@ -275,6 +344,18 @@
           "model": "gpt-oss-20b",
           "input_usd_per_million": 0,
           "output_usd_per_million": 0
+        },
+        {
+          "provider": "sambanova",
+          "model": "gpt-oss-120b",
+          "input_usd_per_million": 0,
+          "output_usd_per_million": 0
+        },
+        {
+          "provider": "ai_horde",
+          "model": "koboldcpp/Llama-3.2-3B-Instruct",
+          "input_usd_per_million": 0,
+          "output_usd_per_million": 0
         }
       ]
     },
@@ -309,6 +390,18 @@
         {
           "provider": "ovh",
           "model": "gpt-oss-20b",
+          "input_usd_per_million": 0,
+          "output_usd_per_million": 0
+        },
+        {
+          "provider": "sambanova",
+          "model": "gpt-oss-120b",
+          "input_usd_per_million": 0,
+          "output_usd_per_million": 0
+        },
+        {
+          "provider": "ai_horde",
+          "model": "koboldcpp/Llama-3.2-3B-Instruct",
           "input_usd_per_million": 0,
           "output_usd_per_million": 0
         }
@@ -347,6 +440,18 @@
           "model": "gpt-oss-20b",
           "input_usd_per_million": 0,
           "output_usd_per_million": 0
+        },
+        {
+          "provider": "sambanova",
+          "model": "gpt-oss-120b",
+          "input_usd_per_million": 0,
+          "output_usd_per_million": 0
+        },
+        {
+          "provider": "ai_horde",
+          "model": "koboldcpp/Llama-3.2-3B-Instruct",
+          "input_usd_per_million": 0,
+          "output_usd_per_million": 0
         }
       ]
     },
@@ -374,6 +479,18 @@
         {
           "provider": "ovh",
           "model": "gpt-oss-20b",
+          "input_usd_per_million": 0,
+          "output_usd_per_million": 0
+        },
+        {
+          "provider": "sambanova",
+          "model": "gpt-oss-120b",
+          "input_usd_per_million": 0,
+          "output_usd_per_million": 0
+        },
+        {
+          "provider": "ai_horde",
+          "model": "koboldcpp/Llama-3.2-3B-Instruct",
           "input_usd_per_million": 0,
           "output_usd_per_million": 0
         }
@@ -404,6 +521,18 @@
         {
           "provider": "ovh",
           "model": "gpt-oss-20b",
+          "input_usd_per_million": 0,
+          "output_usd_per_million": 0
+        },
+        {
+          "provider": "sambanova",
+          "model": "gpt-oss-120b",
+          "input_usd_per_million": 0,
+          "output_usd_per_million": 0
+        },
+        {
+          "provider": "ai_horde",
+          "model": "koboldcpp/Llama-3.2-3B-Instruct",
           "input_usd_per_million": 0,
           "output_usd_per_million": 0
         }
