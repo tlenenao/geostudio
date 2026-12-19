@@ -72,7 +72,7 @@ class OrchestratorTests(unittest.TestCase):
         self.assertEqual(allocated.max_calls, 8)  # two future specialists + two critic attempts
         self.assertEqual(allocated.max_completion_tokens, 8876)
         self.assertEqual(allocated.max_total_tokens, 38636)
-        self.assertEqual(allocated.max_prompt_tokens, 30752)
+        self.assertEqual(allocated.max_prompt_tokens, 29760)
 
     def test_primary_budget_reserves_prompt_and_completion_for_each_critic_attempt(self):
         budget = runtime.Budget(max_calls=8, max_prompt_tokens=20000,
