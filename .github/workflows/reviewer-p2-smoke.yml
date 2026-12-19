@@ -59,7 +59,8 @@ jobs:
           usable = [
               item for item in confrontations
               if item.get("independent") is True
-              and item.get("status") in {"confirmed", "refuted", "unverifiable"}
+              and item.get("status") in {"confirmed", "refuted"}
+              and item.get("verdict") in {"confirm", "challenge"}
               and item.get("critic_provider")
               and item.get("critic_model")
           ]
@@ -71,6 +72,7 @@ jobs:
           assert "cerebras" not in {str(provider).lower() for provider in providers}, providers
           assert report.get("primary_summary", {}).get("specialists_completed", 0) > 0, report
           assert usable, {
+              "reason": "no independent critic returned a complete accepted confirm/challenge verdict",
               "confrontations": confrontations,
               "providers": sorted(providers),
               "usage": report.get("usage"),
