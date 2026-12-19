@@ -82,7 +82,7 @@ def main() -> int:
         "adaptive_output_allocation": True,
         "adaptive_quota_balancing": True,
         "critic_reserve_policy": {
-            "fallback_attempts": 2,
+            "fallback_attempts": min(2, max(0, len(eligible_providers) - 1)),
             "minimum_output_tokens": config["roles"]["independent_critic"]["requirements"]["min_output_tokens"],
             "derived_from_pending_roles": True,
         },
