@@ -78,10 +78,14 @@ def main() -> int:
         "selected_roles": result["plan"]["selected_roles"],
         "provider_events": result["usage"]["provider_events"],
         "successful_providers": sorted({
-            event.get("provider") for event in result["usage"]["provider_events"]
-            if event.get("status") == "success" and event.get("provider")
+            item.get("provider") for item in result.get("agent_results", [])
+            if item.get("provider")
         }),
         "successful_roles": sorted({
+            item.get("role") for item in result.get("agent_results", [])
+            if item.get("role")
+        }),
+        "provider_dispatch_successful_roles": sorted({
             event.get("role") for event in result["usage"]["provider_events"]
             if event.get("status") == "success" and event.get("role")
         }),
