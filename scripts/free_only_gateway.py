@@ -665,24 +665,31 @@ class FreeOnlyGateway:
         ]
 
     def derive_quota_pool(self, records, *, role_count: int,
+                          max_runtime_seconds: int = 300,
                           now: float | None = None) -> dict[str, Any]:
-        """Derive a mission envelope from live account/model quota headroom.
+        """Derive a mission envelope over the runtime horizon from live quotas.
 
-        Provider account quotas are counted once; model scopes only constrain
-        the usable route within that account. No arbitrary token ceiling is
-        introduced here.
+        RPM/TPM are replenishing windows; RPD/TPD and Neurons are longer-lived
+        account constraints. Model scopes constrain, but never multiply, the
+        provider account pool.
         """
-        def remaining_for(scope: str, dimensions: tuple[str, ...]) -> int | None:
+        horizon = max(1, int(max_runtime_seconds))
+
+        def capacity_for(scope: str, dimensions: tuple[str, ...]) -> int | None:
             limits = self.quotas.limits(scope)
             state = self.quotas.usage(scope, now=now)
-            values = [
-                int(state[d]["remaining"])
-                for d in dimensions if d in limits and d in state
-            ]
+            values = []
+            for dimension in dimensions:
+                if dimension not in limits or dimension not in state:
+                    continue
+                limit = max(1, int(limits[dimension]["limit"]))
+                window = max(1, int(limits[dimension]["window_seconds"]))
+                windows = max(1, (horizon + window - 1) // window)
+                remaining = max(0, int(state[dimension]["remaining"]))
+                values.append(remaining + max(0, windows - 1) * limit)
             return min(values) if values else None
 
-        def combine_scope_capacity(account_value: int | None,
-                                   model_value: int | None) -> int:
+        def combine(account_value: int | None, model_value: int | None) -> int:
             if account_value is not None and model_value is not None:
                 return min(account_value, model_value)
             if account_value is not None:
@@ -697,36 +704,38 @@ class FreeOnlyGateway:
         details = []
         for provider in providers:
             account_scope = f"{provider}:account"
-            account_calls = remaining_for(account_scope, ("rpm", "rpd", "rph"))
-            account_tokens = remaining_for(account_scope, ("tpm", "tpd"))
+            account_calls = capacity_for(account_scope, ("rpm", "rpd", "rph"))
+            account_tokens = capacity_for(account_scope, ("tpm", "tpd"))
             route_calls = []
             route_tokens = []
             model_reports = []
             for record in (item for item in records if item.provider_id == provider):
                 model_scope = f"{provider}:{record.model_id}"
-                model_calls = remaining_for(model_scope, ("rpm", "rpd", "rph"))
-                model_tokens = remaining_for(model_scope, ("tpm", "tpd"))
-                calls = combine_scope_capacity(account_calls, model_calls)
-                tokens = combine_scope_capacity(account_tokens, model_tokens)
+                model_calls = capacity_for(model_scope, ("rpm", "rpd", "rph"))
+                model_tokens = capacity_for(model_scope, ("tpm", "tpd"))
+                calls = combine(account_calls, model_calls)
+                tokens = combine(account_tokens, model_tokens)
                 neuron_input = record.provider_metadata.get("neurons_per_million_input")
                 neuron_output = record.provider_metadata.get("neurons_per_million_output")
                 if isinstance(neuron_input, (int, float)) and isinstance(neuron_output, (int, float)):
-                    account_neurons = remaining_for(account_scope, ("neurons",))
-                    model_neurons = remaining_for(model_scope, ("neurons",))
+                    account_neurons = capacity_for(account_scope, ("neurons",))
+                    model_neurons = capacity_for(model_scope, ("neurons",))
+                    neuron_remaining = combine(account_neurons, model_neurons)
+                    neuron_rate = max(float(neuron_input), float(neuron_output))
                     if account_neurons is not None or model_neurons is not None:
-                        neuron_remaining = combine_scope_capacity(account_neurons, model_neurons)
-                        neuron_rate = max(float(neuron_input), float(neuron_output))
-                        if neuron_rate > 0:
-                            neuron_tokens = int(neuron_remaining * 1_000_000 / neuron_rate)
-                            tokens = min(tokens, neuron_tokens) if tokens else neuron_tokens
+                        neuron_tokens = (
+                            int(neuron_remaining * 1_000_000 / neuron_rate)
+                            if neuron_rate > 0 else 0
+                        )
+                        tokens = min(tokens, neuron_tokens) if tokens else neuron_tokens
                 if calls > 0:
                     route_calls.append(calls)
                 if tokens > 0:
                     route_tokens.append(tokens)
                 model_reports.append({
                     "model": record.model_id,
-                    "calls_remaining": calls,
-                    "tokens_remaining": tokens,
+                    "calls_remaining_over_horizon": calls,
+                    "tokens_remaining_over_horizon": tokens,
                     "model_limits": self.quotas.limits(model_scope),
                 })
             provider_calls = max(route_calls, default=0)
@@ -735,8 +744,12 @@ class FreeOnlyGateway:
             total_tokens += provider_tokens
             details.append({
                 "provider": provider,
-                "account_calls_remaining": account_calls,
-                "account_tokens_remaining": account_tokens,
+                "account_calls_remaining_over_horizon": combine(
+                    account_calls, account_calls
+                ),
+                "account_tokens_remaining_over_horizon": combine(
+                    account_tokens, account_tokens
+                ),
                 "account_limits": self.quotas.limits(account_scope),
                 "best_route_calls": provider_calls,
                 "best_route_tokens": provider_tokens,
@@ -750,8 +763,9 @@ class FreeOnlyGateway:
             "max_tokens": total_tokens,
             "provider_count": len(providers),
             "model_count": len(records),
+            "horizon_seconds": horizon,
+            "policy": "derived_from_live_account_model_and_windowed_quota_headroom",
             "providers": details,
-            "policy": "derived_from_live_account_and_model_quota_headroom",
         }
 
     def complete(self, role: str, messages: list[dict[str, str]], budget,
