@@ -451,6 +451,12 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         self.assertEqual(self.gateway.quotas.limits("nvidia:" + record.model_id)["rpm"]["confidence"],
                          "local_guardrail")
 
+    def test_fenced_json_is_normalized_to_strict_json(self):
+        from scripts import free_only_gateway as gateway_module
+        fenced = '```json\n{"findings":[]}\n```'
+        self.assertTrue(gateway_module._is_json_object(fenced))
+        self.assertEqual(gateway_module._json_candidate(fenced), '{"findings":[]}')
+
     def test_unknown_provider_or_model_never_reaches_inference_endpoint(self):
         other = ModelRecord(
             provider_id="gemini", model_id="unverified-model",
