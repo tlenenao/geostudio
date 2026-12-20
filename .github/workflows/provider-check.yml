@@ -36,25 +36,25 @@ jobs:
   provider-check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Project-approved data-use policy: Gemini, NVIDIA, OpenRouter and Kilo may process prompts under their applicable upstream terms.
+    # Catalogue discovery only; owner-controlled variables gate each provider's free-tier and data-use eligibility.
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GEMINI_FREE_TIER_CONFIRMED: ${{ vars.GEMINI_FREE_TIER_CONFIRMED }}
-      GEMINI_FREE_DATA_USE_ACCEPTED: "true"
-      NVIDIA_FREE_DATA_USE_ACCEPTED: "true"
+      GEMINI_FREE_DATA_USE_ACCEPTED: ${{ vars.GEMINI_FREE_DATA_USE_ACCEPTED }}
+      NVIDIA_FREE_DATA_USE_ACCEPTED: ${{ vars.NVIDIA_FREE_DATA_USE_ACCEPTED }}
       NVIDIA_NIM_ENDPOINT_ENABLED: ${{ vars.NVIDIA_NIM_ENDPOINT_ENABLED }}
       NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      GROQ_FREE_PLAN_CONFIRMED: ${{ vars.GROQ_FREE_PLAN_CONFIRMED }}
+      GROQ_FREE_DATA_USE_ACCEPTED: ${{ vars.GROQ_FREE_DATA_USE_ACCEPTED }}
       CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED: ${{ vars.CLOUDFLARE_WORKERS_FREE_PLAN_CONFIRMED }}
       CLOUDFLARE_FREE_NEURONS_REMAINING: ${{ vars.CLOUDFLARE_FREE_NEURONS_REMAINING }}
-      KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
-      ENABLE_KILO_FREE: ${{ vars.ENABLE_KILO_FREE }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-      OPENROUTER_FREE_DATA_USE_ACCEPTED: "true"
-      REQUIRED_PROVIDERS: groq,kilo,nvidia,gemini,cloudflare
+      OPENROUTER_FREE_DATA_USE_ACCEPTED: ${{ vars.OPENROUTER_FREE_DATA_USE_ACCEPTED }}
+      REQUIRED_PROVIDERS: groq,nvidia,gemini,cloudflare
     steps:
       - name: Checkout selected branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

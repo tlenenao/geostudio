@@ -87,6 +87,15 @@
 - **Validation :** [Repository Reviewer CI #50678593775](https://github.com/tlenenao/geostudio/actions/runs/50678593775) — 233 tests réussis ; [Provider Connectivity Check #50678593874](https://github.com/tlenenao/geostudio/actions/runs/50678593874) — tests et smoke de connectivité réussis.
 - **Statut :** CORRIGÉ ET VALIDÉ EN CI.
 
+### INC-P2-007 — Workflow de découverte imposant des consentements et un fournisseur désactivé
+
+- **Sévérité :** P1 — configuration de gouvernance incohérente, même si le workflow est limité à la découverte catalogue.
+- **Preuve :** le workflow `.github/workflows/provider-check.yml` injectait `GEMINI_FREE_DATA_USE_ACCEPTED`, `NVIDIA_FREE_DATA_USE_ACCEPTED` et `OPENROUTER_FREE_DATA_USE_ACCEPTED` avec la valeur littérale `true`, et exposait encore les variables/secret Kilo ainsi que Kilo dans `REQUIRED_PROVIDERS`.
+- **Impact :** la découverte pouvait déclarer des routes éligibles sans consentement explicitement configuré par le propriétaire ; le workflow contredisait également la désactivation Kilo.
+- **Correctif :** remplacer les consentements codés en dur par des variables GitHub contrôlées par le propriétaire, ajouter les confirmations Groq, retirer Kilo et le limiter à la découverte catalogue sans inférence.
+- **Validation :** le script `check_providers.py` confirme explicitement `inference_calls=0`. La validation du workflow après ce changement reste à exécuter.
+- **Statut :** CORRIGÉ EN CONFIGURATION — attente du prochain Provider Connectivity Check.
+
 ### INC-P2-003 — Déclenchement non intentionnel d'une qualification live par push temporaire
 
 - **Sévérité :** P2 — gouvernance des exécutions et consommation de quotas.
