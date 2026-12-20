@@ -35,7 +35,8 @@ Fork de `gis-project` créé le 2026-07-05 pour exécuter l'« option C »
    revue finale a trouvé, les décisions de scope, les déviations assumées, la
    liste complète des suivis non bloquants. À lire avant de rouvrir une surface
    déjà livrée.
-8. `docs/archive/` — générations dépassées ; ne pas s'en inspirer sans lire la
+8. **`docs/engineering/P2_RUNTIME_FAILURE_REGISTER.md` — registre central obligatoire** des incidents du runtime reviewer P2 et de tous les problèmes encore ouverts. À lire intégralement avant toute intervention sur le reviewer multi-agents, les fournisseurs, quotas, fallback, mission state ou workflows P2. Ce registre est la source de suivi opérationnel ; les rapports GitHub Actions restent les preuves primaires.
+9. `docs/archive/` — générations dépassées ; ne pas s'en inspirer sans lire la
    note d'archive.
 
 ## Décisions figées (ne pas re-débattre)
@@ -89,6 +90,7 @@ Fork de `gis-project` créé le 2026-07-05 pour exécuter l'« option C »
 - **Workflow superpowers** : brainstorm → spec (`docs/superpowers/specs/`) → plan
   (`docs/superpowers/plans/`) → exécution TDD → E2E → review. Fichiers datés
   `YYYY-MM-DD-spX…`.
+- **Registre P2 obligatoire** : avant toute tâche sur le runtime reviewer, lire `docs/engineering/P2_RUNTIME_FAILURE_REGISTER.md`. À chaque échec CI/live, incident fournisseur, fallback, quota ou mission partielle, ajouter/mettre à jour une entrée dans ce registre dans le même commit que les correctifs/tests. Ne jamais fermer un incident sans preuve code + test + validation réelle lorsque requise. La liste ouverte doit rester exhaustive et distinguer faits confirmés, hypothèses et audits restant à faire.
 - **TDD systématique** ; chaque feature visible a sa spec E2E Playwright. La
   suite E2E complète est le filet de la migration : elle est **entièrement
   verte** depuis le 2026-09-06 (166 passed / 4 skipped / **0 failed** à cette date ; depuis, `analytics-context.spec.ts` échoue sur la base du 2026-10-17 (voir l'archive),
