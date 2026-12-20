@@ -63,7 +63,8 @@ class OrchestratorTests(unittest.TestCase):
                             "confidence": "high",
                             "evidence": [{"kind": "repository", "path": "src/feature.py",
                                           "line_start": 1, "line_end": 2}],
-                            "counter_evidence": [], "uncertainties": [],
+                            "counter_evidence": "Original counter-evidence supplied as text.",
+                            "uncertainties": "Original uncertainty supplied as text.",
                         }]
                     }, "cloudflare", "@cf/zai-org/glm-4.7-flash")
                 else:
@@ -126,6 +127,15 @@ class OrchestratorTests(unittest.TestCase):
         self.assertEqual([call[1] for call in gateway.calls], ["kilo", "groq"])
         self.assertIn(("kilo", "liquid/lfm-3-1.7b:free"), gateway.calls[1][2])
         self.assertEqual(result["confrontations"][0]["critic_provider"], "groq")
+        target = result["confrontations"][0]["target"]
+        self.assertEqual(target["counter_evidence"], [
+            "Original counter-evidence supplied as text.",
+            "The call site guards stale responses.",
+        ])
+        self.assertEqual(target["uncertainties"], [
+            "Original uncertainty supplied as text.",
+            "Independent critic verdict: challenge",
+        ])
         self.assertTrue(result["confrontations"][0]["independent"])
         self.assertEqual(result["confrontations"][0]["verdict"], "challenge")
         self.assertEqual(

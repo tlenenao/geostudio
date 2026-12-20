@@ -267,6 +267,23 @@ def reviewer_retry_requires_quota_reset(events: list[dict[str, Any]]) -> bool:
     return False
 
 
+def _append_finding_texts(finding: dict[str, Any], key: str, values: list[str]) -> None:
+    """Append text metadata without trusting provider-supplied field types.
+
+    Model output is untrusted: a string in a list-valued field must be treated
+    as one item, never as an iterable of characters or as a mutable list.
+    """
+    existing = finding.get(key)
+    if isinstance(existing, str):
+        normalized = [existing] if existing.strip() else []
+    elif isinstance(existing, list):
+        normalized = [item for item in existing if isinstance(item, str) and item.strip()]
+    else:
+        normalized = []
+    normalized.extend(item for item in values if isinstance(item, str) and item.strip())
+    finding[key] = normalized
+
+
 def parse_json_object(raw: str) -> dict[str, Any]:
     try:
         value = json.loads(raw)
@@ -1287,11 +1304,9 @@ class Orchestrator:
                 counter_evidence = challenge.get("counter_evidence", [])
                 if not isinstance(counter_evidence, list):
                     counter_evidence = []
-                finding.setdefault("counter_evidence", []).extend(
-                    str(x) for x in counter_evidence if isinstance(x, str) and x.strip()
-                )
-                finding.setdefault("uncertainties", []).append(
-                    "Independent critic verdict: " + verdict
+                _append_finding_texts(finding, "counter_evidence", counter_evidence)
+                _append_finding_texts(
+                    finding, "uncertainties", ["Independent critic verdict: " + verdict]
                 )
                 challenge_status = (
                     {"confirm": "confirmed", "challenge": "refuted",
