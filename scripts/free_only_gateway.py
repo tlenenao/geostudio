@@ -9,8 +9,11 @@ from __future__ import annotations
 
 import traceback
 import json
+import math
 import os
 import time
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 import urllib.error
 import urllib.request
 import uuid
@@ -489,6 +492,28 @@ def _reset_seconds(value: str | None) -> int | None:
         return None
 
 
+def _retry_after_seconds(value: str | None, *, now: float | None = None) -> int | None:
+    """Parse Retry-After delta-seconds or HTTP-date without shortening provider waits."""
+    if not value or not value.strip():
+        return None
+    raw = value.strip()
+    try:
+        seconds = float(raw)
+        if seconds < 0:
+            return None
+        return max(1, math.ceil(seconds))
+    except ValueError:
+        pass
+    try:
+        retry_at = parsedate_to_datetime(raw)
+        if retry_at.tzinfo is None:
+            retry_at = retry_at.replace(tzinfo=timezone.utc)
+        current = datetime.fromtimestamp(time.time() if now is None else now, tz=timezone.utc)
+        return max(1, math.ceil((retry_at - current).total_seconds()))
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
 def _capture_quota_headers(quota_store, provider_id: str, model_id: str,
                            headers, *, now: float | None = None) -> int:
     """Capture standard/OpenAI-compatible rate-limit headers as live observations."""
@@ -551,14 +576,8 @@ def _safe_http_error_message(error: urllib.error.HTTPError, api_key: str) -> str
 
 
 def _kilo_route_enabled(record: ModelRecord, env: dict | None = None) -> bool:
-    """Require explicit owner opt-in as documented before routing any Kilo free model."""
-    environment = os.environ if env is None else env
-    return (
-        environment.get("ENABLE_KILO_FREE", "").lower() == "true"
-        and record.provider_metadata.get("is_free") is True
-        and _is_zero_price(record)
-        and _supports_text_chat(record)
-    )
+    """Keep Kilo inference disabled until account, free-tier and data-use terms are verified."""
+    return False
 
 
 def _nvidia_route_enabled(model_policy: dict | None, env: dict | None = None) -> bool:
@@ -683,7 +702,7 @@ def _fit_messages_to_token_cap(messages: list[dict[str, str]], token_cap: int) -
 class FreeOnlyGateway:
     """Discover dynamically, but dispatch only through explicit free policies."""
 
-    QUALIFICATION_REVIEWER_PROVIDERS = frozenset({"cloudflare", "kilo", "groq"})
+    QUALIFICATION_REVIEWER_PROVIDERS = frozenset({"cloudflare", "groq"})
 
     def __init__(self, config: dict[str, Any], *, state_dir=None,
                  qualification_mode: bool = False,
@@ -867,6 +886,14 @@ class FreeOnlyGateway:
                 windows = dict(policy.get("window_seconds", {}))
                 if policy["mode"] == "allowlist":
                     eligible = model_policy is not None
+                    if provider_id == "groq":
+                        # Published Free Plan limits do not prove this account is on
+                        # that plan. Require explicit owner confirmation before routing.
+                        eligible = (
+                            eligible
+                            and os.getenv("GROQ_FREE_PLAN_CONFIRMED", "").lower() == "true"
+                            and os.getenv("GROQ_FREE_DATA_USE_ACCEPTED", "").lower() == "true"
+                        )
                     if not eligible:
                         continue
                     limits = dict(model_policy["limits"])
@@ -1592,10 +1619,8 @@ class FreeOnlyGateway:
                     if error.headers:
                         _capture_quota_headers(self.quotas, record.provider_id, record.model_id,
                                                error.headers)
-                    try:
-                        cooldown_seconds = max(30, min(300, int(retry_after or 0)))
-                    except (TypeError, ValueError):
-                        cooldown_seconds = 60
+                    parsed_retry_after = _retry_after_seconds(retry_after)
+                    cooldown_seconds = parsed_retry_after if parsed_retry_after is not None else 60
                     self._rate_limited_until[(record.provider_id, record.model_id)] = (
                         time.time() + cooldown_seconds
                     )

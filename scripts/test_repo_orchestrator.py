@@ -43,6 +43,16 @@ class OrchestratorTests(unittest.TestCase):
     def setUpClass(cls):
         cls.config = runtime.load_config()
 
+    def test_failure_report_writer_emits_parseable_json_and_real_newline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "nested" / "failure-report.json"
+            expected = {"status": "partial", "failure": {"type": "ProviderError"}}
+            runtime.write_report(path, expected)
+            raw = path.read_text(encoding="utf-8")
+            self.assertEqual(json.loads(raw), expected)
+            self.assertTrue(raw.endswith("\n"))
+            self.assertFalse(raw.endswith("\\n"))
+
     def test_invoke_emits_success_trace_after_reviewer_contract_acceptance(self):
         gateway = FakeGateway()
         orchestrator = runtime.Orchestrator(gateway, config=self.config)

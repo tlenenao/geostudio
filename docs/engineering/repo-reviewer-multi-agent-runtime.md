@@ -44,11 +44,10 @@ Free-tier eligibility evidence expires after 30 days and is separate from discov
 |---|---|---|
 | OpenRouter | `OPENROUTER_API_KEY` | Discovery supported; per-model free eligibility not established |
 | Gemini | `GEMINI_API_KEY` | ListModels supported; account/model free eligibility not established |
-| NVIDIA NIM | `NVIDIA_API_KEY` | OpenAI-compatible discovery attempted; free eligibility not established |
-| Cerebras | `CEREBRAS_API_KEY` | OpenAI-compatible discovery attempted; free eligibility not established |
-| Groq | `GROQ_API_KEY` | User reports key works; authenticated catalogue can be checked; Free Plan/account tier must still be established |
-| Cloudflare Workers AI | `CLOUDFLARE_API_KEY` and `CLOUDFLARE_ACCOUNT_ID` | Not yet probed; do not rename the key to `CLOUDFLARE_API_TOKEN` |
-| Kilo Gateway | `KILO_API_KEY` | Discovery supported; free eligibility and account conditions not established |
+| NVIDIA NIM | `NVIDIA_API_KEY` | 33 models discovered in run #50591517510; zero eligible until endpoint and data-use consent are explicitly enabled |
+| Groq | `GROQ_API_KEY` | 11 models discovered / 2 model policies matched in run #50591517510; runtime now requires `GROQ_FREE_PLAN_CONFIRMED=true` and `GROQ_FREE_DATA_USE_ACCEPTED=true` before any dispatch |
+| Cloudflare Workers AI | `CLOUDFLARE_API_KEY` and `CLOUDFLARE_ACCOUNT_ID` | One model eligible in run #50591517510 after Free-plan verification; live TPM was exhausted by specialist calls before the critic could run |
+| Kilo Gateway | — | Catalogue may be inspected diagnostically, but inference is hard-disabled pending verified account/free-tier/data-use evidence and explicit owner authorization |
 
 Groq documents Free Plan and Developer Plan limits separately. The Developer
 Plan is usage-billed; the API key alone does not identify which tier applies.
@@ -66,13 +65,13 @@ Google error diagnostics retain only safe status/reason codes, not response
 bodies or credentials. The latest validated run discovered 50 Gemini models;
 the earlier 401 is therefore resolved by the header-based request path.
 
-The connectivity workflow now requires both `GROQ_API_KEY` and
-`GEMINI_API_KEY`. The latest provider run still showed `GROQ_API_KEY` empty
-in the Actions job environment, despite the user reporting that a new key was
-created. This is a GitHub secret injection/name/scope issue, not a Groq API
-response. The secret must be named exactly `GROQ_API_KEY` (Q, not K) and be
-available to this workflow as a repository secret, or the job must target the
-GitHub Environment in which it was stored. Never print or paste the key.
+The P2 live run #50591517510 authenticated Groq discovery and found two
+models matching the published Free Plan model policy. That did **not** prove
+that the user's account was actually on the Free Plan. The runtime therefore
+fails closed unless the repository variables `GROQ_FREE_PLAN_CONFIRMED` and
+`GROQ_FREE_DATA_USE_ACCEPTED` are both explicitly set to `true` after the
+owner verifies the account tier and data-use terms. A key or catalogue response
+is not sufficient evidence. Never print or paste the key.
 
 ## Quota scheduler
 
@@ -84,12 +83,16 @@ Unknown dimensions fail closed. Each configured limit records its source and
 confidence (documented, response header or observed).
 
 The store supports atomic reservation, settlement, release, expiry and
-remaining-capacity inspection. `QuotaAwareRouter` combines verified model
-eligibility with request/token capacity and reserves all known account/model
-scopes transactionally. It also excludes both the originating provider and
-model for an independent critic. This selector is tested but is not yet wired
-into live provider dispatch. Quota state must be stored in a durable shared
-database/artifact before using ephemeral CI runners for live missions.
+remaining-capacity inspection. `QuotaAwareRouter` is wired into live provider
+dispatch and reserves known account/model scopes transactionally. It excludes
+both the originating provider and model for an independent critic. However,
+the current reviewer-capacity probe runs only after specialists and releases
+its probe reservation immediately. It does not protect provider-level TPM/RPM
+capacity from specialist calls. Run #50591517510 exhausted Cloudflare TPM
+before the critic could run; reserving the mission's token budget alone does
+not reserve provider quota. This remains a P0 implementation gap.
+Quota state must also be stored durably across ephemeral CI runners before
+repeated live missions are safe.
 
 ## Mission state and leases
 
@@ -139,19 +142,17 @@ Implemented in this branch:
 4. Added a transactional persistent quota reservation store with concurrency
    tests.
 5. Added mission lease heartbeat renewal.
-6. Kept live inference blocked because the dynamic catalogue → eligibility →
-   capability → quota → health → provider dispatch path is not yet fully
-   integrated and verified end to end.
+6. Kept live inference behind the explicit `--live` CLI switch and provider
+   eligibility gates. A live P2 attempt has run, but it did not complete an
+   independent confrontation and is not production-qualified.
 
-Still required before enabling live inference:
-- per-provider evidence adapters for current free-tier terms and account tier;
-- provider/model capability evidence and a bounded inference health check;
-- quota header parsing, reset-window tracking and account/model scope mapping;
-- quota scheduler integration into the dispatch path, including settlement
-  after success and release after failure;
-- retry-after handling, bounded backoff and provider fallback;
+Still required before GO:
+- owner-confirmed account free-plan and data-use evidence for every enabled provider;
+- provider-level reviewer quota reservations before specialist dispatch;
+- handling of truncated specialist responses that preserves a viable independent route;
+- full `Retry-After` parsing, reset-window handling and bounded fallback tests;
 - durable CI artifact transfer for quota and mission databases;
-- end-to-end mocked router tests and controlled provider smoke tests.
+- multi-origin live qualification with complete accepted reviewer verdicts.
 
 Do not remove the CLI live-execution guard until all of these conditions are
 enforced by the same dispatch path. A working API key is not permission to

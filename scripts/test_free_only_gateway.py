@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts import repo_orchestrator as runtime
-from scripts.free_only_gateway import FREE_POLICIES, FreeOnlyGateway, _build_request_body, _extract_chat_completion, _kilo_route_enabled, _nvidia_route_enabled, _safe_http_error_message, _select_provider_input_cap, _chat_completion_response_shape
+from scripts.free_only_gateway import FREE_POLICIES, FreeOnlyGateway, _build_request_body, _extract_chat_completion, _kilo_route_enabled, _nvidia_route_enabled, _safe_http_error_message, _select_provider_input_cap, _chat_completion_response_shape, _retry_after_seconds
 from scripts.provider_catalog import ModelRecord
 from scripts.quota_scheduler import QuotaStore
 
@@ -71,6 +71,9 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not allowlisted"):
             FreeOnlyGateway(runtime.load_config(), state_dir=Path(self.tmp.name),
                             qualification_mode=True, qualification_reviewer_provider="gemini")
+        with self.assertRaisesRegex(ValueError, "not allowlisted"):
+            FreeOnlyGateway(runtime.load_config(), state_dir=Path(self.tmp.name),
+                            qualification_mode=True, qualification_reviewer_provider="kilo")
         with self.assertRaisesRegex(ValueError, "requires an explicit"):
             FreeOnlyGateway(runtime.load_config(), state_dir=Path(self.tmp.name),
                             qualification_mode=True)
@@ -196,7 +199,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         )
         self.assertFalse(_kilo_route_enabled(record, {}))
         self.assertFalse(_kilo_route_enabled(record, {"ENABLE_KILO_FREE": "false"}))
-        self.assertTrue(_kilo_route_enabled(record, {"ENABLE_KILO_FREE": "true"}))
+        self.assertFalse(_kilo_route_enabled(record, {"ENABLE_KILO_FREE": "true"}))
 
         paid_or_unknown = ModelRecord(
             **{
@@ -610,6 +613,14 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             1800,
         )
 
+    def test_retry_after_parser_handles_delta_and_http_date_without_clamping(self):
+        self.assertEqual(_retry_after_seconds("900", now=100), 900)
+        self.assertEqual(
+            _retry_after_seconds("Thu, 01 Jan 1970 00:16:40 GMT", now=100),
+            900,
+        )
+        self.assertIsNone(_retry_after_seconds("not-a-date", now=100))
+
     def test_deep_mission_budget_preserves_mapper_and_critic_output_capacity(self):
         config = runtime.load_config()
         self.assertGreaterEqual(runtime.MISSION_BUDGETS["deep"].max_completion_tokens, 9000)
@@ -620,6 +631,13 @@ class FreeOnlyGatewayTests(unittest.TestCase):
 
     def test_free_plan_model_is_reserved_called_and_settled(self):
         with patch.dict(os.environ, {"GROQ_API_KEY": "test-key"}, clear=True):
+            with patch("scripts.free_only_gateway.discover_openai_compatible", return_value=[self.record]):
+                self.assertEqual(self.gateway._discover(force=True), [])
+        with patch.dict(os.environ, {
+            "GROQ_API_KEY": "test-key",
+            "GROQ_FREE_PLAN_CONFIRMED": "true",
+            "GROQ_FREE_DATA_USE_ACCEPTED": "true",
+        }, clear=True):
             with patch("scripts.free_only_gateway.discover_openai_compatible", return_value=[self.record]):
                 with patch("scripts.free_only_gateway.urllib.request.urlopen", return_value=_Response()) as request:
                     usage = runtime.Usage()
@@ -762,9 +780,8 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         with patch.dict(os.environ, {"KILO_API_KEY": "test-key", "ENABLE_KILO_FREE": "true"}, clear=True):
             with patch("scripts.free_only_gateway.discover_openai_compatible", return_value=[record]):
                 candidates = self.gateway._discover(force=True)
-        self.assertEqual([(x.provider_id, x.model_id) for x in candidates],
-                         [("kilo", record.model_id)])
-        self.assertEqual(self.gateway.quotas.limits("kilo:account")["rph"]["limit"], 180)
+        self.assertEqual(candidates, [])
+        self.assertEqual(self.gateway.quotas.limits("kilo:account"), {})
 
     def test_kilo_does_not_require_a_training_policy_declaration(self):
         record = ModelRecord(
@@ -777,8 +794,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         with patch.dict(os.environ, {"KILO_API_KEY": "test-key", "ENABLE_KILO_FREE": "true"}, clear=True):
             with patch("scripts.free_only_gateway.discover_openai_compatible", return_value=[record]):
                 candidates = self.gateway._discover(force=True)
-        self.assertEqual([(x.provider_id, x.model_id) for x in candidates],
-                         [("kilo", record.model_id)])
+        self.assertEqual(candidates, [])
 
     def test_gemini_requires_explicit_free_project_confirmation(self):
         record = ModelRecord(

@@ -1627,6 +1627,12 @@ class Orchestrator:
         }
 
 
+def write_report(path: Path, result: dict[str, Any]) -> None:
+    """Write a parseable JSON report for both successful and failed missions."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mission", choices=("audit", "deep", "engineering"), default="audit")
@@ -1707,13 +1713,12 @@ def main() -> int:
                       "completion_tokens": failed_usage.completion_tokens,
                       "provider_events": failed_usage.events},
         }
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+        write_report(args.output, result)
         print(f"Multi-agent reviewer: failed; diagnostic report written to {args.output}", file=sys.stderr)
         return 1
     if checkpoint_store is not None and args.export_checkpoint:
         checkpoint_store.export_to(args.export_checkpoint)
-    args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_report(args.output, result)
     print(f"Multi-agent reviewer: {result['status']} (dry_run={args.dry_run})")
     return 0
 
