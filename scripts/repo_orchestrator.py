@@ -1227,19 +1227,16 @@ class Orchestrator:
                 0, budget.max_total_tokens - usage.prompt_tokens - usage.completion_tokens
             )
             reviewer_provider_count = available_provider_count
-            if callable(getattr(self.gateway, "_healthy_records", None)) and callable(
-                    getattr(self.gateway, "derive_quota_pool", None)):
+            if callable(getattr(self.gateway, "derive_reviewer_quota_pool", None)):
                 try:
-                    healthy_records = self.gateway._healthy_records(role=role)
-                    # The finding's own provider is never a reviewer candidate.
-                    # Exclude it before computing provider diversity and live
-                    # quota headroom, otherwise the origin can inflate the pool.
-                    independent_records = [
-                        record for record in healthy_records
-                        if getattr(record, "provider_id", None) != finding.get("origin_provider")
-                    ]
-                    reviewer_pool = self.gateway.derive_quota_pool(
-                        independent_records, role_count=1,
+                    # Count only routes that can satisfy the critic's minimum
+                    # prompt/output contract with current RPM/TPM/account/model
+                    # headroom. Catalog or provider-wide quota alone is not capacity.
+                    reviewer_pool = self.gateway.derive_reviewer_quota_pool(
+                        role,
+                        estimated_prompt_tokens=critic_prompt_min,
+                        estimated_output_tokens=critic_completion_min,
+                        excluded_providers={str(finding.get("origin_provider") or "").lower()},
                         max_runtime_seconds=max(1, remaining_seconds),
                     )
                     remaining_reviewer_calls = min(

@@ -134,7 +134,8 @@ def main() -> int:
         ),
         "provider_dispatch_successful_roles": sorted({
             event.get("role") for event in result["usage"]["provider_events"]
-            if event.get("status") == "success" and event.get("role")
+            if event.get("event") == "dispatch_succeeded"
+            and event.get("status") == "success" and event.get("role")
         }),
         "rate_limited_models": sorted({
             f"{event.get('provider')}/{event.get('model')}"
@@ -167,7 +168,7 @@ def main() -> int:
                 "account": gateway.quotas.usage(f"{item.provider_id}:account"),
                 "model_scope": gateway.quotas.usage(f"{item.provider_id}:{item.model_id}"),
             }
-            for item in eligible_candidates[:20]
+            for item in eligible_candidates
         ],
         "agent_results": [
             {
@@ -180,8 +181,16 @@ def main() -> int:
             }
             for item in result.get("agent_results", [])
         ],
+        "reviewer_attempt_trace": [
+            event for event in result["usage"]["provider_events"]
+            if event.get("role") == "independent_critic"
+            and event.get("event") in {"dispatch_started", "dispatch_failed", "dispatch_succeeded"}
+        ],
+        "provider_diagnostics": gateway.diagnostics(),
         "confrontations": [
             {
+                "finding_id": item.get("finding_id"),
+                "confrontation_id": item.get("confrontation_id"),
                 "target_subject": item.get("target", {}).get("subject"),
                 "target_provider": item.get("target", {}).get("origin_provider"),
                 "critic_provider": item.get("critic_provider"),

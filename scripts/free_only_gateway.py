@@ -1044,6 +1044,51 @@ class FreeOnlyGateway:
             healthy.append(record)
         return healthy
 
+    def derive_reviewer_quota_pool(self, role: str, *, estimated_prompt_tokens: int,
+                                   estimated_output_tokens: int,
+                                   excluded_providers: set[str] | None = None,
+                                   max_runtime_seconds: int = 300) -> dict[str, Any]:
+        """Derive reviewer capacity from routes that can satisfy this role now.
+
+        A positive provider-wide quota is not enough: the model must also fit
+        the reviewer's minimum context/output contract after current usage.
+        The probe reservation is released immediately and never sends inference.
+        """
+        requirements = dict(self.config.get("roles", {}).get(role, {}).get("requirements", {}))
+        records = self._healthy_records(role=role)
+        excluded_providers = {str(item).lower() for item in (excluded_providers or set())}
+        excluded_pairs = {
+            (record.provider_id, record.model_id)
+            for record in records if record.provider_id in excluded_providers
+        }
+        reservation = self.router.select_and_reserve(
+            records, requirements,
+            estimated_prompt_tokens=max(1, int(estimated_prompt_tokens)),
+            estimated_output_tokens=max(1, int(estimated_output_tokens)),
+            excluded_pairs=excluded_pairs,
+            task_type=role,
+            remaining_seconds=max(1, int(max_runtime_seconds)),
+            reviewer_reserve_seconds=0,
+        )
+        if reservation is None:
+            raise _provider_error("no independent reviewer route has current role-sized quota capacity")
+        feasible_pairs = {
+            (item.get("provider_id"), item.get("model_id"))
+            for item in reservation.evaluations
+            if item.get("feasible_before_deadline") is True
+        }
+        self.router.release(reservation)
+        viable_records = [
+            record for record in records
+            if (record.provider_id, record.model_id) in feasible_pairs
+            and record.provider_id not in excluded_providers
+        ]
+        if not viable_records:
+            raise _provider_error("no independent reviewer route remains after role-sized quota filtering")
+        return self.derive_quota_pool(
+            viable_records, role_count=1, max_runtime_seconds=max_runtime_seconds
+        )
+
     def derive_quota_pool(self, records, *, role_count: int,
                           max_runtime_seconds: int = 300,
                           now: float | None = None) -> dict[str, Any]:

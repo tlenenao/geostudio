@@ -357,6 +357,35 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             with self.assertRaisesRegex(Exception, "provider-observed quota exhausted"):
                 quotas.reserve("groq:account", {"rpd": 1}, now=120)
 
+    def test_reviewer_quota_pool_counts_only_role_sized_viable_providers(self):
+        from types import SimpleNamespace
+        groq = ModelRecord(provider_id="groq", model_id="openai/gpt-oss-20b")
+        cloudflare = ModelRecord(provider_id="cloudflare", model_id="@cf/zai-org/glm-4.7-flash")
+        records = [groq, cloudflare]
+        reservation = SimpleNamespace(
+            record=groq,
+            evaluations=(
+                {"provider_id": "groq", "model_id": groq.model_id, "feasible_before_deadline": True},
+                {"provider_id": "cloudflare", "model_id": cloudflare.model_id, "feasible_before_deadline": False},
+            ),
+        )
+        with patch.object(self.gateway, "_healthy_records", return_value=records):
+            with patch.object(self.gateway.router, "select_and_reserve", return_value=reservation) as select:
+                with patch.object(self.gateway.router, "release") as release:
+                    with patch.object(self.gateway, "derive_quota_pool", return_value={
+                        "provider_count": 1, "max_calls": 2, "max_tokens": 8192,
+                    }) as derive:
+                        result = self.gateway.derive_reviewer_quota_pool(
+                            "independent_critic", estimated_prompt_tokens=4096,
+                            estimated_output_tokens=2048, excluded_providers={"gemini"},
+                            max_runtime_seconds=90,
+                        )
+        self.assertEqual(result["provider_count"], 1)
+        self.assertEqual(result["max_calls"], 2)
+        select.assert_called_once()
+        release.assert_called_once_with(reservation)
+        self.assertEqual(derive.call_args.args[0], [groq])
+
     def test_quota_pool_derives_global_budget_from_account_and_model_headroom(self):
         for scope in ("groq:account", "groq:pool-model"):
             self.gateway.quotas.set_limit(scope, "rpm", 10, 60,
