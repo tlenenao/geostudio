@@ -233,3 +233,12 @@ L'API Actions expose des intitulés de workflow génériques plutôt qu'une éti
 - **Test de reproduction :** relancer le job D ; vérifier que le détecteur accepte sa propre règle tout en rejetant une vraie expression `${{ secrets.API_KEY }}`.
 - **Résultat :** run #50682212621 : faux positif sur la recherche de `secrets.`. Run #50682330523 : le premier contrôle a été corrigé, mais deux anciennes assertions littérales redondantes sont restées après le remplacement et ont provoqué un second faux positif sur `workflow_run:`. Elles sont supprimées ; les contrôles de secrets, de chaînage et de masquage d'erreurs utilisent désormais des marqueurs construits à l'exécution.
 - **Statut :** OUVERT — fermeture après succès du job D sur GitHub Actions.
+
+
+### État des secrets et des tests live au terme de P0.1
+
+- Le workflow déterministe `.github/workflows/runtime-reliability.yml` ne référence aucun secret fournisseur et n'effectue aucun appel LLM.
+- `llm-smoke.yml` et `provider-check.yml` sont réservés au déclenchement manuel. `reviewer-p2-smoke.yml` reste également manuel.
+- Les noms de secrets présents dans les workflows live sont des références GitHub Secrets ; leur présence effective n'est pas lisible via l'API GitHub disponible dans cet environnement. Aucune valeur n'a été lue ni journalisée.
+- Aucun test d'inférence live n'a été déclenché pendant P0.1 : l'objectif était la fiabilité déterministe sans consommation de quotas gratuits. L'absence de test live est intentionnelle et ne constitue pas un succès de fournisseur.
+- La tentative de clone local a échoué car l'environnement d'exécution ne résout pas `github.com` (DNS). Les validations et tests ont donc été exécutés sur les runners GitHub-hosted Ubuntu et leurs logs ont été récupérés.
