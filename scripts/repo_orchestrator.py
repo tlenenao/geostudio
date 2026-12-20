@@ -1246,6 +1246,28 @@ class Orchestrator:
                 except ProviderError:
                     remaining_reviewer_calls = 0
                     reviewer_provider_count = 0
+            elif callable(getattr(self.gateway, "_healthy_records", None)) and callable(
+                    getattr(self.gateway, "derive_quota_pool", None)):
+                # Compatibility path for deterministic test gateways and alternate
+                # implementations; the production FreeOnlyGateway uses the stricter
+                # role-sized candidate probe above.
+                try:
+                    healthy_records = self.gateway._healthy_records(role=role)
+                    independent_records = [
+                        record for record in healthy_records
+                        if getattr(record, "provider_id", None) != finding.get("origin_provider")
+                    ]
+                    reviewer_pool = self.gateway.derive_quota_pool(
+                        independent_records, role_count=1,
+                        max_runtime_seconds=max(1, remaining_seconds),
+                    )
+                    remaining_reviewer_calls = min(
+                        remaining_reviewer_calls, max(0, int(reviewer_pool.get("max_calls", 0)))
+                    )
+                    reviewer_provider_count = int(reviewer_pool.get("provider_count", 0))
+                except ProviderError:
+                    remaining_reviewer_calls = 0
+                    reviewer_provider_count = 0
             can_review = (
                 remaining_reviewer_calls > 0 and reviewer_provider_count > 0
                 and remaining_seconds > 0 and remaining_prompt >= critic_prompt_min
