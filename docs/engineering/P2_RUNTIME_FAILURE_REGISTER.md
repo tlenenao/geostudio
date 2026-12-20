@@ -113,7 +113,7 @@ Les items ci-dessous restent ouverts jusqu'à preuve de correction et de validat
 
 ### P0 — Bloquants pour GO live/production
 
-- [ ] **OPEN-001 — Capacité reviewer indépendante réelle.** Le pool doit être calculé par origine de chaque constat, exclure fournisseur et modèle d'origine, intégrer quotas restants et réservations actives, et ne jamais compter une route théorique.
+- [ ] **OPEN-001 — Capacité reviewer indépendante réelle.** Le pool doit être calculé par origine de chaque constat, exclure tous les fournisseurs et modèles présents dans la provenance consolidée (`origin_sources`), intégrer quotas restants et réservations actives, et ne jamais compter une route théorique. Correctif de préservation de toutes les origines ajouté en code et tests ; validation CI encore requise.
 - [ ] **OPEN-002 — Préservation du budget reviewer.** Démontrer que les spécialistes ne peuvent pas consommer la réserve nécessaire aux reviewers ; réservations, settlement, release, expiration et recalcul doivent être cohérents.
 - [ ] **OPEN-003 — Troncature de réponse.** Une réponse avec `finish_reason=length` doit être identifiée comme incomplète, ne jamais être acceptée comme verdict, et déclencher un fallback indépendant viable ou un échec explicite.
 - [ ] **OPEN-004 — Robustesse du contrat reviewer.** Couvrir `findings_missing`, champs manquants, verdict non autorisé, réponse vide, JSON invalide, refus fournisseur, contenu tronqué et réponse sémantiquement incohérente. Aucun verdict partiel ne doit compter.
@@ -191,3 +191,15 @@ L'API Actions expose des intitulés de workflow génériques plutôt qu'une éti
 - **Incohérence confirmée :** provider_dispatch_successful_roles inclut independent_critic alors qu'aucun verdict n'a été accepté ; reviewer_dispatch_attempts vaut 0 alors que deux dispatchs reviewer apparaissent dans provider_events.
 - **Critère :** séparer réponse HTTP/dispatch, validation du contrat, acceptation du verdict et couverture ; dériver les compteurs du journal d'événements sans compter un dispatch rejeté comme succès.
 - **Statut :** OUVERT — lié à OPEN-011 et OPEN-009.
+
+
+### INC-P2-010 — Perte de provenance multi-origines lors de la consolidation des findings
+
+- **Sévérité :** P0 — risque d'auto-review après consolidation.
+- **Branche / commits :** `agent/runtime-reliability-p0-p1`, commits `fac2038b386cb39a655c9c147e5f17728fbade75` et `959598a70a512ad5a2c2bab2b9f032fb503d3c51`.
+- **Symptôme confirmé dans le code avant correctif :** `consolidate_findings()` fusionnait plusieurs constats équivalents, mais ne conservait que `origin_provider` / `origin_model` du premier constat. `independent_confirmations` ne contenait que les couples considérés indépendants ; les corroborations du même fournisseur ou du même modèle disparaissaient donc de la provenance.
+- **Impact :** si un constat consolidé provenait de plusieurs fournisseurs, le reviewer pouvait être filtré uniquement contre le fournisseur du premier constat. Un fournisseur contributeur secondaire pouvait alors relire un finding auquel il avait participé.
+- **Correctif en code :** ajout de `origin_sources` conservant chaque couple fournisseur/modèle/role distinct, indépendamment de la qualification de confirmation indépendante ; ajout de `finding_origin_pairs()` ; exclusion de toutes les origines dans le calcul de capacité reviewer, le fallback de compatibilité et le dispatch reviewer.
+- **Tests ajoutés :** vérification de la conservation des origines même lorsque les sources partagent le fournisseur ou l'identifiant de modèle, et de la restitution de tous les couples par le helper.
+- **Validation :** tests non exécutés dans cet environnement ; attendre le résultat CI de la PR. Aucune qualification live effectuée.
+- **Statut :** CORRIGÉ EN CODE — VALIDATION CI EN ATTENTE ; OPEN-001 reste ouvert jusqu'à validation intégrée et preuve de capacité indépendante réelle.
