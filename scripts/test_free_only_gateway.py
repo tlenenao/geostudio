@@ -672,9 +672,15 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             provider_metadata={"is_free": True, "pricing_prompt": "0",
                                "pricing_completion": "0"},
         )
-        with patch.dict(os.environ, {"KILO_API_KEY": "test-key", "ENABLE_KILO_FREE": "true"}, clear=True):
-            with patch("scripts.free_only_gateway.discover_openai_compatible",
-                       return_value=[record]):
+        # This test injects a synthetic route solely to verify Kilo's request
+        # serialization; normal discovery/routing is hard-disabled.
+        for scope in ("kilo:account", "kilo:kilo-auto/free"):
+            self.gateway.quotas.set_limit(scope, "rpm", 5, 60,
+                                          source="local_policy", confidence="local_guardrail")
+            self.gateway.quotas.set_limit(scope, "tpm", 12000, 60,
+                                          source="local_policy", confidence="local_guardrail")
+        with patch.dict(os.environ, {"KILO_API_KEY": "test-key"}, clear=True):
+            with patch.object(self.gateway, "_healthy_records", return_value=[record]):
                 with patch("scripts.free_only_gateway.urllib.request.urlopen",
                            return_value=_Response()) as request:
                     usage = runtime.Usage()
@@ -695,15 +701,12 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         self.assertEqual(usage.calls, 1)
 
     def test_dispatch_software_value_error_is_reraised_after_conservative_settlement(self):
-        record = ModelRecord(
-            provider_id="kilo", model_id="kilo-auto/free",
-            context_length=256000, max_output_tokens=4096,
-            capabilities={"chat": True},
-            modalities={"input": ["text"], "output": ["text"]},
-            provider_metadata={"is_free": True, "pricing_prompt": "0",
-                               "pricing_completion": "0"},
-        )
-        with patch.dict(os.environ, {"KILO_API_KEY": "test-key", "ENABLE_KILO_FREE": "true"}, clear=True):
+        record = self.record
+        with patch.dict(os.environ, {
+            "GROQ_API_KEY": "test-key",
+            "GROQ_FREE_PLAN_CONFIRMED": "true",
+            "GROQ_FREE_DATA_USE_ACCEPTED": "true",
+        }, clear=True):
             with patch("scripts.free_only_gateway.discover_openai_compatible",
                        return_value=[record]):
                 with patch("scripts.free_only_gateway.urllib.request.urlopen",
@@ -1381,7 +1384,11 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             "https://api.groq.com/openai/v1/chat/completions",
             503, "upstream unavailable", {}, None,
         )
-        with patch.dict(os.environ, {"GROQ_API_KEY": "test-key"}, clear=True):
+        with patch.dict(os.environ, {
+            "GROQ_API_KEY": "test-key",
+            "GROQ_FREE_PLAN_CONFIRMED": "true",
+            "GROQ_FREE_DATA_USE_ACCEPTED": "true",
+        }, clear=True):
             with patch("scripts.free_only_gateway.discover_openai_compatible",
                        return_value=[self.record]):
                 with patch("scripts.free_only_gateway.urllib.request.urlopen",
