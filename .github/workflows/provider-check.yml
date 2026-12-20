@@ -66,7 +66,8 @@ jobs:
       - name: Smoke-test configured providers
         id: provider_discovery
         run: python3 scripts/check_providers.py
-      # Keep the provider matrix and deep mission in separate runs to protect quota and reviewer reserves.
+      # P2.7 bounded mission qualification: isolated run, never combined with the provider-wide matrix.
+# Keep the provider matrix and deep mission in separate runs to protect quota and reviewer reserves.
       - name: Active free-inference provider matrix (explicit commit marker only)
         id: provider_matrix
         if: success() && contains(github.event.head_commit.message, '[orchestrator-smoke]')
