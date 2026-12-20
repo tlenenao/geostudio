@@ -1092,6 +1092,16 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             and event.get("provider") == "nvidia"
             for event in usage.events
         ))
+        traces = [event for event in usage.events
+                  if event.get("event") in {"dispatch_started", "dispatch_failed"}]
+        self.assertTrue(traces)
+        for event in traces:
+            self.assertTrue(event.get("attempt_id"))
+            self.assertEqual(event.get("role"), "bug_hunter")
+            self.assertIn(event.get("status"), {"started", "failed"})
+            self.assertIn("timestamp", event)
+            self.assertIn("quota_scope", event)
+            self.assertIn("tokens", event)
 
     def _assert_cross_provider_fallback(self, first_failure):
         import time

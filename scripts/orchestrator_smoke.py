@@ -111,6 +111,12 @@ def main() -> int:
         "completion_tokens": result["usage"]["completion_tokens"],
         "specialists_completed": result["primary_summary"]["specialists_completed"],
         "findings": result["primary_summary"]["findings_after_deduplication"],
+        "raw_findings_produced": sum(
+            len(item.get("result", {}).get("findings", []))
+            for item in result.get("agent_results", [])
+            if isinstance(item.get("result"), dict)
+            and isinstance(item.get("result", {}).get("findings", []), list)
+        ),
         "reviewer_targets": result.get("reviewer_targets", 0),
         "reviewer_completed": result.get("reviewer_completed", 0),
         "reviewer_coverage_complete": result.get("reviewer_coverage_complete", False),

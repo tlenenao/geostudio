@@ -130,6 +130,35 @@ class Usage:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     events: list[dict[str, Any]] = field(default_factory=list)
+    mission_id: str | None = None
+    trace_context: dict[str, Any] = field(default_factory=dict)
+
+
+def _contract_dispatch_trace(usage: Usage, *, role: str, provider: str, model: str,
+                             event: str, status: str, error_type: str | None = None,
+                             prompt_tokens: int | None = None,
+                             completion_tokens: int | None = None) -> dict[str, Any] | None:
+    context = usage.trace_context if isinstance(usage.trace_context, dict) else {}
+    attempt_id = context.get("last_attempt_id")
+    if not attempt_id:
+        return None
+    return {
+        "mission_id": context.get("mission_id") or usage.mission_id,
+        "finding_id": context.get("finding_id"),
+        "confrontation_id": context.get("confrontation_id"),
+        "attempt_id": attempt_id,
+        "role": role,
+        "provider": provider,
+        "model": model,
+        "attempt": context.get("last_attempt"),
+        "event": event,
+        "status": status,
+        "http_status": None,
+        "error_type": error_type,
+        "timestamp": time.time(),
+        "quota_scope": {"account": f"{provider}:account", "model": f"{provider}:{model}"},
+        "tokens": {"prompt": prompt_tokens, "completion": completion_tokens},
+    }
 
 
 @dataclass(frozen=True)
@@ -601,6 +630,14 @@ class Orchestrator:
         try:
             parsed = redact_payload(parse_json_object(completion.text))
         except ValueError as error:
+            trace_event = _contract_dispatch_trace(
+                usage, role=role, provider=completion.provider, model=completion.model,
+                event="dispatch_failed", status="failed", error_type=type(error).__name__,
+                prompt_tokens=completion.prompt_tokens,
+                completion_tokens=completion.completion_tokens,
+            )
+            if trace_event:
+                usage.events.append(trace_event)
             # A syntactically invalid role response must quarantine the source
             # provider for this role, not be retried against the same provider.
             reject = getattr(self.gateway, "reject_response", None)
@@ -653,6 +690,14 @@ class Orchestrator:
                 contract_reason = "critic_rationale_missing"
                 details["rationale_type"] = type(rationale).__name__
         if contract_error:
+            trace_event = _contract_dispatch_trace(
+                usage, role=role, provider=completion.provider, model=completion.model,
+                event="dispatch_failed", status="failed", error_type="ReviewerContractError",
+                prompt_tokens=completion.prompt_tokens,
+                completion_tokens=completion.completion_tokens,
+            )
+            if trace_event:
+                usage.events.append(trace_event)
             reject = getattr(self.gateway, "reject_response", None)
             if callable(reject):
                 reject(role, completion, contract_reason, usage=usage, details=details)
@@ -668,6 +713,14 @@ class Orchestrator:
             "provider": completion.provider, "model": completion.model,
             "response_chars": len(completion.text),
         })
+        trace_event = _contract_dispatch_trace(
+            usage, role=role, provider=completion.provider, model=completion.model,
+            event="dispatch_succeeded", status="success",
+            prompt_tokens=completion.prompt_tokens,
+            completion_tokens=completion.completion_tokens,
+        )
+        if trace_event:
+            usage.events.append(trace_event)
         return parsed, completion
 
     def run(self, *, mission: str = "audit", dry_run: bool = False, mission_id: str | None = None,
@@ -767,7 +820,8 @@ class Orchestrator:
         usage_data = (initial or {}).get("usage", {})
         usage = Usage(calls=usage_data.get("calls", 0), prompt_tokens=usage_data.get("prompt_tokens", 0),
                       completion_tokens=usage_data.get("completion_tokens", 0),
-                      events=usage_data.get("events", []))
+                      events=usage_data.get("events", []), mission_id=mission_id,
+                      trace_context=usage_data.get("trace_context", {}))
         self.last_usage = usage
         if resume:
             recovered_reservations = store.recover_abandoned_budget_reservations(mission_id)
@@ -920,7 +974,7 @@ class Orchestrator:
             )
 
         def run_primary(role: str):
-            local_usage = Usage()
+            local_usage = Usage(mission_id=mission_id)
             role_context = build_context(self.root, files, role=role)
             worker_id = f"{mission_id}:{role}"
             local_usage.events.append({"event": "worker_started", "mission_id": mission_id,
@@ -1133,9 +1187,27 @@ class Orchestrator:
             challenge_key = (finding.get("subject"), finding.get("origin_provider"), finding.get("origin_model"))
             if challenge_key in completed_challenges:
                 continue
+            finding_identity = {
+                "subject": finding.get("subject"),
+                "origin_provider": finding.get("origin_provider"),
+                "origin_model": finding.get("origin_model"),
+                "evidence": finding.get("evidence", []),
+            }
+            finding_id = "finding-" + hashlib.sha256(
+                json.dumps(finding_identity, sort_keys=True, ensure_ascii=False).encode("utf-8")
+            ).hexdigest()[:20]
+            confrontation_id = "confrontation-" + hashlib.sha256(
+                f"{mission_id}:{finding_id}:independent_critic".encode("utf-8")
+            ).hexdigest()[:20]
+            usage.trace_context = {
+                "mission_id": mission_id, "finding_id": finding_id,
+                "confrontation_id": confrontation_id, "attempt_count": 0,
+            }
             role = critic if critic in selected else None
             if role is None:
-                challenged.append({"target": finding, "independent": False,
+                challenged.append({"finding_id": finding_id,
+                                   "confrontation_id": confrontation_id,
+                                   "target": finding, "independent": False,
                                    "verdict": "unavailable", "status": "not_executed",
                                    "reason": "critic_role_not_selected"})
                 completed_challenges.add(challenge_key)
@@ -1195,13 +1267,28 @@ class Orchestrator:
                                      remaining_reviewer_calls
                                  ) if can_review else 0})
             if not can_review:
+                usage.trace_context = {"mission_id": mission_id}
                 for pending_finding in reviewer_findings[finding_index:]:
                     pending_key = (pending_finding.get("subject"),
                                    pending_finding.get("origin_provider"),
                                    pending_finding.get("origin_model"))
                     if pending_key in completed_challenges:
                         continue
-                    challenged.append({"target": pending_finding, "independent": False,
+                    pending_identity = {
+                        "subject": pending_finding.get("subject"),
+                        "origin_provider": pending_finding.get("origin_provider"),
+                        "origin_model": pending_finding.get("origin_model"),
+                        "evidence": pending_finding.get("evidence", []),
+                    }
+                    pending_finding_id = "finding-" + hashlib.sha256(
+                        json.dumps(pending_identity, sort_keys=True, ensure_ascii=False).encode("utf-8")
+                    ).hexdigest()[:20]
+                    pending_confrontation_id = "confrontation-" + hashlib.sha256(
+                        f"{mission_id}:{pending_finding_id}:independent_critic".encode("utf-8")
+                    ).hexdigest()[:20]
+                    challenged.append({"finding_id": pending_finding_id,
+                                       "confrontation_id": pending_confrontation_id,
+                                       "target": pending_finding, "independent": False,
                                        "verdict": "unavailable", "status": "not_executed",
                                        "reason": "reviewer_reserve_or_independent_quota_exhausted"})
                     completed_challenges.add(pending_key)
@@ -1313,7 +1400,9 @@ class Orchestrator:
                      "uncertain": "unverifiable"}.get(verdict, "unverifiable")
                     if independent else "unverifiable"
                 )
-                challenged.append({"target": finding, "critic": challenge,
+                challenged.append({"finding_id": finding_id,
+                                   "confrontation_id": confrontation_id,
+                                   "target": finding, "critic": challenge,
                                    "critic_provider": completion.provider, "critic_model": completion.model,
                                    "independent": independent, "status": challenge_status,
                                    "verdict": verdict, "counter_evidence": counter_evidence})
@@ -1330,7 +1419,9 @@ class Orchestrator:
                 if not isinstance(error, (ProviderError, BudgetExceeded)) and type(error).__name__ != "BudgetExceeded":
                     raise
                 errors.append({"role": role, "error_type": type(error).__name__, "message": str(error)[:500]})
-                challenged.append({"target": finding, "independent": False, "verdict": "unavailable",
+                challenged.append({"finding_id": finding_id,
+                                   "confrontation_id": confrontation_id,
+                                   "target": finding, "independent": False, "verdict": "unavailable",
                                    "status": "not_executed",
                                    "error_type": type(error).__name__, "reason": str(error)[:300]})
                 completed_challenges.add(challenge_key)
@@ -1430,6 +1521,7 @@ class Orchestrator:
             "observations_persisted": observations_persisted,
             "provider_or_validation_errors": len(errors),
         }
+        usage.trace_context = {"mission_id": mission_id}
         reviewer_required = "independent_critic" in selected
         reviewer_targets = len(reviewer_findings) if reviewer_required else 0
         independently_reviewed_keys = {

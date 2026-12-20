@@ -43,6 +43,50 @@ class OrchestratorTests(unittest.TestCase):
     def setUpClass(cls):
         cls.config = runtime.load_config()
 
+    def test_invoke_emits_success_trace_after_reviewer_contract_acceptance(self):
+        gateway = FakeGateway()
+        orchestrator = runtime.Orchestrator(gateway, config=self.config)
+        usage = runtime.Usage(
+            mission_id="mission-trace-test",
+            trace_context={
+                "mission_id": "mission-trace-test",
+                "finding_id": "finding-trace-test",
+                "confrontation_id": "confrontation-trace-test",
+                "attempt_count": 1,
+                "last_attempt_id": "attempt-trace-test",
+                "last_attempt": 1,
+            },
+        )
+        usage.events.append({
+            "mission_id": "mission-trace-test",
+            "finding_id": "finding-trace-test",
+            "confrontation_id": "confrontation-trace-test",
+            "attempt_id": "attempt-trace-test",
+            "role": "repository_mapper",
+            "provider": "groq",
+            "model": "model-c",
+            "attempt": 1,
+            "event": "dispatch_started",
+            "status": "started",
+            "http_status": None,
+            "error_type": None,
+            "timestamp": 1.0,
+            "quota_scope": {"account": "groq:account", "model": "groq:model-c"},
+            "tokens": {"prompt": None, "completion": None},
+        })
+        _parsed, completion = orchestrator._invoke(
+            "repository_mapper", "deep", [], usage,
+        )
+        self.assertEqual(completion.provider, "groq")
+        success = next(event for event in usage.events
+                       if event.get("event") == "dispatch_succeeded")
+        self.assertEqual(success["attempt_id"], "attempt-trace-test")
+        self.assertEqual(success["mission_id"], "mission-trace-test")
+        self.assertEqual(success["finding_id"], "finding-trace-test")
+        self.assertEqual(success["confrontation_id"], "confrontation-trace-test")
+        self.assertEqual(success["provider"], "groq")
+        self.assertEqual(success["status"], "success")
+
     def test_contract_rejection_immediately_falls_back_to_new_independent_provider(self):
         class ContractFallbackGateway:
             def __init__(self):

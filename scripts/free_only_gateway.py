@@ -13,6 +13,7 @@ import os
 import time
 import urllib.error
 import urllib.request
+import uuid
 from typing import Any
 
 try:
@@ -31,6 +32,43 @@ except ImportError:
 
 class ProviderResponseError(ValueError):
     """Malformed or unsupported provider response; safe to retry on another route."""
+
+
+def _dispatch_trace_event(usage, *, event: str, role: str, record: ModelRecord,
+                          attempt_id: str, attempt: int, status: str,
+                          http_status: int | None = None,
+                          error_type: str | None = None,
+                          prompt_tokens: int | None = None,
+                          completion_tokens: int | None = None,
+                          reserved_output_tokens: int | None = None) -> dict[str, Any]:
+    """Build a complete, per-request trace record without exposing credentials."""
+    context = getattr(usage, "trace_context", {})
+    if not isinstance(context, dict):
+        context = {}
+    return {
+        "mission_id": context.get("mission_id") or getattr(usage, "mission_id", None),
+        "finding_id": context.get("finding_id"),
+        "confrontation_id": context.get("confrontation_id"),
+        "attempt_id": attempt_id,
+        "role": role,
+        "provider": record.provider_id,
+        "model": record.model_id,
+        "attempt": attempt,
+        "event": event,
+        "status": status,
+        "http_status": http_status,
+        "error_type": error_type,
+        "timestamp": time.time(),
+        "quota_scope": {
+            "account": f"{record.provider_id}:account",
+            "model": f"{record.provider_id}:{record.model_id}",
+        },
+        "tokens": {
+            "prompt": prompt_tokens,
+            "completion": completion_tokens,
+            "reserved_completion": reserved_output_tokens,
+        },
+    }
 
 
 REVIEWER_DEADLINE_RESERVE_SECONDS = 45.0
@@ -1277,6 +1315,15 @@ class FreeOnlyGateway:
             if reservation is None:
                 raise _provider_error(last_error)
             record = reservation.record
+            trace_context = getattr(usage, "trace_context", None)
+            if not isinstance(trace_context, dict):
+                trace_context = {}
+                usage.trace_context = trace_context
+            attempt_number = int(trace_context.get("attempt_count", 0)) + 1
+            trace_context["attempt_count"] = attempt_number
+            attempt_id = uuid.uuid4().hex
+            trace_context["last_attempt_id"] = attempt_id
+            trace_context["last_attempt"] = attempt_number
             selected_eval = next((item for item in reservation.evaluations
                                   if item["provider_id"] == record.provider_id and item["model_id"] == record.model_id), {})
             route_events = [
@@ -1314,9 +1361,6 @@ class FreeOnlyGateway:
                  "provider": record.provider_id, "model": record.model_id,
                  "reservation_count": len(reservation.reservation_ids),
                  "reserved_output_tokens": reservation.output_tokens},
-                {"event": "dispatch_started", "task": role,
-                 "provider": record.provider_id, "model": record.model_id,
-                 "timeout_seconds": request_timeout},
                 {"event": "reviewer_reserve_adjusted", "task": role,
                  "reserved_seconds": reviewer_reserve,
                  "reason": "protected_independent_critic_deadline_window"},
@@ -1351,6 +1395,11 @@ class FreeOnlyGateway:
             )
             request_started = False
             request_started_at = time.monotonic()
+            usage.events.append(_dispatch_trace_event(
+                usage, event="dispatch_started", role=role, record=record,
+                attempt_id=attempt_id, attempt=attempt_number, status="started",
+                reserved_output_tokens=request_output_limit,
+            ))
             try:
                 usage.calls += 1
                 request_started = True
@@ -1438,6 +1487,13 @@ class FreeOnlyGateway:
                         self.quotas.block_model(
                             record.provider_id, record.model_id, output_status, 1800
                         )
+                    usage.events.append(_dispatch_trace_event(
+                        usage, event="dispatch_failed", role=role, record=record,
+                        attempt_id=attempt_id, attempt=attempt_number, status="failed",
+                        error_type="ProviderResponseError",
+                        prompt_tokens=prompt_tokens, completion_tokens=completion_tokens,
+                        reserved_output_tokens=request_output_limit,
+                    ))
                     usage.events.append({"event": "dispatch_retried", "task": role,
                                          "provider": record.provider_id, "model": record.model_id,
                                          "reason": output_status, "quarantine_seconds": 1800})
@@ -1464,6 +1520,14 @@ class FreeOnlyGateway:
                     from repo_orchestrator import Completion
                 return Completion(text, record.provider_id, record.model_id, prompt_tokens, completion_tokens)
             except urllib.error.HTTPError as error:
+                usage.events.append(_dispatch_trace_event(
+                    usage, event="dispatch_failed", role=role, record=record,
+                    attempt_id=attempt_id, attempt=attempt_number, status="failed",
+                    http_status=error.code, error_type="HTTPError",
+                    prompt_tokens=(estimated_prompt if error.code >= 500 else None),
+                    completion_tokens=(request_output_limit if error.code >= 500 else None),
+                    reserved_output_tokens=request_output_limit,
+                ))
                 usage.events.extend(route_events)
                 usage.events.extend(reservation_events)
                 usage.events.append({"event": "dispatch_retried", "task": role,
@@ -1559,6 +1623,14 @@ class FreeOnlyGateway:
                 failures[record.provider_id] = failures.get(record.provider_id, 0) + 1
                 last_error = f"{record.provider_id}/{record.model_id}: HTTP {error.code} ({provider_message})"
             except Exception as error:
+                usage.events.append(_dispatch_trace_event(
+                    usage, event="dispatch_failed", role=role, record=record,
+                    attempt_id=attempt_id, attempt=attempt_number, status="failed",
+                    error_type=type(error).__name__,
+                    prompt_tokens=(estimated_prompt if request_started else None),
+                    completion_tokens=(request_output_limit if request_started else None),
+                    reserved_output_tokens=request_output_limit,
+                ))
                 usage.events.extend(route_events)
                 usage.events.extend(reservation_events)
                 timed_out = isinstance(error, TimeoutError) or "timeout" in type(error).__name__.lower() or "timed out" in str(getattr(error, "reason", "")).lower()
