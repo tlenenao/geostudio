@@ -1,0 +1,122 @@
+# Registre central des incidents et des problèmes ouverts — runtime reviewer P2
+
+> **Document opérationnel de référence pour Claude.** À lire intégralement avant toute modification de `scripts/free_only_gateway.py`, `scripts/repo_orchestrator.py`, `scripts/provider_catalog.py`, `scripts/quota_scheduler.py`, `scripts/mission_state.py`, des profils reviewer ou des workflows P2.
+>
+> État initial consolidé le 2026-12-20 à partir des informations de la branche et des rapports GitHub Actions consultés. Ce registre est volontairement conservateur : un point dont la correction n'a pas été vérifiée dans le code et par un test approprié reste ouvert. Les rapports d'exécution demeurent les preuves primaires.
+
+## 1. Règles de tenue du registre
+
+1. Chaque échec CI, smoke, mission réelle, test de fournisseur ou incident de quota doit produire une entrée ici, avec run/commit, symptôme exact, impact, cause (confirmée ou hypothèse), correctif attendu, test de non-régression et statut.
+2. Ne jamais transformer « test vert », « modèle découvert », « clé valide », « dispatch commencé » ou « réponse HTTP reçue » en preuve de réussite reviewer. Une confrontation n'est réussie que si un reviewer **indépendant du fournisseur ET du modèle d'origine** retourne un verdict complet, conforme au contrat, accepté et conservé dans le rapport.
+3. Distinguer strictement : confirmé, hypothèse, non reproduit, corrigé en code, couvert par test, validé en réel. Ne pas fermer un incident sans preuve pour chaque niveau requis.
+4. Mettre à jour simultanément ce registre et les tests/documentations concernés dans le même commit que le correctif. Ajouter les nouveaux incidents au fil de l'eau ; ne pas attendre la clôture d'une mission.
+5. Conserver les liens GitHub Actions et les identifiants d'artefacts. Les artefacts expirent : recopier ici les informations nécessaires et ne pas dépendre de leur disponibilité permanente.
+6. La liste « problèmes ouverts » ci-dessous est exhaustive **pour les constats établis dans les éléments examinés à la date de consolidation**, mais l'historique P2 antérieur n'a pas encore fait l'objet d'un dépouillement intégral. Claude doit compléter ce dépouillement avant de déclarer l'inventaire historique exhaustif.
+
+## 2. Incidents consignés
+
+### INC-P2-001 — Aucun reviewer indépendant disponible après les spécialistes
+
+- **Sévérité :** P0 — bloque la qualification live.
+- **Exécution :** [GitHub Actions #50591517510](https://github.com/tlenenao/geostudio/actions/runs/50591517510)
+- **Mission :** `p2-reviewer-live-full-50591517510`
+- **Commit testé :** `e907f73ab1c892a1ce9b959634aa76ba112a2c21`
+- **Symptôme final :** `ProviderError: no independent reviewer route has current role-sized quota capacity`.
+- **Résultat observé :** 3 spécialistes terminés ; 0 reviewer confirmé ; 0 confrontation ; mission `partial` puis workflow en échec. 5 appels, 19 623 tokens prompt et 7 141 tokens completion. Le graphe comportait six rôles : repository_mapper, bug_hunter, test_analyst, security_auditor, dependency_researcher et architecture_reviewer.
+- **Éléments techniques :**
+  - Les diagnostics de ce run indiquaient Groq : 11 modèles découverts, 2 éligibles ; Cloudflare : 1 découvert, 1 éligible ; Gemini : 50 découverts, 0 éligible ; OpenRouter : 448 découverts, 0 éligible ; Kilo : 474 découverts, 0 éligible ; NVIDIA : 33 découverts, 0 éligible.
+  - La sélection a tenté Groq `openai/gpt-oss-120b` pour le rôle architecture_reviewer ; la réponse a été tronquée (`finish_reason=length`) et rejetée par le gateway.
+  - La sélection de reviewer doit exclure le fournisseur d'origine des constats à confronter. Avec seulement Groq et Cloudflare réellement éligibles, les exclusions par origine et la consommation de quota des spécialistes ont laissé trop peu de capacité indépendante.
+  - Une nouvelle tentative du rôle architecture_reviewer est visible dans la trace, sans verdict reviewer accepté.
+- **Causes :**
+  - **Confirmé :** aucun reviewer indépendant avec quota dimensionné n'a pu terminer la mission.
+  - **Confirmé :** la réponse Groq observée était tronquée et n'a pas satisfait le contrat.
+  - **À préciser dans le code :** interaction exacte entre origines des constats consolidés, recalcul de pool, réservations et quotas consommés au moment du dispatch.
+- **Correctifs/critères de clôture :**
+  1. Recalculer les routes viables par constat/fournisseur d'origine, avec capacité réellement disponible au moment du dispatch.
+  2. Ne jamais compter un autre modèle du même fournisseur comme reviewer indépendant.
+  3. Réserver la capacité reviewer avant de consommer le budget des spécialistes et libérer/settler chaque réservation de façon exacte.
+  4. Traiter les réponses tronquées : budget de sortie cohérent, prompt/contrat compact, détection explicite de troncature et fallback vers un autre fournisseur indépendant uniquement si quota et éligibilité sont prouvés.
+  5. Ajouter des tests de régression couvrant les origines mixtes, le pool vide, la consommation concurrente, la troncature et le fallback.
+  6. Rejouer une mission réelle représentative et obtenir au moins une confrontation indépendante complète ; viser plusieurs confrontations sur plusieurs constats et origines avant GO production.
+- **Statut :** OUVERT — échec live confirmé ; aucune preuve de clôture réelle.
+
+### INC-P2-002 — Échec du contrat reviewer Groq puis fallback OpenRouter en 429
+
+- **Sévérité :** P0 — couverture reviewer incomplète.
+- **Exécution :** [GitHub Actions #50588721512](https://github.com/tlenenao/geostudio/actions/runs/50588721512)
+- **Résultat observé :** 3 spécialistes terminés ; 4 constats bruts ; 1 constat consolidé ; 1 cible reviewer ; aucun reviewer terminé. La réponse Groq a échoué au contrat avec `findings_missing`, puis le fallback OpenRouter a répondu HTTP 429. Couverture reviewer incomplète.
+- **Causes :**
+  - **Confirmé :** le contenu Groq ne contenait pas le champ contractuel requis `findings`.
+  - **Confirmé :** OpenRouter a refusé la tentative de fallback avec 429.
+  - **À préciser :** si la taille du prompt, les instructions, le schéma de sortie ou le comportement du modèle ont provoqué l'omission du champ ; si le 429 était une limite RPM, quota, capacité fournisseur ou autre cause (lire les en-têtes/diagnostics du run si disponibles).
+- **Correctifs/critères de clôture :**
+  1. Validation stricte du schéma de verdict avant acceptation.
+  2. Réessai/fallback borné et respectueux de `Retry-After`, sans boucle ni surconsommation.
+  3. Recalculer l'éligibilité et le quota de la route de secours au moment du fallback.
+  4. Tester `findings_missing`, réponse vide, JSON invalide, 429 et absence de route alternative.
+  5. Prouver en réel une confrontation indépendante acceptée.
+- **Statut :** OUVERT — échec live confirmé ; les évolutions ultérieures doivent être vérifiées contre ces cas.
+
+### INC-P2-003 — Déclenchement non intentionnel d'une qualification live par push temporaire
+
+- **Sévérité :** P2 — gouvernance des exécutions et consommation de quotas.
+- **Exécution :** [GitHub Actions #50591517510](https://github.com/tlenenao/geostudio/actions/runs/50591517510)
+- **Commit déclencheur :** `e907f73ab1c892a1ce9b959634aa76ba112a2c21`.
+- **Symptôme :** un déclencheur `push` temporaire a été ajouté au workflow de qualification pour lancer le run ; ce push a déclenché une mission live. Le workflow a ensuite été remis en `workflow_dispatch` uniquement dans `cfc8276efe4c8a84972374e0afa5fc96cd1a54a7`.
+- **Cause :** changement temporaire du déclencheur de workflow pour contourner l'absence d'action de dispatch disponible.
+- **Correctif appliqué :** déclencheur automatique temporaire retiré ; le workflow est revenu au déclenchement manuel.
+- **Prévention :** ne jamais ajouter un déclencheur push à une mission live pour la lancer. Utiliser uniquement le déclenchement manuel autorisé ; vérifier les événements avant toute exécution. Les tests de régression CI doivent rester séparés des appels d'inférence réels.
+- **Statut :** CORRIGÉ EN CONFIGURATION — vérifier que le workflow reste manuel et qu'aucun autre workflow ne déclenche la mission live automatiquement.
+
+## 3. Inventaire exhaustif des problèmes encore ouverts
+
+Les items ci-dessous restent ouverts jusqu'à preuve de correction et de validation. Les points explicitement marqués « audit requis » ne sont pas des défauts réaffirmés : ce sont des incertitudes documentaires ou d'intégration qui empêchent de déclarer la fiabilité complète.
+
+### P0 — Bloquants pour GO live/production
+
+- [ ] **OPEN-001 — Capacité reviewer indépendante réelle.** Le pool doit être calculé par origine de chaque constat, exclure fournisseur et modèle d'origine, intégrer quotas restants et réservations actives, et ne jamais compter une route théorique.
+- [ ] **OPEN-002 — Préservation du budget reviewer.** Démontrer que les spécialistes ne peuvent pas consommer la réserve nécessaire aux reviewers ; réservations, settlement, release, expiration et recalcul doivent être cohérents.
+- [ ] **OPEN-003 — Troncature de réponse.** Une réponse avec `finish_reason=length` doit être identifiée comme incomplète, ne jamais être acceptée comme verdict, et déclencher un fallback indépendant viable ou un échec explicite.
+- [ ] **OPEN-004 — Robustesse du contrat reviewer.** Couvrir `findings_missing`, champs manquants, verdict non autorisé, réponse vide, JSON invalide, refus fournisseur, contenu tronqué et réponse sémantiquement incohérente. Aucun verdict partiel ne doit compter.
+- [ ] **OPEN-005 — Fallback multi-fournisseurs sous quotas.** Respecter 429, `Retry-After`, reset windows, RPM/TPM/RPD/TPD, backoff borné et réservations ; ne pas retenter aveuglément une route épuisée.
+- [ ] **OPEN-006 — Qualification live multi-origines.** Exécuter une mission représentative avec plusieurs spécialistes, plusieurs constats et plusieurs confrontations indépendantes acceptées ; prouver la diversité fournisseur et l'absence d'auto-review. Une suite unitaire verte ne suffit pas.
+- [ ] **OPEN-007 — Éligibilité free-tier démontrée pour chaque route activée.** Vérifier les conditions du compte et du modèle, l'absence de facturation, les quotas et les conditions de traitement des données. Découverte catalogue, clé API et réponse HTTP ne sont pas des preuves d'inférence gratuite.
+- [ ] **OPEN-008 — Durabilité des quotas et de l'état de mission en CI.** Vérifier le transfert et la reprise des bases SQLite (quotas, réservations, mission, journal) entre runners ; empêcher qu'un runner éphémère remette les compteurs à zéro et permette un dépassement.
+- [ ] **OPEN-009 — Qualification de la couverture reviewer.** Le workflow doit échouer si aucun verdict indépendant complet n'est accepté, et publier un résumé exploitable des constats couverts/non couverts, raisons d'exclusion et routes testées.
+
+### P1 — Fiabilité, traçabilité et exploitation
+
+- [ ] **OPEN-010 — Matrice d'éligibilité fournisseur à jour.** Réconcilier la documentation avec le comportement observé : le run 50591517510 a vu Cloudflare et Groq éligibles, alors que la doc d'architecture indique encore « Cloudflare non sondé » et des états historiques de clé Groq. Documenter les raisons précises d'inéligibilité de Gemini, OpenRouter et NVIDIA ; ne pas activer sans consentement/conditions vérifiées.
+- [ ] **OPEN-011 — Traçabilité de bout en bout.** Chaque tentative doit avoir un identifiant stable et des événements distincts (sélection, réservation, dispatch commencé, réponse reçue, validation contrat, acceptation/rejet, settlement/release). Une tentative dispatchée mais rejetée ne doit jamais compter comme succès.
+- [ ] **OPEN-012 — Diagnostic de quota explicite.** Pour chaque route rejetée, produire une raison structurée (éligibilité, origine, capacité TPM/RPM, reset, deadline, réservation, santé, consentement) plutôt qu'un simple « aucun reviewer disponible ».
+- [ ] **OPEN-013 — Réconciliation documentation/code/tests.** La documentation `docs/engineering/repo-reviewer-multi-agent-runtime.md` contient des affirmations historiques susceptibles d'être périmées (Cloudflare non sondé, clé Groq absente, scheduler non branché). Auditer chaque affirmation contre HEAD, corriger la doc et ajouter un test/contrôle si la divergence est récurrente.
+- [ ] **OPEN-014 — Registre alimenté automatiquement ou systématiquement.** Toute exécution P2 terminée en échec/partial doit faire l'objet d'une entrée ici. Évaluer un contrôle CI qui vérifie la présence d'un incident lié au run, sans laisser l'agent modifier le registre sur la seule base d'un résumé non vérifié.
+- [ ] **OPEN-015 — Conservation des preuves.** Les rapports P2 ont une rétention d'artefacts limitée (le workflow actuel indique 14 jours). Conserver dans le dépôt un résumé expurgé et durable des métriques, événements, erreurs et versions, sans secret ni donnée sensible.
+- [ ] **OPEN-016 — Dépouillement historique P2.** Examiner les runs, commits, rapports et artefacts de P2.1 à P2.6/P2.7 non couverts par les deux incidents ci-dessus ; créer une entrée pour chaque incident distinct et compléter les liens/causes. Ne pas prétendre que l'historique antérieur est exhaustif avant ce travail.
+- [ ] **OPEN-017 — Couverture de tests ciblée.** Vérifier l'existence et la pertinence de tests pour les cas de concurrence de réservations, expiration, release après exception, réponse fournisseur ambiguë après dispatch, retry idempotent, deadline reviewer et origine multiple ; ajouter les cas manquants.
+- [ ] **OPEN-018 — Séparation stricte tests CI / missions live.** Garder les tests automatiques sans inférence par défaut ; toute mission live doit être manuelle, explicitement bornée, sérialisée et identifiable, sans déclencheur push accidentel.
+
+## 4. Contraintes impératives fournisseur et budget
+
+- Budget d'inférence : **0 $**. Utiliser exclusivement des offres réellement gratuites ; aucun recours à une route facturée, un crédit payant ou un essai susceptible de débiter.
+- **Cerebras est exclu définitivement** du projet GeoStudio : ne pas le rechercher, le proposer, le configurer ou le réintroduire, sauf révocation explicite de cette décision par le propriétaire.
+- **Kilo reste désactivé** tant que l'éligibilité gratuite réelle, les conditions du compte et les limites ne sont pas prouvées. La présence d'une clé ou d'un catalogue ne suffit pas.
+- Les clés API déjà obtenues sans carte bancaire ne prouvent pas que l'inférence est gratuite.
+- Gemini, OpenRouter et NVIDIA ne doivent pas être activés sur la seule base de la découverte de modèles ; vérifier explicitement les consentements de traitement des données et les conditions free-tier.
+- Ne jamais afficher, journaliser ou committer de secret.
+
+## 5. Définition de clôture d'une mission P2
+
+Une mission ne peut être déclarée **GO** que si :
+1. les tests automatisés passent, y compris les tests ciblés de non-régression ;
+2. les routes utilisées sont démontrées gratuites et éligibles pour le compte courant ;
+3. les spécialistes attendus ont terminé ou leurs échecs sont explicitement qualifiés ;
+4. au moins une confrontation indépendante complète est acceptée — plusieurs sont requises pour une qualification robuste multi-fournisseurs ;
+5. chaque confrontation exclut réellement le fournisseur et le modèle d'origine ;
+6. aucun verdict tronqué, vide ou hors contrat n'est compté ;
+7. les quotas/réservations restent dans les limites et sont traçables ;
+8. le rapport final liste les constats non revus, les raisons, les appels, tokens et fournisseurs ;
+9. le registre est mis à jour avec les incidents et les preuves de clôture.
+
+Tant que les P0 ci-dessus ne sont pas fermés et qualifiés en réel, le statut maximal est **GO LIMITÉ / qualification en cours**, jamais GO production.
