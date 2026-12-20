@@ -134,6 +134,7 @@ Les items ci-dessous restent ouverts jusqu'à preuve de correction et de validat
 - [ ] **OPEN-016 — Dépouillement historique P2.1–P2.7.** Inventaire des 33 exécutions P2 du 19–20 décembre réalisé ; 6 rapports de mission complets et 1 rapport P2.7 ont été récupérés/analysés ; 26 exécutions sont en échec et 7 annulées. Les 6 rapports complets ont le défaut JSON recensé ; les runs sans artefact ont été classés à partir des logs disponibles. La correspondance exacte de chaque run aux étiquettes P2.1–P2.5 et le dépouillement de tous les logs sans artefact restent à terminer. Ne pas déclarer l'historique exhaustif avant cette dernière vérification.
 - [ ] **OPEN-017 — Couverture de tests ciblée.** Vérifier l'existence et la pertinence de tests pour les cas de concurrence de réservations, expiration, release après exception, réponse fournisseur ambiguë après dispatch, retry idempotent, deadline reviewer et origine multiple ; ajouter les cas manquants.
 - [ ] **OPEN-018 — Séparation stricte tests CI / missions live.** Garder les tests automatiques sans inférence par défaut ; toute mission live doit être manuelle, explicitement bornée, sérialisée et identifiable, sans déclencheur push accidentel.
+- [ ] **OPEN-019 — CI runtime reliability non qualifiée.** Le workflow déterministe P0.1 doit être exécuté sur GitHub Actions (jobs statique, unitaires, contrats reviewer et contrats workflow), avec logs consultés et incidents corrigés. Aucun run ne doit être considéré comme preuve avant son résultat final.
 
 ## 4. Contraintes impératives fournisseur et budget
 
@@ -203,3 +204,18 @@ L'API Actions expose des intitulés de workflow génériques plutôt qu'une éti
 - **Tests ajoutés :** vérification de la conservation des origines même lorsque les sources partagent le fournisseur ou l'identifiant de modèle, et de la restitution de tous les couples par le helper.
 - **Validation :** tests non exécutés dans cet environnement. Le workflow autonome `Reviewer runtime regression tests` a été ajouté, mais aucun run n'est visible à ce stade. La PR de contrôle #297 a été fermée sans fusion après détection d'une divergence historique majeure de la branche. Aucune qualification live effectuée.
 - **Statut :** CORRIGÉ EN CODE — VALIDATION AUTOMATIQUE EN ATTENTE ; OPEN-001 reste ouvert jusqu'à validation intégrée et preuve de capacité indépendante réelle.
+
+
+## 7. Incidents CI/CD — mission P0.1
+
+### INC-CI-001 — Absence de pipeline déterministe complet sur la branche de mission
+
+- **Identifiant :** INC-CI-001.
+- **Sévérité :** P1 — les régressions runtime ne sont pas bloquées de manière complète sur la branche de mission.
+- **Symptôme confirmé :** le commit HEAD initial `76bb00c80660d1bcfe912926d473d1afb5ce9e5a` ne possède aucun run `push` associé. Le workflow principal `ci.yml` ne cible que `main` et `dev`. Le workflow `repo-reviewer-ci.yml` ne cible que `main` en pull request et exécute ses validations dans un job unique. Le workflow autonome `reviewer-runtime-tests.yml` ne lance que la découverte racine.
+- **Cause confirmée :** couverture des déclencheurs et séparation des jobs insuffisantes ; la découverte depuis `scripts` ne descend pas dans `scripts/repo_reviewer` car ce dossier ne contient pas de `__init__.py`.
+- **Fichiers concernés :** `.github/workflows/runtime-reliability.yml`, `.github/workflows/repo-reviewer-ci.yml`, `.github/workflows/reviewer-runtime-tests.yml`, `scripts/repo_reviewer/test_reviewer.py`, `docs/engineering/P2_RUNTIME_FAILURE_REGISTER.md`.
+- **Correctif appliqué dans ce commit :** ajout d'un pipeline dédié avec quatre jobs déterministes indépendants ; déclencheurs push sur la branche de mission, pull request vers `dev` et `main`, et exécution manuelle ; découverte explicite du sous-module reviewer ; tests live exclus des jobs déterministes. Les deux anciens workflows automatiques redondants sont conservés en déclenchement manuel pour diagnostic historique.
+- **Test de reproduction :** comparer les déclencheurs et exécuter `python3 -m unittest discover -s scripts -p 'test_*.py' -v` puis `python3 -m unittest discover -s scripts/repo_reviewer -p 'test_*.py' -v`.
+- **Résultat :** correction committée ; validation GitHub Actions en attente au moment de la création du commit.
+- **Statut :** OUVERT — ne fermer qu'après un run GitHub complet et logs vérifiés.

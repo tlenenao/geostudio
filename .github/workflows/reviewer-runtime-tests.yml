@@ -1,18 +1,7 @@
 name: Reviewer runtime regression tests
 
 on:
-  push:
-    branches:
-      - agent/runtime-reliability-p0-p1
-    paths:
-      - "scripts/**"
-      - "config/**"
-      - ".github/workflows/reviewer-runtime-tests.yml"
-  pull_request:
-    paths:
-      - "scripts/**"
-      - "config/**"
-      - ".github/workflows/reviewer-runtime-tests.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read

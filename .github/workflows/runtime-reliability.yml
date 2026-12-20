@@ -1,0 +1,192 @@
+name: Runtime Reliability CI
+
+on:
+  push:
+    branches:
+      - agent/runtime-reliability-p0-p1
+  pull_request:
+    branches:
+      - dev
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runtime-reliability-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static-validation:
+    name: A — Static validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Validate every workflow YAML file
+        run: |
+          ruby -e 'require "yaml"; Dir.glob(".github/workflows/*.{yml,yaml}").sort.each { |path| YAML.parse_file(path); puts "YAML OK: #{path}" }'
+      - name: Compile Python sources
+        run: python3 -m compileall -q scripts
+      - name: Verify runtime imports
+        env:
+          PYTHONPATH: scripts
+        run: |
+          python3 - <<'PY'
+          import repo_orchestrator
+          import free_only_gateway
+          import provider_catalog
+          import quota_scheduler
+          import mission_state
+          import adaptive_scheduler
+          print("Runtime imports: OK")
+          PY
+      - name: Validate repository JSON and reviewer configuration contracts
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          excluded = {".git", "node_modules", ".venv", "venv"}
+          for path in Path(".").rglob("*.json"):
+              if any(part in excluded for part in path.parts):
+                  continue
+              try:
+                  json.loads(path.read_text(encoding="utf-8"))
+              except Exception as exc:
+                  raise SystemExit(f"Invalid JSON: {path}: {exc}") from exc
+
+          config_path = Path("scripts/reviewer-agents.json")
+          config = json.loads(config_path.read_text(encoding="utf-8"))
+          assert config.get("schema_version") == 1, "unsupported reviewer config schema"
+          assert isinstance(config.get("missions"), dict) and config["missions"], "missions missing"
+          assert isinstance(config.get("providers"), dict) and config["providers"], "providers missing"
+          for name, provider in config["providers"].items():
+              assert provider.get("api_key_env") or provider.get("allow_anonymous"), (
+                  f"provider {name} has no credential contract"
+              )
+          print(f"JSON validation: OK ({config_path})")
+          PY
+
+  unit-tests:
+    name: B — Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Run complete scripts unit suite
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+      - name: Discover and run repo_reviewer submodule tests
+        run: python3 -m unittest discover -s scripts/repo_reviewer -p 'test_*.py' -v
+
+  reviewer-contract-tests:
+    name: C — Reviewer runtime contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Test orchestration, provenance, independent reviewer and fallback contracts
+        run: python3 -m unittest discover -s scripts -p 'test_repo_orchestrator.py' -v
+      - name: Test gateway response contracts and provider fallback
+        run: python3 -m unittest discover -s scripts -p 'test_free_only_gateway.py' -v
+      - name: Test provider eligibility and model independence contracts
+        run: python3 -m unittest discover -s scripts -p 'test_provider_catalog.py' -v
+      - name: Test quota capacity and active reservations
+        run: python3 -m unittest discover -s scripts -p 'test_quota_scheduler.py' -v
+      - name: Test mission persistence and checkpoints
+        run: python3 -m unittest discover -s scripts -p 'test_mission_state.py' -v
+      - name: Test reviewer workflow contract validator
+        run: python3 -m unittest discover -s scripts -p 'test_reviewer_workflow_contract.py' -v
+      - name: Test reviewer submodule contracts
+        run: python3 -m unittest discover -s scripts/repo_reviewer -p 'test_*.py' -v
+
+  workflow-contract-tests:
+    name: D — Workflow contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Run repository workflow contract validator
+        run: python3 scripts/check_reviewer_workflows.py
+      - name: Verify runtime CI triggers, jobs, permissions and safety boundaries
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          path = Path(".github/workflows/runtime-reliability.yml")
+          content = path.read_text(encoding="utf-8")
+          required = (
+              "  push:", "      - agent/runtime-reliability-p0-p1",
+              "  pull_request:", "      - dev", "      - main",
+              "  workflow_dispatch:", "permissions:", "  contents: read",
+              "  static-validation:", "  unit-tests:",
+              "  reviewer-contract-tests:", "  workflow-contract-tests:",
+              "timeout-minutes:", "concurrency:", "cancel-in-progress: true",
+          )
+          missing = [item for item in required if item not in content]
+          assert not missing, f"runtime workflow contract missing: {missing}"
+          assert "secrets." not in content, "deterministic CI must not receive provider secrets"
+          assert "workflow_run:" not in content, "workflow_run chaining is not allowed"
+          assert "continue-on-error:" not in content, "CI failures must remain blocking"
+          for action in re.findall(r"^\s+uses:\s*([^\s]+)", content, re.MULTILINE):
+              assert re.search(r"@[0-9a-fA-F]{40}$", action), f"unpinned action: {action}"
+          print("Runtime workflow contract: OK")
+          PY
+      - name: Verify full P2 manual workflow contract
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          workflow = Path(".github/workflows/reviewer-p2-smoke.yml").read_text(encoding="utf-8")
+          required = (
+              "GeoStudio P2 full regression and real live mission",
+              "python3 scripts/repo_orchestrator.py", "--mission deep", "--live",
+              "critic_provider", "critic_model", "actions/upload-artifact",
+          )
+          missing = [item for item in required if item not in workflow]
+          assert not missing, f"P2 live workflow contract missing: {missing}"
+          assert "workflow_dispatch:" in workflow
+          print("P2 manual live workflow contract: OK")
+          PY
+      - name: Smoke-test engineering state CLI without network
+        run: |
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          python3 scripts/engineering_state.py --inventory-output "$tmp/inventory.json" --ledger "$tmp/tasks.json"
+          python3 -c 'import json,sys; i=json.load(open(sys.argv[1])); s=json.load(open(sys.argv[2])); assert i["schema_version"] == 1 and isinstance(i["counts"], dict); assert s["schema_version"] == 1 and isinstance(s["tasks"], dict)' "$tmp/inventory.json" "$tmp/tasks.json"
+      - name: Smoke-test intelligence ledger CLI without network
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          python3 scripts/engineering_intelligence.py --ledger "$tmp/ledger.json" --validate-or-create --commit "$GITHUB_SHA"
+          python3 -c 'import json,sys,os; d=json.load(open(sys.argv[1])); assert d["schema_version"] == 1 and isinstance(d["observations"],dict) and d["head_commit"] == os.environ["GITHUB_SHA"]' "$tmp/ledger.json"
+      - name: Smoke-test publisher no-op without network
+        env:
+          GITHUB_TOKEN: ci-no-op
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          printf '{"findings":[]}\n' > "$tmp/empty.json"
+          FINDINGS_FILE="$tmp/empty.json" python3 scripts/publish_analysis.py
+          printf '{"findings":[{"exploration":{"provider":"openrouter"},"verification":{"mode":"same-provider","provider":"openrouter"}}]}\n' > "$tmp/unverified.json"
+          FINDINGS_FILE="$tmp/unverified.json" python3 scripts/publish_analysis.py

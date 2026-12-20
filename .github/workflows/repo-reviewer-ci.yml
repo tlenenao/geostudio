@@ -1,23 +1,6 @@
 name: Repository Reviewer CI
 
 on:
-  push:
-    branches:
-      - agent/repo-reviewer-mvp
-      - agent/runtime-reliability-p0-p1
-    paths:
-      - "scripts/**"
-      - ".github/workflows/repo-reviewer.yml"
-      - ".github/workflows/provider-check.yml"
-      - ".github/workflows/repo-reviewer-ci.yml"
-  pull_request:
-    branches:
-      - main
-    paths:
-      - "scripts/**"
-      - ".github/workflows/repo-reviewer.yml"
-      - ".github/workflows/provider-check.yml"
-      - ".github/workflows/repo-reviewer-ci.yml"
   workflow_dispatch:
 
 permissions:
