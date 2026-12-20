@@ -516,8 +516,25 @@ def build_context(root: Path, files: list[str], role: str | None = None,
     return result
 
 
+def finding_origin_pairs(finding: dict[str, Any]) -> set[tuple[str, str]]:
+    """Return every known provider/model origin, including legacy primary fields."""
+    pairs: set[tuple[str, str]] = set()
+    sources = finding.get("origin_sources")
+    if isinstance(sources, list):
+        for source in sources:
+            if not isinstance(source, dict):
+                continue
+            provider, model = source.get("provider"), source.get("model")
+            if isinstance(provider, str) and provider.strip() and isinstance(model, str) and model.strip():
+                pairs.add((provider.strip().lower(), model.strip()))
+    provider, model = finding.get("origin_provider"), finding.get("origin_model")
+    if isinstance(provider, str) and provider.strip() and isinstance(model, str) and model.strip():
+        pairs.add((provider.strip().lower(), model.strip()))
+    return pairs
+
+
 def consolidate_findings(findings: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Merge same-issue reports while retaining independent provenance and disagreements."""
+    """Merge same-issue reports while retaining every origin and disagreements."""
     merged: dict[tuple[str, str, str], dict[str, Any]] = {}
     for raw in findings:
         evidence = raw.get("evidence") if isinstance(raw.get("evidence"), list) else []
@@ -527,29 +544,45 @@ def consolidate_findings(findings: list[dict[str, Any]]) -> list[dict[str, Any]]
                "|".join(paths))
         if not key[1]:
             continue
+        role = raw.get("origin_role", "unknown")
+        provider, model = raw.get("origin_provider"), raw.get("origin_model")
+        source = {"role": role, "provider": provider, "model": model}
+        source_is_valid = (
+            isinstance(provider, str) and bool(provider.strip())
+            and isinstance(model, str) and bool(model.strip())
+        )
         existing = merged.get(key)
         if existing is None:
             item = dict(raw)
-            item["supporting_roles"] = [raw.get("origin_role", "unknown")]
+            item["supporting_roles"] = [role]
+            item["origin_sources"] = [source] if source_is_valid else []
             item["independent_confirmations"] = []
             item["contradictions"] = []
             merged[key] = item
             continue
-        role = raw.get("origin_role", "unknown")
         if role not in existing["supporting_roles"]:
             existing["supporting_roles"].append(role)
-        if (raw.get("origin_provider") != existing.get("origin_provider")
-                and raw.get("origin_model") != existing.get("origin_model")):
-            pair = (raw.get("origin_provider"), raw.get("origin_model"))
+        # Provenance and independence are different concepts: even same-provider
+        # or same-model corroborations must remain in origin_sources so reviewers
+        # can exclude every contributor after finding consolidation.
+        known_origins = {
+            (item.get("provider"), item.get("model"))
+            for item in existing.get("origin_sources", []) if isinstance(item, dict)
+        }
+        pair = (provider, model)
+        if source_is_valid and pair not in known_origins:
+            existing.setdefault("origin_sources", []).append(source)
+        if (provider != existing.get("origin_provider")
+                and model != existing.get("origin_model")):
             known_pairs = {(x.get("provider"), x.get("model")) for x in existing["independent_confirmations"]}
             if pair not in known_pairs:
                 existing["independent_confirmations"].append({
-                    "role": role, "provider": pair[0], "model": pair[1],
+                    "role": role, "provider": provider, "model": model,
                     "evidence": raw.get("evidence", []),
                 })
         if str(raw.get("summary", "")).strip() != str(existing.get("summary", "")).strip():
             existing["contradictions"].append({
-                "role": role, "provider": raw.get("origin_provider"), "model": raw.get("origin_model"),
+                "role": role, "provider": provider, "model": model,
                 "summary": str(raw.get("summary", ""))[:1000], "evidence": raw.get("evidence", [])
             })
         known = {(x.get("path"), x.get("line_start"), x.get("line_end")) for x in existing.get("evidence", []) if isinstance(x, dict)}
@@ -1236,7 +1269,7 @@ class Orchestrator:
                         role,
                         estimated_prompt_tokens=critic_prompt_min,
                         estimated_output_tokens=critic_completion_min,
-                        excluded_providers={str(finding.get("origin_provider") or "").lower()},
+                        excluded_providers={provider for provider, _ in finding_origin_pairs(finding)},
                         max_runtime_seconds=max(1, remaining_seconds),
                     )
                     remaining_reviewer_calls = min(
@@ -1255,7 +1288,8 @@ class Orchestrator:
                     healthy_records = self.gateway._healthy_records(role=role)
                     independent_records = [
                         record for record in healthy_records
-                        if getattr(record, "provider_id", None) != finding.get("origin_provider")
+                        if str(getattr(record, "provider_id", "")).lower()
+                        not in {provider for provider, _ in finding_origin_pairs(finding)}
                     ]
                     reviewer_pool = self.gateway.derive_quota_pool(
                         independent_records, role_count=1,
@@ -1347,9 +1381,7 @@ class Orchestrator:
                 critic_context = build_context(self.root, files, role=role, focus_path=focus_path)
                 reviewer_calls_before = usage.calls
                 reviewer_event_start = len(usage.events)
-                reviewer_excluded = {
-                    (finding["origin_provider"], finding["origin_model"])
-                }
+                reviewer_excluded = finding_origin_pairs(finding)
                 challenge = None
                 completion = None
                 last_reviewer_error = None
