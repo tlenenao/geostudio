@@ -2,7 +2,7 @@
 
 > **Document opérationnel de référence pour Claude.** À lire intégralement avant toute modification de `scripts/free_only_gateway.py`, `scripts/repo_orchestrator.py`, `scripts/provider_catalog.py`, `scripts/quota_scheduler.py`, `scripts/mission_state.py`, des profils reviewer ou des workflows P2.
 >
-> État initial consolidé le 2026-12-20 à partir des informations de la branche et des rapports GitHub Actions consultés. Ce registre est volontairement conservateur : un point dont la correction n'a pas été vérifiée dans le code et par un test approprié reste ouvert. Les rapports d'exécution demeurent les preuves primaires.
+> Consolidation initiale le 2026-12-20, puis mise à jour après les runs #50678593775 et #50678593874. Ce registre est volontairement conservateur : un point dont la correction n'a pas été vérifiée dans le code et par un test approprié reste ouvert. Les rapports d'exécution demeurent les preuves primaires.
 
 ## 1. Règles de tenue du registre
 
@@ -66,7 +66,7 @@
 - **Symptôme :** le fichier `p2-mission-report.json` se termine par les deux caractères littéraux `\\n` après l'objet JSON. `json.loads()` échoue avec `Extra data` ; la vérification de couverture reviewer aurait échoué au parsing même si le job avait atteint cette étape.
 - **Cause confirmée :** la branche d'exception écrivait une séquence échappée au lieu d'un saut de ligne réel.
 - **Correctif :** centraliser les deux chemins dans `write_report()` et ajouter un test de parsing du rapport d'échec.
-- **Statut :** CORRIGÉ EN CODE — attente du résultat CI sur le commit correctif.
+- **Statut :** CORRIGÉ EN CODE ET TESTS CI — 233 tests verts dans le run #50678593775.
 
 ### INC-P2-005 — Route Groq activable sans preuve du plan Free du compte
 
@@ -75,7 +75,17 @@
 - **Symptôme :** le run a utilisé deux modèles Groq après découverte catalogue et correspondance à l'allowlist, sans contrôle explicite du plan réel du compte.
 - **Cause confirmée :** le chemin `allowlist` marquait le modèle éligible sans vérifier le plan Free du compte ni une confirmation explicite des conditions d'utilisation des données.
 - **Correctif :** exiger `GROQ_FREE_PLAN_CONFIRMED=true` et `GROQ_FREE_DATA_USE_ACCEPTED=true`. À défaut, aucun modèle Groq n'est routable.
-- **Statut :** CORRIGÉ EN CODE — attente du résultat CI ; aucune réactivation live avant vérification explicite par le propriétaire.
+- **Statut :** CORRIGÉ EN CODE ET TESTS CI — 233 tests verts dans le run #50678593775 ; aucune réactivation live avant vérification explicite par le propriétaire.
+
+### INC-P2-006 — Fixtures CI non alignées sur les nouvelles barrières free-tier
+
+- **Sévérité :** P2 — régression des tests automatisés pendant le durcissement des politiques de routage.
+- **Exécutions en échec :** [Repository Reviewer CI #50678388724](https://github.com/tlenenao/geostudio/actions/runs/50678388724), [Repository Reviewer CI #50678477330](https://github.com/tlenenao/geostudio/actions/runs/50678477330), [Provider Connectivity Check #50678388658](https://github.com/tlenenao/geostudio/actions/runs/50678388658) et [Provider Connectivity Check #50678477284](https://github.com/tlenenao/geostudio/actions/runs/50678477284).
+- **Symptôme :** des tests synthétiques continuaient à attendre un dispatch Groq sans confirmation Free Plan, ou un dispatch Kilo alors que le fournisseur était désormais hard-disabled.
+- **Cause confirmée :** les fixtures de tests ne distinguaient pas suffisamment les tests de sérialisation d'une requête synthétique et l'éligibilité réelle d'un fournisseur.
+- **Correctif :** les tests Groq injectent désormais explicitement les deux confirmations ; le test Kilo vérifie qu'aucun dispatch réseau n'est effectué, même si l'ancienne variable d'opt-in est présente.
+- **Validation :** [Repository Reviewer CI #50678593775](https://github.com/tlenenao/geostudio/actions/runs/50678593775) — 233 tests réussis ; [Provider Connectivity Check #50678593874](https://github.com/tlenenao/geostudio/actions/runs/50678593874) — tests et smoke de connectivité réussis.
+- **Statut :** CORRIGÉ ET VALIDÉ EN CI.
 
 ### INC-P2-003 — Déclenchement non intentionnel d'une qualification live par push temporaire
 
@@ -98,7 +108,7 @@ Les items ci-dessous restent ouverts jusqu'à preuve de correction et de validat
 - [ ] **OPEN-002 — Préservation du budget reviewer.** Démontrer que les spécialistes ne peuvent pas consommer la réserve nécessaire aux reviewers ; réservations, settlement, release, expiration et recalcul doivent être cohérents.
 - [ ] **OPEN-003 — Troncature de réponse.** Une réponse avec `finish_reason=length` doit être identifiée comme incomplète, ne jamais être acceptée comme verdict, et déclencher un fallback indépendant viable ou un échec explicite.
 - [ ] **OPEN-004 — Robustesse du contrat reviewer.** Couvrir `findings_missing`, champs manquants, verdict non autorisé, réponse vide, JSON invalide, refus fournisseur, contenu tronqué et réponse sémantiquement incohérente. Aucun verdict partiel ne doit compter.
-- [ ] **OPEN-005 — Fallback multi-fournisseurs sous quotas.** Respecter 429, `Retry-After` (delta-seconds et HTTP-date), reset windows, RPM/TPM/RPD/TPD, backoff borné et réservations ; ne pas retenter aveuglément une route épuisée. Le parsing de `Retry-After` est corrigé en code, mais le comportement complet reste à valider en CI et en tests de dispatch.
+- [ ] **OPEN-005 — Fallback multi-fournisseurs sous quotas.** Respecter 429, `Retry-After` (delta-seconds et HTTP-date), reset windows, RPM/TPM/RPD/TPD, backoff borné et réservations ; ne pas retenter aveuglément une route épuisée. Le parsing de `Retry-After` est couvert par les tests unitaires du run #50678593775 ; le comportement complet de fallback sous 429 et quotas réels reste à valider.
 - [ ] **OPEN-006 — Qualification live multi-origines.** Exécuter une mission représentative avec plusieurs spécialistes, plusieurs constats et plusieurs confrontations indépendantes acceptées ; prouver la diversité fournisseur et l'absence d'auto-review. Une suite unitaire verte ne suffit pas.
 - [ ] **OPEN-007 — Éligibilité free-tier démontrée pour chaque route activée.** Vérifier les conditions du compte et du modèle, l'absence de facturation, les quotas et les conditions de traitement des données. Découverte catalogue, clé API et réponse HTTP ne sont pas des preuves d'inférence gratuite. Le code exige désormais une confirmation explicite du plan Free et des conditions de données Groq ; les variables ne doivent être activées qu'après vérification du compte.
 - [ ] **OPEN-008 — Durabilité des quotas et de l'état de mission en CI.** Vérifier le transfert et la reprise des bases SQLite (quotas, réservations, mission, journal) entre runners ; empêcher qu'un runner éphémère remette les compteurs à zéro et permette un dépassement.
@@ -115,7 +125,6 @@ Les items ci-dessous restent ouverts jusqu'à preuve de correction et de validat
 - [ ] **OPEN-016 — Dépouillement historique P2.** Examiner les runs, commits, rapports et artefacts de P2.1 à P2.6/P2.7 non couverts par les deux incidents ci-dessus ; créer une entrée pour chaque incident distinct et compléter les liens/causes. Ne pas prétendre que l'historique antérieur est exhaustif avant ce travail.
 - [ ] **OPEN-017 — Couverture de tests ciblée.** Vérifier l'existence et la pertinence de tests pour les cas de concurrence de réservations, expiration, release après exception, réponse fournisseur ambiguë après dispatch, retry idempotent, deadline reviewer et origine multiple ; ajouter les cas manquants.
 - [ ] **OPEN-018 — Séparation stricte tests CI / missions live.** Garder les tests automatiques sans inférence par défaut ; toute mission live doit être manuelle, explicitement bornée, sérialisée et identifiable, sans déclencheur push accidentel.
-- [ ] **OPEN-019 — Rapport JSON d'échec parseable.** Les chemins de succès et d'échec doivent produire un JSON valide avec un vrai saut de ligne ; le test de non-régression doit parser un rapport de mission échouée.
 
 ## 4. Contraintes impératives fournisseur et budget
 
