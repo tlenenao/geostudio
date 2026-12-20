@@ -2,28 +2,6 @@ name: GeoStudio Provider Connectivity Check
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - agent/runtime-reliability-p0-p1
-    paths:
-      - '.github/workflows/provider-check.yml'
-      - 'scripts/analyze.py'
-      - 'scripts/check_providers.py'
-      - 'scripts/provider_catalog.py'
-      - 'scripts/adaptive_scheduler.py'
-      - 'scripts/test_adaptive_scheduler.py'
-      - 'scripts/free_only_gateway.py'
-      - 'scripts/repo_orchestrator.py'
-      - 'scripts/test_free_only_gateway.py'
-      - 'scripts/test_repo_orchestrator.py'
-      - 'scripts/test_mission_state.py'
-      - 'scripts/llm_smoke.py'
-      - 'scripts/orchestrator_smoke.py'
-      - 'scripts/provider_matrix_smoke.py'
-      - 'scripts/test_provider_matrix_smoke.py'
-      - '.gitignore'
-      - 'scripts/test_provider_catalog.py'
-      - 'scripts/test_analyze.py'
 
 permissions:
   contents: read

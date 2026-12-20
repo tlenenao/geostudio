@@ -1,13 +1,7 @@
 name: GeoStudio Free LLM Smoke Test
 
 on:
-  push:
-    branches:
-      - agent/runtime-reliability-p0-p1
-    paths:
-      - '.github/workflows/llm-smoke.yml'
-      - 'scripts/llm_smoke.py'
-      - 'scripts/free_only_gateway.py'
+  workflow_dispatch:
 
 permissions:
   contents: read
