@@ -606,7 +606,8 @@ class FreeOnlyGatewayTests(unittest.TestCase):
         self.assertEqual(usage.calls, 1)
         self.assertEqual(usage.prompt_tokens, 120)
         self.assertEqual(usage.completion_tokens, 12)
-        self.assertEqual(usage.events[0]["status"], "success")
+        self.assertTrue(any(event.get("role") == "bug_hunter" and event.get("status") == "success"
+                            for event in usage.events))
         self.assertEqual(request.call_count, 1)
         self.assertEqual(
             self.gateway.quotas.usage("groq:openai/gpt-oss-20b")["rpm"]["used"], 1
