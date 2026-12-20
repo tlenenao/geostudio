@@ -143,7 +143,7 @@ jobs:
           )
           missing = [item for item in required if item not in content]
           assert not missing, f"runtime workflow contract missing: {missing}"
-          assert "secrets." not in content, "deterministic CI must not receive provider secrets"
+          assert not re.search(r"\\$\\{\\{\\s*secrets\\.", content), "deterministic CI must not receive provider secrets"
           assert "workflow_run:" not in content, "workflow_run chaining is not allowed"
           assert "continue-on-error:" not in content, "CI failures must remain blocking"
           for action in re.findall(r"^\s+uses:\s*([^\s]+)", content, re.MULTILINE):

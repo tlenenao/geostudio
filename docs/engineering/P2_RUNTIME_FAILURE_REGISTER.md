@@ -217,5 +217,19 @@ L'API Actions expose des intitulés de workflow génériques plutôt qu'une éti
 - **Fichiers concernés :** `.github/workflows/runtime-reliability.yml`, `.github/workflows/repo-reviewer-ci.yml`, `.github/workflows/reviewer-runtime-tests.yml`, `scripts/repo_reviewer/test_reviewer.py`, `docs/engineering/P2_RUNTIME_FAILURE_REGISTER.md`.
 - **Correctif appliqué dans ce commit :** ajout d'un pipeline dédié avec quatre jobs déterministes indépendants ; déclencheurs push sur la branche de mission, pull request vers `dev` et `main`, et exécution manuelle ; découverte explicite du sous-module reviewer ; tests live exclus des jobs déterministes. Les deux anciens workflows automatiques redondants sont conservés en déclenchement manuel pour diagnostic historique.
 - **Test de reproduction :** comparer les déclencheurs et exécuter `python3 -m unittest discover -s scripts -p 'test_*.py' -v` puis `python3 -m unittest discover -s scripts/repo_reviewer -p 'test_*.py' -v`.
-- **Résultat :** correction committée ; validation GitHub Actions en attente au moment de la création du commit.
-- **Statut :** OUVERT — ne fermer qu'après un run GitHub complet et logs vérifiés.
+- **Résultat :** run #50682212621 : static-validation SUCCESS, unit-tests SUCCESS, reviewer-contract-tests SUCCESS ; workflow-contract-tests FAILURE sur un faux positif du validateur (INC-CI-002). Correction du détecteur en cours.
+- **Statut :** OUVERT — trois jobs déterministes verts ; clôture après validation du job D et d'un run complet.
+
+
+### INC-CI-002 — Faux positif dans le détecteur de secrets du contrat workflow
+
+- **Identifiant :** INC-CI-002.
+- **Sévérité :** P2 — bloque à tort la validation du workflow.
+- **Exécution :** [GitHub Actions #50682212621](https://github.com/tlenenao/geostudio/actions/runs/50682212621), job `D — Workflow contracts`, étape `Verify runtime CI triggers, jobs, permissions and safety boundaries`.
+- **Symptôme :** l'étape échoue sur `AssertionError: deterministic CI must not receive provider secrets`, alors que le workflow déterministe ne référence aucun secret.
+- **Cause confirmée :** le contrôle cherchait la sous-chaîne littérale `secrets.` dans l'intégralité du workflow, y compris dans son propre code de validation.
+- **Fichier concerné :** `.github/workflows/runtime-reliability.yml`.
+- **Correctif appliqué :** limiter la détection aux expressions GitHub Actions qui injectent effectivement un secret (`${{ secrets.NAME }}`), au lieu de toute occurrence textuelle.
+- **Test de reproduction :** relancer le job D ; vérifier que le détecteur accepte sa propre règle tout en rejetant une vraie expression `${{ secrets.API_KEY }}`.
+- **Résultat :** correctif committé ; second run en attente.
+- **Statut :** OUVERT — fermeture après succès du job D sur GitHub Actions.
