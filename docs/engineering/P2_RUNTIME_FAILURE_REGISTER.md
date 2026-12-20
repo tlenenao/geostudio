@@ -126,11 +126,11 @@ Les items ci-dessous restent ouverts jusqu'à preuve de correction et de validat
 ### P1 — Fiabilité, traçabilité et exploitation
 
 - [ ] **OPEN-010 — Matrice d'éligibilité fournisseur à jour.** La documentation a été réconciliée avec le run 50591517510 et les nouvelles barrières Groq/Kilo. Il reste à documenter, à partir des réponses de compte et variables réellement configurées, les raisons précises d'inéligibilité de Gemini, OpenRouter et NVIDIA ; ne pas activer sans consentement/conditions vérifiées.
-- [ ] **OPEN-011 — Traçabilité de bout en bout.** Chaque tentative doit avoir un identifiant stable et des événements distincts (sélection, réservation, dispatch commencé, réponse reçue, validation contrat, acceptation/rejet, settlement/release). Le run #50588721512 confirme une incohérence : le rôle reviewer apparaît dans provider_dispatch_successful_roles sans verdict accepté et reviewer_dispatch_attempts=0 malgré deux tentatives. Une tentative dispatchée mais rejetée ne doit jamais compter comme succès.
+- [ ] **OPEN-011 — Traçabilité de bout en bout.** Chaque tentative doit avoir un identifiant stable et des événements distincts (sélection, réservation, dispatch commencé, réponse reçue, validation contrat, acceptation/rejet, settlement/release). Le run #50588721512 confirme une incohérence : le rôle reviewer apparaît dans provider_dispatch_successful_roles sans verdict accepté et reviewer_dispatch_attempts=0 malgré deux tentatives. Le run #50588721512 confirme une incohérence : le rôle reviewer apparaît dans provider_dispatch_successful_roles sans verdict accepté et reviewer_dispatch_attempts=0 malgré deux tentatives. Une tentative dispatchée mais rejetée ne doit jamais compter comme succès.
 - [ ] **OPEN-012 — Diagnostic de quota explicite.** Pour chaque route rejetée, produire une raison structurée (éligibilité, origine, capacité TPM/RPM, reset, deadline, réservation, santé, consentement) plutôt qu'un simple « aucun reviewer disponible ».
 - [ ] **OPEN-013 — Réconciliation documentation/code/tests.** Les affirmations périmées sur Cloudflare, Groq et le branchement du scheduler ont été corrigées dans la documentation. Il reste un audit ligne à ligne des autres affirmations et des contrôles automatiques empêchant les divergences futures.
 - [ ] **OPEN-014 — Registre alimenté automatiquement ou systématiquement.** Toute exécution P2 terminée en échec/partial doit faire l'objet d'une entrée ici. Évaluer un contrôle CI qui vérifie la présence d'un incident lié au run, sans laisser l'agent modifier le registre sur la seule base d'un résumé non vérifié.
-- [ ] **OPEN-015 — Conservation des preuves.** Les rapports P2 ont une rétention d'artefacts limitée (le workflow actuel indique 14 jours). Les six rapports de mission complets récupérés sont en plus invalides JSON à cause du suffixe littéral \\n (corrigé pour les nouveaux rapports). Conserver dans le dépôt un résumé expurgé et durable des métriques, événements, erreurs et versions, sans secret ni donnée sensible.
+- [ ] **OPEN-015 — Conservation des preuves.** Les rapports P2 ont une rétention d'artefacts limitée (le workflow actuel indique 14 jours). Les six rapports de mission complets récupérés sont en plus invalides JSON à cause du suffixe littéral \\n (corrigé pour les nouveaux rapports). Les six rapports de mission complets récupérés sont en plus invalides JSON à cause du suffixe littéral \\n (corrigé pour les nouveaux rapports). Conserver dans le dépôt un résumé expurgé et durable des métriques, événements, erreurs et versions, sans secret ni donnée sensible.
 - [ ] **OPEN-016 — Dépouillement historique P2.1–P2.7.** Inventaire des 33 exécutions P2 du 19–20 décembre réalisé ; 6 rapports de mission complets et 1 rapport P2.7 ont été récupérés/analysés ; 25 exécutions sont en échec et 8 annulées. Les 6 rapports complets ont le défaut JSON recensé ; les runs sans artefact ont été classés à partir des logs disponibles. La correspondance exacte de chaque run aux étiquettes P2.1–P2.5 et le dépouillement de tous les logs sans artefact restent à terminer. Ne pas déclarer l'historique exhaustif avant cette dernière vérification.
 - [ ] **OPEN-017 — Couverture de tests ciblée.** Vérifier l'existence et la pertinence de tests pour les cas de concurrence de réservations, expiration, release après exception, réponse fournisseur ambiguë après dispatch, retry idempotent, deadline reviewer et origine multiple ; ajouter les cas manquants.
 - [ ] **OPEN-018 — Séparation stricte tests CI / missions live.** Garder les tests automatiques sans inférence par défaut ; toute mission live doit être manuelle, explicitement bornée, sérialisée et identifiable, sans déclencheur push accidentel.
@@ -158,3 +158,36 @@ Une mission ne peut être déclarée **GO** que si :
 9. le registre est mis à jour avec les incidents et les preuves de clôture.
 
 Tant que les P0 ci-dessus ne sont pas fermés et qualifiés en réel, le statut maximal est **GO LIMITÉ / qualification en cours**, jamais GO production.
+
+## 6. Compléments de l'audit historique P2.1–P2.7
+
+L'API Actions expose des intitulés de workflow génériques plutôt qu'une étiquette stable P2.1, P2.2, etc. La chronologie ci-dessous conserve donc les IDs réels et ne fabrique pas de correspondance de version lorsque le dépôt ne la prouve.
+
+| Période | Runs examinés | Résultat et preuve |
+|---|---|---|
+| 19 décembre, 08:36–08:54 | #50466129112 à #50467294677 | Série de régressions reviewer/live déclenchées par push. Plusieurs runs échouent sur des assertions de parsing d'enveloppe et de budget ; un run échoue faute de route free vérifiée ; plusieurs runs annulés. Aucun artefact de mission exploitable. |
+| 19 décembre, 09:07–09:31 | #50467552513 à #50470889435 | Série de runs de régression et mission complète. Les logs montrent des échecs de tests puis des missions épuisant le budget ou n'achevant aucun spécialiste. L'artefact #50468910162 rapporte 0 spécialiste, 0 finding et un BudgetExceeded ; #50470889435 rapporte 0 spécialiste, 0 finding, 15 appels et des erreurs vides/timeouts/troncatures chez plusieurs fournisseurs. |
+| 19 décembre, 11:06–11:27 | #50479809107 à #50481699321 | Répétitions de la mission complète. #50479899164 : 0 spécialiste, 0 finding, 16 appels, BudgetExceeded. #50480730851 : 3 spécialistes, 22 findings, 17 appels, aucun reviewer. #50481699321 : 4 spécialistes, 28 findings, 17 appels, aucun reviewer. Les traces montrent des réponses Kilo vides/timeouts, des réponses Groq tronquées/429 et des erreurs Cloudflare. |
+| 20 décembre, 06:00 | #50588721512 — P2.7 trace smoke | 3 spécialistes, 4 findings bruts, 1 consolidé, 1 cible, 0 verdict accepté. Groq rejette le contrat (findings_missing), OpenRouter répond 429. Deux tentatives reviewer dans les événements mais compteurs incohérents dans le résumé. |
+| 20 décembre, 06:31 | #50591517510 — mission complète | 3 spécialistes, 0 reviewer, 0 confrontation ; 5 appels, 19 623 tokens prompt et 7 141 completion. Cloudflare TPM épuisé avant le reviewer ; deux réponses spécialistes tronquées. |
+
+**Artefacts récupérés :** les rapports complets #50468910162, #50470889435, #50479899164, #50480730851, #50481699321 et #50591517510 ; le rapport de smoke P2.7 #50588721512. Les six rapports complets sont invalides JSON à cause du suffixe littéral \\n. Le rapport P2.7 au format smoke est parseable. Plusieurs autres runs n'ont pas d'artefact, généralement parce que les tests ont échoué avant la phase de mission ou que l'exécution a été annulée.
+
+### INC-P2-008 — Utilisation historique de Kilo sans preuve d'éligibilité free-tier du compte
+
+- **Sévérité :** P0 — violation de la barrière free-only.
+- **Exécutions avec dispatchs Kilo observés :** #50470889435, #50479899164, #50480730851 et #50481699321.
+- **Symptôme :** les rapports et traces historiques montrent des dispatchs Kilo sur plusieurs rôles, avec réponses vides, timeouts et erreurs de fournisseur. Aucune preuve d'éligibilité gratuite réelle du compte ni des conditions de traitement des données n'accompagne ces exécutions.
+- **Cause confirmée :** l'ancien chemin autorisait le routage via ENABLE_KILO_FREE=true, à partir de métadonnées catalogue/prix modèle, sans preuve suffisante au niveau du compte.
+- **Correctif :** hard-disable Kilo dans le gateway, retrait de ses secrets/variables des workflows P2, suppression de l'override reviewer et tests garantissant zéro dispatch même si l'ancien opt-in est présent.
+- **Validation :** 233 tests réussis dans Repository Reviewer CI #50678593775 ; le contrôle de connectivité #50678760769 passe également sans matrice d'inférence.
+- **Statut :** CORRIGÉ EN CODE ET TESTS CI — Kilo demeure désactivé.
+
+### INC-P2-009 — Métriques reviewer contradictoires avec les tentatives réellement observées
+
+- **Sévérité :** P1 — observabilité et critères de couverture non fiables.
+- **Exécution :** #50588721512, artefact geostudio-mission-smoke.
+- **Résultat réel :** 3 spécialistes terminés ; 4 constats bruts ; 1 constat consolidé ; 1 cible reviewer ; 0 reviewer accepté ; couverture incomplète. Le reviewer Groq a échoué avec findings_missing, puis OpenRouter a répondu HTTP 429.
+- **Incohérence confirmée :** provider_dispatch_successful_roles inclut independent_critic alors qu'aucun verdict n'a été accepté ; reviewer_dispatch_attempts vaut 0 alors que deux dispatchs reviewer apparaissent dans provider_events.
+- **Critère :** séparer réponse HTTP/dispatch, validation du contrat, acceptation du verdict et couverture ; dériver les compteurs du journal d'événements sans compter un dispatch rejeté comme succès.
+- **Statut :** OUVERT — lié à OPEN-011 et OPEN-009.
