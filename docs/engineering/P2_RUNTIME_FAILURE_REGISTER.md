@@ -62,8 +62,8 @@
 ### INC-P2-004 — Rapport JSON invalide sur la branche d'échec
 
 - **Sévérité :** P1 — les preuves d'une mission échouée ne sont pas consommables automatiquement.
-- **Exécution :** [GitHub Actions #50591517510](https://github.com/tlenenao/geostudio/actions/runs/50591517510), artefact `p2-reviewer-mission-50591517510`.
-- **Symptôme :** le fichier `p2-mission-report.json` se termine par les deux caractères littéraux `\\n` après l'objet JSON. `json.loads()` échoue avec `Extra data` ; la vérification de couverture reviewer aurait échoué au parsing même si le job avait atteint cette étape.
+- **Exécutions avec artefacts invalides :** [#50468910162](https://github.com/tlenenao/geostudio/actions/runs/50468910162), [#50470889435](https://github.com/tlenenao/geostudio/actions/runs/50470889435), [#50479899164](https://github.com/tlenenao/geostudio/actions/runs/50479899164), [#50480730851](https://github.com/tlenenao/geostudio/actions/runs/50480730851), [#50481699321](https://github.com/tlenenao/geostudio/actions/runs/50481699321), [#50591517510](https://github.com/tlenenao/geostudio/actions/runs/50591517510).
+- **Symptôme :** les six rapports p2-mission-report.json des runs listés ci-dessus se terminent par les deux caractères littéraux `\\n` après l'objet JSON. json.loads() échoue avec Extra data. Le rapport de qualification P2.7 #50588721512, au format distinct, est parseable.
 - **Cause confirmée :** la branche d'exception écrivait une séquence échappée au lieu d'un saut de ligne réel.
 - **Correctif :** centraliser les deux chemins dans `write_report()` et ajouter un test de parsing du rapport d'échec.
 - **Statut :** CORRIGÉ EN CODE ET TESTS CI — 233 tests verts dans le run #50678593775.
@@ -94,18 +94,18 @@
 - **Impact :** la découverte pouvait déclarer des routes éligibles sans consentement explicitement configuré par le propriétaire ; le workflow contredisait également la désactivation Kilo.
 - **Correctif :** remplacer les consentements codés en dur par des variables GitHub contrôlées par le propriétaire, ajouter les confirmations Groq, retirer Kilo et le limiter à la découverte catalogue sans inférence.
 - **Validation :** le script `check_providers.py` confirme explicitement `inference_calls=0`. La validation du workflow après ce changement reste à exécuter.
-- **Statut :** CORRIGÉ EN CONFIGURATION — attente du prochain Provider Connectivity Check.
+- **Statut :** CORRIGÉ ET VALIDÉ — Provider Connectivity Check #50678760769 : tests et découverte catalogue réussis ; matrice d'inférence et mission live explicitement ignorées.
 
 ### INC-P2-003 — Déclenchement non intentionnel d'une qualification live par push temporaire
 
 - **Sévérité :** P2 — gouvernance des exécutions et consommation de quotas.
 - **Exécution :** [GitHub Actions #50591517510](https://github.com/tlenenao/geostudio/actions/runs/50591517510)
 - **Commit déclencheur :** `e907f73ab1c892a1ce9b959634aa76ba112a2c21`.
-- **Symptôme :** un déclencheur `push` temporaire a été ajouté au workflow de qualification pour lancer le run ; ce push a déclenché une mission live. Le workflow a ensuite été remis en `workflow_dispatch` uniquement dans `cfc8276efe4c8a84972374e0afa5fc96cd1a54a7`.
+- **Symptôme :** les 33 exécutions P2 recensées entre le 19 et le 20 décembre ont été déclenchées par push (25 échecs et 8 annulations). Un déclencheur push temporaire a été ajouté pour lancer la dernière mission complète, puis retiré dans cfc8276efe4c8a84972374e0afa5fc96cd1a54a7.
 - **Cause :** changement temporaire du déclencheur de workflow pour contourner l'absence d'action de dispatch disponible.
 - **Correctif appliqué :** déclencheur automatique temporaire retiré ; le workflow est revenu au déclenchement manuel.
 - **Prévention :** ne jamais ajouter un déclencheur push à une mission live pour la lancer. Utiliser uniquement le déclenchement manuel autorisé ; vérifier les événements avant toute exécution. Les tests de régression CI doivent rester séparés des appels d'inférence réels.
-- **Statut :** CORRIGÉ EN CONFIGURATION — vérifier que le workflow reste manuel et qu'aucun autre workflow ne déclenche la mission live automatiquement.
+- **Statut :** CORRIGÉ EN CONFIGURATION — le workflow reviewer-p2-smoke.yml est vérifié workflow_dispatch uniquement sur le HEAD courant. provider-check.yml conserve un push, mais check_providers.py est catalogue-only (inference_calls=0) et les étapes d'inférence/mission restent conditionnées par marqueur explicite.
 
 ## 3. Inventaire exhaustif des problèmes encore ouverts
 
@@ -125,13 +125,13 @@ Les items ci-dessous restent ouverts jusqu'à preuve de correction et de validat
 
 ### P1 — Fiabilité, traçabilité et exploitation
 
-- [ ] **OPEN-010 — Matrice d'éligibilité fournisseur à jour.** Réconcilier la documentation avec le comportement observé : le run 50591517510 a vu Cloudflare et Groq éligibles, alors que la doc d'architecture indique encore « Cloudflare non sondé » et des états historiques de clé Groq. Documenter les raisons précises d'inéligibilité de Gemini, OpenRouter et NVIDIA ; ne pas activer sans consentement/conditions vérifiées.
-- [ ] **OPEN-011 — Traçabilité de bout en bout.** Chaque tentative doit avoir un identifiant stable et des événements distincts (sélection, réservation, dispatch commencé, réponse reçue, validation contrat, acceptation/rejet, settlement/release). Une tentative dispatchée mais rejetée ne doit jamais compter comme succès.
+- [ ] **OPEN-010 — Matrice d'éligibilité fournisseur à jour.** La documentation a été réconciliée avec le run 50591517510 et les nouvelles barrières Groq/Kilo. Il reste à documenter, à partir des réponses de compte et variables réellement configurées, les raisons précises d'inéligibilité de Gemini, OpenRouter et NVIDIA ; ne pas activer sans consentement/conditions vérifiées.
+- [ ] **OPEN-011 — Traçabilité de bout en bout.** Chaque tentative doit avoir un identifiant stable et des événements distincts (sélection, réservation, dispatch commencé, réponse reçue, validation contrat, acceptation/rejet, settlement/release). Le run #50588721512 confirme une incohérence : le rôle reviewer apparaît dans provider_dispatch_successful_roles sans verdict accepté et reviewer_dispatch_attempts=0 malgré deux tentatives. Une tentative dispatchée mais rejetée ne doit jamais compter comme succès.
 - [ ] **OPEN-012 — Diagnostic de quota explicite.** Pour chaque route rejetée, produire une raison structurée (éligibilité, origine, capacité TPM/RPM, reset, deadline, réservation, santé, consentement) plutôt qu'un simple « aucun reviewer disponible ».
-- [ ] **OPEN-013 — Réconciliation documentation/code/tests.** La documentation `docs/engineering/repo-reviewer-multi-agent-runtime.md` contient des affirmations historiques susceptibles d'être périmées (Cloudflare non sondé, clé Groq absente, scheduler non branché). Auditer chaque affirmation contre HEAD, corriger la doc et ajouter un test/contrôle si la divergence est récurrente.
+- [ ] **OPEN-013 — Réconciliation documentation/code/tests.** Les affirmations périmées sur Cloudflare, Groq et le branchement du scheduler ont été corrigées dans la documentation. Il reste un audit ligne à ligne des autres affirmations et des contrôles automatiques empêchant les divergences futures.
 - [ ] **OPEN-014 — Registre alimenté automatiquement ou systématiquement.** Toute exécution P2 terminée en échec/partial doit faire l'objet d'une entrée ici. Évaluer un contrôle CI qui vérifie la présence d'un incident lié au run, sans laisser l'agent modifier le registre sur la seule base d'un résumé non vérifié.
-- [ ] **OPEN-015 — Conservation des preuves.** Les rapports P2 ont une rétention d'artefacts limitée (le workflow actuel indique 14 jours). Conserver dans le dépôt un résumé expurgé et durable des métriques, événements, erreurs et versions, sans secret ni donnée sensible.
-- [ ] **OPEN-016 — Dépouillement historique P2.** Examiner les runs, commits, rapports et artefacts de P2.1 à P2.6/P2.7 non couverts par les deux incidents ci-dessus ; créer une entrée pour chaque incident distinct et compléter les liens/causes. Ne pas prétendre que l'historique antérieur est exhaustif avant ce travail.
+- [ ] **OPEN-015 — Conservation des preuves.** Les rapports P2 ont une rétention d'artefacts limitée (le workflow actuel indique 14 jours). Les six rapports de mission complets récupérés sont en plus invalides JSON à cause du suffixe littéral \\n (corrigé pour les nouveaux rapports). Conserver dans le dépôt un résumé expurgé et durable des métriques, événements, erreurs et versions, sans secret ni donnée sensible.
+- [ ] **OPEN-016 — Dépouillement historique P2.1–P2.7.** Inventaire des 33 exécutions P2 du 19–20 décembre réalisé ; 6 rapports de mission complets et 1 rapport P2.7 ont été récupérés/analysés ; 25 exécutions sont en échec et 8 annulées. Les 6 rapports complets ont le défaut JSON recensé ; les runs sans artefact ont été classés à partir des logs disponibles. La correspondance exacte de chaque run aux étiquettes P2.1–P2.5 et le dépouillement de tous les logs sans artefact restent à terminer. Ne pas déclarer l'historique exhaustif avant cette dernière vérification.
 - [ ] **OPEN-017 — Couverture de tests ciblée.** Vérifier l'existence et la pertinence de tests pour les cas de concurrence de réservations, expiration, release après exception, réponse fournisseur ambiguë après dispatch, retry idempotent, deadline reviewer et origine multiple ; ajouter les cas manquants.
 - [ ] **OPEN-018 — Séparation stricte tests CI / missions live.** Garder les tests automatiques sans inférence par défaut ; toute mission live doit être manuelle, explicitement bornée, sérialisée et identifiable, sans déclencheur push accidentel.
 
