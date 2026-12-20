@@ -231,5 +231,5 @@ L'API Actions expose des intitulés de workflow génériques plutôt qu'une éti
 - **Fichier concerné :** `.github/workflows/runtime-reliability.yml`.
 - **Correctif appliqué :** limiter la détection aux expressions GitHub Actions qui injectent effectivement un secret (`${{ secrets.NAME }}`), au lieu de toute occurrence textuelle.
 - **Test de reproduction :** relancer le job D ; vérifier que le détecteur accepte sa propre règle tout en rejetant une vraie expression `${{ secrets.API_KEY }}`.
-- **Résultat :** run #50682212621 : faux positif sur la recherche de `secrets.`. Run #50682330523 : second faux positif sur la recherche de `workflow_run:`. Les deux proviennent de contrôles qui inspectaient leurs propres littéraux. Le contrôle est remplacé par des marqueurs construits à l'exécution, sans occurrences contiguës dans le script.
+- **Résultat :** run #50682212621 : faux positif sur la recherche de `secrets.`. Run #50682330523 : le premier contrôle a été corrigé, mais deux anciennes assertions littérales redondantes sont restées après le remplacement et ont provoqué un second faux positif sur `workflow_run:`. Elles sont supprimées ; les contrôles de secrets, de chaînage et de masquage d'erreurs utilisent désormais des marqueurs construits à l'exécution.
 - **Statut :** OUVERT — fermeture après succès du job D sur GitHub Actions.
