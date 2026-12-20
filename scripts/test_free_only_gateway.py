@@ -3,13 +3,14 @@ import json
 import os
 import urllib.error
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from scripts import repo_orchestrator as runtime
 from scripts.free_only_gateway import FREE_POLICIES, FreeOnlyGateway, _build_request_body, _extract_chat_completion, _kilo_route_enabled, _nvidia_route_enabled, _safe_http_error_message, _select_provider_input_cap, _chat_completion_response_shape, _retry_after_seconds
-from scripts.provider_catalog import ModelRecord
+from scripts.provider_catalog import ModelRecord, VERIFIED_FREE
 from scripts.quota_scheduler import QuotaStore
 
 
@@ -671,6 +672,12 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             modalities={"input": ["text"], "output": ["text"]},
             provider_metadata={"is_free": True, "pricing_prompt": "0",
                                "pricing_completion": "0"},
+            free_tier_eligibility=VERIFIED_FREE,
+            eligibility_evidence={"source": "https://example.test/free",
+                                  "checked_at": time.time(), "scope": "provider_policy"},
+            availability="available",
+            last_successful_health_check=time.time(),
+            account_access="verified",
         )
         # This test injects a synthetic route solely to verify Kilo's request
         # serialization; normal discovery/routing is hard-disabled.
