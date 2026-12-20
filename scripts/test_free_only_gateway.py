@@ -3,14 +3,13 @@ import json
 import os
 import urllib.error
 import tempfile
-import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from scripts import repo_orchestrator as runtime
 from scripts.free_only_gateway import FREE_POLICIES, FreeOnlyGateway, _build_request_body, _extract_chat_completion, _kilo_route_enabled, _nvidia_route_enabled, _safe_http_error_message, _select_provider_input_cap, _chat_completion_response_shape, _retry_after_seconds
-from scripts.provider_catalog import ModelRecord, VERIFIED_FREE
+from scripts.provider_catalog import ModelRecord
 from scripts.quota_scheduler import QuotaStore
 
 
@@ -664,7 +663,7 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             self.gateway.quotas.usage("groq:openai/gpt-oss-20b")["tpm"]["used"], 132
         )
 
-    def test_kilo_auto_free_dispatch_uses_supported_chat_completion_parameters(self):
+    def test_kilo_never_dispatches_even_when_env_opt_in_is_set(self):
         record = ModelRecord(
             provider_id="kilo", model_id="kilo-auto/free",
             context_length=256000, max_output_tokens=4096,
@@ -672,40 +671,24 @@ class FreeOnlyGatewayTests(unittest.TestCase):
             modalities={"input": ["text"], "output": ["text"]},
             provider_metadata={"is_free": True, "pricing_prompt": "0",
                                "pricing_completion": "0"},
-            free_tier_eligibility=VERIFIED_FREE,
-            eligibility_evidence={"source": "https://example.test/free",
-                                  "checked_at": time.time(), "scope": "provider_policy"},
-            availability="available",
-            last_successful_health_check=time.time(),
-            account_access="verified",
         )
-        # This test injects a synthetic route solely to verify Kilo's request
-        # serialization; normal discovery/routing is hard-disabled.
-        for scope in ("kilo:account", "kilo:kilo-auto/free"):
-            self.gateway.quotas.set_limit(scope, "rpm", 5, 60,
-                                          source="local_policy", confidence="local_guardrail")
-            self.gateway.quotas.set_limit(scope, "tpm", 12000, 60,
-                                          source="local_policy", confidence="local_guardrail")
-        with patch.dict(os.environ, {"KILO_API_KEY": "test-key"}, clear=True):
-            with patch.object(self.gateway, "_healthy_records", return_value=[record]):
-                with patch("scripts.free_only_gateway.urllib.request.urlopen",
-                           return_value=_Response()) as request:
-                    usage = runtime.Usage()
-                    completion = self.gateway.complete(
-                        "independent_critic",
-                        [{"role": "user", "content": "Return a JSON object only"}],
-                        runtime.Budget(max_calls=2, max_prompt_tokens=10000,
-                                       max_completion_tokens=4096, max_total_tokens=12000),
-                        usage,
-                    )
-        self.assertEqual(completion.provider, "kilo")
-        self.assertEqual(completion.model, "kilo-auto/free")
-        body = json.loads(request.call_args.args[0].data)
-        self.assertEqual(body["model"], "kilo-auto/free")
-        self.assertEqual(body["max_tokens"], 4096)
-        self.assertEqual(body["temperature"], 0.1)
-        self.assertIs(body["stream"], False)
-        self.assertEqual(usage.calls, 1)
+        with patch.dict(os.environ, {
+            "KILO_API_KEY": "test-key", "ENABLE_KILO_FREE": "true",
+        }, clear=True):
+            with patch("scripts.free_only_gateway.discover_openai_compatible",
+                       return_value=[record]):
+                with patch("scripts.free_only_gateway.urllib.request.urlopen") as request:
+                    with self.assertRaisesRegex(
+                        runtime.ProviderError, "no verified free model"
+                    ):
+                        self.gateway.complete(
+                            "independent_critic",
+                            [{"role": "user", "content": "Return a JSON object only"}],
+                            runtime.Budget(max_calls=2, max_prompt_tokens=10000,
+                                           max_completion_tokens=4096, max_total_tokens=12000),
+                            runtime.Usage(),
+                        )
+        request.assert_not_called()
 
     def test_dispatch_software_value_error_is_reraised_after_conservative_settlement(self):
         record = self.record
