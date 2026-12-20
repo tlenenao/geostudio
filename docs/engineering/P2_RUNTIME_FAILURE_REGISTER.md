@@ -134,7 +134,8 @@ Les items ci-dessous restent ouverts jusqu'à preuve de correction et de validat
 - [ ] **OPEN-016 — Dépouillement historique P2.1–P2.7.** Inventaire des 33 exécutions P2 du 19–20 décembre réalisé ; 6 rapports de mission complets et 1 rapport P2.7 ont été récupérés/analysés ; 26 exécutions sont en échec et 7 annulées. Les 6 rapports complets ont le défaut JSON recensé ; les runs sans artefact ont été classés à partir des logs disponibles. La correspondance exacte de chaque run aux étiquettes P2.1–P2.5 et le dépouillement de tous les logs sans artefact restent à terminer. Ne pas déclarer l'historique exhaustif avant cette dernière vérification.
 - [ ] **OPEN-017 — Couverture de tests ciblée.** Vérifier l'existence et la pertinence de tests pour les cas de concurrence de réservations, expiration, release après exception, réponse fournisseur ambiguë après dispatch, retry idempotent, deadline reviewer et origine multiple ; ajouter les cas manquants.
 - [ ] **OPEN-018 — Séparation stricte tests CI / missions live.** Garder les tests automatiques sans inférence par défaut ; toute mission live doit être manuelle, explicitement bornée, sérialisée et identifiable, sans déclencheur push accidentel.
-- [ ] **OPEN-019 — CI runtime reliability non qualifiée.** Le workflow déterministe P0.1 doit être exécuté sur GitHub Actions (jobs statique, unitaires, contrats reviewer et contrats workflow), avec logs consultés et incidents corrigés. Aucun run ne doit être considéré comme preuve avant son résultat final.
+- [x] **OPEN-019 — CI runtime reliability qualifiée.** Run [#50682890772](https://github.com/tlenenao/geostudio/actions/runs/50682890772) : les quatre jobs statique, unitaires, contrats reviewer et contrats workflow sont SUCCESS ; logs et étapes consultés. Réouverture si une régression ultérieure est constatée.
+- [x] **OPEN-020 — Isolation des contrôles live fournisseur.** `llm-smoke.yml` et `provider-check.yml` sont strictement manuels (`workflow_dispatch`) ; le job D du run [#50682890772](https://github.com/tlenenao/geostudio/actions/runs/50682890772) valide l'absence de déclencheur `push`/`pull_request` et l'épinglage SHA complet de toutes les actions externes.
 
 ## 4. Contraintes impératives fournisseur et budget
 
@@ -217,8 +218,8 @@ L'API Actions expose des intitulés de workflow génériques plutôt qu'une éti
 - **Fichiers concernés :** `.github/workflows/runtime-reliability.yml`, `.github/workflows/repo-reviewer-ci.yml`, `.github/workflows/reviewer-runtime-tests.yml`, `scripts/repo_reviewer/test_reviewer.py`, `docs/engineering/P2_RUNTIME_FAILURE_REGISTER.md`.
 - **Correctif appliqué dans ce commit :** ajout d'un pipeline dédié avec quatre jobs déterministes indépendants ; déclencheurs push sur la branche de mission, pull request vers `dev` et `main`, et exécution manuelle ; découverte explicite du sous-module reviewer ; tests live exclus des jobs déterministes. Les deux anciens workflows automatiques redondants sont conservés en déclenchement manuel pour diagnostic historique.
 - **Test de reproduction :** comparer les déclencheurs et exécuter `python3 -m unittest discover -s scripts -p 'test_*.py' -v` puis `python3 -m unittest discover -s scripts/repo_reviewer -p 'test_*.py' -v`.
-- **Résultat :** run #50682212621 : static-validation SUCCESS, unit-tests SUCCESS, reviewer-contract-tests SUCCESS ; workflow-contract-tests FAILURE sur un faux positif du validateur (INC-CI-002). Correction du détecteur en cours.
-- **Statut :** OUVERT — trois jobs déterministes verts ; clôture après validation du job D et d'un run complet.
+- **Résultat :** run [#50682890772](https://github.com/tlenenao/geostudio/actions/runs/50682890772) : A Static validation SUCCESS ; B Unit tests SUCCESS (233 tests racine + 7 tests sous-module) ; C Reviewer runtime contracts SUCCESS ; D Workflow contracts SUCCESS. Chaque job et chaque étape ont été récupérés ; aucun job SKIPPED.
+- **Statut :** CORRIGÉ ET VALIDÉ EN RÉEL — quatre jobs verts sur GitHub Actions.
 
 
 ### INC-CI-002 — Faux positif dans le détecteur de secrets du contrat workflow
@@ -231,9 +232,21 @@ L'API Actions expose des intitulés de workflow génériques plutôt qu'une éti
 - **Fichier concerné :** `.github/workflows/runtime-reliability.yml`.
 - **Correctif appliqué :** limiter la détection aux expressions GitHub Actions qui injectent effectivement un secret (`${{ secrets.NAME }}`), au lieu de toute occurrence textuelle.
 - **Test de reproduction :** relancer le job D ; vérifier que le détecteur accepte sa propre règle tout en rejetant une vraie expression `${{ secrets.API_KEY }}`.
-- **Résultat :** run #50682212621 : faux positif sur la recherche de `secrets.`. Run #50682330523 : le premier contrôle a été corrigé, mais deux anciennes assertions littérales redondantes sont restées après le remplacement et ont provoqué un second faux positif sur `workflow_run:`. Elles sont supprimées ; les contrôles de secrets, de chaînage et de masquage d'erreurs utilisent désormais des marqueurs construits à l'exécution.
-- **Statut :** OUVERT — fermeture après succès du job D sur GitHub Actions.
+- **Résultat :** faux positifs observés dans les runs [#50682212621](https://github.com/tlenenao/geostudio/actions/runs/50682212621) et [#50682330523](https://github.com/tlenenao/geostudio/actions/runs/50682330523). Les assertions auto-référentielles ont été retirées. Run [#50682890772](https://github.com/tlenenao/geostudio/actions/runs/50682890772) : job D SUCCESS ; les contrôles passent.
+- **Statut :** CORRIGÉ ET VALIDÉ EN RÉEL.
 
+
+### INC-CI-003 — Workflows de contrôle fournisseur déclenchables automatiquement
+
+- **Identifiant :** INC-CI-003.
+- **Sévérité :** P1 — risque de consommation involontaire de quotas/catalogue ou d'inférence live lors d'un push de code.
+- **Symptôme confirmé :** `llm-smoke.yml` se déclenchait sur push de la branche de mission et exécutait une inférence ; `provider-check.yml` se déclenchait sur push de scripts et effectuait une découverte fournisseur, avec une matrice live conditionnée par un marqueur de commit.
+- **Cause confirmée :** des déclencheurs push étaient utilisés pour des contrôles nécessitant des clés API et potentiellement des appels externes.
+- **Fichiers concernés :** `.github/workflows/llm-smoke.yml`, `.github/workflows/provider-check.yml`, `.github/workflows/runtime-reliability.yml`.
+- **Correctif appliqué :** les deux workflows fournisseur sont désormais déclenchables uniquement par `workflow_dispatch`. Le job D du pipeline déterministe vérifie cette isolation ainsi que l'épinglage SHA complet de toutes les actions externes des workflows.
+- **Test de reproduction :** inspecter le bloc de déclencheurs de ces deux workflows et exécuter le job D ; un déclencheur `push` ou `pull_request` doit faire échouer le contrat.
+- **Résultat :** configuration corrigée ; job D du run [#50682890772](https://github.com/tlenenao/geostudio/actions/runs/50682890772) SUCCESS, incluant la vérification des déclencheurs manuels et des SHA d'actions.
+- **Statut :** CORRIGÉ ET VALIDÉ EN RÉEL.
 
 ### État des secrets et des tests live au terme de P0.1
 
