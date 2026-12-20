@@ -521,6 +521,10 @@ class OrchestratorTests(unittest.TestCase):
         self.assertEqual(merged[0]["contradictions"][0]["model"], "model-b")
         self.assertEqual(merged[0]["independent_confirmations"][0]["evidence"], second["evidence"])
         self.assertEqual(merged[0]["contradictions"][0]["evidence"], second["evidence"])
+        self.assertEqual(
+            runtime.finding_origin_pairs(merged[0]),
+            {("openrouter", "model-a"), ("gemini", "model-b")},
+        )
 
     def test_same_provider_or_same_model_is_not_independent(self):
         base = {"category": "bug", "subject": "x", "summary": "a",
@@ -530,6 +534,10 @@ class OrchestratorTests(unittest.TestCase):
         same_model = dict(base, origin_role="test_analyst", origin_provider="gemini", origin_model="same")
         merged = runtime.consolidate_findings([base, same_provider, same_model])
         self.assertEqual(merged[0]["independent_confirmations"], [])
+        self.assertEqual(
+            runtime.finding_origin_pairs(merged[0]),
+            {("openrouter", "same"), ("openrouter", "other"), ("gemini", "same")},
+        )
 
     def test_orchestrator_handles_partial_failure_and_challenge(self):
         with tempfile.TemporaryDirectory() as tmp:
