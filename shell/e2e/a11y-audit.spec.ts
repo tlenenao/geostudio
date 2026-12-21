@@ -9,9 +9,12 @@
 // hors échantillon (Extensions, Infrastructure, Rôles, Utilisateurs,
 // Moissonnage — seule CollectionsAdminPage l'était). Reste un choix de
 // portée assumé, pas l'exhaustivité du catalogue de routes (spec §3.2,
-// REV-178) : ~17 pages sur >100 routes. Chaque violation critical/serious
-// non exclue explicitement ci-dessous doit être corrigée, jamais
-// silencieusement ignorée.
+// REV-178) : une quarantaine de tests (pages, thèmes clair/sombre) sur >100
+// routes. Chaque violation critical/serious non exclue explicitement
+// ci-dessous fait échouer le test. Les violations moderate/minor ne le font
+// pas (dette connue) mais ne sont jamais silencieuses : elles sont jointes
+// au rapport Playwright (pièce jointe `axe-moderate-minor-<page>.json`) et
+// ajoutées en annotation du test.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test, expect, type Page } from "@playwright/test";
@@ -26,8 +29,8 @@ import {
   mockMe,
 } from "./mocks";
 
-// Violations `moderate`/`minor`, ou `critical`/`serious` dont la correction
-// dépasserait le budget de cette tâche (spec §3.3) — chaque entrée nomme la
+// Violations `critical`/`serious` dont la correction dépasserait le budget de
+// cette tâche (spec §3.3), exclusion volontaire et documentée — chaque entrée nomme la
 // règle axe-core, un extrait de sélecteur cible (sous-chaîne, pas un match
 // exact — axe-core émet des sélecteurs CSS complets), et la raison. Jamais
 // une désactivation globale de la règle : seules ces occurrences précises
@@ -56,6 +59,30 @@ async function runAxeAudit(page: Page, pageName: string) {
   const relevant = [...results.violations, ...targets.violations].filter(
     (v) => v.impact === "critical" || v.impact === "serious",
   );
+  // Violations non bloquantes (moderate/minor) : rendues visibles, pas ignorées.
+  const advisory = [...results.violations, ...targets.violations].filter(
+    (v) => v.impact !== "critical" && v.impact !== "serious",
+  );
+  if (advisory.length > 0) {
+    const info = test.info();
+    info.annotations.push({
+      type: "axe-moderate-minor",
+      description: `${pageName}: ${advisory.map((v) => `${v.id} (${v.impact}) x${v.nodes.length}`).join(", ")}`,
+    });
+    await info.attach(`axe-moderate-minor-${pageName}.json`, {
+      body: JSON.stringify(
+        advisory.map((v) => ({
+          id: v.id,
+          impact: v.impact,
+          help: v.help,
+          targets: v.nodes.map((n) => n.target),
+        })),
+        null,
+        2,
+      ),
+      contentType: "application/json",
+    });
+  }
   const unexcluded = relevant.filter((v) => {
     const excludedForThisPage = EXCLUSIONS.filter(
       (e) => (e.page === undefined || e.page === pageName) && e.rule === v.id,
