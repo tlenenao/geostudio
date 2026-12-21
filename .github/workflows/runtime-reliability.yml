@@ -111,6 +111,8 @@ jobs:
         run: python3 -m unittest discover -s scripts -p 'test_mission_state.py' -v
       - name: Test reviewer workflow contract validator
         run: python3 -m unittest discover -s scripts -p 'test_reviewer_workflow_contract.py' -v
+      - name: Test provider-check manual dispatch and safety contracts
+        run: python3 -m unittest discover -s scripts -p 'test_provider_check_workflow_contract.py' -v
       - name: Test reviewer submodule contracts
         run: python3 -m unittest discover -s scripts/repo_reviewer -p 'test_*.py' -v
 

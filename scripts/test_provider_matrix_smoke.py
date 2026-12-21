@@ -12,7 +12,7 @@ from scripts import provider_matrix_smoke
 
 class ProviderMatrixSequentialTests(unittest.TestCase):
     def test_providers_are_probed_in_declared_order_one_at_a_time(self):
-        gateways = {"groq": object(), "kilo": object(), "gemini": object(), "cloudflare": object(), "openrouter": object()}
+        gateways = {"groq": object(), "gemini": object(), "cloudflare": object(), "openrouter": object()}
         calls = []
 
         def probe(provider, gateway):
@@ -24,9 +24,12 @@ class ProviderMatrixSequentialTests(unittest.TestCase):
                 provider_matrix_smoke.PROBE_PROVIDER_ORDER, gateways
             )
 
-        self.assertEqual(calls, ["groq", "kilo", "gemini", "cloudflare", "openrouter"])
+        self.assertEqual(calls, ["groq", "gemini", "cloudflare", "openrouter"])
         self.assertEqual(list(results), ["groq", "kilo", "gemini", "cloudflare", "openrouter"])
         self.assertTrue(all(item["status"] == "success" for item in results.values()))
+        self.assertNotIn("kilo", provider_matrix_smoke.REQUIRED_PROVIDER_ORDER)
+        self.assertNotIn("kilo", provider_matrix_smoke.PROBE_PROVIDER_ORDER)
+        self.assertIn("free-tier inference eligibility is not demonstrated", provider_matrix_smoke.DISABLED_PROVIDER_REASONS["kilo"])
         self.assertEqual(provider_matrix_smoke.DISABLED_PROVIDER_REASONS["nvidia"].split(":")[0], "Temporarily disabled")
 
 

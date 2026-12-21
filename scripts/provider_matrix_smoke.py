@@ -19,10 +19,11 @@ from scripts.free_only_gateway import FreeOnlyGateway
 # Four currently healthy free routes are required. OpenRouter is probed as optional
 # because its upstream free-model 429 is model-specific. NVIDIA remains visible
 # in the report but disabled after its NIM function returned HTTP 400 DEGRADED.
-REQUIRED_PROVIDER_ORDER = ("groq", "kilo", "gemini", "cloudflare")
+REQUIRED_PROVIDER_ORDER = ("groq", "gemini", "cloudflare")
 OPTIONAL_PROVIDER_ORDER = ("openrouter",)
 PROBE_PROVIDER_ORDER = REQUIRED_PROVIDER_ORDER + OPTIONAL_PROVIDER_ORDER
 DISABLED_PROVIDER_REASONS = {
+    "kilo": "Disabled: free-tier inference eligibility is not demonstrated; no Kilo inference probe is permitted.",
     "nvidia": "Temporarily disabled: NVIDIA NIM returned HTTP 400, Function DEGRADED; re-enable only after a successful manual smoke test."
 }
 
@@ -139,7 +140,8 @@ def main() -> int:
         if not provider_records:
             probe_results[provider] = {
                 "provider": provider,
-                "status": "blocked_not_free_eligible_or_not_discovered",
+                "status": "skipped",
+                "skip_reason": "No currently verified free route or provider credentials; no inference request was attempted.",
                 "detail": (
                     "No currently verified free route; check the explicit account-tier "
                     "confirmation and the provider discovery diagnostics."

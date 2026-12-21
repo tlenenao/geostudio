@@ -273,14 +273,20 @@ L'API Actions expose des intitulés de workflow génériques plutôt qu'une éti
 ### INC-CI-005 — Étapes live du workflow provider-check inatteignables via workflow_dispatch
 
 - **Identifiant :** INC-CI-005.
-- **Sévérité :** P2 — les options de matrice fournisseur et de mission live ne sont pas exécutables depuis le déclencheur manuel déclaré.
-- **Symptôme confirmé :** `.github/workflows/provider-check.yml` ne déclare que `workflow_dispatch`, mais les étapes `provider_matrix` et `orchestrator_smoke` dépendent de marqueurs lus dans `github.event.head_commit.message`. Cet événement ne fournit pas ce champ ; ces étapes restent donc inaccessibles via l'interface de lancement manuel.
+- **Sévérité :** P1 — les contrôles live explicitement demandés ne pouvaient pas être exécutés ; le workflow ne permettait pas non plus de distinguer clairement un contrôle volontairement non lancé d'un succès.
+- **Symptôme confirmé :** `.github/workflows/provider-check.yml` ne déclare que `workflow_dispatch`, mais les étapes `provider_matrix` et `orchestrator_smoke` dépendaient de marqueurs lus dans `github.event.head_commit.message`. Cet événement ne fournit pas ce champ ; ces étapes restaient donc inaccessibles via l'interface de lancement manuel.
 - **Cause confirmée :** conditions issues d'un ancien mécanisme de marqueur de commit conservées après le passage au déclenchement exclusivement manuel.
-- **Fichiers concernés :** `.github/workflows/provider-check.yml`, `scripts/provider_matrix_smoke.py`, `scripts/orchestrator_smoke.py`.
-- **Correctif requis :** remplacer les marqueurs de commit par des inputs `workflow_dispatch` explicites, par défaut désactivés ; avant d'exposer la matrice, retirer Kilo de la liste des fournisseurs requis tant que son éligibilité free-tier n'est pas prouvée et vérifier que chaque probe est borné à un appel par fournisseur/modèle. Conserver la découverte catalogue sans inférence comme comportement par défaut.
-- **Test de reproduction :** lancer `provider-check.yml` manuellement sans input live ; vérifier que la découverte catalogue s'exécute et que les étapes live restent explicitement SKIPPED. Avec input explicite, vérifier la sélection et les limites sans secret dans les logs.
-- **Résultat :** défaut confirmé à l'inspection ; aucun appel live n'a été tenté. Correctif non appliqué dans P0.1 afin de ne pas rendre accessible une matrice contenant encore Kilo comme fournisseur requis.
-- **Statut :** OUVERT — à traiter avant toute qualification live de la matrice fournisseur.
+- **Fichiers concernés :** `.github/workflows/provider-check.yml`, `.github/workflows/runtime-reliability.yml`, `scripts/provider_matrix_smoke.py`, `scripts/test_provider_matrix_smoke.py`, `scripts/test_provider_check_workflow_contract.py`.
+- **Correction appliquée :**
+  1. Ajout des inputs booléens `run_provider_matrix` et `run_mission_smoke`, tous deux à `false` par défaut ; suppression de toute dépendance à `head_commit.message`.
+  2. Ajout de statuts et raisons `SKIPPED` explicites lorsque les secrets catalogue manquent ou lorsque l'opt-in live est désactivé.
+  3. Interdiction de lancer matrice et mission dans le même dispatch afin de préserver les quotas gratuits.
+  4. Retrait de Kilo des fournisseurs requis et de la liste de probes ; son exclusion est explicitement documentée car l'éligibilité gratuite effective n'est pas démontrée.
+  5. Conservation des contrôles déterministes sans secrets et ajout d'un contrat CI dédié.
+- **Tests ajoutés :** contrat unitaire vérifiant les valeurs par défaut, l'activation explicite, l'absence de dépendance au message de commit, l'exclusion Kilo, les statuts SKIPPED, l'absence de masquage d'échec et la séparation des deux campagnes live. Le test de matrice vérifie que Kilo n'est pas appelé.
+- **Résultat GitHub Actions :** en attente du push et du run de validation sur la branche cible. Le connecteur GitHub disponible ici permet la lecture des runs mais n'expose pas l'action de dispatch manuel ; le run `provider-check.yml` devra être déclenché depuis GitHub Actions par un mainteneur. Aucun test d'inférence live n'a été lancé.
+- **Limitations restantes :** les tests live restent volontairement non exécutés ; aucun fournisseur n'est déclaré opérationnel sur la base de cette correction.
+- **Statut :** CORRECTIF APPLIQUÉ — VALIDATION GITHUB EN ATTENTE.
 
 
 ### INC-CI-006 — Contrôle des SHA d'actions limité au seul workflow runtime
