@@ -284,9 +284,10 @@ L'API Actions expose des intitulés de workflow génériques plutôt qu'une éti
   4. Retrait de Kilo des fournisseurs requis et de la liste de probes ; son exclusion est explicitement documentée car l'éligibilité gratuite effective n'est pas démontrée.
   5. Conservation des contrôles déterministes sans secrets et ajout d'un contrat CI dédié.
 - **Tests ajoutés :** contrat unitaire vérifiant les valeurs par défaut, l'activation explicite, l'absence de dépendance au message de commit, l'exclusion Kilo, les statuts SKIPPED, l'absence de masquage d'échec et la séparation des deux campagnes live. Le test de matrice vérifie que Kilo n'est pas appelé.
-- **Résultat GitHub Actions :** en attente du push et du run de validation sur la branche cible. Le connecteur GitHub disponible ici permet la lecture des runs mais n'expose pas l'action de dispatch manuel ; le run `provider-check.yml` devra être déclenché depuis GitHub Actions par un mainteneur. Aucun test d'inférence live n'a été lancé.
-- **Limitations restantes :** les tests live restent volontairement non exécutés ; aucun fournisseur n'est déclaré opérationnel sur la base de cette correction.
-- **Statut :** CORRECTIF APPLIQUÉ — VALIDATION GITHUB EN ATTENTE.
+- **Résultat GitHub Actions :** [Runtime Reliability CI #50757785729](https://github.com/tlenenao/geostudio/actions/runs/50757785729) — jobs A, B, C et D SUCCESS ; 240 tests scripts + 7 tests du sous-module ; YAML de tous les workflows valide ; contrat `provider-check` exécuté avec succès. Le run précédent #50757679080 a détecté une erreur YAML et une assertion de test obsolète ; les deux ont été corrigées avant le run vert. Aucun appel d'inférence fournisseur n'a été effectué.
+- **Limitation de validation manuelle :** le connecteur GitHub disponible permet de lire les workflows/runs mais n'expose pas l'API POST `workflow_dispatch`. Le lancement réel de `provider-check.yml` avec les deux inputs à `false` reste donc à effectuer depuis l'interface GitHub Actions par un mainteneur. L'activation d'un test live reste désactivée et n'est pas demandée pour cette vérification par défaut.
+- **Limitations restantes :** le comportement de dispatch manuel est couvert par le contrat CI et la syntaxe est validée, mais aucun run `workflow_dispatch` réel de `provider-check.yml` n'est encore disponible comme preuve d'exécution. Aucun fournisseur n'est déclaré opérationnel sur la base de cette correction.
+- **Statut :** CORRECTIF ET CONTRATS CI VALIDÉS — RUN MANUEL RÉEL EN ATTENTE.
 
 
 ### INC-CI-006 — Contrôle des SHA d'actions limité au seul workflow runtime

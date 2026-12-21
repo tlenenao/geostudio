@@ -16,9 +16,10 @@ if str(ROOT) not in sys.path:
 from scripts import repo_orchestrator as runtime
 from scripts.free_only_gateway import FreeOnlyGateway
 
-# Four currently healthy free routes are required. OpenRouter is probed as optional
-# because its upstream free-model 429 is model-specific. NVIDIA remains visible
-# in the report but disabled after its NIM function returned HTTP 400 DEGRADED.
+# Three provider routes are required only when a maintainer explicitly opts into the live matrix.
+# FreeOnlyGateway still enforces account-specific free-tier eligibility before every probe.
+# OpenRouter remains optional; Kilo is excluded because free inference eligibility is unproven.
+# NVIDIA remains disabled after its NIM function returned HTTP 400 DEGRADED.
 REQUIRED_PROVIDER_ORDER = ("groq", "gemini", "cloudflare")
 OPTIONAL_PROVIDER_ORDER = ("openrouter",)
 PROBE_PROVIDER_ORDER = REQUIRED_PROVIDER_ORDER + OPTIONAL_PROVIDER_ORDER
