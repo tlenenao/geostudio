@@ -179,3 +179,10 @@ describe("réduction de mouvement (D42, prefers-reduced-motion)", () => {
     expect(mediaBlock).toMatch(/transition-duration:\s*0\.01ms\s*!important/);
   });
 });
+
+describe("contraste forcé", () => {
+  it("rétablit un contour de focus visible sous forced-colors: active", () => {
+    const forced = block("@media (forced-colors: active)");
+    expect(forced).toMatch(/:focus-visible\s*\{[^}]*outline:\s*2px solid Highlight/);
+  });
+});
