@@ -255,3 +255,16 @@ L'API Actions expose des intitulés de workflow génériques plutôt qu'une éti
 - Les noms de secrets présents dans les workflows live sont des références GitHub Secrets ; leur présence effective n'est pas lisible via l'API GitHub disponible dans cet environnement. Aucune valeur n'a été lue ni journalisée.
 - Aucun test d'inférence live n'a été déclenché pendant P0.1 : l'objectif était la fiabilité déterministe sans consommation de quotas gratuits. L'absence de test live est intentionnelle et ne constitue pas un succès de fournisseur.
 - La tentative de clone local a échoué car l'environnement d'exécution ne résout pas `github.com` (DNS). Les validations et tests ont donc été exécutés sur les runners GitHub-hosted Ubuntu et leurs logs ont été récupérés.
+
+
+### INC-CI-004 — Déclenchement manuel du smoke LLM neutralisé par une condition sur le message de commit
+
+- **Identifiant :** INC-CI-004.
+- **Sévérité :** P1 — le contrôle live manuel ne pouvait pas s'exécuter même lorsqu'il était demandé.
+- **Symptôme confirmé :** `llm-smoke.yml` était limité à `workflow_dispatch`, mais son job exigeait simultanément `contains(github.event.head_commit.message, '[llm-smoke]')`. L'événement `workflow_dispatch` ne fournit pas `head_commit.message` ; le job était donc systématiquement ignoré.
+- **Cause confirmée :** réutilisation d'un marqueur de commit conçu pour les événements push dans un workflow exclusivement manuel.
+- **Fichiers concernés :** `.github/workflows/llm-smoke.yml`, `scripts/llm_smoke.py`, `.github/workflows/runtime-reliability.yml`.
+- **Correctif appliqué :** ajout d'un input manuel booléen `run_smoke` ; préflight qui affiche explicitement `SKIPPED` et n'envoie aucune requête si `GROQ_API_KEY` est absent ; exécution conditionnée à la présence du secret ; plafond ramené à une seule tentative d'inférence ; ajout d'un contrat CI déterministe vérifiant ces propriétés.
+- **Test de reproduction :** le contrat CI vérifie l'input dispatch, l'absence de dépendance à `head_commit.message`, le statut SKIPPED en absence de secret, la condition de lancement et `max_calls=1`.
+- **Résultat :** correctif poussé sur la branche dédiée ; validation GitHub Actions en attente.
+- **Statut :** CORRECTIF POUSSÉ — VALIDATION CI EN ATTENTE.
