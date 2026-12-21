@@ -17,8 +17,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  free-llm-smoke:
+  preflight:
+    name: Check optional live-smoke credential
     if: inputs.run_smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      available: ${{ steps.secret.outputs.available }}
+    steps:
+      - name: Check secret presence without exposing its value
+        id: secret
+        shell: bash
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          if [[ -n "${GROQ_API_KEY:-}" ]]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            echo "Credential presence confirmed; value was not displayed."
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "GROQ_API_KEY is absent; the live-smoke job will be SKIPPED."
+          fi
+
+  free-llm-smoke:
+    name: Live LLM smoke (one inference)
+    needs: preflight
+    if: needs.preflight.outputs.available == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -26,31 +50,27 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Check optional credential without exposing it
-        id: preflight
-        shell: bash
-        env:
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-        run: |
-          if [[ -z "${GROQ_API_KEY:-}" ]]; then
-            echo "status=skipped_missing_secret" >> "$GITHUB_OUTPUT"
-            echo "::notice::SKIPPED — GROQ_API_KEY is not configured; no inference was attempted."
-            echo "### Live LLM smoke: SKIPPED" >> "$GITHUB_STEP_SUMMARY"
-            echo "Reason: required GitHub Secret GROQ_API_KEY is absent. No inference was attempted." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "status=ready" >> "$GITHUB_OUTPUT"
-            echo "### Live LLM smoke: ready" >> "$GITHUB_STEP_SUMMARY"
-            echo "Credential presence confirmed without displaying its value." >> "$GITHUB_STEP_SUMMARY"
-          fi
       - name: Execute one free-only inference attempt
-        if: steps.preflight.outputs.status == 'ready'
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: python3 scripts/llm_smoke.py
       - name: Upload non-sensitive smoke result
-        if: success() && steps.preflight.outputs.status == 'ready'
+        if: success()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: geostudio-free-llm-smoke
           path: ${{ runner.temp }}/llm-smoke-result.json
           if-no-files-found: error
+
+  report-skipped:
+    name: Live LLM smoke — SKIPPED (missing secret)
+    needs: preflight
+    if: inputs.run_smoke && needs.preflight.outputs.available != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Report skipped smoke without inference
+        run: |
+          echo "::notice::SKIPPED — GROQ_API_KEY is not configured; no inference was attempted."
+          echo "### Live LLM smoke: SKIPPED" >> "$GITHUB_STEP_SUMMARY"
+          echo "Reason: required GitHub Secret GROQ_API_KEY is absent. No inference was attempted." >> "$GITHUB_STEP_SUMMARY"
