@@ -150,6 +150,23 @@ jobs:
               assert re.search(r"@[0-9a-fA-F]{40}$", action), f"unpinned action: {action}"
           print("Runtime workflow contract: OK")
           PY
+      - name: Verify manual live smoke dispatch and missing-secret behavior
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          workflow = Path(".github/workflows/llm-smoke.yml").read_text(encoding="utf-8")
+          smoke = Path("scripts/llm_smoke.py").read_text(encoding="utf-8")
+          assert "workflow_dispatch:" in workflow
+          assert "run_smoke:" in workflow and "type: boolean" in workflow
+          assert "if: inputs.run_smoke" in workflow
+          assert "skipped_missing_secret" in workflow
+          assert "No inference was attempted" in workflow
+          assert "steps.preflight.outputs.status == 'ready'" in workflow
+          assert "github.event.head_commit.message" not in workflow
+          assert "max_calls=1" in smoke, "live smoke must be limited to one inference call"
+          print("Manual live smoke contract: OK")
+          PY
       - name: Verify full P2 manual workflow contract
         run: |
           python3 - <<'PY'
