@@ -20,10 +20,9 @@ from scripts.free_only_gateway import FreeOnlyGateway
 def main() -> int:
     config = runtime.load_config()
     gateway = FreeOnlyGateway(config)
-    # repository_mapper requires at least 1,000 output tokens. Keep two
-    # bounded attempts so an ambiguous failed free route cannot starve fallback.
+    # One dispatch only: this manual smoke must never fan out or consume fallback quota.
     budget = runtime.Budget(
-        max_calls=2, max_prompt_tokens=256, max_completion_tokens=2400,
+        max_calls=1, max_prompt_tokens=256, max_completion_tokens=2400,
         max_total_tokens=3000, timeout_seconds=45,
     )
     usage = runtime.Usage()
