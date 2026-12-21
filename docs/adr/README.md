@@ -65,9 +65,9 @@ plus.
 | [0020](0020-rendu-wms-wmts-interne.md) | WMS/WMTS : renderer interne du cœur, sans sidecar GPL | acceptée | ARC-20 |
 | [0021](0021-relations-entre-collections.md) | Relations entre collections : clé étrangère logique déclarée | acceptée | ARC-21 |
 | [0022](0022-groupes-externes-alimentes-par-claims.md) | Groupes externes : appartenance alimentée par les claims | acceptée | ARC-24 |
-| [0027](0027-webhooks-sortants-et-declencheurs.md) | Webhooks sortants et déclencheurs fichier/S3 : outbox transactionnelle | acceptée | rang 6 FME |
 | [0024](0024-raster-cog-proxy-titiler-authentifie.md) | Raster : COG seul, proxy TiTiler authentifié par `can()` | acceptée | ARC-33 |
 | [0025](0025-routage-valhalla-service-externe.md) | Routage/isochrones : Valhalla (MIT) en service externe | acceptée | ARC-34 |
+| [0027](0027-webhooks-sortants-et-declencheurs.md) | Webhooks sortants et déclencheurs fichier/S3 : outbox transactionnelle | acceptée | rang 6 FME |
 | [0028](0028-fermeture-fme-statuts-terminaux.md) | Fermeture de la matrice FME : statuts terminaux, secrets OAuth2/MongoDB, writers externes non rejoués | acceptée | Fermeture FME |
 | [0029](0029-collecte-terrain-hors-ligne.md) | Collecte de terrain hors-ligne : file locale idempotente et PWA en liste blanche | acceptée | L8 (AUD-004/070/071) |
 | [0030](0030-stabilite-et-depreciation-du-contrat.md) | Stabilité et dépréciation du contrat public (REST, MCP, documents, webhooks, env) | acceptée | CORE-16, GEO-03 |
@@ -75,3 +75,6 @@ plus.
 | [0032](0032-perimetre-ogc-1-0.md) | Périmètre OGC 1.0 : on n'annonce que ce qui est vérifié | acceptée | couloir v0.6-I |
 | [0033](0033-standards-ogc-en-lecture-par-defaut.md) | Standards OGC en lecture actifs par défaut | acceptée | GEO-11 |
 | [0036](0036-rebasage-alembic-sur-v0-2-0.md) | Rebasage Alembic sur le schéma de v0.2.0 (`0163`) : instantané prouvé en 1.0, révision de base reportée | proposée | CORE-24, D-L1 ; REV-532 |
+
+Les numéros 0023 et 0026 sont réservés (ARC-31 hors ligne et ARC-35 temps réel, cf. ADR 0028), 0034 et
+0035 n'ont pas d'ADR : ne pas les réutiliser sans vérifier.

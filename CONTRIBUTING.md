@@ -19,10 +19,10 @@ same terms.
 ```bash
 ./scripts/bootstrap-env.sh  # generates .env with strong random secrets
 sed -i 's/^#COMPOSE_FILE=/COMPOSE_FILE=/' .env   # build GeoStudio images from source (docker-compose.build.yml)
-docker compose up -d --build   # full stack (see README.md "Démarrage rapide" for service URLs)
+docker compose up -d --build   # full stack (see README.md "Essayer en cinq minutes" for service URLs)
 ```
 
-See the README's ["Démarrage rapide (dev)"](README.md#démarrage-rapide-dev)
+See the README's ["Essayer en cinq minutes"](README.md#essayer-en-cinq-minutes)
 section for service URLs and how to verify the real `oidc` auth mode.
 
 ## Running the tests
@@ -58,6 +58,16 @@ see [`docs/runbooks/2026-10-19-environnement-de-test.md`](docs/runbooks/2026-10-
 `test_baseline_schema` runs `pg_dump`, which must match the server's major version: set
 `PG_DUMP` (e.g. `PG_DUMP="docker exec -i gs-test-db pg_dump"`); the test fails, never skips, without it.
 Core tests need a PostGIS database (`CORE_TEST_DATABASE_URL`, `core_db` fixture); SQLite is no longer supported.
+
+**Regenerate the API contract** whenever a core route or model changes (the bare command fails
+with `ModuleNotFoundError: app`; use this exact invocation, the key is a throwaway test key):
+
+```bash
+cd core && PYTHONPATH=. \
+  CORE_SECRETS_MASTER_KEY="AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=" \
+  uv run python scripts/export_openapi.py openapi.json
+cd ../shell && npm run gen:api-types   # -> src/api/generated/core-schema.d.ts
+```
 
 All five commands (`npm run test`, `npm run e2e`, `npm run build`, `uv run
 pytest`, `uv run lint-imports`) must be green before opening a pull request.
@@ -137,7 +147,7 @@ To cut a release:
    `desktop-etl/src-tauri/tauri.conf.json`, `Cargo.toml` and its `Cargo.lock` entry,
    `deploy/helm/geostudio/Chart.yaml` (`version`, `appVersion`), the `geostudio_version` of
    `deploy/{proxmox,oci}/ansible/group_vars/all.yml`; regenerate `core/openapi.json`
-   (see `CLAUDE.md` § Commandes). `python3 scripts/check_versions.py vX.Y.Z` must pass:
+   (see "Regenerate the API contract" above). `python3 scripts/check_versions.py vX.Y.Z` must pass:
    CI runs it on every PR and the release workflow refuses a tag that disagrees.
 3. In `CHANGELOG.md`, move the `## [Unreleased]` entries under a new
    `## [X.Y.Z] - YYYY-MM-DD` heading (create the entries if `Unreleased` was
