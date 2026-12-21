@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
 import type { AuthState } from "./useAuth";
+import { t } from "../i18n";
 import { expectTokenizedClasses } from "../ui/kit/testUtils";
 
 const authState: AuthState = {
@@ -38,7 +39,10 @@ afterEach(() => {
 test("shows loading while auth resolves", () => {
   authState.isLoading = true;
   renderAt("/", <div>secret</div>);
-  expect(screen.getByRole("status")).toBeInTheDocument();
+  const status = screen.getByRole("status");
+  expect(status).toHaveTextContent(t("auth.connecting"));
+  expect(status).toHaveClass("text-ink-3");
+  expect(status).not.toHaveClass("text-muted-foreground");
   expect(screen.queryByText("secret")).not.toBeInTheDocument();
 });
 
@@ -59,7 +63,9 @@ test("renders an error and does not signIn when auth errored", () => {
   authState.isAuthenticated = false;
   authState.error = "boom";
   const { container } = renderAt("/", <div>secret</div>);
-  expect(screen.getByRole("alert")).toBeInTheDocument();
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    t("auth.connectionFailed", { error: "boom" }),
+  );
   expect(authState.signIn).not.toHaveBeenCalled();
   expect(screen.queryByText("secret")).not.toBeInTheDocument();
   // SP-B12c : pas de couleur Tailwind de palette codée en dur — un token

@@ -81,6 +81,9 @@ export const fr = {
 
   // Motif partagé : bouton de nouvelle tentative après une erreur de chargement.
   "common.retry": "Réessayer",
+  // RequireAuth : états d'attente et d'échec de la connexion.
+  "auth.connecting": "Connexion…",
+  "auth.connectionFailed": "Échec de la connexion : {error}",
   // Motif partagé : lecture en échec (hors 404/403) et accès refusé.
   "common.loadError": "Erreur de chargement.",
   "common.accessDenied": "Accès refusé.",

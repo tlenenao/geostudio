@@ -35,15 +35,15 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
 
   if (isLoading) {
     return (
-      <div role="status" className="p-8 text-sm text-muted-foreground">
-        Connexion…
+      <div role="status" className="p-8 text-sm text-ink-3">
+        {t("auth.connecting")}
       </div>
     );
   }
   if (error) {
     return (
       <div role="alert" className="p-8 text-sm text-danger">
-        Échec de la connexion : {error}{" "}
+        {t("auth.connectionFailed", { error })}{" "}
         <button className="underline" onClick={signIn}>
           {t("common.retry")}
         </button>
