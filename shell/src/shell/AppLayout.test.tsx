@@ -2,8 +2,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useEffect, useRef } from "react";
 import { beforeEach, vi } from "vitest";
-import { Link, MemoryRouter } from "react-router-dom";
+import { Link, MemoryRouter, useLocation } from "react-router-dom";
 import { http, HttpResponse } from "msw";
 import { server } from "../test/msw/server";
 import { createItemClient } from "../api/itemClient";
@@ -161,4 +162,52 @@ test("REV-286(f) : changer de route remet le défilement de <main> en haut", asy
   expect(main.scrollTop).toBe(500);
   await userEvent.click(screen.getByRole("link", { name: "aller plus loin" }));
   expect(main.scrollTop).toBe(0);
+});
+
+test("déplace le focus sur <main> à un changement de route, pas au premier rendu", async () => {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = createItemClient({ coreUrl: "https://core.test", getToken: () => "t" });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <ItemClientProvider client={client}>
+        <MemoryRouter>
+          <AppLayout>
+            <Link to="/autre">aller ailleurs</Link>
+          </AppLayout>
+        </MemoryRouter>
+      </ItemClientProvider>
+    </QueryClientProvider>,
+  );
+  const main = document.getElementById("main-content");
+  expect(main).not.toHaveFocus();
+  await userEvent.click(screen.getByRole("link", { name: "aller ailleurs" }));
+  expect(main).toHaveFocus();
+});
+
+test("ne vole pas le focus à un champ que la nouvelle page a déjà focalisé", async () => {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = createItemClient({ coreUrl: "https://core.test", getToken: () => "t" });
+  function Page() {
+    const { pathname } = useLocation();
+    const input = useRef<HTMLInputElement>(null);
+    useEffect(() => input.current?.focus(), [pathname]);
+    return pathname === "/autre" ? (
+      <input aria-label="champ" ref={input} />
+    ) : (
+      <Link to="/autre">go</Link>
+    );
+  }
+  render(
+    <QueryClientProvider client={queryClient}>
+      <ItemClientProvider client={client}>
+        <MemoryRouter>
+          <AppLayout>
+            <Page />
+          </AppLayout>
+        </MemoryRouter>
+      </ItemClientProvider>
+    </QueryClientProvider>,
+  );
+  await userEvent.click(screen.getByRole("link", { name: "go" }));
+  expect(screen.getByLabelText("champ")).toHaveFocus();
 });

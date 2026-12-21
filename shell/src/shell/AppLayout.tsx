@@ -50,8 +50,23 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   // un changement de ?filtre (même pathname) ne fait pas remonter.
   const mainRef = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
+  // WCAG 2.4.3 : à une navigation (pas au premier rendu), le focus passe sur
+  // <main> pour que le Tab suivant entre dans la nouvelle vue — sauf si la
+  // page a déjà posé son propre focus sur un champ de saisie dans <main>
+  // (éditeurs, formulaires). Un lien/bouton cliqué ne compte pas.
+  const previousPathname = useRef(pathname);
   useEffect(() => {
-    if (mainRef.current) mainRef.current.scrollTop = 0;
+    const main = mainRef.current;
+    if (!main) return;
+    main.scrollTop = 0;
+    if (previousPathname.current === pathname) return;
+    previousPathname.current = pathname;
+    const active = document.activeElement;
+    const ownsFocus =
+      active instanceof HTMLElement &&
+      main.contains(active) &&
+      active.matches("input, textarea, select, [contenteditable]");
+    if (!ownsFocus) main.focus({ preventScroll: true });
   }, [pathname]);
 
   // Cf. commentaire d'origine (conservé à l'identique) : le worker d'export
