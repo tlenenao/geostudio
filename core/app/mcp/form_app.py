@@ -26,7 +26,7 @@ def can_write_collection(session, *, user: User, col: Collection) -> bool:
 
 
 def form_fields_from_schema(schema: dict) -> list[dict]:
-    """Python mirror of shell/src/builder/widgets/form.tsx's
+    """Python mirror of shell/src/builder/widgets/form/formLogic.ts's
     fieldsFromSchema: 1:1 mapping over schema["fields"], order=index,
     hidden=False always, required carried over, maxLength/values passed
     through when present. Kept in sync by the structural tests in

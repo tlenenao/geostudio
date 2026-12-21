@@ -618,3 +618,36 @@ def test_quota_exceeded_during_run_is_a_readable_failure(env, monkeypatch):
         assert notification is not None
         assert notification.status == "failure"
         assert notification.error_message == message
+
+
+@pytest.mark.parametrize(
+    ("limit_mb", "expected"),
+    [
+        (0, "mémoire du run épuisée (limite DuckDB ou du conteneur atteinte)"),
+        (2048, "mémoire du run épuisée (limite 2048 Mo)"),
+    ],
+)
+def test_memory_error_message_never_reads_limit_zero(env, monkeypatch, limit_mb, expected):
+    # Revue finale ETL (m1) : sans plafond par run (défaut 0), plus de « limite 0 Mo ».
+    from app.pipelines import isolation
+
+    app, Session, tenant, user, item_id = env
+
+    def _oom(*args, **kwargs):
+        raise MemoryError
+
+    monkeypatch.setattr(pipeline_jobs, "run_pipeline", _oom)
+    monkeypatch.setattr(isolation, "run_memory_mb", lambda: limit_mb)
+
+    with Session() as s:
+        run = pipelines_repo.create_run(s, tenant_id=tenant.id, pipeline_item_id=item_id)
+        s.commit()
+        run_id = run.id
+
+    pipeline_jobs.run_pipeline_task.defer(run_id=run_id, tenant_id=tenant.id)
+    app.run_worker(wait=False, queues=["etl"])
+
+    with Session() as s:
+        fetched = pipelines_repo.get_run(s, tenant_id=tenant.id, run_id=run_id)
+        assert fetched.status == "failed"
+        assert fetched.error == expected

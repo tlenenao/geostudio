@@ -12,6 +12,10 @@ tenant. Quatre rôles prédéfinis, immuables :
 | Analyste | lit + SQL Lab et requêtes analytiques |
 | Lecteur | consulte ce qui lui est partagé |
 
+Un compte créé à sa première connexion reçoit le rôle **Lecteur** (variable
+`CORE_DEFAULT_ROLE` : `reader` par défaut, `analyst` ou `creator` ; jamais
+`admin`) ; les sub de `CORE_ADMIN_SUBS`/`CORE_ANALYST_SUBS` font exception.
+
 Des rôles sur mesure se composent à partir du catalogue de privilèges.
 *Administration → Utilisateurs* (`/admin/users`) : changer le rôle d'un compte,
 rechercher, paginer.
@@ -40,7 +44,7 @@ OIDC), **publication** pour un accès anonyme, **lien de partage** avec échéan
   résume l'activité.
 - **Quotas** par tenant (items, collections, stockage, utilisateurs).
 - **Sauvegardes** chiffrées planifiées et restauration scriptée :
-  [runbooks](../runbooks/).
+  [runbooks](https://github.com/tlenenao/geostudio/blob/main/docs/runbooks/).
 - **Conformité (RGPD)** : anonymisation d'un utilisateur, export de ses données,
   purge complète d'un tenant — réservées à `compliance.manage`.
 - **Paramètres** : profil, langue (fr/en), préférence de notifications.

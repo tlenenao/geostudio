@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { HelpCircle } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useUrlSyncedState } from "../lib/useUrlSyncedState";
@@ -26,6 +26,8 @@ import type {
   PipelineRun,
 } from "../api/types";
 import { hasPermission } from "../auth/permissions";
+import { decompilePipelineToWizardState } from "../builder/visualQuery/compilePipeline";
+import { PipelineModeSwitch } from "./pipeline/PipelineModeSwitch";
 import { Banner } from "../ui/kit/Banner";
 import { Button } from "../ui/kit/Button";
 import { IconButton } from "../ui/kit/IconButton";
@@ -94,6 +96,13 @@ export function PipelineBuilderPage({
   const etlEnabled = instanceQuery.data?.etlEnabled === true;
   const configQuery = usePipelineConfig(pk ?? "", { enabled: pk !== null });
   const itemQuery = useItem(pk ?? "", { enabled: pk !== null });
+  // UX-22 : le mode visuel n'est proposé que si le wizard sait relire ce pipeline.
+  const visualAvailable = useMemo(
+    () =>
+      pk === null ||
+      (configQuery.data ? decompilePipelineToWizardState(configQuery.data) !== null : false),
+    [pk, configQuery.data],
+  );
   const createPipeline = useCreatePipeline();
   const savePipeline = useSavePipeline(pk ?? "");
   // SP-42/F-shell-pages-04 : cf. commentaire jumeau sur DatasetEditPage.tsx —
@@ -468,9 +477,14 @@ export function PipelineBuilderPage({
           label: t("appBuilder.canvasLabel"),
           content: (
             <div className="flex h-full flex-col overflow-hidden">
-              <div className="flex items-center justify-between border-b border-rule p-2">
-                <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule p-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                   <PageTitle>{initialTitle ?? t("pipelineBuilder.defaultTitle")}</PageTitle>
+                  <PipelineModeSwitch
+                    pk={pk ?? undefined}
+                    mode="graph"
+                    visualAvailable={visualAvailable}
+                  />
                   <Popover
                     aria-label={t("pipelineBuilder.helpAria")}
                     trigger={

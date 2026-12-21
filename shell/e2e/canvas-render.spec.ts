@@ -36,3 +36,31 @@ test("la carte dessine : le canvas n'est pas d'une couleur uniforme", async ({ p
     .poll(async () => distinctColors(page, await canvas.screenshot()), { timeout: 15_000 })
     .toBeGreaterThan(1);
 });
+
+// Pixels rouges vifs d'une capture (la couche GeoJSON `map-geojson-red`).
+async function redPixels(page: Page, shot: Buffer): Promise<number> {
+  return page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = img.width;
+    c.height = img.height;
+    const ctx = c.getContext("2d")!;
+    ctx.drawImage(img, 0, 0);
+    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 60 && d[i + 2] < 60) n++;
+    return n;
+  }, shot.toString("base64"));
+}
+
+test("une couche de données est réellement dessinée (WebGL, pas jsdom)", async ({ page }) => {
+  await mockCore(page);
+  await page.goto("/maps/map-geojson-red");
+  const canvas = page.locator("canvas.maplibregl-canvas");
+  await expect(canvas).toHaveCount(1);
+  await expect
+    .poll(async () => redPixels(page, await canvas.screenshot()), { timeout: 15_000 })
+    .toBeGreaterThan(50);
+});

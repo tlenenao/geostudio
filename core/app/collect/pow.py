@@ -12,12 +12,12 @@ le quota du jeton et la limite par IP restent les garde-fous. Table partagée si
 
 import hashlib
 import hmac
-import os
 import secrets
 import threading
 import time
 
 from app.secrets.crypto import load_master_key
+from app.settings import get_settings
 
 BITS = 18
 TTL_SECONDS = 60
@@ -26,7 +26,7 @@ _lock = threading.Lock()
 
 
 def disabled() -> bool:
-    return os.environ.get("CORE_PUBLIC_SUBMIT_POW_DISABLED") == "1"
+    return get_settings().core_public_submit_pow_disabled
 
 
 def _mac(token_prefix: str, expires: str, rand: str) -> str:

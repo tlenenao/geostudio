@@ -346,6 +346,31 @@ def test_unknown_group_by_field_raises_with_field_name(tmp_path, conn):
     assert exc_info.value.field == "groupBy"
 
 
+def test_antimeridian_bbox_splits_into_two_envelopes(tmp_path, conn):
+    # I1 (revue finale v1/data) : ouest > est = rectangle à cheval sur l'antiméridien,
+    # même sémantique que /items (REV-364 a) — sinon l'agrégat exact diverge de la page.
+    _write_partition(
+        tmp_path,
+        rows=[
+            _row(1, "Fidji", "2025", 10, lsn=1, x=178.0, y=5.0),  # côté ouest
+            _row(2, "Samoa", "2025", 7, lsn=1, x=-172.0, y=5.0),  # côté est
+            _row(3, "Lyon", "2025", 5, lsn=1, x=4.8, y=5.0),  # hors bbox
+        ],
+    )
+    request = AggregateRequestBody(agg="sum", field="pop", bbox=(170.0, 0.0, -170.0, 10.0))
+
+    _category_key, rows = run_collection_aggregate(
+        conn,
+        base_uri=str(tmp_path),
+        tenant_id="t1",
+        collection_id="villes",
+        table_info=TABLE_INFO,
+        request=request,
+    )
+
+    assert [r["value"] for r in rows] == [17]
+
+
 def test_bbox_without_geometry_column_raises():
     info_no_geom = TableInfo(
         table_name="t",

@@ -12,6 +12,8 @@ import { ExportPanel } from "../print/ExportPanel";
 import { EntityFiche, type FicheField } from "../print/EntityFiche";
 import { t } from "../../i18n";
 import "../../i18n/domains/widgets";
+import { Textarea } from "../../ui/kit/Textarea";
+import { Input } from "../../ui/kit/Input";
 
 function FicheExport({ entityId }: { entityId: string }) {
   const { pk } = useParams();
@@ -41,16 +43,15 @@ export function registerFeatureReportWidget(): void {
         <div className="flex flex-col gap-2 text-sm">
           <label className="flex flex-col gap-1">
             {t("widgetFeatureReport.titleConfig")}
-            <input
-              className="h-9 rounded-md border border-control bg-surface px-2 text-ink"
+            <Input
               value={String(props.titleTemplate ?? "")}
               onChange={(e) => onChange({ ...props, titleTemplate: e.target.value })}
             />
           </label>
           <label className="flex flex-col gap-1">
             {t("widgetFeatureReport.fieldsConfig")}
-            <textarea
-              className="min-h-24 rounded-md border border-control bg-surface px-2 py-1 text-ink"
+            <Textarea
+              className="min-h-24 py-1"
               value={fields.map((f) => `${f.label} = ${f.template}`).join("\n")}
               onChange={(e) =>
                 onChange({

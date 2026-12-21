@@ -20,7 +20,6 @@ brutes intactes en base, orphelines du catalogue mais toujours lisibles
 par quiconque connaît le nom de table — inacceptable pour une purge RGPD."""
 
 import logging
-import os
 import uuid
 from datetime import UTC, datetime
 
@@ -35,6 +34,7 @@ from app.attachments import repository as attachments_repo
 from app.attachments.models import Attachment
 from app.attachments.routes import get_attachments_bucket
 from app.collect.models import CollectClientOp
+from app.collections.ddl import forget_tile_versions
 from app.collections.models import Collection
 from app.collections.publication import remove_table_from_publication
 from app.compliance.journal import schedule_erasure_journal
@@ -66,6 +66,7 @@ from app.reports.models import ReportRun
 from app.roles.models import Role
 from app.saved_queries.models import SavedQuery
 from app.secrets.models import ConnectorSecret
+from app.settings import get_settings
 from app.sharing.models import (
     CollectionGeoLimit,
     CollectionShare,
@@ -74,6 +75,7 @@ from app.sharing.models import (
     GroupMember,
     ItemShare,
 )
+from app.starter.models import SampleDataset
 from app.tenants.models import Tenant
 from app.terrain3d.models import Terrain3DJob
 from app.terrain3d.routes import get_terrain3d_bucket
@@ -134,11 +136,11 @@ def _purge_tenant_s3(s3, tenant_id: str, export_result_keys, appexport_result_ke
     # partitions + snapshots de toutes les collections du tenant).
     total += lake_purge.purge_prefix(
         s3,
-        bucket=os.environ.get("S3_CDC_BUCKET", "geostudio-cdc"),
+        bucket=get_settings().s3_cdc_bucket,
         prefix=lake_purge.lake_prefix(tenant_id),
     )
-    exports_bucket = os.environ.get("S3_EXPORTS_BUCKET", "geostudio-exports")
-    appexports_bucket = os.environ.get("S3_APPEXPORTS_BUCKET", "geostudio-appexports")
+    exports_bucket = get_settings().s3_exports_bucket
+    appexports_bucket = get_settings().s3_appexports_bucket
     # REV-283e : exports de données sous `{tenant}/data-exports/` (préfixe tenant).
     total += _delete_tenant_prefixed_objects(s3, exports_bucket, tenant_id)
     for bucket, keys in (
@@ -263,6 +265,7 @@ def purge_tenant(
     counts["submission_files"] = _delete_all(session, SubmissionFile, tenant_id)
     counts["submissions"] = _delete_all(session, Submission, tenant_id)
     counts["submission_tokens"] = _delete_all(session, SubmissionToken, tenant_id)
+    counts["sample_datasets"] = _delete_all(session, SampleDataset, tenant_id)  # UX-05
     session.flush()
 
     # 2. Collections : dépublication CDC + DROP réel de la table dynamique
@@ -283,6 +286,7 @@ def purge_tenant(
         )
         session.execute(text(f'DROP TABLE IF EXISTS public."{col.table_name}" CASCADE'))
         dropped_tables += 1
+    forget_tile_versions(session, [col.table_name for col in collections])  # GEO-06
     counts["collection_dynamic_tables_dropped"] = dropped_tables
     session.execute(delete(Collection).where(Collection.tenant_id == tenant_id))
     session.flush()

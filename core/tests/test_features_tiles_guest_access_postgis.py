@@ -25,7 +25,7 @@ def share_link_secret(monkeypatch):
 
 
 @pytest.fixture()
-def pg_app(pg_engine):
+def pg_app(core_db, pg_engine):
     Base.metadata.create_all(pg_engine)
     with pg_engine.begin() as conn:
         for table in ("demo_incidents_guest", "demo_other_guest"):

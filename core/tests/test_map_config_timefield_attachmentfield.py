@@ -45,7 +45,7 @@ def test_timefield_and_attachmentfield_round_trip_through_builderconfig():
 
 
 def test_put_map_with_timefield_cluster_and_attachmentfield_is_200_and_reads_back(
-    monkeypatch, tmp_path
+    core_db, monkeypatch
 ):
     """Critère ARC-09a/ARC-01 : PUT carte -> 200, relecture identique (pas de 422)."""
     from fastapi.testclient import TestClient
@@ -53,8 +53,7 @@ def test_put_map_with_timefield_cluster_and_attachmentfield_is_200_and_reads_bac
     from app.db import init_db, make_engine
     from app.main import create_app
 
-    url = f"sqlite+pysqlite:///{tmp_path / 'map_fields.db'}"
-    monkeypatch.setenv("DATABASE_URL", url)
+    url = core_db
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     init_db(make_engine(url))
     client = TestClient(create_app())

@@ -1,0 +1,2 @@
+# operationId exclus du DAST, un par ligne, suivi de « # REV-nnn : raison ».
+# Toute ligne ajoutée exige l'entrée REV correspondante dans docs/revue/2026-09-04-backlog.md.

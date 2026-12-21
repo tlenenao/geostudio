@@ -4,7 +4,7 @@ est une transition conditionnelle pending -> running (un job terminé, en
 erreur ou inconnu n'est jamais ré-armé par une re-livraison de tâche)."""
 
 import pytest
-from sqlalchemy import event, select
+from sqlalchemy import select
 
 from app.appexport import repository as appexport_repo
 from app.appexport.models import AppExportJob
@@ -16,16 +16,13 @@ from app.ingestion.models import IngestionJob
 
 
 @pytest.fixture
-def session():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def session(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
-
-    @event.listens_for(engine, "connect")
-    def _fk_off(dbapi_conn, _rec):
-        dbapi_conn.execute("PRAGMA foreign_keys=OFF")
-
+    # Jobs orphelins (tenant/user/item inexistants) : équivalent Postgres de
+    # PRAGMA foreign_keys=OFF, limité à la connexion de la session.
     with make_session_factory(engine)() as s:
-        s.connection().exec_driver_sql("PRAGMA foreign_keys=OFF")
+        s.connection().exec_driver_sql("SET session_replication_role = replica")
         yield s
 
 

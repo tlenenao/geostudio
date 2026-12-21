@@ -19,9 +19,9 @@ from app.users.repository import get_or_create_user
 
 
 @pytest.fixture()
-def session(monkeypatch):
+def session(core_db, monkeypatch):
     monkeypatch.setenv("CORE_QUOTAS_ENABLED", "true")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     with make_session_factory(engine)() as s:
         s.add_all([Tenant(id="a", slug="a", name="A"), Tenant(id="b", slug="b", name="B")])

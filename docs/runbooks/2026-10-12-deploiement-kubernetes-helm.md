@@ -10,7 +10,7 @@ amd64 **et** arm64 (release multi-arch). Garde-fou : `core/tests/test_helm_chart
 |---|---|
 | `core` (migrations : Job hook `pre-install,pre-upgrade` `<release>-migrations`, AUD-033), `worker`, `cdc-worker`, `shell` | Postgres (PostGIS + pgvector, `wal_level=logical`, `max_slot_wal_keep_size` borné — 10GB recommandé, AUD-012), pgbouncer optionnel |
 | `export-worker` (`exportWorker.enabled`) | S3 compatible (MinIO) et ses buckets, Keycloak/OIDC, titiler |
-| `otel-lgtm` (`observability.enabled`) | Martin, passerelle `/admin/*` (Traefik compose), `appexport-runtime-builder` |
+| `otel-lgtm` (`observability.enabled`) | passerelle `/admin/*` (Traefik compose), `appexport-runtime-builder` |
 | Ingress (`ingress.enabled`, deux hôtes : shell et API) | Dashboards Grafana provisionnés (le chart lance `otel-lgtm` nu) |
 
 ## Installation
@@ -58,7 +58,10 @@ Obligatoires : `DATABASE_URL`, `CORE_SECRETS_MASTER_KEY`, `S3_ACCESS_KEY`, `S3_S
   CSP **statique** `shell.csp`, en `Report-Only` tant que `config.CORE_CSP_MODE` n'est pas `enforce`.
   `connect-src` reçoit automatiquement les origines de `ingress.apiHost`, de `shell.env.VITE_CORE_URL` et
   de l'autorité OIDC (`shell.env.VITE_OIDC_AUTHORITY`, sinon `config.CORE_OIDC_ISSUER`) ; avant
-  d'enforcer, ajouter les hôtes de fonds de carte (`img-src`). Pas de rate-limit au niveau Ingress
+  d'enforcer, ajouter les hôtes de fonds de carte (`img-src`). `/sandbox/` (frame des extensions
+  isolées, ADR 0031) a sa propre CSP, large (`https:`) : la CSP `meta` du pont borne chaque extension.
+  Son `script-src` porte l'origine du shell dérivée d'`ingress.host` : **fixer `ingress.host`**, sinon un
+  shell servi en http hors `localhost` voit le pont des extensions bloqué en `enforce`. Pas de rate-limit au niveau Ingress
   (dépend du contrôleur) : le limiteur applicatif du cœur reste le seul.
 - Schéma des origines : sans `ingress.tlsSecretName`, le chart suppose que l'Ingress sert en **http**
   (CORS `http://<host>`, `connect-src http://<apiHost>`). Si le TLS est terminé ailleurs (load balancer,

@@ -11,7 +11,7 @@ test.describe("j12 runtime d'app sur téléphone", () => {
   test("j12-012 : deux widgets 6/12 s'empilent (≥ 300 px chacun) à 360 px", async ({ page }) => {
     const app = await getTwoColApp();
     await openAs(page, "creator");
-    await go(page, `/apps/${app}`, 3000);
+    await go(page, `/apps/${app}`);
     const widths = await page.evaluate(() =>
       [...document.querySelectorAll("[data-col]")].map((e) => e.getBoundingClientRect().width),
     );
@@ -24,7 +24,7 @@ test.describe("j12 runtime d'app sur téléphone", () => {
   }) => {
     const app = await getTwoColApp();
     await openAs(page, "creator");
-    await go(page, `/apps/${app}`, 3000);
+    await go(page, `/apps/${app}`);
     await expect(page.getByText("nom")).toBeVisible();
     const sw = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(sw).toBeLessThanOrEqual(360);
@@ -38,7 +38,7 @@ test.describe("j12 éditeur d'app au toucher", () => {
   }) => {
     const app = await getTwoColApp();
     await openAs(page, "creator");
-    await go(page, `/apps/${app}/edit`, 3500);
+    await go(page, `/apps/${app}/edit`);
     await page.getByRole("tab", { name: "Canevas" }).tap();
     await page.getByRole("button", { name: /Sélectionner Table/ }).tap();
     const boxes = await page
@@ -65,7 +65,7 @@ test.describe("j12 éditeur de carte sur téléphone", () => {
     const m = await getMapSeed();
     await stubBasemap(page);
     await openAs(page, "creator");
-    await go(page, `/maps/${m.pk}`, 4000);
+    await go(page, `/maps/${m.pk}`);
     await page.getByRole("tab", { name: "Couches" }).tap();
     const boxes = await page
       .locator(

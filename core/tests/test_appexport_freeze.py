@@ -224,3 +224,49 @@ def test_sensitive_column_is_never_frozen_into_the_export(pg_session):
     out = freeze_config(s, tenant_id=tenant.id, config=config).dataSources[0]
     assert out.query["records"][0]["properties"] == {"name": "Alpha"}
     assert "4242" not in out.model_dump_json()
+
+
+def test_attribute_filters_are_applied_at_freeze(pg_session):
+    s = pg_session
+    s.execute(
+        text("CREATE TABLE t_freeze_x (id serial PRIMARY KEY, tenant_id text NOT NULL, name text)")
+    )
+    s.commit()
+    apply_collection_ddl(s, "t_freeze_x")
+    tenant = get_or_create_default_tenant(s)
+    owner = get_or_create_user(
+        s,
+        tenant_id=tenant.id,
+        oidc_sub="a",
+        username="alice",
+        email=None,
+        first_name="",
+        last_name="",
+        bootstrap_admin=False,
+    )
+    s.commit()
+    col = create_collection(
+        s,
+        tenant_id=tenant.id,
+        owner_id=owner.id,
+        table_name="t_freeze_x",
+        title="X",
+        description="",
+        is_public=True,
+        pk_column="id",
+        geometry_column=None,
+        geometry_type=None,
+        srid=None,
+    )
+    s.commit()
+    info = introspect_table(s, col.table_name)
+    with rls_scope(s, tenant.id):
+        insert_feature(s, info, properties={"name": "Alpha"}, geometry=None)
+        insert_feature(s, info, properties={"name": "Beta"}, geometry=None)
+    s.commit()
+    config = _app_config(
+        [DataSource(id="s1", type="features", service="core", layer=col.id, query={"name": "Beta"})]
+    )
+    frozen = freeze_config(s, tenant_id=tenant.id, config=config)
+    names = [r["properties"]["name"] for r in frozen.dataSources[0].query["records"]]
+    assert names == ["Beta"]

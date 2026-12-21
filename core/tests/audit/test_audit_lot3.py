@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Tests reproducteurs (audit lot 3). Chaque test échoue tant que le bug existe."""
 
 import json

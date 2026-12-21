@@ -10,6 +10,7 @@ import { GeoLimitsSection } from "./GeoLimitsSection";
 import "../i18n/domains/admin";
 import "../i18n/domains/misc";
 import { NativeSelect } from "../ui/kit/NativeSelect";
+import { Checkbox } from "../ui/kit/Checkbox";
 
 export function CollectionSharePanel({
   collectionId,
@@ -66,11 +67,7 @@ export function CollectionSharePanel({
       {ready && (
         <div className="flex flex-col gap-3">
           <label className="flex items-center gap-2 text-sm text-ink">
-            <input
-              type="checkbox"
-              checked={isPublic}
-              onChange={(e) => setIsPublic(e.target.checked)}
-            />
+            <Checkbox checked={isPublic} onCheckedChange={(checked) => setIsPublic(checked)} />
             {t("sharePanel.publicLabel")}
           </label>
 
@@ -79,15 +76,14 @@ export function CollectionSharePanel({
             {gs.groups.map((g) => (
               <div key={g.id} className="flex items-center justify-between gap-2 text-sm text-ink">
                 <label className="flex items-center gap-2">
-                  {/* eslint-disable-next-line geostudio/label-no-aria-label -- le nom accessible contient le texte visible et ajoute le contexte dynamique (champ/ligne) */}
-                  <input
-                    type="checkbox"
+                  {}
+                  <Checkbox
                     aria-label={t("sharePanel.groupAria", { group: g.title })}
                     checked={!!roles[g.id]}
-                    onChange={(e) =>
+                    onCheckedChange={(checked) =>
                       setRoles((r) => ({
                         ...r,
-                        [g.id]: e.target.checked ? (r[g.id] ?? "viewer") : undefined,
+                        [g.id]: checked ? (r[g.id] ?? "viewer") : undefined,
                       }))
                     }
                   />

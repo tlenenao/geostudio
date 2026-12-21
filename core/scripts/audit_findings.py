@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Validateur et dédoublonneur des findings d'audit multi-agents
-(spec docs/superpowers/specs/2026-09-29-audit-multi-agents-design.md §3).
+(spec docs/archive/v0/superpowers/specs/2026-09-29-audit-multi-agents-design.md §3).
 
 Un agent écrit `findings.jsonl` (un finding par ligne) et `resume.md` dans
 `docs/revue/audit-2026-09-29/<agent-id>/`. Ce script rejette tout fichier non

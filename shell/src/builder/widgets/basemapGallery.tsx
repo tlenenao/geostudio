@@ -4,13 +4,15 @@
 // `setBasemap` d'un widget carte (aucune logique cachée hors config).
 import { useState } from "react";
 import { registerWidget } from "../registry";
+import type { WidgetPropsOf } from "../widgetProps";
 import { BASEMAPS } from "../../map/basemaps";
 import { useBasemaps } from "../../map/useBasemaps";
 import { t } from "../../i18n";
 import "../../i18n/domains/widgets";
+import { Input } from "../../ui/kit/Input";
 
 export function registerBasemapGalleryWidget(): void {
-  registerWidget({
+  registerWidget<WidgetPropsOf<"basemapGallery">>({
     type: "basemapGallery",
     label: t("widgetBasemapGallery.paletteLabel"),
     defaultProps: { title: "" },
@@ -22,9 +24,8 @@ export function registerBasemapGalleryWidget(): void {
     PropsPanel: ({ props, onChange }) => (
       <label className="flex flex-col gap-1 text-sm">
         {t("widgetBasemapGallery.titleConfig")}
-        <input
-          className="h-9 rounded-md border border-control bg-surface px-2 text-ink"
-          value={String(props.title ?? "")}
+        <Input
+          value={props.title ?? ""}
           onChange={(e) => onChange({ ...props, title: e.target.value })}
         />
       </label>
@@ -32,7 +33,7 @@ export function registerBasemapGalleryWidget(): void {
     Component: ({ props, ctx }) => {
       const basemaps = useBasemaps();
       const [selected, setSelected] = useState(BASEMAPS[0].style);
-      const title = String(props.title ?? "") || t("widgetBasemapGallery.defaultTitle");
+      const title = props.title || t("widgetBasemapGallery.defaultTitle");
       return (
         <div role="radiogroup" aria-label={title} className="flex h-full flex-col gap-2 p-2">
           <p className="text-sm font-medium text-ink">{title}</p>

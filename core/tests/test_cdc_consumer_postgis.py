@@ -239,3 +239,39 @@ def test_ensure_replication_slot_reports_creation_once(pg_engine):
     assert ensure_replication_slot(raw_dsn) is True
     assert slot_wal_status(raw_dsn) in ("reserved", "extended")
     assert ensure_replication_slot(raw_dsn) is False
+
+
+def test_idle_ack_advances_the_slot_past_an_untracked_write(cdc_table, pg_engine):
+    """DATA-03 sur un vrai flux : le seul changement vise une table non suivie
+    (rien n'entre dans le tampon, aucun flush) -> sans acquittement à vide,
+    confirmed_flush_lsn resterait avant cette écriture indéfiniment."""
+    raw_dsn = _raw_dsn()
+    ensure_replication_slot(raw_dsn)
+    with pg_engine.begin() as conn:
+        conn.execute(text(f"INSERT INTO {cdc_table} (v) VALUES ('a')"))
+    with pg_engine.connect() as conn:
+        target = conn.execute(text("SELECT pg_current_wal_lsn()")).scalar()
+
+    def caught_up() -> bool:
+        with pg_engine.connect() as conn:
+            return bool(
+                conn.execute(
+                    text(
+                        "SELECT confirmed_flush_lsn >= CAST(:t AS pg_lsn) "
+                        "FROM pg_replication_slots WHERE slot_name = :n"
+                    ),
+                    {"t": target, "n": consumer.SLOT_NAME},
+                ).scalar()
+            )
+
+    deadline = time.monotonic() + 30.0
+    stream_changes(
+        raw_dsn,
+        on_message=lambda payload, lsn: None,  # table non suivie : rien de bufferisé
+        is_flush_due=lambda: False,
+        do_flush=lambda: None,
+        should_stop=lambda: caught_up() or time.monotonic() > deadline,
+        poll_timeout_s=0.2,
+        has_pending=lambda: False,
+    )
+    assert caught_up(), "confirmed_flush_lsn n'a pas dépassé l'écriture non suivie"

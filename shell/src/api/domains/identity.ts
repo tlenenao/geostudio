@@ -24,6 +24,8 @@ type IdentityMethods = Pick<
   | "listUsers"
   | "updateUserRole"
   | "eraseUser"
+  | "disableUser"
+  | "enableUser"
   | "requestTenantPurge"
   | "getPurgeStatus"
 >;
@@ -99,6 +101,14 @@ export function createIdentityMethods(base: ItemClientBase): IdentityMethods {
 
     async eraseUser(userId: string, confirmUsername: string): Promise<void> {
       await request<void>("POST", `/compliance/users/${userId}/erase`, { confirmUsername });
+    },
+
+    async disableUser(userId: string): Promise<void> {
+      await request<void>("POST", `/compliance/users/${userId}/disable`);
+    },
+
+    async enableUser(userId: string): Promise<void> {
+      await request<void>("POST", `/compliance/users/${userId}/enable`);
     },
 
     async requestTenantPurge(tenantId: string, confirmSlug: string): Promise<{ jobId: string }> {

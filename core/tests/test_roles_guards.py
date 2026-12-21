@@ -11,8 +11,8 @@ from app.users.models import User
 from app.users.repository import get_or_create_user
 
 
-def test_require_privilege_allows_a_holder_and_rejects_the_rest():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_require_privilege_allows_a_holder_and_rejects_the_rest(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -46,8 +46,8 @@ def test_require_privilege_allows_a_holder_and_rejects_the_rest():
         assert exc_info.value.status_code == 403
 
 
-def test_has_privilege_returns_a_plain_bool_without_raising():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_has_privilege_returns_a_plain_bool_without_raising(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -92,8 +92,8 @@ def test_has_privilege_returns_a_plain_bool_without_raising():
         assert has_privilege(s, bogus_role_user, Privilege.ADMIN_ROLES_MANAGE.value) is False
 
 
-def test_require_any_privilege_allows_holder_of_at_least_one():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_require_any_privilege_allows_holder_of_at_least_one(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -153,9 +153,9 @@ def test_require_any_privilege_allows_holder_of_at_least_one():
         assert "automation.secrets.manage" in str(exc_info.value.detail)
 
 
-def test_require_any_privilege_rejects_when_privilege_list_is_empty():
+def test_require_any_privilege_rejects_when_privilege_list_is_empty(core_db):
     # garde-fou : une liste vide ne doit jamais autoriser par défaut
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:

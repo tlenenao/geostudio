@@ -1,0 +1,74 @@
+name: Nightly journeys
+
+# QDC-05 : chaque nuit, parcours e2e/journeys (≥ 30 %, shell/e2e/journeys/nightly.txt) sur une stack
+# réelle en OIDC Keycloak, construite depuis les sources du checkout (surcouche
+# docker-compose.build.yml posée par scripts/audit/enable-flags.sh), runner éphémère. Rapport en
+# artefact (journaux, JSON et traces Playwright des échecs) ; un échec ouvre ou complète l'issue « nightly-journeys ».
+on:
+  schedule:
+    - cron: "23 2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: nightly-journeys
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  journeys:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/docker-mirror
+        with:
+          dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
+          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - run: npm ci
+        working-directory: shell
+      - run: npx playwright install --with-deps chromium
+        working-directory: shell
+      - name: Stack réelle OIDC + parcours de la nocturne
+        run: scripts/ci/nightly-journeys.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: nightly-journeys-report
+          path: .audit-results/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Journaux des services en cas d'échec
+        if: failure()
+        env:
+          COMPOSE_PROJECT_NAME: geostudio
+        run: docker compose ps -a && docker compose logs --tail=120 core worker etl-worker keycloak shell
+      - name: Arrêt de la stack et des volumes
+        if: always()
+        env:
+          COMPOSE_PROJECT_NAME: geostudio
+        run: docker compose down -v --remove-orphans || true
+
+  notify:
+    needs: journeys
+    # always() : un timeout (120 min) ou une annulation de journeys notifie aussi, failure() ne le voit pas.
+    if: always() && github.event_name == 'schedule' && needs.journeys.result != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Ouvrir ou compléter l'issue nightly-journeys
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          NOTIFY_LABEL: nightly-journeys
+          NOTIFY_TITLE: Nocturne des parcours en échec
+        run: scripts/ci/notify-drill-failure.sh

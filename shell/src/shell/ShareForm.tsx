@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { GroupSearchField, useGroupSearch } from "./GroupSearch";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { ShareSuggestions } from "./dependencies/ShareSuggestions";
 import { Check, Copy } from "lucide-react";
 import {
   useAddGroupMember,
-  useCollectionSharing,
   useCreateGroup,
   useCreateShareLink,
   useDeleteGroup,
@@ -12,7 +12,6 @@ import {
   useRemoveGroupMember,
   useRenameGroup,
   useRevokeShareLink,
-  useSetCollectionSharing,
   useSetSharing,
   useShareLinks,
   useSharing,
@@ -23,12 +22,14 @@ import { Button } from "../ui/kit/Button";
 import { ConfirmDialog } from "../ui/kit/ConfirmDialog";
 import { usePanelTrigger } from "../ui/kit/usePanelTrigger";
 import { plural, t } from "../i18n";
-import { useReferencedCollectionIds } from "./referencedCollections";
 import { LoadingState } from "../ui/kit/LoadingState";
 import { formatDateTime } from "../lib/format";
 import "../i18n/domains/admin";
 import "../i18n/domains/misc";
 import { NativeSelect } from "../ui/kit/NativeSelect";
+import { Input } from "../ui/kit/Input";
+import { Textarea } from "../ui/kit/Textarea";
+import { Checkbox } from "../ui/kit/Checkbox";
 
 const MAX_SHARE_LINK_TTL_DAYS = 30;
 
@@ -71,6 +72,8 @@ function ShareLinksPanel({ itemId }: { itemId: string }) {
   const createLink = useCreateShareLink(itemId);
   const revokeLink = useRevokeShareLink(itemId);
   const [ttlDays, setTtlDays] = useState(7);
+  const [origins, setOrigins] = useState("");
+  const originsHelpId = useId();
   const [lastCreatedUrl, setLastCreatedUrl] = useState<string | null>(null);
   const [lastCreatedToken, setLastCreatedToken] = useState<string | null>(null);
   const [copiedField, setCopiedField] = useState<"link" | "embed" | null>(null);
@@ -96,6 +99,12 @@ function ShareLinksPanel({ itemId }: { itemId: string }) {
             status,
             expiresAt: formatUtc(link.expiresAt),
           })}
+          {link.allowedOrigins && link.allowedOrigins.length > 0 && (
+            <>
+              {" — "}
+              {t("shareForm.allowedOriginsSummary", { origins: link.allowedOrigins.join(", ") })}
+            </>
+          )}
         </span>
         {!link.revoked && (
           <Button
@@ -123,7 +132,10 @@ function ShareLinksPanel({ itemId }: { itemId: string }) {
     setLastCreatedUrl(null);
     setLastCreatedToken(null);
     try {
-      const link = await createLink.mutateAsync(ttlDays);
+      const link = await createLink.mutateAsync({
+        ttlDays,
+        allowedOrigins: origins.split(/\s+/).filter(Boolean),
+      });
       setLastCreatedUrl(link.url);
       setLastCreatedToken(link.token);
     } catch {
@@ -152,12 +164,12 @@ function ShareLinksPanel({ itemId }: { itemId: string }) {
       <div className="flex items-center gap-2">
         <label className="flex items-center gap-1 text-xs text-ink">
           {/* eslint-disable-next-line geostudio/label-no-aria-label -- le texte visible n'est que l'unité (jours) ; le nom accessible la contient */}
-          <input
+          <Input
             type="number"
             aria-label={t("shareForm.ttlAria")}
             min={1}
             max={MAX_SHARE_LINK_TTL_DAYS}
-            className="h-9 w-16 rounded-md border border-control bg-surface px-2 text-xs text-ink"
+            className="w-16 text-xs"
             value={ttlDays}
             onChange={(e) => setTtlDays(Number(e.target.value))}
           />
@@ -172,6 +184,21 @@ function ShareLinksPanel({ itemId }: { itemId: string }) {
         >
           {t("shareForm.createLinkButton")}
         </Button>
+      </div>
+      <div className="flex flex-col gap-1 text-xs">
+        <label className="flex flex-col gap-1 text-ink">
+          {t("shareForm.allowedOriginsLabel")}
+          <Textarea
+            className="min-h-12 text-xs"
+            placeholder="https://www.ma-commune.fr"
+            aria-describedby={originsHelpId}
+            value={origins}
+            onChange={(e) => setOrigins(e.target.value)}
+          />
+        </label>
+        <span id={originsHelpId} className="text-ink-2">
+          {t("shareForm.allowedOriginsHelp")}
+        </span>
       </div>
       {createLink.isError && (
         <p role="alert" className="text-xs text-danger">
@@ -223,10 +250,10 @@ function ShareLinksPanel({ itemId }: { itemId: string }) {
                   </span>
                 )}
               </p>
-              <textarea
+              <Textarea
                 readOnly
                 aria-label={t("shareForm.embedSnippetAria")}
-                className="h-20 w-full rounded-md border border-rule bg-surface p-2 font-mono text-xs text-ink"
+                className="h-20 font-mono text-xs"
                 value={embedSnippet}
               />
             </div>
@@ -255,11 +282,11 @@ function AddGroupMemberControl({ groupId, groupTitle }: { groupId: string; group
 
   return (
     <div className="flex flex-col gap-1">
-      <input
+      <Input
         type="search"
         aria-label={t("shareForm.memberSearchAria", { group: groupTitle })}
         placeholder={t("shareForm.memberSearchPlaceholder")}
-        className="h-9 rounded-md border border-control bg-surface px-2 text-xs text-ink"
+        className="text-xs"
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
@@ -339,10 +366,10 @@ function GroupManageControl({ group }: { group: Group }) {
         ))}
       </ul>
       <div className="flex items-center gap-2">
-        <input
+        <Input
           type="text"
           aria-label={t("shareForm.renameGroupAria", { group: group.title })}
-          className="h-9 flex-1 rounded-md border border-control bg-surface px-2 text-xs text-ink"
+          className="flex-1 px-2 text-xs"
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
@@ -385,69 +412,21 @@ function GroupManageControl({ group }: { group: Group }) {
   );
 }
 
-// j13-008 : partager une carte/app avec un groupe ne partage pas les données
-// qu'elle lit — la collection reste illisible au membre (carte vide). Signale
-// chaque collection lue non partagée avec les groupes cochés et propose de la
-// partager (lecture) avec eux, si l'appelant en a le droit (sinon : rien).
-function UnsharedSource({
-  collectionId,
-  selectedGroups,
-  groups,
-}: {
-  collectionId: string;
-  selectedGroups: string[];
-  groups: Group[];
-}) {
-  const sharing = useCollectionSharing(collectionId);
-  const setSharing = useSetCollectionSharing(collectionId);
-  if (!sharing.data) return null;
-  const shared = new Set(sharing.data.groups.map((g) => g.groupId));
-  const missing = selectedGroups.filter((id) => !shared.has(id));
-  if (missing.length === 0) return null;
-  const names = missing.map((id) => groups.find((g) => g.id === id)?.title ?? id).join(", ");
-  const current = sharing.data;
-  return (
-    <div className="flex flex-col gap-1 text-xs text-ink-2">
-      <p role="status">
-        {t("shareForm.unsharedSource", { collection: collectionId, groups: names })}
-      </p>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={setSharing.isPending}
-        onClick={() =>
-          setSharing.mutate({
-            ...current,
-            groups: [
-              ...current.groups,
-              ...missing.map((groupId) => ({ groupId, role: "viewer" as ShareRole })),
-            ],
-          })
-        }
-      >
-        {t("shareForm.shareSourceButton", { collection: collectionId })}
-      </Button>
-      {setSharing.isError && (
-        <p role="alert" className="text-danger">
-          {t("shareForm.shareSourceFailed")}
-        </p>
-      )}
-    </div>
-  );
-}
-
 export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) {
   const sharingQuery = useSharing(item.pk);
   const gs = useGroupSearch(sharingQuery.data?.groups);
   const groupsQuery = gs.defaults;
   const setSharing = useSetSharing(item.pk);
   const createGroup = useCreateGroup();
+  // DEPS (D13b) : après l'enregistrement, relire les dépendances pour l'audience enregistrée.
+  const [suggest, setSuggest] = useState(false);
 
   const [isPublic, setIsPublic] = useState(false);
   const [roles, setRoles] = useState<Record<string, ShareRole | undefined>>({});
   const [newGroupName, setNewGroupName] = useState("");
-  const referencedCollections = useReferencedCollectionIds(item);
+  const selectedGroups = Object.entries(roles)
+    .filter(([, role]) => role)
+    .map(([groupId, role]) => ({ groupId, role: role as ShareRole }));
 
   useEffect(() => {
     if (!sharingQuery.data) return;
@@ -461,12 +440,9 @@ export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) 
 
   async function submit() {
     setSharing.reset();
-    const groups = Object.entries(roles)
-      .filter(([, role]) => role)
-      .map(([groupId, role]) => ({ groupId, role: role as ShareRole }));
     try {
-      await setSharing.mutateAsync({ public: isPublic, groups });
-      onDone();
+      await setSharing.mutateAsync({ public: isPublic, groups: selectedGroups });
+      setSuggest(true);
     } catch {
       /* surfaced via setSharing.isError */
     }
@@ -488,6 +464,8 @@ export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) 
   const failed = groupsQuery.isError || sharingQuery.isError;
   const ready = groupsQuery.isSuccess && sharingQuery.isSuccess;
 
+  if (suggest) return <ShareSuggestions itemId={item.pk} onDone={onDone} />;
+
   return (
     <div className="flex flex-col gap-3">
       <h3 className="text-sm font-semibold text-ink">{t("shareForm.heading")}</h3>
@@ -500,11 +478,7 @@ export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) 
       {ready && (
         <>
           <label className="flex items-center gap-2 text-sm text-ink">
-            <input
-              type="checkbox"
-              checked={isPublic}
-              onChange={(e) => setIsPublic(e.target.checked)}
-            />
+            <Checkbox checked={isPublic} onCheckedChange={(checked) => setIsPublic(checked)} />
             {t("sharePanel.publicLabel")}
           </label>
           <p className="text-xs text-ink-2">
@@ -517,15 +491,14 @@ export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) 
               <div key={g.id} className="flex flex-col gap-1 border-b border-rule pb-2 text-sm">
                 <div className="flex items-center justify-between gap-2">
                   <label className="flex items-center gap-2 text-ink">
-                    {/* eslint-disable-next-line geostudio/label-no-aria-label -- le nom accessible contient le texte visible et ajoute le contexte dynamique (champ/ligne) */}
-                    <input
-                      type="checkbox"
+                    {}
+                    <Checkbox
                       aria-label={t("sharePanel.groupAria", { group: g.title })}
                       checked={!!roles[g.id]}
-                      onChange={(e) =>
+                      onCheckedChange={(checked) =>
                         setRoles((r) => ({
                           ...r,
-                          [g.id]: e.target.checked ? (r[g.id] ?? "viewer") : undefined,
+                          [g.id]: checked ? (r[g.id] ?? "viewer") : undefined,
                         }))
                       }
                     />
@@ -555,25 +528,14 @@ export function ShareForm({ item, onDone }: { item: Item; onDone: () => void }) 
             ))}
           </div>
 
-          {referencedCollections.map((id) => (
-            <UnsharedSource
-              key={id}
-              collectionId={id}
-              groups={groupsQuery.data}
-              selectedGroups={Object.entries(roles)
-                .filter(([, role]) => role)
-                .map(([groupId]) => groupId)}
-            />
-          ))}
-
           <div className="flex flex-col gap-1 border-t border-rule pt-2">
             <p className="text-xs font-medium text-ink-2">{t("shareForm.createGroupHelp")}</p>
             <div className="flex items-center gap-2">
-              <input
+              <Input
                 type="text"
                 aria-label={t("shareForm.newGroupNameLabel")}
                 placeholder={t("shareForm.newGroupNameLabel")}
-                className="h-9 flex-1 rounded-md border border-control bg-surface px-2 text-sm text-ink"
+                className="flex-1"
                 value={newGroupName}
                 onChange={(e) => setNewGroupName(e.target.value)}
               />

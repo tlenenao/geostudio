@@ -45,6 +45,14 @@ ZONES = TableInfo(
 INFOS = {"villes": VILLES, "zones": ZONES}
 
 
+def _no_count():
+    return lambda session, table_name: None
+
+
+def _no_extent():
+    return lambda session, info, tenant_id: None
+
+
 def fake_introspector(session, table_name):
     if table_name not in INFOS:
         raise TableNotFound(table_name)
@@ -70,11 +78,11 @@ def _ville(i, region, pop, x, y):
 
 
 @pytest.fixture()
-def env(tmp_path, monkeypatch):
+def env(core_db, tmp_path, monkeypatch):
     monkeypatch.setenv("S3_ENDPOINT_URL", "http://localhost:9000")
     monkeypatch.setenv("S3_ACCESS_KEY", "x")
     monkeypatch.setenv("S3_SECRET_KEY", "y")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -98,6 +106,9 @@ def env(tmp_path, monkeypatch):
             yield session
 
     app.dependency_overrides[db.get_session] = override_session
+    # Introspecteur factice (table absente de la base) : pas de comptage ni d'emprise.
+    app.dependency_overrides[collections_routes.get_feature_counter] = _no_count
+    app.dependency_overrides[collections_routes.get_extent_provider] = _no_extent
     app.dependency_overrides[collections_routes.get_introspector] = lambda: fake_introspector
     app.dependency_overrides[collections_routes.get_ddl_applier] = lambda: (
         lambda session, table, tenant_id=None: None
@@ -368,7 +379,7 @@ def test_too_large_collection_is_refused(env, monkeypatch):
     _seed(env)
     monkeypatch.setenv("CORE_ANALYSIS_MAX_FEATURES", "5")
     app, client, _p, _t, cols = env
-    # feature_count d'une collection enregistrée = None (SQLite) : on le pose comme le ferait le comptage PG
+    # feature_count = None (comptage neutralisé, table factice) : on le pose comme le ferait le comptage PG
     Session = None
     for dep, fn in app.dependency_overrides.items():
         if dep is db.get_session:

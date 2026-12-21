@@ -8,7 +8,6 @@ Lit le journal `erasures/` (hors sauvegardes de la base) et ré-applique `anonym
 un compte déjà anonymisé ou un tenant absent est ignoré."""
 
 import logging
-import os
 
 from sqlalchemy import select
 
@@ -18,6 +17,7 @@ from app.compliance.purge import purge_tenant
 from app.compliance.service import AnonymizationLockoutError, UserAlreadyErasedError, anonymize_user
 from app.db import request_scoped_session
 from app.jobs.common import session_factory
+from app.settings import get_settings
 from app.tenants.models import Tenant
 from app.users.models import User
 
@@ -54,7 +54,7 @@ def replay(session, s3) -> dict[str, int]:
 
 
 def main() -> None:
-    if not os.environ.get("S3_ENDPOINT_URL"):
+    if not get_settings().s3_endpoint_url:
         raise SystemExit("S3_ENDPOINT_URL absent : journal d'effacement illisible")
     with request_scoped_session(session_factory()) as session:
         print(replay(session, s3_client_from_env()))  # noqa: T201

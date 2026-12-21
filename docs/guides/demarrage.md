@@ -1,15 +1,16 @@
 # Démarrer avec GeoStudio
 
 Ce guide mène d'une installation vide à un premier résultat visible. Il suppose
-la stack locale décrite dans le [README](../../README.md) (`docker compose up -d`).
+la stack locale décrite dans le [README](https://github.com/tlenenao/geostudio/blob/main/README.md) (`docker compose up -d`).
 
 ## 1. Se connecter
 
 - En local, le mode d'authentification est `mock` : vous êtes connecté en tant
   que `mockuser`, **administrateur** dès la première requête (aucun mot de passe).
-- En production, la connexion passe par Keycloak (OIDC). Le premier compte
-  listé dans `CORE_ADMIN_SUBS` devient administrateur ; les autres sont créés à
-  la première connexion avec le rôle **Lecteur** et promus ensuite depuis
+- En production, la connexion passe par Keycloak (OIDC). Les comptes
+  listés dans `CORE_ADMIN_SUBS` deviennent administrateurs ; les autres sont créés à
+  la première connexion avec le rôle **Lecteur** (réglable par `CORE_DEFAULT_ROLE` :
+  `reader`, `analyst` ou `creator`) et promus ensuite depuis
   *Administration → Utilisateurs* (voir [administration et rôles](administration-et-roles.md)).
 
 ## 2. Peupler une instance de démonstration

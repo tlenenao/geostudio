@@ -7,7 +7,6 @@ seulement) — mêmes fonctions internes qu'un admin enregistrant une collection
 
 import datetime
 import math
-import os
 import re
 import uuid
 from collections.abc import Callable, Iterator
@@ -32,8 +31,11 @@ from app.features.repository import insert_features
 from app.features.rls import rls_scope
 from app.features.validation import validate_for_write
 from app.ingestion.parsers import (
+    EmptyImportError,
     GeometryMode,
     IngestionParseError,
+    Source,
+    _head,
     _is_geoparquet_from_bytes,
     _rename_reserved_property_keys,
     parse_csv_latlon,
@@ -56,17 +58,22 @@ from app.ingestion.parsers import (
 from app.items import repository as items_repo
 from app.quotas.service import check_quota_or_raise
 from app.relations.service import check_rows
+from app.settings import get_settings
 from app.sharing.authorization import can
 from app.sharing.geo_limits import resolve_geo_limits
 from app.sql_ident import quote_ident
 
-# Doit rester synchronisé avec shell/src/map/basemaps.ts (DEFAULT_BASEMAP / BLANK_BASEMAP).
-_EXTERNAL_BASEMAP_STYLE = "https://demotiles.maplibre.org/style.json"
+# Doit rester identique à IGN_PLAN_STYLE de shell/src/map/basemaps.ts (SEC-19, D2).
+IGN_PLAN_STYLE = (
+    "xyz:https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&STYLE=normal"
+    "&TILEMATRIXSET=PM&TILEMATRIX={z}&TILECOL={x}&TILEROW={y}"
+    "&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&FORMAT=image/png"
+)
 BLANK_BASEMAP_STYLE = "/basemaps/blank.json"
 
 
 def default_basemap_style() -> str:
-    return _EXTERNAL_BASEMAP_STYLE if is_external_basemaps_enabled() else BLANK_BASEMAP_STYLE
+    return IGN_PLAN_STYLE if is_external_basemaps_enabled() else BLANK_BASEMAP_STYLE
 
 
 _GEOM_TYPE_MAP = {
@@ -267,7 +274,7 @@ class _Scan:
 
 def _open_rows(
     filename: str,
-    content: bytes,
+    content: Source,
     *,
     lat_field: str | None,
     lon_field: str | None,
@@ -318,10 +325,10 @@ def _open_rows(
 
     decimal_comma = False
     if fmt == "csv":
-        try:
-            decimal_comma = sniff_delimiter(content.decode("utf-8-sig")) != ","
-        except UnicodeDecodeError:
-            pass  # parse_csv_latlon lève le message utilisateur au premier passage
+        # DATA-17 : sur la tête seulement ; un encodage invalide est signalé par
+        # parse_csv_latlon au premier passage.
+        head = _head(content, 65536).decode("utf-8-sig", errors="ignore")
+        decimal_comma = sniff_delimiter(head) != ","
     csv_kinds = _CsvKinds(decimal_comma)
     # Type d'une colonne = celui de sa première valeur non nulle, colonnes rangées dans
     # l'ordre de cette première valeur ; toujours nulles : « text », en fin (même ordre
@@ -347,7 +354,7 @@ def _open_rows(
             if key not in first_filled and not (isinstance(value, str) and not value.strip()):
                 first_filled[key] = (count, j)
     if count == 0:
-        raise IngestionParseError("le fichier ne contient aucune entité")
+        raise EmptyImportError("le fichier ne contient aucune entité")
     kinds = csv_kinds.kinds()
     placed = {
         key: (first_filled[key], _CSV_SQL_TYPES[kinds[key]]) if key in kinds else first_any[key]
@@ -377,7 +384,7 @@ def run_import(
     tenant_id: str,
     created_by: str,
     filename: str,
-    content: bytes,
+    content: Source,
     collection_title: str,
     lat_field: str | None,
     lon_field: str | None,
@@ -535,7 +542,7 @@ def run_import(
     # isHostedCoreUrl() (même fichier) compare cette URL au coreUrl versionné
     # du shell pour décider d'attacher le jeton d'auth (piège SP-24 C1) ;
     # sans /v1 ici, une collection non publique redeviendrait illisible.
-    core_base_url = os.environ.get("CORE_BASE_URL", "http://localhost:8200") + "/v1"
+    core_base_url = get_settings().core_base_url + "/v1"
     item = items_repo.create_item(
         session,
         tenant_id=tenant_id,
@@ -612,7 +619,7 @@ def run_append(
     user,
     collection_id: str,
     filename: str,
-    content: bytes,
+    content: Source,
     lat_field: str | None,
     lon_field: str | None,
     layer_name: str | None = None,

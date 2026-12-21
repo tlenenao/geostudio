@@ -85,7 +85,7 @@ def read_wfs(
     """Signature uniforme des READERS ; session/tenant/user/base_uri ignorés (aucune
     collection, aucun secret)."""
     p = ReaderWfsParams.model_validate(params)
-    query = {
+    query: dict[str, object] = {
         "service": "WFS",
         "version": p.version,
         "request": "GetFeature",

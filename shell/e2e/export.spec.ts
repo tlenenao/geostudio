@@ -32,7 +32,7 @@ test("exporter une carte en PDF depuis la visionneuse : le job atteint 'done' et
   let createdExportBody: unknown = null;
   let pollCount = 0;
 
-  await page.route("**/export", async (route) => {
+  await page.route("https://core.test/**/export", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     createdExportBody = route.request().postDataJSON();
     await route.fulfill({
@@ -42,7 +42,7 @@ test("exporter une carte en PDF depuis la visionneuse : le job atteint 'done' et
     });
   });
 
-  await page.route("**/export/jobs/job-e2e-1", async (route) => {
+  await page.route("https://core.test/**/export/jobs/job-e2e-1", async (route) => {
     pollCount += 1;
     const status = pollCount < 2 ? "running" : "done";
     await route.fulfill({

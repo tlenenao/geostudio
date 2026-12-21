@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- corps JSON du cœur, forme libre */
-import { bug } from "../_fixtures/verify";
 import { test, expect } from "@playwright/test";
 import { CORE_URL, stamp } from "../_fixtures/env";
 import { apiFor, getPublicSeed, psql, type Api, type PublicSeed } from "./helpers";
@@ -229,11 +228,8 @@ test.describe("j07 masquage de champ sensible", () => {
   });
 
   // Finding j07-016 : le propriétaire lui-même ne voit pas ses champs sensibles.
-  bug(
-    "j07-016 : le créateur propriétaire de la collection peut lire ses propres champs sensibles",
-    async () => {
-      const own = await creator.get(`/v1/collections/${seed.collectionId}/items/2`);
-      expect(own.body.properties).toHaveProperty("pop");
-    },
-  );
+  test("j07-016 : le créateur propriétaire de la collection peut lire ses propres champs sensibles", async () => {
+    const own = await creator.get(`/v1/collections/${seed.collectionId}/items/2`);
+    expect(own.body.properties).toHaveProperty("pop");
+  });
 });

@@ -2,16 +2,13 @@
 """Job de géocodage par lot avec reprise (REV-367 j). `results` est complété
 chunk par chunk : une reprise repart de `len(results)`, jamais de zéro."""
 
-from datetime import UTC, datetime
+from datetime import datetime
 
 from sqlalchemy import JSON, DateTime, ForeignKey, Index, String
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.clock import utcnow
 from app.db import Base
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 class GeocodeJob(Base):
@@ -27,5 +24,5 @@ class GeocodeJob(Base):
     addresses: Mapped[list] = mapped_column(JSON, nullable=False)
     results: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     error: Mapped[str | None] = mapped_column(String, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

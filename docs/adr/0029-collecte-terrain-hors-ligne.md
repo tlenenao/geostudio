@@ -2,7 +2,7 @@
 
 Statut: acceptée
 
-Source : spec `docs/superpowers/specs/2026-10-18-l8-collecte-terrain-offline-design.md`
+Source : spec `docs/archive/v0/superpowers/specs/2026-10-18-l8-collecte-terrain-offline-design.md`
 (lot L8, AUD-004/070/071) ; ADR 0017 (soumission publique modérée).
 
 ## Contexte

@@ -19,10 +19,12 @@ que `app.pipelines.egress`, qui duplique la garde SSRF d'`app.harvest`
 pour la même raison de couches.
 """
 
-import os
 from functools import lru_cache
 
 import jwt
+
+from app.jwks import make_jwks_client
+from app.settings import get_settings
 
 
 class McpTokenError(Exception):
@@ -32,9 +34,10 @@ class McpTokenError(Exception):
 
 @lru_cache(maxsize=1)
 def _jwks_client() -> jwt.PyJWKClient:
-    issuer = os.environ["CORE_OIDC_ISSUER"]
-    jwks_url = os.environ.get("CORE_OIDC_JWKS_URL", f"{issuer}/protocol/openid-connect/certs")
-    return jwt.PyJWKClient(jwks_url, lifespan=600)
+    s = get_settings()
+    issuer = s.required("core_oidc_issuer")
+    jwks_url = s.core_oidc_jwks_url or f"{issuer}/protocol/openid-connect/certs"
+    return make_jwks_client(jwks_url)
 
 
 def mcp_token_subject(token: str) -> str:
@@ -51,11 +54,12 @@ def mcp_token_subject(token: str) -> str:
     dans ce mode — la comparaison reste donc vraie en dev/CI, sans
     Keycloak.
     """
-    if os.environ.get("CORE_AUTH_MODE", "oidc") == "mock":
+    if get_settings().core_auth_mode == "mock":
         return "mock-sub"
 
-    issuer = os.environ["CORE_OIDC_ISSUER"]
-    audience = os.environ.get("CORE_MCP_AUDIENCE", "geostudio-mcp")
+    s = get_settings()
+    issuer = s.required("core_oidc_issuer")
+    audience = s.core_mcp_audience
     try:
         signing_key = _jwks_client().get_signing_key_from_jwt(token)
         claims = jwt.decode(

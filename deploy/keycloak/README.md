@@ -4,6 +4,23 @@
 démarrage de Keycloak (`kc.sh start --import-realm`,
 `docker-compose.yml`/`docker-compose.prod.yml`).
 
+## Realm livré et utilisateurs de dev (v0.4)
+
+Le realm livré (prod **et** dev) est le realm durci (SEC-08) : `sslRequired: external`
+(HTTP accepté depuis localhost et les réseaux privés, donc `http://localhost:8180` et
+l'e2e-oidc ne changent pas), politique de mot de passe (12 caractères, majuscule,
+minuscule, chiffre, différent du nom et du courriel, historique de 3), flux
+`direct grant` (ROPC) coupé sur `geostudio-shell`, et flux navigateur
+`geostudio browser` : le sous-flux `geostudio admin OTP` exige l'OTP à tout porteur du
+rôle realm `geostudio-admin`.
+
+Les comptes de démonstration `alice`/`bob` (`Demo1234!`, Créateur, sans
+`geostudio-admin`) vivent dans `geostudio-users-0.json`, rattaché au realm `geostudio`
+par Keycloak à l'import. Leurs mots de passe y sont fournis hachés (pbkdf2-sha256) : un mot de passe en clair de 9
+caractères ferait échouer l'import sous la politique de 12 caractères (vérifié sur 26.8.2). Ce fichier n'est monté que par `docker-compose.yml` (dev) et le
+drill de restauration, jamais par `docker-compose.prod.yml`. Aucune adaptation de
+l'e2e-oidc ni de `scripts/replay/` (ils utilisent le compose de base).
+
 ## `bruteForceProtected` ne se propage pas à une instance déjà déployée
 
 `--import-realm` **n'importe le realm que s'il est absent** — c'est un

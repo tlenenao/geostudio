@@ -8,7 +8,7 @@ import uuid
 from typing import Annotated
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -16,6 +16,8 @@ from sqlalchemy.orm import Session
 from app.audit.writer import write_audit
 from app.auth.dependency import get_current_user
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.mapicons.models import TenantBasemap
 from app.roles.guards import require_privilege
 from app.roles.privileges import Privilege
@@ -117,7 +119,7 @@ def delete_basemap(
         )
     )
     if basemap is None:
-        raise HTTPException(status_code=404, detail="basemap not found")
+        raise ApiError(404, ErrorCode.BASEMAP_NOT_FOUND, "basemap not found")
     label = basemap.label
     session.delete(basemap)
     session.flush()

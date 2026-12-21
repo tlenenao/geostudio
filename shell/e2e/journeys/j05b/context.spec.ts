@@ -82,8 +82,7 @@ async function itemsRequests(
     }
   });
   await loginOidc(page, "creator");
-  await page.waitForTimeout(800);
-  await spaGo(page, `/apps/${appId}?ctx=${enc(ctx)}`, 5000);
+  await spaGo(page, `/apps/${appId}?ctx=${enc(ctx)}`);
   return seen;
 }
 
@@ -127,8 +126,7 @@ test.describe("j05b contexte analytique global (temps × emprise) — exécution
       if (r.url().includes(`/collections/${seed.ventes}/items`)) seen.push(r.status());
     });
     await loginOidc(page, "creator");
-    await page.waitForTimeout(800);
-    await spaGo(page, `/apps/${appId}?ctx=%%%not-base64`, 4000);
+    await spaGo(page, `/apps/${appId}?ctx=%%%not-base64`);
     await expect(page.locator("body")).not.toContainText("Application error");
     expect(seen.length).toBeGreaterThan(0);
     expect(seen[seen.length - 1]).toBe(200);

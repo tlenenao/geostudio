@@ -4,8 +4,8 @@ sans géométrie par construction) ou features GeoJSON (mode entités brutes)
 vers CSV/XLSX/GeoJSON/GPKG. Fonctions pures, réutilisables telles quelles
 par SP-16b (rapports planifiés) sans passer par un appel HTTP interne."""
 
+import io
 import json
-import os
 import re
 import tempfile
 import unicodedata
@@ -22,11 +22,12 @@ import duckdb
 from openpyxl import Workbook
 
 from app.cell_safety import sanitize_cell
+from app.settings import get_settings
 
 
 def export_sync_max() -> int:
     """Au-delà (total exact), `export/items` répond 202 au lieu d'un fichier."""
-    return int(os.environ.get("CORE_EXPORT_SYNC_MAX") or "100000")
+    return get_settings().core_export_sync_max
 
 
 def export_job_max(format: str | None = None) -> int:
@@ -35,7 +36,7 @@ def export_job_max(format: str | None = None) -> int:
     mesuré) → défaut relevé à 1 000 000 ; gpkg/xlsx restent en mémoire (200 000).
     `CORE_EXPORT_JOB_MAX`, s'il est posé, prime pour tous les formats."""
     default = "1000000" if format in ("csv", "geojson") else "200000"
-    return int(os.environ.get("CORE_EXPORT_JOB_MAX") or default)
+    return get_settings().core_export_job_max or int(default)
 
 
 EXPORT_MEDIA_TYPES = {
@@ -43,6 +44,8 @@ EXPORT_MEDIA_TYPES = {
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "geojson": "application/geo+json",
     "gpkg": "application/geopackage+sqlite3",
+    "parquet": "application/vnd.apache.parquet",
+    "fgb": "application/flatgeobuf",
 }
 
 
@@ -136,7 +139,7 @@ def features_to_geojson(features: list[dict[str, Any]]) -> bytes:
 
 
 def features_to_gpkg(features: list[dict[str, Any]], conn: duckdb.DuckDBPyConnection) -> bytes:
-    with tempfile.TemporaryDirectory() as scratch_dir:
+    with tempfile.TemporaryDirectory(prefix="gs-export-") as scratch_dir:
         in_path = Path(scratch_dir) / "in.geojson"
         out_path = Path(scratch_dir) / "out.gpkg"
         in_path.write_text(
@@ -146,6 +149,37 @@ def features_to_gpkg(features: list[dict[str, Any]], conn: duckdb.DuckDBPyConnec
         conn.execute("ALTER TABLE t DROP COLUMN OGC_FID")
         conn.execute(f"COPY t TO '{out_path}' WITH (FORMAT GDAL, DRIVER 'GPKG', SRS 'EPSG:4326')")
         return out_path.read_bytes()
+
+
+def _frame(features: list[dict[str, Any]]) -> Any:  # GeoDataFrame (geopandas sans stubs)
+    import geopandas as gpd
+
+    clean = json.loads(json.dumps(features, default=_json_default))  # dates/Decimal -> JSON
+    if not clean:  # from_features([]) n'a pas de colonne géométrie : CRS impossible
+        return gpd.GeoDataFrame(geometry=[], crs="EPSG:4326")
+    return gpd.GeoDataFrame.from_features(clean, crs="EPSG:4326")
+
+
+def features_to_geoparquet(features: list[dict[str, Any]]) -> bytes:
+    """GEO-09 : geopandas -> métadonnée GeoParquet `geo` (comme le lac)."""
+    buf = io.BytesIO()
+    _frame(features).to_parquet(buf, index=False)
+    return buf.getvalue()
+
+
+def features_to_flatgeobuf(features: list[dict[str, Any]]) -> bytes:
+    with tempfile.TemporaryDirectory(prefix="gs-export-") as scratch_dir:
+        out = Path(scratch_dir) / "out.fgb"
+        frame = _frame(features)
+        # FlatGeobuf refuse une géométrie nulle ou vide avec l'index spatial : on le coupe alors.
+        has_null = bool((frame.geometry.isna() | frame.geometry.is_empty).any())
+        frame.to_file(
+            out,
+            driver="FlatGeobuf",
+            engine="pyogrio",
+            **({"SPATIAL_INDEX": "NO"} if has_null else {}),
+        )
+        return out.read_bytes()
 
 
 class StreamingFeatureWriter:
@@ -212,4 +246,8 @@ def features_to_format(
     if format == "gpkg":
         assert conn is not None, "features_to_format(format='gpkg') requires a duckdb connection"
         return features_to_gpkg(features, conn)
+    if format == "parquet":
+        return features_to_geoparquet(features)
+    if format == "fgb":
+        return features_to_flatgeobuf(features)
     raise ValueError(f"unsupported feature format '{format}'")

@@ -1,0 +1,195 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Hygiène et chemins réels de la CI (V4, REV-400, gel desktop-etl)."""
+
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+import yaml
+
+REPO = Path(__file__).resolve().parents[2]
+WF = REPO / ".github/workflows"
+
+
+def _load(name: str) -> dict:
+    return yaml.safe_load((REPO / ".github/workflows" / name).read_text())
+
+
+def _on(wf: dict) -> dict:
+    # PyYAML (YAML 1.1) lit la clé `on` comme le booléen True.
+    return wf.get("on", wf.get(True))
+
+
+def test_cold_install_script_enforces_the_v4_gate():
+    script = (REPO / "scripts/ci/cold-install.sh").read_text()
+    for needle in (
+        "INSTALL_INGRESS=proxy",
+        "COLD_INSTALL_BUDGET_S:-900",
+        ":local",
+        "@sha256:",
+        "cold-install.spec.ts",
+        "api/alertmanager/grafana/api/v2/alerts",
+        "set-password",
+    ):
+        assert needle in script, needle
+    assert "docker compose build" not in script and " --build" not in script
+
+
+def test_alert_sink_records_every_post(tmp_path):
+    out = tmp_path / "alerts.jsonl"
+    proc = subprocess.Popen(
+        [sys.executable, str(REPO / "scripts/ci/alert-sink.py"), str(out), "18765"]
+    )
+    try:
+        for _ in range(50):
+            try:
+                req = urllib.request.Request(
+                    "http://127.0.0.1:18765/alert",
+                    data=b'{"status":"firing"}',
+                    headers={"Content-Type": "application/json"},
+                )
+                assert urllib.request.urlopen(req, timeout=1).status == 200
+                break
+            except OSError:
+                time.sleep(0.1)
+        assert '"status": "firing"' in out.read_text()
+    finally:
+        proc.terminate()
+
+
+def test_cold_install_workflow_runs_weekly_after_releases_and_on_demand():
+    wf = _load("cold-install.yml")
+    on = _on(wf)
+    assert "schedule" in on and "workflow_dispatch" in on
+    assert on["release"]["types"] == ["published"]
+    assert {"cold-install", "try-five-minutes"} <= set(wf["jobs"])
+    runs = " ".join(s.get("run", "") for j in wf["jobs"].values() for s in j["steps"])
+    assert "scripts/ci/cold-install.sh" in runs and "scripts/ci/try-five-minutes.sh" in runs
+    # Un échec (planifié ou non) est rendu visible par une issue dédiée, comme le drill.
+    for job in wf["jobs"].values():
+        assert job["permissions"].get("issues") == "write"
+        notify = [s for s in job["steps"] if "notify-drill-failure.sh" in s.get("run", "")]
+        assert notify and notify[0]["if"] == "failure()"
+        assert notify[0]["env"]["NOTIFY_LABEL"] == "cold-install"
+
+
+def test_try_five_minutes_never_builds():
+    script = (REPO / "scripts/ci/try-five-minutes.sh").read_text()
+    assert "bootstrap-env.sh" in script and "up -d --wait" in script
+    assert "build" not in script.replace("docker-compose.build.yml", "")
+
+
+def test_try_five_minutes_refuses_a_missing_checkout(tmp_path):
+    script = str(REPO / "scripts/ci/try-five-minutes.sh")
+    r = subprocess.run(["bash", script], capture_output=True, text=True)
+    assert r.returncode == 2 and "usage" in r.stderr
+    r = subprocess.run(["bash", script, str(tmp_path / "absent")], capture_output=True, text=True)
+    assert r.returncode != 0 and "bootstrap" not in r.stdout
+
+
+def test_ci_checks_never_pipe_into_grep_q():
+    # Sous pipefail, `cmd | grep -q` est faux si cmd prend SIGPIPE quand grep -q sort tôt :
+    # le contrôle passerait à tort. Capturer la sortie avant de tester.
+    for name in ("cold-install.sh", "try-five-minutes.sh"):
+        script = (REPO / "scripts/ci" / name).read_text()
+        assert "| grep -q" not in script and "| grep -vq" not in script, name
+
+
+# Une PR de fork nommée « dev » n'est pas la PR dev → main : elle rejoue la CI complète.
+DEV_PR = (
+    "github.event_name == 'pull_request' && github.head_ref == 'dev'"
+    " && github.event.pull_request.head.repo.full_name == github.repository"
+)
+SKIP_ON_DEV_PR = f"!({DEV_PR})"
+LIGHT_JOBS = {"commitlint", "dev-push-verdict", "release-freeze"}
+
+
+def test_ci_keeps_push_on_dev_and_skips_the_duplicate_dev_pr_run():
+    """REV-400 : push sur dev conservé (seul CI automatique de dev) ; la PR dev → main ne
+    rejoue pas les jobs lourds, elle reprend le verdict du run push du même SHA."""
+    wf = _load("ci.yml")
+    assert _on(wf)["push"]["branches"] == ["main", "dev"]
+    for name, job in wf["jobs"].items():
+        if name in LIGHT_JOBS:
+            continue
+        assert SKIP_ON_DEV_PR in str(job.get("if", "")), name
+    verdict = wf["jobs"]["dev-push-verdict"]
+    assert verdict["if"] == DEV_PR
+    assert verdict["permissions"] == {"actions": "read"}
+    run = " ".join(s.get("run", "") for s in verdict["steps"])
+    assert "|| line=" in run  # gh transitoire : nouvel essai au lieu d'un échec sous -e
+    assert "--event push" in run and "github.event.pull_request.head.sha" in str(verdict)
+
+
+def test_desktop_etl_is_frozen_to_manual_runs():
+    assert not (WF / "desktop-etl-spike.yml").exists()
+    assert not (REPO / "core/scripts/pipeline_sidecar_spike.py").exists()
+    for name in ("desktop-etl-sidecar-freeze.yml", "desktop-etl-webdriver.yml"):
+        assert set(_on(_load(name))) == {"workflow_dispatch"}, name
+    for rel in (
+        "core/scripts/pipeline_sidecar.py",
+        "core/scripts/pipeline_sidecar.pyinstaller-args.txt",
+    ):
+        assert "pipeline_sidecar_spike" not in (REPO / rel).read_text(), rel
+
+
+def test_release_dispatches_cold_install_explicitly():
+    """Une Release créée avec GITHUB_TOKEN ne déclenche aucun workflow (`release: published`
+    reste muet) : release.yml lance cold-install.yml par workflow_dispatch (revue T17, I1)."""
+    rel = _load("release.yml")["jobs"]["github-release"]
+    assert rel["permissions"]["actions"] == "write"
+    assert rel["permissions"]["contents"] == "write"
+    names = [s.get("name", "") for s in rel["steps"]]
+    runs = [s.get("run", "") for s in rel["steps"]]
+    i = next(k for k, r in enumerate(runs) if "gh workflow run cold-install.yml" in r)
+    assert i > next(k for k, r in enumerate(runs) if "gh release create" in r), names
+    assert '-f tag="$GITHUB_REF_NAME"' in runs[i]
+    assert "tag" in _on(_load("cold-install.yml"))["workflow_dispatch"]["inputs"]
+
+
+def test_cold_install_jobs_have_distinct_issue_titles_and_bounded_wait():
+    jobs = _load("cold-install.yml")["jobs"]
+    titles = {
+        s["env"]["NOTIFY_TITLE"]
+        for j in jobs.values()
+        for s in j["steps"]
+        if "notify-drill-failure.sh" in s.get("run", "")
+    }
+    assert len(titles) == len(jobs) == 2
+    script = (REPO / "scripts/ci/try-five-minutes.sh").read_text()
+    assert "--wait-timeout" in script
+
+
+def test_ogc_conformance_job_runs_the_script_with_ows_on():
+    wf = _load("ci.yml")
+    job = wf["jobs"]["ogc-conformance"]
+    assert "stac-conformance" not in wf["jobs"]
+    assert job["env"]["CORE_OWS_ENABLED"] == "true" and job["env"]["CORE_OWS_WMS_ENABLED"] == "true"
+    runs = " ".join(s.get("run", "") for s in job["steps"])
+    assert "scripts/ci/ogc-conformance.sh" in runs
+    assert not any(s.get("continue-on-error") for s in job["steps"])
+
+
+def test_tiles_bench_runs_weekly_with_the_p4_gate():
+    wf = _load("tiles-bench.yml")
+    on = _on(wf)
+    assert "schedule" in on and "workflow_dispatch" in on
+    assert "pull_request_target" not in on
+    job = wf["jobs"]["bench"]
+    assert job["timeout-minutes"] and wf["permissions"] == {}
+    runs = " ".join(s.get("run", "") for s in job["steps"])
+    assert "scripts/measure_tiles.py" in runs and "--gate" in runs
+    assert "${{" not in runs  # entrées libres jamais réinjectées dans un run:
+
+
+def test_release_freeze_job_checks_the_floor_range():
+    job = _load("ci.yml")["jobs"]["release-freeze"]
+    steps = job["steps"]
+    checkout = next(s for s in steps if str(s.get("uses", "")).startswith("actions/checkout@"))
+    assert checkout["with"]["fetch-depth"] == 0
+    run = " ".join(s.get("run", "") for s in steps)
+    assert "scripts/release/check_freeze.py" in run
+    assert "if" not in job  # la PR dev -> main est jugée comme les pushs
+    assert "event.before" not in str(job)  # plage = plancher..HEAD, jamais event.before

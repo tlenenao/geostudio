@@ -3,7 +3,6 @@
 // et reprise de la synchro après un 401.
 import { t, plural } from "../i18n";
 import { useOutbox } from "./useOutbox";
-import "../i18n/domains/misc";
 
 export function SyncStatusPill() {
   const api = useOutbox();
@@ -19,13 +18,15 @@ export function SyncStatusPill() {
           className="rounded-md border border-rule px-2 py-1 hover:bg-sunken"
           onClick={paused ? api!.resume : api!.syncNow}
         >
-          {t(plural(pending, "outbox.pillOne", "outbox.pillMany"), { count: pending })}
-          {paused ? ` – ${t("outbox.resume")}` : ""}
+          {t(plural(pending, "outboxPill.one", "outboxPill.many"), { count: pending })}
+          {paused ? ` – ${t("outboxPill.resume")}` : ""}
         </button>
       )}
       {pending === 0 && conflicts > 0 && (
         <span className="text-danger">
-          {t(plural(conflicts, "outbox.conflictOne", "outbox.conflictMany"), { count: conflicts })}
+          {t(plural(conflicts, "outboxPill.conflictOne", "outboxPill.conflictMany"), {
+            count: conflicts,
+          })}
         </span>
       )}
     </span>

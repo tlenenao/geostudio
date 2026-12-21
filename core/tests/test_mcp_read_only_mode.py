@@ -16,15 +16,12 @@ READ_ONLY_MESSAGE = "Mode démo : lecture seule, écritures désactivées."
 
 
 @pytest.fixture()
-def app_client(monkeypatch, tmp_path):
+def app_client(core_db, monkeypatch, tmp_path):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.setenv("CORE_BASE_URL", "http://localhost:8200")
-    # create_app() construit son propre engine depuis DATABASE_URL (app/main.py)
-    # et les outils MCP ferment sur *ce* session_factory — pas celui construit
-    # ici. Un ":memory:" nu donnerait deux bases déconnectées ; on route donc
-    # les deux par le même fichier sur disque (même patron que
-    # test_mcp_tools_create.py, SP-7).
-    db_url = f"sqlite+pysqlite:///{tmp_path / 'test.db'}"
+    # create_app() construit son propre moteur depuis DATABASE_URL : la fixture et
+    # l'app partagent la même base de test (core_db).
+    db_url = core_db
     monkeypatch.setenv("DATABASE_URL", db_url)
     engine = make_engine(db_url)
     init_db(engine)
@@ -118,7 +115,7 @@ def call_tool_raw(test_client, name: str, arguments: dict) -> dict:
     return payload["result"]
 
 
-def test_read_only_tools_constant_matches_the_eleven_write_tools(monkeypatch):
+def test_read_only_tools_constant_matches_the_write_tools(monkeypatch):
     # SP-42, revue des lots de correctifs 2/3bis (point 5, Minor causé par
     # nos propres correctifs) : cette constante (et cette assertion)
     # figeaient "six write tools" alors que create_pipeline et run_pipeline
@@ -163,6 +160,11 @@ def test_read_only_tools_constant_matches_the_eleven_write_tools(monkeypatch):
         "delete_secret",
         "create_alert_rule",
         "run_alert_rule",
+        "fix_item_dependencies",  # DEPS : ajouté dans le même geste que son garde
+        "create_feature",
+        "update_feature",
+        "create_collection",
+        "export_collection",
     }
 
 
@@ -236,6 +238,15 @@ def test_set_sharing_refuses_in_read_only_mode(app_client, monkeypatch):
             app_client,
             "set_sharing",
             {"itemId": "does-not-exist", "sharing": {"public": False, "groups": []}},
+        )
+    assert READ_ONLY_MESSAGE in error_text
+
+
+def test_fix_item_dependencies_refuses_in_read_only_mode(app_client, monkeypatch):
+    monkeypatch.setenv("CORE_READ_ONLY_MODE", "true")
+    with app_client:
+        error_text = call_tool_expecting_error(
+            app_client, "fix_item_dependencies", {"itemId": "does-not-exist", "fixIds": ["x"]}
         )
     assert READ_ONLY_MESSAGE in error_text
 

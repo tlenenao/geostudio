@@ -3,8 +3,8 @@ from app.db import init_db, make_engine, make_session_factory
 from app.tenants.repository import get_or_create_default_tenant
 
 
-def test_get_or_create_default_tenant_is_idempotent():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_get_or_create_default_tenant_is_idempotent(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     try:

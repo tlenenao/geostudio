@@ -9,7 +9,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -20,6 +20,12 @@ from app.audit.models import AuditLog
 from app.audit.retention import row_to_dict
 from app.audit.writer import write_audit
 from app.auth.dependency import forbid_api_key, get_current_user
+from app.compliance.accounts import (
+    AccountErasedError,
+    AccountLockoutError,
+    disable_user,
+    enable_user,
+)
 from app.compliance.export import export_user_data
 from app.compliance.models import PurgeReceipt
 from app.compliance.service import (
@@ -28,6 +34,9 @@ from app.compliance.service import (
     anonymize_user,
 )
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
+from app.jobs.enqueue import enqueue
 from app.roles.guards import require_privilege
 from app.roles.privileges import Privilege
 from app.tenants.models import Tenant
@@ -58,9 +67,15 @@ def erase_user(
         require_privilege(session, user, Privilege.ADMIN_USERS_MANAGE.value)
     target = session.get(User, target_id)
     if target is None or target.tenant_id != user.tenant_id:
-        raise HTTPException(status_code=404, detail="user not found in this tenant")
+        raise ApiError(
+            404, ErrorCode.USER_NOT_FOUND_IN_THIS_TENANT, "user not found in this tenant"
+        )
     if body.confirmUsername != target.username:
-        raise HTTPException(status_code=409, detail="confirmation username does not match")
+        raise ApiError(
+            409,
+            ErrorCode.CONFIRMATION_USERNAME_DOES_NOT_MATCH,
+            "confirmation username does not match",
+        )
     try:
         anonymize_user(session, tenant_id=user.tenant_id, user_id=target_id, actor_id=user.id)
         session.commit()
@@ -70,11 +85,70 @@ def erase_user(
         # id qui n'existe pas du tout dans CE tenant lève la même erreur :
         # les deux cas sont indistinguables de l'extérieur (pas de fuite
         # d'information sur l'existence d'un compte dans un autre tenant).
-        raise HTTPException(status_code=404, detail="user not found in this tenant") from exc
+        raise ApiError(
+            404, ErrorCode.USER_NOT_FOUND_IN_THIS_TENANT, "user not found in this tenant"
+        ) from exc
     except UserAlreadyErasedError as exc:
-        raise HTTPException(status_code=409, detail="user already erased") from exc
+        raise ApiError(409, ErrorCode.USER_ALREADY_ERASED, "user already erased") from exc
     except AnonymizationLockoutError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        raise ApiError(409, ErrorCode.ANONYMIZATION_LOCKOUT, str(exc)) from exc
+
+
+def _account_state(target: User) -> dict[str, str | None]:
+    return {
+        "id": target.id,
+        "disabledAt": target.disabled_at.isoformat() if target.disabled_at else None,
+    }
+
+
+@router.post("/users/{user_id}/disable", dependencies=[Depends(forbid_api_key)])
+def disable_account(
+    user_id: str,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session, scope="function"),
+) -> dict[str, str | None]:
+    """SEC-05 : désactive un compte et révoque clés d'API, liens, jetons et webhooks."""
+    require_privilege(session, user, Privilege.ADMIN_USERS_MANAGE.value)
+    if user_id == user.id:
+        raise ApiError(
+            409, ErrorCode.CANNOT_DISABLE_YOUR_OWN_ACCOUNT, "cannot disable your own account"
+        )
+    try:
+        target = disable_user(
+            session, tenant_id=user.tenant_id, user_id=user_id, actor_id=user.id, source="admin"
+        )
+    except LookupError as exc:
+        raise ApiError(
+            404, ErrorCode.USER_NOT_FOUND_IN_THIS_TENANT, "user not found in this tenant"
+        ) from exc
+    except AccountLockoutError as exc:
+        raise ApiError(409, ErrorCode.CANNOT_LEAVE_THE_TENANT_WITHOUT_AN_ADMIN, str(exc)) from exc
+    except AccountErasedError as exc:
+        raise ApiError(409, ErrorCode.USER_ALREADY_ERASED, "user already erased") from exc
+    session.commit()
+    return _account_state(target)
+
+
+@router.post("/users/{user_id}/enable", dependencies=[Depends(forbid_api_key)])
+def enable_account(
+    user_id: str,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session, scope="function"),
+) -> dict[str, str | None]:
+    """SEC-05 : lève la désactivation ; aucun identifiant révoqué n'est restauré."""
+    require_privilege(session, user, Privilege.ADMIN_USERS_MANAGE.value)
+    try:
+        target = enable_user(
+            session, tenant_id=user.tenant_id, user_id=user_id, actor_id=user.id, source="admin"
+        )
+    except LookupError as exc:
+        raise ApiError(
+            404, ErrorCode.USER_NOT_FOUND_IN_THIS_TENANT, "user not found in this tenant"
+        ) from exc
+    except AccountErasedError as exc:
+        raise ApiError(409, ErrorCode.USER_ALREADY_ERASED, "user already erased") from exc
+    session.commit()
+    return _account_state(target)
 
 
 class PurgeConfirmRequest(BaseModel):
@@ -100,8 +174,11 @@ def get_purge_task_deferrer() -> Callable[[str, str, str], None]:  # overridden 
     def deferrer(purge_id: str, tenant_id: str, requested_by_user_id: str) -> None:
         from app.compliance.jobs import purge_tenant_task
 
-        purge_tenant_task.defer(
-            purge_id=purge_id, tenant_id=tenant_id, requested_by_user_id=requested_by_user_id
+        enqueue(
+            purge_tenant_task,
+            purge_id=purge_id,
+            tenant_id=tenant_id,
+            requested_by_user_id=requested_by_user_id,
         )
 
     return deferrer
@@ -121,12 +198,14 @@ def request_tenant_purge(
     # "super-admin" n'existe dans ce dépôt) : la purge ne peut cibler que
     # le tenant de l'appelant lui-même, quel que soit son privilège.
     if tenant_id != user.tenant_id:
-        raise HTTPException(status_code=403, detail="cross-tenant purge not supported")
+        raise ApiError(
+            403, ErrorCode.CROSS_TENANT_PURGE_NOT_SUPPORTED, "cross-tenant purge not supported"
+        )
     require_privilege(session, user, Privilege.COMPLIANCE_MANAGE.value)
     # Verrou de ligne : deux demandes concurrentes se sérialisent (la 2e voit le reçu `pending`).
     tenant = session.get(Tenant, tenant_id, with_for_update=True)
     if tenant is None or body.confirmSlug != tenant.slug:
-        raise HTTPException(status_code=400, detail="confirmation slug mismatch")
+        raise ApiError(400, ErrorCode.CONFIRMATION_SLUG_MISMATCH, "confirmation slug mismatch")
     # REV-344 a : une seule purge à la fois par tenant. Un reçu bloqué depuis plus de
     # `_PURGE_STALE` (worker mort) ne verrouille plus.
     in_progress = session.scalar(
@@ -137,7 +216,9 @@ def request_tenant_purge(
         )
     )
     if in_progress is not None:
-        raise HTTPException(status_code=409, detail="a purge is already in progress")
+        raise ApiError(
+            409, ErrorCode.A_PURGE_IS_ALREADY_IN_PROGRESS, "a purge is already in progress"
+        )
     purge_id = str(uuid.uuid4())
     session.add(
         PurgeReceipt(
@@ -173,7 +254,9 @@ def request_tenant_purge(
             receipt.status = "failed"
             receipt.error = "mise en file impossible"
             session.commit()
-        raise HTTPException(status_code=503, detail="purge could not be queued") from exc
+        raise ApiError(
+            503, ErrorCode.PURGE_COULD_NOT_BE_QUEUED, "purge could not be queued"
+        ) from exc
     return PurgeTriggeredResponse(jobId=purge_id)
 
 
@@ -197,7 +280,9 @@ def get_purge_status(
         # qu'aucune ligne n'existe est le signal attendu par le client
         # (patron GET /uploads/{job_id}, ici sans ligne de statut
         # intermédiaire propre à la purge).
-        raise HTTPException(status_code=202, detail="purge still in progress or unknown")
+        raise ApiError(
+            202, ErrorCode.PURGE_STILL_IN_PROGRESS_OR_UNKNOWN, "purge still in progress or unknown"
+        )
     body = PurgeReceiptResponse(
         id=receipt.id,
         tenantSlug=receipt.tenant_slug,
@@ -229,7 +314,9 @@ def export_user(
     try:
         dossier = export_user_data(session, tenant_id=user.tenant_id, user_id=target_id)
     except LookupError as exc:
-        raise HTTPException(status_code=404, detail="user not found in this tenant") from exc
+        raise ApiError(
+            404, ErrorCode.USER_NOT_FOUND_IN_THIS_TENANT, "user not found in this tenant"
+        ) from exc
     write_audit(
         session,
         tenant_id=user.tenant_id,

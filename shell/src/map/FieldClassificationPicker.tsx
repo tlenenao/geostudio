@@ -19,11 +19,13 @@ import type {
 } from "../builder/widgets/mapSymbology";
 import type { PaletteId } from "../builder/widgets/palette";
 import type { ThemeColors } from "../api/types";
-import { labelCls, inputCls } from "./formFieldStyles";
+import { labelCls } from "./formFieldStyles";
 import { Button } from "../ui/kit/Button";
 import { t } from "../i18n";
 import { formatDateTime, formatNumber } from "../lib/format";
 import "../i18n/domains/map";
+import { Input } from "../ui/kit/Input";
+import { NativeSelect } from "../ui/kit/NativeSelect";
 
 const PALETTE_OPTIONS: { id: Exclude<PaletteId, "theme-primary">; label: string }[] = [
   { id: "categorical-a", label: t("fieldClassification.categoricalAOption") },
@@ -87,9 +89,9 @@ export function FieldClassificationPicker({
     <>
       <label className={labelCls}>
         {labels.field}
-        <input
+        <Input
           list={`${listId}-fields`}
-          className={inputCls}
+
           value={value?.field ?? ""}
           onChange={(e) => onChange({ field: e.target.value })}
         />
@@ -100,8 +102,7 @@ export function FieldClassificationPicker({
           rapportée à un champ). */}
       <label className={labelCls}>
         {labels.palette}
-        <select
-          className={inputCls}
+        <NativeSelect
           value={value?.palette ?? "categorical-a"}
           onChange={(e) => onChange({ palette: e.target.value as PaletteId })}
         >
@@ -113,21 +114,20 @@ export function FieldClassificationPicker({
           {themeColors?.primary && (
             <option value="theme-primary">{t("fieldClassification.themePrimaryOption")}</option>
           )}
-        </select>
+        </NativeSelect>
       </label>
       {value?.field && (
         <>
           <label className={labelCls}>
             {labels.mode}
-            <select
-              className={inputCls}
+            <NativeSelect
               // Repli sur "categorical" : `mode` est obligatoire dans
               // `ClassifiedColorEncoding`, mais un document écrit à la main
               // ou par le MCP peut porter un contour data-driven sans ce
               // champ (constat C de la revue finale Task 5, SP-27). Sans ce
-              // repli, `value.mode` vaut `undefined` et ce <select> devient
-              // non contrôlé. Contrairement à <input>, react-dom n'émet
-              // aucun avertissement console pour un <select> qui bascule
+              // repli, `value.mode` vaut `undefined` et ce menu natif devient
+              // non contrôlé. Contrairement à un champ texte, react-dom n'émet
+              // aucun avertissement console pour un menu natif qui bascule
               // ainsi (vérifié dans sa source : le check "changing an
               // uncontrolled input to be controlled" n'existe que dans la
               // branche `case "input"`, pas `case "select"`) — le défaut est
@@ -145,14 +145,13 @@ export function FieldClassificationPicker({
             >
               <option value="categorical">{t("fieldClassification.categoricalModeOption")}</option>
               <option value="numeric">{t("fieldClassification.numericModeOption")}</option>
-            </select>
+            </NativeSelect>
           </label>
           {value.mode === "numeric" && (
             <>
               <label className={labelCls}>
                 {labels.method}
-                <select
-                  className={inputCls}
+                <NativeSelect
                   value={value.classification?.method ?? "continuous"}
                   onChange={(e) => {
                     const v = e.target.value;
@@ -175,16 +174,16 @@ export function FieldClassificationPicker({
                   {jenksAvailable && (
                     <option value="jenks">{t("fieldClassification.jenksOption")}</option>
                   )}
-                </select>
+                </NativeSelect>
               </label>
               {value.classification && (
                 <label className={labelCls}>
                   {labels.classes}
-                  <input
+                  <Input
                     type="number"
                     min={2}
                     max={9}
-                    className={inputCls}
+
                     value={value.classification.classes}
                     onChange={(e) =>
                       onChange({

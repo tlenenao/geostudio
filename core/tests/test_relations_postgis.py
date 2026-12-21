@@ -43,7 +43,7 @@ def _f(props, x=5.0, y=5.0):
 
 
 @pytest.fixture()
-def env(pg_engine):
+def env(core_db, pg_engine):
     Base.metadata.create_all(pg_engine)
     with pg_engine.begin() as conn:
         conn.execute(

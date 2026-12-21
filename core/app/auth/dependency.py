@@ -1,17 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
-import os
 from collections.abc import Callable
 from functools import lru_cache
 from typing import Any
 
 import jwt
-from fastapi import Depends, Header, HTTPException, Request
+from fastapi import Depends, Header, Request
 from sqlalchemy.orm import Session
 
 from app import observability
 from app.apikeys import service as api_key_service
 from app.auth.export_tokens import ExportTokenError, decode_export_token, is_export_token
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
+from app.jwks import make_jwks_client
+from app.ratelimit.limiter import remember_verified_caller
+from app.settings import get_settings
 from app.sharing.claim_sync import apply_from_token_claims
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.models import User
@@ -19,7 +23,7 @@ from app.users.repository import get_or_create_user
 
 
 def _mock_mode() -> bool:
-    return os.environ.get("CORE_AUTH_MODE", "oidc") == "mock"
+    return get_settings().core_auth_mode == "mock"
 
 
 def reject_mock_outside_development() -> None:
@@ -31,7 +35,7 @@ def reject_mock_outside_development() -> None:
     pas une valeur par défaut sûre — un déploiement qui omet CORE_ENV ET met
     CORE_AUTH_MODE=mock est traité comme une erreur de configuration,
     jamais comme "sans doute du dev"."""
-    if _mock_mode() and os.environ.get("CORE_ENV") != "development":
+    if _mock_mode() and get_settings().core_env != "development":
         raise RuntimeError("CORE_AUTH_MODE=mock requires CORE_ENV=development")
 
 
@@ -39,7 +43,7 @@ def is_read_only_mode() -> bool:
     """CORE_READ_ONLY_MODE (mode démo, SP-9) — lu à chaque appel, sans cache,
     même convention que _mock_mode() ci-dessus : les tests basculent le mode
     via monkeypatch sans recréer l'app."""
-    return os.environ.get("CORE_READ_ONLY_MODE", "false").lower() == "true"
+    return get_settings().core_read_only_mode
 
 
 def is_etl_enabled() -> bool:
@@ -48,7 +52,7 @@ def is_etl_enabled() -> bool:
     que les tests basculent via monkeypatch sans recréer l'app. Défaut
     false : une instance qui monte en version ne voit rien de nouveau tant
     qu'elle n'a pas explicitement activé la capacité (cf. design SP-15a §3)."""
-    return os.environ.get("CORE_ETL_ENABLED", "false").lower() == "true"
+    return get_settings().core_etl_enabled
 
 
 def is_pipeline_file_io_enabled() -> bool:
@@ -59,7 +63,7 @@ def is_pipeline_file_io_enabled() -> bool:
     risque de traversée de chemin inacceptable sur un cœur hébergé
     multi-tenant — le futur sidecar desktop (poste mono-utilisateur, design
     §1) l'activera dans son propre environnement, jamais par défaut ici."""
-    return os.environ.get("CORE_PIPELINE_FILE_IO_ENABLED", "false").lower() == "true"
+    return get_settings().core_pipeline_file_io_enabled
 
 
 def is_pipeline_experimental_ops_enabled() -> bool:
@@ -69,7 +73,7 @@ def is_pipeline_experimental_ops_enabled() -> bool:
     tiers sans jamais avoir été rejouées contre le vrai service (cf.
     docs/revue/2026-10-16-ops-experimentales.md) sont masquées du catalogue et
     refusées à l'écriture comme à l'exécution."""
-    return os.environ.get("CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED", "false").lower() == "true"
+    return get_settings().core_pipeline_experimental_ops_enabled
 
 
 def is_export_enabled() -> bool:
@@ -77,7 +81,7 @@ def is_export_enabled() -> bool:
     même convention que is_etl_enabled : lue à chaque appel, sans cache.
     Défaut false : le worker Playwright/export-worker n'est jamais requis
     pour faire tourner le reste de la plateforme."""
-    return os.environ.get("CORE_EXPORT_ENABLED", "false").lower() == "true"
+    return get_settings().core_export_enabled
 
 
 def is_appexport_enabled() -> bool:
@@ -86,7 +90,7 @@ def is_appexport_enabled() -> bool:
     Défaut false : construire un bundle statique d'app exige le runtime
     export prébâti (deploy/appexport-runtime-builder), jamais requis pour le
     reste de la plateforme."""
-    return os.environ.get("CORE_APPEXPORT_ENABLED", "false").lower() == "true"
+    return get_settings().core_appexport_enabled
 
 
 def is_tileset3d_enabled() -> bool:
@@ -95,26 +99,26 @@ def is_tileset3d_enabled() -> bool:
     Défaut false : une instance qui monte en version ne provisionne rien de
     nouveau (bucket S3 dédié, route proxy) tant qu'elle n'a pas explicitement
     activé la capacité (design hébergement tileset3d §6)."""
-    return os.environ.get("CORE_TILESET3D_ENABLED", "false").lower() == "true"
+    return get_settings().core_tileset3d_enabled
 
 
 def is_raster_enabled() -> bool:
     """CORE_RASTER_ENABLED (ARC-33, ADR 0024) — capacité instance-wide optionnelle :
     bucket raster, file `raster`, proxy de tuiles TiTiler. Défaut false."""
-    return os.environ.get("CORE_RASTER_ENABLED", "false").lower() == "true"
+    return get_settings().core_raster_enabled
 
 
 def is_routing_enabled() -> bool:
     """Routage Valhalla (ARC-34, ADR 0025) configuré : CORE_ROUTING_URL non vide. Sinon les
     routes /v1/routing/* répondent 503 ; le shell masque les surfaces qui en dépendent."""
-    return bool(os.environ.get("CORE_ROUTING_URL", "").strip())
+    return bool(get_settings().core_routing_url.strip())
 
 
 def is_external_basemaps_enabled() -> bool:
     """AUD-122 : fonds de carte tiers (MapLibre démo, Carto, IGN Géoplateforme) proposés.
     `false` = déploiement souverain/air-gapped : fond vierge local par défaut, fonds tiers
     masqués dans le shell. Défaut `true` (comportement historique)."""
-    return os.environ.get("CORE_EXTERNAL_BASEMAPS_ENABLED", "true").strip().lower() != "false"
+    return get_settings().core_external_basemaps_enabled
 
 
 def is_terrain3d_enabled() -> bool:
@@ -124,7 +128,7 @@ def is_terrain3d_enabled() -> bool:
     nouveau (bucket S3 dédié, dépendances rasterio/rio-cogeo côté worker,
     route proxy) tant qu'elle n'a pas explicitement activé la capacité
     (design terrain hébergé §6)."""
-    return os.environ.get("CORE_TERRAIN3D_ENABLED", "false").lower() == "true"
+    return get_settings().core_terrain3d_enabled
 
 
 def is_copilot_enabled() -> bool:
@@ -141,7 +145,7 @@ def is_copilot_enabled() -> bool:
     un visiteur anonyme pouvait donc brûler son budget d'API. Renvoyer
     False ici coupe d'un coup le montage du routeur (main.py) et le
     panneau côté shell (copilotEnabled sur GET /instance)."""
-    return bool(os.environ.get("CORE_LLM_PROVIDER")) and not is_read_only_mode()
+    return bool(get_settings().core_llm_provider) and not is_read_only_mode()
 
 
 def is_admin_tools_enabled() -> bool:
@@ -149,7 +153,7 @@ def is_admin_tools_enabled() -> bool:
     convention que is_tileset3d_enabled : lue à chaque appel, sans cache.
     Défaut false : les trois routes /admin-tools/* ne sont montées que si
     l'opérateur a explicitement activé la capacité (design URLs admin §3)."""
-    return os.environ.get("CORE_ADMIN_TOOLS_ENABLED", "false").lower() == "true"
+    return get_settings().core_admin_tools_enabled
 
 
 def is_quotas_enabled() -> bool:
@@ -158,7 +162,7 @@ def is_quotas_enabled() -> bool:
     cache. Défaut false : une instance qui monte en version n'applique
     aucune limite tant qu'elle n'a pas explicitement activé la capacité
     (design SP-58 §3.1)."""
-    return os.environ.get("CORE_QUOTAS_ENABLED", "false").lower() == "true"
+    return get_settings().core_quotas_enabled
 
 
 def reject_admin_tools_without_secret() -> None:
@@ -171,7 +175,7 @@ def reject_admin_tools_without_secret() -> None:
     mais sans rien dire à l'opérateur sur la cause. CORE_ADMIN_TOOLS_ENABLED
     activé sans secret réglé est exactement l'état que .env.example invite
     par défaut (CORE_ADMIN_TOOLS_TOKEN_SECRET vide)."""
-    if is_admin_tools_enabled() and not os.environ.get("CORE_ADMIN_TOOLS_TOKEN_SECRET"):
+    if is_admin_tools_enabled() and not get_settings().core_admin_tools_token_secret:
         raise RuntimeError(
             "CORE_ADMIN_TOOLS_ENABLED=true requires a non-empty CORE_ADMIN_TOOLS_TOKEN_SECRET"
         )
@@ -181,22 +185,23 @@ def admin_subs() -> set[str]:
     """OIDC subs à promouvoir admin au prochain get_or_create_user (source de
     vérité de CORE_ADMIN_SUBS — utilisée par le chemin REST ci-dessous ET par
     le chemin MCP, app.mcp.tools._resolve_actor)."""
-    raw = os.environ.get("CORE_ADMIN_SUBS", "")
+    raw = get_settings().core_admin_subs
     return {s.strip() for s in raw.split(",") if s.strip()}
 
 
 def analyst_subs() -> set[str]:
     """OIDC subs à promouvoir analyste au prochain get_or_create_user
     (source de vérité de CORE_ANALYST_SUBS) — miroir de admin_subs()."""
-    raw = os.environ.get("CORE_ANALYST_SUBS", "")
+    raw = get_settings().core_analyst_subs
     return {s.strip() for s in raw.split(",") if s.strip()}
 
 
 @lru_cache(maxsize=1)
 def _jwks_client() -> jwt.PyJWKClient:
-    issuer = os.environ["CORE_OIDC_ISSUER"]
-    jwks_url = os.environ.get("CORE_OIDC_JWKS_URL", f"{issuer}/protocol/openid-connect/certs")
-    return jwt.PyJWKClient(jwks_url, lifespan=600)
+    s = get_settings()
+    issuer = s.required("core_oidc_issuer")
+    jwks_url = s.core_oidc_jwks_url or f"{issuer}/protocol/openid-connect/certs"
+    return make_jwks_client(jwks_url)
 
 
 _READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -226,7 +231,7 @@ def forbid_api_key(authorization: str = Header(default="")) -> None:
     survivrait à sa propre révocation), ni effacement, liens de partage, jetons
     webhook ou rôles (AUD-094)."""
     if api_key_service.is_api_key(authorization.removeprefix("Bearer ")):
-        raise HTTPException(status_code=403, detail="not allowed with an api key")
+        raise ApiError(403, ErrorCode.NOT_ALLOWED_WITH_AN_API_KEY, "not allowed with an api key")
 
 
 def get_current_user(
@@ -237,6 +242,10 @@ def get_current_user(
     # Appel direct sans requête (tests) = lecture ; FastAPI injecte toujours la requête.
     user = _resolve_current_user(authorization, session, is_read=_is_read(request))
     observability.tag_current_span_with_user(user)  # AUD-040
+    # SEC-07 : le limiteur comptera désormais ce jeton sur son utilisateur. Pas en mode
+    # mock (tout jeton y vaut mockuser : un seul budget pour tous les tests).
+    if not _mock_mode():
+        remember_verified_caller(authorization, user.id)
     return user
 
 
@@ -247,7 +256,7 @@ def _resolve_current_user(authorization: str, session: Session, *, is_read: bool
     # accès base avant même son 401. Les trois branches ci-dessous
     # (mock/jeton d'export/OIDC) sont toutes en aval de ce contrôle.
     if not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="missing bearer token")
+        raise ApiError(401, ErrorCode.MISSING_BEARER_TOKEN, "missing bearer token")
     token = authorization.removeprefix("Bearer ")
 
     tenant = get_or_create_default_tenant(session)
@@ -259,9 +268,9 @@ def _resolve_current_user(authorization: str, session: Session, *, is_read: bool
     if api_key_service.is_api_key(token):
         api_user = api_key_service.authenticate(session, token=token, tenant_id=tenant.id)
         if api_user is None:
-            raise HTTPException(status_code=401, detail="invalid api key")
+            raise ApiError(401, ErrorCode.INVALID_API_KEY, "invalid api key")
         if api_user.api_key_read_only and not is_read:  # AUD-091
-            raise HTTPException(status_code=403, detail="read-only api key")
+            raise ApiError(403, ErrorCode.READ_ONLY_API_KEY, "read-only api key")
         return api_user
 
     if _mock_mode():
@@ -281,15 +290,15 @@ def _resolve_current_user(authorization: str, session: Session, *, is_read: bool
         try:
             claims = decode_export_token(token)
         except ExportTokenError as exc:
-            raise HTTPException(status_code=401, detail="invalid export token") from exc
+            raise ApiError(401, ErrorCode.INVALID_EXPORT_TOKEN, "invalid export token") from exc
         if claims.tenant_id != tenant.id:
-            raise HTTPException(status_code=401, detail="invalid export token")
+            raise ApiError(401, ErrorCode.INVALID_EXPORT_TOKEN, "invalid export token")
         # AUD-024 : un jeton d'export ne fait que lire (GET, ou POST marqué @read_post).
         if not is_read:
-            raise HTTPException(status_code=403, detail="export token is read-only")
+            raise ApiError(403, ErrorCode.EXPORT_TOKEN_IS_READ_ONLY, "export token is read-only")
         user = session.get(User, claims.user_id)
-        if user is None or user.erased_at is not None:  # AUD-094
-            raise HTTPException(status_code=401, detail="invalid export token")
+        if user is None or not user.is_active:  # AUD-094, SEC-05
+            raise ApiError(401, ErrorCode.INVALID_EXPORT_TOKEN, "invalid export token")
         return user
 
     try:
@@ -302,15 +311,17 @@ def _resolve_current_user(authorization: str, session: Session, *, is_read: bool
             token,
             signing_key.key,
             algorithms=["RS256"],
-            audience=os.environ["CORE_OIDC_AUDIENCE"],
-            issuer=os.environ["CORE_OIDC_ISSUER"],
+            audience=get_settings().required("core_oidc_audience"),
+            issuer=get_settings().required("core_oidc_issuer"),
         )
     except jwt.PyJWKClientConnectionError as exc:
-        raise HTTPException(status_code=503, detail="identity provider unreachable") from exc
+        raise ApiError(
+            503, ErrorCode.IDENTITY_PROVIDER_UNREACHABLE, "identity provider unreachable"
+        ) from exc
     except jwt.PyJWKClientError as exc:
-        raise HTTPException(status_code=401, detail="invalid token") from exc
+        raise ApiError(401, ErrorCode.INVALID_TOKEN, "invalid token") from exc
     except jwt.PyJWTError as exc:
-        raise HTTPException(status_code=401, detail="invalid token") from exc
+        raise ApiError(401, ErrorCode.INVALID_TOKEN, "invalid token") from exc
 
     user = get_or_create_user(
         session,

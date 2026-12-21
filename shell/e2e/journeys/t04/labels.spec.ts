@@ -13,7 +13,7 @@ test.describe("libellés, vocabulaire et formats (creator, navigateur en-US)", (
   test.afterAll(async () => s?.ctx.close());
 
   test("le filtre de type du catalogue porte des libellés français et l'historique formate en fr-FR", async () => {
-    await go(s.page, "/", 1500);
+    await go(s.page, "/");
     expect(await s.page.locator("html").getAttribute("lang")).toBe("fr");
     const opts = await s.page
       .locator("label", { hasText: /^Type/ })
@@ -23,17 +23,17 @@ test.describe("libellés, vocabulaire et formats (creator, navigateur en-US)", (
       expect(opts).toContain(label);
     }
     // l'historique de versions formate les dates en fr-FR malgré un navigateur en-US
-    await go(s.page, `/apps/${seed.appId}/edit`, 2500);
+    await go(s.page, `/apps/${seed.appId}/edit`);
     const text = await s.page.locator("body").innerText();
     expect(text).toMatch(/Version 1 — \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}/);
   });
 
   test("le compteur du catalogue s'accorde au singulier (1 élément) et le filtre vide propose de réinitialiser", async () => {
-    await go(s.page, "/bookmarks", 2000);
+    await go(s.page, "/bookmarks");
     const text = await s.page.locator("body").innerText();
     expect(text).toMatch(/\b\d+ éléments?\b/);
     expect(text).not.toMatch(/\b1 éléments/);
-    await go(s.page, "/", 1500);
+    await go(s.page, "/");
     await s.page
       .locator("label", { hasText: /^Portée/ })
       .locator("select")
@@ -45,7 +45,7 @@ test.describe("libellés, vocabulaire et formats (creator, navigateur en-US)", (
   // Finding t04-001 : la fiche d'item affiche l'énumération brute (DATASET, ALERT, BOOKMARK)
   // au-dessus du titre, alors que le panneau de gauche de la même page dit « Alerte ».
   test("t04-001 : l'étiquette de type de la fiche d'item est traduite", async () => {
-    await go(s.page, `/items/${seed.alertId}`, 2000);
+    await go(s.page, `/items/${seed.alertId}`);
     const eyebrow = s.page.locator("article span.uppercase").first();
     await expect(eyebrow).toBeVisible();
     expect((await eyebrow.innerText()).toLowerCase()).toBe("alerte");
@@ -53,7 +53,7 @@ test.describe("libellés, vocabulaire et formats (creator, navigateur en-US)", (
 
   // Finding t04-002 : « Modifié » de la fiche d'item est l'horodatage ISO brut du cœur.
   test("t04-002 : la date de modification de la fiche d'item est formatée", async () => {
-    await go(s.page, `/items/${seed.datasetId}`, 2000);
+    await go(s.page, `/items/${seed.datasetId}`);
     const dd = s.page
       .locator("dt", { hasText: "Modifié" })
       .locator("xpath=following-sibling::dd[1]");
@@ -62,7 +62,7 @@ test.describe("libellés, vocabulaire et formats (creator, navigateur en-US)", (
 
   // Finding t04-003 : le tiroir « Nouveau » propose « Map » (catalogue : « Carte »).
   test("t04-003 : le tiroir Nouveau n'a aucune option en anglais (« Map »)", async () => {
-    await go(s.page, "/", 1500);
+    await go(s.page, "/");
     await s.page.getByRole("button", { name: "Nouveau" }).first().click();
     const opts = await s.page
       .locator("[role=dialog] select")
@@ -75,7 +75,7 @@ test.describe("libellés, vocabulaire et formats (creator, navigateur en-US)", (
 
   // Finding t04-004 : le type de source « Features » (anglais) côtoie « Statistiques » et « Statique ».
   test("t04-004 : le sélecteur de type de source de l'éditeur d'app est entièrement français", async () => {
-    await go(s.page, `/apps/${seed.appId}/edit`, 2500);
+    await go(s.page, `/apps/${seed.appId}/edit`);
     const opts = await s.page
       .locator("select[aria-label^='Type de la source']")
       .first()
@@ -86,20 +86,20 @@ test.describe("libellés, vocabulaire et formats (creator, navigateur en-US)", (
 
   // Finding t04-005 : le sélecteur de couches affiche la clé technique « vector » à côté du titre.
   test("t04-005 : la liste des sources de couche n'expose pas la clé technique « vector »", async () => {
-    await go(s.page, `/maps/${seed.mapId}`, 2500);
+    await go(s.page, `/maps/${seed.mapId}`);
     await expect(s.page.getByText("vector", { exact: true })).toHaveCount(0);
   });
 
   // Finding t04-014 : « 0 éléments » (le français ne met au pluriel qu'à partir de 2).
   test("t04-014 : le compteur du catalogue s'accorde « 0 élément »", async () => {
-    await go(s.page, "/reports", 2000);
+    await go(s.page, "/reports");
     expect(await s.page.locator("body").innerText()).not.toMatch(/\b0 éléments/);
   });
 
   // Finding t04-015 : l'état vide d'une famille (Rapports) invite à créer « votre première carte, appli
   // ou jeu de données » et affiche en plus « 0 élément(s) » + pagination.
   test("t04-015 : l'état vide de la page Rapports parle de rapports", async () => {
-    await go(s.page, "/reports", 2000);
+    await go(s.page, "/reports");
     const body = await s.page.locator("body").innerText();
     expect(body).toMatch(/rapport/i);
     expect(body).not.toMatch(/Créez votre première carte/);
@@ -136,7 +136,7 @@ test.describe("libellés, vocabulaire et formats (creator, navigateur en-US)", (
       );
     });
     try {
-      await go(n.page, "/", 1000);
+      await go(n.page, "/");
       await n.page.getByRole("button", { name: "Notifications", exact: true }).click();
       await expect(n.page.getByText("t04-notif")).toBeVisible();
       const row = n.page.locator("div").filter({ hasText: "t04-notif" }).last();
@@ -185,7 +185,7 @@ test.describe("libellés, vocabulaire et formats (creator, navigateur en-US)", (
         ],
       },
     });
-    await go(s.page, `/apps/${id}`, 2500);
+    await go(s.page, `/apps/${id}`);
     const text = await s.page.locator("body").innerText();
     // Observé : « 1234567.75 ». Attendu fr-FR : « 1 234 567,75 ».
     expect(text).toMatch(/1\s234\s567,75/);
@@ -193,7 +193,7 @@ test.describe("libellés, vocabulaire et formats (creator, navigateur en-US)", (
 
   // Finding t04-017 (P30.05) : libellés MapLibre passés via l'option `locale`.
   test("t04-017 : les contrôles de carte sont libellés en français", async () => {
-    await go(s.page, `/maps/${seed.mapId}`, 2500);
+    await go(s.page, `/maps/${seed.mapId}`);
     const labels = await s.page
       .locator("[aria-label],[title]")
       .evaluateAll((els) =>
@@ -206,7 +206,7 @@ test.describe("libellés, vocabulaire et formats (creator, navigateur en-US)", (
   // Finding t04-019 : le canevas nomme les widgets par leur id technique (« Sélectionner widget-tbl »)
   // et les boutons de point de rupture restent « sm / md / lg ».
   test("t04-019 : le canevas de l'éditeur d'app n'expose pas d'identifiants techniques", async () => {
-    await go(s.page, `/apps/${seed.appId}/edit`, 2500);
+    await go(s.page, `/apps/${seed.appId}/edit`);
     const labels = await s.page
       .locator("button[aria-label]")
       .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? ""));
@@ -217,7 +217,7 @@ test.describe("libellés, vocabulaire et formats (creator, navigateur en-US)", (
   // Finding t04-021 : « Ajouter une page/source/action/variable » sont des <button> natifs sans style
   // (police 16 px, fond transparent) à côté de Button du kit (12 px, fond surface).
   test("t04-021 : les boutons « Ajouter… » de l'éditeur d'app utilisent le Button du kit", async () => {
-    await go(s.page, `/apps/${seed.appId}/edit`, 2500);
+    await go(s.page, `/apps/${seed.appId}/edit`);
     const info = await s.page.evaluate(() => {
       const pick = (re: RegExp) =>
         [...document.querySelectorAll("button")]
@@ -235,7 +235,7 @@ test.describe("libellés, vocabulaire et formats (creator, navigateur en-US)", (
 
   // Finding t04-022 : « Dataset » / « jeu de données » / « Jeu de données partagé » / « App » / « Application » / « appli ».
   test("t04-022 : un seul terme désigne un jeu de données dans l'interface", async () => {
-    await go(s.page, "/reports", 2000);
+    await go(s.page, "/reports");
     const empty = await s.page.locator("body").innerText();
     const usesFrench = /jeu de données/i.test(empty);
     await s.page.getByRole("button", { name: "Nouveau" }).first().click();

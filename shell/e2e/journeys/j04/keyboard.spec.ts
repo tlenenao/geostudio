@@ -53,10 +53,10 @@ test.describe("j04 raccourcis clavier du builder", () => {
     await page.getByRole("button", { name: "Sélectionner Texte" }).click();
     const f = page.getByLabel("Texte du widget");
     await f.fill("");
+    // e2e-wait-ok: fenêtre de coalescence de 400 ms de l'undo, la frappe suivante doit être une entrée distincte
     await page.waitForTimeout(600);
     await f.pressSequentially("Bonjour", { delay: 30 });
     await page.getByRole("button", { name: "Annuler", exact: true }).click();
-    await page.waitForTimeout(400);
     await expect(f).not.toHaveValue(/^Bonjou/);
   });
 });

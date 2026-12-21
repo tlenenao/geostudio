@@ -9,9 +9,9 @@ import { t } from "../../i18n";
 import { SampleBadge } from "./SampleBadge";
 import { LoadingState } from "../../ui/kit/LoadingState";
 import "../../i18n/domains/widgets";
+import { Input } from "../../ui/kit/Input";
 
 const labelCls = "flex flex-col gap-1";
-const inputCls = "h-9 rounded-md border border-rule px-2";
 const thCls = "border-b border-[var(--gs-color-border)] p-1";
 
 type PivotEncodings = { rows?: string; columns?: string };
@@ -50,24 +50,21 @@ export function registerPivotWidget(): void {
           />
           <label className={labelCls}>
             {t("widgetPivot.rowsFieldConfig")}
-            <input
-              className={inputCls}
+            <Input
               value={String(encodings.rows ?? "")}
               onChange={(e) => setEncodings({ rows: e.target.value })}
             />
           </label>
           <label className={labelCls}>
             {t("widgetPivot.columnsFieldConfig")}
-            <input
-              className={inputCls}
+            <Input
               value={String(encodings.columns ?? "")}
               onChange={(e) => setEncodings({ columns: e.target.value })}
             />
           </label>
           <label className={labelCls}>
             {t("widgetPivot.titleAria")}
-            <input
-              className={inputCls}
+            <Input
               value={String(props.title ?? "")}
               onChange={(e) => onChange({ ...props, title: e.target.value })}
             />

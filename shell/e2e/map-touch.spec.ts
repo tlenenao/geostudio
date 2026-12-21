@@ -19,7 +19,7 @@ const TILE = readFileSync(fileURLToPath(new URL("./fixtures/world-tile.mvt", imp
 // viewport/zoom, cf. commentaire de map-popup.spec.ts).
 test("le tap sur une entité tuilée ouvre son popup", async ({ page }) => {
   await mockCore(page);
-  await page.route("**/collections/communes/tiles/**", (route) =>
+  await page.route("https://core.test/**/collections/communes/tiles/**", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/vnd.mapbox-vector-tile",
@@ -60,7 +60,7 @@ test("le popup tactile a un bouton Fermer de 44 px et reste dans la carte près 
   page,
 }) => {
   await mockCore(page);
-  await page.route("**/collections/communes/tiles/**", (route) =>
+  await page.route("https://core.test/**/collections/communes/tiles/**", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/vnd.mapbox-vector-tile",

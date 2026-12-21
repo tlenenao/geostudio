@@ -9,14 +9,14 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _session():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _session(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     return make_session_factory(engine)()
 
 
-def test_create_and_get_job():
-    session = _session()
+def test_create_and_get_job(core_db):
+    session = _session(core_db)
     tenant = get_or_create_default_tenant(session)
     user = get_or_create_user(
         session,
@@ -45,8 +45,8 @@ def test_create_and_get_job():
     assert fetched.mode == "static"
 
 
-def test_get_job_wrong_tenant_returns_none():
-    session = _session()
+def test_get_job_wrong_tenant_returns_none(core_db):
+    session = _session(core_db)
     tenant = get_or_create_default_tenant(session)
     user = get_or_create_user(
         session,
@@ -72,8 +72,8 @@ def test_get_job_wrong_tenant_returns_none():
     assert appexport_repo.get_job(session, tenant_id="other", job_id=job.id) is None
 
 
-def test_mark_running_then_done():
-    session = _session()
+def test_mark_running_then_done(core_db):
+    session = _session(core_db)
     tenant = get_or_create_default_tenant(session)
     user = get_or_create_user(
         session,
@@ -110,8 +110,8 @@ def test_mark_running_then_done():
     assert fetched.finished_at is not None
 
 
-def test_mark_error():
-    session = _session()
+def test_mark_error(core_db):
+    session = _session(core_db)
     tenant = get_or_create_default_tenant(session)
     user = get_or_create_user(
         session,
@@ -141,8 +141,8 @@ def test_mark_error():
     assert fetched.error == "boom"
 
 
-def test_reclaim_stuck_jobs_anchors_on_started_at():
-    session = _session()
+def test_reclaim_stuck_jobs_anchors_on_started_at(core_db):
+    session = _session(core_db)
     tenant = get_or_create_default_tenant(session)
     user = get_or_create_user(
         session,
@@ -179,8 +179,8 @@ def test_reclaim_stuck_jobs_anchors_on_started_at():
     assert fetched.status == "error"
 
 
-def test_reclaim_stuck_jobs_ignores_recent_running():
-    session = _session()
+def test_reclaim_stuck_jobs_ignores_recent_running(core_db):
+    session = _session(core_db)
     tenant = get_or_create_default_tenant(session)
     user = get_or_create_user(
         session,

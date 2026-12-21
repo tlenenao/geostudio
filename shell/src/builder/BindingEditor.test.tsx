@@ -32,3 +32,23 @@ test("NL draft fills the field; the binding is written only on 'Lier'", async ()
   await userEvent.click(screen.getByRole("button", { name: "Lier la propriété" }));
   expect(onChange).toHaveBeenCalledWith({ label: { $expr: "vars.n + 1" } });
 });
+
+test("Délier restaure la valeur par défaut du widget, ou retire la clé", async () => {
+  const onChange = vi.fn();
+  const { rerender } = render(
+    <BindingEditor
+      props={{ legend: { $expr: "vars.x" } }}
+      variables={[]}
+      defaults={{ legend: true }}
+      onChange={onChange}
+    />,
+  );
+  await userEvent.click(screen.getByText("Liaisons dynamiques"));
+  await userEvent.click(screen.getByRole("button", { name: "Retirer la liaison" }));
+  expect(onChange).toHaveBeenLastCalledWith({ legend: true });
+  rerender(
+    <BindingEditor props={{ pageSize: { $expr: "vars.x" } }} variables={[]} onChange={onChange} />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Retirer la liaison" }));
+  expect(onChange).toHaveBeenLastCalledWith({});
+});

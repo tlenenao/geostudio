@@ -20,8 +20,8 @@ class _FakeS3:
         return "https://s3.test/presigned"
 
 
-def _make_app_and_session():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _make_app_and_session(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     app = FastAPI()
@@ -84,8 +84,8 @@ def _seed(session):
     return tenant, user, report_item.id, run.id
 
 
-def test_get_report_runs_returns_run_with_resolved_status_and_url():
-    app, Session = _make_app_and_session()
+def test_get_report_runs_returns_run_with_resolved_status_and_url(core_db):
+    app, Session = _make_app_and_session(core_db)
     with Session() as s:
         tenant, user, report_id, run_id = _seed(s)
     app.dependency_overrides[get_current_user] = lambda: user
@@ -101,8 +101,8 @@ def test_get_report_runs_returns_run_with_resolved_status_and_url():
     assert body[0]["resultUrl"] == "https://s3.test/presigned"
 
 
-def test_get_report_runs_accepts_limit_and_offset():
-    app, Session = _make_app_and_session()
+def test_get_report_runs_accepts_limit_and_offset(core_db):
+    app, Session = _make_app_and_session(core_db)
     with Session() as s:
         tenant, user, report_id, _run_id = _seed(s)
         for _ in range(4):
@@ -121,8 +121,8 @@ def test_get_report_runs_accepts_limit_and_offset():
     assert len(resp2.json()) == 1
 
 
-def test_get_report_runs_404s_for_unreadable_report():
-    app, Session = _make_app_and_session()
+def test_get_report_runs_404s_for_unreadable_report(core_db):
+    app, Session = _make_app_and_session(core_db)
     with Session() as s:
         tenant, user, report_id, run_id = _seed(s)
         other = get_or_create_user(
@@ -142,12 +142,12 @@ def test_get_report_runs_404s_for_unreadable_report():
     assert response.status_code == 404
 
 
-def test_get_report_runs_reports_failed_trigger_run_as_error():
+def test_get_report_runs_reports_failed_trigger_run_as_error(core_db):
     # Revue finale SP-17b (I2) : un run sans export_job_id est un
     # déclenchement échoué (aucun rendu n'a jamais été mis en file). Il doit
     # remonter en "error" avec un message, pas provoquer une recherche de job
     # sur un id nul.
-    app, Session = _make_app_and_session()
+    app, Session = _make_app_and_session(core_db)
     with Session() as s:
         tenant, user, report_id, _ = _seed(s)
         reports_repo.create_run(

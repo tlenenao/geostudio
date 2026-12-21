@@ -21,6 +21,22 @@ import { getLocale } from "../i18n";
 // à une injoignabilité, pas à n'importe quel échec de requête.
 const DEFAULT_TIMEOUT_MS = 15_000;
 
+// `AbortSignal.any` manque à Safari < 17.4 et Firefox < 124 : sans repli, tout appel avec un
+// signal y lèverait un TypeError, emballé en CoreUnreachableError (bannière « injoignable » à tort).
+export function anySignal(signals: AbortSignal[]): AbortSignal {
+  if (typeof AbortSignal.any === "function") return AbortSignal.any(signals);
+  const ac = new AbortController();
+  for (const s of signals) {
+    if (s.aborted) {
+      ac.abort(s.reason);
+      break;
+    }
+    // `signal: ac.signal` : écouteurs détachés dès que le signal combiné est annulé (timeout).
+    s.addEventListener("abort", () => ac.abort(s.reason), { once: true, signal: ac.signal });
+  }
+  return ac.signal;
+}
+
 // `timeoutMs` : surcharge ponctuelle pour les appels réputés longs côté
 // cœur (ex. copilotTurn, domains/apps.ts) — tous les autres gardent 15s.
 export async function fetchWithTimeout(
@@ -29,7 +45,12 @@ export async function fetchWithTimeout(
   timeoutMs = DEFAULT_TIMEOUT_MS,
 ): Promise<Response> {
   try {
-    return await fetch(input, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+    return await fetch(input, {
+      ...init,
+      signal: init.signal
+        ? anySignal([init.signal, AbortSignal.timeout(timeoutMs)])
+        : AbortSignal.timeout(timeoutMs),
+    });
   } catch (err) {
     throw new CoreUnreachableError(err);
   }
@@ -81,6 +102,7 @@ export async function parseErrorResponse(res: Response): Promise<ApiError> {
   let errors: FieldError[] | undefined;
   let problemType: string | undefined;
   let quota: { kind: string; current: number; limit: number } | undefined;
+  let code: string | undefined;
   try {
     const problem = (await res.clone().json()) as {
       title?: unknown;
@@ -90,6 +112,7 @@ export async function parseErrorResponse(res: Response): Promise<ApiError> {
       quota?: unknown;
       current?: unknown;
       limit?: unknown;
+      code?: unknown;
     };
     if (problem.type === "quota-exceeded") {
       problemType = problem.type;
@@ -102,6 +125,7 @@ export async function parseErrorResponse(res: Response): Promise<ApiError> {
     if (typeof problem.title === "string") title = problem.title;
     if (typeof problem.detail === "string") detail = problem.detail;
     if (Array.isArray(problem.errors)) errors = problem.errors as FieldError[];
+    if (typeof problem.code === "string") code = problem.code;
   } catch {
     // Corps absent ou non-JSON (ex. 500 sans body) : ApiError retombe sur
     // son message générique plutôt que de faire échouer la gestion d'erreur.
@@ -111,7 +135,15 @@ export async function parseErrorResponse(res: Response): Promise<ApiError> {
     res.status === 429 && retryAfterHeader !== null && !Number.isNaN(Number(retryAfterHeader))
       ? Number(retryAfterHeader)
       : undefined;
-  return new ApiError(res.status, { title, detail, retryAfter, errors, problemType, quota });
+  return new ApiError(res.status, {
+    title,
+    detail,
+    retryAfter,
+    errors,
+    problemType,
+    quota,
+    code,
+  });
 }
 
 // P22.04 : garde `!res.ok` unique des sites qui font leur propre fetch (via
@@ -237,6 +269,8 @@ export type ResolvedDataset = {
   reactsToExtent: boolean;
   crossFilterLinks: CrossFilterLink[];
   metrics: Record<string, DatasetMetric>;
+  // DATA-13 : filtre de présentation du dataset, appliqué avec ses métriques.
+  filters: Record<string, string>;
   sourcePipelineId: string | null;
   version?: number;
 };
@@ -270,7 +304,9 @@ export type ItemClientBase = {
   invalidateDatasetCache(pk?: string): void;
   fetchGeoJsonFeatures(url: string): Promise<DataRecord[]>;
   // P29.05 : idem avec `numberMatched` du cœur (total hors page), null si absent.
-  fetchGeoJsonPage(url: string): Promise<{ records: DataRecord[]; total: number | null }>;
+  fetchGeoJsonPage(
+    url: string,
+  ): Promise<{ records: DataRecord[]; total: number | null; totalIsLowerBound: boolean }>;
   fetchCoreCollections(q?: string): Promise<LayerSource[]>;
   fetchExternalRasterSources(q?: string): Promise<LayerSource[]>;
   fetchHostedTileset3dSources(q?: string): Promise<LayerSource[]>;
@@ -482,6 +518,7 @@ export function createBase(opts: {
           reactsToExtent?: boolean;
           crossFilterLinks?: CrossFilterLink[];
           metrics?: Record<string, DatasetMetric>;
+          filters?: Record<string, string>;
           sourcePipelineId?: string | null;
         } | null;
       };
@@ -497,6 +534,7 @@ export function createBase(opts: {
       reactsToExtent: dataset.reactsToExtent ?? false,
       crossFilterLinks: dataset.crossFilterLinks ?? [],
       metrics: dataset.metrics ?? {},
+      filters: dataset.filters ?? {},
       sourcePipelineId: dataset.sourcePipelineId ?? null,
       version: data.version,
     };
@@ -517,7 +555,7 @@ export function createBase(opts: {
 
   async function fetchGeoJsonPage(
     url: string,
-  ): Promise<{ records: DataRecord[]; total: number | null }> {
+  ): Promise<{ records: DataRecord[]; total: number | null; totalIsLowerBound: boolean }> {
     const shareToken = getShareLinkToken?.();
     const headers: Record<string, string> = {};
     if (shareToken) headers["X-Share-Link-Token"] = shareToken;
@@ -529,6 +567,7 @@ export function createBase(opts: {
     await ensureOk(res);
     const data = (await res.json()) as {
       numberMatched?: number;
+      numberMatchedLowerBound?: boolean;
       features?: {
         id?: string | number;
         properties?: Record<string, unknown>;
@@ -540,7 +579,11 @@ export function createBase(opts: {
       properties: f.properties ?? {},
       geometry: f.geometry,
     }));
-    return { records, total: typeof data.numberMatched === "number" ? data.numberMatched : null };
+    return {
+      records,
+      total: typeof data.numberMatched === "number" ? data.numberMatched : null,
+      totalIsLowerBound: data.numberMatchedLowerBound === true,
+    };
   }
 
   async function fetchCoreCollections(q?: string): Promise<LayerSource[]> {

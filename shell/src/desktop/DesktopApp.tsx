@@ -13,7 +13,6 @@ import type { QueryClient } from "@tanstack/react-query";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { createMemoryRouter, RouterProvider, useParams } from "react-router-dom";
-import * as ToastPrimitive from "@radix-ui/react-toast";
 import type { ItemClient } from "../api/types";
 import { ItemClientProvider } from "../api/ItemClientProvider";
 // Import direct (pas le barrel ui/kit) : le barrel embarque tout le kit
@@ -58,15 +57,12 @@ export function DesktopApp({
   // sinon la navigation serait réinitialisée).
   const [router] = useState(() => createDesktopRouter(initialEntries));
   return (
-    <ToastPrimitive.Provider>
-      <ToastProvider>
-        <QueryClientProvider client={queryClient}>
-          <ItemClientProvider client={client}>
-            <RouterProvider router={router} useTransitions={false} />
-          </ItemClientProvider>
-        </QueryClientProvider>
-      </ToastProvider>
-      <ToastPrimitive.Viewport className="fixed bottom-4 right-4 z-[100] flex w-80 flex-col gap-2 outline-none" />
-    </ToastPrimitive.Provider>
+    <ToastProvider>
+      <QueryClientProvider client={queryClient}>
+        <ItemClientProvider client={client}>
+          <RouterProvider router={router} useTransitions={false} />
+        </ItemClientProvider>
+      </QueryClientProvider>
+    </ToastProvider>
   );
 }

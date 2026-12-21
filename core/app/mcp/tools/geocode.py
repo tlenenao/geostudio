@@ -8,18 +8,27 @@ from fastapi import HTTPException
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.fastmcp import Context, FastMCP
 
+from app.db import request_scoped_session
 from app.geocoding.batch import MAX_BATCH, BatchBusy
 from app.geocoding.batch import geocode_batch as run_batch
 from app.geocoding.egress import EgressBlockedError
 from app.geocoding.provider import get_geocoder
-from app.mcp.tools.identity import McpToolError, http_exception_to_value_error
-from app.ratelimit.limiter import RateLimiter
+from app.mcp.tools.identity import (
+    McpToolError,
+    http_exception_to_value_error,
+    resolve_actor,
+    rest_budget,
+)
 
 
 def register(server: FastMCP, session_factory) -> None:
-    # Meme budget que le groupe REST « geocode » (le middleware HTTP ne voit
-    # que /mcp, pas l'outil) ; compteur par serveur, par appelant.
-    limiter = RateLimiter()
+    # Même budget que le groupe REST « geocode » (le middleware HTTP ne voit que /mcp, pas
+    # l'outil) : même clé, compteur partagé si backend Postgres (P6, suivi revue t10).
+    consume_budget = rest_budget()
+
+    def _budget() -> None:
+        with request_scoped_session(session_factory) as session:
+            consume_budget("geocode", resolve_actor(session, get_access_token()))
 
     @server.tool()
     async def geocode(ctx: Context, query: str, limit: int = 5) -> dict:
@@ -30,9 +39,7 @@ def register(server: FastMCP, session_factory) -> None:
             raise ValueError("query doit contenir entre 3 et 200 caractères")
         if not 1 <= limit <= 10:
             raise ValueError("limit doit être compris entre 1 et 10")
-        token = get_access_token()
-        if not limiter.allow(token.subject if token else "anon", "geocode"):
-            raise McpToolError(429, "Trop de requêtes de géocodage, réessayez dans une minute.")
+        _budget()
         try:
             geocoder = get_geocoder()
         except HTTPException as exc:  # HTTPException 503 : désactivé / fournisseur inconnu
@@ -53,9 +60,7 @@ def register(server: FastMCP, session_factory) -> None:
             raise ValueError(f"addresses doit contenir entre 1 et {MAX_BATCH} éléments")
         if any(not 3 <= len(a) <= 200 for a in addresses):
             raise ValueError("chaque adresse doit contenir entre 3 et 200 caractères")
-        token = get_access_token()
-        if not limiter.allow(token.subject if token else "anon", "geocode"):
-            raise McpToolError(429, "Trop de requêtes de géocodage, réessayez dans une minute.")
+        _budget()
         try:
             geocoder = get_geocoder()
         except HTTPException as exc:

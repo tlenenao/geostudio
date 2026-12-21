@@ -13,7 +13,6 @@ appel réseau."""
 import contextvars
 import json
 import logging
-import os
 import re
 import sys
 import uuid
@@ -23,6 +22,8 @@ from opentelemetry import metrics, trace
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
+
+from app.settings import get_settings
 
 _configured = False
 
@@ -111,7 +112,7 @@ class JSONFormatter(logging.Formatter):
 
 
 def _otlp_endpoint() -> str | None:
-    return os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT")
+    return get_settings().otel_exporter_otlp_endpoint
 
 
 def _build_tracer_provider(resource: Resource, endpoint: str | None) -> TracerProvider:
@@ -138,11 +139,12 @@ def _build_resource() -> Resource:
     """service.version (GEOSTUDIO_VERSION, tag d'image) et
     deployment.environment (CORE_ENV, vide = production) : sans eux, une
     trace ou un log ne dit pas quelle version l'a émis (AUD-040)."""
+    s = get_settings()
     return Resource.create(
         {
-            "service.name": os.environ.get("OTEL_SERVICE_NAME", "geostudio-core"),
-            "service.version": os.environ.get("GEOSTUDIO_VERSION") or "dev",
-            "deployment.environment": os.environ.get("CORE_ENV") or "production",
+            "service.name": s.otel_service_name,
+            "service.version": s.geostudio_version or "dev",
+            "deployment.environment": s.core_env or "production",
         }
     )
 
@@ -239,8 +241,9 @@ otel_worker_middleware = make_worker_middleware()
 # Une ligne par file CONNUE (présente dans procrastinate_jobs), valeur 0
 # comprise : une file vide qui disparaîtrait de la série ferait sonner les
 # règles en `noDataState: Alerting` sur une instance au repos (SP-L3).
-# ponytail: GROUP BY sur toute la table à chaque tick d'export (aucune purge
-# de procrastinate_jobs aujourd'hui) ; index/purge si le tick ralentit.
+# ponytail: GROUP BY sur toute la table à chaque tick d'export ; la table est
+# bornée par la purge quotidienne (CORE-01, CORE_JOBS_RETENTION_DAYS) — index
+# si le tick ralentit.
 _JOBS_GAUGES_SQL = {
     "geostudio.jobs.backlog": (
         "SELECT queue_name, COUNT(*) FILTER (WHERE status IN ('todo', 'doing')) "

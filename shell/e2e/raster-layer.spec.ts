@@ -10,7 +10,7 @@ async function mockRasterFlow(page: Page) {
   await page.route("https://core.test/v1/instance", async (route) => {
     await route.fulfill({ json: { readOnly: false, rasterEnabled: true } });
   });
-  await page.route("**/raster/uploads/presign", async (route) => {
+  await page.route("https://core.test/**/raster/uploads/presign", async (route) => {
     await route.fulfill({
       json: { uploadUrl: "https://minio.test/raster-raw", key: "t-mock/x/ortho.tif" },
     });
@@ -18,11 +18,11 @@ async function mockRasterFlow(page: Page) {
   await page.route("https://minio.test/raster-raw", async (route) => {
     await route.fulfill({ status: 200, body: "" });
   });
-  await page.route("**/raster/uploads", async (route) => {
+  await page.route("https://core.test/**/raster/uploads", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     await route.fulfill({ json: { jobId: "rjob-1" }, status: 201 });
   });
-  await page.route("**/raster/uploads/rjob-1", async (route) => {
+  await page.route("https://core.test/**/raster/uploads/rjob-1", async (route) => {
     jobPolls += 1;
     await route.fulfill({
       json:

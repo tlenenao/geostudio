@@ -26,6 +26,7 @@ import {
   clusterSourceOptions,
   makeClusterClickHandler,
 } from "./mapLayerBuild";
+import { ignAttribution } from "./basemaps";
 import { applyLayerFilter } from "./layerFilter";
 import "../i18n/domains/map";
 
@@ -249,7 +250,12 @@ export function applyLayers(
           applied.add(`${layer.id}__labels`);
         }
       } else if (layer.kind === "raster") {
-        map.addSource(layer.id, { type: "raster", tiles: [layer.tilesUrl], tileSize: 256 });
+        map.addSource(layer.id, {
+          type: "raster",
+          tiles: [layer.tilesUrl],
+          tileSize: 256,
+          ...ignAttribution(layer.tilesUrl),
+        });
         map.addLayer({
           id: layer.id,
           type: "raster",

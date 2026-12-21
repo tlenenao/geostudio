@@ -14,6 +14,8 @@ services:
     volumes: !override
       - keycloak-data:/opt/keycloak/data
       - ${DRILL_REALM_FILE}:/opt/keycloak/data/import/geostudio-realm.json:ro
+      # Le drill se reconnecte en alice (SEC-08 : comptes de démonstration hors du realm livré).
+      - ./deploy/keycloak/geostudio-users-0.json:/opt/keycloak/data/import/geostudio-users-0.json:ro
   core:
     # Isolation : aucun Traefik dans ce projet, mais celui d'une stack de référence lit le même
     # docker.sock et fusionnerait nos routeurs homonymes (core, shell) avec les siens.

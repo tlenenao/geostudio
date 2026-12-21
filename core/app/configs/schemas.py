@@ -1,10 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
+import copy
+import functools
 import json
 import re
+import string
+from collections.abc import Mapping
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel as _PydanticBaseModel
-from pydantic import ConfigDict, Field, ValidationInfo, field_validator, model_validator
+from pydantic import (
+    ConfigDict,
+    Field,
+    ValidationInfo,
+    WithJsonSchema,
+    field_validator,
+    model_validator,
+)
 
 from app.analytics.aggregate import (
     METRIC_AGGS,
@@ -13,6 +24,21 @@ from app.analytics.aggregate import (
     _validate_p,
 )
 from app.configs.alert_condition import validate_condition_expr
+from app.configs.document_migrations import (
+    CURRENT_SCHEMA_VERSION,
+    LEGACY_SCHEMA_VERSION,
+    upgrade_document,
+)
+
+
+def _check_unknown_keys(cls: type[_PydanticBaseModel], data: Any, info: ValidationInfo) -> Any:
+    if isinstance(data, dict) and not (info.context or {}).get("lenient"):
+        known = set(cls.model_fields)
+        for f in cls.model_fields.values():
+            known |= {a for a in (f.alias, f.validation_alias) if isinstance(a, str)}
+        if extra := sorted(str(k) for k in data if k not in known):
+            raise ValueError(f"unknown keys: {', '.join(extra)}")
+    return data
 
 
 class BaseModel(_PydanticBaseModel):
@@ -26,13 +52,7 @@ class BaseModel(_PydanticBaseModel):
     @model_validator(mode="before")
     @classmethod
     def _reject_unknown_keys(cls, data: Any, info: ValidationInfo) -> Any:
-        if isinstance(data, dict) and not (info.context or {}).get("lenient"):
-            known = set(cls.model_fields)
-            for f in cls.model_fields.values():
-                known |= {a for a in (f.alias, f.validation_alias) if isinstance(a, str)}
-            if extra := sorted(str(k) for k in data if k not in known):
-                raise ValueError(f"unknown keys: {', '.join(extra)}")
-        return data
+        return _check_unknown_keys(cls, data, info)
 
 
 class DataSource(BaseModel):
@@ -230,6 +250,18 @@ class DatasetColumnMeta(BaseModel):
 
 _METRIC_KEY = re.compile(r"^[a-z][A-Za-z0-9_]{0,63}$")
 MAX_DATASET_METRICS = 50
+MAX_DATASET_FILTERS = 20
+# DATA-13 : clés interdites dans le filtre d'un dataset — paramètres de requête OGC
+# (app.features.routes.RESERVED_QUERY_PARAMS, couche supérieure : recopiés, test de couverture)
+# et clés statistiques du shell (STAT_KEYS, shell/src/api/domains/datasets.ts).
+DATASET_FILTER_RESERVED_KEYS = frozenset(
+    {
+        "limit", "offset", "cursor", "bbox", "geom_intersects", "f", "format", "sortby",
+        "datetime", "datetime_field", "crs", "bbox-crs", "filter", "filter-lang", "filter-crs",
+        "groupBy", "split", "agg", "field", "measures", "bucket", "bins", "sample", "p",
+    }
+)  # fmt: skip
+_DATASET_FILTER_KEY = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*?)(__in|__gte|__lte)?$")
 
 
 class DatasetMetric(BaseModel):
@@ -286,6 +318,10 @@ class DatasetPayload(BaseModel):
     reactsToExtent: bool = False  # A29 : refetch auto sur déplacement carte (SP-14b)
     crossFilterLinks: list[DatasetCrossFilterLink] = Field(default_factory=list)  # SP-14n
     metrics: dict[str, DatasetMetric] = Field(default_factory=dict)  # REV-119
+    # DATA-13 (A28 amendé 2026-12-08, à valider) : filtre de PRÉSENTATION du dataset (pas une
+    # frontière d'accès : RLS, limites géographiques et GAP-22 le restent), appliqué partout
+    # où ses métriques le sont. Égalité, __in, __gte, __lte.
+    filters: dict[str, str] = Field(default_factory=dict)
     sourcePipelineId: str | None = None  # SP-14o : pipeline qui alimente ce
     # dataset via writer.dataset, si créé par l'assistant de requête
     # visuelle plutôt qu'à la main ; référence validée dans
@@ -300,6 +336,20 @@ class DatasetPayload(BaseModel):
         for key in v:
             if not _METRIC_KEY.match(key):
                 raise ValueError(f"invalid metric key '{key}'")
+        return v
+
+    @field_validator("filters")
+    @classmethod
+    def _check_filters(cls, v: dict[str, str]) -> dict[str, str]:
+        if len(v) > MAX_DATASET_FILTERS:
+            raise ValueError(f"at most {MAX_DATASET_FILTERS} filters")
+        for key, value in v.items():
+            if not value.strip():
+                raise ValueError(f"empty dataset filter value for {key!r}")
+            m = _DATASET_FILTER_KEY.match(key)
+            # « __ » restant dans le nom = opérateur non pris en charge (__contains, __ne…).
+            if m is None or "__" in m.group(1) or m.group(1) in DATASET_FILTER_RESERVED_KEYS:
+                raise ValueError(f"unsupported dataset filter key: {key!r}")
         return v
 
     @model_validator(mode="after")
@@ -427,7 +477,7 @@ class PipelineRefreshPolicy(BaseModel):
 
         try:
             ZoneInfo(v)
-        except (ZoneInfoNotFoundError, ValueError) as exc:
+        except (ZoneInfoNotFoundError, ValueError, OSError) as exc:  # OSError : nom trop long
             raise ValueError(f"fuseau horaire inconnu : {v!r}") from exc
         return v
 
@@ -473,12 +523,6 @@ class PipelineParameter(BaseModel):
 EXTERNAL_EFFECT_WRITER_OPS = frozenset(
     {
         "writer.email",
-        "writer.slack",
-        "writer.trello",
-        "writer.servicebus",
-        "writer.azurequeue",
-        "writer.sns",
-        "writer.kinesis",
         "writer.rabbitmq",
     }
 )
@@ -594,6 +638,27 @@ AlertChannel = Annotated[
 ]
 
 
+ALERT_TEMPLATE_FIELDS = frozenset({"ruleName", "value", "state", "datasetName"})
+
+
+def render_message_template(template: str, values: Mapping[str, object]) -> str:
+    """REV-444 : substitution des seuls champs nommés `{nom}` d'un gabarit utilisateur.
+
+    Jamais `str.format` : une spécification de format (`{value:>300000000}`) alloue sans
+    borne, et `{x.attr}`/`{x[0]}` lisent des attributs. Spécification, conversion, accès
+    d'attribut ou d'index et nom inconnu lèvent ValueError avant toute allocation. Sert à
+    la validation (sonde) comme au rendu (gabarit ancien déjà en base)."""
+    parts: list[str] = []
+    for literal, field, spec, conversion in string.Formatter().parse(template):
+        parts.append(literal)
+        if field is None:
+            continue
+        if spec or conversion is not None or field not in values:
+            raise ValueError(f"placeholder not allowed: {{{field}}}")
+        parts.append(str(values[field]))
+    return "".join(parts)
+
+
 class AlertRulePayload(BaseModel):
     datasetItemId: str
     query: AggregateRequestBody
@@ -610,18 +675,12 @@ class AlertRulePayload(BaseModel):
 
     @model_validator(mode="after")
     def _require_valid_message_template(self) -> "AlertRulePayload":
-        # Must call .format(...) with the exact same keyword shape as
-        # app.alerts.jobs._render_message (ruleName/value/state/
-        # datasetName) — app.configs sits BELOW app.alerts in the layers
-        # contract, so this can't import _render_message to guarantee
-        # agreement; keep the two in sync by hand if either one's
-        # placeholder set changes. Rejecting an unknown placeholder or a
-        # malformed brace here (422 at save time) is what stops a rule from
-        # being saved successfully but then failing every single
-        # notification attempt forever.
+        # Même fonction que le rendu (app.alerts.jobs._render_message) : un
+        # champ inconnu, une accolade mal formée ou une spécification de
+        # format (REV-444) est refusé ici en 422 à l'enregistrement.
         try:
-            self.messageTemplate.format(ruleName="x", value=1.0, state="firing", datasetName="y")
-        except (KeyError, IndexError, ValueError) as exc:
+            render_message_template(self.messageTemplate, dict.fromkeys(ALERT_TEMPLATE_FIELDS, ""))
+        except ValueError as exc:
             raise ValueError(f"invalid messageTemplate: {exc}") from exc
         return self
 
@@ -748,24 +807,45 @@ class PrintLayout(BaseModel):
         return v
 
 
-class BuilderConfig(BaseModel):
-    model_config = ConfigDict(populate_by_name=True)
+ConfigKind = Literal[
+    "app",
+    "dashboard",
+    "map",
+    "site",
+    "dataset",
+    "bookmark",
+    "pipeline",
+    "alert",
+    "report",
+    "tileset3d",
+    "terrain3d",
+]
 
-    version: int = 1
+
+class BuilderConfig(BaseModel):
+    # Un seul schéma publié (pas de scission -Input/-Output due à `version` exclu des dumps) :
+    # le contrat garde `version` marqué déprécié, jamais émis (ADR 0030).
+    model_config = ConfigDict(populate_by_name=True, json_schema_mode_override="validation")
+
+    # GEO-04 : version du SCHÉMA du document (≠ révision stockée ConfigRead.version / If-Match).
+    schemaVersion: int = Field(
+        default=CURRENT_SCHEMA_VERSION,
+        ge=LEGACY_SCHEMA_VERSION,
+        le=CURRENT_SCHEMA_VERSION,
+        description=(
+            "Version du schéma du document. Absente ou 1 = forme 0.2, migrée par le cœur ; "
+            "plus récente que le serveur : refusée."
+        ),
+    )
+    # Clé de la 0.2 (toujours 1, jamais lue), retirée par le migrateur 1→2. Déclarée pour que le
+    # contrat publié la marque dépréciée au lieu de la faire disparaître (ADR 0030).
+    # Type publié inchangé (`integer`, optionnel) : `int | None` aurait élargi le type de réponse,
+    # rupture signalée par oasdiff ; la clé n'est simplement plus émise (elle était optionnelle).
+    version: Annotated[
+        int | None, WithJsonSchema({"type": "integer", "title": "Version", "deprecated": True})
+    ] = Field(default=None, deprecated="remplacée par schemaVersion (GEO-04)", exclude=True)
     itemId: str | None = None
-    kind: Literal[
-        "app",
-        "dashboard",
-        "map",
-        "site",
-        "dataset",
-        "bookmark",
-        "pipeline",
-        "alert",
-        "report",
-        "tileset3d",
-        "terrain3d",
-    ]
+    kind: ConfigKind
     theme: dict = Field(default_factory=dict)
     dataSources: list[DataSource] = Field(default_factory=list)
     layout: Layout | None = None
@@ -783,6 +863,17 @@ class BuilderConfig(BaseModel):
     tileset3d: Tileset3DPayload | None = None
     terrain3d: Terrain3DPayload | None = None
     printLayout: PrintLayout | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _reject_unknown_keys(cls, data: Any, info: ValidationInfo) -> Any:
+        # Même nom que le validateur de BaseModel : il le remplace (pydantic résout par nom).
+        # Migration montante AVANT le contrôle des clés : une clé retirée par un migrateur
+        # n'est jamais signalée comme inconnue. Appliquée aussi en lecture lenient : un
+        # document plus récent que le cœur est refusé partout (ADR 0030).
+        if isinstance(data, dict):
+            data = upgrade_document(data)
+        return _check_unknown_keys(cls, data, info)
 
     @model_validator(mode="after")
     def _require_kind_payload(self) -> "BuilderConfig":
@@ -813,4 +904,47 @@ def app_config_json_schema() -> dict:
     schema://app-config (mcp/tools/__init__.py). Les deux existaient
     jusqu'ici en deux implémentations parallèles qui rappelaient chacune
     model_json_schema() indépendamment (GAP-38, SP-42)."""
-    return BuilderConfig.model_json_schema()
+    from app.configs.widget_props import widget_props_json_schema
+
+    schema = BuilderConfig.model_json_schema()
+    schema["x-widgetProps"] = widget_props_json_schema()
+    return schema
+
+
+# GEO-14 : charge utile portée par chaque kind (même table que _require_kind_payload ;
+# test_kind_table_covers_the_kind_literal la garde alignée sur le Literal de `kind`).
+KIND_PAYLOAD_FIELD: dict[str, str] = {
+    "app": "layout",
+    "dashboard": "layout",
+    "site": "layout",
+    "map": "map",
+    "dataset": "dataset",
+    "bookmark": "bookmark",
+    "pipeline": "pipeline",
+    "alert": "alert",
+    "report": "report",
+    "tileset3d": "tileset3d",
+    "terrain3d": "terrain3d",
+}
+CONFIG_KINDS: tuple[str, ...] = tuple(KIND_PAYLOAD_FIELD)
+
+
+@functools.cache
+def kind_json_schema(kind: str) -> dict:
+    """JSON Schema d'un document d'un kind donné : celui de BuilderConfig, `kind` fixé, sa charge
+    utile requise, celles des autres kinds retirées. Source unique de GET /v1/schemas/{kind} et de
+    la resource MCP schema://config/{kind}. Ne pas muter le résultat (mis en cache)."""
+    payload = KIND_PAYLOAD_FIELD[kind]
+    schema = copy.deepcopy(BuilderConfig.model_json_schema())
+    schema["title"] = f"GeoStudio {kind} document"
+    schema["$id"] = f"urn:geostudio:schema:config:{kind}:{CURRENT_SCHEMA_VERSION}"
+    props = schema["properties"]
+    props["kind"] = {"const": kind, "type": "string"}
+    for other in set(KIND_PAYLOAD_FIELD.values()) - {payload}:
+        props.pop(other, None)
+    schema["required"] = sorted(set(schema.get("required", [])) | {"kind", payload})
+    if payload == "layout":  # SHELL-10 : props des widgets natifs, comme /schemas/app-config
+        from app.configs.widget_props import widget_props_json_schema
+
+        schema["x-widgetProps"] = widget_props_json_schema()
+    return schema

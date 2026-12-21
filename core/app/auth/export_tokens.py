@@ -13,10 +13,11 @@ exigés au décodage, et `get_current_user` ne l'accepte que sur une méthode
 de lecture (GET/HEAD/OPTIONS). Il n'est jamais transmis dans une URL : le
 worker l'injecte dans le `sessionStorage` du shell."""
 
-import os
 import time
 
 import jwt
+
+from app.settings import get_settings
 
 _ALGORITHM = "HS256"
 _TYP = "export"
@@ -41,7 +42,7 @@ class ExportTokenClaims:
 
 
 def _secret() -> str:
-    secret = os.environ.get("CORE_EXPORT_TOKEN_SECRET")
+    secret = get_settings().core_export_token_secret
     if not secret:  # absent OU vide : une clé HMAC vide est forgeable (P08.06)
         raise KeyError("CORE_EXPORT_TOKEN_SECRET")
     return secret

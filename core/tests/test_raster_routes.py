@@ -51,9 +51,9 @@ def _box(w, s, e, n):
 
 
 @pytest.fixture()
-def env(monkeypatch, httpserver: HTTPServer, tmp_path):
+def env(core_db, monkeypatch, httpserver: HTTPServer, tmp_path):
     monkeypatch.setenv("CORE_RASTER_ENABLED", "true")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     tif = str(tmp_path / "a.tif")
@@ -360,6 +360,11 @@ def test_upload_refused_413_when_storage_quota_exceeded(env, monkeypatch):
 def test_routes_not_mounted_when_flag_off(monkeypatch):
     monkeypatch.delenv("CORE_RASTER_ENABLED", raising=False)
     assert TestClient(create_app()).get("/v1/raster/x").status_code == 404
+
+
+def test_cog_route_not_mounted_when_flag_off(monkeypatch):
+    monkeypatch.delenv("CORE_RASTER_ENABLED", raising=False)
+    assert TestClient(create_app()).get("/v1/raster/x/cog").status_code == 404
 
 
 def test_presign_refuses_oversized_or_unsized_upload(env, monkeypatch):

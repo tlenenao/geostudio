@@ -46,8 +46,8 @@ resource "oci_core_route_table" "geostudio" {
 }
 
 # Ingress SSH uniquement (var.admin_ssh_cidr, jamais 0.0.0.0/0) — tout le
-# trafic applicatif passe par le tunnel Tailscale (docker-compose.prod.yml,
-# service `tunnel`), pas par un port ouvert ici (cf. Global Constraints).
+# trafic applicatif passe par le tunnel Tailscale (deploy/ingress/tailscale.yml,
+# service `tunnel`, geostudio_ingress: tailscale), pas par un port ouvert ici.
 resource "oci_core_security_list" "geostudio" {
   compartment_id = var.compartment_id
   vcn_id         = oci_core_vcn.geostudio.id

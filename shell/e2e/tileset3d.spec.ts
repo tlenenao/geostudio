@@ -12,20 +12,23 @@ async function mockTileset3DUploadFlow(page: Page) {
   // /me) au lieu de GET /instance — sans cette surcharge le bouton ne
   // serait jamais rendu et ce test échouerait dès la ligne 79-ish.
   await mockMe(page, { capabilities: { tileset3dEnabled: true } });
-  await page.route("**/tileset3d/uploads/job-1/parts/1/presign", async (route) => {
-    await route.fulfill({ json: { uploadUrl: "https://minio.test/tileset3d-part-1" } });
-  });
+  await page.route(
+    "https://core.test/**/tileset3d/uploads/job-1/parts/1/presign",
+    async (route) => {
+      await route.fulfill({ json: { uploadUrl: "https://minio.test/tileset3d-part-1" } });
+    },
+  );
   await page.route("https://minio.test/tileset3d-part-1", async (route) => {
     await route.fulfill({ status: 200, headers: { ETag: '"etag-1"' }, body: "" });
   });
-  await page.route("**/tileset3d/uploads", async (route) => {
+  await page.route("https://core.test/**/tileset3d/uploads", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     await route.fulfill({ json: { jobId: "job-1" } });
   });
-  await page.route("**/tileset3d/uploads/job-1/complete", async (route) => {
+  await page.route("https://core.test/**/tileset3d/uploads/job-1/complete", async (route) => {
     await route.fulfill({ status: 204, body: "" });
   });
-  await page.route("**/tileset3d/uploads/job-1", async (route) => {
+  await page.route("https://core.test/**/tileset3d/uploads/job-1", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     jobPolls += 1;
     if (jobPolls < 2) {

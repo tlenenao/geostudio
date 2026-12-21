@@ -400,6 +400,19 @@ export function notAggregated(filter?: ExpressionSpecification): ExpressionSpeci
   return filter ? ["all", filter, not] : not;
 }
 
+// t03-009 : rayon logarithmique en point_count. L'ancienne interpolation linéaire 1 → 1000
+// saturait à 22 px : 2 000 et 200 000 points se dessinaient pareil (densité fausse à z <= 7).
+// ln(1) = 0 -> 4 px ; ln(10^6) ~ 13,8 -> 36 px ; +~5 px par facteur 10.
+export const AGGREGATE_RADIUS: ExpressionSpecification = [
+  "interpolate",
+  ["linear"],
+  ["ln", ["max", 1, ["get", "point_count"]]],
+  0,
+  4,
+  13.8,
+  36,
+];
+
 export function addAggregateLayer(
   map: maplibregl.Map,
   parentId: string,
@@ -413,7 +426,7 @@ export function addAggregateLayer(
     "source-layer": sourceLayer,
     filter: ["has", "point_count"],
     paint: {
-      "circle-radius": ["interpolate", ["linear"], ["get", "point_count"], 1, 6, 1000, 22],
+      "circle-radius": AGGREGATE_RADIUS,
       "circle-color": color,
       "circle-opacity": 0.6,
     },

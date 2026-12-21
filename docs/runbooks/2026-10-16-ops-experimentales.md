@@ -1,8 +1,8 @@
 # Activer les op de pipeline expérimentales
 
-Une trentaine d'op de pipeline (messagerie, bases et entrepôts externes, fichiers cloud, OGC,
-routage, géocodage) n'ont jamais été rejouées contre le vrai service. Elles sont masquées par
-défaut. Liste, critère et preuves : [`docs/revue/2026-10-16-ops-experimentales.md`](../revue/2026-10-16-ops-experimentales.md).
+Depuis le bilan v0.6, **aucune op n'est expérimentale** (les 32 op concernées ont été graduées ou
+supprimées). Le mécanisme ci-dessous subsiste, hors contrat, pour une op future non rejouée contre
+le vrai service : elle serait masquée par défaut. Historique, critère et preuves : [`docs/revue/2026-10-16-ops-experimentales.md`](../revue/2026-10-16-ops-experimentales.md).
 
 ## Activer
 
@@ -10,7 +10,7 @@ défaut. Liste, critère et preuves : [`docs/revue/2026-10-16-ops-experimentales
    `config.CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED: "true"` dans les `values` du chart Helm.
 2. Recréer **`core` et `worker`** (le premier filtre le catalogue et valide l'écriture, le second
    refuse l'exécution) : `docker compose up -d core worker`.
-3. Vérifier : `GET /v1/pipelines/ops` expose par exemple `writer.slack` avec `"experimental": true`,
+3. Vérifier : `GET /v1/pipelines/ops` expose les op concernées avec `"experimental": true`,
    et la palette du builder affiche le badge « Expérimental ».
 
 `scripts/install.sh` ne propose pas ce flag : l'activer est un choix explicite, jamais un défaut.

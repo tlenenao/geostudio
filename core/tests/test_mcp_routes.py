@@ -10,9 +10,9 @@ from app.main import create_app
 
 
 @pytest.fixture()
-def client(monkeypatch):
+def client(core_db, monkeypatch):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
 
@@ -45,7 +45,7 @@ def test_mcp_protected_resource_metadata_is_published(client):
     assert len(body["authorization_servers"]) == 1
 
 
-def test_mcp_whoami_tool_resolves_identity_through_the_full_lifespan(monkeypatch):
+def test_mcp_whoami_tool_resolves_identity_through_the_full_lifespan(core_db, monkeypatch):
     # The other tests in this file never actually enter the app's lifespan
     # (TestClient only runs startup/shutdown when used as a context manager),
     # so a request never reaches session_manager.handle_request — auth
@@ -56,7 +56,7 @@ def test_mcp_whoami_tool_resolves_identity_through_the_full_lifespan(monkeypatch
     # initialize -> notifications/initialized -> tools/call handshake.
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.setenv("CORE_BASE_URL", "http://localhost:8200")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
 
@@ -123,12 +123,12 @@ def test_mcp_whoami_tool_resolves_identity_through_the_full_lifespan(monkeypatch
     engine.dispose()
 
 
-def test_mcp_rejects_request_without_authorization_header_in_oidc_mode(monkeypatch):
+def test_mcp_rejects_request_without_authorization_header_in_oidc_mode(core_db, monkeypatch):
     monkeypatch.setenv("CORE_AUTH_MODE", "oidc")
     monkeypatch.setenv("CORE_OIDC_ISSUER", "https://keycloak.example/realms/geostudio")
     monkeypatch.setenv("CORE_MCP_AUDIENCE", "geostudio-mcp")
 
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
 

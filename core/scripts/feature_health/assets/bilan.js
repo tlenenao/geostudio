@@ -27,9 +27,10 @@
   function isReviewedPrioritySource(source){
     return !!REVIEWED_PRIORITY_SOURCES[source];
   }
-  var SUBSCORE_KEYS = ["tests", "atteignabilite", "garde", "dette"];
+  var SUBSCORE_KEYS = ["tests", "atteignabilite", "garde", "dette", "oracle"];
   var SUBSCORE_LABEL = {
-    tests: "Tests", atteignabilite: "Atteignabilité", garde: "Garde", dette: "Dette"
+    tests: "Couverture", atteignabilite: "Atteignabilité", garde: "Garde", dette: "Dette",
+    oracle: "Oracle"
   };
   var HEALTH_BRACKET_ORDER = ["low", "mid", "good", "great", "na"];
   var HEALTH_BRACKET_LABEL = {
@@ -248,7 +249,7 @@
     if (key === "priorite") return PRIORITY_ORDER.indexOf(r.priorite);
     if (key === "rang") return r.rang;
     if (SUBSCORE_KEYS.indexOf(key) !== -1) {
-      var v = r.sous_scores[key].valeur;
+      var v = (r.sous_scores[key] || {}).valeur;
       return (v === null || v === undefined) ? -1 : v;
     }
     return r[key];
@@ -290,10 +291,11 @@
       '<td>' + subCell(r.sous_scores.atteignabilite) + '</td>' +
       '<td>' + subCell(r.sous_scores.garde) + '</td>' +
       '<td>' + subCell(r.sous_scores.dette) + '</td>' +
+      '<td>' + subCell(r.sous_scores.oracle) + '</td>' +
       '<td class="cell-proof">' + proofCell(r) + '</td>' +
       '</tr>';
     out += '<tr class="detail-row" id="detail-' + esc(r.id) + '"' + (expanded ? "" : " hidden") +
-      '><td colspan="10">' + (expanded ? detailHtml(r) : "") + '</td></tr>';
+      '><td colspan="11">' + (expanded ? detailHtml(r) : "") + '</td></tr>';
     return out;
   }
 
@@ -360,7 +362,7 @@
     document.getElementById("resultCount").textContent = rows.length + " / " + total + " affichées";
     var tbody = document.getElementById("tbody");
     if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="10"><div class="empty-state">' +
+      tbody.innerHTML = '<tr><td colspan="11"><div class="empty-state">' +
         '<div class="big">Aucune fonctionnalité ne correspond</div>' +
         "Essayez d'élargir la recherche ou de retirer un filtre.</div></td></tr>";
       updateSortIndicators();

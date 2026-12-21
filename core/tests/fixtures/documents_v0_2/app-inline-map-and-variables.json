@@ -1,0 +1,87 @@
+{
+  "alert": null,
+  "bookmark": null,
+  "dataSources": [
+    {
+      "datasetId": null,
+      "id": "ds-1",
+      "layer": "incidents",
+      "query": {},
+      "refreshSeconds": null,
+      "service": "core",
+      "type": "features"
+    }
+  ],
+  "dataset": null,
+  "interactions": null,
+  "itemId": null,
+  "kind": "app",
+  "layout": {
+    "breakpoints": {},
+    "items": [
+      {
+        "h": 6,
+        "id": "m1",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "center": [
+            2.4,
+            46.6
+          ],
+          "dataSourceId": "ds-1",
+          "zoom": 5
+        },
+        "visibleWhen": null,
+        "w": 8,
+        "widget": "map",
+        "x": 0,
+        "y": 0
+      },
+      {
+        "h": 6,
+        "id": "t1",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "dataSourceId": "ds-1"
+        },
+        "visibleWhen": "vars.seuil > 5",
+        "w": 4,
+        "widget": "table",
+        "x": 8,
+        "y": 0
+      }
+    ],
+    "type": "grid"
+  },
+  "map": null,
+  "messages": [
+    {
+      "action": "zoomTo",
+      "event": "rowSelected",
+      "from": "t1",
+      "id": "msg1",
+      "payload": null,
+      "to": "m1",
+      "when": null
+    }
+  ],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": null,
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [
+    {
+      "id": "seuil",
+      "initialValue": 10.0,
+      "name": "seuil",
+      "type": "number"
+    }
+  ],
+  "version": 1
+}

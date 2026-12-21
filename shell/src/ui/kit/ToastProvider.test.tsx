@@ -1,47 +1,49 @@
 // SPDX-License-Identifier: Apache-2.0
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
-import * as ToastPrimitive from "@radix-ui/react-toast";
+import { describe, expect, it, vi } from "vitest";
 import { ToastProvider, useToast } from "./ToastProvider";
 
-function Trigger() {
+function Trigger({ variant }: { variant?: "success" | "error" }) {
   const { showToast } = useToast();
-  return <button onClick={() => showToast("Enregistré")}>déclencher</button>;
-}
-
-function renderWithProvider() {
-  return render(
-    <ToastPrimitive.Provider>
-      <ToastProvider>
-        <Trigger />
-      </ToastProvider>
-      <ToastPrimitive.Viewport />
-    </ToastPrimitive.Provider>,
-  );
+  return <button onClick={() => showToast("Enregistré", { variant })}>déclencher</button>;
 }
 
 describe("ToastProvider", () => {
   it("affiche un toast poussé par un descendant", async () => {
-    renderWithProvider();
+    render(
+      <ToastProvider>
+        <Trigger />
+      </ToastProvider>,
+    );
     await userEvent.click(screen.getByRole("button", { name: "déclencher" }));
     expect(await screen.findByText("Enregistré")).toBeInTheDocument();
   });
 
   it("affiche un toast d'erreur avec le rôle alert", async () => {
-    function ErrorTrigger() {
-      const { showToast } = useToast();
-      return <button onClick={() => showToast("Échec", { variant: "error" })}>err</button>;
+    render(
+      <ToastProvider>
+        <Trigger variant="error" />
+      </ToastProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "déclencher" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Enregistré");
+  });
+
+  it("affiche ensuite un toast émis avant l'arrivée du chunk", async () => {
+    vi.resetModules(); // chunk du ToastLayer à nouveau non résolu
+    const fresh = await import("./ToastProvider");
+    function FreshTrigger() {
+      const { showToast } = fresh.useToast();
+      return <button onClick={() => showToast("Enregistré")}>déclencher</button>;
     }
     render(
-      <ToastPrimitive.Provider>
-        <ToastProvider>
-          <ErrorTrigger />
-        </ToastProvider>
-        <ToastPrimitive.Viewport />
-      </ToastPrimitive.Provider>,
+      <fresh.ToastProvider>
+        <FreshTrigger />
+      </fresh.ToastProvider>,
     );
-    await userEvent.click(screen.getByRole("button", { name: "err" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Échec");
+    fireEvent.click(screen.getByRole("button", { name: "déclencher" }));
+    expect(screen.queryByText("Enregistré")).not.toBeInTheDocument();
+    expect(await screen.findByText("Enregistré")).toBeInTheDocument();
   });
 });

@@ -18,7 +18,6 @@ test.describe("j05b requête visuelle — géométrie, réouverture, droits", ()
     test.setTimeout(240_000);
     const title = stamp("j05b");
     await loginOidc(page, "creator");
-    await page.waitForTimeout(800);
     await fillWizard(page, {
       title,
       base: seed.eventsCollection,
@@ -34,7 +33,6 @@ test.describe("j05b requête visuelle — géométrie, réouverture, droits", ()
     test.setTimeout(240_000);
     const title = stamp("j05b");
     await loginOidc(page, "creator");
-    await page.waitForTimeout(800);
     await fillWizard(page, {
       title,
       base: seed.ventes,
@@ -46,7 +44,7 @@ test.describe("j05b requête visuelle — géométrie, réouverture, droits", ()
     });
     const r = await submitWizard(page, title);
     expect(r.run.status).toBe("succeeded");
-    await spaGo(page, `/datasets/visual-query/${r.pipelineItem}/edit`, 3000);
+    await spaGo(page, `/pipelines/${r.pipelineItem}/visual`);
     await expect(page.getByLabel("Collection de base")).toHaveValue(seed.ventes);
     await expect(page.getByLabel("Valeur du filtre 1")).toHaveValue("n");
     await expect(page.getByLabel("Regrouper par zone")).toBeChecked();
@@ -61,8 +59,7 @@ test.describe("j05b requête visuelle — géométrie, réouverture, droits", ()
     test.setTimeout(120_000);
     const title = stamp("j05b");
     await loginOidc(page, "analyst");
-    await page.waitForTimeout(800);
-    await spaGo(page, "/datasets/visual-query/new", 2500);
+    await spaGo(page, "/pipelines/new/visual");
     // Depuis la garde `automation.manage` (vague A) la page n'offre plus de formulaire à l'Analyste.
     await expect(page.getByLabel("Titre", { exact: true })).toHaveCount(0);
     void title;
@@ -118,7 +115,6 @@ test.describe("j05b requête visuelle — géométrie, réouverture, droits", ()
     test.setTimeout(300_000);
     const title = stamp("j05b");
     await loginOidc(page, "creator");
-    await page.waitForTimeout(800);
     await fillWizard(page, {
       title,
       base: seed.ventes,

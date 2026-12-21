@@ -46,3 +46,25 @@ export function bboxFromFeatureCollection(
   }
   return found ? acc : null;
 }
+
+/** I1 (revue finale v1/data) : ramène une emprise (typiquement `map.getBounds()`, non repliée
+ * dès qu'on dézoome sous un monde ou qu'on panne au-dessus du Pacifique) dans les bornes
+ * WGS84 que le cœur exige sur `/items` (`core/app/bbox.py`, 400 sinon).
+ * - largeur ≥ 360° → longitudes [-180, 180] (pas de filtre en longitude ; latitudes gardées) ;
+ * - longitudes hors ±180 repliées ; si le rectangle traverse l'antiméridien, ouest > est
+ *   (forme comprise par `/items`, REV-364 a, et par l'agrégat — découpe en deux enveloppes) ;
+ * - latitudes bornées à ±90 ; `null` si une valeur n'est pas finie.
+ * Un rectangle déjà ouest > est dans les bornes (config statique) est laissé tel quel. */
+export function normalizeWgs84Bbox(
+  bbox: [number, number, number, number],
+): [number, number, number, number] | null {
+  if (!bbox.every(Number.isFinite)) return null;
+  const [minx, miny, maxx, maxy] = bbox;
+  const lat = (y: number) => Math.max(-90, Math.min(90, y));
+  if (maxx - minx >= 360) return [-180, lat(miny), 180, lat(maxy)];
+  const wrap = (x: number) => (x >= -180 && x <= 180 ? x : ((((x + 180) % 360) + 360) % 360) - 180);
+  const west = wrap(minx);
+  let east = wrap(maxx);
+  if (east === -180 && maxx > minx) east = 180;
+  return [west, lat(miny), east, lat(maxy)];
+}

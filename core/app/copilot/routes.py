@@ -1,15 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0
 import asyncio
+import contextlib
 import hashlib
 import json
 import logging
 import secrets
 import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any, Literal
 
 import anyio
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
@@ -24,6 +27,9 @@ from app.copilot.mcp_loopback import McpLoopbackError, McpLoopbackSession
 from app.copilot.mcp_token import McpTokenError, mcp_token_subject
 from app.copilot.tools_allowlist import ALLOWED_MCP_TOOL_NAMES, COPILOT_WRITE_TOOL_NAMES
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError, code_for_status
+from app.i18n_core import negotiate_locale, translate_detail
 from app.users.models import User
 
 router = APIRouter()
@@ -32,6 +38,28 @@ logger = logging.getLogger(__name__)
 
 MAX_TOOL_ITERATIONS = 6
 TURN_TIMEOUT_SECONDS = 30.0
+# GEO-19 : commentaire SSE de maintien émis pendant un appel LLM silencieux. Déconnexion : sous
+# uvicorn (ASGI 2.3) c'est le `listen_for_disconnect` de Starlette qui annule le générateur ;
+# en ASGI >= 2.4 c'est l'échec (OSError) de l'envoi du maintien ; `request.is_disconnected()` ne
+# voit rien à travers les middlewares `@app.middleware("http")`. Délai laissé ensuite au tour
+# annulé pour écrire quota et audit avant la fermeture de la session (P8).
+STREAM_KEEPALIVE_SECONDS = 1.0
+STREAM_FINALIZE_SECONDS = 10.0
+
+
+async def _in_thread_to_completion[T](fn: Callable[..., T], *args: Any) -> T:
+    """Comme `anyio.to_thread.run_sync`, mais une annulation attend la fin du fil avant de se
+    propager : la `Session` n'est pas partageable entre fils, et le `finally` du tour (audit) la
+    réutilise aussitôt (P8, annulation à la déconnexion SSE)."""
+    fut = asyncio.ensure_future(anyio.to_thread.run_sync(fn, *args))
+    try:
+        return await asyncio.shield(fut)
+    except asyncio.CancelledError:
+        while not fut.done():  # un second cancel() pendant l'attente est ignoré
+            with contextlib.suppress(asyncio.CancelledError):
+                await asyncio.wait({fut})
+        raise
+
 
 # Bornes d'entrée (I6 de la revue de projet 2026-08-20) : tout le corps de
 # la requête est piloté par le client et repart **intégralement** au
@@ -96,6 +124,9 @@ class CopilotTurnRequest(BaseModel):
         "computed_column",
         "action_condition",
         "binding",
+        "create",
+        "map_editor",
+        "reader",
     ] = "app_builder"
     # j11-012 : un outil d'ÉCRITURE demandé par le LLM n'est jamais exécuté
     # tel quel ; il revient au shell sous forme d'op `confirmWrite`, et c'est
@@ -202,6 +233,37 @@ _SURFACE_INTROS["computed_column"] = _cel_intro(
 )
 _SURFACE_INTROS["action_condition"] = _cel_intro("la condition d'une action", "actionCondition")
 _SURFACE_INTROS["binding"] = _cel_intro("une liaison dynamique (binding)", "binding")
+_SURFACE_INTROS["create"] = (
+    "Tu es le copilote de création de GeoStudio. L'utilisateur décrit ce qu'il veut obtenir ; "
+    "cherche d'abord les collections et cartes existantes (search_catalog, list_items), puis "
+    "propose de créer UNE app avec create_form_app (saisie sur une collection) ou create_item. "
+    "Chaque création est soumise à la confirmation de l'utilisateur ; n'invente jamais "
+    "d'identifiant."
+)
+_SURFACE_INTROS["map_editor"] = (
+    "Tu es le copilote de l'éditeur de carte. Le contexte porte la carte affichée (fond, vue, "
+    "couches). Utilise les outils client addCollectionLayer, setMapView et "
+    "setLayerCategoricalStyle pour la modifier par petites actions ; cherche les collections "
+    "avec search_catalog. Rien n'est enregistré tant que l'utilisateur ne clique pas sur "
+    "Enregistrer."
+)
+_SURFACE_INTROS["reader"] = (
+    "Tu réponds aux questions d'un lecteur sur l'app affichée. Tu ne modifies rien. Utilise "
+    "explain_dataset et run_analytics_query sur les collections citées dans le contexte, et "
+    "réponds en une ou deux phrases avec les chiffres obtenus."
+)
+
+# Outils serveur proposés par surface (surface absente = toute l'allowlist). `reader` et
+# `map_editor` n'offrent AUCUN outil d'écriture ; `create` ajoute les deux créations (toujours
+# confirmées par jeton signé, cf. COPILOT_WRITE_TOOL_NAMES).
+_READER_TOOLS = frozenset(
+    {"search_catalog", "list_items", "explain_dataset", "run_analytics_query"}
+)
+_SURFACE_SERVER_TOOLS: dict[str, frozenset[str]] = {
+    "reader": _READER_TOOLS,
+    "map_editor": _READER_TOOLS,
+    "create": _READER_TOOLS | {"create_item", "create_form_app"},
+}
 
 
 def _system_message(
@@ -251,19 +313,37 @@ def _fence_tool_result(text: str) -> str:
 def _llm_failure(exc: Exception) -> HTTPException:
     """j11-005 : toute panne du fournisseur LLM devient un 502/504 lisible."""
     if isinstance(exc, EgressBlockedError):
-        return HTTPException(502, f"garde d'egress LLM : cible bloquée ({exc})")
+        return ApiError(
+            502,
+            ErrorCode.GARDE_D_EGRESS_LLM_CIBLE_BLOQU_E,
+            f"garde d'egress LLM : cible bloquée ({exc})",
+        )
     if isinstance(exc, httpx.TimeoutException):
-        return HTTPException(504, "Le fournisseur LLM n'a pas répondu à temps.")
+        return ApiError(
+            504,
+            ErrorCode.LE_FOURNISSEUR_LLM_N_A_PAS_R_PONDU_TEMPS,
+            "Le fournisseur LLM n'a pas répondu à temps.",
+        )
     if isinstance(exc, httpx.HTTPStatusError):
         code = exc.response.status_code
         if code == 429:
-            return HTTPException(
-                502, "Le fournisseur LLM limite le débit (429) : réessayez plus tard."
+            return ApiError(
+                502,
+                ErrorCode.LE_FOURNISSEUR_LLM_LIMITE_LE_D_BIT_429_R_ESSAYEZ_PLUS_TARD,
+                "Le fournisseur LLM limite le débit (429) : réessayez plus tard.",
             )
-        return HTTPException(502, f"Le fournisseur LLM a répondu une erreur HTTP {code}.")
+        return ApiError(
+            502,
+            ErrorCode.LE_FOURNISSEUR_LLM_A_R_PONDU_UNE_ERREUR_HTTP,
+            f"Le fournisseur LLM a répondu une erreur HTTP {code}.",
+        )
     if isinstance(exc, httpx.HTTPError):
-        return HTTPException(502, "Le fournisseur LLM est injoignable.")
-    return HTTPException(502, "Réponse du fournisseur LLM illisible.")
+        return ApiError(
+            502, ErrorCode.LE_FOURNISSEUR_LLM_EST_INJOIGNABLE, "Le fournisseur LLM est injoignable."
+        )
+    return ApiError(
+        502, ErrorCode.R_PONSE_DU_FOURNISSEUR_LLM_ILLISIBLE, "Réponse du fournisseur LLM illisible."
+    )
 
 
 async def _run_turn(
@@ -274,12 +354,16 @@ async def _run_turn(
     user_id: str = "",
     session: Session | None = None,
     tenant_id: str = "",
+    on_step: Callable[[str], Awaitable[None]] | None = None,
 ) -> CopilotTurnResponse:
     try:
         server_tools_raw = await mcp_session.list_tools()
     except McpLoopbackError as exc:
-        raise HTTPException(status_code=502, detail=f"MCP loopback failed: {exc}") from exc
-    server_tools = [t for t in server_tools_raw if t["name"] in ALLOWED_MCP_TOOL_NAMES]
+        raise ApiError(502, ErrorCode.MCP_LOOPBACK_FAILED, f"MCP loopback failed: {exc}") from exc
+    allowed = _SURFACE_SERVER_TOOLS.get(request.surface, ALLOWED_MCP_TOOL_NAMES)
+    server_tools = [
+        t for t in server_tools_raw if t["name"] in ALLOWED_MCP_TOOL_NAMES and t["name"] in allowed
+    ]
     all_tools = server_tools + request.clientTools
 
     messages: list[dict[str, Any]] = [
@@ -294,18 +378,23 @@ async def _run_turn(
             provider = get_llm_provider()
         else:
             # AUD-149 : surcharge du fournisseur par tenant ; AUD-106 : quota avant l'appel.
-            await anyio.to_thread.run_sync(governance.check_quota, session, tenant_id)
-            provider = await anyio.to_thread.run_sync(
+            await _in_thread_to_completion(governance.check_quota, session, tenant_id)
+            provider = await _in_thread_to_completion(
                 governance.resolve_provider, session, tenant_id, get_llm_provider
             )
+            # D1 : aucune transaction ouverte pendant l'appel LLM ni les outils en loopback.
+            await _in_thread_to_completion(session.commit)
     except governance.LlmQuotaExceeded as exc:
-        raise HTTPException(
-            status_code=429,
-            detail="Quota quotidien de jetons LLM atteint pour cette organisation.",
+        raise ApiError(
+            429,
+            ErrorCode.QUOTA_QUOTIDIEN_DE_JETONS_LLM_ATTEINT_POUR_CETTE_ORGANISATION,
+            "Quota quotidien de jetons LLM atteint pour cette organisation.",
         ) from exc
     except (ValueError, KeyError) as exc:  # D23-11 : fournisseur non/mal configuré
-        raise HTTPException(
-            status_code=503, detail="Le fournisseur LLM n'est pas configuré."
+        raise ApiError(
+            503,
+            ErrorCode.LE_FOURNISSEUR_LLM_N_EST_PAS_CONFIGUR,
+            "Le fournisseur LLM n'est pas configuré.",
         ) from exc
 
     for _ in range(MAX_TOOL_ITERATIONS):
@@ -326,13 +415,10 @@ async def _run_turn(
             ValueError,
         ) as exc:
             raise _llm_failure(exc) from exc
-        if session is not None:
-            try:  # trace de consommation best-effort (AUD-106)
-                await anyio.to_thread.run_sync(
-                    governance.record_usage, session, tenant_id, user_id, request.surface, turn
-                )
-            except Exception:
-                logger.exception("llm usage record failed")
+        if session is not None:  # D1 : avant les outils
+            await _in_thread_to_completion(
+                _record_usage_and_commit, session, tenant_id, user_id, request.surface, turn
+            )
         if not turn.tool_calls:
             return CopilotTurnResponse(reply=turn.text, clientOps=[])
 
@@ -340,7 +426,8 @@ async def _run_turn(
         messages.append(
             {
                 "role": "assistant",
-                "content": turn.text,
+                # `content: ""` à côté de tool_calls est refusé par certains serveurs compatibles.
+                "content": turn.text or None,
                 "tool_calls": [
                     # arguments doit être une **chaîne** JSON : le schéma de
                     # message OpenAI rejette un objet à la réinjection du tour
@@ -356,7 +443,7 @@ async def _run_turn(
         )
 
         for tc in turn.tool_calls:
-            if tc.name not in ALLOWED_MCP_TOOL_NAMES:
+            if tc.name not in ALLOWED_MCP_TOOL_NAMES or tc.name not in allowed:
                 # Ni dans l'allowlist MCP : soit un outil client déclaré par
                 # le shell, soit un nom halluciné — dans les deux cas jamais
                 # exécuté côté serveur. Une opération client ne produit
@@ -375,11 +462,15 @@ async def _run_turn(
                     )
                 )
                 continue
+            if on_step is not None:
+                await on_step(tc.name)
             tools_called.append(tc.name)
             try:
                 result = await mcp_session.call_tool(tc.name, tc.arguments)
             except McpLoopbackError as exc:
-                raise HTTPException(status_code=502, detail=f"MCP loopback failed: {exc}") from exc
+                raise ApiError(
+                    502, ErrorCode.MCP_LOOPBACK_FAILED, f"MCP loopback failed: {exc}"
+                ) from exc
             messages.append(
                 {
                     "role": "tool",
@@ -399,7 +490,35 @@ async def _run_turn(
     )
 
 
+def _record_usage_and_commit(
+    session: Session, tenant_id: str, user_id: str | None, surface: str, turn: LLMTurn
+) -> None:
+    """Trace de consommation best-effort (AUD-106), écrite ET validée dans le même fil : une
+    annulation ne peut plus tomber entre les deux (l'audit, en session propre, ne validerait pas
+    une ligne restée en attente ; suivi revue t14)."""
+    try:
+        governance.record_usage(session, tenant_id, user_id, surface, turn)
+        session.commit()
+    except Exception:
+        logger.exception("llm usage record failed")
+        session.rollback()
+
+
 def _write_turn_audit(
+    session: Session,
+    user: User,
+    body: CopilotTurnRequest,
+    tools: list[str],
+    outcome: str,
+    turn_id: str,
+) -> None:
+    # Session propre : l'audit d'annulation peut survivre à la session de la requête (échéance de
+    # 10 s, générateur finalisé par le GC) ; il ne partage donc jamais celle d'un autre fil.
+    with Session(session.get_bind(), expire_on_commit=False) as own:
+        _write_turn_audit_in(own, user, body, tools, outcome, turn_id)
+
+
+def _write_turn_audit_in(
     session: Session,
     user: User,
     body: CopilotTurnRequest,
@@ -431,21 +550,49 @@ def _write_turn_audit(
 
 
 async def _run_confirmed_write(
-    confirm: ConfirmWrite, mcp_session: McpLoopbackSession, tools_called: list[str], user_id: str
+    confirm: ConfirmWrite,
+    mcp_session: McpLoopbackSession,
+    tools_called: list[str],
+    user_id: str,
+    surface: str,
 ) -> CopilotTurnResponse:
     if confirm.name not in ALLOWED_MCP_TOOL_NAMES or confirm.name not in COPILOT_WRITE_TOOL_NAMES:
-        raise HTTPException(status_code=422, detail="Outil d'écriture non autorisé.")
+        raise ApiError(422, ErrorCode.OUTIL_D_CRITURE_NON_AUTORIS, "Outil d'écriture non autorisé.")
+    # Défense en profondeur : une surface sans écriture (reader, map_editor) refuse
+    # une confirmation même si le jeton est valide.
+    if confirm.name not in _SURFACE_SERVER_TOOLS.get(surface, ALLOWED_MCP_TOOL_NAMES):
+        raise ApiError(
+            403, ErrorCode.CONFIRMATION_REFUS_E, "Confirmation refusée : outil hors de la surface."
+        )
     try:
         verify_confirmation(confirm.confirmToken, user_id, confirm.name, confirm.arguments)
     except ConfirmTokenError as exc:
-        raise HTTPException(status_code=403, detail=f"Confirmation refusée : {exc}.") from exc
+        raise ApiError(
+            403, ErrorCode.CONFIRMATION_REFUS_E, f"Confirmation refusée : {exc}."
+        ) from exc
     tools_called.append(confirm.name)
     try:
         result = await mcp_session.call_tool(confirm.name, confirm.arguments)
     except McpLoopbackError as exc:
-        raise HTTPException(status_code=502, detail=f"MCP loopback failed: {exc}") from exc
+        raise ApiError(502, ErrorCode.MCP_LOOPBACK_FAILED, f"MCP loopback failed: {exc}") from exc
     label = "échec" if result.is_error else "effectué"
-    return CopilotTurnResponse(reply=f"{confirm.name} {label} : {result.text}", clientOps=[])
+    ops: list[ClientOp] = []
+    if not result.is_error:
+        try:
+            created = json.loads(result.text)
+        except (TypeError, ValueError):
+            created = None
+        if isinstance(created, dict) and isinstance(created.get("pk"), str):
+            ops.append(
+                ClientOp(
+                    op="openCreatedItem",
+                    args={
+                        "itemId": created["pk"],
+                        "resourceType": created.get("resourceType", ""),
+                    },
+                )
+            )
+    return CopilotTurnResponse(reply=f"{confirm.name} {label} : {result.text}", clientOps=ops)
 
 
 @router.post("/copilot/turn")
@@ -454,6 +601,93 @@ async def copilot_turn(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> CopilotTurnResponse:
+    return await _execute_turn(body, user, session)
+
+
+@router.post(
+    "/copilot/turn/stream",
+    response_class=StreamingResponse,
+    responses={200: {"content": {"text/event-stream": {}}}},
+)
+async def copilot_turn_stream(
+    request: Request,
+    body: CopilotTurnRequest,
+    user: User = Depends(get_current_user),
+    # Portée « request » (défaut) : la session reste ouverte pendant la diffusion (quota,
+    # fournisseur, audit de fin de tour). `user` vient de la session de portée « function »
+    # (fermée au retour de la route) ; ses attributs restent lisibles (expire_on_commit=False).
+    session: Session = Depends(get_session),
+) -> StreamingResponse:
+    """GEO-19 : mêmes gardes que /copilot/turn (via `_execute_turn`, mêmes bornes de durée et
+    d'itérations) ; chaque appel d'outil est annoncé avant exécution (`step`), puis le résultat
+    (`result`) ou l'erreur (`error`). Déconnexion du client : tour annulé, quota et audit écrits."""
+    queue: asyncio.Queue[str | None] = asyncio.Queue()
+    locale = negotiate_locale(request.headers.get("accept-language"))
+
+    def frame(event: str, data: object) -> str:
+        return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+    async def on_step(tool: str) -> None:
+        await queue.put(frame("step", {"tool": tool}))
+
+    async def run() -> None:
+        try:
+            result = await _execute_turn(body, user, session, on_step=on_step)
+            await queue.put(frame("result", result.model_dump()))
+        except HTTPException as exc:
+            # Comme le problem+json de la route non diffusée : code, Retry-After, detail traduit.
+            source = exc.detail if isinstance(exc.detail, str) else "request failed"
+            data: dict[str, Any] = {
+                "status": exc.status_code,
+                "code": (
+                    exc.code if isinstance(exc, ApiError) else code_for_status(exc.status_code)
+                ).value,
+                "detail": translate_detail(source, locale),
+            }
+            # Secondes seulement (repris tel quel par l'ApiError du shell) : un Retry-After en date
+            # HTTP lèverait ici, hors du `except Exception`, et le flux finirait sans événement.
+            retry_after = str((getattr(exc, "headers", None) or {}).get("Retry-After", ""))
+            if retry_after.isdigit():
+                data["retryAfter"] = int(retry_after)
+            await queue.put(frame("error", data))
+        except Exception:
+            logger.exception("copilot stream failed")
+            await queue.put(frame("error", {"status": 500, "detail": "erreur interne"}))
+        finally:
+            await queue.put(None)
+
+    async def events() -> AsyncIterator[str]:
+        task = asyncio.create_task(run())
+        try:
+            while True:
+                try:
+                    item = await asyncio.wait_for(queue.get(), STREAM_KEEPALIVE_SECONDS)
+                except TimeoutError:
+                    yield ": keepalive\n\n"
+                    continue
+                if item is None:
+                    return
+                yield item
+        finally:
+            task.cancel()  # sans effet si le tour est fini
+            # Le tour annulé écrit quota et audit dans son `finally` : l'attendre (borné) avant
+            # que la session de la requête ne soit fermée, même si ce générateur est annulé.
+            with anyio.CancelScope(shield=True), anyio.move_on_after(STREAM_FINALIZE_SECONDS):
+                await asyncio.wait({task})
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+async def _execute_turn(
+    body: CopilotTurnRequest,
+    user: User,
+    session: Session,
+    on_step: Callable[[str], Awaitable[None]] | None = None,
+) -> CopilotTurnResponse:
     # Le jeton MCP du corps agira à la place de l'appelant : il doit
     # d'abord être prouvé lui appartenir, sinon la route vérifie une
     # identité (header Authorization) et exécute sous une autre.
@@ -461,13 +695,18 @@ async def copilot_turn(
         # PyJWKClient : requête HTTP synchrone possible -> hors boucle (c02-010).
         token_subject = await anyio.to_thread.run_sync(mcp_token_subject, body.mcpToken)
     except McpTokenError as exc:
-        raise HTTPException(status_code=401, detail="Jeton MCP invalide.") from exc
+        raise ApiError(401, ErrorCode.JETON_MCP_INVALIDE, "Jeton MCP invalide.") from exc
     if token_subject != user.oidc_sub:
-        raise HTTPException(
-            status_code=403,
-            detail="Le jeton MCP ne correspond pas à l'utilisateur authentifié.",
+        raise ApiError(
+            403,
+            ErrorCode.LE_JETON_MCP_NE_CORRESPOND_PAS_L_UTILISATEUR_AUTHENTIFI,
+            "Le jeton MCP ne correspond pas à l'utilisateur authentifié.",
         )
 
+    # D1 : get_current_user a pu créer l'utilisateur (JIT) dans cette transaction ; laissée ouverte
+    # pendant le tour, l'outil MCP en loopback (autre connexion, même identité) bloquerait sur le
+    # même INSERT users jusqu'au 504. La valider avant toute boucle LLM ou appel d'outil.
+    await anyio.to_thread.run_sync(session.commit)
     mcp_session = McpLoopbackSession(body.mcpToken)
     turn_id = uuid.uuid4().hex
     mcp_session.turn_id = turn_id
@@ -475,7 +714,9 @@ async def copilot_turn(
     outcome = "ok"
     try:
         if body.confirmWrite is not None:
-            return await _run_confirmed_write(body.confirmWrite, mcp_session, tools_called, user.id)
+            return await _run_confirmed_write(
+                body.confirmWrite, mcp_session, tools_called, user.id, body.surface
+            )
         return await asyncio.wait_for(
             _run_turn(
                 request=body,
@@ -484,14 +725,20 @@ async def copilot_turn(
                 user_id=user.id,
                 session=session,
                 tenant_id=user.tenant_id,
+                on_step=on_step,
             ),
             timeout=TURN_TIMEOUT_SECONDS,
         )
     except TimeoutError as exc:
         outcome = "timeout"
-        raise HTTPException(
-            status_code=504, detail="Le copilote a mis trop de temps à répondre."
+        raise ApiError(
+            504,
+            ErrorCode.LE_COPILOTE_A_MIS_TROP_DE_TEMPS_R_PONDRE,
+            "Le copilote a mis trop de temps à répondre.",
         ) from exc
+    except asyncio.CancelledError:  # P8 : déconnexion du flux SSE
+        outcome = "cancelled"
+        raise
     except Exception:  # AUD-103 : toute exception (pas seulement HTTPException) est un échec
         outcome = "error"
         raise

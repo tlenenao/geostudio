@@ -504,3 +504,23 @@ test("list fields follow params changed from outside (undo, AUD-087)", () => {
   rerender(tree({ keyColumns: ["b", "c"] }));
   expect(screen.getByLabelText("keyColumns")).toHaveValue("b, c");
 });
+
+test("shows the op's execution limits from the catalogue", () => {
+  const node: PipelineNode = {
+    id: "c1",
+    kind: "transform",
+    op: "transform.chop",
+    x: 0,
+    y: 0,
+    params: {},
+  };
+  const opEntry: PipelineOpEntry = {
+    kind: "transform",
+    paramsSchema: { properties: {} },
+    limits: { maxFeatures: 20000, timeoutSeconds: 60 },
+  };
+  renderInspector(node, opEntry);
+  expect(
+    screen.getByText(/Limites d'exécution : entités max\. 20\s000 · secondes max\. 60/u),
+  ).toBeInTheDocument();
+});

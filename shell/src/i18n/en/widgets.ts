@@ -45,6 +45,8 @@ export const widgetsEn: Record<keyof typeof widgets, string> = {
 
   "appRuntime.accessDenied": "Access denied.",
   "appRuntime.notFound": "Application not found.",
+  "appRuntime.back": "Back",
+  "appRuntime.ask": "Ask a question",
   "appRuntime.saveView": "Save view",
   "appRuntime.viewNameLabel": "View name",
 
@@ -143,8 +145,11 @@ export const widgetsEn: Record<keyof typeof widgets, string> = {
   "widgetData.previous": "Previous",
   "widgetData.truncated": "Rows shown: {count} of {total}",
   "widgetData.sampled": "Sample: {count} of {total}",
+  "widgetData.sampledUnknownTotal": "Sample: {count} rows loaded (total unknown)",
   "widgetData.next": "Next",
   "widgetData.pageOf": "Page {page} / {totalPages}",
+  "widgetData.serverTotal": "{count} rows in total",
+  "widgetData.serverTotalLowerBound": "At least {count} rows",
   "widgetData.newColumnDefault": "New column",
 
   "widgetDatasetCard.paletteLabel": "Dataset card",
@@ -163,6 +168,11 @@ export const widgetsEn: Record<keyof typeof widgets, string> = {
   "widgetDateRangeFilter.labelAria": "Date range label",
   "widgetDateRangeFilter.startDate": "Start date",
   "widgetDateRangeFilter.endDate": "End date",
+  "widgetDateRangeFilter.presetsAria": "Preset ranges",
+  "widgetDateRangeFilter.presetLast7": "Last 7 days",
+  "widgetDateRangeFilter.presetLast30": "Last 30 days",
+  "widgetDateRangeFilter.presetMonthToDate": "Month to date",
+  "widgetDateRangeFilter.presetYearToDate": "Year to date",
   "widgetDateRangeFilter.periodDefault": "Period",
   "widgetAddressSearch.paletteLabel": "Address search",
   "widgetAddressSearch.propsHint":
@@ -380,6 +390,13 @@ export const widgetsEn: Record<keyof typeof widgets, string> = {
   "widgetMap.dataSourceConfig": "Data source",
   "widgetMap.layerTitle": "Data",
   "widgetMap.loadingFallback": "Map…",
+  "widgetMap.mapItemLabel": "Map",
+  "widgetMap.noMapItem": "None (default view)",
+  "widgetMap.editMapItem": "Edit the map",
+  "widgetMap.convertInline": "Convert these settings to a map",
+  "widgetMap.createMapItem": "New map",
+  "widgetMap.newMapTitle": "App map",
+  "widgetMap.mapItemError": "Map not found or not shared.",
   "widgetMap.sampleFieldUnavailable": "sampleDataSourceField unavailable",
   "widgetMap.additionalLayersHeading": "Additional layers",
   "widgetMap.defaultCenterLngAria": "Default longitude",
@@ -691,6 +708,7 @@ export const widgetsEn: Record<keyof typeof widgets, string> = {
 
   "widgetHost.crashedFallback": "Widget error",
   "widgetHost.unknownWidget": "Unknown widget: {widget}",
+  "extensionSandbox.unavailable": "Extension unavailable",
   "chartCompare.offsetLabel": "{unit} {n}",
   "chartCompare.unitHour": "Hour",
   "chartCompare.unitDay": "Day",
@@ -739,6 +757,7 @@ export const widgetsEn: Record<keyof typeof widgets, string> = {
   "printLayout.dpiLabel": "Export resolution",
   "widgetHost.lakePending":
     "Replication in progress: aggregates for this collection are not up to date yet.",
+  "widgetHost.refreshing": "Updating…",
   "widgetHost.lakeStale": "Aggregates as of {date} (replication lagging).",
   "widgetForm.geometryPoints": "{count} point(s) entered",
   "widgetForm.geometryAddMyPosition": "Add my location",

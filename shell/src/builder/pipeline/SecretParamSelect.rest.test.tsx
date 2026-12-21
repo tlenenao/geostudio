@@ -8,6 +8,16 @@ import { ItemClientProvider } from "../../api/ItemClientProvider";
 import { t } from "../../i18n";
 import { SecretParamSelect } from "./SecretParamSelect";
 
+// Radix (Checkbox/Slider du kit) appelle ResizeObserver, absent de jsdom : stub local au fichier.
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
+
 function renderSelect(kindFilter: "bearer_token" | "smtp", createSecret: ReturnType<typeof vi.fn>) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const client = { listSecrets: () => Promise.resolve([]), createSecret } as unknown as ItemClient;

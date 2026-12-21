@@ -4,6 +4,7 @@ import { useItemClient as useItemClientInternal } from "../ItemClientProvider";
 import { useToast } from "../../ui/kit/ToastProvider";
 import { t } from "../../i18n";
 import type { ReportSchedulePayload } from "../types";
+import { qk } from "../queryKeys";
 
 export function useCreateReportSchedule() {
   const client = useItemClientInternal();
@@ -13,7 +14,7 @@ export function useCreateReportSchedule() {
     mutationFn: (input: { title: string; owner: string; report: ReportSchedulePayload }) =>
       client.createReportScheduleItem(input),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["items"] });
+      void queryClient.invalidateQueries({ queryKey: qk.items() });
       showToast(t("toast.reportScheduleCreated"));
     },
   });

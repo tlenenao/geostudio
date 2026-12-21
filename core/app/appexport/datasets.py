@@ -8,8 +8,38 @@ get_access_facts). Idempotent."""
 from sqlalchemy.orm import Session
 
 from app.configs import repository as configs_repo
-from app.configs.schemas import BuilderConfig
+from app.configs.schemas import _DATASET_FILTER_KEY, DATASET_FILTER_RESERVED_KEYS, BuilderConfig
 from app.items import repository as items_repo
+
+
+def _filter_key(key: str) -> bool:
+    m = _DATASET_FILTER_KEY.match(key)
+    if m is None:
+        return False
+    return "__" not in m.group(1) and m.group(1) not in DATASET_FILTER_RESERVED_KEYS
+
+
+def attribute_filters(query: dict) -> dict[str, str]:
+    """Filtres attributaires scalaires d'une source (égalité, `__in`, `__gte`, `__lte`) :
+    mêmes clés que le filtre d'un dataset (DATA-13), hors clés réservées. Même règle
+    que le shell (`_queryParams`) : chaîne non vide, nombre ou booléen, en texte."""
+    out: dict[str, str] = {}
+    for key, value in query.items():
+        if not _filter_key(key) or value is None or value == "":
+            continue
+        if isinstance(value, bool):
+            out[key] = "true" if value else "false"
+        elif isinstance(value, (str, int, float)):
+            out[key] = str(value)
+    return out
+
+
+def has_attribute_filters(query: dict) -> bool:
+    """Garde de l'export autoporté : tout filtre scalaire, ou toute liste non vide sur une
+    clé de filtre (prudent : refusée même si le shell l'ignore à l'exécution)."""
+    return bool(attribute_filters(query)) or any(
+        _filter_key(k) and isinstance(v, list) and v for k, v in query.items()
+    )
 
 
 def resolve_dataset_sources(
@@ -44,7 +74,11 @@ def resolve_dataset_sources(
             )
             sources.append(source)
         else:
+            # DATA-13 : le filtre du dataset suit la source gelée (prioritaire, comme le shell).
+            query = {**source.query, **payload.filters}
             sources.append(
-                source.model_copy(update={"layer": payload.collectionId, "datasetId": None})
+                source.model_copy(
+                    update={"layer": payload.collectionId, "datasetId": None, "query": query}
+                )
             )
     return config.model_copy(update={"dataSources": sources}), reasons

@@ -1,8 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
-import { registerWidget } from "../registry";
+import { createElement, lazy, Suspense } from "react";
+import { registerWidget, type WidgetContext } from "../registry";
 import { makeGeneratedPropsPanel } from "../wc/generatedPropsPanel";
 import { makeLazyWcHost } from "./LazyWcHost";
 import type { ExtensionManifest } from "../../api/types";
+
+/** Hôte sandbox chargé à la demande : rien de la sandbox n'entre dans le chunk initial. */
+function makeLazySandboxHost(manifest: ExtensionManifest) {
+  const Host = lazy(() =>
+    import("../sandbox/SandboxHost").then((m) => ({ default: m.makeSandboxHost(manifest) })),
+  );
+  return function LazySandboxHost(p: { props: Record<string, unknown>; ctx: WidgetContext }) {
+    return createElement(Suspense, { fallback: null }, createElement(Host, p));
+  };
+}
 
 export function registerExtensionWidget(manifest: ExtensionManifest): void {
   registerWidget({
@@ -17,6 +28,9 @@ export function registerExtensionWidget(manifest: ExtensionManifest): void {
     // pour un widget d'extension.
     configSchema: manifest.props,
     PropsPanel: makeGeneratedPropsPanel(manifest),
-    Component: makeLazyWcHost(manifest),
+    // D6 : in-DOM seulement pour une origine de confiance déclarée par l'opérateur (isolation
+    // effective calculée par le cœur) ; absente ou inconnue = sandbox iframe.
+    Component:
+      manifest.isolation === "trusted" ? makeLazyWcHost(manifest) : makeLazySandboxHost(manifest),
   });
 }

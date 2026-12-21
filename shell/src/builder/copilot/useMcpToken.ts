@@ -46,7 +46,8 @@ import { isMockMode } from "../../auth/useAuth";
 import { t } from "../../i18n";
 import "../../i18n/domains/automation";
 
-const MCP_SCOPE = "openid profile email geostudio-mcp-audience";
+// `mcp:write` (GEO-05) : sans lui, `/mcp` refuse les outils d'écriture.
+const MCP_SCOPE = "openid profile email geostudio-mcp-audience mcp:write";
 const EXPIRY_BUFFER_MS = 30_000;
 
 type CachedToken = { accessToken: string; expiresAt: number };

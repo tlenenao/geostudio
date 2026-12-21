@@ -67,7 +67,7 @@ function renderLayout() {
 test("assemble TopBar, DomainBar et StatusBar autour du contenu", async () => {
   renderLayout();
   expect(screen.getByText("GeoStudio")).toBeInTheDocument();
-  expect(await screen.findByRole("link", { name: "Catalogue" })).toBeInTheDocument();
+  expect(await screen.findByRole("link", { name: "Accueil" })).toBeInTheDocument();
   expect(screen.getByText("content")).toBeInTheDocument();
   // Régression (Finding 4) : le fixture partagé /me (test/msw/handlers.ts)
   // ne portait pas version/tenantSlug (ajoutés par Task 2), donc StatusBar

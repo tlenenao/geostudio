@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ExportedFile, ExportJobHandler } from "./base";
 import type { ItemPermissions } from "../auth/permissions";
+import type { components } from "./generated/core-schema";
 
 export type ResourceType =
   | "app"
@@ -16,6 +17,9 @@ export type ResourceType =
   | "tileset3d"
   | "terrain3d"
   | "raster";
+
+// "apps" = app + dashboard + site (UX-09), résolu en liste de kinds par listItems.
+export type ResourceTypeFilter = ResourceType | "apps";
 
 export type RasterInfo = {
   itemId: string;
@@ -68,6 +72,42 @@ export type Lineage = {
   hiddenCount: number;
 };
 
+/** DEPS (v0.6-M, D13b) : miroir de `DependencyReportRead` (core/app/lineage/routes.py). */
+export type DependencyAudience = {
+  type: "group" | "tenant" | "anonymous";
+  id?: string | null;
+  name?: string | null;
+};
+export type DependencyFix = {
+  id: string;
+  kind: "grant" | "remove_reference";
+  /** Le correctif ouvre plus large que l'audience (collection publique = anonyme aussi). */
+  broader: boolean;
+  allowed: boolean;
+  reason: "share_required" | "publish_rights_required" | "write_required" | null;
+};
+export type DependencyIssue = {
+  id: string;
+  code: "missing_access" | "unavailable_reference";
+  consumer: ImpactTarget;
+  /** Null pour une référence indisponible : jamais de titre d'un objet illisible. */
+  dependency: Impact["target"] | null;
+  ref: string | null;
+  audience: DependencyAudience | null;
+  ownerName: string | null;
+  fix: DependencyFix | null;
+};
+export type DependencyReport = Lineage & {
+  sharingChecked: boolean;
+  /** Analyse arrêtée à la profondeur 5 : à ne jamais confondre avec une référence indisponible. */
+  truncated: boolean;
+  issues: DependencyIssue[];
+};
+export type DependencyFixResult = {
+  applied: string[];
+  skipped: { fixId: string; reason: string }[];
+};
+
 export type Item = {
   pk: string;
   resourceType: ResourceType;
@@ -82,7 +122,7 @@ export type Item = {
   updatedAt?: string;
   configId: string | null;
   isPublished: boolean;
-  slug?: string;
+  slug?: string | null;
   keywords?: string[];
   license: string;
   language: string;
@@ -143,6 +183,8 @@ export type Me = {
   // test dédié côté cœur. getInstanceInfo()/useInstanceInfo() ne sont pas
   // retirés, cette lecture s'ajoute sans migrer leurs consommateurs.
   capabilities: InstanceInfo;
+  // SEC-22 : hôte du fournisseur LLM effectif du copilote (null = aucun fournisseur réel).
+  copilotProviderHost?: string | null;
 };
 
 export type Role = {
@@ -163,6 +205,8 @@ export type UserSummary = {
   createdAt?: string;
   /** Horodatage ISO de l'anonymisation ; absent/null = compte actif. */
   erasedAt?: string | null;
+  /** SEC-05 : horodatage ISO de la désactivation ; absent/null = compte actif. */
+  disabledAt?: string | null;
 };
 
 export type PurgeReceipt = {
@@ -183,6 +227,18 @@ export type SavedSqlQuery = {
   createdAt: string;
   updatedAt: string;
 };
+
+// v0.5-F (UX-05) : parcours de démarrage, routes app.starter du cœur.
+export type SampleInfo = {
+  id: string;
+  title: string;
+  description: string;
+  geometryType: string;
+  featureCount: number;
+  loaded: boolean;
+};
+export type LoadedSample = { sampleId: string; collectionId: string; mapItemId: string | null };
+export type CreatedItemRef = { itemId: string; kind: ResourceType };
 
 export type NotificationSummary = {
   id: string;
@@ -353,7 +409,7 @@ export type JobsBacklog = {
   queues?: Record<string, { todo: number; oldestTodoAgeSeconds: number | null }>;
 };
 
-export type AdminToolName = "martin" | "titiler" | "grafana";
+export type AdminToolName = "titiler" | "grafana";
 
 export type CopilotMessage = { role: "user" | "assistant"; content: string };
 export type CopilotClientOp = { op: string; args: Record<string, unknown> };
@@ -370,7 +426,10 @@ export type CopilotSurface =
   | "visible_when"
   | "computed_column"
   | "action_condition"
-  | "binding";
+  | "binding"
+  | "create"
+  | "map_editor"
+  | "reader";
 
 // REV-102 : un résultat de GET /v1/geocode.
 export type GeocodeResult = { label: string; lon: number; lat: number };
@@ -435,7 +494,7 @@ export type ItemSort =
 
 export type ListItemsParams = {
   q?: string;
-  type?: ResourceType;
+  type?: ResourceTypeFilter;
   page?: number;
   pageSize?: number;
   scope?: ItemScope;
@@ -484,6 +543,8 @@ export type ShareLinkInfo = {
   revoked: boolean;
   createdAt?: string;
   createdBy?: string;
+  // SEC-17 : sites autorisés à encadrer /embed/:token ([] ou absent = partout) ; auteur seulement.
+  allowedOrigins?: string[];
 };
 export type ShareRole = "viewer" | "editor" | "manager";
 export type GeoLimitTarget = "role" | "group";
@@ -493,6 +554,9 @@ export type GeoLimit = {
   geometry: Record<string, unknown>;
   updatedAt: string;
 };
+// GEO-08 : dérivés du schéma généré (IndexRead : kind/status sont des Literal côté cœur).
+export type CollectionIndex = components["schemas"]["IndexRead"];
+export type CollectionIndexKind = CollectionIndex["kind"];
 export type Sharing = {
   public: boolean;
   groups: { groupId: string; role: ShareRole; name?: string | null }[];
@@ -742,9 +806,9 @@ export type CollectionProfile = {
   sampled: boolean;
   truncatedColumns: boolean;
   columns: CollectionColumnProfile[];
-  geometry: {
+  geometry?: {
     column: string;
-    bbox: number[] | null;
+    bbox?: number[] | null;
     types: { type: string; count: number }[];
   } | null;
   asOf?: string | null;
@@ -870,6 +934,10 @@ export interface SubmissionTokenInfo {
 }
 
 export interface ItemClient {
+  /** UX-16 : communes ADMIN EXPRESS d'un département importées en collection (+ carte). */
+  loadFrenchCommunes?(
+    departement: string,
+  ): Promise<{ collectionId: string; itemId: string | null; itemResourceType: string | null }>;
   listItems(params?: ListItemsParams): Promise<ItemPage>;
   getItemFacets(
     params?: Pick<ListItemsParams, "q" | "type" | "scope" | "owner" | "status">,
@@ -879,7 +947,7 @@ export interface ItemClient {
   // Lecture anonyme d'un item publié (GET /public/items/{id}, AUD-075).
   getPublicItem(pk: string): Promise<Item>;
   listPublicItems(params?: {
-    type?: ResourceType;
+    type?: ResourceTypeFilter;
     tag?: string;
     page?: number;
     pageSize?: number;
@@ -897,6 +965,8 @@ export interface ItemClient {
   }): Promise<{ users: UserSummary[]; total: number }>;
   updateUserRole(id: string, roleId: string): Promise<UserSummary>;
   eraseUser(userId: string, confirmUsername: string): Promise<void>;
+  disableUser(userId: string): Promise<void>;
+  enableUser(userId: string): Promise<void>;
   requestTenantPurge(tenantId: string, confirmSlug: string): Promise<{ jobId: string }>;
   getPurgeStatus(purgeId: string): Promise<PurgeReceipt | null>;
   listNotifications(params: {
@@ -955,6 +1025,9 @@ export interface ItemClient {
       // confirmToken : émis par le cœur avec la proposition, lié aux arguments (AUD-102).
       confirmWrite?: { name: string; arguments: Record<string, unknown>; confirmToken: string };
     },
+    /** GEO-19 : avec `onStep`, tour diffusé en SSE (repli sur la route non-flux si absente). */
+    onStep?: (tool: string) => void,
+    signal?: AbortSignal,
   ): Promise<CopilotTurnResult>;
   createConfigItem(input: {
     kind: CreateKind;
@@ -994,6 +1067,7 @@ export interface ItemClient {
   createShareLink(
     itemId: string,
     ttlDays: number,
+    allowedOrigins?: string[],
   ): Promise<{ url: string; expiresAt: string; token: string }>;
   listShareLinks(itemId: string): Promise<ShareLinkInfo[]>;
   revokeShareLink(itemId: string, linkId: string): Promise<void>;
@@ -1009,6 +1083,11 @@ export interface ItemClient {
   // Blob, pas URL : la route est gardée par bearer token, qu'une balise
   // <img> ne porterait pas. Le jeton ne sort jamais d'itemClient.ts.
   fetchMapIconBlob(iconId: string): Promise<Blob>;
+  /** UX-24 : SLD 1.0/1.1 -> paint MapLibre (sous-ensemble ; `skipped` liste les règles ignorées). */
+  importSldPaint?(
+    sld: string,
+    geometryKind: "point" | "line" | "polygon",
+  ): Promise<{ paint: Record<string, unknown>; skipped: string[] }>;
   listActiveExtensions(): Promise<ExtensionManifest[]>;
   listAllExtensions(): Promise<AdminExtension[]>;
   setExtensionEnabled(id: string, enabled: boolean): Promise<void>;
@@ -1026,6 +1105,10 @@ export interface ItemClient {
   getImpact(target: ImpactTarget): Promise<Impact>;
   /** AUD-086 : sources (amont) et consommateurs (aval) visibles d'un item. */
   getLineage(itemId: string): Promise<Lineage>;
+  /** DEPS : lignage, incohérences et correctifs proposés (GET /v1/items/{id}/dependencies). */
+  getDependencies(itemId: string): Promise<DependencyReport>;
+  /** DEPS : applique des correctifs encore proposés, sous les droits de l'utilisateur. */
+  applyDependencyFixes(itemId: string, fixIds: string[]): Promise<DependencyFixResult>;
   listHarvestSources(): Promise<HarvestSource[]>;
   createHarvestSource(input: HarvestSourceCreateInput): Promise<HarvestSource>;
   updateHarvestSource(id: string, patch: HarvestSourcePatchInput): Promise<HarvestSource>;
@@ -1048,6 +1131,12 @@ export interface ItemClient {
     geometry: Record<string, unknown>,
   ): Promise<GeoLimit>;
   deleteGeoLimit(collectionId: string, targetType: GeoLimitTarget, targetId: string): Promise<void>;
+  listCollectionIndexes(collectionId: string): Promise<CollectionIndex[]>;
+  createCollectionIndex(
+    collectionId: string,
+    input: { field: string; kind: CollectionIndexKind },
+  ): Promise<CollectionIndex>;
+  deleteCollectionIndex(collectionId: string, indexId: string): Promise<CollectionIndex>;
   createMapItem(input: { title: string; owner: string }): Promise<Item>;
   getMapConfig(pk: string): Promise<MapConfig>;
   saveMapConfig(pk: string, config: MapConfig): Promise<number | undefined>;
@@ -1124,9 +1213,13 @@ export interface ItemClient {
   // P29.05 : comme queryDataSource, avec le total réel (`numberMatched`) quand
   // le cœur le donne — pour annoncer « N sur M » au lieu d'une troncature muette.
   // Optionnel : les clients sans cœur (export statique, desktop) ne l'ont pas.
-  queryDataSourcePage?(
-    source: DataSource,
-  ): Promise<{ records: DataRecord[]; total: number | null; lake?: LakeFreshness }>;
+  queryDataSourcePage?(source: DataSource): Promise<{
+    records: DataRecord[];
+    total: number | null;
+    lake?: LakeFreshness;
+    // SHELL-05 : `total` est un plancher (comptage plafonné côté cœur à 100 000).
+    totalIsLowerBound?: boolean;
+  }>;
   // Symétrique de sampleCollectionField, mais pour un hôte qui n'a qu'un
   // DataSource (pas déjà un collectionId résolu) : la couche `feature` du
   // widget carte de l'App Builder (Jenks, GAP-52 4/4). Résout collectionId
@@ -1263,14 +1356,27 @@ export interface ItemClient {
   }>;
   // D6 : pending -> cancelled ; running -> cancel_requested ; 409 si terminé.
   cancelIngestionJob(jobId: string): Promise<{ status: string }>;
-  runAnalyticsSql(
-    sql: string,
-  ): Promise<{ columns: string[]; rows: unknown[][]; truncated: boolean }>;
+  runAnalyticsSql(sql: string): Promise<{
+    columns: string[];
+    rows: unknown[][];
+    truncated: boolean;
+    // DATA-03 : dernier flush CDC par collection lue (null = pas encore répliquée).
+    asOf?: Record<string, string | null>;
+    lagBytes?: number | null;
+  }>;
   // AUD-062 : requêtes SQL Lab enregistrées, privées à leur auteur.
   listSavedSqlQueries(): Promise<SavedSqlQuery[]>;
   createSavedSqlQuery(body: { name: string; sql: string }): Promise<SavedSqlQuery>;
   updateSavedSqlQuery(id: string, body: { name: string; sql: string }): Promise<SavedSqlQuery>;
   deleteSavedSqlQuery(id: string): Promise<void>;
+  // v0.5-F : parcours de démarrage (jeux d'exemple, gabarits avec données, dérivation, partage).
+  listSamples(): Promise<SampleInfo[]>;
+  loadSample(sampleId: string): Promise<LoadedSample>;
+  instantiateTemplate(
+    templateId: string,
+    body: { title: string; withSample: boolean; slug?: string },
+  ): Promise<CreatedItemRef>;
+  deriveDashboard(mapPk: string, body: { title?: string }): Promise<CreatedItemRef>;
   // ARC-26/30 : `entityId` = fiche d'une entité, `atlas` = une page par entité.
   createExport(
     itemId: string,
@@ -1413,17 +1519,6 @@ export type SecretPayload =
     }
   | { kind: "azure_blob_credentials"; accountName: string; accountKey: string; bucketUrl: string }
   | { kind: "gcs_credentials"; serviceAccountInfo: Record<string, unknown>; bucketUrl: string }
-  // Voie R FME : jeton OAuth2 obtenu/renouvelé à l'exécution (client_credentials ou refresh_token).
-  | {
-      kind: "oauth2_client";
-      grantType: "client_credentials" | "refresh_token";
-      tokenUrl: string;
-      clientId: string;
-      clientSecret: string;
-      refreshToken?: string;
-      scope?: string;
-      baseUrl?: string;
-    }
   | { kind: "mongodb_uri"; uri: string };
 
 export type RenderMode = "edit" | "preview" | "runtime";
@@ -1506,6 +1601,8 @@ export type DatasetConfig = (
       reactsToExtent?: boolean;
       crossFilterLinks?: CrossFilterLink[];
       metrics?: Record<string, DatasetMetric>;
+      // DATA-13 : filtre de présentation (pas une frontière d'accès).
+      filters?: Record<string, string>;
       sourcePipelineId?: string | null;
     }
   | {
@@ -1516,6 +1613,8 @@ export type DatasetConfig = (
       reactsToExtent?: boolean;
       crossFilterLinks?: CrossFilterLink[];
       metrics?: Record<string, DatasetMetric>;
+      // DATA-13 : filtre de présentation (pas une frontière d'accès).
+      filters?: Record<string, string>;
       sourcePipelineId?: string | null;
     }
 ) & {
@@ -1539,7 +1638,7 @@ export type BookmarkCrossFilterEntry = {
   value: BookmarkCrossFilterValue;
   originSourceId: string;
   // AUD-060 : géométrie GeoJSON du cross-filter spatial.
-  geometry?: unknown;
+  geometry?: Record<string, unknown> | null;
 };
 
 export type BookmarkPayload = {
@@ -1577,6 +1676,8 @@ export type ExtensionManifest = {
   /** Origines https déclarées ajoutées à la CSP (connect-src / img-src). */
   connectHosts?: string[];
   imgHosts?: string[];
+  /** D6 : mode d'exécution effectif (sandbox par défaut ; trusted = origine autorisée par l'opérateur). */
+  isolation?: "sandbox" | "trusted";
 };
 
 /** Manifeste complet accepté par `POST /extensions` (validé côté cœur, `ExtensionCreate`). */
@@ -1591,9 +1692,11 @@ export type ExtensionCreateInput = {
   actions?: string[] | null;
   permissions?: { collections: string[] | "all" };
   sdkVersion?: number;
-  integrity?: string | null;
+  integrity: string;
   connectHosts?: string[];
   imgHosts?: string[];
+  /** D6 : mode d'exécution effectif (sandbox par défaut ; trusted = origine autorisée par l'opérateur). */
+  isolation?: "sandbox" | "trusted";
 };
 
 /** `PATCH /extensions/{id}` : tout champ du manifeste sauf l'identifiant. */
@@ -1742,6 +1845,8 @@ export type DataSourceState = {
   collectionId?: string;
   resolvedSource?: DataSource;
   hasGeometry?: boolean;
+  // Lignes d'un contexte précédent gardées pendant le rechargement : pas définitives.
+  stale?: boolean;
 };
 
 export type ActionMessage = {
@@ -1922,6 +2027,10 @@ export type PipelineOpEntry = {
   acceptsSecondaryInput?: boolean;
   /** Lot 9 : op jamais rejouée sur service réel (présente seulement flag allumé). */
   experimental?: boolean;
+  /** v0.6 : op de la palette « Essentiels ». */
+  essential?: boolean;
+  /** DATA-15 : bornes d'exécution de l'op (clés : maxRows, timeoutSeconds, …). */
+  limits?: Record<string, number>;
 };
 
 export type PipelineOpsCatalog = Record<string, PipelineOpEntry>;
@@ -1972,6 +2081,11 @@ export type PipelineNodeStat = {
   rejectedCollectionId?: string | null;
   rejectsByRule?: Record<string, number>;
   quality?: PipelineNodeQuality;
+  // DATA-03 : fraîcheur du lac lu par un nœud lecteur (null = pas encore alimenté) ;
+  // joinLakeAsOf = seconde entrée d'une op binaire lue au lac ; lakeLagBytes = exploitants.
+  lakeAsOf?: string | null;
+  joinLakeAsOf?: string | null;
+  lakeLagBytes?: number | null;
 };
 
 export type PipelineRun = {

@@ -1,0 +1,33 @@
+{
+  "decideur": {
+    "promise": "J'ouvre sur mon téléphone le tableau de bord partagé par mon service et je lis des chiffres justes, sans formation.",
+    "journeys": [
+      "e2e/journeys/j14/wow.spec.ts",
+      "e2e/journeys/j02/reader-data.spec.ts",
+      "e2e/journeys/j12/map-touch.spec.ts"
+    ]
+  },
+  "analyste-sig": {
+    "promise": "J'importe mon fichier, je le croise avec les référentiels IGN et je publie une carte et ses agrégats en une session.",
+    "journeys": ["e2e/journeys/j03/map-ui.spec.ts", "e2e/journeys/j05/aggregate-api.spec.ts"]
+  },
+  "data-engineer": {
+    "promise": "J'automatise une chaîne de données planifiée, testée et isolée, sans écrire de code serveur.",
+    "journeys": ["e2e/journeys/j06b/run-api.spec.ts", "e2e/journeys/j07/harvest-api.spec.ts"]
+  },
+  "admin-systeme": {
+    "promise": "J'installe l'instance de mon organisation en une commande, je la sauvegarde, la restaure et la mets à jour sans perte.",
+    "journeys": ["e2e/journeys/j08/admin-ui.spec.ts", "e2e/journeys/j09b/recovery.spec.ts"]
+  },
+  "dev-tiers": {
+    "promise": "J'intègre une app dans mon site et je pilote la plateforme par API ou par agent IA, sous les droits de l'utilisateur.",
+    "journeys": ["e2e/journeys/j11/mcp-api.spec.ts", "e2e/journeys/j01/embed-share-link.spec.ts"]
+  },
+  "auditeur-securite": {
+    "promise": "Je vérifie qui a vu et modifié quoi, que chaque partage est borné, et je trouve le dossier de conformité prêt.",
+    "journeys": [
+      "e2e/journeys/j08/compliance-usage-api.spec.ts",
+      "e2e/journeys/j13/sharing-api.spec.ts"
+    ]
+  }
+}

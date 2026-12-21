@@ -7,6 +7,8 @@ import { NativeSelect } from "../../ui/kit/NativeSelect";
 import { Input } from "../../ui/kit/Input";
 import { Textarea } from "../../ui/kit/Textarea";
 import "../../i18n/domains/widgets";
+import { Checkbox } from "../../ui/kit/Checkbox";
+import { FileInput } from "../../ui/kit/FileInput";
 
 // ~200 Ko : borne la config (le cœur plafonne le data URI à 400 000 car.).
 const MAX_LOGO_BYTES = 200_000;
@@ -97,26 +99,23 @@ export function PrintLayoutPanel({
         />
       </label>
       <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={current.showLegend}
-          onChange={(e) => patch({ showLegend: e.target.checked })}
+          onCheckedChange={(checked) => patch({ showLegend: checked })}
         />
         {t("printLayout.legendLabel")}
       </label>
       <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={current.scaleBar ?? false}
-          onChange={(e) => patch({ scaleBar: e.target.checked })}
+          onCheckedChange={(checked) => patch({ scaleBar: checked })}
         />
         {t("printLayout.scaleBarLabel")}
       </label>
       <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={current.northArrow ?? false}
-          onChange={(e) => patch({ northArrow: e.target.checked })}
+          onCheckedChange={(checked) => patch({ northArrow: checked })}
         />
         {t("printLayout.northArrowLabel")}
       </label>
@@ -137,11 +136,7 @@ export function PrintLayoutPanel({
       <div className="flex flex-col gap-1 text-sm">
         <label className="flex flex-col gap-1">
           {t("printLayout.logoLabel")}
-          <input
-            type="file"
-            accept="image/png,image/jpeg,image/svg+xml,image/webp"
-            onChange={onLogoFile}
-          />
+          <FileInput accept="image/png,image/jpeg,image/svg+xml,image/webp" onChange={onLogoFile} />
         </label>
         {current.logo && (
           <Button type="button" variant="outline" size="sm" onClick={() => patch({ logo: null })}>

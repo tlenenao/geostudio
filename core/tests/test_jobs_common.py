@@ -10,12 +10,13 @@ dans notify_best_effort ne doit JAMAIS remonter à l'appelant.
 Pas de fixtures `db_session`/`tenant`/`user` dans tests/conftest.py (vérifié :
 ce fichier ne définit que des fixtures scope="session" pour DCAT/SHACL) —
 setup local, même patron que tests/test_export_jobs.py::db_session (moteur
-SQLite fichier + DATABASE_URL en env, pour que `session_factory()` ouvre une
+base PostGIS core_db + DATABASE_URL en env, pour que `session_factory()` ouvre une
 connexion distincte vers la même base)."""
 
 from unittest.mock import patch
 
 import pytest
+from sqlalchemy import text
 
 from app.db import init_db, make_engine, make_session_factory
 from app.items.repository import create_item
@@ -25,10 +26,8 @@ from app.users.repository import get_or_create_user
 
 
 @pytest.fixture()
-def db_session(monkeypatch, tmp_path):
-    db_path = tmp_path / "jobs_common.sqlite3"
-    monkeypatch.setenv("DATABASE_URL", f"sqlite+pysqlite:///{db_path}")
-    engine = make_engine(f"sqlite+pysqlite:///{db_path}")
+def db_session(core_db, monkeypatch, tmp_path):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     session = Session()
@@ -53,25 +52,19 @@ def db_session(monkeypatch, tmp_path):
         session.close()
 
 
-def test_session_factory_returns_a_working_session_factory(monkeypatch, tmp_path):
-    db_path = tmp_path / "session_factory.sqlite3"
-    monkeypatch.setenv("DATABASE_URL", f"sqlite+pysqlite:///{db_path}")
+def test_session_factory_returns_a_working_session_factory(core_db):
     factory = session_factory()
     session = factory()
     try:
-        assert session is not None
+        assert session.execute(text("SELECT 1")).scalar_one() == 1
     finally:
         session.close()
 
 
-def test_session_factory_falls_back_to_in_memory_sqlite_without_database_url(monkeypatch):
+def test_session_factory_refuses_to_run_without_database_url(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
-    factory = session_factory()
-    session = factory()
-    try:
-        assert session is not None
-    finally:
-        session.close()
+    with pytest.raises(RuntimeError, match="DATABASE_URL"):
+        session_factory()
 
 
 def test_resolve_owner_user_returns_the_item_owner(db_session):

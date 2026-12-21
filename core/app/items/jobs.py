@@ -14,6 +14,7 @@ from app.db import request_scoped_session
 from app.items.models import Item
 from app.jobs import app
 from app.jobs.engine import session_factory as common_session_factory
+from app.jobs.enqueue import enqueue
 from app.search.providers import get_embedding_provider
 
 logger = logging.getLogger(__name__)
@@ -63,4 +64,7 @@ def sweep_missing_embeddings_task(timestamp: int) -> None:
             .limit(_SWEEP_BATCH)
         ).all()
     for item_id, tenant_id in rows:
-        embed_item_task.defer(item_id=item_id, tenant_id=tenant_id)
+        if not enqueue(
+            embed_item_task, best_effort=True, attempts=1, item_id=item_id, tenant_id=tenant_id
+        ):
+            break  # file indisponible : les lignes restantes attendent le tick suivant

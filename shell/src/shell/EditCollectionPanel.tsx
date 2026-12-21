@@ -3,6 +3,7 @@ import { useState } from "react";
 import {
   useCollectionSchema,
   useInstanceInfo,
+  useMe,
   useMetadataCatalog,
   useUpdateCollection,
 } from "../api/hooks";
@@ -12,10 +13,12 @@ import { Input } from "../ui/kit/Input";
 import { Select } from "../ui/kit/Select";
 import { Tabs } from "../ui/kit/Tabs";
 import { Textarea } from "../ui/kit/Textarea";
+import { CollectionIndexesSection } from "./CollectionIndexesSection";
 import { t } from "../i18n";
 import { LoadingState } from "../ui/kit/LoadingState";
 import "../i18n/domains/admin";
 import "../i18n/domains/misc";
+import { Checkbox } from "../ui/kit/Checkbox";
 
 const UNSET = "unset";
 
@@ -34,6 +37,8 @@ export function EditCollectionPanel({
   // /collections/{id}/schema`, réutilisé pour lister les champs cochables
   // « Champs sensibles ».
   const schemaQuery = useCollectionSchema(collection.id);
+  // Onglet Index réservé à admin.collections.manage (la route répond 403 sinon).
+  const canManageIndexes = useMe().data?.privileges?.includes("admin.collections.manage") ?? false;
   const readOnly = instanceQuery.data?.readOnly === true;
   const [title, setTitle] = useState(collection.title);
   const [description, setDescription] = useState(collection.description);
@@ -171,18 +176,16 @@ export function EditCollectionPanel({
                     <Input value={description} onChange={(e) => setDescription(e.target.value)} />
                   </label>
                   <label className="flex items-center gap-2 text-sm text-ink">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={isPublic}
-                      onChange={(e) => setIsPublic(e.target.checked)}
+                      onCheckedChange={(checked) => setIsPublic(checked)}
                     />
                     {t("collectionsAdmin.columnPublic")}
                   </label>
                   <label className="flex items-center gap-2 text-sm text-ink">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={editable}
-                      onChange={(e) => setEditable(e.target.checked)}
+                      onCheckedChange={(checked) => setEditable(checked)}
                     />
                     {t("collectionsAdmin.columnEditable")}
                   </label>
@@ -344,10 +347,9 @@ export function EditCollectionPanel({
                     {sensitiveFieldCandidates.map((f) => (
                       <li key={f.name}>
                         <label className="flex items-center gap-2 text-sm text-ink">
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             checked={sensitiveFields.includes(f.name)}
-                            onChange={(e) => toggleSensitiveField(f.name, e.target.checked)}
+                            onCheckedChange={(checked) => toggleSensitiveField(f.name, checked)}
                           />
                           {f.name}
                         </label>
@@ -357,6 +359,20 @@ export function EditCollectionPanel({
                 </div>
               ),
             },
+            ...(canManageIndexes
+              ? [
+                  {
+                    value: "indexes",
+                    label: t("collectionIndexes.tab"),
+                    content: (
+                      <CollectionIndexesSection
+                        collectionId={collection.id}
+                        fields={schemaQuery.data?.fields ?? []}
+                      />
+                    ),
+                  },
+                ]
+              : []),
           ]}
         />
         {updateCollection.isError && (

@@ -13,7 +13,10 @@ Procédure de reprise sur perte totale (machine détruite/volée/disque mort).
   (gestionnaire de mots de passe, copie papier, ou tout autre stockage
   personnel sécurisé équivalent). Sans elle, les archives sont
   irrécupérables : c'est volontaire (chiffrement au repos, spec
-  SP-Deploy §4.1).
+  SP-Deploy §4.1). Depuis v0.4, `scripts/install.sh` génère cette paire à la
+  première installation et **affiche la clé privée une seule fois** dans son
+  résumé final (jamais écrite sur disque) : c'est à ce moment qu'il faut la
+  mettre en lieu sûr.
 - Accès à la cible hors-site (`BACKUP_S3_ENDPOINT`/`BACKUP_S3_BUCKET`) ou,
   à défaut, une copie locale d'une archive `.tar.gz.age`.
 - Ce dépôt cloné, `.env` reconstruit (`./scripts/bootstrap-env.sh` puis
@@ -57,8 +60,9 @@ mais chacune retombe silencieusement sur un défaut de démo/dev sinon :
 
 ## Périmètre de la sauvegarde (ce qui revient, et ce qui ne revient pas)
 
-**Restauré** : la base Postgres complète (donc aussi les comptes Keycloak,
-même base `gis`), et huit buckets MinIO — `thumbnails`, `uploads`, `cdc`,
+**Restauré** : la base Postgres applicative `gis` et, depuis la v0.4, la base `keycloak`
+(`keycloak.dump`, donc les comptes ; une archive v0.2 n'a pas ce fichier : Keycloak est alors dans
+`postgres.dump`), et huit buckets MinIO — `thumbnails`, `uploads`, `cdc`,
 `tileset3d`, `terrain3d`, `raster`, `mapicons`, `attachments`. **Correction SP-59** :
 cette section n'en listait que cinq jusqu'ici (`mapicons`/`attachments`
 ajoutés à `deploy/backup/backup.sh` après SP-33/SP-40, jamais reportés ici
@@ -100,12 +104,14 @@ tar -xzf restored.tar.gz
 ## 2. Démarrer uniquement la base de données
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d postgis pgbouncer minio
-docker compose -f docker-compose.yml -f docker-compose.prod.yml ps postgis minio
+docker compose up -d postgis pgbouncer minio
+docker compose ps postgis minio
 # attendre "healthy" avant de continuer
 ```
 
-## 3. Restaurer Postgres (restaure aussi Keycloak — même base `gis`)
+## 3. Restaurer Postgres (bases `gis` et `keycloak`)
+
+Prérequis v0.4 : la base `keycloak` doit exister (`docker compose run --rm db-init`).
 
 **Chemin recommandé (SP-59)** : les étapes 3 et 4 ci-dessous sont désormais
 scriptées ensemble par `deploy/backup/restore.sh`, embarqué dans l'image
@@ -115,7 +121,7 @@ scriptées ensemble par `deploy/backup/restore.sh`, embarqué dans l'image
 ce que les commandes recopiées à la main ci-dessous ne garantissent pas :
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm \
+docker compose run --rm \
   -v "$(pwd)/<horodatage>:/backup/restore:ro" \
   --entrypoint /usr/local/bin/restore.sh backup <horodatage>
 ```
@@ -126,16 +132,17 @@ de version d'image), les commandes détaillées ci-dessous restent le chemin
 de dépannage documenté, étape par étape :
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm \
+docker compose run --rm \
   -v "$(pwd)/<horodatage>:/backup/restore:ro" --no-deps --entrypoint sh backup \
-  -c "PGPASSWORD=\$PG_PASSWORD pg_restore -h postgis -U gis -d gis --clean --if-exists --no-owner /backup/restore/postgres.dump"
+  -c "PGPASSWORD=\$PG_PASSWORD pg_restore -h postgis -U gis -d gis --clean --if-exists --no-owner /backup/restore/postgres.dump &&
+      if [ -f /backup/restore/keycloak.dump ]; then PGPASSWORD=\$PG_PASSWORD pg_restore -h postgis -U gis -d keycloak --clean --if-exists --no-owner --role=keycloak /backup/restore/keycloak.dump; fi"
 ```
 
-**Note :** Keycloak stocke ses realms/utilisateurs dans la même base `gis`
-(`KC_DB_URL: jdbc:postgresql://postgis:5432/gis`, `docker-compose.yml`) —
-cette seule commande restaure donc **déjà** tous les comptes utilisateurs.
-L'export `keycloak-realm.json` de l'archive est un filet redondant (portable,
-lisible), pas requis pour cette étape.
+**Note :** depuis la v0.4, Keycloak a sa base dédiée `keycloak` (`keycloak.dump`, restaurée ci-dessus). Sans
+elle, Keycloak démarrerait sur une base vide et réimporterait le realm à neuf (nouveaux `sub`, comptes du
+cœur orphelins). Une archive v0.2 n'a pas `keycloak.dump` (données dans `postgres.dump`) : voir
+`2026-12-06-roles-postgres-et-base-keycloak.md`. L'export `keycloak-realm.json` de l'archive est un filet
+redondant, pas requis.
 
 **Note d'invocation :** l'image `backup` définit `ENTRYPOINT
 ["/usr/local/bin/entrypoint.sh"]` (la boucle de planification quotidienne) —
@@ -164,11 +171,11 @@ script est disponible dans l'image `backup` en service.
 l'image en service) :
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm --no-deps --entrypoint sh backup -c "
+docker compose run --rm --no-deps --entrypoint sh backup -c "
   mc alias set local http://minio:9000 \$MINIO_USER \$MINIO_PASSWORD
   mc mb --ignore-existing local/\$S3_THUMBNAILS_BUCKET local/\$S3_UPLOADS_BUCKET local/\$S3_CDC_BUCKET local/\$S3_TILESET3D_BUCKET local/\$S3_TERRAIN3D_BUCKET local/\$S3_MAPICONS_BUCKET local/\$S3_ATTACHMENTS_BUCKET
 "
-docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm \
+docker compose run --rm \
   -v "$(pwd)/<horodatage>/minio:/backup/restore-minio:ro" --no-deps --entrypoint sh backup -c "
   mc alias set local http://minio:9000 \$MINIO_USER \$MINIO_PASSWORD
   for b in /backup/restore-minio/*/; do
@@ -222,11 +229,11 @@ relisible via `mc ls` après coup).
 ## 5. Démarrer le reste de la stack
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+docker compose up -d
 ```
 
 Keycloak redémarre avec `--import-realm` : le realm `geostudio` existe déjà
-(restauré à l'étape 3). **Confirmé empiriquement (Task 2, Step 2)** :
+(base `keycloak` restaurée à l'étape 3). **Confirmé empiriquement (Task 2, Step 2)** :
 `--import-realm` utilise la stratégie `IGNORE_EXISTING` par défaut — au
 démarrage, Keycloak détecte que le realm `geostudio` existe déjà en base et
 n'importe rien (pas de doublon, pas d'écrasement des données restaurées),
@@ -351,7 +358,16 @@ la stack de référence ; le script refuse le projet `geostudio` et tout port oc
 scripts/replay/drill.sh                          # CI : ports 8180/8300/8200/9000
 DRILL_PORT_OFFSET=10000 scripts/replay/drill.sh  # poste de dev avec une stack déjà levée
 DRILL_FALSIFY=1 ...                              # auto-test : le drill DOIT échouer (sentinelle retirée)
+DRILL_IMAGE_TAG=v0.2.0 scripts/replay/drill.sh   # images publiées d'une release (défaut : edge)
+DRILL_BUILD=1 scripts/replay/drill.sh            # images construites depuis les sources (branche dev)
 ```
+
+Images : par défaut le drill tire les images **publiées** `ghcr.io/tlenenao/geostudio-*:edge`
+(`DRILL_IMAGE_TAG`, défaut `edge` = dernier merge sur `main`) ; un tag de release rejoue cette
+version. `DRILL_BUILD=1` ajoute `docker-compose.build.yml` et construit core/shell/postgis/minio et
+l'image de sauvegarde localement (à utiliser sur une branche autre que `main`). Attention : un
+`workflow_dispatch` hors `main`, ou pendant que `publish-edge` n'a pas fini, combine le compose du
+checkout et des images `edge` d'un autre commit — utiliser `DRILL_BUILD=1` ou un tag dans ce cas.
 
 Déroulé : stack OIDC réelle -> alice crée une carte -> sentinelle dans chacun des 8 buckets sauvegardés
 -> `backup.sh` réel (clé `age` jetable) -> sonde de fraîcheur (`.last_success`) -> `down -v` ->

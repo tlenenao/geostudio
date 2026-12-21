@@ -16,6 +16,15 @@ grille responsive (réglage par point de rupture).
   GeoJSON statique, enregistrements saisis à la main. Un dataset est un objet du
   catalogue réutilisable : **Promouvoir en jeu de données partagé** depuis une
   source, avec colonnes calculées et métriques nommées.
+- **Filtre du dataset** : une condition `champ=valeur` par ligne (aussi
+  `champ__in=a,b`, `champ__gte=…`, `champ__lte=…` ; 20 au plus). Il définit ce que
+  le dataset « compte » (les dossiers ouverts, l'année en cours…) et s'applique
+  partout où ses métriques s'appliquent : widgets, export, alertes, outils MCP,
+  sources ArcGIS. Pour une même clé, il l'emporte sur le filtre du widget.
+  **C'est un filtre de présentation, pas une frontière d'accès** : quiconque lit
+  la collection source peut lire les lignes hors filtre (par exemple par
+  `/collections/{id}/items`). Pour restreindre l'accès, utilisez les droits de
+  partage, les limites géographiques et le masquage de champs sensibles.
 - **Widgets** : carte, tableau, graphique, indicateur (KPI), filtre, formulaire
   généré depuis le schéma de la collection, fiche d'entité, texte, image, onglets,
   lecteur temporel… Chaque widget se lie à une source.

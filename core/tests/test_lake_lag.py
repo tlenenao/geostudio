@@ -50,3 +50,18 @@ def test_sql_failure_gives_none(monkeypatch):
             pass
 
     assert lake_lag.lake_lag_bytes(Boom()) is None  # type: ignore[arg-type]
+
+
+def test_failed_probe_keeps_the_callers_pending_writes(pg_engine, monkeypatch):
+    """Revue T19 : la mesure tourne sous SAVEPOINT — son échec ne défait jamais le
+    travail non commité de la session appelante (session d'un run)."""
+    monkeypatch.setattr(lake_lag, "_CDC_SLOT", "absent_slot_b4")
+    with Session(pg_engine) as s:
+        s.execute(text("CREATE TEMP TABLE t19_pending (v int)"))
+        s.execute(text("INSERT INTO t19_pending VALUES (1)"))
+        monkeypatch.setattr(
+            lake_lag, "text", lambda _sql: text("SELECT 1/0")
+        )  # échec SQL réel, transaction avortée sans savepoint
+        assert lake_lag.lake_lag_bytes(s) is None
+        monkeypatch.undo()
+        assert s.execute(text("SELECT count(*) FROM t19_pending")).scalar_one() == 1

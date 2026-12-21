@@ -9,7 +9,7 @@ test.describe("t01b export d'app (appexport allumé)", () => {
   }) => {
     const s = await getA11ySeed();
     const { ctx, page } = await session(browser, "creator");
-    await go(page, `/apps/${s.appId}/edit`, 3000);
+    await go(page, `/apps/${s.appId}/edit`);
     await page.getByRole("button", { name: "Exporter", exact: true }).click();
     await expect(page.getByRole("button", { name: /statique/i })).toBeVisible();
     await expect(page.getByRole("button", { name: /connecté/i })).toBeVisible();
@@ -26,7 +26,7 @@ test.describe("t01b export d'app (appexport allumé)", () => {
   }) => {
     const s = await getA11ySeed();
     const { ctx, page } = await session(browser, "creator");
-    await go(page, `/apps/${s.appId}/edit`, 3000);
+    await go(page, `/apps/${s.appId}/edit`);
     const trigger = page.getByRole("button", { name: "Exporter", exact: true });
     await trigger.click();
     expect(await trigger.getAttribute("aria-expanded")).toBe("true");
@@ -41,11 +41,13 @@ test.describe("t01b export d'app (appexport allumé)", () => {
   }) => {
     const s = await getA11ySeed();
     const { ctx, page } = await session(browser, "creator");
-    await go(page, `/apps/${s.appId}/edit`, 3000);
+    await go(page, `/apps/${s.appId}/edit`);
     await page.getByRole("button", { name: "Exporter", exact: true }).click();
     await page.getByRole("button", { name: /statique/i }).focus();
     await page.keyboard.press("Enter");
-    await page.waitForTimeout(2500);
+    await expect(
+      page.getByRole("status").filter({ hasText: /Export en cours|État de l'export/ }),
+    ).toBeVisible();
     expect(await focusDesc(page)).not.toBe("body");
     await ctx.close();
   });

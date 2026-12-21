@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
+"""Preuve de conformité (ADR 0032) : http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/queryables"""
+
 import dataclasses
 from types import SimpleNamespace
 
@@ -11,10 +13,20 @@ from app.collections import routes as collections_routes
 from app.collections.introspection import ColumnInfo, TableInfo, TableNotFound
 from app.db import init_db, make_engine, make_session_factory, request_scoped_session
 from app.features import routes as features_routes
+from app.features.conformance import REMOVED_CLASSES, announced
 from app.features.repository import FeaturePage, FilterError
 from app.main import create_app
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
+
+
+def _no_count():
+    return lambda session, table_name: None
+
+
+def _no_extent():
+    return lambda session, info, tenant_id: None
+
 
 INFO = TableInfo(
     table_name="incidents",
@@ -26,21 +38,6 @@ INFO = TableInfo(
 )
 
 FEAT = {"type": "Feature", "id": 1, "geometry": None, "properties": {"titre": "a"}}
-
-CONFORMANCE_CLASSES = [
-    "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/core",
-    "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/geojson",
-    "http://www.opengis.net/spec/ogcapi-features-2/1.0/conf/crs",
-    "http://www.opengis.net/spec/ogcapi-features-4/1.0/conf/create-replace-delete",
-    "http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/filter",
-    "http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/features-filter",
-    "http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/queryables",
-    "http://www.opengis.net/spec/cql2/1.0/conf/cql2-text",
-    "http://www.opengis.net/spec/cql2/1.0/conf/basic-cql2",
-    "http://www.opengis.net/spec/cql2/1.0/conf/advanced-comparison-operators",
-    "http://www.opengis.net/spec/cql2/1.0/conf/basic-spatial-functions",
-    "http://www.opengis.net/spec/cql2/1.0/conf/temporal-functions",
-]
 
 
 def fake_introspector(session, table_name):
@@ -67,8 +64,8 @@ def make_fake_repo(matched=3):
 
 
 @pytest.fixture()
-def env():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def env(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -100,6 +97,9 @@ def env():
             yield session
 
     app.dependency_overrides[db.get_session] = override_session
+    # PostGIS : la table de l'introspecteur factice n'existe pas (SQLite : None).
+    app.dependency_overrides[collections_routes.get_feature_counter] = _no_count
+    app.dependency_overrides[collections_routes.get_extent_provider] = _no_extent
     app.dependency_overrides[collections_routes.get_introspector] = lambda: fake_introspector
     app.dependency_overrides[collections_routes.get_ddl_applier] = lambda: (
         lambda session, table, tenant_id=None: None
@@ -136,7 +136,20 @@ def test_landing_page_wins_over_mcp_mount(env):
 
 def test_conformance(env):
     _app, client, *_ = env
-    assert client.get("/v1/conformance").json()["conformsTo"] == CONFORMANCE_CLASSES
+    served = client.get("/v1/conformance").json()["conformsTo"]
+    assert served == announced("features") + announced(
+        "tiles"
+    )  # ADR 0033 : Tiles montées par défaut
+    assert not set(served) & REMOVED_CLASSES
+
+
+def test_service_desc_is_typed_openapi_30_and_general_doc_stays_31(env):
+    # ADR 0032 (2026-12-07) : service-desc = document 3.0 dédié aux Features ; la 3.1 reste.
+    _app, client, *_ = env
+    link = next(x for x in client.get("/v1/").json()["links"] if x["rel"] == "service-desc")
+    assert link["type"] == "application/vnd.oai.openapi+json;version=3.0"
+    assert client.get(link["href"]).json()["openapi"] == "3.0.3"
+    assert client.get("/openapi.json").json()["openapi"].startswith("3.1")
 
 
 def test_collection_description_is_ogc(env):
@@ -197,6 +210,9 @@ def test_queryables_404_for_unknown(env):
 
 def test_collections_list_is_ogc_and_paginated(env):
     app, client, admin, _r, _repo = env
+    # PostGIS : la table de l'introspecteur factice n'existe pas (SQLite : None).
+    app.dependency_overrides[collections_routes.get_feature_counter] = _no_count
+    app.dependency_overrides[collections_routes.get_extent_provider] = _no_extent
     app.dependency_overrides[collections_routes.get_introspector] = lambda: (
         lambda session, table: dataclasses.replace(INFO, table_name=table)
     )

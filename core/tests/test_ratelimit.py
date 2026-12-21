@@ -1,10 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 import duckdb
+import pytest
 from fastapi.testclient import TestClient
 
 from app.features import routes as features_routes
 from app.main import _EXPORT_PATH_RE, create_app
-from app.ratelimit.limiter import _SWEEP_INTERVAL, RateLimiter, caller_key, route_group
+from app.ratelimit.limiter import (
+    _SWEEP_INTERVAL,
+    RateLimiter,
+    caller_key,
+    remember_verified_caller,
+    route_group,
+)
+
+pytestmark = pytest.mark.usefixtures("core_db")
 
 
 def _fake_duckdb_factory():
@@ -35,23 +44,42 @@ def test_sql_route_rate_limited_after_budget_exhausted(monkeypatch):
         client.post("/v1/analytics/sql", json={"sql": "select 1"}, headers=headers)
     response = client.post("/v1/analytics/sql", json={"sql": "select 1"}, headers=headers)
     assert response.status_code == 429
+    assert response.json()["code"] == "rate_limited"
     assert "retry-after" in {k.lower() for k in response.headers.keys()}
     assert response.headers["content-type"] == "application/problem+json"
 
 
 def test_different_callers_have_independent_budgets(monkeypatch):
-    client = _client(monkeypatch)
+    app = _client(monkeypatch).app
+    first = TestClient(app, client=("10.0.0.1", 50000))
+    second = TestClient(app, client=("10.0.0.2", 50000))
     for _ in range(10):
-        client.post(
+        first.post(
             "/v1/analytics/sql",
             json={"sql": "select 1"},
             headers={"Authorization": "Bearer caller-a"},
         )
-    # caller-a est épuisé, mais caller-b démarre avec un budget frais
-    response = client.post(
+    response = second.post(
         "/v1/analytics/sql", json={"sql": "select 1"}, headers={"Authorization": "Bearer caller-b"}
     )
     assert response.status_code != 429
+
+
+def test_rotating_unverified_tokens_does_not_bypass_the_budget(monkeypatch):
+    """SEC-07 : avant, chaque jeton forgé avait son propre budget."""
+    client = _client(monkeypatch)
+    for i in range(10):
+        client.post(
+            "/v1/analytics/sql",
+            json={"sql": "select 1"},
+            headers={"Authorization": f"Bearer forged-{i}"},
+        )
+    response = client.post(
+        "/v1/analytics/sql",
+        json={"sql": "select 1"},
+        headers={"Authorization": "Bearer forged-new"},
+    )
+    assert response.status_code == 429
 
 
 def test_health_endpoint_not_rate_limited_by_sql_budget(monkeypatch):
@@ -126,8 +154,14 @@ def test_route_group_budgets_pipeline_ddl_and_previews():
     assert rg("/v1/pipelines/p1/runs", "POST", _EXPORT_PATH_RE) is None
 
 
-def test_caller_key_uses_authorization_header_when_present():
-    assert caller_key("Bearer abc", "1.2.3.4") == "Bearer abc"
+def test_caller_key_uses_the_verified_subject_once_the_token_was_validated():
+    remember_verified_caller("Bearer good-token", "user-1")
+    assert caller_key("Bearer good-token", "1.2.3.4") == "user:user-1"
+    assert caller_key("Bearer good-token", "5.6.7.8") == "user:user-1"
+
+
+def test_caller_key_counts_an_unverified_token_on_the_ip():
+    assert caller_key("Bearer never-validated", "1.2.3.4") == "anon:1.2.3.4"
 
 
 def test_caller_key_falls_back_to_client_host_when_anonymous():
@@ -240,7 +274,7 @@ def test_share_link_key_ignores_token_and_authorization():
     assert a != caller_key(None, "5.6.7.8", "share-link", "/v1/share-links/tok1")
 
 
-def test_share_link_budget_is_per_ip_and_not_bypassed_by_varying_tokens(monkeypatch):
+def test_share_link_budget_is_per_ip_and_not_bypassed_by_varying_tokens(core_db, monkeypatch):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.setenv("CORE_TRUSTED_PROXIES", "*")
     client = TestClient(create_app(), raise_server_exceptions=False)
@@ -262,7 +296,7 @@ def test_route_group_covers_geocode_with_its_own_budget():
     assert _BUDGETS["geocode"] == 60
 
 
-def test_forwarded_for_is_honoured_from_a_trusted_proxy(monkeypatch):
+def test_forwarded_for_is_honoured_from_a_trusted_proxy(core_db, monkeypatch):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.delenv("CORE_TRUSTED_PROXIES", raising=False)
     # 10.1.2.3 : dans 10.0.0.0/8 (défaut), donc proxy de confiance.
@@ -277,7 +311,7 @@ def test_forwarded_for_is_honoured_from_a_trusted_proxy(monkeypatch):
     assert other.status_code != 429  # IP client distincte → budget frais
 
 
-def test_forwarded_for_is_ignored_from_an_untrusted_peer(monkeypatch):
+def test_forwarded_for_is_ignored_from_an_untrusted_peer(core_db, monkeypatch):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.delenv("CORE_TRUSTED_PROXIES", raising=False)
     # Pair public : l'en-tête forgé ne doit PAS renouveler le budget.
@@ -311,8 +345,10 @@ def test_costly_reads_and_jobs_have_budgets():
     assert route_group("/v1/ows/wfs", "GET", _EXPORT_PATH_RE) == "ogc-read"
     assert route_group("/v1/raster/i/tiles/1/2/3", "GET", _EXPORT_PATH_RE) == "ogc-read"
     assert route_group("/v1/terrain3d/i/tiles/1/2/3.png", "GET", _EXPORT_PATH_RE) == "ogc-read"
+    # getTile OGC API Tiles : même budget que les tuiles MVT du cœur (suivi revue t7)
     assert (
-        route_group("/v1/collections/c/tiles/WebMercatorQuad/1/2/3", "GET", _EXPORT_PATH_RE) is None
+        route_group("/v1/collections/c/tiles/WebMercatorQuad/1/2/3", "GET", _EXPORT_PATH_RE)
+        == "tiles"
     )
     # AUD-056 : tuiles MVT du cœur, groupe propre au budget large
     assert route_group("/v1/collections/c/tiles/9/1/2.mvt", "GET", _EXPORT_PATH_RE) == "tiles"

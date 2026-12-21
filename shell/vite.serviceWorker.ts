@@ -15,6 +15,10 @@ const OFFLINE_MODULES = [
   "/src/offline/outbox.ts",
   "/src/offline/sync.ts",
   "/src/offline/transport.ts",
+  "/src/ui/kit/ToastLayer.tsx",
+  // Domaines d'ItemClient chargés au premier appel (lazyDomain), utilisés par offline/transport.ts.
+  "/src/api/domains/features.ts",
+  "/src/api/domains/exportsIngestion.ts",
 ];
 
 export function buildServiceWorker(

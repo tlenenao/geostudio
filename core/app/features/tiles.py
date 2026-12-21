@@ -13,11 +13,10 @@ import functools
 import hashlib
 import logging
 import math
-import os
 from collections.abc import Callable
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
@@ -28,7 +27,11 @@ from app.collections.routes import get_collection_for_read, get_introspector
 from app.collections.sensitive import unmask_for_owner
 from app.configs.guest_access import GuestActor, get_share_link_actor
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError, problem
+from app.features import tile_cache
 from app.features.routes import get_masked_for_user, get_rls_scope
+from app.settings import get_settings
 from app.sharing.geo_limits import geo_source
 from app.sql_ident import quote_ident
 
@@ -151,16 +154,8 @@ def agg_cell_size(z: int) -> float:
 
 def tile_agg_max_zoom() -> int:
     """REV-283a : zoom max (inclus) sous lequel une tuile dense est agrégée ; 0 désactive.
-    Valeur invalide (non entière, négative) : 7 + avertissement, jamais un 500."""
-    raw = os.environ.get("CORE_TILE_AGG_MAX_ZOOM", "7")
-    try:
-        value = int(raw)
-        if value >= 0:
-            return value
-    except ValueError:
-        pass
-    logger.warning("CORE_TILE_AGG_MAX_ZOOM=%r invalide, repli sur 7", raw)
-    return 7
+    Valeur invalide (non entière, négative) : refusée au démarrage (Settings)."""
+    return get_settings().core_tile_agg_max_zoom
 
 
 def build_probe_sql(quote: Callable[[str], str], info: TableInfo, src: str | None = None) -> str:
@@ -369,6 +364,32 @@ def _etag_matches(if_none_match: str | None, etag: str) -> bool:
     return any(t.strip().removeprefix("W/") in (etag, "*") for t in if_none_match.split(","))
 
 
+def _tile_response(
+    request: Request, col, user, guest, tile: tile_cache.CachedTile, cache: str
+) -> Response:
+    if not tile.content:
+        return Response(status_code=204, headers={"X-Tile-Cache": cache})
+    # Réponse dépendante de l'identité (colonnes sensibles, RLS) : cache HTTP partagé seulement
+    # pour l'anonyme (c01-007).
+    visibility = "public" if col.is_public and user is None and guest is None else "private"
+    # REV-283b : même empreinte pour mêmes octets ; le mode agrégé est salé dans l'empreinte.
+    digest = hashlib.sha256((b"agg:" if tile.aggregated else b"") + tile.content)
+    etag = '"' + digest.hexdigest()[:32] + '"'
+    headers = {
+        "Cache-Control": f"{visibility}, max-age=300",
+        "Vary": "Authorization",
+        "ETag": etag,
+        "X-Tile-Cache": cache,
+    }
+    if _etag_matches(request.headers.get("if-none-match"), etag):
+        return Response(status_code=304, headers=headers)
+    if tile.aggregated:
+        headers["X-Tile-Aggregated"] = "true"
+    elif tile.truncated:
+        headers["X-Tile-Truncated"] = "true"
+    return Response(content=tile.content, media_type=MVT_MEDIA_TYPE, headers=headers)
+
+
 @router.get("/collections/{collection_id}/tiles/{z}/{x}/{y}.mvt")
 def get_collection_tile(
     collection_id: str,
@@ -394,13 +415,15 @@ def get_collection_tile(
     try:
         validate_tile_coords(z, x, y)
     except InvalidTileCoords as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise ApiError(400, ErrorCode.INVALID_TILE_COORDS, str(exc)) from exc
     try:
         info = introspect(session, col.table_name)
     except TableNotFound as exc:
-        raise HTTPException(status_code=404, detail="collection not found") from exc
+        raise ApiError(404, ErrorCode.COLLECTION_NOT_FOUND, "collection not found") from exc
     if info.geometry_column is None:
-        raise HTTPException(status_code=400, detail="collection has no geometry column")
+        raise ApiError(
+            400, ErrorCode.COLLECTION_HAS_NO_GEOMETRY_COLUMN, "collection has no geometry column"
+        )
     if masked:
         info = hide_sensitive_columns(info, col.sensitive_fields)
 
@@ -410,11 +433,40 @@ def get_collection_tile(
             by_name = {c.name: c for c in info.columns}
             col_info = by_name.get(field or "")
             if col_info is None or col_info.type not in BIN_NUMERIC_TYPES:
-                raise HTTPException(
-                    status_code=400,
-                    detail="stat sum/avg requires a numeric 'field' of the collection",
+                raise ApiError(
+                    400,
+                    ErrorCode.STAT_SUM_AVG_REQUIRES_A_NUMERIC_FIELD_OF_THE_COLLECTION,
+                    "stat sum/avg requires a numeric 'field' of the collection",
                 )
             bin_field = col_info.name
+
+    # GEO-06 : consulté APRÈS l'autorisation et le verdict de masquage ; la version est lue AVANT
+    # la requête de tuile, dans la même session (jamais de tuile neuve sous une ancienne version).
+    cache_key: str | None = None
+    known, scope_limits = tile_cache.scope_geo_limits(rls)
+    if known and tile_cache.enabled():
+        version = tile_cache.data_version(session, info.table_name)
+        if version is not None:
+            cache_key = tile_cache.tile_cache_key(
+                tenant_id=col.tenant_id,
+                collection_id=col.id,
+                version=version,
+                masked=masked,
+                info=info,
+                geo_limits=scope_limits,
+                z=z,
+                x=x,
+                y=y,
+                bin=bin,
+                stat=stat,
+                field=bin_field,
+                bins=bins,
+                agg_max_zoom=tile_agg_max_zoom(),
+                max_features=MAX_TILE_FEATURES,
+            )
+            hit = tile_cache.get(cache_key)
+            if hit is not None:
+                return _tile_response(request, col, user, guest, hit, "hit")
 
     quote = functools.partial(quote_ident, session)
     aggregated = False
@@ -460,12 +512,10 @@ def get_collection_tile(
             except DBAPIError as exc:
                 if getattr(exc.orig, "sqlstate", None) != "57014":  # query_canceled
                     raise
-                # Réponse construite ici : le gestionnaire RFC 7807 global ne
-                # relaie pas les en-têtes d'une HTTPException (Retry-After perdu).
-                return Response(
-                    content=b'{"title":"tile aggregation timed out","status":503}',
-                    status_code=503,
-                    media_type="application/problem+json",
+                return problem(
+                    503,
+                    ErrorCode.TILE_AGGREGATION_TIMED_OUT,
+                    "tile aggregation timed out",
                     headers={"Retry-After": "5"},
                 )
             row = (row[0], 0) if row is not None else None
@@ -478,27 +528,13 @@ def get_collection_tile(
                     "max_features": MAX_TILE_FEATURES,
                 },
             ).first()
-    if row is None or not row[0]:
-        return Response(status_code=204)
-    tile, feature_count = row[0], row[1]
-    # Réponse dépendante de l'identité (colonnes sensibles, RLS) : cache
-    # partagé seulement pour l'anonyme (c01-007).
-    visibility = "public" if col.is_public and user is None and guest is None else "private"
-    content = bytes(tile)
-    # REV-283b : revalidation à 304 — même empreinte pour mêmes octets, quelle
-    # que soit l'identité (Vary: Authorization garde les caches séparés).
-    # Le mode agrégé est salé dans l'empreinte : mêmes octets ≠ même sémantique.
-    digest = hashlib.sha256((b"agg:" if aggregated else b"") + content)
-    etag = '"' + digest.hexdigest()[:32] + '"'
-    headers = {
-        "Cache-Control": f"{visibility}, max-age=300",
-        "Vary": "Authorization",
-        "ETag": etag,
-    }
-    if _etag_matches(request.headers.get("if-none-match"), etag):
-        return Response(status_code=304, headers=headers)
-    if aggregated:
-        headers["X-Tile-Aggregated"] = "true"
-    elif feature_count > MAX_TILE_FEATURES:
-        headers["X-Tile-Truncated"] = "true"
-    return Response(content=content, media_type=MVT_MEDIA_TYPE, headers=headers)
+    content = bytes(row[0]) if row is not None and row[0] else b""
+    feature_count = row[1] if row is not None else 0
+    tile = tile_cache.CachedTile(
+        content=content,
+        aggregated=aggregated,
+        truncated=not aggregated and feature_count > MAX_TILE_FEATURES,
+    )
+    if cache_key is not None:
+        tile_cache.put(cache_key, tile)
+    return _tile_response(request, col, user, guest, tile, "miss" if cache_key else "bypass")

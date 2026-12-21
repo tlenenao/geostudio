@@ -9,7 +9,6 @@ le job "error", jamais un job bloqué en "running" (même critère que
 app.export.jobs/app.pipelines.jobs)."""
 
 import logging
-import os
 import tempfile
 
 from app.appexport import repository as appexport_repo
@@ -21,6 +20,7 @@ from app.appexport.models import AppExportJob
 from app.appexport.snapshot import write_snapshot
 from app.auth.dependency import is_appexport_enabled
 from app.configs import repository as configs_repo
+from app.configs.map_widgets import inline_map_widgets, tenant_map_loader
 from app.configs.schemas import BuilderConfig
 from app.db import request_scoped_session
 from app.ingestion.storage import ensure_uploads_bucket, make_s3_client
@@ -29,6 +29,7 @@ from app.job_errors import public_error
 from app.jobs import app
 from app.jobs.common import notify_best_effort
 from app.jobs.common import session_factory as _session_factory
+from app.settings import get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -61,9 +62,9 @@ def _notify(session_factory, *, tenant_id, item_id, user_id, status, error=None)
 
 def s3_client_from_env():
     return make_s3_client(
-        endpoint_url=os.environ["S3_ENDPOINT_URL"],
-        access_key=os.environ["S3_ACCESS_KEY"],
-        secret_key=os.environ["S3_SECRET_KEY"],
+        endpoint_url=get_settings().required("s3_endpoint_url"),
+        access_key=get_settings().required("s3_access_key"),
+        secret_key=get_settings().required("s3_secret_key"),
     )
 
 
@@ -76,7 +77,7 @@ def _prepare_bundle_inputs(
     warnings: list[str],
 ) -> tuple[BuilderConfig, dict | None]:
     if mode == "connected":
-        core_url = os.environ.get("CORE_BASE_URL", "http://localhost:8200")
+        core_url = get_settings().core_base_url
         return config, {"coreUrl": core_url}
     return freeze_config(session, tenant_id=tenant_id, config=config, warnings=warnings), None
 
@@ -87,7 +88,7 @@ def _build_zip_bytes(
     """Retourne (zip, avertissements) — ex. troncature à 50 000 enregistrements."""
     warnings: list[str] = []
     if mode == "standalone":
-        with tempfile.TemporaryDirectory() as snapshot_dir:
+        with tempfile.TemporaryDirectory(prefix="appexport-") as snapshot_dir:
             write_snapshot(
                 session,
                 tenant_id=tenant_id,
@@ -99,7 +100,7 @@ def _build_zip_bytes(
     bundle_config, connection = _prepare_bundle_inputs(
         session, tenant_id=tenant_id, mode=mode, config=config, warnings=warnings
     )
-    runtime_dir = os.environ["APPEXPORT_RUNTIME_DIR"]
+    runtime_dir = get_settings().required("appexport_runtime_dir")
     zip_bytes = build_bundle_zip(bundle_config, runtime_dir=runtime_dir, connection=connection)
     return zip_bytes, warnings
 
@@ -151,12 +152,18 @@ def build_app_export_task(job_id: str, tenant_id: str) -> None:
             resolved, _ = resolve_dataset_sources(
                 session, tenant_id=tenant_id, config=config_read.config
             )
+            # D13 : widgets carte à `mapItemId` réécrits en config inline, pour les trois
+            # modes (le bundle ne dépend d'aucun item carte) ; une carte que le demandeur ne
+            # peut pas lire n'est jamais embarquée.
+            resolved = inline_map_widgets(
+                resolved, tenant_map_loader(session, tenant_id, user_id=user_id or "")
+            )
             zip_bytes, export_warnings = _build_zip_bytes(
                 session, tenant_id=tenant_id, mode=mode, config=resolved
             )
 
         result_key = f"appexports/{job_id}.zip"
-        bucket = os.environ.get("S3_APPEXPORTS_BUCKET", "geostudio-appexports")
+        bucket = get_settings().s3_appexports_bucket
         s3_client = s3_client_from_env()
         ensure_uploads_bucket(s3_client, bucket)
         s3_client.put_object(

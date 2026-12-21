@@ -19,8 +19,8 @@ from tests.raster_fixtures import write_tif
 
 
 @pytest.fixture()
-def env(tmp_path, monkeypatch):
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def env(core_db, tmp_path, monkeypatch):
+    engine = make_engine(core_db)
     init_db(engine)
     tif = str(tmp_path / "a.tif")
     write_tif(tif)

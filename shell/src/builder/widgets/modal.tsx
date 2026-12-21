@@ -9,10 +9,10 @@ import { WidgetHost } from "../WidgetHost";
 import { Dialog } from "../../ui/kit/Dialog";
 import { t } from "../../i18n";
 import "../../i18n/domains/widgets";
+import { Input } from "../../ui/kit/Input";
+import { Checkbox } from "../../ui/kit/Checkbox";
 
 type ModalProps = { title: string; items: WidgetItem[]; wide?: boolean };
-
-const inputCls = "h-9 rounded-md border border-rule px-2 text-sm";
 
 export function registerModalWidget(): void {
   registerWidget({
@@ -30,17 +30,15 @@ export function registerModalWidget(): void {
         <div className="flex flex-col gap-2 text-sm">
           <label className="flex flex-col gap-1">
             {t("widgetModal.titleAria")}
-            <input
-              className={inputCls}
+            <Input
               value={title}
               onChange={(e) => onChange({ title: e.target.value, items, wide })}
             />
           </label>
           <label className="flex items-center gap-2 text-xs">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={Boolean(wide)}
-              onChange={(e) => onChange({ title, items, wide: e.target.checked })}
+              onCheckedChange={(checked) => onChange({ title, items, wide: checked })}
             />
             {t("widgetModal.wideToggle")}
           </label>

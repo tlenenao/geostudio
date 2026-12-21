@@ -2,20 +2,17 @@
 """Export asynchrone d'une collection (REV-283e). Table distincte d'`ExportJob`
 (PDF/PNG) : celui-ci a un `item_id` non nul, une collection n'est pas un item."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, String
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.clock import utcnow
 from app.db import Base
 
 
-def _now() -> datetime:
-    return datetime.now(UTC)
-
-
 def _default_expiry() -> datetime:
-    return _now() + timedelta(hours=24)
+    return utcnow() + timedelta(hours=24)
 
 
 class CollectionExportJob(Base):
@@ -44,7 +41,7 @@ class CollectionExportJob(Base):
     result_key: Mapped[str | None] = mapped_column(String, nullable=True)
     filename: Mapped[str | None] = mapped_column(String, nullable=True)
     error: Mapped[str | None] = mapped_column(String, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=_default_expiry)

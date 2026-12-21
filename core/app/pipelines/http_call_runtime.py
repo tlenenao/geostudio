@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """`transform.httpCall` (HTTPCaller FME) — un appel HTTP par ligne d'entrée.
 
-Design docs/superpowers/specs/2026-09-21-transform-http-call-design.md. Matérialise `view_name`
+Design
+docs/archive/v0/superpowers/specs/2026-09-21-transform-http-call-design.md. Matérialise `view_name`
 (mécanisme `OperationContract.execute`, jamais `compiler.py`). Les expressions SQL bornées sont
 évaluées UNE fois dans une table de staging (colonne `__rn`) ; les threads réseau ne touchent
 jamais la connexion DuckDB ; les résultats sont rejoints sur `__rn`, donc les colonnes d'entrée
@@ -9,7 +10,6 @@ jamais la connexion DuckDB ; les résultats sont rejoints sur `__rn`, donc les c
 dans les fonctions : `contracts.py` importe ce module au chargement."""
 
 import json
-import os
 import threading
 import time
 from collections.abc import Callable
@@ -20,6 +20,8 @@ import pandas as pd
 import requests
 
 from app.pipelines.errors import PipelineRuntimeError
+from app.pipelines.ordering import STABLE_ROW_NUMBER, STABLE_SRC
+from app.settings import get_settings
 from app.sql_ident import quote_ident_duckdb as _qi
 
 _RETRYABLE_STATUS = frozenset({429, 500, 502, 503, 504})
@@ -50,19 +52,19 @@ class _Outcome:
 def _max_rows() -> int:
     from app.pipelines import connector_runtime as cr
 
-    return cr._env_int("CORE_PIPELINES_HTTP_CALL_MAX_ROWS", 10_000)
+    return cr._limit("CORE_PIPELINES_HTTP_CALL_MAX_ROWS")
 
 
 def _max_total_bytes() -> int:
     from app.pipelines import connector_runtime as cr
 
-    return cr._env_int("CORE_PIPELINES_HTTP_CALL_MAX_TOTAL_BYTES", 256 * 1024 * 1024)
+    return cr._limit("CORE_PIPELINES_HTTP_CALL_MAX_TOTAL_BYTES")
 
 
 def _preview_timeout_s() -> float:
     # Dupliqué de runtime._preview_timeout_s : runtime importe contracts, qui importe ce module
     # (cycle d'import).
-    return float(os.environ.get("CORE_PIPELINES_PREVIEW_TIMEOUT_S") or 30)
+    return get_settings().core_pipelines_preview_timeout_s
 
 
 class _Budget:
@@ -201,7 +203,7 @@ def _build_request_parts(p, body_raw, mp_vals) -> tuple[dict, dict]:
 def _max_response_bytes() -> int:
     from app.pipelines import connector_runtime as cr
 
-    return cr._env_int("CORE_PIPELINES_HTTP_CALL_MAX_RESPONSE_BYTES", 5 * 1024 * 1024)
+    return cr._limit("CORE_PIPELINES_HTTP_CALL_MAX_RESPONSE_BYTES")
 
 
 def _send_direct(p, url, headers, kwargs, auth, budget, *, follows_redirects: bool) -> _Outcome:
@@ -289,7 +291,9 @@ def _send_paginated(
             seen.append(resp.status_code)
             return resp
 
-        session.send = _recording_send  # dlt écrase les hooks de session : on enveloppe send()
+        # dlt écrase les hooks de session : on enveloppe send() sur l'instance (remplacement
+        # de méthode voulu, que les stubs de requests ne peuvent pas typer).
+        session.send = _recording_send  # type: ignore[method-assign,assignment]
         try:
             for page in client.paginate(
                 url,
@@ -351,7 +355,8 @@ def _make_row_caller(
         )
     payload = cr._resolve_secret(secret_resolver, p.secretName)
     auth = cr._build_auth(payload, "transform.httpCall")
-    scope = payload.baseUrl if payload is not None else None
+    # Un secret non REST a déjà été refusé par `_build_auth` : seuls les REST ont un scope.
+    scope = payload.baseUrl if isinstance(payload, cr._REST_PAYLOADS) else None
     if payload is not None and not scope:
         raise cr.ConnectorRuntimeError(
             "transform.httpCall : ce secret n'a pas de 'baseUrl' (exigé depuis REV-294) — "
@@ -426,7 +431,8 @@ def _stage(conn, p, input_view: str, stage: str) -> None:
     cols = ", ".join(f"({e}) AS {_qi(k)}" for k, e in exprs.items())
     conn.execute(
         f"CREATE TEMP TABLE {_qi(stage)} AS "
-        f"SELECT (row_number() OVER ()) - 1 AS __rn, *, {cols} FROM {_qi(input_view)}"
+        f"SELECT ({STABLE_ROW_NUMBER}) - 1 AS __rn, {STABLE_SRC}.*, {cols} "
+        f"FROM {_qi(input_view)} {STABLE_SRC}"
     )
 
 

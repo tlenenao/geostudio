@@ -11,6 +11,16 @@ import type { CollectionSchema, ItemClient } from "../../api/types";
 import type { WidgetContext } from "../registry";
 import { applyDomains, type FormField } from "./form";
 
+// Radix (Checkbox/Slider du kit) appelle ResizeObserver, absent de jsdom : stub local au fichier.
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
+
 beforeEach(() => {
   _resetRegistry();
   registerBuiltinWidgets();

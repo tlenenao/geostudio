@@ -62,7 +62,7 @@ WHERE geom IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_communes_z12_geom
     ON communes_z12 USING GIST(geom);
 
--- Fonction MVT optimisée pour Martin
+-- Fonction MVT de démo
 CREATE OR REPLACE FUNCTION get_communes_tiles(z INT, x INT, y INT)
 RETURNS bytea AS $$
 DECLARE

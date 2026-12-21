@@ -1,0 +1,58 @@
+{
+  "alert": {
+    "channels": [
+      {
+        "kind": "webhook",
+        "signingSecretName": null,
+        "url": "https://example.invalid/hook"
+      }
+    ],
+    "condition": {
+      "expr": "value > 100"
+    },
+    "datasetItemId": "item-dataset",
+    "messageTemplate": "Alert {ruleName}: value={value} ({state})",
+    "query": {
+      "agg": "count",
+      "bbox": null,
+      "bins": null,
+      "bucket": null,
+      "field": null,
+      "filters": {},
+      "geomIntersects": null,
+      "groupBy": null,
+      "limit": null,
+      "measures": null,
+      "order": "desc",
+      "orderBy": null,
+      "p": null,
+      "sample": null,
+      "split": null,
+      "timeZone": null
+    },
+    "refreshPolicy": {
+      "cron": "0 * * * *",
+      "enabled": false,
+      "timezone": "UTC"
+    }
+  },
+  "bookmark": null,
+  "dataSources": [],
+  "dataset": null,
+  "interactions": null,
+  "itemId": null,
+  "kind": "alert",
+  "layout": null,
+  "map": null,
+  "messages": [],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": null,
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}

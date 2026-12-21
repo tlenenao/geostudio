@@ -14,6 +14,7 @@ from app.harvest import service
 from app.jobs import app
 from app.jobs.common import notify_best_effort
 from app.jobs.engine import session_factory as common_session_factory
+from app.jobs.enqueue import enqueue
 
 logger = logging.getLogger(__name__)
 
@@ -65,8 +66,13 @@ def run_harvest_sweep_task(timestamp: int) -> None:
     with request_scoped_session(session_factory) as session:
         due = harvest_repo.list_due_sources(session)
         for source in due:
-            try:
-                run_harvest_task.defer(source_id=source.id, tenant_id=source.tenant_id)
-            except Exception:
-                # La source reste due : reprise au balayage suivant, sans bloquer les autres.
-                logger.exception("moissonnage %s : defer échoué, source suivante", source.id)
+            # Échec : file indisponible, on arrête ; cette source et les suivantes restent dues
+            # et reviennent au balayage suivant.
+            if not enqueue(
+                run_harvest_task,
+                best_effort=True,
+                attempts=1,
+                source_id=source.id,
+                tenant_id=source.tenant_id,
+            ):
+                break  # file indisponible : les lignes restantes attendent le tick suivant

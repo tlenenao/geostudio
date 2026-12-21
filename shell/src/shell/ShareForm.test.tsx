@@ -27,6 +27,21 @@ const item: Item = {
   language: "fr",
 };
 
+const depsUrl = "https://core.test/v1/items/:pk/dependencies";
+const depsReport = (issues: unknown[] = []) => ({
+  target: { type: "item", id: "7", title: "Mon app", resourceType: "app" },
+  nodes: [],
+  edges: [],
+  hiddenCount: 0,
+  sharingChecked: true,
+  truncated: false,
+  issues,
+});
+// Rien à proposer après l'enregistrement : ShareSuggestions appelle onDone aussitôt.
+beforeEach(() => {
+  server.use(http.get(depsUrl, () => HttpResponse.json(depsReport())));
+});
+
 function Harness({ children }: { children: ReactNode }) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -205,42 +220,6 @@ test("retire un membre et supprime un groupe géré après confirmation", async 
   await waitFor(() => expect(deleted).toBe(true));
 });
 
-test("signale une collection lue non partagée avec le groupe coché et propose de la partager", async () => {
-  const puts: unknown[] = [];
-  server.use(
-    http.get("https://core.test/v1/configs/by-item/7", () =>
-      HttpResponse.json({
-        version: 1,
-        config: {
-          kind: "app",
-          layout: { type: "grid", items: [] },
-          dataSources: [{ id: "ds", type: "features", layer: "coll-1" }],
-        },
-      }),
-    ),
-    http.get("https://core.test/v1/collections/coll-1/sharing", () =>
-      HttpResponse.json({ public: false, groups: [] }),
-    ),
-    http.put("https://core.test/v1/collections/coll-1/sharing", async ({ request }) => {
-      puts.push(await request.json());
-      return new HttpResponse(null, { status: 204 });
-    }),
-  );
-  render(
-    <Harness>
-      <ShareForm item={item} onDone={vi.fn()} />
-    </Harness>,
-  );
-  await userEvent.click(await screen.findByRole("checkbox", { name: "Groupe Équipe B" }));
-  await screen.findByText(/ne sont pas partagées avec/);
-  await userEvent.click(screen.getByRole("button", { name: /Partager les données « coll-1 »/ }));
-  await waitFor(() =>
-    expect(puts[0]).toMatchObject({
-      groups: expect.arrayContaining([{ groupId: "11", role: "viewer" }]),
-    }),
-  );
-});
-
 test("crée un lien de partage à échéance", async () => {
   server.use(
     http.get("https://core.test/v1/items/7/share-links", () => HttpResponse.json([])),
@@ -263,6 +242,80 @@ test("crée un lien de partage à échéance", async () => {
   await userEvent.type(screen.getByLabelText("Durée du lien (jours)"), "14");
   await userEvent.click(screen.getByRole("button", { name: "Créer un lien" }));
   await waitFor(() => expect(screen.getByText(/eyJ\.\.\./)).toBeInTheDocument());
+});
+
+test("SEC-17 : transmet les sites autorisés à intégrer le lien (un par ligne)", async () => {
+  let body: { ttlDays: number; allowedOrigins: string[] } | null = null;
+  server.use(
+    http.get("https://core.test/v1/items/7/share-links", () => HttpResponse.json([])),
+    http.post("https://core.test/v1/items/7/share-links", async ({ request }) => {
+      body = (await request.json()) as typeof body;
+      return HttpResponse.json(
+        { url: "https://shell.test/embed/tok", expiresAt: "2026-10-05T00:00:00", token: "tok" },
+        { status: 201 },
+      );
+    }),
+  );
+  render(
+    <Harness>
+      <ShareForm item={item} onDone={vi.fn()} />
+    </Harness>,
+  );
+  await screen.findByRole("checkbox", { name: "Groupe Équipe B" });
+  await userEvent.type(
+    screen.getByLabelText("Sites autorisés à intégrer ce lien (un par ligne)"),
+    "https://a.fr\n  https://b.fr\n",
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Créer un lien" }));
+  await waitFor(() =>
+    expect(body).toEqual({ ttlDays: 7, allowedOrigins: ["https://a.fr", "https://b.fr"] }),
+  );
+});
+
+test("SEC-17 : sans site saisi, le lien reste intégrable partout (liste vide)", async () => {
+  let body: { allowedOrigins?: string[] } | null = null;
+  server.use(
+    http.get("https://core.test/v1/items/7/share-links", () => HttpResponse.json([])),
+    http.post("https://core.test/v1/items/7/share-links", async ({ request }) => {
+      body = (await request.json()) as typeof body;
+      return HttpResponse.json(
+        { url: "https://shell.test/embed/tok", expiresAt: "2026-10-05T00:00:00", token: "tok" },
+        { status: 201 },
+      );
+    }),
+  );
+  render(
+    <Harness>
+      <ShareForm item={item} onDone={vi.fn()} />
+    </Harness>,
+  );
+  await screen.findByRole("checkbox", { name: "Groupe Équipe B" });
+  expect(
+    screen.getByText(/Vide : le lien peut être intégré sur n'importe quel site/),
+  ).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Créer un lien" }));
+  await waitFor(() => expect(body?.allowedOrigins).toEqual([]));
+});
+
+test("SEC-17 : un lien listé affiche ses sites autorisés", async () => {
+  server.use(
+    http.get("https://core.test/v1/items/7/share-links", () =>
+      HttpResponse.json([
+        {
+          id: "sl1",
+          expiresAt: "2099-10-05T00:00:00",
+          revoked: false,
+          allowedOrigins: ["https://a.fr", "https://b.fr"],
+        },
+      ]),
+    ),
+  );
+  render(
+    <Harness>
+      <ShareForm item={item} onDone={vi.fn()} />
+    </Harness>,
+  );
+  expect(await screen.findByText(/https:\/\/a\.fr, https:\/\/b\.fr/)).toBeInTheDocument();
 });
 
 test("shows an embed snippet with the shell origin after creating a share link", async () => {
@@ -384,4 +437,45 @@ test("annuler appelle onDone sans enregistrer", async () => {
   await screen.findByRole("checkbox", { name: "Groupe Équipe B" });
   await userEvent.click(screen.getByRole("button", { name: "Annuler" }));
   expect(onDone).toHaveBeenCalled();
+});
+
+test("DEPS : après Enregistrer, propose de partager une dépendance illisible par le groupe", async () => {
+  server.use(
+    http.put(
+      "https://core.test/v1/items/:pk/sharing",
+      () => new HttpResponse(null, { status: 204 }),
+    ),
+    http.get(depsUrl, () =>
+      HttpResponse.json(
+        depsReport([
+          {
+            id: "i1",
+            code: "missing_access",
+            consumer: { type: "item", id: "7" },
+            dependency: { type: "item", id: "m1", title: "Carte", resourceType: "map" },
+            ref: null,
+            audience: { type: "group", id: "11", name: "Équipe B" },
+            ownerName: "alice",
+            fix: {
+              id: "grant:item:m1:group:11",
+              kind: "grant",
+              broader: false,
+              allowed: true,
+              reason: null,
+            },
+          },
+        ]),
+      ),
+    ),
+  );
+  const onDone = vi.fn();
+  render(
+    <Harness>
+      <ShareForm item={item} onDone={onDone} />
+    </Harness>,
+  );
+  await userEvent.click(await screen.findByRole("checkbox", { name: "Groupe Équipe B" }));
+  await userEvent.click(screen.getByRole("button", { name: /enregistrer/i }));
+  expect(await screen.findByRole("checkbox", { name: /Partager « Carte »/ })).toBeChecked();
+  expect(onDone).not.toHaveBeenCalled();
 });

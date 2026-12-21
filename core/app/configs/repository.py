@@ -4,12 +4,15 @@ import uuid
 from datetime import datetime
 
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
 
 from app.configs.bbox import recompute_item_bbox
+from app.configs.document_migrations import UnsupportedSchemaVersion, upgrade_document
 from app.configs.models import Config, ConfigRevision
 from app.configs.schemas import BuilderConfig
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.items.models import Item
 
 logger = logging.getLogger(__name__)
@@ -31,13 +34,25 @@ class RevisionInfo(BaseModel):
     created_at: datetime
 
 
+def _read_stored(data: dict) -> BuilderConfig:
+    """Relecture d'un document stocké : plus récent que le serveur -> 409 typé (jamais un 500)."""
+    try:
+        return BuilderConfig.model_validate(data, context=_LENIENT)
+    except ValidationError as exc:
+        for err in exc.errors():
+            newer = (err.get("ctx") or {}).get("error")
+            if isinstance(newer, UnsupportedSchemaVersion):
+                raise ApiError(409, ErrorCode.UNSUPPORTED_SCHEMA_VERSION, str(newer)) from exc
+        raise
+
+
 def _to_read(config: Config, revision: ConfigRevision) -> ConfigRead:
     return ConfigRead(
         id=config.id,
         kind=config.kind,
         itemId=config.item_id,
         version=revision.version,
-        config=BuilderConfig.model_validate(revision.data, context=_LENIENT),
+        config=_read_stored(revision.data),
     )
 
 
@@ -208,8 +223,9 @@ def find_referencing_config_kinds(
     orphelinerait silencieusement une AlertRule/un ReportSchedule/un autre
     Dataset. Même patron que GET /datasets/{item_id}/alerts
     (app/alerts/routes.py) : un scan approximatif par kind, pas une vraie FK
-    — les configs sont des documents JSON versionnés. Dédupliqué, ordre
-    stable (alert, report, dataset)."""
+    — les configs sont des documents JSON versionnés. D13 : une app/un tableau
+    de bord/un site dont un widget carte porte `props.mapItemId == item_id`.
+    Dédupliqué, ordre stable (alert, report, dataset, app)."""
     found: list[str] = []
     if item_id is not None:
         for _rule_item_id, config in list_configs_by_kind_and_tenant(
@@ -238,7 +254,42 @@ def find_referencing_config_kinds(
             break
     if dataset_referenced:
         found.append("dataset")
+    if (
+        item_id is not None
+        and _is_map_item(session, item_id)
+        and _map_referenced(session, tenant_id=tenant_id, map_item_id=item_id)
+    ):
+        found.append("app")
     return found
+
+
+def _is_map_item(session: Session, item_id: str) -> bool:
+    item = session.get(Item, item_id)
+    return item is not None and item.resource_type == "map"
+
+
+# D13 : widget carte (pages et widgets imbriqués compris) qui référence la carte $id.
+_MAP_REFERENCE_PATH = '$.** ? (@.widget == "map" && @.props.mapItemId == $id)'
+
+
+def _map_referenced(session: Session, *, tenant_id: str, map_item_id: str) -> bool:
+    """Une app/un tableau de bord/un site du tenant (dernière révision, hors la carte elle-même)
+    dont un widget carte porte `props.mapItemId == map_item_id` — requête SQL, sans charger ni
+    valider les configs."""
+    return bool(
+        session.execute(
+            text(
+                "SELECT 1 FROM configs c JOIN LATERAL (SELECT data FROM config_revisions"
+                "   WHERE config_id = c.id ORDER BY version DESC LIMIT 1) r ON true"
+                " WHERE c.tenant_id = :t AND c.kind IN ('app', 'dashboard', 'site')"
+                " AND c.item_id <> :id"
+                " AND jsonb_path_exists(r.data::jsonb, CAST(:path AS jsonpath),"
+                "   jsonb_build_object('id', CAST(:id AS text)))"
+                " LIMIT 1"
+            ),
+            {"t": tenant_id, "id": map_item_id, "path": _MAP_REFERENCE_PATH},
+        ).first()
+    )
 
 
 class StaleConfigVersion(Exception):
@@ -253,6 +304,7 @@ _KIND_LABELS = {
     "alert": "une règle d'alerte",
     "report": "un rapport planifié",
     "dataset": "un jeu de données",
+    "app": "une application",
 }
 
 
@@ -271,7 +323,7 @@ def update_config(
     expected_version: int | None = None,
 ) -> ConfigRead | None:
     # Verrou de ligne : deux PUT concurrents se sérialisent, le second voit
-    # la version du premier (sans effet sous SQLite). `expected_version` None
+    # la version du premier. `expected_version` None
     # = écriture sans garde (MCP, runtime de pipeline, clients historiques).
     _enforce_size_cap(config)
     record = session.get(Config, config_id, with_for_update=True)
@@ -321,7 +373,11 @@ def rollback_config(
         return None
     new_version = record.current_version + 1
     revision = ConfigRevision(
-        tenant_id=tenant_id, config_id=config_id, version=new_version, data=source.data
+        tenant_id=tenant_id,
+        config_id=config_id,
+        version=new_version,
+        # GEO-04 : la révision N+1 est écrite au format courant, jamais en copie brute 0.2.
+        data=upgrade_document(source.data),
     )
     record.current_version = new_version
     session.add(revision)
@@ -330,7 +386,7 @@ def rollback_config(
     if record.item_id is not None:
         item = session.get(Item, record.item_id)
         if item is not None:
-            restored_config = BuilderConfig.model_validate(source.data, context=_LENIENT)
+            restored_config = _read_stored(source.data)
             recompute_item_bbox(session, item=item, config=restored_config, tenant_id=tenant_id)
     return _to_read(record, revision)
 
@@ -346,7 +402,7 @@ def get_revision_config(session: Session, config_id: str, version: int) -> Build
     )
     if source is None:
         return None
-    return BuilderConfig.model_validate(source.data, context=_LENIENT)
+    return _read_stored(source.data)
 
 
 def delete_config(session: Session, config_id: str) -> bool:

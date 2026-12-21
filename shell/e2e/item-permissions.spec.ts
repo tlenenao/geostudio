@@ -5,7 +5,7 @@ test("un item en lecture seule ne propose ni suppression ni partage", async ({ p
   await mockCore(page);
   // Un seul item, en lecture seule : on surcharge la route APRÈS mockCore,
   // la dernière route enregistrée l'emporte chez Playwright.
-  await page.route("**/items*", async (route) => {
+  await page.route("https://core.test/**/items*", async (route) => {
     await route.fulfill({
       json: {
         items: [

@@ -5,7 +5,7 @@
 import json
 from collections.abc import Callable
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -26,6 +26,8 @@ from app.collections.sensitive import masked_fields_for, may_read_sensitive
 from app.configs.geo_limits_dep import get_request_geo_limits
 from app.configs.service import create_config_service
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.history import service as history
 from app.history.models import EntityHistory
 from app.mcp.form_app import build_collect_config
@@ -59,7 +61,7 @@ async def import_xlsform(
     try:
         plan = parse_xlsform(content)
     except XlsFormError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise ApiError(422, ErrorCode.INVALID_XLSFORM, str(exc)) from exc
 
     if collectionId is not None:  # L8 : réimport sur une collection existante
         response.status_code = 200
@@ -83,7 +85,7 @@ async def import_xlsform(
     info = with_attribute_rules(introspect(session, col.table_name), col)
     problems = check_domain_config(info, domains, {}) + check_rules_config(info, rules)
     if problems:
-        raise HTTPException(status_code=422, detail="; ".join(problems))
+        raise ApiError(422, ErrorCode.INVALID_XLSFORM, "; ".join(problems))
     col.attachment_fields = plan.attachment_fields
     col.geometry_required = plan.geometry_required
     col.field_domains = domains
@@ -122,10 +124,10 @@ def _reimport(session, user, collection_id, plan, introspect):
         kind="collection",
         actor_is_admin=user.acts_as_admin(),
     ):
-        raise HTTPException(status_code=403, detail="write access required")
+        raise ApiError(403, ErrorCode.WRITE_ACCESS_REQUIRED, "write access required")
     differences, problems = apply_reimport(session, col, plan, introspect)
     if problems:
-        raise HTTPException(status_code=422, detail="; ".join(problems))
+        raise ApiError(422, ErrorCode.INVALID_XLSFORM, "; ".join(problems))
     write_audit(
         session,
         tenant_id=user.tenant_id,

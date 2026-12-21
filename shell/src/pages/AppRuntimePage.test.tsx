@@ -68,7 +68,10 @@ function LocationDisplay() {
 }
 
 // Le cœur exige analytics.view pour enregistrer une vue (P35.09).
-const getMe = vi.fn().mockResolvedValue({ privileges: ["analytics.view"] });
+const getMe = vi.fn().mockResolvedValue({
+  privileges: ["analytics.view"],
+  role: { slug: "creator", name: "Créateur" },
+});
 
 function renderRuntime(client: Partial<ItemClient>, initialEntries: string[] = ["/apps/9/page-1"]) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -782,7 +785,9 @@ test("401 sans session : redirige vers la connexion au lieu d'afficher « Accès
 });
 
 test("le bouton « Enregistrer la vue » est masqué sans le privilège analytics.view (P35.09)", async () => {
-  const noPrivileges = vi.fn().mockResolvedValue({ privileges: [] });
+  const noPrivileges = vi
+    .fn()
+    .mockResolvedValue({ privileges: [], role: { slug: "reader", name: "Lecteur" } });
   renderRuntime({
     getItem: vi.fn().mockResolvedValue(okItem),
     getAppConfig: vi.fn().mockResolvedValue({ ...config, interactions: "auto" }),
@@ -791,4 +796,26 @@ test("le bouton « Enregistrer la vue » est masqué sans le privilège analytic
   await waitFor(() => expect(noPrivileges).toHaveBeenCalled());
   await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
   expect(screen.queryByRole("button", { name: "Enregistrer la vue" })).not.toBeInTheDocument();
+});
+
+test("en-tête visible : titre h1, retour, compte (UX-06)", async () => {
+  renderRuntime({
+    getItem: vi.fn().mockResolvedValue({ ...okItem, title: "Chantiers" }),
+    getAppConfig: vi.fn().mockResolvedValue(config),
+  });
+  expect(await screen.findByRole("heading", { level: 1, name: "Chantiers" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Retour" })).toBeInTheDocument();
+});
+
+test("rendu d'export : pas d'en-tête, h1 sr-only conservé", async () => {
+  renderRuntime(
+    {
+      getItem: vi.fn().mockResolvedValue({ ...okItem, title: "Chantiers" }),
+      getAppConfig: vi.fn().mockResolvedValue(config),
+    },
+    ["/apps/9/page-1?exportRender=1"],
+  );
+  const h1 = await screen.findByRole("heading", { level: 1, name: "Chantiers" });
+  expect(h1).toHaveClass("sr-only");
+  expect(screen.queryByRole("button", { name: "Retour" })).toBeNull();
 });

@@ -1,0 +1,69 @@
+{
+  "alert": null,
+  "bookmark": null,
+  "dataSources": [],
+  "dataset": {
+    "arcgisItemId": "item-ext",
+    "collectionId": null,
+    "columns": {
+      "pop": {
+        "description": null,
+        "format": "percent",
+        "label": "Population"
+      }
+    },
+    "crossFilterLinks": [
+      {
+        "mode": "attribute",
+        "sourceField": "insee",
+        "targetDatasetId": "ds-9",
+        "targetField": "code"
+      },
+      {
+        "mode": "spatial",
+        "precision": "exact",
+        "targetDatasetId": "ds-9"
+      }
+    ],
+    "metrics": {
+      "nb": {
+        "agg": "count",
+        "description": null,
+        "field": null,
+        "format": null,
+        "label": null,
+        "p": null,
+        "unit": null
+      },
+      "popTotale": {
+        "agg": "sum",
+        "description": null,
+        "field": "pop",
+        "format": null,
+        "label": "Population",
+        "p": null,
+        "unit": "hab"
+      }
+    },
+    "reactsToExtent": true,
+    "source": "arcgis",
+    "sourcePipelineId": null,
+    "timeField": "date"
+  },
+  "interactions": null,
+  "itemId": null,
+  "kind": "dataset",
+  "layout": null,
+  "map": null,
+  "messages": [],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": null,
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}

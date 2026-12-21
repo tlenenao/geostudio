@@ -122,8 +122,8 @@ def _wgs84_bbox(layer) -> list[float]:
         lower = ows.child_text(wgs, "LowerCorner")
         upper = ows.child_text(wgs, "UpperCorner")
         try:
-            xmin, ymin = (float(v) for v in lower.split())
-            xmax, ymax = (float(v) for v in upper.split())
+            xmin, ymin = (float(v) for v in (lower or "").split())
+            xmax, ymax = (float(v) for v in (upper or "").split())
             return [xmin, ymin, xmax, ymax]
         except (AttributeError, TypeError, ValueError):
             pass

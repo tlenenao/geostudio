@@ -9,10 +9,10 @@ from app.users.models import User
 KW = dict(username="alice", email=None, first_name="A", last_name="B")
 
 
-def test_concurrent_first_login_returns_existing_user(monkeypatch):
+def test_concurrent_first_login_returns_existing_user(core_db, monkeypatch):
     """Course TOCTOU : un autre login a committé le même sub entre notre SELECT
     et notre INSERT -> on relit l'existant, sans InvalidRequestError (500 vu en CI)."""
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     with make_session_factory(engine)() as s:
         tenant = get_or_create_default_tenant(s)

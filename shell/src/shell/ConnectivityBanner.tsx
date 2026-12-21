@@ -4,7 +4,6 @@ import { onlineManager, useQueryClient } from "@tanstack/react-query";
 import { CoreUnreachableError } from "../api/CoreUnreachableError";
 import { t } from "../i18n";
 import { useUnsentCount } from "../offline/useOutbox";
-import "../i18n/domains/misc";
 
 // Période du sondage tant que des requêtes sont en échec d'injoignabilité.
 export const CONNECTIVITY_POLL_MS = 5_000;
@@ -105,7 +104,7 @@ export function ConnectivityBanner() {
   if ((offline || unreachable) && unsent > 0) {
     return (
       <div role="status" className="w-full bg-sunken px-4 py-2 text-center text-sm text-ink">
-        {t("outbox.offlineBanner")}
+        {t("outboxPill.offlineBanner")}
       </div>
     );
   }

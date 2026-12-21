@@ -137,6 +137,16 @@ def test_extents_are_those_of_the_clipped_geometry(polys, pg_session_factory):
             assert table_extent(s, info) == [2.0, 0.0, 50.0, 50.0]
 
 
+def test_listed_extents_never_exceed_the_geo_limit(polys, pg_session_factory):
+    """GET /collections (table_extents) : mêmes emprises découpées que le détail, pas de fuite."""
+    from app.collections.extent import table_extents
+
+    with pg_session_factory() as s:
+        info = introspect_table(s, "gl_poly")
+        with rls_scope(s, "default", geo_limits=LIMITS):
+            assert table_extents(s, [info]) == {"gl_poly": [2.0, 2.0, 10.0, 10.0]}
+
+
 def test_tile_queries_read_the_clipped_geometry(polys, pg_session_factory):
     with pg_session_factory() as s:
         info = introspect_table(s, "gl_poly")

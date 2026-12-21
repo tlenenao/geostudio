@@ -15,6 +15,9 @@ import { ConfirmDialog } from "../../ui/kit/ConfirmDialog";
 import { usePanelTrigger } from "../../ui/kit/usePanelTrigger";
 import "../../i18n/domains/automation";
 import { NativeSelect } from "../../ui/kit/NativeSelect";
+import { Input } from "../../ui/kit/Input";
+import { Textarea } from "../../ui/kit/Textarea";
+import { Checkbox } from "../../ui/kit/Checkbox";
 
 // Filtre d'affichage : ne montre jamais le payload déchiffré (le cœur ne le
 // retourne de toute façon jamais, ConnectorSecretOut = {id,name,kind,
@@ -54,7 +57,7 @@ export function SecretParamSelect({
     <div className="flex flex-col gap-1">
       <NativeSelect
         aria-label={ariaLabel}
-        className="h-9 rounded-md border border-control bg-surface px-2 text-sm text-ink w-auto"
+        className="w-auto"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
@@ -168,17 +171,24 @@ const KIND_LABELS: Record<SecretPayload["kind"], string> = {
   s3_credentials: t("secretParamSelect.kindS3Credentials"),
   azure_blob_credentials: t("secretParamSelect.kindAzureBlobCredentials"),
   gcs_credentials: t("secretParamSelect.kindGcsCredentials"),
-  oauth2_client: t("secretParamSelect.kindOAuth2Client"),
   mongodb_uri: t("secretParamSelect.kindMongodbUri"),
 };
 
 const BUCKET_PLACEHOLDER_KEYS = {
   s3_credentials: "secretParamSelect.bucketUrlPlaceholderS3",
-  azure_blob_credentials: "secretParamSelect.bucketUrlPlaceholderAz",
-  gcs_credentials: "secretParamSelect.bucketUrlPlaceholderGs",
 } as const;
 
-const ALL_KINDS = Object.keys(KIND_LABELS) as SecretPayload["kind"][];
+// Kinds retirés (CORE-07, DATA-08) : lisibles, jamais créables (422 côté cœur).
+const DEPRECATED_KINDS = [
+  "snowflake_dsn",
+  "bigquery_dsn",
+  "databricks_dsn",
+  "azure_blob_credentials",
+  "gcs_credentials",
+];
+const ALL_KINDS = (Object.keys(KIND_LABELS) as SecretPayload["kind"][]).filter(
+  (k) => !DEPRECATED_KINDS.includes(k),
+);
 
 // Un formulaire minimal par variante, pas un générateur JSON Schema complet —
 // les variantes de SecretPayload sont fixes et connues (design SP-53 §1 ;
@@ -220,8 +230,7 @@ function SecretCreateForm({
     kind === "api_key" ||
     kind === "bearer_token" ||
     kind === "basic_auth" ||
-    kind === "oauth2_client_credentials" ||
-    kind === "oauth2_client";
+    kind === "oauth2_client_credentials";
 
   function buildPayload(): SecretPayload | null {
     switch (kind) {
@@ -250,20 +259,6 @@ function SecretCreateForm({
           clientSecret: field("clientSecret"),
           baseUrl: baseUrl(),
         };
-      case "oauth2_client": {
-        const grantType =
-          field("grantType") === "refresh_token" ? "refresh_token" : "client_credentials";
-        return {
-          kind,
-          grantType,
-          tokenUrl: field("tokenUrl"),
-          clientId: field("clientId"),
-          clientSecret: field("clientSecret"),
-          refreshToken: grantType === "refresh_token" ? field("refreshToken") : undefined,
-          scope: field("scope").trim() || undefined,
-          baseUrl: baseUrl(),
-        };
-      }
       case "mongodb_uri":
         return { kind, uri: field("uri") };
       case "postgres_dsn":
@@ -344,9 +339,8 @@ function SecretCreateForm({
     >
       <label className="flex flex-col gap-1 text-xs">
         {t("secretParamSelect.nameLabel")}
-        <input
+        <Input
           placeholder={t("secretParamSelect.namePlaceholder")}
-          className="h-9 rounded border border-control bg-surface px-2 text-ink"
           value={name}
           disabled={editing !== undefined}
           onChange={(e) => setName(e.target.value)}
@@ -357,7 +351,7 @@ function SecretCreateForm({
         <label className="flex flex-col gap-1 text-xs">
           {t("secretParamSelect.typeAria")}
           <NativeSelect
-            className="h-9 rounded border border-control bg-surface px-2 text-ink w-auto"
+            className="w-auto"
             value={kind}
             onChange={(e) => setKind(e.target.value as SecretPayload["kind"])}
           >
@@ -374,7 +368,7 @@ function SecretCreateForm({
           <label className="flex flex-col gap-1 text-xs">
             {t("secretParamSelect.locationLabel")}
             <NativeSelect
-              className="h-9 rounded border border-control bg-surface px-2 text-ink w-auto"
+              className="w-auto"
               value={field("location") || "header"}
               onChange={(e) => setFieldValue("location", e.target.value)}
             >
@@ -384,19 +378,17 @@ function SecretCreateForm({
           </label>
           <label className="flex flex-col gap-1 text-xs">
             {t("secretParamSelect.keyLabel")}
-            <input
+            <Input
               placeholder={t("secretParamSelect.keyPlaceholder")}
-              className="h-9 rounded border border-control bg-surface px-2 text-ink"
               value={field("key")}
               onChange={(e) => setFieldValue("key", e.target.value)}
             />
           </label>
           <label className="flex flex-col gap-1 text-xs">
             {t("secretParamSelect.valueLabel")}
-            <input
+            <Input
               placeholder={t("secretParamSelect.valuePlaceholder")}
               type="password"
-              className="h-9 rounded border border-control bg-surface px-2 text-ink"
               value={field("value")}
               onChange={(e) => setFieldValue("value", e.target.value)}
             />
@@ -406,10 +398,9 @@ function SecretCreateForm({
       {kind === "bearer_token" && (
         <label className="flex flex-col gap-1 text-xs">
           {t("secretParamSelect.tokenLabel")}
-          <input
+          <Input
             placeholder={t("secretParamSelect.tokenPlaceholder")}
             type="password"
-            className="h-9 rounded border border-control bg-surface px-2 text-ink"
             value={field("token")}
             onChange={(e) => setFieldValue("token", e.target.value)}
           />
@@ -419,93 +410,48 @@ function SecretCreateForm({
         <>
           <label className="flex flex-col gap-1 text-xs">
             {t("secretParamSelect.usernameLabel")}
-            <input
+            <Input
               placeholder={t("secretParamSelect.usernamePlaceholder")}
-              className="h-9 rounded border border-control bg-surface px-2 text-ink"
               value={field("username")}
               onChange={(e) => setFieldValue("username", e.target.value)}
             />
           </label>
           <label className="flex flex-col gap-1 text-xs">
             {t("secretParamSelect.passwordLabel")}
-            <input
+            <Input
               placeholder={t("secretParamSelect.passwordPlaceholder")}
               type="password"
-              className="h-9 rounded border border-control bg-surface px-2 text-ink"
               value={field("password")}
               onChange={(e) => setFieldValue("password", e.target.value)}
             />
           </label>
         </>
       )}
-      {kind === "oauth2_client" && (
-        <label className="flex flex-col gap-1 text-xs">
-          {t("secretParamSelect.grantTypeLabel")}
-          <NativeSelect
-            className="h-9 rounded border border-control bg-surface px-2 text-ink w-auto"
-            value={field("grantType") || "client_credentials"}
-            onChange={(e) => setFieldValue("grantType", e.target.value)}
-          >
-            <option value="client_credentials">
-              {t("secretParamSelect.grantClientCredentialsOption")}
-            </option>
-            <option value="refresh_token">{t("secretParamSelect.grantRefreshTokenOption")}</option>
-          </NativeSelect>
-        </label>
-      )}
-      {(kind === "oauth2_client_credentials" || kind === "oauth2_client") && (
+      {kind === "oauth2_client_credentials" && (
         <>
           <label className="flex flex-col gap-1 text-xs">
             {t("secretParamSelect.tokenUrlLabel")}
-            <input
+            <Input
               placeholder={t("secretParamSelect.tokenUrlPlaceholder")}
-              className="h-9 rounded border border-control bg-surface px-2 text-ink"
               value={field("tokenUrl")}
               onChange={(e) => setFieldValue("tokenUrl", e.target.value)}
             />
           </label>
           <label className="flex flex-col gap-1 text-xs">
             {t("secretParamSelect.clientIdLabel")}
-            <input
+            <Input
               placeholder={t("secretParamSelect.clientIdPlaceholder")}
-              className="h-9 rounded border border-control bg-surface px-2 text-ink"
               value={field("clientId")}
               onChange={(e) => setFieldValue("clientId", e.target.value)}
             />
           </label>
           <label className="flex flex-col gap-1 text-xs">
             {t("secretParamSelect.clientSecretLabel")}
-            <input
+            <Input
               placeholder={t("secretParamSelect.clientSecretPlaceholder")}
               type="password"
-              className="h-9 rounded border border-control bg-surface px-2 text-ink"
               value={field("clientSecret")}
               onChange={(e) => setFieldValue("clientSecret", e.target.value)}
-            />
-          </label>
-        </>
-      )}
-      {kind === "oauth2_client" && (
-        <>
-          {field("grantType") === "refresh_token" && (
-            <label className="flex flex-col gap-1 text-xs">
-              {t("secretParamSelect.refreshTokenLabel")}
-              <input
-                type="password"
-                required
-                className="h-9 rounded border border-control bg-surface px-2 text-ink"
-                value={field("refreshToken")}
-                onChange={(e) => setFieldValue("refreshToken", e.target.value)}
-              />
-            </label>
-          )}
-          <label className="flex flex-col gap-1 text-xs">
-            {t("secretParamSelect.scopeLabel")}
-            <input
-              placeholder={t("secretParamSelect.scopePlaceholder")}
-              className="h-9 rounded border border-control bg-surface px-2 text-ink"
-              value={field("scope")}
-              onChange={(e) => setFieldValue("scope", e.target.value)}
             />
           </label>
         </>
@@ -513,10 +459,9 @@ function SecretCreateForm({
       {kind === "mongodb_uri" && (
         <label className="flex flex-col gap-1 text-xs">
           {t("secretParamSelect.mongodbUriLabel")}
-          <input
+          <Input
             placeholder={t("secretParamSelect.mongodbUriPlaceholder")}
             type="password"
-            className="h-9 rounded border border-control bg-surface px-2 text-ink"
             value={field("uri")}
             onChange={(e) => setFieldValue("uri", e.target.value)}
           />
@@ -530,10 +475,9 @@ function SecretCreateForm({
         kind === "databricks_dsn") && (
         <label className="flex flex-col gap-1 text-xs">
           {t("secretParamSelect.dsnLabel")}
-          <input
+          <Input
             placeholder={t("secretParamSelect.dsnPlaceholder")}
             type="password"
-            className="h-9 rounded border border-control bg-surface px-2 text-ink"
             value={field("dsn")}
             onChange={(e) => setFieldValue("dsn", e.target.value)}
           />
@@ -543,28 +487,25 @@ function SecretCreateForm({
         <>
           <label className="flex flex-col gap-1 text-xs">
             {t("secretParamSelect.awsAccessKeyIdLabel")}
-            <input
+            <Input
               placeholder={t("secretParamSelect.awsAccessKeyIdPlaceholder")}
-              className="h-9 rounded border border-control bg-surface px-2 text-ink"
               value={field("awsAccessKeyId")}
               onChange={(e) => setFieldValue("awsAccessKeyId", e.target.value)}
             />
           </label>
           <label className="flex flex-col gap-1 text-xs">
             {t("secretParamSelect.awsSecretAccessKeyLabel")}
-            <input
+            <Input
               placeholder={t("secretParamSelect.awsSecretAccessKeyPlaceholder")}
               type="password"
-              className="h-9 rounded border border-control bg-surface px-2 text-ink"
               value={field("awsSecretAccessKey")}
               onChange={(e) => setFieldValue("awsSecretAccessKey", e.target.value)}
             />
           </label>
           <label className="flex flex-col gap-1 text-xs">
             {t("secretParamSelect.endpointUrlLabel")}
-            <input
+            <Input
               placeholder={t("secretParamSelect.endpointUrlPlaceholder")}
-              className="h-9 rounded border border-control bg-surface px-2 text-ink"
               value={field("endpointUrl")}
               onChange={(e) => setFieldValue("endpointUrl", e.target.value)}
             />
@@ -575,19 +516,17 @@ function SecretCreateForm({
         <>
           <label className="flex flex-col gap-1 text-xs">
             {t("secretParamSelect.accountNameLabel")}
-            <input
+            <Input
               placeholder={t("secretParamSelect.accountNamePlaceholder")}
-              className="h-9 rounded border border-control bg-surface px-2 text-ink"
               value={field("accountName")}
               onChange={(e) => setFieldValue("accountName", e.target.value)}
             />
           </label>
           <label className="flex flex-col gap-1 text-xs">
             {t("secretParamSelect.accountKeyLabel")}
-            <input
+            <Input
               placeholder={t("secretParamSelect.accountKeyPlaceholder")}
               type="password"
-              className="h-9 rounded border border-control bg-surface px-2 text-ink"
               value={field("accountKey")}
               onChange={(e) => setFieldValue("accountKey", e.target.value)}
             />
@@ -597,25 +536,22 @@ function SecretCreateForm({
       {kind === "gcs_credentials" && (
         <label className="flex flex-col gap-1 text-xs">
           {t("secretParamSelect.serviceAccountInfoLabel")}
-          <textarea
+          <Textarea
             placeholder={t("secretParamSelect.serviceAccountInfoPlaceholder")}
-            className="h-24 rounded border border-control bg-surface px-2 py-1 text-ink"
+            className="h-24 py-1"
             value={field("serviceAccountInfo")}
             onChange={(e) => setFieldValue("serviceAccountInfo", e.target.value)}
           />
         </label>
       )}
-      {(kind === "s3_credentials" ||
-        kind === "azure_blob_credentials" ||
-        kind === "gcs_credentials") && (
+      {kind === "s3_credentials" && (
         <div className="flex flex-col gap-1 text-xs">
           <label className="flex flex-col gap-1">
             {t("secretParamSelect.bucketUrlLabel")}
-            <input
+            <Input
               placeholder={t(BUCKET_PLACEHOLDER_KEYS[kind])}
               required
               aria-describedby={bucketHelpId}
-              className="h-9 rounded border border-control bg-surface px-2 text-ink"
               value={field("bucketUrl")}
               onChange={(e) => setFieldValue("bucketUrl", e.target.value)}
             />
@@ -632,10 +568,9 @@ function SecretCreateForm({
           error={baseUrlError ?? undefined}
           hint={t("secretParamSelect.baseUrlHelp")}
         >
-          <input
+          <Input
             id={baseUrlId}
             placeholder={t("secretParamSelect.baseUrlPlaceholder")}
-            className="h-9 rounded border border-control bg-surface px-2 text-ink"
             value={field("baseUrl")}
             onChange={(e) => setFieldValue("baseUrl", e.target.value)}
           />
@@ -645,48 +580,43 @@ function SecretCreateForm({
         <>
           <label className="flex flex-col gap-1 text-xs">
             {t("secretParamSelect.hostLabel")}
-            <input
+            <Input
               placeholder={t("secretParamSelect.hostPlaceholder")}
-              className="h-9 rounded border border-control bg-surface px-2 text-ink"
               value={field("host")}
               onChange={(e) => setFieldValue("host", e.target.value)}
             />
           </label>
           <label className="flex flex-col gap-1 text-xs">
             {t("secretParamSelect.portLabel")}
-            <input
+            <Input
               placeholder={t("secretParamSelect.portPlaceholder")}
               type="number"
-              className="h-9 rounded border border-control bg-surface px-2 text-ink"
               value={field("port")}
               onChange={(e) => setFieldValue("port", e.target.value)}
             />
           </label>
           <label className="flex flex-col gap-1 text-xs">
             {t("secretParamSelect.usernameLabel")}
-            <input
+            <Input
               placeholder={t("secretParamSelect.usernamePlaceholder")}
-              className="h-9 rounded border border-control bg-surface px-2 text-ink"
               value={field("username")}
               onChange={(e) => setFieldValue("username", e.target.value)}
             />
           </label>
           <label className="flex flex-col gap-1 text-xs">
             {t("secretParamSelect.passwordLabel")}
-            <input
+            <Input
               placeholder={t("secretParamSelect.passwordPlaceholder")}
               type="password"
-              className="h-9 rounded border border-control bg-surface px-2 text-ink"
               value={field("password")}
               onChange={(e) => setFieldValue("password", e.target.value)}
             />
           </label>
           <label className="flex items-center gap-2 text-xs">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={field("useTls") !== "false"}
               aria-describedby={tlsHelpId}
-              onChange={(e) => setFieldValue("useTls", e.target.checked ? "true" : "false")}
+              onCheckedChange={(checked) => setFieldValue("useTls", checked ? "true" : "false")}
             />
             {t("secretParamSelect.useTlsLabel")}
           </label>
@@ -695,9 +625,8 @@ function SecretCreateForm({
           </span>
           <label className="flex flex-col gap-1 text-xs">
             {t("secretParamSelect.fromAddressLabel")}
-            <input
+            <Input
               placeholder={t("secretParamSelect.fromAddressPlaceholder")}
-              className="h-9 rounded border border-control bg-surface px-2 text-ink"
               value={field("fromAddress")}
               onChange={(e) => setFieldValue("fromAddress", e.target.value)}
             />

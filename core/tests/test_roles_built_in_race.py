@@ -9,8 +9,8 @@ from app.roles.privileges import BUILT_IN_ROLE_PRIVILEGES
 from app.tenants.repository import get_or_create_default_tenant
 
 
-def test_losing_the_race_returns_the_winners_roles(monkeypatch):
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_losing_the_race_returns_the_winners_roles(core_db, monkeypatch):
+    engine = make_engine(core_db)
     init_db(engine)
     factory = make_session_factory(engine)
 

@@ -21,8 +21,8 @@ FUTURE = datetime.now(UTC).replace(tzinfo=None) + timedelta(days=1)
 
 
 @pytest.fixture()
-def world():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def world(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     with make_session_factory(engine)() as s:
         s.add(Tenant(id="t", slug="t", name="T"))

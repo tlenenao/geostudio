@@ -13,6 +13,15 @@ from app.main import create_app
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
+
+def _no_count():
+    return lambda session, table_name: None
+
+
+def _no_extent():
+    return lambda session, info, tenant_id: None
+
+
 INFO = TableInfo(
     table_name="incidents",
     pk_column="id",
@@ -30,8 +39,8 @@ def fake_introspector(session, table_name):
 
 
 @pytest.fixture()
-def env():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def env(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -63,6 +72,9 @@ def env():
             yield session
 
     app.dependency_overrides[db.get_session] = override_session
+    # PostGIS : la table de l'introspecteur factice n'existe pas (SQLite : None).
+    app.dependency_overrides[collections_routes.get_feature_counter] = _no_count
+    app.dependency_overrides[collections_routes.get_extent_provider] = _no_extent
     app.dependency_overrides[collections_routes.get_introspector] = lambda: fake_introspector
     app.dependency_overrides[collections_routes.get_ddl_applier] = lambda: (
         lambda session, table, tenant_id=None: None
@@ -116,6 +128,9 @@ def test_dcat_catalog_is_paginated(env):
             columns=[],
         )
 
+    # PostGIS : la table de l'introspecteur factice n'existe pas (SQLite : None).
+    app.dependency_overrides[collections_routes.get_feature_counter] = _no_count
+    app.dependency_overrides[collections_routes.get_extent_provider] = _no_extent
     app.dependency_overrides[collections_routes.get_introspector] = lambda: introspector_for_many
     _as(app, admin)
     for i in range(3):
@@ -156,6 +171,9 @@ def test_broken_collection_degrades_instead_of_failing_whole_catalog(env, caplog
             return info2
         return fake_introspector(session, table_name)
 
+    # PostGIS : la table de l'introspecteur factice n'existe pas (SQLite : None).
+    app.dependency_overrides[collections_routes.get_feature_counter] = _no_count
+    app.dependency_overrides[collections_routes.get_extent_provider] = _no_extent
     app.dependency_overrides[collections_routes.get_introspector] = lambda: (
         introspector_with_incidents2
     )

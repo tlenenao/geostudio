@@ -31,7 +31,7 @@ test("plus de 100 collections : la base se trouve par la recherche", async ({ pa
     await route.fulfill({ json: { collections: rows } });
   });
 
-  await page.goto("/datasets/visual-query/new");
+  await page.goto("/pipelines/new/visual");
   await expect(page.getByRole("option", { name: "Zone 100", exact: true })).toBeAttached();
   await expect(page.getByRole("option", { name: "Zone 150", exact: true })).toHaveCount(0);
 

@@ -31,54 +31,73 @@
         version: "{{ geostudio_version }}"
         force: false
 
-    - name: Lancer l'installeur GeoStudio (1ère passe — installe Docker si absent, peut s'arrêter là)
-      ansible.builtin.command:
-        cmd: ./scripts/install.sh
-        chdir: "{{ geostudio_repo_dest }}"
-      environment: &geostudio_install_env
-        INSTALL_YES: "1"
-        GEOSTUDIO_PUBLIC_HOST: "{{ geostudio_public_host }}"
-        GEOSTUDIO_S3_PUBLIC_HOST: "{{ geostudio_s3_public_host | default('') }}"
-        GEOSTUDIO_VERSION: "{{ geostudio_version }}"
-        TS_AUTHKEY: "{{ vault_ts_authkey }}"
-        INSTALL_PROFILES: "{{ geostudio_profiles }}"
-        INSTALL_SEED_DEMO: "{{ '1' if geostudio_seed_demo else '0' }}"
-        INSTALL_CORE_ETL_ENABLED: "{{ '1' if geostudio_core_etl_enabled else '0' }}"
-        INSTALL_ADMIN_EMAIL: "{{ vault_geostudio_admin_email }}"
-        BACKUP_S3_ENDPOINT: "{{ vault_backup_s3_endpoint }}"
-        BACKUP_S3_ACCESS_KEY: "{{ vault_backup_s3_access_key }}"
-        BACKUP_S3_SECRET_KEY: "{{ vault_backup_s3_secret_key }}"
-        BACKUP_S3_BUCKET: "{{ vault_backup_s3_bucket }}"
-      register: install_pass1
-      no_log: true  # REV-401 : stdout porte le mot de passe admin temporaire ; affiché 1 fois plus bas
-      changed_when: true
+    # Revue T9 : la 1re exécution de install.sh imprime la clé PRIVÉE age dès sa génération. Sous
+    # `no_log`, un échec après cette ligne la ferait perdre (une relance dit « déjà configurée ») :
+    # le `rescue` affiche alors la sortie complète des passes avant d'échouer. En succès comme en
+    # échec, la clé apparaît donc dans la sortie Ansible (terminal, AWX, journaux de CI).
+    - name: Installer GeoStudio (deux passes de scripts/install.sh)
+      block:
+        - name: Lancer l'installeur GeoStudio (1ère passe — installe Docker si absent, peut s'arrêter là)
+          ansible.builtin.command:
+            cmd: ./scripts/install.sh
+            chdir: "{{ geostudio_repo_dest }}"
+          environment: &geostudio_install_env
+            INSTALL_YES: "1"
+            GEOSTUDIO_PUBLIC_HOST: "{{ geostudio_public_host }}"
+            GEOSTUDIO_S3_PUBLIC_HOST: "{{ geostudio_s3_public_host | default('') }}"
+            GEOSTUDIO_VERSION: "{{ geostudio_version }}"
+            INSTALL_INGRESS: "{{ geostudio_ingress }}"
+            INSTALL_ACME_EMAIL: "{{ geostudio_acme_email | default('') }}"
+            TS_AUTHKEY: "{{ vault_ts_authkey | default('') }}"
+            INSTALL_PROFILES: "{{ geostudio_profiles }}"
+            INSTALL_SEED_DEMO: "{{ '1' if geostudio_seed_demo else '0' }}"
+            INSTALL_CORE_ETL_ENABLED: "{{ '1' if geostudio_core_etl_enabled else '0' }}"
+            INSTALL_ADMIN_EMAIL: "{{ vault_geostudio_admin_email }}"
+            INSTALL_ALERT_WEBHOOK_URL: "{{ vault_alert_webhook_url | default('') }}"
+            BACKUP_S3_ENDPOINT: "{{ vault_backup_s3_endpoint }}"
+            BACKUP_S3_ACCESS_KEY: "{{ vault_backup_s3_access_key }}"
+            BACKUP_S3_SECRET_KEY: "{{ vault_backup_s3_secret_key }}"
+            BACKUP_S3_BUCKET: "{{ vault_backup_s3_bucket }}"
+          register: install_pass1
+          no_log: true  # REV-401 : stdout porte le mot de passe admin temporaire ; affiché 1 fois plus bas
+          changed_when: true
 
-    # Si ensure_docker (scripts/install.sh) vient d'installer Docker, le
-    # script s'arrête volontairement après (exit 0) : l'appartenance au
-    # groupe docker du nouvel utilisateur ne prend effet qu'à la prochaine
-    # session. reset_connection force Ansible à rouvrir une session SSH
-    # neuve avant la 2e passe plutôt que de réutiliser la connexion
-    # persistante existante, qui ignorerait ce changement.
-    - name: Réinitialiser la connexion SSH (prise en compte du groupe docker)
-      ansible.builtin.meta: reset_connection
+        # Si ensure_docker (scripts/install.sh) vient d'installer Docker, le
+        # script s'arrête volontairement après (exit 0) : l'appartenance au
+        # groupe docker du nouvel utilisateur ne prend effet qu'à la prochaine
+        # session. reset_connection force Ansible à rouvrir une session SSH
+        # neuve avant la 2e passe plutôt que de réutiliser la connexion
+        # persistante existante, qui ignorerait ce changement.
+        - name: Réinitialiser la connexion SSH (prise en compte du groupe docker)
+          ansible.builtin.meta: reset_connection
 
-    - name: Lancer l'installeur GeoStudio (2e passe — idempotente, termine le déploiement)
-      ansible.builtin.command:
-        cmd: ./scripts/install.sh
-        chdir: "{{ geostudio_repo_dest }}"
-      environment: *geostudio_install_env
-      register: install_pass2
-      no_log: true  # idem ; en cas d'échec, relancer ./scripts/install.sh en SSH pour le détail
-      changed_when: true
+        - name: Lancer l'installeur GeoStudio (2e passe — idempotente, termine le déploiement)
+          ansible.builtin.command:
+            cmd: ./scripts/install.sh
+            chdir: "{{ geostudio_repo_dest }}"
+          environment: *geostudio_install_env
+          register: install_pass2
+          no_log: true  # idem ; en cas d'échec, le rescue affiche la sortie
+          changed_when: true
 
-    # Le mot de passe temporaire de l'admin n'est imprimé qu'à la création du
-    # compte, donc dans UNE seule des deux passes (la 1re si Docker était déjà
-    # là, sinon la 2e) : les afficher toutes les deux le communique exactement
-    # une fois (P08.03).
-    - name: Afficher le résumé de l'installeur (1re passe)
-      ansible.builtin.debug:
-        var: install_pass1.stdout_lines
+        # Le mot de passe temporaire de l'admin n'est imprimé qu'à la création du
+        # compte, donc dans UNE seule des deux passes (la 1re si Docker était déjà
+        # là, sinon la 2e) : les afficher toutes les deux le communique exactement
+        # une fois (P08.03).
+        - name: Afficher le résumé de l'installeur (1re passe)
+          ansible.builtin.debug:
+            var: install_pass1.stdout_lines
 
-    - name: Afficher le résumé de l'installeur (2e passe)
-      ansible.builtin.debug:
-        var: install_pass2.stdout_lines
+        - name: Afficher le résumé de l'installeur (2e passe)
+          ansible.builtin.debug:
+            var: install_pass2.stdout_lines
+      rescue:
+        - name: Afficher la sortie de l'installeur en échec (clé privée age, mot de passe admin)
+          ansible.builtin.debug:
+            msg: >-
+              {{ (install_pass1.stdout_lines | default([])) + (install_pass1.stderr_lines | default([]))
+              + (install_pass2.stdout_lines | default([])) + (install_pass2.stderr_lines | default([])) }}
+
+        - name: Échouer après avoir affiché la sortie
+          ansible.builtin.fail:
+            msg: "scripts/install.sh a échoué : sortie ci-dessus (conservez la clé privée age si elle y figure)."

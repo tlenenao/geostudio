@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeAll, expect, test } from "vitest";
-import { TEMPLATES, getTemplate } from "./templates";
+import { TEMPLATES, featuredTemplates, getTemplate } from "./templates";
 import { getWidget } from "./registry";
 import { registerBuiltinWidgets } from "./widgets";
 
@@ -156,4 +156,16 @@ test("la copie cœur des gabarits (create_item MCP) est identique aux données d
   );
   const shell = readFileSync(resolve(process.cwd(), "src/builder/templates.data.json"), "utf-8");
   expect(JSON.parse(core)).toEqual(JSON.parse(shell));
+});
+
+test("cinq gabarits vedettes, chacun avec des données d'exemple", () => {
+  const featured = featuredTemplates();
+  expect(featured.map((t) => t.id)).toEqual([
+    "application-de-saisie",
+    "story-cartographique",
+    "portail-de-donnees",
+    "tableau-de-bord-territorial",
+    "suivi-de-chantier",
+  ]);
+  for (const tpl of featured) expect(tpl.sample?.maps.length).toBeGreaterThan(0);
 });

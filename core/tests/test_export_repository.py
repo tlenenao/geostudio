@@ -8,14 +8,14 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _session():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _session(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     return make_session_factory(engine)()
 
 
-def test_create_job_starts_pending():
-    session = _session()
+def test_create_job_starts_pending(core_db):
+    session = _session(core_db)
     tenant = get_or_create_default_tenant(session)
     user = get_or_create_user(
         session,
@@ -42,8 +42,8 @@ def test_create_job_starts_pending():
     assert fetched.format == "png"
 
 
-def test_mark_running_then_done():
-    session = _session()
+def test_mark_running_then_done(core_db):
+    session = _session(core_db)
     tenant = get_or_create_default_tenant(session)
     user = get_or_create_user(
         session,
@@ -72,8 +72,8 @@ def test_mark_running_then_done():
     assert fetched.finished_at is not None
 
 
-def test_mark_error_never_leaves_status_running():
-    session = _session()
+def test_mark_error_never_leaves_status_running(core_db):
+    session = _session(core_db)
     tenant = get_or_create_default_tenant(session)
     user = get_or_create_user(
         session,
@@ -100,8 +100,8 @@ def test_mark_error_never_leaves_status_running():
     assert fetched.error == "render timeout"
 
 
-def test_get_job_scoped_to_tenant():
-    session = _session()
+def test_get_job_scoped_to_tenant(core_db):
+    session = _session(core_db)
     tenant = get_or_create_default_tenant(session)
     user = get_or_create_user(
         session,
@@ -129,8 +129,8 @@ def test_get_job_scoped_to_tenant():
 # SP-49) — testée directement ici indépendamment de ce câblage.
 
 
-def test_reclaim_stuck_jobs_marks_old_running_jobs_as_error():
-    session = _session()
+def test_reclaim_stuck_jobs_marks_old_running_jobs_as_error(core_db):
+    session = _session(core_db)
     tenant = get_or_create_default_tenant(session)
     user = get_or_create_user(
         session,
@@ -165,8 +165,8 @@ def test_reclaim_stuck_jobs_marks_old_running_jobs_as_error():
     assert fetched.finished_at is not None
 
 
-def test_reclaim_stuck_jobs_leaves_recent_running_jobs_alone():
-    session = _session()
+def test_reclaim_stuck_jobs_leaves_recent_running_jobs_alone(core_db):
+    session = _session(core_db)
     tenant = get_or_create_default_tenant(session)
     user = get_or_create_user(
         session,
@@ -196,8 +196,8 @@ def test_reclaim_stuck_jobs_leaves_recent_running_jobs_alone():
     assert fetched.status == "running"
 
 
-def test_reclaim_stuck_jobs_ignores_pending_and_done_jobs():
-    session = _session()
+def test_reclaim_stuck_jobs_ignores_pending_and_done_jobs(core_db):
+    session = _session(core_db)
     tenant = get_or_create_default_tenant(session)
     user = get_or_create_user(
         session,
@@ -234,8 +234,8 @@ def test_reclaim_stuck_jobs_ignores_pending_and_done_jobs():
     assert export_repo.get_job(session, tenant_id=tenant.id, job_id=done_job.id).status == "done"
 
 
-def test_create_job_accepts_optional_page_id_and_ctx():
-    session = _session()
+def test_create_job_accepts_optional_page_id_and_ctx(core_db):
+    session = _session(core_db)
     tenant = get_or_create_default_tenant(session)
     user = get_or_create_user(
         session,
@@ -264,8 +264,8 @@ def test_create_job_accepts_optional_page_id_and_ctx():
     assert job.ctx == "eyJ0aW1lUmFuZ2UiOm51bGx9"
 
 
-def test_create_job_defaults_page_id_and_ctx_to_none():
-    session = _session()
+def test_create_job_defaults_page_id_and_ctx_to_none(core_db):
+    session = _session(core_db)
     tenant = get_or_create_default_tenant(session)
     user = get_or_create_user(
         session,
@@ -288,8 +288,8 @@ def test_create_job_defaults_page_id_and_ctx_to_none():
     assert job.ctx is None
 
 
-def test_reclaim_stuck_jobs_respects_custom_threshold():
-    session = _session()
+def test_reclaim_stuck_jobs_respects_custom_threshold(core_db):
+    session = _session(core_db)
     tenant = get_or_create_default_tenant(session)
     user = get_or_create_user(
         session,
@@ -343,27 +343,27 @@ def _running_job(session, *, minutes_ago):
     return job
 
 
-def test_reclaim_threshold_is_configurable_by_env(monkeypatch):
+def test_reclaim_threshold_is_configurable_by_env(core_db, monkeypatch):
     """REV-323 B : plus de 60 min en dur."""
-    session = _session()
+    session = _session(core_db)
     job = _running_job(session, minutes_ago=30)
     assert export_repo.reclaim_stuck_jobs(session) == []
     monkeypatch.setenv("CORE_EXPORT_RUNNING_TIMEOUT_MINUTES", "10")
     assert export_repo.reclaim_stuck_jobs(session) == [job.id]
 
 
-def test_mark_done_reports_whether_it_applied():
-    session = _session()
+def test_mark_done_reports_whether_it_applied(core_db):
+    session = _session(core_db)
     job = _running_job(session, minutes_ago=1)
     export_repo.mark_error(session, job_id=job.id, error="boom")
     assert export_repo.mark_done(session, job_id=job.id, result_key="k") is False
 
 
-def test_reclaim_and_notify_stuck_exports_notifies_the_requester(monkeypatch):
+def test_reclaim_and_notify_stuck_exports_notifies_the_requester(core_db, monkeypatch):
     """REV-323 B : un export abandonné n'est plus silencieux."""
     from app.export import jobs as export_jobs
 
-    session = _session()
+    session = _session(core_db)
     job = _running_job(session, minutes_ago=120)
     sent = []
     monkeypatch.setattr(export_jobs, "_notify", lambda factory, **kw: sent.append(kw))

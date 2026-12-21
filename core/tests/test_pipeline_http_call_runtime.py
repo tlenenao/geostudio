@@ -410,9 +410,9 @@ def test_paginated_5xx_retries_whole_pagination(conn, httpserver):
 
 
 @pytest.fixture()
-def resolver_factory(monkeypatch):
+def resolver_factory(core_db, monkeypatch):
     monkeypatch.setenv("CORE_SECRETS_MASTER_KEY", TEST_MASTER_KEY)
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     session = make_session_factory(engine)()
     tenant = get_or_create_default_tenant(session)

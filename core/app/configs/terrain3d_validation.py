@@ -16,17 +16,19 @@ conservés : les autres validateurs de ce paquet partagent la même signature
 et les trois points d'appel de app.configs.routes les invoquent uniformément.
 """
 
-from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.configs.schemas import BuilderConfig
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.users.models import User
 
 
 def validate_terrain3d_payload(_session: Session, config: BuilderConfig, *, user: User) -> None:  # noqa: ARG001
     if config.kind != "terrain3d":
         return
-    raise HTTPException(
-        status_code=422,
-        detail="terrain3d configs can only be created by the conversion task",
+    raise ApiError(
+        422,
+        ErrorCode.TERRAIN3D_CONFIGS_CAN_ONLY_BE_CREATED_BY_THE_CONVERSION_TASK,
+        "terrain3d configs can only be created by the conversion task",
     )

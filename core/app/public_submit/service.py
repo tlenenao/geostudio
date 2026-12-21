@@ -5,22 +5,23 @@ Datetimes naïfs UTC en base (convention du dépôt)."""
 import hashlib
 import hmac
 import logging
-import os
 import secrets
 import time
 import uuid
 from collections import defaultdict, deque
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 
 from sqlalchemy import Engine, select, update
 from sqlalchemy.orm import Session
 
 from app.audit.writer import write_audit
+from app.clock import naive_utcnow
 from app.collections.models import Collection
 from app.notifications import repository as notifications_repo
 from app.outbox.emit import emit
 from app.public_submit.models import Submission, SubmissionFile, SubmissionToken
 from app.ratelimit.limiter import pg_long_hit
+from app.settings import get_settings
 from app.sharing.models import CollectionShare, GroupMember, share_active
 from app.upload_sniff import sniff_content_type  # noqa: F401  (liste blanche partagée, L8)
 
@@ -38,9 +39,10 @@ MAX_TOTAL_BYTES = 25 * 1024 * 1024
 
 
 class HourlyLimiter:
-    """Fenêtre glissante d'une heure par clé (IP). En mémoire de process, comme le
-    limiteur SP-26 (même limite assumée : pas de partage entre répliques, cf. ARC-32).
-    Dédié : le limiteur du middleware est à fenêtre de 60 s."""
+    """Fenêtre d'une heure par clé (IP ou jeton). Partagée entre réplicas par la table
+    `rate_limit_counters` dès que `bind(engine)` reçoit un moteur Postgres (REV-396,
+    fenêtre fixe) ; repli sur un compteur de process (fenêtre glissante) sans moteur
+    ou si la base est injoignable. Dédié : le limiteur du middleware est à fenêtre de 60 s."""
 
     def __init__(
         self, limit: int, window_seconds: float = 3600.0, group: str = "hourly:long"
@@ -104,15 +106,11 @@ ip_limiter = HourlyLimiter(100, group="pubsub-ip:long")
 # AUD-154 : aussi par jeton, quel que soit le nombre d'IP. Revue SP-L2 I4 : ne
 # décompte que les soumissions ACCEPTÉES (sinon des requêtes invalides épuisent le
 # formulaire d'autrui) ; seuil CORE_PUBLIC_SUBMIT_TOKEN_HOURLY_LIMIT (défaut 1000).
-# ponytail: compteurs horaires par process ; le budget par minute partagé entre
-# répliques est celui de PgRateLimiter.
+# Compteurs horaires partagés via bind() (REV-396) ; le budget par minute est celui
+# de PgRateLimiter.
 token_limiter = HourlyLimiter(
-    int(os.environ.get("CORE_PUBLIC_SUBMIT_TOKEN_HOURLY_LIMIT") or 1000), group="pubsub-token:long"
+    get_settings().core_public_submit_token_hourly_limit, group="pubsub-token:long"
 )
-
-
-def _utcnow() -> datetime:
-    return datetime.now(UTC).replace(tzinfo=None)
 
 
 def _hash(token: str) -> str:
@@ -143,7 +141,7 @@ def create_token(
         name=name,
         token_prefix=prefix,
         token_hash=_hash(token),
-        expires_at=_utcnow() + timedelta(days=expires_in_days),
+        expires_at=naive_utcnow() + timedelta(days=expires_in_days),
         max_submissions=max_submissions,
     )
     session.add(row)
@@ -174,7 +172,7 @@ def find_token(session: Session, token: str) -> SubmissionToken | None:
 
 
 def token_is_usable(row: SubmissionToken) -> bool:
-    return row.revoked_at is None and row.expires_at > _utcnow()
+    return row.revoked_at is None and row.expires_at > naive_utcnow()
 
 
 def reserve_slot(session: Session, row: SubmissionToken) -> bool:

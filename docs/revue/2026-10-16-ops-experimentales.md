@@ -1,5 +1,15 @@
 # Op de pipeline expérimentales (lot 9, release v0.2.0)
 
+## Bilan v0.6 (2026-12-06) : 0 op expérimentale
+
+`EXPERIMENTAL_OPS == frozenset()` (porte DATA P6, `core/tests/test_pipeline_catalog_v1.py`). Les 32
+op ci-dessous ont été soit **graduées** (rejeu contre le vrai service : tests
+`core/tests/realservice/test_real_<famille>.py`, job CI `core-*-real`), soit **supprimées**
+(`REMOVED_OPS` dans `contracts.py`, avec l'op de remplacement conseillée). Le registre brut compte
+139 op ; la palette du builder met en avant 18 « Essentiels » (`ESSENTIAL_OPS`). Le mécanisme
+(`CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED`, champs `experimental`) subsiste, hors contrat. La liste
+qui suit est **historique**.
+
 Décision de Tanguy : les vagues ARC/FME sont dans la release grand public, mais les op
 qui parlent à un service tiers sans jamais avoir été rejouées contre le vrai service sont
 **expérimentales** : `experimental: True` sur leur `OperationContract` (posé depuis
@@ -30,12 +40,11 @@ contre un vrai service local :
 | `transform.sqlExecutor` | DuckDB local |
 | `reader.sentinel2`, `reader.landsat8`, `reader.netcdf`, `reader.osm`… | lisent un produit/fichier local (`CORE_PIPELINE_FILE_IO_ENABLED`), aucun service tiers |
 
-## Liste (32 op)
+## Liste (27 op)
 
 | Op | Service | Raison / preuve |
 |---|---|---|
 | `writer.email` | SMTP | `test_pipeline_ops_messaging.py` : client SMTP remplacé, jamais de vrai serveur |
-| `writer.slack` | Slack | idem, session HTTP factice (`http` fixture) |
 | `writer.trello` | Trello | ADR 0028 : forme d'API testée contre un double |
 | `writer.servicebus`, `writer.azurequeue`, `reader.azurequeue` | Azure Service Bus / Queue | ADR 0028 ; doubles HTTP |
 | `writer.sns` | AWS SNS | double (`test_pipeline_ops_messaging.py`) |
@@ -43,12 +52,10 @@ contre un vrai service local :
 | `writer.rabbitmq` | RabbitMQ | `pika` remplacé par un double (en-tête de `test_pipeline_ops_messaging.py`) |
 | `transform.mcpCall` | serveur MCP tiers | ADR 0028 ; double |
 | `reader.cloudfile` (Drive, Dropbox, Box, Graph, Azure Files, HDFS…) | API fichiers cloud | `test_pipeline_ops_cloudfiles.py` : `pytest-httpserver` redirigeant `cf._API` ; matrice : « non testé contre le v[rai service] » |
-| `reader.ckan`, `reader.arcgisonline` | portails CKAN / ArcGIS Online | idem (`httpserver`) |
+| `reader.arcgisonline` | ArcGIS Online | idem (`httpserver`) |
 | `reader.ftp`, `writer.ftp` | serveur FTPS | `FakeFtp` substitué à `ftplib.FTP_TLS` |
 | `reader.connector.googlesheets` | Google Sheets | `test_pipeline_ops_dbio.py` : `pytest-httpserver` imitant l'API v4 |
-| `reader.connector.snowflake` | Snowflake | matrice : « round-trip réel non câblé en CI », test `@pytest.mark.snowflake` manuel |
-| `reader.connector.databricks` | Databricks | matrice : « Non vérifié sur un workspace réel » ; `databricks_manual` |
-| `reader.connector.bigquery`, `reader.connector.mssql`, `reader.connector.oracle` | BigQuery / SQL Server / Oracle | `test_pipeline_connector_runtime.py` : gardes (non-SELECT, type de secret, secret absent) et résolution du dialecte SQLAlchemy sans réseau ; aucun aller-retour contre un serveur |
+| `reader.connector.mssql`, `reader.connector.oracle` | SQL Server / Oracle | `test_pipeline_connector_runtime.py` : gardes (non-SELECT, type de secret, secret absent) et résolution du dialecte SQLAlchemy sans réseau ; aucun aller-retour contre un serveur |
 | `reader.connector.blob` | S3/GCS/Azure Blob externes | `test_pipeline_connector_runtime.py` : internes de `duckdb`/credentials interceptés (`_patch_blob_internals`) |
 | `reader.mongodb` | MongoDB | `test_pipeline_ops_secretkinds.py` ne valide que le schéma du secret ; aucun test de connexion |
 | `reader.wms`, `reader.wcs`, `reader.wfs` | serveurs OGC | `pytest-httpserver` (WMS/WCS) et session HTTP factice (WFS) imitant la réponse, jamais GeoServer/MapServer |
@@ -79,3 +86,19 @@ filtre pas. Le copilote n'a aucun outil de pipeline dans son allowlist.
 
 Rejouer l'op contre le vrai service (test d'intégration ou rejeu manuel documenté), puis la
 retirer de `EXPERIMENTAL_OPS` et de ce document, et mentionner la bascule dans `CHANGELOG.md`.
+
+## Pilotes (CORE-07)
+
+Supprimées le 2026-12-07 (décision produit) : `writer.slack`, `reader.ckan`,
+`reader.connector.snowflake`, `reader.connector.bigquery`, `reader.connector.databricks`
+(pilotes retirés). Les autres op à pilote tiers sortent de l'image par défaut :
+extra `connectors` (`--build-arg CORE_EXTRAS=connectors`), refus clair à l'exécution
+(`missing_drivers`) si le pilote manque ; `playwright` : extra `export` (export-worker).
+
+| Op | Modules requis |
+|---|---|
+| `reader.connector.mssql` | `pymssql` |
+| `reader.connector.oracle` | `oracledb` |
+| `reader.connector.blob` | `s3fs`, `adlfs`, `gcsfs`, `aiohttp` |
+| `reader.mongodb` | `pymongo` |
+| `writer.rabbitmq` | `pika` |

@@ -1,0 +1,26 @@
+# Entrée réseau optionnelle « Tailscale Funnel » (D5) : aucun port ouvert, TLS terminé au bord
+# du tunnel. Seul mode des installations antérieures à v0.4 (scripts/upgrade.sh le suppose
+# quand COMPOSE_FILE est absent de .env).
+volumes:
+  tailscale-state:
+
+services:
+  tunnel:
+    image: tailscale/tailscale:v1.102.3@sha256:8c42c4574ab066384fcb72f69e086a2ff1dd3652eb6f56856cee34bcf0d2f680
+    restart: unless-stopped
+    network_mode: service:traefik
+    healthcheck:
+      test: ["CMD", "tailscale", "status", "--peers=false"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:?TS_AUTHKEY requis en mode tailscale}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_HOSTNAME: geostudio
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+    depends_on:
+      traefik:
+        condition: service_started

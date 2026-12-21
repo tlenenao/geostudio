@@ -83,8 +83,8 @@ def test_authorize_guest_collection_read_false_when_guest_is_none():
 
 
 @pytest.fixture()
-def session_factory():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def session_factory(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     yield make_session_factory(engine)
     engine.dispose()
@@ -502,3 +502,92 @@ def test_get_share_link_actor_returns_none_for_a_revoked_link(session_factory):
         session.commit()
 
         assert get_share_link_actor(x_share_link_token=token, session=session) is None
+
+
+def test_guest_scope_follows_map_item_references(session_factory):
+    # D13 : un widget carte à `mapItemId` étend la portée à la carte et aux collections de ses
+    # couches — jamais pour une carte d'un autre tenant ni une carte que le créateur du lien
+    # ne peut pas lire (la référence est choisie librement par l'auteur de la config).
+    def map_config(collection_id):
+        return BuilderConfig.model_validate(
+            {
+                "kind": "map",
+                "map": {
+                    "basemap": {"style": "s.json"},
+                    "view": {"center": [0, 0], "zoom": 3},
+                    "layers": [
+                        {"id": "l", "title": "t", "kind": "vector", "collectionId": collection_id}
+                    ],
+                },
+            }
+        )
+
+    def make_map(session, *, tenant_id, owner_id, collection_id):
+        item = items_repo.create_item(
+            session, tenant_id=tenant_id, owner_id=owner_id, resource_type="map", title="M"
+        )
+        configs_repo.create_config(session, map_config(collection_id), item.id, tenant_id=tenant_id)
+        return item.id
+
+    def map_widget(wid, map_id):
+        return {
+            "id": wid,
+            "widget": "map",
+            "x": 0,
+            "y": 0,
+            "w": 2,
+            "h": 2,
+            "props": {"mapItemId": map_id},
+        }
+
+    with session_factory() as session:
+        tenant = get_or_create_default_tenant(session)
+        owner, stranger = (
+            get_or_create_user(
+                session,
+                tenant_id=tenant.id,
+                oidc_sub=sub,
+                username=sub,
+                email=None,
+                first_name="",
+                last_name="",
+            )
+            for sub in ("owner", "stranger")
+        )
+        tenant_b = Tenant(id="tenant-b", slug="tenant-b", name="Tenant B")
+        session.add(tenant_b)
+        session.flush()
+        owner_b = get_or_create_user(
+            session,
+            tenant_id=tenant_b.id,
+            oidc_sub="ob",
+            username="ownerb",
+            email=None,
+            first_name="",
+            last_name="",
+        )
+        own_map = make_map(session, tenant_id=tenant.id, owner_id=owner.id, collection_id="c-map")
+        unreadable_map = make_map(
+            session, tenant_id=tenant.id, owner_id=stranger.id, collection_id="c-private"
+        )
+        foreign_map = make_map(
+            session, tenant_id=tenant_b.id, owner_id=owner_b.id, collection_id="c-foreign"
+        )
+        app_item_id = _create_app_item(
+            session,
+            tenant_id=tenant.id,
+            owner_id=owner.id,
+            data_sources=[],
+            layout_items=[
+                map_widget("m1", own_map),
+                map_widget("m2", unreadable_map),
+                map_widget("m3", foreign_map),
+            ],
+        )
+        claims = ShareLinkTokenClaims(share_link_id="l", tenant_id=tenant.id, item_id=app_item_id)
+
+        guest = resolve_guest_scope(session, claims, created_by=owner.id)
+
+        assert guest is not None
+        assert guest.allowed_item_ids == frozenset({app_item_id, own_map})
+        assert guest.allowed_collection_ids == frozenset({"c-map"})

@@ -1,0 +1,87 @@
+{
+  "alert": null,
+  "bookmark": null,
+  "dataSources": [
+    {
+      "datasetId": null,
+      "id": "tpl-survey-ds",
+      "layer": "reponses",
+      "query": {},
+      "refreshSeconds": null,
+      "service": "core",
+      "type": "features"
+    }
+  ],
+  "dataset": null,
+  "interactions": "auto",
+  "itemId": null,
+  "kind": "app",
+  "layout": {
+    "breakpoints": {},
+    "items": [
+      {
+        "h": 2,
+        "id": "tpl-survey-hero",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "align": "left",
+          "backgroundImageUrl": "",
+          "ctaHref": "",
+          "ctaLabel": "",
+          "subtitle": "Donnez votre avis sur un lieu de la commune.",
+          "title": "Enquête citoyenne"
+        },
+        "visibleWhen": null,
+        "w": 12,
+        "widget": "hero",
+        "x": 0,
+        "y": 0
+      },
+      {
+        "h": 7,
+        "id": "tpl-survey-form",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "dataSourceId": "tpl-survey-ds",
+          "fields": [],
+          "geometryType": "Point",
+          "submitLabel": "Envoyer ma réponse"
+        },
+        "visibleWhen": null,
+        "w": 6,
+        "widget": "form",
+        "x": 0,
+        "y": 2
+      },
+      {
+        "h": 7,
+        "id": "tpl-survey-map",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "dataSourceId": "tpl-survey-ds"
+        },
+        "visibleWhen": null,
+        "w": 6,
+        "widget": "map",
+        "x": 6,
+        "y": 2
+      }
+    ],
+    "type": "grid"
+  },
+  "map": null,
+  "messages": [],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": null,
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}

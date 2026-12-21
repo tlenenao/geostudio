@@ -1,17 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, timedelta
 
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from app.clock import utcnow
 from app.export.models import ExportJob
 from app.job_timeouts import running_reclaim_minutes
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
-
 
 # Même discipline de reclaim-par-âge que app.pipelines.repository
 # (_RUNNING_RECLAIM_MINUTES) / app.alerts.repository (_PENDING_RECLAIM_MINUTES) :
@@ -67,7 +63,7 @@ def mark_running(session: Session, *, job_id: str) -> bool:
     result = session.execute(
         update(ExportJob)
         .where(ExportJob.id == job_id, ExportJob.status == "pending")
-        .values(status="running", started_at=_now())
+        .values(status="running", started_at=utcnow())
     )
     session.flush()
     return bool(result.rowcount)  # type: ignore[attr-defined]
@@ -84,7 +80,7 @@ def mark_done(
             ExportJob.id == job_id,
             ExportJob.status.notin_((*_TERMINAL, "cancel_requested")),
         )
-        .values(status="done", result_key=result_key, byte_size=byte_size, finished_at=_now())
+        .values(status="done", result_key=result_key, byte_size=byte_size, finished_at=utcnow())
     )
     session.flush()
     return bool(result.rowcount)  # type: ignore[attr-defined]
@@ -106,7 +102,7 @@ def request_cancel(session: Session, *, job_id: str) -> str | None:
         if result.rowcount:  # type: ignore[attr-defined]
             if dst == "cancelled":
                 session.execute(
-                    update(ExportJob).where(ExportJob.id == job_id).values(finished_at=_now())
+                    update(ExportJob).where(ExportJob.id == job_id).values(finished_at=utcnow())
                 )
             return dst
     return None
@@ -121,7 +117,7 @@ def mark_cancelled(session: Session, *, job_id: str) -> None:
     session.execute(
         update(ExportJob)
         .where(ExportJob.id == job_id, ExportJob.status == "cancel_requested")
-        .values(status="cancelled", finished_at=_now())
+        .values(status="cancelled", finished_at=utcnow())
     )
     session.flush()
 
@@ -130,7 +126,7 @@ def mark_error(session: Session, *, job_id: str, error: str) -> None:
     session.execute(
         update(ExportJob)
         .where(ExportJob.id == job_id, ExportJob.status.notin_(_TERMINAL))
-        .values(status="error", error=error, finished_at=_now())
+        .values(status="error", error=error, finished_at=utcnow())
     )
     session.flush()
 
@@ -144,7 +140,7 @@ def mark_enqueue_failed(session: Session, *, job_id: str) -> bool:
         .values(
             status="error",
             error="mise en file impossible : file de jobs indisponible",
-            finished_at=_now(),
+            finished_at=utcnow(),
         )
     )
     session.flush()
@@ -162,7 +158,7 @@ def reclaim_stuck_jobs(session: Session, *, older_than_minutes: int | None = Non
     SP-49, elle affirmait encore à tort qu'aucun appelant périodique
     n'existait (stale depuis le câblage, cf. aussi le docstring périmé
     équivalent dans tests/test_export_repository.py)."""
-    threshold = _now() - timedelta(minutes=older_than_minutes or running_reclaim_minutes())
+    threshold = utcnow() - timedelta(minutes=older_than_minutes or running_reclaim_minutes())
     rows = (
         session.execute(
             select(ExportJob).where(
@@ -191,7 +187,7 @@ def reclaim_stuck_jobs(session: Session, *, older_than_minutes: int | None = Non
             .values(
                 status="error",
                 error="export timed out (worker crashed or hung)",
-                finished_at=_now(),
+                finished_at=utcnow(),
             )
         )
         if claimed.rowcount:  # type: ignore[attr-defined]

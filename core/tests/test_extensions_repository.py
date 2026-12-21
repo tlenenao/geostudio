@@ -5,8 +5,8 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _env():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _env(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -25,8 +25,8 @@ def _env():
     return Session, tenant.id, admin.id
 
 
-def test_create_get_and_list_active():
-    Session, tenant_id, owner_id = _env()
+def test_create_get_and_list_active(core_db):
+    Session, tenant_id, owner_id = _env(core_db)
     with Session() as s:
         repo.create_extension(
             s,
@@ -50,8 +50,8 @@ def test_create_get_and_list_active():
         assert [e.id for e in repo.list_extensions(s, tenant_id=tenant_id)] == ["acme.gauge"]
 
 
-def test_list_active_excludes_disabled():
-    Session, tenant_id, owner_id = _env()
+def test_list_active_excludes_disabled(core_db):
+    Session, tenant_id, owner_id = _env(core_db)
     with Session() as s:
         ext = repo.create_extension(
             s,
@@ -76,8 +76,8 @@ def test_list_active_excludes_disabled():
         assert repo.get_extension(s, tenant_id=tenant_id, extension_id="acme.gauge") is not None
 
 
-def test_list_extensions_include_disabled_returns_all():
-    Session, tenant_id, owner_id = _env()
+def test_list_extensions_include_disabled_returns_all(core_db):
+    Session, tenant_id, owner_id = _env(core_db)
     with Session() as s:
         ext = repo.create_extension(
             s,

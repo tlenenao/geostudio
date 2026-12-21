@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.apikeys import service
@@ -9,6 +9,8 @@ from app.apikeys.models import ApiKey
 from app.apikeys.schemas import ApiKeyCreate, ApiKeyCreated, ApiKeyRead
 from app.auth.dependency import forbid_api_key, get_current_user
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.roles.guards import has_privilege, require_privilege
 from app.roles.privileges import Privilege
 from app.users.models import User
@@ -58,9 +60,13 @@ def create_key(
     if body.scopes is not None:  # AUD-091 : jamais au-delà des privilèges du créateur
         known = {p.value for p in Privilege}
         if unknown := sorted(set(body.scopes) - known):
-            raise HTTPException(422, f"unknown privileges: {', '.join(unknown)}")
+            raise ApiError(
+                422, ErrorCode.UNKNOWN_PRIVILEGES, f"unknown privileges: {', '.join(unknown)}"
+            )
         if missing := sorted(p for p in set(body.scopes) if not has_privilege(session, user, p)):
-            raise HTTPException(403, f"privileges not held: {', '.join(missing)}")
+            raise ApiError(
+                403, ErrorCode.PRIVILEGES_NOT_HELD, f"privileges not held: {', '.join(missing)}"
+            )
     key, token = service.create_api_key(
         session,
         user=user,
@@ -83,7 +89,7 @@ def revoke_key(
 ) -> ApiKeyRead:
     key = service.revoke_api_key(session, user=user, key_id=key_id)
     if key is None:
-        raise HTTPException(status_code=404, detail="api key not found")
+        raise ApiError(404, ErrorCode.API_KEY_NOT_FOUND, "api key not found")
     return _read(key)
 
 
@@ -112,5 +118,5 @@ def admin_revoke_key(
     require_privilege(session, user, Privilege.ADMIN_USERS_MANAGE.value)
     key = service.revoke_api_key(session, user=user, key_id=key_id, any_owner=True)
     if key is None:
-        raise HTTPException(status_code=404, detail="api key not found")
+        raise ApiError(404, ErrorCode.API_KEY_NOT_FOUND, "api key not found")
     return _read(key)

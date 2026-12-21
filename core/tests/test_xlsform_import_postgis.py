@@ -18,7 +18,7 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 from tests.test_xlsform_parser import _thirty
 
-pytestmark = pytest.mark.postgis
+pytestmark = [pytest.mark.postgis, pytest.mark.usefixtures("pow_disabled")]  # QDC-08
 
 
 class _S3:

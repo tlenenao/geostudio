@@ -25,17 +25,18 @@ import tempfile
 import time
 from typing import Any
 
+from app.settings import get_settings
 from app.sql_ident import quote_ident_duckdb as _qi
 
 
 def base_dir() -> str:
-    return os.environ.get("CORE_PIPELINE_CHECKPOINT_DIR") or os.path.join(
+    return get_settings().core_pipeline_checkpoint_dir or os.path.join(
         tempfile.gettempdir(), "geostudio-pipeline-checkpoints"
     )
 
 
 def _retention_s() -> float:
-    return float(os.environ.get("CORE_PIPELINE_CHECKPOINT_RETENTION_HOURS") or 24) * 3600
+    return get_settings().core_pipeline_checkpoint_retention_hours * 3600
 
 
 def config_fingerprint(payload, access: list | None = None) -> str:

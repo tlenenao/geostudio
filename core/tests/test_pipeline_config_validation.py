@@ -41,7 +41,7 @@ def _linear_pipeline(**overrides) -> dict:
 
 
 @pytest.fixture()
-def env(monkeypatch):
+def env(core_db, monkeypatch):
     # Fake validators, isolating THIS task's structural (cycle/edge-count)
     # logic from Task 5's real op-catalog/collection checks. Using
     # monkeypatch.setitem (not a direct register_pipeline_node_validator
@@ -70,7 +70,7 @@ def env(monkeypatch):
         lambda session, node, edges, user: None,
     )
 
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -323,3 +323,13 @@ def test_stored_six_field_cron_still_loads():
     from app.configs.schemas import BuilderConfig
 
     BuilderConfig.model_validate(_with_cron("0 */5 * * * *")["config"])
+
+
+def test_writing_a_config_with_a_removed_op_is_a_422_naming_the_op(env):
+    """DATA-08 : refus nommant l'op et son remplacement, pas le générique « unknown op »."""
+    body = _linear_pipeline()
+    body["config"]["pipeline"]["nodes"][0]["op"] = "reader.cloudfile"
+    response = env.post("/v1/configs", json=body)
+    assert response.status_code == 422
+    assert response.json()["code"] == "removed_op"
+    assert "reader.cloudfile" in response.json()["detail"]

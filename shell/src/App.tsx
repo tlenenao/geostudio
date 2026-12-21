@@ -3,11 +3,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "react-router-dom";
 import { useMemo } from "react";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
-import * as ToastPrimitive from "@radix-ui/react-toast";
 import { loadRuntimeConfig } from "./config";
 import { ConfigProvider } from "./ConfigContext";
 import { AuthProvider } from "./auth/AuthProvider";
 import { useAuth } from "./auth/useAuth";
+import { useClearCacheOnUserChange } from "./auth/useClearCacheOnUserChange";
 import { buildExportAwareToken, readExportToken } from "./auth/exportAwareToken";
 import { createItemClient } from "./api/itemClient";
 import { ItemClientProvider } from "./api/ItemClientProvider";
@@ -40,7 +40,8 @@ export const queryClient = new QueryClient({ defaultOptions: { queries: { retry:
 const router = createAppRouter();
 
 function AppShell() {
-  const { getAccessToken, renewToken, signIn } = useAuth();
+  const { getAccessToken, renewToken, signIn, username } = useAuth();
+  useClearCacheOnUserChange(queryClient, username);
   const client = useMemo(
     () =>
       createItemClient({
@@ -70,24 +71,21 @@ function AppShell() {
 
 export default function App() {
   return (
-    <ToastPrimitive.Provider>
-      <ToastProvider>
-        <TooltipPrimitive.Provider>
-          <AppErrorBoundary>
-            <AuthProvider config={config}>
-              <QueryClientProvider client={queryClient}>
-                <ConfigProvider config={config}>
-                  <ConnectivityBanner />
-                  <SessionExpiredBanner />
-                  <UpdateBanner />
-                  <AppShell />
-                </ConfigProvider>
-              </QueryClientProvider>
-            </AuthProvider>
-          </AppErrorBoundary>
-        </TooltipPrimitive.Provider>
-      </ToastProvider>
-      <ToastPrimitive.Viewport className="fixed bottom-4 right-4 z-[100] flex w-80 flex-col gap-2 outline-none" />
-    </ToastPrimitive.Provider>
+    <ToastProvider>
+      <TooltipPrimitive.Provider>
+        <AppErrorBoundary>
+          <AuthProvider config={config}>
+            <QueryClientProvider client={queryClient}>
+              <ConfigProvider config={config}>
+                <ConnectivityBanner />
+                <SessionExpiredBanner />
+                <UpdateBanner />
+                <AppShell />
+              </ConfigProvider>
+            </QueryClientProvider>
+          </AuthProvider>
+        </AppErrorBoundary>
+      </TooltipPrimitive.Provider>
+    </ToastProvider>
   );
 }

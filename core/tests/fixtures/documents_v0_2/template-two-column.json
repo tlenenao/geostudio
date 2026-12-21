@@ -1,0 +1,55 @@
+{
+  "alert": null,
+  "bookmark": null,
+  "dataSources": [],
+  "dataset": null,
+  "interactions": "auto",
+  "itemId": null,
+  "kind": "app",
+  "layout": {
+    "breakpoints": {},
+    "items": [
+      {
+        "h": 3,
+        "id": "tpl-two-col-a",
+        "layouts": null,
+        "ordinal": 1,
+        "props": {
+          "text": "Colonne gauche"
+        },
+        "visibleWhen": null,
+        "w": 3,
+        "widget": "text",
+        "x": 0,
+        "y": 0
+      },
+      {
+        "h": 3,
+        "id": "tpl-two-col-b",
+        "layouts": null,
+        "ordinal": 2,
+        "props": {
+          "text": "Colonne droite"
+        },
+        "visibleWhen": null,
+        "w": 3,
+        "widget": "text",
+        "x": 3,
+        "y": 0
+      }
+    ],
+    "type": "grid"
+  },
+  "map": null,
+  "messages": [],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": null,
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}

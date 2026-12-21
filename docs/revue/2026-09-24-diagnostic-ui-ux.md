@@ -1,7 +1,7 @@
 # Diagnostic UI/UX GeoStudio — Phase 3 (consolidation)
 
 > Clôt le workflow décrit par
-> `docs/superpowers/specs/2026-09-24-diagnostic-ui-ux-design.md` (variante 13
+> `docs/archive/v0/superpowers/specs/2026-09-24-diagnostic-ui-ux-design.md` (variante 13
 > agents : Phase 0 cartographie, Phase 1 audit statique × 5 domaines,
 > Phase 1b parcours dynamiques Playwright, Phase 2 vérification
 > adversariale des `ko`/`partiel` d'impact ≥ 6, Phase 3 = ce document).

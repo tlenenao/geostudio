@@ -5,6 +5,8 @@ import type { Variable } from "../../api/types";
 import { t } from "../../i18n";
 import "../../i18n/domains/widgets";
 import { NativeSelect } from "../../ui/kit/NativeSelect";
+import { Input } from "../../ui/kit/Input";
+import { Checkbox } from "../../ui/kit/Checkbox";
 
 type Props = { variableId: string; label: string };
 
@@ -17,7 +19,7 @@ function controlFor(
   const type = variable.type ?? "string";
   if (type === "number") {
     return (
-      <input
+      <Input
         aria-label={variable.name}
         type="number"
         disabled={disabled}
@@ -28,18 +30,17 @@ function controlFor(
   }
   if (type === "bool") {
     return (
-      <input
+      <Checkbox
         aria-label={variable.name}
-        type="checkbox"
         disabled={disabled}
         checked={Boolean(value)}
-        onChange={(e) => onChange(e.target.checked)}
+        onCheckedChange={(checked) => onChange(checked)}
       />
     );
   }
   if (type === "date") {
     return (
-      <input
+      <Input
         aria-label={variable.name}
         type="date"
         disabled={disabled}
@@ -49,7 +50,7 @@ function controlFor(
     );
   }
   return (
-    <input
+    <Input
       aria-label={variable.name}
       type="text"
       disabled={disabled}
@@ -81,7 +82,7 @@ export function registerVariableInputWidget(): void {
           <label className="flex flex-col gap-1">
             {t("widgetVariableInput.variableAria")}
             <NativeSelect
-              className="h-9 rounded-md border border-rule px-2 w-auto"
+              className="w-auto"
               value={variableId}
               onChange={(e) => onChange({ variableId: e.target.value, label })}
             >
@@ -97,8 +98,7 @@ export function registerVariableInputWidget(): void {
           </label>
           <label className="flex flex-col gap-1">
             {t("widgetVariableInput.labelAria")}
-            <input
-              className="h-9 rounded-md border border-rule px-2"
+            <Input
               value={label}
               onChange={(e) => onChange({ variableId, label: e.target.value })}
             />

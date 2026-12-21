@@ -2,8 +2,8 @@
 
 **Date** : 2026-09-06
 **Ferme** : GAP-75 (aucune procédure de rotation de la clé maître).
-**Documents liés** : `docs/superpowers/specs/2026-09-06-sp59-exploitation-sauvegarde-oidc-design.md`
-(§3.1, §3.1.1, §5), `docs/superpowers/specs/2026-08-06-sp15e-connector-secrets-store-design.md`
+**Documents liés** : `docs/archive/v0/superpowers/specs/2026-09-06-sp59-exploitation-sauvegarde-oidc-design.md`
+(§3.1, §3.1.1, §5), `docs/archive/v0/superpowers/specs/2026-08-06-sp15e-connector-secrets-store-design.md`
 (§9).
 
 ## Ce que fait ce script, ce qu'il ne fait pas

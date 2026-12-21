@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { ApiError } from "../api/ApiError";
 import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import * as ToastPrimitive from "@radix-ui/react-toast";
 import { createMemoryRouter, Link, RouterProvider } from "react-router-dom";
@@ -14,6 +14,18 @@ import { mapInstances } from "../test/MockMaplibreMap";
 import { overlayInstances } from "../test/MockDeckgl";
 import { t } from "../i18n";
 import { expectTokenizedClasses } from "../ui/kit/testUtils";
+
+// Radix (kit : Checkbox, Slider) appelle ResizeObserver, absent de jsdom : stub local au fichier.
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
 
 vi.mock("maplibre-gl", async () => {
   const { MockMap } = await import("../test/MockMaplibreMap");
@@ -291,8 +303,11 @@ test("edits terrain and camera, then saves both", async () => {
     screen.getByLabelText(/URL de tuiles terrain/),
     "https://example.test/dem/{{z}/{{x}/{{y}.png",
   );
-  fireEvent.change(screen.getByLabelText(/Inclinaison/), { target: { value: "40" } });
-  fireEvent.change(screen.getByLabelText(/Orientation \(bearing\)/), { target: { value: "200" } });
+  // Radix Slider : pilotage clavier (Home puis PageUp = +10 pas).
+  screen.getByRole("slider", { name: /Inclinaison/ }).focus();
+  await userEvent.keyboard("{Home}{PageUp>4/}");
+  screen.getByRole("slider", { name: /Orientation \(bearing\)/ }).focus();
+  await userEvent.keyboard("{Home}{PageUp>20/}");
 
   await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
   await waitFor(() => expect(saveMapConfig).toHaveBeenCalled());

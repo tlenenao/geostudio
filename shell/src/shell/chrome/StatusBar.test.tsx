@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { http, HttpResponse } from "msw";
 import { server } from "../../test/msw/server";
 import { createItemClient } from "../../api/itemClient";
@@ -13,7 +14,9 @@ function renderBar() {
   return render(
     <QueryClientProvider client={queryClient}>
       <ItemClientProvider client={client}>
-        <StatusBar />
+        <MemoryRouter>
+          <StatusBar />
+        </MemoryRouter>
       </ItemClientProvider>
     </QueryClientProvider>,
   );
@@ -36,4 +39,12 @@ test("affiche la version et le tenant depuis /me", async () => {
   );
   renderBar();
   expect(await screen.findByText("v0.1.0 · correze")).toBeInTheDocument();
+});
+
+test("UX-18 : lien vers la déclaration d'accessibilité avec l'état", async () => {
+  renderBar();
+  expect(await screen.findByRole("link", { name: /Accessibilité : non conforme/ })).toHaveAttribute(
+    "href",
+    "/accessibilite",
+  );
 });

@@ -3,10 +3,10 @@
 quota quotidien de jetons, trace de consommation. Point unique partagé par le copilote
 (`/copilot/turn`) et les générateurs MCP (jumelles : tout appel LLM passe ici)."""
 
-import os
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlparse
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.copilot.llm_provider import LLMProvider, LLMTurn, OpenAICompatibleLLMProvider
 from app.copilot.models import LlmUsage, TenantLlmSettings
 from app.secrets.crypto import decrypt, encrypt
+from app.settings import get_settings as get_app_settings
 
 # Générateurs : déterministes et courts (le brouillon est relu, pas une conversation).
 GENERATOR_TEMPERATURE = 0.0
@@ -74,7 +75,7 @@ def resolve_provider(
         provider = OpenAICompatibleLLMProvider(
             api_url=row.api_url,
             api_key=key,
-            model=row.model or os.environ.get("CORE_LLM_MODEL", "gpt-4o-mini"),
+            model=row.model or get_app_settings().core_llm_model,
         )
     else:
         provider = base_factory()
@@ -87,12 +88,23 @@ def resolve_provider(
     return provider
 
 
+def effective_provider_host(session: Session, tenant_id: str) -> str | None:
+    """SEC-22 : hôte auquel partent les messages du copilote pour ce tenant (affiché à
+    l'utilisateur). Même choix que resolve_provider : surcharge du tenant, sinon instance."""
+    row = get_settings(session, tenant_id)
+    if row is not None and row.api_url and row.key_ciphertext and row.key_nonce:
+        return urlparse(row.api_url).hostname
+    app_settings = get_app_settings()
+    if app_settings.core_llm_provider == "openai":
+        return urlparse(app_settings.core_llm_api_url or "").hostname
+    return None
+
+
 def daily_limit(session: Session, tenant_id: str) -> int | None:
     row = get_settings(session, tenant_id)
     if row is not None and row.daily_token_limit is not None:
         return row.daily_token_limit
-    raw = os.environ.get("CORE_LLM_DAILY_TOKENS", "").strip()
-    return int(raw) if raw.isdigit() else None
+    return get_app_settings().core_llm_daily_tokens
 
 
 def _day_start() -> datetime:

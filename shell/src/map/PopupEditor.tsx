@@ -6,10 +6,14 @@ import { formatCelError } from "../builder/celError";
 import { closingBrace } from "./popupTemplate";
 import { Button } from "../ui/kit/Button";
 import { usePanelTrigger } from "../ui/kit/usePanelTrigger";
-import { labelCls, inputCls } from "./formFieldStyles";
+import { labelCls } from "./formFieldStyles";
 import { HelpHint } from "../ui/kit/HelpHint";
 import { t } from "../i18n";
 import "../i18n/domains/map";
+import { Checkbox } from "../ui/kit/Checkbox";
+import { Input } from "../ui/kit/Input";
+import { NativeSelect } from "../ui/kit/NativeSelect";
+import { Textarea } from "../ui/kit/Textarea";
 
 // Contrôle répété une fois par champ disponible dans une liste dense
 // (`PopupEditor` ci-dessous) : h-9, la hauteur par défaut des contrôles
@@ -17,7 +21,6 @@ import "../i18n/domains/map";
 // QueryFilterBuilder.tsx/CrossFilterLinkEditor.tsx — seule la hauteur est
 // partagée, pas leur recette complète (ces deux fichiers portent aussi
 // `bg-surface text-ink`, absents ici).
-const denseInputCls = "h-9 rounded-md border border-rule px-2 text-sm";
 
 // Vérifie les placeholders d'un gabarit sans le rendre. Réutilise le scanner
 // de popupTemplate.ts (closingBrace), conscient des littéraux de chaîne CEL —
@@ -78,10 +81,9 @@ export function PopupEditor({
   return (
     <div className="flex flex-col gap-2 text-sm">
       <label className="flex min-h-6 items-center gap-2 pointer-coarse:min-h-11">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={value !== undefined}
-          onChange={(e) => onChange(e.target.checked ? {} : undefined)}
+          onCheckedChange={(checked) => onChange(checked ? {} : undefined)}
         />
         {t("popupEditor.showAttributesLabel")}
       </label>
@@ -89,14 +91,14 @@ export function PopupEditor({
         <>
           <label className={labelCls}>
             {t("popupEditor.titleFieldLabel")}
-            {/* Une saisie avec datalist plutôt qu'un <select> : le même
+            {/* Une saisie avec datalist plutôt qu'un menu déroulant : le même
                 contrôle marche quand availableFields est vide (surface du
                 widget carte, où PropsPanel n'a ni schéma ni
                 enregistrements) et quand il est renseigné (éditeur de
                 cartes, où le schéma de la collection est chargé). */}
-            <input
+            <Input
               list={`${listId}-titre`}
-              className={inputCls}
+
               value={value.titleField ?? ""}
               onChange={(e) => onChange({ ...value, titleField: e.target.value || undefined })}
             />
@@ -112,18 +114,17 @@ export function PopupEditor({
               const entry = selected?.find((s) => s.name === f);
               return (
                 <li key={f} className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     className="pointer-coarse:size-6"
                     aria-label={f}
                     checked={Boolean(entry)}
-                    onChange={() => toggleField(f)}
+                    onCheckedChange={() => toggleField(f)}
                   />
                   <span className="flex-1 truncate">{f}</span>
                   {entry && (
-                    <input
+                    <Input
                       aria-label={t("popupEditor.fieldLabelAria", { name: f })}
-                      className={`${denseInputCls} w-28`}
+                      className="w-28"
                       value={entry.label ?? ""}
                       onChange={(e) =>
                         onChange({
@@ -142,17 +143,16 @@ export function PopupEditor({
               .filter((f) => !availableFields.includes(f.name))
               .map((f) => (
                 <li key={f.name} className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     className="pointer-coarse:size-6"
                     aria-label={f.name}
                     checked
-                    onChange={() => toggleField(f.name)}
+                    onCheckedChange={() => toggleField(f.name)}
                   />
                   <span className="flex-1 truncate">{f.name}</span>
-                  <input
+                  <Input
                     aria-label={t("popupEditor.fieldLabelAria", { name: f.name })}
-                    className={`${denseInputCls} w-28`}
+                    className="w-28"
                     value={f.label ?? ""}
                     onChange={(e) =>
                       onChange({
@@ -167,10 +167,10 @@ export function PopupEditor({
               ))}
           </ul>
           <div className="flex flex-wrap items-center gap-2">
-            <input
+            <Input
               aria-label={t("popupEditor.addFieldAria")}
               list={`${listId}-titre`}
-              className={`${inputCls} flex-1`}
+              className="flex-1"
               value={draftField}
               onChange={(e) => setDraftField(e.target.value)}
             />
@@ -183,8 +183,7 @@ export function PopupEditor({
       {value !== undefined && attachmentFields.length > 0 && (
         <label className={labelCls}>
           {t("popupEditor.attachmentsLabel")}
-          <select
-            className={inputCls}
+          <NativeSelect
             value={value.attachmentField ?? ""}
             onChange={(e) => onChange({ ...value, attachmentField: e.target.value || undefined })}
           >
@@ -194,7 +193,7 @@ export function PopupEditor({
                 {f}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
       )}
       {value !== undefined && (
@@ -212,8 +211,8 @@ export function PopupEditor({
           <div className={labelCls}>
             <label className="flex flex-col gap-1">
               {t("popupEditor.templateLabel")}
-              <textarea
-                className="min-h-24 rounded-md border border-rule p-2 font-mono text-xs"
+              <Textarea
+                className="min-h-24 font-mono text-xs"
                 value={value.template ?? ""}
                 aria-describedby={hintId}
                 onChange={(e) => onChange({ ...value, template: e.target.value })}

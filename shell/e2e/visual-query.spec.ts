@@ -158,13 +158,15 @@ test("crée un dataset par requête visuelle avec filtre, puis le rouvre pour v�
   await mockVisualQueryFlow(page);
   await page.goto("/");
 
+  // « Nouveau » → Pipeline → Mode visuel (UX-22).
   await page.getByRole("button", { name: "Nouveau" }).click();
   const dialog = page.getByRole("dialog", { name: "Nouvel élément" });
-  await dialog.getByLabel("Type").selectOption("visual-query");
-  await dialog.getByLabel("Titre").fill("E2E requête visuelle");
+  await dialog.getByLabel("Type").selectOption("pipeline");
+  await dialog.getByLabel("Mode visuel (sans code)").check();
+  await dialog.getByLabel("Titre", { exact: true }).fill("E2E requête visuelle");
   await dialog.getByRole("button", { name: "Créer" }).click();
 
-  await expect(page).toHaveURL(/\/datasets\/visual-query\/new/);
+  await expect(page).toHaveURL(/\/pipelines\/new\/visual/);
   await page.getByLabel("Collection de base").selectOption("incidents");
   await page.getByRole("button", { name: "Ajouter un filtre" }).click();
   await page.getByLabel("Valeur du filtre 1").fill("1");
@@ -181,6 +183,6 @@ test("crée un dataset par requête visuelle avec filtre, puis le rouvre pour v�
   await expect(page.getByRole("button", { name: "Modifier la requête" })).toBeVisible();
 
   await page.getByRole("button", { name: "Modifier la requête" }).click();
-  await expect(page).toHaveURL(/\/datasets\/visual-query\/pipeline-vq1\/edit/);
+  await expect(page).toHaveURL(/\/pipelines\/pipeline-vq1\/visual/);
   await expect(page.getByLabel("Valeur du filtre 1")).toHaveValue("1");
 });

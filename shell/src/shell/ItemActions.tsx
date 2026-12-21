@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useDeleteItem, useInstanceInfo, useUpdateItem } from "../api/hooks";
+import { useDeleteItem, useInstanceInfo, useMe, useUpdateItem } from "../api/hooks";
 import type { Item } from "../api/types";
 import { Button } from "../ui/kit/Button";
+import { useDeriveAndOpen } from "./DeriveDashboardButton";
 import { ImpactConfirmDialog } from "./ImpactConfirmDialog";
 import { Menu } from "../ui/kit/Menu";
 import { PublishDialog } from "./PublishDialog";
@@ -13,7 +14,7 @@ import "../i18n/domains/misc";
 
 type MenuState = "closed" | "delete" | "publish";
 
-const REFERENCING_KINDS = new Set(["map", "app", "dashboard"]);
+const REFERENCING_KINDS = new Set(["map", "app", "dashboard", "site"]);
 
 export function ItemActions({ item, onDeleted }: { item: Item; onDeleted?: () => void }) {
   const navigate = useNavigate();
@@ -25,6 +26,8 @@ export function ItemActions({ item, onDeleted }: { item: Item; onDeleted?: () =>
   // création d'un ReportSchedule est refusée en 403 par le cœur quand la
   // capacité export est coupée (revue finale SP-17b, I3), autant ne pas
   // proposer l'entrée.
+  const deriveAndOpen = useDeriveAndOpen(item.pk);
+  const canCreateApp = useMe().data?.privileges.includes("apps.manage") === true;
   const exportEnabled = useInstanceInfo().data?.exportEnabled === true;
 
   async function togglePublish() {
@@ -70,6 +73,14 @@ export function ItemActions({ item, onDeleted }: { item: Item; onDeleted?: () =>
     { label: t("actions.edit"), onSelect: () => goToPanel("edit"), disabled: !canWrite },
     { label: publishLabel, onSelect: () => void togglePublish(), disabled: !canPublish },
     { label: t("actions.thumbnail"), onSelect: () => goToPanel("thumbnail"), disabled: !canWrite },
+    ...(item.resourceType === "map" && canCreateApp
+      ? [
+          {
+            label: t("derive.button"),
+            onSelect: () => void deriveAndOpen.run().catch(() => undefined),
+          },
+        ]
+      : []),
     ...(item.resourceType === "bookmark" && exportEnabled
       ? [
           {

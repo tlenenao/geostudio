@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAppConfig, useInstanceInfo, useItem } from "../api/hooks";
+import { useQueries } from "@tanstack/react-query";
+import { useItemClient } from "../api/ItemClientProvider";
+import { legendLayersOf } from "../builder/widgets/mapWidgetConfig";
 import { AppRenderer } from "../builder/AppRenderer";
 import { EXTENT_DEBOUNCE_MS, type AnalyticsContextState } from "../builder/AnalyticsContext";
 import { getPageLayout, getPages } from "../builder/pages";
@@ -21,14 +24,17 @@ import { useIsExportRender } from "../shell/useIsExportRender";
 import { useExportReadiness } from "../shell/exportReady";
 import { AtlasPages } from "../builder/print/AtlasPages";
 import { ExportPanel } from "../builder/print/ExportPanel";
+import { ReaderCopilotDrawer } from "../builder/copilot/ReaderCopilotDrawer";
+import { RuntimeHeader } from "./appRuntime/RuntimeHeader";
 import { t } from "../i18n";
 import { LoadingState } from "../ui/kit/LoadingState";
 import { PrintLayerTitles, PrintOverlays } from "../builder/print/PrintOverlays";
 import "../i18n/domains/misc";
 import "../i18n/domains/widgets";
+import { qk } from "../api/queryKeys";
 
 registerBuiltinWidgets();
-registerExampleWidgets();
+await registerExampleWidgets();
 
 export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) {
   // P07.03 : la route /apps/:pk est hors RequireAuth (lecture publique
@@ -47,9 +53,30 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
   }, [needsSignIn, signIn]);
   const query = useAppConfig(pk, { enabled: itemQuery.isSuccess, mode: "runtime" });
   const navigate = useNavigate();
+  // D13 : la légende lit les cartes référencées (clé `["map", pk]` = cache du widget).
+  const itemClient = useItemClient();
+  const pageLayoutItems = query.data
+    ? (pageId ? getPageLayout(query.data, pageId) : query.data.layout).items
+    : [];
+  const pageMapIds = [
+    ...new Set(
+      pageLayoutItems
+        .map((i) => i.props.mapItemId)
+        .filter((v): v is string => typeof v === "string" && v !== ""),
+    ),
+  ];
+  const mapQueries = useQueries({
+    queries: pageMapIds.map((pk) => ({
+      queryKey: qk.map(pk),
+      queryFn: () => itemClient.getMapConfig(pk),
+    })),
+  });
+  const mapConfigsById = Object.fromEntries(pageMapIds.map((pk, i) => [pk, mapQueries[i]?.data]));
   const isExportRender = useIsExportRender();
   const instanceQuery = useInstanceInfo();
   const exportEnabled = instanceQuery.data?.exportEnabled === true;
+  const copilotEnabled = instanceQuery.data?.copilotEnabled === true;
+  const [askOpen, setAskOpen] = useState(false);
 
   const extensionsRegistered = useRegisterExtensions();
 
@@ -214,10 +241,7 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
   // `query.data.layout` EST déjà la page unique (invariant documenté dans
   // builder/pages.ts).
   const legendLayout = pageId ? getPageLayout(query.data, pageId) : query.data.layout;
-  const legendLayers: MapLayer[] = legendLayout.items
-    .filter((item) => item.widget === "map")
-    .flatMap((item) => (item.props.layers as MapLayer[] | undefined) ?? [])
-    .filter((layer) => layer.visible);
+  const legendLayers: MapLayer[] = legendLayersOf(legendLayout.items, mapConfigsById);
   const exportCtx =
     currentAnalyticsContext.timeRange ||
     currentAnalyticsContext.extent ||
@@ -227,7 +251,14 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
   return (
     <main className="relative flex h-full w-full flex-col">
       {/* REV-284 : repère <main> + h1 pour les lecteurs d'écran (route hors AppLayout). */}
-      <h1 className="sr-only">{itemQuery.data?.title}</h1>
+      {isExportRender ? (
+        <h1 className="sr-only">{itemQuery.data?.title}</h1>
+      ) : (
+        <RuntimeHeader
+          title={itemQuery.data?.title ?? ""}
+          onAsk={copilotEnabled ? () => setAskOpen(true) : undefined}
+        />
+      )}
       {showActionBar && (
         <div className="flex justify-end gap-2 border-b border-rule p-2">
           {exportEnabled && <ExportPanel itemId={pk} ctx={exportCtx} />}
@@ -266,6 +297,14 @@ export function AppRuntimePage({ pk, pageId }: { pk: string; pageId?: string }) 
         <PrintOverlays
           layout={query.data.printLayout}
           legend={legendLayers.length > 0 ? <PrintLayerTitles titles={legendLayers} /> : undefined}
+        />
+      )}
+      {copilotEnabled && (
+        <ReaderCopilotDrawer
+          open={askOpen}
+          onOpenChange={setAskOpen}
+          itemId={pk}
+          config={query.data}
         />
       )}
       <Dialog

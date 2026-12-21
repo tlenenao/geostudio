@@ -48,7 +48,9 @@ test.describe("j04 sources de données et widgets de données au runtime", () =>
       }),
     );
     await openRuntime(page, `/apps/${id}`);
-    await page.waitForTimeout(3000);
+    await expect(
+      page.getByText("Erreur de données").or(page.getByText("Aucune donnée")),
+    ).toBeVisible();
     await expect(page.getByText(/Chargement/)).toHaveCount(0);
   });
 
@@ -64,7 +66,7 @@ test.describe("j04 sources de données et widgets de données au runtime", () =>
       }),
     );
     await openRuntime(page, `/apps/${id}`);
-    await page.waitForTimeout(4000);
+    await expect(page.getByText("Source de données introuvable")).toBeVisible();
     await expect(page.getByText(/Chargement/)).toHaveCount(0);
   });
 
@@ -85,11 +87,12 @@ test.describe("j04 sources de données et widgets de données au runtime", () =>
       .locator('button[aria-label^="Retirer"]:not([disabled]):not([aria-label^="Retirer la page"])')
       .first()
       .click();
-    await page.waitForTimeout(800);
     // Attendu : la propriété du widget est remise à « Aucune » ou un avertissement apparaît.
-    const hasWarning = (await page.getByRole("alert").count()) > 0;
-    const bound = await page.getByLabel("Source de données").first().inputValue();
-    expect(hasWarning || bound === "").toBe(true);
+    await expect(async () => {
+      const hasWarning = (await page.getByRole("alert").count()) > 0;
+      const bound = await page.getByLabel("Source de données").first().inputValue();
+      expect(hasWarning || bound === "").toBe(true);
+    }).toPass({ timeout: 10_000 });
   });
 
   test("Filtre câblé sur une Table (setFilter) restreint les lignes au runtime", async ({
@@ -110,7 +113,6 @@ test.describe("j04 sources de données et widgets de données au runtime", () =>
     await openRuntime(page, `/apps/${id}`);
     await expect(page.getByText("Beta")).toBeVisible();
     await page.getByLabel("Filtrer", { exact: true }).fill("Alpha");
-    await page.waitForTimeout(2000);
     await expect(page.getByText("Beta")).toHaveCount(0);
     await expect(page.getByText("Alpha")).toBeVisible();
   });
@@ -130,7 +132,6 @@ test.describe("j04 sources de données et widgets de données au runtime", () =>
     );
     await openRuntime(page, `/apps/${id}`);
     await page.getByLabel("Filtrer", { exact: true }).fill("ZZZ-inexistant");
-    await page.waitForTimeout(2000);
     await expect(page.getByText(/Aucune donnée|Aucun/i).first()).toBeVisible();
   });
 
@@ -156,7 +157,10 @@ test.describe("j04 sources de données et widgets de données au runtime", () =>
     });
     expect(sh.status).toBe(204);
     await openRuntime(page, `/apps/${id}`, "reader");
-    await page.waitForTimeout(2500);
+    // Signal positif : le widget a atteint son état final (refus ou vide) avant de nier la fuite.
+    await expect(
+      page.getByText("Erreur de données").or(page.getByText("Aucune donnée")),
+    ).toBeVisible();
     await expect(page.getByText("Alpha")).toHaveCount(0);
   });
 });

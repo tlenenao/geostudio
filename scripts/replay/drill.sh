@@ -15,6 +15,8 @@
 # sonde de fraîcheur périmée) ou si DRILL_RTO_MAX_S (optionnel) est dépassé.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+# shellcheck source=scripts/lib/common.sh
+. scripts/lib/common.sh
 
 PROJECT="${DRILL_PROJECT:-arc1-drill}"
 OFF="${DRILL_PORT_OFFSET:-0}"
@@ -35,12 +37,17 @@ SHELL_URL="http://localhost:$SHELL_PORT"; CORE_URL="http://localhost:$CORE_PORT"
 ISSUER="http://localhost:$KC_PORT/realms/geostudio"
 PG_PASSWORD="$(openssl rand -hex 12)"; KC_PASSWORD="$(openssl rand -hex 12)"
 MINIO_USER="drill-$(openssl rand -hex 4)"; MINIO_PASSWORD="$(openssl rand -hex 12)"
+# OPS-03 : par défaut, les images PUBLIÉES (tag `edge` = dernier main, cohérent avec le compose du
+# checkout de main ; un tag de release pour rejouer une version). DRILL_BUILD=1 : sources (dev).
+DRILL_IMAGE_TAG="${DRILL_IMAGE_TAG:-edge}"
 sed "s#http://localhost:8300#$SHELL_URL#g" deploy/keycloak/geostudio-realm.json > "$OUT/realm.json"
 cat > "$ENVF" <<EOF
+GEOSTUDIO_VERSION=$DRILL_IMAGE_TAG
 PG_PASSWORD=$PG_PASSWORD
 MINIO_USER=$MINIO_USER
 MINIO_PASSWORD=$MINIO_PASSWORD
 KC_PASSWORD=$KC_PASSWORD
+$(role_password_lines)
 DOMAIN=localhost
 CORE_AUTH_MODE=oidc
 CORE_ENV=
@@ -51,6 +58,7 @@ S3_PUBLIC_ENDPOINT_URL=http://localhost:$MINIO_PORT
 VITE_AUTH_MODE=oidc
 VITE_CORE_URL=$CORE_URL
 CORE_LLM_PROVIDER=fake
+CORE_DEFAULT_ROLE=creator
 DRILL_KC_PORT=$KC_PORT
 DRILL_SHELL_PORT=$SHELL_PORT
 DRILL_CORE_PORT=$CORE_PORT
@@ -58,11 +66,13 @@ DRILL_MINIO_PORT=$MINIO_PORT
 DRILL_MINIO_CONSOLE_PORT=$MINIO_CONSOLE_PORT
 DRILL_REALM_FILE=$OUT/realm.json
 EOF
-DC=(docker compose -p "$PROJECT" --env-file "$ENVF" -f docker-compose.yml -f deploy/drill/docker-compose.drill.yml)
+DC=(docker compose -p "$PROJECT" --env-file "$ENVF" -f docker-compose.yml)
+[ "${DRILL_BUILD:-0}" = "1" ] && DC+=(-f docker-compose.build.yml)
+DC+=(-f deploy/drill/docker-compose.drill.yml)
 SERVICES=(postgis pgbouncer minio keycloak core shell)
 NET="${PROJECT}_gis-net"
 ARCHIVES="${PROJECT}-archives"
-BK_IMAGE="geostudio-backup:drill"
+if [ "${DRILL_BUILD:-0}" = "1" ]; then BK_IMAGE="geostudio-backup:drill"; else BK_IMAGE="ghcr.io/tlenenao/geostudio-backup:${DRILL_IMAGE_TAG}"; fi
 KEY="$OUT/age-key.txt"; RESTORE_ROOT="$OUT/restore-work"
 FAILS=()
 
@@ -93,14 +103,21 @@ oidc() { ( cd shell && RESTORE_PHASE="$1" OIDC_SHELL_URL="$SHELL_URL" OIDC_CORE_
   RESTORE_ID_FILE="$OUT/restore-item-id" npx playwright test -c playwright.oidc.config.ts e2e-oidc/restore-reconnect.spec.ts ); }
 fail() { echo "[drill] ÉCHEC : $*" >&2; FAILS+=("$*"); }
 
-# Buckets sauvegardés = ceux de la boucle de backup.sh (source unique, pas de copie).
-mapfile -t BUCKETS < <(sed -n '/^for bucket in/,/; do/p' deploy/backup/backup.sh | grep -o 'geostudio-[a-z0-9]*')
-[ "${#BUCKETS[@]}" -eq 8 ] || { echo "backup.sh : ${#BUCKETS[@]} buckets lus (8 attendus)" >&2; exit 1; }
+# Buckets sauvegardés = deploy/backup/buckets.sh, la liste que lisent backup.sh et restore.sh
+# (OPS-03 : plus de compteur codé en dur, qui a laissé ce drill rouge 5 semaines).
+# shellcheck source=deploy/backup/buckets.sh
+. deploy/backup/buckets.sh
+read -r -a BUCKETS <<< "$BACKUP_BUCKETS"
+[ "${#BUCKETS[@]}" -gt 0 ] || { echo "deploy/backup/buckets.sh : aucun bucket" >&2; exit 1; }
 REGENERABLE=(geostudio-exports geostudio-appexports)   # exclus du backup par décision (BACKUP_EXCLUDED_BUCKETS)
 
 T_START=$SECONDS
-echo "[drill] 0 : build + démarrage du projet $PROJECT (ports +$OFF)"
-"${DC[@]}" build "${SERVICES[@]:0:1}" minio core shell >/dev/null
+echo "[drill] 0 : images ${DRILL_IMAGE_TAG}$([ "${DRILL_BUILD:-0}" = 1 ] && echo ' (build local)') + démarrage du projet $PROJECT (ports +$OFF)"
+if [ "${DRILL_BUILD:-0}" = "1" ]; then
+  "${DC[@]}" build postgis minio core shell >/dev/null
+else
+  "${DC[@]}" pull --quiet postgis minio core shell   # erreurs visibles (tag absent, ghcr indisponible)
+fi
 "${DC[@]}" up -d "${SERVICES[@]}"
 for s in postgis minio; do wait_healthy "$s"; done
 wait_healthy keycloak 420; wait_healthy core 300; wait_healthy shell 300
@@ -110,7 +127,7 @@ echo "[drill] 1-2 : connexion alice (OIDC réel) + création d'une carte"
 oidc before
 
 echo "[drill] 3 : sentinelles dans les ${#BUCKETS[@]} buckets sauvegardés + backup réel (clé age jetable)"
-docker build -q -t "$BK_IMAGE" deploy/backup >/dev/null
+if [ "${DRILL_BUILD:-0}" = "1" ]; then docker build -q -t "$BK_IMAGE" deploy/backup >/dev/null; else docker pull -q "$BK_IMAGE"; fi
 docker run --rm --entrypoint age-keygen "$BK_IMAGE" > "$KEY" 2>/dev/null
 RECIPIENT="$(grep '^# public key:' "$KEY" | awk '{print $4}')"
 [ -n "$RECIPIENT" ] || { echo "clé age non générée" >&2; exit 1; }
@@ -140,6 +157,7 @@ bk --user "$(id -u):$(id -g)" -v "$ARCHIVES:/backup/archives:ro" -v "$KEY:/key.t
   tar -xzf /tmp/restored.tar.gz -C /out'
 TS="$(ls -1 "$RESTORE_ROOT" | sort | tail -n 1)"
 [ -s "$RESTORE_ROOT/$TS/postgres.dump" ] || fail "archive sans postgres.dump"
+[ -s "$RESTORE_ROOT/$TS/keycloak.dump" ] || fail "archive sans keycloak.dump"
 # jq absent de l'hôte : on l'exécute dans l'image backup (qui l'embarque, backup.sh en dépend).
 bk -v "$RESTORE_ROOT/$TS:/r:ro" --entrypoint jq "$BK_IMAGE" -e '.realm == "geostudio"' /r/keycloak-realm.json >/dev/null 2>&1 \
   || fail "archive sans export du realm geostudio"
@@ -180,6 +198,7 @@ T_RTO=$((SECONDS - T_DOWN0))
 cat > "$OUT/result.json" <<EOF
 {
   "project": "$PROJECT",
+  "images": "${DRILL_IMAGE_TAG}$([ "${DRILL_BUILD:-0}" = 1 ] && echo '+build')",
   "archive": "$TS",
   "buckets_verified": ${#BUCKETS[@]},
   "buckets_regenerable_not_backed_up": ${#REGENERABLE[@]},

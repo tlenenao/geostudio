@@ -72,7 +72,7 @@ function RadioGroupContextProvider({
 }
 
 function RadioItem({ value, children }: { value: string; children: React.ReactNode }) {
-  const id = `radio-${value}`;
+  const id = React.useId();
   const itemsRef = React.useContext(RadioGroupItemsContext);
   const itemRef = useRef<HTMLButtonElement>(null);
 

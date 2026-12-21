@@ -55,6 +55,14 @@ from app.pipelines.ops.schemas import (
     TransformTranslateGeometryParams,
     TransformValidateAttributesParams,
 )
+from app.pipelines.ordering import STABLE_SRC, OrderArg, numbered, stable_order
+from app.pipelines.units import (
+    conservative_native_length,
+    metric_geometry_select,
+    require_srid,
+    with_aeqd,
+    with_degree_window,
+)
 from app.sql_ident import quote_ident_duckdb as _qi
 
 _RID = '"__gs_rid"'
@@ -293,6 +301,8 @@ def _compile_count_within(
     input_srid: int | None = None,
     input_columns: list[str] | None = None,
     join_columns: list[str] | None = None,
+    input_order: OrderArg = None,
+    join_order: OrderArg = None,
 ) -> str:
     p = TransformCountWithinParams.model_validate(params)
     assert join_view is not None, "transform.countWithin requires join_view"
@@ -308,7 +318,7 @@ def _compile_count_within(
     # Regroupement par identifiant de ligne, jamais GROUP BY ALL : deux lignes d'entrée
     # identiques restent deux lignes (AUD-077, patron de transform.spatialRelator).
     return (
-        f"WITH __gs_b AS (SELECT *, row_number() OVER () AS {_RID} FROM {_qi(input_view)}), "
+        f"WITH __gs_b AS {numbered(_qi(input_view), _RID, input_order)}, "
         f"__gs_c AS (SELECT t.{_RID} AS rid, COUNT(o.geometry) AS n FROM __gs_b t "
         f"LEFT JOIN {_qi(join_view)} o ON {predicate_expr} GROUP BY t.{_RID}) "
         f"SELECT b.* EXCLUDE ({_RID}), c.n AS {_qi(p.countColumn)} "
@@ -440,8 +450,14 @@ def _compile_round_coordinates(
     input_srid: int | None = None,
 ) -> str:
     p = TransformRoundCoordinatesParams.model_validate(params)
+    grid = p.gridSize
+    if p.unit == "meters":
+        # Grille : « au moins aussi fin que demandé » — conversion conservatrice.
+        grid = conservative_native_length(
+            p.gridSize, require_srid(input_srid, "transform.roundCoordinates")
+        )
     return (
-        f"SELECT * EXCLUDE (geometry), ST_ReducePrecision(geometry, {p.gridSize}) AS geometry "
+        f"SELECT * EXCLUDE (geometry), ST_ReducePrecision(geometry, {grid!r}) AS geometry "
         f"FROM {_qi(input_view)}"
     )
 
@@ -671,10 +687,13 @@ def _compile_simplify(
 ) -> str:
     p = TransformSimplifyParams.model_validate(params)
     fn = "ST_SimplifyPreserveTopology" if p.preserveTopology else "ST_Simplify"
-    return (
-        f"SELECT * EXCLUDE (geometry), {fn}(geometry, {p.tolerance}) AS geometry "
-        f"FROM {_qi(input_view)}"
-    )
+    if p.unit == "native":
+        return (
+            f"SELECT * EXCLUDE (geometry), {fn}(geometry, {p.tolerance}) AS geometry "
+            f"FROM {_qi(input_view)}"
+        )
+    srid = require_srid(input_srid, "transform.simplify")
+    return metric_geometry_select(_qi(input_view), srid, f"{fn}(__gs_m, {p.tolerance})")
 
 
 def _compile_bounding_geometry(
@@ -740,14 +759,10 @@ def _compile_validate_attributes(
     return f"SELECT *, {', '.join(extra_cols)} FROM {_qi(input_view)}"
 
 
-def _compile_sort(
-    params: dict,
-    *,
-    input_view: str,
-    join_view: str | None = None,
-    input_srid: int | None = None,
-) -> str:
+def sort_keys(params: dict, *, input_view: str, alias: str = "") -> list[str]:
+    """Clés ORDER BY de transform.sort ; `alias` qualifie les colonnes (ordre hérité, DATA-02)."""
     p = TransformSortParams.model_validate(params)
+    q = f"{alias}." if alias else ""
     order_parts = []
     if p.bySpatialHilbert:
         # ST_Hilbert(geom GEOMETRY, bounds BOX_2D) -> UINTEGER (signature
@@ -760,11 +775,32 @@ def _compile_sort(
         # brief, qui supposait ST_Extent_Agg directement utilisable comme
         # bounds).
         order_parts.append(
-            f"ST_Hilbert(geometry, (SELECT ST_Extent(ST_Extent_Agg(geometry)) "
+            f"ST_Hilbert({q}geometry, (SELECT ST_Extent(ST_Extent_Agg(geometry)) "
             f"FROM {_qi(input_view)}))"
         )
-    order_parts += [f"{_qi(k.column)} {k.direction.upper()}" for k in p.by]
-    return f"SELECT * FROM {_qi(input_view)} ORDER BY {', '.join(order_parts)}"
+    order_parts += [f"{q}{_qi(k.column)} {k.direction.upper()}" for k in p.by]
+    return order_parts
+
+
+def sort_columns(params: dict) -> set[str]:
+    p = TransformSortParams.model_validate(params)
+    return {k.column for k in p.by} | ({"geometry"} if p.bySpatialHilbert else set())
+
+
+def _compile_sort(
+    params: dict,
+    *,
+    input_view: str,
+    join_view: str | None = None,
+    input_srid: int | None = None,
+    input_order: OrderArg = None,
+    join_order: OrderArg = None,
+) -> str:
+    keys = sort_keys(params, input_view=input_view, alias=STABLE_SRC)
+    return (
+        f"SELECT {STABLE_SRC}.* FROM {_qi(input_view)} {STABLE_SRC} "
+        f"ORDER BY {', '.join(keys)}, {stable_order(input_order)}"
+    )
 
 
 def _compile_detect_changes(
@@ -844,6 +880,8 @@ def _compile_merge_children(
     input_srid: int | None = None,
     input_columns: list[str] | None = None,
     join_columns: list[str] | None = None,
+    input_order: OrderArg = None,
+    join_order: OrderArg = None,
 ) -> str:
     p = TransformMergeChildrenParams.model_validate(params)
     assert join_view is not None, "transform.mergeChildren requires join_view"
@@ -855,13 +893,14 @@ def _compile_merge_children(
     child_cols = [c for c in join_columns if c != p.childOn]
     struct_fields = ", ".join(f"{_qi(c)} := o.{_qi(c)}" for c in child_cols)
     # FILTER + COALESCE(..., []) : un parent sans enfant reçoit [] (pas [{...: NULL}]).
+    # DATA-02 : enfants triés sur leur propre struct (ordre total ; ex-aequo = identiques).
+    kid = f"struct_pack({struct_fields})"
     children_expr = (
-        f"COALESCE(list(struct_pack({struct_fields})) "
-        f"FILTER (WHERE o.{_qi(p.childOn)} IS NOT NULL), [])"
+        f"COALESCE(list({kid} ORDER BY {kid}) FILTER (WHERE o.{_qi(p.childOn)} IS NOT NULL), [])"
     )
     # Regroupement par identifiant de ligne (AUD-077) : deux parents identiques restent deux.
     return (
-        f"WITH __gs_b AS (SELECT *, row_number() OVER () AS {_RID} FROM {_qi(input_view)}), "
+        f"WITH __gs_b AS {numbered(_qi(input_view), _RID, input_order)}, "
         f"__gs_c AS (SELECT t.{_RID} AS rid, {children_expr} AS kids FROM __gs_b t "
         f"LEFT JOIN {_qi(join_view)} o ON t.{_qi(p.parentOn)} = o.{_qi(p.childOn)} "
         f"GROUP BY t.{_RID}) "
@@ -898,11 +937,40 @@ def _compile_snap_to_layer(
     assert join_view is not None, "transform.snapToLayer requires join_view"
     # AUD-006 : la référence est réduite à UNE géométrie (union) pour conserver la
     # cardinalité de l'entrée ; référence vide -> NULL -> on garde la géométrie d'origine.
+    ref = f"WITH ref AS (SELECT ST_Union_Agg(geometry) AS g FROM {_qi(join_view)}) "
+    if p.unit == "native":
+        return (
+            f"{ref}SELECT t.* EXCLUDE (geometry), "
+            f"COALESCE(ST_Snap(t.geometry, ref.g, {p.tolerance}), t.geometry) AS geometry "
+            f"FROM {_qi(input_view)} t CROSS JOIN ref"
+        )
+    srid = require_srid(input_srid, "transform.snapToLayer")
+    # La référence est d'abord rognée à la fenêtre (degrés, conservatrice) de la ligne : seule
+    # la part voisine est reprojetée (M1 revue T11). Ligne non accrochée : géométrie d'origine
+    # intacte ; accrochée : le sommet repart sur la référence par un second ST_Snap natif de
+    # 1e-9° (l'aller-retour aeqd le laisse à ~1e-14° de la cible, jamais exactement dessus).
+    src = f"'EPSG:{srid}'"
+    window = f"ST_Transform(__gs_win, 'EPSG:4326', {src}, true)"
+    skip = "geometry IS NULL OR ST_IsEmpty(geometry) OR __gs_ref IS NULL"
+    joined = f"(SELECT t.*, ref.g AS __gs_ref FROM {_qi(input_view)} t CROSS JOIN ref)"
+    clipped = (
+        f"(SELECT *, CASE WHEN {skip} THEN NULL "
+        f"ELSE ST_Intersection(__gs_ref, {window}) END AS __gs_rc "
+        f"FROM {with_degree_window(with_aeqd(joined, srid), p.tolerance)})"
+    )
+    snapped = (
+        f"(SELECT *, CASE WHEN __gs_rc IS NULL OR ST_IsEmpty(__gs_rc) THEN NULL ELSE "
+        f"ST_Snap(ST_Transform(__gs_g4, 'EPSG:4326', __gs_aeqd, true), "
+        f"ST_Transform(__gs_rc, {src}, __gs_aeqd, true), {p.tolerance}) END AS __gs_s "
+        f"FROM {clipped})"
+    )
     return (
-        f"WITH ref AS (SELECT ST_Union_Agg(geometry) AS g FROM {_qi(join_view)}) "
-        f"SELECT t.* EXCLUDE (geometry), "
-        f"COALESCE(ST_Snap(t.geometry, ref.g, {p.tolerance}), t.geometry) AS geometry "
-        f"FROM {_qi(input_view)} t CROSS JOIN ref"
+        f"{ref}SELECT * EXCLUDE (geometry, __gs_ref, __gs_g4, __gs_aeqd, __gs_win, __gs_rc, "
+        f"__gs_s, __gs_ms), CASE WHEN __gs_s IS NULL OR ST_AsWKB(__gs_s) = __gs_ms THEN geometry "
+        f"ELSE ST_Snap(ST_Transform(__gs_s, __gs_aeqd, {src}, true), __gs_rc, 1e-9) "
+        f"END AS geometry "
+        f"FROM (SELECT *, ST_AsWKB(ST_Transform(__gs_g4, 'EPSG:4326', __gs_aeqd, true)) "
+        f"AS __gs_ms FROM {snapped})"
     )
 
 
@@ -915,10 +983,12 @@ def _compile_resolve_overlaps(
 ) -> str:
     TransformResolveOverlapsParams.model_validate(params)  # forme seulement, aucun champ
     return (
-        f"WITH agg AS (SELECT list(geometry) AS geoms FROM {_qi(input_view)}), "
+        # DATA-02 : listes triées (WKB) — le noeud/polygonize ne dépend plus du parallélisme.
+        f"WITH agg AS (SELECT list(geometry ORDER BY ST_AsWKB(geometry)) AS geoms "
+        f"FROM {_qi(input_view)}), "
         f"noded AS (SELECT ST_Node(ST_Collect(geoms)) AS n FROM agg), "
         f"edges AS (SELECT UNNEST(ST_Dump(n)).geom AS g FROM noded), "
-        f"edge_list AS (SELECT list(g) AS glist FROM edges) "
+        f"edge_list AS (SELECT list(g ORDER BY ST_AsWKB(g)) AS glist FROM edges) "
         f"SELECT UNNEST(ST_Dump(ST_Polygonize(glist))).geom AS geometry FROM edge_list"
     )
 
@@ -932,6 +1002,8 @@ def compile_transform_sql(
     input_srid: int | None = None,
     input_columns: list[str] | None = None,
     join_columns: list[str] | None = None,
+    input_order: OrderArg = None,
+    join_order: OrderArg = None,
 ) -> str:
     from app.pipelines.ops.contracts import OPERATIONS
 
@@ -942,6 +1014,9 @@ def compile_transform_sql(
     if contract.needs_columns:
         kwargs["input_columns"] = input_columns
         kwargs["join_columns"] = join_columns
+    if contract.needs_order:
+        kwargs["input_order"] = input_order
+        kwargs["join_order"] = join_order
     return contract.compile(params, **kwargs)
 
 

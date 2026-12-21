@@ -112,10 +112,10 @@ def _layer_bbox(layer) -> list[float]:
     if ex is not None:
         try:
             return [
-                float(ows.child_text(ex, "westBoundLongitude")),
-                float(ows.child_text(ex, "southBoundLatitude")),
-                float(ows.child_text(ex, "eastBoundLongitude")),
-                float(ows.child_text(ex, "northBoundLatitude")),
+                ows.number(ows.child_text(ex, "westBoundLongitude")),
+                ows.number(ows.child_text(ex, "southBoundLatitude")),
+                ows.number(ows.child_text(ex, "eastBoundLongitude")),
+                ows.number(ows.child_text(ex, "northBoundLatitude")),
             ]
         except (TypeError, ValueError):
             pass
@@ -123,10 +123,10 @@ def _layer_bbox(layer) -> list[float]:
     if ll is not None:
         try:
             return [
-                float(ll.get("minx")),
-                float(ll.get("miny")),
-                float(ll.get("maxx")),
-                float(ll.get("maxy")),
+                ows.number(ll.get("minx")),
+                ows.number(ll.get("miny")),
+                ows.number(ll.get("maxx")),
+                ows.number(ll.get("maxy")),
             ]
         except (TypeError, ValueError):
             pass

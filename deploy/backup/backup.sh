@@ -35,6 +35,17 @@ if [ -z "${BACKUP_AGE_RECIPIENT:-}" ]; then
   exit 1
 fi
 
+# SEC-01 (D4) : clé de test générée le 2026-07-24 pour un exercice de restauration, dont la
+# clé PRIVÉE reste lisible dans l'historique public (commits 0b4733a1, b4402f6c). Toute
+# archive chiffrée pour elle est lisible par n'importe qui : refus explicite.
+REVOKED_AGE_RECIPIENTS=(age17n65zwd5drve2uahu22lcsd9s83x820mrhmdzyd9mku7rtm0wptsvgndy6)
+for revoked in "${REVOKED_AGE_RECIPIENTS[@]}"; do
+  if [[ "$BACKUP_AGE_RECIPIENT" == *"$revoked"* ]]; then
+    echo "[backup] ERREUR: BACKUP_AGE_RECIPIENT est une clé révoquée (SEC-01 : clé privée publique) — générez une nouvelle paire avec age-keygen" >&2
+    exit 1
+  fi
+done
+
 # Hôtes réglables (Helm, base externe) ; défauts = services du compose.
 PG_HOST="${PG_HOST:-postgis}"
 PG_PORT="${PG_PORT:-5432}"
@@ -57,6 +68,10 @@ echo "[backup] ${DATE} — début"
 PGPASSWORD="$PG_PASSWORD" pg_dump -h "$PG_HOST" -p "$PG_PORT" -U gis -d gis \
   --format=custom --file="${WORKDIR}/postgres.dump"
 echo "[backup] postgres.dump: $(du -h "${WORKDIR}/postgres.dump" | cut -f1)"
+# SEC-02/OPS-15 : Keycloak a sa propre base depuis la v0.4 ; dump séparé (restauration par composant).
+PGPASSWORD="$PG_PASSWORD" pg_dump -h "$PG_HOST" -p "$PG_PORT" -U gis -d keycloak \
+  --format=custom --file="${WORKDIR}/keycloak.dump"
+echo "[backup] keycloak.dump: $(du -h "${WORKDIR}/keycloak.dump" | cut -f1)"
 
 # ── 2. MinIO (miroir des buckets de données) ──
 #
@@ -76,14 +91,10 @@ echo "[backup] postgres.dump: $(du -h "${WORKDIR}/postgres.dump" | cut -f1)"
 # core/tests/test_deployability.py::BACKUP_EXCLUDED_BUCKETS.
 mc alias set local "$MINIO_URL" "$MINIO_USER" "$MINIO_PASSWORD" >/dev/null
 mkdir -p "${WORKDIR}/minio"
-for bucket in "${S3_THUMBNAILS_BUCKET:-geostudio-thumbnails}" \
-              "${S3_UPLOADS_BUCKET:-geostudio-uploads}" \
-              "${S3_CDC_BUCKET:-geostudio-cdc}" \
-              "${S3_TILESET3D_BUCKET:-geostudio-tileset3d}" \
-              "${S3_TERRAIN3D_BUCKET:-geostudio-terrain3d}" \
-              "${S3_RASTER_BUCKET:-geostudio-raster}" \
-              "${S3_MAPICONS_BUCKET:-geostudio-mapicons}" \
-              "${S3_ATTACHMENTS_BUCKET:-geostudio-attachments}"; do
+# shellcheck source=deploy/backup/buckets.sh
+. "$(dirname "$0")/buckets.sh"
+# shellcheck disable=SC2086 # découpage voulu : un nom de bucket par mot
+for bucket in $BACKUP_BUCKETS; do
   if mc ls "local/${bucket}" >/dev/null 2>&1; then
     mc mirror --overwrite --quiet "local/${bucket}" "${WORKDIR}/minio/${bucket}"
   else
@@ -91,9 +102,8 @@ for bucket in "${S3_THUMBNAILS_BUCKET:-geostudio-thumbnails}" \
   fi
 done
 
-# ── 3. Keycloak (export du realm — filet de sécurité redondant, cf. §4.1
-#    du plan : Keycloak persiste déjà dans `gis`, donc déjà couvert par le
-#    pg_dump ci-dessus ; ce JSON est un secours portable/lisible en plus) ──
+# ── 3. Keycloak (export du realm — filet de sécurité : la base `keycloak` est déjà couverte par
+#    keycloak.dump ci-dessus ; ce JSON reste un secours portable et lisible) ──
 # Préfixe /auth = overlay prod (KC_HTTP_RELATIVE_PATH) ; la stack de rejeu (compose seul) sert Keycloak
 # à la racine : KEYCLOAK_BASE_URL=http://keycloak:8080 (scripts/replay/restore-oidc.sh).
 KC_BASE="${KEYCLOAK_BASE_URL:-http://keycloak:8080/auth}"

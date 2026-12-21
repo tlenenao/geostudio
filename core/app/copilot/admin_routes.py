@@ -5,7 +5,7 @@ générateurs MCP consomment du LLM même quand le copilote est éteint."""
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -14,6 +14,8 @@ from app.auth.dependency import get_current_user
 from app.copilot import governance
 from app.copilot.egress import EgressBlockedError, assert_egress_allowed
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.roles.guards import require_privilege
 from app.roles.privileges import Privilege
 from app.users.models import User
@@ -91,12 +93,16 @@ def put_llm_settings(
         try:  # garde d'egress dès l'écriture (rejouée à chaque appel)
             assert_egress_allowed(body.apiUrl)
         except EgressBlockedError as exc:
-            raise HTTPException(
-                status_code=422, detail=f"URL du fournisseur refusée : {exc}"
+            raise ApiError(
+                422, ErrorCode.URL_DU_FOURNISSEUR_REFUS_E, f"URL du fournisseur refusée : {exc}"
             ) from exc
     existing = governance.get_settings(session, user.tenant_id)
     if body.apiUrl and not body.apiKey and not (existing and existing.key_ciphertext):
-        raise HTTPException(status_code=422, detail="Une clé d'API est requise avec une URL.")
+        raise ApiError(
+            422,
+            ErrorCode.UNE_CL_D_API_EST_REQUISE_AVEC_UNE_URL,
+            "Une clé d'API est requise avec une URL.",
+        )
     governance.save_settings(
         session,
         user.tenant_id,

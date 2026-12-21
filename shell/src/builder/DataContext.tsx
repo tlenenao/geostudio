@@ -1,12 +1,48 @@
 // SPDX-License-Identifier: Apache-2.0
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
-import { useQueries } from "@tanstack/react-query";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { useQueries, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useItemClient } from "../api/ItemClientProvider";
-import type { DataSource, DataSourceState, DatasetConfig } from "../api/types";
+import type { DataRecord, DataSource, DataSourceState, DatasetConfig } from "../api/types";
 import { useAnalyticsContext } from "./AnalyticsContext";
 import { derivePatch } from "../lib/analyticsPatch";
+import { qk } from "../api/queryKeys";
 
 type SetFilter = (sourceId: string, query: Record<string, unknown>) => void;
+
+/** Identité d'une source : l'id seul n'est pas global (gabarits : même id, autre collection). */
+const sourceIdentity = (s: DataSource) =>
+  ["datasource", s.id, s.type, s.service, s.layer, s.datasetId ?? null] as const;
+
+function lastDataOf(qc: QueryClient, s: DataSource) {
+  let best: { at: number; data: unknown } | undefined;
+  for (const q of qc.getQueryCache().findAll({ queryKey: sourceIdentity(s) })) {
+    if (q.state.data !== undefined && (!best || q.state.dataUpdatedAt > best.at))
+      best = { at: q.state.dataUpdatedAt, data: q.state.data };
+  }
+  return best?.data as never;
+}
+
+const EMPTY_RECORDS: DataRecord[] = [];
+
+/** SHELL-06 : deux états de source équivalents gardent la même identité (memo des widgets).
+ * Itère sur l'union des clés : un champ ajouté plus tard à DataSourceState est comparé d'office. */
+export function sameDataSourceState(a: DataSourceState, b: DataSourceState): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof DataSourceState>;
+  for (const k of keys) {
+    if (k === "resolvedSource") {
+      if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) return false;
+    } else if (!Object.is(a[k], b[k])) return false;
+  }
+  return true;
+}
 
 export const DatasetsContext = createContext<Record<string, DatasetConfig>>({});
 const DataStatesContext = createContext<Record<string, DataSourceState>>({});
@@ -20,6 +56,7 @@ export function DataProvider({
   children: ReactNode;
 }) {
   const client = useItemClient();
+  const queryClient = useQueryClient();
   const analyticsCtx = useAnalyticsContext();
   const [filters, setFilters] = useState<Record<string, Record<string, unknown>>>({});
   const setFilter = useCallback<SetFilter>((sourceId, query) => {
@@ -35,7 +72,7 @@ export function DataProvider({
   ];
   const datasetResults = useQueries({
     queries: datasetIds.map((id) => ({
-      queryKey: ["dataset", id],
+      queryKey: qk.dataset(id),
       queryFn: () => client.getDatasetConfig(id),
     })),
   });
@@ -70,7 +107,7 @@ export function DataProvider({
   ];
   const schemaResults = useQueries({
     queries: collectionIds.map((id) => ({
-      queryKey: ["collection-schema", id],
+      queryKey: qk.collectionSchema(id),
       queryFn: () => client.getCollectionSchema(id),
     })),
   });
@@ -93,10 +130,15 @@ export function DataProvider({
     queries: sources.map((s) => {
       const merged = mergedQueryFor(s);
       return {
-        queryKey: ["datasource", s.id, merged.query],
+        queryKey: [...sourceIdentity(s), merged.query],
+        // SHELL-04 : un filtre/cross-filter change la clé ; les lignes précédentes restent
+        // affichées pendant le rechargement (isLoading reste faux, aucun spinner).
+        // useQueries crée un observateur neuf par clé : `keepPreviousData` n'a rien à reprendre,
+        // on relit donc la dernière réponse en cache de cette source.
+        placeholderData: () => lastDataOf(queryClient, s),
         // AUD-131 (D7) : rafraîchissement planifié par source, sans flux. react-query le met en
         // pause onglet masqué (refetchIntervalInBackground = false par défaut) ; borné à 5 s.
-        refetchInterval: s.refreshSeconds ? Math.max(5, s.refreshSeconds) * 1000 : false,
+        refetchInterval: refreshIntervalMs(s),
         queryFn: async () =>
           client.queryDataSourcePage
             ? client.queryDataSourcePage(merged)
@@ -105,6 +147,7 @@ export function DataProvider({
     }),
   });
 
+  const prevStates = useRef<Record<string, DataSourceState>>({});
   const states: Record<string, DataSourceState> = {};
   sources.forEach((s, i) => {
     const r = results[i];
@@ -121,10 +164,11 @@ export function DataProvider({
         ? true
         : (hasGeometryByCollection[dataset.collectionId] ?? false)
       : false;
-    states[s.id] = {
+    const next: DataSourceState = {
       loading: r.isLoading,
+      stale: r.isPlaceholderData,
       error: r.isError,
-      records: r.data?.records ?? [],
+      records: r.data?.records ?? EMPTY_RECORDS,
       total: r.data?.total ?? null,
       ...(r.data?.lake ? { lake: r.data.lake } : {}),
       layer: s.layer,
@@ -135,6 +179,11 @@ export function DataProvider({
       resolvedSource: merged,
       hasGeometry,
     };
+    const prev = prevStates.current[s.id];
+    states[s.id] = prev && sameDataSourceState(prev, next) ? prev : next;
+  });
+  useEffect(() => {
+    prevStates.current = states;
   });
 
   return (
@@ -144,6 +193,12 @@ export function DataProvider({
       </DatasetsContext.Provider>
     </SetFilterContext.Provider>
   );
+}
+
+/** AUD-131 (D7) : intervalle de rafraîchissement planifié d'une source (borné à 5 s), partagé
+ * par la source et ses requêtes dérivées (page serveur du tableau, agrégat exact — revue I2). */
+export function refreshIntervalMs(source: DataSource | undefined): number | false {
+  return source?.refreshSeconds ? Math.max(5, source.refreshSeconds) * 1000 : false;
 }
 
 export function useDataStates(): Record<string, DataSourceState> {

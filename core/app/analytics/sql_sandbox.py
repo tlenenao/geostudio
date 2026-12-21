@@ -11,6 +11,7 @@ Correction empirique reportée du spike (Task 1) : `duckdb.Exception` n'existe
 pas en DuckDB 1.5.4 (AttributeError à l'exécution) — la base commune réelle
 de toutes les exceptions DuckDB est `duckdb.Error`, utilisée ci-dessous."""
 
+import functools
 import json
 import math
 import threading
@@ -21,7 +22,8 @@ from typing import Any
 
 import duckdb
 
-from app.analytics.aggregate import _EXCLUDED_PROPERTIES, _dedup_cte, _has_any_file
+from app.analytics.aggregate import _EXCLUDED_PROPERTIES, _dedup_cte, _has_any_file, lake_as_of
+from app.analytics.duckdb_conn import retry_on_vanished_file
 from app.collections.introspection import TableInfo
 from app.sql_ident import quote_ident_duckdb as _qi
 
@@ -236,6 +238,7 @@ def run_analyst_sql(
     base_uri: str,
     tenant_id: str,
     masked_fields_by_collection: dict[str, frozenset[str]] | None = None,
+    as_of_out: dict[str, str | None] | None = None,
 ) -> tuple[list[str], list[list[object]], bool]:
     """Exécute le SQL de l'analyste confiné aux vues autorisées. `allowed` :
     {collection_id: TableInfo}. Retourne (columns, rows, truncated). L'ordre est
@@ -246,27 +249,52 @@ def run_analyst_sql(
     matérialisation et couvre tout le corps de la fonction (REV-028) : une
     collection lente/volumineuse à matérialiser (dedup CTE coûteuse) pouvait
     auparavant épuiser un worker sans jamais être interrompue, le timer ne
-    couvrant que la requête finale — contournable pour épuiser un worker."""
+    couvrant que la requête finale — contournable pour épuiser un worker.
+
+    `as_of_out` (facultatif) reçoit, par collection lue, l'horodatage du dernier
+    flush CDC présent dans le lac (None = pas encore répliquée)."""
     ast = parse_ast(conn, sql)
     validate_select_only(ast)
     refs = collect_table_refs(ast)
     needed = collect_column_refs(ast)
     _apply_limits(conn)
-    timer = threading.Timer(STATEMENT_TIMEOUT_S, conn.interrupt)
+    fired = threading.Event()
+
+    def _fire() -> None:
+        fired.set()
+        conn.interrupt()
+
+    def _check_budget() -> None:
+        # Une interruption tombée hors requête DuckDB (ou avalée par lake_as_of, qui rend
+        # None) est perdue : sans ce test, la suite tournerait sans borne (revue T18).
+        if fired.is_set():
+            raise SqlSandboxError("query exceeded the time limit")
+
+    timer = threading.Timer(STATEMENT_TIMEOUT_S, _fire)
     timer.start()
     masked_by_collection = masked_fields_by_collection or {}
     try:
         for name in sorted(refs & set(allowed)):
-            _materialize(
-                conn,
-                name=name,
-                table_info=allowed[name],
-                base_uri=base_uri,
-                tenant_id=tenant_id,
-                masked_fields=masked_by_collection.get(name, frozenset()),
-                needed=needed,
+            # DATA-10 : seule la matérialisation lit le lac (la requête de l'analyste
+            # tourne ensuite sur les tables temporaires, accès externe coupé).
+            retry_on_vanished_file(
+                functools.partial(
+                    _materialize,
+                    conn,
+                    name=name,
+                    table_info=allowed[name],
+                    base_uri=base_uri,
+                    tenant_id=tenant_id,
+                    masked_fields=masked_by_collection.get(name, frozenset()),
+                    needed=needed,
+                )
             )
+            if as_of_out is not None:
+                # DATA-03 : fraîcheur lue tant que l'accès fichier est ouvert (avant _lock_down).
+                as_of_out[name] = lake_as_of(conn, base_uri, tenant_id, name)
+            _check_budget()
         _lock_down(conn)
+        _check_budget()
         return _execute(conn, sql)
     except duckdb.InterruptException as exc:
         raise SqlSandboxError("query exceeded the time limit") from exc

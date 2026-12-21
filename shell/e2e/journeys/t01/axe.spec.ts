@@ -10,7 +10,7 @@ async function seriousViolations(page: Page) {
 async function sweep(page: Page, routes: string[]): Promise<string[]> {
   const bad: string[] = [];
   for (const r of routes) {
-    await go(page, r, 2000);
+    await go(page, r);
     const v = await seriousViolations(page);
     if (v.length) bad.push(`${r}\n${fmt(v)}`);
   }
@@ -37,7 +37,7 @@ test.describe("axe-core : routes du shell en clair (creator)", () => {
       `/apps/${seed.appId}/edit`,
       `/datasets/${seed.datasetId}/edit`,
       "/pipelines/new",
-      "/datasets/visual-query/new",
+      "/pipelines/new/visual",
       "/reports",
       "/reports/new",
       "/tasks",
@@ -51,23 +51,8 @@ test.describe("axe-core : routes du shell en clair (creator)", () => {
     expect(bad.join("\n\n")).toBe("");
   });
 
-  // Le catalogue interne « kit gallery » n'est pas une page produit mais il est routé.
-  test("t01-021 : la galerie du kit n'a aucune violation critique/sérieuse (clair)", async ({
-    browser,
-  }) => {
-    // Finding t01-021 : role="tree" avec enfants <button> (aria-required-children) et
-    // texte warn sur warn-soft à 4,46:1 ; constaté avec le persona admin.
-    const a = await newSession(browser, "admin");
-    try {
-      await go(a.page, "/internal/kit-gallery", 3000);
-      expect(fmt(await seriousViolations(a.page))).toBe("");
-    } finally {
-      await a.ctx.close();
-    }
-  });
-
   test("t01-023 : l'ordre des titres est valide dans l'éditeur d'app", async () => {
-    await go(s.page, `/apps/${seed.appId}/edit`, 3000);
+    await go(s.page, `/apps/${seed.appId}/edit`);
     // Finding t01-023 : « Historique » (h3) sans h2 parent.
     const v = (await axe(s.page, ["heading-order"])).filter((x) => x.id === "heading-order");
     expect(fmt(v)).toBe("");
@@ -142,12 +127,12 @@ test.describe("axe-core : thème sombre", () => {
     const bad: string[] = [];
     for (const r of [
       "/reports/new",
-      "/datasets/visual-query/new",
+      "/pipelines/new/visual",
       `/apps/${seed.appId}/edit`,
       `/maps/${seed.mapId}`,
       `/datasets/${seed.datasetId}/edit`,
     ]) {
-      await go(s.page, r, 2500);
+      await go(s.page, r);
       const v = (await axe(s.page, ["color-contrast"])).filter((x) => x.id === "color-contrast");
       if (v.length) bad.push(`${r}: ${v[0].nodes.length} nœuds, ex. ${v[0].nodes[0].target}`);
     }
@@ -156,7 +141,7 @@ test.describe("axe-core : thème sombre", () => {
 
   test("t01-006 : les routes publiques (fiche dataset) sont lisibles en sombre", async () => {
     // Finding t01-006 : hors AppLayout, aucun fond : texte clair (#e7eeec) sur blanc (1,17:1).
-    await go(s.page, `/public/datasets/${seed.collectionId}`, 3000);
+    await go(s.page, `/public/datasets/${seed.collectionId}`);
     const v = (await axe(s.page, ["color-contrast"])).filter((x) => x.id === "color-contrast");
     expect(fmt(v)).toBe("");
   });
@@ -165,7 +150,7 @@ test.describe("axe-core : thème sombre", () => {
     // Un lecteur sans droit sur l'app : fond blanc + texte danger clair (2,66:1).
     const r = await newSession(s.page.context().browser()!, "reader", "dark");
     try {
-      await go(r.page, `/apps/${seed.appId}`, 3000);
+      await go(r.page, `/apps/${seed.appId}`);
       const v = (await axe(r.page, ["color-contrast"])).filter((x) => x.id === "color-contrast");
       expect(fmt(v)).toBe("");
     } finally {

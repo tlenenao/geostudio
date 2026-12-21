@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { http, HttpResponse } from "msw";
@@ -10,6 +11,18 @@ import { ItemClientProvider } from "../api/ItemClientProvider";
 import { ConfigProvider } from "../ConfigContext";
 import type { AppConfig } from "../config";
 import { SettingsPage } from "./SettingsPage";
+
+// Radix (kit : Checkbox) appelle ResizeObserver, absent de jsdom : stub local au fichier.
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
 
 // Stub for window.matchMedia (jsdom doesn't implement it)
 Object.defineProperty(window, "matchMedia", {

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """app.attachments — table attachments + Collection.attachment_fields
-(chantier 4.12, docs/superpowers/specs/2026-09-04-sp40-pieces-jointes-design.md)
+(chantier 4.12, docs/archive/v0/superpowers/specs/2026-09-04-sp40-pieces-jointes-design.md)
 
 Revision ID: 0032
 Revises: 0031

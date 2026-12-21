@@ -147,3 +147,17 @@ test("le lien Conformité est visible avec admin.users.manage seul (j08-002)", a
     "/admin/compliance",
   );
 });
+
+test("le lien Activité suit le privilège tasks.view", async () => {
+  mockMe(["tasks.view"]);
+  const { unmount } = renderNav();
+  expect(await screen.findByRole("link", { name: "Activité →" })).toHaveAttribute(
+    "href",
+    "/activity",
+  );
+  unmount();
+  mockMe([]);
+  renderNav();
+  await screen.findByRole("link", { name: "Général →" });
+  expect(screen.queryByRole("link", { name: "Activité →" })).not.toBeInTheDocument();
+});

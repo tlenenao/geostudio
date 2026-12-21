@@ -21,6 +21,7 @@ async function gcMetrics(
   await cdp.send("Performance.enable");
   await cdp.send("HeapProfiler.enable");
   await cdp.send("HeapProfiler.collectGarbage");
+  // e2e-wait-ok: GC CDP : laisser le ramasse-miettes finir avant la seconde collecte et la mesure du tas
   await page.waitForTimeout(300);
   await cdp.send("HeapProfiler.collectGarbage");
   const { metrics } = await cdp.send("Performance.getMetrics");
@@ -39,8 +40,8 @@ test.describe("t03 sondages et démontage", () => {
   }, testInfo) => {
     test.setTimeout(150_000);
     await loginOidc(page, "creator");
-    await page.waitForTimeout(1500);
     const polls = countPolls(page);
+    // e2e-wait-ok: fenêtre d'observation de 100 s : on compte les sondages émis, le temps est la propriété testée
     await page.waitForTimeout(100_000);
     const times = polls.times();
     const gaps = times.slice(1).map((x, i) => Math.round((x - times[i]) / 1000));
@@ -57,20 +58,19 @@ test.describe("t03 sondages et démontage", () => {
   test("onglet masqué : le sondage des notifications est suspendu", async ({ page }) => {
     test.setTimeout(120_000);
     await loginOidc(page, "creator");
-    await page.waitForTimeout(1500);
     await page.evaluate(() => {
       Object.defineProperty(document, "visibilityState", { get: () => "hidden" });
       Object.defineProperty(document, "hidden", { get: () => true });
       document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
     });
     const polls = countPolls(page);
+    // e2e-wait-ok: fenêtre d'observation de 95 s : absence de sondage onglet masqué, le temps est la propriété testée
     await page.waitForTimeout(95_000);
     expect(polls.n()).toBe(0);
   });
 
   test("retour au premier plan : rafraîchissement immédiat du compteur", async ({ page }) => {
     await loginOidc(page, "creator");
-    await page.waitForTimeout(1500);
     const polls = countPolls(page);
     await page.evaluate(() => {
       Object.defineProperty(document, "visibilityState", {
@@ -84,8 +84,7 @@ test.describe("t03 sondages et démontage", () => {
       });
       document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
     });
-    await page.waitForTimeout(2000);
-    expect(polls.n()).toBeGreaterThanOrEqual(1);
+    await expect.poll(() => polls.n()).toBeGreaterThanOrEqual(1);
   });
 
   const leak = async (page: Page, testInfo: any, withMap: boolean) => {
@@ -134,12 +133,11 @@ test.describe("t03 sondages et démontage", () => {
       };
     });
     await loginOidc(page, "creator");
-    await page.waitForTimeout(1500);
     const cycle = async () => {
-      if (withMap) await spaGo(page, `/maps/${pk}`, 1800);
-      else await spaGo(page, "/reports", 800);
-      await spaGo(page, "/settings", 800);
-      await spaGo(page, "/", 1500);
+      if (withMap) await spaGo(page, `/maps/${pk}`);
+      else await spaGo(page, "/reports");
+      await spaGo(page, "/settings");
+      await spaGo(page, "/");
     };
     for (let i = 0; i < 2; i++) await cycle();
     const base = await gcMetrics(page);

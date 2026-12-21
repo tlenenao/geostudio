@@ -124,7 +124,6 @@ test.describe("j04 droits, historique, concurrence", () => {
       .getByRole("alertdialog")
       .getByRole("button", { name: /Restaurer/ })
       .click();
-    await page.waitForTimeout(2000);
     await expect(page.getByText("Version un")).toBeVisible();
   });
 

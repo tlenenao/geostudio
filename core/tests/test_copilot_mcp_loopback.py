@@ -14,10 +14,10 @@ def anyio_backend():
 
 
 @pytest.fixture()
-def app(monkeypatch):
+def app(core_db, monkeypatch):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.setenv("CORE_BASE_URL", "http://localhost:8200")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     application = create_app()

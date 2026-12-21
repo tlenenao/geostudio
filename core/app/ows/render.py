@@ -7,6 +7,7 @@ dans le CRS de la requête (`out_srid`), la projection vers le pixel est donc af
 Pillow (HPND), pas d'antialiasing : sous-ensemble assumé (un trait de 256 px < 300 ms)."""
 
 import io
+from typing import Any
 
 from PIL import Image, ImageDraw
 
@@ -83,7 +84,10 @@ class _Canvas:
             )
 
     def geometry(self, geom: dict, rule: Rule) -> None:
-        t, c = geom.get("type"), geom.get("coordinates")
+        t = geom.get("type")
+        # GeoJSON : la forme de `coordinates` dépend de `type` (absente d'une
+        # GeometryCollection, qui ne passe par aucune branche).
+        c: Any = geom.get("coordinates")
         if t == "Point":
             self._point(c, rule)
         elif t == "MultiPoint":

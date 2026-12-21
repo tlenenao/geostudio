@@ -7,6 +7,7 @@ import { Button } from "../ui/kit/Button";
 import { LoadingState } from "../ui/kit/LoadingState";
 import { t } from "../i18n";
 import "../i18n/domains/admin";
+import { Input } from "../ui/kit/Input";
 
 export function SubmissionsPanel({
   collectionId,
@@ -135,30 +136,30 @@ export function SubmissionsPanel({
       >
         <label className="flex flex-col">
           {t("submissions.tokenName")}
-          <input
+          <Input
             required
-            className="h-9 rounded border border-control bg-surface px-2 text-ink"
+
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
         </label>
         <label className="flex flex-col">
           {t("submissions.tokenDays")}
-          <input
+          <Input
             type="number"
             min={1}
             max={365}
-            className="h-9 w-24 rounded border border-control bg-surface px-2 text-ink"
+            className="w-24"
             value={days}
             onChange={(e) => setDays(Number(e.target.value))}
           />
         </label>
         <label className="flex flex-col">
           {t("submissions.tokenMax")}
-          <input
+          <Input
             type="number"
             min={1}
-            className="h-9 w-24 rounded border border-control bg-surface px-2 text-ink"
+            className="w-24"
             value={max}
             onChange={(e) => setMax(Number(e.target.value))}
           />

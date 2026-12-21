@@ -11,8 +11,8 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _make_session():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _make_session(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     return make_session_factory(engine)
 
@@ -41,8 +41,8 @@ def _seed_report(session, *, tenant_id, owner_id, **body_kwargs) -> str:
     return item.id
 
 
-def test_create_run_and_get_run_round_trip():
-    Session = _make_session()
+def test_create_run_and_get_run_round_trip(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -66,8 +66,8 @@ def test_create_run_and_get_run_round_trip():
         assert fetched.notified_at is None
 
 
-def test_list_runs_orders_most_recent_first():
-    Session = _make_session()
+def test_list_runs_orders_most_recent_first(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -92,8 +92,8 @@ def test_list_runs_orders_most_recent_first():
         assert [r.id for r in runs] == [second.id, first.id]
 
 
-def test_list_runs_respects_limit_and_offset():
-    Session = _make_session()
+def test_list_runs_respects_limit_and_offset(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -122,8 +122,8 @@ def test_list_runs_respects_limit_and_offset():
         assert len(page2) == 1
 
 
-def test_get_latest_run_returns_none_when_no_run_exists():
-    Session = _make_session()
+def test_get_latest_run_returns_none_when_no_run_exists(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -139,8 +139,8 @@ def test_get_latest_run_returns_none_when_no_run_exists():
         assert reports_repo.get_latest_run(s, tenant_id=tenant.id, report_item_id=report_id) is None
 
 
-def test_mark_notified_sets_timestamp():
-    Session = _make_session()
+def test_mark_notified_sets_timestamp(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -165,8 +165,8 @@ def test_mark_notified_sets_timestamp():
         assert fetched.notified_at is not None
 
 
-def test_list_unnotified_runs_excludes_already_notified():
-    Session = _make_session()
+def test_list_unnotified_runs_excludes_already_notified(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -193,8 +193,8 @@ def test_list_unnotified_runs_excludes_already_notified():
         assert [r.id for r in unnotified] == [pending.id]
 
 
-def test_list_due_reports_returns_report_with_no_prior_run():
-    Session = _make_session()
+def test_list_due_reports_returns_report_with_no_prior_run(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -214,9 +214,9 @@ def test_list_due_reports_returns_report_with_no_prior_run():
         assert (report_id, tenant.id) in due
 
 
-def test_list_due_reports_first_run_waits_for_next_cron_tick_after_creation():
+def test_list_due_reports_first_run_waits_for_next_cron_tick_after_creation(core_db):
     # j09b-013 : un cron annuel ne se déclenche pas au premier balayage venu.
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -238,8 +238,8 @@ def test_list_due_reports_first_run_waits_for_next_cron_tick_after_creation():
         assert (yearly, tenant.id) in reports_repo.list_due_reports(s)
 
 
-def test_list_due_reports_ignores_disabled_refresh_policy():
-    Session = _make_session()
+def test_list_due_reports_ignores_disabled_refresh_policy(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -257,8 +257,8 @@ def test_list_due_reports_ignores_disabled_refresh_policy():
         assert reports_repo.list_due_reports(s) == []
 
 
-def test_list_due_reports_respects_cron_cadence_against_last_run():
-    Session = _make_session()
+def test_list_due_reports_respects_cron_cadence_against_last_run(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -285,13 +285,13 @@ def test_list_due_reports_respects_cron_cadence_against_last_run():
         assert reports_repo.list_due_reports(s) == []
 
 
-def test_get_latest_runs_for_items_returns_the_most_recent_run_per_item():
+def test_get_latest_runs_for_items_returns_the_most_recent_run_per_item(core_db):
     # GAP-64.1 (SP-49) : batch de get_latest_run pour list_due_reports —
     # même patron falsifié que app.pipelines.repository (ordre d'insertion
     # différent de l'ordre chronologique attendu).
     from datetime import timedelta
 
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -331,7 +331,7 @@ def test_get_latest_runs_for_items_returns_the_most_recent_run_per_item():
         assert latest_by_item[report_b].id == run_b1.id
 
 
-def test_get_latest_runs_for_items_returns_empty_dict_for_empty_input():
-    Session = _make_session()
+def test_get_latest_runs_for_items_returns_empty_dict_for_empty_input(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         assert reports_repo.get_latest_runs_for_items(s, item_ids=[]) == {}

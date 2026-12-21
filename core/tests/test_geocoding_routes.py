@@ -22,8 +22,8 @@ BAN_ANSWER = {
 
 
 @pytest.fixture
-def app_and_client(monkeypatch, tmp_path):
-    url = f"sqlite+pysqlite:///{tmp_path / 'geocode.db'}"
+def app_and_client(core_db, monkeypatch):
+    url = core_db
     monkeypatch.setenv("DATABASE_URL", url)
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     init_db(make_engine(url))

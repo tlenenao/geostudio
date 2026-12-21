@@ -1,8 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
 import { render, screen } from "@testing-library/react";
+import { vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { DomainBar } from "./DomainBar";
-import type { Profile } from "../../auth/capabilities";
+import { navigableDomains, type Profile } from "../../auth/capabilities";
+
+// Aucun espace n'a de capacité aujourd'hui : le rendu « verrouillé » (mécanisme gardé pour les
+// capacités futures) est exercé en faisant renvoyer un DomainDef ad hoc à navigableDomains.
+vi.mock("../../auth/capabilities", async (orig) => {
+  const actual = await orig<typeof import("../../auth/capabilities")>();
+  return { ...actual, navigableDomains: vi.fn(actual.navigableDomains) };
+});
+const LOCKED_DOMAIN = {
+  domain: { id: "data", labelKey: "domain.data" },
+  state: "locked",
+} as unknown as ReturnType<typeof navigableDomains>[number];
+function lockData() {
+  vi.mocked(navigableDomains).mockImplementationOnce((p) => [
+    LOCKED_DOMAIN,
+    ...vi.mocked(navigableDomains).getMockImplementation()!(p).filter(
+      (d) => d.domain.id !== "data",
+    ),
+  ]);
+}
 
 // Privilèges d'un Créateur (cf. BUILT_IN_ROLE_PRIVILEGES, core/app/roles/privileges.py,
 // dupliqué en fixture dans capabilities.test.ts) — comprend analytics.view
@@ -43,20 +63,24 @@ function renderBar(profile: Profile, initialPath = "/") {
   );
 }
 
-test("affiche les huit domaines accessibles à un créateur, avec Analytique et Paramètres", () => {
+test("affiche les quatre espaces accessibles à un créateur", () => {
   renderBar(BASE_PROFILE);
-  for (const label of [
-    "Catalogue",
-    "Cartes",
-    "Données",
-    "Apps & sites",
-    "Automatisation",
-    "Analytique",
-    "Tâches",
-    "Paramètres",
-  ]) {
+  for (const label of ["Accueil", "Créer", "Données", "Paramètres"]) {
     expect(screen.getByRole("link", { name: label })).toBeInTheDocument();
   }
+});
+
+test("un administrateur lit « Administration »", () => {
+  renderBar({
+    ...BASE_PROFILE,
+    privileges: new Set([...BASE_PROFILE.privileges, "admin.users.manage"]),
+  });
+  expect(screen.getByRole("link", { name: "Administration" })).toHaveAttribute("href", "/settings");
+});
+
+test("un lecteur ne voit que Accueil et Paramètres", () => {
+  renderBar({ ...BASE_PROFILE, privileges: new Set(["analytics.view"]) });
+  expect(screen.getAllByRole("link").map((l) => l.textContent)).toEqual(["Accueil", "Paramètres"]);
 });
 
 test("Paramètres reste visible même sans aucun privilège admin.*", () => {
@@ -64,48 +88,47 @@ test("Paramètres reste visible même sans aucun privilège admin.*", () => {
   expect(screen.getByRole("link", { name: "Paramètres" })).toBeInTheDocument();
 });
 
-test("Analytique pointe vers le catalogue filtré (bookmark), pas vers SQL Lab, pour un créateur", () => {
-  // SP-42, revue de la dernière passe de correctifs (points 7/8) :
-  // DOMAIN_PATHS.analytics est statique (contrairement à "admin", qui varie
-  // par profil via getDomainPath) — un Créateur (analytics.view seul)
-  // atterrit sur cette destination ; seul un lien direct vers
-  // /analytics/sql (hors de ce domaine de navigation) ouvre SQL Lab.
+test("chaque espace pointe vers son propre chemin, sans ?type=", () => {
   renderBar(BASE_PROFILE);
-  expect(screen.getByRole("link", { name: "Analytique" })).toHaveAttribute(
-    "href",
-    "/?type=bookmark",
+  expect(screen.getByRole("link", { name: "Accueil" })).toHaveAttribute("href", "/");
+  expect(screen.getByRole("link", { name: "Créer" })).toHaveAttribute("href", "/create");
+  expect(screen.getByRole("link", { name: "Données" })).toHaveAttribute("href", "/data");
+});
+
+test("marque l'espace courant actif, et Accueil seulement sur /", () => {
+  renderBar(BASE_PROFILE, "/data");
+  expect(screen.getByRole("link", { name: "Données" })).toHaveAttribute("aria-current", "page");
+  expect(screen.getByRole("link", { name: "Accueil" })).not.toHaveAttribute("aria-current");
+});
+
+test("Paramètres reste actif sur /activity et /admin/*", () => {
+  renderBar(BASE_PROFILE, "/activity");
+  expect(screen.getByRole("link", { name: "Paramètres" })).toHaveAttribute("aria-current", "page");
+});
+
+test("un espace verrouillé est rendu désactivé", () => {
+  lockData();
+  renderBar(BASE_PROFILE);
+  const locked = screen.getByText("Données");
+  expect(locked.closest("[aria-disabled]")).toHaveAttribute("aria-disabled", "true");
+});
+
+test("j06-010 : un domaine verrouillé est atteignable au clavier et décrit", () => {
+  lockData();
+  renderBar(BASE_PROFILE);
+  const locked = screen.getByText("Données").closest("[aria-disabled]") as HTMLElement;
+  expect(locked).toHaveAttribute("tabindex", "0");
+  expect(locked).toHaveAttribute("aria-disabled", "true");
+  expect(locked).toHaveAccessibleDescription(
+    "Désactivé sur cette instance — voir un administrateur.",
   );
 });
 
-test("Analytique pointe vers la même destination pour un analyste (analytics.sql_lab.access ne change pas le lien)", () => {
-  renderBar({
-    ...BASE_PROFILE,
-    privileges: new Set([...BASE_PROFILE.privileges, "analytics.sql_lab.access"]),
-  });
-  expect(screen.getByRole("link", { name: "Analytique" })).toHaveAttribute(
-    "href",
-    "/?type=bookmark",
-  );
-});
-
-test("marque le domaine courant actif", () => {
-  renderBar(BASE_PROFILE, "/?type=bookmark");
-  expect(screen.getByRole("link", { name: "Analytique" })).toHaveAttribute("aria-current", "page");
-  expect(screen.getByRole("link", { name: "Catalogue" })).not.toHaveAttribute("aria-current");
-});
-
-test("distingue Cartes de Catalogue même si les deux mènent à /", () => {
-  // Cartes/Données/Apps & sites/Automatisation pointent tous vers le
-  // Catalogue pré-filtré par ?type= (Task 6) — sans comparer aussi la
-  // recherche d'URL, les cinq domaines qui partagent le chemin "/"
-  // paraîtraient actifs en même temps dès qu'on est sur "/".
-  renderBar(BASE_PROFILE, "/?type=map");
-  expect(screen.getByRole("link", { name: "Cartes" })).toHaveAttribute("aria-current", "page");
-  expect(screen.getByRole("link", { name: "Catalogue" })).not.toHaveAttribute("aria-current");
-});
-
-test("Automatisation verrouillée quand la capacité etlEnabled est coupée", () => {
-  renderBar({ ...BASE_PROFILE, capabilities: { ...BASE_PROFILE.capabilities, etlEnabled: false } });
-  const automation = screen.getByText("Automatisation");
-  expect(automation.closest("[aria-disabled]")).toHaveAttribute("aria-disabled", "true");
+test("revue finale etl : l'indice n'entre pas dans le nom accessible du domaine verrouillé", () => {
+  lockData();
+  renderBar(BASE_PROFILE);
+  const locked = screen.getByText("Données").closest("[aria-disabled]") as HTMLElement;
+  expect(locked).toHaveAccessibleName("Données");
+  expect(locked).not.toHaveAttribute("title");
+  expect(locked).not.toHaveAttribute("href");
 });

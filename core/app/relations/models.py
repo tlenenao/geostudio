@@ -7,16 +7,13 @@ cœur à l'écriture. 1-1 / 1-N : `child_key` (colonne de l'enfant) référence 
 `link_parent_key` (-> `parent_key`) et `link_child_key` (-> `child_key` de l'enfant)."""
 
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime
 
 from sqlalchemy import DateTime, ForeignKey, Index, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.clock import utcnow
 from app.db import Base
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 class CollectionRelation(Base):
@@ -52,4 +49,4 @@ class CollectionRelation(Base):
         String, nullable=False, default="restrict", server_default="restrict"
     )  # restrict|cascade
     created_by: Mapped[str | None] = mapped_column(String, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

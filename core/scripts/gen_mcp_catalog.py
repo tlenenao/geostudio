@@ -21,10 +21,12 @@ HEADER = """# Catalogue des outils MCP
 def render() -> str:
     from app.mcp.server import create_mcp_server
     from app.mcp.tools.write_tools import WRITE_TOOL_NAMES
+    from app.settings import reset_settings
 
     # Catalogue complet : les outils de pipeline ne sont enregistrés que si CORE_ETL_ENABLED.
     previous = os.environ.get("CORE_ETL_ENABLED")
     os.environ["CORE_ETL_ENABLED"] = "true"
+    reset_settings()  # get_settings() est en cache : relire l'environnement posé (CORE-06)
     try:
         server = create_mcp_server("http://localhost:8200", lambda: None)
     finally:  # ne pas fuir le drapeau dans le process appelant (tests)
@@ -32,6 +34,7 @@ def render() -> str:
             del os.environ["CORE_ETL_ENABLED"]
         else:
             os.environ["CORE_ETL_ENABLED"] = previous
+        reset_settings()
     tools = sorted(asyncio.run(server.list_tools()), key=lambda t: t.name)
     rows = []
     for t in tools:

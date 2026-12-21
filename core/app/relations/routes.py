@@ -7,6 +7,8 @@ from sqlalchemy.orm import Session
 from app.auth.dependency import get_current_user, get_current_user_optional
 from app.collections.routes import get_collection_for_read
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.features.routes import get_rls_scope
 from app.relations import service
 from app.relations.models import CollectionRelation
@@ -52,7 +54,7 @@ def delete_relation(
     require_privilege(session, user, Privilege.DATA_MANAGE.value)
     rel = service.get_relation(session, user.tenant_id, relation_id)
     if rel is None:
-        raise HTTPException(status_code=404, detail="relation not found")
+        raise ApiError(404, ErrorCode.RELATION_NOT_FOUND, "relation not found")
     service.delete_relation(session, user, rel)
 
 
@@ -95,7 +97,7 @@ def related_records(
     col = get_collection_for_read(session, user, collection_id)
     rel = service.get_relation(session, col.tenant_id, relation_id)
     if rel is None:
-        raise HTTPException(status_code=404, detail="relation not found")
+        raise ApiError(404, ErrorCode.RELATION_NOT_FOUND, "relation not found")
     direction, dst, feats, total = service.related_records(
         session, user, rel, col, fid, direction=direction, limit=limit, offset=offset, rls=rls
     )

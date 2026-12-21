@@ -11,6 +11,7 @@ import { ConfirmDialog } from "../ui/kit/ConfirmDialog";
 import { Field } from "../ui/kit/Field";
 import { Input } from "../ui/kit/Input";
 import { LoadingState } from "../ui/kit/LoadingState";
+import { Checkbox } from "../ui/kit/Checkbox";
 
 /** Clés d'API de service (ARC-06, ADR 0016). Le secret n'existe que dans la
  *  réponse de création : on le garde en état local, jamais en cache de requête. */
@@ -100,11 +101,7 @@ export function ApiKeysSection() {
           />
         </Field>
         <label className="flex h-9 items-center gap-2 text-sm text-ink">
-          <input
-            type="checkbox"
-            checked={readOnly}
-            onChange={(e) => setReadOnly(e.target.checked)}
-          />
+          <Checkbox checked={readOnly} onCheckedChange={(checked) => setReadOnly(checked)} />
           {t("settings.apiKeyReadOnly")}
         </label>
         <Button type="submit" disabled={!name.trim() || !daysValid || createKey.isPending}>

@@ -328,3 +328,49 @@ def test_run_analytics_query_resolves_named_metric(app_client, _local_duckdb):  
             {"datasetId": dataset_item_id, "query": {"measures": [{"metric": "zz"}]}},
         )
         assert "unknown metric" in str(err)
+
+
+def test_run_analytics_query_applies_dataset_filter(app_client, _local_duckdb):  # noqa: F811
+    """DATA-13 : le filtre du dataset s'applique et l'emporte ; explain_dataset le rend."""
+    from app.configs import repository as configs_repo
+    from app.configs.schemas import BuilderConfig
+
+    with app_client:
+        collection_id = _register_incidents_collection(app_client)
+        _write_partition(
+            _local_duckdb,
+            tenant_id=app_client.tenant.id,
+            collection_id=collection_id,
+            rows=[
+                {
+                    "id": i,
+                    "tenant_id": app_client.tenant.id,
+                    "titre": t,
+                    "_op": "insert",
+                    "_lsn": 1,
+                    "_ts": 1.0,
+                    "geom": Point(2.3, 48.8),
+                }
+                for i, t in ((1, "A"), (2, "A"), (3, "B"))
+            ],
+        )
+        dataset_item_id = _create_collection_dataset(app_client, collection_id)
+        with app_client.session_factory() as session:
+            cfg = configs_repo.get_config_by_item(session, dataset_item_id)
+            body = cfg.config.model_dump()
+            body["dataset"]["filters"] = {"titre": "A"}
+            configs_repo.update_config(
+                session,
+                cfg.id,
+                BuilderConfig.model_validate(body),
+                tenant_id=app_client.tenant.id,
+            )
+            session.commit()
+        result = call_tool(
+            app_client,
+            "run_analytics_query",
+            {"datasetId": dataset_item_id, "query": {"filters": {"titre": "B"}}},
+        )
+        assert result["rows"] == [{"group": "Total", "value": 2}]
+        explained = call_tool(app_client, "explain_dataset", {"datasetId": dataset_item_id})
+        assert explained["filters"] == {"titre": "A"}

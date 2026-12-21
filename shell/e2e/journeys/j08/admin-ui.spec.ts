@@ -1,9 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- corps JSON du cœur, forme libre */
-import { bug } from "../_fixtures/verify";
 import { test, expect, type Page } from "@playwright/test";
 import { instanceFlag, stamp } from "../_fixtures/env";
 import { openAs } from "../j06/helpers";
 import { apiFor, makeUser, openAsUser, psql, spaGoto, type Api } from "./helpers";
+
+// SEC-09 : `integrity` obligatoire à l'enregistrement. Le module n'est jamais chargé (URL fictive) :
+// une empreinte sha384 au bon format (48 octets) suffit, le cœur ne télécharge rien.
+const NEVER_LOADED_SRI = "sha384-" + "A".repeat(64);
 
 // SettingsNav, pages Utilisateurs / Rôles / Conformité / Tâches / Extensions (shell + cœur réels).
 test.setTimeout(120_000);
@@ -15,14 +18,10 @@ test.beforeAll(async () => {
 });
 
 const navLinks = (page: Page) =>
-  page
-    .getByRole("navigation", { name: "Navigation des paramètres" })
-    .getByRole("link")
-    .allInnerTexts();
+  page.getByRole("navigation", { name: "Navigation des paramètres" }).getByRole("link");
 
 async function go(page: Page, path: string): Promise<void> {
   await spaGoto(page, path);
-  await page.waitForTimeout(800);
 }
 
 test.describe("j08 SettingsNav et droits d'accès", () => {
@@ -31,7 +30,7 @@ test.describe("j08 SettingsNav et droits d'accès", () => {
   }) => {
     await openAs(page, "admin");
     await go(page, "/settings");
-    expect(await navLinks(page)).toEqual([
+    await expect(navLinks(page)).toHaveText([
       "Général →",
       "Extensions →",
       "Outils d'infrastructure →",
@@ -57,7 +56,7 @@ test.describe("j08 SettingsNav et droits d'accès", () => {
   }) => {
     await openAs(page, "admin");
     await go(page, "/settings");
-    expect(await navLinks(page)).toContain("Conformité (RGPD) →");
+    await expect(navLinks(page).filter({ hasText: "Conformité (RGPD) →" })).toHaveCount(1);
   });
 
   test("lecteur : navigation réduite à Général, pages d'administration et tâches refusées", async ({
@@ -65,7 +64,7 @@ test.describe("j08 SettingsNav et droits d'accès", () => {
   }) => {
     await openAs(page, "reader");
     await go(page, "/settings");
-    expect(await navLinks(page)).toEqual(["Général →"]);
+    await expect(navLinks(page)).toHaveText(["Général →"]);
     const denied: Record<string, string> = {
       "/admin/users": "Accès réservé à la gestion des utilisateurs.",
       "/admin/roles": "Accès réservé à la gestion des rôles.",
@@ -246,21 +245,23 @@ test.describe("j08 tâches et extensions — UI", () => {
     await expect(page.getByText("Usage de la plateforme")).toHaveCount(0);
   });
 
-  // Finding j08-012 : titre « Mes tâches » mais le tableau liste tout le tenant, sans colonne acteur.
-  bug(
-    "j08-012 : pour tasks.view_all, le journal indique l'utilisateur de chaque action",
-    async ({ page }) => {
-      const other = (await admin.get("/v1/users?q=audit-creator")).body.users[0].id;
-      psql(
-        `INSERT INTO audit_log (tenant_id, actor_id, actor_kind, action, object_type, object_id, payload, created_at) VALUES ('default','${other}','user','pipeline.run','item','${tag}-ui','{}',now())`,
-      );
-      await openAs(page, "admin");
-      await go(page, "/tasks");
-      await expect(page.getByText("Usage de la plateforme")).toBeVisible();
-      await expect(page.getByRole("cell", { name: `item/${tag}-ui` })).toBeVisible();
-      await expect(page.getByRole("columnheader", { name: "Utilisateur" })).toBeVisible();
-    },
-  );
+  // j08-012 (fermé) : la colonne « Utilisateur » affiche le nom de l'acteur de chaque action.
+  test("j08-012 : pour tasks.view_all, le journal indique l'utilisateur de chaque action", async ({
+    page,
+  }) => {
+    const other = (await admin.get("/v1/users?q=audit-creator")).body.users[0].id;
+    psql(
+      `INSERT INTO audit_log (tenant_id, actor_id, actor_kind, action, object_type, object_id, payload, created_at) VALUES ('default','${other}','user','pipeline.run','item','${tag}-ui','{}',now())`,
+    );
+    await openAs(page, "admin");
+    await go(page, "/tasks");
+    await expect(page.getByText("Usage de la plateforme")).toBeVisible();
+    // La ligne insérée ci-dessus (identifiée par son object_id unique), pas n'importe quelle ligne
+    // de cet acteur.
+    const row = page.getByRole("row").filter({ hasText: `${tag}-ui` });
+    await expect(row.getByRole("cell", { name: "audit-creator" })).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: "Utilisateur" })).toBeVisible();
+  });
 
   test("extensions : liste et bascule d'activation persistée côté cœur", async ({ page }) => {
     const id = `${tag}-ext`;
@@ -270,6 +271,7 @@ test.describe("j08 tâches et extensions — UI", () => {
       label: `Ext ${tag}`,
       moduleUrl: "https://example.org/never-loaded.js",
       defaultSize: { w: 4, h: 3 },
+      integrity: NEVER_LOADED_SRI,
     });
     expect(made.status).toBe(201);
     await admin.send("PATCH", `/v1/extensions/${id}`, { enabled: false });
@@ -294,26 +296,26 @@ test.describe("j08 tâches et extensions — UI", () => {
   });
 
   // Finding j08-009 : impossible d'enregistrer ou de retirer une extension depuis l'admin.
-  bug(
-    "j08-009 : l'administration des extensions permet d'en enregistrer et d'en retirer",
-    async ({ page }) => {
-      // Écran réel (refonte UI) : bouton « Enregistrer » du formulaire « Enregistrer une extension »,
-      // et « Supprimer : <libellé> » par ligne — il faut donc une extension à retirer.
-      const made = await admin.send("POST", "/v1/extensions", {
-        id: `${tag}-ext-del`,
-        tag: `${tag}-widget-del`,
-        label: `Ext del ${tag}`,
-        moduleUrl: "https://example.org/never-loaded.js",
-        defaultSize: { w: 4, h: 3 },
-      });
-      expect(made.status).toBe(201);
-      await openAs(page, "admin");
-      await go(page, "/admin/extensions");
-      await expect(page.getByRole("heading", { name: "Enregistrer une extension" })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Enregistrer", exact: true })).toBeVisible();
-      await expect(
-        page.getByRole("button", { name: `Supprimer : Ext del ${tag}`, exact: true }),
-      ).toBeVisible();
-    },
-  );
+  test("j08-009 : l'administration des extensions permet d'en enregistrer et d'en retirer", async ({
+    page,
+  }) => {
+    // Écran réel (refonte UI) : bouton « Enregistrer » du formulaire « Enregistrer une extension »,
+    // et « Supprimer : <libellé> » par ligne — il faut donc une extension à retirer.
+    const made = await admin.send("POST", "/v1/extensions", {
+      id: `${tag}-ext-del`,
+      tag: `${tag}-widget-del`,
+      label: `Ext del ${tag}`,
+      moduleUrl: "https://example.org/never-loaded.js",
+      defaultSize: { w: 4, h: 3 },
+      integrity: NEVER_LOADED_SRI,
+    });
+    expect(made.status).toBe(201);
+    await openAs(page, "admin");
+    await go(page, "/admin/extensions");
+    await expect(page.getByRole("heading", { name: "Enregistrer une extension" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Enregistrer", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: `Supprimer : Ext del ${tag}`, exact: true }),
+    ).toBeVisible();
+  });
 });

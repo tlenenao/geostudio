@@ -23,6 +23,7 @@ from app.job_errors import INTERNAL_ERROR_MESSAGE, public_error
 from app.jobs import app
 from app.jobs.common import notify_best_effort
 from app.jobs.engine import session_factory as common_session_factory
+from app.settings import get_settings
 from app.terrain3d import repository as terrain3d_repo
 from app.terrain3d.conversion import Terrain3DConversionError, convert_to_cog
 from app.terrain3d.storage import download_to_file, upload_file
@@ -35,9 +36,9 @@ _TERRAIN3D_SCRATCH_ROOT = "/scratch"
 
 def s3_client_from_env():
     return make_s3_client(
-        endpoint_url=os.environ["S3_ENDPOINT_URL"],
-        access_key=os.environ["S3_ACCESS_KEY"],
-        secret_key=os.environ["S3_SECRET_KEY"],
+        endpoint_url=get_settings().required("s3_endpoint_url"),
+        access_key=get_settings().required("s3_access_key"),
+        secret_key=get_settings().required("s3_secret_key"),
     )
 
 
@@ -46,15 +47,15 @@ def _session_factory():
 
 
 def _terrain3d_bucket() -> str:
-    return os.environ.get("S3_TERRAIN3D_BUCKET", "geostudio-terrain3d")
+    return get_settings().s3_terrain3d_bucket
 
 
 def _max_upload_bytes() -> int:
-    return int(os.environ.get("CORE_TERRAIN3D_MAX_UPLOAD_BYTES", str(2 * 1024 * 1024 * 1024)))
+    return get_settings().core_terrain3d_max_upload_bytes
 
 
 def _conversion_timeout_seconds() -> int:
-    return int(os.environ.get("CORE_TERRAIN3D_CONVERSION_TIMEOUT_SECONDS", "900"))
+    return get_settings().core_terrain3d_conversion_timeout_seconds
 
 
 @app.task(queue="terrain3d")

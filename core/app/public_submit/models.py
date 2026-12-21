@@ -8,17 +8,14 @@ features (REST, MVT, STAC, DCAT, exports, MCP, DuckDB/lac, CDC, moissonnage) par
 construction — aucune jumelle de garde à tenir. L'approbation insère la ligne dans
 la collection par l'écriture normale (validation + RLS + journal)."""
 
-from datetime import UTC, datetime
+from datetime import datetime
 
 from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import JSON
 
+from app.clock import utcnow
 from app.db import Base
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 class SubmissionToken(Base):
@@ -43,7 +40,7 @@ class SubmissionToken(Base):
         Integer, nullable=False, default=0, server_default="0"
     )
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class Submission(Base):
@@ -61,7 +58,6 @@ class Submission(Base):
             "client_op_id",
             unique=True,
             postgresql_where=text("client_op_id IS NOT NULL"),
-            sqlite_where=text("client_op_id IS NOT NULL"),
         ),
     )
 
@@ -77,7 +73,7 @@ class Submission(Base):
     payload: Mapped[dict] = mapped_column(JSON, nullable=False)
     attachment: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     attachment_key: Mapped[str | None] = mapped_column(String, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     moderated_by: Mapped[str | None] = mapped_column(String, nullable=True)
     moderated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     reject_reason: Mapped[str | None] = mapped_column(String, nullable=True)

@@ -14,9 +14,11 @@ from urllib.parse import urlparse
 
 import celpy
 from celpy.celparser import CELParseError
-from fastapi import HTTPException
 
 from app.configs.schemas import BuilderConfig, LayoutItem, MapConfig
+from app.configs.widget_props import widget_props_errors
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 
 _CEL_ENV = celpy.Environment()
 
@@ -88,7 +90,7 @@ def _time_player_errors(props: dict, name: str) -> list[str]:
     dates: dict[str, date] = {}
     for key in ("from", "to"):
         value = props.get(key)
-        if value in (None, ""):
+        if value in (None, "") or isinstance(value, dict):  # dict = liaison $expr
             continue
         # Strict format: YYYY-MM-DD only (length check + fromisoformat)
         if not isinstance(value, str) or len(value) != 10:
@@ -102,7 +104,7 @@ def _time_player_errors(props: dict, name: str) -> list[str]:
         errs.append(f"widget '{name}': from must be <= to")
     for key, (lo, hi) in _TIME_PLAYER_INT_BOUNDS.items():
         value = props.get(key)
-        if value is None:
+        if value is None or isinstance(value, dict):
             continue
         if isinstance(value, bool) or not isinstance(value, int) or not lo <= value <= hi:
             errs.append(f"widget '{name}' {key}: must be an integer within {lo}..{hi}")
@@ -120,8 +122,6 @@ def _item_errors(item: LayoutItem, seen: set[str]) -> list[str]:
         errs.append(f"widget '{name}': w/h must be >= 1 and x/y >= 0")
     if item.visibleWhen is not None and (e := _cel_syntax_error(item.visibleWhen)):
         errs.append(f"widget '{name}' visibleWhen: {e}")
-    if item.widget == "timePlayer":
-        errs += _time_player_errors(item.props, name)
     return errs
 
 
@@ -152,6 +152,11 @@ def _layout_errors(config: BuilderConfig) -> list[str]:
         seen: set[str] = set()
         for item in lay.items:
             errs += _item_errors(item, seen)
+    # SHELL-10 : props typées de chaque widget, imbriqués compris (props.items, onglets).
+    for node in widget_nodes([lay.model_dump() for lay in layouts]):
+        errs += widget_props_errors(node)
+        if node["widget"] == "timePlayer" and isinstance(node.get("props"), dict):
+            errs += _time_player_errors(node["props"], node.get("id") or "timePlayer")
     widgets = _widget_ids([lay.model_dump() for lay in layouts])
     targets = widgets | {f"var:{v.id}" for v in config.variables}
     on_enter = [m for p in config.pages for m in p.onEnter]
@@ -198,4 +203,4 @@ def document_warnings(config: BuilderConfig) -> list[str]:
 def validate_document(config: BuilderConfig) -> None:
     errs = document_warnings(config)
     if errs:
-        raise HTTPException(status_code=422, detail="; ".join(errs))
+        raise ApiError(422, ErrorCode.INVALID_CONFIG_DOCUMENT, "; ".join(errs))

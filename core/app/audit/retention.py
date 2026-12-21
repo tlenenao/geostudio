@@ -6,7 +6,6 @@ supprimée qu'une fois scellée ET archivée (archive = lignes complètes, paylo
 la chaîne de hachage : vérifiable hors base). Un échec S3 n'efface rien."""
 
 import json
-import os
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, func, select
@@ -15,15 +14,13 @@ from sqlalchemy.orm import Session
 from app.audit.chain import audit_maintenance, seal_all
 from app.audit.models import AuditLog
 from app.audit.store import put_object
+from app.settings import get_settings
 
 MAX_ROWS_PER_PASS = 5000
 
 
 def retention_days() -> int:
-    try:
-        return max(int(os.environ.get("CORE_AUDIT_RETENTION_DAYS", "0")), 0)
-    except ValueError:
-        return 0
+    return max(get_settings().core_audit_retention_days, 0)
 
 
 def row_to_dict(row: AuditLog) -> dict:

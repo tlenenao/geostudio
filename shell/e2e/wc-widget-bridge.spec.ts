@@ -21,7 +21,7 @@ test("un widget Web Component se pose dans le builder, suit le thème, émet un 
   const counter = page.locator("gs-counter");
   await expect(counter.getByText("0", { exact: true })).toBeVisible();
 
-  await page.getByLabel("Couleur du texte").fill("#ff0000");
+  await page.getByLabel("Couleur du texte", { exact: true }).fill("#ff0000");
 
   // Bouton (déclenchera reset sur le Compteur WC) et Texte (affichera la variable count).
   await page.getByRole("button", { name: "Bouton" }).click();

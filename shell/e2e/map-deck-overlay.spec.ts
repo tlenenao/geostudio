@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: Apache-2.0
+import { expect, test } from "@playwright/test";
+import { mockCore } from "./mocks";
+
+// SHELL-01 : deck.gl vit dans le chunk `mapDeckOverlay`, chargé à la demande. Preuve en navigateur
+// qu'une couche deck déclenche bien ce chargement et que l'overlay lit ses données.
+test("une couche deck heatmap charge l'overlay deck et ses données", async ({ page }) => {
+  await mockCore(page);
+  await page.route("https://external.test/heat.json", (route) =>
+    route.fulfill({ json: [{ position: [2.3, 46.6], weight: 1 }] }),
+  );
+  await page.route("https://core.test/v1/configs/by-item/77", (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    return route.fulfill({
+      json: {
+        id: "cfg-1",
+        itemId: "77",
+        kind: "map",
+        config: {
+          kind: "map",
+          map: {
+            basemap: { style: "https://demotiles.maplibre.org/style.json" },
+            view: { center: [2, 46], zoom: 5 },
+            layers: [
+              {
+                id: "heat",
+                title: "Chaleur",
+                visible: true,
+                kind: "deck",
+                deckType: "heatmap",
+                dataUrl: "https://external.test/heat.json",
+              },
+            ],
+          },
+        },
+      },
+    });
+  });
+
+  const overlayChunk = page.waitForRequest(/mapDeckOverlay/);
+  const data = page.waitForRequest("https://external.test/heat.json");
+  await page.goto("/maps/77");
+  await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible();
+  await overlayChunk;
+  await data;
+});

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { CONFIG_SCHEMA_VERSION } from "../configSchemaVersion";
 import type {
   AlertEvaluation,
   AlertRulePayload,
@@ -29,7 +30,7 @@ export function createAlertsMethods(base: ItemClientBase): AlertsMethods {
       owner: string;
       alert: AlertRulePayload;
     }): Promise<Item> {
-      const config = { version: 1, kind: "alert", alert: input.alert };
+      const config = { schemaVersion: CONFIG_SCHEMA_VERSION, kind: "alert", alert: input.alert };
       const data = await request<{ id: string | number; kind: string; itemId: string | null }>(
         "POST",
         `/configs`,
@@ -67,7 +68,7 @@ export function createAlertsMethods(base: ItemClientBase): AlertsMethods {
       const saved = await request<{ version?: number }>(
         "PUT",
         `/configs/by-item/${pk}`,
-        { version: 1, kind: "alert", alert },
+        { schemaVersion: CONFIG_SCHEMA_VERSION, kind: "alert", alert },
         undefined,
         ifMatchHeader(baseVersion),
       );

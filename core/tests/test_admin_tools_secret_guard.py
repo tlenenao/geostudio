@@ -13,7 +13,7 @@ import pytest
 from app.main import create_app
 
 
-def test_admin_tools_enabled_without_secret_refuses_to_boot(monkeypatch):
+def test_admin_tools_enabled_without_secret_refuses_to_boot(core_db, monkeypatch):
     monkeypatch.setenv("CORE_ADMIN_TOOLS_ENABLED", "true")
     monkeypatch.delenv("CORE_ADMIN_TOOLS_TOKEN_SECRET", raising=False)
     with pytest.raises(
@@ -23,7 +23,7 @@ def test_admin_tools_enabled_without_secret_refuses_to_boot(monkeypatch):
         create_app()
 
 
-def test_admin_tools_enabled_with_empty_string_secret_refuses_to_boot(monkeypatch):
+def test_admin_tools_enabled_with_empty_string_secret_refuses_to_boot(core_db, monkeypatch):
     monkeypatch.setenv("CORE_ADMIN_TOOLS_ENABLED", "true")
     monkeypatch.setenv("CORE_ADMIN_TOOLS_TOKEN_SECRET", "")
     with pytest.raises(
@@ -33,13 +33,13 @@ def test_admin_tools_enabled_with_empty_string_secret_refuses_to_boot(monkeypatc
         create_app()
 
 
-def test_admin_tools_enabled_with_secret_boots(monkeypatch):
+def test_admin_tools_enabled_with_secret_boots(core_db, monkeypatch):
     monkeypatch.setenv("CORE_ADMIN_TOOLS_ENABLED", "true")
     monkeypatch.setenv("CORE_ADMIN_TOOLS_TOKEN_SECRET", "test-admin-tools-secret-padding")
     create_app()  # doit ne pas lever
 
 
-def test_admin_tools_disabled_boots_regardless_of_secret(monkeypatch):
+def test_admin_tools_disabled_boots_regardless_of_secret(core_db, monkeypatch):
     monkeypatch.setenv("CORE_ADMIN_TOOLS_ENABLED", "false")
     monkeypatch.delenv("CORE_ADMIN_TOOLS_TOKEN_SECRET", raising=False)
     create_app()  # doit ne pas lever : la garde ne concerne que la capacité active

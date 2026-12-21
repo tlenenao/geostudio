@@ -1,16 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
-from datetime import UTC, datetime
+from datetime import datetime
 
 import sqlalchemy as sa
 from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import JSON
 
+from app.clock import utcnow
 from app.db import Base
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 class PipelineRun(Base):
@@ -32,7 +29,6 @@ class PipelineRun(Base):
             "idempotency_key",
             unique=True,
             postgresql_where=sa.text("idempotency_key IS NOT NULL"),
-            sqlite_where=sa.text("idempotency_key IS NOT NULL"),
         ),
     )
 
@@ -57,7 +53,7 @@ class PipelineRun(Base):
     # piège de comparaison PG pour un type json vit côté test
     # (tests/test_model_alembic_parity.py::_compare_server_default), pas ici.
     node_stats: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     # ARC-K2/F3 : valeurs effectives des paramètres de run publiés (défauts
     # résolus) — le run historisé garde ses paramètres. NULL = run antérieur.
     params: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
@@ -97,7 +93,7 @@ class PipelineWebhookToken(Base):
     )
     token_hash: Mapped[str] = mapped_column(String, nullable=False, unique=True)
     created_by: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
@@ -118,4 +114,4 @@ class PipelineReaderState(Base):
     )
     node_id: Mapped[str] = mapped_column(String, nullable=False)
     cursor_value: Mapped[str] = mapped_column(String, nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

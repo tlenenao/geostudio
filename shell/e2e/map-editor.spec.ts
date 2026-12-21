@@ -1,6 +1,20 @@
 import { test, expect } from "@playwright/test";
 import { mockCore } from "./mocks";
 
+// Radix Slider : pas de `fill()` sur le pouce ; on le pilote au clavier (Home, puis PageUp = +10 pas,
+// puis flèches).
+async function setSlider(
+  page: import("@playwright/test").Page,
+  name: string | RegExp,
+  { pageUps = 0, arrows = 0 }: { pageUps?: number; arrows?: number },
+) {
+  const slider = page.getByRole("slider", { name });
+  await slider.focus();
+  await page.keyboard.press("Home");
+  for (let i = 0; i < pageUps; i++) await page.keyboard.press("PageUp");
+  for (let i = 0; i < arrows; i++) await page.keyboard.press("ArrowRight");
+}
+
 test("create a Map → add a layer → save → canvas mounts", async ({ page }) => {
   await mockCore(page);
   await page.goto("/");
@@ -67,8 +81,8 @@ test("add a 3D tileset + terrain, set the camera, save, and reload — everythin
   await page.getByLabel("URL de tuiles terrain").fill("https://example.test/dem/{z}/{x}/{y}.png");
 
   // Set the camera.
-  await page.getByLabel(/Inclinaison/).fill("45");
-  await page.getByLabel(/Orientation \(bearing\)/).fill("90");
+  await setSlider(page, /Inclinaison/, { pageUps: 4, arrows: 5 });
+  await setSlider(page, /Orientation \(bearing\)/, { pageUps: 9 });
 
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.getByText(/échec de l'enregistrement/i)).toHaveCount(0);
@@ -80,8 +94,14 @@ test("add a 3D tileset + terrain, set the camera, save, and reload — everythin
   await expect(page.getByLabel("URL de tuiles terrain")).toHaveValue(
     "https://example.test/dem/{z}/{x}/{y}.png",
   );
-  await expect(page.getByLabel(/Inclinaison/)).toHaveValue("45");
-  await expect(page.getByLabel(/Orientation \(bearing\)/)).toHaveValue("90");
+  await expect(page.getByRole("slider", { name: /Inclinaison/ })).toHaveAttribute(
+    "aria-valuenow",
+    "45",
+  );
+  await expect(page.getByRole("slider", { name: /Orientation \(bearing\)/ })).toHaveAttribute(
+    "aria-valuenow",
+    "90",
+  );
 });
 
 test("REV-207 : l'onglet actif de l'éditeur de carte survit à un rechargement (390 px)", async ({

@@ -39,7 +39,7 @@ async function addFeaturesSource(page: Page, collection: string) {
 // route pour "geo", cette requête échoue contre l'hôte fictif
 // "https://core.test" et le widget affiche l'erreur au lieu de la carte.
 async function appWithAMapWidget(page: Page) {
-  await page.route("**/collections/geo/items*", async (route) => {
+  await page.route("https://core.test/**/collections/geo/items*", async (route) => {
     await route.fulfill({
       json: {
         type: "FeatureCollection",
@@ -89,7 +89,7 @@ test("un lecteur mesure une distance sur une app publiée sans aucune écriture"
   page,
 }) => {
   await mockCore(page);
-  await page.route("**/map-icons", (route) => route.fulfill({ json: [] }));
+  await page.route("https://core.test/**/map-icons", (route) => route.fulfill({ json: [] }));
   await appWithAMapWidget(page);
 
   // Attendre que la carte du widget existe AVANT de commencer à compter :
@@ -123,7 +123,7 @@ test("un lecteur mesure une distance sur une app publiée sans aucune écriture"
 
 test("le croquis pose une forme comptabilisée dans la barre d'outils", async ({ page }) => {
   await mockCore(page);
-  await page.route("**/map-icons", (route) => route.fulfill({ json: [] }));
+  await page.route("https://core.test/**/map-icons", (route) => route.fulfill({ json: [] }));
   await appWithAMapWidget(page);
 
   const canvas = page.locator("canvas.maplibregl-canvas").first();
@@ -169,7 +169,7 @@ test("le croquis pose une forme comptabilisée dans la barre d'outils", async ({
 // au centre de la carte ; deux points donnent une distance.
 test("on mesure au clavier en ajoutant des points au centre de la carte", async ({ page }) => {
   await mockCore(page);
-  await page.route("**/map-icons", (route) => route.fulfill({ json: [] }));
+  await page.route("https://core.test/**/map-icons", (route) => route.fulfill({ json: [] }));
   await appWithAMapWidget(page);
 
   await expect(page.locator("canvas.maplibregl-canvas").first()).toBeVisible();

@@ -7,6 +7,7 @@ d'un verrou par item_id (design §1, non-but multi-utilisateur)."""
 import threading
 import uuid
 from datetime import UTC, datetime
+from typing import Any
 
 
 class RunRegistry:
@@ -16,7 +17,7 @@ class RunRegistry:
 
     def create(self, item_id: str) -> str:
         run_id = uuid.uuid4().hex
-        record = {
+        record: dict[str, Any] = {
             "id": run_id,
             "status": "queued",
             "startedAt": None,

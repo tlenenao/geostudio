@@ -118,7 +118,7 @@ def test_palettes_miroir_du_shell():
         assert re.search(rf'"{name}":\s*{{[^}}]*{low}[^}}]*{high}', ts), name
 
 
-def test_route_export_sld(sld_schema):
+def test_route_export_sld(core_db, sld_schema):
     from fastapi.testclient import TestClient
 
     from app.auth.dependency import get_current_user

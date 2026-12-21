@@ -11,10 +11,16 @@ retenues que si l'identifiant désigne réellement un item ou une collection du 
 
 Visibilité : un dépendant que l'utilisateur ne peut pas lire est COMPTÉ (`hiddenCount`)
 sans jamais être nommé, mais il reste traversé pour que les dépendants transitifs
-visibles et le compte restent exacts."""
+visibles et le compte restent exacts.
 
+DEPS (v0.6-M) : les références vérifiables (clé de `DANGLING_KEYS`, consommateur de
+`DANGLING_SOURCES`, résolues ou non) sont gardées dans `Graph.checked_refs` et les drapeaux
+d'accès dans `Graph.flags`, pour `app.lineage.dependencies`."""
+
+import re
 from collections import deque
-from dataclasses import dataclass
+from collections.abc import Iterator
+from dataclasses import dataclass, field
 from typing import Any
 
 from sqlalchemy import and_, select
@@ -51,6 +57,34 @@ REF_KEYS = frozenset(
 
 NodeKey = tuple[str, str]  # ("item" | "collection", id)
 
+# DEPS (C4) : clés dont la valeur est VÉRIFIÉE (indisponible si elle ne désigne aucun objet lisible
+# par l'acteur). Pas les clés d'identité (`itemId` = l'item lui-même), ni `sourcePipelineId`/
+# `pipelineItemId`/`pipelineId`, ni les pipelines (un writer peut viser une collection pas encore
+# créée), ni les URL. Le critère ne dépend QUE de la clé et du kind du consommateur, jamais de
+# l'existence de la cible : sinon « existe mais illisible » et « absent » divergent (spec § 7).
+DANGLING_KEYS = frozenset(
+    {
+        "collectionId",
+        "withCollectionId",
+        "datasetId",
+        "datasetItemId",
+        "targetDatasetId",
+        "arcgisItemId",
+        "mapId",
+        "mapItemId",
+        "bookmarkItemId",
+        "appId",
+        "layer",
+    }
+)
+DANGLING_SOURCES = frozenset(
+    {"app", "dashboard", "site", "map", "dataset", "bookmark", "alert", "report"}
+)
+# Couche servie par le cœur (raster, tileset 3D, terrain, collection) : l'id est dans le chemin.
+# Toujours sous /v1/ depuis SP-57b ; une URL externe de même forme ne crée une arête que si l'id
+# désigne un objet du tenant, et n'est jamais déclarée cassée.
+_HOSTED_URL = re.compile(r"/v1/(?:raster|tileset3d|terrain3d|collections)/([^/?#]+)")
+
 
 @dataclass(frozen=True)
 class Graph:
@@ -58,39 +92,77 @@ class Graph:
     kinds: dict[NodeKey, str]  # resource_type d'un item, "collection" sinon
     uses: dict[NodeKey, set[NodeKey]]  # A -> {B} : A utilise B
     used_by: dict[NodeKey, set[NodeKey]]  # B -> {A}
+    # (owner_id, is_public, is_published) ; is_published vaut False pour une collection.
+    flags: dict[NodeKey, tuple[str, bool, bool]] = field(default_factory=dict)
+    # Toutes les références (DANGLING_KEYS) d'un consommateur (DANGLING_SOURCES), résolues ou non.
+    checked_refs: dict[NodeKey, set[str]] = field(default_factory=dict)
+
+
+def iter_refs(node: Any) -> Iterator[tuple[str, str]]:
+    """(clé, identifiant) de chaque référence du JSON `node` : valeurs des REF_KEYS, `layer` d'une
+    source de données d'app qui lit une collection du cœur (`service == "core"`, ni `static` ni
+    `datasetId` : une source externe WMS/WFS/ArcGIS porte un nom de couche, pas un id), id d'une
+    URL de couche servie par le cœur (clé rapportée : "url")."""
+    if isinstance(node, dict):
+        layer = node.get("layer")
+        if (
+            isinstance(layer, str)
+            and layer
+            and node.get("service") == "core"
+            and node.get("type") != "static"
+            and not node.get("datasetId")
+        ):
+            yield "layer", layer
+        for k, v in node.items():
+            if k in REF_KEYS and isinstance(v, str) and v:
+                yield k, v
+            elif k == "url" and isinstance(v, str):
+                match = _HOSTED_URL.search(v)
+                if match:
+                    yield "url", match.group(1)
+            else:
+                yield from iter_refs(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from iter_refs(v)
 
 
 def extract_refs(node: Any, out: set[str] | None = None) -> set[str]:
-    """Valeurs de REF_KEYS (str) trouvées n'importe où dans le JSON `node`."""
+    """Identifiants référencés n'importe où dans le JSON `node` (cf. iter_refs)."""
     out = set() if out is None else out
-    if isinstance(node, dict):
-        for k, v in node.items():
-            if k in REF_KEYS and isinstance(v, str) and v:
-                out.add(v)
-            else:
-                extract_refs(v, out)
-    elif isinstance(node, list):
-        for v in node:
-            extract_refs(v, out)
+    out.update(value for _key, value in iter_refs(node))
     return out
 
 
 def build_graph(session: Session, *, tenant_id: str) -> Graph:
     titles: dict[NodeKey, str] = {}
     kinds: dict[NodeKey, str] = {}
-    for item_id, title, rtype in session.execute(
-        select(Item.id, Item.title, Item.resource_type).where(Item.tenant_id == tenant_id)
+    flags: dict[NodeKey, tuple[str, bool, bool]] = {}
+    for item_id, title, rtype, owner_id, is_public, is_published in session.execute(
+        select(
+            Item.id,
+            Item.title,
+            Item.resource_type,
+            Item.owner_id,
+            Item.is_public,
+            Item.is_published,
+        ).where(Item.tenant_id == tenant_id)
     ):
         titles[("item", item_id)] = title
         kinds[("item", item_id)] = rtype
-    for col_id, title in session.execute(
-        select(Collection.id, Collection.title).where(Collection.tenant_id == tenant_id)
+        flags[("item", item_id)] = (owner_id, bool(is_public), bool(is_published))
+    for col_id, title, owner_id, is_public in session.execute(
+        select(Collection.id, Collection.title, Collection.owner_id, Collection.is_public).where(
+            Collection.tenant_id == tenant_id
+        )
     ):
         titles[("collection", col_id)] = title
         kinds[("collection", col_id)] = "collection"
+        flags[("collection", col_id)] = (owner_id, bool(is_public), False)
 
     uses: dict[NodeKey, set[NodeKey]] = {}
     used_by: dict[NodeKey, set[NodeKey]] = {}
+    checked_refs: dict[NodeKey, set[str]] = {}
     rows = session.execute(
         select(Config.item_id, ConfigRevision.data)
         .join(
@@ -104,22 +176,33 @@ def build_graph(session: Session, *, tenant_id: str) -> Graph:
     )
     for item_id, data in rows:
         src: NodeKey = ("item", item_id)
-        for ref in extract_refs(data):
+        for key, ref in iter_refs(data):
             for dst in (("item", ref), ("collection", ref)):
                 if dst in titles and dst != src:
                     uses.setdefault(src, set()).add(dst)
                     used_by.setdefault(dst, set()).add(src)
-    return Graph(titles, kinds, uses, used_by)
+            # Résolue ou non : la décision C4 se prend plus tard contre `readable` (tâche 2).
+            if key in DANGLING_KEYS and kinds.get(src) in DANGLING_SOURCES:
+                checked_refs.setdefault(src, set()).add(ref)
+    return Graph(titles, kinds, uses, used_by, flags, checked_refs)
 
 
-def _walk(adj: dict[NodeKey, set[NodeKey]], start: NodeKey) -> dict[NodeKey, int]:
-    """Parcours en largeur : profondeur minimale de chaque nœud atteignable (≠ start)."""
+def _walk(
+    adj: dict[NodeKey, set[NodeKey]],
+    start: NodeKey,
+    max_depth: int | None = None,
+    allowed: set[NodeKey] | None = None,
+) -> dict[NodeKey, int]:
+    """Parcours en largeur : profondeur minimale de chaque nœud atteignable (≠ start), au plus
+    `max_depth`, en n'entrant que dans les nœuds de `allowed` s'il est donné."""
     depth = {start: 0}
     queue = deque([start])
     while queue:
         cur = queue.popleft()
+        if max_depth is not None and depth[cur] >= max_depth:
+            continue
         for nxt in adj.get(cur, ()):
-            if nxt not in depth:
+            if nxt not in depth and (allowed is None or nxt in allowed):
                 depth[nxt] = depth[cur] + 1
                 queue.append(nxt)
     del depth[start]

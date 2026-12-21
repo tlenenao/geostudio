@@ -138,3 +138,32 @@ def test_standalone_bundle_raises_clearly_when_snapshot_dir_missing(tmp_path):
 
     with pytest.raises(FileNotFoundError):
         build_standalone_bundle_zip(_config(), snapshot_dir=str(tmp_path / "does-not-exist"))
+
+
+def test_bundle_includes_extension_sandbox_frame(tmp_path):
+    runtime_dir = tmp_path / "runtime"
+    (runtime_dir / "sandbox").mkdir(parents=True)
+    (runtime_dir / "index.export.html").write_text("<html></html>")
+    (runtime_dir / "sandbox" / "frame.html").write_text("<html>frame</html>")
+    (runtime_dir / "sandbox" / "bridge.js").write_text("// bridge")
+
+    zip_bytes = build_bundle_zip(_config(), runtime_dir=str(runtime_dir))
+
+    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
+        assert zf.read("sandbox/frame.html") == b"<html>frame</html>"
+        assert "sandbox/bridge.js" in zf.namelist()
+
+
+def test_bundle_copies_sandbox_subdirectories(tmp_path):
+    """Suivi revue t14 : un sous-dossier de public/sandbox/ cassait `open()` (listdir plat)."""
+    runtime_dir = tmp_path / "runtime"
+    (runtime_dir / "sandbox" / "lib").mkdir(parents=True)
+    (runtime_dir / "index.export.html").write_text("<html></html>")
+    (runtime_dir / "sandbox" / "frame.html").write_text("<html>frame</html>")
+    (runtime_dir / "sandbox" / "lib" / "util.js").write_text("// util")
+
+    zip_bytes = build_bundle_zip(_config(), runtime_dir=str(runtime_dir))
+
+    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
+        assert zf.read("sandbox/lib/util.js") == b"// util"
+        assert "sandbox/frame.html" in zf.namelist()

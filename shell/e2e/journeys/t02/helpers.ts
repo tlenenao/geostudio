@@ -33,7 +33,7 @@ export function docker(...args: string[]): string {
   return execFileSync("docker", args, { stdio: ["ignore", "pipe", "pipe"] }).toString();
 }
 
-export function serviceHealth(service: "worker" | "martin"): string {
+export function serviceHealth(service: "worker"): string {
   return docker(
     "inspect",
     "-f",
@@ -43,7 +43,7 @@ export function serviceHealth(service: "worker" | "martin"): string {
 }
 
 // Redémarre le service nommé et attend son statut `healthy` (borné à 120 s).
-export async function startAndAwaitHealthy(service: "worker" | "martin"): Promise<void> {
+export async function startAndAwaitHealthy(service: "worker"): Promise<void> {
   docker("start", `geostudio-${service}-1`);
   const t0 = Date.now();
   while (serviceHealth(service) !== "running/healthy") {
@@ -54,10 +54,7 @@ export async function startAndAwaitHealthy(service: "worker" | "martin"): Promis
 
 // Exception encadrée à la règle 6 : arrêt puis redémarrage du SEUL service nommé, avec
 // attente du statut `healthy` avant de rendre la main (même en cas d'échec de `body`).
-export async function withServiceStopped<T>(
-  service: "worker" | "martin",
-  body: () => Promise<T>,
-): Promise<T> {
+export async function withServiceStopped<T>(service: "worker", body: () => Promise<T>): Promise<T> {
   docker("stop", `geostudio-${service}-1`);
   let result: T | undefined;
   let failure: unknown;

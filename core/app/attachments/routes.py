@@ -8,7 +8,7 @@ Tâche 7), mais app.ingestion est au-dessus d'app.features — réutiliser
 ingestion_routes.get_s3_client demanderait une exemption ; le dupliquer
 localement n'en demande aucune ET permet à app.features de réutiliser CE
 stub pour la cascade de suppression avec la même clé d'override. Voir
-docs/superpowers/specs/2026-09-04-sp40-pieces-jointes-design.md §3.1."""
+docs/archive/v0/superpowers/specs/2026-09-04-sp40-pieces-jointes-design.md §3.1."""
 
 import logging
 import os
@@ -17,7 +17,7 @@ import uuid
 from urllib.parse import quote
 
 from botocore.exceptions import ClientError
-from fastapi import APIRouter, Depends, Header, HTTPException, Response
+from fastapi import APIRouter, Depends, Header, Response
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -41,8 +41,11 @@ from app.collections.sensitive import masked_attachment_keys
 from app.configs.geo_limits_dep import get_request_geo_limits
 from app.configs.guest_access import GuestActor, get_share_link_actor
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.ingestion.storage import ensure_uploads_bucket, generate_presigned_put_url
 from app.quotas.service import enforce_storage_quota
+from app.settings import get_settings
 from app.sharing.authorization import can
 from app.sharing.geo_limits import refuse_if_geo_limited
 from app.upload_sniff import HEAD_BYTES, allowed_for_kind, looks_executable, sniff_content_type
@@ -104,7 +107,11 @@ def _reject_dangerous_extension(filename: str) -> None:
     # fichier redevient "evil.exe" sur le poste de la victime.
     ext = os.path.splitext(filename.rstrip(" ."))[1].lower()
     if ext in _DANGEROUS_EXTENSIONS:
-        raise HTTPException(status_code=400, detail=f"extension de fichier non autorisée : {ext}")
+        raise ApiError(
+            400,
+            ErrorCode.EXTENSION_DE_FICHIER_NON_AUTORIS_E,
+            f"extension de fichier non autorisée : {ext}",
+        )
 
 
 def _reject_invalid_content_type(content_type: str) -> None:
@@ -113,7 +120,7 @@ def _reject_invalid_content_type(content_type: str) -> None:
     # "image/png\n" (revue finale, 2e passe), même défaut que ce validateur
     # visait à fermer, sur une forme d'entrée différente.
     if not _CONTENT_TYPE_PATTERN.fullmatch(content_type):
-        raise HTTPException(status_code=400, detail="type de contenu invalide")
+        raise ApiError(400, ErrorCode.TYPE_DE_CONTENU_INVALIDE, "type de contenu invalide")
 
 
 def _content_disposition_header(filename: str) -> str:
@@ -136,7 +143,7 @@ def get_s3_client():  # overridé dans main.py quand S3_* est configuré
 
 
 def get_attachments_bucket() -> str:
-    return os.environ.get("S3_ATTACHMENTS_BUCKET", "geostudio-attachments")
+    return get_settings().s3_attachments_bucket
 
 
 def _get_writable_collection(session: Session, user: User, collection_id: str):
@@ -151,9 +158,9 @@ def _get_writable_collection(session: Session, user: User, collection_id: str):
         kind="collection",
         actor_is_admin=user.acts_as_admin(),
     ):
-        raise HTTPException(status_code=403, detail="write access required")
+        raise ApiError(403, ErrorCode.WRITE_ACCESS_REQUIRED, "write access required")
     if not col.editable:
-        raise HTTPException(status_code=403, detail="collection is not editable")
+        raise ApiError(403, ErrorCode.COLLECTION_IS_NOT_EDITABLE, "collection is not editable")
     return col
 
 
@@ -171,7 +178,9 @@ def _attachment_json(a: Attachment) -> AttachmentRead:
 def _require_declared_field(col, field_key: str) -> dict:
     spec = next((f for f in col.attachment_fields if f["key"] == field_key), None)
     if spec is None:
-        raise HTTPException(status_code=400, detail=f"unknown attachment field: {field_key}")
+        raise ApiError(
+            400, ErrorCode.UNKNOWN_ATTACHMENT_FIELD, f"unknown attachment field: {field_key}"
+        )
     return spec
 
 
@@ -188,7 +197,7 @@ def _require_existing_entity(exists, session: Session, col, fid: str) -> None:
     except TableNotFound:
         found = False
     if not found:
-        raise HTTPException(status_code=404, detail="feature not found")
+        raise ApiError(404, ErrorCode.FEATURE_NOT_FOUND, "feature not found")
 
 
 def _discard_object(s3, bucket: str, key: str) -> None:
@@ -203,7 +212,7 @@ def _read_head(s3, bucket: str, key: str) -> bytes:
         obj = s3.get_object(Bucket=bucket, Key=key, Range=f"bytes=0-{HEAD_BYTES - 1}")
         return obj["Body"].read()
     except ClientError as exc:
-        raise HTTPException(status_code=404, detail="objet introuvable") from exc
+        raise ApiError(404, ErrorCode.OBJET_INTROUVABLE, "objet introuvable") from exc
 
 
 @router.post(
@@ -230,7 +239,7 @@ def presign_attachment(
     ensure_uploads_bucket(s3, bucket)
     safe_filename = _sanitize_filename(body.filename)
     if body.size > MAX_ATTACHMENT_BYTES:
-        raise HTTPException(status_code=413, detail="attachment too large")
+        raise ApiError(413, ErrorCode.ATTACHMENT_TOO_LARGE, "attachment too large")
     key = f"{col.tenant_id}/{collection_id}/{fid}/{uuid.uuid4().hex}-{safe_filename}"
     url = generate_presigned_put_url(
         s3, bucket=bucket, key=key, content_type=body.contentType, content_length=body.size
@@ -277,7 +286,11 @@ def confirm_attachment(
             prior_id = (claimed.result or {}).get("attachmentId")
             prior = session.get(Attachment, prior_id) if prior_id else None
             if prior is None or prior.tenant_id != col.tenant_id or prior.fid != fid:
-                raise HTTPException(status_code=409, detail="idempotent operation unavailable")
+                raise ApiError(
+                    409,
+                    ErrorCode.IDEMPOTENT_OPERATION_UNAVAILABLE,
+                    "idempotent operation unavailable",
+                )
             response.status_code = 200
             response.headers["Idempotent-Replay"] = "true"
             return _attachment_json(prior)
@@ -288,18 +301,19 @@ def confirm_attachment(
     # une clé pointant vers une AUTRE collection ou une AUTRE entité sous le
     # même tenant (devinée ou réutilisée depuis un autre upload).
     if not body.key.startswith(f"{col.tenant_id}/{collection_id}/{fid}/"):
-        raise HTTPException(status_code=400, detail="invalid upload key")
+        raise ApiError(400, ErrorCode.INVALID_UPLOAD_KEY, "invalid upload key")
     bucket = get_attachments_bucket()
     try:
         head = s3.head_object(Bucket=bucket, Key=body.key)
     except ClientError as exc:
-        raise HTTPException(status_code=404, detail="objet introuvable") from exc
+        raise ApiError(404, ErrorCode.OBJET_INTROUVABLE, "objet introuvable") from exc
     size = head["ContentLength"]
     if size > MAX_ATTACHMENT_BYTES:
         _discard_object(s3, bucket, body.key)
-        raise HTTPException(
-            status_code=400,
-            detail=f"fichier trop volumineux (> {MAX_ATTACHMENT_BYTES} octets)",
+        raise ApiError(
+            400,
+            ErrorCode.FICHIER_TROP_VOLUMINEUX_OCTETS,
+            f"fichier trop volumineux (> {MAX_ATTACHMENT_BYTES} octets)",
         )
     # Le contenu prime sur le type déclaré (jumelle de la soumission publique, upload_sniff) :
     # un exécutable déguisé est refusé ; un champ typé image/audio/vidéo exige son type.
@@ -310,7 +324,7 @@ def confirm_attachment(
         kind in ("image", "audio", "video") and not allowed_for_kind(sniffed, kind)
     ):
         _discard_object(s3, bucket, body.key)
-        raise HTTPException(status_code=415, detail="type de fichier non autorisé")
+        raise ApiError(415, ErrorCode.TYPE_DE_FICHIER_NON_AUTORIS, "type de fichier non autorisé")
     content_type = sniffed or head.get("ContentType") or body.contentType
     _reject_invalid_content_type(content_type)
     # SP-58 Tâche 5 (GAP-73/GAP-11) : même patron de nettoyage que le
@@ -323,13 +337,17 @@ def confirm_attachment(
         )
     )
     if already is not None:  # un objet S3 ne porte qu'une pièce jointe (M1)
-        raise HTTPException(status_code=409, detail="attachment already registered")
+        raise ApiError(
+            409, ErrorCode.ATTACHMENT_ALREADY_REGISTERED, "attachment already registered"
+        )
     try:
         attachment = _create_attachment(
             session, col, collection_id, fid, body, content_type, size, user
         )
     except IntegrityError as exc:
-        raise HTTPException(status_code=409, detail="attachment already registered") from exc
+        raise ApiError(
+            409, ErrorCode.ATTACHMENT_ALREADY_REGISTERED, "attachment already registered"
+        ) from exc
     if claimed is not None:
         collect_ops.record_result(session, claimed, {"attachmentId": attachment.id})
     write_audit(
@@ -418,12 +436,14 @@ def read_attachment_file(
         attachment_id=attachment_id,
     )
     if attachment is None or attachment.field_key in masked_attachment_keys(session, user, col):
-        raise HTTPException(status_code=404, detail="attachment not found")  # AUD-093
+        raise ApiError(404, ErrorCode.ATTACHMENT_NOT_FOUND, "attachment not found")  # AUD-093
     bucket = get_attachments_bucket()
     try:
         obj = s3.get_object(Bucket=bucket, Key=attachment.s3_key)
     except ClientError as exc:
-        raise HTTPException(status_code=404, detail="attachment file not found") from exc
+        raise ApiError(
+            404, ErrorCode.ATTACHMENT_FILE_NOT_FOUND, "attachment file not found"
+        ) from exc
     return Response(
         content=obj["Body"].read(),
         media_type=attachment.content_type,
@@ -462,7 +482,7 @@ def delete_attachment_route(
             attachment_id=attachment_id,
         )
         if target is not None and target.field_key in hidden:
-            raise HTTPException(status_code=404, detail="attachment not found")
+            raise ApiError(404, ErrorCode.ATTACHMENT_NOT_FOUND, "attachment not found")
     ok = attachments_repo.delete_attachment(
         session,
         s3,
@@ -473,7 +493,7 @@ def delete_attachment_route(
         attachment_id=attachment_id,
     )
     if not ok:
-        raise HTTPException(status_code=404, detail="attachment not found")
+        raise ApiError(404, ErrorCode.ATTACHMENT_NOT_FOUND, "attachment not found")
     write_audit(
         session,
         tenant_id=col.tenant_id,

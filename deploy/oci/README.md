@@ -1,6 +1,6 @@
 # Provisioning OCI (Oracle Cloud Infrastructure — Ampere A1 Flex, arm64)
 
-> Spec : `docs/superpowers/specs/2026-09-17-provisioning-oci-design.md`.
+> Spec : `docs/archive/v0/superpowers/specs/2026-09-17-provisioning-oci-design.md`.
 > Provisionne GeoStudio sur le tier gratuit Oracle Cloud (instance Ampere A1
 > Flex, arm64 — la seule offre « always free » avec assez de RAM pour la
 > pile par défaut). Deux étapes séquentielles : OpenTofu (réseau + instance)
@@ -74,14 +74,21 @@ ansible-playbook -i inventory.ini --ask-vault-pass ../../ansible/playbook.yml
 À la fin, le résumé imprimé par `scripts/install.sh` (URL publique, compte
 admin) s'affiche dans la sortie Ansible (tâche « Afficher le résumé »).
 Les deux tâches d'installation sont en `no_log` (leur sortie porte le mot de passe
-temporaire de l'admin) : en cas d'échec, relancez `./scripts/install.sh` en SSH sur
-l'instance pour lire le détail.
+temporaire de l'admin et, au premier passage, la **clé privée age** de la sauvegarde) : le
+résumé est réaffiché à la fin, et en cas d'échec un `rescue` affiche la sortie complète avant
+d'arrêter le play. Dans les deux cas cette clé figure donc dans la sortie Ansible (terminal,
+AWX, journaux de CI) : la copier dans votre coffre, puis purger ou restreindre ces journaux.
+**Hôte injoignable** en cours d'installation (coupure SSH, redémarrage) : le `rescue` ne
+s'exécute pas (Ansible n'attrape pas `unreachable`) et la clé privée générée n'a été vue par
+personne, alors que la relance répondra « déjà configurée ». Avant toute sauvegarde utile, sur
+l'hôte : retirer la ligne `BACKUP_AGE_RECIPIENT=` de `.env`, puis relancer le playbook — une
+nouvelle paire est générée et affichée.
 
 ## 3. Vérifications réelles (critères §6 de la spec)
 
 Une fois la stack en ligne :
 1. `curl -I https://<nom *.ts.net>/` → répond en HTTPS.
-2. `ssh -i ~/.ssh/geostudio_oci ubuntu@<instance_public_ip> 'cd geostudio && docker compose -f docker-compose.yml -f docker-compose.prod.yml restart'` → tous les services remontent.
+2. `ssh -i ~/.ssh/geostudio_oci ubuntu@<instance_public_ip> 'cd geostudio && docker compose restart'` → tous les services remontent.
 3. Connexion réelle sur l'URL publique avec le compte admin, écriture d'une donnée, relecture.
 4. Vérifier que seuls les services du compose par défaut (et des profils activés dans `geostudio_profiles`) apparaissent dans `docker compose ps` sur cette instance.
 5. `tofu destroy` puis `tofu apply` + re-run Ansible → cycle rejouable de bout en bout sans intervention manuelle au-delà de ce README.

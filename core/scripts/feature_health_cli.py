@@ -42,6 +42,7 @@ from scripts.feature_health.coverage_facts import collect_coverage_facts, score_
 from scripts.feature_health.debt import collect_debt_facts, score_debt
 from scripts.feature_health.mcp_surface import index_mcp_tools
 from scripts.feature_health.model import load_inventory
+from scripts.feature_health.oracle import check_oracle_required, oracle_features, score_oracle
 from scripts.feature_health.reachability import collect_reachability_facts, score_reachability
 from scripts.feature_health.rest_surface import index_rest_routes, rest_surface_ids, score_guard
 
@@ -59,6 +60,7 @@ def compute(repo: pathlib.Path):
     coverage = collect_coverage_facts(repo)
     debt_items = collect_debt_facts(repo)
     quality_facts = quality.collect_quality_facts(repo)
+    oracles = oracle_features(repo)
     thresholds = scoring.load_thresholds(repo / THRESHOLDS)
     rows = []
     for feature in features:
@@ -67,6 +69,9 @@ def compute(repo: pathlib.Path):
             "atteignabilite": score_reachability(feature, reach),
             "garde": score_guard(feature, routes),
             "dette": score_debt(feature, debt_items),
+            # Hors `ponderations` : `weighted_health` l'ignore, la santé ne bouge
+            # pas — le bilan affiche la justesse à côté de la couverture (QDC-04).
+            "oracle": score_oracle(feature, oracles),
         }
         value = scoring.weighted_health(subscores, thresholds.weights)
         rows.append(
@@ -121,6 +126,16 @@ def _check(rows, thresholds) -> int:
     print(f"Santé médiane : {median:.1f} (plancher {thresholds.floor_median})")
     if median < thresholds.floor_median:
         failures.append(f"santé médiane {median:.1f} < plancher {thresholds.floor_median}")
+    for failure in failures:
+        print(f"ÉCHEC : {failure}", file=sys.stderr)
+    return 1 if failures else 0
+
+
+def _check_oracle(repo: pathlib.Path, thresholds) -> int:
+    """QDC-04 : chaque fonctionnalité de `oracle_requis` déclare un oracle de
+    justesse, et aucun `ORACLE_FEATURES` ne cite un identifiant hors inventaire."""
+    known = {f.identifier for f in load_inventory(repo / INVENTORY)}
+    failures = check_oracle_required(thresholds.oracle_required, known, oracle_features(repo))
     for failure in failures:
         print(f"ÉCHEC : {failure}", file=sys.stderr)
     return 1 if failures else 0
@@ -199,7 +214,7 @@ def main(argv: list[str]) -> int:
                 "(régénérer avec --write)",
                 file=sys.stderr,
             )
-        return max(_check(rows, thresholds), 1 if missing else 0)
+        return max(_check(rows, thresholds), 1 if missing else 0, _check_oracle(repo, thresholds))
     rows, thresholds = compute(repo)
     if arguments.check_fresh:
         # Mode indépendant de --check/--write (jamais combiné en pratique,
@@ -242,7 +257,9 @@ def main(argv: list[str]) -> int:
             date=date,
         )
         print(f"{len(rows)} fonctionnalités — bilan et journal écrits.")
-    return _check(rows, thresholds) if arguments.check else 0
+    if arguments.check:
+        return max(_check(rows, thresholds), _check_oracle(repo, thresholds))
+    return 0
 
 
 if __name__ == "__main__":

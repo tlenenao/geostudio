@@ -45,11 +45,18 @@ jobs:
   kind-smoke:
     needs: lint-and-render
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Cluster kind jetable
         run: kind create cluster --name gs-smoke --wait 120s
+      # `edge` n'est publié qu'au merge vers main : sur dev, le chart peut exiger un contenu d'image
+      # plus récent (ex. scripts.run_worker, OPS-14). L'image core est donc construite depuis ce
+      # commit et chargée dans kind sous le tag attendu (pullPolicy IfNotPresent) ; shell reste edge.
+      - name: Image core construite depuis ce commit
+        run: |
+          docker build -t ghcr.io/tlenenao/geostudio-core:edge core
+          kind load docker-image ghcr.io/tlenenao/geostudio-core:edge --name gs-smoke
       - name: Dépendances externes (PostGIS, MinIO) et Secret jetable
         run: |
           kubectl apply -f deploy/helm/ci/smoke-deps.yaml
@@ -78,3 +85,5 @@ jobs:
           kubectl get pods -o wide
           kubectl describe pods | tail -120
           kubectl logs -l app.kubernetes.io/component=core --tail=80 || true
+          kubectl logs deploy/gs-geostudio-worker --tail=80 || true
+          kubectl logs deploy/gs-geostudio-etl-worker --tail=80 || true

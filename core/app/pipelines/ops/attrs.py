@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Module de voie A — attributs, filtres, SCR, texte, logique (transformers FME).
-Plan : docs/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md.
+Plan : docs/archive/v0/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md.
 
 Déclare ses ops ici (modèles `*Params` + `OperationContract`), agrégées par
 app.pipelines.ops.contracts.LANE_MODULES et app.pipelines.registries — gabarit :
@@ -27,6 +27,7 @@ from app.pipelines.compiler import _output_srid_reconcile_join
 from app.pipelines.errors import PipelineRuntimeError, PipelineTerminatedError
 from app.pipelines.expr_validation import validate_bounded_expr
 from app.pipelines.ops.operation_contract import OperationContract, OutputColumn
+from app.pipelines.ordering import OrderArg, numbered
 from app.sql_ident import quote_ident_duckdb as _qi
 
 CONTRACTS: list[OperationContract] = []
@@ -198,6 +199,8 @@ def compile_matcher(
     input_srid: int | None = None,
     input_columns: list[str] | None = None,
     join_columns: list[str] | None = None,
+    input_order: OrderArg = None,
+    join_order: OrderArg = None,
 ) -> str:
     p = TransformMatcherParams.model_validate(params)
     have = input_columns or []
@@ -212,7 +215,7 @@ def compile_matcher(
         f"count(*) OVER (PARTITION BY {k}) AS {_qi(p.matchCountColumn)}, "
         f"dense_rank() OVER (ORDER BY {k}) AS {_qi(p.groupIdColumn)}, "
         f"(row_number() OVER (PARTITION BY {k} ORDER BY {_RID}) > 1) AS {_qi(p.isDuplicateColumn)} "
-        f"FROM (SELECT *, row_number() OVER () AS {_RID} FROM {_qi(input_view)})"
+        f"FROM {numbered(_qi(input_view), _RID, input_order)}"
     )
 
 
@@ -378,6 +381,8 @@ def compile_spatial_relator(
     input_srid: int | None = None,
     input_columns: list[str] | None = None,
     join_columns: list[str] | None = None,
+    input_order: OrderArg = None,
+    join_order: OrderArg = None,
 ) -> str:
     p = TransformSpatialRelatorParams.model_validate(params)
     assert join_view is not None, "transform.spatialRelator requires join_view"
@@ -385,7 +390,7 @@ def compile_spatial_relator(
     cnt = _qi(p.countColumn)
     # Compte par identifiant de ligne : deux lignes d'entrée identiques restent deux lignes.
     inner = (
-        f"WITH b AS (SELECT *, row_number() OVER () AS {_RID} FROM {_qi(input_view)}), "
+        f"WITH b AS {numbered(_qi(input_view), _RID, input_order)}, "
         f"c AS (SELECT t.{_RID} AS rid, COUNT(o.geometry) AS n FROM b t "
         f"LEFT JOIN {_qi(join_view)} o "
         f"ON ST_{p.predicate.capitalize()}(t.geometry, o.geometry) GROUP BY t.{_RID}) "
@@ -645,7 +650,8 @@ _MAX_WORK = 16_000_000  # caractères accumulés au total (tous éléments ouver
 class _Extractor(html.parser.HTMLParser):
     def __init__(self, p: TransformHtmlExtractorParams) -> None:
         super().__init__(convert_charrefs=True)
-        self.p, self.out = p, []
+        self.p = p
+        self.out: list[str] = []
         self.skip = 0  # profondeur script/style
         self.work = 0
         self.open: list[list[str]] = []  # éléments `tag` ouverts : fragments de texte
@@ -657,8 +663,8 @@ class _Extractor(html.parser.HTMLParser):
             return
         a = dict(attrs)
         if self.p.mode == "attribute":
-            if a.get(self.p.attribute) is not None:
-                self.out.append(a[self.p.attribute])
+            if (value := a.get(self.p.attribute)) is not None:
+                self.out.append(value)
         elif tag not in _VOID and (
             not self.p.className or self.p.className in (a.get("class") or "").split()
         ):
@@ -756,7 +762,13 @@ CONTRACTS.extend(
     [
         _c("attributeManager", TransformAttributeManagerParams, execute=execute_attribute_manager),
         _c("aggregateFilter", TransformAggregateFilterParams, execute=execute_aggregate_filter),
-        _c("matcher", TransformMatcherParams, needs_columns=True, compile=compile_matcher),
+        _c(
+            "matcher",
+            TransformMatcherParams,
+            needs_columns=True,
+            needs_order=True,
+            compile=compile_matcher,
+        ),
         _c("geometryFilter", TransformGeometryFilterParams, compile=compile_geometry_filter),
         _c(
             "attributeRangeFilter",
@@ -777,6 +789,7 @@ CONTRACTS.extend(
             accepts_secondary_input=True,
             needs_columns=True,
             compile=compile_spatial_relator,
+            needs_order=True,
             output_srid=_output_srid_reconcile_join,
         ),
         _c(

@@ -544,3 +544,20 @@ def test_append_and_replace_update_feature_count(setup):
     assert fc() == 8
     _run(setup, [(f"c{i}", "n", i) for i in range(2)], {"mode": "replace"})
     assert fc() == 2
+
+
+@pytest.mark.postgis
+def test_quarantine_ddl_receives_target_tenant(setup, monkeypatch):
+    from app.pipelines import collection_writer
+
+    seen = []
+    real = collection_writer.apply_collection_ddl
+
+    def spy(session, table, **kw):
+        seen.append((table, kw.get("tenant_id")))
+        return real(session, table, **kw)
+
+    monkeypatch.setattr(collection_writer, "apply_collection_ddl", spy)
+    s, tenant, _, _ = setup
+    _run(setup, [(None, "n", 1)], {**_UPSERT, "onInvalid": "reject"})
+    assert ("k1_target__rejected", tenant.id) in seen

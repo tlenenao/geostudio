@@ -131,7 +131,22 @@
         "to": "tpl-incident-form",
         "action": "loadRecord"
       }
-    ]
+    ],
+    "featured": true,
+    "sample": {
+      "collections": {
+        "incidents": "incidents"
+      },
+      "maps": ["incidents"],
+      "props": {
+        "tpl-incident-map": {
+          "mapItemId": "$map:incidents"
+        },
+        "tpl-incident-table": {
+          "columns": ["titre", "categorie", "statut", "date_signalement"]
+        }
+      }
+    }
   },
   {
     "id": "story-cartographique",
@@ -298,7 +313,23 @@
         ]
       }
     ],
-    "navigationMode": "story"
+    "navigationMode": "story",
+    "featured": true,
+    "sample": {
+      "collections": {},
+      "maps": ["incidents"],
+      "props": {
+        "tpl-story-map-1": {
+          "mapItemId": "$map:incidents"
+        },
+        "tpl-story-map-2": {
+          "mapItemId": "$map:incidents"
+        },
+        "tpl-story-map-3": {
+          "mapItemId": "$map:incidents"
+        }
+      }
+    }
   },
   {
     "id": "portail-de-donnees",
@@ -384,7 +415,22 @@
         "layer": "incidents",
         "query": {}
       }
-    ]
+    ],
+    "featured": true,
+    "sample": {
+      "collections": {
+        "incidents": "incidents"
+      },
+      "maps": ["incidents"],
+      "props": {
+        "tpl-portal-map": {
+          "mapItemId": "$map:incidents"
+        },
+        "tpl-portal-table": {
+          "columns": ["titre", "categorie", "statut"]
+        }
+      }
+    }
   },
   {
     "id": "tableau-de-bord-territorial",
@@ -482,7 +528,30 @@
         "query": {}
       }
     ],
-    "messages": []
+    "messages": [],
+    "featured": true,
+    "sample": {
+      "collections": {
+        "communes": "communes"
+      },
+      "maps": ["communes"],
+      "props": {
+        "tpl-terr-kpi-2": {
+          "field": "population",
+          "label": "Population totale"
+        },
+        "tpl-terr-chart": {
+          "categoryField": "departement",
+          "valueField": "population"
+        },
+        "tpl-terr-map": {
+          "mapItemId": "$map:communes"
+        },
+        "tpl-terr-table": {
+          "columns": ["nom", "departement", "population", "budget_eur"]
+        }
+      }
+    }
   },
   {
     "id": "suivi-de-chantier",
@@ -574,7 +643,25 @@
         "to": "tpl-works-form",
         "action": "loadRecord"
       }
-    ]
+    ],
+    "featured": true,
+    "sample": {
+      "collections": {
+        "chantiers": "chantiers"
+      },
+      "maps": ["chantiers"],
+      "props": {
+        "tpl-works-filter": {
+          "field": "statut"
+        },
+        "tpl-works-map": {
+          "mapItemId": "$map:chantiers"
+        },
+        "tpl-works-table": {
+          "columns": ["nom", "statut", "avancement_pct", "budget_eur"]
+        }
+      }
+    }
   },
   {
     "id": "enquete-citoyenne",

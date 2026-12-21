@@ -15,14 +15,14 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _make_session():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _make_session(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     return make_session_factory(engine)
 
 
-def test_sweep_reclaims_a_stuck_job_and_notifies_the_creator(monkeypatch):
-    Session = _make_session()
+def test_sweep_reclaims_a_stuck_job_and_notifies_the_creator(core_db, monkeypatch):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -72,8 +72,8 @@ def test_sweep_reclaims_a_stuck_job_and_notifies_the_creator(monkeypatch):
         assert notifications[0].kind == "ingestion"
 
 
-def test_sweep_does_nothing_when_no_job_is_stuck(monkeypatch):
-    Session = _make_session()
+def test_sweep_does_nothing_when_no_job_is_stuck(core_db, monkeypatch):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -111,8 +111,8 @@ def test_sweep_does_nothing_when_no_job_is_stuck(monkeypatch):
         assert job.status == "running"
 
 
-def test_sweep_short_circuits_in_read_only_mode(monkeypatch):
-    Session = _make_session()
+def test_sweep_short_circuits_in_read_only_mode(core_db, monkeypatch):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(

@@ -9,11 +9,11 @@ veulent contrôler quels textes se ressemblent injectent une table
 text -> vecteur explicite plutôt que de dépendre du hash."""
 
 import hashlib
-import os
 import random
 from typing import Protocol
 
 from app.search.egress import build_guarded_client
+from app.settings import get_settings
 
 EMBEDDING_DIM = 1536
 
@@ -52,13 +52,13 @@ class OpenAICompatibleProvider:
 
 
 def get_embedding_provider() -> EmbeddingProvider:
-    kind = os.environ.get("CORE_EMBEDDING_PROVIDER", "fake")
+    kind = get_settings().core_embedding_provider
     if kind == "fake":
         return FakeProvider()
     if kind == "openai":
         return OpenAICompatibleProvider(
-            api_url=os.environ["CORE_EMBEDDING_API_URL"],
-            api_key=os.environ["CORE_EMBEDDING_API_KEY"],
-            model=os.environ.get("CORE_EMBEDDING_MODEL", "text-embedding-3-small"),
+            api_url=get_settings().required("core_embedding_api_url"),
+            api_key=get_settings().required("core_embedding_api_key"),
+            model=get_settings().core_embedding_model,
         )
     raise ValueError(f"unknown CORE_EMBEDDING_PROVIDER: {kind}")

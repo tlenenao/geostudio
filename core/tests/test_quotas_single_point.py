@@ -36,8 +36,8 @@ def _collection(session, tenant_id, owner_id, name):
     )
 
 
-def test_every_creation_path_hits_the_quota_at_limit(monkeypatch):
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_every_creation_path_hits_the_quota_at_limit(core_db, monkeypatch):
+    engine = make_engine(core_db)
     init_db(engine)
     with make_session_factory(engine)() as s:
         tenant = get_or_create_default_tenant(s)

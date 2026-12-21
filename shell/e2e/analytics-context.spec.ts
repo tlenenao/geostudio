@@ -79,7 +79,7 @@ test("a chart click cross-filters a table on the same dataset, second click clea
 
   // Collection "analytics" : catégorie + valeur numérique (barres cliquables),
   // items filtrés par `categorie` pour observer le cross-filter de bout en bout.
-  await page.route("**/collections/analytics/schema", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "analytics",
@@ -92,7 +92,7 @@ test("a chart click cross-filters a table on the same dataset, second click clea
       },
     });
   });
-  await page.route("**/collections/analytics/items*", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/items*", async (route) => {
     const cat = new URL(route.request().url()).searchParams.get("categorie");
     const all = [
       { id: 1, properties: { categorie: "Nord", valeur: 100 } },
@@ -102,7 +102,7 @@ test("a chart click cross-filters a table on the same dataset, second click clea
     await route.fulfill({ json: { type: "FeatureCollection", features } });
   });
   // Jeu de données partagé "dataset-1" adossé à "analytics" (timeField vide).
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     await route.fulfill({
       json: {
         id: "cfg-dataset",
@@ -172,10 +172,9 @@ test("a chart click cross-filters a table on the same dataset, second click clea
 
 // -------------------------------------------------------------------------
 // Scénario 2 — réactivité à l'emprise : déplacer la carte refetch un dataset
-// reactsToExtent après le debounce, la requête porte le bbox. Le bbox n'est
-// transmis au serveur que sur le chemin statistiques (body.bbox) — spec §3 :
-// c'est le consommateur réel du bbox. On observe donc une source statistiques
-// sur le même dataset reactsToExtent.
+// reactsToExtent après le debounce, la requête porte le bbox. Le bbox part en
+// body.bbox sur le chemin statistiques et, depuis DATA-06, en `?bbox=` sur
+// /items ; on observe ici une source statistiques sur le même dataset.
 // -------------------------------------------------------------------------
 test("map extent reactivity refetches a reactsToExtent dataset after the debounce", async ({
   page,
@@ -185,7 +184,7 @@ test("map extent reactivity refetches a reactsToExtent dataset after the debounc
   let savedDataset: Record<string, unknown> = {};
 
   // Collection "geo" listée dans le dialog de création de dataset.
-  await page.route("**/collections", async (route) => {
+  await page.route("https://core.test/**/collections", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     await route.fulfill({
       json: {
@@ -202,7 +201,7 @@ test("map extent reactivity refetches a reactsToExtent dataset after the debounc
       },
     });
   });
-  await page.route("**/collections/geo/schema", async (route) => {
+  await page.route("https://core.test/**/collections/geo/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "geo",
@@ -212,7 +211,7 @@ test("map extent reactivity refetches a reactsToExtent dataset after the debounc
       },
     });
   });
-  await page.route("**/collections/geo/items*", async (route) => {
+  await page.route("https://core.test/**/collections/geo/items*", async (route) => {
     await route.fulfill({
       json: {
         type: "FeatureCollection",
@@ -227,12 +226,12 @@ test("map extent reactivity refetches a reactsToExtent dataset after the debounc
     });
   });
   // Aggregate (chemin statistiques) : renvoie une ligne, peu importe le bbox.
-  await page.route("**/collections/geo/aggregate", async (route) => {
+  await page.route("https://core.test/**/collections/geo/aggregate", async (route) => {
     await route.fulfill({ json: { categoryKey: "nom", rows: [{ nom: "P1", count: 1 }] } });
   });
   // Jeu de données partagé "dataset-1" : capture le PUT (reactsToExtent réglé via l'UI)
   // et le ressert au runtime.
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     if (route.request().method() === "PUT") {
       savedDataset = (await route.request().postDataJSON()).dataset;
       await route.fulfill({
@@ -321,7 +320,7 @@ test("a date-range widget filters a timeField-bound dataset", async ({ page }) =
 
   let savedDataset: Record<string, unknown> = {};
 
-  await page.route("**/collections", async (route) => {
+  await page.route("https://core.test/**/collections", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     await route.fulfill({
       json: {
@@ -340,7 +339,7 @@ test("a date-range widget filters a timeField-bound dataset", async ({ page }) =
       },
     });
   });
-  await page.route("**/collections/events/schema", async (route) => {
+  await page.route("https://core.test/**/collections/events/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "events",
@@ -353,7 +352,7 @@ test("a date-range widget filters a timeField-bound dataset", async ({ page }) =
       },
     });
   });
-  await page.route("**/collections/events/items*", async (route) => {
+  await page.route("https://core.test/**/collections/events/items*", async (route) => {
     const url = new URL(route.request().url());
     const gte = url.searchParams.get("date__gte");
     const lte = url.searchParams.get("date__lte");
@@ -365,7 +364,7 @@ test("a date-range widget filters a timeField-bound dataset", async ({ page }) =
       gte && lte ? all.filter((f) => f.properties.date >= gte && f.properties.date <= lte) : all;
     await route.fulfill({ json: { type: "FeatureCollection", features } });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     if (route.request().method() === "PUT") {
       savedDataset = (await route.request().postDataJSON()).dataset;
       await route.fulfill({
@@ -420,7 +419,7 @@ test("the analytics context in the URL restores on reload", async ({ page }) => 
 
   let savedDataset: Record<string, unknown> = {};
 
-  await page.route("**/collections", async (route) => {
+  await page.route("https://core.test/**/collections", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     await route.fulfill({
       json: {
@@ -439,7 +438,7 @@ test("the analytics context in the URL restores on reload", async ({ page }) => 
       },
     });
   });
-  await page.route("**/collections/events/schema", async (route) => {
+  await page.route("https://core.test/**/collections/events/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "events",
@@ -452,7 +451,7 @@ test("the analytics context in the URL restores on reload", async ({ page }) => 
       },
     });
   });
-  await page.route("**/collections/events/items*", async (route) => {
+  await page.route("https://core.test/**/collections/events/items*", async (route) => {
     const url = new URL(route.request().url());
     const gte = url.searchParams.get("date__gte");
     const lte = url.searchParams.get("date__lte");
@@ -464,7 +463,7 @@ test("the analytics context in the URL restores on reload", async ({ page }) => 
       gte && lte ? all.filter((f) => f.properties.date >= gte && f.properties.date <= lte) : all;
     await route.fulfill({ json: { type: "FeatureCollection", features } });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     if (route.request().method() === "PUT") {
       savedDataset = (await route.request().postDataJSON()).dataset;
       await route.fulfill({
@@ -520,7 +519,7 @@ test("an existing app without interactions never auto-filters on click", async (
   await page.clock.install();
   await mockCore(page);
 
-  await page.route("**/collections/analytics/schema", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "analytics",
@@ -533,7 +532,7 @@ test("an existing app without interactions never auto-filters on click", async (
       },
     });
   });
-  await page.route("**/collections/analytics/items*", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/items*", async (route) => {
     const cat = new URL(route.request().url()).searchParams.get("categorie");
     const all = [
       { id: 1, properties: { categorie: "Nord", valeur: 100 } },
@@ -542,7 +541,7 @@ test("an existing app without interactions never auto-filters on click", async (
     const features = cat ? all.filter((f) => f.properties.categorie === cat) : all;
     await route.fulfill({ json: { type: "FeatureCollection", features } });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     await route.fulfill({
       json: {
         id: "cfg-dataset",
@@ -647,7 +646,7 @@ async function setupTimeFieldDatasetAndApp(page: Page) {
 test("a select filter multi-value cross-filters a table via field__in", async ({ page }) => {
   await mockCore(page);
 
-  await page.route("**/collections/analytics/schema", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "analytics",
@@ -657,7 +656,7 @@ test("a select filter multi-value cross-filters a table via field__in", async ({
       },
     });
   });
-  await page.route("**/collections/analytics/items*", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/items*", async (route) => {
     const inList = new URL(route.request().url()).searchParams.get("categorie__in");
     const all = [
       { id: 1, properties: { categorie: "Nord" } },
@@ -668,7 +667,7 @@ test("a select filter multi-value cross-filters a table via field__in", async ({
       : all;
     await route.fulfill({ json: { type: "FeatureCollection", features } });
   });
-  await page.route("**/collections/analytics/aggregate", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/aggregate", async (route) => {
     await route.fulfill({
       json: {
         categoryKey: "categorie",
@@ -679,7 +678,7 @@ test("a select filter multi-value cross-filters a table via field__in", async ({
       },
     });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     await route.fulfill({
       json: {
         id: "cfg-dataset",
@@ -741,7 +740,7 @@ test("a slider filter cross-filters a table by range, resetting to full bounds c
 }) => {
   await mockCore(page);
 
-  await page.route("**/collections/mesures/schema", async (route) => {
+  await page.route("https://core.test/**/collections/mesures/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "mesures",
@@ -751,7 +750,7 @@ test("a slider filter cross-filters a table by range, resetting to full bounds c
       },
     });
   });
-  await page.route("**/collections/mesures/items*", async (route) => {
+  await page.route("https://core.test/**/collections/mesures/items*", async (route) => {
     const url = new URL(route.request().url());
     const gte = url.searchParams.get("score__gte");
     const all = [
@@ -761,12 +760,12 @@ test("a slider filter cross-filters a table by range, resetting to full bounds c
     const features = gte ? all.filter((f) => f.properties.score >= Number(gte)) : all;
     await route.fulfill({ json: { type: "FeatureCollection", features } });
   });
-  await page.route("**/collections/mesures/aggregate", async (route) => {
+  await page.route("https://core.test/**/collections/mesures/aggregate", async (route) => {
     await route.fulfill({
       json: { categoryKey: "group", rows: [{ group: "Total", min: 10, max: 90 }] },
     });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     await route.fulfill({
       json: {
         id: "cfg-dataset",
@@ -806,31 +805,19 @@ test("a slider filter cross-filters a table by range, resetting to full bounds c
   await expect(page.getByRole("cell", { name: "10" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "90" })).toBeVisible();
 
-  const minInput = page.getByLabel("Borne minimale");
-  await expect(minInput).toHaveValue("10");
+  const minInput = page.getByRole("slider", { name: "Borne minimale" });
+  await expect(minInput).toHaveAttribute("aria-valuenow", "10");
   const filteredReq = page.waitForRequest(
     (r) => r.url().includes("/collections/mesures/items") && r.url().includes("score__gte=50"),
   );
-  await minInput.evaluate((el: HTMLInputElement) => {
-    const setter = Object.getOwnPropertyDescriptor(
-      window.HTMLInputElement.prototype,
-      "value",
-    )!.set!;
-    setter.call(el, "50");
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  // Slider Radix : pilotage clavier (PageUp = +10 pas) de 10 à 50.
+  await minInput.focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("PageUp");
   await filteredReq;
   await expect(page.getByRole("cell", { name: "10" })).toBeHidden();
   await expect(page.getByRole("cell", { name: "90" })).toBeVisible();
 
-  await minInput.evaluate((el: HTMLInputElement) => {
-    const setter = Object.getOwnPropertyDescriptor(
-      window.HTMLInputElement.prototype,
-      "value",
-    )!.set!;
-    setter.call(el, "10");
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  await page.keyboard.press("Home");
   await expect(page.getByRole("cell", { name: "10" })).toBeVisible();
 });
 
@@ -843,7 +830,7 @@ test("the context indicator shows chips for active period and cross-filter, clea
 }) => {
   await mockCore(page);
 
-  await page.route("**/collections/analytics/schema", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "analytics",
@@ -856,7 +843,7 @@ test("the context indicator shows chips for active period and cross-filter, clea
       },
     });
   });
-  await page.route("**/collections/analytics/items*", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/items*", async (route) => {
     await route.fulfill({
       json: {
         type: "FeatureCollection",
@@ -867,7 +854,7 @@ test("the context indicator shows chips for active period and cross-filter, clea
       },
     });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     await route.fulfill({
       json: {
         id: "cfg-dataset",
@@ -929,7 +916,7 @@ test("the context indicator shows chips for active period and cross-filter, clea
 test("interactions manual: no indicator, select/slider never cross-filter", async ({ page }) => {
   await mockCore(page);
 
-  await page.route("**/collections/analytics/schema", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "analytics",
@@ -939,7 +926,7 @@ test("interactions manual: no indicator, select/slider never cross-filter", asyn
       },
     });
   });
-  await page.route("**/collections/analytics/items*", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/items*", async (route) => {
     await route.fulfill({
       json: {
         type: "FeatureCollection",
@@ -950,7 +937,7 @@ test("interactions manual: no indicator, select/slider never cross-filter", asyn
       },
     });
   });
-  await page.route("**/collections/analytics/aggregate", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/aggregate", async (route) => {
     await route.fulfill({
       json: {
         categoryKey: "categorie",
@@ -961,7 +948,7 @@ test("interactions manual: no indicator, select/slider never cross-filter", asyn
       },
     });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     await route.fulfill({
       json: {
         id: "cfg-dataset",
@@ -1023,7 +1010,7 @@ test("voir les entités shows cross-filtered rows, even opened from the widget t
 }) => {
   await mockCore(page);
 
-  await page.route("**/collections/analytics/schema", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "analytics",
@@ -1036,7 +1023,7 @@ test("voir les entités shows cross-filtered rows, even opened from the widget t
       },
     });
   });
-  await page.route("**/collections/analytics/items*", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/items*", async (route) => {
     const cat = new URL(route.request().url()).searchParams.get("categorie");
     const all = [
       { id: 1, properties: { categorie: "Nord", valeur: 100 } },
@@ -1045,7 +1032,7 @@ test("voir les entités shows cross-filtered rows, even opened from the widget t
     const features = cat ? all.filter((f) => f.properties.categorie === cat) : all;
     await route.fulfill({ json: { type: "FeatureCollection", features } });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     await route.fulfill({
       json: {
         id: "cfg-dataset",
@@ -1131,7 +1118,7 @@ test("voir les entités shows cross-filtered rows, even opened from the widget t
 // -------------------------------------------------------------------------
 test("the explorer menu never appears when interactions is manual", async ({ page }) => {
   await mockCore(page);
-  await page.route("**/collections/analytics/schema", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "analytics",
@@ -1141,12 +1128,12 @@ test("the explorer menu never appears when interactions is manual", async ({ pag
       },
     });
   });
-  await page.route("**/collections/analytics/items*", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/items*", async (route) => {
     await route.fulfill({
       json: { type: "FeatureCollection", features: [{ id: 1, properties: { categorie: "Nord" } }] },
     });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     await route.fulfill({
       json: {
         id: "cfg-dataset",
@@ -1189,7 +1176,7 @@ test("a KPI shows a delta badge against the reference period", async ({ page }) 
 
   let savedDataset: Record<string, unknown> = {};
 
-  await page.route("**/collections", async (route) => {
+  await page.route("https://core.test/**/collections", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     await route.fulfill({
       json: {
@@ -1208,7 +1195,7 @@ test("a KPI shows a delta badge against the reference period", async ({ page }) 
       },
     });
   });
-  await page.route("**/collections/events/schema", async (route) => {
+  await page.route("https://core.test/**/collections/events/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "events",
@@ -1221,7 +1208,7 @@ test("a KPI shows a delta badge against the reference period", async ({ page }) 
       },
     });
   });
-  await page.route("**/collections/events/items*", async (route) => {
+  await page.route("https://core.test/**/collections/events/items*", async (route) => {
     await route.fulfill({
       json: {
         type: "FeatureCollection",
@@ -1232,7 +1219,7 @@ test("a KPI shows a delta badge against the reference period", async ({ page }) 
       },
     });
   });
-  await page.route("**/collections/events/aggregate", async (route) => {
+  await page.route("https://core.test/**/collections/events/aggregate", async (route) => {
     const body = await route.request().postDataJSON();
     const gte = body.filters?.date__gte;
     if (gte === "2026-01-01")
@@ -1245,7 +1232,7 @@ test("a KPI shows a delta badge against the reference period", async ({ page }) 
       });
     await route.fulfill({ json: { categoryKey: "group", rows: [] } });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     if (route.request().method() === "PUT") {
       savedDataset = (await route.request().postDataJSON()).dataset;
       await route.fulfill({
@@ -1311,7 +1298,7 @@ test("a KPI shows a critical pastille when criticalWhen is exceeded, none otherw
 }) => {
   await mockCore(page);
 
-  await page.route("**/collections/analytics/schema", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "analytics",
@@ -1321,7 +1308,7 @@ test("a KPI shows a critical pastille when criticalWhen is exceeded, none otherw
       },
     });
   });
-  await page.route("**/collections/analytics/items*", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/items*", async (route) => {
     await route.fulfill({
       json: {
         type: "FeatureCollection",
@@ -1333,10 +1320,10 @@ test("a KPI shows a critical pastille when criticalWhen is exceeded, none otherw
       },
     });
   });
-  await page.route("**/collections/analytics/aggregate", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/aggregate", async (route) => {
     await route.fulfill({ json: { categoryKey: "group", rows: [{ group: "Total", value: 3 }] } });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     await route.fulfill({
       json: {
         id: "cfg-dataset",
@@ -1381,7 +1368,7 @@ test("chart compare-periods mode renders two aligned series", async ({ page }) =
 
   let savedDataset: Record<string, unknown> = {};
 
-  await page.route("**/collections", async (route) => {
+  await page.route("https://core.test/**/collections", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     await route.fulfill({
       json: {
@@ -1400,7 +1387,7 @@ test("chart compare-periods mode renders two aligned series", async ({ page }) =
       },
     });
   });
-  await page.route("**/collections/events/schema", async (route) => {
+  await page.route("https://core.test/**/collections/events/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "events",
@@ -1413,7 +1400,7 @@ test("chart compare-periods mode renders two aligned series", async ({ page }) =
       },
     });
   });
-  await page.route("**/collections/events/items*", async (route) => {
+  await page.route("https://core.test/**/collections/events/items*", async (route) => {
     await route.fulfill({
       json: {
         type: "FeatureCollection",
@@ -1424,7 +1411,7 @@ test("chart compare-periods mode renders two aligned series", async ({ page }) =
       },
     });
   });
-  await page.route("**/collections/events/aggregate", async (route) => {
+  await page.route("https://core.test/**/collections/events/aggregate", async (route) => {
     const body = await route.request().postDataJSON();
     const gte = body.filters?.date__gte;
     if (gte === "2026-01-01") {
@@ -1445,7 +1432,7 @@ test("chart compare-periods mode renders two aligned series", async ({ page }) =
     }
     await route.fulfill({ json: { categoryKey: "date", rows: [] } });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     if (route.request().method() === "PUT") {
       savedDataset = (await route.request().postDataJSON()).dataset;
       await route.fulfill({
@@ -1515,7 +1502,7 @@ test("indicator and chart behave exactly as before without the new SP-14e props,
 
   let savedDataset: Record<string, unknown> = {};
 
-  await page.route("**/collections", async (route) => {
+  await page.route("https://core.test/**/collections", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     await route.fulfill({
       json: {
@@ -1534,7 +1521,7 @@ test("indicator and chart behave exactly as before without the new SP-14e props,
       },
     });
   });
-  await page.route("**/collections/events/schema", async (route) => {
+  await page.route("https://core.test/**/collections/events/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "events",
@@ -1547,7 +1534,7 @@ test("indicator and chart behave exactly as before without the new SP-14e props,
       },
     });
   });
-  await page.route("**/collections/events/items*", async (route) => {
+  await page.route("https://core.test/**/collections/events/items*", async (route) => {
     await route.fulfill({
       json: {
         type: "FeatureCollection",
@@ -1558,10 +1545,10 @@ test("indicator and chart behave exactly as before without the new SP-14e props,
       },
     });
   });
-  await page.route("**/collections/events/aggregate", async (route) => {
+  await page.route("https://core.test/**/collections/events/aggregate", async (route) => {
     await route.fulfill({ json: { categoryKey: "group", rows: [{ group: "Total", value: 2 }] } });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     if (route.request().method() === "PUT") {
       savedDataset = (await route.request().postDataJSON()).dataset;
       await route.fulfill({
@@ -1615,7 +1602,7 @@ test("indicator and chart behave exactly as before without the new SP-14e props,
   await page.getByLabel("Date de début").fill("2026-01-01");
   await page.getByLabel("Date de fin").fill("2026-02-01");
 
-  await expect(page.getByText("2")).toBeVisible();
+  await expect(page.getByText("2", { exact: true })).toBeVisible();
   await expect(page.getByTestId("echart")).toHaveAttribute("data-chart-series", "1");
 });
 
@@ -1626,7 +1613,7 @@ test("indicator and chart behave exactly as before without the new SP-14e props,
 // -------------------------------------------------------------------------
 test("a funnel click cross-filters a table on the same dataset (SP-14f)", async ({ page }) => {
   await mockCore(page);
-  await page.route("**/collections/analytics/schema", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "analytics",
@@ -1639,7 +1626,7 @@ test("a funnel click cross-filters a table on the same dataset (SP-14f)", async 
       },
     });
   });
-  await page.route("**/collections/analytics/items*", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/items*", async (route) => {
     const cat = new URL(route.request().url()).searchParams.get("categorie");
     const all = [
       { id: 1, properties: { categorie: "Nord", valeur: 100 } },
@@ -1648,7 +1635,7 @@ test("a funnel click cross-filters a table on the same dataset (SP-14f)", async 
     const features = cat ? all.filter((f) => f.properties.categorie === cat) : all;
     await route.fulfill({ json: { type: "FeatureCollection", features } });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     await route.fulfill({
       json: {
         id: "cfg-dataset",
@@ -1720,7 +1707,7 @@ test("sankey, treemap and sunburst render from a multi-field groupBy dataset (SP
   page,
 }) => {
   await mockCore(page);
-  await page.route("**/collections/flows/schema", async (route) => {
+  await page.route("https://core.test/**/collections/flows/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "flows",
@@ -1734,7 +1721,7 @@ test("sankey, treemap and sunburst render from a multi-field groupBy dataset (SP
       },
     });
   });
-  await page.route("**/collections/flows/aggregate", async (route) => {
+  await page.route("https://core.test/**/collections/flows/aggregate", async (route) => {
     await route.fulfill({
       json: {
         categoryKey: ["origin", "destination"],
@@ -1814,7 +1801,7 @@ test("a histogram renders binned data and never cross-filters on click (SP-14f)"
 }) => {
   await page.clock.install();
   await mockCore(page);
-  await page.route("**/collections/pops/schema", async (route) => {
+  await page.route("https://core.test/**/collections/pops/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "pops",
@@ -1827,7 +1814,7 @@ test("a histogram renders binned data and never cross-filters on click (SP-14f)"
       },
     });
   });
-  await page.route("**/collections/pops/aggregate", async (route) => {
+  await page.route("https://core.test/**/collections/pops/aggregate", async (route) => {
     await route.fulfill({
       json: {
         categoryKey: "bucketIndex",
@@ -1838,7 +1825,7 @@ test("a histogram renders binned data and never cross-filters on click (SP-14f)"
       },
     });
   });
-  await page.route("**/collections/pops/items*", async (route) => {
+  await page.route("https://core.test/**/collections/pops/items*", async (route) => {
     const city = new URL(route.request().url()).searchParams.get("city");
     const all = [
       { id: 1, properties: { city: "Paris", pop: 5 } },
@@ -1847,7 +1834,7 @@ test("a histogram renders binned data and never cross-filters on click (SP-14f)"
     const features = city ? all.filter((f) => f.properties.city === city) : all;
     await route.fulfill({ json: { type: "FeatureCollection", features } });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     await route.fulfill({
       json: {
         id: "cfg-dataset",
@@ -1960,7 +1947,7 @@ test("a pivot renders row/column totals and a row-header click cross-filters a t
   page,
 }) => {
   await mockCore(page);
-  await page.route("**/collections/sales/schema", async (route) => {
+  await page.route("https://core.test/**/collections/sales/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "sales",
@@ -1974,7 +1961,7 @@ test("a pivot renders row/column totals and a row-header click cross-filters a t
       },
     });
   });
-  await page.route("**/collections/sales/items*", async (route) => {
+  await page.route("https://core.test/**/collections/sales/items*", async (route) => {
     const url = new URL(route.request().url());
     const region = url.searchParams.get("region");
     const quarter = url.searchParams.get("quarter");
@@ -1991,7 +1978,7 @@ test("a pivot renders row/column totals and a row-header click cross-filters a t
     );
     await route.fulfill({ json: { type: "FeatureCollection", features } });
   });
-  await page.route("**/collections/sales/aggregate", async (route) => {
+  await page.route("https://core.test/**/collections/sales/aggregate", async (route) => {
     await route.fulfill({
       json: {
         categoryKey: ["region", "quarter"],
@@ -2004,7 +1991,7 @@ test("a pivot renders row/column totals and a row-header click cross-filters a t
       },
     });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     await route.fulfill({
       json: {
         id: "cfg-dataset",
@@ -2099,7 +2086,7 @@ test("a pivot column-header click cross-filters a table on the columns field (SP
   page,
 }) => {
   await mockCore(page);
-  await page.route("**/collections/sales/schema", async (route) => {
+  await page.route("https://core.test/**/collections/sales/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "sales",
@@ -2113,7 +2100,7 @@ test("a pivot column-header click cross-filters a table on the columns field (SP
       },
     });
   });
-  await page.route("**/collections/sales/items*", async (route) => {
+  await page.route("https://core.test/**/collections/sales/items*", async (route) => {
     const url = new URL(route.request().url());
     const region = url.searchParams.get("region");
     const quarter = url.searchParams.get("quarter");
@@ -2130,7 +2117,7 @@ test("a pivot column-header click cross-filters a table on the columns field (SP
     );
     await route.fulfill({ json: { type: "FeatureCollection", features } });
   });
-  await page.route("**/collections/sales/aggregate", async (route) => {
+  await page.route("https://core.test/**/collections/sales/aggregate", async (route) => {
     await route.fulfill({
       json: {
         categoryKey: ["region", "quarter"],
@@ -2143,7 +2130,7 @@ test("a pivot column-header click cross-filters a table on the columns field (SP
       },
     });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     await route.fulfill({
       json: {
         id: "cfg-dataset",
@@ -2221,7 +2208,7 @@ test("an unconfigured pivot (no rows/columns fields) shows a configuration messa
   page,
 }) => {
   await mockCore(page);
-  await page.route("**/collections/analytics/schema", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "analytics",
@@ -2234,7 +2221,7 @@ test("an unconfigured pivot (no rows/columns fields) shows a configuration messa
       },
     });
   });
-  await page.route("**/collections/analytics/items*", async (route) => {
+  await page.route("https://core.test/**/collections/analytics/items*", async (route) => {
     await route.fulfill({
       json: {
         type: "FeatureCollection",
@@ -2264,7 +2251,7 @@ test("a map with a categorical color encoding shows a legend built from a groupB
   page,
 }) => {
   await mockCore(page);
-  await page.route("**/collections/communes/schema", async (route) => {
+  await page.route("https://core.test/**/collections/communes/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "communes",
@@ -2274,7 +2261,7 @@ test("a map with a categorical color encoding shows a legend built from a groupB
       },
     });
   });
-  await page.route("**/collections/communes/items*", async (route) => {
+  await page.route("https://core.test/**/collections/communes/items*", async (route) => {
     await route.fulfill({
       json: {
         type: "FeatureCollection",
@@ -2315,7 +2302,7 @@ test("a map with a categorical color encoding shows a legend built from a groupB
       },
     });
   });
-  await page.route("**/collections/communes/aggregate", async (route) => {
+  await page.route("https://core.test/**/collections/communes/aggregate", async (route) => {
     await route.fulfill({
       json: {
         categoryKey: "region",
@@ -2326,7 +2313,7 @@ test("a map with a categorical color encoding shows a legend built from a groupB
       },
     });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     await route.fulfill({
       json: {
         id: "cfg-dataset",
@@ -2377,7 +2364,7 @@ test("a map with numeric color and size encodings shows a legend with both domai
   page,
 }) => {
   await mockCore(page);
-  await page.route("**/collections/points/schema", async (route) => {
+  await page.route("https://core.test/**/collections/points/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "points",
@@ -2390,7 +2377,7 @@ test("a map with numeric color and size encodings shows a legend with both domai
       },
     });
   });
-  await page.route("**/collections/points/items*", async (route) => {
+  await page.route("https://core.test/**/collections/points/items*", async (route) => {
     await route.fulfill({
       json: {
         type: "FeatureCollection",
@@ -2409,7 +2396,7 @@ test("a map with numeric color and size encodings shows a legend with both domai
       },
     });
   });
-  await page.route("**/collections/points/aggregate", async (route) => {
+  await page.route("https://core.test/**/collections/points/aggregate", async (route) => {
     const body = route.request().postDataJSON() as { measures?: { field: string }[] };
     const field = body.measures?.[0]?.field;
     if (field === "valeur") {
@@ -2418,7 +2405,7 @@ test("a map with numeric color and size encodings shows a legend with both domai
     }
     await route.fulfill({ json: { categoryKey: "montant", rows: [{ min: 2, max: 18 }] } });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     await route.fulfill({
       json: {
         id: "cfg-dataset",
@@ -2483,7 +2470,7 @@ test("a click on a styled map feature still cross-filters a sibling table by pk 
   // tout le test), le budget global expirait pendant la boucle sous charge CI.
   test.setTimeout(90_000);
   await mockCore(page);
-  await page.route("**/collections/zones/schema", async (route) => {
+  await page.route("https://core.test/**/collections/zones/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "zones",
@@ -2493,7 +2480,7 @@ test("a click on a styled map feature still cross-filters a sibling table by pk 
       },
     });
   });
-  await page.route("**/collections/zones/items*", async (route) => {
+  await page.route("https://core.test/**/collections/zones/items*", async (route) => {
     const url = new URL(route.request().url());
     const id = url.searchParams.get("id");
     const all = [
@@ -2533,7 +2520,7 @@ test("a click on a styled map feature still cross-filters a sibling table by pk 
     const features = id ? all.filter((f) => String(f.id) === id) : all;
     await route.fulfill({ json: { type: "FeatureCollection", features } });
   });
-  await page.route("**/collections/zones/aggregate", async (route) => {
+  await page.route("https://core.test/**/collections/zones/aggregate", async (route) => {
     await route.fulfill({
       json: {
         categoryKey: "region",
@@ -2544,7 +2531,7 @@ test("a click on a styled map feature still cross-filters a sibling table by pk 
       },
     });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     await route.fulfill({
       json: {
         id: "cfg-dataset",
@@ -2634,7 +2621,7 @@ test("a click on a styled map feature still cross-filters a sibling table by pk 
 test("a map with no encodings configured issues no domain query (SP-14h)", async ({ page }) => {
   await mockCore(page);
   let aggregateCalls = 0;
-  await page.route("**/collections/parcelles/schema", async (route) => {
+  await page.route("https://core.test/**/collections/parcelles/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "parcelles",
@@ -2644,7 +2631,7 @@ test("a map with no encodings configured issues no domain query (SP-14h)", async
       },
     });
   });
-  await page.route("**/collections/parcelles/items*", async (route) => {
+  await page.route("https://core.test/**/collections/parcelles/items*", async (route) => {
     await route.fulfill({
       json: {
         type: "FeatureCollection",
@@ -2669,13 +2656,13 @@ test("a map with no encodings configured issues no domain query (SP-14h)", async
       },
     });
   });
-  await page.route("**/collections/parcelles/aggregate", async (route) => {
+  await page.route("https://core.test/**/collections/parcelles/aggregate", async (route) => {
     aggregateCalls++;
     await route.fulfill({ json: { categoryKey: "region", rows: [] } });
   });
   // AUD-137 : sans ce mock, le jeu de données promu répondait 404 ; sous charge les retries de
   // React Query s'épuisaient avant l'assertion et la carte cédait la place à « Erreur de données ».
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     await route.fulfill({
       json: {
         id: "cfg-dataset",
@@ -2743,7 +2730,7 @@ test("a spatial cross-filter link propagates a bbox from one dataset's Table cli
     const collectionId = savedDatasets.get(itemId)?.collectionId;
     return collectionId === "incidents-pts" ? "Incidents partagés" : "Communes partagées";
   }
-  await page.route("**/configs", async (route) => {
+  await page.route("https://core.test/**/configs", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     const body = await route.request().postDataJSON();
     if (body.config?.kind !== "dataset") return route.fallback();
@@ -2752,7 +2739,7 @@ test("a spatial cross-filter link propagates a bbox from one dataset's Table cli
     savedDatasets.set(itemId, body.config.dataset);
     await route.fulfill({ status: 201, json: { id: `cfg-${itemId}`, kind: "dataset", itemId } });
   });
-  await page.route("**/configs/by-item/dataset-*", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-*", async (route) => {
     const itemId = new URL(route.request().url()).pathname.split("/").pop()!;
     if (route.request().method() === "PUT") {
       savedDatasets.set(itemId, (await route.request().postDataJSON()).dataset);
@@ -2770,7 +2757,7 @@ test("a spatial cross-filter link propagates a bbox from one dataset's Table cli
       },
     });
   });
-  await page.route("**/items*", async (route) => {
+  await page.route("https://core.test/**/items*", async (route) => {
     const url = new URL(route.request().url());
     if (url.searchParams.get("type") !== "dataset") return route.fallback();
     const items = [...savedDatasets.keys()].map((id) => ({
@@ -2805,7 +2792,7 @@ test("a spatial cross-filter link propagates a bbox from one dataset's Table cli
     });
   });
 
-  await page.route("**/collections/incidents-pts/schema", async (route) => {
+  await page.route("https://core.test/**/collections/incidents-pts/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "incidents-pts",
@@ -2815,7 +2802,7 @@ test("a spatial cross-filter link propagates a bbox from one dataset's Table cli
       },
     });
   });
-  await page.route("**/collections/communes/schema", async (route) => {
+  await page.route("https://core.test/**/collections/communes/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "communes",
@@ -2825,7 +2812,7 @@ test("a spatial cross-filter link propagates a bbox from one dataset's Table cli
       },
     });
   });
-  await page.route("**/collections/communes/items*", async (route) => {
+  await page.route("https://core.test/**/collections/communes/items*", async (route) => {
     await route.fulfill({
       json: {
         type: "FeatureCollection",
@@ -2852,7 +2839,7 @@ test("a spatial cross-filter link propagates a bbox from one dataset's Table cli
   });
   // L'indicateur (statistics) sur "incidents-pts" : 5 sans filtre, 2 dès que
   // le bbox posé par le lien correspond à l'emprise de Brive.
-  await page.route("**/collections/incidents-pts/aggregate", async (route) => {
+  await page.route("https://core.test/**/collections/incidents-pts/aggregate", async (route) => {
     const body = await route.request().postDataJSON();
     const count = body.bbox ? 2 : 5;
     await route.fulfill({
@@ -2926,7 +2913,7 @@ test("a spatial cross-filter link propagates a bbox from one dataset's Table cli
 test("a time player steps a sliding window through a timeField-bound dataset", async ({ page }) => {
   await mockCore(page);
   let savedDataset: Record<string, unknown> = {};
-  await page.route("**/collections", async (route) => {
+  await page.route("https://core.test/**/collections", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     await route.fulfill({
       json: {
@@ -2945,7 +2932,7 @@ test("a time player steps a sliding window through a timeField-bound dataset", a
       },
     });
   });
-  await page.route("**/collections/events/schema", async (route) => {
+  await page.route("https://core.test/**/collections/events/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "events",
@@ -2958,7 +2945,7 @@ test("a time player steps a sliding window through a timeField-bound dataset", a
       },
     });
   });
-  await page.route("**/collections/events/items*", async (route) => {
+  await page.route("https://core.test/**/collections/events/items*", async (route) => {
     const url = new URL(route.request().url());
     const gte = url.searchParams.get("date__gte");
     const lte = url.searchParams.get("date__lte");
@@ -2970,7 +2957,7 @@ test("a time player steps a sliding window through a timeField-bound dataset", a
       gte && lte ? all.filter((f) => f.properties.date >= gte && f.properties.date <= lte) : all;
     await route.fulfill({ json: { type: "FeatureCollection", features } });
   });
-  await page.route("**/configs/by-item/dataset-1", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/dataset-1", async (route) => {
     if (route.request().method() === "PUT") {
       savedDataset = (await route.request().postDataJSON()).dataset;
       await route.fulfill({

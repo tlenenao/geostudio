@@ -22,6 +22,7 @@ import { PercentileInput } from "./PercentileInput";
 import { formatDateTime } from "../lib/format";
 import "../i18n/domains/automation";
 import { NativeSelect } from "../ui/kit/NativeSelect";
+import { Input } from "../ui/kit/Input";
 
 // GET /alerts/{id}/evaluations pagine déjà côté cœur (limit/offset, SP-50)
 // mais cette ligne tronquait silencieusement l'historique à la limite par
@@ -236,8 +237,7 @@ export function AlertRuleEditor({
       <div className="flex flex-col gap-2 border-t border-rule pt-2 text-xs">
         <label className="flex flex-col gap-1">
           {t("alertRule.nameLabel")}
-          <input
-            className="h-9 rounded border border-control bg-surface px-2 text-ink"
+          <Input
             value={name}
             disabled={editing !== null}
             onChange={(e) => setName(e.target.value)}
@@ -245,8 +245,8 @@ export function AlertRuleEditor({
         </label>
         <label className="flex flex-col gap-1">
           {t("alertRule.conditionLabel")}
-          <input
-            className="h-9 rounded border border-control bg-surface px-2 font-mono text-ink"
+          <Input
+            className="font-mono"
             placeholder="value > 100"
             value={expr}
             onChange={(e) => setExpr(e.target.value)}
@@ -255,7 +255,7 @@ export function AlertRuleEditor({
         <label className="flex flex-col gap-1">
           {t("alertRule.channelLabel")}
           <NativeSelect
-            className="h-9 rounded border border-control bg-surface px-2 text-ink w-auto"
+            className="w-auto"
             value={channel.kind}
             onChange={(e) =>
               setChannel(
@@ -273,8 +273,7 @@ export function AlertRuleEditor({
           <>
             <label className="flex flex-col gap-1">
               {t("alertRule.webhookUrlLabel")}
-              <input
-                className="h-9 rounded border border-control bg-surface px-2 text-ink"
+              <Input
                 value={channel.url}
                 onChange={(e) => setChannel({ ...channel, url: e.target.value })}
               />
@@ -295,8 +294,7 @@ export function AlertRuleEditor({
           <>
             <label className="flex flex-col gap-1">
               {t("alertRule.recipientLabel")}
-              <input
-                className="h-9 rounded border border-control bg-surface px-2 text-ink"
+              <Input
                 value={channel.to}
                 onChange={(e) =>
                   setChannel({
@@ -317,11 +315,7 @@ export function AlertRuleEditor({
         )}
         <label className="flex flex-col gap-1">
           {t("alertRule.aggregateLabel")}
-          <NativeSelect
-            className="h-9 rounded border border-control bg-surface px-2 text-ink w-auto"
-            value={agg}
-            onChange={(e) => setAgg(e.target.value)}
-          >
+          <NativeSelect className="w-auto" value={agg} onChange={(e) => setAgg(e.target.value)}>
             {ANALYTICS_AGGREGATES.map((a) => (
               <option key={a.value} value={a.value}>
                 {a.label}
@@ -332,11 +326,7 @@ export function AlertRuleEditor({
         {agg !== "count" && (
           <label className="flex flex-col gap-1">
             {t("alertRule.fieldLabel")}
-            <input
-              className="h-9 rounded border border-control bg-surface px-2 text-ink"
-              value={field}
-              onChange={(e) => setField(e.target.value)}
-            />
+            <Input value={field} onChange={(e) => setField(e.target.value)} />
           </label>
         )}
         {aggregateNeedsP(agg) && (

@@ -1,0 +1,101 @@
+{
+  "alert": null,
+  "bookmark": null,
+  "dataSources": [
+    {
+      "datasetId": null,
+      "id": "tpl-sheet-ds",
+      "layer": "equipements",
+      "query": {},
+      "refreshSeconds": null,
+      "service": "core",
+      "type": "features"
+    }
+  ],
+  "dataset": null,
+  "interactions": "auto",
+  "itemId": null,
+  "kind": "app",
+  "layout": {
+    "breakpoints": {},
+    "items": [
+      {
+        "h": 6,
+        "id": "tpl-sheet-map",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "dataSourceId": "tpl-sheet-ds"
+        },
+        "visibleWhen": null,
+        "w": 6,
+        "widget": "map",
+        "x": 0,
+        "y": 0
+      },
+      {
+        "h": 4,
+        "id": "tpl-sheet-table",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "columns": [],
+          "dataSourceId": "tpl-sheet-ds",
+          "pageSize": 8
+        },
+        "visibleWhen": null,
+        "w": 6,
+        "widget": "table",
+        "x": 0,
+        "y": 6
+      },
+      {
+        "h": 10,
+        "id": "tpl-sheet-report",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "fields": [],
+          "titleTemplate": "${record.nom}"
+        },
+        "visibleWhen": null,
+        "w": 6,
+        "widget": "featureReport",
+        "x": 6,
+        "y": 0
+      }
+    ],
+    "type": "grid"
+  },
+  "map": null,
+  "messages": [
+    {
+      "action": "showRecord",
+      "event": "itemSelected",
+      "from": "tpl-sheet-table",
+      "id": "tpl-sheet-m1",
+      "payload": null,
+      "to": "tpl-sheet-report",
+      "when": null
+    },
+    {
+      "action": "showRecord",
+      "event": "itemSelected",
+      "from": "tpl-sheet-map",
+      "id": "tpl-sheet-m2",
+      "payload": null,
+      "to": "tpl-sheet-report",
+      "when": null
+    }
+  ],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": null,
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}

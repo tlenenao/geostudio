@@ -11,6 +11,7 @@ import { t } from "../i18n";
 import { Button } from "../ui/kit/Button";
 import "../i18n/domains/admin";
 import { NativeSelect } from "../ui/kit/NativeSelect";
+import { Textarea } from "../ui/kit/Textarea";
 
 /** Limite géographique de lecture par groupe (GAP-27). Masquée sans le privilège
  *  admin.collections.manage : la route répond 403, la requête échoue, rien n'est rendu. */
@@ -92,8 +93,8 @@ export function GeoLimitsSection({ collectionId }: { collectionId: string }) {
       </label>
       <label className="flex flex-col gap-1 text-sm text-ink">
         {t("geoLimits.geometryLabel")}
-        <textarea
-          className="min-h-24 rounded-md border border-control bg-surface p-2 font-mono text-xs text-ink"
+        <Textarea
+          className="min-h-24 font-mono text-xs"
           value={text}
           onChange={(e) => setText(e.target.value)}
         />

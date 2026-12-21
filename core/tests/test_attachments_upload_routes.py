@@ -55,8 +55,8 @@ class _FakeS3Client:
         self.deleted.append(Key)
 
 
-def _make_client(s3=None):
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _make_client(core_db, s3=None):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as setup_session:
@@ -99,9 +99,9 @@ def _make_client(s3=None):
 
 
 @pytest.fixture()
-def client():
+def client(core_db):
     s3 = _FakeS3Client()
-    api, Session, tenant, user = _make_client(s3)
+    api, Session, tenant, user = _make_client(core_db, s3)
     return api, Session, tenant, user, s3
 
 

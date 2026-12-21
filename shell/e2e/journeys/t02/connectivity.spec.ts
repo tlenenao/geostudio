@@ -19,6 +19,7 @@ async function cutReads(page: Page, on: () => boolean): Promise<void> {
 // Double clic humain : deux clics souris séparés de `gapMs` (Playwright dblclick n'en laisse aucun).
 async function doubleClick(page: Page, target: Locator, gapMs: number): Promise<void> {
   await target.click();
+  // e2e-wait-ok: durée de l'intervalle entre deux clics (double clic humain), c'est le paramètre testé
   await page.waitForTimeout(gapMs);
   await target.click({ force: true });
 }
@@ -39,7 +40,7 @@ test.describe("t02 UI : le cœur devient injoignable puis revient", () => {
   test("une lecture qui échoue par coupure réseau affiche la bannière et l'erreur de liste", async () => {
     let cut = true;
     await cutReads(s.page, () => cut);
-    await go(s.page, "/bookmarks", 3500);
+    await go(s.page, "/bookmarks");
     await expect(s.page.getByRole("alert").filter({ hasText: BANNER })).toBeVisible();
     await expect(s.page.getByRole("alert").filter({ hasText: LIST_ERROR })).toBeVisible();
     cut = false;
@@ -48,7 +49,7 @@ test.describe("t02 UI : le cœur devient injoignable puis revient", () => {
   test("« Réessayer » après retour du cœur recharge la liste et fait disparaître la bannière", async () => {
     let cut = true;
     await cutReads(s.page, () => cut);
-    await go(s.page, "/bookmarks", 3500);
+    await go(s.page, "/bookmarks");
     await expect(s.page.getByRole("alert").filter({ hasText: BANNER })).toBeVisible();
     cut = false;
     await s.page.getByRole("button", { name: /Réessayer/ }).click();
@@ -61,7 +62,7 @@ test.describe("t02 UI : le cœur devient injoignable puis revient", () => {
     await s.page.clock.install();
     let cut = true;
     await cutReads(s.page, () => cut);
-    await go(s.page, "/bookmarks", 3500);
+    await go(s.page, "/bookmarks");
     await expect(s.page.getByRole("alert").filter({ hasText: BANNER })).toBeVisible();
     cut = false;
     // Horloge simulée : le sondage de la bannière (5 s) tourne sans attente réelle.
@@ -73,7 +74,7 @@ test.describe("t02 UI : le cœur devient injoignable puis revient", () => {
   test("t02-012 : la bannière persiste tant que la lecture de la page échoue", async () => {
     await s.page.clock.install();
     await cutReads(s.page, () => true);
-    await go(s.page, "/bookmarks", 3500);
+    await go(s.page, "/bookmarks");
     await expect(s.page.getByRole("alert").filter({ hasText: BANNER })).toBeVisible();
     // Le sondage de notifications (45 s) réussit pendant que la liste reste en erreur.
     await s.page.clock.fastForward(50_000);
@@ -83,9 +84,9 @@ test.describe("t02 UI : le cœur devient injoignable puis revient", () => {
 
   // Finding t02-007 : hors ligne (navigator.onLine=false) les requêtes sont mises en pause sans aucun message.
   test("t02-007 : le mode hors ligne du navigateur est signalé à l'utilisateur", async () => {
-    await go(s.page, "/", 1500);
+    await go(s.page, "/");
     await s.ctx.setOffline(true);
-    await go(s.page, "/bookmarks", 4000);
+    await go(s.page, "/bookmarks");
     const text = (await s.page.locator("body").innerText()) + (await alerts(s.page));
     await s.ctx.setOffline(false);
     expect(text).toMatch(/hors ligne|hors-ligne|connexion|réseau/i);
@@ -101,7 +102,7 @@ test.describe("t02 UI : le cœur devient injoignable puis revient", () => {
       }
       return r.continue();
     });
-    await go(s.page, "/bookmarks", 500);
+    await go(s.page, "/bookmarks");
     await expect(s.page.getByRole("alert").filter({ hasText: BANNER })).toBeVisible({
       timeout: 40_000,
     });
@@ -125,7 +126,7 @@ test.describe("t02 UI : le cœur devient injoignable puis revient", () => {
       }
       return r.continue();
     });
-    await go(s.page, "/bookmarks", 3500);
+    await go(s.page, "/bookmarks");
     expect(await alerts(s.page)).toMatch(/session|reconnect|connect(ez|er)-vous|expir/i);
   });
 });
@@ -134,7 +135,7 @@ test.describe("t02 UI : création d'un élément sous erreur", () => {
   let s: Session;
   test.beforeEach(async ({ browser }) => {
     s = await newSession(browser, "creator");
-    await go(s.page, "/", 1500);
+    await go(s.page, "/");
   });
   test.afterEach(async () => {
     await s.ctx.close();
@@ -227,7 +228,7 @@ test.describe("t02 UI : création d'un élément sous erreur", () => {
     await s.page.waitForURL(/\/apps\/[0-9a-f]+\/edit/);
     const editorUrl = s.page.url();
     await s.page.goBack();
-    await s.page.waitForTimeout(1200);
+    await s.page.waitForURL((u) => u.toString() !== editorUrl);
     await s.page.goForward();
     await s.page.waitForURL(editorUrl);
     await expect(s.page.getByRole("button", { name: "Enregistrer" })).toBeVisible();
@@ -241,7 +242,7 @@ test.describe("t02 UI : enregistrement d'une app", () => {
   test.beforeEach(async ({ browser }) => {
     appId = (await getA11ySeed()).appId;
     s = await newSession(browser, "creator");
-    await go(s.page, `/apps/${appId}/edit`, 3000);
+    await go(s.page, `/apps/${appId}/edit`);
   });
   test.afterEach(async () => {
     await s.ctx.close();
@@ -297,6 +298,7 @@ test.describe("t02 UI : enregistrement d'une app", () => {
       return r.continue();
     });
     await doubleClick(s.page, s.page.getByRole("button", { name: "Enregistrer" }), 60);
+    // e2e-wait-ok: fenêtre d'absence de double enregistrement : aucun second PUT ne doit partir
     await s.page.waitForTimeout(3000);
     expect(puts).toBe(1);
   });
@@ -310,8 +312,11 @@ test.describe("t02 UI : enregistrement d'une app", () => {
     const r = await api.send("PUT", `/v1/configs/by-item/${appId}`, changed);
     expect(r.status).toBe(200);
     // L'onglet B (déjà ouvert sur la version précédente) enregistre sans rien avoir modifié.
+    const stalePut = s.page.waitForResponse(
+      (r) => r.request().method() === "PUT" && r.url().includes(`/v1/configs/by-item/${appId}`),
+    );
     await s.page.getByRole("button", { name: "Enregistrer" }).click();
-    await s.page.waitForTimeout(1500);
+    await stalePut;
     const after = await api.get(`/v1/configs/by-item/${appId}`);
     expect(after.body.config.theme?.primary).toBe(marker);
   });

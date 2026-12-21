@@ -11,8 +11,8 @@ from app.users.repository import get_or_create_user
 
 
 @pytest.fixture()
-def client():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def client(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as setup_session:
@@ -73,8 +73,8 @@ def test_metadata_catalog_license_carries_dcat_and_spdx_ids(client):
     assert etalab["spdxId"] == "etalab-2.0"
 
 
-def test_metadata_catalog_requires_authentication():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_metadata_catalog_requires_authentication(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     app = create_app()

@@ -67,7 +67,7 @@ def register(server: FastMCP, session_factory) -> None:
                 channels=channels,
                 messageTemplate=messageTemplate,
             )
-            config = BuilderConfig(version=1, kind="alert", alert=payload)
+            config = BuilderConfig(kind="alert", alert=payload)
             try:
                 created = create_config_service(session, config, title=title, user=user)
             except HTTPException as exc:

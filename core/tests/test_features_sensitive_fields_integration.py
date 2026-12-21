@@ -26,7 +26,7 @@ class _FakeS3Client:
 
 
 @pytest.fixture()
-def pg_app(pg_engine):
+def pg_app(core_db, pg_engine):
     Base.metadata.create_all(pg_engine)
     with pg_engine.begin() as conn:
         conn.execute(text("DROP TABLE IF EXISTS demo_employees"))

@@ -45,10 +45,10 @@ class _FakeS3:
 
 
 @pytest.fixture()
-def env(monkeypatch, tmp_path):
+def env(core_db, monkeypatch, tmp_path):
     monkeypatch.setenv("S3_RASTER_BUCKET", BUCKET)
     monkeypatch.setattr(jobs, "_RASTER_SCRATCH_ROOT", str(tmp_path / "scratch"))
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:

@@ -1,0 +1,40 @@
+# Entrée réseau « DNS public + Let's Encrypt » (D5, OPS-01). Appliquée par install.sh :
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:deploy/ingress/acme.yml
+# Tous les routeurs de l'overlay prod sont sur l'entrypoint `web` : ici `web` écoute :443 avec
+# le résolveur Let's Encrypt par défaut (un certificat par Host() de routeur, S3 public compris),
+# et :80 redirige vers HTTPS. Pré-requis : enregistrement DNS vers cet hôte, ports 80/443 ouverts.
+# `command:` est remplacé en entier par la fusion : il recopie celui de l'overlay prod
+# (test_ingress_traefik_command_keeps_every_prod_flag).
+volumes:
+  traefik-certs:
+
+services:
+  traefik:
+    command:
+      - --providers.docker=true
+      - --providers.docker.endpoint=tcp://docker-socket-proxy:2375
+      - --providers.docker.exposedbydefault=false
+      - --providers.file.directory=/csp-dynamic
+      - --providers.file.watch=true
+      - --ping=true
+      - --entrypoints.web.address=:443
+      - --entrypoints.web.http.tls.certresolver=letsencrypt
+      - --entrypoints.http.address=:80
+      - --entrypoints.http.http.redirections.entrypoint.to=web
+      - --entrypoints.http.http.redirections.entrypoint.scheme=https
+      - --entrypoints.traefik.address=127.0.0.1:8080
+      - --certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL:?ACME_EMAIL requis en mode acme}
+      - --certificatesresolvers.letsencrypt.acme.storage=/certs/acme.json
+      - --certificatesresolvers.letsencrypt.acme.tlschallenge=true
+    ports: !override
+      - "80:80"
+      - "443:443"
+    volumes: !override
+      - csp-dynamic-conf:/csp-dynamic
+      - traefik-certs:/certs
+
+  # Sans S3_PUBLIC_HOST, la base route Host(`s3.invalid`) et Traefik tenterait en boucle d'obtenir
+  # un certificat pour ce nom : règle vide = routeur ignoré, aucune demande de certificat.
+  minio:
+    labels:
+      - traefik.http.routers.minio-s3.rule=${S3_PUBLIC_HOST:+Host(`${S3_PUBLIC_HOST}`)}

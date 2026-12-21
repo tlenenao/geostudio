@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { quarantineGrepInvert } from "./e2e/quarantine";
 
 // Parcours d'audit sur STACK RÉELLE (spec 2026-09-29 §5) : pas de webServer,
 // pas de mock réseau — la stack docker compose doit tourner
@@ -22,6 +23,7 @@ export default defineConfig({
   workers: 1,
   fullyParallel: false,
   retries: 0,
+  grepInvert: quarantineGrepInvert(),
   timeout: 60_000,
   expect: { timeout: 10_000 },
   reporter: [["list"], ["json", { outputFile: "test-results/journeys.json" }]],

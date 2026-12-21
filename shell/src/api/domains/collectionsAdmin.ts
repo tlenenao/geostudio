@@ -2,6 +2,8 @@
 import type {
   CandidateTable,
   CollectionAdmin,
+  CollectionIndex,
+  CollectionIndexKind,
   CollectionCreateInput,
   CollectionPatchInput,
   CreateEmptyCollectionInput,
@@ -26,6 +28,9 @@ type CollectionsAdminMethods = Pick<
   | "listGeoLimits"
   | "putGeoLimit"
   | "deleteGeoLimit"
+  | "listCollectionIndexes"
+  | "createCollectionIndex"
+  | "deleteCollectionIndex"
 >;
 
 export function createCollectionsAdminMethods(base: ItemClientBase): CollectionsAdminMethods {
@@ -112,6 +117,29 @@ export function createCollectionsAdminMethods(base: ItemClientBase): Collections
       await request<void>(
         "DELETE",
         `/collections/${collectionId}/geo-limits/${targetType}/${encodeURIComponent(targetId)}`,
+      );
+    },
+
+    // GEO-08 / spec 0181 : index d'attribut déclaratifs (admin.collections.manage).
+    async listCollectionIndexes(collectionId: string): Promise<CollectionIndex[]> {
+      const data = await request<{ indexes: CollectionIndex[] }>(
+        "GET",
+        `/collections/${collectionId}/indexes`,
+      );
+      return data.indexes ?? [];
+    },
+
+    async createCollectionIndex(
+      collectionId: string,
+      input: { field: string; kind: CollectionIndexKind },
+    ): Promise<CollectionIndex> {
+      return request<CollectionIndex>("POST", `/collections/${collectionId}/indexes`, input);
+    },
+
+    async deleteCollectionIndex(collectionId: string, indexId: string): Promise<CollectionIndex> {
+      return request<CollectionIndex>(
+        "DELETE",
+        `/collections/${collectionId}/indexes/${encodeURIComponent(indexId)}`,
       );
     },
   };

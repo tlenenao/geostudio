@@ -6,6 +6,7 @@ import { Button } from "../ui/kit/Button";
 import { t } from "../i18n";
 import "../i18n/domains/map";
 import { exportMapLibreStyle, importMapLibreStyle } from "./mapLibreStyle";
+import { FileInput } from "../ui/kit/FileInput";
 
 const MAX_STYLE_BYTES = 5 * 1024 * 1024;
 
@@ -64,9 +65,8 @@ export function MapStyleTransfer({
         <Button type="button" size="sm" variant="outline" onClick={() => input.current?.click()}>
           {t("styleTransfer.import")}
         </Button>
-        <input
+        <FileInput
           ref={input}
-          type="file"
           accept="application/json,.json"
           className="hidden"
           data-testid="style-import-input"

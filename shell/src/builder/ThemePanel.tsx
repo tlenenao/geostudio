@@ -11,6 +11,7 @@ import { t } from "../i18n";
 import { formatNumber } from "../lib/format";
 import "../i18n/domains/widgets";
 import { NativeSelect } from "../ui/kit/NativeSelect";
+import { ColorField } from "../ui/kit/ColorField";
 
 const FONTS: [string, string][] = [
   [DEFAULT_FONT, t("themePanel.fontSystem")],
@@ -65,14 +66,14 @@ export function ThemePanel({
   return (
     <div className="flex flex-col gap-2 text-sm">
       {COLOR_FIELDS.map(([key, label]) => (
-        <label key={key} className="flex items-center justify-between gap-2">
-          {label}
-          <input
-            type="color"
+        <div key={key} className="flex items-center justify-between gap-2">
+          <span>{label}</span>
+          <ColorField
+            aria-label={label}
             value={theme.colors?.[key] ?? DEFAULT_THEME_COLORS[key]}
-            onChange={(e) => setColor(key, e.target.value)}
+            onValueChange={(v) => setColor(key, v)}
           />
-        </label>
+        </div>
       ))}
       {lowContrast.map(({ key, label, ratio }) => (
         <p key={key} role="status" className="text-xs text-warn">
@@ -82,7 +83,7 @@ export function ThemePanel({
       <label className="flex flex-col gap-1">
         {t("themePanel.fontLabel")}
         <NativeSelect
-          className="h-9 rounded-md border border-rule px-2 w-auto"
+          className="w-auto"
           value={theme.font ?? DEFAULT_FONT}
           onChange={(e) => onChange({ ...theme, font: e.target.value })}
         >
@@ -96,7 +97,7 @@ export function ThemePanel({
       <label className="flex flex-col gap-1">
         {t("themePanel.radiusFieldLabel")}
         <NativeSelect
-          className="h-9 rounded-md border border-rule px-2 w-auto"
+          className="w-auto"
           value={theme.radius ?? DEFAULT_RADIUS}
           onChange={(e) => onChange({ ...theme, radius: e.target.value })}
         >
@@ -110,7 +111,7 @@ export function ThemePanel({
       <label className="flex flex-col gap-1">
         {t("themePanel.spaceLabel")}
         <NativeSelect
-          className="h-9 rounded-md border border-rule px-2 w-auto"
+          className="w-auto"
           value={theme.space ?? DEFAULT_SPACE}
           onChange={(e) => onChange({ ...theme, space: e.target.value })}
         >

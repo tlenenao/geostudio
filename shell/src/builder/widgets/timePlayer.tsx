@@ -6,10 +6,12 @@
 // côté cœur (document_validation._time_player_errors).
 import { useEffect, useState } from "react";
 import { registerWidget } from "../registry";
+import type { WidgetPropsOf } from "../widgetProps";
 import { useSetTimeRange } from "../AnalyticsContext";
 import { t } from "../../i18n";
 import "../../i18n/domains/widgets";
 import { NativeSelect } from "../../ui/kit/NativeSelect";
+import { Input } from "../../ui/kit/Input";
 
 const DAY_MS = 86_400_000;
 const SPEEDS = [0.5, 1, 2];
@@ -40,7 +42,7 @@ export function windowAt(
 }
 
 export function registerTimePlayerWidget(): void {
-  registerWidget({
+  registerWidget<Partial<WidgetPropsOf<"timePlayer">>>({
     type: "timePlayer",
     label: t("widgetTimePlayer.paletteLabel"),
     defaultProps: { stepDays: 1, windowDays: 7, intervalMs: 1000 },
@@ -60,9 +62,8 @@ export function registerTimePlayerWidget(): void {
         {DATE_FIELDS.map((f) => (
           <label key={f.key} className="flex flex-col gap-1">
             {t(f.label)}
-            <input
+            <Input
               type="date"
-              className="h-9 rounded-md border border-rule px-2"
               value={String(props[f.key] ?? "")}
               onChange={(e) => onChange({ ...props, [f.key]: e.target.value || undefined })}
             />
@@ -71,17 +72,16 @@ export function registerTimePlayerWidget(): void {
         {NUMBER_FIELDS.map((f) => (
           <label key={f.key} className="flex flex-col gap-1">
             {t(f.label)}
-            <input
+            <Input
               type="number"
               min={f.min}
               max={f.max}
               step={1}
-              className="h-9 rounded-md border border-rule px-2"
               value={props[f.key] === undefined ? "" : String(props[f.key])}
               onChange={(e) =>
                 onChange({
                   ...props,
-                  [f.key]: e.target.value === "" ? undefined : Number(e.target.value),
+                  [f.key]: e.target.value === "" ? undefined : Math.round(Number(e.target.value)),
                 })
               }
             />
@@ -94,11 +94,11 @@ export function registerTimePlayerWidget(): void {
       const [index, setIndex] = useState(0);
       const [playing, setPlaying] = useState(false);
       const [speed, setSpeed] = useState(1);
-      const from = String(props.from ?? "");
-      const to = String(props.to ?? "");
-      const stepDays = Number(props.stepDays) || 1;
-      const windowDays = Number(props.windowDays) || 7;
-      const intervalMs = Number(props.intervalMs) || 1000;
+      const from = props.from ?? "";
+      const to = props.to ?? "";
+      const stepDays = props.stepDays || 1;
+      const windowDays = props.windowDays || 7;
+      const intervalMs = props.intervalMs || 1000;
 
       // Un pas par intervalle ; nettoyé à la pause, au changement de vitesse
       // et au démontage.
@@ -146,7 +146,7 @@ export function registerTimePlayerWidget(): void {
           </button>
           <NativeSelect
             aria-label={t("widgetTimePlayer.speed")}
-            className="h-9 rounded-md border border-[var(--gs-color-border)] px-2 w-auto"
+            className="border-[var(--gs-color-border)] w-auto"
             value={String(speed)}
             onChange={(e) => setSpeed(Number(e.target.value))}
           >

@@ -8,13 +8,13 @@ Best-effort après commit : un S3 indisponible ne bloque pas l'effacement (déj�
 base), il est journalisé en erreur. Sans `S3_ENDPOINT_URL` (dev/tests) : sans effet."""
 
 import logging
-import os
 
 from sqlalchemy.orm import Session
 
 from app.audit.store import journal_erasure
 from app.ingestion.storage import make_s3_client
 from app.jobs.after_commit import run_after_commit
+from app.settings import get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -22,15 +22,15 @@ logger = logging.getLogger(__name__)
 def schedule_erasure_journal(
     session: Session, *, kind: str, tenant_id: str, subject_id: str
 ) -> None:
-    if not os.environ.get("S3_ENDPOINT_URL"):
+    if not get_settings().s3_endpoint_url:
         return
 
     def write() -> None:
         try:
             s3 = make_s3_client(
-                endpoint_url=os.environ["S3_ENDPOINT_URL"],
-                access_key=os.environ["S3_ACCESS_KEY"],
-                secret_key=os.environ["S3_SECRET_KEY"],
+                endpoint_url=get_settings().required("s3_endpoint_url"),
+                access_key=get_settings().required("s3_access_key"),
+                secret_key=get_settings().required("s3_secret_key"),
             )
             journal_erasure(s3, kind=kind, tenant_id=tenant_id, subject_id=subject_id)
         except Exception:

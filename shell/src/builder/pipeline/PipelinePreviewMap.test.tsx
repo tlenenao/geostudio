@@ -2,6 +2,9 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { mapInstances } from "../../test/MockMaplibreMap";
+import { ItemClientProvider } from "../../api/ItemClientProvider";
+import type { ItemClient } from "../../api/types";
+import { BLANK_BASEMAP, resolveBasemapStyle } from "../../map/basemaps";
 import { PipelinePreviewMap } from "./PipelinePreviewMap";
 
 vi.mock("maplibre-gl", async () => {
@@ -11,6 +14,21 @@ vi.mock("maplibre-gl", async () => {
 
 beforeEach(() => {
   mapInstances.length = 0;
+});
+
+test("mode souverain : le fond par défaut est le fond vierge", async () => {
+  const client = {
+    getInstanceInfo: vi.fn().mockResolvedValue({ externalBasemapsEnabled: false }),
+  } as unknown as ItemClient;
+  render(
+    <ItemClientProvider client={client}>
+      <PipelinePreviewMap rows={[{ id: 1, geometry: null }]} />
+    </ItemClientProvider>,
+  );
+  const blank = JSON.stringify(resolveBasemapStyle(BLANK_BASEMAP.style));
+  await vi.waitFor(() =>
+    expect(JSON.stringify(mapInstances[mapInstances.length - 1].opts.style)).toBe(blank),
+  );
 });
 
 test("adds a geojson source built from the rows carrying a geometry", () => {

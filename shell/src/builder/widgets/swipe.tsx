@@ -10,6 +10,8 @@ import type { MapViewHandle } from "../../map/MapView";
 import { BASEMAPS } from "../../map/basemaps";
 import { t } from "../../i18n";
 import "../../i18n/domains/widgets";
+import { NativeSelect } from "../../ui/kit/NativeSelect";
+import { Slider } from "../../ui/kit/Slider";
 
 const MapView = lazy(() => import("../../map/MapView").then((m) => ({ default: m.MapView })));
 
@@ -21,8 +23,6 @@ const same = (a: View, b: View) =>
   Math.abs(a.zoom - b.zoom) < EPS &&
   Math.abs(a.pitch - b.pitch) < EPS &&
   Math.abs(a.bearing - b.bearing) < EPS;
-
-const inputCls = "h-9 rounded-md border border-control bg-surface px-2 text-ink";
 
 export function registerSwipeWidget(): void {
   registerWidget({
@@ -39,8 +39,7 @@ export function registerSwipeWidget(): void {
         {(["leftStyle", "rightStyle"] as const).map((key) => (
           <label key={key} className="flex flex-col gap-1">
             {t(key === "leftStyle" ? "widgetSwipe.leftConfig" : "widgetSwipe.rightConfig")}
-            <select
-              className={inputCls}
+            <NativeSelect
               value={String(props[key] ?? "")}
               onChange={(e) => onChange({ ...props, [key]: e.target.value })}
             >
@@ -49,7 +48,7 @@ export function registerSwipeWidget(): void {
                   {b.label}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </label>
         ))}
       </div>
@@ -125,14 +124,13 @@ export function registerSwipeWidget(): void {
             className="pointer-events-none absolute inset-y-0 w-0.5 bg-accent"
             style={{ left: `${pos}%` }}
           />
-          <input
-            type="range"
+          <Slider
             min={0}
             max={100}
-            value={pos}
+            value={[pos]}
             aria-label={t("widgetSwipe.sliderAria")}
             className="absolute bottom-3 left-1/2 w-2/3 -translate-x-1/2"
-            onChange={(e) => setPos(Number(e.target.value))}
+            onValueChange={([v]) => setPos(v)}
           />
         </div>
       );

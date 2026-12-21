@@ -1,0 +1,5 @@
+Contact: https://github.com/tlenenao/geostudio/security/advisories/new
+Contact: mailto:lenenaon.tanguy@gmail.com
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: fr, en
+Policy: https://github.com/tlenenao/geostudio/blob/main/SECURITY.md

@@ -67,6 +67,11 @@ class CdcBufferManager:
     def drain(self, table_name: str, flush_ts: float) -> list:
         return self._buffers[table_name].drain(flush_ts)
 
+    def has_pending(self) -> bool:
+        """Vrai tant qu'une ligne reçue n'est pas écrite dans le lac : l'acquittement
+        à vide (DATA-03) est alors interdit."""
+        return any(buf.rows for buf in self._buffers.values())
+
     def safe_ack_lsn(self, *, last_seen_lsn: int) -> int:
         oldest_pending = min(
             (buf.rows[0].lsn for buf in self._buffers.values() if buf.rows),

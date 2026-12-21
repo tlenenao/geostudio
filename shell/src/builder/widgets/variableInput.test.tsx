@@ -106,7 +106,10 @@ test("the control type follows the variable's VariableType", () => {
         />
       </VariablesProvider>,
     );
-    expect(screen.getByLabelText("n")).toHaveAttribute("type", expectedType);
+    // Le Checkbox du kit (Radix) est un bouton role=checkbox, pas un <input type=checkbox>.
+    if (expectedType === "checkbox")
+      expect(screen.getByRole("checkbox", { name: "n" })).toBeVisible();
+    else expect(screen.getByLabelText("n")).toHaveAttribute("type", expectedType);
     unmount();
   }
 });

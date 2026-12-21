@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """SP-L5 Task 3 : validateGeometry, measure, spatialJoin (AUD-079, AUD-021)."""
 
+import re
+
 import duckdb
 import pytest
 
@@ -133,3 +135,105 @@ def test_spatial_join_refuses_column_clash(conn):
             input_columns=["join_zone", "geometry"],
             join_columns=["zone", "geometry"],
         )
+
+
+def test_spatial_join_refuses_reserved_mrid_on_the_join_side(conn):
+    # re-revue m-c : la seconde entrée ne peut pas porter `__gs_mrid` (colonne interne).
+    with pytest.raises(PipelineRuntimeError, match="__gs_mrid"):
+        quality.compile_spatial_join(
+            {"how": "left", "predicate": "dwithin", "distance": 10},
+            input_view="a",
+            join_view="b",
+            input_srid=4326,
+            input_columns=["ref", "geometry"],
+            join_columns=["__gs_mrid", "geometry"],
+        )
+
+
+def test_assert_passes_rows_through(conn):
+    conn.execute("CREATE TABLE src AS SELECT * FROM (VALUES (1, 'a'), (2, 'b')) t(id, nom)")
+    quality.execute_assert(
+        conn,
+        input_view="src",
+        view_name="out",
+        params={"nonNullColumns": ["nom"], "uniqueColumns": ["id"], "minRows": 1, "maxRows": 10},
+    )
+    assert conn.execute("SELECT count(*) FROM out").fetchone()[0] == 2
+
+
+@pytest.mark.parametrize(
+    "params, message",
+    [
+        ({"nonNullColumns": ["nom"]}, "nonNull(nom) : 1 ligne"),
+        ({"uniqueColumns": ["id"]}, "unique(id) : 1 valeur"),
+        ({"minRows": 5}, "minRows=5"),
+        ({"maxRows": 1}, "maxRows=1"),
+    ],
+)
+def test_assert_failures_name_the_check(conn, params, message):
+    conn.execute("CREATE TABLE src AS SELECT * FROM (VALUES (1, 'a'), (1, NULL)) t(id, nom)")
+    with pytest.raises(PipelineRuntimeError, match=re.escape(message)):
+        quality.execute_assert(conn, input_view="src", view_name="out", params=params)
+
+
+def test_assert_freshness(conn):
+    conn.execute("CREATE TABLE src AS SELECT now() - INTERVAL 3 DAY AS maj")
+    with pytest.raises(PipelineRuntimeError, match="freshness"):
+        quality.execute_assert(
+            conn,
+            input_view="src",
+            view_name="out",
+            params={"freshness": {"column": "maj", "maxAgeHours": 24}},
+        )
+    quality.execute_assert(
+        conn,
+        input_view="src",
+        view_name="out",
+        params={"freshness": {"column": "maj", "maxAgeHours": 96.5}},
+    )
+
+
+def test_assert_is_registered_not_experimental_and_order_preserving():
+    from app.pipelines.ops.contracts import ORDER_PRESERVING_OPS
+
+    assert "transform.assert" in OPERATIONS and not OPERATIONS["transform.assert"].experimental
+    assert "transform.assert" in ORDER_PRESERVING_OPS
+
+
+def test_assert_unique_ignores_nulls(conn):
+    conn.execute("CREATE TABLE src AS SELECT * FROM (VALUES (NULL), (NULL), (1)) t(id)")
+    params = {"uniqueColumns": ["id"]}
+    quality.execute_assert(conn, input_view="src", view_name="out", params=params)
+
+
+def _fresh(conn, max_age_hours):
+    quality.execute_assert(
+        conn,
+        input_view="src",
+        view_name="out",
+        params={"freshness": {"column": "maj", "maxAgeHours": max_age_hours}},
+    )
+
+
+def test_assert_freshness_accepts_a_fractional_hour(conn):
+    """Suivi revue t18 : 0,5 h = 30 min (pas d'arrondi à l'heure entière)."""
+    conn.execute("CREATE TABLE src AS SELECT now() - INTERVAL 20 MINUTE AS maj")
+    _fresh(conn, 0.5)
+    conn.execute("CREATE OR REPLACE TABLE src AS SELECT now() - INTERVAL 40 MINUTE AS maj")
+    with pytest.raises(PipelineRuntimeError, match="freshness"):
+        _fresh(conn, 0.5)
+
+
+@pytest.mark.parametrize("sql", ["SELECT 1 AS maj", "SELECT 'hier' AS maj"])
+def test_assert_freshness_on_a_non_temporal_column_is_explicit(conn, sql):
+    """Suivi revue t18 : jamais de BinderException brute, la colonne et le type attendu."""
+    conn.execute(f"CREATE TABLE src AS {sql}")
+    with pytest.raises(PipelineRuntimeError, match=r"freshness\(maj\).*DATE ou TIMESTAMP"):
+        _fresh(conn, 1)
+
+
+def test_assert_freshness_on_an_empty_table_says_so(conn):
+    """Suivi revue t18 : table vide → échec, avec un message qui dit pourquoi."""
+    conn.execute("CREATE TABLE src (maj TIMESTAMP)")
+    with pytest.raises(PipelineRuntimeError, match="aucune ligne pour évaluer la fraîcheur"):
+        _fresh(conn, 1)

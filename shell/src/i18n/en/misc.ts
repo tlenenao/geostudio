@@ -27,6 +27,28 @@ export const miscEn: Record<keyof typeof misc, string> = {
   "actions.publishFailed": "Publish failed.",
   "itemCard.open": "Open",
   "itemCard.openFor": "Open {title}",
+  "dataPage.tabDatasets": "Datasets",
+  "dataPage.tabPipelines": "Pipelines",
+  "dataPage.tabAlerts": "Alerts",
+  "dataPage.tabsLabel": "Data sections",
+  "dataPage.import": "Import",
+  "dataPage.newPipeline": "New pipeline",
+  "dataPage.sqlLab": "SQL Lab",
+  "createPage.startHeading": "Start",
+  "createPage.newMap": "New map",
+  "createPage.newMapTitle": "New map",
+  "createPage.import": "Import a file",
+  "createPage.describe": "Describe what I want",
+  "createPage.templatesHeading": "App templates",
+  "createPage.withSample": "With sample data",
+  "createPage.fromScratch": "Start from scratch…",
+  "createPage.samplesHeading": "Sample data",
+  "createPage.loadSample": "Load",
+  "createPage.openSample": "Open the map",
+  "createPage.failed": "Creation failed.",
+  "dataPage.samples": "Sample data",
+  "dataPage.etlUnavailable":
+    "Pipelines are unavailable on this instance, contact your administrator.",
   "catalog.countOne": "{n} item",
   "catalog.countMany": "{n} items",
   "catalog.allOption": "All",
@@ -42,9 +64,6 @@ export const miscEn: Record<keyof typeof misc, string> = {
   "catalog.filterLabel": "Filter",
   "catalog.searchLabel": "Search",
   "catalog.typeLabel": "Type",
-  "catalog.scheduledReportsLink": "Scheduled reports →",
-  "catalog.bookmarksLink": "Bookmarks →",
-  "catalog.sqlLabLink": "SQL Lab →",
   "catalog.scopeLabel": "Scope",
   "catalog.sortByLabel": "Sort by",
   "catalog.ownerLabel": "Owner",
@@ -67,6 +86,14 @@ export const miscEn: Record<keyof typeof misc, string> = {
   "catalog.emptyReportsDescription":
     "Schedule a report to receive a saved view as a PDF at regular intervals.",
   "catalog.emptyReportsAction": "Schedule a report",
+  "start.title": "Get started",
+  "start.lead": "Three ways to a first useful app in minutes.",
+  "start.import": "Import a file",
+  "start.explore": "Explore an example",
+  "start.describe": "Describe what I want",
+  "start.browseTemplates": "Start from a template",
+  "start.exampleTitle": "Example — territorial dashboard",
+  "start.readerEmpty": "Nothing has been shared with you yet.",
   "catalog.emptyNoFilterTitle": "No items yet",
   "catalog.resetFilters": "Reset filters",
   "catalog.summaryLabel": "Summary",
@@ -108,9 +135,13 @@ export const miscEn: Record<keyof typeof misc, string> = {
   "publish.title": "Publish",
   "publish.privateCollections":
     "This item reads collections that are not public: an anonymous visitor would see the item without its data.",
-  "publish.itemOnly": "Publish without collections",
-  "publish.withCollections": "Publish collections too",
-  "publish.collectionsFailed": "Failed to publish the collections.",
+  "publish.privateMaps":
+    "This item shows maps that are neither published nor public: an anonymous visitor would not see them.",
+  "publish.itemOnly": "Publish without dependencies",
+  "publish.withDependencies": "Publish dependencies too",
+  "publish.blockedDependencies":
+    "Dependencies you cannot publish (ask their owner to publish them):",
+  "publish.dependenciesFailed": "The item was not published: publishing {names} failed.",
   "configHistory.heading": "History",
   "configHistory.loadError": "Unable to load version history.",
   "configHistory.restoreError": "Unable to restore this version.",
@@ -200,11 +231,6 @@ export const miscEn: Record<keyof typeof misc, string> = {
   "outbox.abandonMessage": "It will never be sent and its files will be deleted from this device.",
   "outbox.syncNow": "Sync now",
   "outbox.pausedAuth": "Your session expired: sending is paused, your entries are kept.",
-  "outbox.resume": "Resume",
-  "outbox.pillOne": "{count} entry to send",
-  "outbox.pillMany": "{count} entries to send",
-  "outbox.conflictOne": "{count} entry to fix",
-  "outbox.conflictMany": "{count} entries to fix",
   "outbox.queuedNotice":
     "Offline: entry saved on this device, it will be sent when the network returns.",
   "outbox.limitEntries":
@@ -213,8 +239,53 @@ export const miscEn: Record<keyof typeof misc, string> = {
   "outbox.limitPhotos": "Too many files for one entry (5 max).",
   "outbox.storageError":
     "Cannot save on this device (storage full or denied). Your entry stays open.",
-  "outbox.offlineBanner": "Offline mode: your entries will be sent when the network returns.",
-  "sw.updateReady":
-    "A new version of GeoStudio is available. Finish your current entry before applying it.",
-  "sw.updateAction": "Update",
+  "a11yStatement.title": "Accessibility statement",
+  "a11yStatement.description":
+    "RGAA accessibility statement for the GeoStudio interface: compliance status, inaccessible content, contact and remedies.",
+  "a11yStatement.scope":
+    "The GeoStudio project is committed to making its software accessible in accordance with article 47 of French law no. 2005-102 of 11 February 2005. This statement covers the GeoStudio interface, assessed against the {referential} framework.",
+  "a11yStatement.statusHeading": "Compliance status",
+  "a11yStatement.statusText": "GeoStudio is {status} with the RGAA.",
+  "a11yStatement.resultsHeading": "Test results",
+  "a11yStatement.noAudit":
+    "No complete manual audit has been carried out yet: compliance cannot be declared and no rate is published. Automated checks (axe-core) run on the pages listed below; they cover only part of the RGAA criteria.",
+  "a11yStatement.rate":
+    "The audit carried out on {date} by {auditor} found that {rate}% of the RGAA criteria are met.",
+  "a11yStatement.inaccessibleHeading": "Inaccessible content",
+  "a11yStatement.nonConformitiesHeading": "Non-compliances",
+  "a11yStatement.derogationsHeading": "Disproportionate-burden exemptions",
+  "a11yStatement.pendingAudit": "List to be drawn up after the manual audit.",
+  "a11yStatement.none": "None.",
+  "a11yStatement.establishedHeading": "How this statement was established",
+  "a11yStatement.environmentIntro": "Test environments actually used:",
+  "a11yStatement.envAutomated":
+    "Chromium driven by Playwright (automated), including the accessibility tree (e2e/a11y-screen-reader.spec.ts)",
+  "a11yStatement.envNoManual":
+    "No manual test with a real screen reader (NVDA, VoiceOver, TalkBack) has been carried out",
+  "a11yStatement.toolsIntro": "Tools used for the assessment:",
+  "a11yStatement.sampleIntro": "Pages audited by the automated checks:",
+  "a11yStatement.contactHeading": "Feedback and contact",
+  "a11yStatement.contactText":
+    "If you cannot access content or a service, report it to be directed to an accessible alternative:",
+  "a11yStatement.contactLink": "open an accessibility report",
+  "a11yStatement.contactPlaceholder":
+    "the contact channel is to be filled in by the operator of this instance (contactUrl field of the statement).",
+  "a11yStatement.operatorNote":
+    "The organisation operating this GeoStudio instance issues its own statement for its content and can be contacted directly.",
+  "a11yStatement.recourseHeading": "Remedies",
+  "a11yStatement.recourseText":
+    "If you find an accessibility defect that prevents you from accessing content or a feature, have reported it to us and have not received a satisfactory answer, you can:",
+  "a11yStatement.recourseForm": "write to the French Defender of Rights (online form)",
+  "a11yStatement.recourseDelegate": "contact the Defender of Rights' delegate in your region;",
+  "a11yStatement.recourseMail":
+    "send a letter (free, no stamp needed): Défenseur des droits, Libre réponse 71120, 75342 Paris CEDEX 07.",
+  "derive.failed": "Could not create the dashboard.",
+  "derive.button": "Create a dashboard from this map",
+  "referentiels.title": "French reference data",
+  "referentiels.communesHelp":
+    "ADMIN EXPRESS municipalities (IGN, Etalab 2.0 licence) of one département, imported as a collection.",
+  "referentiels.departementLabel": "Département code",
+  "referentiels.loadCommunes": "Load municipalities",
+  "referentiels.loaded": "Municipalities loaded: the collection and its map are in the catalog.",
+  "referentiels.failed": "Loading failed (invalid code or Géoplateforme unreachable).",
 };

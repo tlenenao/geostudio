@@ -2,12 +2,13 @@
 
 ## Supported versions
 
-GeoStudio is a pre-1.0 product (`v0.1.x`) developed on a single active
-branch (`dev`, merged into `main` for stable states). There is no long-term
-support policy across multiple release lines yet — only the latest tagged
-release and `main` are considered supported. If a fix is needed, it lands on
-`dev`/`main` and ships in the next tag; there is no backport process to
-older `v0.x` tags.
+Only the **latest tagged release** of the `1.x` line receives security fixes; fixes land on `dev`,
+then `main`, and ship in the next tag. There is **no support commitment and no backporting** to older
+tags (project decision D11, 2026-12-06). Upgrading is supported from `v0.2.0` onwards
+([upgrade guide](docs/guides/montee-de-version.md)). The security posture of 1.0 is
+**self-assessed** (decision D10, no external penetration test): see
+[docs/securite/auto-evaluation-1.0.md](docs/securite/auto-evaluation-1.0.md).
+See also [SUPPORT.md](SUPPORT.md).
 
 ## Scope
 
@@ -17,37 +18,72 @@ This covers the code in this repository: the `core/` (Python/FastAPI) and
 services referenced by the stack (Keycloak, MinIO, Traefik, PostGIS, etc.)
 — report issues in those upstream.
 
+## Modèle de déploiement et posture de sécurité
+
+- **Une instance dédiée par organisation.** GeoStudio 1.0 ne promet pas d'isolation entre
+  organisations hébergées sur la même instance : les tables de plateforme n'ont pas de sécurité
+  au niveau ligne (RLS). Un hébergement mutualisé est hors du périmètre 1.0.
+- **Sécurité auto-évaluée** (pas d'audit externe) : modèle de menace
+  (`docs/securite/modele-de-menace.md`), DAST bloquant en CI (`scripts/ci/dast.sh`), matrice OWASP
+  ASVS niveau 2 (`docs/securite/asvs-l2.md`). Les notes de version reprennent cette mention.
+- Matrice ASVS 5.0.0 niveau 2 (253 exigences, 2026-12-07) : 108 conformes, 92 partielles,
+  21 non conformes, 32 non applicables ; chaque écart est suivi au backlog (REV-418 à REV-453).
+- En base, le cœur tourne sous un rôle sans superutilisateur ni contournement de RLS ; Keycloak a
+  sa propre base ; le realm livré impose TLS hors réseau local, une politique de mot de passe et
+  l'OTP pour les administrateurs ; un compte désactivé dans Keycloak perd en une minute ses clés
+  d'API, liens de partage, jetons et webhooks.
+
 ## Reporting a vulnerability
 
-**Do not open a public GitHub issue for a security vulnerability** — use a
-private channel instead, so the issue isn't disclosed before a fix is
-available.
+**Do not open a public GitHub issue for a security vulnerability.**
 
-GitHub's private vulnerability reporting feature is **not currently enabled**
-on this repository (this document won't pretend otherwise). Until it is,
-please report vulnerabilities by email to the maintainer:
-**lenenaon.tanguy@gmail.com** (the address already associated with every
-commit in this repository's public history).
+Report it privately, by email to **lenenaon.tanguy@gmail.com**, or through GitHub's private
+vulnerability reporting once enabled (**Security -> Report a vulnerability**, or
+<https://github.com/tlenenao/geostudio/security/advisories/new>). A machine-readable contact is
+published by every instance at `/.well-known/security.txt` (RFC 9116).
 
-Include what you'd include in a bug report (see `CONTRIBUTING.md`): the
-affected component, steps to reproduce, and the potential impact.
+Include the affected component and version, steps to reproduce and the potential impact.
 
-There is no formal SLA on response time — this is a project with a single
-active maintainer. A best-effort acknowledgment and, if the report is
-confirmed, a fix and coordinated disclosure timeline, is the realistic
-expectation. There is no bug bounty program.
+This is a single-maintainer project: there is no SLA and no bug bounty. Expect a best-effort
+acknowledgment and, for a confirmed report, a fix in the next release with a coordinated
+disclosure date agreed with you.
+
+## Exposed test `age` key (SEC-01)
+
+A throwaway `age` key pair was generated on 2026-07-24 for a one-off backup/restore exercise.
+Its **private** key was committed by mistake (commits `0b4733a1` and `b4402f6c`) and remains
+readable in the public git history: the 2026-09-06 history purge did not cover the second
+commit. By decision (2026-12-06), the history is **not** rewritten again (forks, tags and signed
+release digests would all change); the key is **revoked** instead:
+
+- `deploy/backup/backup.sh` refuses to encrypt for its recipient
+  `age17n65zwd5drve2uahu22lcsd9s83x820mrhmdzyd9mku7rtm0wptsvgndy6`;
+- no shipped configuration uses it (`core/tests/test_deployability.py` enforces this);
+- the restore drill generates a fresh throwaway key on every run and never stores it.
+
+If you ever set `BACKUP_AGE_RECIPIENT` to that value, generate a new pair with `age-keygen`,
+update `.env`, and delete every archive encrypted for the old key: anyone can decrypt them.
 
 ## Known limitations
 
 Accepted and documented trade-offs, not vulnerabilities to report:
 
-- **Extension `script-src` is instance-wide (ADR 0013, accepted with a known
-  limit).** The CSP is a single Traefik configuration, so `script-src` is
-  `'self'` plus the origins of the enabled extensions of **all** tenants.
-  Per-tenant isolation is not implemented because the widget SDK is not open
-  to third parties. Do not delegate `admin.extensions.manage` to a tenant you
-  do not control. The allowlist protects against an undeclared origin, not
-  against a file swapped on a declared one.
+- **The `postgis` container starts as root (REV-393).** The official upstream entrypoint `chown`s the data
+  volume then drops to `postgres` through `gosu`; changing it without a replay on existing volumes is riskier
+  than the current state. `minio` and `titiler` run as non-root.
+- **Extensions run in a sandboxed iframe (ADR 0031).** Third-party widgets get an opaque origin, no
+  access to the shell DOM, storage, cookies or token, and a CSP limiting network access to their declared
+  `connectHosts`. In-DOM execution (`isolation: "trusted"`) is only granted to origins listed by the
+  operator in `CORE_EXTENSIONS_TRUSTED_ORIGINS`; a trusted extension runs with the user's session. The
+  instance-wide `script-src` allowlist (ADR 0013) now lists trusted extensions only.
+- **The sandbox does not stop data exfiltration by frame navigation (ADR 0031).** A hostile module can
+  navigate its own frame to an external URL carrying the data it was served (bounded by
+  `permissions.collections` and the user's rights); the sandbox protects the token, the shell DOM and the
+  core API, not the confidentiality of data given to the widget. Extensions registered before SRI became
+  mandatory may have no `integrity` and are loaded unchecked. `/sandbox/` is served without
+  `frame-ancestors` (it must be framable by `/embed/` on third-party sites); the `sandbox allow-scripts`
+  response header and the bridge's opaque-origin check compensate, but the header is ignored while
+  `CORE_CSP_MODE=report-only`.
 - **GDPR erasure tombstone is conditional (ADR 0015).** An erased account keeps
   an `erased:` + SHA-256 pseudonym of its OIDC `sub` (unsalted, deterministic).
   No tombstone change ships without a written opinion of the DPO; the full
@@ -65,13 +101,24 @@ Accepted and documented trade-offs, not vulnerabilities to report:
   The service worker is a strict allowlist (shell navigations and `/assets/`
   only) and never caches API or authenticated responses. Public submissions
   now require a proof of work; its used-challenge registry is per core process.
+- **Embed origin restriction stops framing, not reading (SEC-17).** A share
+  link may list the sites allowed to frame `/embed/:token`. The core computes
+  the page's `frame-ancestors` for that link and the shell's nginx sets it
+  (`auth_request` to `GET /v1/share-links/{token}/frame-policy`), always
+  enforced, even when the rest of the CSP is report-only. The list is never
+  returned by the anonymous resolution of the link, but the `frame-ancestors`
+  header of the embed page discloses it to anyone holding the token. Whoever
+  holds the token can still read the shared data through the API: revoke the
+  link to cut access.
 - **No real screen reader or touch device in the test suite.** Accessibility
   and touch behaviour are verified through automated Playwright specs
   (accessibility tree, emulated touch events); NVDA/JAWS/VoiceOver and real
   devices are not exercised.
 
-## What this document does not change
+## Repository security settings
 
-`secret_scanning` and `dependabot_security_updates` are currently disabled
-on this repository (cf. `CLAUDE.md`) — this file does not imply otherwise,
-and does not itself enable them.
+Secret scanning (with push protection) and Dependabot security updates are **enabled** on this
+repository; CI runs CodeQL, gitleaks on the full git history, and Trivy on released images
+(a SARIF report stays informational; a separate step blocks the release on fixable CRITICAL
+vulnerabilities, with exceptions listed in `.trivyignore`). GitHub private vulnerability reporting was
+verified **not yet enabled** on 2026-12-06; it is a prerequisite of the `v0.2.1` tag.

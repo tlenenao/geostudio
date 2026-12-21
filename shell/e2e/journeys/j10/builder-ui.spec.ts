@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- corps JSON du cœur, forme libre */
-import { bug } from "../_fixtures/verify";
 import { test, expect } from "@playwright/test";
 import { stamp } from "../_fixtures/env";
 import { openAs, spaGoto } from "../j06/helpers";
@@ -49,21 +48,18 @@ test.describe("j10 builder : mode story et pages", () => {
     expect(cfg.variables).toHaveLength(1);
   });
 
-  // FINDING j10-006 : Message n'a pas de champ `id` côté cœur, il est perdu à
-  // l'enregistrement ; au rechargement toutes les actions ont id undefined, donc
-  // retirer une action d'entrée de chapitre les retire toutes.
-  bug(
-    "j10-006 : retirer une action d'entrée de chapitre ne retire que celle-ci",
-    async ({ page }) => {
-      const pk = await twoActionStory(`${tag}-b3`);
-      await openAs(page, "creator");
-      await spaGoto(page, `/apps/${pk}/edit`);
-      const removes = page.getByRole("button", { name: /Retirer l'action/ });
-      await expect(removes).toHaveCount(2);
-      await removes.first().click();
-      await expect(page.getByRole("button", { name: /Retirer l'action/ })).toHaveCount(1);
-    },
-  );
+  // j10-006 (fermé) : NavigationPanel identifie une action d'entrée par son index.
+  test("j10-006 : retirer une action d'entrée de chapitre ne retire que celle-ci", async ({
+    page,
+  }) => {
+    const pk = await twoActionStory(`${tag}-b3`);
+    await openAs(page, "creator");
+    await spaGoto(page, `/apps/${pk}/edit`);
+    const removes = page.getByRole("button", { name: /Retirer l'action/ });
+    await expect(removes).toHaveCount(2);
+    await removes.first().click();
+    await expect(page.getByRole("button", { name: /Retirer l'action/ })).toHaveCount(1);
+  });
 
   test("un lecteur qui ouvre le builder d'un site publié voit le bouton Enregistrer désactivé", async ({
     page,
@@ -75,7 +71,6 @@ test.describe("j10 builder : mode story et pages", () => {
     await creator.send("PATCH", `/v1/items/${r.body.itemId}`, { isPublished: true });
     await openAs(page, "reader");
     await spaGoto(page, `/apps/${r.body.itemId}/edit`);
-    await page.waitForTimeout(2000);
     await page.getByRole("button", { name: "Ajouter une page" }).click();
     await expect(page.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
     const cfg = (await creator.get(`/v1/configs/by-item/${r.body.itemId}`)).body;

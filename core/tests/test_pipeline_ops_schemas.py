@@ -131,11 +131,8 @@ def test_all_known_ops_are_registered():
         "reader.connector.rest",
         "reader.connector.postgres",
         "transform.merge",
-        "reader.connector.snowflake",
-        "reader.connector.bigquery",
         "reader.connector.mssql",
         "reader.connector.oracle",
-        "reader.connector.databricks",
         "reader.connector.blob",
         "transform.swapCoordinates",
         "transform.translateGeometry",
@@ -505,56 +502,6 @@ def test_reader_connector_postgres_secret_name_has_secret_name_format():
     assert schema["properties"]["secretName"]["format"] == "secret-name"
 
 
-def test_reader_connector_snowflake_is_kind_reader():
-    assert OP_KINDS["reader.connector.snowflake"] == "reader"
-
-
-def test_reader_connector_snowflake_requires_secret_name_and_query():
-    params = parse_op_params(
-        "reader.connector.snowflake",
-        {"secretName": "warehouse-sf", "query": "SELECT * FROM towns"},
-    )
-    assert params.secretName == "warehouse-sf"
-    assert params.query == "SELECT * FROM towns"
-    with pytest.raises(ValidationError):
-        parse_op_params("reader.connector.snowflake", {"query": "SELECT 1"})
-    with pytest.raises(ValidationError):
-        parse_op_params("reader.connector.snowflake", {"secretName": "x"})
-
-
-def test_reader_connector_snowflake_appears_in_catalog_with_secret_name_format_hint():
-    catalog = ops_catalog()
-    assert catalog["reader.connector.snowflake"]["kind"] == "reader"
-    props = catalog["reader.connector.snowflake"]["paramsSchema"]["properties"]
-    assert "query" in props
-    assert props["secretName"]["format"] == "secret-name"
-
-
-def test_reader_connector_bigquery_is_kind_reader():
-    assert OP_KINDS["reader.connector.bigquery"] == "reader"
-
-
-def test_reader_connector_bigquery_requires_secret_name_and_query():
-    params = parse_op_params(
-        "reader.connector.bigquery",
-        {"secretName": "warehouse-bq", "query": "SELECT * FROM towns"},
-    )
-    assert params.secretName == "warehouse-bq"
-    assert params.query == "SELECT * FROM towns"
-    with pytest.raises(ValidationError):
-        parse_op_params("reader.connector.bigquery", {"query": "SELECT 1"})
-    with pytest.raises(ValidationError):
-        parse_op_params("reader.connector.bigquery", {"secretName": "x"})
-
-
-def test_reader_connector_bigquery_appears_in_catalog_with_secret_name_format_hint():
-    catalog = ops_catalog()
-    assert catalog["reader.connector.bigquery"]["kind"] == "reader"
-    props = catalog["reader.connector.bigquery"]["paramsSchema"]["properties"]
-    assert "query" in props
-    assert props["secretName"]["format"] == "secret-name"
-
-
 def test_reader_connector_mssql_is_kind_reader():
     assert OP_KINDS["reader.connector.mssql"] == "reader"
 
@@ -606,10 +553,8 @@ _DEV_JARGON_MARKERS = ("app.pipelines", "design", "SP-1", "GAP-16", "§")
 @pytest.mark.parametrize(
     "op",
     [
-        "reader.connector.snowflake",
         "reader.connector.postgres",
         "reader.connector.rest",
-        "reader.connector.bigquery",
         "reader.connector.mssql",
         "transform.merge",
     ],

@@ -6,7 +6,7 @@ export type CrossFilterEntry = {
   field: string;
   value: CrossFilterValue;
   originSourceId: string;
-  geometry?: unknown;
+  geometry?: Record<string, unknown> | null;
 };
 
 export type AnalyticsContextState = {
@@ -137,7 +137,13 @@ export function AnalyticsContextProvider({
           sameCrossFilterValue(current!.value, value);
         const entries = { ...prev.crossFilter[datasetId] };
         if (isToggleOff) delete entries[originSourceId];
-        else entries[originSourceId] = { field, value, originSourceId, geometry };
+        else
+          entries[originSourceId] = {
+            field,
+            value,
+            originSourceId,
+            geometry: geometry as CrossFilterEntry["geometry"],
+          };
         const nextCrossFilter = { ...prev.crossFilter, [datasetId]: entries };
         if (Object.keys(entries).length === 0) delete nextCrossFilter[datasetId];
         return { ...prev, crossFilter: nextCrossFilter };

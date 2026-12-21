@@ -13,7 +13,7 @@ test("la création d'un item refusée pour quota dépassé affiche une erreur vi
   await mockCore(page);
   await mockMe(page);
 
-  await page.route("**/configs", async (route) => {
+  await page.route("https://core.test/**/configs", async (route) => {
     if (route.request().method() === "POST") {
       await route.fulfill({
         status: 409,

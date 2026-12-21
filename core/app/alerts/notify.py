@@ -23,7 +23,7 @@ from app.alerts.egress import EgressBlockedError, assert_egress_allowed, build_g
 from app.configs.schemas import AlertChannelEmail, AlertChannelWebhook
 from app.items.models import Item
 from app.secrets import repository as secrets_repo
-from app.secrets.schemas import SMTP_LOCAL_HOSTS, smtp_tls_violation
+from app.secrets.schemas import smtp_local_exempt, smtp_tls_violation
 from app.secrets.smtp_send import send_smtp_message
 from app.users.models import User
 from app.webhook_signing import signature_headers
@@ -40,7 +40,7 @@ def _owner_user(session: Session, *, tenant_id: str, item_id: str) -> User | Non
         select(Item.owner_id).where(Item.id == item_id, Item.tenant_id == tenant_id)
     )
     user = session.get(User, owner_id) if owner_id else None
-    return user if user is not None and user.erased_at is None else None  # AUD-094
+    return user if user is not None and user.is_active else None  # AUD-094, SEC-05
 
 
 def send_webhook(
@@ -133,7 +133,7 @@ def send_email(
     # REV-338 : le secret smtp est écrit par un utilisateur, pas forcément un admin —
     # même garde d'egress que writer.email (relais locaux de dev exemptés).
     host = payload.host.lower()
-    if host not in SMTP_LOCAL_HOSTS:
+    if not smtp_local_exempt(host):
         try:
             assert_egress_allowed(f"http://[{host}]" if ":" in host else f"http://{host}")
         except EgressBlockedError as exc:

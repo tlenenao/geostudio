@@ -1,0 +1,64 @@
+{
+  "alert": null,
+  "bookmark": null,
+  "dataSources": [],
+  "dataset": null,
+  "interactions": null,
+  "itemId": null,
+  "kind": "map",
+  "layout": null,
+  "map": {
+    "basemap": {
+      "style": "https://example.org/style.json"
+    },
+    "layers": [
+      {
+        "cluster": null,
+        "collectionId": "incidents",
+        "dataUrl": null,
+        "deckType": null,
+        "filter": null,
+        "geometryKind": "point",
+        "id": "incidents",
+        "kind": "vector",
+        "maxZoom": null,
+        "minZoom": null,
+        "opacity": null,
+        "paint": null,
+        "pkColumn": "id",
+        "popup": null,
+        "props": null,
+        "renderAs": "circle",
+        "sourceLayer": "incidents",
+        "symbology": null,
+        "tilesUrl": "http://localhost:8200/v1/collections/incidents/tiles/{z}/{x}/{y}.mvt",
+        "timeField": null,
+        "title": "Incidents",
+        "url": null,
+        "visible": true
+      }
+    ],
+    "terrain": null,
+    "timePlayer": null,
+    "view": {
+      "bearing": null,
+      "center": [
+        2.4,
+        46.6
+      ],
+      "pitch": null,
+      "zoom": 5.0
+    }
+  },
+  "messages": [],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": null,
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}

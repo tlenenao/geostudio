@@ -10,19 +10,17 @@ l'IP validée par la garde (`app.net_pin.send_pinned`, Host/SNI/certificat
 sur le nom d'origine), chaque redirection repasse par le transport."""
 
 import logging
-import os
 
 import httpx
 
 from app.egress_guard import check_url
 from app.net_pin import ValidatedIp, send_pinned
+from app.settings import get_settings
 
 logger = logging.getLogger(__name__)
 
 _DEFAULT_TIMEOUT_SECONDS = 10.0
 _ALLOWLIST_ENV = "CORE_HARVEST_EGRESS_ALLOWLIST"
-_MAX_RESPONSE_BYTES_ENV = "CORE_HARVEST_MAX_RESPONSE_BYTES"
-_DEFAULT_MAX_RESPONSE_BYTES = 10 * 1024 * 1024  # 10 Mio
 
 
 class EgressBlockedError(Exception):
@@ -37,8 +35,7 @@ class ResponseTooLargeError(Exception):
 
 
 def _max_response_bytes() -> int:
-    raw = os.environ.get(_MAX_RESPONSE_BYTES_ENV, "")
-    return int(raw) if raw.strip() else _DEFAULT_MAX_RESPONSE_BYTES
+    return get_settings().core_harvest_max_response_bytes
 
 
 def assert_egress_allowed(url: str) -> ValidatedIp:

@@ -19,11 +19,15 @@ test.describe("j04 formulaire, carte, story", () => {
       .fill(s.colId);
     await page.getByLabel("Source de données").first().selectOption({ index: 1 });
     await page.getByRole("button", { name: "Charger les champs du schéma" }).click();
-    await page.waitForTimeout(1500);
-    const labels = await page.getByText("Requis", { exact: true }).count();
-    expect(labels).toBeGreaterThanOrEqual(3);
+    await expect(page.getByText("Requis", { exact: true }).nth(2)).toBeVisible();
+    const putDone = page.waitForResponse(
+      (r) =>
+        /\/v1\/configs(\/by-item)?\/[^/]+$/.test(new URL(r.url()).pathname) &&
+        r.request().method() === "PUT" &&
+        r.ok(),
+    );
     await page.getByRole("complementary").getByRole("button", { name: "Enregistrer" }).click();
-    await page.waitForTimeout(1500);
+    await putDone;
     const saved = await s.creator.get(`/v1/configs/by-item/${id}`);
     const form = saved.body.config.layout.items.find(
       (i: { widget: string }) => i.widget === "form",
@@ -147,7 +151,6 @@ test.describe("j04 formulaire, carte, story", () => {
       }),
     );
     await openRuntime(page, `/apps/${id}`);
-    await page.waitForTimeout(3000);
     await expect(page.getByText("Erreur du widget")).toHaveCount(0);
     await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible();
   });

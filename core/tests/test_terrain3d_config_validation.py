@@ -22,8 +22,8 @@ def _terrain3d_config(source_key: str = "other-tenant/abc/dem-cog.tif") -> Build
     )
 
 
-def _session_and_user():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _session_and_user(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     s = Session()
@@ -41,8 +41,8 @@ def _session_and_user():
     return s, user
 
 
-def test_ignores_non_terrain3d_kind():
-    s, user = _session_and_user()
+def test_ignores_non_terrain3d_kind(core_db):
+    s, user = _session_and_user(core_db)
     with s:
         config = BuilderConfig.model_validate(
             {
@@ -56,20 +56,20 @@ def test_ignores_non_terrain3d_kind():
         validate_terrain3d_payload(s, config, user=user)  # no raise
 
 
-def test_rejects_any_terrain3d_payload():
-    s, user = _session_and_user()
+def test_rejects_any_terrain3d_payload(core_db):
+    s, user = _session_and_user(core_db)
     with s:
         with pytest.raises(HTTPException) as exc:
             validate_terrain3d_payload(s, _terrain3d_config(), user=user)
         assert exc.value.status_code == 422
 
 
-def _client(monkeypatch, tmp_path):
+def _client(core_db, monkeypatch, tmp_path):
     from fastapi.testclient import TestClient
 
     from app.main import create_app
 
-    db_url = f"sqlite+pysqlite:///{tmp_path / 'terrain3d_config_validation.db'}"
+    db_url = core_db
     monkeypatch.setenv("DATABASE_URL", db_url)
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     app = create_app()
@@ -97,8 +97,8 @@ def _body() -> dict:
     return {"title": "DEM volé", "config": _terrain3d_config().model_dump(mode="json")}
 
 
-def test_post_configs_with_kind_terrain3d_is_rejected(monkeypatch, tmp_path):
-    client = _client(monkeypatch, tmp_path)
+def test_post_configs_with_kind_terrain3d_is_rejected(core_db, monkeypatch, tmp_path):
+    client = _client(core_db, monkeypatch, tmp_path)
 
     resp = client.post("/v1/configs", json=_body())
 

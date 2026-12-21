@@ -14,10 +14,10 @@ from tests.test_mcp_tools_create import call_tool, call_tool_expecting_error
 
 
 @pytest.fixture()
-def app_client(monkeypatch, tmp_path):
+def app_client(core_db, monkeypatch, tmp_path):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.setenv("CORE_BASE_URL", "http://localhost:8200")
-    db_url = f"sqlite+pysqlite:///{tmp_path / 'test.db'}"
+    db_url = core_db
     monkeypatch.setenv("DATABASE_URL", db_url)
     engine = make_engine(db_url)
     init_db(engine)

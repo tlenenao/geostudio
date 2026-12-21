@@ -24,6 +24,7 @@ from app.collections.introspection import (
 from app.collections.introspection_pg import introspect_table
 from app.collections.sensitive import may_read_sensitive
 from app.db import request_scoped_session
+from app.features.etag import feature_etag
 from app.features.repository import FilterError, select_features
 from app.features.rls import rls_scope
 from app.filter_values import normalize_filters
@@ -231,7 +232,8 @@ def register(server: FastMCP, session_factory) -> None:
         comma-separated string (`\\,` = literal comma) — REV-313.
         geomIntersects: a GeoJSON geometry object (already parsed, unlike the
         REST route's query-string form) — relayed to select_features exactly
-        like bbox/filters (GAP-47)."""
+        like bbox/filters (GAP-47). Each feature carries its `etag` (pass it to
+        update_feature as expectedEtag)."""
         access_token = get_access_token()
         with request_scoped_session(session_factory) as session:
             user = resolve_actor(session, access_token)
@@ -279,7 +281,9 @@ def register(server: FastMCP, session_factory) -> None:
                 raise ValueError(f"unknown filter field: {exc.field}") from exc
             return {
                 "type": "FeatureCollection",
-                "features": page.features,
+                # Même vue que GET /items/{fid} (stockage, masquée) : etag passable à
+                # update_feature.
+                "features": [{**f, "etag": feature_etag(f)} for f in page.features],
                 "numberMatched": page.number_matched,
                 "numberMatchedLowerBound": page.number_matched_lower_bound,
                 "numberReturned": page.number_returned,

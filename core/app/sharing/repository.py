@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.clock import naive_utcnow, utcnow
 from app.sharing.models import (
     CollectionShare,
     Group,
@@ -14,18 +15,7 @@ from app.sharing.models import (
     ShareLink,
     share_active,
 )
-from app.sharing.models import _now as _sharing_now
 from app.users.models import User
-
-
-def _naive_utc_now() -> datetime:
-    # ShareLink.expires_at/revoked_at sont des colonnes DateTime "naïves"
-    # (pas timezone=True, cf. app/sharing/models.py) : SQLite ET Postgres
-    # renvoient un datetime naïf à la lecture, même quand une valeur
-    # aware (_sharing_now(), tz=UTC) a été écrite — comparer un datetime
-    # aware à cette valeur naïve lève TypeError. Un utcnow() naïf est la
-    # seule forme comparable directement à ce qui revient de la base.
-    return datetime.now(UTC).replace(tzinfo=None)
 
 
 def to_naive_utc(value: datetime | None) -> datetime | None:
@@ -188,8 +178,7 @@ def rename_group(session: Session, *, group: Group, name: str) -> Group:
 
 def delete_group(session: Session, *, group: Group) -> None:
     """Retire le groupe ET tout ce qu'il ouvrait (partages d'items/collections,
-    appartenances) — explicite plutôt que via ON DELETE CASCADE, que SQLite
-    (tests) n'applique pas."""
+    appartenances) — explicite plutôt que via ON DELETE CASCADE."""
     for model in (ItemShare, CollectionShare, GroupMember):
         session.execute(delete(model).where(model.group_id == group.id))
     session.delete(group)
@@ -268,14 +257,21 @@ def replace_shares(
 
 
 def create_share_link(
-    session: Session, *, tenant_id: str, item_id: str, created_by: str, ttl_seconds: int
+    session: Session,
+    *,
+    tenant_id: str,
+    item_id: str,
+    created_by: str,
+    ttl_seconds: int,
+    allowed_origins: list[str] | None = None,
 ) -> ShareLink:
     link = ShareLink(
         id=uuid.uuid4().hex,
         tenant_id=tenant_id,
         item_id=item_id,
         created_by=created_by,
-        expires_at=_sharing_now() + timedelta(seconds=ttl_seconds),
+        expires_at=utcnow() + timedelta(seconds=ttl_seconds),
+        allowed_origins=list(allowed_origins or []),
     )
     session.add(link)
     session.flush()
@@ -306,7 +302,7 @@ def revoke_share_link(session: Session, *, tenant_id: str, item_id: str, link_id
     if link is None or link.tenant_id != tenant_id or link.item_id != item_id:
         return False
     if link.revoked_at is None:
-        link.revoked_at = _sharing_now()
+        link.revoked_at = utcnow()
         session.flush()
     return True
 
@@ -320,7 +316,7 @@ def get_active_share_link(session: Session, *, tenant_id: str, link_id: str) -> 
         return None
     if link.revoked_at is not None:
         return None
-    if link.expires_at <= _naive_utc_now():
+    if link.expires_at <= naive_utcnow():
         return None
     return link
 

@@ -5,6 +5,7 @@ import { t } from "../../i18n";
 import { Button } from "../../ui/kit/Button";
 import "../../i18n/domains/automation";
 import { NativeSelect } from "../../ui/kit/NativeSelect";
+import { Input } from "../../ui/kit/Input";
 
 const OPERATOR_LABELS: Record<FilterOperator, string> = {
   eq: t("queryFilterBuilder.operatorEq"),
@@ -44,7 +45,7 @@ export function QueryFilterBuilder({
           <div key={i} className="flex items-center gap-2">
             <NativeSelect
               aria-label={t("queryFilterBuilder.columnAria", { n: i + 1 })}
-              className="h-9 rounded border border-control bg-surface px-2 text-xs text-ink w-auto"
+              className="text-xs w-auto"
               value={row.column}
               onChange={(e) => updateRow(i, { column: e.target.value })}
             >
@@ -56,7 +57,7 @@ export function QueryFilterBuilder({
             </NativeSelect>
             <NativeSelect
               aria-label={t("queryFilterBuilder.operatorAria", { n: i + 1 })}
-              className="h-9 rounded border border-control bg-surface px-2 text-xs text-ink w-auto"
+              className="text-xs w-auto"
               value={row.operator}
               onChange={(e) => updateRow(i, { operator: e.target.value as FilterOperator })}
             >
@@ -66,10 +67,10 @@ export function QueryFilterBuilder({
                 </option>
               ))}
             </NativeSelect>
-            <input
+            <Input
               aria-label={t("queryFilterBuilder.valueAria", { n: i + 1 })}
               inputMode={isNumeric ? "numeric" : undefined}
-              className="h-9 rounded border border-control bg-surface px-2 text-xs text-ink"
+              className="text-xs"
               value={row.value}
               onChange={(e) => updateRow(i, { value: e.target.value })}
             />

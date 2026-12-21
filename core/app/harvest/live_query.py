@@ -74,6 +74,11 @@ def _bbox_params(bbox: tuple[float, float, float, float] | None) -> dict[str, st
     if bbox is None:
         return {}
     minx, miny, maxx, maxy = bbox
+    if minx > maxx:
+        # I1 : à cheval sur l'antiméridien — sur-ensemble (longitude non filtrée), la forme
+        # « ouest > est » d'une enveloppe esri n'étant pas garantie côté service tiers.
+        # ponytail: deux requêtes fusionnées si un service le demande un jour.
+        minx, maxx = -180, 180
     return {
         "geometry": f"{minx},{miny},{maxx},{maxy}",
         "geometryType": "esriGeometryEnvelope",
@@ -176,7 +181,7 @@ def aggregate_response(
         if not features:
             return "group", []
         attrs = features[0].get("attributes", {})
-        row = {"group": "Total"}
+        row: dict = {"group": "Total"}
         for i, (_agg, _field, label) in enumerate(measures):
             row[label] = attrs.get(f"m{i}")
         return "group", [row]
@@ -185,7 +190,7 @@ def aggregate_response(
         rows = []
         for feat in features:
             attrs = feat.get("attributes", {})
-            row: dict = {field: str(attrs.get(field))}
+            row = {field: str(attrs.get(field))}
             for i, (_agg, _field, label) in enumerate(measures):
                 row[label] = attrs.get(f"m{i}")
             rows.append(row)

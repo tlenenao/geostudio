@@ -8,6 +8,7 @@ import {
   useSetExtensionEnabled,
   useUpdateExtension,
 } from "../api/hooks";
+import { ApiError } from "../api/ApiError";
 import { apiErrorMessage } from "../api/apiErrorMessage";
 import type { AdminExtension, ExtensionCreateInput } from "../api/types";
 import { SettingsNav } from "../shell/chrome/SettingsNav";
@@ -23,10 +24,11 @@ import { LoadingState } from "../ui/kit/LoadingState";
 import { PageTitle } from "../ui/kit/PageTitle";
 import { Textarea } from "../ui/kit/Textarea";
 import "../i18n/domains/admin";
+import { Checkbox } from "../ui/kit/Checkbox";
 
 function RegisterForm({ disabled }: { disabled: boolean }) {
   const create = useCreateExtension();
-  const [form, setForm] = useState({ id: "", tag: "", label: "", moduleUrl: "" });
+  const [form, setForm] = useState({ id: "", tag: "", label: "", moduleUrl: "", integrity: "" });
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm({ ...form, [k]: e.target.value });
   const valid = Object.values(form).every((v) => v.trim() !== "");
@@ -37,12 +39,14 @@ function RegisterForm({ disabled }: { disabled: boolean }) {
         e.preventDefault();
         create.mutate(
           { ...form, defaultSize: { w: 2, h: 2 } },
-          { onSuccess: () => setForm({ id: "", tag: "", label: "", moduleUrl: "" }) },
+          {
+            onSuccess: () => setForm({ id: "", tag: "", label: "", moduleUrl: "", integrity: "" }),
+          },
         );
       }}
     >
       <h2 className="text-base font-semibold text-ink">{t("extensions.registerTitle")}</h2>
-      {(["id", "tag", "label", "moduleUrl"] as const).map((k) => (
+      {(["id", "tag", "label", "moduleUrl", "integrity"] as const).map((k) => (
         <label key={k} className="flex flex-col gap-1 text-sm text-ink">
           {t(`extensions.field${k[0].toUpperCase()}${k.slice(1)}` as "extensions.fieldId")}
           <Input value={form[k]} onChange={set(k)} disabled={disabled} />
@@ -60,6 +64,17 @@ function RegisterForm({ disabled }: { disabled: boolean }) {
   );
 }
 
+// Revue T13 : le 422 « SRI obligatoire » se reconnaît à son `code`, jamais au `detail` (traduit).
+function extensionErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof ApiError && err.code === "extension_integrity_required") {
+    return t("extensions.integrityRequired");
+  }
+  if (err instanceof ApiError && err.code === "extension_trusted_origin_not_allowed") {
+    return t("extensions.trustedOriginNotAllowed");
+  }
+  return apiErrorMessage(err, fallback);
+}
+
 // AUD-110 : manifeste complet (props, événements, actions, permissions, SDK v1, intégrité, hôtes
 // CSP) importé ou édité en JSON ; la validation fait foi côté cœur (`ExtensionCreate`).
 function manifestJson(ext: AdminExtension): string {
@@ -75,9 +90,12 @@ function manifestJson(ext: AdminExtension): string {
       defaultSize: ext.defaultSize,
       permissions: ext.permissions,
       sdkVersion: ext.sdkVersion ?? 1,
-      integrity: ext.integrity ?? null,
+      // Revue T13 : une extension héritée sans SRI n'envoie pas `"integrity": null` (refusé en 422).
+      ...(ext.integrity ? { integrity: ext.integrity } : {}),
       connectHosts: ext.connectHosts ?? [],
       imgHosts: ext.imgHosts ?? [],
+      // Revue finale m1 : isolation effective (sandbox si l'opérateur a retiré sa confiance).
+      ...(ext.isolation ? { isolation: ext.isolation } : {}),
     },
     null,
     2,
@@ -132,7 +150,7 @@ function ManifestJsonForm({
       setText("");
       onDone();
     } catch (err) {
-      setError(apiErrorMessage(err, t("extensions.registerError")));
+      setError(extensionErrorMessage(err, t("extensions.registerError")));
     }
   }
 
@@ -144,6 +162,11 @@ function ManifestJsonForm({
           : t("extensions.jsonImportTitle")}
       </h2>
       <p className="text-sm text-ink-2">{t("extensions.jsonHelp")}</p>
+      {editing && !editing.integrity && (
+        <p role="note" className="text-sm text-warn">
+          {t("extensions.integrityMissingHint")}
+        </p>
+      )}
       <label className="flex flex-col gap-1 text-sm text-ink">
         {t("extensions.jsonLabel")}
         <Textarea
@@ -213,7 +236,7 @@ export function AdminExtensionsPage() {
               )}
               {setEnabled.isError && (
                 <p role="alert" className="text-sm text-danger">
-                  {t("extensions.updateError")}
+                  {extensionErrorMessage(setEnabled.error, t("extensions.updateError"))}
                 </p>
               )}
               {deleteExt.isError && (
@@ -253,13 +276,12 @@ export function AdminExtensionsPage() {
                           )}
                         </td>
                         <td className="py-2">
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             aria-label={t("extensions.activeAria", { label: ext.label })}
                             checked={ext.enabled}
                             disabled={setEnabled.isPending || readOnly}
-                            onChange={(e) =>
-                              setEnabled.mutate({ id: ext.type, enabled: e.target.checked })
+                            onCheckedChange={(checked) =>
+                              setEnabled.mutate({ id: ext.type, enabled: checked })
                             }
                           />
                         </td>

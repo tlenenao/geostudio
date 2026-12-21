@@ -24,7 +24,10 @@ set_secret CORE_ADMIN_TOOLS_TOKEN_SECRET
 set_secret CORE_SHARE_LINK_TOKEN_SECRET
 # Grafana : 3001 est refusé par WSL2/Windows sur certains postes.
 set_kv GRAFANA_HOST_PORT "${GRAFANA_HOST_PORT:-3011}"
-set_kv COMPOSE_PROFILES export,appexport,observability
+# OPS-04 : le rejeu et l'audit jugent le code de HEAD, jamais les images ghcr publiées.
+set_kv COMPOSE_FILE docker-compose.yml:docker-compose.build.yml
+grep -q "^GEOSTUDIO_VERSION=." .env || set_kv GEOSTUDIO_VERSION dev
+set_kv COMPOSE_PROFILES export,appexport,observability,raster
 # Le LLM reste éteint volontairement.
 set_kv CORE_LLM_PROVIDER ""
 echo "[audit] flags d'audit écrits dans .env (LLM éteint). Lancer : docker compose up -d"

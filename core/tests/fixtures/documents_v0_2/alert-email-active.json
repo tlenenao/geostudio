@@ -1,0 +1,63 @@
+{
+  "alert": {
+    "channels": [
+      {
+        "kind": "email",
+        "smtpSecretName": "smtp_ops",
+        "to": "ops@example.org"
+      },
+      {
+        "kind": "webhook",
+        "signingSecretName": "hook_key",
+        "url": "https://example.invalid/hook"
+      }
+    ],
+    "condition": {
+      "expr": "value > 30"
+    },
+    "datasetItemId": "item-dataset",
+    "messageTemplate": "{ruleName} : {value} ({state}) sur {datasetName}",
+    "query": {
+      "agg": "percentile",
+      "bbox": null,
+      "bins": null,
+      "bucket": null,
+      "field": "temp",
+      "filters": {},
+      "geomIntersects": null,
+      "groupBy": null,
+      "limit": null,
+      "measures": null,
+      "order": "desc",
+      "orderBy": null,
+      "p": 95.0,
+      "sample": null,
+      "split": null,
+      "timeZone": null
+    },
+    "refreshPolicy": {
+      "cron": "*/15 * * * *",
+      "enabled": true,
+      "timezone": "Europe/Paris"
+    }
+  },
+  "bookmark": null,
+  "dataSources": [],
+  "dataset": null,
+  "interactions": null,
+  "itemId": null,
+  "kind": "alert",
+  "layout": null,
+  "map": null,
+  "messages": [],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": null,
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}

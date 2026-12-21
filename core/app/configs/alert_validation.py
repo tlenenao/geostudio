@@ -7,11 +7,12 @@ dependency to route around. The condition expression itself is already
 validated at the Pydantic level (AlertCondition._require_valid_expr,
 Task 2) — nothing to re-check here."""
 
-from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.configs.schemas import BuilderConfig
 from app.configs.secret_usage import assert_secrets_usable
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.items import repository as items_repo
 from app.sharing.authorization import can
 from app.users.models import User
@@ -26,9 +27,10 @@ def validate_alert_payload(session: Session, config: BuilderConfig, *, user: Use
     if len(payload.refreshPolicy.cron.split()) != 5:
         # REV-275 : jumelle de P18.08 — le balayage tourne toutes les 5 min, un cron
         # à 6 champs n'a aucun sens. Écriture seulement (configs existantes relisibles).
-        raise HTTPException(
-            status_code=422,
-            detail=f"cron must have exactly 5 fields: {payload.refreshPolicy.cron!r}",
+        raise ApiError(
+            422,
+            ErrorCode.CRON_MUST_HAVE_EXACTLY_5_FIELDS,
+            f"cron must have exactly 5 fields: {payload.refreshPolicy.cron!r}",
         )
 
     # REV-342 : la livraison agit sous l'identité du propriétaire de l'item (confused deputy).
@@ -44,9 +46,9 @@ def validate_alert_payload(session: Session, config: BuilderConfig, *, user: Use
     if facts is None or not can(session, user_id=user.id, action="read", item=facts):
         # Same message for not-found and not-readable: don't leak dataset
         # existence, same convention as app.configs.bookmark_validation.
-        raise HTTPException(status_code=422, detail="dataset not found")
+        raise ApiError(422, ErrorCode.DATASET_NOT_FOUND, "dataset not found")
 
     target = items_repo.get_item(session, tenant_id=user.tenant_id, item_id=payload.datasetItemId)
     assert target is not None  # get_access_facts just confirmed it exists
     if target.resourceType != "dataset":
-        raise HTTPException(status_code=422, detail="dataset not found")
+        raise ApiError(422, ErrorCode.DATASET_NOT_FOUND, "dataset not found")

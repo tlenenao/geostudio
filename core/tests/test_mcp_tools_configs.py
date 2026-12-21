@@ -15,16 +15,12 @@ from app.users.repository import get_or_create_user
 
 
 @pytest.fixture()
-def app_client(monkeypatch, tmp_path):
+def app_client(core_db, monkeypatch, tmp_path):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.setenv("CORE_BASE_URL", "http://localhost:8200")
-    # create_app() builds its own engine from DATABASE_URL (app/main.py) and
-    # the MCP tools close over *that* session_factory — not whatever engine
-    # this fixture builds. A bare ":memory:" URL would give the fixture and
-    # the app two disconnected databases (each ":memory:" SQLite connection
-    # is its own private store), so the tools would never see data seeded
-    # here. Route both through the same on-disk file instead.
-    db_url = f"sqlite+pysqlite:///{tmp_path / 'test.db'}"
+    # create_app() construit son propre moteur depuis DATABASE_URL : la fixture et
+    # l'app partagent la même base de test (core_db).
+    db_url = core_db
     monkeypatch.setenv("DATABASE_URL", db_url)
     engine = make_engine(db_url)
     init_db(engine)
@@ -321,3 +317,17 @@ def test_save_app_config_requires_expected_version(app_client):
             app_client, "save_app_config", {"itemId": item_id, "config": _config_body()}
         )
     assert "expectedVersion" in error_text
+
+
+def test_save_app_config_rejects_map_item_id_that_is_not_a_map(app_client):
+    # Suivi revue T8 : jumelle MCP de PUT /configs (référence de carte validée à l'écriture).
+    item_id, _ = _seed_config(app_client, owner_id=app_client.mock_user.id)
+    body = _config_body()
+    body["layout"]["items"][0]["props"] = {"mapItemId": item_id}
+
+    with app_client:
+        error_text = call_tool_expecting_error(
+            app_client, "save_app_config", {"itemId": item_id, "config": body, "expectedVersion": 1}
+        )
+
+    assert "mapItemId" in error_text

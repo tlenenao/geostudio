@@ -1,0 +1,27 @@
+# Montée N-1 → N en CI (porte V5) : instance prod (overlay) mais auth mock et ports locaux,
+# pour que stack-smoke.sh de chaque version seede puis vérifie sans Keycloak. Appliqué aux
+# deux versions : n'utiliser que des clés stables depuis v0.2.0.
+services:
+  core:
+    environment:
+      CORE_ENV: development
+      CORE_AUTH_MODE: mock
+      CORE_ETL_ENABLED: "true"
+      CORE_BASE_URL: http://localhost:8200
+    ports:
+      - "127.0.0.1:8200:8200"
+  worker:
+    environment:
+      CORE_ENV: development
+      CORE_AUTH_MODE: mock
+      CORE_ETL_ENABLED: "true"
+      CORE_BASE_URL: http://localhost:8200
+  shell:
+    ports:
+      - "127.0.0.1:8300:8300"
+  minio:
+    ports:
+      - "127.0.0.1:9000:9000"
+  postgis:
+    ports:
+      - "127.0.0.1:55432:5432"

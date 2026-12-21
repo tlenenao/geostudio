@@ -69,3 +69,13 @@ def test_profile_masks_sensitive_field_without_privilege(env):  # noqa: F811
     _as(app, admin)  # data.view_sensitive : non masqué
     full = client.get(f"/v1/collections/{col['id']}/profile").json()
     assert "pop" in {c["name"] for c in full["columns"]}
+
+
+def test_profile_exposes_lag_bytes_only_to_operators(env):  # noqa: F811
+    # DATA-03 : la clé est toujours présente ; non-exploitant -> None.
+    app, client, admin, regular, tmp_path, tenant_id = env
+    col = _register(app, client, admin, public=True)
+    _write_partition(tmp_path, tenant_id=tenant_id, collection_id=col["id"], rows=_rows())
+    _as(app, regular)
+    body = client.get(f"/v1/collections/{col['id']}/profile").json()
+    assert "lagBytes" in body and body["lagBytes"] is None

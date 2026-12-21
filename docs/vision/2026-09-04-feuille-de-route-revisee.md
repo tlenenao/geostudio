@@ -3,14 +3,14 @@
 **Date du document :** 2026-09-04 (rédigé 2026-09-05). **Commit de base :**
 `87eb55ad` + les commits SP-42 survenus depuis (spec de refactorisation
 SP-43 incluse). **Tâche 16 de SP-42** (plan
-`docs/superpowers/plans/2026-09-04-sp42-revue-globale.md`, lignes 1207-1245,
+`docs/archive/v0/superpowers/plans/2026-09-04-sp42-revue-globale.md`, lignes 1207-1245,
 brief `.superpowers/sdd/sp42-task-16-brief.md`).
 
 Ce document ne modifie aucun fichier existant de `docs/vision/` — il les
 cite. Il phase les 79 gaps de
 `docs/revue/2026-09-04-analyse-gaps.md` (`GAP-01` à `GAP-79`) en propositions
 de SP numérotées à partir de **SP-44** : SP-43 (refactorisation structurelle,
-`docs/superpowers/specs/2026-09-04-sp43-refactorisation-structurelle-design.md`)
+`docs/archive/v0/superpowers/specs/2026-09-04-sp43-refactorisation-structurelle-design.md`)
 est déjà pris par la Tâche 15 de cette même revue et n'est pas renuméroté ici.
 
 Chaque gap retenu est rattaché à un numéro de SP ci-dessous. **Chaque gap non

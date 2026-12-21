@@ -61,14 +61,17 @@ def list_prefixes(client, *, bucket: str, prefix: str) -> list[str]:
 _DELETE_OBJECTS_MAX_KEYS = 1000  # limite dure de l'API S3 DeleteObjects (cf. REV-025)
 
 
-def delete_objects(client, *, bucket: str, keys: list[str]) -> None:
+def delete_objects(client, *, bucket: str, keys: list[str]) -> list[str]:
     """Découpe en lots de ≤1000 clés — un vrai S3/MinIO rejette tout appel
     DeleteObjects au-delà (une seule partition très fragmentée dépasserait
     aisément ce seuil et bloquerait toute la compaction sans ce découpage,
-    cf. test dédié)."""
+    cf. test dédié). Rend les clés refusées (`Errors` de la réponse S3)."""
+    failed: list[str] = []
     for start in range(0, len(keys), _DELETE_OBJECTS_MAX_KEYS):
         chunk = keys[start : start + _DELETE_OBJECTS_MAX_KEYS]
-        client.delete_objects(Bucket=bucket, Delete={"Objects": [{"Key": k} for k in chunk]})
+        resp = client.delete_objects(Bucket=bucket, Delete={"Objects": [{"Key": k} for k in chunk]})
+        failed += [e["Key"] for e in (resp or {}).get("Errors", [])]
+    return failed
 
 
 def upload_bytes(client, *, bucket: str, key: str, data: bytes) -> None:

@@ -331,7 +331,7 @@ test.describe("annonces vocales après les actions clés", () => {
     await mockCore(page);
     await page.goto("/");
     await expect(page.getByRole("status").filter({ hasText: /élément/ })).toHaveCount(1);
-    await page.route("**/items?*", (route) =>
+    await page.route("https://core.test/**/items?*", (route) =>
       route.fulfill({ json: { items: [], total: 0, page: 1, pageSize: 12 } }),
     );
     await page.getByRole("textbox", { name: "Rechercher" }).fill("introuvable-sr");

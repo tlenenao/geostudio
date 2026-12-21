@@ -3,16 +3,16 @@
 via app.pipelines.runtime, met à jour le statut du run. Toute erreur marque
 le run "failed", jamais de run bloqué en queued/running ("zombie", même
 critère d'acceptation que SP-6a/run_ingestion_task). Tourne dans le worker
-partagé (docker-compose.yml, queue dédiée "etl", cf. app.jobs pour la
-raison de import_paths)."""
+dédié `etl-worker` (file `etl`), un sous-processus jetable par run (AUD-029,
+app.pipelines.isolation ; cf. app.jobs pour la raison de import_paths)."""
 
 import logging
-import os
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Protocol
 
+import duckdb
 from fastapi import HTTPException
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -27,12 +27,20 @@ from app.job_errors import public_error
 from app.jobs import app
 from app.jobs.common import notify_best_effort, resolve_owner_user
 from app.jobs.common import session_factory as _session_factory
-from app.pipelines import checkpoints
+from app.jobs.enqueue import enqueue
+from app.pipelines import checkpoints, isolation
 from app.pipelines import repository as pipelines_repo
 from app.pipelines.errors import PipelineCancelledError, PipelineTerminatedError
 from app.pipelines.reader_state import ReaderState
-from app.pipelines.runtime import NodeStat, PipelineRuntimeError, access_facts, run_pipeline
+from app.pipelines.runtime import (
+    NodeStat,
+    PipelineRuntimeError,
+    _run_timeout_s,
+    access_facts,
+    run_pipeline,
+)
 from app.quotas.service import QuotaExceededError
+from app.settings import get_settings
 from app.users.models import User
 
 logger = logging.getLogger(__name__)
@@ -199,12 +207,14 @@ def _schedule_retry(
         return False
     if due is None:  # annulé entre-temps : l'annulation suit son cours
         return False
-    try:
-        run_pipeline_task.configure(schedule_in={"seconds": delay}).defer(
-            run_id=run_id, tenant_id=tenant_id
-        )
-    except Exception:
-        logger.exception("pipeline run %s : defer de reprise perdu, le balayage reprendra", run_id)
+    # Échec : la ligne `retrying` est reprise par run_pipeline_sweep_task (piège n°14).
+    enqueue(
+        run_pipeline_task,
+        best_effort=True,
+        schedule_in={"seconds": delay},
+        run_id=run_id,
+        tenant_id=tenant_id,
+    )
     return True
 
 
@@ -212,17 +222,17 @@ def _s3_client_from_env():
     from app.ingestion.storage import make_s3_client
 
     return make_s3_client(
-        endpoint_url=os.environ["S3_ENDPOINT_URL"],
-        access_key=os.environ["S3_ACCESS_KEY"],
-        secret_key=os.environ["S3_SECRET_KEY"],
+        endpoint_url=get_settings().required("s3_endpoint_url"),
+        access_key=get_settings().required("s3_access_key"),
+        secret_key=get_settings().required("s3_secret_key"),
     )
 
 
 def _analytics_base_uri() -> str:
-    override = os.environ.get("S3_CDC_BUCKET_BASE_URI")  # test seam, local-disk fixtures
+    override = get_settings().s3_cdc_bucket_base_uri  # test seam, local-disk fixtures
     if override:
         return override
-    bucket = os.environ.get("S3_CDC_BUCKET", "geostudio-cdc")
+    bucket = get_settings().s3_cdc_bucket
     return f"s3://{bucket}/cdc"
 
 
@@ -333,8 +343,7 @@ class PostgresRunTracker:
             return pipelines_repo.is_cancel_requested(session, run_id=self._run_id)
 
 
-@app.task(queue="etl")
-def run_pipeline_task(run_id: str, tenant_id: str) -> None:
+def _run_pipeline_body(run_id: str, tenant_id: str) -> None:
     factory = _session_factory()
     tracker: RunTracker = PostgresRunTracker(factory, run_id=run_id, tenant_id=tenant_id)
     # Toujours lié avant le premier bloc protégé : si get_run/mark_running
@@ -413,12 +422,12 @@ def run_pipeline_task(run_id: str, tenant_id: str) -> None:
                     payload=payload,
                     tenant_id=tenant_id,
                     user=user,
-                    endpoint_url=os.environ["S3_ENDPOINT_URL"],
-                    access_key=os.environ["S3_ACCESS_KEY"],
-                    secret_key=os.environ["S3_SECRET_KEY"],
+                    endpoint_url=get_settings().required("s3_endpoint_url"),
+                    access_key=get_settings().required("s3_access_key"),
+                    secret_key=get_settings().required("s3_secret_key"),
                     base_uri=_analytics_base_uri(),
                     s3_client=_s3_client_from_env(),
-                    exports_bucket=os.environ.get("S3_EXPORTS_BUCKET", "geostudio-exports"),
+                    exports_bucket=get_settings().s3_exports_bucket,
                     on_node_complete=_make_progress_callback(
                         factory, run_id=run_id, tenant_id=tenant_id
                     ),
@@ -485,6 +494,18 @@ def run_pipeline_task(run_id: str, tenant_id: str) -> None:
             )
         else:
             logger.info("pipeline run %s : notification ignorée (item inconnu)", run_id)
+    except (MemoryError, duckdb.OutOfMemoryException) as exc:
+        # AUD-029 : plafond CORE_ETL_RUN_MEMORY_MB atteint hors DuckDB (pandas, Shapely).
+        # La trace garde les frames (donc les gros objets) vivantes : on la lâche pour que
+        # l'écriture du statut, qui alloue, passe sous le plafond.
+        exc.__traceback__ = None
+        limit = isolation.run_memory_mb()
+        bound = f"limite {limit} Mo" if limit else "limite DuckDB ou du conteneur atteinte"
+        msg = f"mémoire du run épuisée ({bound})"
+        tracker.mark_failed(msg)
+        _flag_resumable(factory, run_id, root_id, tenant_id)
+        if item_id is not None:
+            _notify(factory, tenant_id=tenant_id, item_id=item_id, status="failure", error=msg)
     except Exception as exc:  # toute erreur inattendue finit "failed", jamais zombie
         logger.exception("pipeline run %s : erreur inattendue", run_id)
         # refus de privilège (HTTPException, detail rédigé par le cœur) : lisible
@@ -512,6 +533,87 @@ def run_pipeline_task(run_id: str, tenant_id: str) -> None:
             logger.info("pipeline run %s : notification ignorée (item inconnu)", run_id)
 
 
+@app.task(queue="etl")
+def run_pipeline_task(run_id: str, tenant_id: str) -> None:
+    """AUD-029 : superviseur. Le run s'exécute dans un sous-processus jetable
+    (app.pipelines.isolation) : échéance dure (CORE_PIPELINES_RUN_TIMEOUT_S +
+    CORE_ETL_KILL_GRACE_S), plafond mémoire (CORE_ETL_RUN_MEMORY_MB), annulation
+    forcée si l'enfant ne s'arrête pas dans le délai de grâce. Un enfant tué ou mort
+    sans statut final est clos ici — jamais de run zombie."""
+    if isolation.isolation_mode() == "inline":
+        _run_pipeline_body(run_id, tenant_id)
+        return
+    factory = _session_factory()
+    tracker = PostgresRunTracker(factory, run_id=run_id, tenant_id=tenant_id)
+    outcome = isolation.run_in_subprocess(
+        _run_pipeline_child,
+        (run_id, tenant_id),
+        timeout_s=_run_timeout_s() + isolation.kill_grace_s(),
+        memory_mb=isolation.run_memory_mb(),
+        should_abort=tracker.is_cancel_requested,
+        abort_grace_s=isolation.kill_grace_s(),
+    )
+    if outcome.reason != "ok":
+        logger.warning(
+            "pipeline run %s : sous-processus %s (code %s)",
+            run_id,
+            outcome.reason,
+            outcome.exitcode,
+        )
+        _close_unfinished_run(factory, tracker, run_id=run_id, tenant_id=tenant_id, outcome=outcome)
+
+
+def _run_pipeline_child(run_id: str, tenant_id: str) -> None:
+    """Point d'entrée de l'enfant `spawn` : ouvre le connecteur procrastinate (les
+    reprises `_schedule_retry` y défèrent) puis exécute le corps du run."""
+    from app.jobs import open_sync_defer
+
+    with open_sync_defer():
+        _run_pipeline_body(run_id, tenant_id)
+
+
+_STILL_ACTIVE = ("pending", "queued", "running", "cancel_requested")
+
+
+def _kill_message(outcome: isolation.Outcome) -> str:
+    if outcome.reason == "timeout":
+        return (
+            f"durée maximale du run dépassée ({_run_timeout_s():.0f} s) : processus du run arrêté"
+        )
+    if outcome.reason == "memory":
+        limit = isolation.run_memory_mb()
+        bound = f"limite {limit} Mo" if limit else "processus tué par le système"
+        return f"mémoire du run épuisée ({bound}) : processus du run arrêté"
+    return f"processus du run terminé anormalement (code {outcome.exitcode})"
+
+
+def _close_unfinished_run(
+    factory, tracker: RunTracker, *, run_id: str, tenant_id: str, outcome: isolation.Outcome
+) -> None:
+    """Clôt un run que l'enfant n'a pas pu clore.
+
+    - timeout : échec définitif, sans retry automatique (sémantique de
+      `PipelineTerminatedError`).
+    - memory/error : échec sans retry automatique, un OOM rejoué sur la même entrée se
+      reproduit ; `resumable` est posé si des points de reprise existent, « Reprendre »
+      repart des nœuds déjà terminés.
+    - aborted (annulation demandée, enfant bloqué) : `cancelled`.
+    """
+    with request_scoped_session(factory) as session:
+        run = pipelines_repo.get_run(session, tenant_id=tenant_id, run_id=run_id)
+        if run is None or run.status not in _STILL_ACTIVE:
+            return  # l'enfant a écrit un statut final (ou planifié une reprise) avant de mourir
+        item_id = run.pipeline_item_id
+        root_id = run.resume_of or run.id
+    if outcome.reason == "aborted":
+        tracker.mark_cancelled()
+        return
+    error = _kill_message(outcome)
+    tracker.mark_failed(error)
+    _flag_resumable(factory, run_id, root_id, tenant_id)
+    _notify(factory, tenant_id=tenant_id, item_id=item_id, status="failure", error=error)
+
+
 @app.periodic(cron="*/5 * * * *")
 @app.task(queue="etl", queueing_lock="run_pipeline_sweep_task")
 def run_pipeline_sweep_task(timestamp: int) -> None:
@@ -527,12 +629,16 @@ def run_pipeline_sweep_task(timestamp: int) -> None:
         overdue = pipelines_repo.requeue_overdue_retries(session)
         session.commit()
         for overdue_run_id, overdue_tenant_id in overdue:
-            try:
-                run_pipeline_task.defer(run_id=overdue_run_id, tenant_id=overdue_tenant_id)
-            except Exception:  # le tick suivant reprendra la ligne (piège n°14)
-                logger.exception(
-                    "defer de reprise %s échoué, le balayage reprendra", overdue_run_id
-                )
+            # Échec : la file est indisponible pour toutes les lignes ; les restantes
+            # reviennent après `grace_seconds` (piège n°14).
+            if not enqueue(
+                run_pipeline_task,
+                best_effort=True,
+                attempts=1,
+                run_id=overdue_run_id,
+                tenant_id=overdue_tenant_id,
+            ):
+                break
         try:
             expired = checkpoints.purge_expired()
             if expired:  # plus de points de reprise : ne plus proposer « Reprendre »
@@ -572,11 +678,9 @@ def run_pipeline_sweep_task(timestamp: int) -> None:
             # l'intérieur de la boucle car chaque run doit être visible avant
             # SON propre defer, pas seulement le dernier de la file.
             session.commit()
-            try:
-                run_pipeline_task.defer(run_id=run.id, tenant_id=tenant_id)
-            except Exception:
+            if not enqueue(run_pipeline_task, best_effort=True, run_id=run.id, tenant_id=tenant_id):
                 # AUD-025 : run non orphelin (sinon `pending` + 409 jusqu'au balayage).
-                logger.exception("defer du run planifié %s échoué", run.id)
+                logger.error("defer du run planifié %s échoué", run.id)
                 pipelines_repo.mark_failed_if_queued(
                     session,
                     run_id=run.id,

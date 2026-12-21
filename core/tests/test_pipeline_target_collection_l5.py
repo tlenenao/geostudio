@@ -21,8 +21,8 @@ def _fake_schema(monkeypatch, schema):
     monkeypatch.setattr("app.pipelines.routes.describe_pipeline_output", lambda **kw: schema)
 
 
-def test_target_collection_maps_types_and_geometry(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_target_collection_maps_types_and_geometry(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     _promote_owner_to_admin(client)
     seen_up_to = {}
 
@@ -59,8 +59,8 @@ def test_target_collection_maps_types_and_geometry(monkeypatch):
     assert captured["geometry_type"] == "MultiPolygon" and captured["srid"] == 2154
 
 
-def test_target_collection_refuses_mixed_or_unknown_geometry(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_target_collection_refuses_mixed_or_unknown_geometry(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     _promote_owner_to_admin(client)
     for types in (["POINT", "POLYGON"], []):
         _fake_schema(
@@ -74,8 +74,8 @@ def test_target_collection_refuses_mixed_or_unknown_geometry(monkeypatch):
         assert r.status_code == 400, types
 
 
-def test_target_collection_requires_data_manage(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_target_collection_requires_data_manage(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     _demote_owner_to_reader(client)
     _fake_schema(monkeypatch, OutputSchema(columns=[], srid=None, geometry_types=[]))
     r = client.post(

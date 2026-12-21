@@ -4,7 +4,7 @@
 # réellement assemblés par docker-compose. Chaque étape correspond à une classe
 # de défaut de l'audit 2026-09-29 :
 #   RC-1 .defer() hors App procrastinate (import, run de pipeline, export d'app)
-#   RC-2 files/variables du worker (le run de pipeline s'exécute dans `worker`)
+#   RC-2 files/variables du worker (le run de pipeline s'exécute dans `etl-worker`)
 #   RC-3 MinIO (CORS, secrets HMAC du lien de partage)
 #   RC-4 nginx (type MIME du worker MapLibre .mjs)
 # Pré-requis : stack up en CORE_AUTH_MODE=mock + CORE_ENV=development, flags
@@ -90,7 +90,7 @@ tok="$(api POST "/items/$MAP_ITEM/share-links" '{"ttlDays":1}' | pj 'd["token"]'
 code="$(curl -s -o /dev/null -w '%{http_code}' "$CORE/share-links/$tok")"
 [ "$code" = 200 ] || fail "résolution publique du lien de partage -> HTTP $code"
 
-# ── RC-1/RC-2 : run de pipeline par l'API, exécuté par le worker (file etl) ──
+# ── RC-1/RC-2 : run de pipeline par l'API, exécuté par etl-worker (file etl) ──
 step "run de pipeline"
 PIPE_BODY="{\"title\":\"$TAG-pipe\",\"config\":{\"version\":1,\"kind\":\"pipeline\",\"pipeline\":{\"nodes\":[{\"id\":\"r\",\"kind\":\"reader\",\"op\":\"reader.collection\",\"params\":{\"collectionId\":\"$COLL\"}},{\"id\":\"w\",\"kind\":\"writer\",\"op\":\"writer.export\",\"params\":{\"format\":\"csv\",\"key\":\"smoke/$TAG.csv\"}}],\"edges\":[{\"id\":\"r-w\",\"from\":\"r\",\"to\":\"w\"}]}}}"
 PIPE="$(api POST /configs "$PIPE_BODY" | pj 'd["itemId"]')"
@@ -119,5 +119,13 @@ EXP="$(api POST /app-exports "{\"itemId\":\"$APP\",\"mode\":\"static\"}" | pj 'd
 poll "api GET /app-exports/jobs/$EXP | pj 'd[\"status\"]'" "done" "export d'app"
 url="$(api GET "/app-exports/jobs/$EXP" | pj 'd["resultUrl"]')"
 [ -n "$url" ] && [ "$url" != None ] || fail "export d'app sans resultUrl"
+
+step "SEC-02 : aucun client applicatif connecté en superutilisateur"
+n_super="$(docker compose exec -T postgis psql -U gis -d gis -Atc \
+  "SELECT count(*) FROM pg_stat_activity WHERE usename = 'gis' AND backend_type = 'client backend' AND pid <> pg_backend_pid()")"
+[ "$n_super" = "0" ] || fail "$n_super connexion(s) applicative(s) en superutilisateur gis"
+n_app="$(docker compose exec -T postgis psql -U gis -d gis -Atc \
+  "SELECT count(*) FROM pg_stat_activity WHERE usename = 'geostudio_app'")"
+[ "$n_app" -gt 0 ] || fail "aucune connexion du rôle runtime geostudio_app"
 
 step "OK"

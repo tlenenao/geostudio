@@ -5,22 +5,10 @@ on:
     branches: [main, dev]
   pull_request:
 
-# Ne pas ajouter `schedule:` ni `workflow_dispatch:` ici sans y repenser.
-# Le sous-commande `dir` utilisée ci-dessous ne bascule *jamais* elle-même
-# sur un scan d'historique — elle ignore même la présence d'un `.git`. Le
-# piège est humain, pas mécanique : un audit périodique (schedule) ou à la
-# demande (workflow_dispatch) invite naturellement à vouloir couvrir *tout*
-# l'historique plutôt que de rescanner le même arbre de travail déjà passé
-# au tamis à chaque push — c'est-à-dire à remplacer `dir .` par la
-# sous-commande `git .` (scan de commits). Or l'historique public de ce
-# dépôt contient une vraie clé privée `age` de test au commit `0b4733a`
-# (redactée depuis par `fac2606`, absente de HEAD, mais toujours présente
-# dans l'historique) : un tel scan d'historique la retrouverait et
-# bloquerait *tout* run tant qu'elle n'a pas été explicitement allowlistée
-# ou que l'historique n'a pas été réécrit. À arbitrer explicitement
-# (allowlist par SHA de commit, ou réécriture d'historique) avant d'ajouter
-# un déclencheur périodique qui scannerait l'historique — jamais par
-# défaut, et surtout jamais en silence en changeant juste la sous-commande.
+# Deux jobs : `scan` (arbre de travail, `dir`) et `history` (historique complet, `git`).
+# L'historique public contient une clé privée age de TEST révoquée (SEC-01, D4 : pas de
+# réécriture) : `.gitleaks.toml` l'exempte pour la seule règle age et ses deux seuls commits.
+# Toute autre exception historique y est bornée de la même façon (règle + commits).
 
 jobs:
   scan:
@@ -37,8 +25,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # Décision de planification n°6 : scanner l'arbre de travail, pas
-      # l'historique — cf. docs/superpowers/plans/2026-08-20-sp22-filet-
-      # qualite-statique.md. La Task 7 d'origine avait implémenté ceci via
+      # l'historique — cf.
+      # docs/archive/v0/superpowers/plans/2026-08-20-sp22-filet-qualite-statique.md. La Task 7
+      # d'origine avait implémenté ceci via
       # `gitleaks/gitleaks-action@v3`, en croyant (à tort, jamais vérifié
       # contre la source de l'action) que `GITLEAKS_NO_GIT` bornait le scan
       # à l'arbre de travail. En réalité cette variable n'existe pas côté
@@ -75,3 +64,21 @@ jobs:
           docker run --rm -v "$PWD:/repo" -w /repo \
             zricethezav/gitleaks:v8.30.1 \
             dir . --redact --exit-code 1
+
+  history:
+    # SEC-11 : un secret retiré de HEAD reste lisible dans l'historique public ; `dir`
+    # ne le voit jamais. Historique complet à chaque push et PR (≈ 1 min sur ce dépôt).
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      # --user : sans lui, git refuse le dépôt (propriétaire différent, « dubious ownership »).
+      - name: gitleaks (historique complet)
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo \
+            zricethezav/gitleaks:v8.30.1 \
+            git . --redact --exit-code 1

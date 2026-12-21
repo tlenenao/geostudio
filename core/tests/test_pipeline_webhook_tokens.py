@@ -6,7 +6,7 @@ comme le fait déjà tests/test_pipeline_routes.py pour la séquence
 run_pipeline_service — les tests HTTP des 4 routes REST elles-mêmes vivent
 dans tests/test_pipeline_routes.py, étendu par cette même tâche).
 
-Base sqlite en mémoire (Base.metadata.create_all() via init_db(), pas
+Base PostGIS de test (core_db, schéma posé par create_all, pas
 Alembic) : suffisant pour exercer modèle/repository/service — la parité
 modèle<->migration elle-même reste couverte par le test global
 tests/test_model_alembic_parity.py (déjà existant, SP-43), qui itère sur
@@ -43,8 +43,8 @@ from app.users.repository import get_or_create_user, set_user_role
 
 
 @pytest.fixture()
-def db():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def db(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     return make_session_factory(engine)
 
@@ -314,8 +314,8 @@ def test_token_hash_is_unique_across_pipelines(db, monkeypatch):
 # créée/détruite par CE test, jamais le schéma partagé postgis-test (un
 # downgrade y serait destructif pour les autres tests postgis concurrents).
 # @pytest.mark.postgis SUR CE SEUL TEST (pas un `pytestmark` de module) : les
-# tests ci-dessus (sqlite en mémoire) doivent rester rapides et tourner sans
-# CORE_TEST_DATABASE_URL, contrairement à celui-ci.
+# tests ci-dessus (core_db) partagent le schéma de session, contrairement à
+# celui-ci.
 
 CORE_DIR = Path(__file__).resolve().parent.parent
 

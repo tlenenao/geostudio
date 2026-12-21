@@ -95,3 +95,20 @@ async def test_mock_verifier_always_resolves_mock_subject():
 @pytest.fixture
 def anyio_backend():
     return "asyncio"
+
+
+@pytest.mark.anyio
+async def test_verified_mcp_token_gets_its_own_limiter_key(monkeypatch, rsa_keypair):
+    from app.ratelimit.limiter import caller_key
+
+    private_key, public_key = rsa_keypair
+    monkeypatch.setenv("CORE_OIDC_ISSUER", "https://keycloak.example/realms/geostudio")
+    monkeypatch.setenv("CORE_MCP_AUDIENCE", "geostudio-mcp")
+    monkeypatch.setattr(mcp_auth, "_jwks_client", lambda: _FakeJWKSClient(public_key))
+
+    token = _make_token(private_key)
+    forged = _make_token(private_key) + "x"
+    assert await mcp_auth.KeycloakTokenVerifier().verify_token(forged) is None
+    assert caller_key(f"Bearer {forged}", "127.0.0.1") == "anon:127.0.0.1"
+    assert await mcp_auth.KeycloakTokenVerifier().verify_token(token) is not None
+    assert caller_key(f"Bearer {token}", "127.0.0.1") == "user:mcp:sub-123"

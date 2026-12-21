@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Rate limiting en mémoire process, par (clé d'appelant, groupe de route)
-— design SP-26 §3.4. Clé d'appelant = l'en-tête Authorization brut, pas un
-user_id résolu : ce middleware tourne AVANT l'injection de dépendances
+— design SP-26 §3.4. Clé d'appelant = sujet d'un jeton déjà validé (SEC-07), sinon IP ;
+ce middleware ne valide jamais le JWT lui-même : il tourne AVANT l'injection de dépendances
 FastAPI (donc avant get_current_user), et /mcp est un mount ASGI brut sans
 dépendances du tout — décoder/vérifier le JWT ici dupliquerait toute la
 logique de app.auth.dependency pour un usage qui n'a besoin que d'une clé
@@ -12,13 +12,14 @@ import functools
 import hashlib
 import ipaddress
 import logging
-import os
 import re
 import threading
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, defaultdict, deque
 
 from sqlalchemy import Engine, create_engine, text
+
+from app.settings import get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +27,7 @@ _SQL_RE = re.compile(r"^/v1/analytics/sql$")
 # REV-336 : /aggregate, /profile et /export (agrégat) lancent du DuckDB (coût réel) — groupe dédié,
 # budget plus large que "sql" car un tableau de bord émet un aggregate par widget.
 _ANALYTICS_RE = re.compile(r"^/v1/collections/[^/]+/(aggregate|profile|export)$")
-_LLM_RE = re.compile(r"^/mcp$|^/v1/copilot/turn$")
+_LLM_RE = re.compile(r"^/mcp$|^/v1/copilot/turn(/stream)?$")
 # Ne couvre QUE les routes /harvest/* à coût réel (écriture, ou déclenchement
 # d'un job de moissonnage externe) — trouvé en revue finale SP-26 (I1) :
 # couvrir tout /harvest/* incluait GET /harvest/layers et
@@ -66,10 +67,15 @@ _WEBHOOK_TRIGGER_RE = re.compile(r"^/v1/pipelines/[^/]+/trigger$")
 # dans le chemin ; clé IP seule (cf. caller_key), sinon varier le jeton
 # contournerait le budget (même raisonnement que webhook-trigger, j06b-011).
 _SHARE_LINK_RE = re.compile(r"^/v1/share-links/[^/]+$")
+# P10, suivi revue t15 : sous-requête nginx de chaque /embed/:token, budget propre (même clé
+# IP seule) pour qu'une page d'intégration ne coûte pas 2 jetons share-link.
+_FRAME_POLICY_RE = re.compile(r"^/v1/share-links/[^/]+/frame-policy$")
 # REV-102 : GET /v1/geocode déclenche un appel sortant vers la Géoplateforme
 # (BAN, 50 req/s/IP côté amont) — budget propre, le shell n'appelle qu'à la
 # soumission du formulaire, jamais à la frappe.
 # AUD-156 : POST /v1/geocode/jobs (lot asynchrone) aussi ; le sondage GET /jobs/{id} non.
+# UX-16 : import synchrone de plusieurs Mo depuis la Géoplateforme, budget propre.
+_REFERENTIELS_RE = re.compile(r"^/v1/referentiels/")
 _GEOCODE_RE = re.compile(r"^/v1/geocode(/batch|/reverse|/jobs)?$")
 # AUD-155 : lectures anonymes coûteuses (rendu PIL, count exact, proxy TiTiler).
 # ponytail: 600/min par appelant tolère un panoramique rapide ; à resserrer si la
@@ -77,7 +83,8 @@ _GEOCODE_RE = re.compile(r"^/v1/geocode(/batch|/reverse|/jobs)?$")
 # AUD-056 : tuiles vecteur du cœur, groupe propre au budget large (une carte en
 # émet des dizaines par vue) mais borné, anonymes sur collection publique compris.
 # ponytail: 3000/min par appelant ; à resserrer si la saturation est mesurée.
-_CORE_TILES_RE = re.compile(r"^/v1/collections/[^/]+/tiles/\d+/\d+/\d+\.mvt$")
+# getTile OGC API Tiles (`/tiles/{tms}/{z}/{y}/{x}`, GEO-11) : même groupe.
+_CORE_TILES_RE = re.compile(r"^/v1/collections/[^/]+/tiles/(\d+/\d+/\d+\.mvt|[^/]+/\d+/\d+/\d+)$")
 _OGC_READ_RE = re.compile(r"^/v1/ows/|^/v1/(raster|terrain3d)/[^/]+/tiles/")
 # AUD-095 : catalogues de découverte (STAC/DCAT/Records), lisibles en anonyme, qui scannent
 # chaque collection (ST_Extent) — budget propre, toute méthode (STAC /search accepte POST).
@@ -104,7 +111,9 @@ _BUDGETS = {
     "collections_empty": 5,
     "webhook-trigger": 30,
     "share-link": 60,
+    "share-link-frame": 60,
     "geocode": 60,
+    "referentiels": 5,
     "public-submit": 20,
     "ogc-read": 600,
     "discovery": 120,
@@ -132,20 +141,50 @@ def ip_bucket(host: str | None) -> str:
     return str(ip)
 
 
+# SEC-07 : jetons déjà validés par l'authentification -> sujet. Le limiteur (middleware,
+# AVANT l'authentification) ne fait confiance qu'à ce registre : un jeton jamais validé est
+# compté sur l'IP, donc varier le jeton ne donne plus de budget neuf, et tous les jetons
+# rafraîchis d'un même utilisateur partagent un budget. Aucune validation ici (pas de JWKS).
+# ponytail: registre par process ; sur un autre réplica, la 1re requête d'un jeton est
+# comptée sur l'IP. Partager via rate_limit_counters si un déploiement HA le demande.
+_VERIFIED_MAX = 10_000
+_VERIFIED_TTL_S = 300.0
+_verified: OrderedDict[str, tuple[str, float]] = OrderedDict()
+_verified_lock = threading.Lock()
+
+
+def _token_digest(auth_header: str) -> str:
+    return hashlib.sha256(auth_header.encode()).hexdigest()
+
+
+def remember_verified_caller(auth_header: str, subject: str) -> None:
+    """Appelée APRÈS validation du jeton (app.auth.dependency.get_current_user)."""
+    key = _token_digest(auth_header)
+    with _verified_lock:
+        _verified[key] = (subject, time.monotonic() + _VERIFIED_TTL_S)
+        _verified.move_to_end(key)
+        while len(_verified) > _VERIFIED_MAX:
+            _verified.popitem(last=False)
+
+
+def _verified_subject(auth_header: str) -> str | None:
+    with _verified_lock:
+        entry = _verified.get(_token_digest(auth_header))
+    if entry is None or entry[1] < time.monotonic():
+        return None
+    return entry[0]
+
+
 def caller_key(
     auth_header: str | None,
     client_host: str | None,
     group: str | None = None,
     path: str | None = None,
 ) -> str:
-    """Clé d'appelant pour le compteur glissant : l'en-tête Authorization
-    brut s'il existe (comportement inchangé pour tout appelant authentifié),
-    sinon l'IP réelle du visiteur (nécessite ProxyHeadersMiddleware côté
-    app.main, cf. commentaire dédié) — jamais la chaîne vide partagée par
-    tous les anonymes (GAP-61.a). Exception (j06b-011) : la route webhook-trigger
-    est indexée sur IP + chemin (donc pipeline), jamais sur le jeton présenté —
-    sinon varier le jeton à chaque essai contourne le budget (brute-force) ;
-    idem pour share-link, indexée sur la seule IP."""
+    """Clé d'appelant : le sujet d'un jeton déjà validé par l'authentification
+    (SEC-07), sinon l'IP réelle (/64 en IPv6) — jamais l'en-tête brut, qui
+    donnait un budget neuf à chaque faux jeton. Exceptions : webhook-trigger
+    (IP + chemin), share-link et public-submit (IP seule)."""
     bucket = ip_bucket(client_host)
     if group == "public-submit":
         return f"submit:{bucket}"
@@ -153,8 +192,12 @@ def caller_key(
         return f"trigger:{bucket}:{path}"
     if group == "share-link":
         return f"share:{bucket}"
+    if group == "share-link-frame":
+        return f"frame:{bucket}"
     if auth_header:
-        return auth_header
+        subject = _verified_subject(auth_header)
+        if subject is not None:
+            return f"user:{subject}"
     return f"anon:{bucket}"
 
 
@@ -186,6 +229,10 @@ def route_group(
         return "webhook-trigger"
     if _SHARE_LINK_RE.match(path) and method == "GET":
         return "share-link"
+    if _FRAME_POLICY_RE.match(path) and method == "GET":
+        return "share-link-frame"
+    if method == "POST" and _REFERENTIELS_RE.match(path):
+        return "referentiels"
     if _GEOCODE_RE.match(path) and (method != "GET" or not path.endswith("/jobs")):
         return "geocode"
     if method == "GET" and _OGC_READ_RE.match(path):
@@ -224,7 +271,7 @@ class RateLimiter:
     `_SWEEP_INTERVAL` requêtes, cf. `_sweep`) purge en plus TOUTES les
     autres entrées et retire du dict celles dont la deque retombe à vide —
     trouvé en revue finale SP-26 (I4) : sous une vraie rotation de jeton
-    OIDC, la clé d'appelant (l'en-tête Authorization brut) change à chaque
+    OIDC, la clé d'appelant (par jeton tant qu'il n'est pas validé) change à chaque
     refresh, quelques minutes ; purger seulement la deque de la clé
     courante ne suffit pas, une clé qui n'est plus jamais réutilisée après
     rotation ne serait plus jamais purgée du tout et resterait dans `_hits`
@@ -238,7 +285,7 @@ class RateLimiter:
         # REV-299 (b) : seuil share-link réglable (défaut 60/min).
         self._budgets = {
             **_BUDGETS,
-            "share-link": int(os.environ.get("CORE_RATELIMIT_SHARE_LINK_PER_MIN") or 60),
+            "share-link": get_settings().core_ratelimit_share_link_per_min,
         }
         self._calls_since_sweep = 0
 
@@ -323,7 +370,7 @@ def pg_long_hit(engine: Engine, group: str, key: str, window: int, *, incr: bool
 
 class PgRateLimiter(RateLimiter):
     """Limiteur partagé entre réplicas `core` (ARC-32) : compteur à fenêtre fixe de 60 s en
-    UPSERT Postgres, un aller-retour par requête limitée. La clé (en-tête Authorization brut)
+    UPSERT Postgres, un aller-retour par requête limitée. La clé (sujet vérifié ou IP)
     n'est jamais stockée, seulement son SHA-256. Base lente ou injoignable : timeout court puis
     repli sur le compteur mémoire du process (budget par réplica, comportement ADR 0019) avec
     disjoncteur — la limitation ne doit jamais rendre l'API indisponible.
@@ -386,15 +433,14 @@ def _shared_engine(backend: str, database_url: str) -> Engine | None:
 def shared_engine() -> Engine | None:
     """Moteur du limiteur Postgres pour un process hors `create_app` (worker, MCP) ; None en
     backend mémoire. Mis en cache par (backend, URL)."""
-    return _shared_engine(
-        os.environ.get("CORE_RATELIMIT_BACKEND", "memory"), os.environ.get("DATABASE_URL", "")
-    )
+    s = get_settings()
+    return _shared_engine(s.core_ratelimit_backend, s.database_url or "")
 
 
 def make_rate_limiter(database_url: str) -> RateLimiter:
     """CORE_RATELIMIT_BACKEND=postgres : budget partagé entre réplicas (ARC-32), sur un
     moteur dédié au pool minuscule (jamais en concurrence avec le pool des requêtes)."""
-    if os.environ.get("CORE_RATELIMIT_BACKEND", "memory") == "postgres" and database_url.startswith(
+    if get_settings().core_ratelimit_backend == "postgres" and database_url.startswith(
         "postgresql"
     ):
         engine = create_engine(

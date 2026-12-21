@@ -13,8 +13,8 @@ READ_ONLY_MESSAGE = "Mode démo : lecture seule, écritures désactivées."
 
 
 @pytest.fixture()
-def env():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def env(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -58,7 +58,7 @@ def test_instance_defaults_to_read_write(env):
         "quotasEnabled": False,
         "rasterEnabled": False,
         "routingEnabled": False,
-        "experimentalOpsEnabled": True,  # conftest.py allume le flag pour la suite
+        "experimentalOpsEnabled": False,  # défaut livré (QDC-08)
     }
 
 
@@ -79,7 +79,7 @@ def test_instance_reports_read_only_without_needing_auth(env, monkeypatch):
         "quotasEnabled": False,
         "rasterEnabled": False,
         "routingEnabled": False,
-        "experimentalOpsEnabled": True,  # conftest.py allume le flag pour la suite
+        "experimentalOpsEnabled": False,  # défaut livré (QDC-08)
     }
 
 
@@ -106,6 +106,7 @@ def test_read_only_mode_blocks_every_mutation_even_for_admin(env, monkeypatch, m
         "title": "Forbidden",
         "status": 403,
         "detail": READ_ONLY_MESSAGE,
+        "code": "read_only_mode",
     }
 
 

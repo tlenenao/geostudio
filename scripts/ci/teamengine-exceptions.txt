@@ -1,0 +1,2 @@
+# Exceptions TeamEngine (ADR 0032) : <ets-code> <Classe>.<méthode>  # raison + lien d'issue amont
+# Vide par défaut. Seuls les défauts de l'ETS (ex. absence de support OpenAPI 3.1) y entrent.

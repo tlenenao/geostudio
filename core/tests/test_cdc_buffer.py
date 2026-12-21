@@ -60,3 +60,12 @@ def test_safe_ack_lsn_is_last_seen_when_everything_flushed():
     mgr.add("t1", _row(10))
     mgr.drain("t1", flush_ts=0.0)
     assert mgr.safe_ack_lsn(last_seen_lsn=10) == 10
+
+
+def test_has_pending_reflects_buffered_rows():
+    mgr = CdcBufferManager()
+    assert mgr.has_pending() is False
+    mgr.add("t", _row(lsn=10))
+    assert mgr.has_pending() is True
+    mgr.drain("t", flush_ts=1.0)
+    assert mgr.has_pending() is False

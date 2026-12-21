@@ -317,6 +317,7 @@ test("isolation des files : la saisie en attente d'Alice n'est jamais envoyée p
   await expect(page.getByLabel(/^Titre/)).toBeVisible();
   await expect(queued(page)).toHaveCount(0);
   srv.create = "ok";
+  // e2e-wait-ok: fenêtre d'absence d'envoi : la saisie d'Alice ne doit jamais partir sous l'identité de Bob
   await page.waitForTimeout(1500);
   expect(srv.posts).toHaveLength(0); // jamais envoyée sous l'identité de Bob
 

@@ -39,9 +39,9 @@ def _pipeline_body(*, reader_collection: str, writer_collection: str) -> dict:
 
 
 @pytest.fixture()
-def env(monkeypatch):
+def env(core_db, monkeypatch):
     monkeypatch.setenv("CORE_ETL_ENABLED", "true")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -65,9 +65,9 @@ def env(monkeypatch):
             last_name="",
         )
         # created_at/updated_at/attachment_fields n'ont pas de défaut SQL
-        # (seulement Python-side via l'ORM, cf. app.collections.models._now
+        # (seulement Python-side via l'ORM, cf. app.clock.utcnow
         # et attachment_fields=list — SP-40) : un INSERT brut doit les
-        # fournir explicitement, sans quoi SQLite lève NOT NULL. Même chose
+        # fournir explicitement, sans quoi la base lève NOT NULL. Même chose
         # pour license/license_uri/producer/contact/update_frequency/
         # lineage/language/version (SP-41, défauts Python-side uniquement,
         # cf. app.collections.models.Collection).
@@ -77,7 +77,7 @@ def env(monkeypatch):
                 "description, pk_column, geometry_column, is_public, editable, "
                 "attachment_fields, license, license_uri, producer, contact, "
                 "update_frequency, lineage, language, version, created_at, updated_at) "
-                "VALUES ('readable', :t, :o, 'readable', 'Readable', '', 'id', NULL, 1, 1, "
+                "VALUES ('readable', :t, :o, 'readable', 'Readable', '', 'id', NULL, true, true, "
                 "'[]', '', '', '', '', '', '', 'fr', '', "
                 "CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
             ),
@@ -89,7 +89,7 @@ def env(monkeypatch):
                 "description, pk_column, geometry_column, is_public, editable, "
                 "attachment_fields, license, license_uri, producer, contact, "
                 "update_frequency, lineage, language, version, created_at, updated_at) "
-                "VALUES ('writable', :t, :o, 'writable', 'Writable', '', 'id', NULL, 0, 1, "
+                "VALUES ('writable', :t, :o, 'writable', 'Writable', '', 'id', NULL, false, true, "
                 "'[]', '', '', '', '', '', '', 'fr', '', "
                 "CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
             ),
@@ -101,7 +101,7 @@ def env(monkeypatch):
                 "description, pk_column, geometry_column, is_public, editable, "
                 "attachment_fields, license, license_uri, producer, contact, "
                 "update_frequency, lineage, language, version, created_at, updated_at) "
-                "VALUES ('locked', :t, :o, 'locked', 'Locked', '', 'id', NULL, 0, 0, "
+                "VALUES ('locked', :t, :o, 'locked', 'Locked', '', 'id', NULL, false, false, "
                 "'[]', '', '', '', '', '', '', 'fr', '', "
                 "CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
             ),
@@ -201,12 +201,22 @@ def _pipeline_body_op(op: str, params: dict) -> dict:
 
 
 def test_experimental_op_refused_on_write_when_flag_off(env, monkeypatch):
-    # Lot 9 : un nœud expérimental est refusé à l'écriture, message français RFC 7807.
+    # Lot 9 : un nœud expérimental est refusé à l'écriture, message français RFC 7807. Plus
+    # aucune op n'est expérimentale (DATA P6) : le mécanisme est exercé sur transform.sort.
+    from dataclasses import replace
+
+    from app.pipelines.ops import contracts
+
+    op = "transform.sort"
+    monkeypatch.setattr(contracts, "EXPERIMENTAL_OPS", frozenset({op}))
+    monkeypatch.setitem(
+        contracts.OPERATIONS, op, replace(contracts.OPERATIONS[op], experimental=True)
+    )
     monkeypatch.setenv("CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED", "false")
-    body = _pipeline_body_op("transform.geocode", {})
+    body = _pipeline_body_op(op, {})
     response = env.post("/v1/configs", json=body)
     assert response.status_code == 422
-    assert "Opération expérimentale désactivée : transform.geocode" in response.json()["detail"]
+    assert f"Opération expérimentale désactivée : {op}" in response.json()["detail"]
     # Flag allumé : l'op passe la garde expérimentale (puis la validation de ses params).
     monkeypatch.setenv("CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED", "true")
     detail = env.post("/v1/configs", json=body).json().get("detail", "")

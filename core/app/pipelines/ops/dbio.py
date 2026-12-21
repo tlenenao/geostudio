@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Module de voie B — bases de données & formats tabulaires.
-Plan : docs/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md.
+Plan : docs/archive/v0/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md.
 
 - `writer.connector.postgres.update` / `.delete` (FME DatabaseUpdater/DatabaseDeleter) :
   écriture ligne à ligne vers un Postgres externe, via un secret `postgres_dsn` du coffre.
@@ -12,18 +12,15 @@ Plan : docs/superpowers/plans/2026-10-15-fme-fermeture-108-planned.md.
   seule transaction distante (tout ou rien) ; garde d'egress + épinglage DNS du DSN ; audit
   commité AVANT l'écriture distante. Pas d'aperçu : un nœud writer n'est jamais prévisualisable
   (`preview_pipeline` le refuse). Rejeu après reprise sûr : les deux modes sont idempotents.
-- `reader.connector.googlesheets` : lecture d'une plage via l'API Sheets v4, secret
-  `bearer_token` (jeton OAuth) ou `api_key` lié à son `baseUrl`, session HTTP gardée.
+
+`reader.connector.googlesheets` a été retiré en v0.6 (DATA-08, aucun rejeu possible).
 
 Ne jamais importer contracts/runtime/registries au niveau module (cycle d'import)."""
 
 import re
 from collections.abc import Callable
 from typing import Any
-from urllib.parse import quote
 
-import pandas as pd
-import requests
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 
@@ -139,6 +136,9 @@ def _external_write(
     if any(in_cols[c].id == "geometry" for c in cols):
         raise PipelineRuntimeError(f"{op}: geometry columns are not supported")
     limit = _max_rows()
+    # DATA-02 : `view` est déjà triée par le runtime (ordre hérité d'un transform.sort, sinon
+    # clé stable : contrat needs_order) — sinon octets du fichier, ordre des messages ou
+    # dernière mise à jour gagnante dépendraient de l'ordre physique. LIMIT conserve l'ordre.
     rows = conn.execute(
         f"SELECT {', '.join(_qi(c) for c in cols)} FROM {_qi(view)} LIMIT {limit + 1}"
     ).fetchall()
@@ -161,6 +161,7 @@ def _external_write(
         where = sa.and_(
             *(remote.c[k] == sa.bindparam(f"k_{i}") for i, k in enumerate(p.keyColumns))
         )
+        stmt: sa.Update | sa.Delete
         if update:
             stmt = (
                 sa.update(remote)
@@ -227,123 +228,3 @@ for _op, _model in (
             engine_license="MIT (SQLAlchemy)",
         )
     )
-
-
-# --------------------------------------------------------------------------- Google Sheets
-
-_SHEETS_BASE = "https://sheets.googleapis.com/v4/spreadsheets"
-_SHEETS_MAX_BYTES = 50 * 1024 * 1024
-
-
-class ReaderConnectorGoogleSheetsParams(BaseModel):
-    """Lit une plage d'une feuille Google Sheets (API Sheets v4) : la première ligne de la plage
-    donne les noms de colonnes, les suivantes les enregistrements. `secretName` référence un
-    secret bearer_token (jeton OAuth) ou api_key (feuille publique) lié à
-    `https://sheets.googleapis.com/`."""
-
-    secretName: str = Field(..., json_schema_extra={"format": "secret-name"})
-    spreadsheetId: str = Field(..., pattern=r"^[A-Za-z0-9_-]{10,100}$")
-    range: str = Field(
-        "A:ZZ", min_length=1, max_length=200, description="Plage A1, ex. Feuille1!A:F"
-    )
-
-
-def _sheet_frame(values: list[list]) -> pd.DataFrame:
-    if not values:
-        raise PipelineRuntimeError("reader.connector.googlesheets: empty range")
-    header = [str(h).strip() for h in values[0]]
-    if not all(header) or len(set(header)) != len(header):
-        raise PipelineRuntimeError(
-            "reader.connector.googlesheets: header row has empty or duplicate names"
-        )
-    data = {h: [] for h in header}
-    for row in values[1:]:
-        for i, h in enumerate(header):
-            data[h].append(row[i] if i < len(row) else None)
-    # Colonne numérique/booléenne homogène conservée, sinon texte (types mixtes de Sheets).
-    for h, col in data.items():
-        kinds = {type(v) for v in col if v is not None}
-        if len(kinds) > 1 and kinds != {int, float}:
-            data[h] = [None if v is None else str(v) for v in col]
-    return pd.DataFrame(data)
-
-
-def read_googlesheets(
-    conn, *, session, tenant_id, node_id, params, view_name, user, base_uri
-) -> int:
-    from app.pipelines.connector_runtime import PostgresSecretResolver, _max_rows, _url_within_scope
-    from app.pipelines.egress import EgressBlockedError, build_guarded_session
-
-    p = ReaderConnectorGoogleSheetsParams.model_validate(params)
-    op = "reader.connector.googlesheets"
-    try:
-        payload = PostgresSecretResolver(session, tenant_id, user).get(p.secretName)
-    except KeyError:
-        raise PipelineRuntimeError(f"{op}: secret '{p.secretName}' not found") from None
-    if payload.kind not in ("bearer_token", "api_key"):
-        raise PipelineRuntimeError(
-            f"{op}: secret has kind '{payload.kind}', expected bearer_token or api_key"
-        )
-    url = f"{_SHEETS_BASE}/{p.spreadsheetId}/values/{quote(p.range, safe='!:')}"
-    # REV-294 : le secret n'est envoyé que sous la portée (baseUrl) à laquelle il est lié.
-    if not payload.baseUrl or not _url_within_scope(payload.baseUrl, url):
-        raise PipelineRuntimeError(
-            f"{op}: secret baseUrl must cover '{_SHEETS_BASE}' (set it on the secret)"
-        )
-    headers: dict[str, str] = {}
-    query: dict[str, str] = {"valueRenderOption": "UNFORMATTED_VALUE", "majorDimension": "ROWS"}
-    if payload.kind == "bearer_token":
-        headers["Authorization"] = f"Bearer {payload.token}"
-    elif payload.location == "header":
-        headers[payload.key] = payload.value
-    elif payload.key == "key":
-        # Revue finale FME, I3 : l'API Google accepte la clé en en-tête — jamais dans l'URL
-        # (une URL finit dans les messages d'exception, les logs et pipeline_runs.error).
-        headers["x-goog-api-key"] = payload.value
-    else:
-        query[payload.key] = payload.value
-    sess = build_guarded_session()
-    try:
-        with sess.get(url, headers=headers, params=query, stream=True) as r:
-            if r.status_code != 200:
-                raise PipelineRuntimeError(f"{op}: Google Sheets API answered HTTP {r.status_code}")
-            body = bytearray()
-            for chunk in r.iter_content(65536):
-                body += chunk
-                if len(body) > _SHEETS_MAX_BYTES:
-                    raise PipelineRuntimeError(f"{op}: response larger than the byte cap")
-    except EgressBlockedError:
-        raise PipelineRuntimeError(f"{op}: egress blocked") from None
-    except requests.RequestException as exc:
-        # Jumelle de cloudfiles._http : le message d'une erreur requests contient l'URL
-        # (donc une clé en query) — seul le type d'erreur remonte, jamais `from exc`.
-        raise PipelineRuntimeError(f"{op}: request failed: {type(exc).__name__}") from None
-    finally:
-        sess.close()
-    import json
-
-    try:
-        values = json.loads(body).get("values") or []
-    except (ValueError, AttributeError) as exc:
-        raise PipelineRuntimeError(f"{op}: invalid JSON answer from Google Sheets") from exc
-    if len(values) - 1 > _max_rows():
-        raise PipelineRuntimeError(f"{op}: plafond de {_max_rows()} lignes dépassé")
-    df = _sheet_frame(values)
-    conn.register("_gs_frame", df)
-    try:
-        conn.execute(f"CREATE TEMP TABLE {_qi(view_name)} AS SELECT * FROM _gs_frame")
-    finally:
-        conn.unregister("_gs_frame")
-    return 4326
-
-
-READERS["reader.connector.googlesheets"] = read_googlesheets
-CONTRACTS.append(
-    OperationContract(
-        op="reader.connector.googlesheets",
-        kind="reader",
-        params_schema=ReaderConnectorGoogleSheetsParams,
-        engine="duckdb",
-        engine_license="MIT (DuckDB) ; API REST Google via requests (Apache-2.0)",
-    )
-)

@@ -58,9 +58,20 @@ def test_stalled_threshold_comes_from_env(status, monkeypatch):
 
 
 def test_stalled_threshold_ignores_invalid_values(status, monkeypatch):
-    for bad in ("abc", "0", "-5"):
+    for bad in ("0", "-5"):
         monkeypatch.setenv("CORE_STALLED_JOB_MINUTES", bad)
         assert status()["jobs"]["stalled"] == 0
+
+
+def test_stalled_threshold_refuses_non_numeric_value(monkeypatch):
+    # CORE-06 : « abc » n'est plus repliée en silence sur 60, elle est refusée au démarrage.
+    from pydantic import ValidationError
+
+    from app.settings import get_settings
+
+    monkeypatch.setenv("CORE_STALLED_JOB_MINUTES", "abc")
+    with pytest.raises(ValidationError):
+        get_settings()
 
 
 def test_cdc_probe_reports_absent_slot_as_not_configured(

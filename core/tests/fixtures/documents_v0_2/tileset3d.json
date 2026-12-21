@@ -1,0 +1,27 @@
+{
+  "alert": null,
+  "bookmark": null,
+  "dataSources": [],
+  "dataset": null,
+  "interactions": null,
+  "itemId": null,
+  "kind": "tileset3d",
+  "layout": null,
+  "map": null,
+  "messages": [],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": null,
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": {
+    "entryCount": 3,
+    "sourceKey": "t/abc.zip",
+    "tilesetJsonPath": "tileset.json",
+    "totalBytes": 1024
+  },
+  "variables": [],
+  "version": 1
+}

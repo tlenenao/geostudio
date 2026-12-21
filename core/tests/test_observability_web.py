@@ -15,14 +15,16 @@ tests/test_observability_httpx_botocore.py) gives both instrumentors a
 virgin process, so each succeeds on its first (and only) .instrument()
 call."""
 
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 
-def test_fastapi_and_sqlalchemy_requests_produce_spans():
+def test_fastapi_and_sqlalchemy_requests_produce_spans(core_db):
     core_dir = Path(__file__).resolve().parents[1]
     script = """
+import os
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from opentelemetry.sdk.trace import TracerProvider
@@ -31,14 +33,13 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from sqlalchemy import text
 
 from app import observability
-from app.db import init_db, make_engine, make_session_factory
+from app.db import make_engine, make_session_factory
 
 provider = TracerProvider()
 exporter = InMemorySpanExporter()
 provider.add_span_processor(SimpleSpanProcessor(exporter))
 
-engine = make_engine("sqlite+pysqlite:///:memory:")
-init_db(engine)
+engine = make_engine(os.environ["DATABASE_URL"])
 observability.instrument_engine(engine, tracer_provider=provider)
 session_factory = make_session_factory(engine)
 
@@ -64,6 +65,7 @@ print("OK")
     result = subprocess.run(
         [sys.executable, "-c", script],
         cwd=core_dir,
+        env={**os.environ, "DATABASE_URL": core_db},
         capture_output=True,
         text=True,
         timeout=30,

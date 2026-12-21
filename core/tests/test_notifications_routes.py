@@ -11,8 +11,8 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _make_client():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _make_client(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as setup_session:
@@ -49,8 +49,8 @@ def _make_client():
 
 
 @pytest.fixture()
-def client():
-    return _make_client()
+def client(core_db):
+    return _make_client(core_db)
 
 
 def test_get_notifications_returns_only_the_caller_s_own(client):

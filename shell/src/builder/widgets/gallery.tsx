@@ -2,14 +2,16 @@
 import { publicThumbnailSrc } from "../../lib/publicThumbnail";
 import { useQuery } from "@tanstack/react-query";
 import { registerWidget } from "../registry";
+import type { WidgetPropsOf } from "../widgetProps";
 import { useItemClient } from "../../api/ItemClientProvider";
 import type { ResourceType } from "../../api/types";
 import { t } from "../../i18n";
 import { LoadingState } from "../../ui/kit/LoadingState";
 import "../../i18n/domains/widgets";
+import { Input } from "../../ui/kit/Input";
+import { NativeSelect } from "../../ui/kit/NativeSelect";
 
 const labelCls = "flex flex-col gap-1";
-const inputCls = "h-9 rounded-md border border-rule px-2";
 
 const RESOURCE_TYPES: [string, string][] = [
   ["", t("widgetGallery.typeAll")],
@@ -20,7 +22,7 @@ const RESOURCE_TYPES: [string, string][] = [
 ];
 
 export function registerGalleryWidget(): void {
-  registerWidget({
+  registerWidget<WidgetPropsOf<"gallery">>({
     type: "gallery",
     label: t("widgetGallery.paletteLabel"),
     defaultProps: { type: "", tag: "", limit: 12, columns: 3 },
@@ -37,42 +39,32 @@ export function registerGalleryWidget(): void {
         <div className="flex flex-col gap-2 text-sm">
           <label className={labelCls}>
             {t("widgetGallery.typeLabel")}
-            <select
-              className={inputCls}
-              value={String(props.type ?? "")}
-              onChange={(e) => set({ type: e.target.value })}
-            >
+            <NativeSelect value={props.type ?? ""} onChange={(e) => set({ type: e.target.value })}>
               {RESOURCE_TYPES.map(([v, l]) => (
                 <option key={v} value={v}>
                   {l}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </label>
           <label className={labelCls}>
             {t("widgetGallery.tagConfig")}
-            <input
-              className={inputCls}
-              value={String(props.tag ?? "")}
-              onChange={(e) => set({ tag: e.target.value })}
-            />
+            <Input value={props.tag ?? ""} onChange={(e) => set({ tag: e.target.value })} />
           </label>
           <label className={labelCls}>
             {t("widgetGallery.limitLabel")}
-            <input
+            <Input
               type="number"
-              className={inputCls}
-              value={String(props.limit ?? 12)}
-              onChange={(e) => set({ limit: Number(e.target.value) })}
+              value={props.limit ?? 12}
+              onChange={(e) => set({ limit: Math.round(Number(e.target.value)) })}
             />
           </label>
           <label className={labelCls}>
             {t("widgetGallery.columnsConfig")}
-            <input
+            <Input
               type="number"
-              className={inputCls}
-              value={String(props.columns ?? 3)}
-              onChange={(e) => set({ columns: Number(e.target.value) })}
+              value={props.columns ?? 3}
+              onChange={(e) => set({ columns: Math.round(Number(e.target.value)) })}
             />
           </label>
         </div>
@@ -80,10 +72,10 @@ export function registerGalleryWidget(): void {
     },
     Component: ({ props }) => {
       const client = useItemClient();
-      const type = props.type ? String(props.type) : undefined;
-      const tag = props.tag ? String(props.tag) : undefined;
-      const limit = Math.min(Number(props.limit ?? 12), 100); // borne serveur (P24.05)
-      const columns = Number(props.columns ?? 3);
+      const type = props.type || undefined;
+      const tag = props.tag || undefined;
+      const limit = Math.min(props.limit ?? 12, 100); // borne serveur (P24.05)
+      const columns = props.columns ?? 3;
       const query = useQuery({
         queryKey: ["public-gallery", type, tag, limit],
         queryFn: () =>
@@ -124,6 +116,10 @@ export function registerGalleryWidget(): void {
                 <img
                   src={publicThumbnailSrc(item.thumbnailUrl) ?? ""}
                   alt=""
+                  loading="lazy"
+                  decoding="async"
+                  width={320}
+                  height={128}
                   className="h-32 w-full object-cover"
                 />
               ) : (

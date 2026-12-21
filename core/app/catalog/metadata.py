@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Catalogues curatés pour les métadonnées de Collection/Item (chantier 4.9,
-docs/superpowers/specs/2026-09-04-sp41-metadonnees-licence-design.md §2).
+docs/archive/v0/superpowers/specs/2026-09-04-sp41-metadonnees-licence-design.md §2).
 Zéro dépendance interne (même discipline que app.roles.privileges) : ce
 module est placé au-dessus de app.auth et app.users dans le contrat de
 couches (core/pyproject.toml), ce qui permet à app.catalog.routes

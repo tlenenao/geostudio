@@ -11,7 +11,6 @@ temp, `open_connection`) ; sortie éphémère = `preview_pipeline` (durée born�
 `create_empty_collection` (quotas, `data.manage`) puis `writer.collection` (`can(write)`, validation,
 audit). Aucun nouveau chemin de lecture."""
 
-import os
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -36,6 +35,7 @@ from app.pipelines import compiler
 from app.pipelines.runtime import PipelineRuntimeError, preview_pipeline, run_pipeline
 from app.roles.guards import require_privilege
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.users.models import User
 
 EPHEMERAL_MAX_FEATURES = 5000
@@ -66,7 +66,7 @@ class AnalysisError(Exception):
 
 def max_features() -> int:
     """Plafond d'entités d'une collection analysable (borne de coût, hors timeout DuckDB)."""
-    return int(os.environ.get("CORE_ANALYSIS_MAX_FEATURES") or 100_000)
+    return get_settings().core_analysis_max_features
 
 
 # --- paramètres propres à chaque outil (schéma + aide pour le widget et le MCP) -----------------------
@@ -107,8 +107,10 @@ class DissolveArgs(BaseModel):
 
 
 class SimplifyArgs(BaseModel):
-    tolerance: float = Field(
-        ..., gt=0, description="Tolérance de simplification, en unités du CRS."
+    tolerance: float = Field(..., gt=0, description="Tolérance de simplification (voir unit).")
+    unit: Literal["meters", "native"] = Field(
+        "meters",
+        description="meters = en mètres réels ; native = unité du CRS.",
     )
     preserveTopology: bool = Field(True, description="Évite les auto-intersections.")
 
@@ -123,13 +125,20 @@ class ReprojectArgs(BaseModel):
     targetCrs: str = Field(..., pattern=r"^EPSG:\d+$", description="CRS cible, ex. EPSG:2154.")
 
 
+_ZonalStat = Literal["count", "min", "max", "mean", "sum", "std"]
+
+
+def _default_zonal_stats() -> list[_ZonalStat]:
+    return ["count", "mean", "min", "max"]
+
+
 class ZonalStatsArgs(BaseModel):
     rasterItemId: str = Field(
         ..., min_length=1, title="Raster", description="Raster (COG hébergé) à résumer."
     )
     band: int = Field(1, ge=1, title="Bande", description="Bande du raster.")
-    stats: list[Literal["count", "min", "max", "mean", "sum", "std"]] = Field(
-        default_factory=lambda: ["count", "mean", "min", "max"],
+    stats: list[_ZonalStat] = Field(
+        default_factory=_default_zonal_stats,
         title="Statistiques",
         min_length=1,
         max_length=6,
@@ -419,7 +428,9 @@ def _payload(
     edges = []
     prev = "r1"
     for n in nodes[1:]:
-        edges.append(PipelineEdge(id=f"e_{prev}_{n.id}", **{"from": prev}, to=n.id))
+        edges.append(
+            PipelineEdge.model_validate({"id": f"e_{prev}_{n.id}", "from": prev, "to": n.id})
+        )
         prev = n.id
     return PipelinePayload(nodes=nodes, edges=edges), result_node
 

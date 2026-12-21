@@ -21,7 +21,7 @@ test("ajouter, lister et supprimer une pièce jointe depuis le widget Formulaire
   // ligne 57-59) — ce schéma l'emporte sur "**/collections/incidents/schema"
   // déjà enregistré par mockCore, en ajoutant un champ "photos" de type
   // "attachment" à côté des champs "titre"/"gravite" existants.
-  await page.route("**/collections/incidents/schema", async (route) => {
+  await page.route("https://core.test/**/collections/incidents/schema", async (route) => {
     await route.fulfill({
       json: {
         collection: "incidents",
@@ -37,63 +37,75 @@ test("ajouter, lister et supprimer une pièce jointe depuis le widget Formulaire
   });
 
   let confirmed = false;
-  await page.route("**/collections/incidents/items/1/attachments/presign", async (route) => {
-    await route.fulfill({
-      json: { uploadUrl: "http://localhost/upload", key: "t/incidents/1/x-a.jpg" },
-    });
-  });
+  await page.route(
+    "https://core.test/**/collections/incidents/items/1/attachments/presign",
+    async (route) => {
+      await route.fulfill({
+        json: { uploadUrl: "http://localhost/upload", key: "t/incidents/1/x-a.jpg" },
+      });
+    },
+  );
   await page.route("http://localhost/upload", async (route) => {
     await route.fulfill({ status: 200, body: "" });
   });
-  await page.route("**/collections/incidents/items/1/attachments*", async (route) => {
-    if (route.request().method() === "POST") {
-      confirmed = true;
+  await page.route(
+    "https://core.test/**/collections/incidents/items/1/attachments*",
+    async (route) => {
+      if (route.request().method() === "POST") {
+        confirmed = true;
+        await route.fulfill({
+          status: 201,
+          json: {
+            id: "att1",
+            fieldKey: "photos",
+            filename: "a.jpg",
+            contentType: "image/jpeg",
+            byteSize: 10,
+            createdAt: "2026-01-01T00:00:00Z",
+          },
+        });
+        return;
+      }
       await route.fulfill({
-        status: 201,
         json: {
-          id: "att1",
-          fieldKey: "photos",
-          filename: "a.jpg",
-          contentType: "image/jpeg",
-          byteSize: 10,
-          createdAt: "2026-01-01T00:00:00Z",
+          attachments: confirmed
+            ? [
+                {
+                  id: "att1",
+                  fieldKey: "photos",
+                  filename: "a.jpg",
+                  contentType: "image/jpeg",
+                  byteSize: 10,
+                  createdAt: "2026-01-01T00:00:00Z",
+                },
+              ]
+            : [],
         },
       });
-      return;
-    }
-    await route.fulfill({
-      json: {
-        attachments: confirmed
-          ? [
-              {
-                id: "att1",
-                fieldKey: "photos",
-                filename: "a.jpg",
-                contentType: "image/jpeg",
-                byteSize: 10,
-                createdAt: "2026-01-01T00:00:00Z",
-              },
-            ]
-          : [],
-      },
-    });
-  });
-  await page.route("**/collections/incidents/items/1/attachments/att1", async (route) => {
-    confirmed = false;
-    await route.fulfill({ status: 204, body: "" });
-  });
+    },
+  );
+  await page.route(
+    "https://core.test/**/collections/incidents/items/1/attachments/att1",
+    async (route) => {
+      confirmed = false;
+      await route.fulfill({ status: 204, body: "" });
+    },
+  );
   // Preuve de sortie de C1 (revue finale de branche) : le fichier n'est plus
   // servi par un `<a href>` nu (jamais authentifié) mais par un fetch réel —
   // ce mock permet de vérifier que la requête déclenchée par le clic aboutit
   // bien en 200, pas seulement que le bouton est visible.
-  await page.route("**/collections/incidents/items/1/attachments/att1/file", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "image/jpeg",
-      body: Buffer.from("x"),
-      headers: { "Content-Disposition": 'attachment; filename="a.jpg"' },
-    });
-  });
+  await page.route(
+    "https://core.test/**/collections/incidents/items/1/attachments/att1/file",
+    async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "image/jpeg",
+        body: Buffer.from("x"),
+        headers: { "Content-Disposition": 'attachment; filename="a.jpg"' },
+      });
+    },
+  );
 
   // Créer l'app depuis le gabarit, sans code (patron incident-form.spec.ts).
   await page.goto("/");
@@ -101,6 +113,7 @@ test("ajouter, lister et supprimer une pièce jointe depuis le widget Formulaire
   const dialog = page.getByRole("dialog", { name: "Nouvel élément" });
   await dialog.getByLabel("Type").selectOption("app");
   await dialog.getByLabel("Modèle").selectOption("application-de-saisie");
+  await dialog.getByLabel("Avec des données d'exemple").uncheck();
   await bindTemplateSources(dialog);
   await dialog.getByLabel("Titre").fill("Pièces jointes");
   await page.getByRole("button", { name: "Créer" }).click();

@@ -1,8 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi, beforeEach } from "vitest";
 import type { HarvestSource } from "../api/types";
 import { EditHarvestSourcePanel } from "./EditHarvestSourcePanel";
+
+// Radix (kit : Checkbox, Slider) appelle ResizeObserver, absent de jsdom : stub local au fichier.
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
 
 const { mockUseUpdateHarvestSource, mockUseInstanceInfo } = vi.hoisted(() => ({
   mockUseUpdateHarvestSource: vi.fn(),

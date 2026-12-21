@@ -21,8 +21,6 @@ PUBLICATION_NAME = "geostudio_cdc"
 
 
 def ensure_publication_exists(session: Session) -> None:
-    if session.get_bind().dialect.name != "postgresql":
-        return
     exists = session.execute(
         text("SELECT 1 FROM pg_publication WHERE pubname = :name"),
         {"name": PUBLICATION_NAME},
@@ -32,8 +30,6 @@ def ensure_publication_exists(session: Session) -> None:
 
 
 def add_table_to_publication(session: Session, table_name: str) -> None:
-    if session.get_bind().dialect.name != "postgresql":
-        return
     ensure_publication_exists(session)
     already = session.execute(
         text(
@@ -48,8 +44,6 @@ def add_table_to_publication(session: Session, table_name: str) -> None:
 
 
 def remove_table_from_publication(session: Session, table_name: str) -> None:
-    if session.get_bind().dialect.name != "postgresql":
-        return
     exists_pub = session.execute(
         text("SELECT 1 FROM pg_publication WHERE pubname = :name"),
         {"name": PUBLICATION_NAME},

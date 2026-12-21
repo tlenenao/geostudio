@@ -124,16 +124,18 @@ test.describe("j01 visiteur anonyme — shell", () => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto("/embed/");
-    await page.waitForTimeout(1500);
+    // Route sans jeton : aucune route ne correspond, l'écran de repli racine est rendu.
+    await expect(page.locator("#root > *").first()).toBeVisible();
     expect(errors).toEqual([]);
   });
 
   test("app runtime /apps/:pk anonyme sur item non publié : pas d'accès", async ({ page }) => {
     await page.goto("/apps/00000000-0000-0000-0000-000000000000");
-    await page.waitForTimeout(2500);
-    const onKeycloak = KEYCLOAK_AUTH.test(page.url());
-    const hasAlert = await page.getByRole("alert").count();
-    expect(onKeycloak || hasAlert > 0).toBeTruthy();
+    await expect(async () => {
+      const onKeycloak = KEYCLOAK_AUTH.test(page.url());
+      const hasAlert = await page.getByRole("alert").count();
+      expect(onKeycloak || hasAlert > 0).toBeTruthy();
+    }).toPass({ timeout: 15_000 });
   });
 
   test("mobile 360px : page introuvable sans défilement horizontal", async ({ page }) => {

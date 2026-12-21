@@ -8,6 +8,8 @@ import { http, HttpResponse } from "msw";
 import { server } from "../test/msw/server";
 import { createItemClient } from "../api/itemClient";
 import { ItemClientProvider } from "../api/ItemClientProvider";
+import * as ToastPrimitive from "@radix-ui/react-toast";
+import { ToastProvider } from "../ui/kit/ToastProvider";
 import { UsersAdminPage } from "./UsersAdminPage";
 
 function stubMatchMedia(matches: boolean) {
@@ -31,7 +33,12 @@ function Harness() {
     <MemoryRouter>
       <QueryClientProvider client={queryClient}>
         <ItemClientProvider client={client}>
-          <UsersAdminPage />
+          <ToastPrimitive.Provider>
+            <ToastProvider>
+              <UsersAdminPage />
+            </ToastProvider>
+            <ToastPrimitive.Viewport />
+          </ToastPrimitive.Provider>
         </ItemClientProvider>
       </QueryClientProvider>
     </MemoryRouter>
@@ -232,10 +239,17 @@ test("anonymiser un compte depuis sa ligne, après confirmation (j08-006)", asyn
 
 test.each([
   [404, { detail: "user not found in this tenant" }, "Utilisateur introuvable dans ce tenant."],
-  [409, { detail: "user already erased" }, "Ce compte est déjà anonymisé."],
   [
     409,
-    { detail: "cannot erase the last holder of 'admin.users.manage' in this tenant" },
+    { detail: "Utilisateur déjà anonymisé", code: "user_already_erased" },
+    "Ce compte est déjà anonymisé.",
+  ],
+  [
+    409,
+    {
+      detail: "cannot erase the last holder of 'admin.users.manage' in this tenant",
+      code: "anonymization_lockout",
+    },
     "Impossible : ce compte est le dernier titulaire d'un privilège de gestion des utilisateurs ou des rôles.",
   ],
   [
@@ -288,4 +302,107 @@ test("un compte anonymisé est signalé : sélecteur de rôle désactivé, pas d
   expect(screen.getByLabelText("Rôle de utilisateur-efface-abc")).toBeDisabled();
   expect(screen.getByText("Compte anonymisé")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /^Anonymiser / })).not.toBeInTheDocument();
+});
+
+test("désactiver un compte demande confirmation puis appelle le cœur (SEC-05)", async () => {
+  let called = "";
+  server.use(
+    http.get("https://core.test/v1/roles", () => HttpResponse.json(ROLES)),
+    http.get("https://core.test/v1/users", () =>
+      HttpResponse.json({ users: [{ id: "u2", username: "bob", roleSlug: "reader" }], total: 1 }),
+    ),
+    http.post("https://core.test/v1/compliance/users/u2/disable", () => {
+      called = "disable";
+      return HttpResponse.json({ id: "u2", disabledAt: "2026-12-06T10:00:00" });
+    }),
+  );
+  render(<Harness />);
+  await userEvent.click(await screen.findByRole("button", { name: "Désactiver bob" }));
+  const dialog = await screen.findByRole("alertdialog");
+  await userEvent.click(within(dialog).getByRole("button", { name: "Désactiver" }));
+  await waitFor(() => expect(called).toBe("disable"));
+});
+
+test("un compte désactivé est signalé et peut être réactivé (SEC-05)", async () => {
+  let called = "";
+  server.use(
+    http.get("https://core.test/v1/roles", () => HttpResponse.json(ROLES)),
+    http.get("https://core.test/v1/users", () =>
+      HttpResponse.json({
+        users: [
+          { id: "u2", username: "bob", roleSlug: "reader", disabledAt: "2026-12-06T10:00:00" },
+        ],
+        total: 1,
+      }),
+    ),
+    http.post("https://core.test/v1/compliance/users/u2/enable", () => {
+      called = "enable";
+      return HttpResponse.json({ id: "u2", disabledAt: null });
+    }),
+  );
+  render(<Harness />);
+  expect(await screen.findByText("Compte désactivé")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Réactiver bob" }));
+  await waitFor(() => expect(called).toBe("enable"));
+});
+
+// Le cœur traduit `detail` (Accept-Language) : le message se choisit sur `code` (revue T12).
+test.each([
+  [409, "cannot_disable_your_own_account", "Conflit", /propre compte/],
+  [409, "user_already_erased", "Utilisateur déjà anonymisé", /déjà anonymisé/],
+  [409, "cannot_leave_the_tenant_without_an_admin", "Dernier admin", /dernier administrateur/],
+  [409, "code_inconnu", "Autre conflit", /opération sur le compte a échoué/],
+  [403, "insufficient_privilege", "Interdit", /désactiver ou réactiver ce compte/],
+])(
+  "désactiver : %i %s affiche le message propre au code (SEC-05)",
+  async (status, code, detail, message) => {
+    server.use(
+      http.get("https://core.test/v1/roles", () => HttpResponse.json(ROLES)),
+      http.get("https://core.test/v1/users", () =>
+        HttpResponse.json({
+          users: [{ id: "u1", username: "alice", roleSlug: "admin" }],
+          total: 1,
+        }),
+      ),
+      http.post("https://core.test/v1/compliance/users/u1/disable", () =>
+        HttpResponse.json(
+          { title: "Erreur", detail, status, code },
+          { status, headers: { "content-type": "application/problem+json" } },
+        ),
+      ),
+    );
+    render(<Harness />);
+    await userEvent.click(await screen.findByRole("button", { name: "Désactiver alice" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Désactiver" }));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+  },
+);
+
+test("un échec de réactivation affiche un message sur la ligne (SEC-05)", async () => {
+  server.use(
+    http.get("https://core.test/v1/roles", () => HttpResponse.json(ROLES)),
+    http.get("https://core.test/v1/users", () =>
+      HttpResponse.json({
+        users: [
+          { id: "u2", username: "bob", roleSlug: "reader", disabledAt: "2026-12-06T10:00:00" },
+        ],
+        total: 1,
+      }),
+    ),
+    http.post("https://core.test/v1/compliance/users/u2/enable", () =>
+      HttpResponse.json(
+        {
+          title: "Erreur",
+          detail: "Utilisateur déjà anonymisé",
+          status: 409,
+          code: "user_already_erased",
+        },
+        { status: 409, headers: { "content-type": "application/problem+json" } },
+      ),
+    ),
+  );
+  render(<Harness />);
+  await userEvent.click(await screen.findByRole("button", { name: "Réactiver bob" }));
+  expect(await screen.findByText(/déjà anonymisé/)).toBeInTheDocument();
 });

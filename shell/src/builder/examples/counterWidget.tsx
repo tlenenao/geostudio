@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useState } from "react";
 import { registerWidget, useBusAction } from "../sdk";
+import { Input } from "../../ui/kit/Input";
 
 export function registerCounterExampleWidget(): void {
   registerWidget({
@@ -13,9 +14,8 @@ export function registerCounterExampleWidget(): void {
     PropsPanel: ({ props, onChange }) => (
       <label className="flex flex-col gap-1 text-sm">
         Valeur initiale
-        <input
+        <Input
           type="number"
-          className="h-9 rounded-md border border-rule px-2"
           value={String(props.initial ?? 0)}
           onChange={(e) => onChange({ ...props, initial: Number(e.target.value) })}
         />

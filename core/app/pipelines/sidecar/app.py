@@ -4,18 +4,20 @@ la forme des routes cœur (app.pipelines.routes) sans Postgres/auth/tenant —
 mono-utilisateur, mono-process, 127.0.0.1 uniquement (jamais exposé sur
 0.0.0.0, cf. Phase E du plan et l'entrypoint de la Tâche 4).
 
-Phase G (docs/superpowers/plans/2026-09-18-desktop-etl-phase-fg.md, Tâche 1) :
+Phase G (docs/archive/v0/superpowers/plans/2026-09-18-desktop-etl-phase-fg.md, Tâche 1) :
 `token` ferme le DNS rebinding ; il est obligatoire depuis AUD-158 (plus de
 mode sans authentification)."""
 
 import hmac
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 from starlette.middleware.cors import CORSMiddleware
 
 from app.configs.schemas import PipelinePayload
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.pipelines import runtime
 from app.pipelines.errors import PipelineRuntimeError
 from app.pipelines.ops.contracts import OP_KINDS, ops_catalog
@@ -30,8 +32,7 @@ class _PreviewBody(BaseModel):
 # Dupliqué de app.pipelines.routes._RUNS_MAX_LIMIT (pas importé : cet import
 # entraînerait tout le graphe de app.pipelines.routes — jobs/notifications/
 # observability/roles — dans le sidecar, à l'exact opposé du but de ce
-# paquet, cf. docs/superpowers/specs/2026-09-18-desktop-etl-remaining-
-# roadmap.md §2.4).
+# paquet, cf. docs/archive/v0/superpowers/specs/2026-09-18-desktop-etl-remaining-roadmap.md §2.4).
 _RUNS_MAX_LIMIT = 1000
 
 # session=None n'est vérifié sûr (design desktop-etl, Global Constraints du
@@ -44,7 +45,6 @@ _RUNS_MAX_LIMIT = 1000
 _SIDECAR_EGRESS_OPS = frozenset(
     {
         "transform.httpCall",
-        "transform.mcpCall",
         "transform.geocode",
         "transform.route",
         "transform.isochrone",
@@ -67,7 +67,11 @@ def _check_pipeline_ops(payload: PipelinePayload) -> None:
     """AUD-160 : l'allowlist d'op vaut au PUT, pas seulement dans le catalogue."""
     bad = sorted({n.op for n in payload.nodes if n.op not in _SIDECAR_SAFE_OPS})
     if bad:
-        raise HTTPException(status_code=422, detail=f"op non autorisée dans le sidecar : {bad}")
+        raise ApiError(
+            422,
+            ErrorCode.OP_NON_AUTORIS_E_DANS_LE_SIDECAR,
+            f"op non autorisée dans le sidecar : {bad}",
+        )
 
 
 def create_sidecar_app(*, base_uri: str, token: str) -> FastAPI:
@@ -144,7 +148,9 @@ def create_sidecar_app(*, base_uri: str, token: str) -> FastAPI:
             _check_pipeline_ops(stored)
         run_id = start_run(store, registry, item_id, base_uri=base_uri)
         if run_id is None:
-            raise HTTPException(status_code=404, detail="no pipeline stored for this item")
+            raise ApiError(
+                404, ErrorCode.NO_PIPELINE_STORED_FOR_THIS_ITEM, "no pipeline stored for this item"
+            )
         return {"runId": run_id}
 
     @app.get("/pipelines/{item_id}/runs")
@@ -163,7 +169,9 @@ def create_sidecar_app(*, base_uri: str, token: str) -> FastAPI:
         # AUD-162 : le brouillon envoyé par l'éditeur prime sur la version stockée.
         payload = body.pipeline if body and body.pipeline is not None else store.get(item_id)
         if payload is None:
-            raise HTTPException(status_code=404, detail="no pipeline stored for this item")
+            raise ApiError(
+                404, ErrorCode.NO_PIPELINE_STORED_FOR_THIS_ITEM, "no pipeline stored for this item"
+            )
         _check_pipeline_ops(payload)
         try:
             return runtime.preview_pipeline(
@@ -178,6 +186,6 @@ def create_sidecar_app(*, base_uri: str, token: str) -> FastAPI:
                 base_uri=base_uri,
             )
         except (PipelineRuntimeError, ValueError) as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+            raise ApiError(400, ErrorCode.PIPELINE_PREVIEW_FAILED, str(exc)) from exc
 
     return app

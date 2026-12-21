@@ -55,3 +55,23 @@ test("disabled empêche la sélection au clavier", async () => {
   await userEvent.keyboard("{ArrowDown}");
   expect(onValueChange).not.toHaveBeenCalled();
 });
+
+test("deux groupes aux valeurs communes ne partagent pas leurs ids (clic label isolé)", async () => {
+  const a = vi.fn();
+  const b = vi.fn();
+  render(
+    <>
+      <Radio.Group aria-label="A" value="x" onValueChange={a}>
+        <Radio.Item value="none">Aucune A</Radio.Item>
+        <Radio.Item value="x">X A</Radio.Item>
+      </Radio.Group>
+      <Radio.Group aria-label="B" value="y" onValueChange={b}>
+        <Radio.Item value="none">Aucune B</Radio.Item>
+        <Radio.Item value="y">Y B</Radio.Item>
+      </Radio.Group>
+    </>,
+  );
+  await userEvent.click(screen.getByText("Aucune B"));
+  expect(b).toHaveBeenCalledWith("none");
+  expect(a).not.toHaveBeenCalled();
+});

@@ -170,8 +170,9 @@ test.describe("j10 sites : édition côté auteur", () => {
   }) => {
     await openAs(page, "creator");
     await page.getByRole("button", { name: "Nouveau" }).first().click();
-    await page.getByRole("dialog").getByLabel("Type").selectOption("site");
+    await page.getByLabel("Modèle").selectOption("blank:site");
     await page.getByLabel("Modèle").selectOption({ label: "Portail de données" });
+    await page.getByLabel("Avec des données d'exemple").uncheck();
     // AUD-022 : la source fictive « incidents » du gabarit se lie à une vraie collection.
     const bind = page.getByLabel("Collection pour « incidents »");
     await expect(bind.locator("option").nth(1)).toBeAttached();

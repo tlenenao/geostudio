@@ -4,8 +4,14 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { CommandPalette } from "./CommandPalette";
-import type { Profile } from "../../auth/capabilities";
+import { navigableDomains, type Profile } from "../../auth/capabilities";
 import type { HasPermissions } from "../../auth/permissions";
+
+// Aucun espace n'a de capacité aujourd'hui : le verrou est exercé via navigableDomains simulé.
+vi.mock("../../auth/capabilities", async (orig) => {
+  const actual = await orig<typeof import("../../auth/capabilities")>();
+  return { ...actual, navigableDomains: vi.fn(actual.navigableDomains) };
+});
 
 const navigateMock = vi.fn();
 vi.mock("react-router-dom", async () => {
@@ -65,9 +71,9 @@ describe("CommandPalette", () => {
       </MemoryRouter>,
     );
     const input = screen.getByRole("combobox");
-    await userEvent.type(input, "Apps");
+    await userEvent.type(input, "Créer");
     await userEvent.keyboard("{Enter}");
-    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith("/?type=app"));
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith("/create"));
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
@@ -114,27 +120,25 @@ describe("CommandPalette", () => {
   });
 
   // j06-011 : la palette respecte le verrou de la barre de domaines.
-  it("n'offre pas un domaine verrouillé (ETL coupé) mais l'offre quand il est actif", async () => {
-    const automation = { ...profile, privileges: new Set(["automation.manage"]) };
+  it("n'offre pas un domaine verrouillé mais l'offre quand il est actif", async () => {
+    const real = vi.mocked(navigableDomains).getMockImplementation()!;
+    const withData = (state: "locked" | "visible") => (p: Profile) =>
+      real(p).map((d) => (d.domain.id === "create" ? { ...d, state } : d));
+    vi.mocked(navigableDomains).mockImplementation(withData("locked"));
     const { rerender } = render(
       <MemoryRouter>
-        <CommandPalette open onOpenChange={vi.fn()} profile={automation} />
+        <CommandPalette open onOpenChange={vi.fn()} profile={profile} />
       </MemoryRouter>,
     );
-    expect(screen.queryByText("Automatisation")).not.toBeInTheDocument();
+    expect(screen.queryByText("Créer")).not.toBeInTheDocument();
+    vi.mocked(navigableDomains).mockImplementation(withData("visible"));
     rerender(
       <MemoryRouter>
-        <CommandPalette
-          open
-          onOpenChange={vi.fn()}
-          profile={{
-            ...automation,
-            capabilities: { ...automation.capabilities, etlEnabled: true },
-          }}
-        />
+        <CommandPalette open onOpenChange={vi.fn()} profile={{ ...profile }} />
       </MemoryRouter>,
     );
-    expect(await screen.findByText("Automatisation")).toBeInTheDocument();
+    expect(await screen.findByText("Créer")).toBeInTheDocument();
+    vi.mocked(navigableDomains).mockImplementation(real);
   });
 
   it("AUD-119 : propose les items récents à saisie vide et les ouvre", async () => {

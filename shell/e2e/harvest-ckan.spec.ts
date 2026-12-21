@@ -197,7 +197,7 @@ test("un admin déclare une source CKAN en copie, la moissonne, et la collection
     });
   });
 
-  await page.route("**/configs/by-item/**", async (route) => {
+  await page.route("https://core.test/**/configs/by-item/**", async (route) => {
     if (!route.request().url().endsWith("/col-item-1") || route.request().method() !== "GET") {
       return route.fallback();
     }

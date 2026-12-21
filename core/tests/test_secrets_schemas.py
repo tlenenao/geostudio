@@ -275,3 +275,18 @@ def test_rest_secret_base_url_is_validated_but_optional(kind_payload):
     ]:
         with pytest.raises(ValueError):
             SECRET_PAYLOAD_ADAPTER.validate_python({**kind_payload, "baseUrl": bad})
+
+
+@pytest.mark.parametrize("host", ["localhost", "127.0.0.1", "::1"])
+def test_smtp_local_exemption_is_development_only(host, monkeypatch):
+    """Revue T8 : hors CORE_ENV=development, localhost n'exempte ni TLS ni egress."""
+    from app.settings import reset_settings
+
+    monkeypatch.setenv("CORE_ENV", "staging")
+    reset_settings()
+    try:
+        with pytest.raises(ValidationError, match="useTls"):
+            SecretCreate(name="m", payload={**_SMTP, "host": host})
+    finally:
+        monkeypatch.undo()
+        reset_settings()

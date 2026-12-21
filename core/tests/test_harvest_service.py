@@ -54,8 +54,8 @@ METADATA_ONLY_REC = HarvestedRecord(
 
 
 @pytest.fixture()
-def session():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def session(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -392,7 +392,7 @@ def test_loop_poisoned_transaction_is_rolled_back_before_error_status(
     reloaded = harvest_repo.get_source(session, tenant_id=tenant.id, source_id=source.id)
     assert reloaded is not None
     assert reloaded.last_status == "error"
-    assert "NOT NULL" in reloaded.last_error
+    assert "null" in reloaded.last_error.lower()  # NOT NULL (SQLite) ou not-null (Postgres)
 
 
 GEOJSON_ITEMS = (
@@ -403,7 +403,7 @@ GEOJSON_ITEMS = (
 
 
 @pytest.fixture()
-def pg_session(pg_engine):
+def pg_session(core_db, pg_engine):
     Base.metadata.create_all(pg_engine)
     Session = make_session_factory(pg_engine)
     with Session() as s:

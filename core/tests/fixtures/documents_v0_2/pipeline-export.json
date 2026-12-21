@@ -1,0 +1,61 @@
+{
+  "alert": null,
+  "bookmark": null,
+  "dataSources": [],
+  "dataset": null,
+  "interactions": null,
+  "itemId": null,
+  "kind": "pipeline",
+  "layout": null,
+  "map": null,
+  "messages": [],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": {
+    "edges": [
+      {
+        "from": "lecture",
+        "id": "e1",
+        "role": null,
+        "to": "export",
+        "when": null
+      }
+    ],
+    "nodes": [
+      {
+        "id": "lecture",
+        "kind": "reader",
+        "op": "reader.collection",
+        "params": {
+          "collectionId": "incidents"
+        },
+        "title": null,
+        "x": 0.0,
+        "y": 0.0
+      },
+      {
+        "id": "export",
+        "kind": "writer",
+        "op": "writer.export",
+        "params": {
+          "format": "geojson",
+          "key": "demo/incidents.geojson"
+        },
+        "title": null,
+        "x": 260.0,
+        "y": 0.0
+      }
+    ],
+    "notes": [],
+    "parameters": [],
+    "refreshPolicy": null,
+    "retry": null
+  },
+  "printLayout": null,
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}

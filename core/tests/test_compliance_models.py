@@ -11,8 +11,8 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def test_user_erased_at_defaults_to_none():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_user_erased_at_defaults_to_none(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -31,8 +31,8 @@ def test_user_erased_at_defaults_to_none():
         assert user.erased_at is None
 
 
-def test_purge_receipt_has_no_foreign_key_to_tenants_and_survives_independently():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_purge_receipt_has_no_foreign_key_to_tenants_and_survives_independently(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:

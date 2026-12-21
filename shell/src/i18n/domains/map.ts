@@ -11,6 +11,19 @@ export const map = {
   "mapEditor.notFound": "Carte introuvable.",
   "mapEditor.layersLabel": "Couches",
   "mapEditor.mapLabel": "Carte",
+  "mapCopilot.label": "Copilote de la carte",
+  "mapCopilot.addLayer": "Couche ajoutée",
+  "mapCopilot.setView": "Vue déplacée",
+  "mapCopilot.style": "Style appliqué",
+  "mapCopilot.unknownOp": "Opération inconnue : {op}",
+  "mapCopilot.unknownCollection": "Collection inconnue : {id}",
+  "mapCopilot.invalidView": "Vue invalide",
+  "mapCopilot.unknownLayer": "Couche inconnue : {id}",
+  "mapCopilot.layerNotStylable": "Couche non stylable : {id}",
+  "mapCopilot.missingField": "Champ manquant",
+  "mapCopilot.unknownField": "Champ inconnu dans la collection : {field}",
+  "mapCopilot.domainFailed":
+    "Style appliqué sans couleurs : valeurs de « {field} » indisponibles (recalculer dans la symbologie).",
   "mapEditor.inspectLabel": "Inspecter",
 
   // RegisterCollectionPanel / Tileset3DUploadButton
@@ -115,6 +128,9 @@ export const map = {
   "layerPicker.kindFeature": "Entités",
   "layerPicker.kindRaster": "Raster",
   "layerPicker.kindTiles3d": "Tuiles 3D",
+  "referenceLayers.heading": "Référentiels français (IGN)",
+  "referenceLayers.cadastre": "Parcelles cadastrales (© IGN)",
+  "referenceLayers.adminLimits": "Limites administratives (© IGN)",
   "layerPicker.featureCountTemplateOne": "{n} entité",
   "layerPicker.featureCountTemplateMany": "{n} entités",
   "layerPicker.addTileset3dHeading": "Ajouter un tileset 3D par URL",
@@ -167,6 +183,14 @@ export const map = {
   "layersPanel.clusterHeatmapWarning":
     "Le regroupement est incompatible avec une carte de chaleur sur les mêmes données : les deux couches se superposent.",
   "layersPanel.paintAdvancedButton": "Avancé : peinture MapLibre",
+  "layersPanel.sldImport": "Importer un style SLD (QGIS, GeoServer)",
+  "layersPanel.sldImported": "Style SLD appliqué ({skipped} règle(s) ignorée(s)).",
+  "layersPanel.sldGeometryAria": "Type de géométrie du SLD",
+  "layersPanel.sldGeometryPoint": "Point",
+  "layersPanel.sldGeometryLine": "Ligne",
+  "layersPanel.sldGeometryPolygon": "Polygone",
+  "layersPanel.sldInvalid": "SLD illisible ou sans règle exploitable.",
+  "layersPanel.sldImportFailed": "Import du style SLD impossible.",
   "layersPanel.paintAria": "Peinture MapLibre (JSON)",
   "layersPanel.paintInvalidJson": "JSON invalide — la peinture n'a pas été enregistrée.",
   "layersPanel.moveUpAria": "Monter {title}",
@@ -308,6 +332,7 @@ export const map = {
   "mapView.localeMapFeedback": "Signaler un problème de carte",
   "mapView.localeLogoTitle": "Logo MapLibre",
   "mapView.styleErrorLog": "MapView: MapLibre a signalé une erreur",
+  "mapView.deckLoadErrorLog": "MapView: le module deck.gl n'a pas pu être chargé",
 
   // PopupEditor (map)
   "popupEditor.unclosedExpressionError": "Expression non fermée",

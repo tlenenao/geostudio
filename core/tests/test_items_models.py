@@ -7,8 +7,8 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def test_can_persist_and_load_item():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_can_persist_and_load_item(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     try:

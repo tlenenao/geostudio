@@ -16,8 +16,8 @@ from app.users.repository import get_or_create_user
 
 
 @pytest.fixture()
-def env():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def env(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     with make_session_factory(engine)() as s:
         tenant = get_or_create_default_tenant(s)

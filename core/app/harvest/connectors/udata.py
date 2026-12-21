@@ -49,9 +49,7 @@ class UdataConnector:
         split = urlsplit(admin_url)
         params = [(k, v) for k, v in parse_qsl(split.query) if k not in ("page", "page_size")]
         params.append(("page_size", str(_PAGE_SIZE)))
-        page_url: str | None = (
-            f"{split.scheme}://{split.netloc}/api/1/datasets/?{urlencode(params)}"
-        )
+        page_url = f"{split.scheme}://{split.netloc}/api/1/datasets/?{urlencode(params)}"
         records: list[HarvestedRecord] = []
         for n in range(_MAX_PAGES):
             doc = _get_json(client, page_url, root=(n == 0))
@@ -65,11 +63,13 @@ class UdataConnector:
             if len(records) >= _MAX_DATASETS:
                 break
             nxt = doc.get("next_page")
-            nsplit = urlsplit(nxt) if isinstance(nxt, str) else None
+            if not isinstance(nxt, str):
+                break
+            nsplit = urlsplit(nxt)
             # next_page est une URL absolue fournie par le portail : ne jamais la
             # suivre hors de l'hôte déclaré par l'admin (egress déjà gardé, mais
             # une source ne doit pas en moissonner une autre).
-            if nsplit is None or (nsplit.scheme, nsplit.netloc) != (split.scheme, split.netloc):
+            if (nsplit.scheme, nsplit.netloc) != (split.scheme, split.netloc):
                 break
             page_url = nxt
         else:

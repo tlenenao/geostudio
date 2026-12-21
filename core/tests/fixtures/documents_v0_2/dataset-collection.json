@@ -1,0 +1,32 @@
+{
+  "alert": null,
+  "bookmark": null,
+  "dataSources": [],
+  "dataset": {
+    "arcgisItemId": null,
+    "collectionId": "incidents",
+    "columns": {},
+    "crossFilterLinks": [],
+    "metrics": {},
+    "reactsToExtent": false,
+    "source": "collection",
+    "sourcePipelineId": null,
+    "timeField": "date"
+  },
+  "interactions": null,
+  "itemId": null,
+  "kind": "dataset",
+  "layout": null,
+  "map": null,
+  "messages": [],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": null,
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}

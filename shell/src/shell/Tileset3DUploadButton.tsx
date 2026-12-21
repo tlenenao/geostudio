@@ -9,6 +9,7 @@ import { t } from "../i18n";
 import "../i18n/domains/automation";
 import "../i18n/domains/map";
 import "../i18n/domains/misc";
+import { FileInput } from "../ui/kit/FileInput";
 
 // S3 multipart accepts a single part of any size — the same chunking code
 // path serves a tiny test fixture and a multi-GB tileset (design §4,
@@ -158,11 +159,7 @@ export function Tileset3DUploadButton({
         <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
           <label className="flex flex-col gap-1 text-sm text-ink">
             {t("tileset3d.archiveLabel")}
-            <input
-              type="file"
-              accept=".zip"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            />
+            <FileInput accept=".zip" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           </label>
           <label className="flex flex-col gap-1 text-sm text-ink">
             {t("visualQuery.titleLabel")}

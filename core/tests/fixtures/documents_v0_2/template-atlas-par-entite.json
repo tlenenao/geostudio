@@ -1,0 +1,104 @@
+{
+  "alert": null,
+  "bookmark": null,
+  "dataSources": [
+    {
+      "datasetId": null,
+      "id": "tpl-atlas-ds",
+      "layer": "communes",
+      "query": {},
+      "refreshSeconds": null,
+      "service": "core",
+      "type": "features"
+    }
+  ],
+  "dataset": null,
+  "interactions": "auto",
+  "itemId": null,
+  "kind": "app",
+  "layout": {
+    "breakpoints": {},
+    "items": [
+      {
+        "h": 1,
+        "id": "tpl-atlas-text",
+        "layouts": null,
+        "ordinal": 1,
+        "props": {
+          "text": "## Atlas — exportez en PDF une page par entité."
+        },
+        "visibleWhen": null,
+        "w": 12,
+        "widget": "text",
+        "x": 0,
+        "y": 0
+      },
+      {
+        "h": 6,
+        "id": "tpl-atlas-map",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "dataSourceId": "tpl-atlas-ds"
+        },
+        "visibleWhen": null,
+        "w": 7,
+        "widget": "map",
+        "x": 0,
+        "y": 1
+      },
+      {
+        "h": 6,
+        "id": "tpl-atlas-table",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "columns": [],
+          "dataSourceId": "tpl-atlas-ds",
+          "pageSize": 10
+        },
+        "visibleWhen": null,
+        "w": 5,
+        "widget": "table",
+        "x": 7,
+        "y": 1
+      }
+    ],
+    "type": "grid"
+  },
+  "map": null,
+  "messages": [],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": {
+    "atlas": {
+      "dataSourceId": "tpl-atlas-ds",
+      "fields": [
+        {
+          "label": "Nom",
+          "template": "${record.nom}"
+        }
+      ],
+      "maxPages": 50,
+      "sortBy": null,
+      "titleTemplate": "${record.nom}"
+    },
+    "cartouche": null,
+    "dpi": 150,
+    "freeText": null,
+    "logo": null,
+    "northArrow": false,
+    "orientation": "portrait",
+    "pageSize": "a4",
+    "scaleBar": false,
+    "showLegend": false,
+    "title": "Atlas"
+  },
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}

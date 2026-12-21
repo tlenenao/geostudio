@@ -1,0 +1,75 @@
+{
+  "alert": null,
+  "bookmark": null,
+  "dataSources": [
+    {
+      "datasetId": null,
+      "id": "tpl-gal-ds",
+      "layer": "equipements",
+      "query": {},
+      "refreshSeconds": null,
+      "service": "core",
+      "type": "features"
+    }
+  ],
+  "dataset": null,
+  "interactions": "auto",
+  "itemId": null,
+  "kind": "app",
+  "layout": {
+    "breakpoints": {},
+    "items": [
+      {
+        "h": 5,
+        "id": "tpl-gal-gallery",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "title": ""
+        },
+        "visibleWhen": null,
+        "w": 3,
+        "widget": "basemapGallery",
+        "x": 0,
+        "y": 0
+      },
+      {
+        "h": 8,
+        "id": "tpl-gal-map",
+        "layouts": null,
+        "ordinal": null,
+        "props": {
+          "dataSourceId": "tpl-gal-ds"
+        },
+        "visibleWhen": null,
+        "w": 9,
+        "widget": "map",
+        "x": 3,
+        "y": 0
+      }
+    ],
+    "type": "grid"
+  },
+  "map": null,
+  "messages": [
+    {
+      "action": "setBasemap",
+      "event": "basemapChanged",
+      "from": "tpl-gal-gallery",
+      "id": "tpl-gal-msg",
+      "payload": null,
+      "to": "tpl-gal-map",
+      "when": null
+    }
+  ],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": null,
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}

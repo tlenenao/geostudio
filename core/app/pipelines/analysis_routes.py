@@ -4,7 +4,6 @@ planifiée, tout est synchrone et borné), derrière l'authentification. Lecture
 `POST /collections/{id}/aggregate` (`get_collection_for_read`, refus des limites géographiques,
 champs masqués)."""
 
-import os
 from collections.abc import Callable
 
 from fastapi import APIRouter, Depends
@@ -25,6 +24,7 @@ from app.pipelines.analysis import (
     tool_catalog,
 )
 from app.pipelines.runtime import PipelineRuntimeError
+from app.settings import get_settings
 from app.sharing.geo_limits import refuse_if_geo_limited
 from app.users.models import User
 
@@ -73,9 +73,9 @@ def run_collection_analysis(
             introspect=introspect,
             masked_source=masked_fields_for(session, user, source),
             masked_other=masked_fields_for(session, user, other) if other else frozenset(),
-            endpoint_url=os.environ["S3_ENDPOINT_URL"],
-            access_key=os.environ["S3_ACCESS_KEY"],
-            secret_key=os.environ["S3_SECRET_KEY"],
+            endpoint_url=get_settings().required("s3_endpoint_url"),
+            access_key=get_settings().required("s3_access_key"),
+            secret_key=get_settings().required("s3_secret_key"),
             base_uri=base_uri,
             apply_ddl=apply_ddl,
         )

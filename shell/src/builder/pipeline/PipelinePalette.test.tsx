@@ -11,10 +11,15 @@ beforeEach(() => localStorage.clear());
 const CATALOG: PipelineOpsCatalog = {
   "reader.collection": {
     kind: "reader",
+    essential: true,
     paramsSchema: { properties: {}, required: [], description: "Import data from a collection" },
   },
-  "transform.filter": { kind: "transform", paramsSchema: { properties: {}, required: [] } },
-  "writer.slack": {
+  "transform.filter": {
+    kind: "transform",
+    essential: true,
+    paramsSchema: { properties: {}, required: [] },
+  },
+  "writer.email": {
     kind: "writer",
     paramsSchema: { properties: {}, required: [] },
     experimental: true,
@@ -22,9 +27,9 @@ const CATALOG: PipelineOpsCatalog = {
   "writer.collection": { kind: "writer", paramsSchema: { properties: {}, required: [] } },
 };
 
-function renderPalette(onAdd?: (op: string) => void) {
+function renderPalette(onAdd?: (op: string) => void, catalog: PipelineOpsCatalog = CATALOG) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const client: Partial<ItemClient> = { getPipelineOps: () => Promise.resolve(CATALOG) };
+  const client: Partial<ItemClient> = { getPipelineOps: () => Promise.resolve(catalog) };
   render(
     <QueryClientProvider client={qc}>
       <ItemClientProvider client={client as ItemClient}>
@@ -37,6 +42,7 @@ function renderPalette(onAdd?: (op: string) => void) {
 test("groups ops into three sections by kind", async () => {
   renderPalette();
   await waitFor(() => expect(screen.getByText("reader.collection")).toBeInTheDocument());
+  fireEvent.click(screen.getByRole("button", { name: /Toutes les opérations/ }));
   expect(screen.getByRole("heading", { name: "Sources" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Transforms" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Écritures" })).toBeInTheDocument();
@@ -44,9 +50,11 @@ test("groups ops into three sections by kind", async () => {
 
 test("badge Expérimental uniquement sur les op expérimentales du catalogue", async () => {
   renderPalette();
-  await waitFor(() => expect(screen.getByText("writer.slack")).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByText("reader.collection")).toBeInTheDocument());
+  fireEvent.click(screen.getByRole("button", { name: /Toutes les opérations/ }));
+  await waitFor(() => expect(screen.getByText("writer.email")).toBeInTheDocument());
   expect(screen.getAllByText("Expérimental")).toHaveLength(1);
-  expect(screen.getByText("writer.slack").textContent).toContain("Expérimental");
+  expect(screen.getByText("writer.email").textContent).toContain("Expérimental");
   expect(screen.getByText("reader.collection").textContent).not.toContain("Expérimental");
 });
 
@@ -112,6 +120,8 @@ test("op entries with a paramsSchema.description show it as visible text", async
       </ItemClientProvider>
     </QueryClientProvider>,
   );
+  await waitFor(() => expect(screen.getByText("reader.collection")).toBeInTheDocument());
+  fireEvent.click(screen.getByRole("button", { name: /Toutes les opérations/ }));
   await waitFor(() => expect(screen.getByText("reader.connector.postgres")).toBeInTheDocument());
   expect(
     screen.getByText("Fonctionne également contre un cluster Amazon Redshift."),
@@ -170,6 +180,7 @@ test("using an op via the palette adds it to a Récemment utilisés section", as
 test("P32.06 : un seul arrêt de tabulation, flèches pour parcourir", async () => {
   renderPalette();
   await waitFor(() => expect(screen.getByText("reader.collection")).toBeInTheDocument());
+  fireEvent.click(screen.getByRole("button", { name: /Toutes les opérations/ }));
   const items = ["reader.collection", "transform.filter", "writer.collection"].map((n) =>
     screen.getByRole("button", { name: n }),
   );
@@ -195,4 +206,31 @@ test("P32.10 : une recherche sans résultat affiche un message explicite", async
   await waitFor(() => expect(screen.getByText("reader.collection")).toBeInTheDocument());
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "zzzz" } });
   expect(screen.getByRole("status")).toHaveTextContent("Aucune opération");
+});
+
+test("par défaut : Essentiels seulement, bascule vers tout le catalogue", async () => {
+  renderPalette();
+  await waitFor(() => expect(screen.getByText("reader.collection")).toBeInTheDocument());
+  expect(screen.getByRole("heading", { name: "Essentiels" })).toBeInTheDocument();
+  expect(screen.queryByText("writer.collection")).not.toBeInTheDocument();
+  const toggle = screen.getByRole("button", { name: /Toutes les opérations \(4\)/ });
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(toggle);
+  // un seul signal : libellé fixe, l'état passe par aria-expanded
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(toggle).toHaveTextContent(/Toutes les opérations \(4\)/);
+  expect(screen.getByText("writer.collection")).toBeInTheDocument();
+});
+
+test("une recherche porte sur tout le catalogue, pas seulement les essentiels", async () => {
+  renderPalette();
+  await waitFor(() => expect(screen.getByText("reader.collection")).toBeInTheDocument());
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "writer.coll" } });
+  expect(screen.getByText("writer.collection")).toBeInTheDocument();
+});
+
+test("sans aucune op essentielle (cœur ancien), tout le catalogue s'affiche", async () => {
+  renderPalette(undefined, { "writer.collection": CATALOG["writer.collection"] });
+  await waitFor(() => expect(screen.getByText("writer.collection")).toBeInTheDocument());
+  expect(screen.queryByRole("heading", { name: "Essentiels" })).not.toBeInTheDocument();
 });

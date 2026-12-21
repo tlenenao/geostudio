@@ -18,10 +18,11 @@ _COLUMNS = (
     "Santé",
     "Δ",
     "Priorité",
-    "tests",
+    "couverture",
     "atteignabilité",
     "garde",
     "dette",
+    "oracle",
 )
 
 
@@ -101,7 +102,7 @@ def render(rows: Iterable[dict], *, previous: dict[str, float], date: str) -> st
         subscores = row["sous_scores"]
         lines.append(
             "| {domain} | {name} | `{identifier}` | {health} | {delta} | {priority} "
-            "| {tests} | {reach} | {guard} | {debt} |".format(
+            "| {tests} | {reach} | {guard} | {debt} | {oracle} |".format(
                 domain=feature.domain,
                 name=feature.name.replace("|", "/"),
                 identifier=feature.identifier,
@@ -112,6 +113,7 @@ def render(rows: Iterable[dict], *, previous: dict[str, float], date: str) -> st
                 reach=_cell(subscores["atteignabilite"].value),
                 guard=_cell(subscores["garde"].value),
                 debt=_cell(subscores["dette"].value),
+                oracle=_cell(subscores["oracle"].value) if "oracle" in subscores else "—",
             )
         )
     return "\n".join(lines) + "\n"

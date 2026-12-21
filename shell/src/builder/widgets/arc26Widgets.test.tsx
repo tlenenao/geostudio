@@ -12,6 +12,16 @@ import { _resetRegistry, getWidget, type WidgetContext } from "../registry";
 import { registerBuiltinWidgets } from "./index";
 import { expectTokenizedClasses } from "../../ui/kit/testUtils";
 
+// Radix (Checkbox/Slider du kit) appelle ResizeObserver, absent de jsdom : stub local au fichier.
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
+
 const flyToSpy = vi.fn();
 const configs: MapConfig[] = [];
 const viewChanges: Array<((v: unknown) => void) | undefined> = [];
@@ -83,8 +93,9 @@ test("swipe : deux cartes, la droite porte les couches, la caméra de l'une suit
   expect(last[1].basemap.style).toBe("https://b/style.json");
   expect(last[1].layers).toHaveLength(1);
   const slider = screen.getByRole("slider", { name: "Position du comparateur" });
-  fireEvent.change(slider, { target: { value: "30" } });
-  expect(slider).toHaveValue("30");
+  slider.focus();
+  await userEvent.keyboard("{Home}"); // Radix Slider : pilotage clavier, pas `change`
+  expect(slider).toHaveAttribute("aria-valuenow", "0");
   // La carte de gauche bouge : l'autre la suit, une seule fois (l'écho est ignoré).
   const view = { center: [3, 45], zoom: 7, pitch: 0, bearing: 0 };
   act(() => viewChanges[viewChanges.length - 2]?.(view));

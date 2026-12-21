@@ -17,8 +17,8 @@ from app.users.repository import get_or_create_user
 OLD = datetime.now(UTC) - timedelta(hours=2)
 
 
-def _env():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _env(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     session = make_session_factory(engine)()
     tenant = get_or_create_default_tenant(session)
@@ -38,8 +38,8 @@ def _env():
     return session, tenant, user, item
 
 
-def test_old_pending_ingestion_job_is_reclaimed():
-    session, tenant, user, _ = _env()
+def test_old_pending_ingestion_job_is_reclaimed(core_db):
+    session, tenant, user, _ = _env(core_db)
     job = ingestion_repo.create_job(
         session,
         tenant_id=tenant.id,
@@ -58,8 +58,8 @@ def test_old_pending_ingestion_job_is_reclaimed():
     assert job.status == "error"
 
 
-def test_old_pending_export_job_is_reclaimed():
-    session, tenant, user, item = _env()
+def test_old_pending_export_job_is_reclaimed(core_db):
+    session, tenant, user, item = _env(core_db)
     job = export_repo.create_job(
         session, tenant_id=tenant.id, item_id=item.id, user_id=user.id, format="png"
     )
@@ -69,8 +69,8 @@ def test_old_pending_export_job_is_reclaimed():
     assert job.status == "error"
 
 
-def test_old_pending_appexport_job_is_reclaimed():
-    session, tenant, user, item = _env()
+def test_old_pending_appexport_job_is_reclaimed(core_db):
+    session, tenant, user, item = _env(core_db)
     job = appexport_repo.create_job(
         session, tenant_id=tenant.id, item_id=item.id, user_id=user.id, mode="static"
     )
@@ -80,8 +80,8 @@ def test_old_pending_appexport_job_is_reclaimed():
     assert job.status == "error"
 
 
-def test_old_queued_pipeline_run_is_reclaimed_and_recent_is_not():
-    session, tenant, _, item = _env()
+def test_old_queued_pipeline_run_is_reclaimed_and_recent_is_not(core_db):
+    session, tenant, _, item = _env(core_db)
     old = pipelines_repo.create_run(session, tenant_id=tenant.id, pipeline_item_id=item.id)
     old.created_at = OLD
     recent = pipelines_repo.create_run(session, tenant_id=tenant.id, pipeline_item_id=item.id)
@@ -93,9 +93,9 @@ def test_old_queued_pipeline_run_is_reclaimed_and_recent_is_not():
     assert (old.status, recent.status) == ("failed", "queued")
 
 
-def test_mark_done_does_not_resurrect_a_reclaimed_job():
+def test_mark_done_does_not_resurrect_a_reclaimed_job(core_db):
     """c02-006 : un worker encore vivant ne repasse pas « done » un job déjà réclamé."""
-    session, tenant, user, item = _env()
+    session, tenant, user, item = _env(core_db)
     ing = ingestion_repo.create_job(
         session,
         tenant_id=tenant.id,

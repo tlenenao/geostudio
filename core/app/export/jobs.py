@@ -7,7 +7,6 @@ en "running" (même critère qu'app.pipelines.jobs.run_pipeline_task)."""
 
 import json
 import logging
-import os
 import re
 import time
 import urllib.error
@@ -33,6 +32,7 @@ from app.items import repository as items_repo
 from app.job_errors import public_error
 from app.jobs import app
 from app.jobs.common import notify_best_effort, session_factory
+from app.settings import get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -132,9 +132,9 @@ def reclaim_and_notify_stuck_exports(session, factory) -> None:
 
 def s3_client_from_env():
     return make_s3_client(
-        endpoint_url=os.environ["S3_ENDPOINT_URL"],
-        access_key=os.environ["S3_ACCESS_KEY"],
-        secret_key=os.environ["S3_SECRET_KEY"],
+        endpoint_url=get_settings().required("s3_endpoint_url"),
+        access_key=get_settings().required("s3_access_key"),
+        secret_key=get_settings().required("s3_secret_key"),
     )
 
 
@@ -195,7 +195,7 @@ def core_bridge_target(shell_base_url: str) -> tuple[str, str] | None:
     Chromium du worker mais que `EXPORT_CORE_INTERNAL_URL` répond — la
     navigation du worker est alors relayée vers le cœur interne. None = pas
     besoin de pont, ou pont impossible."""
-    internal = os.environ.get("EXPORT_CORE_INTERNAL_URL", "").rstrip("/")
+    internal = (get_settings().export_core_internal_url or "").rstrip("/")
     public = _published_core_url(shell_base_url)
     if not internal or public is None or public == internal:
         return None
@@ -270,8 +270,8 @@ def export_allowed_origins(shell_origin: str) -> frozenset[str]:
     fonds de carte et services depuis des adresses privées)."""
     allowed = {shell_origin}
     candidates = [_published_core_url(shell_origin) or ""]
-    candidates.append(os.environ.get("S3_PUBLIC_ENDPOINT_URL", ""))
-    candidates += os.environ.get("CORE_EXPORT_TRUSTED_ORIGINS", "").split(",")
+    candidates.append(get_settings().s3_public_endpoint_url or "")
+    candidates += get_settings().core_export_trusted_origins.split(",")
     allowed.update(o for c in candidates if c.strip() and (o := _origin(c)))
     return frozenset(allowed)
 
@@ -399,7 +399,7 @@ def render_export_task(job_id: str, tenant_id: str) -> None:
             print_layout = config.config.printLayout
 
         route = "maps" if config.kind == "map" else "apps"
-        base = f"{os.environ['SHELL_BASE_URL']}/{route}/{item_id}"
+        base = f"{get_settings().required('shell_base_url')}/{route}/{item_id}"
         if page_id:
             base = f"{base}/{quote(page_id, safe='')}"
         target_url = f"{base}?exportRender=1"
@@ -410,7 +410,7 @@ def render_export_task(job_id: str, tenant_id: str) -> None:
         elif scope and scope.startswith("entity:"):
             target_url = f"{target_url}&entityId={quote(scope[7:], safe='')}"
 
-        shell_base_url = os.environ["SHELL_BASE_URL"]
+        shell_base_url = get_settings().required("shell_base_url")
         core_bridge = core_bridge_target(shell_base_url)
         if core_bridge is None and (reason := core_unreachable_error(shell_base_url)) is not None:
             # Détail d'exploitation dans les journaux ; l'utilisateur (barre,
@@ -460,7 +460,7 @@ def render_export_task(job_id: str, tenant_id: str) -> None:
             return
 
         result_key = f"renders/{job_id}.{export_format}"
-        bucket = os.environ.get("S3_EXPORTS_BUCKET", "geostudio-exports")
+        bucket = get_settings().s3_exports_bucket
         s3_client = s3_client_from_env()
         # Sur un MinIO tout neuf, "geostudio-exports" n'existe pas encore —
         # contrairement à app/ingestion/routes.py, app/cdc/storage.py et

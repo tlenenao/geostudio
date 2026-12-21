@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Undo/redo for the builder's edited AppConfig (SP-19). Wraps the single
 // setDraft setter every panel already funnels edits through (verified
-// against the real code, not assumed — cf. docs/superpowers/specs/
-// 2026-08-05-undo-redo-builder-design.md §3): no other panel/widget file
+// against the real code, not assumed — cf.
+// docs/archive/v0/superpowers/specs/2026-08-05-undo-redo-builder-design.md §3): no other
+// panel/widget file
 // needs to change.
 //
 // No panel buffers text input locally (every keystroke calls onChange →

@@ -25,8 +25,8 @@ ISS = "https://keycloak.example/realms/geostudio"
 
 
 @pytest.fixture()
-def Session():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def Session(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     yield make_session_factory(engine)
     engine.dispose()
@@ -186,7 +186,7 @@ def test_mock_mode_login_unaffected(Session, monkeypatch):
 
 
 @pytest.fixture()
-def api(Session):
+def api(core_db, Session):
     with Session() as s:
         tenant, admin, g = _setup(s)
         creator = get_or_create_user(

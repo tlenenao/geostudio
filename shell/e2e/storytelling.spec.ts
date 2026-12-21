@@ -13,6 +13,7 @@ test("un auteur crée une story cartographique depuis le gabarit et la parcourt 
   const dialog = page.getByRole("dialog", { name: "Nouvel élément" });
   await dialog.getByLabel("Type").selectOption("app");
   await dialog.getByLabel("Modèle").selectOption("story-cartographique");
+  await dialog.getByLabel("Avec des données d'exemple").uncheck();
   await dialog.getByLabel("Titre").fill("Ma story");
   await page.getByRole("button", { name: "Créer" }).click();
   await expect(page).toHaveURL(/\/apps\/9\/edit$/);

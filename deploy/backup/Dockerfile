@@ -30,6 +30,7 @@ RUN apk add --no-cache postgresql16-client age curl jq bash tzdata python3 \
 
 COPY backup.sh /usr/local/bin/backup.sh
 COPY restore.sh /usr/local/bin/restore.sh
+COPY buckets.sh /usr/local/bin/buckets.sh
 COPY retention.py /usr/local/bin/retention.py
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/backup.sh /usr/local/bin/restore.sh /usr/local/bin/entrypoint.sh

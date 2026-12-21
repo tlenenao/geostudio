@@ -2,7 +2,7 @@
 from datetime import UTC, datetime
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -11,7 +11,7 @@ from app.analytics.aggregate import (
     AggregateRequestBody,
     UnknownAggregateField,
     _measure_label,
-    resolve_metrics,
+    apply_dataset,
 )
 from app.analytics.duckdb_conn import open_spatial_connection
 from app.analytics.export import (
@@ -25,7 +25,8 @@ from app.auth.dependency import get_current_user, read_post
 from app.bbox import parse_bbox_floats
 from app.configs import repository as configs_repo
 from app.db import get_session
-from app.errors import ValidationHTTPException
+from app.error_codes import ErrorCode
+from app.errors import ApiError, ValidationHTTPException
 from app.features.routes import EXPORT_ITEMS_CAP as _EXPORT_ITEMS_CAP
 from app.filter_values import fold_query_filters
 from app.harvest import live_query
@@ -35,7 +36,7 @@ from app.harvest.egress import EgressBlockedError, build_guarded_client
 from app.harvest.jobs import run_harvest_task
 from app.harvest.schemas import HarvestSourceCreate, HarvestSourcePatch
 from app.items import repository as items_repo
-from app.jobs.defer import defer_resilient
+from app.jobs.enqueue import enqueue
 from app.roles.guards import require_privilege
 from app.roles.privileges import Privilege
 from app.sharing.authorization import can, decide
@@ -55,13 +56,15 @@ def _parse_bbox(raw: str | None) -> tuple[float, float, float, float] | None:
     try:
         return parse_bbox_floats(raw)
     except ValueError:
-        raise HTTPException(status_code=400, detail="bbox must be minx,miny,maxx,maxy") from None
+        raise ApiError(
+            400, ErrorCode.BBOX_MUST_BE_MINX_MINY_MAXX_MAXY, "bbox must be minx,miny,maxx,maxy"
+        ) from None
 
 
 def _resolve_arcgis_dataset(session: Session, *, item_id: str, user: User) -> str:
     facts = items_repo.get_access_facts(session, tenant_id=user.tenant_id, item_id=item_id)
     if facts is None or not can(session, user_id=user.id, action="read", item=facts):
-        raise HTTPException(status_code=404, detail="dataset not found")
+        raise ApiError(404, ErrorCode.DATASET_NOT_FOUND, "dataset not found")
     config = configs_repo.get_config_by_item(session, item_id)
     if (
         config is None
@@ -69,19 +72,19 @@ def _resolve_arcgis_dataset(session: Session, *, item_id: str, user: User) -> st
         or config.config.dataset is None
         or config.config.dataset.source != "arcgis"
     ):
-        raise HTTPException(status_code=404, detail="dataset not found")
+        raise ApiError(404, ErrorCode.DATASET_NOT_FOUND, "dataset not found")
     arcgis_item_id = config.config.dataset.arcgisItemId
     assert arcgis_item_id is not None
     record = repo.get_feature_layer_record(
         session, tenant_id=user.tenant_id, item_id=arcgis_item_id
     )
     if record is None or record.external_url is None:
-        raise HTTPException(status_code=404, detail="arcgis layer not found")
+        raise ApiError(404, ErrorCode.ARCGIS_LAYER_NOT_FOUND, "arcgis layer not found")
     layer_facts = items_repo.get_access_facts(
         session, tenant_id=user.tenant_id, item_id=arcgis_item_id
     )
     if layer_facts is None or not can(session, user_id=user.id, action="read", item=layer_facts):
-        raise HTTPException(status_code=404, detail="arcgis layer not found")
+        raise ApiError(404, ErrorCode.ARCGIS_LAYER_NOT_FOUND, "arcgis layer not found")
     return record.external_url
 
 
@@ -93,12 +96,19 @@ def _resolve_body_metrics(
     config = configs_repo.get_config_by_item(session, item_id)
     dataset = config.config.dataset if config else None
     try:
-        return resolve_metrics(body, dataset.metrics if dataset else {})
+        return apply_dataset(body, dataset)  # dataset None : métriques {} (refus)
     except UnknownAggregateField as exc:
         raise ValidationHTTPException(
             errors=[{"field": exc.field, "code": "unknown_metric", "message": exc.message}],
             status_code=400,
         ) from exc
+
+
+def _dataset_filters(session: Session, item_id: str) -> dict[str, str]:
+    """DATA-13 : filtre de présentation du dataset (prioritaire sur la requête)."""
+    config = configs_repo.get_config_by_item(session, item_id)
+    dataset = config.config.dataset if config else None
+    return dict(dataset.filters) if dataset else {}
 
 
 def _groupby_fields(raw: str | list[str] | None) -> list[str]:
@@ -132,7 +142,9 @@ def _reject_duplicate(session: Session, user: User, type_: str, url: str, exclud
     if repo.find_duplicate_source(
         session, tenant_id=user.tenant_id, type=type_, url=url, exclude_id=exclude
     ):
-        raise HTTPException(status_code=409, detail="harvest source already exists")
+        raise ApiError(
+            409, ErrorCode.HARVEST_SOURCE_ALREADY_EXISTS, "harvest source already exists"
+        )
 
 
 def _check_copy_support(type_: str, mode: str) -> None:
@@ -140,14 +152,16 @@ def _check_copy_support(type_: str, mode: str) -> None:
         return
     connector = get_connector(type_)
     if not connector.supports_copy:
-        raise HTTPException(
-            status_code=400, detail=f"connector {type_!r} does not support copy mode"
+        raise ApiError(
+            400,
+            ErrorCode.CONNECTOR_DOES_NOT_SUPPORT_COPY_MODE,
+            f"connector {type_!r} does not support copy mode",
         )
 
 
 def get_task_deferrer():  # overridé en test
     def deferrer(source_id: str, tenant_id: str) -> None:
-        defer_resilient(lambda: run_harvest_task.defer(source_id=source_id, tenant_id=tenant_id))
+        enqueue(run_harvest_task, source_id=source_id, tenant_id=tenant_id)
 
     return deferrer
 
@@ -174,7 +188,9 @@ def create_source(
         )
     except IntegrityError as exc:  # course : l'index unique (0046) a tranché
         session.rollback()
-        raise HTTPException(status_code=409, detail="harvest source already exists") from exc
+        raise ApiError(
+            409, ErrorCode.HARVEST_SOURCE_ALREADY_EXISTS, "harvest source already exists"
+        ) from exc
     write_audit(
         session,
         tenant_id=user.tenant_id,
@@ -284,7 +300,7 @@ def get_source(
     require_privilege(session, user, Privilege.ADMIN_HARVEST_MANAGE.value)
     source = repo.get_source(session, tenant_id=user.tenant_id, source_id=source_id)
     if source is None:
-        raise HTTPException(status_code=404, detail="harvest source not found")
+        raise ApiError(404, ErrorCode.HARVEST_SOURCE_NOT_FOUND, "harvest source not found")
     return _source_json(source, _counts_for(session, user, [source.id]).get(source.id))
 
 
@@ -299,7 +315,7 @@ def list_source_records(
     require_privilege(session, user, Privilege.ADMIN_HARVEST_MANAGE.value)
     source = repo.get_source(session, tenant_id=user.tenant_id, source_id=source_id)
     if source is None:
-        raise HTTPException(status_code=404, detail="harvest source not found")
+        raise ApiError(404, ErrorCode.HARVEST_SOURCE_NOT_FOUND, "harvest source not found")
     records = repo.list_source_records(
         session,
         tenant_id=user.tenant_id,
@@ -336,8 +352,11 @@ def patch_source(
     require_privilege(session, user, Privilege.ADMIN_HARVEST_MANAGE.value)
     source = repo.get_source(session, tenant_id=user.tenant_id, source_id=source_id)
     if source is None:
-        raise HTTPException(status_code=404, detail="harvest source not found")
+        raise ApiError(404, ErrorCode.HARVEST_SOURCE_NOT_FOUND, "harvest source not found")
     fields = body.model_dump(exclude_unset=True)
+    # Revue T14 m3 : null explicite sur une colonne NOT NULL -> 422, pas 409 « already exists ».
+    if nulls := [k for k in ("url", "mode", "enabled") if k in fields and fields[k] is None]:
+        raise ApiError(422, ErrorCode.VALIDATION_FAILED, f"null not allowed: {', '.join(nulls)}")
     if "intervalMinutes" in fields:
         fields["interval_minutes"] = fields.pop("intervalMinutes")
     if fields.get("mode") == "copy":
@@ -348,7 +367,9 @@ def patch_source(
         repo.update_source(session, source, **fields)
     except IntegrityError as exc:
         session.rollback()
-        raise HTTPException(status_code=409, detail="harvest source already exists") from exc
+        raise ApiError(
+            409, ErrorCode.HARVEST_SOURCE_ALREADY_EXISTS, "harvest source already exists"
+        ) from exc
     write_audit(
         session,
         tenant_id=user.tenant_id,
@@ -371,7 +392,7 @@ def delete_source(
     require_privilege(session, user, Privilege.ADMIN_HARVEST_MANAGE.value)
     source = repo.get_source(session, tenant_id=user.tenant_id, source_id=source_id)
     if source is None:
-        raise HTTPException(status_code=404, detail="harvest source not found")
+        raise ApiError(404, ErrorCode.HARVEST_SOURCE_NOT_FOUND, "harvest source not found")
     removed = repo.delete_source(session, source)  # retire aussi les items `external` créés
     write_audit(
         session,
@@ -395,9 +416,11 @@ def run_source(
     require_privilege(session, user, Privilege.ADMIN_HARVEST_MANAGE.value)
     source = repo.get_source(session, tenant_id=user.tenant_id, source_id=source_id)
     if source is None:
-        raise HTTPException(status_code=404, detail="harvest source not found")
+        raise ApiError(404, ErrorCode.HARVEST_SOURCE_NOT_FOUND, "harvest source not found")
     if repo.is_run_active(source):
-        raise HTTPException(status_code=409, detail="harvest source is already running")
+        raise ApiError(
+            409, ErrorCode.HARVEST_SOURCE_IS_ALREADY_RUNNING, "harvest source is already running"
+        )
     write_audit(
         session,
         tenant_id=user.tenant_id,
@@ -429,6 +452,7 @@ def get_dataset_arcgis_items(
     reserved = {"limit", "offset", "bbox"}
     filters = fold_query_filters(request.query_params.multi_items(), reserved)
     external_url = _resolve_arcgis_dataset(session, item_id=item_id, user=user)
+    filters = {**filters, **_dataset_filters(session, item_id)}  # DATA-13
     try:
         params = live_query.translate_features_query(
             filters=filters,
@@ -444,9 +468,13 @@ def get_dataset_arcgis_items(
     try:
         raw = live_query.fetch_query(client, external_url, params)
     except EgressBlockedError as exc:
-        raise HTTPException(status_code=502, detail="arcgis service unavailable") from exc
+        raise ApiError(
+            502, ErrorCode.ARCGIS_SERVICE_UNAVAILABLE, "arcgis service unavailable"
+        ) from exc
     except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502, detail="arcgis service unavailable") from exc
+        raise ApiError(
+            502, ErrorCode.ARCGIS_SERVICE_UNAVAILABLE, "arcgis service unavailable"
+        ) from exc
     finally:
         client.close()
     features = raw.get("features", []) if isinstance(raw, dict) else []
@@ -475,9 +503,10 @@ def get_dataset_arcgis_aggregate(
     client: httpx.Client = Depends(get_arcgis_http_client),
 ):
     if body.bucket is not None or body.split is not None or body.bins is not None:
-        raise HTTPException(
-            status_code=400,
-            detail="bucket/split/bins are not supported for arcgis-sourced datasets",
+        raise ApiError(
+            400,
+            ErrorCode.BUCKET_SPLIT_BINS_ARE_NOT_SUPPORTED_FOR_ARCGIS_SOURCED_DATASETS,
+            "bucket/split/bins are not supported for arcgis-sourced datasets",
         )
     external_url = _resolve_arcgis_dataset(session, item_id=item_id, user=user)
     body = _resolve_body_metrics(session, item_id, body)
@@ -499,9 +528,13 @@ def get_dataset_arcgis_aggregate(
     try:
         raw = live_query.fetch_query(client, external_url, params)
     except EgressBlockedError as exc:
-        raise HTTPException(status_code=502, detail="arcgis service unavailable") from exc
+        raise ApiError(
+            502, ErrorCode.ARCGIS_SERVICE_UNAVAILABLE, "arcgis service unavailable"
+        ) from exc
     except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502, detail="arcgis service unavailable") from exc
+        raise ApiError(
+            502, ErrorCode.ARCGIS_SERVICE_UNAVAILABLE, "arcgis service unavailable"
+        ) from exc
     finally:
         client.close()
     category_key, rows = live_query.aggregate_response(raw, group_by=group_by, measures=measures)
@@ -532,9 +565,10 @@ def export_dataset_arcgis_aggregate(
             status_code=400,
         )
     if body.bucket is not None or body.split is not None or body.bins is not None:
-        raise HTTPException(
-            status_code=400,
-            detail="bucket/split/bins are not supported for arcgis-sourced datasets",
+        raise ApiError(
+            400,
+            ErrorCode.BUCKET_SPLIT_BINS_ARE_NOT_SUPPORTED_FOR_ARCGIS_SOURCED_DATASETS,
+            "bucket/split/bins are not supported for arcgis-sourced datasets",
         )
     external_url = _resolve_arcgis_dataset(session, item_id=item_id, user=user)
     body = _resolve_body_metrics(session, item_id, body)
@@ -556,9 +590,13 @@ def export_dataset_arcgis_aggregate(
     try:
         raw = live_query.fetch_query(client, external_url, params)
     except EgressBlockedError as exc:
-        raise HTTPException(status_code=502, detail="arcgis service unavailable") from exc
+        raise ApiError(
+            502, ErrorCode.ARCGIS_SERVICE_UNAVAILABLE, "arcgis service unavailable"
+        ) from exc
     except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502, detail="arcgis service unavailable") from exc
+        raise ApiError(
+            502, ErrorCode.ARCGIS_SERVICE_UNAVAILABLE, "arcgis service unavailable"
+        ) from exc
     finally:
         client.close()
     _category_key, rows = live_query.aggregate_response(raw, group_by=group_by, measures=measures)
@@ -582,7 +620,7 @@ def export_dataset_arcgis_aggregate(
     )
 
 
-_EXPORT_FORMATS_ITEMS = {"csv", "xlsx", "geojson", "gpkg"}
+_EXPORT_FORMATS_ITEMS = {"csv", "xlsx", "geojson", "gpkg", "parquet", "fgb"}
 
 
 @router.get("/datasets/{item_id}/arcgis/export/items")
@@ -610,6 +648,7 @@ def export_dataset_arcgis_items(
     reserved = {"limit", "offset", "bbox", "format"}
     filters = fold_query_filters(request.query_params.multi_items(), reserved)
     external_url = _resolve_arcgis_dataset(session, item_id=item_id, user=user)
+    filters = {**filters, **_dataset_filters(session, item_id)}  # DATA-13
 
     features: list[dict] = []
     offset = 0
@@ -623,8 +662,10 @@ def export_dataset_arcgis_items(
             page_features = raw.get("features", []) if isinstance(raw, dict) else []
             features.extend(page_features)
             if len(features) > _EXPORT_ITEMS_CAP:
-                raise HTTPException(
-                    status_code=413, detail="too many entities matched, refine your filters"
+                raise ApiError(
+                    413,
+                    ErrorCode.TOO_MANY_ENTITIES_MATCHED_REFINE_YOUR_FILTERS,
+                    "too many entities matched, refine your filters",
                 )
             if not page_features:
                 break
@@ -646,9 +687,13 @@ def export_dataset_arcgis_items(
             status_code=400,
         ) from exc
     except EgressBlockedError as exc:
-        raise HTTPException(status_code=502, detail="arcgis service unavailable") from exc
+        raise ApiError(
+            502, ErrorCode.ARCGIS_SERVICE_UNAVAILABLE, "arcgis service unavailable"
+        ) from exc
     except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502, detail="arcgis service unavailable") from exc
+        raise ApiError(
+            502, ErrorCode.ARCGIS_SERVICE_UNAVAILABLE, "arcgis service unavailable"
+        ) from exc
     finally:
         client.close()
 

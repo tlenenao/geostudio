@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: Apache-2.0
+site_name: GeoStudio
+site_description: Plateforme géospatiale open-source auto-hébergée
+repo_url: https://github.com/tlenenao/geostudio
+edit_uri: edit/main/docs/
+docs_dir: docs
+strict: true
+exclude_docs: |
+  superpowers/
+  revue/
+  archive/
+  vision/
+  design/
+  ops/
+  runbooks/
+  securite/
+  supply-chain.md
+theme:
+  name: material
+  language: fr
+  features: [navigation.sections, search.suggest, content.code.copy]
+plugins:
+  - search
+  - i18n:
+      docs_structure: suffix
+      fallback_to_default: true
+      languages:
+        - locale: fr
+          default: true
+          name: Français
+          build: true
+        - locale: en
+          name: English
+          build: true
+extra:
+  version:
+    provider: mike
+nav:
+  - Accueil: index.md
+  - Guides:
+      - Démarrer: guides/demarrage.md
+      - Déployer: guides/deploiement.md
+      - Monter de version: guides/montee-de-version.md
+      - Notes de version 1.0: guides/notes-de-version-1.0.md
+      - Importer et cartographier: guides/importer-et-cartographier.md
+      - Applications no-code: guides/applications-no-code.md
+      - Pipelines: guides/pipelines.md
+      - Administration et rôles: guides/administration-et-roles.md
+      - Agents IA (MCP): guides/mcp.md
+      - Signature des webhooks: guides/webhooks-signature.md
+      - Écrire un widget: guides/2026-07-13-ecrire-un-widget-web-component.md
+  - Références:
+      - Variables d'environnement: reference/variables-environnement.md
+      - Opérations de pipeline: reference/operations-pipeline.md
+      - Expressions CEL: reference/cel.md
+      - Outils MCP: guides/mcp-outils.md
+  - Décisions (ADR): adr/README.md
+  - Sécurité:
+      - Auto-évaluation 1.0: securite/auto-evaluation-1.0.md
+      - Modèle de menace: securite/modele-de-menace.md
+      - Matrice ASVS niveau 2: securite/asvs-l2.md
+  - Processus de développement: PROCESSUS.md

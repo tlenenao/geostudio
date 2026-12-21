@@ -130,8 +130,8 @@ def _ft_bbox(ft) -> list[float]:
         lower = ows.child_text(wgs, "LowerCorner")
         upper = ows.child_text(wgs, "UpperCorner")
         try:
-            xmin, ymin = (float(v) for v in lower.split())
-            xmax, ymax = (float(v) for v in upper.split())
+            xmin, ymin = (float(v) for v in (lower or "").split())
+            xmax, ymax = (float(v) for v in (upper or "").split())
             return [xmin, ymin, xmax, ymax]
         except (AttributeError, TypeError, ValueError):
             pass
@@ -139,10 +139,10 @@ def _ft_bbox(ft) -> list[float]:
     if ll is not None:
         try:
             return [
-                float(ll.get("minx")),
-                float(ll.get("miny")),
-                float(ll.get("maxx")),
-                float(ll.get("maxy")),
+                ows.number(ll.get("minx")),
+                ows.number(ll.get("miny")),
+                ows.number(ll.get("maxx")),
+                ows.number(ll.get("maxy")),
             ]
         except (TypeError, ValueError):
             pass

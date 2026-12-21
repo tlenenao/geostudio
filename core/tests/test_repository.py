@@ -11,8 +11,8 @@ from app.users.repository import get_or_create_user
 
 
 @pytest.fixture()
-def session():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def session(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -371,3 +371,41 @@ def test_list_configs_by_kind_and_tenant_skips_one_unvalidatable_config(session,
 
     assert [item_id for item_id, _ in results] == ["item-good"]
     assert any("item-bad" in message for message in caplog.messages)
+
+
+def _store_legacy_revision(session, created) -> None:
+    """Révision écrite par la 0.2 : clé `version`, pas de `schemaVersion`."""
+    from app.configs.models import Config, ConfigRevision
+
+    record = session.get(Config, created.id)
+    record.current_version += 1
+    session.add(
+        ConfigRevision(
+            tenant_id=record.tenant_id,
+            config_id=created.id,
+            version=record.current_version,
+            data={"version": 1, **_config(widget="table").model_dump(exclude={"schemaVersion"})},
+        )
+    )
+    session.flush()
+
+
+def test_stored_legacy_revision_is_upgraded_on_read_and_rollback(session):
+    # GEO-04 : relecture et rollback d'une révision 0.2 passent par le migrateur ; le rollback
+    # réécrit la révision N+1 au format courant (jamais une copie brute de la forme 0.2).
+    from app.configs.models import ConfigRevision
+
+    tenant_id = _make_item(session, "item-1")
+    created = repo.create_config(session, _config(), item_id="item-1", tenant_id=tenant_id)
+    _store_legacy_revision(session, created)
+
+    loaded = repo.get_config(session, created.id)
+    assert loaded.config.schemaVersion == 2
+    assert repo.get_revision_config(session, created.id, 2).schemaVersion == 2
+
+    repo.update_config(session, created.id, _config(widget="map"), tenant_id=tenant_id)
+    rolled = repo.rollback_config(session, created.id, version=2, tenant_id=tenant_id)
+    assert rolled.config.schemaVersion == 2
+    stored = session.query(ConfigRevision).filter_by(config_id=created.id, version=4).one().data
+    assert stored["schemaVersion"] == 2
+    assert "version" not in stored

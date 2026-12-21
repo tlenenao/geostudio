@@ -12,6 +12,8 @@ import {
 } from "./measureSketch";
 import { t } from "../i18n";
 import "../i18n/domains/map";
+import { Input } from "../ui/kit/Input";
+import { ColorField } from "../ui/kit/ColorField";
 
 export type ToolbarMode = "idle" | "measure-distance" | "measure-area" | "sketch";
 
@@ -567,12 +569,10 @@ export function MapMeasureSketchToolbar({
                 {label}
               </button>
             ))}
-            <input
+            <ColorField
               aria-label={t("mapMeasure.sketchColorAria")}
-              type="color"
-              className="min-h-6 min-w-6 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
               value={color}
-              onChange={(e) => setColor(e.target.value)}
+              onValueChange={setColor}
             />
           </>
         )}
@@ -592,7 +592,7 @@ export function MapMeasureSketchToolbar({
             setPendingText(null);
           }}
         >
-          <input
+          <Input
             type="text"
             ref={textInputRef}
             aria-label={t("mapMeasure.textPromptMessage")}
@@ -601,7 +601,7 @@ export function MapMeasureSketchToolbar({
             onKeyDown={(e) => {
               if (e.key === "Escape") setPendingText(null);
             }}
-            className="min-h-6 min-w-0 flex-1 rounded border border-control bg-surface px-2 py-1 text-ink pointer-coarse:min-h-11"
+            className="min-h-6 min-w-0 flex-1 py-1 pointer-coarse:min-h-11"
           />
           <button type="submit" className={buttonCls}>
             {t("mapMeasure.textConfirmButton")}

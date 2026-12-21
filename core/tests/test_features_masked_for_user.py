@@ -2,9 +2,9 @@
 """get_masked_for_user (GAP-22) — appel direct, sans FastAPI.
 
 `env` (test_features_routes_read.py) ne fournit qu'une paire (app, client) et
-n'expose aucune Session SQLite réelle aux tests — la seule utilisée dans ce
+n'expose aucune Session réelle aux tests — la seule utilisée dans ce
 fichier vit et meurt à l'intérieur de la fixture. On reprend donc ici le
-patron autonome de test_roles_guards.py (engine SQLite en mémoire +
+patron autonome de test_roles_guards.py (engine sur `core_db` +
 make_session_factory), qui n'a pas cette limite."""
 
 from app.db import init_db, make_engine, make_session_factory
@@ -17,8 +17,8 @@ def test_get_masked_for_user_true_for_anonymous():
     assert get_masked_for_user(user=None, session=None) is True
 
 
-def test_get_masked_for_user_reflects_privilege():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_get_masked_for_user_reflects_privilege(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -71,7 +71,7 @@ def test_get_masked_for_user_reflects_privilege():
         assert [c.name for c in visible_table_info(s, regular, col, info).columns] == ["nom"]
 
 
-def test_masked_verdict_dependency_is_privilege_only_owner_exception_is_per_collection():
+def test_masked_verdict_dependency_is_privilege_only_owner_exception_is_per_collection(core_db):
     """Décision produit REV-270/P15.05 (2026-10-10), AMENDÉE par REV-276
     (Tanguy, 2026-10-11) : le propriétaire d'une collection lit ses champs
     sensibles. La dépendance `get_masked_for_user` reste un verdict
@@ -80,7 +80,7 @@ def test_masked_verdict_dependency_is_privilege_only_owner_exception_is_per_coll
     cf. test_column_masking_owner.py)."""
     from app.collections import repository as collections_repo
 
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:

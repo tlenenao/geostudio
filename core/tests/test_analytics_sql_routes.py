@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Tests de POST /analytics/sql (SP-11c, Task 9) — mêmes fixtures/montage que
-test_features_aggregate_routes.py (engine SQLite, introspector fake, factory
+test_features_aggregate_routes.py (engine core_db, introspector fake, factory
 DuckDB spatial-only, base_uri = tmp_path), avec en plus un utilisateur
 analyste (bootstrap_analyst=True) et, pour un des tests, une collection
 privée non partagée à l'analyste."""
@@ -36,6 +36,14 @@ INFO = TableInfo(
 )
 
 
+def _no_count():
+    return lambda session, table_name: None
+
+
+def _no_extent():
+    return lambda session, info, tenant_id: None
+
+
 def fake_introspector(session, table_name):
     if table_name != "villes":
         raise TableNotFound(table_name)
@@ -51,8 +59,8 @@ def _write_partition(base_dir, *, tenant_id, collection_id, rows):
     gdf.to_parquet(partition_dir / "part-1.parquet")
 
 
-def _build_env(tmp_path, *, with_analyst=False):
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _build_env(core_db, tmp_path, *, with_analyst=False):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -97,6 +105,9 @@ def _build_env(tmp_path, *, with_analyst=False):
             yield session
 
     app.dependency_overrides[db.get_session] = override_session
+    # Introspecteur factice (table absente de la base) : pas de comptage ni d'emprise.
+    app.dependency_overrides[collections_routes.get_feature_counter] = _no_count
+    app.dependency_overrides[collections_routes.get_extent_provider] = _no_extent
     app.dependency_overrides[collections_routes.get_introspector] = lambda: fake_introspector
     app.dependency_overrides[collections_routes.get_ddl_applier] = lambda: (
         lambda session, table, tenant_id=None: None
@@ -128,15 +139,17 @@ def _register(app, client, admin, public=False):
 
 
 @pytest.fixture()
-def env(tmp_path):
-    app, client, admin, regular, _analyst, tmp_path, tenant_id, Session = _build_env(tmp_path)
+def env(core_db, tmp_path):
+    app, client, admin, regular, _analyst, tmp_path, tenant_id, Session = _build_env(
+        core_db, tmp_path
+    )
     return app, client, admin, regular, tmp_path, tenant_id, Session
 
 
 @pytest.fixture()
-def env_with_analyst(tmp_path):
+def env_with_analyst(core_db, tmp_path):
     app, client, admin, _regular, analyst, tmp_path, tenant_id, Session = _build_env(
-        tmp_path, with_analyst=True
+        core_db, tmp_path, with_analyst=True
     )
     col = _register(app, client, admin, public=True)
     _write_partition(
@@ -168,9 +181,9 @@ def env_with_analyst(tmp_path):
 
 
 @pytest.fixture()
-def env_with_analyst_and_private(tmp_path):
+def env_with_analyst_and_private(core_db, tmp_path):
     app, client, admin, _regular, analyst, tmp_path, tenant_id, Session = _build_env(
-        tmp_path, with_analyst=True
+        core_db, tmp_path, with_analyst=True
     )
     private_col = _register(app, client, admin, public=False)
     _write_partition(
@@ -337,14 +350,17 @@ def _write_partition_with_salary(base_dir, *, tenant_id, collection_id):
 
 
 @pytest.fixture()
-def env_with_sensitive_field(tmp_path):
+def env_with_sensitive_field(core_db, tmp_path):
     # Même montage que env_with_analyst (Task 9), avec en plus une colonne
     # "salary" réelle : l'introspector partagé du fichier (fake_introspector,
     # INFO) ne connaît que region/pop, donc cette fixture pose son propre
     # override pour ce test uniquement, sans toucher aux fixtures existantes.
     app, client, admin, _regular, analyst, tmp_path, tenant_id, Session = _build_env(
-        tmp_path, with_analyst=True
+        core_db, tmp_path, with_analyst=True
     )
+    # Introspecteur factice (table absente de la base) : pas de comptage ni d'emprise.
+    app.dependency_overrides[collections_routes.get_feature_counter] = _no_count
+    app.dependency_overrides[collections_routes.get_extent_provider] = _no_extent
     app.dependency_overrides[collections_routes.get_introspector] = lambda: (
         fake_introspector_with_salary
     )
@@ -397,3 +413,20 @@ def test_rejected_sql_attempt_is_audited(env_with_analyst):
         assert log.tenant_id == tenant_id
         assert log.payload["outcome"] == "error"
         assert "DROP TABLE villes" in log.payload["sql"]
+
+
+def test_sql_lab_says_when_each_queried_collection_dates_from(env_with_analyst):
+    app, client, analyst, _tmp, _tid, col, _Session = env_with_analyst
+    _as(app, analyst)
+    resp = client.post("/v1/analytics/sql", json={"sql": f"SELECT count(*) FROM {col['id']}"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["asOf"] == {col["id"]: "1970-01-01T00:00:01+00:00"}  # _ts = 1.0 dans la fixture
+    assert body["lagBytes"] is None  # analyste : retard slot-global non exposé
+
+
+def test_sql_lab_without_collection_has_an_empty_as_of(env):
+    app, client, admin, _r, _tmp, _tid, _Session = env
+    _as(app, admin)
+    body = client.post("/v1/analytics/sql", json={"sql": "SELECT 1"}).json()
+    assert body["asOf"] == {}

@@ -35,8 +35,8 @@ def _export_enabled(monkeypatch):
     monkeypatch.setenv("CORE_EXPORT_ENABLED", "true")
 
 
-def _make_session():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _make_session(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     return make_session_factory(engine)
 
@@ -100,8 +100,8 @@ def _seed_report(session, *, tenant_id, owner_id, bookmark_item_id) -> str:
     return item.id
 
 
-def test_trigger_creates_export_job_and_report_run_for_due_report(monkeypatch):
-    Session = _make_session()
+def test_trigger_creates_export_job_and_report_run_for_due_report(core_db, monkeypatch):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -146,8 +146,8 @@ def test_trigger_creates_export_job_and_report_run_for_due_report(monkeypatch):
     assert deferred[0]["job_id"] == job.id
 
 
-def test_trigger_skips_report_and_audits_when_owner_lost_bookmark_access(monkeypatch):
-    Session = _make_session()
+def test_trigger_skips_report_and_audits_when_owner_lost_bookmark_access(core_db, monkeypatch):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -200,8 +200,8 @@ def test_trigger_skips_report_and_audits_when_owner_lost_bookmark_access(monkeyp
         assert run.export_job_id is None
 
 
-def test_trigger_skips_report_and_audits_when_owner_lost_app_access(monkeypatch):
-    Session = _make_session()
+def test_trigger_skips_report_and_audits_when_owner_lost_app_access(core_db, monkeypatch):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -267,12 +267,12 @@ def test_trigger_skips_report_and_audits_when_owner_lost_app_access(monkeypatch)
         assert audit_rows[0].payload["error"] == "target app not readable by report owner"
 
 
-def test_failed_trigger_still_records_a_run_so_cron_cadence_is_respected(monkeypatch):
+def test_failed_trigger_still_records_a_run_so_cron_cadence_is_respected(core_db, monkeypatch):
     # Revue finale SP-17b (I2) : un déclenchement en échec n'écrivait qu'une
     # ligne d'audit, aucune ligne report_runs. list_due_reports dérivant
     # « dû ? » de get_latest_run, le rapport était rejugé dû à CHAQUE
     # balayage de 5 minutes au lieu de respecter son cron hebdomadaire.
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -345,13 +345,13 @@ def test_failed_trigger_still_records_a_run_so_cron_cadence_is_respected(monkeyp
         assert (report_id, tenant.id) not in reports_repo.list_due_reports(s)
 
 
-def test_trigger_continues_to_next_report_when_one_raises_an_unexpected_error(monkeypatch):
+def test_trigger_continues_to_next_report_when_one_raises_an_unexpected_error(core_db, monkeypatch):
     # Revue finale SP-17b (I1) : seule ReportTriggerError était rattrapée.
     # render_export_task.defer (vrai appel Postgres/procrastinate),
     # write_audit et les session.commit() de la boucle ne l'étaient pas — un
     # incident transitoire sur le premier rapport abandonnait tous les
     # suivants, pour tous les tenants, et sautait reclaim_stuck_jobs.
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -380,10 +380,12 @@ def test_trigger_continues_to_next_report_when_one_raises_an_unexpected_error(mo
         s.commit()
 
     attempts = []
+    monkeypatch.setattr("app.jobs.defer.time.sleep", lambda _s: None)
 
     def _defer(**kw):
+        # Échec définitif (3 essais d'enqueue()) pour le premier rapport seulement.
         attempts.append(kw)
-        if len(attempts) == 1:
+        if kw["job_id"] == attempts[0]["job_id"]:
             raise Exception("procrastinate indisponible")
 
     monkeypatch.setattr(
@@ -396,7 +398,7 @@ def test_trigger_continues_to_next_report_when_one_raises_an_unexpected_error(mo
 
     # Les DEUX rapports dus ont été traités : avant le correctif, l'exception
     # du premier remontait et le second n'était jamais atteint.
-    assert len(attempts) == 2
+    assert len(attempts) == 4 and len({a["job_id"] for a in attempts}) == 2
     with Session() as s:
         failures = (
             s.execute(
@@ -423,11 +425,11 @@ def test_trigger_continues_to_next_report_when_one_raises_an_unexpected_error(mo
         assert failed_job.status == "error"
 
 
-def test_trigger_audits_unexpected_error_raised_inside_the_loop_body(monkeypatch):
+def test_trigger_audits_unexpected_error_raised_inside_the_loop_body(core_db, monkeypatch):
     # Second chemin d'I1 : l'erreur inattendue survient AVANT le commit
     # (ici encode_analytics_context), donc le filet large doit annuler les
     # écritures partielles, auditer « erreur interne » et continuer.
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -482,8 +484,8 @@ def test_trigger_audits_unexpected_error_raised_inside_the_loop_body(monkeypatch
         assert rows[0].payload["error"] == INTERNAL_ERROR_MESSAGE
 
 
-def test_notify_sends_webhook_with_result_url_and_marks_notified(monkeypatch):
-    Session = _make_session()
+def test_notify_sends_webhook_with_result_url_and_marks_notified(core_db, monkeypatch):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -551,8 +553,8 @@ def test_notify_sends_webhook_with_result_url_and_marks_notified(monkeypatch):
         assert fetched.notified_at is not None
 
 
-def test_notify_marks_notified_even_when_channel_fails(monkeypatch):
-    Session = _make_session()
+def test_notify_marks_notified_even_when_channel_fails(core_db, monkeypatch):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -620,7 +622,7 @@ def test_notify_marks_notified_even_when_channel_fails(monkeypatch):
         assert [r.payload["error"] for r in rows] == ["webhook delivery failed"]
 
 
-def test_notify_marks_notified_when_channel_raises_a_non_notify_error(monkeypatch):
+def test_notify_marks_notified_when_channel_raises_a_non_notify_error(core_db, monkeypatch):
     # Revue finale SP-17b (C2) : send_email peut lever autre chose qu'une
     # NotifyError (KeyError/RuntimeError du chargement de la clé maître,
     # InvalidTag AES-GCM sur un secret corrompu), et _presigned_url_for_job
@@ -628,7 +630,7 @@ def test_notify_marks_notified_when_channel_raises_a_non_notify_error(monkeypatc
     # l'exception s'échappait avant mark_notified et bloquait la notification
     # de TOUS les tenants pour toujours (list_unnotified_runs est
     # cross-tenant, non ordonnée, rejouée toutes les 5 minutes).
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -704,10 +706,10 @@ def test_notify_marks_notified_when_channel_raises_a_non_notify_error(monkeypatc
         assert audit_rows[0].payload["error"] == INTERNAL_ERROR_MESSAGE
 
 
-def test_notify_marks_notified_when_presigned_url_raises(monkeypatch):
+def test_notify_marks_notified_when_presigned_url_raises(core_db, monkeypatch):
     # Second chemin du même filet : l'échec vient d'AVANT la boucle de canaux
     # (_presigned_url_for_job lit os.environ["S3_ENDPOINT_URL"]).
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -775,8 +777,8 @@ def test_notify_marks_notified_when_presigned_url_raises(monkeypatch):
         assert fetched.notified_at is not None
 
 
-def test_notify_skips_runs_whose_export_job_is_still_pending():
-    Session = _make_session()
+def test_notify_skips_runs_whose_export_job_is_still_pending(core_db):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -821,14 +823,14 @@ def test_notify_skips_runs_whose_export_job_is_still_pending():
         assert fetched.notified_at is None
 
 
-def test_sweep_reclaims_a_stale_pending_render_then_notifies_the_failure(monkeypatch):
+def test_sweep_reclaims_a_stale_pending_render_then_notifies_the_failure(core_db, monkeypatch):
     """REV-314 : un rendu jamais pris en charge (defer perdu) ne laisse pas le
     run « pending » à jamais — le balayage clôt le job en erreur (reclaim) puis
     notifie l'échec au tick suivant. Qualifié : défaut déjà corrigé par P01.04,
     ce test fige le parcours de bout en bout (jusque-là seuls les morceaux l'étaient)."""
     from datetime import UTC, datetime, timedelta
 
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -867,7 +869,9 @@ def test_sweep_reclaims_a_stale_pending_render_then_notifies_the_failure(monkeyp
         assert reports_repo.get_run(s, tenant_id=tenant.id, run_id=run.id).notified_at is not None
 
 
-def test_trigger_fails_report_without_deferring_when_export_capability_is_disabled(monkeypatch):
+def test_trigger_fails_report_without_deferring_when_export_capability_is_disabled(
+    core_db, monkeypatch
+):
     # Revue finale SP-17b (I3) : un rapport créé pendant que la capacité
     # export était active reste en base si l'admin la coupe ensuite. Sans
     # garde, son rendu était déféré sur une file `export` que personne ne
@@ -875,7 +879,7 @@ def test_trigger_fails_report_without_deferring_when_export_capability_is_disabl
     # "running"), et is_export_enabled() côté render_export_task ne s'exécute
     # jamais puisque rien ne dépile.
     monkeypatch.setenv("CORE_EXPORT_ENABLED", "false")
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -953,7 +957,7 @@ def test_presigned_url_is_none_for_a_job_that_is_not_done(monkeypatch):
     assert report_jobs._presigned_url_for_job(job) is None
 
 
-def test_notify_writes_a_notification_independently_of_configured_channels(monkeypatch):
+def test_notify_writes_a_notification_independently_of_configured_channels(core_db, monkeypatch):
     # NB (écart trouvé vs le texte du plan) : `ReportSchedulePayload` a son
     # propre validateur `_require_at_least_one_channel`
     # (app/configs/schemas.py, testé explicitement par
@@ -975,7 +979,7 @@ def test_notify_writes_a_notification_independently_of_configured_channels(monke
     # revalidation Pydantic déclenchée en passant une instance déjà du bon
     # type — vérifié empiriquement), portant `report.channels == []`. Le
     # reste du test (items/export/run réels) est inchangé.
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -1033,8 +1037,8 @@ def test_notify_writes_a_notification_independently_of_configured_channels(monke
         assert notification.item_title == "Weekly report"
 
 
-def test_trigger_failure_writes_a_failure_notification(monkeypatch):
-    Session = _make_session()
+def test_trigger_failure_writes_a_failure_notification(core_db, monkeypatch):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -1073,6 +1077,7 @@ def test_trigger_failure_writes_a_failure_notification(monkeypatch):
 
 
 def test_record_trigger_failure_survives_a_notification_write_that_poisons_its_own_session(
+    core_db,
     monkeypatch,
 ):
     """Revue finale SP-39 (I1, falsification + I2) : create_notification est
@@ -1086,7 +1091,7 @@ def test_record_trigger_failure_survives_a_notification_write_that_poisons_its_o
     échouer le session.commit() qui suit, perdant le run+audit déjà en
     attente. Après le correctif (session isolée dans _notify), le run+audit
     survivent intacts, et le session.commit() de l'appelant ne lève jamais."""
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -1152,13 +1157,14 @@ def test_record_trigger_failure_survives_a_notification_write_that_poisons_its_o
 
 
 def test_notify_pending_reports_survives_a_notification_write_that_poisons_its_own_session(
+    core_db,
     monkeypatch,
 ):
     """Second site du même I1 : _notify_pending_reports partageait aussi sa
     session entre l'écriture de notification et le mark_notified/commit du
     `finally`. Même falsification que le test ci-dessus (SAWarning-as-error
     sous pytest, IntegrityError hors), appliquée à ce second appelant."""
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -1228,8 +1234,8 @@ def test_notify_pending_reports_survives_a_notification_write_that_poisons_its_o
         assert notification is None
 
 
-def test_notify_sends_email_and_marks_notified(monkeypatch):
-    Session = _make_session()
+def test_notify_sends_email_and_marks_notified(core_db, monkeypatch):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -1290,12 +1296,14 @@ def test_notify_sends_email_and_marks_notified(monkeypatch):
         assert fetched.notified_at is not None
 
 
-def test_trigger_skips_a_report_whose_config_vanishes_between_listing_and_fetch(monkeypatch):
+def test_trigger_skips_a_report_whose_config_vanishes_between_listing_and_fetch(
+    core_db, monkeypatch
+):
     """Filet TOCTOU (jobs.py:169-170) : list_due_reports() (repository.py)
     ne relit jamais la config au moment du déclenchement — un config
     supprimé/reconverti entre les deux doit être ignoré, pas planter le
     sweep pour les autres tenants."""
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -1330,11 +1338,11 @@ def test_trigger_skips_a_report_whose_config_vanishes_between_listing_and_fetch(
         assert reports_repo.get_latest_run(s, tenant_id=tenant.id, report_item_id=report_id) is None
 
 
-def test_trigger_fails_report_when_bookmark_config_is_missing(monkeypatch):
+def test_trigger_fails_report_when_bookmark_config_is_missing(core_db, monkeypatch):
     """jobs.py:195-197 : le bookmark référencé est un item lisible (les
     access facts existent) mais n'a plus de config `bookmark` — distinct du
     cas "bookmark not readable" (access facts absents), déjà couvert."""
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(
@@ -1366,11 +1374,11 @@ def test_trigger_fails_report_when_bookmark_config_is_missing(monkeypatch):
         assert audit.payload["error"] == "bookmark config not found"
 
 
-def test_notify_pending_reports_closes_a_run_with_no_export_job(monkeypatch):
+def test_notify_pending_reports_closes_a_run_with_no_export_job(core_db, monkeypatch):
     """jobs.py:313-320 : filet de sécurité pour un run de déclenchement
     échoué (export_job_id=None) que _record_trigger_failure n'aurait, par
     hypothèse, pas déjà marqué notifié — rien à notifier, on le clôt."""
-    Session = _make_session()
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         owner = get_or_create_user(

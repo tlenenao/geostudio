@@ -10,7 +10,7 @@ test.describe("t01b pipelines : éditeur DAG", () => {
   }) => {
     const s = await getA11ySeed();
     const { ctx, page } = await session(browser, "creator");
-    await go(page, `/pipelines/${s.pipelineId}/edit`, 3500);
+    await go(page, `/pipelines/${s.pipelineId}/edit`);
     await page.locator(".react-flow__node").first().click();
     expect(await seriousViolations(page)).toEqual([]);
     await ctx.close();
@@ -22,7 +22,7 @@ test.describe("t01b pipelines : éditeur DAG", () => {
   }) => {
     const s = await getA11ySeed();
     const { ctx, page } = await session(browser, "creator", "dark");
-    await go(page, `/pipelines/${s.pipelineId}/edit`, 3500);
+    await go(page, `/pipelines/${s.pipelineId}/edit`);
     const ratios = await page.evaluate(() => {
       const lum = (css: string) => {
         const [r, g, b] = (css.match(/[\d.]+/g) ?? ["0", "0", "0"]).slice(0, 3).map((v) => {
@@ -49,7 +49,7 @@ test.describe("t01b pipelines : éditeur DAG", () => {
   }) => {
     const s = await getA11ySeed();
     const { ctx, page } = await session(browser, "creator");
-    await go(page, `/pipelines/${s.pipelineId}/edit`, 3500);
+    await go(page, `/pipelines/${s.pipelineId}/edit`);
     const edges = page.locator(".react-flow__edge");
     const pt = await page.evaluate(() => {
       const path = document.querySelector<SVGPathElement>(".react-flow__edge-path")!;
@@ -80,7 +80,7 @@ test.describe("t01b pipelines : éditeur DAG", () => {
   }) => {
     const s = await getA11ySeed();
     const { ctx, page } = await session(browser, "creator");
-    await go(page, `/pipelines/${s.pipelineId}/edit`, 3500);
+    await go(page, `/pipelines/${s.pipelineId}/edit`);
     await page.getByRole("button", { name: /^transform\.filter/ }).focus();
     await page.keyboard.press("Enter");
     const edges = page.locator(".react-flow__edge");
@@ -99,7 +99,7 @@ test.describe("t01b pipelines : éditeur DAG", () => {
   }) => {
     const s = await getA11ySeed();
     const { ctx, page } = await session(browser, "creator");
-    await go(page, `/pipelines/${s.pipelineId}/edit`, 3500);
+    await go(page, `/pipelines/${s.pipelineId}/edit`);
     await page.getByRole("button", { name: /^writer\.export/ }).focus();
     let indicator = "none";
     for (let i = 0; i < 8; i++) {
@@ -122,7 +122,7 @@ test.describe("t01b pipelines : éditeur DAG", () => {
   }) => {
     const s = await getA11ySeed();
     const { ctx, page } = await session(browser, "creator");
-    await go(page, `/pipelines/${s.pipelineId}/edit`, 3500);
+    await go(page, `/pipelines/${s.pipelineId}/edit`);
     const name = await page
       .getByRole("button", { name: /^reader\.connector\.rest/ })
       .evaluate((b) => b.textContent ?? "");
@@ -136,7 +136,7 @@ test.describe("t01b pipelines : éditeur DAG", () => {
   }) => {
     const s = await getA11ySeed();
     const { ctx, page } = await session(browser, "creator");
-    await go(page, `/pipelines/${s.pipelineId}/edit`, 3500);
+    await go(page, `/pipelines/${s.pipelineId}/edit`);
     await page.getByRole("searchbox", { name: "Rechercher une opération" }).focus();
     let presses = 0;
     for (; presses < 120; presses++) {
@@ -156,7 +156,7 @@ test.describe("t01b pipelines : éditeur DAG", () => {
   }) => {
     const s = await getA11ySeed();
     const { ctx, page } = await session(browser, "creator");
-    await go(page, `/pipelines/${s.pipelineId}/edit`, 3500);
+    await go(page, `/pipelines/${s.pipelineId}/edit`);
     await expect(page.getByRole("button", { name: "Zoom In" })).toHaveCount(0);
     const edgeName = await page.locator(".react-flow__edge").first().getAttribute("aria-label");
     expect(edgeName).not.toMatch(/^Edge from /);
@@ -169,7 +169,7 @@ test.describe("t01b pipelines : éditeur DAG", () => {
   }) => {
     const s = await getA11ySeed();
     const { ctx, page } = await session(browser, "creator");
-    await go(page, `/pipelines/${s.pipelineId}/edit`, 3500);
+    await go(page, `/pipelines/${s.pipelineId}/edit`);
     const small = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>("button,input")]
         .map((el) => ({ el, b: el.getBoundingClientRect() }))

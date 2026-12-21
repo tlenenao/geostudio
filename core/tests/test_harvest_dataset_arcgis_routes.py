@@ -29,8 +29,8 @@ def _mock_client(handler) -> httpx.Client:
 
 
 @pytest.fixture()
-def client():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def client(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
 
@@ -412,3 +412,45 @@ def test_post_aggregate_unknown_metric_400(client):
     )
     assert resp.status_code == 400
     assert "unknown metric" in resp.text
+
+
+def _create_filtered_dataset(client, arcgis_item_id: str) -> str:
+    res = client.post(
+        "/v1/configs",
+        json={
+            "title": "Bâtiments actifs",
+            "config": {
+                "version": 1,
+                "kind": "dataset",
+                "dataset": {
+                    "source": "arcgis",
+                    "arcgisItemId": arcgis_item_id,
+                    "filters": {"statut": "actif"},
+                },
+            },
+        },
+    )
+    assert res.status_code == 201, res.text
+    return res.json()["itemId"]
+
+
+def test_dataset_filter_wins_on_items_and_aggregate(client):
+    """DATA-13 : le filtre du dataset s'applique côté serveur et l'emporte sur la requête."""
+    dataset_item_id = _create_filtered_dataset(client, client.layer_item_id)
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.params.get("where", ""))
+        return httpx.Response(200, json={"features": [{"attributes": {"value": 1}}]})
+
+    client.app.dependency_overrides[harvest_routes.get_arcgis_http_client] = lambda: _mock_client(
+        handler
+    )
+    resp = client.get(f"/v1/datasets/{dataset_item_id}/arcgis/items", params={"statut": "inactif"})
+    assert resp.status_code == 200, resp.text
+    resp = client.post(
+        f"/v1/datasets/{dataset_item_id}/arcgis/aggregate",
+        json={"filters": {"statut": "inactif"}},
+    )
+    assert resp.status_code == 200, resp.text
+    assert seen == ["statut = 'actif'", "statut = 'actif'"]

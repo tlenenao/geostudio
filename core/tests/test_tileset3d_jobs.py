@@ -62,11 +62,11 @@ def _valid_zip_bytes() -> bytes:
 
 
 @pytest.fixture()
-def env(monkeypatch):
+def env(core_db, monkeypatch):
     monkeypatch.setenv("CORE_TILESET3D_MAX_ENTRIES", "1000")
     monkeypatch.setenv("CORE_TILESET3D_MAX_TOTAL_BYTES", "10000000")
     monkeypatch.setenv("CORE_TILESET3D_MAX_ENTRY_BYTES", "10000000")
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -84,29 +84,15 @@ def env(monkeypatch):
     return Session, tenant, alice
 
 
-def _make_engine_conn_env(monkeypatch, tmp_path):
-    db_path = tmp_path / "t.db"
-    monkeypatch.setenv("DATABASE_URL", f"sqlite+pysqlite:///{db_path}")
-    return db_path
-
-
 def test_finalize_task_creates_item_and_config_on_success(env, monkeypatch, tmp_path):
     Session, tenant, alice = env
-    db_path = _make_engine_conn_env(monkeypatch, tmp_path)
-    engine = make_engine(f"sqlite+pysqlite:///{db_path}")
+    engine = make_engine(os.environ["DATABASE_URL"])  # posé par core_db, via env
     init_db(engine)
     real_session_factory = make_session_factory(engine)
     with request_scoped_session(real_session_factory) as s:
         get_or_create_default_tenant(s)
-        # Capture the real-engine user, not the outer `env` fixture's
-        # in-memory `alice`: get_or_create_user() mints a fresh random
-        # uuid4 id (app/users/repository.py) whenever no row with a
-        # matching (tenant_id, oidc_sub) exists yet in the *target*
-        # session's DB, so the two engines' "alice" users have different
-        # ids even with identical oidc_sub/username. Passing the wrong one
-        # as created_by violates tileset3d_jobs' FK to users.id (unlike
-        # tenant.id, which is deterministic — get_or_create_default_tenant
-        # always uses the fixed slug "default").
+        # La tâche ouvre son propre engine sur DATABASE_URL (même base que `env`) :
+        # get_or_create_user retrouve l'alice de la fixture.
         real_alice = get_or_create_user(
             s,
             tenant_id=tenant.id,
@@ -154,14 +140,11 @@ def test_finalize_task_marks_error_on_invalid_zip_without_creating_an_item(
     env, monkeypatch, tmp_path
 ):
     Session, tenant, alice = env
-    db_path = _make_engine_conn_env(monkeypatch, tmp_path)
-    engine = make_engine(f"sqlite+pysqlite:///{db_path}")
+    engine = make_engine(os.environ["DATABASE_URL"])  # posé par core_db, via env
     init_db(engine)
     real_session_factory = make_session_factory(engine)
     with request_scoped_session(real_session_factory) as s:
         get_or_create_default_tenant(s)
-        # See matching comment in the success test above: must use the
-        # real-engine user's id for created_by, not the outer fixture's.
         real_alice = get_or_create_user(
             s,
             tenant_id=tenant.id,
@@ -216,8 +199,7 @@ def test_finalize_task_does_not_audit_a_purge_that_failed(env, monkeypatch, tmp_
     """Une purge en échec ne doit produire AUCUNE ligne d'audit : un audit
     inconditionnel enregistrerait une suppression qui n'a pas eu lieu."""
     Session, tenant, alice = env
-    db_path = _make_engine_conn_env(monkeypatch, tmp_path)
-    engine = make_engine(f"sqlite+pysqlite:///{db_path}")
+    engine = make_engine(os.environ["DATABASE_URL"])  # posé par core_db, via env
     init_db(engine)
     real_session_factory = make_session_factory(engine)
     with request_scoped_session(real_session_factory) as s:
@@ -265,17 +247,7 @@ def test_finalize_task_does_not_audit_a_purge_that_failed(env, monkeypatch, tmp_
 
 def test_finalize_task_is_a_noop_for_an_unknown_job(env, monkeypatch, tmp_path, caplog):
     Session, tenant, alice = env
-    # DATABASE_URL must point at an initialized DB, same as the other two
-    # tests: finalize_tileset3d_task() builds its own engine internally from
-    # DATABASE_URL (see _session_factory in app.tileset3d.jobs), which is a
-    # different connection than the `env` fixture's in-memory one even when
-    # both default to "sqlite+pysqlite:///:memory:" — each :memory: URL is
-    # its own empty, uninitialized database unless routed through the same
-    # engine/connection. Matches the established db_session fixture pattern
-    # in tests/test_export_jobs.py (test_render_export_task_missing_job_is_a_noop),
-    # which always sets DATABASE_URL to a file-backed, init_db()-ed SQLite
-    # DB even for its analogous missing-job test.
-    _make_engine_conn_env(monkeypatch, tmp_path)
+    # finalize_tileset3d_task() ouvre son propre engine sur DATABASE_URL (posé par core_db).
     engine = make_engine(os.environ["DATABASE_URL"])
     init_db(engine)
 

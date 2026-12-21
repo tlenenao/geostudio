@@ -19,6 +19,9 @@ class _FakeBuffer:
     def tables_due_for_flush(self):
         return list(self.rows)
 
+    def has_pending(self):
+        return any(self.rows.values())
+
     def safe_ack_lsn(self, *, last_seen_lsn):
         return last_seen_lsn
 
@@ -95,11 +98,13 @@ def _scenario(monkeypatch):
         lambda rows, **kw: uploads.append((kw["key"], list(rows), kw["srid"])),
     )
 
-    def fake_stream(dsn, *, on_message, is_flush_due, do_flush, should_stop):
+    def fake_stream(dsn, *, on_message, is_flush_due, do_flush, should_stop, has_pending):
         for table, lsn in [("known", 10), ("fresh", 20), ("ghost", 30), ("ghost", 31)]:
             on_message(json.dumps({"action": "I", "table": table}), lsn)
         assert is_flush_due()
+        assert has_pending()  # DATA-03 : câblé sur le tampon réel
         assert do_flush() == 31
+        assert not has_pending()
 
     monkeypatch.setattr(main.consumer, "stream_changes", fake_stream)
     main.run()

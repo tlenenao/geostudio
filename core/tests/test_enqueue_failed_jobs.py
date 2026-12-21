@@ -72,8 +72,8 @@ DOMAINS = ["export", "appexport", "ingestion", "raster", "terrain3d", "tileset3d
 
 
 @pytest.mark.parametrize("name", DOMAINS)
-def test_mark_enqueue_failed_errors_a_fresh_job(name):
-    session, tenant, user, item = _env()
+def test_mark_enqueue_failed_errors_a_fresh_job(core_db, name):
+    session, tenant, user, item = _env(core_db)
     repo, job, errcol = _make(name, session, tenant, user, item)
     session.commit()
     assert repo.mark_enqueue_failed(session, job_id=job.id)
@@ -83,8 +83,8 @@ def test_mark_enqueue_failed_errors_a_fresh_job(name):
 
 
 @pytest.mark.parametrize("name", DOMAINS)
-def test_mark_enqueue_failed_never_overwrites_a_taken_job(name):
-    session, tenant, user, item = _env()
+def test_mark_enqueue_failed_never_overwrites_a_taken_job(core_db, name):
+    session, tenant, user, item = _env(core_db)
     repo, job, _ = _make(name, session, tenant, user, item)
     job.status = "done"
     session.commit()

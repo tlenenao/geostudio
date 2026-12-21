@@ -10,8 +10,10 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _make_client(*, username: str, oidc_sub: str, bootstrap_admin: bool = False) -> TestClient:
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _make_client(
+    core_db, *, username: str, oidc_sub: str, bootstrap_admin: bool = False
+) -> TestClient:
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as setup_session:
@@ -40,17 +42,17 @@ def _make_client(*, username: str, oidc_sub: str, bootstrap_admin: bool = False)
 
 
 @pytest.fixture()
-def client():
-    return _make_client(username="alice", oidc_sub="sub-1")
+def client(core_db):
+    return _make_client(core_db, username="alice", oidc_sub="sub-1")
 
 
 @pytest.fixture()
-def admin_client():
-    return _make_client(username="admin", oidc_sub="sub-admin", bootstrap_admin=True)
+def admin_client(core_db):
+    return _make_client(core_db, username="admin", oidc_sub="sub-admin", bootstrap_admin=True)
 
 
-def _make_analyst_client() -> TestClient:
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _make_analyst_client(core_db) -> TestClient:
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as setup_session:
@@ -79,8 +81,8 @@ def _make_analyst_client() -> TestClient:
 
 
 @pytest.fixture()
-def analyst_client():
-    return _make_analyst_client()
+def analyst_client(core_db):
+    return _make_analyst_client(core_db)
 
 
 def test_get_me_returns_the_resolved_user(client):

@@ -48,11 +48,15 @@ export type WidgetDefinition<P extends Record<string, unknown> = Record<string, 
 
 const registry = new Map<string, WidgetDefinition>();
 
-export function registerWidget(def: WidgetDefinition): void {
-  if (registry.has(def.type)) {
-    console.warn(`registerWidget: overwriting an already-registered widget type "${def.type}"`);
+export function registerWidget<P extends Record<string, unknown> = Record<string, unknown>>(
+  def: WidgetDefinition<NoInfer<P>>,
+): void {
+  // Le registre est hétérogène : le type précis ne sert qu'à l'auteur du widget.
+  const erased = def as unknown as WidgetDefinition;
+  if (registry.has(erased.type)) {
+    console.warn(`registerWidget: overwriting an already-registered widget type "${erased.type}"`);
   }
-  registry.set(def.type, def);
+  registry.set(erased.type, erased);
 }
 /** L10 (AUD-109) : retire un type (extension désactivée/supprimée) du catalogue. */
 export function unregisterWidget(type: string): void {

@@ -8,8 +8,8 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _client_and_user(monkeypatch, tmp_path):
-    db_url = f"sqlite+pysqlite:///{tmp_path / 'alert_validation.db'}"
+def _client_and_user(core_db, monkeypatch):
+    db_url = core_db
     monkeypatch.setenv("DATABASE_URL", db_url)
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     app = create_app()
@@ -56,15 +56,15 @@ def _alert_body(dataset_item_id: str, *, query: dict | None = None) -> dict:
     }
 
 
-def test_create_alert_rule_rejects_a_nonexistent_dataset(monkeypatch, tmp_path):
-    client, *_ = _client_and_user(monkeypatch, tmp_path)
+def test_create_alert_rule_rejects_a_nonexistent_dataset(core_db, monkeypatch):
+    client, *_ = _client_and_user(core_db, monkeypatch)
     resp = client.post("/v1/configs", json=_alert_body("does-not-exist"))
     assert resp.status_code == 422
     assert resp.json()["detail"] == "dataset not found"
 
 
-def test_create_alert_rule_rejects_a_non_dataset_item(monkeypatch, tmp_path):
-    client, tenant, user, Session = _client_and_user(monkeypatch, tmp_path)
+def test_create_alert_rule_rejects_a_non_dataset_item(core_db, monkeypatch):
+    client, tenant, user, Session = _client_and_user(core_db, monkeypatch)
     with Session() as s:
         item = items_repo.create_item(
             s,
@@ -80,8 +80,8 @@ def test_create_alert_rule_rejects_a_non_dataset_item(monkeypatch, tmp_path):
     assert resp.json()["detail"] == "dataset not found"
 
 
-def test_create_alert_rule_succeeds_against_a_readable_dataset(monkeypatch, tmp_path):
-    client, tenant, user, Session = _client_and_user(monkeypatch, tmp_path)
+def test_create_alert_rule_succeeds_against_a_readable_dataset(core_db, monkeypatch):
+    client, tenant, user, Session = _client_and_user(core_db, monkeypatch)
     with Session() as s:
         item = items_repo.create_item(
             s,
@@ -97,10 +97,10 @@ def test_create_alert_rule_succeeds_against_a_readable_dataset(monkeypatch, tmp_
     assert resp.json()["kind"] == "alert"
 
 
-def test_create_alert_rule_rejects_a_percentile_query_without_p(monkeypatch, tmp_path):
+def test_create_alert_rule_rejects_a_percentile_query_without_p(core_db, monkeypatch):
     """Sans validation de `p` à la sauvegarde, la règle s'enregistre puis
     échoue à chaque tick de son cron, pour toujours (revue finale SP-23, I4)."""
-    client, tenant, user, Session = _client_and_user(monkeypatch, tmp_path)
+    client, tenant, user, Session = _client_and_user(core_db, monkeypatch)
     with Session() as s:
         item = items_repo.create_item(
             s,
@@ -135,11 +135,11 @@ def test_create_alert_rule_rejects_a_percentile_query_without_p(monkeypatch, tmp
     assert resp.status_code == 201
 
 
-def test_create_alert_rule_rejects_a_six_field_cron_but_reads_existing_ones(monkeypatch, tmp_path):
+def test_create_alert_rule_rejects_a_six_field_cron_but_reads_existing_ones(core_db, monkeypatch):
     """REV-275 : jumelle de P18.08, contrôle à l'écriture seulement."""
     from app.configs.schemas import BuilderConfig
 
-    client, tenant, user, Session = _client_and_user(monkeypatch, tmp_path)
+    client, tenant, user, Session = _client_and_user(core_db, monkeypatch)
     with Session() as s:
         item = items_repo.create_item(
             s, tenant_id=tenant.id, owner_id=user.id, resource_type="dataset", title="D"

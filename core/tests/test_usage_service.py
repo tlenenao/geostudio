@@ -22,8 +22,8 @@ def _seed(s, *, tenant_id, actor_id, action, object_type="pipeline", object_id="
     )
 
 
-def test_list_tasks_filters_to_job_actions_and_tenant():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_list_tasks_filters_to_job_actions_and_tenant(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -48,8 +48,8 @@ def test_list_tasks_filters_to_job_actions_and_tenant():
         assert all(r.tenant_id == tenant.id for r in rows)
 
 
-def test_list_tasks_scopes_to_one_actor_when_requested():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_list_tasks_scopes_to_one_actor_when_requested(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -63,8 +63,8 @@ def test_list_tasks_scopes_to_one_actor_when_requested():
         assert rows[0].actor_id == "u1"
 
 
-def test_list_tasks_paginates_and_orders_newest_first():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_list_tasks_paginates_and_orders_newest_first(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -83,8 +83,8 @@ def test_list_tasks_paginates_and_orders_newest_first():
         assert page1[0].id > page1[1].id
 
 
-def test_summarize_aggregates_by_actor_and_resource_across_all_actions():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_summarize_aggregates_by_actor_and_resource_across_all_actions(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:

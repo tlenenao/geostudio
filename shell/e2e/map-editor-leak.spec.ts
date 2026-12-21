@@ -10,6 +10,7 @@ async function metrics(page: Page) {
   await cdp.send("Performance.enable");
   await cdp.send("HeapProfiler.enable");
   await cdp.send("HeapProfiler.collectGarbage");
+  // e2e-wait-ok: GC CDP avant mesure du tas
   await page.waitForTimeout(300);
   await cdp.send("HeapProfiler.collectGarbage");
   const { metrics: m } = await cdp.send("Performance.getMetrics");
@@ -23,6 +24,7 @@ async function spaGo(page: Page, path: string) {
     window.history.pushState({}, "", p);
     window.dispatchEvent(new PopStateEvent("popstate"));
   }, path);
+  // e2e-wait-ok: stabilisation avant mesure du tas
   await page.waitForTimeout(1200);
 }
 

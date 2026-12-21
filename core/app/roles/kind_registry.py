@@ -20,7 +20,7 @@ terrain3d n'ont pas de domaine dédié et retombent sur catalog.manage.
 
 bookmark -> analytics.view (décision Tanguy, revue du lot de correctifs 1,
 SP-42) : un bookmark est une « vue analytique enregistrée » (spec
-docs/superpowers/specs/2026-08-05-sp14m-bookmarks-vues-design.md), portée
+docs/archive/v0/superpowers/specs/2026-08-05-sp14m-bookmarks-vues-design.md), portée
 par le domaine Analytique de la matrice de la refonte UI — PAS
 catalog.manage, qui aurait bloqué l'Analyste (qui porte analytics.view
 mais pas catalog.manage) tout en laissant passer un Lecteur si jamais un

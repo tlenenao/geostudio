@@ -1,0 +1,41 @@
+{
+  "alert": null,
+  "bookmark": null,
+  "dataSources": [],
+  "dataset": null,
+  "interactions": null,
+  "itemId": null,
+  "kind": "report",
+  "layout": null,
+  "map": null,
+  "messages": [],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": null,
+  "report": {
+    "bookmarkItemId": "item-bookmark",
+    "channels": [
+      {
+        "kind": "email",
+        "smtpSecretName": "smtp_ops",
+        "to": "dir@example.org"
+      }
+    ],
+    "format": "png",
+    "refreshPolicy": {
+      "cron": "0 8 * * 1",
+      "enabled": true,
+      "timezone": "Europe/Paris"
+    },
+    "retry": {
+      "delayMinutes": 30,
+      "maxAttempts": 3
+    }
+  },
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}

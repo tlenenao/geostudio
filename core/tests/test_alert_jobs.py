@@ -18,7 +18,9 @@ from app.configs import repository as configs_repo
 from app.configs.schemas import BuilderConfig
 from app.db import Base, make_session_factory
 from app.items import repository as items_repo  # noqa: F401 -- registers Item on Base.metadata
+from app.items.models import Item
 from app.job_errors import INTERNAL_ERROR_MESSAGE
+from app.outbox.models import OutboundWebhook, OutboxEvent
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
@@ -159,6 +161,18 @@ def env(pg_engine, monkeypatch, tmp_path):
 
 def test_evaluate_alert_task_transitions_ok_to_firing_and_notifies(env, monkeypatch):
     app, Session, tenant, alert_item_id = env
+    with Session() as s:
+        s.add(
+            OutboundWebhook(
+                id="hk",
+                tenant_id=tenant.id,
+                url="https://example.invalid/h",
+                event_types=["alert.fired"],
+                secret_name="x",
+                created_by=s.scalar(select(Item.owner_id).where(Item.id == alert_item_id)),
+            )
+        )
+        s.commit()
     sent = []
     monkeypatch.setattr(
         alert_jobs, "send_webhook", lambda channel, payload, **_kw: sent.append(payload)
@@ -172,7 +186,7 @@ def test_evaluate_alert_task_transitions_ok_to_firing_and_notifies(env, monkeypa
         evaluation_id = evaluation.id
 
     alert_jobs.evaluate_alert_task.defer(evaluation_id=evaluation_id, tenant_id=tenant.id)
-    app.run_worker(wait=False, queues=["etl"])
+    app.run_worker(wait=False, queues=["maintenance"])
 
     with Session() as s:
         latest = alerts_repo.get_latest_evaluation(
@@ -183,6 +197,11 @@ def test_evaluate_alert_task_transitions_ok_to_firing_and_notifies(env, monkeypa
         assert latest.transitioned is True
     assert len(sent) == 1
     assert sent[0]["state"] == "firing"
+    # GEO-22 / P5 : alert.fired part dans l'outbox, sans `value`.
+    with Session() as s:
+        evs = s.scalars(select(OutboxEvent).where(OutboxEvent.event_type == "alert.fired")).all()
+        assert [(e.webhook_id, e.payload["itemId"]) for e in evs] == [("hk", alert_item_id)]
+        assert "value" not in evs[0].payload
 
 
 def test_evaluate_alert_task_does_not_renotify_while_state_is_stable(env, monkeypatch):
@@ -213,7 +232,7 @@ def test_evaluate_alert_task_does_not_renotify_while_state_is_stable(env, monkey
         # relying on that never-before-exercised reuse.
         with alert_jobs.app.replace_connector(testing.InMemoryConnector()) as app:
             alert_jobs.evaluate_alert_task.defer(evaluation_id=evaluation_id, tenant_id=tenant.id)
-            app.run_worker(wait=False, queues=["etl"])
+            app.run_worker(wait=False, queues=["maintenance"])
 
     # Two evaluations, both "firing" (count=3 > 2 both times): only the
     # FIRST should have notified — the second is a stable repeat.
@@ -279,7 +298,7 @@ def test_evaluate_alert_task_marks_error_on_arcgis_sourced_dataset(
     in_memory = testing.InMemoryConnector()
     with alert_jobs.app.replace_connector(in_memory) as app:
         alert_jobs.evaluate_alert_task.defer(evaluation_id=evaluation_id, tenant_id=tenant.id)
-        app.run_worker(wait=False, queues=["etl"])
+        app.run_worker(wait=False, queues=["maintenance"])
 
     with Session() as s:
         latest = alerts_repo.get_latest_evaluation(
@@ -408,7 +427,7 @@ def test_evaluate_alert_task_evaluates_a_measures_declared_rule_without_explicit
     in_memory = testing.InMemoryConnector()
     with alert_jobs.app.replace_connector(in_memory) as app:
         alert_jobs.evaluate_alert_task.defer(evaluation_id=evaluation_id, tenant_id=tenant.id)
-        app.run_worker(wait=False, queues=["etl"])
+        app.run_worker(wait=False, queues=["maintenance"])
 
     with Session() as s:
         latest = alerts_repo.get_latest_evaluation(
@@ -454,7 +473,7 @@ def test_notify_failure_does_not_overwrite_measured_state_or_cause_renotify(env,
         evaluation_id = evaluation.id
 
     alert_jobs.evaluate_alert_task.defer(evaluation_id=evaluation_id, tenant_id=tenant.id)
-    app.run_worker(wait=False, queues=["etl"])
+    app.run_worker(wait=False, queues=["maintenance"])
 
     with Session() as s:
         latest = alerts_repo.get_latest_evaluation(
@@ -487,7 +506,7 @@ def test_notify_failure_does_not_overwrite_measured_state_or_cause_renotify(env,
 
     with alert_jobs.app.replace_connector(testing.InMemoryConnector()) as app2:
         alert_jobs.evaluate_alert_task.defer(evaluation_id=evaluation_id, tenant_id=tenant.id)
-        app2.run_worker(wait=False, queues=["etl"])
+        app2.run_worker(wait=False, queues=["maintenance"])
 
     with Session() as s:
         latest = alerts_repo.get_latest_evaluation(
@@ -526,7 +545,7 @@ def test_evaluate_alert_task_writes_audit_log_on_unexpected_error(env, monkeypat
         evaluation_id = evaluation.id
 
     alert_jobs.evaluate_alert_task.defer(evaluation_id=evaluation_id, tenant_id=tenant.id)
-    app.run_worker(wait=False, queues=["etl"])
+    app.run_worker(wait=False, queues=["maintenance"])
 
     with Session() as s:
         latest = alerts_repo.get_latest_evaluation(
@@ -585,7 +604,7 @@ def test_evaluate_alert_task_reports_an_undefined_aggregate_instead_of_an_intern
         undefined_alert_item_id, evaluation_id = alert_item.id, evaluation.id
 
     alert_jobs.evaluate_alert_task.defer(evaluation_id=evaluation_id, tenant_id=tenant.id)
-    app.run_worker(wait=False, queues=["etl"])
+    app.run_worker(wait=False, queues=["maintenance"])
 
     with Session() as s:
         latest = alerts_repo.get_latest_evaluation(
@@ -782,7 +801,7 @@ def test_evaluate_alert_task_masks_sensitive_column_for_owner_without_privilege(
         in_memory = testing.InMemoryConnector()
         with alert_jobs.app.replace_connector(in_memory) as app:
             alert_jobs.evaluate_alert_task.defer(evaluation_id=evaluation_id, tenant_id=tenant.id)
-            app.run_worker(wait=False, queues=["etl"])
+            app.run_worker(wait=False, queues=["maintenance"])
 
         with Session() as s:
             latest = alerts_repo.get_latest_evaluation(
@@ -836,7 +855,7 @@ def test_evaluate_alert_task_reads_sensitive_column_for_owner_with_privilege(
         in_memory = testing.InMemoryConnector()
         with alert_jobs.app.replace_connector(in_memory) as app:
             alert_jobs.evaluate_alert_task.defer(evaluation_id=evaluation_id, tenant_id=tenant.id)
-            app.run_worker(wait=False, queues=["etl"])
+            app.run_worker(wait=False, queues=["maintenance"])
 
         with Session() as s:
             latest = alerts_repo.get_latest_evaluation(
@@ -858,7 +877,7 @@ def _run_eval(env_tuple, *, fresh_connector=True):
         evaluation_id = evaluation.id
     with alert_jobs.app.replace_connector(testing.InMemoryConnector()) as app:
         alert_jobs.evaluate_alert_task.defer(evaluation_id=evaluation_id, tenant_id=tenant.id)
-        app.run_worker(wait=False, queues=["etl"])
+        app.run_worker(wait=False, queues=["maintenance"])
     with Session() as s:
         return alerts_repo.get_evaluation(s, tenant_id=tenant.id, evaluation_id=evaluation_id)
 
@@ -1087,3 +1106,22 @@ def test_alert_unknown_metric_is_an_error_state(env, monkeypatch):
         s.commit()
     evaluation = _run_eval(env)
     assert evaluation.state == "error"
+
+
+def test_alert_on_filtered_dataset_counts_only_filtered_rows(env, monkeypatch):
+    """DATA-13 : le filtre de présentation du dataset s'applique à l'évaluation."""
+    _, Session, tenant, alert_item_id = env
+    monkeypatch.setattr(alert_jobs, "send_webhook", lambda *a, **k: None)
+    with Session() as s:
+        cfg = configs_repo.get_config_by_item(s, alert_item_id)
+        dataset_item_id = cfg.config.alert.datasetItemId
+        dcfg = configs_repo.get_config_by_item(s, dataset_item_id)
+        dbody = dcfg.config.model_dump()
+        dbody["dataset"]["filters"] = {"category__in": "a,b"}
+        configs_repo.update_config(
+            s, dcfg.id, BuilderConfig.model_validate(dbody), tenant_id=tenant.id
+        )
+        s.commit()
+    evaluation = _run_eval(env)
+    assert evaluation.value == 2.0
+    assert evaluation.state == "ok"  # 2 > 2 faux

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """`permissions.collections` d'une extension borne les sources de données
-passées à son widget. Ce n'est PAS une sandbox : le code tiers s'exécute avec
-la session de l'utilisateur et peut appeler l'API lui-même (AUD-108)."""
+passées à son widget. L'isolation d'exécution est la sandbox iframe (ADR 0031),
+sauf extension de confiance déclarée par l'opérateur."""
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session

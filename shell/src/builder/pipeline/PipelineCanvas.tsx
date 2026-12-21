@@ -36,10 +36,10 @@ import { usePanelTrigger } from "../../ui/kit/usePanelTrigger";
 import { plural, t } from "../../i18n";
 import { jobStatusLabel } from "../../lib/jobStatusLabel";
 import "../../i18n/domains/automation";
+import { Input } from "../../ui/kit/Input";
 
-// SP-B12c : pas de token catégoriel à 3 valeurs dans tokens.css — ok/warn/
-// accent réutilisés ici pour leur distinction visuelle (vert/ambre/teal),
-// pas pour leur sens sémantique de statut.
+// SP-B12c : pas de token catégoriel à 3 valeurs dans tokens.css — ok/warn/accent réutilisés
+// pour leur distinction visuelle (vert/ambre/teal), pas pour leur sens de statut.
 // `!` : React Flow pose `.react-flow__node.selectable:focus-visible { outline: none }` (plus
 // spécifique, chargé après) — sans lui l'anneau n'apparaît jamais (t01b-002, vu au rejeu réel).
 const FOCUS_RING =
@@ -153,9 +153,9 @@ function CanvasNoteBox({ data }: NodeProps) {
       style={{ width: note.width, height: note.height }}
       className="rounded-md border-2 border-dashed border-rule bg-sunken/40 p-2"
     >
-      <input
+      <Input
         aria-label={t("pipelineCanvas.noteLabelAria")}
-        className="h-6 w-full bg-transparent text-xs font-medium text-ink-2 outline-none"
+        className="h-6 border-0 bg-transparent px-0 text-xs font-medium text-ink-2 outline-none"
         value={note.label}
         onChange={(e) => note.onLabelChange(note.id, e.target.value)}
         disabled={note.readOnly}

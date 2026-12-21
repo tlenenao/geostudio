@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Dialog } from "./Dialog";
 import { Input } from "./Input";
-import { navigableDomains, type Profile } from "../../auth/capabilities";
+import { domainLabelKey, navigableDomains, type Profile } from "../../auth/capabilities";
 import { DOMAIN_PATHS } from "../../shell/chrome/domainRoutes";
 import { SETTINGS_LINKS } from "../../shell/chrome/SettingsNav";
 import { holdsAnyPrivilege } from "../../auth/holdsAnyPrivilege";
@@ -63,7 +63,7 @@ export function CommandPalette({
       if (state === "locked") continue;
       out.push({
         id: `domain:${domain.id}`,
-        label: t(domain.labelKey),
+        label: t(domainLabelKey(domain, profile)),
         run: () => void navigate(DOMAIN_PATHS[domain.id]),
       });
     }

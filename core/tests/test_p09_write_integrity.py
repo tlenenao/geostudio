@@ -17,14 +17,13 @@ _MAP = {
 }
 
 
-def test_failing_commit_is_not_reported_as_success(monkeypatch, tmp_path):
+def test_failing_commit_is_not_reported_as_success(core_db, monkeypatch):
     from fastapi.testclient import TestClient
 
-    monkeypatch.setenv("DATABASE_URL", f"sqlite+pysqlite:///{tmp_path / 'p09.db'}")
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     from app.db import init_db, make_engine
 
-    init_db(make_engine(f"sqlite+pysqlite:///{tmp_path / 'p09.db'}"))
+    init_db(make_engine(core_db))
     client = TestClient(create_app(), raise_server_exceptions=False)
     client.headers["Authorization"] = "Bearer mock:alice"
 
@@ -38,8 +37,8 @@ def test_failing_commit_is_not_reported_as_success(monkeypatch, tmp_path):
     assert resp.status_code >= 500
 
 
-def test_delete_pipeline_item_with_run_history_succeeds(monkeypatch):
-    client = _make_app(monkeypatch, etl_enabled=True)
+def test_delete_pipeline_item_with_run_history_succeeds(core_db, monkeypatch):
+    client = _make_app(core_db, monkeypatch, etl_enabled=True)
     item_id = _seed_webhook_pipeline(client)
     _promote_owner_to_admin(client)
     with client.session_factory() as s:

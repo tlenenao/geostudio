@@ -7,7 +7,6 @@ géographique) et le masquage de SA collection — jamais au rang propriétaire.
 vérifications d'intégrité (restrict, 1-1) comptent au rang propriétaire (tenant
 explicite) : un enfant invisible de l'appelant bloque quand même la suppression."""
 
-from fastapi import HTTPException
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
@@ -19,7 +18,8 @@ from app.collections.introspection_pg import introspect_table
 from app.collections.models import Collection
 from app.collections.routes import get_readable_collection
 from app.collections.sensitive import may_read_sensitive
-from app.errors import ValidationHTTPException
+from app.error_codes import ErrorCode
+from app.errors import ApiError, ValidationHTTPException
 from app.features import repository as features_repo
 from app.history import service as history
 from app.relations.models import CollectionRelation
@@ -45,14 +45,14 @@ def writable_collection(session: Session, user, collection_id: str) -> Collectio
         kind="collection",
         actor_is_admin=user.acts_as_admin(),
     ):
-        raise HTTPException(status_code=403, detail="write access required")
+        raise ApiError(403, ErrorCode.WRITE_ACCESS_REQUIRED, "write access required")
     return col
 
 
 def _same_tenant_collection(session: Session, tenant_id: str, collection_id: str) -> Collection:
     col = collections_repo.get_collection(session, tenant_id=tenant_id, collection_id=collection_id)
     if col is None:
-        raise HTTPException(status_code=404, detail="collection not found")
+        raise ApiError(404, ErrorCode.COLLECTION_NOT_FOUND, "collection not found")
     return col
 
 
@@ -111,7 +111,9 @@ def create_relation(session: Session, user, body) -> CollectionRelation:
     elif body.linkCollectionId or body.linkParentKey or body.linkChildKey:
         raise _invalid("linkCollectionId", "link_forbidden", "only many_to_many uses a link")
     if any(c.tenant_id != user.tenant_id for c in (parent, child, link) if c is not None):
-        raise HTTPException(status_code=404, detail="collection not found")  # pragma: no cover
+        raise ApiError(
+            404, ErrorCode.COLLECTION_NOT_FOUND, "collection not found"
+        )  # pragma: no cover
     p_info = introspect_table(session, parent.table_name)
     c_info = introspect_table(session, child.table_name)
     parent_key = body.parentKey or p_info.pk_column
@@ -134,7 +136,11 @@ def create_relation(session: Session, user, body) -> CollectionRelation:
         )
     )
     if dup:
-        raise HTTPException(status_code=409, detail="a relation with this name already exists")
+        raise ApiError(
+            409,
+            ErrorCode.A_RELATION_WITH_THIS_NAME_ALREADY_EXISTS,
+            "a relation with this name already exists",
+        )
     rel = CollectionRelation(
         tenant_id=user.tenant_id,
         name=body.name,
@@ -274,7 +280,7 @@ def related_records(
     src_id = rel.parent_collection_id if direction == "children" else rel.child_collection_id
     dst_id = rel.child_collection_id if direction == "children" else rel.parent_collection_id
     if source_col.id != src_id:
-        raise HTTPException(status_code=404, detail="relation not found")
+        raise ApiError(404, ErrorCode.RELATION_NOT_FOUND, "relation not found")
     dst_col = get_readable_collection(session, user, dst_id)  # 404 si illisible
     link_col = (
         get_readable_collection(session, user, rel.link_collection_id)
@@ -290,7 +296,7 @@ def related_records(
     with rls(session, source_col.tenant_id, masked=src_masked):
         feature = features_repo.get_feature(session, src_info, fid=fid)
     if feature is None:
-        raise HTTPException(status_code=404, detail="feature not found")
+        raise ApiError(404, ErrorCode.FEATURE_NOT_FOUND, "feature not found")
     value = _source_value(feature, src_info, src_key)
     values: list = []
     if value is not None:
@@ -391,9 +397,10 @@ def check_write(session: Session, user, col: Collection, properties: dict, fid: 
             taken = _owner_values(session, col, info, info.pk_column, rel.child_key, value, cap=2)
             fid_val = features_repo._coerce_fid(info, fid) if fid is not None else None
             if any(t != fid_val for t in taken):
-                raise HTTPException(
-                    status_code=409,
-                    detail=f"one_to_one relation '{rel.name}': parent already linked",
+                raise ApiError(
+                    409,
+                    ErrorCode.ONE_TO_ONE_RELATION_PARENT_ALREADY_LINKED,
+                    f"one_to_one relation '{rel.name}': parent already linked",
                 )
 
 
@@ -549,12 +556,11 @@ def before_update(session: Session, user, col: Collection, fid: str, properties:
         if not ids:
             continue
         if rel.on_delete != "cascade" or new is None or len(ids) > MAX_LINKED:
-            raise HTTPException(
-                status_code=409,
-                detail=(
-                    f"update restricted by relation '{rel.name}': changing '{key}' would "
-                    "orphan related records"
-                ),
+            raise ApiError(
+                409,
+                ErrorCode.UPDATE_RESTRICTED_BY_RELATION_CHANGING_WOULD_ORPHAN_RELATED_RECO,
+                f"update restricted by relation '{rel.name}': changing '{key}' would "
+                "orphan related records",
             )
         for child_fid in ids:
             _cascade_rekey(session, user, target, str(child_fid), lk, new, rel, rls)
@@ -563,7 +569,7 @@ def before_update(session: Session, user, col: Collection, fid: str, properties:
 def _cascade_rekey(session, user, target: Collection, fid: str, lk: str, new, rel, rls) -> None:
     target = writable_collection(session, user, target.id)
     if not target.editable:
-        raise HTTPException(status_code=403, detail="collection is not editable")
+        raise ApiError(403, ErrorCode.COLLECTION_IS_NOT_EDITABLE, "collection is not editable")
     info = introspect_table(session, target.table_name)
     q = lambda n: quote_ident(session, n)  # noqa: E731
     with rls(session, target.tenant_id):
@@ -577,12 +583,11 @@ def _cascade_rekey(session, user, target: Collection, fid: str, lk: str, new, re
         )
         after = history.snapshot(features_repo.get_feature(session, info, fid=fid))
     if r.rowcount != 1:
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                f"cascade blocked by relation '{rel.name}': "
-                "some related records are not updatable by you"
-            ),
+        raise ApiError(
+            409,
+            ErrorCode.CASCADE_BLOCKED_BY_RELATION_SOME_RELATED_RECORDS_ARE_NOT_UPDATAB,
+            f"cascade blocked by relation '{rel.name}': "
+            "some related records are not updatable by you",
         )
     history.record_change(
         session,
@@ -611,7 +616,7 @@ def before_delete(session: Session, user, col: Collection, fid: str, rls, s3, *,
     liés existent (comptés au rang propriétaire). cascade : les supprime, un à un, par la
     voie normale (can() write, RLS, journal ARC-15, audit), récursivement (profondeur 5)."""
     if depth > MAX_DEPTH:
-        raise HTTPException(status_code=409, detail="relation cascade too deep")
+        raise ApiError(409, ErrorCode.RELATION_CASCADE_TOO_DEEP, "relation cascade too deep")
     rels = relations_of(session, col.tenant_id, col.id)
     if not rels:  # chemin chaud (aucune relation) : pas d'introspection
         return
@@ -647,12 +652,17 @@ def before_delete(session: Session, user, col: Collection, fid: str, rls, s3, *,
         if not ids:
             continue
         if rel.on_delete != "cascade":
-            raise HTTPException(
-                status_code=409,
-                detail=f"delete restricted by relation '{rel.name}': related records exist",
+            raise ApiError(
+                409,
+                ErrorCode.DELETE_RESTRICTED_BY_RELATION_RELATED_RECORDS_EXIST,
+                f"delete restricted by relation '{rel.name}': related records exist",
             )
         if len(ids) > MAX_LINKED:
-            raise HTTPException(status_code=409, detail="too many related records to cascade")
+            raise ApiError(
+                409,
+                ErrorCode.TOO_MANY_RELATED_RECORDS_TO_CASCADE,
+                "too many related records to cascade",
+            )
         for child_fid in ids:
             _cascade_delete(session, user, target, str(child_fid), rel, rls, s3, depth)
 
@@ -660,19 +670,18 @@ def before_delete(session: Session, user, col: Collection, fid: str, rls, s3, *,
 def _cascade_delete(session, user, target: Collection, fid: str, rel, rls, s3, depth: int):
     target = writable_collection(session, user, target.id)
     if not target.editable:
-        raise HTTPException(status_code=403, detail="collection is not editable")
+        raise ApiError(403, ErrorCode.COLLECTION_IS_NOT_EDITABLE, "collection is not editable")
     before_delete(session, user, target, fid, rls, s3, depth=depth + 1)
     info = introspect_table(session, target.table_name)
     with rls(session, target.tenant_id):
         before = history.snapshot(features_repo.get_feature(session, info, fid=fid))
         ok = features_repo.delete_feature(session, info, fid=fid)
     if not ok:
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                f"cascade blocked by relation '{rel.name}': "
-                "some related records are not deletable by you"
-            ),
+        raise ApiError(
+            409,
+            ErrorCode.CASCADE_BLOCKED_BY_RELATION_SOME_RELATED_RECORDS_ARE_NOT_DELETAB,
+            f"cascade blocked by relation '{rel.name}': "
+            "some related records are not deletable by you",
         )
     history.record_change(
         session,

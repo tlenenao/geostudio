@@ -7,12 +7,12 @@ touchée. Un groupe ne donne que du partage — jamais un rôle/privilège.
 """
 
 import logging
-import os
 from typing import Any
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.settings import get_settings
 from app.sharing.models import GroupClaimMapping, GroupMember
 
 _log = logging.getLogger(__name__)
@@ -21,7 +21,7 @@ _MAX_LEN = 256
 
 
 def groups_claim_name() -> str:
-    return os.environ.get("CORE_OIDC_GROUPS_CLAIM", "groups") or "groups"
+    return get_settings().core_oidc_groups_claim
 
 
 def parse_claim_values(raw: Any) -> set[str] | None:

@@ -31,8 +31,8 @@ def _quotas_on(monkeypatch):
 
 
 @pytest.fixture()
-def env():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def env(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -177,6 +177,23 @@ def test_tenant_prefixed_storage_bytes_paginates_past_1000_keys():
     # IsTruncated/NextContinuationToken s'arrêterait à 1000 (piège spec
     # §3.1.2 Tâche 3 Step 2).
     assert tenant_prefixed_storage_bytes(s3, "bucket", "tenant-a") == 1500
+
+
+def test_tenant_prefixed_storage_bytes_counts_zero_for_a_missing_bucket():
+    """Stack neuve : les buckets sont créés paresseusement, GET /admin/usage ne doit pas 500."""
+    from botocore.exceptions import ClientError
+
+    class _NoBucket:
+        def list_objects_v2(self, **_kw):
+            raise ClientError({"Error": {"Code": "NoSuchBucket"}}, "ListObjectsV2")
+
+    class _Denied:
+        def list_objects_v2(self, **_kw):
+            raise ClientError({"Error": {"Code": "AccessDenied"}}, "ListObjectsV2")
+
+    assert tenant_prefixed_storage_bytes(_NoBucket(), "bucket", "tenant-a") == 0
+    with pytest.raises(ClientError):
+        tenant_prefixed_storage_bytes(_Denied(), "bucket", "tenant-a")
 
 
 def test_job_output_storage_bytes_sums_export_and_appexport_filtered_by_tenant(env):

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Table roles + users.role_id — remplace is_analyst comme source de vérité
-du rôle (docs/superpowers/specs/2026-09-01-roles-privileges-design.md).
+du rôle (docs/archive/v0/superpowers/specs/2026-09-01-roles-privileges-design.md).
 
 Chaque tenant existant reçoit sa propre copie des 4 rôles prédéfinis
 (is_built_in=true, immuables en application — app/roles/routes.py).

@@ -460,3 +460,31 @@ test("sans points de reprise, seul Rejouer est proposé", async () => {
   await screen.findByRole("button", { name: "Rejouer" });
   expect(screen.queryByRole("button", { name: "Reprendre" })).toBeNull();
 });
+
+test("le détail d'un run dit de quand datent les données lues au lac (DATA-03)", async () => {
+  renderPanel({
+    getPipelineRuns: vi.fn().mockResolvedValue([
+      {
+        id: "run-0",
+        status: "succeeded",
+        startedAt: "2026-12-06T10:00:00Z",
+        finishedAt: "2026-12-06T10:00:02Z",
+        error: null,
+        nodeStats: {
+          r1: {
+            nodeId: "r1",
+            op: "reader.collection",
+            rowCount: 42,
+            lakeAsOf: "2026-12-06T09:59:30Z",
+          },
+          r2: { nodeId: "r2", op: "reader.collection", rowCount: 0, lakeAsOf: null },
+        },
+      },
+    ]),
+  });
+  await userEvent.click(await screen.findByRole("button", { name: "Détail du run run-0" }));
+  expect(
+    screen.getByText(`Lac à jour au ${formatDateTime("2026-12-06T09:59:30Z")}`),
+  ).toBeInTheDocument();
+  expect(screen.getByText("Lac pas encore alimenté")).toBeInTheDocument();
+});

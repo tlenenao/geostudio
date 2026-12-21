@@ -90,3 +90,48 @@ def test_start_run_marks_failed_on_bad_path(tmp_path, monkeypatch):
 def test_pipeline_store_get_returns_none_for_unknown_item():
     store = PipelineStore()
     assert store.get("no-such-item") is None
+
+
+def test_join_with_collection_id_fails_readably_without_core_db(tmp_path, monkeypatch):
+    """CORE-19 : sans base du cœur (session=None), `withCollectionId` est un refus lisible et
+    fermé, pas une AttributeError interne masquée en erreur générique."""
+    monkeypatch.setenv("CORE_PIPELINE_FILE_IO_ENABLED", "true")
+    in_path = _write_geojson(tmp_path, "in.geojson")
+    store = PipelineStore()
+    registry = RunRegistry()
+    store.set(
+        "item-1",
+        PipelinePayload.model_validate(
+            {
+                "nodes": [
+                    {
+                        "id": "r1",
+                        "kind": "reader",
+                        "op": "reader.file",
+                        "params": {"path": in_path},
+                    },
+                    {
+                        "id": "j1",
+                        "kind": "transform",
+                        "op": "transform.join",
+                        "params": {"withCollectionId": "c1", "on": "label"},
+                    },
+                    {
+                        "id": "w1",
+                        "kind": "writer",
+                        "op": "writer.file",
+                        "params": {"path": str(tmp_path / "out.gpkg")},
+                    },
+                ],
+                "edges": [
+                    {"id": "e1", "from": "r1", "to": "j1"},
+                    {"id": "e2", "from": "j1", "to": "w1"},
+                ],
+            }
+        ),
+    )
+    run_id = start_run(store, registry, "item-1", base_uri=str(tmp_path))
+    assert run_id is not None
+    record = _wait_until_finished(registry, "item-1", run_id)
+    assert record["status"] == "failed"
+    assert "sans la base du cœur" in record["error"]

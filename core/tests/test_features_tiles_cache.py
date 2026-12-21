@@ -30,7 +30,7 @@ class _RecordingSession:
         return SimpleNamespace(first=lambda: (b"\x1a\x02", 1))
 
 
-def _tile_client(monkeypatch):
+def _tile_client(core_db, monkeypatch, *, session=None, rls=None):
     monkeypatch.setenv("CORE_TILE_AGG_MAX_ZOOM", "0")  # hors sujet ici : pas de sonde
 
     @contextmanager
@@ -57,13 +57,13 @@ def _tile_client(monkeypatch):
         sensitive_fields=["salary"],
     )
     app = create_app()
-    session = _RecordingSession()
+    session = session or _RecordingSession()
     monkeypatch.setattr(tiles_module, "get_collection_for_read", lambda s, u, c, *, guest=None: col)
     monkeypatch.setattr(tiles_module, "quote_ident", lambda s, name: f'"{name}"')
     app.dependency_overrides[db.get_session] = lambda: session
     app.dependency_overrides[get_current_user_optional] = lambda: SimpleNamespace(id="u")
     app.dependency_overrides[get_introspector] = lambda: lambda s, t: info
-    app.dependency_overrides[get_rls_scope] = lambda: null_scope
+    app.dependency_overrides[get_rls_scope] = lambda: rls or null_scope
     app.dependency_overrides[get_masked_for_user] = lambda: False  # porte data.view_sensitive
     return TestClient(app), session
 
@@ -72,8 +72,8 @@ _TILE = "/v1/collections/employees/tiles/0/0/0.mvt"
 _AUTH = {"Authorization": "Bearer x"}
 
 
-def test_privileged_tile_of_public_collection_is_private_and_varies(monkeypatch):
-    client, session = _tile_client(monkeypatch)
+def test_privileged_tile_of_public_collection_is_private_and_varies(core_db, monkeypatch):
+    client, session = _tile_client(core_db, monkeypatch)
     r = client.get(_TILE, headers=_AUTH)
     assert r.status_code == 200
     assert '"salary"' in session.calls[1][0]  # colonne sensible projetée dans la tuile
@@ -81,9 +81,9 @@ def test_privileged_tile_of_public_collection_is_private_and_varies(monkeypatch)
     assert r.headers["vary"] == "Authorization"
 
 
-def test_tile_etag_revalidates_to_304(monkeypatch):
+def test_tile_etag_revalidates_to_304(core_db, monkeypatch):
     # REV-283b : une tuile inchangée se revalide sans renvoyer ses octets.
-    client, _session = _tile_client(monkeypatch)
+    client, _session = _tile_client(core_db, monkeypatch)
     etag = client.get(_TILE, headers=_AUTH).headers["etag"]
     assert etag.startswith('"') and len(etag) == 34
     for candidate in (etag, f"W/{etag}", f'"autre", {etag}'):
@@ -94,8 +94,42 @@ def test_tile_etag_revalidates_to_304(monkeypatch):
         assert r.headers["vary"] == "Authorization"  # conservé (c01-007)
 
 
-def test_tile_with_stale_etag_is_served_in_full(monkeypatch):
-    client, _session = _tile_client(monkeypatch)
+def test_tile_with_stale_etag_is_served_in_full(core_db, monkeypatch):
+    client, _session = _tile_client(core_db, monkeypatch)
     r = client.get(_TILE, headers={**_AUTH, "If-None-Match": '"perime"'})
     assert r.status_code == 200
     assert r.content == b"\x1a\x02"
+
+
+def test_version_is_read_before_the_tile_sql_and_a_hit_runs_no_tile_sql(core_db, monkeypatch):
+    import functools
+
+    from app.features import tile_cache
+
+    monkeypatch.setenv("CORE_TILE_CACHE_BYTES", "1048576")
+    tile_cache.clear()
+
+    class _Session(_RecordingSession):
+        def execute(self, statement, params=None):
+            self.calls.append((str(statement), params))
+            if "collection_tile_versions" in str(statement):
+                return SimpleNamespace(one=lambda: (7, 0))  # (somme du journal, époque)
+            return SimpleNamespace(first=lambda: (b"\x1a\x02", 1), scalar=lambda: 0)
+
+    @contextmanager
+    def scope(session, tenant_id, *, masked=False, geo_limits=None):
+        yield
+
+    client, session = _tile_client(
+        core_db, monkeypatch, session=_Session(), rls=functools.partial(scope, geo_limits={})
+    )
+    client.get("/v1/collections/employees/tiles/3/1/2.mvt")
+    sqls = [s for s, _ in session.calls]
+    v = next(i for i, s in enumerate(sqls) if "collection_tile_versions" in s)
+    t = next(i for i, s in enumerate(sqls) if "ST_AsMVT" in s)
+    assert v < t
+    session.calls.clear()
+    r = client.get("/v1/collections/employees/tiles/3/1/2.mvt")
+    assert r.headers["x-tile-cache"] == "hit"
+    assert not any("ST_AsMVT" in s for s, _ in session.calls)
+    tile_cache.clear()

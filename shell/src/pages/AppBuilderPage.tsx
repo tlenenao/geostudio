@@ -38,7 +38,13 @@ import { registerBuiltinWidgets } from "../builder/widgets";
 import { registerExampleWidgets } from "../builder/examples";
 import { useRegisterExtensions } from "../builder/extensions/useRegisterExtensions";
 import { getWidget } from "../builder/registry";
-import { BREAKPOINTS, nextFreePosition, nextOrdinal, type Breakpoint } from "../builder/grid";
+import {
+  BREAKPOINTS,
+  deviceFrameStyle,
+  nextFreePosition,
+  nextOrdinal,
+  type Breakpoint,
+} from "../builder/grid";
 import { getPages, getPageLayout, setPageLayout } from "../builder/pages";
 import { getConfigExpressionErrors } from "../builder/configExpressionErrors";
 import { pruneMessagesForIds, sanitizeDanglingMessages } from "../builder/actionMessages";
@@ -55,9 +61,10 @@ import { LoadingState } from "../ui/kit/LoadingState";
 import { QueryErrorState } from "../ui/kit/QueryErrorState";
 import "../i18n/domains/misc";
 import "../i18n/domains/widgets";
+import { Checkbox } from "../ui/kit/Checkbox";
 
 registerBuiltinWidgets();
-registerExampleWidgets();
+await registerExampleWidgets();
 
 const BREAKPOINT_KEY = {
   sm: "appBuilder.breakpointSm",
@@ -493,16 +500,24 @@ export function AppBuilderPage({ pk }: { pk: string }) {
                   )}
                 </div>
                 <div ref={mainRef} data-testid="app-canvas" className="flex-1 overflow-auto p-2">
-                  <AppRenderer
-                    config={draft}
-                    mode={mode}
-                    onChange={setDraft}
-                    selectedId={selectedId}
-                    onSelect={setSelectedId}
-                    breakpoint={breakpoint}
-                    pageId={activePage}
-                    onNavigate={setActivePageId}
-                  />
+                  {/* h-full : la racine d'AppRenderer est `flex h-full w-full flex-col`,
+                      un enveloppant sans hauteur annulerait son h-full. */}
+                  <div
+                    data-testid="device-frame"
+                    className="h-full"
+                    style={deviceFrameStyle(breakpoint)}
+                  >
+                    <AppRenderer
+                      config={draft}
+                      mode={mode}
+                      onChange={setDraft}
+                      selectedId={selectedId}
+                      onSelect={setSelectedId}
+                      breakpoint={breakpoint}
+                      pageId={activePage}
+                      onNavigate={setActivePageId}
+                    />
+                  </div>
                 </div>
               </div>
             ),
@@ -575,10 +590,9 @@ export function AppBuilderPage({ pk }: { pk: string }) {
                   {t("appBuilder.interactionsLabel")}
                 </p>
                 <label className="flex items-center gap-2 text-xs">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={draft.interactions === "auto"}
-                    onChange={(e) => setInteractions(e.target.checked ? "auto" : "manual")}
+                    onCheckedChange={(checked) => setInteractions(checked ? "auto" : "manual")}
                   />
                   {t("appBuilder.autoInteractionsLabel")}
                 </label>

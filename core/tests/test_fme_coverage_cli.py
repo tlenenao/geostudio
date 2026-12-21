@@ -262,3 +262,13 @@ def test_main_write_renders_markdown(tmp_path):
     assert main(["--repo", str(repo), "--write"]) == 0
     rendered = (repo / "docs" / "revue" / "matrice-couverture-fme.md").read_text(encoding="utf-8")
     assert "Reprojector" in rendered
+
+
+def test_qgis_reference_lives_outside_the_image():
+    """CORE-17/DATA-22 : le référentiel QGIS n'est plus livré dans app/ (image) ; seul le CLI
+    de matrice le lit."""
+    from scripts import fme_coverage_cli
+
+    core = pathlib.Path(__file__).resolve().parents[1]
+    assert not list((core / "app").rglob("qgis_algorithms*"))
+    assert len(fme_coverage_cli.QGIS_ALGORITHMS) == 50

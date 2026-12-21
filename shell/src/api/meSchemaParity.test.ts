@@ -51,6 +51,7 @@ function schemaKeys(name: string): string[] {
 // même geste que tout ajout/retrait de champ sur MeResponse côté cœur.
 const ME_FIELDS = [
   "capabilities",
+  "copilotProviderHost",
   "email",
   "firstName",
   "id",

@@ -9,14 +9,14 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def test_connector_secrets_table_is_registered():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_connector_secrets_table_is_registered(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     assert sa_inspect(engine).has_table("connector_secrets")
 
 
-def test_connector_secret_row_round_trip():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_connector_secret_row_round_trip(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -49,8 +49,8 @@ def test_connector_secret_row_round_trip():
         assert fetched.updated_at is not None
 
 
-def test_connector_secret_unique_name_per_tenant():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def test_connector_secret_unique_name_per_tenant(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:

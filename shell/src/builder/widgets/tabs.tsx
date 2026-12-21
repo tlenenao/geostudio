@@ -7,11 +7,10 @@ import { GridCanvas } from "../GridCanvas";
 import { WidgetHost } from "../WidgetHost";
 import { t } from "../../i18n";
 import "../../i18n/domains/widgets";
+import { Input } from "../../ui/kit/Input";
 
 type Tab = { id: string; label: string; items: WidgetItem[] };
 type TabsProps = { tabs: Tab[] };
-
-const inputCls = "h-9 rounded-md border border-rule px-2 text-sm";
 
 export function registerTabsWidget(): void {
   registerWidget({
@@ -68,9 +67,8 @@ export function registerTabsWidget(): void {
                 >
                   {tab.label}
                 </button>
-                <input
+                <Input
                   aria-label={t("widgetTabs.tabNameAria", { label: tab.label })}
-                  className={inputCls}
                   value={tab.label}
                   onChange={(e) => renameTab(tab.id, e.target.value)}
                 />
@@ -104,7 +102,7 @@ export function registerTabsWidget(): void {
             <button
               type="button"
               aria-label={t("widgetTabs.addTabAria")}
-              className={inputCls}
+              className="h-9 rounded-md border border-rule px-2 text-sm"
               onClick={addTab}
             >
               {t("widgetTabs.addTab")}

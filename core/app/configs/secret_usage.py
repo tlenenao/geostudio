@@ -8,9 +8,10 @@ enregistre le vrai contrôle."""
 
 from collections.abc import Callable, Iterable
 
-from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.users.models import User
 
 SecretUsageChecker = Callable[[Session, User, str], bool]
@@ -33,6 +34,8 @@ def assert_secrets_usable(session: Session, user: User, names: Iterable[str | No
         raise RuntimeError("secret usage checker not registered")
     for name in wanted:
         if not _checker(session, user, name):
-            raise HTTPException(
-                status_code=422, detail=f"secret '{name}' is not usable by the current user"
+            raise ApiError(
+                422,
+                ErrorCode.SECRET_IS_NOT_USABLE_BY_THE_CURRENT_USER,
+                f"secret '{name}' is not usable by the current user",
             )

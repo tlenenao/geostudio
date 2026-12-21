@@ -16,8 +16,8 @@ from app.users.repository import get_or_create_user
 
 
 @pytest.fixture()
-def env():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def env(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -73,3 +73,10 @@ def test_error_is_localized_only_on_request_and_carries_code(env):
     body = fr.json()
     assert body["title"] == "Introuvable" and body["detail"] == "Introuvable"
     assert body["code"] == "not_found"
+
+
+def test_overlong_timezone_is_422_not_500_sec_12(env):
+    # DAST (SEC-12) : ZoneInfo lève OSError (ENAMETOOLONG) sur un nom trop long.
+    client, _ = env
+    response = client.put("/v1/me/preferences", json={"locale": None, "timezone": "a" * 300})
+    assert response.status_code == 422, response.text

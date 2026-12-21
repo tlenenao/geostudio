@@ -7,7 +7,7 @@ jamais corrigée depuis SP-29a."""
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import event
+from sqlalchemy import event, text
 
 from app import db
 from app.auth.dependency import get_current_user, get_current_user_optional
@@ -19,9 +19,12 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _build(n_collections: int):
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _build(core_db, n_collections: int):
+    engine = make_engine(core_db)
     init_db(engine)
+    # Deux constructions par test sur la même base : on repart d'une base vide à chacune.
+    with engine.begin() as conn:
+        conn.execute(text("TRUNCATE tenants RESTART IDENTITY CASCADE"))
     Session = make_session_factory(engine)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
@@ -101,10 +104,10 @@ def _count_queries(engine, fn):
 
 
 @pytest.mark.parametrize("small,large", [(2, 12)])
-def test_query_count_does_not_grow_with_collection_count(small, large):
+def test_query_count_does_not_grow_with_collection_count(core_db, small, large):
     counts = {}
     for n in (small, large):
-        engine, client = _build(n)
+        engine, client = _build(core_db, n)
         try:
 
             def call(client=client, n=n):

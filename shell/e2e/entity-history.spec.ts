@@ -6,7 +6,7 @@ import { bindTemplateSources, mockCore } from "./mocks";
 test("consulter l'historique d'une entité et restaurer une version", async ({ page }) => {
   await mockCore(page);
   let restored = false;
-  await page.route("**/collections/incidents/items/1/history", async (route) => {
+  await page.route("https://core.test/**/collections/incidents/items/1/history", async (route) => {
     await route.fulfill({
       json: {
         versions: [
@@ -32,16 +32,20 @@ test("consulter l'historique d'une entité et restaurer une version", async ({ p
       },
     });
   });
-  await page.route("**/collections/incidents/items/1/history/1/restore", async (route) => {
-    restored = true;
-    await route.fulfill({ status: 204, body: "" });
-  });
+  await page.route(
+    "https://core.test/**/collections/incidents/items/1/history/1/restore",
+    async (route) => {
+      restored = true;
+      await route.fulfill({ status: 204, body: "" });
+    },
+  );
 
   await page.goto("/");
   await page.getByRole("button", { name: "Nouveau" }).click();
   const dialog = page.getByRole("dialog", { name: "Nouvel élément" });
   await dialog.getByLabel("Type").selectOption("app");
   await dialog.getByLabel("Modèle").selectOption("application-de-saisie");
+  await dialog.getByLabel("Avec des données d'exemple").uncheck();
   await bindTemplateSources(dialog);
   await dialog.getByLabel("Titre").fill("Historique");
   await page.getByRole("button", { name: "Créer" }).click();

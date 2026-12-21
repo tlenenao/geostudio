@@ -21,8 +21,8 @@ services:
   # ─── Base de données ───────────────────────────────────
 
   postgis:
-    build: ./deploy/postgis
-    mem_limit: ${PG_MEM_LIMIT:-2g}
+    image: ghcr.io/tlenenao/geostudio-postgis:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+    mem_limit: ${PG_MEM_LIMIT:-1280m}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
     cpus: ${PG_CPUS:-2}
     pids_limit: ${PG_PIDS_LIMIT:-1024}
@@ -41,23 +41,23 @@ services:
       retries: 5
     command: >
       postgres
-        -c shared_buffers=${PG_SHARED_BUFFERS:-512MB}
-        -c effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-2GB}
+        -c shared_buffers=${PG_SHARED_BUFFERS:-384MB}
+        -c effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-768MB}
         -c work_mem=${PG_WORK_MEM:-16MB}
         -c max_connections=${PG_MAX_CONNECTIONS:-200}
         -c random_page_cost=1.1
         -c max_parallel_workers_per_gather=${PG_MAX_PARALLEL_WORKERS_PER_GATHER:-2}
         -c wal_level=logical
         -c output_plugin_libraries=wal2json,pgoutput,test_decoding
-        -c max_slot_wal_keep_size=${PG_MAX_SLOT_WAL_KEEP_SIZE:-10GB}
+        -c max_slot_wal_keep_size=${PG_MAX_SLOT_WAL_KEEP_SIZE:-4GB}
 
   pgbouncer:
-    image: edoburu/pgbouncer:v1.26.1-p0
+    image: edoburu/pgbouncer:v1.26.1-p0@sha256:488422e38cff912895d0d65d8963fcd306e6ac589a724398b6eb8e294e94d624
     environment:
       DB_HOST: postgis
       DB_NAME: gis
-      DB_USER: gis
-      DB_PASSWORD: ${PG_PASSWORD}
+      DB_USER: geostudio_app # SEC-02 : seul le runtime passe par pgbouncer (jamais le superutilisateur gis)
+      DB_PASSWORD: ${PG_APP_PASSWORD}
       LISTEN_PORT: 6432 # every consumer's DATABASE_URL connects to pgbouncer:6432; the image defaults to 5432 without this
       AUTH_TYPE: scram-sha-256 # matches postgis:16's default password encryption; without this pgbouncer can't authenticate against it
       POOL_MODE: transaction
@@ -66,11 +66,13 @@ services:
     depends_on:
       postgis:
         condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
     networks: [gis-net]
     # Sonde vérifiée à l'exécution (SP-21) : psql existe dans cette image
     # (`edoburu/pgbouncer:v1.26.1-p0`). `-d pgbouncer` (console d'admin de
     # pgbouncer) échoue par conception ici — `admin_users` par défaut de
-    # l'image est `postgres`, absent de `userlist.txt` (seul `gis` y est) ;
+    # l'image est `postgres`, absent de `userlist.txt` (seul `geostudio_app` y est) ;
     # confirmé : "FATAL: not allowed". La base réelle `gis`, elle, se proxy
     # normalement — `select 1` y passe et prouve le chemin bout-en-bout
     # (pgbouncer → postgis). Mot de passe repris de la variable déjà
@@ -80,11 +82,43 @@ services:
       test:
         [
           "CMD-SHELL",
-          "PGPASSWORD=$$DB_PASSWORD psql -h 127.0.0.1 -p 6432 -U gis -d gis -c 'select 1'",
+          "PGPASSWORD=$$DB_PASSWORD psql -h 127.0.0.1 -p 6432 -U geostudio_app -d gis -c 'select 1'",
         ]
       interval: 30s
       timeout: 5s
       retries: 3
+
+  # SEC-02 : rôles Postgres à moindre privilège (core/scripts/db_roles.py). One-shot, rejoué à
+  # chaque `up` (idempotent) : crée les rôles, la base `keycloak`, et transfère la propriété des
+  # objets d'une instance v0.2. Seul client applicatif du superutilisateur avec keycloak-db-check
+  # et backup (test_only_bootstrap_services_connect_as_the_postgres_superuser).
+  db-init:
+    image: ghcr.io/tlenenao/geostudio-core:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+    command: ["python", "-m", "scripts.db_roles", "bootstrap"]
+    environment:
+      CORE_DB_SUPERUSER_URL: postgresql://gis:${PG_PASSWORD}@postgis:5432/gis
+      PG_APP_PASSWORD: ${PG_APP_PASSWORD}
+      PG_MIGRATOR_PASSWORD: ${PG_MIGRATOR_PASSWORD}
+      PG_CDC_PASSWORD: ${PG_CDC_PASSWORD}
+      PG_MONITOR_PASSWORD: ${PG_MONITOR_PASSWORD}
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
+    networks: [gis-net]
+    depends_on:
+      postgis:
+        condition: service_healthy
+
+  # Refuse de laisser Keycloak démarrer sur une base `keycloak` vide tant que les données v0.2
+  # sont dans `gis` (sinon : realm réimporté à neuf, nouveaux `sub` OIDC). Sortie 3 = lancer
+  # scripts/keycloak-move-db.sh.
+  keycloak-db-check:
+    image: ghcr.io/tlenenao/geostudio-core:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+    command: ["python", "-m", "scripts.db_roles", "check-keycloak"]
+    environment:
+      CORE_DB_SUPERUSER_URL: postgresql://gis:${PG_PASSWORD}@postgis:5432/gis
+    networks: [gis-net]
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
 
   # ─── Stockage objet ────────────────────────────────────
 
@@ -97,8 +131,8 @@ services:
     # registre public ne sert cette image. Reconstruite depuis les
     # sources AGPL-3.0 officielles (github.com/minio/minio) — voir
     # deploy/minio/Dockerfile.
-    build: ./deploy/minio
-    mem_limit: ${MINIO_MEM_LIMIT:-512m}
+    image: ghcr.io/tlenenao/geostudio-minio:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+    mem_limit: ${MINIO_MEM_LIMIT:-384m}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
     cpus: ${MINIO_CPUS:-1}
     pids_limit: ${MINIO_PIDS_LIMIT:-1024}
@@ -123,65 +157,11 @@ services:
       timeout: 10s
       retries: 3
 
-  # ─── Serveurs de tuiles ────────────────────────────────
-
-  martin:
-    image: ghcr.io/maplibre/martin:1.16.1
-    environment:
-      DATABASE_URL: postgresql://gis:${PG_PASSWORD}@pgbouncer:6432/gis
-    volumes:
-      - ./martin-config.yaml:/config.yaml
-    # Préfixe /admin/martin des URLs TileJSON : clé `base_path` de
-    # martin-config.yaml. Le flag CLI `--base-path` (v0.18) n'existe plus en
-    # 1.x (vérifié contre `martin:1.16.1 --help`, V7) ; `--route-prefix`, son
-    # voisin, déplacerait AUSSI les routes servies (casserait le stripprefix
-    # Traefik ci-dessous et la sonde /health). `base_path` reproduit
-    # exactement l'ancien comportement (TileJSON réécrit, routes à la racine).
-    command: --config /config.yaml
-    ports:
-      # Port hôte 3010 (pas 3000) : 3000 est le port par défaut de la plupart
-      # des serveurs de dev JS (Next.js, CRA, Vite avec ce choix...) et entre
-      # régulièrement en conflit avec un process déjà présent sur la machine
-      # de l'opérateur — dernier exemple daté : un `node.exe` Windows côté
-      # hôte WSL2, invisible de `ss` côté Linux, qui faisait échouer le
-      # port-forwarding de Docker Desktop (`/forwards/expose ... status: 500`)
-      # sans qu'aucun conteneur ne soit fautif. Le port interne du conteneur
-      # reste 3000 (healthcheck, `martin-config.yaml` inchangés) — seul le
-      # mapping hôte bouge. Accès purement développeur (curl manuel) : depuis
-      # SP-24 le shell ne parle plus à Martin (route publique retirée, tuiles
-      # servies par le cœur via ST_AsMVT), et docker-compose.prod.yml remet
-      # déjà `ports: !reset []` sur ce service.
-      - "127.0.0.1:3010:3000"
-    networks: [gis-net]
-    depends_on:
-      pgbouncer:
-        condition: service_started
-    # Sonde vérifiée à l'exécution (SP-21, revérifiée sur 1.16.1 en V7) :
-    # image sans curl mais avec `wget` (/usr/bin/wget) et
-    # `/health` répond "OK" (confirmé en conteneur réel, martin branché sur
-    # un vrai Postgres/PostGIS derrière pgbouncer). `localhost` échoue
-    # ("Connection refused") : `/etc/hosts` résout `localhost` en `::1`
-    # avant `127.0.0.1`, et martin n'écoute qu'en IPv4 — `127.0.0.1`
-    # explicite contourne le problème.
-    healthcheck:
-      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:3000/health"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-    restart: unless-stopped  # REV-320 : Martin tombait sans reprise (prod le portait déjà)
-    labels:
-      - traefik.enable=true
-      - traefik.http.routers.martin.rule=Host(`${DOMAIN}`) && PathPrefix(`/admin/martin`)
-      - traefik.http.routers.martin.entrypoints=websecure
-      - traefik.http.routers.martin.tls.certresolver=letsencrypt
-      - traefik.http.routers.martin.priority=15
-      - traefik.http.routers.martin.middlewares=admin-auth@docker,security-headers@docker,rate-limit@docker,strip-admin-martin@docker,csp-dynamic@file
-      - traefik.http.middlewares.strip-admin-martin.stripprefix.prefixes=/admin/martin
-      - traefik.http.middlewares.admin-auth.forwardauth.address=http://core:8200/v1/admin-tools/verify
-      - traefik.http.services.martin.loadbalancer.server.port=3000
-
   titiler:
-    build: ./deploy/titiler
+    # OPS-09 : seulement avec la capacité raster (CORE_RASTER_ENABLED, posé par install.sh
+    # quand ce profil est choisi) — 1 Go de moins sur la VM de référence.
+    profiles: ["raster"]
+    image: ghcr.io/tlenenao/geostudio-titiler:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
     mem_limit: ${TITILER_MEM_LIMIT:-1g}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
     cpus: ${TITILER_CPUS:-2}
@@ -210,8 +190,7 @@ services:
       # Confirmé dans le code de l'image (titiler.application.main :
       # FastAPI(root_path=api_settings.root_path), pydantic-settings
       # env_prefix="TITILER_API_") : Titiler réécrit les URLs de tuiles de
-      # ses réponses avec ce préfixe — même rôle que --base-path pour
-      # Martin ci-dessus, cohérent avec le stripprefix Traefik du label
+      # ses réponses avec ce préfixe — cohérent avec le stripprefix Traefik du label
       # admin-auth plus bas (Traefik retire /admin/titiler avant de
       # transmettre).
       TITILER_API_ROOT_PATH: /admin/titiler
@@ -250,8 +229,8 @@ services:
 
   # Cœur GeoStudio (ex builder-service, renommé — arbitrage A14 de la feuille de route).
   core:
-    build: ./core
-    mem_limit: ${CORE_MEM_LIMIT:-1536m}
+    image: ghcr.io/tlenenao/geostudio-core:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+    mem_limit: ${CORE_MEM_LIMIT:-1024m}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
     cpus: ${CORE_CPUS:-2}
     pids_limit: ${CORE_PIDS_LIMIT:-1024}
@@ -261,12 +240,17 @@ services:
     # (`schema --apply && …`). `alembic upgrade head`, pas `uv run alembic
     # upgrade head` : cette image n'est pas gérée en mode projet uv (cf.
     # commentaire du service `worker`).
-    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8200"
+    # SEC-02 (revue finale sec, I2) : le migrateur ne sert qu'à alembic ; retiré de
+    # l'environnement d'uvicorn (exec : uvicorn devient PID 1).
+    command: sh -c "alembic upgrade head && exec env -u CORE_MIGRATION_DATABASE_URL uvicorn app.main:app --host 0.0.0.0 --port 8200"
     environment:
-      DATABASE_URL: postgresql+psycopg://gis:${PG_PASSWORD}@pgbouncer:6432/gis
+      DATABASE_URL: postgresql+psycopg://geostudio_app:${PG_APP_PASSWORD}@pgbouncer:6432/gis
       # Verrou des migrations (ARC-32) : connexion DIRECTE (un verrou de session ne survit pas à pgbouncer en mode transaction)
-      CORE_MIGRATION_DATABASE_URL: postgresql+psycopg://gis:${PG_PASSWORD}@postgis:5432/gis
+      CORE_MIGRATION_DATABASE_URL: postgresql+psycopg://geostudio_migrator:${PG_MIGRATOR_PASSWORD}@postgis:5432/gis
       CORE_AUTH_MODE: ${CORE_AUTH_MODE:-mock}
+      # P10/SEC-17 : le cœur fournit la CSP de /embed/:token (via nginx) ; même mode que celle
+      # que le worker rend pour Traefik, sinon /embed/ dériverait du reste du shell.
+      CORE_CSP_MODE: ${CORE_CSP_MODE:-report-only}
       # Marqueur explicite requis par la garde de démarrage SP-26/3.1 :
       # CORE_AUTH_MODE=mock sans CORE_ENV=development refuse de démarrer.
       # docker-compose.prod.yml force déjà CORE_AUTH_MODE=oidc sans
@@ -289,6 +273,8 @@ services:
       CORE_BASE_URL: ${CORE_BASE_URL:-http://localhost:8200}
       # AUD-132 : démarrage rapide du README (shell :8300 → cœur :8200).
       CORE_CORS_ALLOWED_ORIGINS: ${CORE_CORS_ALLOWED_ORIGINS:-http://localhost:8300}
+      # D6 / SEC-09 : origines dont les extensions peuvent tourner in-DOM (vide = toutes en sandbox).
+      CORE_EXTENSIONS_TRUSTED_ORIGINS: ${CORE_EXTENSIONS_TRUSTED_ORIGINS:-}
       # Domaine public du SHELL (sitemap.xml/robots.txt/aperçu social,
       # SP-55 GAP-07) — distinct de CORE_BASE_URL (identité du cœur
       # lui-même) et de SHELL_BASE_URL (usage interne réseau Docker réservé
@@ -313,8 +299,10 @@ services:
       # module tourne uniquement dans `core` (jamais `worker`), pas besoin
       # de la répéter là-bas.
       CORE_LLM_EGRESS_ALLOWLIST: ${CORE_LLM_EGRESS_ALLOWLIST:-}
+      CORE_LLM_ALLOW_PRIVATE_ENDPOINT: ${CORE_LLM_ALLOW_PRIVATE_ENDPOINT:-false}
       CORE_READ_ONLY_MODE: ${CORE_READ_ONLY_MODE:-false}
       CORE_ADMIN_SUBS: ${CORE_ADMIN_SUBS:-}
+      CORE_DEFAULT_ROLE: ${CORE_DEFAULT_ROLE:-reader}
       # Rôle analyste (SP-11c) : sans cette ligne, `CORE_ANALYST_SUBS` dans
       # le .env de l'opérateur n'atteignait jamais le process.
       CORE_ANALYST_SUBS: ${CORE_ANALYST_SUBS:-}
@@ -324,7 +312,7 @@ services:
       # inatteignable en stack packagée, sans le moindre signal. Doit valoir
       # la même chose ici et sur `worker` (qui consomme la file `etl`) —
       # même exigence que CORE_EXPORT_ENABLED entre core et export-worker.
-      CORE_ETL_ENABLED: ${CORE_ETL_ENABLED:-false}
+      CORE_ETL_ENABLED: ${CORE_ETL_ENABLED:-true}
       # Fournisseur d'embeddings de la recherche sémantique (SP-7). Non
       # câblé jusqu'ici : le cœur retombait silencieusement sur son défaut.
       # Défauts `fake`/`text-embedding-3-small` ici, pas une substitution à
@@ -383,6 +371,9 @@ services:
       CORE_DUCKDB_MAX_TEMP_SIZE: ${CORE_DUCKDB_MAX_TEMP_SIZE:-5GB}
       CORE_DUCKDB_THREADS: ${CORE_DUCKDB_THREADS:-4}
       CORE_DUCKDB_STATEMENT_TIMEOUT_S: ${CORE_DUCKDB_STATEMENT_TIMEOUT_S:-30}
+      CORE_DB_API_STATEMENT_TIMEOUT_MS: ${CORE_DB_API_STATEMENT_TIMEOUT_MS:-60000}
+      CORE_DB_API_IDLE_TX_TIMEOUT_MS: ${CORE_DB_API_IDLE_TX_TIMEOUT_MS:-300000}
+      CORE_DB_STATEMENT_TIMEOUT_MS: ${CORE_DB_STATEMENT_TIMEOUT_MS:-60000}
       CORE_HARVEST_EGRESS_ALLOWLIST: ${CORE_HARVEST_EGRESS_ALLOWLIST:-}
       # Plafond de taille de réponse du moissonnage (GAP-59, SP-50) — défaut
       # Python 10 Mio si absent/vide, cf. app/harvest/egress.py.
@@ -396,14 +387,15 @@ services:
       CORE_EXPORT_JOB_MAX: ${CORE_EXPORT_JOB_MAX:-}
       # REV-283a : zoom max d'agrégation des tuiles denses (0 = désactivé).
       CORE_TILE_AGG_MAX_ZOOM: ${CORE_TILE_AGG_MAX_ZOOM:-7}
+      CORE_TILE_CACHE_BYTES: ${CORE_TILE_CACHE_BYTES:-67108864}
       CORE_STALLED_JOB_MINUTES: ${CORE_STALLED_JOB_MINUTES:-60}
       # Liens de partage à échéance (GAP-12) : résolus entièrement dans ce
       # service (GET /share-links/{token}), contrairement au jeton d'export
       # ci-dessus — aucun worker séparé n'a besoin de cette variable.
       CORE_SHARE_LINK_TOKEN_SECRET: ${CORE_SHARE_LINK_TOKEN_SECRET:-}
       CORE_TILESET3D_ENABLED: ${CORE_TILESET3D_ENABLED:-false}
-      CORE_OWS_ENABLED: ${CORE_OWS_ENABLED:-false}
-      CORE_OWS_WMS_ENABLED: ${CORE_OWS_WMS_ENABLED:-false}
+      CORE_OWS_ENABLED: ${CORE_OWS_ENABLED:-true}
+      CORE_OWS_WMS_ENABLED: ${CORE_OWS_WMS_ENABLED:-true}
       # Plafond d'entités lues par une analyse (app/pipelines/analysis.py, ARC-25).
       CORE_ANALYSIS_MAX_FEATURES: ${CORE_ANALYSIS_MAX_FEATURES:-}
       # Plafond de lecture du proxy tileset3d (read_tileset3d_entry,
@@ -425,7 +417,7 @@ services:
       CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED: ${CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED:-false}
       S3_RASTER_BUCKET: geostudio-raster
       CORE_ADMIN_TOOLS_ENABLED: ${CORE_ADMIN_TOOLS_ENABLED:-false}
-      # Secret HMAC du gate /admin/* (Martin/Titiler/Grafana) — signe le
+      # Secret HMAC du gate /admin/* (Titiler/Grafana) — signe le
       # jeton de lancement (60s) et le cookie de session (30 min) qu'il
       # bootstrap. Même convention que CORE_EXPORT_TOKEN_SECRET.
       CORE_ADMIN_TOOLS_TOKEN_SECRET: ${CORE_ADMIN_TOOLS_TOKEN_SECRET:-}
@@ -494,7 +486,13 @@ services:
       # jamais exposé au réseau local, où tout pair RFC 1918 est un « proxy de confiance ».
       - "127.0.0.1:8200:8200"
     networks: [gis-net]
-    depends_on: [pgbouncer, minio, titiler]
+    depends_on:
+      pgbouncer:
+        condition: service_started
+      minio:
+        condition: service_started
+      db-init:
+        condition: service_completed_successfully
     restart: unless-stopped
     # `start_period` généreux : ce service applique les migrations Alembic
     # avant de servir (cf. `command:`), et rien n'attendait la fin de cette
@@ -533,6 +531,9 @@ services:
       - traefik.http.middlewares.security-headers.headers.referrerPolicy=strict-origin-when-cross-origin
       - traefik.http.middlewares.rate-limit.ratelimit.average=100
       - traefik.http.middlewares.rate-limit.ratelimit.burst=200
+      # Gate /admin/* (SP-32) : forwardAuth défini ICI, une seule fois pour tout le provider
+      # @docker (titiler et grafana le référencent) ; core est toujours présent (GEO-23).
+      - traefik.http.middlewares.admin-auth.forwardauth.address=http://core:8200/v1/admin-tools/verify
       # SP-55 GAP-07 : sitemap.xml/robots.txt/aperçu social rendus par le
       # cœur (app/public/routes.py), routés au-dessus du catch-all shell
       # (priorité 1) mais distincts des routeurs admin (priorité 15) —
@@ -580,31 +581,40 @@ services:
   # Worker d'ingestion (SP-6a) — même image que le cœur, process séparé
   # (procrastinate worker, file Postgres, pas de broker — arbitrage A5).
   worker:
-    build: ./core
+    image: ghcr.io/tlenenao/geostudio-core:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
     # REV-275 (d) : borne mémoire du process (DuckDB, pandas, geopandas des
     # runs de pipeline) — sans elle un run lourd peut faire OOM-killer l'hôte.
     # À dimensionner avec CORE_WORKER_CONCURRENCY (~1 job lourd par unité).
-    mem_limit: ${WORKER_MEM_LIMIT:-2g}
+    mem_limit: ${WORKER_MEM_LIMIT:-1024m}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
     cpus: ${WORKER_CPUS:-2}
     pids_limit: ${WORKER_PIDS_LIMIT:-1024}
     # AUD-027 : défaut Compose = 10 s puis SIGKILL d'un job long ; procrastinate
     # attend --shutdown-graceful-timeout (< stop_grace_period, marge 30 s).
     stop_grace_period: ${CORE_WORKER_STOP_GRACE:-300}s
-    # `python -m procrastinate` (pas le script `procrastinate` du PATH) : ce
-    # dernier ne met jamais le cwd (/app, où vit le paquet `app`) sur
-    # sys.path — seule l'invocation via `-m` (comme `-c`) le fait. Sans ça,
-    # le chargement de `app.jobs.app` échoue ("Could not load app from
-    # app.jobs.app") avant même d'atteindre le connecteur.
+    # `python -m scripts.run_worker` (OPS-14) : mêmes options que `procrastinate worker`,
+    # plus un fichier de battement local lu par la liveness Helm. Toujours via `-m` :
+    # seule cette invocation met le cwd (/app, où vit le paquet `app`) sur sys.path.
     # `-q` DOIT rester sur la même ligne que `worker` : une ligne plus indentée
     # garde son saut de ligne dans le scalaire plié, le shell coupe alors la
     # commande et le worker écoute TOUTES les files — `export` comprise, volée à
     # export-worker (j05b-006, test_sh_c_commands_have_no_orphan_option_line).
+    # refresh_csp_dynamic_conf : CSP Traefik rendue avant de servir (après une montée, le créneau
+    # périodique courant a pu être pris par l'ancien worker ; revue t15 b). Jamais bloquant.
     command: >
       sh -c "python -m scripts.ensure_procrastinate_schema &&
-             exec python -m procrastinate --app app.jobs.app worker -c ${CORE_WORKER_CONCURRENCY:-4} --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q ingestion,search,cdc,etl,tileset3d,terrain3d,raster,appexport,harvest,dataexport"
-    environment:
-      DATABASE_URL: postgresql+psycopg://gis:${PG_PASSWORD}@pgbouncer:6432/gis
+             env -u CORE_MIGRATION_DATABASE_URL python -m scripts.refresh_csp_dynamic_conf &&
+             exec env -u CORE_MIGRATION_DATABASE_URL python -m scripts.run_worker -c ${CORE_WORKER_CONCURRENCY:-2} --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q ingestion,search,cdc,maintenance,tileset3d,terrain3d,raster,appexport,harvest,dataexport"
+    # Ancre réutilisée par `etl-worker` (parité d'environnement, RC-2) : toute variable ajoutée
+    # ici lui parvient sans recopie.
+    environment: &worker-env
+      # CORE-06 : même défaut que `core` — ce process valide Settings au démarrage (valeurs d'exemple).
+      CORE_ENV: ${CORE_ENV:-}
+      DATABASE_URL: postgresql+psycopg://geostudio_app:${PG_APP_PASSWORD}@pgbouncer:6432/gis
+      # Schéma procrastinate appliqué en rôle migrateur, connexion directe (SEC-02) ; même valeur que `core`.
+      # Lu par ensure_procrastinate_schema seulement : `env -u` le retire avant l'exec du worker
+      # (ni le processus long ni les sous-processus ETL ne gardent le DSN du propriétaire des tables).
+      CORE_MIGRATION_DATABASE_URL: postgresql+psycopg://geostudio_migrator:${PG_MIGRATOR_PASSWORD}@postgis:5432/gis
       S3_ENDPOINT_URL: http://minio:9000
       # Hôte public du stockage pour les liens signés remis à un navigateur ou à un
       # destinataire externe (RC-13) ; vide = hôte interne (liens injoignables hors Docker).
@@ -617,6 +627,7 @@ services:
       S3_CDC_BUCKET: geostudio-cdc
       S3_COMPLIANCE_BUCKET: geostudio-compliance
       CORE_CDC_COMPACTION_RECENT_DAYS: ${CORE_CDC_COMPACTION_RECENT_DAYS:-7}
+      CORE_JOBS_RETENTION_DAYS: ${CORE_JOBS_RETENTION_DAYS:-30}
       # Balayage mensuel de toutes les partitions CDC (REV-280e), éteint par défaut.
       CORE_CDC_COMPACTION_MONTHLY: ${CORE_CDC_COMPACTION_MONTHLY:-false}
       # Snapshot horaire d'état courant du lac (REV-280a), actif par défaut (AUD-013) :
@@ -632,12 +643,15 @@ services:
       # dans `core` : le plafond de LECTURE du proxy est côté `core` (cf. ce
       # service plus haut), pas ici.
       CORE_TILESET3D_MAX_ENTRIES: ${CORE_TILESET3D_MAX_ENTRIES:-20000}
+      # D6 : la CSP de /sandbox/ (origine explicite du shell) et le partage trusted/sandbox du
+      # script-src du shell sont calculés ici (refresh_csp_dynamic_conf_task) ; mêmes valeurs que `core`.
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8300}
+      CORE_EXTENSIONS_TRUSTED_ORIGINS: ${CORE_EXTENSIONS_TRUSTED_ORIGINS:-}
       CORE_TILESET3D_MAX_TOTAL_BYTES: ${CORE_TILESET3D_MAX_TOTAL_BYTES:-21474836480}
-      # Miroir des lignes du service `core` : le worker exécute les jobs
-      # d'indexation sémantique (file `search`) et les runs de pipeline
-      # (file `etl`). Une valeur divergente entre les deux services produit
-      # une capacité à moitié allumée — précédent SP-17a.
-      CORE_ETL_ENABLED: ${CORE_ETL_ENABLED:-false}
+      # Miroir de `core` : le worker défère des runs (déclencheurs fichier, file
+      # `maintenance`) ; l'exécution est dans `etl-worker`. Une valeur divergente entre
+      # les services produit une capacité à moitié allumée — précédent SP-17a.
+      CORE_ETL_ENABLED: ${CORE_ETL_ENABLED:-true}
       # Quotas (P26.03, RC-12) : le worker crée items/collections (import,
       # pipelines, moissonnage, 3D) — mêmes limites que le service `core`.
       CORE_AUDIT_RETENTION_DAYS: ${CORE_AUDIT_RETENTION_DAYS:-0}
@@ -659,6 +673,9 @@ services:
       # Lot 9 : l'exécution refuse les nœuds expérimentaux (config enregistrée avant,
       # cron, webhook) — même valeur que `core`.
       CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED: ${CORE_PIPELINE_EXPERIMENTAL_OPS_ENABLED:-false}
+      # SEC-05 : synchro de l'état des comptes (app.compliance.identity_sync) ; vide = coupée.
+      CORE_IDENTITY_SYNC_CLIENT_SECRET: ${CORE_IDENTITY_SYNC_CLIENT_SECRET:-}
+      CORE_OIDC_JWKS_URL: ${CORE_OIDC_JWKS_URL:-http://keycloak:8080/realms/geostudio/protocol/openid-connect/certs}
       # Miroir des défauts du service `core` ci-dessus (mêmes commentaires) :
       # `fake`/`text-embedding-3-small`, pas une substitution à défaut vide,
       # pour ne pas diverger d'un défaut applicatif qui marchait avant le
@@ -769,6 +786,8 @@ services:
         condition: service_started
       csp-dynamic-conf-init:
         condition: service_completed_successfully
+      db-init:
+        condition: service_completed_successfully
     restart: unless-stopped
     # `procrastinate healthchecks` vérifie la connexion et le schéma de la
     # file — ne détecte pas une boucle de worker bloquée.
@@ -779,10 +798,80 @@ services:
     # d'abord les jobs des workers morts. Docker Compose n'autorise qu'un seul
     # `healthcheck.test` par service : les deux commandes sont chaînées dans le même
     # CMD-SHELL.
+    # OPS-14 : en compose, un `unhealthy` ne redémarre rien (statut lisible : base, jobs bloqués) ;
+    # la liveness Helm ne lit que le battement local.
     healthcheck:
       test: [
           "CMD-SHELL",
-          "python -m procrastinate --app app.jobs.app healthchecks && python -m scripts.healthcheck_worker_stalled",
+          "python -m scripts.healthcheck_worker_alive && python -m procrastinate --app app.jobs.app healthchecks && python -m scripts.healthcheck_worker_stalled",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # AUD-029/DATA-05 : runs de pipeline isolés. Seule la file `etl` (run_pipeline_task) ;
+  # chaque run vit dans un sous-processus jetable (app/pipelines/isolation.py) : échéance
+  # dure, OOM-killer orienté vers l'enfant (oom_score_adj=1000) — un run qui explose
+  # n'emporte ni ingestion, ni export, ni raster. Budget (décision 2026-12-07) : tenu par
+  # mem_limit (cgroup), pas par RLIMIT_DATA (CORE_ETL_RUN_MEMORY_MB=0 : le plancher mesuré
+  # d'un enfant, ~1,2 Go, rend un plafond de 1 Go inutilisable). Règle testée
+  # (test_deployability.py) : CORE_ETL_WORKER_CONCURRENCY × 2 × CORE_ETL_DUCKDB_MEMORY_LIMIT
+  # + 512 Mo de superviseur ≤ ETL_WORKER_MEM_LIMIT.
+  etl-worker:
+    image: ghcr.io/tlenenao/geostudio-core:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
+    mem_limit: ${ETL_WORKER_MEM_LIMIT:-1536m}
+    cpus: ${ETL_WORKER_CPUS:-2}
+    pids_limit: ${ETL_WORKER_PIDS_LIMIT:-1024}
+    stop_grace_period: ${CORE_WORKER_STOP_GRACE:-300}s
+    # `-q` sur la même ligne que `worker` (cf. `worker` ci-dessus, j05b-006).
+    # ensure_procrastinate_schema prend un verrou consultatif : les deux workers peuvent
+    # le lancer en même temps.
+    command: >
+      sh -c "python -m scripts.ensure_procrastinate_schema &&
+             exec env -u CORE_MIGRATION_DATABASE_URL python -m scripts.run_worker -c ${CORE_ETL_WORKER_CONCURRENCY:-1} --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q etl"
+    environment:
+      <<: *worker-env
+      OTEL_SERVICE_NAME: geostudio-etl-worker
+      # SEC-05 : la synchro Keycloak tourne dans `worker` (file maintenance) ; le secret du
+      # client d'administration n'a rien à faire là où s'exécute le code des pipelines.
+      CORE_IDENTITY_SYNC_CLIENT_SECRET: ""
+      # DATA-11 : DuckDB ≤ moitié du budget d'un run (le reste : pandas, Shapely) ; au-delà
+      # il déborde sur disque dans .tmp du cwd du conteneur (/app/.tmp, CORE_DUCKDB_MAX_TEMP_SIZE),
+      # pas dans etl-scratch.
+      CORE_DUCKDB_MEMORY_LIMIT: ${CORE_ETL_DUCKDB_MEMORY_LIMIT:-512MB}
+      # Threads DuckDB : variable ENTIÈRE dédiée (cpus accepte une fraction, pas CORE_DUCKDB_THREADS).
+      CORE_DUCKDB_THREADS: ${CORE_ETL_DUCKDB_THREADS:-2}
+      CORE_ETL_RUN_ISOLATION: subprocess
+      # 0 = pas de plafond RLIMIT_DATA par run (borne : mem_limit du conteneur).
+      CORE_ETL_RUN_MEMORY_MB: ${CORE_ETL_RUN_MEMORY_MB:-0}
+      CORE_ETL_KILL_GRACE_S: ${CORE_ETL_KILL_GRACE_S:-30}
+      # OpenBLAS réserve des tampons par cœur à l'import de numpy : 1 thread suffit (calcul
+      # vectoriel dans DuckDB), et l'empreinte d'un enfant ne croît plus avec les vCPU.
+      OPENBLAS_NUM_THREADS: "1"
+      # Arènes glibc bornées : moins de mémoire réservée par thread DuckDB.
+      MALLOC_ARENA_MAX: "2"
+      # Sonde de vivacité limitée à sa file (les jobs bloqués des autres files sont
+      # signalés par `worker`).
+      HEALTHCHECK_QUEUE: etl
+    volumes:
+      - etl-scratch:/scratch
+    networks: [gis-net]
+    depends_on:
+      pgbouncer:
+        condition: service_started
+      minio:
+        condition: service_started
+      # SEC-02 : rôles geostudio_app/geostudio_migrator créés par db-init (comme `worker`).
+      db-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    # OPS-14 : en compose, un `unhealthy` ne redémarre rien (statut lisible : base, jobs bloqués) ;
+    # la liveness Helm ne lit que le battement local.
+    healthcheck:
+      test: [
+          "CMD-SHELL",
+          "python -m scripts.healthcheck_worker_alive && python -m procrastinate --app app.jobs.app healthchecks && python -m scripts.healthcheck_worker_stalled",
         ]
       interval: 30s
       timeout: 10s
@@ -800,9 +889,7 @@ services:
   # simplement vide et `build_app_export_task` échoue proprement avec un
   # message `FileNotFoundError` explicite (comportement existant, Task 6).
   appexport-runtime-builder:
-    build:
-      context: .
-      dockerfile: deploy/appexport-runtime-builder/Dockerfile
+    image: ghcr.io/tlenenao/geostudio-appexport-runtime-builder:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
     profiles: ["appexport"]
     volumes:
       - appexport-runtime:/export-runtime
@@ -815,19 +902,19 @@ services:
   # partagé requis : le rendu (screenshot/PDF) reste en mémoire, upload S3
   # direct — pas d'intermédiaire disque comme etl-scratch.
   export-worker:
-    build:
-      context: ./core
-      dockerfile: ../deploy/export-worker/Dockerfile
+    image: ghcr.io/tlenenao/geostudio-export-worker:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
     profiles: ["export"]
     # AUD-027 : SIGTERM = fin gracieuse (jobs en cours menés à terme) avant SIGKILL.
     stop_grace_period: ${CORE_WORKER_STOP_GRACE:-300}s
-    command: python -m procrastinate --app app.jobs.app worker --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q export
+    command: python -m scripts.run_worker --shutdown-graceful-timeout ${CORE_WORKER_GRACEFUL:-270} -q export
     mem_limit: ${EXPORT_WORKER_MEM_LIMIT:-1g}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
     cpus: ${EXPORT_WORKER_CPUS:-1}
     pids_limit: ${EXPORT_WORKER_PIDS_LIMIT:-2048}
     environment:
-      DATABASE_URL: postgresql+psycopg://gis:${PG_PASSWORD}@pgbouncer:6432/gis
+      # CORE-06 : même défaut que `core` — ce process valide Settings au démarrage (valeurs d'exemple).
+      CORE_ENV: ${CORE_ENV:-}
+      DATABASE_URL: postgresql+psycopg://geostudio_app:${PG_APP_PASSWORD}@pgbouncer:6432/gis
       S3_ENDPOINT_URL: http://minio:9000
       # Hôte public du stockage pour les liens signés remis à un navigateur ou à un
       # destinataire externe (RC-13) ; vide = hôte interne (liens injoignables hors Docker).
@@ -869,9 +956,16 @@ services:
         condition: service_healthy
       core:
         condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
     restart: unless-stopped
+    # OPS-14 : en compose, un `unhealthy` ne redémarre rien (statut lisible : base, jobs bloqués) ;
+    # la liveness Helm ne lit que le battement local.
     healthcheck:
-      test: ["CMD", "python", "-m", "scripts.healthcheck_worker_stalled"]
+      test: [
+          "CMD-SHELL",
+          "python -m scripts.healthcheck_worker_alive && python -m procrastinate --app app.jobs.app healthchecks && python -m scripts.healthcheck_worker_stalled",
+        ]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -883,17 +977,19 @@ services:
   # réplication logique. Service métier essentiel dès que SP-11 est livré,
   # pas un outil d'exploitation optionnel — pas de profil, comme core/worker.
   cdc-worker:
-    build: ./core
+    image: ghcr.io/tlenenao/geostudio-core:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
     # wal2json format-version 2 (AUD-012) : un message par ligne, plus de transaction
     # entière en mémoire. Le backfill de démarrage charge encore une table entière
-    # (AUD-099, lot L7) : plafond par défaut 2g (AUD-184), relevable par CDC_WORKER_MEM_LIMIT.
-    mem_limit: ${CDC_WORKER_MEM_LIMIT:-2g}
+    # (AUD-099, lot L7) : plafond par défaut 640m (OPS-12), relevable par CDC_WORKER_MEM_LIMIT.
+    mem_limit: ${CDC_WORKER_MEM_LIMIT:-640m}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
     cpus: ${CDC_WORKER_CPUS:-1}
     pids_limit: ${CDC_WORKER_PIDS_LIMIT:-512}
     command: python -m app.cdc.main
     environment:
-      CDC_DATABASE_URL: postgresql://gis:${PG_PASSWORD}@postgis:5432/gis
+      # CORE-06 : même défaut que `core` — ce process valide Settings au démarrage (valeurs d'exemple).
+      CORE_ENV: ${CORE_ENV:-}
+      CDC_DATABASE_URL: postgresql://geostudio_cdc:${PG_CDC_PASSWORD}@postgis:5432/gis
       S3_ENDPOINT_URL: http://minio:9000
       S3_ACCESS_KEY: ${MINIO_USER}
       S3_SECRET_KEY: ${MINIO_PASSWORD}
@@ -906,6 +1002,8 @@ services:
         condition: service_healthy
       minio:
         condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
     restart: unless-stopped
     # Sonde côté serveur (scripts/healthcheck_cdc.py) : le slot de
     # réplication n'est `active` que tant qu'un consommateur le tient. Seule
@@ -923,7 +1021,7 @@ services:
   # construites au premier démarrage (long : start_period large). Jamais exposé : réseau
   # interne seulement, le cœur est le seul client (garde d'egress sur CORE_ROUTING_URL).
   valhalla:
-    image: ghcr.io/gis-ops/docker-valhalla/valhalla:3.5.1
+    image: ghcr.io/gis-ops/docker-valhalla/valhalla:3.5.1@sha256:d154396aa2499f463f3d5419ef3f107063247a4ffbed80dbcdf952aa53172d97
     profiles: ["routing"]
     environment:
       tile_urls: ${VALHALLA_TILE_URLS:-}
@@ -946,13 +1044,13 @@ services:
   # ─── Observabilité (SP-10b, profil optionnel) ──────────
 
   # Grafana (:3001 côté hôte — 3000 est le port interne par défaut de
-  # l'image Grafana elle-même, laissé inchangé ; évité côté hôte comme pour
-  # martin ci-dessus, cf. son commentaire) + Prometheus/Loki/Tempo
+  # l'image Grafana elle-même, laissé inchangé ; évité côté hôte)
+  # + Prometheus/Loki/Tempo
   # embarqués. `otelcol-config.yaml` remplace entièrement la config par
   # défaut du collecteur embarqué (pas de fusion partielle) et lui ajoute
-  # le scraping Prometheus de martin/postgres-exporter (cf. Task 2).
+  # le scraping Prometheus de postgres-exporter (cf. Task 2).
   otel-lgtm:
-    image: grafana/otel-lgtm:0.42.0
+    image: grafana/otel-lgtm:0.42.0@sha256:4985d774edb38c05314eb517b929af7464340d8e025e4aff789d395ca74281f1
     profiles: ["observability"]
     restart: unless-stopped
     healthcheck:
@@ -976,7 +1074,7 @@ services:
       GRAFANA_ALERT_WEBHOOK_URL: ${GRAFANA_ALERT_WEBHOOK_URL:-http://127.0.0.1:1/grafana-alert-webhook-not-configured}
       # Rejoué en conteneur réel (grafana/otel-lgtm:0.42.0) pendant l'écriture
       # de ce plan : avec SERVE_FROM_SUB_PATH=true, Grafana attend le
-      # préfixe CONSERVÉ par le proxy (contrairement à Martin/Titiler
+      # préfixe CONSERVÉ par le proxy (contrairement à Titiler
       # ci-dessus) — /login sans préfixe répond 301, /admin/grafana/login
       # répond 200. Ne PAS ajouter de stripprefix pour ce service.
       GF_SERVER_ROOT_URL: https://${DOMAIN}/admin/grafana/
@@ -987,6 +1085,8 @@ services:
       # (P17.01, j09b-007). Viewer = lecture seule des dashboards provisionnés.
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      # Sans lui, l'image garde admin/admin (formulaire de connexion derrière /admin/grafana).
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
     ports:
       - "127.0.0.1:${GRAFANA_HOST_PORT:-3001}:3000"
       - "127.0.0.1:4317:4317"
@@ -1010,7 +1110,7 @@ services:
       - traefik.http.services.grafana.loadbalancer.server.port=3000
 
   postgres-exporter:
-    image: prometheuscommunity/postgres-exporter:v0.20.1
+    image: prometheuscommunity/postgres-exporter:v0.20.1@sha256:ac5ec343104fae0e2d84a27bb8d69b38430a11910c5382cad85d478d2bab713e
     profiles: ["observability"]
     restart: unless-stopped
     healthcheck:
@@ -1020,11 +1120,19 @@ services:
       retries: 3
       start_period: 20s
     environment:
-      DATA_SOURCE_NAME: postgresql://gis:${PG_PASSWORD}@pgbouncer:6432/gis?sslmode=disable
+      DATA_SOURCE_NAME: postgresql://geostudio_monitor:${PG_MONITOR_PASSWORD}@postgis:5432/gis?sslmode=disable
+      # Fraîcheur de l'archive PITR (règle ops-pitr-archive). Monté en BASE, pas dans la surcouche
+      # PITR : sans /wal-archive les requêtes rendent 0, alors qu'une série absente serait NoData
+      # → alerte critical à vie sur toute instance observability sans PITR (revue finale OPS, C1).
+      PG_EXPORTER_EXTEND_QUERY_PATH: /pitr/postgres-exporter-queries.yaml
+    volumes:
+      - ./deploy/pitr/postgres-exporter-queries.yaml:/pitr/postgres-exporter-queries.yaml:ro
     networks: [gis-net]
     depends_on:
-      pgbouncer:
-        condition: service_started
+      postgis:
+        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
 
   # ─── Init ──────────────────────────────────────────────
 
@@ -1038,7 +1146,7 @@ services:
     # session). `worker` (ci-dessous) attend explicitement la fin de ce
     # service avant de démarrer, ce qui fixe la propriété une fois pour
     # toutes avant que quiconque d'autre ne touche au volume.
-    image: busybox:1.38.0
+    image: busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
     command: ["chown", "1001:1001", "/csp-dynamic"]
     volumes:
       - csp-dynamic-conf:/csp-dynamic
@@ -1048,7 +1156,7 @@ services:
   # ou par Docker (root:root au premier montage) lui serait illisible. Même patron que
   # `csp-dynamic-conf-init` : ce service n'est lancé qu'une fois, avant `minio`.
   minio-data-init:
-    image: busybox:1.38.0
+    image: busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
     user: "0:0"
     command: ["chown", "-R", "10001:10001", "/data"]
     volumes: [minio-data:/data]
@@ -1057,8 +1165,8 @@ services:
   # ─── Auth ──────────────────────────────────────────────
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2
-    mem_limit: ${KEYCLOAK_MEM_LIMIT:-1536m}
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43
+    mem_limit: ${KEYCLOAK_MEM_LIMIT:-1024m}
     # AUD-184 : plafonds de CPU et de processus/threads (un emballement ne prive plus l'hôte).
     cpus: ${KEYCLOAK_CPUS:-1}
     pids_limit: ${KEYCLOAK_PIDS_LIMIT:-1024}
@@ -1068,9 +1176,9 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_PASSWORD}
       KC_DB: postgres
-      KC_DB_URL: jdbc:postgresql://postgis:5432/gis
-      KC_DB_USERNAME: gis
-      KC_DB_PASSWORD: ${PG_PASSWORD}
+      KC_DB_URL: jdbc:postgresql://postgis:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
       KC_HEALTH_ENABLED: "true"
     command: start-dev --import-realm
     ports:
@@ -1079,9 +1187,11 @@ services:
     volumes:
       - keycloak-data:/opt/keycloak/data
       - ./deploy/keycloak/geostudio-realm.json:/opt/keycloak/data/import/geostudio-realm.json:ro
+      # Dev seulement (SEC-08) : comptes de démonstration alice/bob (Demo1234!), jamais montés en prod.
+      - ./deploy/keycloak/geostudio-users-0.json:/opt/keycloak/data/import/geostudio-users-0.json:ro
     depends_on:
-      postgis:
-        condition: service_healthy
+      keycloak-db-check:
+        condition: service_completed_successfully
     healthcheck:
       # Keycloak >= 25 sert /health sur l'interface de management (9000),
       # plus sur 8080 (404, vérifié contre 26.8.2 en V7).
@@ -1092,7 +1202,7 @@ services:
       start_period: 30s
 
   shell:
-    build: ./shell
+    image: ghcr.io/tlenenao/geostudio-shell:${GEOSTUDIO_VERSION:?GEOSTUDIO_VERSION requis (tag de release, cf. .env.example)}
     environment:
       # No-op par défaut : même valeur que l'ARG de build de shell/Dockerfile
       # (http://localhost:8200), injectée au runtime via
@@ -1109,6 +1219,12 @@ services:
       # le même défaut côté cœur). Piège n°2 : capacité documentée comme
       # "par défaut" mais jamais câblée jusqu'ici sur ce service précis.
       VITE_AUTH_MODE: ${VITE_AUTH_MODE:-mock}
+      # P10/SEC-17 : nginx demande au cœur (en interne, sous-requête auth_request) la CSP de
+      # /embed/:token, avec le frame-ancestors propre au lien. Rendu par l'envsubst des
+      # gabarits de l'image nginx ; le résolveur DNS local rend le proxy_pass à variable
+      # possible sans que nginx refuse de démarrer quand le cœur n'est pas encore résolu.
+      SHELL_CORE_INTERNAL_URL: ${SHELL_CORE_INTERNAL_URL:-http://core:8200}
+      NGINX_ENTRYPOINT_LOCAL_RESOLVERS: "1"
     ports:
       - "8300:8300"
     networks: [gis-net]
@@ -1121,9 +1237,8 @@ services:
     depends_on:
       core:
         condition: service_healthy
-    # `wget` de busybox — l'image est nginx:1.27-alpine, sans curl. Même
-    # piège que `martin` ci-dessus (résolu une tâche plus tôt, cf. son
-    # commentaire) : `localhost` résout en `::1` sous busybox/musl sans
+    # `wget` de busybox — l'image est nginx:1.27-alpine, sans curl. Piège
+    # connu : `localhost` résout en `::1` sous busybox/musl sans
     # repli IPv4, alors que nginx n'écoute que sur `0.0.0.0:8300` — sonde
     # `unhealthy` en permanence. Vérifié à l'exécution (revue finale SP-21)
     # contre l'image `geostudio-shell:latest` réelle : `wget … localhost`
@@ -1152,16 +1267,29 @@ services:
       # security-headers-embed reprend HSTS/nosniff/referrer-policy à
       # l'identique de security-headers, seul frameDeny est omis (Traefik
       # ne pose X-Frame-Options que si frameDeny=true : l'omettre suffit,
-      # pas la peine de le mettre à false).
+      # pas la peine de le mettre à false). P10/SEC-17 : aucune CSP Traefik ici
+      # (customResponseHeaders écraserait celle, propre au lien, que nginx
+      # obtient du cœur — vérifié sur traefik:v3.7.13).
+      # Chemins /embed/ hors alphabet du jeton : 404 fermé posé par nginx (CSP
+      # frame-ancestors 'none' + X-Frame-Options DENY, shell/nginx.conf).
       - traefik.http.routers.shell-embed.rule=Host(`${DOMAIN}`) && PathPrefix(`/embed/`)
       - traefik.http.routers.shell-embed.entrypoints=websecure
       - traefik.http.routers.shell-embed.tls.certresolver=letsencrypt
       - traefik.http.routers.shell-embed.priority=5
       - traefik.http.routers.shell-embed.service=shell
-      - traefik.http.routers.shell-embed.middlewares=security-headers-embed@docker,rate-limit@docker,csp-dynamic-embed@file
+      - traefik.http.routers.shell-embed.middlewares=security-headers-embed@docker,rate-limit@docker
       - traefik.http.middlewares.security-headers-embed.headers.stsSeconds=31536000
       - traefik.http.middlewares.security-headers-embed.headers.contentTypeNosniff=true
       - traefik.http.middlewares.security-headers-embed.headers.referrerPolicy=strict-origin-when-cross-origin
+      # D6 : /sandbox/ (frame des extensions isolées) est cadré par le shell ET par /embed/ chez
+      # un tiers : en-têtes de l'embed (sans frameDeny) et CSP dédiée à origines explicites
+      # (csp-dynamic-sandbox, écrite par le worker depuis PUBLIC_BASE_URL).
+      - traefik.http.routers.shell-sandbox.rule=Host(`${DOMAIN}`) && PathPrefix(`/sandbox/`)
+      - traefik.http.routers.shell-sandbox.entrypoints=websecure
+      - traefik.http.routers.shell-sandbox.tls.certresolver=letsencrypt
+      - traefik.http.routers.shell-sandbox.priority=5
+      - traefik.http.routers.shell-sandbox.service=shell
+      - traefik.http.routers.shell-sandbox.middlewares=security-headers-embed@docker,rate-limit@docker,csp-dynamic-sandbox@file
 
   # ─── Ingress ───────────────────────────────────────────
 
@@ -1176,7 +1304,7 @@ services:
     # problème. v3.7.13 vérifiée empiriquement (déploiement Proxmox réel,
     # 2026-09-19) : provider Docker fonctionnel, aucune régression sur
     # providers.file/ACME/entrypoints (mêmes flags, syntaxe inchangée).
-    image: traefik:v3.7.13
+    image: traefik:v3.7.13@sha256:24841fe2de7304c149343d877d2923b4c8800a38ba015dea9174c23b20e344a0
     command:
       - --providers.docker=true
       - --providers.docker.exposedbydefault=false

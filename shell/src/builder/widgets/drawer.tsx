@@ -8,10 +8,10 @@ import { GridCanvas } from "../GridCanvas";
 import { WidgetHost } from "../WidgetHost";
 import { t } from "../../i18n";
 import "../../i18n/domains/widgets";
+import { NativeSelect } from "../../ui/kit/NativeSelect";
+import { Input } from "../../ui/kit/Input";
 
 type DrawerProps = { title: string; items: WidgetItem[]; side: "left" | "right" };
-
-const inputCls = "h-9 rounded-md border border-rule px-2 text-sm";
 
 export function registerDrawerWidget(): void {
   registerWidget({
@@ -30,22 +30,20 @@ export function registerDrawerWidget(): void {
         <div className="flex flex-col gap-2 text-sm">
           <label className="flex flex-col gap-1">
             {t("widgetDrawer.titleAria")}
-            <input
-              className={inputCls}
+            <Input
               value={title}
               onChange={(e) => onChange({ title: e.target.value, items, side })}
             />
           </label>
           <label className="flex flex-col gap-1">
             {t("widgetDrawer.sideAria")}
-            <select
-              className={inputCls}
+            <NativeSelect
               value={side}
               onChange={(e) => onChange({ title, items, side: e.target.value as "left" | "right" })}
             >
               <option value="right">{t("widgetDrawer.right")}</option>
               <option value="left">{t("widgetDrawer.left")}</option>
-            </select>
+            </NativeSelect>
           </label>
           <LayoutEditor
             items={items}

@@ -11,11 +11,10 @@ import { spaGo } from "../j02/helpers";
 
 export async function openAs(page: Page, persona: PersonaName): Promise<void> {
   await loginOidc(page, persona);
-  await page.waitForTimeout(800);
 }
 
-export async function go(page: Page, path: string, settleMs = 1500): Promise<void> {
-  await spaGo(page, path, settleMs);
+export async function go(page: Page, path: string): Promise<void> {
+  await spaGo(page, path);
 }
 
 export interface A11ySeed {

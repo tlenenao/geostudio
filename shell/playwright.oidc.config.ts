@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { quarantineGrepInvert } from "./e2e/quarantine";
 
 // Suite séparée de playwright.config.ts (mock) : celle-ci suppose une
 // stack docker compose déjà démarrée (postgis+keycloak+core+shell réels,
@@ -7,6 +8,7 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./e2e-oidc",
   use: { baseURL: process.env.OIDC_SHELL_URL ?? "http://localhost:8300", locale: "fr-FR" },
-  retries: process.env.CI ? 2 : 0,
+  retries: 0, // QDC-07 : jamais de réessai ; instable = quarantaine datée
+  grepInvert: quarantineGrepInvert(),
   timeout: 30_000,
 });

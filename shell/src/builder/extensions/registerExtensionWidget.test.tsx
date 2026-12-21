@@ -18,6 +18,8 @@ const manifest: ExtensionManifest = {
   actions: ["reset"],
   defaultSize: { w: 3, h: 2 },
   moduleUrl: "./__fixtures__/dummyLazyWidget.ts",
+  // Mode in-DOM (origine de confiance) : les tests ci-dessous chargent le module dans le DOM.
+  isolation: "trusted",
 };
 
 beforeEach(() => {
@@ -77,4 +79,27 @@ test("the generated Component lazily mounts the custom element", async () => {
     <Component props={{ initial: 9 }} ctx={{ mode: "runtime" } as WidgetContext} />,
   );
   await waitFor(() => expect(container.querySelector("test-lazy-ready-widget")).not.toBeNull());
+});
+
+test("D6 : sans isolation (ou inconnue) = sandbox iframe ; trusted = chemin in-DOM", async () => {
+  const { isolation: _drop, ...noIsolation } = manifest;
+  void _drop;
+  for (const [type, extra] of [
+    ["acme.absent", {}],
+    ["acme.unknown", { isolation: "bogus" }],
+  ] as const) {
+    registerExtensionWidget({ ...noIsolation, ...extra, type } as ExtensionManifest);
+    const Sandboxed = getWidget(type)!.Component;
+    const { container, unmount } = render(
+      <Sandboxed props={{}} ctx={{ mode: "runtime" } as WidgetContext} />,
+    );
+    await waitFor(() => expect(container.querySelector("iframe[sandbox]")).not.toBeNull());
+    unmount();
+  }
+
+  registerExtensionWidget({ ...manifest, type: "acme.trusted", tag: "test-never-defined-x" });
+  const Trusted = getWidget("acme.trusted")!.Component;
+  const { container } = render(<Trusted props={{}} ctx={{ mode: "runtime" } as WidgetContext} />);
+  expect(screen.getByText("Chargement…")).toBeInTheDocument();
+  expect(container.querySelector("iframe")).toBeNull();
 });

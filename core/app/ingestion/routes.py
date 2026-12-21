@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-import os
+import tempfile
 import uuid
 from collections.abc import Callable
+from pathlib import Path
 
 from botocore.exceptions import ClientError
 from fastapi import APIRouter, Depends, HTTPException
@@ -12,6 +13,8 @@ from app.auth.dependency import get_current_user
 from app.collections.repository import get_access_facts
 from app.collections.routes import get_readable_collection
 from app.db import get_session
+from app.error_codes import ErrorCode
+from app.errors import ApiError
 from app.ingestion import repository as repo
 from app.ingestion.parsers import (
     IngestionParseError,
@@ -35,18 +38,19 @@ from app.ingestion.schemas import (
 )
 from app.ingestion.storage import (
     ObjectTooLarge,
-    download_object,
     download_object_head,
+    download_object_to_file,
     ensure_uploads_bucket,
     generate_presigned_put_url,
     max_upload_bytes,
 )
 from app.ingestion.tasks import run_ingestion_task
 from app.items.models import Item
-from app.jobs.defer import defer_resilient
+from app.jobs.enqueue import enqueue
 from app.quotas.service import check_quota_or_raise, enforce_storage_quota
 from app.roles.guards import has_privilege, require_privilege
 from app.roles.privileges import Privilege
+from app.settings import get_settings
 from app.sharing.authorization import can
 from app.users.models import User
 
@@ -58,22 +62,15 @@ def get_s3_client():  # overridé dans main.py quand S3_* est configuré
 
 
 def get_uploads_bucket() -> str:
-    return os.environ.get("S3_UPLOADS_BUCKET", "geostudio-uploads")
+    return get_settings().s3_uploads_bucket
 
 
-# Hors périmètre SP-7 (revue finale de branche, finding Important) : ce
-# `.defer(...)` suppose que le connecteur de app.jobs.app est ouvert, ce qui
-# n'est pas garanti dans le process FastAPI du cœur (contrairement au worker,
-# rien n'ouvre explicitement l'App procrastinate dans core/app/main.py) — un
-# déploiement réel peut voir POST /uploads échouer avec AppNotOpen. SP-7 a
-# rencontré et corrigé le même risque pour les nouveaux enqueues d'embedding
-# (voir le wrapper fail-open app/items/repository.py::_enqueue_embedding),
-# mais n'a pas touché ce call site pré-existant de SP-6a : le fixer (ouvrir
-# app.jobs.app dans le lifespan, ou appliquer le même wrapper fail-open ici)
-# est un changement de comportement distinct, à traiter séparément.
+# L'App procrastinate est ouverte dans le lifespan de l'API (`open_sync_defer`, app.main) :
+# plus d'`AppNotOpen` en fonctionnement normal. `enqueue()` réessaie puis lève un 503 ;
+# un job `pending` au defer perdu est repris par `sweep_ingestion_jobs_task` (piège n°14).
 def get_task_deferrer() -> Callable[[str, str], None]:
     def deferrer(job_id: str, tenant_id: str) -> None:
-        defer_resilient(lambda: run_ingestion_task.defer(job_id=job_id, tenant_id=tenant_id))
+        enqueue(run_ingestion_task, job_id=job_id, tenant_id=tenant_id)
 
     return deferrer
 
@@ -83,21 +80,21 @@ def _check_upload_key(user: User, key: str) -> None:
     de l'appelant, sans segment vide ni `..`."""
     parts = key.split("/")
     if parts[0] != user.tenant_id or len(parts) < 2 or any(p in ("", "..") for p in parts):
-        raise HTTPException(status_code=400, detail="invalid upload key")
+        raise ApiError(400, ErrorCode.INVALID_UPLOAD_KEY, "invalid upload key")
 
 
 @router.post("/uploads/presign", response_model=PresignResponse)
 def presign_upload(
     body: PresignRequest,
     user: User = Depends(get_current_user),
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_session, scope="function"),
     s3=Depends(get_s3_client),
     bucket: str = Depends(get_uploads_bucket),
 ) -> PresignResponse:
     require_privilege(session, user, Privilege.DATA_MANAGE.value)
     ensure_uploads_bucket(s3, bucket, expire_days=7)
     if body.size > max_upload_bytes():
-        raise HTTPException(status_code=413, detail="file too large")
+        raise ApiError(413, ErrorCode.FILE_TOO_LARGE, "file too large")
     key = f"{user.tenant_id}/{uuid.uuid4().hex}-{body.filename}"
     url = generate_presigned_put_url(
         s3, bucket=bucket, key=key, content_type=body.contentType, content_length=body.size
@@ -109,20 +106,43 @@ def presign_upload(
 def inspect_upload(
     body: InspectRequest,
     user: User = Depends(get_current_user),
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_session, scope="function"),
     s3=Depends(get_s3_client),
     bucket: str = Depends(get_uploads_bucket),
 ) -> InspectResponse:
     require_privilege(session, user, Privilege.DATA_MANAGE.value)
     _check_upload_key(user, body.key)
-    try:
-        # REV-268 : JSON Lines n'est inspecté que sur ses premières lignes.
-        load = download_object_head if body.filename.lower().endswith(".jsonl") else download_object
-        content = load(s3, bucket=bucket, key=body.key, max_bytes=max_upload_bytes())
-    except ObjectTooLarge as exc:
-        raise HTTPException(status_code=413, detail=str(exc)) from exc
-    except ClientError as exc:
-        raise HTTPException(status_code=404, detail="objet introuvable") from exc
+    # Suivi revue t3 : copie sur disque comme l'import (jamais 512 Mo en mémoire) ; le
+    # répertoire disparaît à la sortie du bloc, erreur comprise.
+    with tempfile.TemporaryDirectory(prefix="inspect-") as workdir:
+        try:
+            if body.filename.lower().endswith(".jsonl"):
+                # REV-268 : JSON Lines n'est inspecté que sur ses premières lignes.
+                head = download_object_head(
+                    s3, bucket=bucket, key=body.key, max_bytes=max_upload_bytes()
+                )
+            else:
+                path = download_object_to_file(
+                    s3,
+                    bucket=bucket,
+                    key=body.key,
+                    dest=Path(workdir) / "source",  # nom fixe : le format vient de `filename`
+                    max_bytes=max_upload_bytes(),
+                )
+        except ObjectTooLarge as exc:
+            raise ApiError(413, ErrorCode.UPLOAD_TOO_LARGE, str(exc)) from exc
+        except ClientError as exc:
+            raise ApiError(404, ErrorCode.OBJET_INTROUVABLE, "objet introuvable") from exc
+        if body.filename.lower().endswith(".jsonl"):
+            try:
+                fields = read_jsonlines_header_fields(head)
+            except IngestionParseError as exc:
+                raise ApiError(422, ErrorCode.INGESTION_PARSE_ERROR, str(exc)) from exc
+            return InspectResponse(layers=[], fields=fields)
+        return _inspect(body, path)
+
+
+def _inspect(body: InspectRequest, content: Path) -> InspectResponse:
     if body.filename.lower().endswith(".xlsx"):
         try:
             if body.layerName is not None:
@@ -140,13 +160,7 @@ def inspect_upload(
                 )
             fields = read_xlsx_header_fields(content)
         except IngestionParseError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
-        return InspectResponse(layers=[], fields=fields)
-    if body.filename.lower().endswith(".jsonl"):
-        try:
-            fields = read_jsonlines_header_fields(content)
-        except IngestionParseError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+            raise ApiError(422, ErrorCode.INGESTION_PARSE_ERROR, str(exc)) from exc
         return InspectResponse(layers=[], fields=fields)
     if body.filename.lower().endswith(".parquet"):
         try:
@@ -154,20 +168,20 @@ def inspect_upload(
                 return InspectResponse(layers=[], fields=None)
             fields = read_parquet_header_fields(content)
         except IngestionParseError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+            raise ApiError(422, ErrorCode.INGESTION_PARSE_ERROR, str(exc)) from exc
         return InspectResponse(layers=[], fields=fields)
     if body.filename.lower().endswith(".xml"):
         try:
             fields = read_xml_header_fields(content)
         except IngestionParseError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+            raise ApiError(422, ErrorCode.INGESTION_PARSE_ERROR, str(exc)) from exc
         return InspectResponse(layers=[], fields=fields)
     try:
         layers = list_layers(content, body.filename)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise ApiError(400, ErrorCode.INGESTION_INVALID_REQUEST, str(exc)) from exc
     except IngestionParseError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise ApiError(422, ErrorCode.INGESTION_PARSE_ERROR, str(exc)) from exc
     return InspectResponse(
         layers=[
             LayerInfoOut(
@@ -214,7 +228,7 @@ def create_upload_job(
             kind="collection",
             actor_is_admin=user.acts_as_admin(),
         ):
-            raise HTTPException(status_code=403, detail="write access required")
+            raise ApiError(403, ErrorCode.WRITE_ACCESS_REQUIRED, "write access required")
     # La clé est censée venir du présigné (/uploads/presign), qui la préfixe
     # toujours par le tenant de l'appelant — un client qui en soumet une
     # sous le préfixe d'un AUTRE tenant (deviné, réutilisé depuis une fuite,
@@ -224,7 +238,7 @@ def create_upload_job(
     if repo.key_in_use(session, tenant_id=user.tenant_id, key=body.key):
         # Jumelle terrain3d (AUD-151) : un job supprime sa source ; rejouer la clé d'un autre
         # job ferait lire/supprimer son objet.
-        raise HTTPException(status_code=409, detail="upload key already used")
+        raise ApiError(409, ErrorCode.UPLOAD_KEY_ALREADY_USED, "upload key already used")
     # SP-58 Tâche 5 (GAP-73/GAP-11) : cette route ne connaissait jusqu'ici
     # pas la taille de l'objet déjà téléversé (upload direct présigné) —
     # head_object est le seul moyen de l'apprendre, même patron que
@@ -280,7 +294,7 @@ def _visible_job(session: Session, user: User, job_id: str):
     if job is None or (
         job.created_by != user.id and not has_privilege(session, user, Privilege.DATA_MANAGE.value)
     ):
-        raise HTTPException(status_code=404, detail="job not found")
+        raise ApiError(404, ErrorCode.JOB_NOT_FOUND, "job not found")
     return job
 
 
@@ -311,11 +325,17 @@ def cancel_upload_job(
     if job.status in ("cancelled", "cancel_requested"):
         return _job_status(session, job)
     if job.status in ("done", "error"):
-        raise HTTPException(status_code=409, detail=f"job is {job.status}, cannot be cancelled")
+        raise ApiError(
+            409, ErrorCode.JOB_IS_CANNOT_BE_CANCELLED, f"job is {job.status}, cannot be cancelled"
+        )
     new_status = repo.request_cancel(session, job_id=job_id)
     if new_status is None:  # terminé entre la lecture et l'UPDATE : rien annulé, pas d'audit
         session.rollback()
-        raise HTTPException(status_code=409, detail="job already finished, cannot be cancelled")
+        raise ApiError(
+            409,
+            ErrorCode.JOB_ALREADY_FINISHED_CANNOT_BE_CANCELLED,
+            "job already finished, cannot be cancelled",
+        )
     write_audit(
         session,
         tenant_id=user.tenant_id,

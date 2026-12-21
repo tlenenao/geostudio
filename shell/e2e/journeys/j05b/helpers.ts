@@ -13,6 +13,7 @@ import {
   type PNode,
 } from "../j06b/helpers";
 import { psql } from "../j02/helpers";
+import { waitForAppReady } from "../_fixtures/env";
 
 export {
   apiFor,
@@ -71,8 +72,8 @@ export interface WizardSpec {
 export async function fillWizard(page: Page, w: WizardSpec): Promise<void> {
   // Après un « Créer » réussi l'app navigue vers la fiche du dataset : un pushState+popstate (spaGo) n'est
   // pas pris en compte par le routeur de données, on recharge donc vraiment la route de l'assistant.
-  await page.goto("/datasets/visual-query/new");
-  await page.waitForTimeout(2500);
+  await page.goto("/pipelines/new/visual");
+  await waitForAppReady(page);
   await page.getByLabel("Titre", { exact: true }).fill(w.title);
   await page.getByLabel("Collection de base").selectOption(w.base);
   let n = 0;

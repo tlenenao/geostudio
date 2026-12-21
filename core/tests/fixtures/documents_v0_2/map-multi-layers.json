@@ -1,0 +1,233 @@
+{
+  "alert": null,
+  "bookmark": null,
+  "dataSources": [],
+  "dataset": null,
+  "interactions": null,
+  "itemId": null,
+  "kind": "map",
+  "layout": null,
+  "map": {
+    "basemap": {
+      "style": "https://example.org/style.json"
+    },
+    "layers": [
+      {
+        "cluster": null,
+        "collectionId": null,
+        "dataUrl": null,
+        "deckType": null,
+        "filter": null,
+        "geometryKind": null,
+        "id": "ortho",
+        "kind": "raster",
+        "maxZoom": 18.0,
+        "minZoom": 3.0,
+        "opacity": 0.6,
+        "paint": null,
+        "pkColumn": null,
+        "popup": null,
+        "props": null,
+        "renderAs": null,
+        "sourceLayer": null,
+        "symbology": null,
+        "tilesUrl": "https://example.org/tiles/{z}/{x}/{y}.png",
+        "timeField": null,
+        "title": "Ortho",
+        "url": null,
+        "visible": true
+      },
+      {
+        "cluster": {
+          "label": true,
+          "maxZoom": 12.0,
+          "radius": 40.0
+        },
+        "collectionId": null,
+        "dataUrl": null,
+        "deckType": null,
+        "filter": [
+          {
+            "field": "type",
+            "op": "in",
+            "value": [
+              "feu",
+              "crue"
+            ]
+          },
+          {
+            "field": "gravite",
+            "op": "gte",
+            "value": 2.0
+          }
+        ],
+        "geometryKind": "point",
+        "id": "url-geojson",
+        "kind": "feature",
+        "maxZoom": null,
+        "minZoom": null,
+        "opacity": null,
+        "paint": {
+          "circle-color": "#e00"
+        },
+        "pkColumn": null,
+        "popup": {
+          "attachmentField": "photo",
+          "fields": [
+            {
+              "label": "Type",
+              "name": "type"
+            }
+          ],
+          "template": null,
+          "titleField": "nom"
+        },
+        "props": null,
+        "renderAs": "circle",
+        "sourceLayer": null,
+        "symbology": null,
+        "tilesUrl": null,
+        "timeField": "date",
+        "title": "GeoJSON distant",
+        "url": "https://example.org/data.geojson",
+        "visible": true
+      },
+      {
+        "cluster": null,
+        "collectionId": null,
+        "dataUrl": "https://example.org/points.json",
+        "deckType": "heatmap",
+        "filter": null,
+        "geometryKind": null,
+        "id": "heat",
+        "kind": "deck",
+        "maxZoom": null,
+        "minZoom": null,
+        "opacity": null,
+        "paint": null,
+        "pkColumn": null,
+        "popup": null,
+        "props": {
+          "radiusPixels": 30
+        },
+        "renderAs": null,
+        "sourceLayer": null,
+        "symbology": null,
+        "tilesUrl": null,
+        "timeField": null,
+        "title": "Densité",
+        "url": null,
+        "visible": true
+      },
+      {
+        "cluster": null,
+        "collectionId": null,
+        "dataUrl": null,
+        "deckType": null,
+        "filter": null,
+        "geometryKind": null,
+        "id": "bati3d",
+        "kind": "tiles3d",
+        "maxZoom": null,
+        "minZoom": null,
+        "opacity": null,
+        "paint": null,
+        "pkColumn": null,
+        "popup": null,
+        "props": null,
+        "renderAs": null,
+        "sourceLayer": null,
+        "symbology": null,
+        "tilesUrl": null,
+        "timeField": null,
+        "title": "Bâtiments 3D",
+        "url": "https://example.org/tileset.json",
+        "visible": false
+      },
+      {
+        "cluster": null,
+        "collectionId": "zones",
+        "dataUrl": null,
+        "deckType": null,
+        "filter": null,
+        "geometryKind": "polygon",
+        "id": "zones",
+        "kind": "vector",
+        "maxZoom": null,
+        "minZoom": null,
+        "opacity": null,
+        "paint": null,
+        "pkColumn": "id",
+        "popup": {
+          "attachmentField": null,
+          "fields": null,
+          "template": "{{ props.nom }}",
+          "titleField": null
+        },
+        "props": null,
+        "renderAs": "fill",
+        "sourceLayer": "zones",
+        "symbology": {
+          "categories": [
+            {
+              "color": "#f00",
+              "value": "a"
+            }
+          ],
+          "field": "type",
+          "mode": "categorized"
+        },
+        "tilesUrl": "http://localhost:8200/v1/collections/zones/tiles/{z}/{x}/{y}.mvt",
+        "timeField": null,
+        "title": "Zones",
+        "url": null,
+        "visible": true
+      }
+    ],
+    "terrain": {
+      "encoding": "terrarium",
+      "exaggeration": 1.5,
+      "tilesUrl": "https://example.org/terrain/{z}/{x}/{y}.png"
+    },
+    "timePlayer": {
+      "end": "2026-03-01",
+      "intervalMs": 1000,
+      "start": "2026-01-01",
+      "stepDays": 2,
+      "windowDays": 7,
+      "windowIndex": 0
+    },
+    "view": {
+      "bearing": 10.0,
+      "center": [
+        2.4,
+        46.6
+      ],
+      "pitch": 45.0,
+      "zoom": 6.0
+    }
+  },
+  "messages": [],
+  "navigationMode": "tabs",
+  "pages": [],
+  "pipeline": null,
+  "printLayout": {
+    "atlas": null,
+    "cartouche": null,
+    "dpi": 300,
+    "freeText": null,
+    "logo": null,
+    "northArrow": false,
+    "orientation": "landscape",
+    "pageSize": "a3",
+    "scaleBar": false,
+    "showLegend": true,
+    "title": null
+  },
+  "report": null,
+  "terrain3d": null,
+  "theme": {},
+  "tileset3d": null,
+  "variables": [],
+  "version": 1
+}

@@ -15,7 +15,7 @@ test("setting a theme color in the editor applies it in the runtime", async ({ p
   await page.getByRole("button", { name: "Bouton" }).click();
 
   // Set the theme's primary color to a distinctive value.
-  await page.getByLabel("Couleur primaire").fill("#ff0000");
+  await page.getByLabel("Couleur primaire", { exact: true }).fill("#ff0000");
 
   await page.getByRole("button", { name: "Enregistrer" }).click();
 

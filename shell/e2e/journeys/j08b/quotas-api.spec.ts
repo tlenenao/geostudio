@@ -1,4 +1,3 @@
-import { bug } from "../_fixtures/verify";
 import { test, expect } from "@playwright/test";
 import { stamp } from "../_fixtures/env";
 import {
@@ -151,22 +150,19 @@ test("storage : un import plus gros que la limite est refusé en 413 avant créa
 });
 
 // Finding j08b-002 : un import refusé par le quota laisse son objet compté dans l'usage.
-bug(
-  "j08b-002 : après un refus de quota, le stockage compté revient à sa valeur d'avant",
-  async () => {
-    const before = (await admin.get("/v1/admin/usage")).body.storageBytes;
-    const key = putObject("S3_UPLOADS_BUCKET", "overflow2.csv", 9000);
-    keys.push(key);
-    const r = await creator.send("POST", "/v1/uploads", {
-      key,
-      filename: "overflow2.csv",
-      collectionTitle: `${tag}-overflow2`,
-      latField: "lat",
-      lonField: "lon",
-    });
-    expect(r.status).toBe(413);
-    const after = (await admin.get("/v1/admin/usage")).body.storageBytes;
-    // l'objet refusé n'est plus compté (≤ : le nettoyage asynchrone d'un import précédent peut aussi retirer des octets)
-    expect(after).toBeLessThanOrEqual(before);
-  },
-);
+test("j08b-002 : après un refus de quota, le stockage compté revient à sa valeur d'avant", async () => {
+  const before = (await admin.get("/v1/admin/usage")).body.storageBytes;
+  const key = putObject("S3_UPLOADS_BUCKET", "overflow2.csv", 9000);
+  keys.push(key);
+  const r = await creator.send("POST", "/v1/uploads", {
+    key,
+    filename: "overflow2.csv",
+    collectionTitle: `${tag}-overflow2`,
+    latField: "lat",
+    lonField: "lon",
+  });
+  expect(r.status).toBe(413);
+  const after = (await admin.get("/v1/admin/usage")).body.storageBytes;
+  // l'objet refusé n'est plus compté (≤ : le nettoyage asynchrone d'un import précédent peut aussi retirer des octets)
+  expect(after).toBeLessThanOrEqual(before);
+});

@@ -18,11 +18,10 @@ export const VIEWPORTS = {
 
 export async function openAs(page: Page, persona: PersonaName): Promise<void> {
   await loginOidc(page, persona);
-  await page.waitForTimeout(800);
 }
 
-export async function go(page: Page, path: string, settleMs = 1500): Promise<void> {
-  await spaGo(page, path, settleMs);
+export async function go(page: Page, path: string): Promise<void> {
+  await spaGo(page, path);
 }
 
 export async function seed(): Promise<Seed> {
@@ -196,6 +195,7 @@ export async function touchGesture(
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pts(0) });
   for (let k = 1; k <= steps; k++) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pts(k) });
+    // e2e-wait-ok: cadence du geste tactile : 30 ms entre deux touchMove, c'est la vitesse du doigt qui est simulée
     await page.waitForTimeout(30);
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });

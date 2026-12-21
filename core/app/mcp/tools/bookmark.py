@@ -54,7 +54,7 @@ def register(server: FastMCP, session_factory) -> None:
                 extent=extent,
                 crossFilter=crossFilter or {},
             )
-            config = BuilderConfig(version=1, kind="bookmark", bookmark=payload)
+            config = BuilderConfig(kind="bookmark", bookmark=payload)
             try:
                 created = create_config_service(session, config, title=title, user=user)
             except HTTPException as exc:

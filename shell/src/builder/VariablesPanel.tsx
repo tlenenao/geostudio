@@ -5,6 +5,8 @@ import { t } from "../i18n";
 import { Button } from "../ui/kit/Button";
 import "../i18n/domains/widgets";
 import { NativeSelect } from "../ui/kit/NativeSelect";
+import { Input } from "../ui/kit/Input";
+import { Checkbox } from "../ui/kit/Checkbox";
 
 const TYPE_LABELS: Record<VariableType, string> = {
   string: t("variablesPanel.typeString"),
@@ -57,10 +59,10 @@ function NameField({
   const error = nameError(text, others);
   return (
     <span className="flex flex-col">
-      <input
+      <Input
         aria-label={t("variablesPanel.renameAria", { id })}
         aria-invalid={error !== null}
-        className="w-16 rounded border border-rule px-1"
+        className="w-16 px-1"
         value={text}
         onChange={(e) => {
           setText(e.target.value);
@@ -124,7 +126,7 @@ export function VariablesPanel({
             />
             <NativeSelect
               aria-label={t("variablesPanel.typeAria", { id: v.id })}
-              className="rounded border border-rule px-1 w-auto"
+              className="px-1 w-auto"
               value={type}
               onChange={(e) => setType(v.id, e.target.value as VariableType)}
             >
@@ -135,35 +137,34 @@ export function VariablesPanel({
               ))}
             </NativeSelect>
             {type === "string" && (
-              <input
+              <Input
                 aria-label={t("variablesPanel.initialValueAria", { id: v.id })}
-                className="w-16 rounded border border-rule px-1"
+                className="w-16 px-1"
                 value={String(v.initialValue ?? "")}
                 onChange={(e) => setInitialValue(v.id, e.target.value)}
               />
             )}
             {type === "number" && (
-              <input
+              <Input
                 aria-label={t("variablesPanel.initialValueAria", { id: v.id })}
                 type="number"
-                className="w-16 rounded border border-rule px-1"
+                className="w-16 px-1"
                 value={Number(v.initialValue ?? 0)}
                 onChange={(e) => setInitialValue(v.id, Number(e.target.value))}
               />
             )}
             {type === "bool" && (
-              <input
+              <Checkbox
                 aria-label={t("variablesPanel.initialValueAria", { id: v.id })}
-                type="checkbox"
                 checked={Boolean(v.initialValue)}
-                onChange={(e) => setInitialValue(v.id, e.target.checked)}
+                onCheckedChange={(checked) => setInitialValue(v.id, checked)}
               />
             )}
             {type === "date" && (
-              <input
+              <Input
                 aria-label={t("variablesPanel.initialValueAria", { id: v.id })}
                 type="date"
-                className="rounded border border-rule px-1"
+                className="px-1"
                 value={String(v.initialValue ?? "")}
                 onChange={(e) => setInitialValue(v.id, e.target.value)}
               />

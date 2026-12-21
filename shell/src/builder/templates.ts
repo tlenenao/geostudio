@@ -15,6 +15,12 @@ import type {
 } from "../api/types";
 import data from "./templates.data.json";
 
+export type TemplateSample = {
+  collections: Record<string, string>;
+  maps: string[];
+  props: Record<string, Record<string, unknown>>;
+};
+
 export type Template = {
   id: string;
   name: string;
@@ -26,6 +32,8 @@ export type Template = {
   pages?: Page[];
   navigationMode?: "tabs" | "story";
   printLayout?: PrintLayoutConfig;
+  featured?: boolean;
+  sample?: TemplateSample;
 };
 
 const NAME_KEYS: Record<string, MessageKey> = {
@@ -50,6 +58,11 @@ export const TEMPLATES: Template[] = (data as unknown as Omit<Template, "name">[
   ...tpl,
   name: t(NAME_KEYS[tpl.id]),
 }));
+
+/** UX-22 : les 5 gabarits proposés à l'utilisateur ; les autres restent pour le MCP. */
+export function featuredTemplates(): Template[] {
+  return TEMPLATES.filter((tpl) => tpl.featured);
+}
 
 export function getTemplate(id: string): Template | undefined {
   return TEMPLATES.find((tpl) => tpl.id === id);

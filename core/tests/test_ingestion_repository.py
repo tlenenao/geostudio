@@ -7,8 +7,8 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _env():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _env(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -26,8 +26,8 @@ def _env():
     return Session, tenant, user
 
 
-def test_create_and_get_job():
-    Session, tenant, user = _env()
+def test_create_and_get_job(core_db):
+    Session, tenant, user = _env(core_db)
     with Session() as s:
         job = repo.create_job(
             s,
@@ -49,8 +49,8 @@ def test_create_and_get_job():
         assert fetched.collection_title == "Villes"
 
 
-def test_get_job_scoped_to_tenant():
-    Session, tenant, user = _env()
+def test_get_job_scoped_to_tenant(core_db):
+    Session, tenant, user = _env(core_db)
     with Session() as s:
         job = repo.create_job(
             s,
@@ -68,8 +68,8 @@ def test_get_job_scoped_to_tenant():
         assert repo.get_job(s, tenant_id="other-tenant", job_id=job_id) is None
 
 
-def test_mark_running_then_done():
-    Session, tenant, user = _env()
+def test_mark_running_then_done(core_db):
+    Session, tenant, user = _env(core_db)
     with Session() as s:
         job = repo.create_job(
             s,
@@ -96,8 +96,8 @@ def test_mark_running_then_done():
         assert fetched.item_id == "i1"
 
 
-def test_mark_error():
-    Session, tenant, user = _env()
+def test_mark_error(core_db):
+    Session, tenant, user = _env(core_db)
     with Session() as s:
         job = repo.create_job(
             s,
@@ -120,8 +120,8 @@ def test_mark_error():
         assert fetched.error_message == "JSON invalide"
 
 
-def test_create_job_stores_optional_lat_lon_fields():
-    Session, tenant, user = _env()
+def test_create_job_stores_optional_lat_lon_fields(core_db):
+    Session, tenant, user = _env(core_db)
     with Session() as s:
         job = repo.create_job(
             s,
@@ -138,8 +138,8 @@ def test_create_job_stores_optional_lat_lon_fields():
         assert job.lon_field == "x"
 
 
-def test_create_job_stores_layer_name():
-    Session, tenant, user = _env()
+def test_create_job_stores_layer_name(core_db):
+    Session, tenant, user = _env(core_db)
     with Session() as s:
         job = repo.create_job(
             s,
@@ -159,8 +159,8 @@ def test_create_job_stores_layer_name():
         assert fetched.layer_name == "villes"
 
 
-def test_create_job_defaults_layer_name_to_none():
-    Session, tenant, user = _env()
+def test_create_job_defaults_layer_name_to_none(core_db):
+    Session, tenant, user = _env(core_db)
     with Session() as s:
         job = repo.create_job(
             s,
@@ -176,13 +176,13 @@ def test_create_job_defaults_layer_name_to_none():
         assert job.layer_name is None
 
 
-def test_reclaim_stuck_jobs_marks_old_running_jobs_as_error():
+def test_reclaim_stuck_jobs_marks_old_running_jobs_as_error(core_db):
     # GAP-56.3 (SP-49) : même patron que
     # test_export_repository.py::test_reclaim_stuck_jobs_marks_old_running_jobs_as_error
     # — IngestionJob n'a pas de started_at (contrairement à
     # ExportJob/AppExportJob) mais updated_at (onupdate=_now) est bumpé par
     # mark_running() elle-même, servant le même rôle d'ancre de réclamation.
-    Session, tenant, user = _env()
+    Session, tenant, user = _env(core_db)
     with Session() as s:
         job = repo.create_job(
             s,
@@ -212,8 +212,8 @@ def test_reclaim_stuck_jobs_marks_old_running_jobs_as_error():
         assert fetched.error_message is not None
 
 
-def test_reclaim_stuck_jobs_leaves_recent_running_jobs_alone():
-    Session, tenant, user = _env()
+def test_reclaim_stuck_jobs_leaves_recent_running_jobs_alone(core_db):
+    Session, tenant, user = _env(core_db)
     with Session() as s:
         job = repo.create_job(
             s,
@@ -237,8 +237,8 @@ def test_reclaim_stuck_jobs_leaves_recent_running_jobs_alone():
         assert fetched.status == "running"
 
 
-def test_reclaim_stuck_jobs_ignores_done_jobs_but_reclaims_old_pending():
-    Session, tenant, user = _env()
+def test_reclaim_stuck_jobs_ignores_done_jobs_but_reclaims_old_pending(core_db):
+    Session, tenant, user = _env(core_db)
     with Session() as s:
         pending_job = repo.create_job(
             s,

@@ -37,8 +37,12 @@ ALLOWED_DIFF = {
     "CORE_ADMIN_TOOLS_GATEWAY_URL": "passerelle admin = Traefik compose uniquement (https://${DOMAIN})",
     "SHELL_BASE_URL": "calculé : service shell du release",
     "EXPORT_CORE_INTERNAL_URL": "calculé : service core du release",
+    "SHELL_CORE_INTERNAL_URL": "calculé : service core du release (P10)",
     "VITE_AUTH_MODE": "idem CORE_AUTH_MODE",
     "CORE_CORS_ALLOWED_ORIGINS": "compose : shell :8300 du démarrage rapide ; cluster : même hôte",
+    "CORE_MIGRATION_DATABASE_URL": "compose : core lance alembic au démarrage ; chart : Job de migration dédié (be449f45)",
+    "CORE_DUCKDB_MEMORY_LIMIT": "chart = préréglage standard (1GB) ; défaut compose = mini (512MB)",
+    "CORE_IDENTITY_SYNC_CLIENT_SECRET": "worker seul (synchro Keycloak, file maintenance) ; vidé dans etl-worker",
     "GEOSTUDIO_VERSION": "calculé : tag d'image du release (compose : variable d'opérateur)",
 }
 # compose service -> (workload suffixe, valeurs --set pour l'activer)
@@ -46,6 +50,7 @@ WORKLOADS = {
     "core": ("core", []),
     "worker": ("worker", []),
     "cdc-worker": ("cdc-worker", []),
+    "etl-worker": ("etl-worker", []),
     "export-worker": ("export-worker", ["exportWorker.enabled=true"]),
     "shell": ("shell", []),
 }
@@ -110,6 +115,8 @@ def test_every_compose_env_var_has_its_rendered_counterpart(docs, service):
     suffix = WORKLOADS[service][0]
     plain, refs = _rendered_env(docs, suffix)
     for name, raw in COMPOSE[service].get("environment", {}).items():
+        if name in ALLOWED_DIFF and name not in plain and name not in refs:
+            continue  # écart justifié et absent du chart (ex. migrateur : Job de migration)
         if SECRET_NAME.search(name):
             assert name in refs, f"{service}: secret {name} absent du chart (secretKeyRef)"
             assert refs[name]["key"] == name and refs[name]["name"] == "gs-secrets"
@@ -143,12 +150,23 @@ def test_every_workload_is_non_root_hardened_and_probed(docs):
         assert "readinessProbe" in c or "startupProbe" in c, kind_suffix
 
 
-@pytest.mark.parametrize("service", ["worker", "cdc-worker", "export-worker"])
+@pytest.mark.parametrize("service", ["cdc-worker"])
 def test_exec_probes_run_the_compose_healthcheck_command(docs, service):
     compose_test = COMPOSE[service]["healthcheck"]["test"]
     expected = compose_test[1:] if compose_test[0] == "CMD" else ["sh", "-c", compose_test[1]]
     probe = _container(docs, service)["livenessProbe"]["exec"]["command"]
     assert probe == expected
+
+
+@pytest.mark.parametrize("service", ["worker", "etl-worker", "export-worker"])
+def test_worker_liveness_is_the_local_heartbeat_and_the_compose_status_includes_it(docs, service):
+    """OPS-14 : liveness = battement local seul (une panne Postgres ne redémarre pas tous les
+    workers) ; le healthcheck compose (statut, ne redémarre rien) le contient en plus."""
+    alive = ["python", "-m", "scripts.healthcheck_worker_alive"]
+    c = _container(docs, service)
+    assert c["livenessProbe"]["exec"]["command"] == alive
+    assert c["startupProbe"]["exec"]["command"] == alive
+    assert "scripts.healthcheck_worker_alive" in " ".join(COMPOSE[service]["healthcheck"]["test"])
 
 
 def test_http_probes_target_the_compose_healthcheck_endpoints(docs):
@@ -173,7 +191,7 @@ def test_commands_match_the_compose(docs):
     assert " ".join(_container(docs, "cdc-worker")["command"]) == COMPOSE["cdc-worker"]["command"]
     # Compose : alembic puis uvicorn ; chart : uvicorn seul, alembic dans le Job hook (AUD-033).
     assert COMPOSE["core"]["command"].endswith(
-        'alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8200"'
+        'alembic upgrade head && exec env -u CORE_MIGRATION_DATABASE_URL uvicorn app.main:app --host 0.0.0.0 --port 8200"'
     )
     core_cmd = _container(docs, "core")["command"]
     assert core_cmd == ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8200"]
@@ -215,8 +233,23 @@ def test_shell_security_headers_follow_the_csp_mode():
     assert "add_header Content-Security-Policy-Report-Only " in main
     assert "frame-ancestors 'none'" in main
     assert "X-Frame-Options" not in embed and "frame-ancestors" not in embed
-    enforced = headers("config.CORE_CSP_MODE=enforce")["security-headers.conf"]
+    # D6 : /sandbox/ (frame des extensions) encadrable par le shell et par /embed/ chez un
+    # tiers ; origine explicite du shell (jamais 'self', document d'origine opaque).
+    sandbox = data["security-headers-sandbox.conf"]
+    assert "X-Frame-Options" not in sandbox and "frame-ancestors" not in sandbox
+    assert "'self'" not in sandbox
+    assert "script-src http://localhost https:;" in sandbox
+    assert "sandbox allow-scripts" in sandbox and "default-src 'none'" in sandbox
+    enforced_all = headers(
+        "config.CORE_CSP_MODE=enforce",
+        "ingress.enabled=true",
+        "ingress.host=geo.example",
+        "ingress.apiHost=api.example",
+        "ingress.tlsSecretName=tls",
+    )
+    enforced = enforced_all["security-headers.conf"]
     assert "add_header Content-Security-Policy " in enforced
+    assert "script-src https://geo.example https:;" in enforced_all["security-headers-sandbox.conf"]
     # Les deux snippets nommés par shell/nginx.conf existent dans le ConfigMap.
     nginx = (REPO / "shell/nginx.conf").read_text()
     for name in set(re.findall(r"snippets/([\w-]+\.conf)", nginx)):
@@ -229,7 +262,9 @@ def test_images_are_released_multiarch_images_pinned_to_the_env_version(docs):
     ).group(1)
     chart = yaml.safe_load((CHART / "Chart.yaml").read_text())
     assert chart["appVersion"] == env_version, "Chart.appVersion doit suivre GEOSTUDIO_VERSION"
-    prod = (REPO / "docker-compose.prod.yml").read_text()
+    prod = (REPO / "docker-compose.yml").read_text() + (
+        REPO / "docker-compose.prod.yml"
+    ).read_text()
     for suffix, img in [
         ("core", "core"),
         ("worker", "core"),
@@ -245,7 +280,9 @@ def test_images_are_released_multiarch_images_pinned_to_the_env_version(docs):
 def test_optional_workloads_render_only_when_enabled():
     base = render()
     names = {d["metadata"]["name"] for d in base if d["kind"] == "Deployment"}
-    assert names == {f"rel-geostudio-{s}" for s in ("core", "worker", "cdc-worker", "shell")}
+    assert names == {
+        f"rel-geostudio-{s}" for s in ("core", "worker", "etl-worker", "cdc-worker", "shell")
+    }
     full = render(
         "exportWorker.enabled=true", "observability.enabled=true", "cdcWorker.enabled=false"
     )
@@ -266,6 +303,17 @@ def test_otel_lgtm_data_volume_and_version_wiring():
     vol = _deployment(claimed, "otel-lgtm")["spec"]["template"]["spec"]["volumes"][0]
     assert vol["persistentVolumeClaim"] == {"claimName": "lgtm"}
     assert _rendered_env(render("image.tag=v7.7.7"), "worker")[0]["GEOSTUDIO_VERSION"] == "v7.7.7"
+
+
+def test_otel_lgtm_grafana_is_not_default_admin_nor_anonymous():
+    """Revue T6 : sans env, Grafana restait admin/admin avec accès anonyme Admin."""
+    c = _deployment(render("observability.enabled=true"), "otel-lgtm")["spec"]["template"]["spec"][
+        "containers"
+    ][0]
+    env = {e["name"]: e for e in c["env"]}
+    ref = env["GF_SECURITY_ADMIN_PASSWORD"]["valueFrom"]["secretKeyRef"]
+    assert ref == {"name": "gs-secrets", "key": "GRAFANA_ADMIN_PASSWORD"}
+    assert env["GF_AUTH_ANONYMOUS_ENABLED"]["value"] == "false"
 
 
 def test_cors_allows_the_shell_host_when_core_has_its_own_api_host():
@@ -292,7 +340,9 @@ def test_shell_csp_connect_src_allows_the_core_and_oidc_origins():
         "config.CORE_OIDC_ISSUER=https://sso.example/realms/geostudio",
     )
     (cm,) = [d for d in docs if d["metadata"]["name"] == "rel-geostudio-shell-headers"]
-    for conf in cm["data"].values():
+    for name, conf in cm["data"].items():
+        if name == "security-headers-sandbox.conf":
+            continue  # frame des extensions : n'appelle jamais le cœur (connect-src https:)
         connect = re.search(r"connect-src ([^;]+);", conf).group(1).split()
         assert {"'self'", "https://api.example", "https://sso.example"} <= set(connect), connect
 
@@ -343,14 +393,19 @@ def test_cdc_worker_replicas_are_safe_thanks_to_leader_election():
     assert d["spec"]["strategy"]["rollingUpdate"]["maxSurge"] == 0
 
 
-def test_core_ha_defaults_two_replicas_with_pdb_and_shared_limiter():
+def test_core_defaults_to_a_single_replica():
+    """CORE-08 (feuille de route v1.0, § 4) : mono-réplica supporté en 1.0 ; l'anti-rejeu de la
+    preuve de travail, les baux SSE et les points de reprise de pipeline sont des états de
+    processus. N réplicas restent possibles par surcharge explicite, hors support."""
     docs = render()
-    assert _deployment(docs, "core")["spec"]["replicas"] == 2
-    (pdb,) = [d for d in docs if d["kind"] == "PodDisruptionBudget"]
+    assert _deployment(docs, "core")["spec"]["replicas"] == 1
+    assert not [d for d in docs if d["kind"] == "PodDisruptionBudget"]
+    ha = render("core.replicas=2")
+    assert _deployment(ha, "core")["spec"]["replicas"] == 2
+    (pdb,) = [d for d in ha if d["kind"] == "PodDisruptionBudget"]
     assert pdb["spec"]["minAvailable"] == 1
-    plain, _ = _rendered_env(docs, "core")
+    plain, _ = _rendered_env(ha, "core")
     assert plain["CORE_RATELIMIT_BACKEND"] == "postgres"
-    assert not [d for d in render("core.replicas=1") if d["kind"] == "PodDisruptionBudget"]
 
 
 def test_ingress_requires_hosts():
@@ -385,7 +440,97 @@ def test_workers_render_a_termination_grace_period_above_the_graceful_timeout(do
     assert graceful < grace
 
 
-def test_worker_sh_c_execs_procrastinate_so_sigterm_reaches_it(docs):
-    """AUD-027 : `sh -c "a && python -m procrastinate …"` laisse sh en PID 1 (SIGTERM ignoré)."""
-    cmd = _container(docs, "worker")["command"]
-    assert cmd[:2] == ["sh", "-c"] and "&& exec python -m procrastinate" in cmd[2]
+@pytest.mark.parametrize("workload", ["worker", "etl-worker"])
+def test_worker_sh_c_execs_procrastinate_so_sigterm_reaches_it(docs, workload):
+    """AUD-027 : `sh -c "a && python -m scripts.run_worker …"` laisse sh en PID 1 (SIGTERM ignoré)."""
+    cmd = _container(docs, workload)["command"]
+    assert cmd[:2] == ["sh", "-c"]
+    assert re.search(r"&& exec (env -u \S+ )*python -m scripts\.run_worker", cmd[2])
+
+
+@pytest.mark.parametrize("workload", ["worker", "etl-worker"])
+def test_worker_gets_the_optional_migration_url_for_the_procrastinate_schema(docs, workload):
+    """SEC-02 : le schéma procrastinate appartient au migrateur ; le runtime n'a que le DML.
+    Les deux workers lancent ensure_procrastinate_schema (fusion CORE+ETL+SEC)."""
+    env = {e["name"]: e for e in _container(docs, workload)["env"]}
+    ref = env["CORE_MIGRATION_DATABASE_URL"]["valueFrom"]["secretKeyRef"]
+    assert ref["name"] and ref.get("optional") is True
+
+
+def test_long_running_pods_drop_the_migrator_credentials_before_exec(docs):
+    """Revue finale sec (I2) : un conteneur durable qui reçoit CORE_MIGRATION_DATABASE_URL
+    (schéma procrastinate au démarrage) la retire avant l'exec du processus long. Le Job
+    de migrations, éphémère, est la seule exception."""
+    holders, offenders = [], []
+    for d in docs:
+        if d["kind"] not in {"Deployment", "StatefulSet", "DaemonSet"}:
+            continue
+        for c in d["spec"]["template"]["spec"]["containers"]:
+            if "CORE_MIGRATION_DATABASE_URL" not in {e["name"] for e in c.get("env", [])}:
+                continue
+            holders.append(c["name"])
+            text = " ".join(c.get("command", []))
+            execs = re.findall(r"\bexec\s+(\S+(?:\s+\S+){0,2})", text)
+            if not execs or any(e != "env -u CORE_MIGRATION_DATABASE_URL" for e in execs):
+                offenders.append(c["name"])
+    assert {"worker", "etl-worker"} <= set(holders), holders
+    assert offenders == [], offenders
+
+
+def test_core_runtime_pod_never_receives_the_migrator_credentials(docs):
+    """Revue T6 : le pod core ne migre pas (Job) ; le migrateur (DDL) n'y a aucune raison d'être."""
+    c = _container(docs, "core")
+    assert "alembic" not in " ".join(c["command"])
+    assert "CORE_MIGRATION_DATABASE_URL" not in {e["name"] for e in c["env"]}
+
+
+def test_values_document_the_least_privilege_database_roles():
+    text = (CHART / "values.yaml").read_text()
+    for role in ("geostudio_app", "geostudio_migrator", "geostudio_cdc", "NOBYPASSRLS"):
+        assert role in text, role
+
+
+def test_values_say_the_migration_url_is_mandatory_with_the_app_role():
+    text = (CHART / "values.yaml").read_text()
+    assert "OBLIGATOIRE dès que DATABASE_URL = geostudio_app" in text
+
+
+def test_worker_gets_the_optional_identity_sync_secret(docs):
+    """SEC-05 : synchro Keycloak dans le worker ; secret absent = synchro coupée."""
+    env = {e["name"]: e for e in _container(docs, "worker")["env"]}
+    ref = env["CORE_IDENTITY_SYNC_CLIENT_SECRET"]["valueFrom"]["secretKeyRef"]
+    assert ref["name"] and ref.get("optional") is True
+
+
+def test_etl_worker_consumes_only_etl_and_worker_no_longer_does(docs):
+    etl_cmd = _container(docs, "etl-worker")["command"][-1]
+    assert etl_cmd.endswith("-q etl"), etl_cmd
+    worker_cmd = _container(docs, "worker")["command"][-1]
+    queues = worker_cmd.rsplit("-q ", 1)[1].split(",")
+    assert "etl" not in queues and "maintenance" in queues
+
+
+def test_etl_worker_memory_budget_is_coherent(docs):
+    plain, _ = _rendered_env(docs, "etl-worker")
+    assert plain["CORE_ETL_RUN_ISOLATION"] == "subprocess"
+    run_mb = int(plain["CORE_ETL_RUN_MEMORY_MB"])  # 0 : le cgroup tient le budget
+    limit = _container(docs, "etl-worker")["resources"]["limits"]["memory"]
+    assert limit.endswith("Mi")
+    assert run_mb + 512 <= int(limit[:-2])
+    assert plain["CORE_DUCKDB_MEMORY_LIMIT"] == "1GB"
+    assert 2 * 1024 + 512 <= int(limit[:-2])  # concurrence 1 x 2 x DuckDB + 512 Mo
+
+
+def test_etl_enabled_by_default(docs):
+    plain, _ = _rendered_env(docs, "core")
+    assert plain["CORE_ETL_ENABLED"] == "true"
+
+
+def test_shell_reaches_its_release_core_for_the_embed_frame_policy(docs):
+    """P10/SEC-17 : valeur rendue (piège n°2), pas seulement la clé."""
+    plain, _ = _rendered_env(docs, "shell")
+    # FQDN : le `resolver` de nginx ignore les domaines de recherche de resolv.conf.
+    assert plain["SHELL_CORE_INTERNAL_URL"] == (
+        "http://rel-geostudio-core.default.svc.cluster.local:8200"
+    )
+    assert plain["NGINX_ENTRYPOINT_LOCAL_RESOLVERS"] == "1"

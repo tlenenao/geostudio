@@ -238,3 +238,18 @@ def test_batch_route_busy_is_429(app_and_client):
     finally:
         release.set()
         t.join()
+
+
+def test_sync_batch_announces_its_deprecation(app_and_client):
+    app, client = app_and_client
+    app.dependency_overrides[get_geocoder] = lambda: _ban(_handler)
+    r = client.post("/v1/geocode/batch", json={"addresses": ["1 rue x"]})
+    assert r.status_code == 200
+    assert r.headers["Deprecation"] == "@1796515200"
+    assert r.headers["Sunset"] == "Thu, 01 Jul 2027 00:00:00 GMT"
+    assert r.headers["Link"] == '</v1/geocode/jobs>; rel="successor-version"'
+
+
+def test_sync_batch_is_deprecated_in_openapi(app_and_client):
+    app, _ = app_and_client
+    assert app.openapi()["paths"]["/v1/geocode/batch"]["post"]["deprecated"] is True

@@ -17,10 +17,10 @@ from app.users.repository import get_or_create_user
 
 
 @pytest.fixture()
-def app_client(monkeypatch, tmp_path):
+def app_client(core_db, monkeypatch, tmp_path):
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     monkeypatch.setenv("CORE_BASE_URL", "http://localhost:8200")
-    db_url = f"sqlite+pysqlite:///{tmp_path / 'test.db'}"
+    db_url = core_db
     monkeypatch.setenv("DATABASE_URL", db_url)
     engine = make_engine(db_url)
     init_db(engine)
@@ -80,6 +80,7 @@ def app_client(monkeypatch, tmp_path):
 
     client = TestClient(app, base_url="http://localhost:8200")
     client.map_id = item_id  # type: ignore[attr-defined]
+    client.app_db_url = db_url  # type: ignore[attr-defined]
     yield client
     engine.dispose()
 
@@ -156,3 +157,102 @@ def test_get_item_impact_lists_dependents_of_a_collection(app_client):
 def test_get_item_impact_unknown_target_is_an_error(app_client):
     with app_client:
         assert "not found" in call_tool_expecting_error(app_client, "get_item_impact", {"id": "x"})
+
+
+def _make_map_public(app_client):
+    """Carte publique ; mockuser Créateur (items.publish) : le correctif tenant lui est permis."""
+    from app.roles.repository import ensure_built_in_roles
+    from app.users.repository import set_user_role
+
+    engine = make_engine(app_client.app_db_url)
+    with make_session_factory(engine)() as s:
+        it = s.get(Item, app_client.map_id)
+        it.is_public = True
+        roles = ensure_built_in_roles(s, tenant_id=it.tenant_id)
+        set_user_role(
+            s,
+            tenant_id=it.tenant_id,
+            user_id=it.owner_id,
+            role_id=roles["creator"].id,
+            role_slug="creator",
+        )
+        s.commit()
+    engine.dispose()
+
+
+def test_get_item_dependencies_reports_a_tenant_issue(app_client):
+    _make_map_public(app_client)
+    with app_client:
+        result = call_tool(app_client, "get_item_dependencies", {"itemId": app_client.map_id})
+    assert [i["fix"]["id"] for i in result["issues"]] == ["grant:collection:col1:tenant"]
+
+
+def test_fix_item_dependencies_applies_and_is_a_write_tool(app_client):
+    from app.mcp.tools import READ_ONLY_TOOLS
+
+    assert "fix_item_dependencies" in READ_ONLY_TOOLS
+    assert "get_item_dependencies" not in READ_ONLY_TOOLS
+    _make_map_public(app_client)
+    fix = "grant:collection:col1:tenant"
+    with app_client:
+        refused = call_tool(
+            app_client, "fix_item_dependencies", {"itemId": app_client.map_id, "fixIds": [fix]}
+        )
+        assert refused == {
+            "applied": [],
+            "skipped": [{"fixId": fix, "reason": "broader_not_allowed"}],
+        }
+        result = call_tool(
+            app_client,
+            "fix_item_dependencies",
+            {"itemId": app_client.map_id, "fixIds": [fix], "allowBroader": True},
+        )
+        assert result == {"applied": [fix], "skipped": []}
+        again = call_tool(app_client, "get_item_dependencies", {"itemId": app_client.map_id})
+    assert again["issues"] == []
+
+
+def test_fix_item_dependencies_audits_as_agent(app_client):
+    """Revue finale DEPS m3 : l'écriture du correctif est imputée à l'agent avec `fixedFrom`,
+    et le harnais laisse sa ligne `mcp.tool_call`."""
+    from sqlalchemy import select
+
+    from app.audit.models import AuditLog
+
+    _make_map_public(app_client)
+    fix = "grant:collection:col1:tenant"
+    with app_client:
+        call_tool(
+            app_client,
+            "fix_item_dependencies",
+            {"itemId": app_client.map_id, "fixIds": [fix], "allowBroader": True},
+        )
+    engine = make_engine(app_client.app_db_url)
+    with make_session_factory(engine)() as s:
+        share = s.scalars(
+            select(AuditLog)
+            .where(AuditLog.action == "collection.share", AuditLog.object_id == "col1")
+            .order_by(AuditLog.id.desc())
+        ).first()
+        call = s.scalars(
+            select(AuditLog)
+            .where(
+                AuditLog.action == "mcp.tool_call",
+                AuditLog.object_id == "fix_item_dependencies",
+            )
+            .order_by(AuditLog.id.desc())
+        ).first()
+    engine.dispose()
+    assert share is not None and share.actor_kind == "agent"
+    assert share.payload["fixedFrom"] == app_client.map_id
+    assert call is not None and call.actor_kind == "agent"
+
+
+def test_dependency_tools_refuse_an_unknown_item(app_client):
+    with app_client:
+        assert "not found" in call_tool_expecting_error(
+            app_client, "get_item_dependencies", {"itemId": "absent"}
+        )
+        assert "not found" in call_tool_expecting_error(
+            app_client, "fix_item_dependencies", {"itemId": "absent", "fixIds": ["x"]}
+        )

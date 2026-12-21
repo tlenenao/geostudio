@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 
 
 @app.periodic(cron="* * * * *")
-@app.task(queue="etl", queueing_lock="deliver_outbox_task")
+@app.task(queue="maintenance", queueing_lock="deliver_outbox_task")
 def deliver_outbox_task(timestamp: int) -> None:
     if is_read_only_mode():
         return
@@ -31,7 +31,7 @@ def deliver_outbox_task(timestamp: int) -> None:
 
 
 @app.periodic(cron="*/5 * * * *")
-@app.task(queue="etl", queueing_lock="poll_file_triggers_task")
+@app.task(queue="maintenance", queueing_lock="poll_file_triggers_task")
 def poll_file_triggers_task(timestamp: int) -> None:
     if is_read_only_mode() or not is_etl_enabled():
         return

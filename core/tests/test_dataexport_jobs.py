@@ -77,9 +77,8 @@ class _FakeRepo:
 
 
 @pytest.fixture()
-def env(monkeypatch, tmp_path):
-    url = f"sqlite+pysqlite:///{tmp_path / 'dx.sqlite3'}"
-    monkeypatch.setenv("DATABASE_URL", url)
+def env(core_db, monkeypatch, tmp_path):
+    url = core_db
     monkeypatch.setenv("S3_ENDPOINT_URL", "http://minio.test")
     monkeypatch.setenv("S3_ACCESS_KEY", "t")
     monkeypatch.setenv("S3_SECRET_KEY", "t")

@@ -1,0 +1,162 @@
+{
+  "addressSearch": [],
+  "analysis": [],
+  "basemapGallery": [
+    "title"
+  ],
+  "button": [
+    "href",
+    "label"
+  ],
+  "chart": [
+    "advancedOption",
+    "categoryField",
+    "chartType",
+    "compareEnabled",
+    "comparePeriod",
+    "dataSourceId",
+    "encodings",
+    "legend",
+    "stack",
+    "title",
+    "valueField",
+    "xAxisType",
+    "yAxisFormat",
+    "yAxisType",
+    "yAxisUnit",
+    "zoom"
+  ],
+  "datasetCard": [
+    "dataSourceId",
+    "showDownload",
+    "title"
+  ],
+  "dateRangeFilter": [
+    "label",
+    "presets"
+  ],
+  "directions": [],
+  "drawer": [
+    "items",
+    "side",
+    "title"
+  ],
+  "featureReport": [
+    "fields",
+    "titleTemplate"
+  ],
+  "filter": [
+    "field",
+    "label"
+  ],
+  "form": [
+    "dataSourceId",
+    "fields",
+    "geometryType",
+    "mobile",
+    "showMyEntries",
+    "submitLabel"
+  ],
+  "gallery": [
+    "columns",
+    "limit",
+    "tag",
+    "type"
+  ],
+  "hero": [
+    "align",
+    "backgroundImageUrl",
+    "ctaHref",
+    "ctaLabel",
+    "subtitle",
+    "title"
+  ],
+  "image": [
+    "alt",
+    "src"
+  ],
+  "indicator": [
+    "agg",
+    "criticalWhen",
+    "dataSourceId",
+    "field",
+    "label",
+    "referencePeriod",
+    "sparkline",
+    "warningWhen"
+  ],
+  "list": [
+    "dataSourceId",
+    "titleField"
+  ],
+  "map": [
+    "basemapStyle",
+    "cameraBearing",
+    "cameraPitch",
+    "center",
+    "dataSourceId",
+    "layers",
+    "mapItemId",
+    "popup",
+    "symbology",
+    "terrain",
+    "zoom"
+  ],
+  "modal": [
+    "items",
+    "title",
+    "wide"
+  ],
+  "nav": [
+    "direction"
+  ],
+  "pivot": [
+    "dataSourceId",
+    "encodings",
+    "title"
+  ],
+  "richSection": [
+    "markdown"
+  ],
+  "selectFilter": [
+    "dataSourceId",
+    "field",
+    "label"
+  ],
+  "sliderFilter": [
+    "dataSourceId",
+    "field",
+    "label"
+  ],
+  "swipe": [
+    "center",
+    "layers",
+    "leftStyle",
+    "rightStyle",
+    "zoom"
+  ],
+  "table": [
+    "columns",
+    "dataSourceId",
+    "pageSize"
+  ],
+  "tabs": [
+    "tabs"
+  ],
+  "text": [
+    "dataSourceId",
+    "text"
+  ],
+  "timePlayer": [
+    "from",
+    "from_",
+    "intervalMs",
+    "stepDays",
+    "to",
+    "windowDays"
+  ],
+  "variableInput": [
+    "label",
+    "variableId"
+  ]
+}

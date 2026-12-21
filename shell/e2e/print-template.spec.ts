@@ -16,11 +16,11 @@ async function setup(page: Page) {
   await page.route("https://core.test/v1/instance", (route) =>
     route.fulfill({ json: { readOnly: false, etlEnabled: false, exportEnabled: true } }),
   );
-  await page.route("**/map-icons", (route) => route.fulfill({ json: [] }));
-  await page.route("**/collections/communes/tiles/**", (route) =>
+  await page.route("https://core.test/**/map-icons", (route) => route.fulfill({ json: [] }));
+  await page.route("https://core.test/**/collections/communes/tiles/**", (route) =>
     route.fulfill({ status: 200, contentType: "application/vnd.mapbox-vector-tile", body: TILE }),
   );
-  await page.route("**/collections/communes/schema", (route) =>
+  await page.route("https://core.test/**/collections/communes/schema", (route) =>
     route.fulfill({
       json: {
         collection: "communes",
@@ -33,7 +33,7 @@ async function setup(page: Page) {
       },
     }),
   );
-  await page.route("**/collections/communes/aggregate", (route) =>
+  await page.route("https://core.test/**/collections/communes/aggregate", (route) =>
     route.fulfill({ json: { rows: [{ properties: { min: 0, max: 90 } }] } }),
   );
 }
@@ -137,12 +137,12 @@ test("export SVG puis annulation d'un export en cours", async ({ page }) => {
   await setup(page);
   let createdBody: unknown = null;
   let cancelled = false;
-  await page.route("**/export", async (route) => {
+  await page.route("https://core.test/**/export", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     createdBody = route.request().postDataJSON();
     await route.fulfill({ status: 202, json: { jobId: "job-svg" } });
   });
-  await page.route("**/export/jobs/job-svg", (route) =>
+  await page.route("https://core.test/**/export/jobs/job-svg", (route) =>
     route.fulfill({
       json: {
         id: "job-svg",
@@ -152,7 +152,7 @@ test("export SVG puis annulation d'un export en cours", async ({ page }) => {
       },
     }),
   );
-  await page.route("**/export/jobs/job-svg/cancel", async (route) => {
+  await page.route("https://core.test/**/export/jobs/job-svg/cancel", async (route) => {
     cancelled = true;
     await route.fulfill({
       json: { id: "job-svg", status: "cancel_requested", resultUrl: null, error: null },

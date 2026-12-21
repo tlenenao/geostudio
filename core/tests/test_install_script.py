@@ -1,3 +1,4 @@
+# ruff: noqa: E501  (faux `docker` en shell : lignes longues)
 # SPDX-License-Identifier: Apache-2.0
 """Comportement de scripts/install.sh (spec 2026-09-14, volet C.1).
 
@@ -15,6 +16,7 @@ lisant le script en entier avant d'écrire ces tests)."""
 
 import os
 import pathlib
+import re
 import shutil
 import stat
 import subprocess
@@ -31,11 +33,23 @@ if [ "$1" = "compose" ]; then
   shift
   while [ "$1" = "-f" ] || [ "$1" = "--profile" ]; do shift; shift; done
   case "$1" in
+    run)
+      if printf '%s' "$*" | grep -q "keycloak-db-check"; then
+        [ "${FAKE_KC_LEGACY:-0}" = "1" ] && exit 3
+      fi
+      if printf '%s' "$*" | grep -q "age-keygen"; then
+        echo "# created: 2026-12-06T00:00:00Z"
+        echo "# public key: age1fakepublickey0123456789"
+        echo "AGE-SECRET-KEY-1FAKEPRIVATE"
+      fi
+      exit 0
+      ;;
     config)
       echo "${FAKE_COMPOSE_PROFILES:-}"
       exit 0
       ;;
     up)
+      [ "${FAKE_COMPOSE_UP_FAILS:-0}" = "1" ] && printf '%s' "$*" | grep -q postgis && exit 1
       echo "up GEOSTUDIO_PUBLIC_HOST=${GEOSTUDIO_PUBLIC_HOST-<unset>}" >> "$FAKE_BIN_LOG"
       exit 0
       ;;
@@ -45,6 +59,9 @@ if [ "$1" = "compose" ]; then
       service="$1"
       shift
       if [ "$service" = "keycloak" ]; then
+        if [ -n "${FAKE_KC_FAIL_ON:-}" ]; then
+          case "$*" in *"$FAKE_KC_FAIL_ON"*) echo "boom" >&2; exit 1 ;; esac
+        fi
         # Authentification kcadm via `sh -c` (Keycloak 26 : mot de passe lu
         # sur stdin par le shell du conteneur, passé par KC_CLI_PASSWORD).
         if [ "$1" = "sh" ]; then
@@ -59,12 +76,34 @@ if [ "$1" = "compose" ]; then
             ;;
           get)
             resource="$3"
-            if [ "$resource" = "clients" ]; then
+            if printf '%s' "$*" | grep -q "clientId=geostudio-identity-sync"; then
+              { [ "${FAKE_KC_SYNC_CLIENT_EXISTS:-0}" = "1" ] || grep -q "kcadm.sh create clients" "$FAKE_BIN_LOG" 2>/dev/null; } && echo '[{"id":"sync-client-id"}]' || echo "[]"
+            elif [ "$resource" = "clients" ]; then
               if [ "${FAKE_KC_SHELL_CLIENT_MISSING:-0}" = "1" ]; then
                 echo "[]"
               else
                 echo "[{\"id\":\"shell-client-fake-id\"}]"
               fi
+            elif [ "$resource" = "client-scopes" ]; then
+              if [ "${FAKE_KC_MCP_WRITE_EXISTS:-0}" = "1" ]; then
+                echo '[{"id":"existing-mcp-write-id","name":"mcp:write"},{"id":"kc-admin-api-id","name":"kc-admin-api"}]'
+              else
+                echo '[{"id":"kc-admin-api-id","name":"kc-admin-api"}]'
+              fi
+            elif [ "$resource" = "authentication/flows" ]; then
+              if [ "${FAKE_KC_FLOW_EXISTS:-0}" = "1" ]; then
+                echo '[{"alias":"geostudio browser"}]'
+              else
+                echo '[{"alias":"browser"}]'
+              fi
+            elif printf '%s' "$resource" | grep -q "^authentication/flows/.*/executions$"; then
+              if [ "${FAKE_KC_FLOW_EXISTS:-0}" = "1" ]; then
+                cfg='"authenticationConfig":"cfg-id"'
+                [ "${FAKE_KC_OTP_INCOMPLETE:-0}" = "1" ] && cfg='"authenticationConfig":null'
+                echo "[{\"id\":\"exec-admin\",\"displayName\":\"geostudio admin OTP\",\"requirement\":\"CONDITIONAL\"},{\"displayName\":\"Condition - user role\",\"requirement\":\"REQUIRED\",${cfg}},{\"displayName\":\"OTP Form\",\"requirement\":\"REQUIRED\"}]"
+                exit 0
+              fi
+              echo '[{"id":"exec-forms","displayName":"geostudio browser forms"},{"id":"exec-user-otp","displayName":"geostudio browser Browser - Conditional OTP"}]'
             elif printf '%s' "$*" | grep -q "username=alice"; then
               echo "[{\"id\":\"alice-fake-id\"}]"
             elif printf '%s' "$*" | grep -q "username=bob"; then
@@ -89,6 +128,18 @@ if [ "$1" = "compose" ]; then
             exit 0
             ;;
           create)
+            if printf '%s' "$*" | grep -q "client-scopes"; then
+              cat >/dev/null
+              echo "mcp-write-fake-id"
+              exit 0
+            fi
+            prev=""
+            for a in "$@"; do
+              if [ "$prev" = "-f" ] && [ "$a" = "-" ]; then
+                echo "STDIN_BODY: $(cat)" >> "$FAKE_BIN_LOG"
+              fi
+              prev="$a"
+            done
             exit 0
             ;;
           *)
@@ -142,8 +193,53 @@ elif filt == ".[0].id":
 elif filt == ".Self.DNSName // empty":
     value = data.get("Self", {}).get("DNSName")
     print(value if value else "")
+elif filt == '.[] | select(.name == "mcp:write") | .id':
+    print("\\n".join(s["id"] for s in data if s.get("name") == "mcp:write"))
+elif filt == '.[] | select(.name == "kc-admin-api") | .id':
+    print("\\n".join(s["id"] for s in data if s.get("name") == "kc-admin-api"))
+elif filt == '[.[].alias] | index("geostudio browser") != null':
+    print("true" if any(f.get("alias") == "geostudio browser" for f in data) else "false")
+elif filt == '[.[].displayName] | index("geostudio admin OTP") != null':
+    print("true" if any(f.get("displayName") == "geostudio admin OTP" for f in data) else "false")
+elif filt == 'any(.[]; .displayName == "geostudio admin OTP" and .requirement == "CONDITIONAL")':
+    ok = any(e.get("displayName") == "geostudio admin OTP" and e.get("requirement") == "CONDITIONAL" for e in data)
+    print("true" if ok else "false")
+elif filt == 'any(.[]; .displayName == "Condition - user role" and .requirement == "REQUIRED" and (.authenticationConfig // "") != "")':
+    ok = any(
+        e.get("displayName") == "Condition - user role"
+        and e.get("requirement") == "REQUIRED"
+        and e.get("authenticationConfig")
+        for e in data
+    )
+    print("true" if ok else "false")
+elif filt == 'any(.[]; .displayName == "OTP Form" and .requirement == "REQUIRED")':
+    ok = any(e.get("displayName") == "OTP Form" and e.get("requirement") == "REQUIRED" for e in data)
+    print("true" if ok else "false")
+elif filt == ".[] | select(.displayName == $n) | .id":
+    n = args[args.index("--arg") + 2]
+    print("\\n".join(e["id"] for e in data if e["displayName"] == n))
 else:
     sys.exit(f"fake jq: unsupported filter {filt!r}")
+"""
+
+
+_FAKE_CURL = r"""#!/bin/sh
+echo "curl $*" >> "$FAKE_BIN_LOG"
+[ "${FAKE_CURL_FAIL:-0}" = "1" ] && exit 22
+out=""; prev=""
+for a in "$@"; do [ "$prev" = "-o" ] && out="$a"; prev="$a"; done
+v=$(printf '%s' "$*" | sed -n 's|.*/download/\([^/]*\)/.*|\1|p')
+img=ghcr.io/tlenenao/geostudio
+[ -n "$out" ] && printf '%s\n' "# geostudio-version: $v" services: \
+  "  backup:" "    image: $img-backup@sha256:$(printf %064d 1)" \
+  "  core:" "    image: $img-core@sha256:$(printf %064d 0)" > "$out"
+exit 0
+"""
+
+_FAKE_COSIGN = r"""#!/bin/sh
+echo "cosign $*" >> "$FAKE_BIN_LOG"
+[ "${FAKE_COSIGN_FAIL:-0}" = "1" ] && exit 1
+exit 0
 """
 
 
@@ -152,7 +248,26 @@ def install_workdir(tmp_path):
     work = tmp_path / "repo"
     (work / "scripts").mkdir(parents=True)
     shutil.copy(INSTALL_SH, work / "scripts/install.sh")
-    shutil.copy(ENV_EXAMPLE, work / ".env")
+    (work / "scripts/lib").mkdir()
+    shutil.copy(REPO / "scripts/lib/common.sh", work / "scripts/lib/common.sh")
+    shutil.copy(REPO / "scripts/verify-images.sh", work / "scripts/verify-images.sh")
+    mover = work / "scripts/keycloak-move-db.sh"
+    mover.write_text('#!/bin/sh\necho "keycloak-move-db $*" >> "$FAKE_BIN_LOG"\n')
+    for name in ("docker-compose.yml", "docker-compose.prod.yml"):
+        shutil.copy(REPO / name, work / name)
+    text = ENV_EXAMPLE.read_text()
+    for var in ("PG_PASSWORD", "MINIO_PASSWORD", "KC_PASSWORD"):
+        text = re.sub(rf"^{var}=.*$", f"{var}=fixture-{var.lower()}-0123456789", text, flags=re.M)
+    # Un .env d'avant la v0.4 n'a pas les mots de passe des rôles Postgres séparés (SEC-02).
+    text = re.sub(
+        r"^(PG_APP|PG_MIGRATOR|PG_CDC|PG_MONITOR)_PASSWORD=.*\n|^KC_DB_PASSWORD=.*\n",
+        "",
+        text,
+        flags=re.M,
+    )
+    (work / ".env").write_text(text)
+    (work / "deploy/sizing").mkdir(parents=True)
+    shutil.copy(REPO / "deploy/sizing/presets.env", work / "deploy/sizing/presets.env")
     return work
 
 
@@ -171,6 +286,11 @@ def fake_bin_path(tmp_path):
     jq.write_text(_FAKE_JQ)
     jq.chmod(jq.stat().st_mode | stat.S_IEXEC)
 
+    for name, body in (("curl", _FAKE_CURL), ("cosign", _FAKE_COSIGN)):
+        fake = bin_dir / name
+        fake.write_text(body)
+        fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+
     return bin_dir, log_file
 
 
@@ -185,8 +305,10 @@ def _run_install(install_workdir, fake_bin_path, *, extra_env=None, unset_env=No
     env["INSTALL_CORE_ETL_ENABLED"] = "0"
     env["GEOSTUDIO_PUBLIC_HOST"] = "geostudio-test.example"
     env["TS_AUTHKEY"] = "tskey-test-fake"
+    env["INSTALL_INGRESS"] = "tailscale"
     env["BACKUP_S3_ENDPOINT"] = ""
     env["INSTALL_ADMIN_EMAIL"] = "admin@test.example"
+    env["INSTALL_ALERT_WEBHOOK_URL"] = "https://hooks.test.example/alert"
     if extra_env:
         env.update(extra_env)
     if unset_env:
@@ -283,12 +405,8 @@ def test_install_leaves_the_core_etl_engine_disabled_when_explicitly_set_to_zero
     assert "CORE_ETL_ENABLED=false" in env_lines
 
 
-def test_install_leaves_the_core_etl_engine_disabled_by_default_when_unset(
-    install_workdir, fake_bin_path
-):
-    # Spec §5 : en non-interactif (INSTALL_YES=1) sans INSTALL_CORE_ETL_ENABLED,
-    # le défaut doit rester `false` — `confirm` répond « y » à tout dès que
-    # INSTALL_YES=1, il ne doit donc jamais être consulté dans ce cas.
+def test_install_enables_the_core_etl_engine_by_default_when_unset(install_workdir, fake_bin_path):
+    # D8 : en non-interactif sans INSTALL_CORE_ETL_ENABLED, le moteur est activé
     result, _ = _run_install(
         install_workdir,
         fake_bin_path,
@@ -297,7 +415,121 @@ def test_install_leaves_the_core_etl_engine_disabled_by_default_when_unset(
 
     assert result.returncode == 0, result.stderr
     env_lines = (install_workdir / ".env").read_text().splitlines()
-    assert "CORE_ETL_ENABLED=false" in env_lines
+    assert "CORE_ETL_ENABLED=true" in env_lines
+
+
+def test_install_keeps_an_existing_core_etl_choice_in_non_interactive_mode(
+    install_workdir, fake_bin_path
+):
+    # revue T8 I1 : relancer l'installeur ne réactive jamais un moteur coupé à la main
+    env_file = install_workdir / ".env"
+    env_file.write_text(
+        re.sub(r"^CORE_ETL_ENABLED=.*$", "CORE_ETL_ENABLED=false", env_file.read_text(), flags=re.M)
+    )
+    result, _ = _run_install(install_workdir, fake_bin_path, unset_env={"INSTALL_CORE_ETL_ENABLED"})
+
+    assert result.returncode == 0, result.stderr
+    assert "CORE_ETL_ENABLED=false" in env_file.read_text().splitlines()
+
+
+def test_install_prompt_defaults_to_the_existing_core_etl_choice():
+    # Mode interactif : Entrée garde la valeur courante (la question pose l'inverse du défaut).
+    text = INSTALL_SH.read_text()
+    body = text[text.index("prompt_etl_engine() {") : text.index("prompt_etl_engine\n")]
+    assert 'etl_enabled="$(env_value CORE_ETL_ENABLED)"' in body
+    assert 'elif [ "$etl_enabled" = false ]; then' in body
+    assert 'confirm "Moteur de pipelines no-code désactivé' in body
+
+
+_LLM = {
+    "INSTALL_LLM_PROVIDER": "openai",
+    "INSTALL_LLM_API_URL": "https://user@llm.example.org:8443/v1",
+    "INSTALL_LLM_API_KEY": "sk-test-secret",
+    "INSTALL_LLM_MODEL": "gpt-test",
+}
+
+
+def test_install_writes_the_llm_provider_with_its_egress_allowlist(install_workdir, fake_bin_path):
+    result, log = _run_install(install_workdir, fake_bin_path, extra_env=_LLM)
+
+    assert result.returncode == 0, result.stderr
+    lines = (install_workdir / ".env").read_text().splitlines()
+    assert "CORE_LLM_PROVIDER=openai" in lines
+    assert "CORE_LLM_API_URL=https://user@llm.example.org:8443/v1" in lines
+    assert "CORE_LLM_API_KEY=sk-test-secret" in lines
+    assert "CORE_LLM_MODEL=gpt-test" in lines
+    assert "CORE_LLM_EGRESS_ALLOWLIST=llm.example.org" in lines  # hôte seul (egress_guard)
+    assert "sk-test-secret" not in result.stdout + result.stderr + log
+
+
+_VLLM = {
+    "INSTALL_LLM_PROVIDER": "vllm",
+    "INSTALL_LLM_API_URL": "http://vllm:8000/v1/chat/completions",
+    "INSTALL_LLM_MODEL": "qwen-test",
+}
+
+
+def test_install_configures_a_self_hosted_vllm_provider(install_workdir, fake_bin_path):
+    # REV-487 (D7b) : vLLM = API compatible OpenAI sur le réseau privé, clé facultative.
+    result, _ = _run_install(install_workdir, fake_bin_path, extra_env=_VLLM)
+
+    assert result.returncode == 0, result.stderr
+    lines = (install_workdir / ".env").read_text().splitlines()
+    assert "CORE_LLM_PROVIDER=openai" in lines
+    assert "CORE_LLM_API_URL=http://vllm:8000/v1/chat/completions" in lines
+    assert "CORE_LLM_API_KEY=" in lines
+    assert "CORE_LLM_MODEL=qwen-test" in lines
+    assert "CORE_LLM_ALLOW_PRIVATE_ENDPOINT=true" in lines
+    assert "CORE_LLM_EGRESS_ALLOWLIST=vllm" in lines
+
+
+def test_install_keeps_private_llm_endpoints_refused_outside_vllm(install_workdir, fake_bin_path):
+    # Repasser de vllm à openai puis à none referme l'exception d'adresse privée.
+    _run_install(install_workdir, fake_bin_path, extra_env=_VLLM)
+    result, _ = _run_install(install_workdir, fake_bin_path, extra_env=_LLM)
+    assert result.returncode == 0, result.stderr
+    assert (
+        "CORE_LLM_ALLOW_PRIVATE_ENDPOINT=false"
+        in (install_workdir / ".env").read_text().splitlines()
+    )
+
+    _run_install(install_workdir, fake_bin_path, extra_env=_VLLM)
+    result, _ = _run_install(
+        install_workdir, fake_bin_path, extra_env={"INSTALL_LLM_PROVIDER": "none"}
+    )
+    assert result.returncode == 0, result.stderr
+    lines = (install_workdir / ".env").read_text().splitlines()
+    assert "CORE_LLM_PROVIDER=" in lines
+    assert "CORE_LLM_ALLOW_PRIVATE_ENDPOINT=false" in lines
+
+
+def test_install_leaves_the_llm_off_by_default_and_keeps_an_existing_choice(
+    install_workdir, fake_bin_path
+):
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "CORE_LLM_PROVIDER=" in (install_workdir / ".env").read_text().splitlines()
+
+    _run_install(install_workdir, fake_bin_path, extra_env=_LLM)
+    result, _ = _run_install(install_workdir, fake_bin_path)  # relance sans variable
+    assert result.returncode == 0, result.stderr
+    assert "CORE_LLM_PROVIDER=openai" in (install_workdir / ".env").read_text().splitlines()
+
+
+def test_install_fails_loudly_on_an_incomplete_or_unknown_llm_provider(
+    install_workdir, fake_bin_path
+):
+    result, _ = _run_install(
+        install_workdir, fake_bin_path, extra_env={"INSTALL_LLM_PROVIDER": "openai"}
+    )
+    assert result.returncode != 0
+    assert "INSTALL_LLM_API_URL" in result.stderr
+
+    result, _ = _run_install(
+        install_workdir, fake_bin_path, extra_env={"INSTALL_LLM_PROVIDER": "bogus"}
+    )
+    assert result.returncode != 0
+    assert "INSTALL_LLM_PROVIDER inconnu" in result.stderr
 
 
 def test_install_refreshes_the_shell_client_redirect_uris_every_run(install_workdir, fake_bin_path):
@@ -574,3 +806,873 @@ def test_install_keeps_development_and_warns_on_a_local_host(install_workdir, fa
     assert result.returncode == 0, result.stderr
     assert "CORE_ENV=development" in (install_workdir / ".env").read_text().splitlines()
     assert "CORE_ENV=development conservé" in result.stderr
+
+
+def test_install_creates_and_attaches_the_mcp_write_scope(install_workdir, fake_bin_path):
+    """GEO-05 : le realm n'est importé qu'au premier boot ; une instance existante doit
+    recevoir le scope mcp:write, sinon le copilote perd l'écriture."""
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "get client-scopes -r geostudio" in log
+    assert "create client-scopes -r geostudio -f - -i" in log
+    assert (
+        "update clients/shell-client-fake-id/optional-client-scopes/mcp-write-fake-id -r geostudio"
+        in log
+    )
+    assert "update default-optional-client-scopes/mcp-write-fake-id -r geostudio" in log
+
+
+def test_install_reuses_an_existing_mcp_write_scope(install_workdir, fake_bin_path):
+    result, log = _run_install(
+        install_workdir, fake_bin_path, extra_env={"FAKE_KC_MCP_WRITE_EXISTS": "1"}
+    )
+    assert result.returncode == 0, result.stderr
+    assert "create client-scopes" not in log
+    assert "optional-client-scopes/existing-mcp-write-id -r geostudio" in log
+
+
+def test_install_enables_raster_and_routing_with_their_profiles(install_workdir, fake_bin_path):
+    result, log = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={
+            "INSTALL_PROFILES": "raster,routing",
+            "FAKE_COMPOSE_PROFILES": "raster\nrouting",
+        },
+    )
+    assert result.returncode == 0, result.stderr
+    env_lines = (install_workdir / ".env").read_text().splitlines()
+    assert "CORE_RASTER_ENABLED=true" in env_lines
+    assert "CORE_ROUTING_URL=http://valhalla:8002" in env_lines
+    assert "--profile raster --profile routing up -d" in log
+
+
+def test_install_keeps_raster_off_without_its_profile(install_workdir, fake_bin_path):
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "CORE_RASTER_ENABLED=false" in (install_workdir / ".env").read_text().splitlines()
+
+
+def _seed_env(install_workdir, **kv):
+    env = install_workdir / ".env"
+    env.write_text(env.read_text() + "".join(f"\n{k}={v}" for k, v in kv.items()) + "\n")
+
+
+def test_install_rerun_warns_and_adds_raster_profile_instead_of_flipping_the_flag(
+    install_workdir, fake_bin_path
+):
+    _seed_env(install_workdir, CORE_RASTER_ENABLED="true", CORE_TERRAIN3D_ENABLED="true")
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "profil raster ajouté" in result.stderr
+    lines = (install_workdir / ".env").read_text().splitlines()
+    assert "CORE_RASTER_ENABLED=true" in lines
+    assert "CORE_TERRAIN3D_ENABLED=true" in lines
+    assert "--profile raster" in log
+
+
+def test_install_turns_terrain3d_off_without_raster(install_workdir, fake_bin_path):
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    lines = (install_workdir / ".env").read_text().splitlines()
+    assert "CORE_TERRAIN3D_ENABLED=false" in lines
+
+
+def test_install_clears_valhalla_url_when_routing_profile_is_unchecked(
+    install_workdir, fake_bin_path
+):
+    _seed_env(install_workdir, CORE_ROUTING_URL="http://valhalla:8002")
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    lines = (install_workdir / ".env").read_text().splitlines()
+    assert "CORE_ROUTING_URL=" in lines
+    assert "CORE_ROUTING_URL=http://valhalla:8002" not in lines
+
+
+def test_install_keeps_an_external_routing_url(install_workdir, fake_bin_path):
+    _seed_env(install_workdir, CORE_ROUTING_URL="http://routing.example:8002")
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "CORE_ROUTING_URL=http://routing.example:8002" in (
+        (install_workdir / ".env").read_text().splitlines()
+    )
+
+
+def _env_of(work):
+    return dict(
+        line.split("=", 1)
+        for line in (work / ".env").read_text().splitlines()
+        if "=" in line and not line.startswith("#")
+    )
+
+
+def _preset(name):
+    out = {}
+    for line in (REPO / "deploy/sizing/presets.env").read_text().splitlines():
+        if line.startswith(f"{name}.") and not line.startswith(f"{name}.BUDGET_MIB="):
+            key, value = line[len(name) + 1 :].split("=", 1)
+            out[key] = value
+    return out
+
+
+def test_install_writes_the_standard_preset_values(install_workdir, fake_bin_path):
+    """OPS-12 : GEOSTUDIO_SIZE=standard écrit TOUTES les valeurs du préréglage dans .env."""
+    result, _ = _run_install(
+        install_workdir, fake_bin_path, extra_env={"GEOSTUDIO_SIZE": "standard"}
+    )
+    assert result.returncode == 0, result.stderr
+    env = _env_of(install_workdir)
+    expected = _preset("standard")
+    assert expected["PG_MEM_LIMIT"] != _preset("mini")["PG_MEM_LIMIT"]
+    assert {k: env.get(k) for k in expected} == expected
+    assert env["GEOSTUDIO_SIZE"] == "standard"
+
+
+def test_install_rewrites_the_caps_when_the_preset_changes_and_keeps_manual_tuning_otherwise(
+    install_workdir, fake_bin_path
+):
+    _run_install(install_workdir, fake_bin_path, extra_env={"GEOSTUDIO_SIZE": "standard"})
+    # Même préréglage : un réglage manuel survit.
+    env_file = install_workdir / ".env"
+    env_file.write_text(env_file.read_text().replace("PG_MEM_LIMIT=3g", "PG_MEM_LIMIT=5g"))
+    _run_install(install_workdir, fake_bin_path, extra_env={"GEOSTUDIO_SIZE": "standard"})
+    assert _env_of(install_workdir)["PG_MEM_LIMIT"] == "5g"
+    # Bascule : toutes les valeurs de `mini` reviennent.
+    result, _ = _run_install(install_workdir, fake_bin_path, extra_env={"GEOSTUDIO_SIZE": "mini"})
+    assert result.returncode == 0, result.stderr
+    env = _env_of(install_workdir)
+    expected = _preset("mini")
+    assert {k: env.get(k) for k in expected} == expected
+    assert env["GEOSTUDIO_SIZE"] == "mini"
+    # INSTALL_YES sans GEOSTUDIO_SIZE : le préréglage courant est gardé.
+    _run_install(install_workdir, fake_bin_path)
+    assert _env_of(install_workdir)["GEOSTUDIO_SIZE"] == "mini"
+
+
+def test_install_completes_the_missing_keys_of_an_unchanged_standard_preset(
+    install_workdir, fake_bin_path
+):
+    """OPS I1 (revue T5) : une instance standard sans les clés ETL les reçoit au relancement ;
+    une valeur déjà posée n'est pas touchée."""
+    _run_install(install_workdir, fake_bin_path, extra_env={"GEOSTUDIO_SIZE": "standard"})
+    env_file = install_workdir / ".env"
+    lines = [
+        ln
+        for ln in env_file.read_text().splitlines()
+        if not ln.startswith(("ETL_WORKER_MEM_LIMIT=", "CORE_ETL_DUCKDB_MEMORY_LIMIT="))
+    ]
+    env_file.write_text("\n".join(lines).replace("PG_MEM_LIMIT=3g", "PG_MEM_LIMIT=5g") + "\n")
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    env = _env_of(install_workdir)
+    assert env["ETL_WORKER_MEM_LIMIT"] == "2560m"
+    assert env["CORE_ETL_DUCKDB_MEMORY_LIMIT"] == "1GB"
+    assert env["PG_MEM_LIMIT"] == "5g"
+
+
+def test_install_keeps_the_caps_of_an_env_older_than_the_presets(install_workdir, fake_bin_path):
+    """Revue finale OPS I2 : un .env d'avant v0.4 (sans GEOSTUDIO_SIZE) relancé sans préréglage
+    explicite garde ses plafonds ; seules les clés absentes reçoivent les valeurs de `mini`."""
+    env_file = install_workdir / ".env"
+    lines = [
+        ln
+        for ln in env_file.read_text().splitlines()
+        if not ln.startswith(("GEOSTUDIO_SIZE=", "PG_MEM_LIMIT=", "WORKER_MEM_LIMIT="))
+    ]
+    env_file.write_text("\n".join([*lines, "PG_MEM_LIMIT=4g", "CDC_WORKER_MEM_LIMIT=2g", ""]))
+    result, _ = _run_install(install_workdir, fake_bin_path, unset_env=["GEOSTUDIO_SIZE"])
+    assert result.returncode == 0, result.stderr
+    env = _env_of(install_workdir)
+    assert env["PG_MEM_LIMIT"] == "4g" and env["CDC_WORKER_MEM_LIMIT"] == "2g"
+    assert env["WORKER_MEM_LIMIT"] == _preset("mini")["WORKER_MEM_LIMIT"]
+    assert env["GEOSTUDIO_SIZE"] == "mini"
+    assert "conservés" in result.stdout + result.stderr
+    # Demande explicite : le préréglage est appliqué en entier.
+    env_file.write_text(env_file.read_text().replace("GEOSTUDIO_SIZE=mini\n", ""))
+    _run_install(install_workdir, fake_bin_path, extra_env={"GEOSTUDIO_SIZE": "standard"})
+    assert _env_of(install_workdir)["PG_MEM_LIMIT"] == _preset("standard")["PG_MEM_LIMIT"]
+
+
+def test_install_rejects_an_unknown_preset(install_workdir, fake_bin_path):
+    result, _ = _run_install(install_workdir, fake_bin_path, extra_env={"GEOSTUDIO_SIZE": "xxl"})
+    assert result.returncode == 1
+    assert "GEOSTUDIO_SIZE" in result.stderr
+
+
+def _env(install_workdir):
+    return (install_workdir / ".env").read_text().splitlines()
+
+
+def test_install_acme_mode_needs_no_tailscale_and_persists_compose_file(
+    install_workdir, fake_bin_path
+):
+    result, log = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"INSTALL_INGRESS": "acme", "INSTALL_ACME_EMAIL": "ops@test.example"},
+        unset_env=["TS_AUTHKEY"],
+    )
+    assert result.returncode == 0, result.stderr
+    env = _env(install_workdir)
+    compose_file = next(line for line in env if line.startswith("COMPOSE_FILE="))
+    assert compose_file.startswith(
+        "COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:deploy/ingress/acme.yml"
+    )
+    assert "ACME_EMAIL=ops@test.example" in env
+    assert "-f deploy/ingress/acme.yml" in log
+    assert "tunnel" not in log and "funnel" not in log
+
+
+def test_install_proxy_mode_sets_bind_and_trusted_upstreams(install_workdir, fake_bin_path):
+    result, log = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={
+            "INSTALL_INGRESS": "proxy",
+            "INSTALL_HTTP_BIND": "0.0.0.0:8081",
+            "INSTALL_TRUSTED_PROXY_IPS": "10.1.2.3/32",
+        },
+        unset_env=["TS_AUTHKEY"],
+    )
+    assert result.returncode == 0, result.stderr
+    env = _env(install_workdir)
+    assert "GEOSTUDIO_HTTP_BIND=0.0.0.0:8081" in env
+    assert "TRUSTED_PROXY_IPS=10.1.2.3/32" in env
+    assert "-f deploy/ingress/proxy.yml" in log
+    assert "X-Forwarded-Proto" in result.stdout
+
+
+def test_install_refuses_an_unknown_ingress_mode(install_workdir, fake_bin_path):
+    result, _ = _run_install(install_workdir, fake_bin_path, extra_env={"INSTALL_INGRESS": "ngrok"})
+    assert result.returncode == 1
+    assert "INSTALL_INGRESS inconnu" in result.stderr
+
+
+def test_install_requires_a_public_host_outside_tailscale(install_workdir, fake_bin_path):
+    result, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={
+            "INSTALL_INGRESS": "acme",
+            "INSTALL_ACME_EMAIL": "ops@test.example",
+            "GEOSTUDIO_PUBLIC_HOST": "",
+        },
+    )
+    assert result.returncode == 1
+    assert "Nom d'hôte public requis" in result.stderr
+
+
+def test_install_persists_the_selected_profiles(install_workdir, fake_bin_path):
+    result, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={
+            "INSTALL_PROFILES": "observability,raster",
+            "FAKE_COMPOSE_PROFILES": "observability\nraster",
+        },
+    )
+    assert result.returncode == 0, result.stderr
+    assert "COMPOSE_PROFILES=observability,raster" in _env(install_workdir)
+
+
+def test_install_refuses_the_example_acme_email(install_workdir, fake_bin_path):
+    result, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"INSTALL_INGRESS": "acme", "INSTALL_ACME_EMAIL": "admin@votre-domaine.fr"},
+        unset_env=["TS_AUTHKEY"],
+    )
+    assert result.returncode == 1
+    assert "Email ACME réel requis" in result.stderr
+
+
+def test_install_proxy_open_bind_requires_the_exact_proxy_ip(install_workdir, fake_bin_path):
+    result, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"INSTALL_INGRESS": "proxy", "INSTALL_HTTP_BIND": "0.0.0.0:8080"},
+        unset_env=["TS_AUTHKEY"],
+    )
+    assert result.returncode == 1
+    assert "INSTALL_TRUSTED_PROXY_IPS requis" in result.stderr
+
+
+def test_install_proxy_default_trusts_loopback_and_docker_bridges_only(
+    install_workdir, fake_bin_path
+):
+    result, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"INSTALL_INGRESS": "proxy"},
+        unset_env=["TS_AUTHKEY"],
+    )
+    assert result.returncode == 0, result.stderr
+    assert "TRUSTED_PROXY_IPS=127.0.0.1/32,172.16.0.0/12" in _env(install_workdir)
+
+
+def test_install_refuses_example_secrets_left_in_env(install_workdir, fake_bin_path):
+    env_path = install_workdir / ".env"
+    env_path.write_text(
+        re.sub(
+            r"^PG_PASSWORD=.*$",
+            "PG_PASSWORD=ChangezMoiImmediatement!",
+            env_path.read_text(),
+            flags=re.M,
+        )
+    )
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 1
+    assert "PG_PASSWORD vaut une valeur d'exemple" in result.stderr
+    assert " up " not in log
+
+
+def test_install_generates_a_grafana_admin_password(install_workdir, fake_bin_path):
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    lines = (install_workdir / ".env").read_text().splitlines()
+    values = dict(line.split("=", 1) for line in lines if "=" in line)
+    assert len(values["GRAFANA_ADMIN_PASSWORD"]) >= 32
+
+
+def test_install_generates_the_backup_key_and_shows_the_private_key_once(
+    install_workdir, fake_bin_path
+):
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    env_text = (install_workdir / ".env").read_text()
+    assert "BACKUP_AGE_RECIPIENT=age1fakepublickey0123456789" in env_text.splitlines()
+    assert "AGE-SECRET-KEY-1FAKEPRIVATE" not in env_text
+    assert result.stdout.count("AGE-SECRET-KEY-1FAKEPRIVATE") == 1
+    assert "--entrypoint age-keygen backup" in log
+
+
+def test_install_keeps_an_existing_backup_key(install_workdir, fake_bin_path):
+    env_path = install_workdir / ".env"
+    env_path.write_text(
+        env_path.read_text().replace(
+            "BACKUP_AGE_RECIPIENT=\n", "BACKUP_AGE_RECIPIENT=age1alreadyset\n"
+        )
+    )
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "age-keygen" not in log
+    assert "AGE-SECRET-KEY" not in result.stdout
+
+
+def test_install_wires_the_alert_webhook_to_backup_and_grafana(install_workdir, fake_bin_path):
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    env = (install_workdir / ".env").read_text().splitlines()
+    assert "BACKUP_ALERT_WEBHOOK_URL=https://hooks.test.example/alert" in env
+    assert "GRAFANA_ALERT_WEBHOOK_URL=https://hooks.test.example/alert" in env
+
+
+def test_install_refuses_to_run_without_alert_contact(install_workdir, fake_bin_path):
+    result, log = _run_install(
+        install_workdir, fake_bin_path, extra_env={"INSTALL_ALERT_WEBHOOK_URL": ""}
+    )
+    assert result.returncode == 1
+    assert "webhook d'alerte est requis" in result.stderr
+    assert "up -d postgis" not in log
+
+
+def test_install_accepts_an_explicit_no_alert_waiver(install_workdir, fake_bin_path):
+    result, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"INSTALL_ALERT_WEBHOOK_URL": "", "INSTALL_NO_ALERT_WEBHOOK": "1"},
+    )
+    assert result.returncode == 0, result.stderr
+    assert "ne préviendra personne" in result.stderr
+
+
+def test_install_rerun_keeps_ingress_profiles_and_proxy_settings(install_workdir, fake_bin_path):
+    """I1 (revue T5) : un 2e passage minimal reprend l'état persisté au lieu de le réécrire."""
+    first, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={
+            "INSTALL_INGRESS": "proxy",
+            "INSTALL_HTTP_BIND": "0.0.0.0:8081",
+            "INSTALL_TRUSTED_PROXY_IPS": "10.1.2.3/32",
+            "INSTALL_PROFILES": "observability,raster",
+            "FAKE_COMPOSE_PROFILES": "observability\nraster",
+        },
+        unset_env=["TS_AUTHKEY"],
+    )
+    assert first.returncode == 0, first.stderr
+    second, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"FAKE_COMPOSE_PROFILES": "observability\nraster"},
+        unset_env=["TS_AUTHKEY", "INSTALL_INGRESS", "INSTALL_PROFILES"],
+    )
+    assert second.returncode == 0, second.stderr
+    env = _env(install_workdir)
+    assert (
+        "COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:deploy/ingress/proxy.yml"
+        ":docker-compose.digests.yml"
+    ) in env
+    assert "COMPOSE_PROFILES=observability,raster" in env
+    assert "GEOSTUDIO_HTTP_BIND=0.0.0.0:8081" in env
+    assert "TRUSTED_PROXY_IPS=10.1.2.3/32" in env
+
+
+def test_install_rerun_keeps_the_acme_email(install_workdir, fake_bin_path):
+    acme = {"INSTALL_INGRESS": "acme", "INSTALL_ACME_EMAIL": "ops@test.example"}
+    first, _ = _run_install(
+        install_workdir, fake_bin_path, extra_env=acme, unset_env=["TS_AUTHKEY"]
+    )
+    assert first.returncode == 0, first.stderr
+    second, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        unset_env=["TS_AUTHKEY", "INSTALL_ACME_EMAIL"],
+        extra_env={"INSTALL_INGRESS": "acme"},
+    )
+    assert second.returncode == 0, second.stderr
+    assert "ACME_EMAIL=ops@test.example" in _env(install_workdir)
+
+
+def test_install_non_interactive_without_ingress_fails_instead_of_blocking(
+    install_workdir, fake_bin_path
+):
+    result, _ = _run_install(install_workdir, fake_bin_path, unset_env=["INSTALL_INGRESS"])
+    assert result.returncode == 1
+    assert "INSTALL_INGRESS requis" in result.stderr
+
+
+@pytest.mark.parametrize("trusted", ["*", "0.0.0.0/0", "::/0", "10.0.0.1/32,0.0.0.0/0"])
+def test_install_refuses_a_wide_open_trusted_proxy_list(install_workdir, fake_bin_path, trusted):
+    result, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"INSTALL_INGRESS": "proxy", "INSTALL_TRUSTED_PROXY_IPS": trusted},
+        unset_env=["TS_AUTHKEY"],
+    )
+    assert result.returncode == 1
+    assert "ne peut pas faire confiance à tout le monde" in result.stderr
+
+
+def test_ingress_overlays_declare_no_profiles():
+    """I3 (revue T5) : prompt_profiles ne lit que base+prod, un profil d overlay serait caché."""
+    overlays = sorted((REPO / "deploy/ingress").glob("*.yml"))
+    assert overlays
+    for overlay in overlays:
+        assert not re.search(r"^\s*profiles\s*:", overlay.read_text(), re.M), overlay.name
+
+
+@pytest.mark.parametrize(
+    "doc",
+    [
+        "docs/runbooks/2026-07-24-restauration-sauvegardes.md",
+        "docs/runbooks/2026-10-12-haute-disponibilite-bornee.md",
+        "docs/supply-chain.md",
+        "deploy/proxmox/README.md",
+        "deploy/oci/README.md",
+        "deploy/backup/restore.sh",
+    ],
+)
+def test_ops_docs_do_not_bypass_compose_file(doc):
+    """I2 (revue T5) : `-f` fait ignorer COMPOSE_FILE, donc l'overlay d'entrée réseau."""
+    assert "-f docker-compose.prod.yml" not in (REPO / doc).read_text()
+
+
+def test_install_refuses_an_example_secret_whatever_its_case(install_workdir, fake_bin_path):
+    env_path = install_workdir / ".env"
+    env_path.write_text(
+        re.sub(
+            r"^MINIO_PASSWORD=.*$",
+            "MINIO_PASSWORD=changezmoi-plus-tard",
+            env_path.read_text(),
+            flags=re.M,
+        )
+    )
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 1
+    assert "MINIO_PASSWORD vaut une valeur d'exemple" in result.stderr
+
+
+def test_backup_private_key_is_shown_even_if_the_install_fails_afterwards(
+    install_workdir, fake_bin_path
+):
+    """Revue T7 : échec après ensure_backup_key -> la clé est déjà affichée (la relance dira
+    « déjà configurée » et ne la remontrera plus)."""
+    result, _ = _run_install(
+        install_workdir, fake_bin_path, extra_env={"FAKE_COMPOSE_UP_FAILS": "1"}
+    )
+    assert result.returncode != 0
+    assert "AGE-SECRET-KEY-1FAKEPRIVATE" in result.stdout
+
+
+def test_alert_waiver_is_persisted_for_unattended_reruns(install_workdir, fake_bin_path):
+    first, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"INSTALL_ALERT_WEBHOOK_URL": "", "INSTALL_NO_ALERT_WEBHOOK": "1"},
+    )
+    assert first.returncode == 0, first.stderr
+    again, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"INSTALL_ALERT_WEBHOOK_URL": "", "INSTALL_YES": "1"},
+    )
+    assert again.returncode == 0, again.stderr
+
+
+def test_install_rerun_keeps_compose_files_it_does_not_manage(install_workdir, fake_bin_path):
+    """Revue T8 (I1) : une relance ne retire pas la surcouche PITR (ni toute surcouche ajoutée à la
+    main) ; l'entrée réseau, elle, reste celle choisie."""
+    _seed_env(
+        install_workdir,
+        COMPOSE_FILE="docker-compose.yml:docker-compose.prod.yml:deploy/ingress/acme.yml"
+        ":deploy/pitr/docker-compose.pitr.yml",
+    )
+    (install_workdir / "deploy/pitr").mkdir(parents=True)
+    (install_workdir / "deploy/pitr/docker-compose.pitr.yml").write_text("services: {}\n")
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    compose_file = [line for line in _env(install_workdir) if line.startswith("COMPOSE_FILE=")]
+    assert compose_file == [
+        "COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:deploy/ingress/tailscale.yml"
+        ":deploy/pitr/docker-compose.pitr.yml:docker-compose.digests.yml"
+        ":docker-compose.pitr-digests.yml"
+    ]
+    assert "-f deploy/pitr/docker-compose.pitr.yml" in log
+
+
+def test_install_rerun_drops_a_kept_compose_file_that_no_longer_exists(
+    install_workdir, fake_bin_path
+):
+    """Revue T8 (Minor 4) : une entrée non gérée dont le fichier a disparu ferait échouer toute
+    commande compose (« no such file »), y compris la relance de réparation : retirée, avertie."""
+    _seed_env(
+        install_workdir,
+        COMPOSE_FILE="docker-compose.yml:docker-compose.prod.yml:deploy/ingress/acme.yml:deploy/old/gone.yml",
+    )
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "deploy/old/gone.yml n'existe plus" in result.stderr
+    assert "gone.yml" not in log
+    compose_file = next(line for line in _env(install_workdir) if line.startswith("COMPOSE_FILE="))
+    assert "gone.yml" not in compose_file
+
+
+def test_install_refuses_the_example_webhook_of_the_ansible_vault(install_workdir, fake_bin_path):
+    """Revue finale OPS M2 : vault.yml.example recopié tel quel publierait les alertes sur un
+    sujet ntfy public."""
+    result, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"INSTALL_ALERT_WEBHOOK_URL": "https://ntfy.sh/CHANGEME-geostudio-alertes"},
+    )
+    assert result.returncode == 1
+    assert "valeur d'exemple" in result.stderr
+
+
+def test_install_keeps_a_distinct_grafana_webhook(install_workdir, fake_bin_path):
+    """Revue T9 : un webhook Grafana réglé à la main (≠ celui de la sauvegarde) n'est pas écrasé."""
+    env = install_workdir / ".env"
+    env.write_text(
+        re.sub(
+            r"^GRAFANA_ALERT_WEBHOOK_URL=.*$",
+            "GRAFANA_ALERT_WEBHOOK_URL=https://grafana-only.test.example/hook",
+            env.read_text(),
+            flags=re.M,
+        )
+    )
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    lines = _env(install_workdir)
+    assert "GRAFANA_ALERT_WEBHOOK_URL=https://grafana-only.test.example/hook" in lines
+    assert "BACKUP_ALERT_WEBHOOK_URL=https://hooks.test.example/alert" in lines
+
+
+def test_install_rerun_with_a_new_webhook_moves_grafana_along(install_workdir, fake_bin_path):
+    """Le webhook commun (Grafana = sauvegarde) suit un changement de webhook à la relance."""
+    assert _run_install(install_workdir, fake_bin_path)[0].returncode == 0
+    result, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"INSTALL_ALERT_WEBHOOK_URL": "https://hooks.test.example/new"},
+    )
+    assert result.returncode == 0, result.stderr
+    lines = _env(install_workdir)
+    assert "GRAFANA_ALERT_WEBHOOK_URL=https://hooks.test.example/new" in lines
+    assert "BACKUP_ALERT_WEBHOOK_URL=https://hooks.test.example/new" in lines
+
+
+def test_install_pins_images_by_digest_and_verifies_them(install_workdir, fake_bin_path):
+    result, log = _run_install(
+        install_workdir, fake_bin_path, extra_env={"GEOSTUDIO_VERSION": "v0.4.0"}
+    )
+    assert result.returncode == 0, result.stderr
+    assert "releases/download/v0.4.0/docker-compose.digests.yml" in log
+    assert (install_workdir / "docker-compose.digests.yml").exists()
+    env = (install_workdir / ".env").read_text().splitlines()
+    assert next(x for x in env if x.startswith("COMPOSE_FILE=")).endswith(
+        ":docker-compose.digests.yml"
+    )
+    assert "cosign verify" in log and "@sha256:" + "0" * 64 in log
+    assert log.index("cosign verify") < log.index("up -d postgis")
+
+
+def test_install_refuses_unsigned_images(install_workdir, fake_bin_path):
+    result, log = _run_install(install_workdir, fake_bin_path, extra_env={"FAKE_COSIGN_FAIL": "1"})
+    assert result.returncode == 1
+    assert "Signatures d'images invalides" in result.stderr
+    assert " up " not in log
+
+
+def test_install_refuses_a_release_without_pinned_compose(install_workdir, fake_bin_path):
+    result, _ = _run_install(install_workdir, fake_bin_path, extra_env={"FAKE_CURL_FAIL": "1"})
+    assert result.returncode == 1
+    assert "docker-compose.digests.yml introuvable" in result.stderr
+
+
+def test_install_can_explicitly_run_unpinned_and_unverified(install_workdir, fake_bin_path):
+    result, log = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={
+            "FAKE_CURL_FAIL": "1",
+            "GEOSTUDIO_ALLOW_UNPINNED": "1",
+            "GEOSTUDIO_VERIFY_SIGNATURES": "0",
+        },
+    )
+    assert result.returncode == 0, result.stderr
+    assert "cosign" not in log
+    assert "tirées par tag" in result.stderr and "désactivée" in result.stderr
+
+
+def test_install_rerun_does_not_duplicate_the_digests_overlay(install_workdir, fake_bin_path):
+    for _ in range(2):
+        result, _ = _run_install(install_workdir, fake_bin_path)
+        assert result.returncode == 0, result.stderr
+    env = (install_workdir / ".env").read_text().splitlines()
+    line = next(x for x in env if x.startswith("COMPOSE_FILE="))
+    assert line.count("docker-compose.digests.yml") == 1
+
+
+def test_install_pins_pg_wal_ship_only_with_the_pitr_overlay(install_workdir, fake_bin_path):
+    """Revue T11 (I1) : sans PITR, aucun fichier ne déclare pg-wal-ship (conteneur fantôme) ; avec,
+    docker-compose.pitr-digests.yml l'épingle au digest de l'image backup, après la surcouche."""
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert not (install_workdir / "docker-compose.pitr-digests.yml").exists()
+    assert "pitr-digests" not in next(
+        x for x in _env(install_workdir) if x.startswith("COMPOSE_FILE=")
+    )
+    _seed_env(
+        install_workdir,
+        COMPOSE_FILE="docker-compose.yml:docker-compose.prod.yml:deploy/ingress/tailscale.yml"
+        ":deploy/pitr/docker-compose.pitr.yml",
+    )
+    (install_workdir / "deploy/pitr").mkdir(parents=True)
+    (install_workdir / "deploy/pitr/docker-compose.pitr.yml").write_text("services: {}\n")
+    for _ in range(2):  # relance : pas de doublon
+        result, _ = _run_install(install_workdir, fake_bin_path)
+        assert result.returncode == 0, result.stderr
+    compose_file = next(x for x in _env(install_workdir) if x.startswith("COMPOSE_FILE="))
+    assert compose_file.endswith(
+        ":deploy/pitr/docker-compose.pitr.yml:docker-compose.digests.yml:docker-compose.pitr-digests.yml"
+    )
+    pinned = (install_workdir / "docker-compose.pitr-digests.yml").read_text()
+    assert (
+        "  pg-wal-ship:\n    image: ghcr.io/tlenenao/geostudio-backup@sha256:" + "0" * 63 + "1"
+        in pinned
+    )
+
+
+def test_install_persists_the_signature_opt_out(install_workdir, fake_bin_path):
+    """Revue T11 (Minor) : l'opt-out explicite est gardé à la relance (et dit à chaque fois)."""
+    result, _ = _run_install(
+        install_workdir, fake_bin_path, extra_env={"GEOSTUDIO_VERIFY_SIGNATURES": "0"}
+    )
+    assert result.returncode == 0, result.stderr
+    assert "GEOSTUDIO_VERIFY_SIGNATURES=0" in _env(install_workdir)
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "cosign" not in log and "désactivée" in result.stderr
+
+
+def test_install_stops_with_an_actionable_message_without_cosign(install_workdir, fake_bin_path):
+    bin_dir, _ = fake_bin_path
+    (bin_dir / "cosign").unlink()
+    if shutil.which("cosign", path=os.environ["PATH"]):
+        pytest.skip("cosign réel installé sur ce poste")
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 1
+    assert "cosign introuvable" in result.stderr and "docs.sigstore.dev" in result.stderr
+    assert " up " not in log
+
+
+def test_fetch_digests_says_curl_is_missing(tmp_path):
+    result = subprocess.run(
+        [
+            "bash",
+            "-c",
+            f'source "{REPO}/scripts/lib/common.sh"; PATH=/nonexistent; fetch_digests v1',
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 1 and "curl introuvable" in result.stderr
+
+
+def test_install_generates_the_database_role_passwords(install_workdir, fake_bin_path):
+    """SEC-02 : un .env antérieur à la v0.4 n'a pas les mots de passe des rôles séparés."""
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    values = dict(
+        line.split("=", 1)
+        for line in (install_workdir / ".env").read_text().splitlines()
+        if "=" in line
+    )
+    for var in (
+        "PG_APP_PASSWORD",
+        "PG_MIGRATOR_PASSWORD",
+        "PG_CDC_PASSWORD",
+        "PG_MONITOR_PASSWORD",
+        "KC_DB_PASSWORD",
+    ):
+        assert len(values[var]) >= 32 and values[var].isalnum(), var
+
+
+def test_install_moves_legacy_keycloak_data_before_starting_keycloak(
+    install_workdir, fake_bin_path
+):
+    result, log = _run_install(install_workdir, fake_bin_path, extra_env={"FAKE_KC_LEGACY": "1"})
+    assert result.returncode == 0, result.stderr
+    assert "keycloak-move-db --yes" in log
+    assert log.index("keycloak-move-db") < log.index("up -d postgis pgbouncer minio keycloak")
+
+
+def test_install_skips_the_move_on_a_fresh_instance(install_workdir, fake_bin_path):
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "keycloak-move-db" not in log
+
+
+def test_install_resyncs_realm_hardening_every_run(install_workdir, fake_bin_path):
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert "update realms/geostudio -s sslRequired=external" in log
+    assert "passwordPolicy=length(12)" in log
+    assert "create roles -r geostudio -s name=geostudio-admin" in log
+    assert "add-roles -r geostudio --uid created-fake-id --rolename geostudio-admin" in log
+
+
+def test_install_creates_the_admin_otp_flow_once(install_workdir, fake_bin_path):
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    assert (
+        "create authentication/flows/browser/copy -r geostudio -s newName=geostudio browser" in log
+    )
+    assert "provider=conditional-user-role" in log and "condUserRole" in log
+    assert "-s browserFlow=geostudio browser" in log
+    fake_bin_path[1].write_text("")
+    _, log2 = _run_install(install_workdir, fake_bin_path, extra_env={"FAKE_KC_FLOW_EXISTS": "1"})
+    assert "flows/browser/copy" not in log2
+    assert "-s browserFlow=geostudio browser" in log2
+
+
+def test_install_refuses_a_half_created_admin_otp_flow(install_workdir, fake_bin_path):
+    """Re-revue T10-12 I1 : sous-flux présent mais condition sans configuration (passage
+    interrompu) : la relance échoue au lieu d'annoncer un realm durci."""
+    result, log = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={"FAKE_KC_FLOW_EXISTS": "1", "FAKE_KC_OTP_INCOMPLETE": "1"},
+    )
+    assert result.returncode != 0
+    assert "Sous-flux OTP admin incomplet" in result.stderr
+    assert "-s browserFlow=geostudio browser" not in log
+
+
+def test_install_tolerates_only_an_already_granted_view_users_role(install_workdir, fake_bin_path):
+    """Re-revue T10-12 m5 : `add-roles … view-users` ne doit plus avaler un échec réel."""
+    ko, _ = _run_install(
+        install_workdir, fake_bin_path, extra_env={"FAKE_KC_FAIL_ON": "--rolename view-users"}
+    )
+    assert ko.returncode != 0
+
+
+def test_install_provisions_the_identity_sync_client_without_leaking_its_secret(
+    install_workdir, fake_bin_path
+):
+    result, log = _run_install(install_workdir, fake_bin_path)
+    assert result.returncode == 0, result.stderr
+    values = dict(
+        line.split("=", 1)
+        for line in (install_workdir / ".env").read_text().splitlines()
+        if "=" in line
+    )
+    secret = values["CORE_IDENTITY_SYNC_CLIENT_SECRET"]
+    assert len(secret) >= 32
+    assert "create clients -r geostudio -f -" in log
+    assert "STDIN_BODY:" in log and secret in log.split("STDIN_BODY:", 1)[1]
+    assert not any(secret in line for line in log.splitlines() if line.startswith("docker "))
+    assert "--cclientid realm-management --rolename view-users" in log
+    # Keycloak 26.8 : sans la portée kc-admin-api, le jeton client_credentials reçoit 401.
+    assert "update clients/sync-client-id/default-client-scopes/kc-admin-api-id -r geostudio" in log
+
+
+def test_install_temporary_admin_password_satisfies_the_policy(install_workdir, fake_bin_path):
+    result, _ = _run_install(install_workdir, fake_bin_path)
+    password = result.stdout.split("mot de passe temporaire : ", 1)[1].split()[0]
+    assert len(password) >= 12
+    assert any(c.isupper() for c in password) and any(c.islower() for c in password)
+    assert any(c.isdigit() for c in password)
+
+
+def test_install_fails_when_the_sync_client_secret_rotation_fails(install_workdir, fake_bin_path):
+    """Revue T10 I1 : `ensure_identity_sync_client … || exit 1` neutralisait `set -e` ; une
+    rotation du secret en échec laissait `.env` et Keycloak désaccordés."""
+    result, _ = _run_install(
+        install_workdir,
+        fake_bin_path,
+        extra_env={
+            "FAKE_KC_SYNC_CLIENT_EXISTS": "1",
+            "FAKE_KC_FAIL_ON": "update clients/sync-client-id -r",
+        },
+    )
+    assert result.returncode != 0
+
+
+@pytest.mark.parametrize(
+    ("url", "host"),
+    [
+        ("https://LLM.Example.org/v1", "llm.example.org"),
+        ("https://[::1]:8080/v1", "::1"),
+        ("https://llm.example.org?x=1", "llm.example.org"),
+        ("https://u:p@llm.example.org#frag", "llm.example.org"),
+    ],
+)
+def test_install_extracts_the_llm_host_in_lowercase_for_the_egress_allowlist(
+    install_workdir, fake_bin_path, url, host
+):
+    env = {**_LLM, "INSTALL_LLM_API_URL": url}
+    result, _ = _run_install(install_workdir, fake_bin_path, extra_env=env)
+    assert result.returncode == 0, result.stderr
+    lines = (install_workdir / ".env").read_text().splitlines()
+    assert f"CORE_LLM_EGRESS_ALLOWLIST={host}" in lines
+
+
+def test_install_escapes_dollar_in_the_llm_key_and_locks_down_env(install_workdir, fake_bin_path):
+    """compose interpole `$` dans .env ; la clé est un secret (.env en 600)."""
+    env = {**_LLM, "INSTALL_LLM_API_KEY": "sk-$ab&c/d\"e'$$f"}
+    result, _ = _run_install(install_workdir, fake_bin_path, extra_env=env)
+    assert result.returncode == 0, result.stderr
+    path = install_workdir / ".env"
+    assert "CORE_LLM_API_KEY=sk-$$ab&c/d\"e'$$$$f" in path.read_text().splitlines()
+    assert path.stat().st_mode & 0o777 == 0o600
+
+
+def test_install_warns_when_llm_settings_come_without_a_provider(install_workdir, fake_bin_path):
+    env = {k: v for k, v in _LLM.items() if k != "INSTALL_LLM_PROVIDER"}
+    result, _ = _run_install(install_workdir, fake_bin_path, extra_env=env)
+    assert result.returncode == 0, result.stderr
+    assert "INSTALL_LLM_PROVIDER n'est pas défini" in result.stderr
+    assert "CORE_LLM_PROVIDER=openai" not in (install_workdir / ".env").read_text()

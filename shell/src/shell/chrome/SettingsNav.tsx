@@ -19,6 +19,7 @@ export const SETTINGS_LINKS: readonly {
   privilege?: string | readonly string[];
 }[] = [
   { to: "/settings", labelKey: "settingsNav.linkGeneral" },
+  { to: "/activity", labelKey: "extensions.linkActivity", privilege: "tasks.view" },
   {
     to: "/admin/extensions",
     labelKey: "extensions.linkExtensions",

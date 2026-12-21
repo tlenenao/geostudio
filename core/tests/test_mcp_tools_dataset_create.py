@@ -216,3 +216,23 @@ def test_create_dataset_unreadable_arcgis_layer_errors(app_client):  # noqa: F81
             },
         )
     assert "not found" in error_text
+
+
+def test_create_dataset_persists_presentation_filter(app_client):  # noqa: F811
+    """DATA-13 : create_dataset accepte et persiste `filters`."""
+    with app_client:
+        collection_id = _register_collection(app_client)
+        result = call_tool(
+            app_client,
+            "create_dataset",
+            {
+                "title": "Incidents ouverts",
+                "source": "collection",
+                "collectionId": collection_id,
+                "filters": {"statut": "ouvert"},
+            },
+        )
+
+    with app_client.session_factory() as session:
+        config = configs_repo.get_config_by_item(session, result["pk"])
+        assert config.config.dataset.filters == {"statut": "ouvert"}

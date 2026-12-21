@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import type { ItemClient, SecretSummary } from "../../api/types";
@@ -9,6 +9,16 @@ import { t } from "../../i18n";
 import { ApiError } from "../../api/ApiError";
 import { SecretParamSelect } from "./SecretParamSelect";
 import { expectAriaWired } from "../../test/expectAriaWired";
+
+// Radix (Checkbox/Slider du kit) appelle ResizeObserver, absent de jsdom : stub local au fichier.
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
 
 const SECRETS: SecretSummary[] = [
   { id: "s1", name: "arcgis", kind: "api_key", createdAt: "", updatedAt: "" },
@@ -100,33 +110,6 @@ test("un nouveau secret créé est immédiatement sélectionné", async () => {
   });
 });
 
-test("un secret bigquery_dsn créé est immédiatement sélectionné (Vague 2, GAP-16)", async () => {
-  const createSecret = vi.fn().mockResolvedValue({
-    id: "s10",
-    name: "warehouse-bq",
-    kind: "bigquery_dsn",
-    createdAt: "",
-    updatedAt: "",
-  });
-  const { onChange } = renderSelect({ kindFilter: "bigquery_dsn" }, { createSecret });
-  await userEvent.click(screen.getByText("Créer un secret"));
-  await userEvent.type(screen.getByLabelText("Nom"), "warehouse-bq");
-  await userEvent.type(
-    screen.getByLabelText("DSN"),
-    "bigquery://project/dataset?credentials_base64=abc",
-  );
-  await userEvent.click(screen.getByText("Créer"));
-
-  await waitFor(() => expect(onChange).toHaveBeenCalledWith("warehouse-bq"));
-  expect(createSecret).toHaveBeenCalledWith({
-    name: "warehouse-bq",
-    payload: {
-      kind: "bigquery_dsn",
-      dsn: "bigquery://project/dataset?credentials_base64=abc",
-    },
-  });
-});
-
 test("un secret s3_credentials créé est immédiatement sélectionné (Vague 2, reader.connector.blob)", async () => {
   const createSecret = vi.fn().mockResolvedValue({
     id: "s11",
@@ -152,82 +135,6 @@ test("un secret s3_credentials créé est immédiatement sélectionné (Vague 2,
       awsSecretAccessKey: "sekret",
       endpointUrl: undefined,
       bucketUrl: "s3://mon-bucket/data",
-    },
-  });
-});
-
-test("un secret azure_blob_credentials porte son bucketUrl (REV-197)", async () => {
-  const createSecret = vi.fn().mockResolvedValue({
-    id: "s12",
-    name: "az-prod",
-    kind: "azure_blob_credentials",
-    createdAt: "",
-    updatedAt: "",
-  });
-  renderSelect({ kindFilter: "azure_blob_credentials" }, { createSecret });
-  await userEvent.click(screen.getByText("Créer un secret"));
-  await userEvent.type(screen.getByLabelText("Nom"), "az-prod");
-  await userEvent.type(screen.getByLabelText("Nom du compte"), "moncompte");
-  await userEvent.type(screen.getByLabelText("Clé du compte"), "k==");
-  await userEvent.type(screen.getByLabelText("Bucket et préfixe"), "az://conteneur");
-  await userEvent.click(screen.getByText("Créer"));
-
-  await waitFor(() => expect(createSecret).toHaveBeenCalled());
-  expect(createSecret.mock.calls[0][0].payload).toEqual({
-    kind: "azure_blob_credentials",
-    accountName: "moncompte",
-    accountKey: "k==",
-    bucketUrl: "az://conteneur",
-  });
-});
-
-test("un secret gcs_credentials porte son bucketUrl (REV-197)", async () => {
-  const createSecret = vi.fn().mockResolvedValue({
-    id: "s13",
-    name: "gcs-prod",
-    kind: "gcs_credentials",
-    createdAt: "",
-    updatedAt: "",
-  });
-  renderSelect({ kindFilter: "gcs_credentials" }, { createSecret });
-  await userEvent.click(screen.getByText("Créer un secret"));
-  await userEvent.type(screen.getByLabelText("Nom"), "gcs-prod");
-  await userEvent.click(screen.getByLabelText("JSON du compte de service"));
-  await userEvent.paste('{"type":"service_account"}');
-  await userEvent.type(screen.getByLabelText("Bucket et préfixe"), "gs://mon-bucket");
-  await userEvent.click(screen.getByText("Créer"));
-
-  await waitFor(() => expect(createSecret).toHaveBeenCalled());
-  expect(createSecret.mock.calls[0][0].payload).toEqual({
-    kind: "gcs_credentials",
-    serviceAccountInfo: { type: "service_account" },
-    bucketUrl: "gs://mon-bucket",
-  });
-});
-
-test("un secret snowflake_dsn créé est immédiatement sélectionné", async () => {
-  const createSecret = vi.fn().mockResolvedValue({
-    id: "s9",
-    name: "warehouse-sf",
-    kind: "snowflake_dsn",
-    createdAt: "",
-    updatedAt: "",
-  });
-  const { onChange } = renderSelect({ kindFilter: "snowflake_dsn" }, { createSecret });
-  await userEvent.click(screen.getByText("Créer un secret"));
-  await userEvent.type(screen.getByLabelText("Nom"), "warehouse-sf");
-  await userEvent.type(
-    screen.getByLabelText("DSN"),
-    "snowflake://u:p@myaccount/mydb/myschema?warehouse=wh1",
-  );
-  await userEvent.click(screen.getByText("Créer"));
-
-  await waitFor(() => expect(onChange).toHaveBeenCalledWith("warehouse-sf"));
-  expect(createSecret).toHaveBeenCalledWith({
-    name: "warehouse-sf",
-    payload: {
-      kind: "snowflake_dsn",
-      dsn: "snowflake://u:p@myaccount/mydb/myschema?warehouse=wh1",
     },
   });
 });
@@ -384,56 +291,21 @@ test("un secret REST sans baseUrl est refusé avec une erreur de champ accessibl
   expect(createSecret.mock.calls[0][0].payload.baseUrl).toBe("https://api.example.test/v1");
 });
 
-test("un secret oauth2_client refresh_token envoie le jeton de rafraîchissement et la portée (voie R)", async () => {
-  const createSecret = vi.fn().mockResolvedValue({
-    id: "s20",
-    name: "dropbox",
-    kind: "oauth2_client",
-    createdAt: "",
-    updatedAt: "",
-  });
-  const { onChange } = renderSelect({ kindFilter: "oauth2_client" }, { createSecret });
+test("le type oauth2_client, retiré côté cœur (DATA-08), n'est plus proposé à la création", async () => {
+  renderSelect();
   await userEvent.click(screen.getByText("Créer un secret"));
-  await userEvent.type(screen.getByLabelText("Nom"), "dropbox");
-  await userEvent.selectOptions(screen.getByLabelText("Type d'autorisation"), "refresh_token");
-  await userEvent.type(
-    screen.getByLabelText("URL du jeton"),
-    "https://api.dropbox.com/oauth2/token",
-  );
-  await userEvent.type(screen.getByLabelText("Client ID"), "cid");
-  await userEvent.type(screen.getByLabelText("Client Secret"), "cs");
-  await userEvent.type(screen.getByLabelText("Jeton de rafraîchissement"), "rt");
-  await userEvent.type(screen.getByLabelText(/Portée/), "files.content.read");
-  await userEvent.type(
-    screen.getByLabelText("URL de base de l'API"),
-    "https://content.dropboxapi.com",
-  );
-  await userEvent.click(screen.getByText("Créer"));
-
-  await waitFor(() => expect(onChange).toHaveBeenCalledWith("dropbox"));
-  expect(createSecret).toHaveBeenCalledWith({
-    name: "dropbox",
-    payload: {
-      kind: "oauth2_client",
-      grantType: "refresh_token",
-      tokenUrl: "https://api.dropbox.com/oauth2/token",
-      clientId: "cid",
-      clientSecret: "cs",
-      refreshToken: "rt",
-      scope: "files.content.read",
-      baseUrl: "https://content.dropboxapi.com",
-    },
-  });
+  const types = within(screen.getByLabelText("Type de secret")).getAllByRole("option");
+  expect(types.map((o) => o.textContent)).not.toContain("Client OAuth2 (jeton renouvelé)");
 });
 
-test("un secret oauth2_client sans URL de base est refusé côté formulaire (REV-294)", async () => {
-  const createSecret = vi.fn();
-  renderSelect({ kindFilter: "oauth2_client" }, { createSecret });
+test("les types Azure Blob et GCS, retirés côté cœur (DATA-08), ne sont plus proposés", async () => {
+  renderSelect();
   await userEvent.click(screen.getByText("Créer un secret"));
-  await userEvent.type(screen.getByLabelText("Nom"), "x");
-  expect(screen.queryByLabelText("Jeton de rafraîchissement")).toBeNull(); // client_credentials
-  await userEvent.click(screen.getByText("Créer"));
-  expect(createSecret).not.toHaveBeenCalled();
+  const labels = within(screen.getByLabelText("Type de secret"))
+    .getAllByRole("option")
+    .map((o) => o.textContent);
+  expect(labels).not.toContain(t("secretParamSelect.kindAzureBlobCredentials"));
+  expect(labels).not.toContain(t("secretParamSelect.kindGcsCredentials"));
 });
 
 test("un secret mongodb_uri créé est immédiatement sélectionné (voie R)", async () => {

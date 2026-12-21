@@ -16,6 +16,15 @@ from app.main import create_app
 from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
+
+def _no_count():
+    return lambda session, table_name: None
+
+
+def _no_extent():
+    return lambda session, info, tenant_id: None
+
+
 INFOS = {
     "roads": TableInfo(
         table_name="roads",
@@ -72,8 +81,8 @@ def make_repo():
 
 
 @pytest.fixture()
-def env():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def env(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     Session = make_session_factory(engine)
     with Session() as s:
@@ -96,6 +105,9 @@ def env():
             yield session
 
     app.dependency_overrides[db.get_session] = override_session
+    # PostGIS : la table de l'introspecteur factice n'existe pas (SQLite : None).
+    app.dependency_overrides[collections_routes.get_feature_counter] = _no_count
+    app.dependency_overrides[collections_routes.get_extent_provider] = _no_extent
     app.dependency_overrides[collections_routes.get_introspector] = lambda: fake_introspector
     app.dependency_overrides[collections_routes.get_ddl_applier] = lambda: (
         lambda session, table, tenant_id=None: None
@@ -159,7 +171,7 @@ def test_search_filter_preserved_across_pagination(env):
 def test_search_post_rejects_zero_limit(env):
     app, client = env
     resp = client.post("/v1/stac/search", json={"limit": 0})
-    assert resp.status_code == 422
+    assert resp.status_code == 400
 
 
 def test_search_post_rejects_malformed_bbox(env):

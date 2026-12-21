@@ -16,8 +16,8 @@ from app.users.repository import get_or_create_user
 
 
 @pytest.fixture()
-def engine():
-    eng = make_engine("sqlite+pysqlite:///:memory:")
+def engine(core_db):
+    eng = make_engine(core_db)
     init_db(eng)
     yield eng
     eng.dispose()

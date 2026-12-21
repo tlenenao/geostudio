@@ -1,0 +1,3 @@
+# SEC-11 : exceptions à la porte Trivy bloquante (CRITICAL corrigeable).
+# Une ligne par CVE, précédée d'un commentaire : image, raison, date de revue (≤ 90 jours).
+# Vide = aucune exception.

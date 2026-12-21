@@ -29,6 +29,12 @@ spec:
           ports:
             - {name: http, containerPort: 8300}
           env:
+            # P10/SEC-17 : nginx lit au cœur (sous-requête auth_request) la politique de cadrage de
+            # /embed/:token ; le résolveur local rend le proxy_pass à variable possible. Nom complet :
+            # le `resolver` de nginx ignore les domaines de recherche de resolv.conf.
+            # ponytail: clusterDomain « cluster.local » supposé, valeur à exposer si un cluster diffère.
+            - {name: SHELL_CORE_INTERNAL_URL, value: {{ printf "http://%s-core.%s.svc.cluster.local:8200" $fn .Release.Namespace | quote }}}
+            - {name: NGINX_ENTRYPOINT_LOCAL_RESOLVERS, value: "1"}
             {{- range $k, $v := .Values.shell.env }}
             - {name: {{ $k }}, value: {{ $v | quote }}}
             {{- end }}

@@ -38,6 +38,7 @@ import { Panel } from "../ui/kit/Panel";
 import { EmptyState } from "../ui/kit/EmptyState";
 import { TriptychLayout } from "../shell/chrome/TriptychLayout";
 import { t } from "../i18n";
+import { formatDateTime } from "../lib/format";
 import { jobStatusLabel } from "../lib/jobStatusLabel";
 import { PageTitle } from "../ui/kit/PageTitle";
 import "../i18n/domains/automation";
@@ -83,7 +84,29 @@ const sqlEditorKeys = [
   ),
 ];
 
-type SqlResult = { columns: string[]; rows: unknown[][]; truncated: boolean };
+type SqlResult = {
+  columns: string[];
+  rows: unknown[][];
+  truncated: boolean;
+  asOf?: Record<string, string | null>;
+};
+
+// DATA-03 : la plus ancienne fraîcheur des collections lues borne celle du résultat.
+export function lakeFreshnessNotice(
+  asOf: Record<string, string | null> | undefined,
+): string | null {
+  const entries = Object.entries(asOf ?? {});
+  if (entries.length === 0) return null;
+  const dated = entries
+    .filter(([, v]) => v !== null)
+    .map(([, v]) => v as string)
+    .sort();
+  const pending = entries.filter(([, v]) => v === null).map(([k]) => k);
+  const parts: string[] = [];
+  if (dated.length) parts.push(t("sqlLab.lakeAsOf", { date: formatDateTime(dated[0]) }));
+  if (pending.length) parts.push(t("sqlLab.lakePending", { collections: pending.join(", ") }));
+  return parts.join(" — ");
+}
 
 export function SqlLabPage() {
   const client = useItemClient();
@@ -364,6 +387,11 @@ export function SqlLabPage() {
                   {result.truncated && (
                     <p className="mt-1 text-xs text-ink-2">
                       {t("sqlLab.truncatedMessage", { n: result.rows.length })}
+                    </p>
+                  )}
+                  {lakeFreshnessNotice(result.asOf) && (
+                    <p role="status" className="mt-1 text-xs text-ink-2">
+                      {lakeFreshnessNotice(result.asOf)}
                     </p>
                   )}
                 </div>

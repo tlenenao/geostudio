@@ -9,7 +9,6 @@ import { expect, test } from "vitest";
 const DENSE_ALLOWED: Record<string, string> = {
   "src/ui/kit/Button.tsx": 'sm: "h-8 px-3 text-xs"', // variante size="sm"
   "src/ui/kit/Avatar.tsx": "h-8 w-8", // pastille, pas un contrôle de formulaire
-  "src/ui/button.tsx": 'sm: "h-8 px-3"', // primitive legacy
   "src/builder/widgets/indicator.tsx": 'className="h-8 w-full"', // conteneur de sparkline
   "src/pages/CollectionProfilePanel.tsx": "mt-1 flex h-8 items-end", // barres d'histogramme, pas un contrôle
 };

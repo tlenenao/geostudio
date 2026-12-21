@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { CONFIG_SCHEMA_VERSION } from "../configSchemaVersion";
 import type {
   Item,
   ItemClient,
@@ -45,7 +46,11 @@ export function createPipelinesMethods(base: ItemClientBase): PipelinesMethods {
       owner: string;
       pipeline: PipelinePayload;
     }): Promise<Item> {
-      const config = { version: 1, kind: "pipeline", pipeline: input.pipeline };
+      const config = {
+        schemaVersion: CONFIG_SCHEMA_VERSION,
+        kind: "pipeline",
+        pipeline: input.pipeline,
+      };
       const data = await request<{ id: string | number; kind: string; itemId: string | null }>(
         "POST",
         `/configs`,
@@ -83,7 +88,11 @@ export function createPipelinesMethods(base: ItemClientBase): PipelinesMethods {
       const saved = await request<{ version?: number }>(
         "PUT",
         `/configs/by-item/${pk}`,
-        { version: 1, kind: "pipeline", pipeline: withoutBaseVersion(payload) },
+        {
+          schemaVersion: CONFIG_SCHEMA_VERSION,
+          kind: "pipeline",
+          pipeline: withoutBaseVersion(payload),
+        },
         undefined,
         ifMatchHeader(payload.baseVersion),
       );

@@ -40,8 +40,8 @@ def _items_created_long_ago():
     event.remove(Item, "before_insert", _backdate)
 
 
-def _make_session():
-    engine = make_engine("sqlite+pysqlite:///:memory:")
+def _make_session(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     return make_session_factory(engine)
 
@@ -98,8 +98,8 @@ def _seed_due_report(session, *, tenant_id, owner_id) -> str:
     return report_item.id
 
 
-def test_sweep_defers_render_export_task_for_a_due_report(monkeypatch):
-    Session = _make_session()
+def test_sweep_defers_render_export_task_for_a_due_report(core_db, monkeypatch):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -128,8 +128,8 @@ def test_sweep_defers_render_export_task_for_a_due_report(monkeypatch):
         assert run.export_job_id is not None
 
 
-def test_sweep_short_circuits_in_read_only_mode(monkeypatch):
-    Session = _make_session()
+def test_sweep_short_circuits_in_read_only_mode(core_db, monkeypatch):
+    Session = _make_session(core_db)
     with Session() as s:
         tenant = get_or_create_default_tenant(s)
         user = get_or_create_user(
@@ -154,9 +154,9 @@ def test_sweep_short_circuits_in_read_only_mode(monkeypatch):
     assert deferred == []
 
 
-def test_sweep_commits_run_before_deferring(monkeypatch, tmp_path):
+def test_sweep_commits_run_before_deferring(core_db, monkeypatch, tmp_path):
     # Same rationale as test_alert_sweep.py::test_sweep_commits_evaluation_before_deferring.
-    db_url = f"sqlite+pysqlite:///{tmp_path / 'report_sweep.db'}"
+    db_url = core_db
     main_engine = make_engine(db_url)
     init_db(main_engine)
     Session = make_session_factory(main_engine)

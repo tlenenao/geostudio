@@ -9,9 +9,8 @@ from app.tenants.repository import get_or_create_default_tenant
 from app.users.repository import get_or_create_user
 
 
-def _client_and_user(monkeypatch, tmp_path):
-    db_url = f"sqlite+pysqlite:///{tmp_path / 'source_pipeline_validation.db'}"
-    monkeypatch.setenv("DATABASE_URL", db_url)
+def _client_and_user(monkeypatch, core_db):
+    db_url = core_db
     monkeypatch.setenv("CORE_AUTH_MODE", "mock")
     app = create_app()
     engine = make_engine(db_url)
@@ -67,16 +66,16 @@ def _dataset_body(collection_id: str, source_pipeline_id: str | None) -> dict:
     }
 
 
-def test_create_dataset_rejects_a_nonexistent_source_pipeline(monkeypatch, tmp_path):
-    client, tenant, user, Session = _client_and_user(monkeypatch, tmp_path)
+def test_create_dataset_rejects_a_nonexistent_source_pipeline(monkeypatch, core_db):
+    client, tenant, user, Session = _client_and_user(monkeypatch, core_db)
     collection_id = _seed_collection(Session, tenant, user)
     resp = client.post("/v1/configs", json=_dataset_body(collection_id, "does-not-exist"))
     assert resp.status_code == 422
     assert resp.json()["detail"] == "pipeline not found"
 
 
-def test_create_dataset_rejects_a_non_pipeline_source_pipeline_id(monkeypatch, tmp_path):
-    client, tenant, user, Session = _client_and_user(monkeypatch, tmp_path)
+def test_create_dataset_rejects_a_non_pipeline_source_pipeline_id(monkeypatch, core_db):
+    client, tenant, user, Session = _client_and_user(monkeypatch, core_db)
     collection_id = _seed_collection(Session, tenant, user)
     with Session() as s:
         other_item = items_repo.create_item(
@@ -93,8 +92,8 @@ def test_create_dataset_rejects_a_non_pipeline_source_pipeline_id(monkeypatch, t
     assert resp.json()["detail"] == "pipeline not found"
 
 
-def test_create_dataset_succeeds_with_a_readable_source_pipeline(monkeypatch, tmp_path):
-    client, tenant, user, Session = _client_and_user(monkeypatch, tmp_path)
+def test_create_dataset_succeeds_with_a_readable_source_pipeline(monkeypatch, core_db):
+    client, tenant, user, Session = _client_and_user(monkeypatch, core_db)
     collection_id = _seed_collection(Session, tenant, user)
     with Session() as s:
         pipeline_item = items_repo.create_item(
@@ -111,8 +110,8 @@ def test_create_dataset_succeeds_with_a_readable_source_pipeline(monkeypatch, tm
     assert resp.json()["kind"] == "dataset"
 
 
-def test_create_dataset_without_source_pipeline_id_still_works(monkeypatch, tmp_path):
-    client, tenant, user, Session = _client_and_user(monkeypatch, tmp_path)
+def test_create_dataset_without_source_pipeline_id_still_works(monkeypatch, core_db):
+    client, tenant, user, Session = _client_and_user(monkeypatch, core_db)
     collection_id = _seed_collection(Session, tenant, user)
     resp = client.post("/v1/configs", json=_dataset_body(collection_id, None))
     assert resp.status_code == 201

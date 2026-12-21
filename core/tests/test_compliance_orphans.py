@@ -45,11 +45,11 @@ class FakeS3:
 
 
 @pytest.fixture()
-def session(tmp_path):
-    engine = make_engine(f"sqlite+pysqlite:///{tmp_path / 'orphans.sqlite3'}")
+def session(core_db):
+    engine = make_engine(core_db)
     init_db(engine)
     with make_session_factory(engine)() as s:
-        s.connection().exec_driver_sql("PRAGMA foreign_keys=OFF")  # ids factices
+        s.connection().exec_driver_sql("SET session_replication_role = replica")  # ids factices
         yield s
 
 
