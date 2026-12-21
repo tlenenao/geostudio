@@ -1146,7 +1146,7 @@ services:
     # session). `worker` (ci-dessous) attend explicitement la fin de ce
     # service avant de démarrer, ce qui fixe la propriété une fois pour
     # toutes avant que quiconque d'autre ne touche au volume.
-    image: busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+    image: busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
     command: ["chown", "1001:1001", "/csp-dynamic"]
     volumes:
       - csp-dynamic-conf:/csp-dynamic
@@ -1156,7 +1156,7 @@ services:
   # ou par Docker (root:root au premier montage) lui serait illisible. Même patron que
   # `csp-dynamic-conf-init` : ce service n'est lancé qu'une fois, avant `minio`.
   minio-data-init:
-    image: busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+    image: busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
     user: "0:0"
     command: ["chown", "-R", "10001:10001", "/data"]
     volumes: [minio-data:/data]
