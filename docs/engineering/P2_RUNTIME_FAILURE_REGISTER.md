@@ -134,7 +134,7 @@ Les items ci-dessous restent ouverts jusqu'à preuve de correction et de validat
 - [ ] **OPEN-016 — Dépouillement historique P2.1–P2.7.** Inventaire des 33 exécutions P2 du 19–20 décembre réalisé ; 6 rapports de mission complets et 1 rapport P2.7 ont été récupérés/analysés ; 26 exécutions sont en échec et 7 annulées. Les 6 rapports complets ont le défaut JSON recensé ; les runs sans artefact ont été classés à partir des logs disponibles. La correspondance exacte de chaque run aux étiquettes P2.1–P2.5 et le dépouillement de tous les logs sans artefact restent à terminer. Ne pas déclarer l'historique exhaustif avant cette dernière vérification.
 - [ ] **OPEN-017 — Couverture de tests ciblée.** Vérifier l'existence et la pertinence de tests pour les cas de concurrence de réservations, expiration, release après exception, réponse fournisseur ambiguë après dispatch, retry idempotent, deadline reviewer et origine multiple ; ajouter les cas manquants.
 - [ ] **OPEN-018 — Séparation stricte tests CI / missions live.** Garder les tests automatiques sans inférence par défaut ; toute mission live doit être manuelle, explicitement bornée, sérialisée et identifiable, sans déclencheur push accidentel.
-- [x] **OPEN-019 — CI runtime reliability qualifiée.** Run [#50682890772](https://github.com/tlenenao/geostudio/actions/runs/50682890772) : les quatre jobs statique, unitaires, contrats reviewer et contrats workflow sont SUCCESS ; logs et étapes consultés. Réouverture si une régression ultérieure est constatée.
+- [x] **OPEN-019 — CI runtime reliability qualifiée.** Run [#50753087166](https://github.com/tlenenao/geostudio/actions/runs/50753087166) sur HEAD `21c19cb346798e5a8babed77a35566c3edf195b9` : les quatre jobs statique, unitaires, contrats reviewer et contrats workflow sont SUCCESS ; toutes les étapes sont terminées, aucun job SKIPPED.
 - [x] **OPEN-020 — Isolation des contrôles live fournisseur.** `llm-smoke.yml` et `provider-check.yml` sont strictement manuels (`workflow_dispatch`) ; le job D du run [#50682890772](https://github.com/tlenenao/geostudio/actions/runs/50682890772) valide l'absence de déclencheur `push`/`pull_request` et l'épinglage SHA complet de toutes les actions externes.
 
 ## 4. Contraintes impératives fournisseur et budget
@@ -266,5 +266,18 @@ L'API Actions expose des intitulés de workflow génériques plutôt qu'une éti
 - **Fichiers concernés :** `.github/workflows/llm-smoke.yml`, `scripts/llm_smoke.py`, `.github/workflows/runtime-reliability.yml`.
 - **Correctif appliqué :** ajout d'un input manuel booléen `run_smoke` ; préflight qui affiche explicitement `SKIPPED` et n'envoie aucune requête si `GROQ_API_KEY` est absent ; exécution conditionnée à la présence du secret ; plafond ramené à une seule tentative d'inférence ; ajout d'un contrat CI déterministe vérifiant ces propriétés.
 - **Test de reproduction :** le contrat CI vérifie l'input dispatch, l'absence de dépendance à `head_commit.message`, le statut SKIPPED en absence de secret, la condition de lancement et `max_calls=1`.
-- **Résultat :** correctif poussé sur la branche dédiée ; validation GitHub Actions en attente.
-- **Statut :** CORRECTIF POUSSÉ — VALIDATION CI EN ATTENTE.
+- **Résultat :** run [#50753087166](https://github.com/tlenenao/geostudio/actions/runs/50753087166), job D SUCCESS ; le contrat confirme que le déclenchement manuel est indépendant du message de commit, que l'absence du secret produit SKIPPED sans appel et que le budget est limité à une tentative.
+- **Statut :** CORRIGÉ ET VALIDÉ EN CI.
+
+
+### INC-CI-005 — Étapes live du workflow provider-check inatteignables via workflow_dispatch
+
+- **Identifiant :** INC-CI-005.
+- **Sévérité :** P2 — les options de matrice fournisseur et de mission live ne sont pas exécutables depuis le déclencheur manuel déclaré.
+- **Symptôme confirmé :** `.github/workflows/provider-check.yml` ne déclare que `workflow_dispatch`, mais les étapes `provider_matrix` et `orchestrator_smoke` dépendent de marqueurs lus dans `github.event.head_commit.message`. Cet événement ne fournit pas ce champ ; ces étapes restent donc inaccessibles via l'interface de lancement manuel.
+- **Cause confirmée :** conditions issues d'un ancien mécanisme de marqueur de commit conservées après le passage au déclenchement exclusivement manuel.
+- **Fichiers concernés :** `.github/workflows/provider-check.yml`, `scripts/provider_matrix_smoke.py`, `scripts/orchestrator_smoke.py`.
+- **Correctif requis :** remplacer les marqueurs de commit par des inputs `workflow_dispatch` explicites, par défaut désactivés ; avant d'exposer la matrice, retirer Kilo de la liste des fournisseurs requis tant que son éligibilité free-tier n'est pas prouvée et vérifier que chaque probe est borné à un appel par fournisseur/modèle. Conserver la découverte catalogue sans inférence comme comportement par défaut.
+- **Test de reproduction :** lancer `provider-check.yml` manuellement sans input live ; vérifier que la découverte catalogue s'exécute et que les étapes live restent explicitement SKIPPED. Avec input explicite, vérifier la sélection et les limites sans secret dans les logs.
+- **Résultat :** défaut confirmé à l'inspection ; aucun appel live n'a été tenté. Correctif non appliqué dans P0.1 afin de ne pas rendre accessible une matrice contenant encore Kilo comme fournisseur requis.
+- **Statut :** OUVERT — à traiter avant toute qualification live de la matrice fournisseur.
