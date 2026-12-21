@@ -146,8 +146,16 @@ jobs:
           forbidden = ("$" + "{{ secrets.", "workflow_" + "run:", "continue-" + "on-error:")
           for marker in forbidden:
               assert marker not in content, f"forbidden workflow construct: {marker}"
-          for action in re.findall(r"^\s+uses:\s*([^\s]+)", content, re.MULTILINE):
-              assert re.search(r"@[0-9a-fA-F]{40}$", action), f"unpinned action: {action}"
+          workflow_paths = sorted(Path(".github/workflows").glob("*.yml")) + sorted(Path(".github/workflows").glob("*.yaml"))
+          for workflow_path in workflow_paths:
+              workflow_content = workflow_path.read_text(encoding="utf-8")
+              for action in re.findall(r"^\s+uses:\s*([^\s]+)", workflow_content, re.MULTILINE):
+                  if action.startswith(("./", "docker://")):
+                      continue
+                  assert re.search(r"@[0-9a-fA-F]{40}$", action), (
+                      f"unpinned action in {workflow_path}: {action}"
+                  )
+          print(f"Workflow action pinning: OK ({len(workflow_paths)} workflow files)")
           print("Runtime workflow contract: OK")
           PY
       - name: Verify manual live smoke dispatch and missing-secret behavior
