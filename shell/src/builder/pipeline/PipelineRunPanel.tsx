@@ -17,6 +17,13 @@ import { Input } from "../../ui/kit/Input";
 // cœur (100) sans jamais l'envoyer ni exposer de contrôle.
 const RUNS_PAGE_SIZE = 100;
 
+// Sondage du run actif (cf. poll()).
+const POLL_FAST_MS = 1500;
+const POLL_SLOW_MS = 5000; // queued / cancel_requested / retrying : rien ne bouge vite
+const POLL_HIDDEN_MS = 2000; // onglet masqué : pas de requête, simple re-test
+const POLL_MAX_BACKOFF_MS = 30_000;
+const POLL_MAX_FAILURES = 6;
+
 function formatDuration(startedAt: string | null, finishedAt: string | null): string | null {
   if (!startedAt || !finishedAt) return null;
   const ms = new Date(finishedAt).getTime() - new Date(startedAt).getTime();
@@ -237,23 +244,57 @@ export function PipelineRunPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pipelineId, limit]);
 
+  function sleep(ms: number) {
+    return new Promise<void>((resolve) => {
+      timerRef.current = setTimeout(resolve, ms);
+    });
+  }
+
+  // Sondage borné : seul le dernier run est relu (limit 1 — l'historique complet
+  // porte nodeStats/params de jusqu'à 100+ runs), l'historique n'est rechargé
+  // qu'à la fin du run. Rythme lent hors exécution (queued/retrying), arrêt du
+  // trafic onglet masqué, backoff exponentiel plafonné après erreur, et
+  // POLL_MAX_FAILURES échecs consécutifs tolérés avant d'abandonner (le run
+  // continue côté serveur : on n'affiche pas un échec de run qui n'a pas eu lieu).
   async function poll() {
     pollingRef.current = true;
+    let failures = 0;
     try {
       for (;;) {
         if (!mountedRef.current) return;
-        const latest = await client.getPipelineRuns(pipelineId, { limit: limitRef.current });
+        if (document.hidden) {
+          await sleep(POLL_HIDDEN_MS);
+          continue;
+        }
+        let latest: PipelineRun | undefined;
+        try {
+          latest = (await client.getPipelineRuns(pipelineId, { limit: 1 }))[0];
+          failures = 0;
+        } catch {
+          failures += 1;
+          if (!mountedRef.current) return;
+          if (failures >= POLL_MAX_FAILURES) {
+            setRunError(t("pipelineRun.loadRunsFailed"));
+            return;
+          }
+          await sleep(Math.min(POLL_FAST_MS * 2 ** failures, POLL_MAX_BACKOFF_MS));
+          continue;
+        }
         if (!mountedRef.current) return;
-        setRuns(latest);
-        onLatestRunChange?.(latest[0] ?? null);
-        if (!isActive(latest[0]?.status)) {
+        if (!isActive(latest?.status)) {
+          const all = await client.getPipelineRuns(pipelineId, { limit: limitRef.current });
+          if (!mountedRef.current) return;
+          setRuns(all);
+          onLatestRunChange?.(all[0] ?? null);
           setRunning(false);
           return;
         }
-        await new Promise<void>((resolve) => {
-          timerRef.current = setTimeout(resolve, 1500);
-        });
-        if (!mountedRef.current) return;
+        if (latest) {
+          const head = latest;
+          setRuns((prev) => [head, ...prev.filter((r) => r.id !== head.id)]);
+          onLatestRunChange?.(head);
+        }
+        await sleep(latest?.status === "running" ? POLL_FAST_MS : POLL_SLOW_MS);
       }
     } finally {
       pollingRef.current = false;
