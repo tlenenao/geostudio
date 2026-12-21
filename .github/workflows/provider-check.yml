@@ -62,7 +62,8 @@ jobs:
         run: python3 scripts/check_providers.py
       - name: Provider catalog discovery — SKIPPED (no credentials configured)
         if: env.GEMINI_API_KEY == '' && env.NVIDIA_API_KEY == '' && env.GROQ_API_KEY == '' && env.CLOUDFLARE_API_KEY == '' && env.OPENROUTER_API_KEY == ''
-        run: echo "SKIPPED: no provider credentials configured; deterministic tests remain runnable without secrets."
+        run: |
+          echo "SKIPPED: no provider credentials configured; deterministic tests remain runnable without secrets."
       # Live checks are opt-in and mutually exclusive; no inference occurs by default.
       - name: Active free-inference provider matrix (manual opt-in)
         id: provider_matrix
@@ -70,7 +71,8 @@ jobs:
         run: python3 scripts/provider_matrix_smoke.py
       - name: Provider matrix — SKIPPED (manual opt-in disabled)
         if: success() && !inputs.run_provider_matrix
-        run: echo "SKIPPED: run_provider_matrix=false; no inference request was attempted."
+        run: |
+          echo "SKIPPED: run_provider_matrix=false; no inference request was attempted."
       - name: Upload provider matrix report
         if: always() && inputs.run_provider_matrix
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -83,7 +85,8 @@ jobs:
         run: python3 scripts/orchestrator_smoke.py
       - name: Mission smoke — SKIPPED (manual opt-in disabled)
         if: success() && !inputs.run_mission_smoke
-        run: echo "SKIPPED: run_mission_smoke=false; no inference request was attempted."
+        run: |
+          echo "SKIPPED: run_mission_smoke=false; no inference request was attempted."
       - name: Upload bounded mission result
         if: always() && inputs.run_mission_smoke
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

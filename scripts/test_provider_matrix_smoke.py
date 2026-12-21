@@ -25,7 +25,7 @@ class ProviderMatrixSequentialTests(unittest.TestCase):
             )
 
         self.assertEqual(calls, ["groq", "gemini", "cloudflare", "openrouter"])
-        self.assertEqual(list(results), ["groq", "kilo", "gemini", "cloudflare", "openrouter"])
+        self.assertEqual(list(results), ["groq", "gemini", "cloudflare", "openrouter"])
         self.assertTrue(all(item["status"] == "success" for item in results.values()))
         self.assertNotIn("kilo", provider_matrix_smoke.REQUIRED_PROVIDER_ORDER)
         self.assertNotIn("kilo", provider_matrix_smoke.PROBE_PROVIDER_ORDER)
