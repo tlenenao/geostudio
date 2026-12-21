@@ -168,9 +168,11 @@ jobs:
           assert "workflow_dispatch:" in workflow
           assert "run_smoke:" in workflow and "type: boolean" in workflow
           assert "if: inputs.run_smoke" in workflow
-          assert "skipped_missing_secret" in workflow
+          assert "available=false" in workflow
+          assert "name: Live LLM smoke — SKIPPED (missing secret)" in workflow
+          assert "needs.preflight.outputs.available == 'true'" in workflow
+          assert "needs.preflight.outputs.available != 'true'" in workflow
           assert "No inference was attempted" in workflow
-          assert "steps.preflight.outputs.status == 'ready'" in workflow
           assert "github.event.head_commit.message" not in workflow
           assert "max_calls=1" in smoke, "live smoke must be limited to one inference call"
           print("Manual live smoke contract: OK")
