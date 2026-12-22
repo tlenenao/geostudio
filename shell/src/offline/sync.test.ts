@@ -300,6 +300,26 @@ test("TTL 30 j : réseau coupé, la saisie expirée reste ; seul un passage comp
   expect(await getEntry(A, old.opId)).toBeUndefined();
 });
 
+test("TTL 30 j : une saisie expirée refusée pendant le passage reste visible, pas purgée aussitôt", async () => {
+  const s = fakeServer();
+  const conflict = await add({ nom: "" });
+  const refused = await add({ nom: "quota" });
+  clock.t += PENDING_MAX_AGE_MS + 10;
+  const errors = [{ field: "nom", code: "required", message: "obligatoire" }];
+  let call = 0;
+  s.hooks.failCreate = () =>
+    call++ === 0
+      ? new ApiError(422, { errors })
+      : new ApiError(429, { detail: "submission quota exhausted" });
+  const out = await createSyncEngine({ ownerKey: A, transport: s.transport, env }).syncNow();
+  expect(out).toMatchObject({ conflicts: 2, purged: 0, remaining: 2 });
+  expect(await getEntry(A, conflict.opId)).toMatchObject({
+    state: "conflict",
+    fieldErrors: errors,
+  });
+  expect((await getEntry(A, refused.opId))?.state).toBe("failed_permanent");
+});
+
 test("TTL 30 j : une saisie expirée en attente de réessai n'est pas purgée sans avoir été retentée", async () => {
   const s = fakeServer();
   const e = await add({ nom: "vieille" });

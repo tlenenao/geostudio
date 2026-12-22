@@ -178,8 +178,11 @@ export function createSyncEngine(opts: {
         }
         const out = await sendOne(entry);
         if (out === "sent") summary.sent++;
-        else if (out === "conflict") summary.conflicts++;
-        else if (out === "pause") {
+        else if (out === "conflict") {
+          // Refusée à l'instant : l'utilisateur doit la voir (et la corriger) avant toute purge.
+          summary.conflicts++;
+          completed = false;
+        } else if (out === "pause") {
           paused = "auth";
           summary.paused = "auth";
           onAuthRequired?.();
