@@ -169,10 +169,25 @@ class GitTests(unittest.TestCase):
             raise OSError("no git")
         self.assertFalse(git_range_resolves("/repo", "a", run=boom))
 
-    def test_resolver_against_this_repo(self):
-        root = str(Path(__file__).resolve().parents[3])
-        self.assertTrue(git_range_resolves(root, "HEAD~1..HEAD"))
-        self.assertFalse(git_range_resolves(root, "no-such-ref-zz..HEAD"))
+    def test_resolver_against_a_real_repo(self):
+        # Dépôt jetable : le checkout de la CI est superficiel (HEAD~1 y est absent).
+        import subprocess
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as root:
+            def git(*args):
+                subprocess.run(
+                    ["git", "-c", "user.name=t", "-c", "user.email=t@example.org", "-C", root, *args],
+                    check=True, capture_output=True,
+                )
+
+            git("init", "-q")
+            for name in ("a", "b"):
+                (Path(root) / name).write_text(name)
+                git("add", name)
+                git("commit", "-q", "-m", name)
+            self.assertTrue(git_range_resolves(root, "HEAD~1..HEAD"))
+            self.assertFalse(git_range_resolves(root, "no-such-ref-zz..HEAD"))
 
 
 class RotationTests(unittest.TestCase):
