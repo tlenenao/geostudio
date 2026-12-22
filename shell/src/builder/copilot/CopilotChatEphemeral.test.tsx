@@ -9,7 +9,9 @@ import type { ExtensionManifest, ItemClient } from "../../api/types";
 import { _resetRegisteredExtensions } from "../extensions/useRegisterExtensions";
 import { _resetRegistry } from "../registry";
 import { registerBuiltinWidgets } from "../widgets";
+import type { AppConfig } from "../../api/types";
 import { CopilotChat } from "./CopilotChat";
+import { CopilotPanel } from "./CopilotPanel";
 
 enableMockAuth();
 
@@ -176,5 +178,77 @@ describe("CopilotChat — extension composable (ADR 0043 § 3/§ 4, B12)", () =>
     expect(await screen.findByText("Échec de la requête au copilote.")).toBeInTheDocument();
     expect(view.container.querySelector("iframe")).toBeNull();
     expect(within(region).getByRole("button", { name: "Confirmer" })).toBeInTheDocument();
+  });
+});
+
+describe("CopilotPanel — « Insérer dans l'app » (ADR 0043 § 5, B13)", () => {
+  const base = (): AppConfig =>
+    ({
+      kind: "app",
+      theme: {},
+      dataSources: [],
+      messages: [],
+      layout: {
+        type: "grid",
+        breakpoints: {},
+        items: [{ id: "a", widget: "text", x: 0, y: 0, w: 4, h: 3, props: {} }],
+      },
+    }) as unknown as AppConfig;
+
+  async function askInBuilder(document: unknown) {
+    const setDraft = vi.fn();
+    const copilotTurn = vi.fn().mockResolvedValue({
+      reply: "Voici les indicateurs",
+      clientOps: [
+        {
+          op: "renderEphemeralUi",
+          args: {
+            document,
+            uiSha256: "x",
+            extensionIds: [],
+            saveAs: { name: "create_item", arguments: { kind: "dashboard" }, confirmToken: "t" },
+          },
+        },
+      ],
+    });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const client = { copilotTurn, getMe: vi.fn().mockResolvedValue({}) } as unknown as ItemClient;
+    render(
+      <QueryClientProvider client={qc}>
+        <ItemClientProvider client={client}>
+          <CopilotPanel itemId="1" config={base()} activePageId="page-1" setDraft={setDraft} />
+        </ItemClientProvider>
+      </QueryClientProvider>,
+    );
+    await userEvent.type(screen.getByLabelText("Message au copilote"), "montre");
+    await userEvent.click(screen.getByRole("button", { name: "Envoyer" }));
+    await screen.findByRole("region", { name: "Voici les indicateurs" });
+    return { setDraft, copilotTurn };
+  }
+
+  it("insère par un seul setDraft, sans écrire en base ni proposer d'enregistrement", async () => {
+    const { setDraft, copilotTurn } = await askInBuilder(dashboard("text"));
+    // Le builder n'offre pas « Enregistrer comme application » (create_item) : il insère.
+    expect(screen.queryByRole("button", { name: "Enregistrer" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Importer" }));
+    expect(setDraft).toHaveBeenCalledTimes(1);
+    const next = setDraft.mock.calls[0][0](base()) as AppConfig;
+    expect(next.layout.items.map((i) => [i.id, i.y])).toEqual([
+      ["a", 0],
+      ["t1", 3],
+    ]);
+    expect(copilotTurn).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Widget ajouté")).toBeInTheDocument();
+  });
+
+  it("refuse une insertion en conflit : aucun setDraft, proposition annoncée ignorée", async () => {
+    const clash = { ...dashboard("text"), layout: { ...dashboard("text").layout } };
+    clash.layout.items = [{ ...clash.layout.items[0], id: "a" }];
+    const { setDraft } = await askInBuilder(clash);
+    await userEvent.click(screen.getByRole("button", { name: "Importer" }));
+    expect(setDraft).not.toHaveBeenCalled();
+    expect(
+      screen.getByText("Proposition ignorée (invalide) : renderEphemeralUi"),
+    ).toBeInTheDocument();
   });
 });

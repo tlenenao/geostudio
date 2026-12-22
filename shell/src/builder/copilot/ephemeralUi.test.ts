@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  ephemeralUiSaveAs,
   COMPOSABLE_WIDGETS,
   EXCLUDED_NATIVES,
   ephemeralUiDocument,
@@ -99,5 +100,20 @@ describe("extensions de la liste blanche (ADR 0043 § 2/§ 4, B12)", () => {
     expect(ephemeralUiMounts({ mounts: [mount] })).toEqual([mount]);
     expect(ephemeralUiMounts({})).toEqual([]);
     expect(ephemeralUiMounts({ mounts: [{ ...mount, mountToken: 1 }] })).toBeNull();
+  });
+});
+
+describe("ephemeralUiSaveAs (B13)", () => {
+  const save = { name: "create_item", arguments: { kind: "dashboard" }, confirmToken: "t" };
+  it("retient l'appel create_item signé d'un dashboard", () => {
+    expect(ephemeralUiSaveAs({ saveAs: save })).toEqual(save);
+  });
+  it.each([
+    undefined,
+    { ...save, name: "create_form_app" },
+    { ...save, arguments: { kind: "app" } },
+    { ...save, confirmToken: 1 },
+  ])("écarte une proposition absente ou mal formée (%#)", (saveAs) => {
+    expect(ephemeralUiSaveAs({ saveAs })).toBeNull();
   });
 });

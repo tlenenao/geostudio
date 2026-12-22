@@ -247,3 +247,77 @@ def test_llm_cannot_call_the_mount_name(client, monkeypatch):  # noqa: F811
     assert body == {"reply": "fini", "clientOps": []}
     tool_msgs = [m for m in provider.calls[1] if m["role"] == "tool"]
     assert tool_msgs and "reserved" in tool_msgs[-1]["content"]
+
+
+# --- B13 : « Enregistrer comme application » hors builder (ADR 0043 § 5) ---
+def _save_as(client, monkeypatch, message="tableau des incidents"):  # noqa: F811
+    body, _ = _turn(
+        client, monkeypatch, [LLMTurn(text="voici", tool_calls=[_compose(_DOC)])], message=message
+    )
+    return body["clientOps"][0]["args"]
+
+
+def _confirm(client, write, surface="reader"):  # noqa: F811
+    return client.post(
+        "/v1/copilot/turn",
+        json={
+            "message": "ok",
+            "history": [],
+            "mcpToken": "x",
+            "currentConfig": {},
+            "clientTools": [],
+            "surface": surface,
+            "confirmWrite": write,
+        },
+    )
+
+
+def test_relayed_document_carries_a_signed_create_item_proposal(client, monkeypatch):  # noqa: F811
+    args = _save_as(client, monkeypatch)
+    save = args["saveAs"]
+    assert save["name"] == "create_item"
+    assert save["arguments"] == {
+        "kind": "dashboard",
+        "title": "tableau des incidents",
+        "config": args["document"],
+    }
+    verify_confirmation(save["confirmToken"], _alice_id(client), "create_item", save["arguments"])
+
+
+def test_reader_confirms_the_save_and_the_dashboard_is_created(client, monkeypatch):  # noqa: F811
+    save = _save_as(client, monkeypatch)["saveAs"]
+    r = _confirm(client, save)
+    assert r.status_code == 200, r.text
+    [op] = r.json()["clientOps"]
+    assert op["op"] == "openCreatedItem" and op["args"]["resourceType"] == "dashboard"
+    audit = _audit(client)
+    assert audit["confirmedWrite"] == "create_item"
+    assert audit["argsSha256"] == args_sha256(save["arguments"])
+
+
+def test_reader_save_refuses_tampered_or_other_writes(client, monkeypatch):  # noqa: F811
+    save = _save_as(client, monkeypatch)
+    save = save["saveAs"]
+    tampered = {**save, "arguments": {**save["arguments"], "title": "autre"}}
+    assert _confirm(client, tampered).status_code == 403
+    # Le lecteur n'admet create_item que pour un dashboard, avec ces seules clés.
+    alice = _alice_id(client)
+    for arguments in (
+        {**save["arguments"], "kind": "app"},
+        {**save["arguments"], "template": "x"},
+    ):
+        write = {
+            "name": "create_item",
+            "arguments": arguments,
+            "confirmToken": sign_confirmation(alice, "create_item", arguments),
+        }
+        r = _confirm(client, write)
+        assert r.status_code == 403 and "hors de la surface" in r.json()["detail"]
+    form = {"name": "create_form_app", "arguments": save["arguments"]}
+    form["confirmToken"] = sign_confirmation(alice, "create_form_app", form["arguments"])
+    assert _confirm(client, form).status_code == 403
+
+
+def test_save_is_refused_on_a_read_only_surface_without_compose_ui(client, monkeypatch):  # noqa: F811
+    save = _save_as(client, monkeypatch)["saveAs"]
+    assert _confirm(client, save, surface="map_editor").status_code == 403

@@ -109,3 +109,23 @@ export function ephemeralUiMounts(args: unknown): EphemeralMount[] | null {
   const mounts = isObject(args) ? (args.mounts ?? []) : [];
   return Array.isArray(mounts) && mounts.every(isMount) ? mounts : null;
 }
+
+/** ADR 0043 § 5 : appel `create_item` d'un dashboard, signé par le cœur avec le document ;
+ * « Enregistrer comme application » le renvoie tel quel par `confirmWrite`. */
+export type EphemeralSave = {
+  name: "create_item";
+  arguments: Record<string, unknown>;
+  confirmToken: string;
+};
+
+/** Proposition d'enregistrement, ou `null` si absente ou mal formée (pas de bouton). */
+export function ephemeralUiSaveAs(args: unknown): EphemeralSave | null {
+  const save = isObject(args) ? args.saveAs : null;
+  return isObject(save) &&
+    save.name === "create_item" &&
+    isObject(save.arguments) &&
+    save.arguments.kind === "dashboard" &&
+    typeof save.confirmToken === "string"
+    ? (save as EphemeralSave)
+    : null;
+}

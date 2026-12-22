@@ -87,6 +87,10 @@ RENDER_EPHEMERAL_UI_OP = "renderEphemeralUi"
 # jeton signé (utilisateur, id d'extension, uiSha256, 600 s). Nom réservé, comme le précédent.
 MOUNT_EXTENSION_OP = "mountExtension"
 _RESERVED_OPS = frozenset({RENDER_EPHEMERAL_UI_OP, MOUNT_EXTENSION_OP})
+# ADR 0043 § 5 : « Enregistrer comme application » = `create_item` signé avec le document.
+SAVE_AS_TITLE_CHARS = 120
+SAVE_AS_DEFAULT_TITLE = "Tableau de bord du copilote"
+_SAVE_AS_KEYS = frozenset({"kind", "title", "config"})
 
 
 class CopilotMessage(BaseModel):
@@ -500,7 +504,7 @@ async def _run_turn(
                     502, ErrorCode.MCP_LOOPBACK_FAILED, f"MCP loopback failed: {exc}"
                 ) from exc
             if tc.name == "compose_ui" and not result.is_error:
-                op = _ephemeral_ui_op(result.text, user_id)
+                op = _ephemeral_ui_op(result.text, user_id, request.message)
                 if op is not None:
                     ui_trace["uiSha256"] = op.args["uiSha256"]
                     ui_trace["extensionIds"] = op.args["extensionIds"]
@@ -527,10 +531,12 @@ async def _run_turn(
     )
 
 
-def _ephemeral_ui_op(text: str | None, user_id: str) -> ClientOp | None:
+def _ephemeral_ui_op(text: str | None, user_id: str, title: str = "") -> ClientOp | None:
     """Résultat accepté de `compose_ui` -> opération réservée ; l'empreinte est recalculée ici
     sur le document relayé (c'est elle que l'audit du tour retient). Chaque extension à monter
-    sur confirmation reçoit son jeton signé, lié à cette empreinte."""
+    sur confirmation reçoit son jeton signé, lié à cette empreinte. § 5 : `saveAs` est l'appel
+    `create_item` déjà signé que « Enregistrer comme application » renvoie par `confirmWrite`
+    (titre = la question, bornée)."""
     try:
         result = json.loads(text or "")
     except ValueError:
@@ -540,6 +546,11 @@ def _ephemeral_ui_op(text: str | None, user_id: str) -> ClientOp | None:
         return None
     extension_ids = result.get("extensionIds")
     ui_sha = args_sha256(document)
+    save_args = {
+        "kind": "dashboard",
+        "title": title.strip()[:SAVE_AS_TITLE_CHARS] or SAVE_AS_DEFAULT_TITLE,
+        "config": document,
+    }
     mounts = [
         {
             **m,
@@ -557,7 +568,24 @@ def _ephemeral_ui_op(text: str | None, user_id: str) -> ClientOp | None:
             "uiSha256": ui_sha,
             "extensionIds": extension_ids if isinstance(extension_ids, list) else [],
             "mounts": mounts,
+            "saveAs": {
+                "name": "create_item",
+                "arguments": save_args,
+                "confirmToken": sign_confirmation(user_id, "create_item", save_args),
+            },
         },
+    )
+
+
+def _is_ephemeral_save(confirm: ConfirmWrite, surface: str) -> bool:
+    """§ 5 : sur une surface `compose_ui` sans écriture (lecteur), `create_item` n'est admis que
+    pour la seule confirmation d'un `saveAs` : un dashboard, ces clés exactement. Jamais proposé
+    au LLM (absent de `_allowed_server_tools`)."""
+    return (
+        SURFACES[surface].compose_ui
+        and confirm.name == "create_item"
+        and set(confirm.arguments) == _SAVE_AS_KEYS
+        and confirm.arguments["kind"] == "dashboard"
     )
 
 
@@ -658,7 +686,9 @@ async def _run_confirmed_write(
         raise ApiError(422, ErrorCode.OUTIL_D_CRITURE_NON_AUTORIS, "Outil d'écriture non autorisé.")
     # Défense en profondeur : une surface sans écriture (reader, map_editor) refuse
     # une confirmation même si le jeton est valide.
-    if confirm.name not in _allowed_server_tools(surface):
+    if confirm.name not in _allowed_server_tools(surface) and not _is_ephemeral_save(
+        confirm, surface
+    ):
         raise ApiError(
             403, ErrorCode.CONFIRMATION_REFUS_E, "Confirmation refusée : outil hors de la surface."
         )

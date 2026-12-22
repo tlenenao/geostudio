@@ -24,7 +24,14 @@ import { Textarea } from "../../ui/kit/Textarea";
 import { AppRenderer } from "../AppRenderer";
 import { EphemeralSurfaceContext } from "../extensions/ephemeralSurface";
 import { useRegisterExtensions } from "../extensions/useRegisterExtensions";
-import { ephemeralUiDocument, ephemeralUiMounts, type EphemeralMount } from "./ephemeralUi";
+import "../../i18n/domains/misc";
+import {
+  ephemeralUiDocument,
+  ephemeralUiMounts,
+  ephemeralUiSaveAs,
+  type EphemeralMount,
+  type EphemeralSave,
+} from "./ephemeralUi";
 
 // Bornes du cœur (core/app/copilot/routes.py : MAX_MESSAGE_CHARS,
 // MAX_HISTORY_MESSAGES, MAX_HISTORY_MESSAGE_CHARS) — au-delà, 422 (P07.04).
@@ -44,6 +51,7 @@ type Ephemeral = {
   uiSha256: string;
   mounts: EphemeralMount[];
   confirmed: ReadonlySet<string>;
+  saveAs: EphemeralSave | null;
 };
 
 /** Carte éphémère : extensions du tenant enregistrées (lecteur compris), puis rendu `preview`
@@ -124,6 +132,7 @@ export function CopilotChat({
   opLabels,
   onClientOps,
   onExchange,
+  onInsertEphemeral,
   disabled = false,
 }: {
   disabled?: boolean;
@@ -142,6 +151,9 @@ export function CopilotChat({
   // Callback optionnel (D56, historique persistant) : un appelant qui ne
   // le passe pas garde son comportement actuel inchangé.
   onExchange?: (entry: { message: string; opsCount: number; status: "ok" | "error" }) => void;
+  // ADR 0043 § 5 : fourni par le builder, « Insérer dans l'app » (setDraft annulable) remplace
+  // « Enregistrer comme application » (create_item confirmé). `false` = insertion refusée.
+  onInsertEphemeral?: (doc: AppConfig) => boolean;
 }) {
   const client = useItemClient();
   const getMcpToken = useMcpToken();
@@ -302,6 +314,7 @@ export function CopilotChat({
               uiSha256: String(uiOp.args.uiSha256 ?? ""),
               mounts: ephemeralUiMounts(uiOp.args) ?? [],
               confirmed: new Set(),
+              saveAs: ephemeralUiSaveAs(uiOp.args),
             }
           : null,
       );
@@ -371,6 +384,35 @@ export function CopilotChat({
         >
           <EphemeralCard doc={ephemeral.doc} gate={gate} />
         </section>
+      )}
+      {ephemeral && queryClient && onInsertEphemeral && (
+        // TODO(i18n, zone C) : clé dédiée « Insérer dans l'app » ; libellé provisoire.
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={disabled}
+          onClick={() =>
+            setLastOpsSummary([
+              onInsertEphemeral(ephemeral.doc)
+                ? t("copilot.opWidgetAdded")
+                : t("copilot.opDropped", { op: RENDER_EPHEMERAL_UI_OP }),
+            ])
+          }
+        >
+          {t("dataPage.import")}
+        </Button>
+      )}
+      {ephemeral && queryClient && !onInsertEphemeral && ephemeral.saveAs && (
+        // Confirmation humaine du chemin confirmWrite existant, jeton signé par le cœur (§ 5).
+        // TODO(i18n, zone C) : clé dédiée « Enregistrer comme application » ; libellé provisoire.
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={sending}
+          onClick={() => setPendingWrite(ephemeral.saveAs)}
+        >
+          {t("common.save")}
+        </Button>
       )}
       <div className="flex flex-col gap-1">
         <Textarea
