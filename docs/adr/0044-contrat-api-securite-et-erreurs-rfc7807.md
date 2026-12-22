@@ -95,11 +95,29 @@ Conclusion : la règle « ajouts seulement » ne permet pas de corriger #312 et 
   authentifiée. **Par déclaration** (`responses=` sur la route, au fil de l'eau) : 404, 409, 412, 413 et 429, là où un
   test prouve le statut. Une réponse `default` dit vrai sans prétendre à l'exhaustivité.
 
-### 3. Compatibilité avec la porte `api-breaking`
+### 3. Compatibilité avec la porte `api-breaking` : procédure de génération
 
-Les constats ERR de § 1 et § 2 sont ajoutés à `core/api-breaking-accepted.txt`, **générés** à partir de la sortie
-oasdiff, avec une entrée « Breaking (documentaire, #310/#312) » au CHANGELOG. Après la 1.0, seules les additions
-restent permises (ADR 0030). Les statuts ajoutés au fil de l'eau sont non cassants (mesuré : 0 constat).
+Les constats ERR de § 1 et § 2 sont ajoutés à `core/api-breaking-accepted.txt`, avec une entrée
+« Breaking (documentaire, #310/#312) » au CHANGELOG. Après la 1.0, seules les additions restent permises
+(ADR 0030). Les statuts ajoutés au fil de l'eau sont non cassants (mesuré : 0 constat). Procédure mécanique, à
+rejouer dans chacun des commits 1 et 2 (§ 5), après régénération de `core/openapi.json` :
+
+```bash
+git show "$(git describe --tags --abbrev=0 --match 'v*')":core/openapi.json > /tmp/base.json
+oasdiff breaking /tmp/base.json core/openapi.json --fail-on ERR \
+  --err-ignore core/api-breaking-accepted.txt --format json > /tmp/new.json || true
+python3 - <<'PY' >> core/api-breaking-accepted.txt
+import json
+for x in json.load(open("/tmp/new.json")):
+    if x["level"] == 3:  # ERR ; 2 = WARN, non bloquant
+        print(f"{x['operation']} {x['path']} {x['text']}")
+PY
+scripts/check_api_breaking.sh   # doit sortir 0
+```
+
+Précéder le bloc ajouté d'une ligne de commentaire `# ADR 0044 (#312) …` ou `(#310)`. Vérifié le 2026-12-22 sur la
+simulation complète (sécurité, retrait d'`authorization`, 422, statuts) : **437 lignes** générées, puis porte à 0
+avec le fichier enrichi. Le format `OPÉRATION /chemin texte` est celui des 22 lignes existantes.
 
 ### 4. Types TS générés
 
@@ -128,27 +146,53 @@ réécrit sur les types générés en W1 : c'est un suivi possible, voir QCM 5.
 - Aucun changement de comportement à l'exécution : les 401/403/422 et leurs corps restent identiques
   (`test_p21_api_contracts.py` reste le filet).
 
-## Questions à trancher (QCM)
+## Décisions du 2026-12-22 (Tanguy)
 
-1. **Dériver `security`.** (a) ★ Passe de post-traitement sur le graphe de dépendances aplati, avec une table
-   dépendance → exigence. (b) Remplacer l'en-tête par `fastapi.security.HTTPBearer` pour que FastAPI le pose
-   lui-même. (c) Liste de chemins écrite à la main.
-   *(a) : aucun changement à l'exécution ; (b) change le parsing de l'en-tête (casse, schéma) sur 261 routes pour
-   un gain nul ; (c) dérive.*
-2. **Acceptation des ruptures documentaires.** (a) ★ Lignes générées dans `api-breaking-accepted.txt` et entrée
-   CHANGELOG, avant le tag 1.0. (b) Retaguer une base de comparaison après correction (contourne la porte).
-   (c) Ne corriger que ce qui est non cassant (statuts ajoutés), laisser `security` et 422 faux.
-   *(a) : c'est le mécanisme prévu par l'ADR 0030 ; (c) gèle un contrat faux.*
-3. **Expression du privilège (« admin »).** (a) ★ Pas dans `security` ; 403 documenté, privilège en prose.
-   (b) Extension `x-required-privilege`, dérivée d'une analyse statique des appels à `require_privilege`.
-   (c) Transformer `require_privilege` en dépendance (92 appels) pour le dériver.
-   *(a) : OpenAPI n'a pas de rôles, et (c) est un refactor du runtime pour un gain documentaire.*
-4. **Statuts d'erreur documentés.** (a) ★ `default` global, 401/403 dérivés de l'auth, le reste déclaré par route
-   quand un test le prouve. (b) 401/403/404/409/429/500 sur toutes les opérations. (c) `default` seul.
-   *(a) : vrai sans surpromettre ; (b) affirmerait un 404 ou un 409 là où il n'existe pas.*
-5. **Shell.** (a) ★ Ne rien changer en W1 ; `ApiError` reste écrit à la main. (b) Typer `ApiError` sur
-   `components["schemas"]["ProblemDetails"]` dans le commit 2.
-   *(a) : aucun consommateur n'est cassé ; (b) est un petit gain, qui peut suivre sans urgence.*
-6. **Mécanismes d'authentification secondaires.** (a) ★ Déclarer `shareLinkToken`, `adminSession` et
-   `pipelineTriggerToken` comme `securitySchemes`. (b) Les laisser en paramètres ordinaires.
-   *(a) : critère d'acceptation de #312 ; sinon ces routes paraissent anonymes.*
+- **Ruptures documentaires acceptées avant le tag 1.0** : environ 437 lignes générées dans
+  `core/api-breaking-accepted.txt` par la procédure du § 3, et une entrée CHANGELOG.
+
+## Recommandations retenues par défaut, à confirmer
+
+1. `security` dérivé par une passe sur le graphe de dépendances aplati, avec une table dépendance → exigence.
+   *Aucun changement à l'exécution ; `HTTPBearer` changerait le parsing de l'en-tête sur 261 routes.*
+2. Privilège « admin » absent de `security` ; 403 documenté. *OpenAPI n'a pas de rôles, et `require_privilege` n'est
+   pas une dépendance (92 appels dans les handlers).*
+3. Statuts : `default` global, 401/403 dérivés de l'auth, le reste déclaré par route quand un test le prouve. *Vrai
+   sans surpromettre.*
+4. Shell inchangé en W1 ; `ApiError` reste écrit à la main. *Aucun consommateur n'est cassé.*
+5. Déclarer `shareLinkToken`, `adminSession` et `pipelineTriggerToken` en `securitySchemes`. *Critère
+   d'acceptation de #312.*
+
+## Plan d'implémentation par couloirs
+
+Trois couloirs en parallèle, communs aux ADR 0042, 0043 et 0044. Un fichier n'a qu'un couloir propriétaire ; un
+autre couloir peut l'**importer**, jamais l'éditer.
+
+- **A — release, CI, ops, API, sécurité (dont l'ADR 0044).** Possède `core/app/bootstrap/`,
+  `core/app/api_contract.py`, `core/app/auth/`, `core/app/admin_tools/`, `core/app/pipelines/routes.py`
+  (en-tête du déclencheur), `core/tests/test_openapi_contract.py`, `core/tests/fixtures/anonymous_operations.txt`,
+  `core/api-breaking-accepted.txt`, `scripts/`, `.github/`, `deploy/`. **Seul régénérateur** de `core/openapi.json`
+  et `shell/src/api/generated/core-schema.d.ts` : un autre couloir qui change une route ou un modèle le signale à A.
+- **B — manifeste v2, runtime des capacités, `compose_ui`, rendu éphémère.** Possède `core/app/extensions/`,
+  `core/app/configs/` (`widget_registry.py`, `widget_props.py`, `builtin_widget_*.json`), `core/app/schemas_routes.py`,
+  `core/app/copilot/`, `core/app/mcp/tools/` (dont `ui.py` de `compose_ui` et l'enregistrement dans `__init__.py`),
+  `shell/src/builder/**` (registre, `AppRenderer`, `wc/`, `sandbox/`, `copilot/`), `shell/src/api/` hors `generated/`,
+  et les tests vitest et pytest de ces zones.
+- **C — interopérabilité, second renderer DOM, a11y, i18n, E2E et docs.** Possède `core/app/genui/` (traducteurs
+  OpenUI et A2UI, interface d'adaptation, tests fuzz), `shell/src/renderers/dom/`, le bloc ESLint qui garde ce
+  dossier dans `shell/eslint.config.js`, `shell/e2e/**` (dont `a11y-audit.spec.ts` et `mocks.ts`), `shell/src/i18n/**`,
+  `shell/src/shell/routes.tsx` (route de dev de la parité), `docs/guides/`,
+  `docs/revue/inventaire-fonctionnalites.jsonl` et le bilan régénéré.
+
+Dépendances d'ordre :
+
+1. B commite le schéma `ComponentManifest` et les 30 manifestes natifs ; C démarre alors le renderer DOM contre ce
+   schéma.
+2. B commite le validateur `EphemeralUi` ; C écrit ses traducteurs contre lui (la sortie est validée par B, jamais
+   dupliquée).
+3. C commite `core/app/genui/` ; B branche alors `compose_ui(format=…)` sur les traducteurs.
+4. B commite le rendu éphémère ; C écrit les E2E et l'audit a11y de la carte.
+5. A régénère le contrat après chaque changement de route ou de modèle de B (signal explicite), puis livre l'ADR 0044.
+
+Chaque couloir ajoute ses propres clés i18n en les transmettant à C, qui reste seul à éditer les catalogues.
+`CHANGELOG.md` n'a qu'une entrée par couloir, à la clôture, écrite par A.
