@@ -194,7 +194,7 @@ test.describe("t03 carte et tableau sur gros volumes (navigateur)", () => {
     expect(r.p95).toBeLessThan(50);
   });
 
-  // t03-009 (corrigé v0.6-I) : densité = somme des entités représentées (cellule = point_count).
+  // t03-009 (corrigé v0.6-I, sorti de quarantaine le 2026-12-22 : rejeu par le nocturne) : densité = somme des entités représentées (cellule = point_count).
   test("t03-009 : la densité rendue à z5 distingue 50k de 500k entités", async ({ page }) => {
     test.setTimeout(120_000);
     const creator = await apiFor("creator");
