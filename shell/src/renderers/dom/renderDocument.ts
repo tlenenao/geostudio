@@ -138,6 +138,8 @@ const RENDERERS: Record<string, Renderer> = {
           : null;
     if (level) {
       const dot = el("span");
+      // `aria-label` interdit sur un `span` sans rôle (axe aria-prohibited-attr, a11y.test.ts).
+      dot.setAttribute("role", "img");
       dot.setAttribute("aria-label", level);
       line.append(dot);
     }
