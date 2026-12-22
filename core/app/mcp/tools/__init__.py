@@ -8,6 +8,7 @@ package au lieu de module, même point d'entrée."""
 
 from mcp.server.fastmcp import FastMCP
 
+from app.configs.component_manifests import native_manifests
 from app.configs.document_migrations import CURRENT_SCHEMA_VERSION
 from app.configs.schemas import CONFIG_KINDS, app_config_json_schema, kind_json_schema
 from app.configs.widget_props import widget_json_schemas
@@ -93,13 +94,16 @@ def register_tools(server: FastMCP, session_factory) -> None:
         "schema://widgets",
         name="widget-prop-schemas",
         description=(
-            "JSON Schema of the props of every built-in widget type "
-            "(extensions: GET /v1/schemas/widgets)."
+            "JSON Schema of the props and v2 component manifest (alpha) of every built-in "
+            "widget type (extensions: GET /v1/schemas/widgets)."
         ),
         mime_type="application/schema+json",
     )
     def widget_schemas() -> dict:
-        return {"widgets": widget_json_schemas()}
+        return {
+            "widgets": widget_json_schemas(),
+            "manifests": {t: m.model_dump(mode="json") for t, m in native_manifests().items()},
+        }
 
     def _schema_reader(kind: str):
         def read() -> dict:
