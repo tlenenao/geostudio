@@ -37,7 +37,7 @@ from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.jobs.enqueue import enqueue
-from app.roles.guards import require_privilege
+from app.roles.guards import RequirePrivilege, require_privilege
 from app.roles.privileges import Privilege
 from app.tenants.models import Tenant
 from app.users.models import User
@@ -101,14 +101,19 @@ def _account_state(target: User) -> dict[str, str | None]:
     }
 
 
-@router.post("/users/{user_id}/disable", dependencies=[Depends(forbid_api_key)])
+@router.post(
+    "/users/{user_id}/disable",
+    dependencies=[
+        Depends(forbid_api_key),
+        Depends(RequirePrivilege(Privilege.ADMIN_USERS_MANAGE.value)),
+    ],
+)
 def disable_account(
     user_id: str,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> dict[str, str | None]:
     """SEC-05 : désactive un compte et révoque clés d'API, liens, jetons et webhooks."""
-    require_privilege(session, user, Privilege.ADMIN_USERS_MANAGE.value)
     if user_id == user.id:
         raise ApiError(
             409, ErrorCode.CANNOT_DISABLE_YOUR_OWN_ACCOUNT, "cannot disable your own account"
@@ -129,14 +134,19 @@ def disable_account(
     return _account_state(target)
 
 
-@router.post("/users/{user_id}/enable", dependencies=[Depends(forbid_api_key)])
+@router.post(
+    "/users/{user_id}/enable",
+    dependencies=[
+        Depends(forbid_api_key),
+        Depends(RequirePrivilege(Privilege.ADMIN_USERS_MANAGE.value)),
+    ],
+)
 def enable_account(
     user_id: str,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> dict[str, str | None]:
     """SEC-05 : lève la désactivation ; aucun identifiant révoqué n'est restauré."""
-    require_privilege(session, user, Privilege.ADMIN_USERS_MANAGE.value)
     try:
         target = enable_user(
             session, tenant_id=user.tenant_id, user_id=user_id, actor_id=user.id, source="admin"
@@ -260,13 +270,16 @@ def request_tenant_purge(
     return PurgeTriggeredResponse(jobId=purge_id)
 
 
-@router.get("/purges/{purge_id}", response_model=PurgeReceiptResponse)
+@router.get(
+    "/purges/{purge_id}",
+    response_model=PurgeReceiptResponse,
+    dependencies=[Depends(RequirePrivilege(Privilege.COMPLIANCE_MANAGE.value))],
+)
 def get_purge_status(
     purge_id: str,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> Any:
-    require_privilege(session, user, Privilege.COMPLIANCE_MANAGE.value)
     receipt = session.get(PurgeReceipt, purge_id)
     caller_tenant = session.get(Tenant, user.tenant_id)
     # AUD-121/M1 : le reçu d'un autre tenant est indistinguable d'un id inconnu.
@@ -336,7 +349,14 @@ class AuditPage(BaseModel):
     nextAfterId: int | None = None
 
 
-@router.get("/audit", response_model=AuditPage, dependencies=[Depends(forbid_api_key)])
+@router.get(
+    "/audit",
+    response_model=AuditPage,
+    dependencies=[
+        Depends(forbid_api_key),
+        Depends(RequirePrivilege(Privilege.COMPLIANCE_MANAGE.value)),
+    ],
+)
 def export_audit(
     afterId: int = Query(0, ge=0),
     limit: int = Query(1000, ge=1, le=5000),
@@ -344,7 +364,6 @@ def export_audit(
     session: Session = Depends(get_session, scope="function"),
 ) -> AuditPage:
     """Export du journal d'audit du tenant, paginé par curseur d'id (DPO/SIEM, AUD-092)."""
-    require_privilege(session, user, Privilege.COMPLIANCE_MANAGE.value)
     audit_chain.seal_all(session, user.tenant_id)
     rows = session.scalars(
         select(AuditLog)
@@ -368,13 +387,16 @@ class AuditVerification(BaseModel):
     unsealed: int
 
 
-@router.get("/audit/verify", response_model=AuditVerification)
+@router.get(
+    "/audit/verify",
+    response_model=AuditVerification,
+    dependencies=[Depends(RequirePrivilege(Privilege.COMPLIANCE_MANAGE.value))],
+)
 def verify_audit(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> dict[str, Any]:
     """Recalcule la chaîne de hachage de l'audit du tenant (AUD-092)."""
-    require_privilege(session, user, Privilege.COMPLIANCE_MANAGE.value)
     audit_chain.seal_all(session, user.tenant_id)
     result = audit_chain.verify(session, user.tenant_id)
     session.commit()

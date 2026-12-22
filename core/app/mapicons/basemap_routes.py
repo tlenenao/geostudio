@@ -19,7 +19,7 @@ from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.mapicons.models import TenantBasemap
-from app.roles.guards import require_privilege
+from app.roles.guards import RequirePrivilege
 from app.roles.privileges import Privilege
 from app.users.models import User
 
@@ -77,13 +77,16 @@ def list_basemaps(
     return [_out(b) for b in rows]
 
 
-@router.post("/basemaps", status_code=201)
+@router.post(
+    "/basemaps",
+    status_code=201,
+    dependencies=[Depends(RequirePrivilege(Privilege.SETTINGS_INSTANCE_MANAGE.value))],
+)
 def create_basemap(
     body: BasemapCreate,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> BasemapOut:
-    require_privilege(session, user, Privilege.SETTINGS_INSTANCE_MANAGE.value)
     basemap = TenantBasemap(
         id=uuid.uuid4().hex,
         tenant_id=user.tenant_id,
@@ -106,13 +109,16 @@ def create_basemap(
     return _out(basemap)
 
 
-@router.delete("/basemaps/{basemap_id}", status_code=204)
+@router.delete(
+    "/basemaps/{basemap_id}",
+    status_code=204,
+    dependencies=[Depends(RequirePrivilege(Privilege.SETTINGS_INSTANCE_MANAGE.value))],
+)
 def delete_basemap(
     basemap_id: str,
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> None:
-    require_privilege(session, user, Privilege.SETTINGS_INSTANCE_MANAGE.value)
     basemap = session.scalar(
         select(TenantBasemap).where(
             TenantBasemap.tenant_id == user.tenant_id, TenantBasemap.id == basemap_id

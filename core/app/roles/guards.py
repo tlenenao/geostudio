@@ -49,7 +49,10 @@ class RequirePrivilege:
         self.x_required_privilege: str | dict[str, list[str]] = privilege
 
     def __call__(
-        self, session: Session = Depends(get_session), user: User = Depends(get_current_user)
+        self,
+        # Même clé de cache que les handlers (scope="function") : une seule session par requête.
+        session: Session = Depends(get_session, scope="function"),
+        user: User = Depends(get_current_user),
     ) -> None:
         require_privilege(session, user, self.privilege)
 
@@ -62,7 +65,10 @@ class RequireAnyPrivilege:
         self.x_required_privilege: str | dict[str, list[str]] = {"anyOf": list(privileges)}
 
     def __call__(
-        self, session: Session = Depends(get_session), user: User = Depends(get_current_user)
+        self,
+        # Même clé de cache que les handlers (scope="function") : une seule session par requête.
+        session: Session = Depends(get_session, scope="function"),
+        user: User = Depends(get_current_user),
     ) -> None:
         require_any_privilege(session, user, self.privileges)
 

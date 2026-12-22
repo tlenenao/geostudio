@@ -48,6 +48,8 @@ GUARD_NAMES = frozenset(
     {
         "require_privilege",
         "require_any_privilege",
+        "RequirePrivilege",  # ADR 0044 § 3 bis : Depends(...) sur le décorateur
+        "RequireAnyPrivilege",
         "has_privilege",
         "can",
         "rls_scope",

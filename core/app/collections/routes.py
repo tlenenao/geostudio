@@ -51,7 +51,12 @@ from app.db import core_table_names, get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.ogc_crs import collection_crs_fields
-from app.roles.guards import has_privilege, privilege_required_error, require_privilege
+from app.roles.guards import (
+    RequirePrivilege,
+    has_privilege,
+    privilege_required_error,
+    require_privilege,
+)
 from app.roles.privileges import Privilege
 from app.settings import get_settings
 from app.sharing import repository as sharing_repo
@@ -449,7 +454,11 @@ def get_collection_for_read(session, user, collection_id, *, guest=None):
     )
 
 
-@router.post("/collections", status_code=201)
+@router.post(
+    "/collections",
+    status_code=201,
+    dependencies=[Depends(RequirePrivilege(Privilege.ADMIN_COLLECTIONS_MANAGE.value))],
+)
 def register_collection(
     body: CollectionCreate,
     user=Depends(get_current_user),
@@ -458,7 +467,6 @@ def register_collection(
     apply_ddl: Callable = Depends(get_ddl_applier),
     count_features=Depends(get_feature_counter),
 ):
-    require_privilege(session, user, Privilege.ADMIN_COLLECTIONS_MANAGE.value)
     if body.isPublic:
         require_privilege(session, user, Privilege.ITEMS_PUBLISH.value)  # ARC-07
     if body.tableName in _core_tables() or _is_system_table(body.tableName):
@@ -529,7 +537,11 @@ def register_collection(
     return _collection_json(col, permissions, reveal_sensitive=True)
 
 
-@router.post("/collections/empty", status_code=201)
+@router.post(
+    "/collections/empty",
+    status_code=201,
+    dependencies=[Depends(RequirePrivilege(Privilege.DATA_MANAGE.value))],
+)
 def create_empty_collection_route(
     body: EmptyCollectionCreate,
     user=Depends(get_current_user),
@@ -542,7 +554,6 @@ def create_empty_collection_route(
     # l'a, Lecteur non), même privilège que POST /uploads.
     # ADMIN_COLLECTIONS_MANAGE a été explicitement écarté ici : l'assistant de
     # requête visuelle dépend de cette route pour tout utilisateur non-admin.
-    require_privilege(session, user, Privilege.DATA_MANAGE.value)
     # Quota de collections : contrôlé dans repo.create_collection (P26.01).
     col = create_empty_collection(
         session,
@@ -687,14 +698,16 @@ def list_collections(
     }
 
 
-@router.get("/collections/candidates")
+@router.get(
+    "/collections/candidates",
+    dependencies=[Depends(RequirePrivilege(Privilege.ADMIN_COLLECTIONS_MANAGE.value))],
+)
 def list_candidate_tables(
     user=Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
     list_tables: Callable[[Session], list[str]] = Depends(get_table_lister),
     introspect: Introspector = Depends(get_introspector),
 ):
-    require_privilege(session, user, Privilege.ADMIN_COLLECTIONS_MANAGE.value)
     core = _core_tables()
     candidates = []
     for table_name in list_tables(session):

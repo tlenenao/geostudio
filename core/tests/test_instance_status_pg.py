@@ -20,7 +20,6 @@ def test_slot_name_matches_the_cdc_consumer():
 @pytest.fixture
 def status(monkeypatch, pg_engine_with_procrastinate_schema):
     engine = pg_engine_with_procrastinate_schema
-    monkeypatch.setattr(routes, "require_privilege", lambda *a, **k: None)
     with engine.begin() as conn:
         conn.execute(text("DELETE FROM procrastinate_jobs"))
         # Worker au dernier battement vieux de 30 min (REV-401 : « bloqué » = battement plus

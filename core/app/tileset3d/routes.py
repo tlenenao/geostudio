@@ -27,7 +27,7 @@ from app.ingestion.routes import get_s3_client
 from app.ingestion.storage import ensure_uploads_bucket, generate_presigned_part_url
 from app.jobs.enqueue import enqueue
 from app.quotas.service import enforce_storage_quota
-from app.roles.guards import has_privilege, require_privilege
+from app.roles.guards import RequirePrivilege, has_privilege, require_privilege
 from app.roles.kind_registry import privilege_for_kind
 from app.roles.privileges import Privilege
 from app.settings import get_settings
@@ -130,7 +130,12 @@ def get_task_deferrer() -> Callable[[str, str], None]:  # overridden in tests
     return deferrer
 
 
-@router.post("/tileset3d/uploads", response_model=Tileset3DUploadCreated, status_code=201)
+@router.post(
+    "/tileset3d/uploads",
+    response_model=Tileset3DUploadCreated,
+    status_code=201,
+    dependencies=[Depends(RequirePrivilege(privilege_for_kind("tileset3d")))],
+)
 def create_tileset3d_upload(
     body: Tileset3DUploadCreate,
     session: Session = Depends(get_session, scope="function"),
@@ -150,7 +155,6 @@ def create_tileset3d_upload(
     # pour ne pas amorcer un upload multipart S3 pour un appelant qui n'ira
     # de toute façon jamais au bout. Réutilise le mapping existant (single
     # source of truth), pas une règle parallèle.
-    require_privilege(session, user, privilege_for_kind("tileset3d"))
     ensure_uploads_bucket(s3, bucket)
     key = f"{user.tenant_id}/{uuid.uuid4().hex}/{body.filename}"
     mp = s3.create_multipart_upload(Bucket=bucket, Key=key)
@@ -212,7 +216,11 @@ def presign_tileset3d_part(
     return Tileset3DPartPresignResponse(uploadUrl=url)
 
 
-@router.post("/tileset3d/uploads/{job_id}/complete", status_code=204)
+@router.post(
+    "/tileset3d/uploads/{job_id}/complete",
+    status_code=204,
+    dependencies=[Depends(RequirePrivilege(privilege_for_kind("tileset3d")))],
+)
 def complete_tileset3d_upload(
     job_id: str,
     body: Tileset3DCompleteRequest,
@@ -227,7 +235,6 @@ def complete_tileset3d_upload(
     # rôle de l'appelant aurait changé entre la création du job et sa
     # complétion (c'est cet appel qui défère effectivement
     # convert_tileset3d_task, celui qui crée la config).
-    require_privilege(session, user, privilege_for_kind("tileset3d"))
     job = repo.get_job(session, tenant_id=user.tenant_id, job_id=job_id)
     # Même contrôle d'initiateur que presign_tileset3d_part : sinon un autre
     # utilisateur du tenant finaliserait (et déférerait) le job d'autrui.

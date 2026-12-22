@@ -31,7 +31,7 @@ from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
 from app.roles.guards import (
-    require_privilege,
+    RequirePrivilege,
     require_privileges_within_ceiling,
     require_sharing_privilege,
 )
@@ -203,7 +203,7 @@ def get_users_directory(
     ]
 
 
-@router.get("/users")
+@router.get("/users", dependencies=[Depends(RequirePrivilege(Privilege.ADMIN_USERS_MANAGE.value))])
 def get_users(
     page: int = Query(1, ge=1),
     pageSize: int = Query(50, ge=1, le=200),
@@ -214,7 +214,6 @@ def get_users(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> dict[str, Any]:
-    require_privilege(session, user, Privilege.ADMIN_USERS_MANAGE.value)
     users, total = list_users(
         session,
         tenant_id=user.tenant_id,
@@ -240,7 +239,10 @@ def get_users(
 
 @router.patch(
     "/users/{user_id}",
-    dependencies=[Depends(forbid_api_key)],  # AUD-094 : session interactive seulement
+    dependencies=[
+        Depends(forbid_api_key),
+        Depends(RequirePrivilege(Privilege.ADMIN_USERS_MANAGE.value)),
+    ],  # AUD-094 : session interactive seulement
 )
 def patch_user(
     user_id: str,
@@ -248,7 +250,6 @@ def patch_user(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> dict[str, Any]:
-    require_privilege(session, user, Privilege.ADMIN_USERS_MANAGE.value)
     target = session.scalar(
         select(User).where(User.tenant_id == user.tenant_id, User.id == user_id)
     )

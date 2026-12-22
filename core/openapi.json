@@ -14328,6 +14328,7 @@
           "admin-tools"
         ],
         "x-experimental": true,
+        "x-required-privilege": "settings.instance.manage",
         "x-stability-level": "alpha"
       }
     },
@@ -14560,7 +14561,8 @@
         "summary": "Admin List Keys",
         "tags": [
           "admin"
-        ]
+        ],
+        "x-required-privilege": "admin.users.manage"
       }
     },
     "/v1/admin/api-keys/{key_id}": {
@@ -14637,7 +14639,8 @@
         "summary": "Admin Revoke Key",
         "tags": [
           "admin"
-        ]
+        ],
+        "x-required-privilege": "admin.users.manage"
       }
     },
     "/v1/admin/usage": {
@@ -14703,7 +14706,8 @@
         "summary": "Get Usage",
         "tags": [
           "admin"
-        ]
+        ],
+        "x-required-privilege": "settings.instance.manage"
       }
     },
     "/v1/admin/usage/limits": {
@@ -14780,7 +14784,8 @@
         "summary": "Put Tenant Limits",
         "tags": [
           "admin"
-        ]
+        ],
+        "x-required-privilege": "admin.quotas.manage"
       }
     },
     "/v1/alerts/{item_id}/evaluate": {
@@ -15122,7 +15127,8 @@
         "summary": "Analytics Sql",
         "tags": [
           "analytics"
-        ]
+        ],
+        "x-required-privilege": "analytics.sql_lab.access"
       }
     },
     "/v1/analytics/sql/saved": {
@@ -15974,7 +15980,8 @@
         "summary": "Create Basemap",
         "tags": [
           "basemaps"
-        ]
+        ],
+        "x-required-privilege": "settings.instance.manage"
       }
     },
     "/v1/basemaps/{basemap_id}": {
@@ -16044,7 +16051,8 @@
         "summary": "Delete Basemap",
         "tags": [
           "basemaps"
-        ]
+        ],
+        "x-required-privilege": "settings.instance.manage"
       }
     },
     "/v1/collections": {
@@ -16230,7 +16238,8 @@
         "summary": "Register Collection",
         "tags": [
           "collections"
-        ]
+        ],
+        "x-required-privilege": "admin.collections.manage"
       }
     },
     "/v1/collections/candidates": {
@@ -16294,7 +16303,8 @@
         "summary": "List Candidate Tables",
         "tags": [
           "collections"
-        ]
+        ],
+        "x-required-privilege": "admin.collections.manage"
       }
     },
     "/v1/collections/empty": {
@@ -16368,7 +16378,8 @@
         "summary": "Create Empty Collection Route",
         "tags": [
           "collections"
-        ]
+        ],
+        "x-required-privilege": "data.manage"
       }
     },
     "/v1/collections/{collection_id}": {
@@ -21972,7 +21983,8 @@
         "summary": "Export Audit",
         "tags": [
           "compliance"
-        ]
+        ],
+        "x-required-privilege": "compliance.manage"
       }
     },
     "/v1/compliance/audit/verify": {
@@ -22039,7 +22051,8 @@
         "summary": "Verify Audit",
         "tags": [
           "compliance"
-        ]
+        ],
+        "x-required-privilege": "compliance.manage"
       }
     },
     "/v1/compliance/purges/{purge_id}": {
@@ -22116,7 +22129,8 @@
         "summary": "Get Purge Status",
         "tags": [
           "compliance"
-        ]
+        ],
+        "x-required-privilege": "compliance.manage"
       }
     },
     "/v1/compliance/tenants/{tenant_id}/purge": {
@@ -22292,7 +22306,8 @@
         "summary": "Disable Account",
         "tags": [
           "compliance"
-        ]
+        ],
+        "x-required-privilege": "admin.users.manage"
       }
     },
     "/v1/compliance/users/{user_id}/enable": {
@@ -22381,7 +22396,8 @@
         "summary": "Enable Account",
         "tags": [
           "compliance"
-        ]
+        ],
+        "x-required-privilege": "admin.users.manage"
       }
     },
     "/v1/compliance/users/{user_id}/erase": {
@@ -23392,7 +23408,8 @@
         "summary": "Delete Llm Settings",
         "tags": [
           "copilot"
-        ]
+        ],
+        "x-required-privilege": "settings.instance.manage"
       },
       "get": {
         "operationId": "get_llm_settings_v1_copilot_llm_settings_get",
@@ -23456,7 +23473,8 @@
         "summary": "Get Llm Settings",
         "tags": [
           "copilot"
-        ]
+        ],
+        "x-required-privilege": "settings.instance.manage"
       },
       "put": {
         "operationId": "put_llm_settings_v1_copilot_llm_settings_put",
@@ -23530,7 +23548,8 @@
         "summary": "Put Llm Settings",
         "tags": [
           "copilot"
-        ]
+        ],
+        "x-required-privilege": "settings.instance.manage"
       }
     },
     "/v1/copilot/turn": {
@@ -23749,7 +23768,8 @@
         "summary": "Get Usage",
         "tags": [
           "copilot"
-        ]
+        ],
+        "x-required-privilege": "settings.instance.manage"
       }
     },
     "/v1/datasets/{item_id}/alerts": {
@@ -24785,6 +24805,7 @@
           "extensions"
         ],
         "x-experimental": true,
+        "x-required-privilege": "admin.extensions.manage",
         "x-stability-level": "alpha"
       }
     },
@@ -24857,6 +24878,7 @@
           "extensions"
         ],
         "x-experimental": true,
+        "x-required-privilege": "admin.extensions.manage",
         "x-stability-level": "alpha"
       },
       "patch": {
@@ -24942,6 +24964,7 @@
           "extensions"
         ],
         "x-experimental": true,
+        "x-required-privilege": "admin.extensions.manage",
         "x-stability-level": "alpha"
       }
     },
@@ -25403,7 +25426,8 @@
         "summary": "Create Geocode Job",
         "tags": [
           "geocoding"
-        ]
+        ],
+        "x-required-privilege": "data.manage"
       }
     },
     "/v1/geocode/jobs/{job_id}": {
@@ -25734,7 +25758,8 @@
         "summary": "Create Group",
         "tags": [
           "groups"
-        ]
+        ],
+        "x-required-privilege": "catalog.manage"
       }
     },
     "/v1/groups/claim-mappings": {
@@ -26569,7 +26594,8 @@
         "summary": "List Sources",
         "tags": [
           "harvest"
-        ]
+        ],
+        "x-required-privilege": "admin.harvest.manage"
       },
       "post": {
         "operationId": "create_source_v1_harvest_sources_post",
@@ -26641,7 +26667,8 @@
         "summary": "Create Source",
         "tags": [
           "harvest"
-        ]
+        ],
+        "x-required-privilege": "admin.harvest.manage"
       }
     },
     "/v1/harvest/sources/{source_id}": {
@@ -26711,7 +26738,8 @@
         "summary": "Delete Source",
         "tags": [
           "harvest"
-        ]
+        ],
+        "x-required-privilege": "admin.harvest.manage"
       },
       "get": {
         "operationId": "get_source_v1_harvest_sources__source_id__get",
@@ -26784,7 +26812,8 @@
         "summary": "Get Source",
         "tags": [
           "harvest"
-        ]
+        ],
+        "x-required-privilege": "admin.harvest.manage"
       },
       "patch": {
         "operationId": "patch_source_v1_harvest_sources__source_id__patch",
@@ -26867,7 +26896,8 @@
         "summary": "Patch Source",
         "tags": [
           "harvest"
-        ]
+        ],
+        "x-required-privilege": "admin.harvest.manage"
       }
     },
     "/v1/harvest/sources/{source_id}/records": {
@@ -26964,7 +26994,8 @@
         "summary": "List Source Records",
         "tags": [
           "harvest"
-        ]
+        ],
+        "x-required-privilege": "admin.harvest.manage"
       }
     },
     "/v1/harvest/sources/{source_id}/run": {
@@ -27039,7 +27070,8 @@
         "summary": "Run Source",
         "tags": [
           "harvest"
-        ]
+        ],
+        "x-required-privilege": "admin.harvest.manage"
       }
     },
     "/v1/instance": {
@@ -27142,7 +27174,8 @@
         "summary": "Get Instance Status",
         "tags": [
           "instance"
-        ]
+        ],
+        "x-required-privilege": "settings.instance.manage"
       }
     },
     "/v1/items": {
@@ -28871,7 +28904,8 @@
         "summary": "Create Map Icon",
         "tags": [
           "map-icons"
-        ]
+        ],
+        "x-required-privilege": "maps.manage"
       }
     },
     "/v1/map-icons/{icon_id}": {
@@ -30475,7 +30509,8 @@
         "summary": "Preview Unsaved Pipeline Route",
         "tags": [
           "pipelines"
-        ]
+        ],
+        "x-required-privilege": "automation.manage"
       }
     },
     "/v1/pipelines/runs/{run_id}/retry": {
@@ -30646,7 +30681,13 @@
         "summary": "Create Pipeline Target Collection Route",
         "tags": [
           "pipelines"
-        ]
+        ],
+        "x-required-privilege": {
+          "allOf": [
+            "automation.manage",
+            "data.manage"
+          ]
+        }
       }
     },
     "/v1/pipelines/{item_id}/preview": {
@@ -32338,6 +32379,7 @@
           "raster"
         ],
         "x-experimental": true,
+        "x-required-privilege": "catalog.manage",
         "x-stability-level": "alpha"
       }
     },
@@ -32416,6 +32458,7 @@
           "raster"
         ],
         "x-experimental": true,
+        "x-required-privilege": "catalog.manage",
         "x-stability-level": "alpha"
       }
     },
@@ -33475,7 +33518,8 @@
         "summary": "Load Communes Route",
         "tags": [
           "referentiels"
-        ]
+        ],
+        "x-required-privilege": "data.manage"
       }
     },
     "/v1/relations": {
@@ -33551,7 +33595,8 @@
         "summary": "Create Relation",
         "tags": [
           "relations"
-        ]
+        ],
+        "x-required-privilege": "data.manage"
       }
     },
     "/v1/relations/{relation_id}": {
@@ -33621,7 +33666,8 @@
         "summary": "Delete Relation",
         "tags": [
           "relations"
-        ]
+        ],
+        "x-required-privilege": "data.manage"
       }
     },
     "/v1/reports/{item_id}/runs": {
@@ -33794,7 +33840,8 @@
         "summary": "Get Roles",
         "tags": [
           "roles"
-        ]
+        ],
+        "x-required-privilege": "admin.roles.manage"
       },
       "post": {
         "operationId": "post_role_v1_roles_post",
@@ -33868,7 +33915,8 @@
         "summary": "Post Role",
         "tags": [
           "roles"
-        ]
+        ],
+        "x-required-privilege": "admin.roles.manage"
       }
     },
     "/v1/roles/catalog": {
@@ -33938,7 +33986,8 @@
         "summary": "Get Roles Catalog",
         "tags": [
           "roles"
-        ]
+        ],
+        "x-required-privilege": "admin.roles.manage"
       }
     },
     "/v1/roles/{role_id}": {
@@ -34008,7 +34057,8 @@
         "summary": "Delete Role Route",
         "tags": [
           "roles"
-        ]
+        ],
+        "x-required-privilege": "admin.roles.manage"
       },
       "patch": {
         "operationId": "patch_role_v1_roles__role_id__patch",
@@ -34093,7 +34143,8 @@
         "summary": "Patch Role",
         "tags": [
           "roles"
-        ]
+        ],
+        "x-required-privilege": "admin.roles.manage"
       }
     },
     "/v1/routing/isochrone": {
@@ -34813,7 +34864,13 @@
         "summary": "List Secrets Route",
         "tags": [
           "secrets"
-        ]
+        ],
+        "x-required-privilege": {
+          "anyOf": [
+            "admin.secrets.manage",
+            "automation.secrets.manage"
+          ]
+        }
       },
       "post": {
         "operationId": "create_secret_route_v1_secrets_post",
@@ -34887,7 +34944,13 @@
         "summary": "Create Secret Route",
         "tags": [
           "secrets"
-        ]
+        ],
+        "x-required-privilege": {
+          "anyOf": [
+            "admin.secrets.manage",
+            "automation.secrets.manage"
+          ]
+        }
       }
     },
     "/v1/secrets/{secret_id}": {
@@ -34957,7 +35020,13 @@
         "summary": "Delete Secret Route",
         "tags": [
           "secrets"
-        ]
+        ],
+        "x-required-privilege": {
+          "anyOf": [
+            "admin.secrets.manage",
+            "automation.secrets.manage"
+          ]
+        }
       },
       "put": {
         "description": "Remplace la valeur en place (P16.05) : nom et kind inchang\u00e9s, donc\nles configs qui citent le secret par son nom continuent de marcher.",
@@ -35043,7 +35112,13 @@
         "summary": "Update Secret Route",
         "tags": [
           "secrets"
-        ]
+        ],
+        "x-required-privilege": {
+          "anyOf": [
+            "admin.secrets.manage",
+            "automation.secrets.manage"
+          ]
+        }
       }
     },
     "/v1/share-links/{token}": {
@@ -36178,6 +36253,7 @@
           "terrain3d"
         ],
         "x-experimental": true,
+        "x-required-privilege": "catalog.manage",
         "x-stability-level": "alpha"
       }
     },
@@ -36256,6 +36332,7 @@
           "terrain3d"
         ],
         "x-experimental": true,
+        "x-required-privilege": "catalog.manage",
         "x-stability-level": "alpha"
       }
     },
@@ -36608,6 +36685,7 @@
           "tileset3d"
         ],
         "x-experimental": true,
+        "x-required-privilege": "catalog.manage",
         "x-stability-level": "alpha"
       }
     },
@@ -36769,6 +36847,7 @@
           "tileset3d"
         ],
         "x-experimental": true,
+        "x-required-privilege": "catalog.manage",
         "x-stability-level": "alpha"
       }
     },
@@ -37029,7 +37108,8 @@
         "summary": "Create Upload Job",
         "tags": [
           "uploads"
-        ]
+        ],
+        "x-required-privilege": "data.manage"
       }
     },
     "/v1/uploads/inspect": {
@@ -37105,7 +37185,8 @@
         "summary": "Inspect Upload",
         "tags": [
           "uploads"
-        ]
+        ],
+        "x-required-privilege": "data.manage"
       }
     },
     "/v1/uploads/presign": {
@@ -37181,7 +37262,8 @@
         "summary": "Presign Upload",
         "tags": [
           "uploads"
-        ]
+        ],
+        "x-required-privilege": "data.manage"
       }
     },
     "/v1/uploads/{job_id}": {
@@ -37450,7 +37532,8 @@
         "summary": "Get Usage Summary",
         "tags": [
           "usage"
-        ]
+        ],
+        "x-required-privilege": "tasks.view_all"
       }
     },
     "/v1/usage/tasks": {
@@ -37557,7 +37640,13 @@
         "summary": "List Usage Tasks",
         "tags": [
           "usage"
-        ]
+        ],
+        "x-required-privilege": {
+          "anyOf": [
+            "tasks.view",
+            "tasks.view_all"
+          ]
+        }
       }
     },
     "/v1/users": {
@@ -37707,7 +37796,8 @@
         "summary": "Get Users",
         "tags": [
           "users"
-        ]
+        ],
+        "x-required-privilege": "admin.users.manage"
       }
     },
     "/v1/users/directory": {
@@ -37881,7 +37971,8 @@
         "summary": "Patch User",
         "tags": [
           "users"
-        ]
+        ],
+        "x-required-privilege": "admin.users.manage"
       }
     },
     "/v1/webhooks": {
@@ -38452,7 +38543,8 @@
         "summary": "Import Xlsform",
         "tags": [
           "xlsform"
-        ]
+        ],
+        "x-required-privilege": "data.manage"
       }
     }
   }

@@ -62,3 +62,21 @@ def test_require_privilege_enforces_the_same_403(monkeypatch):
     held.update({"data.manage", "b.y"})
     assert client.get("/one").status_code == 200
     assert client.get("/any").status_code == 200
+
+
+def test_guard_shares_the_handler_session(monkeypatch):
+    """Même clé de cache que `Depends(get_session, scope="function")` des handlers : la garde
+    ne doit pas ouvrir une seconde session (connexion) par requête."""
+    seen: list[object] = []
+    monkeypatch.setattr(guards, "has_privilege", lambda s, _u, _p: seen.append(s) or True)
+    app = FastAPI()
+
+    @app.get("/x", dependencies=[Depends(RequirePrivilege("data.manage"))])
+    def x(session: object = Depends(get_session, scope="function")) -> dict:
+        seen.append(session)
+        return {}
+
+    app.dependency_overrides[get_session] = object
+    app.dependency_overrides[get_current_user] = lambda: User(tenant_id=1, role_id=None)
+    assert TestClient(app).get("/x").status_code == 200
+    assert len(seen) == 2 and seen[0] is seen[1]

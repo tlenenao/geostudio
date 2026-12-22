@@ -13,7 +13,11 @@ from app.auth.dependency import get_current_user
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
-from app.roles.guards import has_privilege, require_any_privilege, require_privilege
+from app.roles.guards import (
+    RequireAnyPrivilege,
+    RequirePrivilege,
+    has_privilege,
+)
 from app.roles.privileges import Privilege
 from app.usage import service
 from app.usage.schemas import (
@@ -33,7 +37,13 @@ def _utc(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
-@router.get("/usage/tasks", response_model=UsageTaskPage)
+@router.get(
+    "/usage/tasks",
+    response_model=UsageTaskPage,
+    dependencies=[
+        Depends(RequireAnyPrivilege(Privilege.TASKS_VIEW.value, Privilege.TASKS_VIEW_ALL.value))
+    ],
+)
 def list_usage_tasks(
     page: int = Query(1, ge=1),
     pageSize: int = Query(50, ge=1, le=200),
@@ -41,9 +51,6 @@ def list_usage_tasks(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> UsageTaskPage:
-    require_any_privilege(
-        session, user, [Privilege.TASKS_VIEW.value, Privilege.TASKS_VIEW_ALL.value]
-    )
     sees_all = has_privilege(session, user, Privilege.TASKS_VIEW_ALL.value)
     if not sees_all:
         if actorId is not None and actorId != user.id:
@@ -96,7 +103,11 @@ def list_usage_tasks(
     )
 
 
-@router.get("/usage/summary", response_model=UsageSummaryRead)
+@router.get(
+    "/usage/summary",
+    response_model=UsageSummaryRead,
+    dependencies=[Depends(RequirePrivilege(Privilege.TASKS_VIEW_ALL.value))],
+)
 def get_usage_summary(
     since: datetime | None = None,
     until: datetime | None = None,
@@ -104,7 +115,6 @@ def get_usage_summary(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session, scope="function"),
 ) -> UsageSummaryRead:
-    require_privilege(session, user, Privilege.TASKS_VIEW_ALL.value)
     until_dt = _utc(until) if until else datetime.now(UTC)
     since_dt = _utc(since) if since else until_dt - timedelta(days=30)
     if since_dt > until_dt:

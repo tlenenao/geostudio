@@ -11,7 +11,12 @@ from app.auth.dependency import get_current_user
 from app.db import get_session
 from app.error_codes import ErrorCode
 from app.errors import ApiError
-from app.roles.guards import has_privilege, require_privilege, require_sharing_privilege
+from app.roles.guards import (
+    RequirePrivilege,
+    has_privilege,
+    require_privilege,
+    require_sharing_privilege,
+)
 from app.roles.privileges import Privilege
 from app.sharing import repository as repo
 from app.sharing.models import Group, GroupClaimMapping
@@ -79,7 +84,12 @@ def list_groups(
     ]
 
 
-@router.post("/groups", response_model=GroupRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/groups",
+    response_model=GroupRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(RequirePrivilege(Privilege.CATALOG_MANAGE.value))],
+)
 def create_group(
     body: CreateGroupRequest,
     session: Session = Depends(get_session, scope="function"),
@@ -90,7 +100,6 @@ def create_group(
     # dans le tenant. Rattachée à catalog.manage : les groupes n'existent
     # que pour partager des items/collections, déjà gardés par ce privilège
     # à leur propre création.
-    require_privilege(session, user, Privilege.CATALOG_MANAGE.value)
     group = repo.create_group(session, tenant_id=user.tenant_id, name=body.name, created_by=user.id)
     write_audit(
         session,
