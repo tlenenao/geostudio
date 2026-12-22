@@ -324,12 +324,10 @@ function SecretCreateForm({
       onCreated(created.name);
     } catch (err) {
       // Le cœur motive ses refus (ex. 422 SMTP useTls=false vers un hôte distant) : on l'affiche.
-      setError(
-        apiErrorMessage(
-          err,
-          t(editing ? "secretParamSelect.updateFailed" : "secretParamSelect.createFailed"),
-        ),
-      );
+      const fallback = editing
+        ? "secretParamSelect.updateFailed"
+        : "secretParamSelect.createFailed";
+      setError(apiErrorMessage(err, t(fallback)));
     }
   }
 
