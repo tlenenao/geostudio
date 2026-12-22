@@ -3,6 +3,7 @@
 // sans React) seulement si le document n'utilise rien que ce renderer ne sait pas rendre ; sinon
 // `AppRenderer`, inchangé. Décision pure, prise avant tout rendu : jamais de repli silencieux.
 import type { AppConfig, ItemClient } from "../api/types";
+import { hasExprBinding } from "../builder/exprBindings";
 import { themeToCssVars, themeToShellTokens } from "../builder/theme";
 import { getLocale } from "../i18n";
 import { DOM_MANIFESTS } from "../renderers/dom/manifests";
@@ -24,6 +25,9 @@ export function chooseRenderer(config: AppConfig, connected: boolean): ExportRen
     const manifest = DOM_MANIFESTS[item.widget];
     if (!DOM_SUBSET.includes(item.widget) || !manifest || manifest.capabilities.effects.length)
       return "react";
+    // Visibilité conditionnelle et liaisons CEL sont évaluées par WidgetHost ; renderDocument
+    // lirait les props brutes et afficherait un widget masqué ou « [object Object] ».
+    if (item.visibleWhen || hasExprBinding(item.props)) return "react";
     if (item.widget === "table") {
       // La table DOM n'a pas de pagination : au-delà d'une page, des lignes seraient perdues.
       const source = config.dataSources.find((s) => s.id === item.props?.dataSourceId);

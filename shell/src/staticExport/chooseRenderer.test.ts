@@ -91,6 +91,25 @@ describe("chooseRenderer (ADR 0042 § 6, export statique)", () => {
   it("document vide : renderer DOM (rien à rendre, rien à perdre)", () => {
     expect(chooseRenderer(config([]), false)).toBe("dom");
   });
+
+  it.each(["false", "record.statut == 'actif'"])(
+    "widget à visibleWhen %s : AppRenderer (visibilité évaluée par WidgetHost)",
+    (visibleWhen) => {
+      const c = config(SUBSET);
+      c.layout.items[0] = { ...c.layout.items[0], visibleWhen } as WidgetItem;
+      expect(chooseRenderer(c, false)).toBe("react");
+    },
+  );
+
+  it.each([
+    ["text", { text: { $expr: "record.nom" } }],
+    ["indicator", { label: { $expr: "'Total'" } }],
+    ["table", { pageSize: { $expr: "20" } }],
+    ["list", { style: { color: { $expr: "'red'" } } }],
+    ["indicator", { metrics: [{ agg: { $expr: "'sum'" } }] }],
+  ])("liaison CEL dans les props d'un %s : AppRenderer", (widget, props) => {
+    expect(chooseRenderer(config([...SUBSET, { widget, props }]), false)).toBe("react");
+  });
 });
 
 describe("renderDomExport", () => {
