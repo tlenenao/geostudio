@@ -3,13 +3,15 @@
 `instrument()` — donc audité (`mcp.tool_call`, empreinte des arguments), soumis au débit `llm`
 de `/mcp` et exécuté sous l'identité de l'utilisateur. Il ne fait que valider et normaliser un
 document `EphemeralUi` ; le relais en opération client `renderEphemeralUi` est fait par le
-copilote (tâche B10)."""
+copilote (`app.copilot.routes`)."""
 
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.fastmcp import Context, FastMCP
 
 from app.audit.context import args_sha256
 from app.configs import repository as configs_repo
+from app.configs.component_manifests import native_manifests
+from app.configs.document_validation import widget_nodes
 from app.configs.ephemeral_ui import ephemeral_ui_errors
 from app.configs.schemas import BuilderConfig
 from app.db import request_scoped_session
@@ -54,4 +56,10 @@ def register(server: FastMCP, session_factory) -> None:
         if errors:
             raise ValueError("compose_ui: invalid document: " + "; ".join(errors))
         normalized = config.model_dump(mode="json", by_alias=True)
-        return {"document": normalized, "uiSha256": args_sha256(normalized)}
+        nodes = widget_nodes(normalized["layout"] or [])
+        extension_ids = sorted({n["widget"] for n in nodes} - native_manifests().keys())
+        return {
+            "document": normalized,
+            "uiSha256": args_sha256(normalized),
+            "extensionIds": extension_ids,
+        }

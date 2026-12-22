@@ -66,6 +66,37 @@ describe("CopilotChat", () => {
     expect(screen.getByText("Brouillon SQL inséré")).toBeVisible();
   });
 
+  // B10 (ADR 0043 § 2) : l'opération réservée émise par le cœur n'est jamais remise à
+  // l'applier de la surface (pas une édition de config) ; son rendu est celui du chat.
+  it("never forwards the reserved renderEphemeralUi op to onClientOps", async () => {
+    const copilotTurn = vi.fn().mockResolvedValue({
+      reply: "voici",
+      clientOps: [
+        { op: "renderEphemeralUi", args: { document: { kind: "dashboard" }, uiSha256: "x" } },
+        { op: "addWidget", args: { type: "text" } },
+      ],
+    });
+    const onClientOps = vi.fn();
+    render(
+      <ItemClientProvider client={{ copilotTurn } as unknown as ItemClient}>
+        <CopilotChat
+          surface="app_builder"
+          contextPayload={{}}
+          clientTools={[]}
+          opLabels={{}}
+          onClientOps={onClientOps}
+        />
+      </ItemClientProvider>,
+    );
+
+    await userEvent.type(screen.getByLabelText("Message au copilote"), "montre");
+    await userEvent.click(screen.getByRole("button", { name: "Envoyer" }));
+
+    await waitFor(() =>
+      expect(onClientOps).toHaveBeenCalledWith([{ op: "addWidget", args: { type: "text" } }]),
+    );
+  });
+
   // M1 (revue finale de branche GAP-17) : le libellé de succès était calculé
   // AVANT d'appeler onClientOps — l'UI annonçait « Brouillon SQL inséré. »
   // même quand l'applier abandonnait silencieusement l'op (SQL vide,

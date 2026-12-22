@@ -27,6 +27,10 @@ export const MAX_MESSAGE_CHARS = 4_000;
 export const MAX_HISTORY_MESSAGES = 40;
 const MAX_HISTORY_MESSAGE_CHARS = 8_000;
 
+/** ADR 0043 § 2 : opération réservée émise par le cœur seul (document `compose_ui` validé).
+ * Jamais remise à `onClientOps` : ce n'est pas une édition de la surface. */
+export const RENDER_EPHEMERAL_UI_OP = "renderEphemeralUi";
+
 /** Écriture proposée : le jeton lie la confirmation à ces arguments exacts (AUD-102). */
 export type PendingWrite = {
   name: string;
@@ -202,7 +206,9 @@ export function CopilotChat({
       setHistory([...nextHistory, { role: "assistant", content: result.reply }]);
       const writeOp = result.clientOps.find((o) => o.op === "confirmWrite");
       if (writeOp) setPendingWrite(writeOp.args as PendingWrite);
-      result.clientOps = result.clientOps.filter((o) => o.op !== "confirmWrite");
+      result.clientOps = result.clientOps.filter(
+        (o) => o.op !== "confirmWrite" && o.op !== RENDER_EPHEMERAL_UI_OP,
+      );
       if (result.clientOps.length > 0) {
         // Appliquer D'ABORD, étiqueter ENSUITE (M1) : l'ordre inverse
         // annonçait « Brouillon SQL inséré. » pour une op que l'applier
