@@ -1,7 +1,9 @@
 # ADR 0040 — UI générative (OpenUI / A2UI) et plateforme universelle de composants : cadrage (proposition)
 
-- Statut : **proposée** (2026-12-22). Note de cadrage ; décision qui revient à Tanguy. Les deux issues
-  demandent une analyse avant toute décision : aucun POC ni dépendance n'est lancé.
+- Statut : **acceptée** (2026-12-22, Tanguy) : **option C retenue** (plateforme universelle de composants, manifeste v2), contre la
+  recommandation d'origine (A). Phasage, périmètre et articulation avec le SDK ouvert (ADR 0031, qui devra être
+  remplacé explicitement par un nouvel ADR) renvoyés au brainstorming global de réorganisation du dépôt ; aucun
+  code ni dépendance avant ce cadrage.
 - Source : issues #281 (GenUI OpenUI/A2UI) et #283 (plateforme universelle de composants) ; ADR 0031 ;
   `CLAUDE.md` « Règles d'architecture non négociables » ; `docs/vision/2026-12-06-feuille-de-route-v1.0.md` (§ 1 : « la 1.0 est un programme de consolidation, pas d'extension » ; § 4 Post-1.0).
 - Cette proposition ne ferme pas les issues : références `Refs #281`, `Refs #283`.
@@ -55,7 +57,7 @@ Risques (hypothèses, non mesurées) :
   éphémèrement par `AppRenderer` en mode `preview`, convertible en `AppConfig`. Coût : une tranche,
   mais détourne la 1.0.
 - **C. Plateforme universelle (#283 complète)** : manifeste v2 + capacités + adaptateurs multiples.
-  Rejetée : abstraction prématurée, casse le gel du contrat.
+  **Retenue par Tanguy le 2026-12-22** (l'analyse d'origine la jugeait prématurée et en tension avec le gel du contrat ; cette tension est à résoudre au cadrage, pas niée).
 
 ## Recommandation
 
@@ -80,8 +82,8 @@ production) ; C n'est à reconsidérer qu'après B.
 
 ## Conséquences
 
-- Aucun changement de code. Les issues restent ouvertes avec un statut « différé post-1.0, critère
-  d'entrée dans l'ADR 0040 ».
+- Aucun changement de code à ce stade. #281 et #283 restent ouvertes, rattachées au brainstorming global ; le
+  critère d'entrée ci-dessous devient la liste des **prérequis à lever** (ou à réviser explicitement) par le cadrage.
 - Pas de nouvelle dépendance ni de nouveau type persistant.
 
 ## Critère de clôture de #281 et #283

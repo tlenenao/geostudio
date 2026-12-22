@@ -52,7 +52,7 @@ Fork de `gis-project` créé le 2026-07-05 pour exécuter l'« option C »
 - Expressions no-code : **CEL** (spike cel-js avant SP-5, repli JSONLogic).
 - Formulaires : générés depuis le schéma des collections + overrides.
 - SDK public : **Web Components (Lit) + pont React interne** — pas d'ouverture
-  aux tiers avant ça ; le registre React actuel reste interne.
+  aux tiers avant ça ; **amendé 2026-12-22 (ADR 0040)** : plateforme universelle retenue.
 - Client TS du shell : types générés depuis l'OpenAPI du cœur.
 - MCP : module du cœur, même process, permissions de l'utilisateur, audité.
 - GeoNode/Superset/Redis : **sortis (jalon M1, 2026-07-09)** — retirés du

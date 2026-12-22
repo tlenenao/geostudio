@@ -75,10 +75,10 @@ plus.
 | [0032](0032-perimetre-ogc-1-0.md) | Périmètre OGC 1.0 : on n'annonce que ce qui est vérifié | acceptée | couloir v0.6-I |
 | [0033](0033-standards-ogc-en-lecture-par-defaut.md) | Standards OGC en lecture actifs par défaut | acceptée | GEO-11 |
 | [0036](0036-rebasage-alembic-sur-v0-2-0.md) | Rebasage Alembic sur le schéma de v0.2.0 (`0163`) : instantané prouvé en 1.0, révision de base reportée | proposée | CORE-24, D-L1 ; REV-532 |
-| [0037](0037-perimetre-multi-tenant-une-instance-un-tenant.md) | Périmètre multi-tenant : une instance = un tenant | proposée | issue #277, D1 |
-| [0038](0038-menace-donnees-collecte-hors-ligne.md) | Menace sur les données de collecte hors ligne | proposée | issue #278, ADR 0029 |
-| [0039](0039-politique-qualification-ops-pipeline.md) | Politique de qualification des opérations de pipeline | proposée | issue #279, DATA-08 |
-| [0040](0040-ui-generative-et-plateforme-de-composants.md) | UI générative et plateforme de composants : cadrage | proposée | issues #281, #283 |
+| [0037](0037-perimetre-multi-tenant-une-instance-un-tenant.md) | Périmètre multi-tenant : une instance = un tenant | acceptée | issue #277, D1 |
+| [0038](0038-menace-donnees-collecte-hors-ligne.md) | Menace sur les données de collecte hors ligne | acceptée | issue #278, ADR 0029 |
+| [0039](0039-politique-qualification-ops-pipeline.md) | Politique de qualification des opérations de pipeline | acceptée | issue #279, DATA-08 |
+| [0040](0040-ui-generative-et-plateforme-de-composants.md) | UI générative et plateforme de composants : cadrage | acceptée | issues #281, #283 |
 
 Les numéros 0023 et 0026 sont réservés (ARC-31 hors ligne et ARC-35 temps réel, cf. ADR 0028), 0034 et
 0035 n'ont pas d'ADR : ne pas les réutiliser sans vérifier.

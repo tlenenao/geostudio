@@ -169,6 +169,13 @@ Multi-tenant mutualisé réel (RLS sur les tables de plateforme, AUD-010, SEC-03
 supportée (CORE-08). desktop-etl. FeatureServer ArcGIS, WFS-T, WCS. Notebooks/GeoAnalytics.
 Hors-ligne avancé (Background Sync). Connecteurs SaaS supplémentaires. RTL. Certification OGC payante.
 
+### Arbitrages du 2026-12-22 (ADR 0037 à 0040, acceptées)
+
+- **D1 confirmé** (ADR 0037) : une instance = un tenant, assumé et documenté.
+- **Collecte hors ligne** (ADR 0038) : clair sur l'appareil, borné par TTL, purge, avertissement et drapeau `offline:false` ; pas de chiffrement en 1.0.
+- **Pipeline** (ADR 0039) : une opération qui parle à un service tiers exige une preuve de run réel datée, sinon `experimental`.
+- **UI générative et plateforme universelle de composants** (ADR 0040, issues #281/#283) : **option C retenue**, contre la recommandation d'origine. Elle déroge à « la 1.0 est un programme de consolidation » et au contrat DOM v1 (ADR 0031) : phasage, périmètre et remplacement explicite de l'ADR 0031 renvoyés au brainstorming global de réorganisation du dépôt.
+
 ---
 
 ## 5. Supprimer ou geler avant 1.0 (consolidé)
