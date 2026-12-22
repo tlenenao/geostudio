@@ -61,6 +61,22 @@ n'est jamais appliquée : constat publiable (issue `llm-finding`) ou état seule
 Quotas gratuits susceptibles de changer sans préavis (valeurs à revérifier, Task 6) ; précision des
 modèles gratuits inégale ; pas de garantie de disponibilité.
 
+## Mise en œuvre
+
+Livré sur `dev` (statut inchangé tant que la Task 16 n'est pas close) : manifestes et routeur (Tasks 1-6),
+pipeline adverse et état (7-12), CLI de pilotage (13), workflows `gsllm-tick`/`gsllm-challenge`/`gsllm-tests` et garde
+de la frontière d'écriture dans `core/tests/test_supply_chain_guards.py` (14), documentation, `AGENTS.md`, gabarit
+`agent-finding.yml` et section « Automatisation LLM » de `SECURITY.md` (15). Runbook : `docs/runbooks/gsllm.md`.
+
+Risques résiduels explicites :
+
+- la dépense du job `challenge` n'est pas dans le ledger partagé (pas d'état partagé) : seul un 429 ferme la route ;
+- le consentement `data_use` est décidé par Tanguy, pas par l'implémentation ; les fournisseurs gratuits peuvent
+  conserver ou entraîner sur les prompts d'un dépôt public ;
+- non vérifié avant le premier vrai run : login `app/github-actions`, sauvegarde de l'état au timeout de l'étape,
+  création de la branche orpheline `automation/state`, restauration anonyme de l'état ;
+- plafond `--limit 1000` de `publish` (échec bruyant au-delà) ; course au push de `persist` (l'humain gagne).
+
 ## Critère de clôture
 
 7 jours en mode `dry-run`, précision des constats ≥ 50 % jugée par Claude (reproduction), puis

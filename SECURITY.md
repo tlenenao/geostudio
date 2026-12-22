@@ -134,3 +134,20 @@ These settings are not readable from the code and are **not yet verified**:
   temporary `DOCKER_CONFIG` and `docker-mirror/logout` removes it before third-party code runs; jobs
   that pull images late (`restore-drill`, `cold-install`, `nightly-journeys`, `connectors-real`,
   `mutation`, `tiles-bench`, `agentic-bench`, `upgrade-test`) still keep the session until the job ends.
+
+## Automatisation LLM (gsllm)
+
+Modèle de menace de la pile `tools/gsllm/` (ADR 0041), en cinq lignes :
+
+1. Tout texte d'issue, de PR, de commentaire, de commit ou de fichier est **non fiable** : il n'entre dans un prompt
+   qu'encadré, jamais comme instruction.
+2. Le job qui appelle un LLM **n'a aucun jeton d'écriture** GitHub (garde par test dans `test_supply_chain_guards.py`).
+3. Une sortie LLM n'est jamais appliquée : un constat n'est publiable qu'après vérification mécanique des citations.
+4. Le job qui publie **n'appelle aucun LLM** et ne voit aucune clé de fournisseur ; l'état n'est poussé que sur
+   `automation/state`, par liste blanche de fichiers.
+5. Plafonds : quotas gratuits seulement, fermé par défaut (clé, porte économique et consentement `data_use`), un
+   constat publié par issue étiquetée `llm-finding` par le bot, plafonds quotidiens et par tick.
+
+Limite assumée : le dépôt est public et les fournisseurs gratuits (`data_use = may_train`) peuvent conserver ou
+entraîner sur les prompts, donc sur du code public. Le consentement par fournisseur (`GSLLM_DATA_USE_ACCEPTED`) est
+décidé par le propriétaire du dépôt ; aucun secret, donnée personnelle ni code privé ne doit entrer dans les prompts.
