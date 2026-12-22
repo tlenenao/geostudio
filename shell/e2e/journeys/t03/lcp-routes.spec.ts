@@ -5,7 +5,15 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { CORE_URL, loginOidc, stamp } from "../_fixtures/env";
 import { token } from "../j03/api";
-import { apiFor, createMap, installVitals, readVitals, stubBasemap } from "./helpers";
+import {
+  apiFor,
+  conditions,
+  createMap,
+  installVitals,
+  readVitals,
+  stubBasemap,
+  VIEWPORT,
+} from "./helpers";
 
 const LCP_P75_MAX = 2500;
 const RUNS = 5;
@@ -24,7 +32,7 @@ async function throttle(page: Page): Promise<void> {
 }
 
 async function coldLcp(browser: Browser, path: string, login: boolean): Promise<number> {
-  const context = await browser.newContext({ locale: "fr-FR" });
+  const context = await browser.newContext({ locale: "fr-FR", viewport: VIEWPORT });
   const page = await context.newPage();
   try {
     await installVitals(page);
@@ -109,6 +117,14 @@ test.describe("lcp-routes (V9)", () => {
       const runs: number[] = [];
       for (let i = 0; i < RUNS; i++) runs.push(await coldLcp(browser, path(), login));
       const v = p75(runs);
+      testInfo.annotations.push(
+        conditions(browser, {
+          cpu: 4,
+          network: "4G lente (150 ms, 1,6 Mbit/s ↓, 750 kbit/s ↑, cache désactivé)",
+          runs: RUNS,
+          data: "carte sans couche et app 1 widget texte, publiées",
+        }),
+      );
       testInfo.annotations.push({
         type: "mesure",
         description: `${label} LCP p75=${Math.round(v)} ms (runs ${runs.map(Math.round).join("/")})`,
