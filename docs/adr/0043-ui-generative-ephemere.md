@@ -1,6 +1,6 @@
 # ADR 0043 — UI générative éphémère (voie C1) : sous-ensemble d'AppConfig rendu dans le chat
 
-- Statut : **proposée** (2026-12-22).
+- Statut : **acceptée** (2026-12-22, Tanguy).
 - Source : ADR 0040 (option C acceptée ; critère d'entrée n° 4 : rendu par `AppRenderer`, actions et données par
   les opérations existantes) ; issue #281 ; ADR 0042 (manifeste v2, capacité `effects`) ; règles 2 et 3 de
   `CLAUDE.md`.
@@ -46,7 +46,7 @@ d'abus.
   traitement (`analysis.tsx:79`), `map` crée un item carte en édition (`mapWidget.tsx:85`). `richSection` assainit
   le Markdown (`richSection.tsx:45`) ; `hero` valide ses liens (`isSafeHref`, `hero.tsx:16`).
 
-## Décision proposée
+## Décision
 
 ### 1. Le document éphémère `EphemeralUi`
 
@@ -69,7 +69,7 @@ Un `AppConfig` (`BuilderConfig`) **restreint**, validé par le même modèle Pyd
 
 - Outil **MCP en lecture** (sans `@write_tool`), enregistré par `instrument()` : il est donc audité
   (`mcp.tool_call`), soumis au débit `llm` et exécuté sous l'identité de l'utilisateur. Il est ajouté à
-  `ALLOWED_MCP_TOOL_NAMES` pour les surfaces `reader` et `app_builder`.
+  `ALLOWED_MCP_TOOL_NAMES` ; les surfaces qui le reçoivent sont fixées par la table du § 2 bis.
 - Entrée : `document` (format maison), ou `format: "openui" | "a2ui"` avec `source` (description étrangère,
   traduite au § 7).
 - Il ne fait que **valider et normaliser** : il renvoie le document accepté ou les erreurs. Les erreurs sont
@@ -83,6 +83,17 @@ Un `AppConfig` (`BuilderConfig`) **restreint**, validé par le même modèle Pyd
 - Une seule surface éphémère par tour.
 - L'audit `copilot.turn` gagne `uiSha256` (empreinte du document rendu) et `extensionIds` (extensions présentes) :
   ce sont des ajouts au payload.
+
+### 2 bis. Table d'autorisation par surface
+
+Une table **dans le cœur** (`core/app/copilot/surfaces.py`, données seulement) liste **toutes** les surfaces du
+`Literal` `surface` de `CopilotTurnRequest` (`core/app/copilot/routes.py:119-130` : `app_builder`, `sql_lab`,
+`visual_query`, `visible_when`, `computed_column`, `action_condition`, `binding`, `create`, `map_editor`, `reader`) avec,
+pour chacune, `compose_ui: bool`. Valeur par défaut : **activé** pour `reader` et `app_builder`, **désactivé** pour
+les huit autres. Activer une surface revient à changer une valeur de la table et à ajouter son test (paramétré sur
+la table), **sans nouveau code**. Un test vérifie que la table couvre exactement le `Literal` : une surface ajoutée
+sans entrée fait échouer la CI. La même table pourra porter d'autres capacités par surface (lecture seule,
+écritures confirmables), à la place de `_SURFACE_SERVER_TOOLS` (`routes.py:262`).
 
 ### 3. Rendu dans le chat (pas de second moteur)
 
@@ -174,18 +185,14 @@ ajoute la carte à `a11y-audit.spec.ts`.
   effets déclarés, montage confirmé par jeton signé et liste blanche du tenant (§ 2, 4 et 6).
 - **Interopérabilité maintenant** : interface d'adaptation côté cœur et traducteurs OpenUI et A2UI écrits par nous
   depuis les spécifications publiques, précédés d'un spike (§ 7).
+- **`compose_ui`** est un outil MCP en lecture, transformé par le cœur en opération client réservée (§ 2).
+- **Bornes** : 12 widgets, 4 sources, 32 000 caractères et une page, aussi pour l'entrée étrangère (§ 1, 7).
+- **Surfaces** : table d'autorisation par surface dans le cœur, `reader` et `app_builder` activées, les autres
+  listées et désactivées (§ 2 bis).
+- **Conversion** hors builder par `create_item` via `confirmWrite` (§ 5).
+- **Aucune persistance** du document, seulement ses empreintes dans l'audit (§ 8).
+- **Liste blanche d'extensions** vide par défaut, gérée par un administrateur du tenant (§ 2).
 
-## Recommandations retenues par défaut, à confirmer
-
-1. `compose_ui` est un outil MCP en lecture, transformé par le cœur en opération client réservée. *Audit, `can()`
-   et débit sont gratuits par `instrument()`.*
-2. Bornes : 12 widgets, 4 sources, 32 000 caractères et une page, aussi pour l'entrée étrangère. *Une réponse de
-   chat n'est pas une app.*
-3. Surfaces de départ : `reader` et `app_builder`. *Ce sont les deux cas de #281.*
-4. Conversion hors builder par `create_item` via `confirmWrite`. *Le chemin d'écriture existe déjà, signé et audité.*
-5. Aucune persistance du document, seulement ses empreintes dans l'audit. *Rien de nouveau à purger.*
-6. Liste blanche d'extensions vide par défaut, gérée par un administrateur du tenant. *Activer une extension pour
-   les apps n'implique pas de la confier au LLM.*
 
 ## Plan d'implémentation par couloirs
 
@@ -195,7 +202,8 @@ autre couloir peut l'**importer**, jamais l'éditer.
 - **A — release, CI, ops, API, sécurité (dont l'ADR 0044).** Possède `core/app/bootstrap/`,
   `core/app/api_contract.py`, `core/app/auth/`, `core/app/admin_tools/`, `core/app/pipelines/routes.py`
   (en-tête du déclencheur), `core/tests/test_openapi_contract.py`, `core/tests/fixtures/anonymous_operations.txt`,
-  `core/api-breaking-accepted.txt`, `scripts/`, `.github/`, `deploy/`. **Seul régénérateur** de `core/openapi.json`
+  `core/api-breaking-accepted.txt`, `core/app/roles/guards.py` (`RequirePrivilege`), `core/tests/fixtures/route_privileges.txt`,
+  `shell/src/api/ApiError.ts`, `shell/src/api/apiErrorMessage.ts` (parseur RFC 7807 typé), `scripts/`, `.github/`, `deploy/`. **Seul régénérateur** de `core/openapi.json`
   et `shell/src/api/generated/core-schema.d.ts` : un autre couloir qui change une route ou un modèle le signale à A.
 - **B — manifeste v2, runtime des capacités, `compose_ui`, rendu éphémère.** Possède `core/app/extensions/`,
   `core/app/configs/` (`widget_registry.py`, `widget_props.py`, `builtin_widget_*.json`), `core/app/schemas_routes.py`,
@@ -217,6 +225,12 @@ Dépendances d'ordre :
 3. C commite `core/app/genui/` ; B branche alors `compose_ui(format=…)` sur les traducteurs.
 4. B commite le rendu éphémère ; C écrit les E2E et l'audit a11y de la carte.
 5. A régénère le contrat après chaque changement de route ou de modèle de B (signal explicite), puis livre l'ADR 0044.
+
+**Exception assumée, la seule** : la migration `RequirePrivilege` (ADR 0044, phase 3) et le branchement du parseur
+d'erreurs (phase 4) éditent des `routes.py` et des points d'affichage d'erreur détenus par B ou C. A les traite **par
+lots d'un module**, chaque lot dans un commit isolé, après avoir vérifié que le couloir propriétaire n'a pas de
+changement en cours sur ce fichier (`git log`/`git status` du lot) ; en cas de conflit, le propriétaire passe en
+premier et A rejoue son codemod, qui est mécanique.
 
 Chaque couloir ajoute ses propres clés i18n en les transmettant à C, qui reste seul à éditer les catalogues.
 `CHANGELOG.md` n'a qu'une entrée par couloir, à la clôture, écrite par A.
