@@ -239,3 +239,155 @@ test("static export bundle can navigate between pages", async ({ page }) => {
     server.close();
   }
 });
+
+// ADR 0042 § 6 (amendement du 2026-12-22) : sur le build de production de l'export, un document
+// entièrement dans le sous-ensemble du renderer DOM est rendu sans React ; le même document,
+// rendu par AppRenderer (une variable inutilisée suffit à l'y renvoyer, chooseRenderer), donne
+// le même arbre sémantique widget par widget. Miroir navigateur de renderers/dom/parity.test.tsx.
+const SUBSET_CONFIG = {
+  kind: "app",
+  theme: {},
+  messages: [],
+  dataSources: [
+    {
+      id: "s",
+      type: "static",
+      service: "core",
+      layer: "",
+      query: {
+        records: [
+          { id: 1, properties: { nom: "Lyon", pop: 10 } },
+          { id: 2, properties: { nom: "Nice", pop: 30 } },
+        ],
+      },
+    },
+  ],
+  layout: {
+    type: "grid",
+    breakpoints: {},
+    items: [
+      { widget: "text", props: { text: "Ville : {{nom}}", dataSourceId: "s" } },
+      {
+        widget: "indicator",
+        props: { label: "Population", agg: "sum", field: "pop", dataSourceId: "s" },
+      },
+      { widget: "indicator", props: { label: "Nombre", agg: "count", dataSourceId: "s" } },
+      { widget: "table", props: { dataSourceId: "s", columns: ["nom", "pop"], pageSize: 10 } },
+      { widget: "list", props: { dataSourceId: "s", titleField: "nom" } },
+    ].map((w, i) => ({ id: `w${i}`, x: 0, y: i * 2, w: 6, h: 2, ...w })),
+  },
+};
+
+async function startConfigServer(config: unknown): Promise<{ server: Server; url: string }> {
+  const server = createServer(async (req, res) => {
+    if (req.url === "/geostudio-app-config.json") {
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify(config));
+      return;
+    }
+    const filePath = req.url === "/" || !req.url ? "/index.export.html" : req.url;
+    try {
+      const body = await readFile(distFile(filePath));
+      res.setHeader(
+        "Content-Type",
+        filePath.endsWith(".js")
+          ? "application/javascript"
+          : filePath.endsWith(".css")
+            ? "text/css"
+            : "text/html",
+      );
+      res.end(body);
+    } catch {
+      res.statusCode = 404;
+      res.end("not found");
+    }
+  });
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const address = server.address();
+  const port = typeof address === "object" && address ? address.port : 0;
+  return { server, url: `http://127.0.0.1:${port}` };
+}
+
+type Sem = string | { role: string; name?: string; children: Sem[] };
+
+/** Arbre sémantique par widget (rôles, noms, textes ; boutons et présentation aplatis). */
+function semanticTree({ selector, dom }: { selector: string; dom: boolean }): Sem[][] {
+  const IMPLICIT: Record<string, string> = {
+    TABLE: "table",
+    THEAD: "rowgroup",
+    TBODY: "rowgroup",
+    TR: "row",
+    TH: "columnheader",
+    TD: "cell",
+    UL: "list",
+    LI: "listitem",
+    P: "paragraph",
+    BUTTON: "button",
+  };
+  const merge = (items: Sem[]): Sem[] => {
+    const out: Sem[] = [];
+    for (const it of items) {
+      const last = out[out.length - 1];
+      if (typeof it === "string" && typeof last === "string") out[out.length - 1] = `${last} ${it}`;
+      else out.push(it);
+    }
+    return out;
+  };
+  const sem = (node: Node): Sem[] => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const s = node.textContent?.trim();
+      return s ? [s] : [];
+    }
+    if (!(node instanceof Element)) return [];
+    const children = merge([...node.childNodes].flatMap(sem));
+    const role = node.getAttribute("role") ?? IMPLICIT[node.tagName];
+    const name = node.getAttribute("aria-label") ?? undefined;
+    if (role === "button" || role === "presentation" || (!role && !name)) return children;
+    return [{ role: role ?? "generic", ...(name ? { name } : {}), children }];
+  };
+  return [...document.querySelectorAll(selector)].map((cell) => {
+    if (!dom) {
+      // Écart connu côté React (builder/widgets/indicator.tsx, cf. parity.test.tsx).
+      for (const dot of cell.querySelectorAll("span[aria-label]:not([role])"))
+        dot.setAttribute("role", "img");
+      return sem(cell);
+    }
+    // Côté DOM, l'enveloppe nommée par le manifeste n'existe pas côté React : retirée.
+    const [root, ...after] = [...cell.children];
+    const copy = root.cloneNode(true) as Element;
+    copy.removeAttribute("aria-label");
+    const head =
+      root.getAttribute("role") === "region" ? [...copy.childNodes].flatMap(sem) : sem(copy);
+    return merge([...head, ...after.flatMap(sem)]);
+  });
+}
+
+test("export statique : renderer DOM sur le sous-ensemble, même arbre sémantique qu'AppRenderer", async ({
+  page,
+}) => {
+  await skipIfNoBuild();
+  const domSrv = await startConfigServer(SUBSET_CONFIG);
+  const reactSrv = await startConfigServer({
+    ...SUBSET_CONFIG,
+    variables: [{ id: "v", name: "inutile", initialValue: null }],
+  });
+  try {
+    await page.goto(domSrv.url);
+    await expect(page.locator('#root[data-renderer="dom"]')).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator("#root > gs-dom-table")).toHaveCount(1);
+    const dom = await page.evaluate(semanticTree, { selector: "#root > *", dom: true });
+
+    await page.goto(reactSrv.url);
+    await expect(page.locator("[data-col]")).toHaveCount(5, { timeout: 10_000 });
+    await expect(page.locator('#root [aria-busy="true"]')).toHaveCount(0);
+    await expect(page.locator("#root")).not.toContainText("Chargement");
+    await expect(page.locator("#root[data-renderer]")).toHaveCount(0);
+    const react = await page.evaluate(semanticTree, { selector: "[data-col]", dom: false });
+
+    expect(dom).toEqual(react);
+    expect(JSON.stringify(dom)).toContain("Nice");
+  } finally {
+    domSrv.server.close();
+    reactSrv.server.close();
+  }
+});

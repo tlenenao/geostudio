@@ -31,6 +31,7 @@ import { registerBuiltinWidgets } from "../builder/widgets";
 import { registerExtensionWidget } from "../builder/extensions/registerExtensionWidget";
 import { resolveCoreUrl } from "../config";
 import { createStaticItemClient } from "./StaticItemClient";
+import { chooseRenderer, renderDomExport } from "./chooseRenderer";
 import type { AppConfig, ExtensionManifest, ItemClient } from "../api/types";
 import "../index.css";
 import { t } from "../i18n";
@@ -115,6 +116,14 @@ async function bootstrap() {
       // Extensions indisponibles : on continue sans elles.
     }
     extensions.forEach(registerExtensionWidget);
+  }
+  // ADR 0042 § 6 : document entièrement dans le sous-ensemble -> renderer DOM, sans React ;
+  // sinon AppRenderer, inchangé. Décidé ici une fois, avant tout rendu (chooseRenderer).
+  if (chooseRenderer(config, connection !== null) === "dom") {
+    root.className = "flex h-screen w-screen flex-col gap-2 overflow-auto p-2";
+    root.dataset.renderer = "dom";
+    await renderDomExport(root, config, client);
+    return;
   }
   createRoot(root).render(
     <StrictMode>

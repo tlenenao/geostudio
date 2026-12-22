@@ -185,6 +185,9 @@ const RENDERERS: Record<string, Renderer> = {
   },
 };
 
+/** Types rendus par ce renderer (les autres deviennent un emplacement étiqueté). */
+export const DOM_SUBSET: readonly string[] = Object.keys(RENDERERS);
+
 function defineHost(tag: string): void {
   if (!customElements.get(tag)) customElements.define(tag, class extends HTMLElement {});
 }
