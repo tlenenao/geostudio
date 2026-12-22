@@ -23,6 +23,10 @@ SWEEP_HOURS = 2.0
 MIN_HOURS = 0.25
 DAILY = ("rpd", "tpd")
 MINUTE = ("rpm", "tpm")
+# Minute budgets regenerate: nothing is lost by not spending them, so a minute-only route ranks
+# below any daily route. Fresh daily score >= (1 - reserve) / 24; minute-only <= 1 / 48,
+# hence daily wins whenever reserve < 0.5 (the brief's 24.0 would lose at 00:00 with reserve 0.1).
+MINUTE_ONLY_HOURS = 48.0
 
 
 @dataclass(frozen=True)
@@ -103,9 +107,12 @@ class Router:
     # -- ordering ----------------------------------------------------------
     def pressure(self, route: Route) -> float:
         """0 when exhausted or unbudgetable; else unused daily budget per hour left (minute-only routes: remaining fraction)."""
+        # Routes with both daily and minute limits are ordered by the daily dimension only;
+        # minute dims gate eligibility (candidates) but never the ranking.
         base = self._budget(route, DAILY)
         if base is None:
             base = self._budget(route, MINUTE)
+            base = None if base is None else base / MINUTE_ONLY_HOURS
         return base or 0.0
 
     def _quality(self, route: Route) -> float:

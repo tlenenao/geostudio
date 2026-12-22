@@ -4,7 +4,7 @@ import unittest
 
 from gsllm.ledger import Ledger
 from gsllm.manifest import Model, Provider
-from gsllm.router import Need, Route, Router
+from gsllm.router import MINUTE_ONLY_HOURS, SWEEP_HOURS, Need, Route, Router
 
 DAY = 86400
 
@@ -118,7 +118,7 @@ class RouterTests(unittest.TestCase):
         self.providers["a"] = provider("a", model("a/m", "fam-a", rpm=10))
         r = self.router()
         route = Route_of(self.providers["a"])
-        self.assertEqual(r.pressure(route), 1.0)
+        self.assertEqual(r.pressure(route), 1.0 / MINUTE_ONLY_HOURS)
         self.spend("a/a/m", "rpm", 10, 10)
         self.assertEqual(r.pressure(route), 0.0)
         self.assertNotIn("a", {c.provider.id for c in r.candidates(NEED)})
@@ -152,6 +152,41 @@ class RouterTests(unittest.TestCase):
         r.record(Route_of(self.providers["a"]), ok=True, accepted=False)
         self.assertIs(r.perf, perf)
         self.assertEqual(json.loads(json.dumps(perf)), {"a/a/m": {"ok": 1, "fail": 0, "accepted": 0, "rejected": 1}})
+
+    def test_fresh_daily_route_beats_fresh_minute_only_route_all_day(self):
+        self.providers = {"a": provider("a", model("a/m", "fam-a")),
+                          "z": provider("z", model("z/m", "fam-z", rpm=1000))}
+        self.env["Z_KEY"] = "1"
+        for hour in range(0, 23):
+            self.clock.t = 10 * DAY + hour * 3600
+            self.assertEqual(self.router().pick(NEED).provider.id, "a", hour)
+
+    def test_minute_only_route_is_picked_when_alone(self):
+        only = {"z": provider("z", model("z/m", "fam-z", tpm=1000))}
+        self.env["Z_KEY"] = "1"
+        self.assertEqual(self.router(providers=only).pick(NEED).provider.id, "z")
+
+    def test_json_mode_excludes_models_without_it(self):
+        self.providers["a"] = provider("a", Model("a/m", "fam-a", 32000, 4096, False, {"rpd": 100}, "published"))
+        need = Need(1000, 500, json_mode=True)
+        self.assertNotIn("a", {c.provider.id for c in self.router().candidates(need)})
+        self.assertIn("a", {c.provider.id for c in self.router().candidates(NEED)})
+
+    def test_missing_extra_env_excludes_provider(self):
+        p = self.providers["a"]
+        self.providers["a"] = Provider(p.id, True, p.protocol, p.base_url, p.key_env, ("A_ACCOUNT",),
+                                       p.data_use, p.reset_hour_utc, p.reserve, p.models)
+        self.assertNotIn("a", {c.provider.id for c in self.router().candidates(NEED)})
+        env = {**self.env, "A_ACCOUNT": "acc"}
+        self.assertIn("a", {c.provider.id for c in self.router(env=env).candidates(NEED)})
+
+    def test_reserve_applies_at_exactly_sweep_hours_and_is_released_just_under(self):
+        only_a = {"a": self.providers["a"]}
+        self.spend("a/a/m", "rpd", 90, 100)
+        self.clock.t = 11 * DAY - SWEEP_HOURS * 3600
+        self.assertIsNone(self.router(providers=only_a).pick(NEED))
+        self.clock.t += 1
+        self.assertIsNotNone(self.router(providers=only_a).pick(NEED))
 
 
 def Route_of(p):
